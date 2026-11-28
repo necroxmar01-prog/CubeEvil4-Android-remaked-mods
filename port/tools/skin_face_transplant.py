@@ -225,6 +225,8 @@ def main(argv=None):
                     "by this, the skin's triangles are the mouth's bag")
     ap.add_argument("--bag-colour", default="38,16,16", help="the mouth bag's colour (r,g,b)")
     ap.add_argument("--inside-back", type=float, default=1.5, help="with --parts inside: the pieces this far back")
+    ap.add_argument("--lid-shell", type=float, default=3.0,
+                    help="the blink moves the skin within this of the eyeball's surface (fading out to twice that)")
     ap.add_argument("--lid-reach", type=float, default=5.0,
                     help="the blink moves the skin this far above the upper lid's rim (skin_shapes: 9, the brows came "
                          "down with it)")
@@ -778,7 +780,7 @@ def main(argv=None):
         still = set(np.where(db < 0.1)[0].tolist())
         carried = [{v: d for v, d in sh.items() if v not in still} for sh in carried]
     if not with_eyes and len(carried) > 9:
-        own_blink, line = S.synth_blink(bytes(model), up=a.lid_reach)  # (not the brows: 5 units above the rim)
+        own_blink, line = S.synth_blink(bytes(model), up=a.lid_reach, shell=a.lid_shell)  # (not the brows: 5 units above the rim)
         print(line)
         if own_blink:
             carried[9] = {v: dv for v, dv in own_blink.items() if max(abs(c) for c in dv) > 0.05}

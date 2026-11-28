@@ -20862,7 +20862,13 @@ Spiel.
   und die eigene Mundtasche dunkel. Augen: eigene Lider, eigener Lidschlag. `skin_shapes.py`: neu `lip_sides`,
   `model_tris`, Event-Lippen nach Kieferbewegung. Am Host in den Posen der Autoszene (Kurven aus
   `event_face_curves.py`) neben dem Original gerendert: Mund öffnet sich mit Oberlippe, Zähnen, Unterlippe wie im
-  Original. Leon-Pakete Klassik v33, Remake v29 (aus v28/v24); auf dem Gerät nicht getestet.
+  Original. Leon-Pakete Klassik v33, Remake v29 (aus v28/v24); Gerätetest (DevJunior, 28.11.2026): „quedó mucho mejor“, aber
+  Lider in Zwischensequenzen seltsam, Haut mit wenig Details, Haar wirkt „frentón“; zum Lidschlag: „estás usando la
+  piel que está debajo de las cejas y no como tal el párpado“. Befund: `synth_blink` bewegte alles bis 5–9 Einheiten
+  über dem Lidrand, darunter die Brauenfalte vor dem Augapfel (bis 15 Einheiten vor seiner Oberfläche); sie kam als
+  „V“ herunter. Neu `synth_blink(shell=…)`: nur Haut innerhalb `--lid-shell` (3) der Augapfeloberfläche bewegt sich
+  voll, bis 6 klingt es aus. Am Host: geschlossenes Auge ohne herabgezogene Brauenfalte. Leon-Pakete Klassik v34,
+  Remake v30; auf dem Gerät nicht getestet. Offen: Hautdetails, Haaransatz/Stirn.
 - **„Umgebungsschatten“ als eigene Option, Haar im Schatten** (DevJunior, 27.11.2026: „que sea una opción aparte en
   el apartado de sombras“, „el cabello no es afectado en las sombras“): neben „Echtzeitschatten“ ein Schalter
   (`ingame_rt_shadows_scenery`, Hilfe angehängt, 11 Sprachen), ab Werk aus; `CoreBridge.setSceneryShadows` →

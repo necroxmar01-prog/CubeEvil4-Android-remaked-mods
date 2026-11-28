@@ -409,7 +409,7 @@ def _pieces(T, n):
     return np.array([find(i) for i in range(n)])
 
 
-def synth_blink(head, eyes_y=1722.0, close=0.8, up=9.0, low=6.0, overshoot=2.0):
+def synth_blink(head, eyes_y=1722.0, close=0.8, up=9.0, low=6.0, overshoot=2.0, shell=None):
     """A blink made for the skin's own lids (the event's blink, carried over, tore lids shaped otherwise; DevJunior,
     10.11.2026: "a blink, so his face looks natural when he talks"). The eyeballs: the head's part whose positions on
     each side lie on a sphere. The lid rims: the skin's positions just outside that sphere (within 0.3..3 of it), in
@@ -493,6 +493,13 @@ def synth_blink(head, eyes_y=1722.0, close=0.8, up=9.0, low=6.0, overshoot=2.0):
         upper = q[near, 1] > mid(q[near, 0])
         wu = np.clip(1 - (q[near, 1] - yu_) / up, 0, 1)
         wl = np.clip(1 - (yl_ - q[near, 1]) / low, 0, 1)
+        if shell is not None:
+            # only the lids on the eyeball move, not the skin under the brow in front of them (DevJunior,
+            # 28.11.2026: "you use the skin under the eyebrows, not the eyelid itself"): full within `shell` of the
+            # ball's surface, none from twice that
+            off = r[near] - R
+            wsh = np.clip(1 - (off - shell) / shell, 0, 1)
+            wu, wl = wu * wsh, wl * wsh
         corner = np.clip(np.minimum(q[near, 0] - x0, x1 - q[near, 0]) / 1.5, 0, 1)
         th = np.zeros(len(P))
         th[near] = np.where(upper, (ang(meet - overshoot) - ang(yu_)) * wu, (ang(meet) - ang(yl_)) * wl) * corner
