@@ -489,6 +489,8 @@ def main(argv=None):
                     "evened out (despeckle)")
     ap.add_argument("--crown-under", type=float, help="the crown kept this far under the hair's inside (under_hair)")
     ap.add_argument("--scalp-depth", type=float, default=0.8)
+    ap.add_argument("--neck-uv", default="continue", choices=("continue", "mirror"),
+                    help="the neck ring's texture: continue the face's below the edge (default) or mirror its last step")
     ap.add_argument("--sculpt-ao", type=float, default=0.0, help="the mesh's own occlusion painted in this strong (0..1)")
     ap.add_argument("--sculpt-key", type=float, default=0.0, help="a soft key light from above painted in (0..1)")
     ap.add_argument("--lids", type=float, help="the eyelids' red rims towards the cheeks' hue this much (0..1)")
@@ -576,8 +578,9 @@ def main(argv=None):
                     if j != k and Pf[int(tri[j, 0]), 1] > Pf[v, 1] + 0.5:
                         best = up_t.get((v, int(tri[k, 2])))
                         if best is None or Pf[int(tri[j, 0]), 1] > best[0]:
-                            up_t[(v, int(tri[k, 2]))] = (Pf[int(tri[j, 0]), 1], int(tri[j, 2]))
+                            up_t[(v, int(tri[k, 2]))] = (Pf[int(tri[j, 0]), 1], int(tri[j, 2]), int(tri[j, 0]))
         ring = {}
+        ring_uv, new_uv, Pn_low = {}, [], {}
         new_tris = []
         Pn = [Pf]
         count = len(Pf)
@@ -595,6 +598,7 @@ def main(argv=None):
                     # --neck-floor there too
                     q[1] = min(q[1], target[angf(q)] - 6.0, a.neck_floor)
                     ring[v] = count
+                    Pn_low[count] = q[1]
                     Pn.append(q[None])
                     count += 1
             a2 = ca.copy()
@@ -603,8 +607,40 @@ def main(argv=None):
             for c2, c0 in ((a2, ca), (b2, cb)):
                 got = up_t.get((int(c0[0]), int(c0[2])))
                 if got is not None:
-                    c2[2] = got[1]
+                    if a.neck_uv == "mirror":
+                        c2[2] = got[1]
+                    else:
+                        # (DevJunior, 28.11.2026, device pictures: "texturas del cuello") the mirrored place squeezed
+                        # the ring's ~80 units into a texel or two along the island's edge: streaks. The RE face's
+                        # texture goes on below its cut (the neck the FBX had, under --neck), so the ring's lower
+                        # corner continues the edge's texture direction (from its neighbour one step up to the edge)
+                        # by as far as it hangs below the edge
+                        v = int(c0[0])
+                        key = (v, int(c0[2]))
+                        if key not in ring_uv:
+                            e_uv, u_uv = Tf[int(c0[2])], Tf[got[1]]
+                            step = e_uv - u_uv
+                            ring_uv[key] = len(Tf) + len(new_uv)
+                            # the direction from the step up, the length by the face's texel density at the
+                            # edge (the median over the ring, below): a step mostly across would reach far
+                            new_uv.append((e_uv, step / (np.linalg.norm(step) + 1e-9),
+                                           np.linalg.norm(step) / (np.linalg.norm(Pf[v] - Pf[got[2]]) + 1e-9),
+                                           Pf[v, 1] - Pn_low[ring[v]]))
+                        c2[2] = ring_uv[key]
             new_tris += [np.stack([cb, ca, a2]), np.stack([cb, a2, b2])]
+        if new_uv:
+            # straight down the texture (the RE face's unwrap has the neck under the jaw; the steps up point every
+            # way, their rows crossed), at the face's density, and short of the texture's lowest rows (the unwrap's
+            # nape corners hold other things)
+            dens = float(np.median([k for _e, _d, k, _h in new_uv]))
+            down = np.array([0.0, 1.0]) if np.median([d[1] for _e, d, _k, _h in new_uv]) > 0 else np.array([0.0, -1.0])
+            def room(e):
+                corner = e[0] < 0.12 or e[0] > 0.88
+                return max(0.0, (0.87 if corner else 0.99) - e[1]) if down[1] > 0 else \
+                    max(0.0, e[1] - (0.13 if corner else 0.01))
+            Tf = np.concatenate([Tf, np.array([np.clip(e + down * min(dens * h, room(e)), 0.0, 1.0)
+                                               for e, _d, _k, h in new_uv], dtype=Tf.dtype)])
+            print("neck: the ring's texture continues the face's below the edge (%.4f per unit)" % dens)
         if new_tris:
             Pf = np.concatenate(Pn)
             trisf = np.concatenate([trisf, np.stack(new_tris)])

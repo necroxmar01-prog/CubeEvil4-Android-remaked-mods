@@ -213,6 +213,24 @@ def alpha_from_albedo(albedo, out):
 EYES = (np.array([28.0, 1722.0, 95.0]), np.array([-28.0, 1722.0, 95.0]))
 
 
+def fringe_drop(P, drop, ref):
+    """The hair's front brought down over the forehead (DevJunior, 28.11.2026: "su cabello a como lo trae lo hace ver
+    frentón"): per position, `drop` units down and a third of that forward, times its share toward the front (from
+    the hair's middle to its front) and toward the bottom (from the top to the lowest front strands); the crown and
+    the back stay where they were."""
+    zmid, zmax = float(np.median(ref[:, 2])), float(ref[:, 2].max())
+    ytop = float(ref[:, 1].max())
+    front = ref[ref[:, 2] > zmid + 0.6 * (zmax - zmid)]
+    ylow = float(np.percentile(front[:, 1], 5)) if len(front) else ytop - 40.0
+    fz = np.clip((P[:, 2] - zmid) / max(zmax - zmid, 1e-3), 0, 1) ** 1.5
+    fy = np.clip((ytop - P[:, 1]) / max(ytop - ylow, 1e-3), 0, 1)
+    w = fz * fy
+    out = P.copy()
+    out[:, 1] -= drop * w
+    out[:, 2] += drop / 3.0 * w
+    return out
+
+
 def place(fbx, head):
     """(scale, shift) taking the FBX's head onto the skin's: the eyes first, then the scalp by nearest points."""
     from scipy.spatial import cKDTree
@@ -850,6 +868,8 @@ def main(argv=None):
     ap.add_argument("--scalp-reach", type=float, default=0.0, metavar="UNITS",
                     help="also paint the head under the hair wherever a hair position lies within this distance, "
                          "above the brow (see scalp; default 0: off)")
+    ap.add_argument("--fringe-drop", type=float, default=0.0, metavar="UNITS",
+                    help="bring the hair's front this far down over the forehead (fringe_drop)")
     ap.add_argument("--hairline", type=float, metavar="Y",
                     help="paint the head above a hairline at this height (brow middle; lower to the sides) in the "
                          "hair's colour (see scalp)")
@@ -896,6 +916,9 @@ def main(argv=None):
     print("FBX head on the skin's: scale %.3f, shift (%.1f, %.1f, %.1f)" % (s, *t))
     allP, allN, allT, allTris = [], [], [], []
     po = no = to = 0
+    # the drop's frame: the whole hair's (all layers) top and front, so the layers move alike
+    ref = np.concatenate([fbx[(n.split(":")[0] if n.split(":")[0].endswith("_Mat") else n.split(":")[0] + "_Mat")][0]
+                          for n in a.layers.split(",")]) * s + t
     for spec in a.layers.split(","):
         name, keep = spec.split(":")
         key = name if name.endswith("_Mat") else name + "_Mat"
@@ -903,6 +926,8 @@ def main(argv=None):
             raise SystemExit("the FBX has no mesh %s (it has: %s)" % (key, ", ".join(sorted(fbx))))
         P, tris, N, T = fbx[key]
         P = P * s + t
+        if a.fringe_drop:
+            P = fringe_drop(P, a.fringe_drop, ref)
         kept, info = thin(P, tris, float(keep))
         print("%s: %d of %d triangles%s" % (key, len(kept), len(tris),
                                               " (%d of %d cards)" % (info[2], info[1]) if info else ""))

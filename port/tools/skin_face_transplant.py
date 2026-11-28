@@ -186,6 +186,148 @@ def onto_edges(Q, edges):
     return best
 
 
+def _norm_blur(img, w, sigma):
+    """Normalized convolution: img's colours where w > 0 spread over everything, by a gaussian of `sigma` texels."""
+    from scipy.ndimage import gaussian_filter
+    den = gaussian_filter(w, sigma) + 1e-6
+    return np.stack([gaussian_filter(img[..., c] * w, sigma) / den for c in range(img.shape[2])], -1)
+
+
+def retouch(a, img, pos, ok, eyeq, ls):
+    """The skin head's face texture touched up (DevJunior, 28.11.2026: "the lid uses textures that do not look right",
+    "the neck's textures", "the skin looks without much detail compared to the remake"):
+    - lid skin: the texels on the lids (within --lid-skin units of an eyeball's surface, in front, above and below the
+      opening) carried the RE head's lid lining and crease (red, dark); stretched over the closed eye they read as a
+      wound. They take the surrounding skin's colour (a normalized blur of the texels around them), with their own
+      fine detail kept at a third;
+    - neck: below --neck-smooth the texture was stretched down the added neck ring (streaks); there the colour is the
+      skin's, blurred along the neck (no grain by default), fading in over 10 units;
+    - eye sockets: their painted shade (made for open eyes) lifted toward the skin around them (--socket-lift);
+    - neck (off by default since skin_head_fbx's --neck-uv continue gives the ring the RE neck's own texture);
+    - detail: an unsharp mask (radius 2.5 texels) times --detail brings the pores and fine wrinkles out;
+    - the texels no triangle covers take their nearest covered neighbour's colour (no dark seams).
+    Returns an RGBA image."""
+    from scipy.ndimage import gaussian_filter
+    out = img.copy()
+    H, W = img.shape[:2]
+    P = np.where(ok[..., None], pos, np.nan)
+    if a.lid_skin and eyeq is not None:
+        lid = np.zeros((H, W), bool)
+        for side in (1, -1):
+            q = eyeq[eyeq[:, 0] * side > 0]
+            if len(q) < 50:
+                continue
+            c, r, _e = S._sphere(q)
+            d = np.linalg.norm(P - c, axis=-1) - r
+            front = (P[..., 2] - c[2]) > 0.3 * r
+            near = (np.abs(P[..., 0] - c[0]) < r * 1.25) & (np.abs(P[..., 1] - c[1]) < r * 0.8)
+            lid |= ok & front & near & (d > 0.15) & (d < a.lid_skin)
+        if lid.any():
+            skin = _norm_blur(img, (ok & ~lid).astype(float), 10.0)
+            fine = img - gaussian_filter(img, (2.0, 2.0, 0))
+            soft = gaussian_filter(lid.astype(float), 2.0)
+            out = out * (1 - soft[..., None]) + (skin + fine / 3.0) * soft[..., None]
+            print("retouch: %d lid texels to the skin around them" % int(lid.sum()))
+    if a.socket_lift and eyeq is not None:
+        # the eye sockets' painted shade (the RE head's albedo and the sculpt's occlusion, made for open eyes) read as
+        # a bruise on the closed lid and as goggles in the cutscenes: around each eye (in front, 1.6 radii across,
+        # from 1.1 radii below the centre to 0.55 above, under the brow) the texture's broad brightness is lifted
+        # toward the skin's around it, by --socket-lift of the difference; its fine detail stays
+        lum = out[..., :3].mean(-1)
+        zone = np.zeros((H, W))
+        for side in (1, -1):
+            q = eyeq[eyeq[:, 0] * side > 0]
+            if len(q) < 50:
+                continue
+            c, r, _e = S._sphere(q)
+            ax = np.abs(P[..., 0] - c[0]) / (1.6 * r)
+            dy = P[..., 1] - c[1]
+            ay = np.where(dy > 0, dy / (0.55 * r), -dy / (1.1 * r))
+            z = np.clip(1.5 - 1.5 * np.maximum(ax, ay), 0, 1) * ((P[..., 2] - c[2]) > -0.2 * r)
+            zone = np.maximum(zone, np.nan_to_num(z))
+        zone = gaussian_filter(zone, 3.0) * ok
+        if zone.any():
+            ref_w = (ok & (zone < 0.05)).astype(float) * (lum > np.percentile(lum[ok], 25))
+            ref = _norm_blur(out, ref_w, 28.0)[..., :3].mean(-1)
+            low = gaussian_filter(lum * ok, 9.0) / np.maximum(gaussian_filter(ok.astype(float), 9.0), 1e-3)
+            gain = np.clip(ref / np.maximum(low, 1.0), 1.0, 1.8)
+            gain = 1.0 + (gain - 1.0) * a.socket_lift * zone
+            out[..., :3] *= gain[..., None]
+            print("retouch: eye sockets lifted (up to x%.2f)" % float(gain.max()))
+    if a.neck_smooth:
+        y = np.where(ok, pos[..., 1], np.inf)
+        w = np.clip((a.neck_smooth - y) / 10.0, 0, 1)
+        if (w > 0).any():
+            src = (ok & (y > a.neck_smooth) & (y < a.neck_smooth + 25)).astype(float)
+            skin = _norm_blur(out, src, 24.0)
+            grain = out - gaussian_filter(out, (1.5, 1.5, 0))
+            # (the ring below the neck's edge stretches this band down ~60 units: any grain left reads as streaks)
+            out = out * (1 - w[..., None]) + (skin + grain * a.neck_grain) * w[..., None]
+            print("retouch: %d neck texels below y %.0f evened out" % (int((w > 0).sum()), a.neck_smooth))
+    if a.detail:
+        blur = gaussian_filter(out, (2.5, 2.5, 0))
+        out = out + a.detail * (out - blur) * ok[..., None]
+        print("retouch: detail times %.2f" % a.detail)
+    # the texels no triangle covers take their nearest covered texel's colour: at the islands' seams (the jaw's
+    # edge, the neck's) the filtered texture otherwise mixes in the blurs' dark rims, a dashed line on the model
+    from scipy.ndimage import distance_transform_edt
+    _d, (iy, ix) = distance_transform_edt(~ok, return_indices=True)
+    out = out[iy, ix]
+    out[..., 3] = 255
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
+
+
+LID_LIFT = np.array([0.0, float(os.environ.get("LID_UP", 0.25)), float(os.environ.get("LID_FWD", 0.35))])
+
+
+def lid_normals(model, blink, eyeq, strength):
+    """The lids' normals for both of the blink's poses (DevJunior, 28.11.2026: "the lid uses textures that do not look
+    right"): the game's shapes move positions only, so the closed lid kept the normals of the open one, the fold under
+    the brow facing down and into the socket, and the light left it dark like a bruise. Per normal used by positions
+    the blink moves, it leans toward the eyeball's outward direction (the mean of the open and the closed place's),
+    by `strength` times the share of the side's largest motion (full from half of it). Returns (model, normals turned)."""
+    import collections
+    import skin_slim as SL
+    P = G.positions(model)
+    b = bytearray(model)
+    s8 = bool(struct.unpack_from(">I", b, 0x20)[0] & 0x20000000)
+    base = struct.unpack_from(">I", b, 0x34)[0]
+    fmt, size, scale = (">bbb", 4, 64.0) if s8 else (">hhh", 8, 16384.0)
+    users = collections.defaultdict(set)
+    for _, tris in SL.part_lists(bytes(b)):
+        for t in tris:
+            for r in t:
+                users[r[1]].add(r[0])
+    cs = {}
+    for side in (1, -1):
+        q = eyeq[eyeq[:, 0] * side > 0]
+        if len(q) >= 50:
+            cs[side] = S._sphere(q)[0]
+    top = {side: max([np.linalg.norm(d) for v, d in blink.items() if P[v, 0] * side > 0] or [1.0]) for side in cs}
+    turned = 0
+    for n, ps in users.items():
+        moved = [v for v in ps if v in blink]
+        if not moved:
+            continue
+        v = moved[0]
+        side = 1 if P[v, 0] > 0 else -1
+        if side not in cs:
+            continue
+        d = np.array(blink[v])
+        k = strength * min(1.0, np.linalg.norm(d) / (0.5 * top[side]))
+        out = (P[v] - cs[side]) / (np.linalg.norm(P[v] - cs[side]) + 1e-9)
+        out += (P[v] + d - cs[side]) / (np.linalg.norm(P[v] + d - cs[side]) + 1e-9)
+        out /= np.linalg.norm(out) + 1e-9
+        out += LID_LIFT
+        out /= np.linalg.norm(out) + 1e-9
+        nv = np.array(struct.unpack_from(fmt, b, base + n * size), float) / scale
+        nv = (1 - k) * nv + k * out
+        nv /= np.linalg.norm(nv) + 1e-9
+        struct.pack_into(fmt, b, base + n * size, *[int(round(c * (scale - 1))) for c in nv])
+        turned += 1
+    return bytes(b), turned
+
+
 def bake(tris_pos, tris_uv, size, colour_of):
     """A texture of `size` for these triangles: colour_of(points) -> colours (n x 4) at each covered texel's place."""
     W, H_ = size
@@ -225,6 +367,16 @@ def main(argv=None):
                     "by this, the skin's triangles are the mouth's bag")
     ap.add_argument("--bag-colour", default="38,16,16", help="the mouth bag's colour (r,g,b)")
     ap.add_argument("--inside-back", type=float, default=1.5, help="with --parts inside: the pieces this far back")
+    ap.add_argument("--lid-skin", type=float, default=7.0, help="the lids' texels within this of an eyeball's "
+                    "surface take the skin's colour around them (0: off)")
+    ap.add_argument("--socket-lift", type=float, default=0.8, help="the eye sockets' painted shade lifted toward the "
+                    "skin around them by this share (0: off)")
+    ap.add_argument("--neck-smooth", type=float, default=0.0, help="below this height the face texture is the "
+                    "neck skin's, blurred (0: off)")
+    ap.add_argument("--neck-grain", type=float, default=0.0, help="the neck's fine grain kept below --neck-smooth")
+    ap.add_argument("--detail", type=float, default=0.8, help="unsharp mask on the face texture (0: off)")
+    ap.add_argument("--lid-normals", type=float, default=0.8, help="the blink's lids' normals lean this share toward "
+                    "the eyeball's outward direction, open and closed alike (0: off)")
     ap.add_argument("--lid-shell", type=float, default=3.0,
                     help="the blink moves the skin within this of the eyeball's surface (fading out to twice that)")
     ap.add_argument("--lid-reach", type=float, default=5.0,
@@ -449,6 +601,8 @@ def main(argv=None):
     print("event patch: %d triangles: %d skin, %d eyes, %d teeth, %d the mouth's inside" %
           tuple([len(A)] + [int((k0 == q).sum()) for q in range(4)]))
     new_imgs = list(imgs)
+    if a.lid_skin or a.neck_smooth or a.detail:
+        new_imgs[face_mat] = G.encode_image(retouch(a, face_img, fpos, fok, eyeq, ls), imgs[face_mat][0])
     groups = []
     etex = event_texture(a.event)
     if etex is not None:
@@ -784,6 +938,9 @@ def main(argv=None):
         print(line)
         if own_blink:
             carried[9] = {v: dv for v, dv in own_blink.items() if max(abs(c) for c in dv) > 0.05}
+            if a.lid_normals and eyeq is not None:
+                model, turned = lid_normals(bytes(model), carried[9], eyeq, a.lid_normals)
+                print("lid normals: %d turned toward the eyeballs' outside" % turned)
     table, counts = S.shape_table(carried, model[0x28])
     print("shapes: %d positions on the event's patch take its own; moved per slot %s" %
           (len(on_patch), "/".join(str(c) for c in counts)))

@@ -20869,6 +20869,20 @@ Spiel.
   „V“ herunter. Neu `synth_blink(shell=…)`: nur Haut innerhalb `--lid-shell` (3) der Augapfeloberfläche bewegt sich
   voll, bis 6 klingt es aus. Am Host: geschlossenes Auge ohne herabgezogene Brauenfalte. Leon-Pakete Klassik v34,
   Remake v30; auf dem Gerät nicht getestet. Offen: Hautdetails, Haaransatz/Stirn.
+- **Lider, Hals, Hautdetail, Haaransatz** (DevJunior, 28.11.2026: Lidschlag „ya quedó“, aber „el párpado maneja
+  texturas que no quedan bien“ und „texturas del cuello“). Befunde am Host: (1) das geschlossene Lid behielt die
+  Normalen des offenen (Formen bewegen nur Positionen) – Falte nach unten gerichtet, dunkel; (2) die Augenhöhlen
+  sind im Albedo und im eingemalten Sculpt-Schatten für offene Augen abgedunkelt (Lid wirkt wie ein Bluterguss);
+  (3) der Halsring (`--neck-down`) zeigte die gespiegelte letzte Texelreihe, ~80 Einheiten in 1–2 Texel gequetscht
+  (Streifen); (4) dunkle Strichlinie an den Inselrändern der Textur. Neu in `skin_face_transplant.py`:
+  `lid_normals` (`--lid-normals 0.8`: Lid-Normalen zur Augapfel-Außenseite, Mittel aus offener und geschlossener
+  Lage), `retouch` (`--lid-skin 7`, `--socket-lift 0.8`: Grundhelligkeit der Augenhöhlen zur umgebenden Haut,
+  Feindetail bleibt; `--detail 0.8` Unschärfemaske; ungenutzte Texel nehmen den nächsten genutzten; `--neck-smooth`
+  jetzt aus). `skin_head_fbx.py --neck-uv continue` (Standard): der Halsring setzt die Textur des RE-Gesichts unter
+  dem Schnitt senkrecht fort (Dichte der Kante, Ecken des Nackens ausgespart). `skin_hair_fbx.py --fringe-drop 4`:
+  Stirnhaare bis 4 Einheiten tiefer (und ein Drittel nach vorn), Scheitel und Hinterkopf bleiben; Haaransatz
+  `--hairline 1782` (vorher 1790). Am Host gerendert: Lid heller (Mittelwert 29 → 39 bei Wange 73), Hals ohne
+  Streifen, weniger freie Stirn; auf dem Gerät nicht getestet.
 - **„Umgebungsschatten“ als eigene Option, Haar im Schatten** (DevJunior, 27.11.2026: „que sea una opción aparte en
   el apartado de sombras“, „el cabello no es afectado en las sombras“): neben „Echtzeitschatten“ ein Schalter
   (`ingame_rt_shadows_scenery`, Hilfe angehängt, 11 Sprachen), ab Werk aus; `CoreBridge.setSceneryShadows` →
