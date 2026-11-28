@@ -18,7 +18,7 @@ parts are the event's own and take its shapes one to one:
 - Their textures, new in the head's TPL: the skin's face colour at each texel's place (the nearest face texel), the
   inside of the mouth (more than --inside behind the face) a dark red, the eyeballs the skin's eye texture by each
   texel's offset from the ball's front.
-- The skin's lashes (entry 4) are left out (they lay on the skin's own lids); the head is weighted anew from the old
+- The skin's lashes (entry 4) are left out (emptied; they lay on the old lids and have no shapes); the head is weighted anew from the old
   head (skin_hair_fbx's way). The head gets its shape table here (do not run skin_shapes.py on it): the patch's
   positions the event's own movements, the rest of the face skin_shapes.carry_shapes'.
 
@@ -277,6 +277,60 @@ def retouch(a, img, pos, ok, eyeq, ls):
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
 
 
+EYE_PAIRS = ((10, 11), (14, 15), (16, 17))  # the event's one-sided eye and brow shapes, right / left
+
+
+def eye_guard(Pm, carried, eyeq, guard):
+    """The eyes' lids kept by every shape but the blink, and the eyes' region alike on both sides (DevJunior,
+    28.11.2026, cutscene close-ups of v31: "su párpado inferior está algo deformado y el superior con una textura mal y
+    no es simétrico al otro"). The brows' and cheeks' shapes, carried from the event's head, moved the skin's lids too
+    (up to 5 units: the upper lid went up off the eyeball, its socket showed dark), one side more than the other.
+    (1) Per shape but slot 9, a position within `guard` of an eyeball's surface (in front of its centre, near it)
+    moves not at all, fading in to full from there over as much again; (2) around the eyes (30 units up or down)
+    each shape's motion is the mean of its own and its mirror's (x mirrored; the pairs in EYE_PAIRS take each
+    other's), where a mirrored position lies within 1.5 units. Returns (carried, log)."""
+    from scipy.spatial import cKDTree
+    keep = np.ones(len(Pm))
+    eye_y = []
+    for side in (1, -1):
+        q = eyeq[eyeq[:, 0] * side > 0]
+        if len(q) < 50:
+            continue
+        c, r, _e = S._sphere(q)
+        eye_y.append(c[1])
+        d = np.linalg.norm(Pm - c, axis=1) - r
+        near = (np.abs(Pm[:, 0] - c[0]) < 1.5 * r) & (np.abs(Pm[:, 1] - c[1]) < 1.2 * r) & (Pm[:, 2] > c[2])
+        keep = np.minimum(keep, np.where(near, np.clip((d - guard) / guard, 0, 1), 1.0))
+    ey = float(np.mean(eye_y)) if eye_y else 1730.0
+    M = Pm * np.array([-1.0, 1.0, 1.0])
+    dm, mi = cKDTree(Pm).query(M)
+    zone = (np.abs(Pm[:, 1] - ey) < 30) & (dm < 1.5)
+    partner = {}
+    for a_, b_ in EYE_PAIRS:
+        partner[a_], partner[b_] = b_, a_
+    flip = np.array([-1.0, 1.0, 1.0])
+    out = []
+    guarded = 0
+    for slot, sh in enumerate(carried):
+        if slot == 9 or not sh:
+            out.append(sh)
+            continue
+        other = carried[partner[slot]] if slot in partner and partner[slot] < len(carried) else sh
+        new = {}
+        for v in set(sh) | {int(mi[u]) for u in other if zone[int(mi[u])]}:
+            d = np.array(sh.get(v, (0.0, 0.0, 0.0)), float)
+            if zone[v]:
+                d = 0.5 * (d + flip * np.array(other.get(int(mi[v]), (0.0, 0.0, 0.0)), float))
+            if keep[v] < 1.0:
+                guarded += 1
+            d = d * keep[v]
+            if np.abs(d).max() > 0.05:
+                new[v] = tuple(d)
+        out.append(new)
+    return out, "eyes: lids kept by the shapes but the blink (%d motions within %.1f of the eyeballs damped); " \
+                 "the eyes' region mirrored alike (%d positions)" % (guarded, guard, int(zone.sum()))
+
+
 LID_LIFT = np.array([0.0, float(os.environ.get("LID_UP", 0.25)), float(os.environ.get("LID_FWD", 0.35))])
 
 
@@ -375,6 +429,11 @@ def main(argv=None):
                     "neck skin's, blurred (0: off)")
     ap.add_argument("--neck-grain", type=float, default=0.0, help="the neck's fine grain kept below --neck-smooth")
     ap.add_argument("--detail", type=float, default=0.8, help="unsharp mask on the face texture (0: off)")
+    ap.add_argument("--keep-face-lashes", dest="drop_face_lashes", action="store_false",
+                    help="keep the skin's lash cards (entry 4; they have no shapes and stay put when the lids move)")
+    ap.add_argument("--eye-guard", type=float, default=2.5, help="every shape but the blink leaves the skin within "
+                    "this of an eyeball alone (fading in over as much again), and the eyes' region is made alike on "
+                    "both sides (0: off)")
     ap.add_argument("--lid-normals", type=float, default=0.8, help="the blink's lids' normals lean this share toward "
                     "the eyeball's outward direction, open and closed alike (0: off)")
     ap.add_argument("--lid-shell", type=float, default=3.0,
@@ -941,10 +1000,20 @@ def main(argv=None):
             if a.lid_normals and eyeq is not None:
                 model, turned = lid_normals(bytes(model), carried[9], eyeq, a.lid_normals)
                 print("lid normals: %d turned toward the eyeballs' outside" % turned)
+    if a.eye_guard and eyeq is not None:
+        carried, line = eye_guard(Pm, carried, eyeq, a.eye_guard)
+        print(line)
     table, counts = S.shape_table(carried, model[0x28])
     print("shapes: %d positions on the event's patch take its own; moved per slot %s" %
           (len(on_patch), "/".join(str(c) for c in counts)))
     ents[HEAD] = S.with_shapes(bytes(model), table)
+    if a.drop_face_lashes and len(ents) > FACE and ents[FACE]:
+        # (DevJunior, 28.11.2026, cutscene close-ups: dotted dark lines over and under one eye) the skin's lash cards
+        # (entry 4) have no shapes: they stay where the old lids were while the new lids blink and move, and at the
+        # game's resolution their strands read as dots. The head's own lashes (with its eyes) move with its lids
+        blank = bytearray(ents[FACE])
+        print("face lashes (entry 4): %d parts left empty" % G.empty_parts(blank, lambda m: True))
+        ents[FACE] = bytes(blank)
     ents[HEAD_TPL] = G.build_tpl(new_imgs)
     out = U.build_archive(arc, U.build_body(ents, arc.types))
     Path(a.out).write_bytes(out)

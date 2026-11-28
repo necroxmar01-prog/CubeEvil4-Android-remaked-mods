@@ -20882,7 +20882,17 @@ Spiel.
   dem Schnitt senkrecht fort (Dichte der Kante, Ecken des Nackens ausgespart). `skin_hair_fbx.py --fringe-drop 4`:
   Stirnhaare bis 4 Einheiten tiefer (und ein Drittel nach vorn), Scheitel und Hinterkopf bleiben; Haaransatz
   `--hairline 1782` (vorher 1790). Am Host gerendert: Lid heller (Mittelwert 29 → 39 bei Wange 73), Hals ohne
-  Streifen, weniger freie Stirn; auf dem Gerät nicht getestet.
+  Streifen, weniger freie Stirn; auf dem Gerät nicht getestet. Gerätetest (DevJunior, 28.11.2026): „lo demás está
+  bien“, aber ein Auge: Unterlid verformt, Oberlid mit falscher Textur, nicht symmetrisch. Befunde: (1) Brauen- und
+  Wangenformen des Events (Plätze 14–28) bewegten auch die Lider bis 5 Einheiten, eine Seite stärker (Oberlid hob
+  sich vom Augapfel, dunkle Höhle); (2) die Wimpernkarten der Skin (Eintrag 4) haben keine Formen und blieben an der
+  alten Stelle stehen, auf dem Gerät als Punktlinien über und unter dem Auge; (3) `--lashes 0.2` malte zusätzlich
+  Wimpernpunkte in die Gesichtstextur. Neu in `skin_face_transplant.py`: `eye_guard` (`--eye-guard 2.5`: jede Form
+  außer dem Lidschlag lässt die Haut bis 2,5 Einheiten über dem Augapfel unbewegt, voll ab 5; um die Augen ±30
+  Einheiten Mittel aus eigener und gespiegelter Bewegung, Paare 10/11, 14/15, 16/17), Eintrag 4 geleert
+  (`--keep-face-lashes` behält ihn); Build mit `--lashes 0`. Am Host in Posen (Ruhe, Brauen hoch, Zusammenkneifen,
+  halber Lidschlag) neben v31: Lider bleiben am Augapfel, beide Seiten gleich. Leon-Pakete Klassik v36, Remake v32;
+  auf dem Gerät nicht getestet.
 - **„Umgebungsschatten“ als eigene Option, Haar im Schatten** (DevJunior, 27.11.2026: „que sea una opción aparte en
   el apartado de sombras“, „el cabello no es afectado en las sombras“): neben „Echtzeitschatten“ ein Schalter
   (`ingame_rt_shadows_scenery`, Hilfe angehängt, 11 Sprachen), ab Werk aus; `CoreBridge.setSceneryShadows` →
