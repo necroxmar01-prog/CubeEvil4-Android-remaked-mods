@@ -1,0 +1,87 @@
+# Patch 0960 (DevJunior, 29.11.2026: with a skin whose head moved its eye joints to its eyeballs' centres, the eyes
+# "se le salen" in the cutscenes only). Not a bug of the prototype: a port feature for the mods of patch 0906.
+# event.cpp ExePacket_SetPartsSub: the event's eyes ev0002 set the body's parts offsets to the disc eyes' joints;
+# while patch 0906 draws the skin's head, the records 0x20 / 0x21 of the event's file take the skin head's places
+# (relative to the event's own parents) when they lie more than 2 units apart, and the offsets are set again. The
+# disc's files and skins with the disc's eye joints: as before.
+--- a/src/game/event.cpp
++++ b/src/game/event.cpp
+@@ -982,6 +982,30 @@
+ 
+ // Creates the parts cModelInfo from bin/tpl and adds it to parent `oya` (the ev*02 head parts also
+ // set the parent's parts offset); registered as model type 3.
++/* port (patch 0960): the rest place of parts record `i` (its centre plus its parents'), 0 without it */
++void calcModelAddr(cModelData* data);
++static int re4ModJointWorld(cModelData* d, u32 i, Vec* out)
++{
++    int k;
++
++    out->x = out->y = out->z = 0.0f;
++    for (k = 0; k < 64; k++) {
++        ModelDataHead* r;
++
++        if (i >= d->nParts) {
++            return 0;
++        }
++        r = &d->pHead[i];
++        out->x += r->center.x;
++        out->y += r->center.y;
++        out->z += r->center.z;
++        if (r->parentNo == 0xFF || r->parentNo == i) {
++            return 1;
++        }
++        i = r->parentNo;
++    }
++    return 0;
++}
+ extern "C" int re4_mod_event_head(const char* name, const char* oya); /* port (patch 0906): runtime/dvd.cpp */
+ extern "C" int re4_mod_event_skin_part(const char* name, const char* oya, const void* body, int oyaParts, void** bins,
+                                        void** tpls, int max); /* port (patch 0946): runtime/dvd.cpp */
+@@ -1042,6 +1066,47 @@
+                            >= *(u32*) ((u8*) info->model_addr + info->model_addr->shapeOfs)) {
+                     re4_mod_shape_pair(info, info->model_addr, skin, skin->model_addr);
+                 }
++                /* port (patch 0960, mods): the eyes turn about the skin's own eye joints (DevJunior, 29.11.2026:
++                   "se le salen los ojos" in the cutscenes only). The event's eyes ev0002 set the body's parts
++                   offsets (above) to the disc eyes' joints; a skin whose eyeballs sit elsewhere (its head moved
++                   its joints 0x20 / 0x21 to the balls' centres, port/tools/skin_face_transplant.py eye_joints)
++                   had its balls swung out of the sockets by the event's eye motion. Those two records of the
++                   event's file take the skin head's places (relative to the event's own parents) when they lie
++                   more than 2 units apart, and the offsets are set again */
++                if (own == 8 && b != 0) {
++                    cModelData* hd = (cModelData*) PL_ARC_PTR(pG->pPlayer, 6);
++                    cModelData* ed = (cModelData*) b;
++                    int moved = 0;
++                    u32 e;
++
++                    calcModelAddr(hd);
++                    calcModelAddr(ed);
++                    for (e = 0x20; e <= 0x21; e++) {
++                        Vec want, have, par;
++
++                        if (e >= ed->nParts || e >= m->nParts || !re4ModJointWorld(hd, e, &want)
++                            || !re4ModJointWorld(ed, e, &have)) {
++                            continue;
++                        }
++                        if ((want.x - have.x) * (want.x - have.x) + (want.y - have.y) * (want.y - have.y)
++                                + (want.z - have.z) * (want.z - have.z) < 4.0f) {
++                            continue;
++                        }
++                        par.x = par.y = par.z = 0.0f;
++                        if (ed->pHead[e].parentNo != 0xFF && ed->pHead[e].parentNo != e
++                            && !re4ModJointWorld(ed, ed->pHead[e].parentNo, &par)) {
++                            continue;
++                        }
++                        ed->pHead[e].center.x = want.x - par.x;
++                        ed->pHead[e].center.y = want.y - par.y;
++                        ed->pHead[e].center.z = want.z - par.z;
++                        moved++;
++                    }
++                    if (moved != 0) {
++                        m->setPartsOffset(b);
++                        re4_log("Event: %s: %d eye joints moved to the skin head's", nm, moved);
++                    }
++                }
+             }
+         }
+     }
