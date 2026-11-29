@@ -1614,19 +1614,38 @@ void GxCore::ShadowCollect(const Re4GxDraw &d, const Re4GxChunk &chunk) {
 // range in half metres), so that a caster that moves does not shift another's shadow by a texel. False without
 // triangles.
 bool GxCore::ShadowFitParallel(const std::vector<float> &tris, const float D[3], int size, ShadowMapParams *m,
-                               const std::vector<float> *occluders) {
+                               const std::vector<float> *occluders, const float *cam, float *keepHalf) {
   if (tris.size() < 9)
     return false;
-  float up[3] = {0.0f, 1.0f, 0.0f};
-  if (std::fabs(D[1]) > 0.9f) {
-    up[0] = 1.0f;
-    up[1] = 0.0f;
+  // the light's frame: with the camera's matrix the world's (up the world's up), turned into view space, and the
+  // grid's origin the world's (offR, offU: the camera's place along R and U), so that a turning or moving camera
+  // neither turns the map nor shifts it by parts of a texel (DevJunior, 28.11.2026: "parpadeo de sombras aún"; the
+  // hair's patches swam with every step of the camera); without it the view's frame as before
+  float R[3], U[3], offR = 0.0f, offU = 0.0f;
+  {
+    float Dw[3] = {D[0], D[1], D[2]};
+    if (cam)
+      for (int c = 0; c < 3; c++)
+        Dw[c] = cam[0 * 4 + c] * D[0] + cam[1 * 4 + c] * D[1] + cam[2 * 4 + c] * D[2];
+    float up[3] = {0.0f, 1.0f, 0.0f};
+    if (std::fabs(Dw[1]) > 0.9f) {
+      up[0] = 1.0f;
+      up[1] = 0.0f;
+    }
+    float Rw[3] = {up[1] * Dw[2] - up[2] * Dw[1], up[2] * Dw[0] - up[0] * Dw[2], up[0] * Dw[1] - up[1] * Dw[0]};
+    const float rl = std::sqrt(Rw[0] * Rw[0] + Rw[1] * Rw[1] + Rw[2] * Rw[2]);
+    for (float &x : Rw)
+      x /= rl;
+    const float Uw[3] = {Dw[1] * Rw[2] - Dw[2] * Rw[1], Dw[2] * Rw[0] - Dw[0] * Rw[2], Dw[0] * Rw[1] - Dw[1] * Rw[0]};
+    for (int r = 0; r < 3; r++) {
+      R[r] = cam ? cam[r * 4 + 0] * Rw[0] + cam[r * 4 + 1] * Rw[1] + cam[r * 4 + 2] * Rw[2] : Rw[r];
+      U[r] = cam ? cam[r * 4 + 0] * Uw[0] + cam[r * 4 + 1] * Uw[1] + cam[r * 4 + 2] * Uw[2] : Uw[r];
+    }
+    if (cam) {
+      offR = R[0] * cam[3] + R[1] * cam[7] + R[2] * cam[11];
+      offU = U[0] * cam[3] + U[1] * cam[7] + U[2] * cam[11];
+    }
   }
-  float R[3] = {up[1] * D[2] - up[2] * D[1], up[2] * D[0] - up[0] * D[2], up[0] * D[1] - up[1] * D[0]};
-  const float rl = std::sqrt(R[0] * R[0] + R[1] * R[1] + R[2] * R[2]);
-  for (float &x : R)
-    x /= rl;
-  const float U[3] = {D[1] * R[2] - D[2] * R[1], D[2] * R[0] - D[0] * R[2], D[0] * R[1] - D[1] * R[0]};
   float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
   for (std::size_t i = 0; i + 2 < tris.size(); i += 3) {
     const float *v = &tris[i];
@@ -1638,10 +1657,17 @@ bool GxCore::ShadowFitParallel(const std::vector<float> &tris, const float D[3],
     }
   }
   const float need = 0.5f * std::max(hi[0] - lo[0], hi[1] - lo[1]) * 1.02f + 20.0f;
-  const float half = std::pow(2.0f, std::ceil(std::log2(std::max(need, 100.0f)) * 4.0f) / 4.0f);
+  float half = std::pow(2.0f, std::ceil(std::log2(std::max(need, 100.0f)) * 4.0f) / 4.0f);
+  // (the square keeps its size while the casters fit and fill more than half of it: an arm stretched out no longer
+  // changes every shadow's texels)
+  if (keepHalf) {
+    if (*keepHalf > 0.0f && need <= *keepHalf && need >= 0.5f * *keepHalf)
+      half = *keepHalf;
+    *keepHalf = half;
+  }
   const float texel = 2.0f * half / static_cast<float>(size);
-  const float mx = std::floor(0.5f * (lo[0] + hi[0]) / texel + 0.5f) * texel;
-  const float my = std::floor(0.5f * (lo[1] + hi[1]) / texel + 0.5f) * texel;
+  const float mx = std::floor((0.5f * (lo[0] + hi[0]) - offR) / texel + 0.5f) * texel + offR;
+  const float my = std::floor((0.5f * (lo[1] + hi[1]) - offU) / texel + 0.5f) * texel + offU;
   float near = lo[2];
   if (occluders) {
     // the occluders over the square (light space x, y), the nearest of them towards the light
@@ -1814,6 +1840,7 @@ void GxCore::ShadowMark(const std::uint32_t *p, std::uint32_t n) {
   float soft[kShadowLights] = {};
   int k = 0;
   bool lightsOfTheGame = false;
+  shadowCamValid = false;
   auto parallel = [&](int i, const std::uint32_t *d, float weight, float sf) {
     float D[3] = {AsFloat(d[0]), AsFloat(d[1]), AsFloat(d[2])};
     const float len = std::sqrt(D[0] * D[0] + D[1] * D[1] + D[2] * D[2]);
@@ -1832,9 +1859,17 @@ void GxCore::ShadowMark(const std::uint32_t *p, std::uint32_t n) {
     parallel(0, p, strength ? std::min(0.6f, std::max(0.25f, static_cast<float>(strength) / 255.0f * 0.75f)) : 0.0f,
              2.0f);
     k = 1;
-  } else if (n >= 17 && (p[0] & 0xF0) == 0x10 && n == 2 + 15 * (p[0] & 0x0F)) {
+  } else if (n >= 17 && (p[0] & 0xF0) == 0x10 &&
+             (n == 2 + 15 * (p[0] & 0x0F) || n == 2 + 15 * (p[0] & 0x0F) + 12)) {
     k = static_cast<int>(std::min<std::uint32_t>(p[0] & 0x0F, kShadowLights));
     lightsOfTheGame = true;
+    // the camera's view matrix after the lights (since 28.11.2026; older cores send none)
+    shadowCamValid = n == 2 + 15 * (p[0] & 0x0F) + 12;
+    if (shadowCamValid)
+      for (int c = 0; c < 12; c++) {
+        shadowCam[c] = AsFloat(p[2 + 15 * (p[0] & 0x0F) + c]);
+        shadowCamValid = shadowCamValid && std::isfinite(shadowCam[c]);
+      }
     s.amb[0] = AsFloat(p[1]);
     if (!std::isfinite(s.amb[0]) || s.amb[0] < 0.0f)
       s.amb[0] = 0.0f;
@@ -1874,6 +1909,59 @@ void GxCore::ShadowMark(const std::uint32_t *p, std::uint32_t n) {
     k = static_cast<int>(std::min<std::uint32_t>({p[0], static_cast<std::uint32_t>(kShadowLights), (n - 1) / 5}));
     for (int i = 0; i < k; i++)
       parallel(i, p + 1 + 5 * i, AsFloat(p[4 + 5 * i]), AsFloat(p[5 + 5 * i]));
+  }
+  // the in-between picture (60 FPS) is drawn from a camera between the two pictures, the mark's lights and camera are
+  // the next picture's: with the camera's move known (cam: before -> next) they go where the pass blends the room,
+  // M = (1 - s) cam^-1 + s (rows blended as BlendByCamera), so that the map's grid stays on the world's there too
+  if (lightsOfTheGame && interpPass && camValid) {
+    const float(&c)[3][4] = cam;
+    const float det = c[0][0] * (c[1][1] * c[2][2] - c[1][2] * c[2][1]) -
+                      c[0][1] * (c[1][0] * c[2][2] - c[1][2] * c[2][0]) +
+                      c[0][2] * (c[1][0] * c[2][1] - c[1][1] * c[2][0]);
+    if (std::fabs(det) > 1e-12f) {
+      const float inv[3][3] = {
+          {(c[1][1] * c[2][2] - c[1][2] * c[2][1]) / det, (c[0][2] * c[2][1] - c[0][1] * c[2][2]) / det,
+           (c[0][1] * c[1][2] - c[0][2] * c[1][1]) / det},
+          {(c[1][2] * c[2][0] - c[1][0] * c[2][2]) / det, (c[0][0] * c[2][2] - c[0][2] * c[2][0]) / det,
+           (c[0][2] * c[1][0] - c[0][0] * c[1][2]) / det},
+          {(c[1][0] * c[2][1] - c[1][1] * c[2][0]) / det, (c[0][1] * c[2][0] - c[0][0] * c[2][1]) / det,
+           (c[0][0] * c[1][1] - c[0][1] * c[1][0]) / det}};
+      const float t = interpT;
+      float M[3][4];
+      for (int r = 0; r < 3; r++) {
+        for (int q = 0; q < 3; q++)
+          M[r][q] = (1.0f - t) * inv[r][q] + (r == q ? t : 0.0f);
+        M[r][3] = -(1.0f - t) * (inv[r][0] * c[0][3] + inv[r][1] * c[1][3] + inv[r][2] * c[2][3]);
+      }
+      auto turn = [&](float *v) {
+        const float a[3] = {v[0], v[1], v[2]};
+        for (int r = 0; r < 3; r++)
+          v[r] = M[r][0] * a[0] + M[r][1] * a[1] + M[r][2] * a[2];
+      };
+      for (int i = 0; i < k; i++) {
+        ShadowLightParams &L = s.light[i];
+        if (L.lp[3] == 0.0f) {
+          turn(L.lp);
+          const float len = std::sqrt(L.lp[0] * L.lp[0] + L.lp[1] * L.lp[1] + L.lp[2] * L.lp[2]);
+          for (int q = 0; q < 3 && len > 1e-6f; q++)
+            L.lp[q] /= len;
+        } else {
+          turn(L.lp);
+          for (int r = 0; r < 3; r++)
+            L.lp[r] += M[r][3];
+          if (L.lp[3] == 2.0f)
+            turn(L.lc);
+        }
+      }
+      if (shadowCamValid) {
+        float V[12];
+        for (int r = 0; r < 3; r++)
+          for (int q = 0; q < 4; q++)
+            V[r * 4 + q] = M[r][0] * shadowCam[0 * 4 + q] + M[r][1] * shadowCam[1 * 4 + q] +
+                           M[r][2] * shadowCam[2 * 4 + q] + (q == 3 ? M[r][3] : 0.0f);
+        std::memcpy(shadowCam, V, sizeof(V));
+      }
+    }
   }
   bool any = false;
   for (int i = 0; i < k; i++) {
@@ -1932,7 +2020,8 @@ void GxCore::ShadowMark(const std::uint32_t *p, std::uint32_t n) {
     if (fig == 3 && sceneryWanted)
       continue;  // tile 3 holds light 0's scenery; light 2 still lights (the mask's sum)
     auto fit = [&](const std::vector<float> &tris, ShadowMapParams *m) {
-      return L.lp[3] == 0.0f ? ShadowFitParallel(tris, L.lp, tile, m)
+      return L.lp[3] == 0.0f ? ShadowFitParallel(tris, L.lp, tile, m, nullptr, shadowCamValid ? shadowCam : nullptr,
+                                                 &shadowHalf[m - s.tile])
                              : ShadowFitPoint(tris, L, static_cast<int>(m - s.tile), tile, m);
     };
     bool casts = fit(shadowTris, &s.tile[fig]);
@@ -1964,7 +2053,9 @@ void GxCore::ShadowMark(const std::uint32_t *p, std::uint32_t n) {
   }
   // light 0's scenery (tile 3): the map over the figures' square, deep enough towards the light for the scenery
   // above them (kShadowMaskFs: tileInfo w 2 marks it, only the figures' pixels take it)
-  if (sceneryWanted && s.tile[0].casts && ShadowFitParallel(shadowTris, s.light[0].lp, tile, &s.tile[3], &sceneryTris)) {
+  if (sceneryWanted && s.tile[0].casts &&
+      ShadowFitParallel(shadowTris, s.light[0].lp, tile, &s.tile[3], &sceneryTris, shadowCamValid ? shadowCam : nullptr,
+                        &shadowHalf[3])) {
     s.tile[3].bias[3] = soft[0];
     s.tile[3].scenery = true;
   }

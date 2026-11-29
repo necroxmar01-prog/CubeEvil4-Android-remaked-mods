@@ -276,8 +276,10 @@ void re4_gx_put_shadow(float x, float y, float z, unsigned int strength)
 }
 
 // Stage 6: byte 0x05, the count, the ambient, then 15 words a light (gx_decode.cpp makes RE4_GX_OP_SHADOW of 2 + 15 k
-// words, the first 0x10 | k).
-void re4_gx_put_shadow_lights2(int count, const float* data)
+// words, the first 0x10 | k). With the camera's view matrix (`cam`, 3 x 4, world to view; 28.11.2026) the count byte
+// carries 0x80 and its 12 words follow the lights (RE4_GX_OP_SHADOW of 2 + 15 k + 12 words): the renderer lays a
+// parallel light's map on the world's grid, so that the camera's moving does not shift it by parts of a texel.
+void re4_gx_put_shadow_lights2(int count, const float* data, const float* cam)
 {
     if (count < 1 || !data) {
         return;
@@ -286,9 +288,14 @@ void re4_gx_put_shadow_lights2(int count, const float* data)
         count = 3;
     }
     re4_gx_put_u8(0x05);
-    re4_gx_put_u8((unsigned char) count);
+    re4_gx_put_u8((unsigned char) (count | (cam ? 0x80 : 0)));
     for (int i = 0; i < 1 + count * 15; i++) {
         re4_gx_put_f32(data[i]);
+    }
+    if (cam) {
+        for (int i = 0; i < 12; i++) {
+            re4_gx_put_f32(cam[i]);
+        }
     }
 }
 

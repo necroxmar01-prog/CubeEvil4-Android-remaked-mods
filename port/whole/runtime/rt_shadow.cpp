@@ -682,7 +682,7 @@ void re4_rt_shadow_mark(void)
     for (int i = 0; i < gCasts; i++) {
         lightParams(gCast[i], pG->Camera.v_mat, &lights[1 + 15 * i]);
     }
-    re4_gx_put_shadow_lights2(gCasts, lights);
+    re4_gx_put_shadow_lights2(gCasts, lights, &pG->Camera.v_mat[0][0]);
     gMarks++;
 }
 

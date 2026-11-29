@@ -845,8 +845,15 @@ struct GxCore {
   // the scene's projection `proj` (XF 0x1020..0x1023); false without triangles
   // (`occluders`: the map's depth range also takes those of them that lie over its square towards the light; false
   // when none does)
+  // (`cam`: the camera's view matrix, 3 x 4 world to view, or null: then the light's frame and grid are the view's;
+  // `keepHalf`: the square's half side the tile had, kept while the casters fit in it and fill more than half of it)
   static bool ShadowFitParallel(const std::vector<float> &tris, const float D[3], int size, ShadowMapParams *m,
-                                const std::vector<float> *occluders = nullptr);
+                                const std::vector<float> *occluders = nullptr, const float *cam = nullptr,
+                                float *keepHalf = nullptr);
+  // the camera's view matrix from the lights' mark (28.11.2026), and each tile's last parallel square (half side)
+  float shadowCam[12] = {};
+  bool shadowCamValid = false;
+  float shadowHalf[kShadowTiles] = {};
   bool ShadowFitPoint(const std::vector<float> &tris, const ShadowLightParams &L, int which, int size,
                       ShadowMapParams *m);
   // a point light's map as ShadowFitPoint fitted it last, per tile: kept while the light stays where it was in view
