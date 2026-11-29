@@ -20893,6 +20893,16 @@ Spiel.
   (`--keep-face-lashes` behält ihn); Build mit `--lashes 0`. Am Host in Posen (Ruhe, Brauen hoch, Zusammenkneifen,
   halber Lidschlag) neben v31: Lider bleiben am Augapfel, beide Seiten gleich. Leon-Pakete Klassik v36, Remake v32;
   auf dem Gerät nicht getestet.
+- **Augengelenke** (DevJunior, 28.11.2026, Gerätetest v36: in Zwischensequenzen „a veces“ ein schwarzer Fleck im
+  linken Auge, das Oberlid falsch). Befund: das Spiel dreht die Augen um die Gelenke der Teile 0x20/0x21
+  (`cPlayer::moveEyeNormal` bis 18°, `moveEyeMotion` nach der Sequenz; Ruhelage aus den Gelenkdatensätzen des Modells,
+  `cModel::setPartsOffset`). Die Gelenke lagen ~10 Einheiten unter und hinter den neuen Augäpfeln, die Augäpfel hingen
+  nur zu 67 % am Augenteil (Rest Kopf): ein gedrehter Augapfel schwang aus seinem Platz, oben wurde die dunkle
+  Augenhöhle sichtbar. Neu in `skin_face_transplant.py` (`--keep-eye-joints` schaltet ab): jede Augapfel-Position zu
+  100 % am Augenteil (`skin_hair_fbx.skin_weights(fixed=…)`), `eye_joints` setzt die Gelenke 0x20/0x21 in allen
+  Modellen der Skin mit dem alten Gelenkort auf die Kugelmitten (Elternteil bleibt, keine Kinder). Am Host geprüft:
+  Gelenke in den Modellen 0, 2, 4 … an den Kugelmitten, Augäpfel 99 % am Augenteil, Ruhebild unverändert; die Drehung
+  selbst nur auf dem Gerät prüfbar. Klassik v37, Remake v33; auf dem Gerät nicht getestet.
 - **„Umgebungsschatten“ als eigene Option, Haar im Schatten** (DevJunior, 27.11.2026: „que sea una opción aparte en
   el apartado de sombras“, „el cabello no es afectado en las sombras“): neben „Echtzeitschatten“ ein Schalter
   (`ingame_rt_shadows_scenery`, Hilfe angehängt, 11 Sprachen), ab Werk aus; `CoreBridge.setSceneryShadows` →

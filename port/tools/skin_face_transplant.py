@@ -277,6 +277,41 @@ def retouch(a, img, pos, ok, eyeq, ls):
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
 
 
+def eye_joints(ents, types, centres, tol=0.5):
+    """The eye parts' joints (0x20 right, 0x21 left) put at the eyeballs' centres, in every model of the skin whose
+    joint is where the head's was (DevJunior, 28.11.2026, cutscene close-ups: "uno de los ojos queda mal en textura
+    con una mancha negra ... la posición del párpado superior, a veces sucede a veces no"). The game turns the eyes
+    about these joints (cPlayer::moveEyeNormal wanders up to 18 degrees, moveEyeMotion follows the cutscene's
+    motion; cModel::setPartsOffset takes the rest place from the model's joint records, skinning undoes it); the
+    joints sat ~10 units below and behind the new balls, so a turned ball swung out of its place: its top left the
+    upper lid and the dark socket showed. The records keep their parents; a joint has no children here. Returns how
+    many models changed."""
+    import skin_blink as B
+    count = 0
+    for i, e in enumerate(ents):
+        if i >= len(types) or types[i] != b"BIN\x00" or len(e) < 0x70 or not e[0x19]:
+            continue
+        b = bytearray(e)
+        recs = {b[0x60 + j * 16]: j for j in range(b[0x19])}
+        if not all(k in recs for k in centres) or any(b[0x61 + j * 16] in centres for j in range(b[0x19])):
+            continue
+        ok = True
+        for bone, c in centres.items():
+            ref = np.array([27.88 if bone == 0x21 else -27.88, 1725.75, 61.59])
+            if np.abs(B.bone_world(bytes(b), bone) - ref).max() > tol:
+                ok = False
+        if not ok:
+            continue
+        for bone, c in centres.items():
+            j = recs[bone]
+            par = b[0x61 + j * 16]
+            local = np.asarray(c, float) - B.bone_world(bytes(b), par)
+            struct.pack_into(">3f", b, 0x64 + j * 16, *local)
+        ents[i] = bytes(b)
+        count += 1
+    return count
+
+
 EYE_PAIRS = ((10, 11), (14, 15), (16, 17))  # the event's one-sided eye and brow shapes, right / left
 
 
@@ -431,6 +466,8 @@ def main(argv=None):
     ap.add_argument("--detail", type=float, default=0.8, help="unsharp mask on the face texture (0: off)")
     ap.add_argument("--keep-face-lashes", dest="drop_face_lashes", action="store_false",
                     help="keep the skin's lash cards (entry 4; they have no shapes and stay put when the lids move)")
+    ap.add_argument("--keep-eye-joints", dest="eye_joints", action="store_false",
+                    help="leave the eye parts' joints and the eyeballs' weights as they were (eye_joints)")
     ap.add_argument("--eye-guard", type=float, default=2.5, help="every shape but the blink leaves the skin within "
                     "this of an eyeball alone (fading in over as much again), and the eyes' region is made alike on "
                     "both sides (0: off)")
@@ -948,7 +985,23 @@ def main(argv=None):
         add(bytes(hdr), A, N, T)
     P, N, T = np.concatenate(Ps), np.concatenate(Ns), np.concatenate(Ts)
     model = HF.build_model(head, P, N, T, gl)
-    ne, step, bones = H.skin_weights(model, head, physics=0.0)
+    eye_fixed, eye_centres = {}, {}
+    if a.eye_joints and eye_mat is not None:
+        # every eyeball position on its eye's part alone (0x21 the left, x > 0; 0x20 the right), and the balls'
+        # centres for the joints below
+        import skin_slim as SL
+        Pm0 = G.positions(bytes(model))
+        balls = set()
+        for hp, tris in SL.part_lists(bytes(model)):
+            if model[hp + 0xC] == eye_mat:
+                balls.update(r[0] for t in tris for r in t)
+        for side, bone in ((1, 0x21), (-1, 0x20)):
+            idx = [v for v in balls if Pm0[v, 0] * side > 0]
+            if len(idx) < 50:
+                continue
+            eye_centres[bone] = S._sphere(Pm0[idx])[0]
+            eye_fixed.update({v: ((bone, 100.0),) for v in idx})
+    ne, step, bones = H.skin_weights(model, head, physics=0.0, fixed=eye_fixed)
     # the cutscenes' shapes: the event's own on the patch (each patch position takes its event vertex's movement,
     # faded out over the margin), skin_shapes' carry for the rest of the face
     Pm = G.positions(bytes(model))
@@ -1015,6 +1068,10 @@ def main(argv=None):
         print("face lashes (entry 4): %d parts left empty" % G.empty_parts(blank, lambda m: True))
         ents[FACE] = bytes(blank)
     ents[HEAD_TPL] = G.build_tpl(new_imgs)
+    if eye_centres:
+        moved = eye_joints(ents, arc.types, eye_centres)
+        print("eye joints 0x20/0x21 to the balls' centres (%s) in %d models" %
+              (", ".join("%#x %.1f %.1f %.1f" % ((b,) + tuple(c)) for b, c in sorted(eye_centres.items())), moved))
     out = U.build_archive(arc, U.build_body(ents, arc.types))
     Path(a.out).write_bytes(out)
     print("transplant: face %d -> %d triangles (holes: eyes at x +-%.1f y %.1f, mouth at y %.1f); the event's patch %s; "

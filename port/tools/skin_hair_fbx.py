@@ -390,12 +390,13 @@ def build_hair(template, P, N, T, tris, colour=0):
     return out
 
 
-def skin_weights(blob, ref, k=4, cap=0xFF, physics=1.0):
+def skin_weights(blob, ref, k=4, cap=0xFF, physics=1.0, fixed=None):
     """`blob` (bytearray, the new hair) skinned as `ref` (the skin's old hair), as skin_graft.transfer_weights but
     merged to `cap` entries (uhd_skin_convert.merge_weights: coarser steps until they fit). `physics` scales the
     shares of the hair's swinging bones (65..85, pl_cloth.cpp leonHair): 0 = the hair moves with the head alone
     (DevJunior, 11.11.2026, device test: "the bald head still shows": a card close to the skull, swung by its
-    chain, sinks into it; the renders show the rest pose). Returns (entries, step, bones)."""
+    chain, sinks into it; the renders show the rest pose). `fixed` ({position: ((bone, percent), ...)}) sets those
+    positions' weights outright. Returns (entries, step, bones)."""
     from scipy.spatial import cKDTree
     P, Q = G.positions(blob), G.positions(ref)
     rw = G.model_weights(ref)
@@ -417,6 +418,8 @@ def skin_weights(blob, ref, k=4, cap=0xFF, physics=1.0):
         top = sorted(acc.items(), key=lambda x: -x[1])[:3]
         total = sum(v for _, v in top)
         per.append(tuple((b, 100.0 * v / total) for b, v in top))
+    for i, w in (fixed or {}).items():
+        per[i] = tuple(w)
     return write_weights(blob, per, cap)
 
 
