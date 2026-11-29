@@ -20914,6 +20914,14 @@ Spiel.
   Wimpernschale der Skin (Material 7, auf Kopf und Lidteil 0x1C, als Punktlinien sichtbar) fällt weg
   (`--keep-wet` behält sie). Am Host mit gedrehten Augen (0,3/0,27 und 0,45/−0,2 rad): Lider bleiben, keine
   dunkle Lücke. Klassik v38, Remake v34; auf dem Gerät nicht getestet.
+- **Lider folgen dem Blick** (DevJunior, 29.11.2026, v38: „se le salen los ojos casi casi“: die Augen drehten sich
+  nach unten, die Lider blieben stehen, rundum Weiß; dazu hatte `eye_guard` jede Lidbewegung der Ausdrucksformen
+  gedämpft, die Augen starrten). Neu: (1) Oberlid-Positionen bis 6 Einheiten außerhalb des Augapfels nehmen 40 % des
+  Augenteils (Unterlid ein Drittel davon, ausblendend über 3 Einheiten; `--lid-follow`, `--lid-follow-reach`,
+  `skin_hair_fbx.skin_weights(mix=…)`); da die Gelenke in den Kugelmitten liegen, bleibt ein mitgedrehtes Lid auf der
+  Kugel. (2) `eye_guard` nimmt nahe am Augapfel nur noch die Bewegung vom Augapfel weg oder in ihn hinein heraus, das
+  Gleiten der Lider bleibt. Am Host mit gedrehten Augen neben v38: weniger Weiß sichtbar, Oberlid folgt nach unten.
+  Klassik v39, Remake v35; auf dem Gerät nicht getestet.
 - **Schattenflimmern** (DevJunior, 28.11.2026: „parpadeo de sombras aún“): die Karte eines parallelen Lichts lag auf
   einem Raster im Kameraraum, jede Kamerabewegung verschob sie um Bruchteile eines Texels (Haar und Kleidung
   flimmerten). Der Kern schickt jetzt die Kameramatrix mit den Lichtern (`re4_gx_put_shadow_lights2(…, cam)`,

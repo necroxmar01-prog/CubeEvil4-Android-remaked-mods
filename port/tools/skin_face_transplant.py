@@ -321,11 +321,13 @@ def eye_guard(Pm, carried, eyeq, guard):
     no es simétrico al otro"). The brows' and cheeks' shapes, carried from the event's head, moved the skin's lids too
     (up to 5 units: the upper lid went up off the eyeball, its socket showed dark), one side more than the other.
     (1) Per shape but slot 9, a position within `guard` of an eyeball's surface (in front of its centre, near it)
-    moves not at all, fading in to full from there over as much again; (2) around the eyes (30 units up or down)
+    moves only along the ball (its motion off or into the ball taken out), fading in to full from there over as much
+    again; (2) around the eyes (30 units up or down)
     each shape's motion is the mean of its own and its mirror's (x mirrored; the pairs in EYE_PAIRS take each
     other's), where a mirrored position lies within 1.5 units. Returns (carried, log)."""
     from scipy.spatial import cKDTree
     keep = np.ones(len(Pm))
+    nrm = np.zeros_like(Pm)
     eye_y = []
     for side in (1, -1):
         q = eyeq[eyeq[:, 0] * side > 0]
@@ -335,7 +337,9 @@ def eye_guard(Pm, carried, eyeq, guard):
         eye_y.append(c[1])
         d = np.linalg.norm(Pm - c, axis=1) - r
         near = (np.abs(Pm[:, 0] - c[0]) < 1.5 * r) & (np.abs(Pm[:, 1] - c[1]) < 1.2 * r) & (Pm[:, 2] > c[2])
-        keep = np.minimum(keep, np.where(near, np.clip((d - guard) / guard, 0, 1), 1.0))
+        k = np.where(near, np.clip((d - guard) / guard, 0, 1), 1.0)
+        nrm[k < keep] = ((Pm - c) / np.linalg.norm(Pm - c, axis=1)[:, None])[k < keep]
+        keep = np.minimum(keep, k)
     ey = float(np.mean(eye_y)) if eye_y else 1730.0
     M = Pm * np.array([-1.0, 1.0, 1.0])
     dm, mi = cKDTree(Pm).query(M)
@@ -358,7 +362,9 @@ def eye_guard(Pm, carried, eyeq, guard):
                 d = 0.5 * (d + flip * np.array(other.get(int(mi[v]), (0.0, 0.0, 0.0)), float))
             if keep[v] < 1.0:
                 guarded += 1
-            d = d * keep[v]
+            # (only the motion off or into the ball is taken out: the lids still slide over it, wider with the
+            # brows up, narrower with a frown; DevJunior 29.11.2026, v38: with all of it gone the eyes stared)
+            d = d - (1.0 - keep[v]) * float(np.dot(d, nrm[v])) * nrm[v]
             if np.abs(d).max() > 0.05:
                 new[v] = tuple(d)
         out.append(new)
@@ -466,6 +472,9 @@ def main(argv=None):
     ap.add_argument("--detail", type=float, default=0.8, help="unsharp mask on the face texture (0: off)")
     ap.add_argument("--keep-face-lashes", dest="drop_face_lashes", action="store_false",
                     help="keep the skin's lash cards (entry 4; they have no shapes and stay put when the lids move)")
+    ap.add_argument("--lid-follow", type=float, default=0.4, help="the upper lids' share of the eyes' turn "
+                    "(the lower a third of it; 0: off)")
+    ap.add_argument("--lid-follow-reach", type=float, default=6.0, help="how far outside the eyeballs the lids follow")
     ap.add_argument("--keep-wet", action="store_true",
                     help="keep the skin's dark lash shell around the eyes (left out by default)")
     ap.add_argument("--keep-eye-joints", dest="eye_joints", action="store_false",
@@ -1012,8 +1021,31 @@ def main(argv=None):
     # 28.11.2026, the disc's r100s03 turns the eye parts 13 to 29 degrees about x in every close-up, and those lids
     # went with the ball: the upper lid lifted off it and showed the dark socket, "a veces sí a veces no" as the
     # cutscene's gaze changed. Only the eyeballs follow the eye parts now)
+    # the lids follow the gaze a little (DevJunior, 29.11.2026, v38: "se le salen los ojos casi casi": the cutscenes
+    # turn the eyes 12 to 29 degrees down while the lids stayed, the whites showed all round): a face position up to
+    # --lid-follow-reach units outside an eyeball, in front, takes --lid-follow of its eye part above the ball's
+    # middle (the upper lid), a third of it below, fading out over the last 3 units. The joints sit at the balls'
+    # centres, so a lid turned with the ball stays on it
+    mix = {}
+    if eye_fixed and a.lid_follow > 0:
+        Pm0 = G.positions(bytes(model))
+        for bone, c in eye_centres.items():
+            side = 1 if bone == 0x21 else -1
+            q = Pm0[[v for v, w_ in eye_fixed.items() if w_[0][0] == bone]]
+            r = float(np.median(np.linalg.norm(q - c, axis=1)))
+            dd = np.linalg.norm(Pm0 - c, axis=1) - r
+            near = (np.abs(Pm0[:, 0] - c[0]) < 1.5 * r) & (np.abs(Pm0[:, 1] - c[1]) < 1.2 * r) & \
+                   (Pm0[:, 2] > c[2]) & (Pm0[:, 0] * side > 0) & (dd > -0.5) & (dd < a.lid_follow_reach)
+            for v in np.nonzero(near)[0]:
+                if int(v) in eye_fixed:
+                    continue
+                f = a.lid_follow * (1.0 if Pm0[v, 1] >= c[1] else 1.0 / 3.0) * \
+                    min(1.0, (a.lid_follow_reach - dd[v]) / 3.0)
+                if f > 0.01:
+                    mix[int(v)] = (bone, f)
+        print("lids: %d positions follow the eyes' turn (up to %.0f %%)" % (len(mix), 100 * a.lid_follow))
     ne, step, bones = H.skin_weights(model, head, physics=0.0, fixed=eye_fixed,
-                                     strip=(0x20, 0x21) if eye_fixed else ())
+                                     strip=(0x20, 0x21) if eye_fixed else (), mix=mix)
     # the cutscenes' shapes: the event's own on the patch (each patch position takes its event vertex's movement,
     # faded out over the margin), skin_shapes' carry for the rest of the face
     Pm = G.positions(bytes(model))
