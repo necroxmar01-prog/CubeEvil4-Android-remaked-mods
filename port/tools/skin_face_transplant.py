@@ -466,6 +466,8 @@ def main(argv=None):
     ap.add_argument("--detail", type=float, default=0.8, help="unsharp mask on the face texture (0: off)")
     ap.add_argument("--keep-face-lashes", dest="drop_face_lashes", action="store_false",
                     help="keep the skin's lash cards (entry 4; they have no shapes and stay put when the lids move)")
+    ap.add_argument("--keep-wet", action="store_true",
+                    help="keep the skin's dark lash shell around the eyes (left out by default)")
     ap.add_argument("--keep-eye-joints", dest="eye_joints", action="store_false",
                     help="leave the eye parts' joints and the eyeballs' weights as they were (eye_joints)")
     ap.add_argument("--eye-guard", type=float, default=2.5, help="every shape but the blink leaves the skin within "
@@ -972,6 +974,11 @@ def main(argv=None):
     for p, m in parts:
         if m == face_mat:
             continue
+        if m in wet and not a.keep_wet:
+            # (the RE head's dark lash shell around the eyes: weighted on the head and the in-play lid part, it stayed
+            # while the event's lids moved, and at the game's resolution its strands read as dotted lines over and
+            # under the eyes in every close-up, DevJunior 28.11.2026; the event's patch brings lids of its own)
+            continue
         Pc, Nc, Tc = U.gc_triangles(head, m)
         if m == eye_mat or m in wet:
             Pc = Pc.copy()
@@ -1001,7 +1008,12 @@ def main(argv=None):
                 continue
             eye_centres[bone] = S._sphere(Pm0[idx])[0]
             eye_fixed.update({v: ((bone, 100.0),) for v in idx})
-    ne, step, bones = H.skin_weights(model, head, physics=0.0, fixed=eye_fixed)
+    # (the face's lids took the eye parts' weights from the old head's nearest positions, up to 70 %: DevJunior,
+    # 28.11.2026, the disc's r100s03 turns the eye parts 13 to 29 degrees about x in every close-up, and those lids
+    # went with the ball: the upper lid lifted off it and showed the dark socket, "a veces sí a veces no" as the
+    # cutscene's gaze changed. Only the eyeballs follow the eye parts now)
+    ne, step, bones = H.skin_weights(model, head, physics=0.0, fixed=eye_fixed,
+                                     strip=(0x20, 0x21) if eye_fixed else ())
     # the cutscenes' shapes: the event's own on the patch (each patch position takes its event vertex's movement,
     # faded out over the margin), skin_shapes' carry for the rest of the face
     Pm = G.positions(bytes(model))

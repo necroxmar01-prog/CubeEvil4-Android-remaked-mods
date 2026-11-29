@@ -390,13 +390,14 @@ def build_hair(template, P, N, T, tris, colour=0):
     return out
 
 
-def skin_weights(blob, ref, k=4, cap=0xFF, physics=1.0, fixed=None):
+def skin_weights(blob, ref, k=4, cap=0xFF, physics=1.0, fixed=None, strip=()):
     """`blob` (bytearray, the new hair) skinned as `ref` (the skin's old hair), as skin_graft.transfer_weights but
     merged to `cap` entries (uhd_skin_convert.merge_weights: coarser steps until they fit). `physics` scales the
     shares of the hair's swinging bones (65..85, pl_cloth.cpp leonHair): 0 = the hair moves with the head alone
     (DevJunior, 11.11.2026, device test: "the bald head still shows": a card close to the skull, swung by its
     chain, sinks into it; the renders show the rest pose). `fixed` ({position: ((bone, percent), ...)}) sets those
-    positions' weights outright. Returns (entries, step, bones)."""
+    positions' weights outright; the bones in `strip` are taken out of every other position's (the rest renormalised,
+    the main bone where nothing is left). Returns (entries, step, bones)."""
     from scipy.spatial import cKDTree
     P, Q = G.positions(blob), G.positions(ref)
     rw = G.model_weights(ref)
@@ -414,7 +415,7 @@ def skin_weights(blob, ref, k=4, cap=0xFF, physics=1.0, fixed=None):
             f = 1.0 / (dist * dist + 1.0)
             for b, r in qw[q]:
                 acc[b] = acc.get(b, 0.0) + f * r * (physics if swing(b) else 1.0)
-        acc = {b: v for b, v in acc.items() if v > 1e-9} or {main: 1.0}
+        acc = {b: v for b, v in acc.items() if v > 1e-9 and b not in strip} or {main: 1.0}
         top = sorted(acc.items(), key=lambda x: -x[1])[:3]
         total = sum(v for _, v in top)
         per.append(tuple((b, 100.0 * v / total) for b, v in top))

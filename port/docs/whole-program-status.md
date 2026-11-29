@@ -20903,6 +20903,24 @@ Spiel.
   Modellen der Skin mit dem alten Gelenkort auf die Kugelmitten (Elternteil bleibt, keine Kinder). Am Host geprüft:
   Gelenke in den Modellen 0, 2, 4 … an den Kugelmitten, Augäpfel 99 % am Augenteil, Ruhebild unverändert; die Drehung
   selbst nur auf dem Gerät prüfbar. Klassik v37, Remake v33; auf dem Gerät nicht getestet.
+- **Augen in Zwischensequenzen, Ursache gefunden** (DevJunior, 28.11.2026: v37 „no se arregló“, dazu die
+  Ereignisdateien r100s03/s20/s30/s40/s41/s43/s44). Die Körperkurven `pl0000_s03_*.fcv` drehen die Augenteile
+  0x20/0x21 nur (Art 0x2, keine Position), um x 0,21–0,51 rad (12–29° nach unten) und um y bis ±0,57 rad; die
+  klassischen Event-Augen (ev0002.bin, Kugel r 15,6 um das Gelenk, Pupille geradeaus) blicken so ebenfalls nach unten.
+  Nachgestellt am Host (`/tmp/eyerot.py`, Gewichte wie im Spiel): die Lider des RE-Gesichts trugen bis 70 % die
+  Gewichte der Augenteile (aus den nächsten Positionen des alten Kopfes) und gingen mit dem Augapfel mit – das Oberlid
+  hob sich ab, die dunkle Höhle wurde sichtbar, je nach Blickrichtung „a veces sí a veces no“. Neu:
+  `skin_hair_fbx.skin_weights(strip=…)`, im Transplantat nehmen nur noch die Augäpfel 0x20/0x21; die dunkle
+  Wimpernschale der Skin (Material 7, auf Kopf und Lidteil 0x1C, als Punktlinien sichtbar) fällt weg
+  (`--keep-wet` behält sie). Am Host mit gedrehten Augen (0,3/0,27 und 0,45/−0,2 rad): Lider bleiben, keine
+  dunkle Lücke. Klassik v38, Remake v34; auf dem Gerät nicht getestet.
+- **Schattenflimmern** (DevJunior, 28.11.2026: „parpadeo de sombras aún“): die Karte eines parallelen Lichts lag auf
+  einem Raster im Kameraraum, jede Kamerabewegung verschob sie um Bruchteile eines Texels (Haar und Kleidung
+  flimmerten). Der Kern schickt jetzt die Kameramatrix mit den Lichtern (`re4_gx_put_shadow_lights2(…, cam)`,
+  Bit 0x80 im Zählbyte, 12 Wörter; `gx_decode.cpp` reicht sie durch), `GxCore::ShadowFitParallel` legt Rahmen und
+  Raster in die Welt; die Kantenlänge bleibt, solange die Figuren hineinpassen und mehr als die Hälfte füllen
+  (`shadowHalf`); im Zwischenbild (60 FPS) gehen Lichter und Kamera mit der geschätzten Kamerabewegung mit. Nur
+  Übersetzung am Host geprüft (gx_core), nicht im Spiel, nicht auf dem Gerät.
 - **„Umgebungsschatten“ als eigene Option, Haar im Schatten** (DevJunior, 27.11.2026: „que sea una opción aparte en
   el apartado de sombras“, „el cabello no es afectado en las sombras“): neben „Echtzeitschatten“ ein Schalter
   (`ingame_rt_shadows_scenery`, Hilfe angehängt, 11 Sprachen), ab Werk aus; `CoreBridge.setSceneryShadows` →
