@@ -1,0 +1,27 @@
+# Patch 0962 (wish of DevJunior, 29.11.2026: "help me with the animations of the submachine gun and the sniper"). Not
+# a bug of the prototype: a port feature of the mods.
+# wep/pl_rifle.cpp wep09_r2_reload (both rifles): Leon's reload (pl_type 0) asks runtime/locomotion.cpp
+# re4_move_long_reload for the remake's (move.dat 0xD4 + level for the bolt-action rifle, weapon_no 9; 0xD8 + level for
+# the semi-automatic rifle, 0xA; made with port/tools/long_weapon_reloads.py) in place of the game's motion; only for a
+# game motion as long as the one it was made for. Ada's rifles, any other length or the movements off: the game's.
+--- a/src/wep/pl_rifle.cpp
++++ b/src/wep/pl_rifle.cpp
+@@ -15,6 +15,7 @@
+ #include "math_sub.h"
+ /* PORT (patch 0230): the reload motion's level (runtime/cheats.cpp) */
+ extern "C" int re4_story_char_reload_level(int lv);
++extern "C" void* re4_move_long_reload(int machine, int weapon, int level, void* mot); /* port (patch 0962): runtime/locomotion.cpp */
+ 
+ 
+ // Store through a scalar reference: the following global load stays below it.
+@@ -415,6 +416,10 @@
+             mot = WEP_ARC_PTR(0x1E);
+             break;
+         }
++        /* port (patch 0962, mods): Leon's rifle reload of the remake when move.dat has one as long as this */
++        if (pG->pl_type == 0) {
++            mot = re4_move_long_reload(0, pG->weapon_no, re4_story_char_reload_level(pG->weapon_lv_reload), mot);
++        }
+         MotionSetCore(pl, &pl->Motion, mot, 0, 3, 5, 0);
+         pl->motionMove();
+         pl->Wep->m_WepUd = 1;

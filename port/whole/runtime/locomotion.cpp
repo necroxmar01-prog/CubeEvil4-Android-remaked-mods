@@ -128,6 +128,12 @@ u16 gReloadLast[3];
 // game motion's own length (pl_handgun.cpp wep02_r2_reload, patch 0955)
 u8* gHgReload[2][3];
 u16 gHgReloadLast[2][3];
+// (Mods, 29.11.2026, DevJunior: "the submachine gun's and the sniper's animations") the long guns' reload per level:
+// set 0 the TMP (move.dat 0xD0 + level, pl_machine.cpp wep11_r2_reload, patch 0961), 1 the bolt-action rifle (0xD4 +
+// level, weapon_no 9), 2 the semi-automatic rifle (0xD8 + level, weapon_no 0xA; pl_rifle.cpp wep09_r2_reload, patch
+// 0962); re4_move_long_reload, taken only for a game motion as long as the one each was made for
+u8* gLongReload[3][3];
+u16 gLongReloadLast[3][3];
 // (Mods, 26.11.2026, DevJunior: "the Remake's weapon animations") the handguns' aim idle and fire, down / level / up
 // (pl_handgun.cpp mot3: PL_ARC 0x26..0x28, 0x29..0x2B), the remake's body with the game's arms: set 0 (move.dat 0xB8 +
 // k aim, 0xBC + k fire; wep01..04, 38: fire 21 frames), set 1 (0xC0 + k, 0xC4 + k; wep05, 06: fire 23); re4_move_hg_pose,
@@ -335,6 +341,8 @@ void load()
     u8* reload[3] = {0, 0, 0};
     u8* hg[2][3] = {};
     u16 hgLast[2][3] = {};
+    u8* lg[3][3] = {};
+    u16 lgLast[3][3] = {};
     u8* hgPose[2][2][3] = {};
     u16 hgPoseLast[2][2][3] = {};
     u8* aim[3] = {0, 0, 0};
@@ -377,6 +385,10 @@ void load()
             const int c = r[0] - 0xB8, set = c / 8, fire = (c / 4) & 1, k = c & 3;
             hgPose[set][fire][k] = base + at[entry];
             hgPoseLast[set][fire][k] = last;
+        }
+        if (r[0] >= 0xD0 && r[0] < 0xDB && (r[0] & 3) != 3) {
+            lg[(r[0] - 0xD0) / 4][r[0] & 3] = base + at[entry];
+            lgLast[(r[0] - 0xD0) / 4][r[0] & 3] = last;
         }
         if ((r[0] >= 0xB0 && r[0] < 0xB3) || (r[0] >= 0xB4 && r[0] < 0xB7)) {
             const int set = r[0] >= 0xB4 ? 1 : 0, lv = r[0] - (set ? 0xB4 : 0xB0);
@@ -475,6 +487,17 @@ void load()
             gHgReloadLast[k][i] = hgLast[k][i];
             nHg += hg[k][i] ? 1 : 0;
         }
+    }
+    int nLong = 0;
+    for (int k = 0; k < 3; k++) {
+        for (int i = 0; i < 3; i++) {
+            gLongReload[k][i] = lg[k][i];
+            gLongReloadLast[k][i] = lgLast[k][i];
+            nLong += lg[k][i] ? 1 : 0;
+        }
+    }
+    if (nLong) {
+        re4_log("move: %s: the remake's TMP and rifle reloads, %d motions", path, nLong);
     }
     if (nHg) {
         re4_log("move: %s: the remake's handgun reloads, %d motions", path, nHg);
@@ -1377,6 +1400,35 @@ void* re4_move_reload(int weapon, int level, void* mot)
         re4_log("move: the remake's shotgun reload (level %d, %u frames)", level, own);
     }
     return gReload[level];
+}
+
+// Patches 0961 / 0962 (the game thread): the long guns' reload motion `mot` of reload level `level` (0..2): the
+// remake's when move.dat has one for this gun as long as the game's and the remake's movements are on, else `mot`.
+// `machine` 1: pl_machine.cpp (the TMP's set for any of its guns), 0: pl_rifle.cpp (weapon_no 9 the bolt-action
+// set, 0xA the semi-automatic's; Ada's rifles and the rest: the game's).
+void* re4_move_long_reload(int machine, int weapon, int level, void* mot)
+{
+    const int set = machine ? 0 : weapon == 9 ? 1 : weapon == 0xA ? 2 : -1;
+    if (set < 0 || level < 0 || level > 2 || !gLongReload[set][level] || !on() || !mot) {
+        return mot;
+    }
+    static const char* const kGun[3] = {"TMP", "bolt-action rifle", "semi-automatic rifle"};
+    const unsigned own = get16((const u8*) mot) & 0x3FFF;
+    static int said;
+    const int bit = 1 << (set * 3 + level);
+    if (own != gLongReloadLast[set][level]) {
+        if (!(said & (bit << 12))) {
+            said |= bit << 12;
+            re4_log("move: the %s's reload (weapon %d, level %d) is %u frames, the remake's was made for %u: the game's",
+                    kGun[set], weapon, level, own, (unsigned) gLongReloadLast[set][level]);
+        }
+        return mot;
+    }
+    if (!(said & bit)) {
+        said |= bit;
+        re4_log("move: the remake's %s reload (weapon %d, level %d, %u frames)", kGun[set], weapon, level, own);
+    }
+    return gLongReload[set][level];
 }
 
 // Patch 0950 (pl_shotgun.cpp wep07_r3_set00 / wep07_r3_fire00, the game thread): the shotgun's aim pose of PL_ARC

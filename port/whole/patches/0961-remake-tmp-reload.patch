@@ -1,0 +1,27 @@
+# Patch 0961 (wish of DevJunior, 29.11.2026: "help me with the animations of the submachine gun and the sniper"). Not
+# a bug of the prototype: a port feature of the mods.
+# wep/pl_machine.cpp wep11_r2_reload (the TMP and the other guns of this routine): Leon's reload (pl_type 0) asks
+# runtime/locomotion.cpp re4_move_long_reload for the remake's (move.dat 0xD0 + level, made with
+# port/tools/long_weapon_reloads.py) in place of the game's motion; only for a game motion as long as the one it was
+# made for. Any other length, character or the movements off: the game's.
+--- a/src/wep/pl_machine.cpp
++++ b/src/wep/pl_machine.cpp
+@@ -16,6 +16,7 @@
+ #include "math_sub.h"
+ /* PORT (patch 0230): the reload motion's level (runtime/cheats.cpp) */
+ extern "C" int re4_story_char_reload_level(int lv);
++extern "C" void* re4_move_long_reload(int machine, int weapon, int level, void* mot); /* port (patch 0961): runtime/locomotion.cpp */
+ 
+ 
+ 
+@@ -410,6 +411,10 @@
+             mot = WEP_ARC_PTR(0x24);
+             break;
+         }
++        /* port (patch 0961, mods): Leon's TMP reload of the remake when move.dat has one as long as this */
++        if (pG->pl_type == 0) {
++            mot = re4_move_long_reload(1, pG->weapon_no, re4_story_char_reload_level(pG->weapon_lv_reload), mot);
++        }
+         MotionSetCore(pl, &pl->Motion, mot, 0, 3, 5, 0);
+         MotionMove(pl, 0);
+         pl->Wep->m_WepUd = 1;
