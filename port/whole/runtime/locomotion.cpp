@@ -149,6 +149,10 @@ u16 gAimLast[3];
 // back step (move.dat 0x98 + k, k as gMove, the same frames as gMove[k]); heavyUpper plays them on the upper body in
 // place of the game's own while the shotgun is out
 Move gCarry[kMoves];
+// (Mods, 29.11.2026, DevJunior, device video 120668: "he does not run as in the remake with the TMP or the sniper") the
+// same carry for the TMP (set 0, weapon_no 0xB), the bolt-action rifle (1, 9) and the semi-automatic rifle (2, 0xA),
+// each gun as the game holds it: move.dat 0xE0 + 4 * set + k, the frames of gMove[k]
+Move gLongCarry[3][kMoves];
 // (Mods, 26.11.2026, DevJunior: "while the pistol is equipped, the classic stance with the remake's torso, hips and
 // legs") the handguns' high ready (the "Classic Stance" mod's pose: cha0_wp4000M arm_1 held at its frame 60, the gun
 // up before the chest) as an arm layer over the stand, walk, jog and back step (move.dat 0xC8 + k, the frames of
@@ -343,6 +347,8 @@ void load()
     u16 hgLast[2][3] = {};
     u8* lg[3][3] = {};
     u16 lgLast[3][3] = {};
+    u8* lcarry[3][kMoves] = {};
+    u16 lcarryLast[3][kMoves] = {};
     u8* hgPose[2][2][3] = {};
     u16 hgPoseLast[2][2][3] = {};
     u8* aim[3] = {0, 0, 0};
@@ -385,6 +391,10 @@ void load()
             const int c = r[0] - 0xB8, set = c / 8, fire = (c / 4) & 1, k = c & 3;
             hgPose[set][fire][k] = base + at[entry];
             hgPoseLast[set][fire][k] = last;
+        }
+        if (r[0] >= 0xE0 && r[0] < 0xE0 + 3 * kMoves && last <= kSeqMax) {
+            lcarry[(r[0] - 0xE0) / kMoves][(r[0] - 0xE0) % kMoves] = base + at[entry];
+            lcarryLast[(r[0] - 0xE0) / kMoves][(r[0] - 0xE0) % kMoves] = last;
         }
         if (r[0] >= 0xD0 && r[0] < 0xDB && (r[0] & 3) != 3) {
             lg[(r[0] - 0xD0) / 4][r[0] & 3] = base + at[entry];
@@ -531,6 +541,27 @@ void load()
     }
     if (nCarry) {
         re4_log("move: %s: the remake's shotgun carried on the move, %d movements", path, nCarry);
+    }
+    int nLongCarry = 0;
+    for (int g = 0; g < 3; g++) {
+        for (int i = 0; i < kMoves; i++) {
+            Move& m = gLongCarry[g][i];
+            memset(&m, 0, sizeof(m));
+            m.mot = lcarry[g][i];
+            m.last = lcarryLast[g][i];
+            m.scale = m.time = 1.0f;
+            if (m.mot) {
+                nLongCarry++;
+                m.seq[0] = m.last;
+                SEQUENCE_DATA* key = (SEQUENCE_DATA*) (m.seq + 2);
+                for (int k = 0; k < m.last; k++) {
+                    key[k].Frame = (u16) (k * 64);
+                }
+            }
+        }
+    }
+    if (nLongCarry) {
+        re4_log("move: %s: the remake's TMP and rifles carried on the move, %d movements", path, nLongCarry);
     }
     int nPistol = 0;
     for (int i = 0; i < kMoves; i++) {
@@ -1134,13 +1165,14 @@ int heavyUpper(cPlayer* pl)
         at = share * (f32) gkeys;
     }
     // the shotgun: the remake's own carrying (its arm layer over the remake's movement, the same frames: in step)
-    const Move& cm = gCarry[gHeavyK];
-    if (pG->weapon_no == 7 && cm.mot && cm.last == mv.last) {
+    const int lset = pG->weapon_no == 0xB ? 0 : pG->weapon_no == 9 ? 1 : pG->weapon_no == 0xA ? 2 : -1;
+    const Move& cm = lset >= 0 ? gLongCarry[lset][gHeavyK] : gCarry[gHeavyK];
+    if ((pG->weapon_no == 7 || lset >= 0) && cm.mot && cm.last == mv.last) {
         const f32 cat = (const void*) pl->Motion.pMot == (const void*) mv.mot ? (f32) pl->Motion.Seq.Frame / 64.0f : -1.0f;
-        static bool saidCarry;
-        if (!saidCarry) {
-            saidCarry = true;
-            re4_log("move: the shotgun carried as in the remake (its %s)", kNames[gHeavyK]);
+        static int saidCarry;
+        if (!(saidCarry & (1 << (lset + 1)))) {
+            saidCarry |= 1 << (lset + 1);
+            re4_log("move: weapon %d carried as the remake's shotgun (its %s)", (int) pG->weapon_no, kNames[gHeavyK]);
         }
         // the arms only (2): the torso, neck and head move with the remake's movement that plays (the sprint, the starts,
         // stops and turns too), the arms hold the gun as the remake's layer does

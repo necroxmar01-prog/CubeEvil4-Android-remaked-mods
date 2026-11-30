@@ -44,11 +44,21 @@ SETS = [
     ("TMP", 0xD0, "wep11", "cha0_wp4200H.motlist.663", "0810_reload", "cha0_wp4200H.motlist.663", "0160_hold_loop",
      0x1F, (0x1E, 0x23, 0x24)),
     ("bolt-action rifle", 0xD4, "wep09", "cha0_wp4401H.motlist.663", "0810_reload", None, None,
-     0x15, (0x17, 0x1D, 0x1E)),
+     0x16, (0x17, 0x1D, 0x1E)),
     ("semi-automatic rifle", 0xD8, "wep10", "cha0_wp4401H.motlist.663", "0810_reload", None, None,
-     0x15, (0x17, 0x1D, 0x1E)),
+     0x16, (0x17, 0x1D, 0x1E)),
 ]
+# (the rifles' aim 0x15, the scope's, keys no arms: the left hand 2.6 m from the right; 0x16 holds the rifle with both)
 HELD = (32, 110)  # the game's own hand-held parts
+
+# (DevJunior, 29.11.2026, device video 120668: "he does not run as in the remake with the TMP or the sniper") the
+# remake's way of carrying a long gun on the move (cha0_wp4100M "arm_N" over the stand, walk, jog and back step, as the
+# shotgun's carry 0x98: the TMP and the rifles have no arm layer of their own in the remake's files) with each gun of
+# the game in the hands: the right hand as the game's aim holds the gun, the left where the game's aim puts it on the
+# gun. move.dat 0xE0 + 4 * set + the index of MOVES (set 0 the TMP, 1 the bolt-action rifle, 2 the semi-automatic),
+# the same frames as the movement; runtime/locomotion.cpp heavyUpper plays them on the arms as the shotgun's.
+CARRY_SETS = [("TMP", 0xE0, "wep11", 0x1F), ("bolt-action rifle", 0xE4, "wep09", 0x16),
+              ("semi-automatic rifle", 0xE8, "wep10", 0x16)]
 
 
 def clip_of(motdir, motlist, name, ref):
@@ -120,6 +130,90 @@ def reloads(model, tol, motdir, ref, archives):
     return out
 
 
+def game_left_hand(model, data, frames):
+    """Where the game's aim puts the left hand (16) in the right hand's frame (10): (position, turn), averaged."""
+    from tools.motion import evalhost
+    pl = evalhost.Player(model, fcv.parse(data), ik=False)
+    ps, acc = [], np.zeros((3, 3))
+    for f in frames:
+        p = pl.frame(f)
+        h10 = np.array(p.mat[10]).reshape(3, 4)[:, :3]
+        h10 = h10 / np.linalg.norm(h10, axis=0)
+        h16 = np.array(p.mat[16]).reshape(3, 4)[:, :3]
+        h16 = h16 / np.linalg.norm(h16, axis=0)
+        ps.append(h10.T @ (np.array(p.world[16]) - np.array(p.world[10])))
+        acc += h10.T @ h16
+    u_, _s, vt = np.linalg.svd(acc)
+    return np.mean(ps, axis=0), u_ @ vt
+
+
+def left_to_game(rows, model, rel):
+    """The left arm bent (upper arm 13 with its twist 12, forearm 14) so that the left hand lies on the gun as the
+    game's aim has it (`rel`: game_left_hand), the hand turned as there."""
+    relpos, relrot = rel
+    par = [p.parent for p in model.parts]
+    out, miss = [], []
+    for row in rows:
+        local = dict(row[0])
+        rot, pos = P.fk(model, (local,) + tuple(row[1:]))
+        want = pos[10] + rot[10] @ relpos
+        s0, e0, w0 = pos[13], pos[14], pos[16]
+        a, b = np.linalg.norm(e0 - s0), np.linalg.norm(w0 - e0)
+        t = want - s0
+        d = min(np.linalg.norm(t), a + b - 1.0)
+        t /= np.linalg.norm(t)
+        pole = rot[2] @ P.CARRY_POLES[16]
+        perp = pole - np.dot(pole, t) * t
+        perp /= np.linalg.norm(perp)
+        ca = max(-1.0, min(1.0, (a * a + d * d - b * b) / (2.0 * a * d)))
+        elbow = s0 + t * a * ca + perp * a * math.sqrt(1.0 - ca * ca)
+        w = rot[par[13]]
+        q = w.T @ P.rotation_between(e0 - s0, elbow - s0) @ w
+        local[13] = q @ local.get(13, np.eye(3))
+        local[12] = q @ local.get(12, np.eye(3))
+        rot, pos = P.fk(model, (local,) + tuple(row[1:]))
+        w = rot[par[14]]
+        local[14] = w.T @ P.rotation_between(pos[16] - pos[14], want - pos[14]) @ w @ local.get(14, np.eye(3))
+        rot, pos = P.fk(model, (local,) + tuple(row[1:]))
+        local[16] = rot[par[16]].T @ (rot[10] @ relrot)
+        rot, pos = P.fk(model, (local,) + tuple(row[1:]))
+        miss.append(np.linalg.norm(pos[16] - want))
+        out.append((local,) + tuple(row[1:]))
+    return out, max(miss)
+
+
+def carries(model, tol, motdir, general, archives):
+    """The rows (code, data, last frame) of the long guns' carry on the move (see CARRY_SETS)."""
+    _v, mots = R.read_motlist(Path(general))
+    _v, arms = R.read_motlist(P.motlist_in(motdir, P.WEP_CARRY_SHOTGUN))
+    out = []
+    for slot, name, lengths, flags in P.MOVES:
+        if slot not in P.CARRY_ARMS:
+            continue
+        m = next(x for x in mots if x.name.endswith(name))
+        first, length = P.find_loop(m, lengths)
+        frames = list(np.arange(first, first + length + 1e-6, 2.0))
+        arm = next(x for x in arms if x.name.endswith(P.CARRY_ARMS[slot]))
+        cf = P.Fit(P.carried(m, arm, first), model, "leon", 2.0, tol, m.frames, True, frames=frames, loop=True)
+        base = P.carry_ik(cf.rows, model)
+        k = P.MOVES.index((slot, name, lengths, flags))
+        for gun, code, arcname, aim in CARRY_SETS:
+            if arcname not in archives:
+                continue
+            g = U.Archive(Path(archives[arcname]).read_bytes(), ">").entry(aim - 4)
+            gf = range(0, fcv.parse(g).max_frame + 1, 4)
+            rows = P.grip_fix(base, model, P.grip_frame(model, g, gf))
+            rows, miss = left_to_game(rows, model, game_left_hand(model, g, gf))
+            rows = P.unwind(rows, model)
+            cf.rows = rows
+            data = fcv.serialise(cf.motion(cf.scale))
+            cf.rows = base
+            print("%s carry %s 0x%x: %d game frames, %d bytes, the left hand off the game's place by %.0f mm at most" % (
+                gun, name, code + k, len(frames), len(data), miss))
+            out.append((code + k, data, len(frames) - 1))
+    return out
+
+
 def read_move(path):
     """(rows, entries, steps) of a move.dat: rows as the 12-byte MOV1 records, entries the FCV bodies."""
     b = Path(path).read_bytes()
@@ -174,7 +268,8 @@ def main():
     model.check_tree()
     _v, gen = R.read_motlist(Path(a.general))
     archives = {k: getattr(a, k) for k in ("wep09", "wep10", "wep11") if getattr(a, k)}
-    new = reloads(model, a.tolerance, a.weapons, gen[0], archives)
+    new = reloads(model, a.tolerance, a.weapons, gen[0], archives) + carries(model, a.tolerance, a.weapons, a.general,
+                                                                             archives)
     rows, ents, steps = read_move(a.pack)
     codes = {c for c, _d, _n in new}
     keep = [i for i, r in enumerate(rows) if r[0] not in codes]
