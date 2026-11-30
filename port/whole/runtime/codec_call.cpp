@@ -38,6 +38,7 @@
 #include "global.h"
 #include "main.h"
 #include "player.h"
+#include "pl_body.h"
 #include "model.h"
 #include "sscrn.h"
 #include "mes.h"
@@ -59,6 +60,9 @@ extern "C" void re4_pad_block(u16 buttons);                  // runtime/pad.cpp
 extern "C" u16 re4_pad_raw(void);                             // runtime/pad.cpp
 extern "C" int re4_move_on(void);                            // runtime/locomotion.cpp
 extern cPlayer* pPL;
+
+void SetOriginalShape(cModelInfo* info);                    // game/shape.cpp
+int SetShape(cModelInfo* info, f32 rate, ShapeData* data);  // game/shape.cpp
 
 namespace {
 
@@ -82,6 +86,10 @@ std::atomic<bool> gHooked{false};
 u32 gTick;        // pG->Frame_cnt at the call's last step
 u16 gRoom;
 void* gOp;        // op/op<stage>.das (room heap)
+void* gOc;        // SS/cmn/ss_oc<call>.dat, the codec screen's motions of the call (room heap; the face, below)
+ShapeData* gFace; // its sub-file 13: Leon's face animation of the call (ss_term.cpp termMotionSet), 0 none
+int gFaceFrame;   // its frame (-1: before the voice)
+cModelInfo* gFaceHead;  // the head it is set on
 u8* gMesBak;      // MesData type 2 before the call
 u32 gStr;         // the voice stream (SndStrReq)
 int gRing = -1;   // the radio's tone (SndStrPlayBlock)
@@ -99,8 +107,139 @@ bool inField(cPlayer* pl)
            !StaFlagChk(pG, STA_SUB_SCRN) && !StaFlagChk(pG, STA_EVENT);
 }
 
+// ---- Leon's face talks and blinks (DevJunior, 29.11.2026: "when he uses the radio, that he talks and blinks too, as
+// in the cutscenes"): the codec screen played the call's face animation (SS/cmn/ss_oc<call>.dat sub-file 13, the
+// player's; ss_term.cpp termMotionSet, from the voice's start, ShapeSet flags 2: it holds at its last frame) on the
+// codec's own Leon head, and with a skin on the skin's head (patch 0910). Here it goes on the head Leon wears in the
+// field (Body->m_pHead, archive 6) frame by frame, as ShapeMove does: only a head with face shapes (a skin made with
+// port/tools/skin_shapes.py) with at least as many slots as the animation names; the disc's head has none: as
+// before ----
+
+const char* const kOcNames[24] = {"101", "102", "103a", "103b", "104", "105", "106", "107", "108", "109", "110", "111",
+                                  "112", "201", "202", "203", "204", "205", "206", "301", "302", "303", "304", "305"};
+
+cModelInfo* fieldHead()
+{
+    if (!pPL || pG->pl_type != 0 || !pPL->Body) {
+        return 0;
+    }
+    cModelInfo* h = pPL->Body->m_pHead;
+    if (!h || !(h->be_flag & 2) || !h->model_addr || h->model_addr->shapeOfs == 0) {
+        return 0;
+    }
+    return h;
+}
+
+// the slots the animation's active channels name (the largest + 1)
+unsigned faceSlots(const ShapeData* d)
+{
+    const u8* b = (const u8*) d;
+    const unsigned num = d->num;
+    unsigned top = 0;
+    for (unsigned i = 0; i < num; i++) {
+        const u16 flags = ((const u16*) (b + 3))[i];
+        const u8 idx = b[3 + num * 2 + i];
+        if ((flags & 4) && idx + 1u > top) {
+            top = idx + 1u;
+        }
+    }
+    return top;
+}
+
+void faceLoad(int no)
+{
+    gOc = 0;
+    gFace = 0;
+    gFaceFrame = -1;
+    gFaceHead = 0;
+    cModelInfo* head = fieldHead();
+    if (!head) {
+        return;  // the disc's head (no face shapes): nothing to play
+    }
+    char name[32];
+    sprintf(name, "SS/cmn/ss_oc%s.dat", kOcNames[no]);
+    const int req = DvdReadN(name, 0, 0, 0, 0, 4, __FILE__, __LINE__);
+    DVD_READINFO info;
+    int ret, t = 0;
+    while ((ret = Dvd.ReadCheck(req, &info)) != 1) {
+        if (ret < 0 || ++t > 600) {
+            re4_log("codec: call %d: %s not readable: his face stays still", no, name);
+            return;
+        }
+        SceSleep(1);
+    }
+    void* oc = (void*) (unsigned long) info.start_addr[0][0];
+    u32* arc = (u32*) oc;
+    if (!oc || info.read_size[0][0] < 0x40 || arc[0] < 14 || arc[13] == 0 || arc[13] >= info.read_size[0][0]) {
+        re4_log("codec: call %d: %s has no face animation (sub-file 13): his face stays still", no, name);
+        if (oc) {
+            Mem_free(oc);
+        }
+        return;
+    }
+    ShapeData* d = (ShapeData*) SS_ARC_PTR(arc, 13);
+    const unsigned slots = faceSlots(d);
+    const u32 have = *(u32*) ((u8*) head->model_addr + head->model_addr->shapeOfs);
+    // the channels, for the log (which slots the codec's face uses)
+    {
+        const u8* b = (const u8*) d;
+        char list[160];
+        int at = 0;
+        list[0] = 0;
+        for (unsigned i = 0; i < d->num && at < (int) sizeof(list) - 8; i++) {
+            if (((const u16*) (b + 3))[i] & 4) {
+                at += snprintf(list + at, sizeof(list) - at, " %u", (unsigned) b[3 + d->num * 2 + i]);
+            }
+        }
+        re4_log("codec: call %d: %s: Leon's face animation, %u frames, slots%s; the head has %u shapes", no, name,
+                (unsigned) (d->nFrame & 0x3FFF), list, (unsigned) have);
+    }
+    if ((d->nFrame & 0x3FFF) < 2 || slots == 0 || have < slots) {
+        re4_log("codec: call %d: the head has fewer face shapes than the animation names: his face stays still", no);
+        Mem_free(oc);
+        return;
+    }
+    gOc = oc;
+    gFace = d;
+    gFaceHead = head;
+}
+
+// a frame of the face (from the voice's start; ShapeMove's steps for one model info, flags 2: held at the end)
+void faceStep()
+{
+    if (!gFace || gFaceFrame < 0) {
+        return;
+    }
+    cModelInfo* head = fieldHead();
+    if (head != gFaceHead) {
+        gFaceHead = 0;  // the head was changed (an event's)
+        gFace = 0;
+        return;
+    }
+    SetOriginalShape(head);
+    SetShape(head, (f32) gFaceFrame, gFace);
+    if (gFaceFrame < (int) (gFace->nFrame & 0x3FFF) - 2) {
+        gFaceFrame++;
+    }
+}
+
+void faceEnd(bool sameRoom)
+{
+    if (gFaceHead && fieldHead() == gFaceHead) {
+        SetOriginalShape(gFaceHead);
+    }
+    gFaceHead = 0;
+    gFace = 0;
+    gFaceFrame = -1;
+    if (gOc && sameRoom) {
+        Mem_free(gOc);
+    }
+    gOc = 0;
+}
+
 void finish(bool sameRoom, const char* why)
 {
+    faceEnd(sameRoom);
     if (gStr) {
         SndStrReq(gStr, 8, 0, 0);
         gStr = 0;
@@ -166,6 +305,7 @@ void codecFrame(unsigned)
 // a frame of the call: the task sleeps, the frame counted
 void step()
 {
+    faceStep();
     gTick = pG->Frame_cnt;
     SceSleep(1);
     gTick = pG->Frame_cnt;
@@ -364,6 +504,7 @@ int re4_codec_call(int no)
     gSkip = false;
     gStart = pPL->pos;
     gRawPrev = re4_pad_raw();
+    faceLoad(no);
     SubScreenWork* wk = &SubScreenWk;
     wk->cancel = 0;
     wk->opeMdtNo = no;
@@ -408,6 +549,7 @@ int re4_codec_call(int no)
     }
     if (gStr && wait < kStreamWait) {
         SndStrReq(gStr, 2, 0, 0);
+        gFaceFrame = 0;  // the face from the voice's start (OpeMesMove: termMotionSet once the stream plays)
     } else {
         re4_log("codec: call %d: the voice was not ready after %d frames: subtitles only", no, wait);
     }

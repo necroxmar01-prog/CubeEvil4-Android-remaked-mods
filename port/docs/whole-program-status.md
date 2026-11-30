@@ -20937,3 +20937,13 @@ Spiel.
   Licht als zugewandt (`f` mindestens 0,6): die aus der Tiefe geschätzten Normalen der Haarkarten zeigten oft vom Licht
   weg, das Haar blieb hell, während der Körper im Schatten lag. Übersetzungsprüfung ok, Shader geprüft, am Host
   übersetzt; auf dem Gerät nicht getestet.
+- **Gesicht spricht und blinzelt im Funkgespräch** (DevJunior, 29.11.2026: „cuando use la radio hable y parpadee también
+  como en las cinemáticas“). `runtime/codec_call.cpp`: das Funkgerät spielte die Gesichtsanimation des Gesprächs
+  (`SS/cmn/ss_oc<Gespräch>.dat` Unterdatei 13, die des Spielers; `ss_term.cpp termMotionSet`, ab Start der Stimme,
+  `ShapeSet` Flags 2: hält am letzten Bild) auf seinem Leon-Kopf. Jetzt liest der Remake-Anruf diese Datei mit
+  (`faceLoad`) und legt die Animation ab Start der Stimme Bild für Bild auf den Kopf, den Leon im Feld trägt
+  (`Body->m_pHead`, Archiv 6; `SetOriginalShape` + `SetShape` wie `ShapeMove`), nur wenn dieser Kopf Gesichtsformen hat
+  und mindestens so viele Plätze wie die Animation nennt (Disc-Kopf: keine Formen, wie bisher); am Ende neutral,
+  Datei freigegeben. Protokoll: Bildzahl, genutzte Plätze, Formen des Kopfs. Ob die Plätze des Funkgerät-Kopfs
+  dieselbe Belegung haben wie `ev0001`, ist ohne `ss_term.dat`/`ss_oc*.dat` nicht geprüft. Test: i686 und x86_64
+  gebaut, `runtime-test` 0 Fehler; im Spiel und auf dem Gerät nicht getestet.
