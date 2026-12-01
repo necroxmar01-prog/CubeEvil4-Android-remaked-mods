@@ -92,8 +92,11 @@ int gActive = -1;          // the finisher the last prompt drew, until Leon's ro
 int gLastDrawn[5] = {-1, -1, -1, -1, -1};
 const f32 kGroundReach = 1500.0f;  // Leon this near the hips of a Ganado on the floor for the prompt
 const f32 kGroundCone = 1.2f;      // within about 70 degrees of where he faces
-const char* const kKindName[7] = {"standing", "kneeling", "face-down", "face-up", "unaware", "front grab",
-                                  "back hold"};
+const char* const kKindName[8] = {"standing", "kneeling", "face-down", "face-up", "unaware", "front grab",
+                                  "back hold", "grab's hold"};
+// the grab's hold (kind 7, patch 0965): the Ganado holding Leon with the 2023 game's
+cEm* gGrabEm;
+void* gGrabLeon;
 // the grab escapes (wish of DevJunior, 30.11.2026): the Ganado of the last one and whether he stays on his feet
 cEm* gEscapeEm;
 bool gEscapeStanding;
@@ -243,7 +246,7 @@ void load()
         memcpy(t.weapons, r + 2, 6);
         const u16 li = be16At(r + 8), ei = be16At(r + 10), si = be16At(r + 12);
         if (li == 0 || ei == 0 || si == 0 || li >= count || ei >= count || si >= count ||
-            t.kind > 6 || (t.kind > 1 && !fin2)) {
+            t.kind > 7 || (t.kind > 1 && !fin2)) {
             ok = false;
             break;
         }
@@ -584,6 +587,65 @@ int re4_escape_start(void* emv, int back)
     re4_log("finisher: %s: Leon frees himself with the knife (%s, the Ganado %s)", t.name, kKindName[kind],
             gEscapeStanding ? "stays on his feet" : "thrown down");
     return 1;
+}
+
+// Patch 0965 (em10.cpp em10_R1_NeckHang R2 0, the front strangle's start, after the game set the Ganado's motion and
+// Leon's place): the 2023 game's hold (finish.dat kind 7) in its place: the Ganado's motion, and where the pair has
+// Leon (*ang, *x, *z for the caller's EmCatchPLSet type 2: both close the gap, as the game's); his own motion comes
+// through re4_grab_leon. 0: the game's (none in the pack, the switch off, not Leon).
+int re4_grab_hold(void* emv, float* ang, float* x, float* z)
+{
+    cEm* em = (cEm*) emv;
+    load();
+    hook();
+    gGrabEm = 0;
+    if (!on() || !leon() || !em || gLive) {
+        return 0;
+    }
+    int pick = -1;
+    for (int i = 0; i < gCount && pick < 0; i++) {
+        if (gFin[i].kind == 7) {
+            pick = i;
+        }
+    }
+    if (pick < 0) {
+        return 0;
+    }
+    const Finish& t = gFin[pick];
+    MotionSetCore(em, &em->Motion, t.enemy, 0, 5, 1, 0);
+    *ang = t.ang;
+    *x = t.x;
+    *z = t.z;
+    gGrabEm = em;
+    gGrabLeon = t.leon;
+    static bool said;
+    if (!said) {
+        said = true;
+        re4_log("finisher: %s: the Ganado grabs Leon as in the remake (%d frames)", t.name, (int) t.enemyEnd);
+    }
+    return 1;
+}
+
+// Patch 0965 (plem10_NeckHang R2 0): Leon's side of the hold re4_grab_hold started, else the game's `mot`
+void* re4_grab_leon(void* plv, void* mot)
+{
+    cPlayer* pl = (cPlayer*) plv;
+    if (pl && pl == pPL && gGrabEm && pl->pEmCatch == gGrabEm && gGrabLeon) {
+        return gGrabLeon;
+    }
+    return mot;
+}
+
+// Patch 0965 (after re4_grab_hold's EmCatchPLSet): the Ganado turned as the pair has him
+void re4_grab_turn(void* emv)
+{
+    cEm* em = (cEm*) emv;
+    for (int i = 0; em && em == gGrabEm && i < gCount; i++) {
+        if (gFin[i].kind == 7) {
+            em->Catch_dir = LIMIT_ANGLE(em->Catch_dir + gFin[i].heading - PI + gFin[i].ang);
+            return;
+        }
+    }
 }
 
 // Patch 0964 (NeckHang's end, the Ganado alive): 1 when his escape was the remake's that leaves him on his feet (then

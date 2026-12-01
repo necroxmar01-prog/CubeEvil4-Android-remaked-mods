@@ -121,6 +121,11 @@ STEALTH = (("stealth-a", "1101", dict(contact=57, kill=60, down=150, cancel=285)
 # the neck / the back), Leon's cancel; "down" past the end where the Ganado stays standing
 ESCAPES = (("escape-front", "0020_hold_escape", 5, dict(contact=36, kill=36, down=9999, cancel=130)),
            ("escape-back", "0070_hold_escape", 6, dict(contact=92, kill=92, down=100, cancel=130)))
+# (DevJunior, 1.12.2026, video 120929: "fix the animation where they grab him") the grab itself: kind 7, the 2023 game's
+# front hold (0000_hold_F_start: the Ganado's hands at Leon's neck by its frame 20, both struggling) for the game's
+# struggle (em10 NeckHang R2 0 / 1: 35 game frames, then the mashing decides), cut to its first 72 frames (36 game
+# frames); runtime/finisher.cpp re4_grab_hold (patch 0965)
+GRABS = (("grab-front", "0000_hold_F_start", 7, dict(contact=0, kill=60, down=9999, cancel=70), 72),)
 CHA0 = "_chainsaw/animation/ch/cha0/motlist/cha0_general.motlist.663"
 KICKS_STANDING = ["0900", "0901", "0902", "0903", "0904", "0905", "0906", "0907"]
 KICKS_KNEELING = ["9904", "9905"]
@@ -181,6 +186,10 @@ def finishers():
         out.append(dict(name=name, kind=kind, flags=1, weapons=[], dir=CHC0, leon="chc0_jack_pl_0th_com",
                         enemy="chc0_grapple_0th_com", leon_motion="_%s" % clip, enemy_motion="_%s" % clip,
                         frames=frames, keep_gap=True))
+    for name, clip, kind, frames, cut in GRABS:
+        out.append(dict(name=name, kind=kind, flags=0, weapons=[], dir=CHC0, leon="chc0_jack_pl_0th_com",
+                        enemy="chc0_grapple_0th_com", leon_motion="_%s" % clip, enemy_motion="_%s" % clip,
+                        frames=frames, keep_gap=True, cut=cut))
     return out
 
 
@@ -1704,8 +1713,9 @@ def main(argv=None):
         epath = d / (f["enemy"] + ".motlist.663")
         lm = find_motion(lpath, f.get("leon_motion"))
         em = find_motion(epath, f.get("enemy_motion"))
-        lf = Fit(lm, leon_model, "leon", 2.0, a.tolerance, lm.frames, a.no_fingers)
-        ef = Fit(em, ganado_model, "ganado", 2.0, a.tolerance, em.frames)
+        cut = f.get("cut")  # only the pair's first frames (a grab's hold: the game decides the rest)
+        lf = Fit(lm, leon_model, "leon", 2.0, a.tolerance, min(lm.frames, cut) if cut else lm.frames, a.no_fingers)
+        ef = Fit(em, ganado_model, "ganado", 2.0, a.tolerance, min(em.frames, cut) if cut else em.frames)
         if ganado_wrists:
             ef.natural_hands(ganado_wrists)  # hands in line with the forearms (as the reactions'; DevJunior, 26.11.2026)
         fr0 = f["frames"]

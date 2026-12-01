@@ -1,0 +1,44 @@
+# Patch 0965 (wish of DevJunior, 1.12.2026, video 120929: "fix the animation where they grab him"). Not a bug of the
+# prototype: a port feature of the mods.
+# em10/em10.cpp em10_R1_NeckHang R2 0 (the front strangle's start): after the game set the Ganado's motion (0x28F) and
+# Leon's place, runtime/finisher.cpp re4_grab_hold plays the 2023 game's hold (a pack's finish.dat kind 7,
+# port/tools/re9_finisher_pack.py GRABS: 0000_hold_F_start, its first 36 game frames) on the Ganado and gives Leon's
+# place in the pair (EmCatchPLSet type 2 again, the Ganado turned as the pair has him, re4_grab_turn);
+# plem10_NeckHang R2 0 takes Leon's side of it (re4_grab_leon) in place of 0x297. The struggle, the mashing and what
+# follows stay the game's. None in the pack, the finishers off or not Leon: the game's.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -362,6 +362,9 @@
+ void em10WalkRtnSet(cEm10* em);
+ extern "C" int re4_escape_start(void* em, int back); /* port (patch 0964): runtime/finisher.cpp */
+ extern "C" int re4_escape_standing(void* em);        /* port (patch 0964): runtime/finisher.cpp */
++extern "C" int re4_grab_hold(void* em, float* ang, float* x, float* z); /* port (patch 0965): runtime/finisher.cpp */
++extern "C" void* re4_grab_leon(void* pl, void* mot);                    /* port (patch 0965): runtime/finisher.cpp */
++extern "C" void re4_grab_turn(void* em);                                /* port (patch 0965): runtime/finisher.cpp */
+ void em10HandSet(cEm10* em, int a);
+ void em10ActEvtSetTrade(cEm10* em);
+ void em10ActEvtSetKick(cEm10* em);
+@@ -11958,6 +11961,14 @@
+         PlSetDamageSe(0);
+         if (pG->pl_type != 2) {
+             EmCatchPLSet(em, 0.0f, 2, -180.0f, 0.0f, 470.18f, plem10_NeckHang);
++            /* port (patch 0965, mods): the 2023 game's hold, if the pack has it: its motion, Leon's place */
++            {
++                f32 ga, gx, gz;
++                if (re4_grab_hold(em, &ga, &gx, &gz)) {
++                    EmCatchPLSet(em, ga, 2, gx, 0.0f, gz, plem10_NeckHang);
++                    re4_grab_turn(em);
++                }
++            }
+         } else {
+             EmCatchPLSet(em, 0.0f, 2, -172.81f, 0.0f, 428.66f, plem10_NeckHang);
+         }
+@@ -12150,7 +12161,7 @@
+     pl->subArc = arc;
+     switch (pl->r_no_2) {
+     case 0:
+-        MotionSetCore(pl, &pl->Motion, PL_ARC_PTR(arc, 0x297), 0, 5, 1, 0);
++        MotionSetCore(pl, &pl->Motion, re4_grab_leon(pl, PL_ARC_PTR(arc, 0x297)), 0, 5, 1, 0); /* port (patch 0965) */
+         PlSetFace(1);
+         pl->atari.set(480.00003f, 400.0f, 10);
+         pl->Wep->setTrans(0, 0);

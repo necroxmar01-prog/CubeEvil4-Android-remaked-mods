@@ -36,6 +36,7 @@ const f32 kBehind = 1.75f;    // 100 degrees
 const f32 kDown = 700.0f;     // 70 cm
 const int kFrames = 20;
 const f32 kPiF = 3.14159265f;
+const f32 kGain = 0.2f;  // the share of the laser's error taken a frame (until 1.12.2026: 0.5)
 
 bool enemy(int id)
 {
@@ -153,7 +154,18 @@ float re4_lock_track_pitch(void* player, void* target, float game)
             return 0.0f;  // straight up or down, or the target at the muzzle: hold
         }
         const f32 err = atan2f(ty, tFlat) - atan2f(ay, aFlat);
-        e = err * (4.0f / kPiF) * 0.5f;
+        // (DevJunior, 1.12.2026, video 120920: "a light bounce with the auto aim") the laser follows the pose, which
+        // follows the aim's blend a few frames late: half the error a frame overshot and swung back. Now a fifth of
+        // it, nothing within kHold of the lock point, and the error smoothed over frames
+        static f32 smoothed = 0.0f;
+        static u32 lastTick = 0;
+        if (pG->Frame_cnt != lastTick + 1) {
+            smoothed = err;  // a new aim
+        }
+        lastTick = pG->Frame_cnt;
+        smoothed += (err - smoothed) * 0.5f;
+        const f32 kHold = 0.006f;  // 0.35 degrees
+        e = fabsf(smoothed) < kHold ? 0.0f : smoothed * (4.0f / kPiF) * kGain;
     } else {
         Vec& from = pl->getPartsPtr(pl->lockParts)->world;
         const f32 dx = tgt->x - from.x, dy = tgt->y - from.y, dz = tgt->z - from.z;
