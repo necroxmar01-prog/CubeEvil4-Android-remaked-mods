@@ -563,6 +563,12 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             free(names[k]);
             continue;
         }
+        if (strcmp(name, "melee/fincam.dat") == 0) {
+            // the finishers' cameras (runtime/finisher_cam.cpp, patch 0963): read next to the same pack's finish.dat
+            re4_log("DVD: mod %s: %s holds the finishers' cameras", pack, name);
+            free(names[k]);
+            continue;
+        }
         if (strcmp(name, "melee/finish.dat") == 0) {
             if (strcmp(gFinishPath, path) != 0) {
                 snprintf(gFinishPath, sizeof(gFinishPath), "%s", path);
