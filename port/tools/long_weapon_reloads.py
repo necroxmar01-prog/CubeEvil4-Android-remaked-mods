@@ -42,13 +42,16 @@ from tools.motion import fcv, modelbin  # noqa: E402
 # (name, code base, archive, remake motlist, reload clip, hold motlist, hold clip, game aim (WEP_ARC), reloads)
 SETS = [
     ("TMP", 0xD0, "wep11", "cha0_wp4200H.motlist.663", "0810_reload", "cha0_wp4200H.motlist.663", "0160_hold_loop",
-     0x1F, (0x1E, 0x23, 0x24)),
+     0x1B, (0x1E, 0x23, 0x24)),
     ("bolt-action rifle", 0xD4, "wep09", "cha0_wp4401H.motlist.663", "0810_reload", None, None,
      0x16, (0x17, 0x1D, 0x1E)),
     ("semi-automatic rifle", 0xD8, "wep10", "cha0_wp4401H.motlist.663", "0810_reload", None, None,
      0x16, (0x17, 0x1D, 0x1E)),
 ]
 # (the rifles' aim 0x15, the scope's, keys no arms: the left hand 2.6 m from the right; 0x16 holds the rifle with both)
+# (Mods, 1.12.2026, DevJunior's picture 120703 and video 120705: "the TMP looks wrong, it is tilted") the TMP's aim is
+# 0x1B, aimed level (the gun's barrel, its model's -x in the right hand, ahead; its top, +z, up): 0x1F and 0x21 are the
+# aim's up and down poses the game blends (the barrel 68 degrees up / 60 down); the grip came from 0x1F until then
 HELD = (32, 110)  # the game's own hand-held parts
 
 # (DevJunior, 29.11.2026, device video 120668: "he does not run as in the remake with the TMP or the sniper") the
@@ -57,7 +60,7 @@ HELD = (32, 110)  # the game's own hand-held parts
 # the game in the hands: the right hand as the game's aim holds the gun, the left where the game's aim puts it on the
 # gun. move.dat 0xE0 + 4 * set + the index of MOVES (set 0 the TMP, 1 the bolt-action rifle, 2 the semi-automatic),
 # the same frames as the movement; runtime/locomotion.cpp heavyUpper plays them on the arms as the shotgun's.
-CARRY_SETS = [("TMP", 0xE0, "wep11", 0x1F), ("bolt-action rifle", 0xE4, "wep09", 0x16),
+CARRY_SETS = [("TMP", 0xE0, "wep11", 0x1B), ("bolt-action rifle", 0xE4, "wep09", 0x16),
               ("semi-automatic rifle", 0xE8, "wep10", 0x16)]
 
 
@@ -182,6 +185,28 @@ def left_to_game(rows, model, rel):
     return out, max(miss)
 
 
+def level_gun(rows, model):
+    """The right hand turned about the gun's barrel (the game's guns lie in the hand along its -x, their top +z) until
+    the gun's top is as near the world's up as the barrel lets it (device picture 120703: the carried TMP tilted)."""
+    par = [p.parent for p in model.parts]
+    out = []
+    for row in rows:
+        local = dict(row[0])
+        rot, _pos = P.fk(model, (local,) + tuple(row[1:]))
+        r10 = rot[10]
+        bar = r10 @ np.array([-1.0, 0.0, 0.0])
+        top = r10 @ np.array([0.0, 0.0, 1.0])
+        want = np.array([0.0, 1.0, 0.0]) - bar[1] * bar
+        if np.linalg.norm(want) > 1e-3:
+            want /= np.linalg.norm(want)
+            ang = math.atan2(np.dot(np.cross(top, want), bar), np.dot(top, want))
+            k = np.array([[0, -bar[2], bar[1]], [bar[2], 0, -bar[0]], [-bar[1], bar[0], 0]])
+            turn = np.eye(3) + math.sin(ang) * k + (1 - math.cos(ang)) * (k @ k)
+            local[10] = rot[par[10]].T @ (turn @ r10)
+        out.append((local,) + tuple(row[1:]))
+    return out
+
+
 def carries(model, tol, motdir, general, archives):
     """The rows (code, data, last frame) of the long guns' carry on the move (see CARRY_SETS)."""
     _v, mots = R.read_motlist(Path(general))
@@ -202,7 +227,7 @@ def carries(model, tol, motdir, general, archives):
                 continue
             g = U.Archive(Path(archives[arcname]).read_bytes(), ">").entry(aim - 4)
             gf = range(0, fcv.parse(g).max_frame + 1, 4)
-            rows = P.grip_fix(base, model, P.grip_frame(model, g, gf))
+            rows = level_gun(P.grip_fix(base, model, P.grip_frame(model, g, gf)), model)
             rows, miss = left_to_game(rows, model, game_left_hand(model, g, gf))
             rows = P.unwind(rows, model)
             cf.rows = rows
