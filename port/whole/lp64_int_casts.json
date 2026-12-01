@@ -9,7 +9,7 @@
  },
  {
   "file": "src/em10/em10.cpp",
-  "line": 10288,
+  "line": 10290,
   "text": "(void*) m1",
   "operand": "m1",
   "type": "int",
@@ -17,7 +17,7 @@
  },
  {
   "file": "src/em10/em10.cpp",
-  "line": 24488,
+  "line": 24503,
   "text": "(void*) hit",
   "operand": "hit",
   "type": "int",
@@ -25,7 +25,7 @@
  },
  {
   "file": "src/em10/em10.cpp",
-  "line": 24490,
+  "line": 24505,
   "text": "(void*) hit",
   "operand": "hit",
   "type": "int",
@@ -33,7 +33,7 @@
  },
  {
   "file": "src/em10/em10.cpp",
-  "line": 25548,
+  "line": 25563,
   "text": "(void*) a",
   "operand": "a",
   "type": "int",
@@ -41,7 +41,7 @@
  },
  {
   "file": "src/em10/em10.cpp",
-  "line": 25557,
+  "line": 25572,
   "text": "(void*) seq",
   "operand": "seq",
   "type": "int",

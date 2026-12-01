@@ -69,7 +69,8 @@ const int kHokan = 4;                 // frames Leon's motion blends in
 
 struct Finish {
     u8 kind;        // 0 a standing stunned enemy, 1 a kneeling one, 2 one lying face down, 3 face up, 4 an unaware
-                    // one from behind (the stealth kill)
+                    // one from behind (the stealth kill); 5 / 6 the knife escapes from a grab in front / from behind
+                    // (re4_escape_start, never drawn by a prompt)
     u8 flags;       // 1 the knife out, 2 the gun fires on the shot frame
     u8 weapons[6];  // the game's weapon numbers (pG->weapon_no), 0-terminated; none: any
     void* leon;     // Leon's motion
@@ -91,7 +92,11 @@ int gActive = -1;          // the finisher the last prompt drew, until Leon's ro
 int gLastDrawn[5] = {-1, -1, -1, -1, -1};
 const f32 kGroundReach = 1500.0f;  // Leon this near the hips of a Ganado on the floor for the prompt
 const f32 kGroundCone = 1.2f;      // within about 70 degrees of where he faces
-const char* const kKindName[5] = {"standing", "kneeling", "face-down", "face-up", "unaware"};
+const char* const kKindName[7] = {"standing", "kneeling", "face-down", "face-up", "unaware", "front grab",
+                                  "back hold"};
+// the grab escapes (wish of DevJunior, 30.11.2026): the Ganado of the last one and whether he stays on his feet
+cEm* gEscapeEm;
+bool gEscapeStanding;
 // the stealth kill (wish of DevJunior, 19.11.2026, his choice: from behind, on a Ganado who has not seen Leon): Leon
 // within kStealthReach of him, more than kStealthBehind from where he faces, Leon facing him (kGroundCone); walking
 // (at most kQuietStep a frame) behind him Leon is not heard (re4_stealth_unheard)
@@ -238,7 +243,7 @@ void load()
         memcpy(t.weapons, r + 2, 6);
         const u16 li = be16At(r + 8), ei = be16At(r + 10), si = be16At(r + 12);
         if (li == 0 || ei == 0 || si == 0 || li >= count || ei >= count || si >= count ||
-            t.kind > 4 || (t.kind > 1 && !fin2)) {
+            t.kind > 6 || (t.kind > 1 && !fin2)) {
             ok = false;
             break;
         }
@@ -380,7 +385,9 @@ void plFinish(cPlayer* pl)
     switch (pl->r_no_2) {
     case 0:
         MotionSetCore(pl, &pl->Motion, t.leon, 0, kHokan, 1, 0);
-        GameAddPoint(LVADD_CRITICALHIT);
+        if (t.kind < 5) {  // a grab escape: no critical hit of Leon's
+            GameAddPoint(LVADD_CRITICALHIT);
+        }
         if (t.flags & 1) {
             pl->Wep->setTrans(0, 0);
             pl->Body->setKnife(true);
@@ -538,6 +545,57 @@ void hook()
 }  // namespace
 
 extern "C" {
+
+// Patch 0964 (em10.cpp, the moment Leon breaks a Ganado's hold: NeckHang's escape, R2 4; Backhold's, R2 2): the 2023
+// game's knife escape (finish.dat kind 5 in front, 6 from behind) in place of the game's: the Ganado's motion and
+// sequence (its stab frame: the game's Free 1, the hit's sounds, a head lost when he dies of it), Leon put where the
+// pair has him (EmCatchPLSet type 1: he closes the gap, the Ganado turns at once) and plFinish playing his side with
+// the knife out. 1: done (the caller skips its own motion), 0: the game's escape (no escape in the pack, the switch
+// off, not Leon, no such Ganado).
+int re4_escape_start(void* emv, int back)
+{
+    cEm* em = (cEm*) emv;
+    load();
+    hook();
+    if (!on() || !leon() || !em || gLive) {
+        return 0;
+    }
+    const int kind = back ? 6 : 5;
+    int pick = -1;
+    for (int i = 0; i < gCount && pick < 0; i++) {
+        if (gFin[i].kind == kind) {
+            pick = i;
+        }
+    }
+    if (pick < 0) {
+        return 0;
+    }
+    const Finish& t = gFin[pick];
+    gActive = pick;
+    gGround = false;
+    gStab = 0;
+    MotionSetCore(em, &em->Motion, t.enemy, t.seq, 5, 1, 0);
+    EmCatchPLSet(em, t.ang, 1, t.x, 0.0f, t.z, plFinish);
+    // the Ganado faces as in the pair at once (his escape's routine moves him by his motion alone, not by the catch)
+    em->ang.y = LIMIT_ANGLE(em->ang.y + em->Catch_dir + t.heading - PI + t.ang);
+    em->Catch_dir = 0.0f;
+    gEscapeEm = em;
+    gEscapeStanding = t.down > t.enemyEnd;
+    re4_log("finisher: %s: Leon frees himself with the knife (%s, the Ganado %s)", t.name, kKindName[kind],
+            gEscapeStanding ? "stays on his feet" : "thrown down");
+    return 1;
+}
+
+// Patch 0964 (NeckHang's end, the Ganado alive): 1 when his escape was the remake's that leaves him on his feet (then
+// he walks on instead of lying down to get up)
+int re4_escape_standing(void* emv)
+{
+    const bool standing = emv && emv == gEscapeEm && gEscapeStanding;
+    if (emv && emv == gEscapeEm) {
+        gEscapeEm = 0;
+    }
+    return standing ? 1 : 0;
+}
 
 void re4_finish_set(int v)
 {

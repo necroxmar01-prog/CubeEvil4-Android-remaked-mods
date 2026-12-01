@@ -114,6 +114,13 @@ STEALTH = (("stealth-a", "1101", dict(contact=57, kill=60, down=150, cancel=285)
            ("stealth-b", "1110", dict(contact=160, kill=160, down=311, cancel=285)),
            ("stealth-c", "1120", dict(contact=140, kill=140, down=209, cancel=285)),
            ("stealth-d", "1125", dict(contact=115, kill=115, down=170, cancel=228)))
+# the grab escapes (wish of DevJunior, 30.11.2026: "the knife animations for when Leon frees himself from the Ganados'
+# grabs"): the 2023 game's knife escapes, played by runtime/finisher.cpp re4_escape_start when Leon breaks a hold of
+# the game (patch 0964): kind 5 the front strangle (em10 NeckHang, the Ganado staggers back and stays on his feet), kind
+# 6 the hold from behind (em10 Backhold, the Ganado thrown down face down as the game's); the stab (the knife nearest
+# the neck / the back), Leon's cancel; "down" past the end where the Ganado stays standing
+ESCAPES = (("escape-front", "0020_hold_escape", 5, dict(contact=36, kill=36, down=9999, cancel=130)),
+           ("escape-back", "0070_hold_escape", 6, dict(contact=92, kill=92, down=100, cancel=130)))
 CHA0 = "_chainsaw/animation/ch/cha0/motlist/cha0_general.motlist.663"
 KICKS_STANDING = ["0900", "0901", "0902", "0903", "0904", "0905", "0906", "0907"]
 KICKS_KNEELING = ["9904", "9905"]
@@ -170,6 +177,10 @@ def finishers():
         out.append(dict(name=name, kind=4, flags=1, weapons=[], dir=CHC0, leon="chc0_jack_pl_0th_com",
                         enemy="chc0_grapple_0th_com", leon_motion="_%s_" % no, enemy_motion="_%s_" % no,
                         frames=frames))
+    for name, clip, kind, frames in ESCAPES:
+        out.append(dict(name=name, kind=kind, flags=1, weapons=[], dir=CHC0, leon="chc0_jack_pl_0th_com",
+                        enemy="chc0_grapple_0th_com", leon_motion="_%s" % clip, enemy_motion="_%s" % clip,
+                        frames=frames, keep_gap=True))
     return out
 
 
@@ -1607,6 +1618,8 @@ def main(argv=None):
     ap.add_argument("--leon", required=True, help="Leon's archive (.drs[:entry], the body)")
     ap.add_argument("--ganado", required=True, help="a Ganado's archive (em10.drs:440)")
     ap.add_argument("--only", help="names to build (comma separated; default all)")
+    ap.add_argument("--append", help="an existing finish.dat whose finishers are kept (those of the same name "
+                    "replaced): the new ones added after them")
     ap.add_argument("--tolerance", type=float, default=0.004)
     ap.add_argument("--no-fingers", action="store_true")
     ap.add_argument("--check", action="store_true")
@@ -1658,6 +1671,23 @@ def main(argv=None):
     entries = [("FIN", b"")]
     made = {}
     table = []
+    if a.append:
+        old = Path(a.append).read_bytes()
+        n_old = struct.unpack_from(">I", old, 0)[0]
+        offs = [struct.unpack_from(">I", old, 0x10 + 4 * i)[0] for i in range(n_old)] + [len(old)]
+        tags = [old[0x10 + 4 * n_old + 4 * i:0x10 + 4 * n_old + 4 * i + 4].rstrip(b"\0").decode() for i in range(n_old)]
+        fin = old[offs[0]:offs[1]]
+        if fin[:4] != b"FIN2":
+            raise SystemExit("%s: no FIN2 table" % a.append)
+        new_names = {f["name"] for f in finishers() if not want or f["name"] in want or f["name"].split("-")[0] in want}
+        for i in range(1, n_old):
+            # the entries as they are (padding at their ends kept: the motions' own lengths are in their heads)
+            entries.append((tags[i], old[offs[i]:offs[i + 1]]))
+        for i in range(struct.unpack_from(">I", fin, 4)[0]):
+            row = fin[8 + 72 * i:8 + 72 * (i + 1)]
+            if row[44:60].rstrip(b"\0").decode() not in new_names:
+                table.append(row)
+        print("%s: %d finishers and %d entries kept" % (a.append, len(table), n_old - 1))
 
     def add(tag, key, data):
         if key in made:
@@ -1697,6 +1727,9 @@ def main(argv=None):
         goal = ef.source(k, epart, lf.root[0], world) - lf.source(k, lpart, lf.root[0], world)
         have = (o + RT.rot_y(heading) @ ef.world(edata, world, k, epart)) - lf.world(ldata, world, k, lpart)
         shift = goal - have
+        if f.get("keep_gap"):
+            # a grab escape: the knife does not touch where the PC pair's hand is nearest; the pair's own gap kept
+            shift = np.zeros(3)
         o = o + np.array([shift[0], 0.0, shift[2]])
         ang = -math.atan2(o[0], o[2])
         ne = len(ef.frames)

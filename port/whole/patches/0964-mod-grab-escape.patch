@@ -1,0 +1,57 @@
+# Patch 0964 (wish of DevJunior, 30.11.2026: "the knife animations for when Leon frees himself from the Ganados'
+# grabs"). Not a bug of the prototype: a port feature of the mods.
+# em10/em10.cpp: where Leon breaks a Ganado's hold, runtime/finisher.cpp re4_escape_start plays the 2023 game's knife
+# escape (a pack's finish.dat, kind 5 in front, 6 from behind, port/tools/re9_finisher_pack.py ESCAPES) in place of the
+# game's: em10_R1_NeckHang R2 4 (motion 0x292) and em10_R1_Backhold R2 2 (0x295); the rest of the game's escape (the
+# damage, its sounds, the end) stays. At NeckHang's end a Ganado the escape left on his feet walks on
+# (re4_escape_standing) instead of lying down to get up (R1 0x1E). No escape in the pack, the finishers off or not
+# Leon: the game's.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -360,6 +360,8 @@
+ int em10FindCk(cEm10* em, int a);
+ void em10FindNotify(cEm10* em);
+ void em10WalkRtnSet(cEm10* em);
++extern "C" int re4_escape_start(void* em, int back); /* port (patch 0964): runtime/finisher.cpp */
++extern "C" int re4_escape_standing(void* em);        /* port (patch 0964): runtime/finisher.cpp */
+ void em10HandSet(cEm10* em, int a);
+ void em10ActEvtSetTrade(cEm10* em);
+ void em10ActEvtSetKick(cEm10* em);
+@@ -12042,7 +12044,10 @@
+         break;
+     }
+     case 4:
+-        MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x292), PL_ARC_PTR(em->subArc, 0x293), 5, 1, 0);
++        /* port (patch 0964, mods): the 2023 game's knife escape in front, if the pack has it */
++        if (!re4_escape_start(em, 0)) {
++            MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x292), PL_ARC_PTR(em->subArc, 0x293), 5, 1, 0);
++        }
+         w->Timer = 0xE;
+         if (pG->pl_type == 2) {
+             EmCatchPLSet(em, 0.0f, 2, -280.09f, 0.0f, 364.05f, plem10_NeckHang);
+@@ -12097,7 +12102,12 @@
+             if (em->hp <= 0) {
+                 em->setRno(3, 0, 0, 1);
+             } else {
+-                em->setRno(1, 0x1E, 0, 0);
++                /* port (patch 0964, mods): the 2023 game's escape leaves him on his feet */
++                if (re4_escape_standing(em)) {
++                    em10WalkRtnSet(em);
++                } else {
++                    em->setRno(1, 0x1E, 0, 0);
++                }
+             }
+         } else {
+             if (em->Motion.Seq_old.Free & 2) {
+@@ -12634,7 +12644,10 @@
+         }
+         break;
+     case 2:
+-        MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x295), PL_ARC_PTR(em->subArc, 0x296), 5, 1, 0);
++        /* port (patch 0964, mods): the 2023 game's knife escape from behind, if the pack has it */
++        if (!re4_escape_start(em, 1)) {
++            MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x295), PL_ARC_PTR(em->subArc, 0x296), 5, 1, 0);
++        }
+         dmg = 100;
+         SndStop(w->TmpU32, 0);
+         if (!(w->Be_flg & 0x80)) {

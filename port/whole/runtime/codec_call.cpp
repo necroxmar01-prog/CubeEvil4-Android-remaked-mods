@@ -61,8 +61,8 @@ extern "C" u16 re4_pad_raw(void);                             // runtime/pad.cpp
 extern "C" int re4_move_on(void);                            // runtime/locomotion.cpp
 extern cPlayer* pPL;
 
-void SetOriginalShape(cModelInfo* info);                    // game/shape.cpp
-int SetShape(cModelInfo* info, f32 rate, ShapeData* data);  // game/shape.cpp
+int ShapeSet(void* work, int frame, void* data, int flags);  // game/shape.cpp
+void ShapeEnd(void* pModelInfo);                             // game/shape.cpp
 
 namespace {
 
@@ -110,10 +110,12 @@ bool inField(cPlayer* pl)
 // ---- Leon's face talks and blinks (DevJunior, 29.11.2026: "when he uses the radio, that he talks and blinks too, as
 // in the cutscenes"): the codec screen played the call's face animation (SS/cmn/ss_oc<call>.dat sub-file 13, the
 // player's; ss_term.cpp termMotionSet, from the voice's start, ShapeSet flags 2: it holds at its last frame) on the
-// codec's own Leon head, and with a skin on the skin's head (patch 0910). Here it goes on the head Leon wears in the
-// field (Body->m_pHead, archive 6) frame by frame, as ShapeMove does: only a head with face shapes (a skin made with
-// port/tools/skin_shapes.py) with at least as many slots as the animation names; the disc's head has none: as
-// before ----
+// codec's own Leon head, and with a skin on the skin's head (patch 0910). Here it goes on the face Leon wears in the
+// field: Body->m_pFace (archive 8, the model the game's own face animations play on: t_option.cpp's ShapeSet, player.cpp
+// ShapeMove every frame), started with ShapeSet (flags 2: held at its end) once the voice plays, ShapeEnd after; only a
+// face with face shapes (a skin made with port/tools/skin_shapes.py) with at least as many slots as the animation
+// names; the disc's has none: as before. (Until 1.12.2026 it went on Body->m_pHead, archive 6, frame by frame: device
+// report of DevJunior, 1.12.2026: "he still does not move his lips and face when he talks on the radio".) ----
 
 const char* const kOcNames[24] = {"101", "102", "103a", "103b", "104", "105", "106", "107", "108", "109", "110", "111",
                                   "112", "201", "202", "203", "204", "205", "206", "301", "302", "303", "304", "305"};
@@ -123,7 +125,7 @@ cModelInfo* fieldHead()
     if (!pPL || pG->pl_type != 0 || !pPL->Body) {
         return 0;
     }
-    cModelInfo* h = pPL->Body->m_pHead;
+    cModelInfo* h = pPL->Body->m_pFace;
     if (!h || !(h->be_flag & 2) || !h->model_addr || h->model_addr->shapeOfs == 0) {
         return 0;
     }
@@ -154,7 +156,11 @@ void faceLoad(int no)
     gFaceHead = 0;
     cModelInfo* head = fieldHead();
     if (!head) {
-        return;  // the disc's head (no face shapes): nothing to play
+        // the disc's face (no face shapes): nothing to play
+        cModelInfo* f = pPL && pPL->Body ? pPL->Body->m_pFace : 0;
+        re4_log("codec: call %d: Leon's face has no face shapes (%s): his face stays still", no,
+                !f ? "none" : !(f->be_flag & 2) ? "no shape flag" : "no shapes in the model");
+        return;
     }
     char name[32];
     sprintf(name, "SS/cmn/ss_oc%s.dat", kOcNames[no]);
@@ -204,7 +210,8 @@ void faceLoad(int no)
     gFaceHead = head;
 }
 
-// a frame of the face (from the voice's start; ShapeMove's steps for one model info, flags 2: held at the end)
+// the face started once the voice plays (the game's ShapeMove in cPlayer::move steps it from there; flags 2: held at
+// its end); afterwards only watched: another face or another animation on it (an event's) ends ours
 void faceStep()
 {
     if (!gFace || gFaceFrame < 0) {
@@ -212,21 +219,23 @@ void faceStep()
     }
     cModelInfo* head = fieldHead();
     if (head != gFaceHead) {
-        gFaceHead = 0;  // the head was changed (an event's)
+        gFaceHead = 0;  // the face was changed (an event's)
         gFace = 0;
         return;
     }
-    SetOriginalShape(head);
-    SetShape(head, (f32) gFaceFrame, gFace);
-    if (gFaceFrame < (int) (gFace->nFrame & 0x3FFF) - 2) {
-        gFaceFrame++;
+    if (gFaceFrame == 0) {
+        ShapeSet(head, 0, gFace, 2);
+        gFaceFrame = 1;
+        re4_log("codec: Leon's face animation started");
+    } else if (head->pShape != gFace) {
+        gFace = 0;  // somebody else's now
     }
 }
 
 void faceEnd(bool sameRoom)
 {
-    if (gFaceHead && fieldHead() == gFaceHead) {
-        SetOriginalShape(gFaceHead);
+    if (gFaceHead && fieldHead() == gFaceHead && gFace && gFaceHead->pShape == gFace) {
+        ShapeEnd(gFaceHead);
     }
     gFaceHead = 0;
     gFace = 0;
