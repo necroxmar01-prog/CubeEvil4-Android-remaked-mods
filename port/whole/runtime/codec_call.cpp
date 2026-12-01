@@ -90,6 +90,7 @@ void* gOc;        // SS/cmn/ss_oc<call>.dat, the codec screen's motions of the c
 ShapeData* gFace; // its sub-file 13: Leon's face animation of the call (ss_term.cpp termMotionSet), 0 none
 int gFaceFrame;   // its frame (-1: before the voice)
 cModelInfo* gFaceHead;  // the head it is set on
+bool gFaceFlag;          // be_flag 2 (shapes worked out each frame) set by us on it, taken off after
 u8* gMesBak;      // MesData type 2 before the call
 u32 gStr;         // the voice stream (SndStrReq)
 int gRing = -1;   // the radio's tone (SndStrPlayBlock)
@@ -126,7 +127,9 @@ cModelInfo* fieldHead()
         return 0;
     }
     cModelInfo* h = pPL->Body->m_pFace;
-    if (!h || !(h->be_flag & 2) || !h->model_addr || h->model_addr->shapeOfs == 0) {
+    // be_flag 2 (trans.cpp: the shapes worked out each frame, a vertex buffer of their own) is not needed here: the
+    // field's face has it off (device log 1.12.2026: "no shape flag"); faceStep sets it for the call
+    if (!h || !h->model_addr || h->model_addr->shapeOfs == 0) {
         return 0;
     }
     return h;
@@ -159,7 +162,7 @@ void faceLoad(int no)
         // the disc's face (no face shapes): nothing to play
         cModelInfo* f = pPL && pPL->Body ? pPL->Body->m_pFace : 0;
         re4_log("codec: call %d: Leon's face has no face shapes (%s): his face stays still", no,
-                !f ? "none" : !(f->be_flag & 2) ? "no shape flag" : "no shapes in the model");
+                !f ? "none" : "no shapes in the model");
         return;
     }
     char name[32];
@@ -224,6 +227,8 @@ void faceStep()
         return;
     }
     if (gFaceFrame == 0) {
+        gFaceFlag = !(head->be_flag & 2);
+        head->be_flag |= 2;  // trans.cpp works the shapes out only for a model info with be_flag 2
         ShapeSet(head, 0, gFace, 2);
         gFaceFrame = 1;
         re4_log("codec: Leon's face animation started");
@@ -237,6 +242,10 @@ void faceEnd(bool sameRoom)
     if (gFaceHead && fieldHead() == gFaceHead && gFace && gFaceHead->pShape == gFace) {
         ShapeEnd(gFaceHead);
     }
+    if (gFaceHead && gFaceFlag && fieldHead() == gFaceHead) {
+        gFaceHead->be_flag &= ~2;
+    }
+    gFaceFlag = false;
     gFaceHead = 0;
     gFace = 0;
     gFaceFrame = -1;
