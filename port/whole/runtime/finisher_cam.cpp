@@ -29,6 +29,7 @@ extern GLOBAL_WK* pG;
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_finish_path(void);  // runtime/dvd.cpp
+extern "C" int re4_melee_kick_clip(const void* mot);  // runtime/melee.cpp
 
 namespace {
 
@@ -286,6 +287,117 @@ void put(CAMERA* cam, const Vec& pos, const Vec& look, const Vec& up, f32 fov)
     cam->param.Fovy = fov;
 }
 
+// ---- The kicks' camera (wish of DevJunior, 1.12.2026, "the kicks'" of the PC mod "RE4-Style Melee for Claire, Leon
+// and Ada" by SynForge, 1.2): while one of a pack's kicks (melee.dat, the 2023 game's 0900..0907 and 9904 / 9905)
+// plays, the camera keeps the way it looks but comes in to Leon as that mod's follow camera does (its kick cameras,
+// version 2): from his hips (COG) or his feet (root) out by the offset (to the camera's right, up, back) and from there
+// kKickDistance back along the camera's own backward line; in over its first kKickEnter frames, out over its last
+// kKickExit (the mod's 6 and 24 at 60 a second; smootherstep); a wall on the line brings it nearer (bisection, as the
+// mod's, kept 0.13 m off); the field of view stays the game's. The finisher's camera goes first. ----
+struct KickShot {
+    bool hips;     // from the hips (COG), else from his feet (root)
+    f32 side, up;  // mm: to the camera's right, up
+    f32 distance;  // mm back
+};
+const f32 kKickMm = 1200.0f;  // a metre of the remake's Leon in the game's (the kicks' retarget scale, about 1198)
+const f32 kKickEnter = 3.0f, kKickExit = 12.0f;
+int gKickClip;  // the kick the camera follows (0 none), for the log
+
+bool kickShot(int clip, KickShot* k)
+{
+    // the mod's profiles: 0900 / 0901 / 0902 from the hips (0.38, 0.4, 0) 1.5 m; 0903 / 0907 from the feet (0.4, 1.2,
+    // 0) 1.8 m; the kicks it has none for take the hips' (0904..0906, the kneeling enemy's 9904 / 9905)
+    if (!clip) {
+        return false;
+    }
+    const bool feet = clip == 903 || clip == 907;
+    k->hips = !feet;
+    k->side = (feet ? 0.40f : 0.38f) * kKickMm;
+    k->up = (feet ? 1.20f : 0.40f) * kKickMm;
+    k->distance = (feet ? 1.80f : 1.50f) * kKickMm;
+    return true;
+}
+
+f32 smoother(f32 t)
+{
+    t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+    return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f);
+}
+
+void kickCamera(CAMERA* cam)
+{
+    const MOTION_INFO& m = pPL->Motion;
+    const int clip = re4_melee_kick_clip(m.pMot);
+    KickShot k;
+    if (!kickShot(clip, &k)) {
+        gKickClip = 0;
+        return;
+    }
+    const f32 frame = m.Seq_frame;
+    const f32 last = (f32) (m.pMot->maxFrame & 0x3FFF);
+    const f32 in = frame / kKickEnter, out = (last - frame) / kKickExit;
+    const f32 w = smoother(in < out ? in : out);
+    if (clip != gKickClip) {
+        gKickClip = clip;
+        re4_log("finisher camera: the kick %04d (%.0f frames): the camera comes in", clip, (double) last);
+    }
+    if (w <= 0.0f) {
+        return;
+    }
+    Vec back = {cam->param.Campos.x - cam->param.Target.x, cam->param.Campos.y - cam->param.Target.y,
+                cam->param.Campos.z - cam->param.Target.z};
+    const f32 len = sqrtf(back.x * back.x + back.y * back.y + back.z * back.z);
+    const f32 flat = sqrtf(back.x * back.x + back.z * back.z);
+    if (len < 1.0f || flat < 0.01f * len) {
+        return;
+    }
+    back.x /= len, back.y /= len, back.z /= len;
+    const f32 h = flat / len;
+    Vec origin = k.hips ? pPL->getPartsPtr(0)->world : pPL->pos;
+    if (k.hips && !(origin.y == origin.y)) {
+        origin = pPL->pos;
+    }
+    // the mod's: x to the camera's right, the up from the world's up (its z, along the line back, 0 in its profiles)
+    const Vec p = {origin.x + back.z * k.side / h, origin.y + k.up, origin.z - back.x * k.side / h};
+    f32 dist = k.distance;
+    const f32 near = 0.24f * kKickMm;
+    Vec a = {p.x + back.x * near, p.y + back.y * near, p.z + back.z * near};
+    Vec b = {p.x + back.x * dist, p.y + back.y * dist, p.z + back.z * dist};
+    if (blocked(a, b)) {
+        f32 lo = 0.0f, hi = dist;
+        for (int i = 0; i < 6; i++) {
+            const f32 mid = (lo + hi) * 0.5f;
+            if (mid <= near) {
+                lo = mid;
+                continue;
+            }
+            b.x = p.x + back.x * mid, b.y = p.y + back.y * mid, b.z = p.z + back.z * mid;
+            if (blocked(a, b)) {
+                hi = mid;
+            } else {
+                lo = mid;
+            }
+        }
+        dist = lo - 0.13f * kKickMm;
+        dist = dist < 0.25f * kKickMm ? 0.25f * kKickMm : dist;
+    }
+    const Vec want = {p.x + back.x * dist, p.y + back.y * dist, p.z + back.z * dist};
+    const Vec from = cam->param.Campos;
+    Vec to = lerp(from, want, w);
+    const f32 gx = to.x - from.x, gy = to.y - from.y, gz = to.z - from.z;
+    if (gx * gx + gy * gy + gz * gz > 6000.0f * 6000.0f) {
+        return;  // the mod's: no camera thrown more than 6 m
+    }
+    if (blocked(from, to)) {
+        return;  // a wall between where the game's camera stands and the kick's: the game's
+    }
+    const Vec look = {cam->param.Target.x - from.x, cam->param.Target.y - from.y, cam->param.Target.z - from.z};
+    cam->param.Campos = to;
+    cam->param.Target.x = to.x + look.x;
+    cam->param.Target.y = to.y + look.y;
+    cam->param.Target.z = to.z + look.z;
+}
+
 }  // namespace
 
 extern "C" {
@@ -324,6 +436,10 @@ void re4_finish_camera(CAMERA* cam)
         }
     }
     if (!gCam || gRefused) {
+        if (gOut <= 0.0f && !gCam) {
+            kickCamera(cam);
+            return;
+        }
         if (gOut > 0.0f) {
             gOut -= 1.0f;
             const f32 w = smooth(gOut / kBlend);
