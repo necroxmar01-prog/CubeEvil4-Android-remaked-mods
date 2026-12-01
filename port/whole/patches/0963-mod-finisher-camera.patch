@@ -1,0 +1,24 @@
+# Patch 0963 (wish of DevJunior, 29.11.2026: "can we have the finishers' cameras?", "yes, with the ones we have"). Not
+# a bug of the prototype: a port feature of the mods.
+# game/camera.cpp CameraMove: after the game's camera control (and the benchmark's), runtime/finisher_cam.cpp
+# re4_finish_camera puts the camera where the PC mod's track of the finisher playing has it (a pack's
+# melee/fincam.dat, port/tools/finisher_cameras.py), blended in and out of the game's; no finisher of a track, or no
+# file: nothing changes.
+--- a/src/game/camera.cpp
++++ b/src/game/camera.cpp
+@@ -38,6 +38,7 @@
+ }
+ 
+ extern "C" void re4_bench_camera(CAMERA* cam); /* port (patch 0208): runtime/benchmark.cpp */
++extern "C" void re4_finish_camera(CAMERA* cam); /* port (patch 0963): runtime/finisher_cam.cpp */
+ 
+ // Re-loads the current projection (effects and debug draws restore it after their own).
+ void CameraCurrentProjection()
+@@ -91,6 +92,7 @@
+         }
+     }
+     re4_bench_camera(cam); /* port (patch 0208): the app's benchmark turns the view round Leon */
++    re4_finish_camera(cam); /* port (patch 0963, mods): the finisher's own camera over the game's */
+     CamDbg.move(cam, &Joy[1], 0);
+     if (cam->param.Fovy == 0.0f) {
+         pLog->err(0, 0, "CameraMove(): Fovy = 0.0f");

@@ -3482,6 +3482,132 @@ static void putBe32(u8* p, u32 v)
     putBe16(p + 2, v & 0xFFFF);
 }
 
+// The finishers' cameras (runtime/finisher_cam.cpp, patch 0963): a synthetic melee/fincam.dat next to the finishers'
+// path with one track "cam" of 12 frames (the place moving along x, looking along +z of Leon's frame, field of view 40):
+// on frame 0 the game's camera stays (blend in), on frame 5 the track's (Leon's place and heading), a frame without
+// the pair blends back, another finisher's name leaves the game's; a broken file is none.
+extern "C" void re4_finish_cam_frame(const char* name, f32 frame);
+extern "C" void re4_finish_camera(CAMERA* cam);
+
+extern "C" int re4probe_finish_cam(const char* dir)
+{
+    if (!pG) {
+        return 0x8000;
+    }
+    // no player in the runtime test: a stand-in for the time of the check (the camera reads his place and heading)
+    cPlayer* const keepPl = pPL;
+    static u64 stand[(sizeof(cPlayer) + 7) / 8];
+    if (!pPL) {
+        memset(stand, 0, sizeof(stand));
+        pPL = (cPlayer*) (void*) stand;
+    }
+    int bad = 0;
+    const u8 keepType = pG->pl_type;
+    const Vec keepPos = pPL->pos;
+    const f32 keepAng = pPL->ang.y;
+    pG->pl_type = 0;
+    char fin[512], cams[512];
+    snprintf(fin, sizeof(fin), "%s/finish.dat", dir);
+    snprintf(cams, sizeof(cams), "%s/fincam.dat", dir);
+    const int n = 12;
+    u8 dat[8 + 24 + 12 * 40];
+    memset(dat, 0, sizeof(dat));
+    memcpy(dat, "FCM1", 4);
+    putBe32(dat + 4, 1);
+    memcpy(dat + 8, "cam", 3);
+    putBe16(dat + 24, n);
+    putBe16(dat + 26, n - 1);
+    putBe32(dat + 28, 32);
+    for (int i = 0; i < n; i++) {
+        const f32 v[10] = {100.0f * i, 1500.0f, -2000.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 40.0f};
+        for (int k = 0; k < 10; k++) {
+            u32 u;
+            memcpy(&u, &v[k], 4);
+            putBe32(dat + 32 + (i * 10 + k) * 4, u);
+        }
+    }
+    FILE* f = fopen(cams, "wb");
+    if (!f || fwrite(dat, 1, sizeof(dat), f) != sizeof(dat)) {
+        bad |= 0x4000;
+    }
+    if (f) {
+        fclose(f);
+    }
+    re4_mod_finish_path_set(fin);
+    pPL->pos.x = 1000.0f;
+    pPL->pos.y = 0.0f;
+    pPL->pos.z = 500.0f;
+    pPL->ang.y = 1.5707964f;  // facing +x: Leon's +z is the world's +x, his +x the world's -z
+    CAMERA game;
+    memset(&game, 0, sizeof(game));
+    game.param.Campos.x = 0.0f, game.param.Campos.y = 2000.0f, game.param.Campos.z = 0.0f;
+    game.param.Target.x = 0.0f, game.param.Target.y = 2000.0f, game.param.Target.z = 1000.0f;
+    game.Up.y = 1.0f;
+    game.param.Fovy = 50.0f;
+    CAMERA cam = game;
+    re4_finish_cam_frame("cam", 0.0f);
+    re4_finish_camera(&cam);
+    bad |= fabsf(cam.param.Campos.x) > 0.01f || fabsf(cam.param.Fovy - 50.0f) > 0.01f ? 1 : 0;
+    cam = game;
+    re4_finish_cam_frame("cam", 5.0f);
+    re4_finish_camera(&cam);
+    // the track's place on frame 5: (500, 1500, -2000) in Leon's frame -> (1000 - 2000, 1500, 500 - 500), unless a wall
+    // of a loaded room pulls it in towards the pivot over his shoulders (then on that line)
+    const Vec want = {-1000.0f, 1500.0f, 0.0f};
+    const Vec pivot = {1000.0f + 560.0f, 1490.0f, 500.0f};
+    const f32 dx = cam.param.Campos.x - pivot.x, dy = cam.param.Campos.y - pivot.y, dz = cam.param.Campos.z - pivot.z;
+    const f32 wx = want.x - pivot.x, wy = want.y - pivot.y, wz = want.z - pivot.z;
+    const f32 cx = dy * wz - dz * wy, cy = dz * wx - dx * wz, cz = dx * wy - dy * wx;
+    const bool onLine = sqrtf(cx * cx + cy * cy + cz * cz) < 1.0f * sqrtf(wx * wx + wy * wy + wz * wz);
+    const bool there = fabsf(cam.param.Campos.x - want.x) < 1.0f && fabsf(cam.param.Campos.y - want.y) < 1.0f &&
+                       fabsf(cam.param.Campos.z - want.z) < 1.0f;
+    bad |= !there && !onLine ? 2 : 0;
+    bad |= fabsf(cam.param.Fovy - 40.0f) > 0.01f ? 4 : 0;
+    // looking along Leon's +z: the world's +x
+    bad |= cam.param.Target.x - cam.param.Campos.x < 100.0f ||
+           fabsf(cam.param.Target.z - cam.param.Campos.z) > 1.0f ? 8 : 0;
+    re4_log("  finisher camera: frame 5 at %.0f %.0f %.0f (%s), field of view %.1f", (double) cam.param.Campos.x,
+            (double) cam.param.Campos.y, (double) cam.param.Campos.z, there ? "the track's place" : "pulled in",
+            (double) cam.param.Fovy);
+    // a frame without the pair: back towards the game's camera, not all the way at once
+    cam = game;
+    re4_finish_camera(&cam);
+    bad |= fabsf(cam.param.Fovy - 50.0f) < 0.01f || fabsf(cam.param.Fovy - 40.0f) < 0.01f ? 0x10 : 0;
+    for (int i = 0; i < 8; i++) {
+        cam = game;
+        re4_finish_camera(&cam);
+    }
+    bad |= fabsf(cam.param.Fovy - 50.0f) > 0.01f ? 0x20 : 0;
+    // another finisher's name: the game's camera
+    cam = game;
+    re4_finish_cam_frame("other", 5.0f);
+    re4_finish_camera(&cam);
+    bad |= fabsf(cam.param.Fovy - 50.0f) > 0.01f ? 0x40 : 0;
+    // a broken file (a track beyond its end): none
+    putBe16(dat + 24, 200);
+    f = fopen(cams, "wb");
+    if (f) {
+        fwrite(dat, 1, sizeof(dat), f);
+        fclose(f);
+    }
+    re4_mod_finish_path_set("");
+    re4_finish_cam_frame("cam", 5.0f);
+    re4_mod_finish_path_set(fin);
+    cam = game;
+    re4_finish_cam_frame("cam", 5.0f);
+    re4_finish_camera(&cam);
+    bad |= fabsf(cam.param.Fovy - 50.0f) > 0.01f ? 0x80 : 0;
+    re4_mod_finish_path_set("");
+    re4_finish_cam_frame("cam", 0.0f);
+    re4_finish_camera(&cam);
+    remove(cams);
+    pPL->pos = keepPos;
+    pPL->ang.y = keepAng;
+    pPL = keepPl;
+    pG->pl_type = keepType;
+    return bad;
+}
+
 extern "C" int re4probe_finish(const char* file)
 {
     if (!pG) {

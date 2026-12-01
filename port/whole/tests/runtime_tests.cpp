@@ -1595,6 +1595,7 @@ int re4probe_parry(void);
 int re4probe_wardrobe(void);
 int re4probe_melee(const char* file);
 int re4probe_finish(const char* file);
+int re4probe_finish_cam(const char* dir);
 void re4_mod_finish_path_set(const char* path);
 int re4_finish_probe(int i);
 void re4_finish_reset(void);
@@ -2709,6 +2710,21 @@ static void testMelee()
     report("melee", bad == 0);
 }
 
+// The finishers' cameras (runtime/finisher_cam.cpp, patch 0963; game_probe.cpp re4probe_finish_cam)
+static void testFinishCam()
+{
+    char tmpl[] = "/tmp/re4-fincam-test-XXXXXX";
+    const char* dir = mkdtemp(tmpl);
+    const int bad = dir ? re4probe_finish_cam(dir) : 0x10000;
+    if (bad) {
+        re4_log("  finisher camera: failed checks 0x%x", bad);
+    }
+    if (dir) {
+        rmdir(dir);
+    }
+    report("finisher camera", bad == 0);
+}
+
 // Leon's finishers (runtime/finisher.cpp, patch 0921; game_probe.cpp re4probe_finish)
 static void testFinish()
 {
@@ -3567,6 +3583,7 @@ int re4_runtime_tests()
     testWardrobe();
     testMelee();
     testFinish();
+    testFinishCam();
     testSkipIntro();
     testKnifeSpeed();
     testAshleyGun();

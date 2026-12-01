@@ -56,6 +56,7 @@
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" const char* re4_mod_finish_path(void);            // runtime/dvd.cpp
+extern "C" void re4_finish_cam_frame(const char* name, f32 frame);  // runtime/finisher_cam.cpp
 extern cPlayer* pPL;
 
 namespace {
@@ -398,6 +399,7 @@ void plFinish(cPlayer* pl)
             end = MotionMove(pl, 0);
         }
         const int frame = (int) pl->Motion.Seq_frame;
+        re4_finish_cam_frame(t.name, pl->Motion.Seq_frame);  // runtime/finisher_cam.cpp: the pair's camera, if any
         if ((t.flags & 2) && !(pl->m_Work1 & 1) && frame >= t.shot) {
             pl->m_Work1 |= 1;
             if (pl->Wep && WEP_OBJ(pl) && WEP_OBJ(pl)->bulletNum()) {

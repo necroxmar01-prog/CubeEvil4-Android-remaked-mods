@@ -303,7 +303,7 @@ string(APPEND RE4_LINK_OBJECTS "runtime=$<TARGET_OBJECTS:re4_formats_obj>\n")
 # game's own frame skip (runtime/cpu_skip.cpp, patch 0227) and the free
 # movement / moving while aiming (runtime/free_move.cpp, patch 0900), the D-pad quick slots (runtime/quick_slots.cpp)
 # and Leon's outfit / the weapon on his back (runtime/wardrobe.cpp, patch 0902), Leon's melee moves (runtime/melee.cpp, patch 0904),
-# the finishers (runtime/finisher.cpp, patch 0921),
+# the finishers (runtime/finisher.cpp, patch 0921; their cameras runtime/finisher_cam.cpp, patch 0963),
 # Ashley's pistol (runtime/ashley_gun.cpp, patch 0911), her own way down ladders (runtime/ashley_ladder.cpp, patch 0936), the mouse wheel's zoom (runtime/wheel_zoom.cpp) and the
 # cheat "Random enemies" (runtime/enemy_random.cpp, patch 0231), the real-time shadows (runtime/rt_shadow.cpp, patch 0240),
 # Ashley's catch-up by holding her key (runtime/ashley_catchup.cpp, 1.1.0) and the enemy health bars
@@ -315,7 +315,7 @@ add_library(re4_gamehooks_obj OBJECT runtime/state_trace.cpp runtime/core_bridge
     runtime/gx_owner.cpp runtime/potato.cpp runtime/aim_options.cpp
     runtime/sound_volume.cpp runtime/minimap.cpp runtime/laser_colour.cpp runtime/benchmark.cpp
     runtime/glow_check.cpp runtime/view_distance.cpp runtime/cpu_skip.cpp runtime/free_move.cpp
-    runtime/quick_slots.cpp runtime/parry.cpp runtime/wardrobe.cpp runtime/melee.cpp runtime/finisher.cpp runtime/locomotion.cpp runtime/react.cpp runtime/ashley_gun.cpp runtime/ashley_ladder.cpp runtime/case_arrange.cpp runtime/skin_hands.cpp runtime/quick_pickup.cpp runtime/codec_call.cpp runtime/music.cpp runtime/mod_voice_game.cpp runtime/studio_game.cpp
+    runtime/quick_slots.cpp runtime/parry.cpp runtime/wardrobe.cpp runtime/melee.cpp runtime/finisher.cpp runtime/finisher_cam.cpp runtime/locomotion.cpp runtime/react.cpp runtime/ashley_gun.cpp runtime/ashley_ladder.cpp runtime/case_arrange.cpp runtime/skin_hands.cpp runtime/quick_pickup.cpp runtime/codec_call.cpp runtime/music.cpp runtime/mod_voice_game.cpp runtime/studio_game.cpp
     runtime/lock_on.cpp runtime/blink.cpp runtime/wheel_zoom.cpp runtime/enemy_random.cpp runtime/rt_shadow.cpp
     runtime/ashley_catchup.cpp runtime/health_bars.cpp runtime/mouse_menu.cpp
     runtime/title_skip.cpp runtime/berserker.cpp
