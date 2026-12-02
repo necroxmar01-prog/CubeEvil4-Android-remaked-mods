@@ -2517,6 +2517,39 @@ extern "C" int re4probe_parry(void)
     for (int i = 0; i < 30; i++) {
         re4_player_input(pl);
     }
+    // (1.12.2026) aiming a gun (routine 6, its aim step 1) or firing (step 2): the knife key takes the knife at once;
+    // a reload (step 4) is left alone; the rocket launcher (weapon 0xD) does it itself
+    {
+        const u8 keepWeapon = pG->weapon_no;
+        pG->weapon_no = 2;
+        for (int st = 1; st <= 4; st += 1) {
+            for (int i = 0; i < 30; i++) {
+                re4_player_input(pl);  // the guard of the parry above runs out
+            }
+            pl->r_no_0 = 0;
+            pl->r_no_1 = 6;
+            pl->r_no_2 = (u8) st;
+            pl->r_no_3 = 1;
+            Joy[0].trg = 0x40;
+            re4_player_input(pl);
+            Joy[0].trg = 0;
+            const bool knife = pl->r_no_1 == 0xB && pl->r_no_2 == 0 && pl->r_no_3 == 0;
+            if ((st == 4) == knife) {
+                bad |= 0x100000 << (st - 1);
+            }
+        }
+        pl->r_no_1 = 6;
+        pl->r_no_2 = 1;
+        pG->weapon_no = 0xD;
+        Joy[0].trg = 0x40;
+        re4_player_input(pl);
+        Joy[0].trg = 0;
+        bad |= pl->r_no_1 != 6 ? 0x1000000 : 0;
+        pG->weapon_no = keepWeapon;
+        for (int i = 0; i < 30; i++) {
+            re4_player_input(pl);
+        }
+    }
     // the window closes after a quarter second
     pl->r_no_1 = 0;
     pl->r_no_2 = 0;

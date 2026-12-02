@@ -75,6 +75,13 @@ void* gSawEm = 0;
 int gSawFrames = 0;
 int gSawLife = 0;           // Leon's life before the saw's hit (em10CsawHitCk sets it to 1)
 
+bool villager(int id);
+
+bool villagerId(int id)
+{
+    return villager(id);
+}
+
 // The villagers' family (em10, em_dm_val.cpp's Dmg_tbl_em10 ids): SE 0xD of their block is the armour hit.
 bool villager(int id)
 {
@@ -84,6 +91,66 @@ bool villager(int id)
 // The enemy whose blow was turned aside: the nearest active one to the blow (runtime/melee.cpp's parry answer hits
 // him; the mod's parry moves do not swing the blade at him as the knife's slash does)
 cEm* gAttacker;
+
+// (Mods, 1.12.2026, DevJunior: "even if I aim fast and shoot I can parry fast, stun and then melee", the 2023 game's
+// flow) The knife key while a gun is up (aiming, its shot, the gun going down) takes the knife at once: the knife
+// routine's start (0xB, 0), as the game's rocket launcher does on the knife key; until then the gun's own steps let
+// go of it only once the shot or the lowering were done. A reload (r_no_2 4) is not cut short. And a parried
+// attacker of the villagers' family is stunned once the answer's slash is through (kStunAfter frames): the head
+// shot's stagger (R0 2 / R1 1 Dm_Head), which offers the game's kick / suplex prompt.
+const int kStunAfter = 12;
+cEm* gStunEm;
+int gStunTimer;
+
+bool gunUp(const cPlayer* pl)
+{
+    if (pl->r_no_0 != 0 || pG->weapon_no == 0xD || pG->pl_type != 0) {
+        return false;  // the rocket launcher does it itself
+    }
+    if (pl->r_no_1 == 6) {
+        return pl->r_no_2 != 4;
+    }
+    return pl->r_no_1 == 0 && pl->r_no_2 == 2;  // wepDown: the gun going down
+}
+
+void quickKnife(cPlayer* pl, const char* why)
+{
+    pl->r_no_0 = 0;
+    pl->r_no_1 = 0xB;
+    pl->r_no_2 = 0;
+    pl->r_no_3 = 0;
+    static int said;
+    if (said < 3) {
+        said++;
+        re4_log("parry: the knife at once from the gun (%s)", why);
+    }
+}
+
+bool villagerId(int id);
+
+void stunStep()
+{
+    if (gStunTimer <= 0 || --gStunTimer > 0) {
+        return;
+    }
+    cEm* em = gStunEm;
+    gStunEm = 0;
+    bool live = false;
+    for (cEm* m = EmMgr.getActiveWork(); m != 0; m = EmMgr.getNext(m)) {
+        live = live || m == em;
+    }
+    if (!live || !em || em->hp <= 0 || !villagerId(em->id)) {
+        return;
+    }
+    // walking, attacking or in the small hit reaction: stunned; held, falling, dying, an event's: left alone
+    if (!(em->r_no_0 == 1 && em->r_no_1 < 0x33) && !(em->r_no_0 == 2 && em->r_no_1 == 0)) {
+        re4_log("parry: the parried villager is busy (routine %d / 0x%x): not stunned", em->r_no_0, em->r_no_1);
+        return;
+    }
+    em->dmg.m_PosFrom = pPL->pos;
+    em->setRno(2, 1, 0, 0);
+    re4_log("parry: the parried villager (id 0x%x) stunned: the melee prompt is his", (unsigned) em->id);
+}
 
 void noteAttacker(Vec* pos)
 {
@@ -166,6 +233,10 @@ void re4_parry_input(cPlayer* pl)
     if (pl->r_no_0 == 1 && knifeKey) {
         gBuffered = kBuffer;
     }
+    stunStep();
+    if (knifeKey && gunUp(pl)) {
+        quickKnife(pl, "the knife key");
+    }
     if (pl->r_no_0 == 0 && (knifeKey || slashKey || gBuffered > 0)) {
         if (!knifeKey && !slashKey) {
             re4_log("parry: the press during the hit reaction opens the window now");
@@ -178,6 +249,10 @@ void re4_parry_input(cPlayer* pl)
         gSlash--;
         if (pl->r_no_0 != 0) {
             gSlash = 0;  // hurt or in an event after all
+        } else if (gunUp(pl)) {
+            quickKnife(pl, "a parried blow");
+            Key.on |= 0x800;  // the knife key held until his stance is up
+            Joy[0].on |= 0x40;
         } else if (pl->r_no_1 == 0xB) {
             if (pl->r_no_2 != 2) {
                 pl->r_no_2 = 2;  // the slash, as pl_knife's stance step sets it on the fire key
@@ -270,6 +345,10 @@ int re4_parry_hit(Vec* pos)
         gGuard = kGuard;
         gSlash = kSlash;
         gParries++;
+        if (gAttacker && pG->pl_type == 0) {
+            gStunEm = gAttacker;
+            gStunTimer = kStunAfter;
+        }
         re4_log("parry: a blow turned aside (%d so far)", gParries);
         if (pos) {
             clash(pos);
