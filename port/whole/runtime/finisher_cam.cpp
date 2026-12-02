@@ -53,6 +53,9 @@ u8* gBuf;
 Cam gCams[kMaxCams];
 int gCount;
 
+// the pair plFinish plays this frame (any, with a track or not: the escapes get the action shot)
+const char* gPlayName;
+u32 gPlayTick;
 // this frame's finisher (re4_finish_cam_frame), taken by re4_finish_camera
 const Cam* gNow;
 f32 gNowFrame;
@@ -303,21 +306,48 @@ const f32 kKickMm = 1200.0f;  // a metre of the remake's Leon in the game's (the
 const f32 kKickEnter = 3.0f, kKickExit = 12.0f;
 int gKickClip;  // the kick the camera follows (0 none), for the log
 
-// (DevJunior, 1.12.2026, videos 120918/120919: "in the kicks there is no action camera that adds drama") the kick's own
-// shot first: low at Leon's side, ahead of him, looking up a little at the blow between him and the Ganado, pushing in
-// over the kick, the field of view narrowed; anchored where Leon stood and faced as the kick began (the roundhouse
-// turns him), on the side the game's camera already is (the shortest swing). A wall too near: the follow camera below.
+// (DevJunior, 1.12.2026, videos 120918/120919: "in the kicks there is no action camera that adds drama"; 1.12.2026:
+// "the kicks' cameras do not look good yet, dynamism, and for the combat moves too") the move's own shot first, for
+// the kicks, the mod's parry answer and the knife escapes from a grab: around the middle between Leon and his
+// Ganado (the one he holds or the nearest in front, else a step ahead), chest high; the camera low on the side the
+// game's camera already is, sweeping round them by kSweep from in front of Leon towards his back while it pushes in
+// (kFar to kNear) and rises a little; at the blow (kHitShare of the move) a short shake and a punch of the field of
+// view. Anchored as the move began (the roundhouse turns him). A wall too near at the start: the follow camera below;
+// a wall later pulls it in.
 struct ActionShot {
     bool on;
-    Vec at;      // Leon's place at the kick's start
-    f32 ang;     // his heading then
-    f32 side;    // +1 his left, -1 his right
+    Vec mid;   // between Leon and the Ganado, chest high
+    Vec fwd;   // Leon towards him, flat
+    Vec side;  // flat, towards the game's camera
+    f32 hit;   // share of the move where the blow lands
 };
 ActionShot gShot;
-const Vec kShotCam = {1750.0f, 650.0f, 1150.0f};  // Leon's frame (x his left): side, low, ahead
-const Vec kShotLook = {0.0f, 1150.0f, 650.0f};    // the blow, between him and the Ganado, chest high
-const f32 kShotPush = 0.18f;                      // nearer by this share of the way over the kick
-const f32 kShotFov = 0.82f;                       // the game's field of view times this
+const f32 kSweepFrom = 1.85f;   // radians from Leon's forward line: in front of him, at his side
+const f32 kSweep = 0.60f;       // round towards his back over the move
+const f32 kFar = 2400.0f, kNear = 1750.0f;
+const f32 kLow = 480.0f, kRise = 180.0f;  // under the middle, rising by
+const f32 kShotFov = 0.86f, kPunchFov = 0.78f;
+const f32 kShake = 45.0f;       // mm
+const int kShakeFrames = 5;
+
+Vec shotPlace(f32 t, f32 frame, f32 last)
+{
+    const f32 e = t * t * (3.0f - 2.0f * t);
+    const f32 th = kSweepFrom - kSweep * e;
+    const f32 d = kFar + (kNear - kFar) * e;
+    const f32 c = cosf(th), sn = sinf(th);
+    Vec p = {gShot.mid.x + (gShot.fwd.x * c + gShot.side.x * sn) * d, gShot.mid.y - kLow + kRise * e,
+             gShot.mid.z + (gShot.fwd.z * c + gShot.side.z * sn) * d};
+    // the shake: a few frames from the blow, dying away
+    const f32 since = frame - gShot.hit * last;
+    if (since >= 0.0f && since < (f32) kShakeFrames) {
+        const f32 a = kShake * (1.0f - since / (f32) kShakeFrames);
+        p.x += gShot.side.x * a * sinf(since * 2.6f);
+        p.z += gShot.side.z * a * sinf(since * 2.6f);
+        p.y += a * 0.6f * cosf(since * 3.1f);
+    }
+    return p;
+}
 
 bool kickShot(int clip, KickShot* k)
 {
@@ -343,10 +373,17 @@ f32 smoother(f32 t)
 void kickCamera(CAMERA* cam)
 {
     const MOTION_INFO& m = pPL->Motion;
-    const int clip = re4_melee_kick_clip(m.pMot);
+    int clip = re4_melee_kick_clip(m.pMot);
+    if (!clip && pPL->r_no_0 == 4 && gPlayName && gPlayTick == pG->Frame_cnt && strncmp(gPlayName, "escape-", 7) == 0) {
+        clip = 2;  // a knife escape from a grab (plFinish, finish.dat kinds 5 / 6)
+    }
     KickShot k;
     if (!kickShot(clip, &k)) {
+        if (gKickClip && gWeight > 0.05f) {
+            gOut = kBlend * gWeight;  // the move cut short (a cancel): back to the game's camera from where it stood
+        }
         gKickClip = 0;
+        gWeight = 0.0f;
         return;
     }
     const f32 frame = m.Seq_frame;
@@ -355,45 +392,67 @@ void kickCamera(CAMERA* cam)
     const f32 w = smoother(in < out ? in : out);
     if (clip != gKickClip) {
         gKickClip = clip;
-        gShot.on = true;
-        gShot.at = pPL->pos;
-        gShot.ang = pPL->ang.y;
-        // the game's camera on Leon's left or right
-        const f32 c = cosf(gShot.ang), sn = sinf(gShot.ang);
-        const f32 lx = c, lz = -sn;  // his left (his frame's +x) in the world
-        const f32 dx = cam->param.Campos.x - pPL->pos.x, dz = cam->param.Campos.z - pPL->pos.z;
-        gShot.side = dx * lx + dz * lz >= 0.0f ? 1.0f : -1.0f;
-        Vec look = toWorld(kShotLook, gShot.ang, &gShot.at);
-        Vec spot = {kShotCam.x * gShot.side, kShotCam.y, kShotCam.z};
-        Vec place = toWorld(spot, gShot.ang, &gShot.at);
-        const f32 k = freeShare(look, place);
-        gShot.on = k >= 0.75f;
-        re4_log("finisher camera: the kick %04d (%.0f frames): %s", clip, (double) last,
-                gShot.on ? (gShot.side > 0 ? "the action shot from his left" : "the action shot from his right")
-                         : "a wall by him: the camera comes in behind him");
+        // his Ganado: the one he holds, else the nearest alive in front within 2.5 m, else a step ahead
+        const f32 c = cosf(pPL->ang.y), sn = sinf(pPL->ang.y);
+        Vec ahead = {pPL->pos.x + sn * 900.0f, pPL->pos.y, pPL->pos.z + c * 900.0f};
+        cEm* foe = pPL->r_no_0 == 4 ? pPL->pEmCatch : 0;
+        if (!foe) {
+            f32 best = 2500.0f * 2500.0f;
+            for (cEm* m = EmMgr.getActiveWork(); m != 0; m = EmMgr.getNext(m)) {
+                const f32 dx = m->pos.x - pPL->pos.x, dz = m->pos.z - pPL->pos.z, dd = dx * dx + dz * dz;
+                if (m->hp > 0 && dd < best && dx * sn + dz * c > 0.3f * sqrtf(dd)) {
+                    best = dd;
+                    foe = m;
+                }
+            }
+        }
+        const Vec at = foe ? foe->pos : ahead;
+        gShot.mid.x = (pPL->pos.x + at.x) * 0.5f;
+        gShot.mid.y = pPL->pos.y + 1150.0f;
+        gShot.mid.z = (pPL->pos.z + at.z) * 0.5f;
+        f32 fx = at.x - pPL->pos.x, fz = at.z - pPL->pos.z;
+        f32 fl = sqrtf(fx * fx + fz * fz);
+        if (fl < 100.0f) {
+            fx = sn, fz = c, fl = 1.0f;
+        }
+        gShot.fwd.x = fx / fl, gShot.fwd.y = 0.0f, gShot.fwd.z = fz / fl;
+        // the side the game's camera is on
+        Vec sd = {gShot.fwd.z, 0.0f, -gShot.fwd.x};
+        const f32 cx = cam->param.Campos.x - gShot.mid.x, cz = cam->param.Campos.z - gShot.mid.z;
+        if (cx * sd.x + cz * sd.z < 0.0f) {
+            sd.x = -sd.x, sd.z = -sd.z;
+        }
+        gShot.side = sd;
+        gShot.hit = clip == 2 ? 0.25f : 0.42f;
+        const Vec place = shotPlace(0.0f, 0.0f, last);
+        const f32 k = freeShare(gShot.mid, place);
+        gShot.on = k >= 0.6f;
+        re4_log("finisher camera: %s %04d (%.0f frames): %s", clip == 1 ? "the parry" : clip == 2 ? "the escape" : "the kick",
+                clip, (double) last, gShot.on ? (foe ? "the action shot round him and the Ganado" : "the action shot")
+                                              : "a wall by him: the camera comes in behind him");
     }
     if (w <= 0.0f) {
         return;
     }
     if (gShot.on) {
-        const f32 t = last > 0.0f ? frame / last : 0.0f;
-        const f32 push = 1.0f - kShotPush * (t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t);
-        Vec look = toWorld(kShotLook, gShot.ang, &gShot.at);
-        Vec spot = {kShotCam.x * gShot.side, kShotCam.y, kShotCam.z};
-        Vec place = toWorld(spot, gShot.ang, &gShot.at);
-        place.x = look.x + (place.x - look.x) * push;
-        place.y = look.y + (place.y - look.y) * push;
-        place.z = look.z + (place.z - look.z) * push;
-        const f32 k = freeShare(look, place);  // a Ganado or a post may come between: pulled in
-        place.x = look.x + (place.x - look.x) * k;
-        place.y = look.y + (place.y - look.y) * k;
-        place.z = look.z + (place.z - look.z) * k;
+        const f32 t = last > 0.0f ? (frame < 0.0f ? 0.0f : frame > last ? 1.0f : frame / last) : 0.0f;
+        Vec place = shotPlace(t, frame, last);
+        const f32 k = freeShare(gShot.mid, place);  // a post or a wall on the way: pulled in
+        place.x = gShot.mid.x + (place.x - gShot.mid.x) * k;
+        place.y = gShot.mid.y + (place.y - gShot.mid.y) * k;
+        place.z = gShot.mid.z + (place.z - gShot.mid.z) * k;
         const Vec yUp = {0.0f, 1.0f, 0.0f};
-        Vec dir = {look.x - place.x, look.y - place.y, look.z - place.z};
+        Vec dir = {gShot.mid.x - place.x, gShot.mid.y - place.y, gShot.mid.z - place.z};
         dir = unit(dir, yUp);
         const Vec gameLook = unit(lookOf(cam), dir);
-        put(cam, lerp(cam->param.Campos, place, w), unit(lerp(gameLook, dir, w), dir), unit(lerp(cam->Up, yUp, w), yUp),
-            cam->param.Fovy * (1.0f + (kShotFov - 1.0f) * w));
+        const f32 since = frame - gShot.hit * last;
+        const f32 punch = since >= 0.0f && since < 4.0f ? kPunchFov + (kShotFov - kPunchFov) * since / 4.0f : kShotFov;
+        gLastPos = lerp(cam->param.Campos, place, w);
+        gLastLook = unit(lerp(gameLook, dir, w), dir);
+        gLastUp = unit(lerp(cam->Up, yUp, w), yUp);
+        gLastFov = cam->param.Fovy * (1.0f + (punch - 1.0f) * w);
+        gWeight = 1.0f;  // the pose above is the camera's own: a cut short move blends back from it
+        put(cam, gLastPos, gLastLook, gLastUp, gLastFov);
         return;
     }
     Vec back = {cam->param.Campos.x - cam->param.Target.x, cam->param.Campos.y - cam->param.Target.y,
@@ -460,6 +519,8 @@ void re4_finish_cam_frame(const char* name, f32 frame)
     load();
     gNow = gCount ? find(name) : 0;
     gNowFrame = frame;
+    gPlayName = name;
+    gPlayTick = pG ? pG->Frame_cnt : 0;
 }
 
 // Patch 0963 (game/camera.cpp CameraMove, after the game's camera control): the finisher's camera over the game's

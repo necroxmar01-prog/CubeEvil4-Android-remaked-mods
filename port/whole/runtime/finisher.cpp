@@ -404,11 +404,25 @@ void plFinish(cPlayer* pl)
         int end;
         if (pl->m_Work0) {
             pl->m_Work0--;
+            if (t.kind >= 5 && pl->pEmCatch) {
+                // a grab escape (DevJunior, 1.12.2026, pictures 121031..121033: "why are they so far apart?"): the
+                // Ganado's escape routine moves him by MotionMove, which never sets Catch_at_adj again, and
+                // EmCatchMotionMove adds the catcher's whole way since the catch (pos - Catch_at_adj) to Leon every
+                // frame: Leon was dragged along the Ganado's way 8 times over. Each follows his own motion now.
+                pl->pEmCatch->Catch_at_adj = pl->pEmCatch->pos;
+            }
             end = EmCatchMotionMove(pl, kCatchRate, kCatchRate);
         } else {
             end = MotionMove(pl, 0);
         }
         const int frame = (int) pl->Motion.Seq_frame;
+        if (t.kind >= 5 && pl->pEmCatch && (frame == 0 || frame == (int) t.kill || frame == (int) t.leonEnd - 1) &&
+            !(pl->m_Work1 & (frame == 0 ? 0x100 : frame == (int) t.kill ? 0x200 : 0x400))) {
+            pl->m_Work1 |= frame == 0 ? 0x100 : frame == (int) t.kill ? 0x200 : 0x400;
+            const f32 dx = pl->pEmCatch->pos.x - pl->pos.x, dz = pl->pEmCatch->pos.z - pl->pos.z;
+            re4_log("finisher: %s frame %d: Leon and the Ganado %.0f mm apart", t.name, frame,
+                    (double) sqrtf(dx * dx + dz * dz));
+        }
         re4_finish_cam_frame(t.name, pl->Motion.Seq_frame);  // runtime/finisher_cam.cpp: the pair's camera, if any
         if ((t.flags & 2) && !(pl->m_Work1 & 1) && frame >= t.shot) {
             pl->m_Work1 |= 1;

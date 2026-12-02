@@ -1087,7 +1087,8 @@ bool comboCancel(cPlayer* pl)
 extern "C" {
 
 // runtime/finisher_cam.cpp (the kicks' camera): the 2023 game's clip of the mod's kick `mot` is (melee.dat: on a standing
-// enemy 0900 + its variant, re9_finisher_pack.py KICKS_STANDING; on a kneeling one 9904 + its variant), 0 another motion
+// enemy 0900 + its variant, re9_finisher_pack.py KICKS_STANDING; on a kneeling one 9904 + its variant), 1 the mod's
+// parry answer, 0 another motion
 int re4_melee_kick_clip(const void* mot)
 {
     if (!mot) {
@@ -1098,6 +1099,11 @@ int re4_melee_kick_clip(const void* mot)
             if (gMod[k][v] == mot) {
                 return k == 0 ? 900 + v : 9904 + v;
             }
+        }
+    }
+    for (int k = 0; k < gParries; k++) {
+        if (gParry[k] == mot) {
+            return 1;  // the mod's parry answer
         }
     }
     return 0;
