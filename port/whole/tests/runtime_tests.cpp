@@ -47,6 +47,7 @@
 #include <string>
 #include <vector>
 #include "../runtime/combat_cfg.h"
+#include "../runtime/ganado_cfg.h"
 
 // u32 of the game (port/whole/include/types.h): unsigned long on ILP32 (as the
 // GameCube headers write it), 32 bits on LP64; part of the C++ names of the
@@ -1607,6 +1608,7 @@ void* re4_csaw_motion(int i);
 int re4_move_count(void);
 int re4_move_clips(void);
 int re4_react_count(void);
+int re4_react_zone_count(int zone);
 void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);
@@ -2751,6 +2753,45 @@ static void testCombatCfg()
     report("combat tuning", bad == 0);
 }
 
+// The Ganados' tuning file (runtime/ganado_cfg.h, melee/ganado.cfg of CubeEvil4 Studio): read, defaults, the sequence
+// at another pace with the game's events at the same shares
+static void testGanadoCfg()
+{
+    int bad = 0;
+    const char text[] = "[react head_front]\nchance = 40\nspeed = 300\nclips = a_clip,  b_clip ,c\n[react nowhere]\n"
+                        "on = 0\n[react leg_left]\non = 0\nmirror = 0\n";
+    re4ganado::Tuning t;
+    bad |= re4ganado::parse(text, sizeof(text) - 1, &t) ? 0 : 1;
+    const re4ganado::Zone& h = t.zones[12];
+    bad |= !h.set || !h.on || fabsf(h.chance - 0.4f) > 1e-6f || h.speed != 2.0f || h.clipCount != 3 ||
+                   strcmp(h.clips[1], "b_clip") || strcmp(h.clips[2], "c")
+               ? 2 : 0;
+    bad |= t.zones[7].on || t.zones[7].mirror || !t.zones[0].on || t.zones[0].set || t.zones[0].speed != 1.0f ? 4 : 0;
+    bad |= re4ganado::zoneOf("head_back") != 13 || re4ganado::zoneOf("x") != -1 ? 8 : 0;
+    // a game sequence of 5 keys (an event on its 3rd and last) on a motion of 40 frames at 1.5 times: 28 keys
+    static unsigned short game[2 + 2 * 5], seq[2 + 2 * re4ganado::kSeqMax];
+    memset(game, 0, sizeof(game));
+    game[0] = 5;
+    re4ganado::Key* g = (re4ganado::Key*) (game + 2);
+    for (int i = 0; i < 5; i++) {
+        g[i].frame = (unsigned short) (i * 64);
+    }
+    g[2].free_ = 2;
+    g[4].free_ = 4;
+    g[4].se = 7;
+    const int keys = re4ganado::makeSequence(game, 40, 1.5f, seq);
+    const re4ganado::Key* k = (const re4ganado::Key*) (seq + 2);
+    bad |= keys != 28 || seq[0] != 28 || k[0].frame != 0 || k[1].frame != 96 || k[27].frame != 40 * 64 ? 0x10 : 0;
+    bad |= k[14].free_ != 2 || k[27].free_ != 4 || k[27].se != 7 || k[13].free_ ? 0x20 : 0;
+    // slower than half: the keys at most kSeqMax, still ending on the last frame
+    const int many = re4ganado::makeSequence(0, 300, 0.5f, seq);
+    bad |= many != re4ganado::kSeqMax || k[many - 1].frame != 300 * 64 ? 0x40 : 0;
+    if (bad) {
+        re4_log("  ganado tuning: failed checks 0x%x", bad);
+    }
+    report("ganado tuning", bad == 0);
+}
+
 // The finishers' cameras (runtime/finisher_cam.cpp, patch 0963; game_probe.cpp re4probe_finish_cam)
 static void testFinishCam()
 {
@@ -2837,8 +2878,39 @@ static void testFinish()
     if (const char* real = getenv("RE4_TEST_REACT_DAT")) {
         re4_mod_react_path_set(real);
         const int n = re4_react_count();
-        re4_log("  finishers: %s holds %d reactions (expected 18)", real, n);
-        bad |= n != 18 ? 0x80000 : 0;
+        // the defaults (18 flinches; since 02.12.2026 also the head stagger's 3), the library's own not among them
+        re4_log("  finishers: %s: %d reactions in play (expected 18 or 21), %d for the head", real, n,
+                re4_react_zone_count(12));
+        bad |= n != 18 && n != 21 ? 0x80000 : 0;
+        // melee/ganado.cfg next to a copy (runtime/ganado_cfg.h): one zone with a clip of the library, one off
+        char dir[] = "/tmp/re4-ganado-test-XXXXXX";
+        if (n == 21 && mkdtemp(dir)) {
+            char copy[128], cfg[128];
+            snprintf(copy, sizeof(copy), "%s/react.dat", dir);
+            snprintf(cfg, sizeof(cfg), "%s/ganado.cfg", dir);
+            FILE* in = fopen(real, "rb");
+            FILE* out = fopen(copy, "wb");
+            static char buf[1 << 16];
+            size_t got;
+            while (in && out && (got = fread(buf, 1, sizeof(buf), in)) > 0) {
+                fwrite(buf, 1, got, out);
+            }
+            if (in) fclose(in);
+            if (out) fclose(out);
+            if (FILE* f = fopen(cfg, "wb")) {
+                fputs("[react body_front]\nclips = w5300_0100_body_small_F_verA, no_such_clip\nspeed = 150\n"
+                      "[react leg_left]\non = 0\n", f);
+                fclose(f);
+            }
+            re4_mod_react_path_set(copy);
+            const int body = re4_react_zone_count(0), leg = re4_react_zone_count(7), all = re4_react_count();
+            re4_log("  finishers: with ganado.cfg: body_front %d (expected 1), leg_left %d (0), %d in play (18)", body,
+                    leg, all);
+            bad |= body != 1 || leg != 0 || all != 18 ? 0x100000 : 0;
+            remove(cfg);
+            remove(copy);
+            rmdir(dir);
+        }
         re4_mod_react_path_set("");
         bad |= re4_react_count() != 0 ? 0x80000 : 0;
     }
@@ -3638,6 +3710,7 @@ int re4_runtime_tests()
     testMelee();
     testFinish();
     testCombatCfg();
+    testGanadoCfg();
     testFinishCam();
     testSkipIntro();
     testKnifeSpeed();

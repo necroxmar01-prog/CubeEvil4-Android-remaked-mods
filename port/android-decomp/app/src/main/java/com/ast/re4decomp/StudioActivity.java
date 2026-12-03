@@ -35,7 +35,7 @@ import javax.microedition.khronos.opengles.GL10;
  * CubeEvil4 Studio (Mods, 19.11.2026; port/docs/studio-plan.md). DevJunior's choice: an app screen of its own, without
  * the game running underneath; the viewer and the animations first. Left: the tabs (Models, Animations, Convert, Edit,
  * Combat: the pairs' spacing and the combat cameras of a mod pack, seen with Leon and the Ganado and saved to its
- * melee/combat.cfg)
+ * melee/combat.cfg; its "Ganados": the remake's reactions per hit zone played on the Ganado, saved to melee/ganado.cfg)
  * and their lists; right: the 3D view (cpp/studio_gl.cpp) with the floor grid on X/Z and the axes (X red, Y green,
  * Z blue). One finger turns the camera, two fingers move it, a pinch zooms. The models come straight from the
  * imported discs (game/disc1, game/disc2: files/em/*.drs) and from the mod packs (game/mods).
@@ -287,6 +287,7 @@ public final class StudioActivity extends Activity {
   // ---- the tabs
   private void showTab(int index) {
     if (index != 4 && combatOpen) closeCombat();
+    if (index != 4 && ganOpen) closeGanados();
     tab = index;
     updateOverlay();
     for (int i = 0; i < tabs.size(); i++) style(tabs.get(i), i == index);
@@ -1366,15 +1367,34 @@ public final class StudioActivity extends Activity {
   }
 
   private void showCombat() {
+    LinearLayout modes = row();
+    String[] modeNames = {"Finishers", "Ganados"};
+    for (int k = 0; k < 2; k++) {
+      final int mk = k;
+      Button b = pill(modeNames[k], combatMode == k);
+      b.setOnClickListener(v -> {
+        if (combatMode == mk) return;
+        if (mk == 1 && combatOpen) closeCombat();
+        if (mk == 0 && ganOpen) closeGanados();
+        combatMode = mk;
+        showTab(4);
+      });
+      modes.addView(b, chip());
+    }
+    content.addView(wrap(modes));
+    if (combatMode == 1) {
+      showGanados();
+      return;
+    }
     content.addView(note("Open a mod pack with finishers (melee/finish.dat): pick a move, see Leon and the Ganado as "
         + "the game places them, set how far apart they stand and how the camera frames it, then save. The game reads "
         + "the pack's melee/combat.cfg the next time a move starts (no restart)."));
-    if (!modelLoaded) {
+    if (!modelLoaded || ganadoShown) {
       String leon = discFile("em/pl00.drs");
       Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model the "
           + "moves play on");
       load.setEnabled(leon != null);
-      load.setOnClickListener(v -> { openArchive(leon, "pl00.drs"); if (modelLoaded) showTab(4); });
+      load.setOnClickListener(v -> { ganadoShown = false; openArchive(leon, "pl00.drs"); if (modelLoaded) showTab(4); });
       content.addView(load, item());
       return;
     }
@@ -1684,6 +1704,346 @@ public final class StudioActivity extends Activity {
       String[] keys = kind == 1 ? new String[] {"apart", "side", "turn"}
           : kind == 2 ? new String[] {"distance", "height", "side", "fov"} : SHOT_KEYS;
       for (int q = 0; q < keys.length; q++) if (keys[q].equals(key)) cur[q] = v;
+    }
+  }
+
+  // ---- the Combat tab's "Ganados" (DevJunior, 02.12.2026: "continúa con lo de los ganados pero que todo se pueda
+  // arreglar y hacer desde la herramienta que tenemos del studio"): a mod pack's melee/react.dat, a library of the
+  // 2023 game's flinches fitted to the Ganado, played on the Ganado (em10.drs) at the pace set; per hit zone which
+  // clips play, how often (the rest the game's own), at what pace, mirrored or not; saved to the pack's
+  // melee/ganado.cfg, which the game reads (also while it runs; whole/runtime/ganado_cfg.h has its form).
+  private static final String[] ZONES = {"body_front", "arm_right", "arm_left", "arm_right_hard", "arm_left_hard",
+      "leg_right", "leg_right_hard", "leg_left", "leg_left_hard", "body_back", "arm_right_back", "arm_left_back",
+      "head_front", "head_back"};
+  private static final String[] ZONE_LABELS = {"Body (front)", "Right arm", "Left arm", "Right arm (hard)",
+      "Left arm (hard)", "Right leg", "Right leg (hard)", "Left leg", "Left leg (hard)", "Body (back)",
+      "Right arm (back)", "Left arm (back)", "Head stagger (front)", "Head stagger (back)"};
+
+  private static final class GanClip {
+    int zone, entry, last, motion = -1;
+    boolean extra;
+    String name;
+  }
+
+  private static final class GanZone {
+    boolean on = true, mirror = true;
+    float chance = 100f, speed = 100f;
+    List<String> clips;  // null: the library's defaults for the zone
+
+    boolean plain() { return on && mirror && chance == 100f && speed == 100f && clips == null; }
+  }
+
+  private int combatMode;          // 0 the finishers, 1 the Ganados
+  private boolean ganOpen, ganadoShown, ganDirty;
+  private String ganPack = "";
+  private final List<GanClip> ganClips = new ArrayList<>();
+  private final GanZone[] ganTune = new GanZone[ZONES.length];
+  private int ganZone, ganPreview = -1;
+  private Button ganSave;
+
+  private void showGanados() {
+    content.addView(note("Open a mod pack with the Ganados' reactions (melee/react.dat): pick where a bullet hits, play "
+        + "the remake's clips on the Ganado, choose which ones he uses there, how often and how fast, then save. The "
+        + "game reads the pack's melee/ganado.cfg while it runs (no restart)."));
+    content.addView(text("Mod pack", 14, TEXT, true));
+    boolean any = false;
+    for (StudioFiles.Item p : files.list("mods")) {
+      if (!p.dir || files.size("mods/" + p.name + "/melee/react.dat") < 0) continue;
+      any = true;
+      Button b = pill(p.name, ganOpen && p.name.equals(ganPack));
+      b.setOnClickListener(v -> openGanados(p.name));
+      content.addView(b, item());
+    }
+    if (!any) content.addView(note("No mod pack with melee/react.dat (the RE9 finishers pack) in CubeEvil4 Mods."));
+    if (!ganOpen) return;
+
+    content.addView(section("Where the hit lands"));
+    LinearLayout zones = null;
+    for (int z = 0; z < ZONES.length; z++) {
+      if (z % 2 == 0) {
+        zones = row();
+        content.addView(wrap(zones));
+      }
+      final int zk = z;
+      GanZone t = ganTune[z];
+      int n = zoneClips(z).size();
+      String state = !t.on ? "game's" : n == 0 ? "game's (none)" : n + (t.chance < 100f ? " · " + Math.round(t.chance)
+          + " %" : "");
+      Button b = pill(ZONE_LABELS[z] + " · " + state, ganZone == z);
+      b.setOnClickListener(v -> { ganZone = zk; ganPreview = -1; showTab(4); });
+      zones.addView(b, chip());
+    }
+
+    final GanZone t = ganTune[ganZone];
+    final int zone = ganZone;
+    content.addView(section(ZONE_LABELS[zone]));
+    LinearLayout toggles = row();
+    Button on = pill(t.on ? "Remake's reactions: on" : "Remake's reactions: off (the game's)", t.on);
+    on.setOnClickListener(v -> { t.on = !t.on; ganChanged(); showTab(4); });
+    toggles.addView(on, chip());
+    if (zone == 0 || zone == 9 || zone >= 12) {
+      Button mirror = pill(t.mirror ? "Mirrored at times: yes" : "Mirrored at times: no", t.mirror);
+      mirror.setOnClickListener(v -> { t.mirror = !t.mirror; ganChanged(); showTab(4); });
+      toggles.addView(mirror, chip());
+    }
+    content.addView(wrap(toggles));
+    content.addView(slider("Chance (the rest: the game's own)", "%", 0, 100, 5, t.chance, x -> { t.chance = x; ganChanged(); }));
+    content.addView(slider("Pace", "%", 50, 200, 5, t.speed, x -> {
+      t.speed = x;
+      if (ganPreview >= 0) speed = x / 100f;
+      ganChanged();
+    }));
+
+    List<String> use = zoneClips(zone);
+    content.addView(section("Clips here (" + use.size() + " of 8 at most)"));
+    content.addView(note("Tap a clip to play it on the Ganado at this pace; ✓ marks the ones the game draws among for "
+        + "this zone. Clips of other zones can be used here too."));
+    List<GanClip> order = new ArrayList<>();
+    for (GanClip c : ganClips) if (c.zone == zone) order.add(c);
+    for (GanClip c : ganClips) if (c.zone != zone) order.add(c);
+    boolean others = false;
+    for (GanClip c : order) {
+      if (c.zone != zone && !others) {
+        others = true;
+        TextView h = text("From other zones", 13, DIM, true);
+        h.setPadding(0, dp(8), 0, dp(2));
+        content.addView(h);
+      }
+      final GanClip clip = c;
+      LinearLayout line = row();
+      String detail = (c.zone >= 0 && c.zone < ZONE_LABELS.length ? ZONE_LABELS[c.zone] : "zone " + c.zone)
+          + (c.extra ? " · library" : " · default") + " · " + c.last + " frames ("
+          + String.format(Locale.ROOT, "%.1f s", c.last / 30f / (t.speed / 100f)) + ")";
+      Button b = card(c.name, detail);
+      if (ganPreview == c.entry) b.setBackground(round(0xFF3A3220, ACCENT));
+      b.setOnClickListener(v -> previewGanado(clip, t));
+      line.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+      boolean used = use.contains(c.name);
+      Button pick = pill(used ? "✓" : "Use", used);
+      pick.setOnClickListener(v -> {
+        List<String> now = new ArrayList<>(zoneClips(zone));
+        if (now.contains(clip.name)) now.remove(clip.name);
+        else if (now.size() >= 8) { toast("8 clips at most in a zone"); return; }
+        else now.add(clip.name);
+        t.clips = now.equals(defaultClips(zone)) ? null : now;
+        ganChanged();
+        showTab(4);
+      });
+      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(64), dp(48));
+      lp.setMargins(dp(6), 0, 0, 0);
+      line.addView(pick, lp);
+      content.addView(line, item());
+    }
+
+    LinearLayout actions = row();
+    Button save = pill(ganDirty ? "Save to pack ●" : "Save to pack", ganDirty);
+    save.setOnClickListener(v -> saveGanados());
+    ganSave = save;
+    actions.addView(save, chip());
+    Button reset = pill("Reset this zone", false);
+    reset.setOnClickListener(v -> { ganTune[zone] = new GanZone(); ganChanged(); showTab(4); });
+    actions.addView(reset, chip());
+    content.addView(wrap(actions));
+  }
+
+  // the clips the game draws among for zone `z` now (names)
+  private List<String> zoneClips(int z) {
+    GanZone t = ganTune[z];
+    return t.clips != null ? t.clips : defaultClips(z);
+  }
+
+  private List<String> defaultClips(int z) {
+    List<String> out = new ArrayList<>();
+    for (GanClip c : ganClips) if (c.zone == z && !c.extra && out.size() < 8) out.add(c.name);
+    return out;
+  }
+
+  private void openGanados(String pack) {
+    String dir = "mods/" + pack + "/melee/";
+    String ganado = discFile("em/em10.drs");
+    if (ganado == null) {
+      toast("em/em10.drs (the Ganado) is not on your discs");
+      return;
+    }
+    String react = files.path(dir + "react.dat");
+    List<GanClip> clips = react == null ? null : readLibrary(react);
+    if (clips == null || clips.isEmpty()) {
+      toast(react == null ? "react.dat cannot be read" : "react.dat holds no reactions");
+      return;
+    }
+    // the Ganado on the viewer (the model, its palette and head as the Combat tab's partner), the library's clips on him
+    openArchive(ganado, "em10.drs");
+    if (!modelLoaded) return;
+    String why = StudioBridge.loadModel(440, 441);
+    if (!why.isEmpty()) {
+      toast("The Ganado: " + why);
+      return;
+    }
+    StudioBridge.togglePiece(442);
+    ganadoShown = true;
+    react = files.path(dir + "react.dat");  // StudioFiles may have closed it for the archive
+    int n = react == null ? -1 : StudioBridge.useMotions(react, "react.dat");
+    if (n <= 0) {
+      toast("react.dat: " + StudioBridge.lastError());
+      return;
+    }
+    String[] names = StudioBridge.motionNames();
+    for (GanClip c : clips) {
+      String tail = " #" + c.entry;
+      for (int k = 0; k < names.length; k++) if (names[k].endsWith(tail)) c.motion = k;
+    }
+    StudioBridge.setInPlace(false);
+    ganClips.clear();
+    ganClips.addAll(clips);
+    ganOpen = true;
+    ganPack = pack;
+    ganDirty = false;
+    ganPreview = -1;
+    readGanTuning(files.readText(dir + "ganado.cfg"));
+    title.setText(pack + " · Ganados");
+    frameModel();
+    showTab(4);
+  }
+
+  // react.dat's table (whole/runtime/react.cpp): per clip its zone, flags, entry, last frame; the names after it
+  private static List<GanClip> readLibrary(String path) {
+    byte[] b;
+    try (java.io.FileInputStream in = new java.io.FileInputStream(path)) {
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[1 << 16];
+      for (int got; (got = in.read(buf)) > 0; ) out.write(buf, 0, got);
+      b = out.toByteArray();
+    } catch (java.io.IOException e) {
+      return null;
+    }
+    java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.BIG_ENDIAN);
+    if (b.length < 0x40) return null;
+    int count = bb.getInt(0);
+    if (count < 2 || count > 128 || 0x10 + count * 8 > b.length) return null;
+    int at0 = bb.getInt(0x10), at1 = bb.getInt(0x14);
+    if (at0 < 0 || at1 <= at0 || at1 > b.length || at0 + 8 > b.length) return null;
+    if (b[at0] != 'R' || b[at0 + 1] != 'C' || b[at0 + 2] != 'T' || b[at0 + 3] != '1') return null;
+    int n = bb.getInt(at0 + 4);
+    if (n < 1 || n > 64 || 8 + n * 8 > at1 - at0) return null;
+    int names = at0 + 8 + n * 8;
+    boolean named = names + 4 + n * 32 <= at1 && b[names] == 'R' && b[names + 1] == 'C' && b[names + 2] == 'N'
+        && b[names + 3] == '1';
+    List<GanClip> out = new ArrayList<>();
+    for (int i = 0; i < n; i++) {
+      int r = at0 + 8 + i * 8;
+      GanClip c = new GanClip();
+      c.zone = b[r] & 0xFF;
+      c.extra = (b[r + 1] & 1) != 0;
+      c.entry = bb.getShort(r + 2) & 0xFFFF;
+      c.last = bb.getShort(r + 4) & 0xFFFF;
+      if (named) {
+        int o = names + 4 + i * 32, e = o;
+        while (e < o + 31 && b[e] != 0) e++;
+        c.name = new String(b, o, e - o, java.nio.charset.StandardCharsets.US_ASCII);
+      } else {
+        c.name = "clip" + i;
+      }
+      out.add(c);
+    }
+    return out;
+  }
+
+  private void previewGanado(GanClip c, GanZone t) {
+    if (c.motion < 0) {
+      toast(c.name + ": not among the archive's animations");
+      return;
+    }
+    String why = StudioBridge.setMotion(c.motion);
+    if (!why.isEmpty()) {
+      toast(c.name + ": " + why);
+      return;
+    }
+    ganPreview = c.entry;
+    speed = t.speed / 100f;
+    frame = 0;
+    length = StudioBridge.motionLength();
+    playing = true;
+    play.setText("Pause");
+    info.setText(c.name + " · " + StudioBridge.info());
+    showTab(4);
+  }
+
+  private void ganChanged() {
+    ganDirty = true;
+    if (ganSave != null) {  // not the whole tab again: the slider under the finger keeps going
+      ganSave.setText("Save to pack ●");
+      style(ganSave, true);
+    }
+  }
+
+  private void closeGanados() {
+    ganOpen = false;
+    ganPreview = -1;
+    speed = 1f;
+    StudioBridge.setInPlace(true);
+    length = 0;
+    frame = 0;
+  }
+
+  private void saveGanados() {
+    String why = files.writeText("mods/" + ganPack + "/melee/ganado.cfg", ganTuningText());
+    if (!why.isEmpty()) {
+      toast("Not saved: " + why);
+      return;
+    }
+    ganDirty = false;
+    toast("Saved to " + ganPack + "/melee/ganado.cfg");
+    showTab(4);
+  }
+
+  // melee/ganado.cfg (whole/runtime/ganado_cfg.h): the zones that differ from the defaults
+  private String ganTuningText() {
+    StringBuilder b = new StringBuilder("# CubeEvil4 Ganados tuning, written by CubeEvil4 Studio (Combat tab, Ganados).\n"
+        + "# The game reads it next to react.dat; chance and speed in %, clips by their names in react.dat.\n");
+    for (int z = 0; z < ZONES.length; z++) {
+      GanZone t = ganTune[z];
+      if (t.plain()) continue;
+      b.append("\n[react ").append(ZONES[z]).append("]\n");
+      b.append("on = ").append(t.on ? 1 : 0).append('\n');
+      b.append("chance = ").append(num(t.chance)).append('\n');
+      b.append("speed = ").append(num(t.speed)).append('\n');
+      b.append("mirror = ").append(t.mirror ? 1 : 0).append('\n');
+      if (t.clips != null) b.append("clips = ").append(String.join(", ", t.clips)).append('\n');
+    }
+    return b.toString();
+  }
+
+  private void readGanTuning(String text) {
+    for (int z = 0; z < ZONES.length; z++) ganTune[z] = new GanZone();
+    if (text == null) return;
+    GanZone cur = null;
+    for (String raw : text.split("\n")) {
+      String line = raw.contains("#") ? raw.substring(0, raw.indexOf('#')) : raw;
+      line = line.trim();
+      if (line.isEmpty()) continue;
+      if (line.startsWith("[") && line.endsWith("]")) {
+        String[] w = line.substring(1, line.length() - 1).trim().split("\\s+", 2);
+        cur = null;
+        if (w.length == 2 && w[0].equals("react")) {
+          for (int z = 0; z < ZONES.length; z++) if (ZONES[z].equals(w[1])) cur = ganTune[z];
+        }
+        continue;
+      }
+      int eq = line.indexOf('=');
+      if (eq < 0 || cur == null) continue;
+      String key = line.substring(0, eq).trim(), val = line.substring(eq + 1).trim();
+      if (key.equals("clips")) {
+        List<String> list = new ArrayList<>();
+        for (String c : val.split("[,\\s]+")) if (!c.isEmpty() && list.size() < 8) list.add(c);
+        cur.clips = list;
+        continue;
+      }
+      float v;
+      try { v = Float.parseFloat(val); } catch (NumberFormatException e) { continue; }
+      if (key.equals("on")) cur.on = v != 0;
+      else if (key.equals("chance")) cur.chance = Math.max(0, Math.min(100, v));
+      else if (key.equals("speed")) cur.speed = Math.max(50, Math.min(200, v));
+      else if (key.equals("mirror")) cur.mirror = v != 0;
     }
   }
 

@@ -575,6 +575,12 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             free(names[k]);
             continue;
         }
+        if (strcmp(name, "melee/ganado.cfg") == 0) {
+            // the Ganados' tuning (runtime/react.cpp, CubeEvil4 Studio's Combat tab, "Ganados"): read next to react.dat
+            re4_log("DVD: mod %s: %s holds the Ganados' tuning", pack, name);
+            free(names[k]);
+            continue;
+        }
         if (strcmp(name, "melee/finish.dat") == 0) {
             if (strcmp(gFinishPath, path) != 0) {
                 snprintf(gFinishPath, sizeof(gFinishPath), "%s", path);

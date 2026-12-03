@@ -12,6 +12,12 @@
 // at the same share of the remake's motion, so the prompts and the end stay where the game had them.
 // Side-specific flinches (an arm, a leg) are the remake's own left and right: the game's mirroring (Mot_attr 0x40)
 // is taken off them; on the body's it stays (the game's variety).
+//
+// (Mods, 02.12.2026, DevJunior: "que todo se pueda arreglar y hacer desde la herramienta que tenemos del studio")
+// react.dat is a library of named flinches, each with a default zone; the pack's melee/ganado.cfg (runtime/
+// ganado_cfg.h; CubeEvil4 Studio writes it) says per zone which clips play, how often (the rest the game's own), at
+// what pace and whether the body's may be mirrored; read again when it changes. Patch 0966 (em10.cpp Dm_Head, the
+// head stagger) asks re4_react_head after the game chose its motion: the zones head_front / head_back.
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -21,22 +27,25 @@
 #include "em_sub.h"
 #include "em10.h"
 #include "motion.h"
+#include "ganado_cfg.h"
 
 #include <atomic>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_react_path(void);  // runtime/dvd.cpp
 
 namespace {
 
-const int kClasses = 12;
-const int kPerClass = 4;
-const unsigned kMaxBytes = 0x100000;
-const int kSeqMax = 160;   // keys of a made sequence at most (the remake's flinches: 27..102 frames)
+using re4ganado::kZones;
+using re4ganado::kClipsPerZone;
+using re4ganado::kSeqMax;
+const int kRows = 64;
+const unsigned kMaxBytes = 0x200000;  // 1 MB before 02.12.2026 (the library: about 50 clips)
 const int kSeqs = 24;      // sequences made at once (one per flinching Ganado)
 
 struct Seq {
@@ -44,17 +53,30 @@ struct Seq {
     u16 data[2 + 2 * kSeqMax];
 };
 
+struct Row {
+    u8* mot;
+    u16 last;
+    u8 zone;
+    u8 extra;  // the library's only: plays where the tuning names it (row flags bit 0)
+    char name[re4ganado::kNameLen];
+};
+
 std::atomic<int> gOn(-1);  // the app's switch; -1 none sent yet (the PC: RE4_REMAKE_REACT, else on)
 char gLoaded[1600];
 u8* gPlace;
-u8* gMot[kClasses][kPerClass];
-u16 gLast[kClasses][kPerClass];
-int gNum[kClasses];
-int gCount;
+Row gRow[kRows];
+int gRows;
+int gCount;                       // the clips the zones play now
+int gUse[kZones][kClipsPerZone];  // rows per zone
+int gNum[kZones];
+re4ganado::Tuning gTune;
+char gCfgPath[1600];
+long long gCfgStamp = -2;
+unsigned gCfgCalls;
 Seq gSeq[kSeqs];
 int gNextSeq;
 u32 gSeed = 0x6C8E9CF5u;
-int gSaid;
+u32 gSaid;
 
 u32 be32At(const u8* p)
 {
@@ -76,15 +98,93 @@ bool on()
     return v != 0;
 }
 
+// The zones' clips from the library and the tuning
+void build()
+{
+    gCount = 0;
+    memset(gNum, 0, sizeof(gNum));
+    for (int z = 0; z < kZones; z++) {
+        const re4ganado::Zone& t = gTune.zones[z];
+        if (t.set && !t.on) {
+            continue;
+        }
+        if (t.set && t.clipCount > 0) {
+            for (int k = 0; k < t.clipCount; k++) {
+                for (int r = 0; r < gRows; r++) {
+                    if (strcmp(gRow[r].name, t.clips[k]) == 0 && gNum[z] < kClipsPerZone) {
+                        gUse[z][gNum[z]++] = r;
+                        break;
+                    }
+                }
+            }
+            if (gNum[z] < t.clipCount) {
+                re4_log("react: %s: %d of its %d clips are not in react.dat", re4ganado::zoneName(z),
+                        t.clipCount - gNum[z], t.clipCount);
+            }
+        } else {
+            for (int r = 0; r < gRows && gNum[z] < kClipsPerZone; r++) {
+                if (gRow[r].zone == z && !gRow[r].extra) {
+                    gUse[z][gNum[z]++] = r;
+                }
+            }
+        }
+        gCount += gNum[z];
+    }
+}
+
+// melee/ganado.cfg next to react.dat: read when the pack changes and again when the file does (looked at about
+// twice a second while Ganados flinch)
+void tuning(const char* react)
+{
+    char path[1600];
+    path[0] = 0;
+    if (*react) {
+        snprintf(path, sizeof(path), "%s", react);
+        char* slash = strrchr(path, '/');
+        snprintf(slash ? slash + 1 : path, sizeof(path) - (size_t) (slash ? slash + 1 - path : 0), "ganado.cfg");
+    }
+    bool again = strcmp(path, gCfgPath) != 0;
+    if (again) {
+        snprintf(gCfgPath, sizeof(gCfgPath), "%s", path);
+        gCfgStamp = -2;
+    }
+    if (!again && ++gCfgCalls < 30) {
+        return;
+    }
+    gCfgCalls = 0;
+    struct stat st;
+    const long long stamp = *gCfgPath && stat(gCfgPath, &st) == 0
+                                ? ((long long) st.st_mtime * 1000000000LL + st.st_mtim.tv_nsec) ^ (long long) st.st_size
+                                : -1;
+    if (stamp == gCfgStamp) {
+        return;
+    }
+    gCfgStamp = stamp;
+    re4ganado::defaults(&gTune);
+    FILE* f = stamp != -1 ? fopen(gCfgPath, "rb") : 0;
+    if (f) {
+        static char text[32 * 1024];
+        const size_t n = fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+        text[n] = 0;
+        re4ganado::parse(text, (unsigned long) n, &gTune);
+    }
+    build();
+    re4_log("react: the Ganados' tuning %s: %s, %d clips in play", gCfgPath, f ? "read" : "none (the defaults)", gCount);
+}
+
 void load()
 {
     const char* path = re4_mod_react_path();
     if (strcmp(path, gLoaded) == 0) {
+        tuning(path);
         return;
     }
     snprintf(gLoaded, sizeof(gLoaded), "%s", path);
+    gRows = 0;
     gCount = 0;
     memset(gNum, 0, sizeof(gNum));
+    gCfgPath[0] = 0;  // the tuning read again for the new library
     if (gPlace) {
         re4_mod_em_release(gPlace);
         gPlace = 0;
@@ -114,23 +214,34 @@ void load()
         ok = at[i] >= 0x10 + count * 8 && at[i] < (u32) size && !(at[i] & 3) && (i == 0 || at[i] >= at[i - 1]);
     }
     const u8* tab = ok ? base + at[0] : 0;
-    const u32 n = ok && at[1] - at[0] >= 8 && memcmp(tab, "RCT1", 4) == 0 ? be32At(tab + 4) : 0;
-    ok = ok && n >= 1 && n <= 64 && 8 + n * 8 <= at[1] - at[0];
-    u8* mot[kClasses][kPerClass];
-    u16 last[kClasses][kPerClass];
-    int num[kClasses];
-    memset(num, 0, sizeof(num));
+    const u32 room = ok ? at[1] - at[0] : 0;
+    const u32 n = ok && room >= 8 && memcmp(tab, "RCT1", 4) == 0 ? be32At(tab + 4) : 0;
+    ok = ok && n >= 1 && n <= kRows && 8 + n * 8 <= room;
+    // the clips' names after the rows (the library since 02.12.2026): "RCN1", then 32 bytes each
+    const u8* names = ok && 8 + n * 8 + 4 + n * 32 <= room && memcmp(tab + 8 + n * 8, "RCN1", 4) == 0
+                          ? tab + 8 + n * 8 + 4
+                          : 0;
     for (u32 i = 0; ok && i < n; i++) {
         const u8* r = tab + 8 + i * 8;
         const u16 entry = be16At(r + 2), end = be16At(r + 4);
-        ok = r[0] < kClasses && entry && entry < count && end >= 2 && end < kSeqMax &&
+        ok = r[0] < kZones && entry && entry < count && end >= 2 && end < kSeqMax &&
              be16At(base + at[entry]) == end && base[at[entry] + 2];
-        if (ok && num[r[0]] < kPerClass) {
-            mot[r[0]][num[r[0]]] = base + at[entry];
-            last[r[0]][num[r[0]]++] = end;
+        if (ok) {
+            Row& w = gRow[gRows++];
+            w.mot = base + at[entry];
+            w.last = end;
+            w.zone = r[0];
+            w.extra = r[1] & 1;
+            if (names) {
+                memcpy(w.name, names + i * 32, sizeof(w.name) - 1);
+                w.name[sizeof(w.name) - 1] = 0;
+            } else {
+                snprintf(w.name, sizeof(w.name), "clip%u", (unsigned) i);
+            }
         }
     }
     if (!ok) {
+        gRows = 0;
         re4_log("react: %s is no archive of the Ganados' reactions (%ld bytes): the game's", path, size);
         return;
     }
@@ -140,16 +251,11 @@ void load()
     h.size = (u32) size;
     h.dest = (u32) (unsigned long) base;
     re4_formats_part_loaded("mods/react.drs", 0, 0, &h, (unsigned) (unsigned long) base);
-    memcpy(gMot, mot, sizeof(mot));
-    memcpy(gLast, last, sizeof(last));
-    memcpy(gNum, num, sizeof(num));
-    for (int c = 0; c < kClasses; c++) {
-        gCount += gNum[c];
-    }
-    re4_log("react: %s: %d reactions of the remake in %d classes", path, gCount, kClasses);
+    re4_log("react: %s: a library of %d of the remake's reactions%s", path, gRows, names ? " (named)" : "");
+    tuning(path);
 }
 
-// The class of runtime/re9_finisher_pack.py's REACTS for Dm_Small's hit type and its chosen motion; -1 the game's
+// The zone of re9_finisher_pack.py's REACTS for Dm_Small's hit type and its chosen motion; -1 the game's
 int classOf(cEm* em, int type, void* m0)
 {
     void* const kneel = PL_ARC_PTR(em->subArc, 0x51);
@@ -202,8 +308,9 @@ bool fallsDown(const u16* game)
     return false;
 }
 
-// The remake's motion `last` frames long with the game's sequence's events (`game`, 0 none) at the same shares of it
-u16* sequence(const void* em, const u16* game, int last)
+// The remake's motion `last` frames long at `speed` with the game's sequence's events (`game`, 0 none) at the same
+// shares of it (re4ganado::makeSequence)
+u16* sequence(const void* em, const u16* game, int last, float speed)
 {
     Seq* s = 0;
     for (Seq& q : gSeq) {
@@ -216,29 +323,29 @@ u16* sequence(const void* em, const u16* game, int last)
         gNextSeq = (gNextSeq + 1) % kSeqs;
     }
     s->em = em;
-    const int keys = last + 1;
-    memset(s->data, 0, sizeof(s->data));
-    s->data[0] = (u16) keys;
-    SEQUENCE_DATA* out = (SEQUENCE_DATA*) (s->data + 2);
-    for (int i = 0; i < keys; i++) {
-        out[i].Frame = (u16) (i * 64);
-    }
-    if (game && game[0] >= 2) {
-        const int n = game[0];
-        const SEQUENCE_DATA* in = (const SEQUENCE_DATA*) (game + 2);
-        for (int j = 0; j < n; j++) {
-            if (!in[j].Se && !in[j].Free) {
-                continue;
-            }
-            int i = (int) ((f32) j * (f32) last / (f32) (n - 1) + 0.5f);
-            i = i < 0 ? 0 : i > last ? last : i;
-            if (in[j].Se && !out[i].Se) {
-                out[i].Se = in[j].Se;
-            }
-            out[i].Free |= in[j].Free;
-        }
-    }
+    re4ganado::makeSequence(game, last, speed, s->data);
     return s->data;
+}
+
+// A clip of zone `z` for this hit (-1: the game's own: the zone off, empty, or the chance says so)
+int pick(int z)
+{
+    if (z < 0 || z >= kZones || !gNum[z]) {
+        return -1;
+    }
+    const re4ganado::Zone& t = gTune.zones[z];
+    gSeed = gSeed * 1664525u + 1013904223u;
+    if (t.chance < 1.0f && (float) ((gSeed >> 8) & 0xFFFF) >= t.chance * 65536.0f) {
+        return -1;
+    }
+    gSeed = gSeed * 1664525u + 1013904223u;
+    return gUse[z][(gSeed >> 16) % (u32) gNum[z]];
+}
+
+bool skips(cEm* em)
+{
+    FREE_EM10* w = EM10_WK(em);
+    return w->pShield || w->Wep_type == 4;  // 4: the chainsaw (em10WeaponInit, flag 0x10000000)
 }
 
 }  // namespace
@@ -261,11 +368,7 @@ void re4_react_motion(void* p, int type, void** m0, void** m1, int* flag)
         return;
     }
     load();
-    if (!gCount) {
-        return;
-    }
-    FREE_EM10* w = EM10_WK(em);
-    if (w->pShield || w->Wep_type == 4) {  // 4: the chainsaw (em10WeaponInit, flag 0x10000000)
+    if (!gCount || skips(em)) {
         return;
     }
     const int c = classOf(em, type, *m0);
@@ -277,30 +380,69 @@ void re4_react_motion(void* p, int type, void** m0, void** m1, int* flag)
     // he stood while the game took him for lying (DevJunior's report: hands gone wrong on a hit, bodies left on the
     // floor with the legs up after a blow on the ground, not fading)
     if (fallsDown((const u16*) *m1)) {
-        if (!(gSaid & (1 << (16 + c)))) {
-            gSaid |= 1 << (16 + c);
+        if (!(gSaid & (1u << (16 + c)))) {
+            gSaid |= 1u << (16 + c);
             re4_log("react: hit type %d: the game's own (a fall)", type);
         }
         return;
     }
-    gSeed = gSeed * 1664525u + 1013904223u;
-    const int k = (int) ((gSeed >> 16) % (u32) gNum[c]);
-    *m1 = sequence(em, (const u16*) *m1, gLast[c][k]);
-    *m0 = gMot[c][k];
-    if (c != 0 && c != 9) {
-        *flag &= ~0x40;  // an arm's or a leg's own side
+    const int r = pick(c);
+    if (r < 0) {
+        return;
     }
-    if (!(gSaid & (1 << c))) {
-        gSaid |= 1 << c;
-        re4_log("react: hit type %d: the remake's flinch class %d (%d frames)", type, c, (int) gLast[c][k]);
+    const re4ganado::Zone& t = gTune.zones[c];
+    *m1 = sequence(em, (const u16*) *m1, gRow[r].last, t.speed);
+    *m0 = gRow[r].mot;
+    if ((c != 0 && c != 9) || !t.mirror) {
+        *flag &= ~0x40;  // an arm's or a leg's own side (the body's: the game's variety unless the tuning says no)
+    }
+    if (!(gSaid & (1u << c))) {
+        gSaid |= 1u << c;
+        re4_log("react: hit type %d: %s, the remake's %s (%d frames, pace %.0f %%)", type, re4ganado::zoneName(c),
+                gRow[r].name, (int) gRow[r].last, (double) (t.speed * 100.0f));
     }
 }
 
-// For the tests: the reactions the active archive holds
+// Patch 0966 (em10.cpp Dm_Head, after the game set its head stagger; `front`: the shot came from his front): the
+// remake's head_front / head_back in its place, with the game's events at the same shares
+void re4_react_head(void* p, int front, int flag)
+{
+    cEm* em = (cEm*) p;
+    if (!em || !on()) {
+        return;
+    }
+    load();
+    if (!gCount || skips(em)) {
+        return;
+    }
+    const int z = front ? 12 : 13;
+    const int r = pick(z);
+    if (r < 0) {
+        return;
+    }
+    const re4ganado::Zone& t = gTune.zones[z];
+    const SEQUENCE_DATA* top = em->Motion.pSeq_top;
+    const u16* game = top ? (const u16*) top - 2 : 0;
+    u16* seq = sequence(em, game, gRow[r].last, t.speed);
+    MotionSetCore(em, &em->Motion, gRow[r].mot, seq, 6, t.mirror ? flag : flag & ~0x40, 0);
+    if (!(gSaid & (1u << z))) {
+        gSaid |= 1u << z;
+        re4_log("react: the head stagger (%s): the remake's %s (%d frames, pace %.0f %%)", re4ganado::zoneName(z),
+                gRow[r].name, (int) gRow[r].last, (double) (t.speed * 100.0f));
+    }
+}
+
+// For the tests: the clips the zones play now (zone -1: all of them)
 int re4_react_count(void)
 {
     load();
     return gCount;
+}
+
+int re4_react_zone_count(int zone)
+{
+    load();
+    return zone >= 0 && zone < kZones ? gNum[zone] : -1;
 }
 
 }  // extern "C"

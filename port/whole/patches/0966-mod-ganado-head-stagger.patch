@@ -1,0 +1,17 @@
+# Patch 0966 (wish of DevJunior, 2.12.2026: the Ganados' animations of the 2023 game, everything set in CubeEvil4
+# Studio). Not a bug of the prototype: a port feature of the mods.
+# em10/em10.cpp em10_R1_Dm_Head R2 0 (the head stagger, the kick prompt's chance): after the game set its stagger
+# (0x2C / 0x2E / 0x30 by chance and the shot's side), runtime/react.cpp re4_react_head may play the remake's of the
+# zone head_front or head_back from a pack's melee/react.dat instead (as melee/ganado.cfg says), with the game's
+# sequence events at the same shares. Its timers, voice, kick prompt and the walk after the motion stay the game's.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -14049,6 +14049,7 @@
+                 MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x2E), PL_ARC_PTR(em->subArc, 0x2F), 6, flag, 0);
+                 break;
+             }
+         }
++        re4_react_head(em, fabsf(Muku(&em->pos, &em->dmg.m_PosFrom, em->ang.y, PI)) < 1.5707964f, flag); /* port: patch 0966 */
+         w->Timer = 15;
+         w->Timer3 = 2;
+         if (w->pCap) {

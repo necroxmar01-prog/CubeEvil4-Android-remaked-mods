@@ -141,6 +141,9 @@ int re4_ashley_power_level(const void* em, unsigned wep, int lv);
 /* Patch 0925 (em10.cpp Dm_Small; runtime/react.cpp): the flinch chosen by the hit zone; a mod's remake reaction of the
  * same zone may take its place (motion, sequence, mirroring). */
 void re4_react_motion(void* em, int type, void** m0, void** m1, int* flag);
+/* Patch 0966 (em10.cpp Dm_Head; runtime/react.cpp): after the game's head stagger, the remake's of the zone head_front
+ * (`front`) or head_back may take its place. */
+void re4_react_head(void* em, int front, int flag);
 /* Patch 0924 (em10.cpp chainsaw C_SawHit / br_C_SawCriAtk; runtime/parry.cpp): the knife parry's clash with the
  * chainsaw: the window open, Leon's clash routine in place of the saw's catch, the clash's rules each frame. */
 int re4_csaw_parry_open(void);

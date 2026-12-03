@@ -23,8 +23,9 @@ import java.util.List;
  * to the Studio; this hands it the files instead.
  *
  * content://AUTHORITY/list/REL  a folder: rows name, dir (0/1), size
- * content://AUTHORITY/file/REL  a file, opened read only; one kind written too: a mod pack's combat tuning,
- *                               mods/PACK/melee/combat.cfg (mode "w" / "wt": the Studio's Combat tab saves it)
+ * content://AUTHORITY/file/REL  a file, opened read only; two kinds written too: a mod pack's combat tuning,
+ *                               mods/PACK/melee/combat.cfg, and its Ganados' tuning, mods/PACK/melee/ganado.cfg
+ *                               (mode "w" / "wt": the Studio's Combat tab saves them)
  * REL is a path below game/ ("disc1/files/em/pl00.drs"); "..", hidden names and anything outside are refused.
  */
 public final class StudioDataProvider extends ContentProvider {
@@ -89,10 +90,10 @@ public final class StudioDataProvider extends ContentProvider {
   @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
     allow();
     if (mode != null && !mode.equals("r")) {
-      // the one file the Studio writes: mods/PACK/melee/combat.cfg (an existing pack's melee folder)
+      // the files the Studio writes: mods/PACK/melee/combat.cfg and ganado.cfg (an existing pack's melee folder)
       List<String> s = uri.getPathSegments();
       boolean tuning = (mode.equals("w") || mode.equals("wt")) && s.size() == 5 && s.get(1).equals("mods")
-          && s.get(3).equals("melee") && s.get(4).equals("combat.cfg");
+          && s.get(3).equals("melee") && (s.get(4).equals("combat.cfg") || s.get(4).equals("ganado.cfg"));
       File f = tuning ? resolve(uri, "file") : null;
       if (f == null || f.getParentFile() == null || !f.getParentFile().isDirectory()) {
         throw new FileNotFoundException("read only");

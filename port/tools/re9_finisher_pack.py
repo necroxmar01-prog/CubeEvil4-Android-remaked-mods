@@ -57,7 +57,11 @@ saw off with his knife, then pushes it away).
 wish of DevJunior, 15.11.2026) for runtime/react.cpp (patch 0925, em10.cpp Dm_Small): the flinches by where the bullet
 hit (REACTS: the class, the motions drawn among), fitted to the Ganado's skeleton, three source frames a game frame
 (1.5 times the speed: 62..102 frames, as long as the game's own 55..97). Entry 0 ("RCT1", big-endian): per motion u8
-its class, u8 0, u16 its entry, u16 its last frame, u16 0.
+its class, u8 flags (bit 0: the library's only, not a default of its class), u16 its entry, u16 its last frame, u16 0;
+then "RCN1" and each motion's name in 32 bytes. Since 02.12.2026 a library (wish of DevJunior: everything set in
+CubeEvil4 Studio, which writes melee/ganado.cfg, runtime/ganado_cfg.h): REACTS the defaults, REACT_EXTRAS more of the
+remake's (its medium and large flinches; with --react-extra the 2nd_wp5300 set of the remake's own chc0_damage) that
+play where the tuning names them; class 12 the head stagger (patch 0966).
 
 --move OUT/melee/move.dat writes Leon's movements of the 2023 game (cha0_general, which the mod ships; wish of DevJunior,
 13.11.2026: "remaster Leon's movements", phase 1) for runtime/locomotion.cpp (patch 0923): one seamless cycle each
@@ -1537,7 +1541,20 @@ REACTS = [(0, ["0100_body_small_F_verA", "0101_body_small_FL_verB", "0102_body_s
           (5, ["0500_LegR_small_F_verA"]), (6, ["0510_LegR_medium_F_verA"]),
           (7, ["0400_LegL_small_F_verA"]), (8, ["0410_LegL_medium_F_verA"]),
           (9, ["0130_body_small_B_verA", "0141_body_medium_BL_verB", "0142_body_medium_BR_verC"]),
-          (10, ["0330_armR_small_B_verA"]), (11, ["0230_armL_small_B_verA"])]
+          (10, ["0330_armR_small_B_verA"]), (11, ["0230_armL_small_B_verA"]),
+          (12, ["0000_head_small_F_verA", "0001_head_small_F_verB", "0002_head_small_F_L180_verC"])]
+# the library's only (row flag 1): the zones' bigger flinches of chc0_damage_0th_com; ("w5300", …) those of
+# --react-extra (chc0_damage_2nd_wp5300, the remake's Ganados with a weapon in hand), named with the prefix "w5300_"
+REACT_EXTRAS = [("com", 0, ["0110_body_medium_F_verA", "0111_body_medium_FL_verB", "0112_body_medium_FR_verC"]),
+                ("com", 6, ["0520_LegR_large_F_verA"]), ("com", 8, ["0420_LegL_large_F_verA"]),
+                ("w5300", 12, ["0000_head_small_F_verA", "0001_head_small_F_verB", "0002_head_small_F_L180_verC"]),
+                ("w5300", 0, ["0100_body_small_F_verA", "0101_body_small_FL_verB", "0102_body_small_FR_verC",
+                              "0110_body_medium_F_verA"]),
+                ("w5300", 9, ["0130_body_small_B_verA", "0140_body_medium_B_verA"]),
+                ("w5300", 4, ["0210_armL_medium_F_verA"]), ("w5300", 11, ["0230_armL_small_B_verA"]),
+                ("w5300", 10, ["0330_armR_small_B_verA"]),
+                ("w5300", 7, ["0400_LegL_small_F_verA"]), ("w5300", 8, ["0410_LegL_medium_F_verA", "0420_LegL_large_F_verA"]),
+                ("w5300", 5, ["0500_LegR_small_F_verA"]), ("w5300", 6, ["0510_LegR_medium_F_verA", "0520_LegR_large_F_verA"])]
 REACT_STEP = 3.0
 REACT_TRAVEL = 1600.0  # mm a reaction carries the Ganado at most (the game's own: up to 1.5 m; the remake's: 3 m)
 
@@ -1566,28 +1583,41 @@ def game_stand(model, data, frame=0):
     return {p: np.array(pose.l_mat[p], dtype=np.float64).reshape(3, 4)[:, :3] for p in range(model.n_parts)}
 
 
-def reacts(root, model, tol, out_path, ganado_arc=None):
-    """The Ganados' hit reactions (see --react)."""
+def reacts(root, model, tol, out_path, ganado_arc=None, extra=None):
+    """The Ganados' hit reactions (see --react): the defaults, then the library's own"""
     _v, mots = R.read_motlist(root / DAMAGE)
+    sets = {"com": mots}
+    if extra:
+        sets["w5300"] = R.read_motlist(Path(extra))[1]
     wrists = game_stand(model, ganado_arc.entry(REACT_WRISTS)) if ganado_arc is not None else None
-    entries, table = [b""], []
-    for cls, names in REACTS:
-        for name in names:
-            m = next(x for x in mots if x.name.endswith(name))
-            fit = Fit(m, model, "ganado", REACT_STEP, tol, m.frames, game_like=True)
-            if wrists:
-                fit.natural_hands(wrists)
-            far = max(math.hypot(t[0], t[2]) for t in fit.track(fit.scale))
-            k = min(1.0, REACT_TRAVEL / far) if far > 1.0 else 1.0
-            data = fcv.serialise(fit.motion(fit.scale * k))
-            c = fit.check(data)
-            entries.append(data)
-            table.append(struct.pack(">BBHHH", cls, 0, len(entries) - 1, len(fit.frames) - 1, 0))
-            end = fit.track(fit.scale * k)[-1]
-            print("react class %2d %-26s %3d game frames, %6d bytes, ends %5.0f, %5.0f mm away; check %.1f/%.1f deg" % (
-                cls, name, len(fit.frames), len(data), end[0], end[2], c[0], c[1]))
-    entries[0] = b"RCT1" + struct.pack(">I", len(table)) + b"".join(table)
+    todo = [("com", cls, name, 0) for cls, names in REACTS for name in names]
+    todo += [(src, cls, name, 1) for src, cls, names in REACT_EXTRAS for name in names if src in sets]
+    entries, table, names = [b""], [], []
+    for src, cls, name, flags in todo:
+        m = next((x for x in sets[src] if x.name.endswith(name)), None)
+        if m is None:
+            print("react: %s %s is not in its motlist, left out" % (src, name))
+            continue
+        fit = Fit(m, model, "ganado", REACT_STEP, tol, m.frames, game_like=True)
+        if wrists:
+            fit.natural_hands(wrists)
+        far = max(math.hypot(t[0], t[2]) for t in fit.track(fit.scale))
+        k = min(1.0, REACT_TRAVEL / far) if far > 1.0 else 1.0
+        data = fcv.serialise(fit.motion(fit.scale * k))
+        c = fit.check(data)
+        entries.append(data)
+        table.append(struct.pack(">BBHHH", cls, flags, len(entries) - 1, len(fit.frames) - 1, 0))
+        label = name if src == "com" else "%s_%s" % (src, name)
+        names.append(label.encode()[:31].ljust(32, b"\0"))
+        end = fit.track(fit.scale * k)[-1]
+        print("react class %2d %-32s %3d game frames, %6d bytes, ends %5.0f, %5.0f mm away; check %.1f/%.1f deg%s" % (
+            cls, label, len(fit.frames), len(data), end[0], end[2], c[0], c[1], "" if not flags else " (library)"))
+    if len(table) > 64:
+        raise SystemExit("react.dat: %d motions, the game takes 64" % len(table))
+    entries[0] = b"RCT1" + struct.pack(">I", len(table)) + b"".join(table) + b"RCN1" + b"".join(names)
     body = U.build_body(entries, [b"RCT\x00"] + [b"FCV\x00"] * (len(entries) - 1))
+    if len(body) > 0x200000:  # runtime/react.cpp kMaxBytes
+        raise SystemExit("react.dat: %d bytes, the game takes 2 MB" % len(body))
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(body)
@@ -1638,6 +1668,8 @@ def main(argv=None):
     ap.add_argument("--box-kick", help="the boxes' kick (melee.dat entries 26 / 27) from a motlist: PATH[:MOTION], "
                     "default motion *%s (the 'Kick That Box' mod's cha0_general2)" % KICK_BOX)
     ap.add_argument("--react", help="also write the Ganados' hit reactions of the 2023 game (melee/react.dat)")
+    ap.add_argument("--react-extra", help="with --react: the remake's chc0_damage_2nd_wp5300.motlist.663 (more of the "
+                    "library, REACT_EXTRAS 'w5300')")
     ap.add_argument("--move", help="also write Leon's movements of the 2023 game (melee/move.dat)")
     ap.add_argument("--weapons", help="with --move: the folder of Leon's weapon motlists (cha0_wp4100H …, the "
                     "'Tactical First-Person Mode' mod's _Chainsaw/Animation/ch/cha0/motlist)")
@@ -1670,7 +1702,8 @@ def main(argv=None):
     if a.kicks:
         kicks(root, leon_model, a.tolerance, a.kicks, a.no_fingers, a.box_from, a.box_kick)
     if a.react:
-        reacts(root, ganado_model, a.tolerance, a.react, U.Archive(Path(a.ganado.partition(":")[0]).read_bytes(), ">"))
+        reacts(root, ganado_model, a.tolerance, a.react, U.Archive(Path(a.ganado.partition(":")[0]).read_bytes(), ">"),
+               a.react_extra)
     if a.move:
         pist = {Path(x).stem.lower(): x for x in a.pistols.split(",")} if a.pistols else None
         moves(root, leon_model, a.tolerance, a.move, a.weapons, a.wep07, a.general2, a.general, pist)
