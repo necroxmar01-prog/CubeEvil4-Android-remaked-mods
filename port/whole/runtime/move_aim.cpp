@@ -255,3 +255,13 @@ extern "C" int re4_move_aim_aiming(void)
 {
     return why(pPL) == 0 ? 1 : 0;
 }
+
+// runtime/dodge.cpp (Mods, 03.12.2026, DevJunior: "no puedo esquivar hacia los lados mientras estoy apuntando"): the app's
+// left stick of "Move and aim" now (x right, y forward, -1 .. 1; the game's main stick is kept at rest meanwhile)
+extern "C" void re4_move_aim_stick(float* x, float* y)
+{
+    const float sx = value(__atomic_load_n(&gXBits, __ATOMIC_RELAXED));
+    const float sy = value(__atomic_load_n(&gYBits, __ATOMIC_RELAXED));
+    *x = sx == sx ? sx : 0.0f;
+    *y = sy == sy ? sy : 0.0f;
+}

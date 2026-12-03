@@ -19,6 +19,15 @@
 // radius) while the dodge keeps him unhurt: once a dodge, the picture blurs round him for the pack's camera.cfg
 // dodge_blur game frames (runtime/dof.cpp marks it for the renderer; runtime/follow_cam.cpp reads the tuning). The
 // camera follows a dodge faster too (runtime/follow_cam.cpp, dodge_follow).
+//
+// The light steps (DevJunior, 03.12.2026, the remake's video: "da volteretas en lugar de hacer el paso ligero que se ve
+// en el video"): the pack's camera.cfg [move] dodge_style 0 (the default; CubeEvil4 Studio's Camera & movement page)
+// makes the remake's short steps (move.dat 0xF8..0xFB) the dodge: aiming, the way the stick points against his aim;
+// else against his facing (he keeps it); at rest a step back. The roll stays for running and sprinting (roll_running,
+// on by default) and out of a hit's reaction; dodge_style 1 gives the rolls of before everywhere. The left stick while
+// aiming is read where the app sends it then: the game's main stick, the C stick ("alternate controls": the left stick
+// goes there while aiming) or "Move and aim"'s own (before: the stick seemed at rest there, every dodge went back).
+// All dodges play at kPace times the pack's [move] dodge share (default 100 %).
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -40,12 +49,17 @@ extern "C" int re4_free_cam_yaw(float* yaw);  // runtime/free_move.cpp: the free
 extern "C" int re4_fists_yield(int end);      // runtime/fists.cpp: a blow past its cancel frame (ends for the dodge)
 extern "C" float re4_follow_cam_dodge_blur(void);  // runtime/follow_cam.cpp: the perfect dodge's blur, game frames
 extern "C" void re4_move_carry(int frames);        // runtime/locomotion.cpp: no start / stop clip for a few frames
+extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [move] (4 the dodges' pace, 6 style, 7 rolls)
+extern "C" void re4_move_aim_stick(float* x, float* y);  // runtime/move_aim.cpp: "Move and aim"'s left stick
 
 namespace {
 
 const int kTapFrames = 14;         // the run key's second press within this many game frames: a dodge (9 before
                                    // 03.12.2026, DevJunior: "algunos esquives no suceden")
-const f32 kPace = 1.3f;            // the dodges' pace against their clips' (the forward roll took 2 s)
+// the dodges' pace against their clips' (the forward roll took 2 s; 1.3 until 03.12.2026, DevJunior: "aceleraste
+// demasiado las animaciones"); times camera.cfg [move] dodge
+const f32 kPace = 1.1f;
+const f32 kCRange = 59.0f;         // the C stick's reach
 const f32 kEscapeShare = 0.55f;    // of a hit's reaction played before the run key rolls him out
 const f32 kRange = 56.0f;          // the main stick's reach after PADClamp
 const f32 kDead = 0.35f;           // below this share of the stick: at rest
@@ -55,9 +69,11 @@ const u32 kAct = 0x100u | 0x200u;  // the fire / action keys
 
 enum {
     kBackDuck = 0, kHandspring = 1, kBackflip = 2, kLeft = 3, kRight = 4, kCrouch = 5, kForward = 6, kTurnBack = 7,
+    kStepF = 8, kStepB = 9, kStepL = 10, kStepR = 11,
 };
-const char* const kName[8] = {"back (duck)", "back handspring", "backflip", "left", "right", "down on the spot",
-                              "forward roll", "forward, turning"};
+const char* const kName[12] = {"back (duck)", "back handspring", "backflip", "left", "right", "down on the spot",
+                               "forward roll", "forward, turning", "step forward", "step back", "step left",
+                               "step right"};
 
 const f32 kReach = 450.0f;         // mm beyond a blow's sphere that still counts as through him (a perfect dodge)
 // Out of a dodge on the move (DevJunior, 03.12.2026: "el movimiento tiene que ser fluido para cuando termine cada esquive
@@ -78,6 +94,7 @@ f32 gBlurFrames;        // its blur's length (0: none)
 unsigned gPerfects;
 void* gMot;
 unsigned gLast, gCancel, gSafe;
+f32 gPace = kPace;
 int gKind = -1;
 unsigned gFrame;
 unsigned gDodges;
@@ -110,15 +127,15 @@ void plDodge(cPlayer* pl)
     switch (pl->r_no_2) {
     case 0:
         MotionSetCore(pl, &pl->Motion, gMot, 0, 3, 1, 0);
-        pl->Motion.Seq_speed = kPace;
-        pl->dmg.set(0, (int) ((f32) gSafe / kPace) + 1);  // not hurt over the dodge's fast part
+        pl->Motion.Seq_speed = gPace;
+        pl->dmg.set(0, (int) ((f32) gSafe / gPace) + 1);  // not hurt over the dodge's fast part
         gFrame = 0;
         gPerfect = false;
         pl->r_no_2 = 1;
         break;
     case 1: {
         const u32 end = MotionMove(pl, 0);
-        gFrame = (unsigned) pl->Motion.Seq_frame;  // the clip's frame (it plays at kPace)
+        gFrame = (unsigned) pl->Motion.Seq_frame;  // the clip's frame (it plays at gPace)
         const bool act = (Key.on & kAim) || (Key.trg & (kAct | kRun)) || knifeKey();
         const f32 sx = axis(Key.stickX), sy = axis(Key.stickY);
         const bool steer = sqrtf(sx * sx + sy * sy) >= kDead && !(Key.on & kAim);
@@ -196,25 +213,48 @@ void re4_dodge_input(cPlayer* pl)
         return;
     }
     const bool aiming = (Key.on & kAim) != 0 && pl->r_no_0 == 0 && pl->r_no_1 == 6;
+    bool relStick = false;  // the stick read against his facing (the aim's other sticks), not against the camera
     if (!aiming && !hurt && since > kTapFrames) {
         return;  // the first press: he runs as ever
     }
-    const f32 sx = axis(Key.stickX), sy = axis(Key.stickY);
-    const bool still = sqrtf(sx * sx + sy * sy) < kDead;
+    f32 sx = axis(Key.stickX), sy = axis(Key.stickY);
+    bool still = sqrtf(sx * sx + sy * sy) < kDead;
+    if (still && aiming) {
+        // the left stick while aiming: on the C stick ("alternate controls") or "Move and aim"'s own; both x right,
+        // y forward against where he aims (the main stick's way at ang.y)
+        f32 cx = (f32) Key.substickX / kCRange, cy = (f32) Key.substickY / kCRange;
+        if (sqrtf(cx * cx + cy * cy) < kDead) {
+            re4_move_aim_stick(&cx, &cy);
+        }
+        if (sqrtf(cx * cx + cy * cy) >= kDead) {
+            sx = cx > 1.0f ? 1.0f : cx < -1.0f ? -1.0f : cx;
+            sy = cy > 1.0f ? 1.0f : cy < -1.0f ? -1.0f : cy;
+            still = false;
+            relStick = true;
+        }
+    }
     f32 camYaw = pl->ang.y;
     if (!re4_free_cam_yaw(&camYaw)) {
         camYaw = pl->ang.y;
     }
-    const f32 way = wrap(camYaw - atan2f(sx, sy));  // the stick's way in the world (the game's yaw)
+    // the stick's way in the world (the game's yaw)
+    const f32 way = relStick ? wrap(pl->ang.y - atan2f(sx, sy)) : wrap(camYaw - atan2f(sx, sy));
+    // ... and against his facing: 0 ahead, 1 back, 2 left, 3 right (right = a smaller angle)
+    const f32 rel = wrap(way - pl->ang.y);
+    const int side = still ? 1 : fabsf(rel) < 0.785f ? 0 : fabsf(rel) > 2.356f ? 1 : rel > 0.0f ? 2 : 3;
+    const bool steps = re4_move_tune(6) < 0.5f;
+    const bool running = pl->r_no_0 == 0 && pl->r_no_1 == 3;  // the run (the jog and the sprint)
     int kind;
     f32 face = pl->ang.y;
-    if (aiming) {
-        // where he aims stays ahead: the clip by the stick's way against it (right = a smaller angle)
-        const f32 rel = wrap(way - pl->ang.y);
+    if (steps && !hurt && !(running && !still && re4_move_tune(7) >= 0.5f)) {
+        // the remake's light step the stick's way; he keeps facing where he aims or looks
+        kind = kStepF + side;
+    } else if (aiming) {
+        // where he aims stays ahead: the clip by the stick's way against it
         // the stick at rest: the quick duck back (before 03.12.2026 down on the spot; DevJunior: "se agacha cuando no
         // debe de hacer eso en un enfrentamiento")
-        kind = still ? kBackDuck : fabsf(rel) < 0.785f ? kForward : fabsf(rel) > 2.356f ? kBackDuck
-                                                                  : rel > 0.0f ? kLeft : kRight;
+        static const int kRoll[4] = {kForward, kBackDuck, kLeft, kRight};
+        kind = kRoll[side];
     } else if (still) {
         kind = kBackDuck;
     } else {
@@ -223,8 +263,16 @@ void re4_dodge_input(cPlayer* pl)
     }
     unsigned last = 0, cancel = 0, safe = 0;
     void* mot = re4_move_dodge(kind, &last, &cancel, &safe);
+    if (!mot && kind >= kStepF) {
+        // a pack without the steps: the rolls of before
+        static const int kRoll[4] = {kForward, kBackDuck, kLeft, kRight};
+        kind = aiming || still ? kRoll[side] : kForward;
+        face = aiming || still ? pl->ang.y : way;
+        mot = re4_move_dodge(kind, &last, &cancel, &safe);
+    }
     if (!mot && kind != kBackDuck) {
         kind = kBackDuck;  // a pack with only some of them
+        face = pl->ang.y;
         mot = re4_move_dodge(kind, &last, &cancel, &safe);
     }
     if (!mot) {
@@ -250,6 +298,7 @@ void re4_dodge_input(cPlayer* pl)
     gCancel = cancel;
     gSafe = safe;
     gKind = kind;
+    gPace = kPace * re4_move_tune(4);
     pl->ang.y = face;
     SetPlDamage(0, plDodge);
     Key.trg &= ~(u64) kRun;  // the press is the dodge's, not a run's or the camera's

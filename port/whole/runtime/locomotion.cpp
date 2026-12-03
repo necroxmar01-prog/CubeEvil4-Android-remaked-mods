@@ -53,6 +53,8 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" const char* re4_mod_move_path(void);              // runtime/dvd.cpp
 extern "C" int re4_free_move_on(void);                       // runtime/aim_options.cpp
+extern "C" float re4_move_tune(int i);                       // runtime/follow_cam.cpp: camera.cfg [move]
+extern "C" int re4_move_tune_version(void);
 extern cPlayer* pPL;
 
 namespace {
@@ -170,7 +172,10 @@ struct Dodge {
     u8* mot;
     u16 last, cancel, safe;
 };
-Dodge gDodge[8];
+// (03.12.2026) and the remake's light steps (cha0_general 0330..0333; move.dat 0xF8 + k - 8, k 8..11: forward, back,
+// left, right), dodge.cpp's default
+const int kDodges = 12;
+Dodge gDodge[kDodges];
 // (Mods, 26.11.2026, DevJunior: "while the pistol is equipped, the classic stance with the remake's torso, hips and
 // legs") the handguns' high ready (the "Classic Stance" mod's pose: cha0_wp4000M arm_1 held at its frame 60, the gun
 // up before the chest) as an arm layer over the stand, walk, jog and back step (move.dat 0xC8 + k, the frames of
@@ -188,10 +193,12 @@ int gWasMoving = 0;    // the movement he was in (1 walk, 3 run; 0 none): the st
 const f32 kTurnStart = 2.4f;   // radians the stick points away from him for a turn about (about 140 degrees)
 // the turns' speed against the remake's own (its 0.9 / 1.5 s too slow beside the game; 1.35 before 03.12.2026,
 // DevJunior: "los giros tardan mucho en reponerse quitando la sensación de movimiento fluido")
-const f32 kTurnSpeed = 1.8f;
+// (1.8 on 03.12.2026, then 1.5 the same day, DevJunior: "aceleraste demasiado las animaciones"; camera.cfg [move] turn
+// scales it, CubeEvil4 Studio's Camera page)
+const f32 kTurnSpeed = 1.5f;
 // the turn in place standing (Mods, 19.11.2026, DevJunior: "standing among enemies the turn on the spot is slow, it
 // left me exposed"): faster still (2.1 before 03.12.2026)
-const f32 kTurnInPlace = 2.6f;
+const f32 kTurnInPlace = 2.3f;  // 2.6 on 03.12.2026 morning
 // a turn about left for the walk or the run once this share of it is played (its root has turned by then; the rest
 // is the remake's settling back into its stride), the loop blending in over kLoopHokan
 const f32 kTurnLeave = 0.5f;  // the root turn is done by 43 % (run) and 40 % (standing) of the clips
@@ -394,7 +401,7 @@ void load()
     u16 reloadLast[3] = {0, 0, 0};
     u8* pick[3] = {0, 0, 0};
     u16 pickLast[3] = {0, 0, 0};
-    Dodge dodge[8];
+    Dodge dodge[kDodges];
     memset(dodge, 0, sizeof(dodge));
     Move crouch[4];
     memset(crouch, 0, sizeof(crouch));
@@ -405,7 +412,7 @@ void load()
             ok = false;
             break;
         }
-        if (r[0] >= 0xF0 && r[0] < 0xF8) {
+        if (r[0] >= 0xF0 && r[0] < 0xF0 + kDodges) {
             Dodge& d = dodge[r[0] - 0xF0];
             d.mot = base + at[entry];
             d.last = last;
@@ -582,7 +589,7 @@ void load()
             nd += d.mot ? 1 : 0;
         }
         if (nd) {
-            re4_log("move: %s: the remake's dodges, %d of 8", path, nd);
+            re4_log("move: %s: the remake's dodges and light steps, %d of %d", path, nd, kDodges);
         }
     }
     memcpy(gHgPose, hgPose, sizeof gHgPose);
@@ -733,9 +740,8 @@ void fit(int k, void* mot, void* seq, Move* mvp = 0)
         if (k == 2) {
             pace *= kJogPace;  // the jog slower than the game's run (the sprint is the fast one)
         }
-        if (mvp) {
-            pace *= kCrouchPace;
-        }
+        // the pack's camera.cfg [move] (CubeEvil4 Studio): the walk (and the back step), the jog, the crouched walk
+        pace *= mvp ? kCrouchPace * re4_move_tune(5) : k == 2 ? re4_move_tune(1) : k == 0 ? 1.0f : re4_move_tune(0);
         if (pace > 5.0f && own > 5.0f) {
             time = sqrtf(pace / own);
             time = time < kTimeMin ? kTimeMin : time > kTimeMax ? kTimeMax : time;
@@ -800,12 +806,12 @@ void fitClip(int i)
     const Move* base = i < 2 ? &gMove[1] : i < 6 || i >= 8 ? &gMove[2] : 0;
     f32 time = base && base->mot ? base->time : 1.0f;
     if (i >= 4 && i < 6) {
-        time *= kTurnSpeed;
+        time *= kTurnSpeed * re4_move_tune(3);
     } else if (i >= 6 && i < 8) {
-        time *= kTurnInPlace;
+        time *= kTurnInPlace * re4_move_tune(3);
     }
     if (i == 8 || i == 9 || i == 11) {
-        time *= kSprintSpeed;
+        time *= kSprintSpeed * re4_move_tune(2);
     }
     scaleRoot(c, base && base->mot ? base->scale : 1.0f);
     const f32 frames = (f32) c.last;
@@ -1389,6 +1395,21 @@ void watch(unsigned)
         }
     }
     crouch(pPL, want);
+    // the pack's camera.cfg [move] changed (CubeEvil4 Studio): the movements fitted anew once he stands
+    static int tuneSeen = -1;
+    const int tune = re4_move_tune_version();
+    if (tune != tuneSeen && gApplied == 1 && want && pPL->r_no_0 == 0 && pPL->r_no_1 == 0) {
+        if (tuneSeen >= 0) {
+            apply(pPL, false);
+            pPL->r_no_2 = 0;
+            pPL->r_no_3 = 0;
+            re4_log("move: camera.cfg [move]: walk %.0f %%, jog %.0f %%, sprint %.0f %%, turns %.0f %%, crouched %.0f %%",
+                    (double) (re4_move_tune(0) * 100.0f), (double) (re4_move_tune(1) * 100.0f),
+                    (double) (re4_move_tune(2) * 100.0f), (double) (re4_move_tune(3) * 100.0f),
+                    (double) (re4_move_tune(5) * 100.0f));
+        }
+        tuneSeen = tune;
+    }
     if (gApplied == 1 && want) {
         matchPhase(pPL);
         if (!gCrouched && gCrouchClipNow < 0) {
@@ -1611,11 +1632,11 @@ void* re4_move_reload(int weapon, int level, void* mot)
 // remake's when move.dat has one for this gun as long as the game's and the remake's movements are on, else `mot`.
 // `machine` 1: pl_machine.cpp (the TMP's set for any of its guns), 0: pl_rifle.cpp (weapon_no 9 the bolt-action
 // set, 0xA the semi-automatic's; Ada's rifles and the rest: the game's).
-// runtime/dodge.cpp: dodge `k` (0..7, move.dat 0xF0 + k) of the active pack: its motion (0 none) and frames
+// runtime/dodge.cpp: dodge `k` (0..11, move.dat 0xF0 + k; 8..11 the light steps) of the active pack: its motion (0 none) and frames
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe)
 {
     load();
-    if (k < 0 || k > 7 || !gDodge[k].mot) {
+    if (k < 0 || k >= kDodges || !gDodge[k].mot) {
         return 0;
     }
     *last = gDodge[k].last;

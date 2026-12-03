@@ -70,6 +70,7 @@ extern cPlayer* pPL;
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_free_move_on(void);  // runtime/aim_options.cpp
 extern "C" int re4_aim_move_on(void);
+extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [move] (3: the turns)
 extern "C" void re4_quick_slots_input(cPlayer* pl);  // runtime/quick_slots.cpp
 extern "C" int re4_run_held(int held);               // runtime/aim_options.cpp (patch 0156)
 extern "C" void re4_parry_input(cPlayer* pl);         // runtime/parry.cpp
@@ -339,7 +340,7 @@ void freeMove(cPlayer* pl)
         return;
     }
     const bool moving = pl->r_no_1 == 1 || pl->r_no_1 == 3;
-    const f32 rate = pl->r_no_1 == 3 ? kTurnRun : moving ? kTurnWalk : kTurnStand;
+    const f32 rate = (pl->r_no_1 == 3 ? kTurnRun : moving ? kTurnWalk : kTurnStand) * re4_move_tune(3);
     const f32 step = diff > rate ? rate : diff < -rate ? -rate : diff;
     pl->ang.y = wrap(pl->ang.y + step);
     // only "forward" for the game: back, left and right (and with them the quick turn of keyConfigTypeA) stay off

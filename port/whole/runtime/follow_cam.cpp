@@ -56,6 +56,8 @@ bool switchedOn()
     return v != 0;
 }
 
+int gTuneVersion;
+
 void tuning()
 {
     const char* path = re4_mod_camera_path();
@@ -77,6 +79,7 @@ void tuning()
     }
     gTuned = true;
     gStamp = stamp;
+    gTuneVersion++;
     re4cam::defaults(&gTune);
     FILE* f = stamp != -1 ? fopen(gPath, "rb") : 0;
     if (f) {
@@ -101,6 +104,32 @@ float re4_follow_cam_dodge_blur(void)
 {
     tuning();
     return gTune.dodgeBlur;
+}
+
+// Leon's movement to taste (camera.cfg [move]; runtime/locomotion.cpp, dodge.cpp, free_move.cpp): 0 walk, 1 jog,
+// 2 sprint, 3 turn, 4 dodge, 5 crouch (shares), 6 the dodge's style (0 steps, 1 rolls), 7 the roll running (0 / 1)
+float re4_move_tune(int i)
+{
+    tuning();
+    const re4cam::Tuning& t = gTune;
+    switch (i) {
+    case 0: return t.walk;
+    case 1: return t.jog;
+    case 2: return t.sprint;
+    case 3: return t.turn;
+    case 4: return t.dodge;
+    case 5: return t.crouch;
+    case 6: return (float) t.dodgeStyle;
+    case 7: return (float) t.rollRunning;
+    default: return 1.0f;
+    }
+}
+
+// a number that changes whenever camera.cfg was read anew (runtime/locomotion.cpp fits the movements again)
+int re4_move_tune_version(void)
+{
+    tuning();
+    return gTuneVersion;
 }
 
 void re4_follow_cam_set(int v)

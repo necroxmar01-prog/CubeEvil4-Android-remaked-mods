@@ -23,6 +23,18 @@
 //   dodge_blur = 12     game frames of the blur round Leon after a perfect dodge (an enemy's blow through him while
 //                       the dodge keeps him unhurt: "si logra esquivar de una forma perfecta deben hacer un pequeño
 //                       blur"); 0: none
+// Leon's movement to taste, the same file's [move] (wish of DevJunior, 03.12.2026, a video of the remake: "aceleraste
+// demasiado las animaciones, lo de la aceleración y la velocidad de movimiento si lo puedo editar en el estudio estaría
+// bien"; runtime/locomotion.cpp, dodge.cpp, free_move.cpp):
+//   [move]
+//   walk = 100          % of his walk's speed (the game's walk matched by the remake's)
+//   jog = 100           % of the jog's (runtime/locomotion.cpp kJogPace of the game's run)
+//   sprint = 100        % of the sprint's
+//   turn = 100          % of the turns' speed (turns about and in place, the stick's turn of free movement)
+//   dodge = 100         % of the dodges' pace against their clips (1.3 before 03.12.2026: "too fast")
+//   crouch = 100        % of the crouched walk (55 % of the walk at 100)
+//   dodge_style = 0     0 the remake's light steps (forward, back, left, right; the stick's way), 1 the rolls
+//   roll_running = 1    1: running or sprinting the dodge forward is the roll, whatever the style
 #ifndef RE4_FOLLOW_CAM_CFG_H
 #define RE4_FOLLOW_CAM_CFG_H
 
@@ -34,6 +46,9 @@ namespace re4cam {
 
 struct Tuning {
     float distance, height, side, pitch, fov, runBack, runFov, ease, dodgeFollow, dodgeBlur;
+    // [move]: shares (1 = 100 %), the dodge's style and the roll running
+    float walk, jog, sprint, turn, dodge, crouch;
+    int dodgeStyle, rollRunning;
 };
 
 // The game's shoulder camera standing (cam_qfps.cpp g_transOfs[0][0][1]): its eye, close point, target, field of view
@@ -53,6 +68,9 @@ inline void defaults(Tuning* t)
     t->ease = 0.15f;
     t->dodgeFollow = 1.0f;
     t->dodgeBlur = 12.0f;
+    t->walk = t->jog = t->sprint = t->turn = t->dodge = t->crouch = 1.0f;
+    t->dodgeStyle = 0;
+    t->rollRunning = 1;
 }
 
 inline float clampf(float v, float lo, float hi)
@@ -64,7 +82,7 @@ inline float clampf(float v, float lo, float hi)
 inline bool parse(const char* text, unsigned long n, Tuning* out)
 {
     defaults(out);
-    bool in = false, any = false;
+    bool in = false, any = false, mv = false;
     unsigned long i = 0;
     while (i < n) {
         unsigned long e = i;
@@ -93,11 +111,12 @@ inline bool parse(const char* text, unsigned long n, Tuning* out)
         }
         if (*s == '[') {
             in = strncmp(s, "[follow]", 8) == 0;
+            mv = strncmp(s, "[move]", 6) == 0;
             any |= in;
             continue;
         }
         char* eq = strchr(s, '=');
-        if (!eq || !in) {
+        if (!eq || (!in && !mv)) {
             continue;
         }
         *eq = 0;
@@ -108,6 +127,17 @@ inline bool parse(const char* text, unsigned long n, Tuning* out)
         char* stop = 0;
         const float v = (float) strtod(eq + 1, &stop);
         if (stop == eq + 1 || !(v == v)) {
+            continue;
+        }
+        if (mv) {
+            if (!strcmp(s, "walk")) out->walk = clampf(v, 50.0f, 200.0f) / 100.0f;
+            else if (!strcmp(s, "jog")) out->jog = clampf(v, 50.0f, 200.0f) / 100.0f;
+            else if (!strcmp(s, "sprint")) out->sprint = clampf(v, 50.0f, 200.0f) / 100.0f;
+            else if (!strcmp(s, "turn")) out->turn = clampf(v, 40.0f, 250.0f) / 100.0f;
+            else if (!strcmp(s, "dodge")) out->dodge = clampf(v, 50.0f, 200.0f) / 100.0f;
+            else if (!strcmp(s, "crouch")) out->crouch = clampf(v, 50.0f, 200.0f) / 100.0f;
+            else if (!strcmp(s, "dodge_style")) out->dodgeStyle = v >= 0.5f ? 1 : 0;
+            else if (!strcmp(s, "roll_running")) out->rollRunning = v >= 0.5f ? 1 : 0;
             continue;
         }
         if (!strcmp(s, "distance")) out->distance = clampf(v, 300.0f, 5000.0f);

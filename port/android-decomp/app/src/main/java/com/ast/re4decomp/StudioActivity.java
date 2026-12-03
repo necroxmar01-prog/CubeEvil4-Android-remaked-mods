@@ -1393,7 +1393,7 @@ public final class StudioActivity extends Activity {
 
   private void showCombat() {
     LinearLayout modes = row();
-    String[] modeNames = {"Finishers", "Ganados", "Fists", "Camera"};
+    String[] modeNames = {"Finishers", "Ganados", "Fists", "Camera & movement"};
     for (int k = 0; k < 4; k++) {
       final int mk = k;
       Button b = pill(modeNames[k], combatMode == k);
@@ -2644,8 +2644,19 @@ public final class StudioActivity extends Activity {
   private final float[] camValues = CAM_DEFAULTS.clone();
   private float camLook;
   private Button camSave;
+  // the same file's [move] (DevJunior, 03.12.2026: "lo de la aceleración y la velocidad de movimiento si lo puedo editar
+  // en el estudio estaría bien, así puedo modificar qué tan rápido va Leon"; whole/runtime/follow_cam_cfg.h): Leon's
+  // walk, jog, sprint, turns, dodges and crouched walk in %, the dodge's style (0 the remake's light steps, 1 rolls)
+  // and the roll while running (0 / 1)
+  private static final String[] MOVE_KEYS = {"walk", "jog", "sprint", "turn", "dodge", "crouch", "dodge_style",
+      "roll_running"};
+  private static final float[] MOVE_DEFAULTS = {100f, 100f, 100f, 100f, 100f, 100f, 0f, 1f};
+  private final float[] moveValues = MOVE_DEFAULTS.clone();
 
   private void showCamera() {
+    content.addView(note("Leon's movement (how fast he walks, jogs, sprints, turns and dodges; light steps or rolls) "
+        + "and the remake's follow camera, saved together to a mod pack's melee/camera.cfg. The game takes changes "
+        + "while it runs (the movement once Leon stands still)."));
     content.addView(note("The remake's follow camera while Leon walks or stands (the menu's \"Remake camera\"): see him "
         + "through it as the game does, try the stick's look up / down and running, set its distance, height, side, "
         + "pitch and field of view, then save to a mod pack. Aiming keeps the game's camera. The last two work in the "
@@ -2698,6 +2709,34 @@ public final class StudioActivity extends Activity {
         camPreview();
       }));
     }
+    content.addView(section("Leon's movement"));
+    content.addView(note("100 % is the mod's own pace. Lower is calmer, higher is snappier."));
+    String[] mLabels = {"Walk", "Jog", "Sprint", "Turning", "Dodges (their pace)", "Crouched walk"};
+    float[][] mRanges = {{50, 200, 5}, {50, 200, 5}, {50, 200, 5}, {40, 250, 5}, {50, 200, 5}, {50, 200, 5}};
+    for (int k = 0; k < 6; k++) {
+      final int kk = k;
+      content.addView(slider(mLabels[k], "%", mRanges[k][0], mRanges[k][1], mRanges[k][2], moveValues[k], x -> {
+        moveValues[kk] = x;
+        camChanged();
+      }));
+    }
+    content.addView(note("The dodge (the run key twice, or once while aiming):"));
+    LinearLayout styles = row();
+    Button stepsB = pill("Light steps (the remake's)", moveValues[6] < 0.5f);
+    stepsB.setOnClickListener(v -> { moveValues[6] = 0f; camChanged(); showTab(4); });
+    styles.addView(stepsB, chip());
+    Button rollsB = pill("Rolls", moveValues[6] >= 0.5f);
+    rollsB.setOnClickListener(v -> { moveValues[6] = 1f; camChanged(); showTab(4); });
+    styles.addView(rollsB, chip());
+    content.addView(wrap(styles));
+    if (moveValues[6] < 0.5f) {
+      LinearLayout rr = row();
+      Button roll = pill(moveValues[7] >= 0.5f ? "Running: a roll" : "Running: a light step too", moveValues[7] >= 0.5f);
+      roll.setOnClickListener(v -> { moveValues[7] = moveValues[7] >= 0.5f ? 0f : 1f; camChanged(); showTab(4); });
+      rr.addView(roll, chip());
+      content.addView(wrap(rr));
+    }
+
     LinearLayout actions = row();
     Button save = pill(camDirty ? "Save to pack ●" : "Save to pack", camDirty);
     save.setOnClickListener(v -> saveCamera());
@@ -2706,6 +2745,7 @@ public final class StudioActivity extends Activity {
     Button reset = pill("The remake's defaults", false);
     reset.setOnClickListener(v -> {
       System.arraycopy(CAM_DEFAULTS, 0, camValues, 0, CAM_DEFAULTS.length);
+      System.arraycopy(MOVE_DEFAULTS, 0, moveValues, 0, MOVE_DEFAULTS.length);
       camChanged();
       camPreview();
       showTab(4);
@@ -2719,33 +2759,43 @@ public final class StudioActivity extends Activity {
     camOpen = true;
     camDirty = false;
     System.arraycopy(CAM_DEFAULTS, 0, camValues, 0, CAM_DEFAULTS.length);
+    System.arraycopy(MOVE_DEFAULTS, 0, moveValues, 0, MOVE_DEFAULTS.length);
     String text = files.readText("mods/" + pack + "/melee/camera.cfg");
     if (text != null) {
-      boolean in = false;
+      boolean in = false, mv = false;
       for (String raw : text.split("\n")) {
         String line = raw.contains("#") ? raw.substring(0, raw.indexOf('#')) : raw;
         line = line.trim();
-        if (line.startsWith("[")) { in = line.startsWith("[follow]"); continue; }
+        if (line.startsWith("[")) { in = line.startsWith("[follow]"); mv = line.startsWith("[move]"); continue; }
         int eq = line.indexOf('=');
-        if (!in || eq < 0) continue;
+        if ((!in && !mv) || eq < 0) continue;
         String key = line.substring(0, eq).trim();
         try {
           float v = Float.parseFloat(line.substring(eq + 1).trim());
+          if (mv) {
+            for (int k = 0; k < MOVE_KEYS.length; k++) if (MOVE_KEYS[k].equals(key)) moveValues[k] = v;
+            continue;
+          }
           for (int k = 0; k < CAM_KEYS.length; k++) if (CAM_KEYS[k].equals(key)) camValues[k] = v;
         } catch (NumberFormatException ignored) {
         }
       }
     }
-    title.setText(pack + " · Camera");
+    title.setText(pack + " · Camera & movement");
     camPreview();
     showTab(4);
   }
 
   // melee/camera.cfg (whole/runtime/follow_cam_cfg.h)
   private String cameraText() {
-    StringBuilder b = new StringBuilder("# CubeEvil4 follow camera, written by CubeEvil4 Studio (Combat tab, Camera).\n"
+    StringBuilder b = new StringBuilder("# CubeEvil4 follow camera and Leon's movement, written by CubeEvil4 Studio "
+        + "(Combat tab, Camera & movement).\n"
         + "# The game's \"Remake camera\" takes it; mm, degrees, %.\n\n[follow]\n");
     for (int k = 0; k < CAM_KEYS.length; k++) b.append(CAM_KEYS[k]).append(" = ").append(num(camValues[k])).append('\n');
+    b.append("\n# Leon's movement (%; dodge_style 0 the remake's light steps, 1 rolls; roll_running 0 / 1)\n[move]\n");
+    for (int k = 0; k < MOVE_KEYS.length; k++) {
+      b.append(MOVE_KEYS[k]).append(" = ").append(num(moveValues[k])).append('\n');
+    }
     return b.toString();
   }
 

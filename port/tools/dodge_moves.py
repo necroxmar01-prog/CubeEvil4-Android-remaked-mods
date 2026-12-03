@@ -17,6 +17,15 @@ travel's fastest part: 70 % of the clip's whole way covered).
     dodge_moves.py PACK/melee/move.dat OUT/melee/move.dat --leon pl00.drs --clips cha0_enemy_mod.motlist.663 \\
         --general cha0_general.motlist.663 [--speed 1.15]
 
+(03.12.2026, DevJunior, a video of the remake: "da volteretas en lugar de hacer el paso ligero que se ve en el video")
+the remake's light steps of cha0_general, --general, as four more (runtime/dodge.cpp's default style since then):
+
+    0xF8 0330_step_F   forward      0xF9 0331_step_B   back      0xFA 0332_step_L   left      0xFB 0333_step_R   right
+
+at the remake's own pace (two of its frames a game frame), travel at most STEP_TRAVEL mm, cut STEP_SETTLE game frames
+after its first burst.
+Without --clips only the steps are made (the rows of the other dodges stay as they are).
+
 Rows of these codes already in the pack are replaced; the others are kept as they are. Disc files and the remake's
 files never go into the repository."""
 import argparse
@@ -34,6 +43,11 @@ import re9_finisher_pack as P  # noqa: E402
 import re_motlist as R  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
 from tools.motion import fcv, modelbin  # noqa: E402
+
+STEPS = [(0xF8, "0330_step_F"), (0xF9, "0331_step_B"), (0xFA, "0332_step_L"), (0xFB, "0333_step_R")]
+STEP_TRAVEL = 1500.0   # mm at most over the kept part
+STEP_SETTLE = 4        # game frames kept after the step's burst (the clip strides on after it)
+STEP_INVULNERABLE = 9   # game frames (a step is no roll: a short window, the perfect dodge's)
 
 DODGES = [(0xF0, "escape_B_VerB"), (0xF1, "escape_B_VerA"), (0xF2, "escape_B_VerC"), (0xF3, "escape_L_VerA"),
           (0xF4, "escape_R_VerA"), (0xF5, "escape_crouch"), (0xF6, "escape_FF"), (0xF7, "escape_FB")]
@@ -60,7 +74,7 @@ def main():
     ap.add_argument("pack", help="the pack's move.dat")
     ap.add_argument("out")
     ap.add_argument("--leon", required=True, help="Leon's archive (.drs[:entry], the body)")
-    ap.add_argument("--clips", required=True, help="the mod's cha0_enemy_mod.motlist.663")
+    ap.add_argument("--clips", help="the mod's cha0_enemy_mod.motlist.663 (the escapes; without it only the steps)")
     ap.add_argument("--general", required=True, help="the remake's cha0_general.motlist.663 (the bones' rest)")
     ap.add_argument("--speed", type=float, default=1.15, help="played this much faster than the remake (snappier)")
     ap.add_argument("--tolerance", type=float, default=0.004)
@@ -69,9 +83,40 @@ def main():
     model = modelbin.parse(U.Archive(Path(path).read_bytes(), ">").entry(int(ent) if ent else 0))
     model.check_tree()
     _v, gen = R.read_motlist(Path(a.general))
-    _v, mots = R.read_motlist(Path(a.clips))
+    mots = R.read_motlist(Path(a.clips))[1] if a.clips else []
     new = []
-    for code, name in DODGES:
+    for code, name in STEPS:
+        m = next((x for x in gen if x.name.endswith(name)), None)
+        if m is None:
+            print("%s: not in %s" % (name, a.general))
+            continue
+        fit = P.Fit(m, model, "leon", 2.0, a.tolerance, m.frames, True)
+        track = fit.track(fit.scale)
+        p = np.array([[t[0], t[2]] for t in track])
+        step = np.r_[0.0, np.linalg.norm(np.diff(p, axis=0), axis=1)]
+        whole = float(step.sum())
+        # the clips go on into more strides (3 to 4 m): the light step is the first burst, up to where its speed
+        # first falls to a low (frame 11 to 13), and a few frames on
+        peak = int(np.argmax(step[:16]))
+        done = next((i for i in range(peak + 1, min(len(step) - 1, 24)) if step[i] <= step[i + 1]), peak + 6)
+        end = min(len(step) - 1, done + STEP_SETTLE)
+        whole = float(step[:end + 1].sum())
+        if end < len(step) - 1:
+            fit = P.Fit(m, model, "leon", 2.0, a.tolerance, end * 2.0 + 1.0, True)
+            track = fit.track(fit.scale)
+        k = min(1.0, STEP_TRAVEL / whole) if whole > 1.0 else 1.0
+        data = fcv.serialise(fit.motion(fit.scale * k))  # (the root's travel scaled, its height too: a lower hop)
+        c = fit.check(data)
+        track = [(t[0] * k, t[1], t[2] * k, t[3]) for t in fit.track(fit.scale)]
+        cancel, inv, moved = marks(track)
+        inv = min(inv, STEP_INVULNERABLE)
+        last = len(fit.frames) - 1
+        cancel = max(inv + 1, min(cancel, done))  # the aim or a shot right after the step's burst
+        print("step 0x%X %-12s %3d game frames, %6d bytes, travels %4.0f mm (the remake's %.0f), cancel from %d, "
+              "invulnerable to %d; check mean/worst %.1f/%.1f deg" % (code, name, last, len(data), moved, whole, cancel,
+                                                                     inv, c[0], c[1]))
+        new.append((code, data, last, cancel, inv))
+    for code, name in DODGES if mots else []:
         m = next((x for x in mots if x.name.endswith(name)), None)
         if m is None:
             print("%s: not in %s" % (name, a.clips))

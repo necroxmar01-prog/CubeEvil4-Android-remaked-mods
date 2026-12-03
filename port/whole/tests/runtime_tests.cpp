@@ -3008,6 +3008,32 @@ static void testFinish()
         }
         re4_log("  finishers: %s holds %d dodges (%d with sane frames; expected 0 or 8)", real, dodges, marks);
         bad |= (dodges != 0 && dodges != 8) || marks != dodges ? 0x80000 : 0;
+        // the light steps (dodge_moves.py STEPS, 03.12.2026): 0 or all 4, short (at most 60 frames), safe early
+        int stepN = 0, stepOk = 0;
+        for (int k = 8; k < 12; k++) {
+            unsigned last = 0, cancel = 0, safe = 0;
+            if (re4_move_dodge(k, &last, &cancel, &safe)) {
+                stepN++;
+                stepOk += cancel <= last && last <= 60 && safe <= 12 && safe >= 6 ? 1 : 0;
+            }
+        }
+        re4_log("  finishers: %s holds %d light steps (%d with sane frames; expected 0 or 4)", real, stepN, stepOk);
+        bad |= (stepN != 0 && stepN != 4) || stepOk != stepN ? 0x80000 : 0;
+        // camera.cfg [move] (the Studio's movement): its defaults without a file, and a file's parsed and clamped
+        {
+            re4cam::Tuning t;
+            re4cam::defaults(&t);
+            const char cfg[] = "[follow]\ndistance = 2000\n[move]\nwalk = 80\njog = 300\nturn = 120\n"
+                               "dodge_style = 1\nroll_running = 0\n";
+            const bool ok = re4cam::parse(cfg, sizeof(cfg) - 1, &t);
+            const bool good = ok && fabsf(t.walk - 0.8f) < 1e-4f && fabsf(t.jog - 2.0f) < 1e-4f &&
+                              fabsf(t.turn - 1.2f) < 1e-4f && t.sprint == 1.0f && t.dodgeStyle == 1 &&
+                              t.rollRunning == 0;
+            re4_log("  move tuning: walk %.0f %%, jog %.0f %% (300 clamped), turn %.0f %%, style %d, roll running %d: "
+                    "%s", (double) (t.walk * 100.0f), (double) (t.jog * 100.0f), (double) (t.turn * 100.0f),
+                    t.dodgeStyle, t.rollRunning, good ? "ok" : "WRONG");
+            bad |= good ? 0 : 0x80000;
+        }
         // the crouching (port/tools/crouch_moves.py, 03.12.2026): none or the stand, the walk and both switches
         const int crouch = re4_move_crouch_clips();
         re4_log("  finishers: %s holds %d crouching motions (expected 0 or 4)", real, crouch);

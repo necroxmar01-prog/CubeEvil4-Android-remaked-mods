@@ -22655,3 +22655,29 @@ Spiel.
   `CoreInputTests` bestanden, Übersetzungsprüfung ok, Bilder der vier Duck-Bewegungen im Studio-Renderer.
   **Nicht getestet:** App (CI), im Spiel und auf dem Gerät; Ducken mit Schrotflinte/Gewehr (der Oberkörper ist der
   des Remakes ohne Waffe).
+
+### Leichte Schritte statt Rollen, Tempo im Studio, Seitwärts beim Zielen (03.12.2026)
+
+- DevJunior (Video des Remakes neben seinem): „aceleraste demasiado las animaciones … si lo puedo editar en el
+  estudio estaría bien, así puedo modificar qué tan rápido va Leon … da volteretas en lugar de hacer el paso ligero“
+  und „no puedo esquivar hacia los lados mientras estoy apuntando todo se va para atrás“.
+- **Leichte Schritte** (`port/tools/dodge_moves.py`, ohne `--clips` nur sie): die Schritte des Remakes
+  (`cha0_general` `0330_step_F` / `0331_step_B` / `0332_step_L` / `0333_step_R`) als `move.dat` 0xF8–0xFB. Die Clips
+  gehen nach dem ersten Satz in weitere Schritte über (3–4 m); behalten wird der erste Satz bis zum ersten Tempotief
+  plus 4 Bilder (12–17 Spielbilder), höchstens 1,5 m weit; unverwundbar bis Bild 9, Abbruch (Zielen, Schuss) ab dem
+  Tempotief. `locomotion.cpp`: 12 Ausweich-Plätze (`kDodges`). `dodge.cpp`: Standard ist der Schritt in
+  Stickrichtung gegen Leons Blick (beim Zielen gegen die Zielrichtung; Stick in Ruhe: Schritt zurück); beim Laufen
+  und aus einer Trefferreaktion bleibt die Rolle (abschaltbar). Pakete ohne Schritte nehmen die Rollen wie vorher.
+- **Seitwärts beim Zielen**: beim Zielen liegt der linke Stick nicht auf dem Hauptstick (alternative Steuerung: C-Stick;
+  „Move and aim“: eigener Weg, `re4_move_aim_stick` neu in `move_aim.cpp`); der Stick galt als in Ruhe, jedes
+  Ausweichen ging zurück. Jetzt liest `dodge.cpp` dort nach.
+- **Tempo im Studio**: `camera.cfg` bekommt `[move]` (`follow_cam_cfg.h`): `walk`, `jog`, `sprint`, `turn`, `dodge`,
+  `crouch` in % (50–200, Drehen 40–250), `dodge_style` (0 Schritte, 1 Rollen), `roll_running` (0/1). `locomotion.cpp`
+  passt Gehen, Joggen, geducktes Gehen, Sprint und Drehungen an, neu, sobald die Datei sich ändert und Leon steht;
+  `free_move.cpp` die Drehraten; `dodge.cpp` das Ausweichtempo. Grundtempo ruhiger: Drehen 1,5 (vorher 1,8), am Platz
+  2,3 (2,6), Ausweichen 1,1 (1,3). Studio: Combat-Seite „Camera & movement“ mit Reglern, Stilwahl und „Running: a
+  roll“, gespeichert in dieselbe Datei.
+- Geprüft: Build i686, `runtime-test` 0 Fehler (neu: 4 leichte Schritte mit vernünftigen Bildern, `[move]` gelesen
+  und begrenzt), Bilder des Schritts links im Studio-Renderer (Ausfallschritt, steht am Ende). Paket v61 (64
+  Bewegungen, 1,34 MB). **Nicht getestet:** App (CI), im Spiel und auf dem Gerät; wie sich die Schritte gegen
+  Gegner anfühlen.
