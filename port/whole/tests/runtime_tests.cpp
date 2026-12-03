@@ -48,6 +48,7 @@
 #include <vector>
 #include "../runtime/combat_cfg.h"
 #include "../runtime/ganado_cfg.h"
+#include "../runtime/fists_cfg.h"
 
 // u32 of the game (port/whole/include/types.h): unsigned long on ILP32 (as the
 // GameCube headers write it), 32 bits on LP64; part of the C++ names of the
@@ -1609,6 +1610,9 @@ int re4_move_count(void);
 int re4_move_clips(void);
 int re4_react_count(void);
 int re4_react_zone_count(int zone);
+int re4_fists_count(void);
+int re4_fists_slot_row(int slot);
+void re4_mod_fists_path_set(const char* path);
 void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);
@@ -2753,6 +2757,39 @@ static void testCombatCfg()
     report("combat tuning", bad == 0);
 }
 
+// Leon's fists' tuning file (runtime/fists_cfg.h, melee/fists.cfg of CubeEvil4 Studio): read, defaults, frames,
+// kind and the hit's shape the game and the Studio share
+static void testFistsCfg()
+{
+    int bad = 0;
+    const char text[] = "[fists]\nmagnet = 900\n[strike 2]\nclip = stomp\nhit = 12\ncancel = 5\nkind = kick\n"
+                        "reach = 600\nstep = 50\nspeed = 300\n[strike 9]\nclip = x\n[strike 4]\nclip = none\n";
+    re4fists::Tuning t;
+    bad |= re4fists::parse(text, sizeof(text) - 1, &t) ? 0 : 1;
+    const re4fists::Strike& s = t.strikes[1];
+    bad |= t.magnet != 900.0f || !s.set || strcmp(s.clip, "stomp") || s.hit != 12 || s.kind != re4fists::kKick ||
+                   s.reach != 600.0f || s.step != 0.5f || s.speed != 2.0f
+               ? 2 : 0;
+    bad |= t.strikes[0].set || t.strikes[0].hit != -1 || t.strikes[0].step != 0.6f || strcmp(t.strikes[3].clip, "none")
+               ? 4 : 0;
+    // the cancel never before the hit, both within the motion
+    bad |= re4fists::hitFrame(s, 30, 40) != 12 || re4fists::cancelFrame(s, 30, 35, 40) != 12 ||
+                   re4fists::hitFrame(t.strikes[0], 50, 40) != 40 || re4fists::cancelFrame(t.strikes[0], 10, 16, 40) != 16
+               ? 8 : 0;
+    // auto: hands punch (450 mm past the fist), feet kick (700 mm round the foot)
+    const float chest[3] = {0, 1300, 0}, fist[3] = {0, 1300, 300}, foot[3] = {100, 400, 500};
+    const re4fists::Shape p = re4fists::shapeOf(t.strikes[0], 10, chest, fist);
+    bad |= p.kick || p.a[2] != 0.0f || fabsf(p.b[2] - 750.0f) > 0.01f || p.b[1] != 1300.0f ? 0x10 : 0;
+    const re4fists::Shape k = re4fists::shapeOf(t.strikes[0], 20, chest, foot);
+    bad |= !k.kick || k.radius != 700.0f || k.a[0] != 100.0f || k.b[2] != 500.0f ? 0x20 : 0;
+    const re4fists::Shape k2 = re4fists::shapeOf(s, 10, chest, fist);  // kind kick on a hand
+    bad |= !k2.kick || k2.radius != 600.0f ? 0x40 : 0;
+    if (bad) {
+        re4_log("  fists tuning: failed checks 0x%x", bad);
+    }
+    report("fists tuning", bad == 0);
+}
+
 // The Ganados' tuning file (runtime/ganado_cfg.h, melee/ganado.cfg of CubeEvil4 Studio): read, defaults, the sequence
 // at another pace with the game's events at the same shares
 static void testGanadoCfg()
@@ -2873,6 +2910,44 @@ static void testFinish()
         unsigned l0 = 0, c0 = 0, s0 = 0;
         bad |= re4_move_dodge(0, &l0, &c0, &s0) ? 0x80000 : 0;
         bad |= re4_move_count() != 0 ? 0x40000 : 0;
+    }
+    // Leon's fists and feet (fists_pack.py; RE4_TEST_FISTS_DAT=path): the library, the combo's defaults, fists.cfg
+    if (const char* real = getenv("RE4_TEST_FISTS_DAT")) {
+        re4_mod_fists_path_set(real);
+        const int c = re4_fists_count();
+        re4_log("  finishers: %s: %d strikes, %d blows in the combo (expected 4)", real, c & 0xFF, c >> 8);
+        bad |= (c & 0xFF) < 4 || (c >> 8) != 4 ? 0x200000 : 0;
+        char dir[] = "/tmp/re4-fists-test-XXXXXX";
+        if ((c >> 8) == 4 && mkdtemp(dir)) {
+            char copy[128], cfg[128];
+            snprintf(copy, sizeof(copy), "%s/fists.dat", dir);
+            snprintf(cfg, sizeof(cfg), "%s/fists.cfg", dir);
+            FILE* in = fopen(real, "rb");
+            FILE* out = fopen(copy, "wb");
+            static char buf[1 << 16];
+            size_t got;
+            while (in && out && (got = fread(buf, 1, sizeof(buf), in)) > 0) {
+                fwrite(buf, 1, got, out);
+            }
+            if (in) fclose(in);
+            if (out) fclose(out);
+            if (FILE* f = fopen(cfg, "wb")) {
+                fputs("[strike 2]\nclip = stomp\n[strike 3]\nclip = none\n[strike 4]\nclip = nothing_such\n", f);
+                fclose(f);
+            }
+            const int row1 = re4_fists_slot_row(1);
+            re4_mod_fists_path_set(copy);
+            const int c2 = re4_fists_count();
+            const int r1 = re4_fists_slot_row(1), r2 = re4_fists_slot_row(2), r3 = re4_fists_slot_row(3);
+            re4_log("  finishers: with fists.cfg: %d blows (expected 2), blow 2 row %d (was %d), 3 and 4: %d %d", c2 >> 8,
+                    r1, row1, r2, r3);
+            bad |= (c2 >> 8) != 2 || r1 < 0 || r1 == row1 || r2 != -1 || r3 != -1 ? 0x400000 : 0;
+            remove(cfg);
+            remove(copy);
+            rmdir(dir);
+        }
+        re4_mod_fists_path_set("");
+        bad |= re4_fists_count() != 0 ? 0x200000 : 0;
     }
     // the Ganados' remake reactions (re9_finisher_pack.py --react; RE4_TEST_REACT_DAT=path)
     if (const char* real = getenv("RE4_TEST_REACT_DAT")) {
@@ -3711,6 +3786,7 @@ int re4_runtime_tests()
     testFinish();
     testCombatCfg();
     testGanadoCfg();
+    testFistsCfg();
     testFinishCam();
     testSkipIntro();
     testKnifeSpeed();

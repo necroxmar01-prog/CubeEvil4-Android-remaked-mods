@@ -523,6 +523,8 @@ char gFinishPath[1600];
 char gMovePath[1600];
 // A mod's reactions for the Ganados (mods/<pack>/melee/react.dat; patch 0925, runtime/react.cpp)
 char gReactPath[1600];
+// A mod's strikes for Leon's fists (mods/<pack>/melee/fists.dat; runtime/fists.cpp)
+char gFistsPath[1600];
 
 void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int depth, int no)
 {
@@ -544,6 +546,20 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
                 snprintf(gMeleePath, sizeof(gMeleePath), "%s", path);
                 re4_log("DVD: mod %s: %s holds its melee motions", pack, name);
             }
+            free(names[k]);
+            continue;
+        }
+        if (strcmp(name, "melee/fists.dat") == 0) {
+            if (strcmp(gFistsPath, path) != 0) {
+                snprintf(gFistsPath, sizeof(gFistsPath), "%s", path);
+                re4_log("DVD: mod %s: %s holds Leon's strikes with fists and feet", pack, name);
+            }
+            free(names[k]);
+            continue;
+        }
+        if (strcmp(name, "melee/fists.cfg") == 0) {
+            // the fists' tuning (runtime/fists.cpp, CubeEvil4 Studio's Combat tab, "Fists"): read next to fists.dat
+            re4_log("DVD: mod %s: %s holds the fists' tuning", pack, name);
             free(names[k]);
             continue;
         }
@@ -985,6 +1001,17 @@ const char* re4_mod_melee_path(void)
 void re4_mod_melee_path_set(const char* path)
 {
     snprintf(gMeleePath, sizeof(gMeleePath), "%s", path);
+}
+
+// The active mods' strikes for Leon's fists (see gFistsPath), "" without them; the second for the runtime test.
+const char* re4_mod_fists_path(void)
+{
+    return gFistsPath;
+}
+
+void re4_mod_fists_path_set(const char* path)
+{
+    snprintf(gFistsPath, sizeof(gFistsPath), "%s", path);
 }
 
 // The active mods' reactions for the Ganados (see gReactPath), "" without them; the second for the runtime test.

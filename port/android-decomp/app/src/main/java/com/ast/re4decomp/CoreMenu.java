@@ -2557,6 +2557,9 @@ final class CoreMenu extends Dialog {
     // the Ganados' flinches of the 2023 remake from a mod pack's melee/react.dat (the core's runtime/react.cpp)
     toggle(buttonsRow(body), R.string.ingame_melee_react, input.getBoolean(CoreActivity.REMAKE_REACT, true),
         on -> { input.edit().putBoolean(CoreActivity.REMAKE_REACT, on).apply(); CoreBridge.setRemakeReact(on); });
+    // Leon's fists and feet instead of the knife's taps, from a mod pack's melee/fists.dat (the core's runtime/fists.cpp)
+    toggle(buttonsRow(body), R.string.ingame_melee_fists, input.getBoolean(CoreActivity.FISTS, false),
+        on -> { input.edit().putBoolean(CoreActivity.FISTS, on).apply(); CoreBridge.setFists(on); });
     help(R.string.ingame_melee_help);
   }
   /** The weapon on the back to taste (wish of DevJunior, 09.11.2026: "rotate it as I like, show it in cutscenes; it

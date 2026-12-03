@@ -74,6 +74,8 @@ extern "C" void re4_quick_slots_input(cPlayer* pl);  // runtime/quick_slots.cpp
 extern "C" int re4_run_held(int held);               // runtime/aim_options.cpp (patch 0156)
 extern "C" void re4_parry_input(cPlayer* pl);         // runtime/parry.cpp
 extern "C" void re4_dodge_input(cPlayer* pl);         // runtime/dodge.cpp
+extern "C" void re4_fists_pre(cPlayer* pl);           // runtime/fists.cpp
+extern "C" void re4_fists_input(cPlayer* pl);         // runtime/fists.cpp
 extern "C" int re4_ashley_gun_input(cPlayer* pl, int freeCam);  // runtime/ashley_gun.cpp (patch 0913)
 extern "C" int re4_move_turn(void* pl, float diff, int armed);   // runtime/locomotion.cpp (the remake's turns)
 extern "C" int re4_move_heavy_legs(void* pl);  // runtime/locomotion.cpp (the remake's legs under a big weapon)
@@ -925,7 +927,9 @@ void re4_player_input(cPlayer* pl)
         }
     }
     re4_quick_slots_input(pl);  // first: the D-pad's bits out of the keys when it equips weapons
+    re4_fists_pre(pl);    // the knife key as the pad has it, before the parry may hold it
     re4_parry_input(pl);
+    re4_fists_input(pl);  // a tap of the knife key: a blow with fists or feet (the app's "Fists and kicks")
     re4_dodge_input(pl);  // after the parry (the knife key), before the reload's and the camera's own uses of B
     reloadInput(pl);  // before the camera: a reload started now keeps the free camera
     if (re4_free_move_on()) {

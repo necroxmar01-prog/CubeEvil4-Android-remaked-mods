@@ -35,7 +35,8 @@ import javax.microedition.khronos.opengles.GL10;
  * CubeEvil4 Studio (Mods, 19.11.2026; port/docs/studio-plan.md). DevJunior's choice: an app screen of its own, without
  * the game running underneath; the viewer and the animations first. Left: the tabs (Models, Animations, Convert, Edit,
  * Combat: the pairs' spacing and the combat cameras of a mod pack, seen with Leon and the Ganado and saved to its
- * melee/combat.cfg; its "Ganados": the remake's reactions per hit zone played on the Ganado, saved to melee/ganado.cfg)
+ * melee/combat.cfg; its "Ganados": the remake's reactions per hit zone played on the Ganado, saved to melee/ganado.cfg; its "Fists": Leon's blows with fists and feet in a combo, their hit marked where the game
+ * puts it, saved to melee/fists.cfg)
  * and their lists; right: the 3D view (cpp/studio_gl.cpp) with the floor grid on X/Z and the axes (X red, Y green,
  * Z blue). One finger turns the camera, two fingers move it, a pinch zooms. The models come straight from the
  * imported discs (game/disc1, game/disc2: files/em/*.drs) and from the mod packs (game/mods).
@@ -210,6 +211,7 @@ public final class StudioActivity extends Activity {
     if (dt > 0.1f) dt = 0.1f;
     if (playing && !seeking && length > 0) {
       frame += dt * 30f * speed;  // the game's motions: 30 frames a second
+      if (fistsCombo != null) fistsTick();  // the Fists' combo: the next blow from its cancel frame
       if (frame > length) frame = 0;
     }
     StudioBridge.draw(width, height, yaw, pitch, distance, tx, ty, tz, flags, frame);
@@ -288,6 +290,7 @@ public final class StudioActivity extends Activity {
   private void showTab(int index) {
     if (index != 4 && combatOpen) closeCombat();
     if (index != 4 && ganOpen) closeGanados();
+    if (index != 4 && fistsOpen) closeFists();
     tab = index;
     updateOverlay();
     for (int i = 0; i < tabs.size(); i++) style(tabs.get(i), i == index);
@@ -1368,14 +1371,15 @@ public final class StudioActivity extends Activity {
 
   private void showCombat() {
     LinearLayout modes = row();
-    String[] modeNames = {"Finishers", "Ganados"};
-    for (int k = 0; k < 2; k++) {
+    String[] modeNames = {"Finishers", "Ganados", "Fists"};
+    for (int k = 0; k < 3; k++) {
       final int mk = k;
       Button b = pill(modeNames[k], combatMode == k);
       b.setOnClickListener(v -> {
         if (combatMode == mk) return;
-        if (mk == 1 && combatOpen) closeCombat();
-        if (mk == 0 && ganOpen) closeGanados();
+        if (combatOpen) closeCombat();
+        if (ganOpen) closeGanados();
+        if (fistsOpen) closeFists();
         combatMode = mk;
         showTab(4);
       });
@@ -1384,6 +1388,10 @@ public final class StudioActivity extends Activity {
     content.addView(wrap(modes));
     if (combatMode == 1) {
       showGanados();
+      return;
+    }
+    if (combatMode == 2) {
+      showFists();
       return;
     }
     content.addView(note("Open a mod pack with finishers (melee/finish.dat): pick a move, see Leon and the Ganado as "
@@ -2044,6 +2052,480 @@ public final class StudioActivity extends Activity {
       else if (key.equals("chance")) cur.chance = Math.max(0, Math.min(100, v));
       else if (key.equals("speed")) cur.speed = Math.max(50, Math.min(200, v));
       else if (key.equals("mirror")) cur.mirror = v != 0;
+    }
+  }
+
+  // ---- the Combat tab's "Fists" (DevJunior, 02.12.2026: "mejorar el sistema melee para ya no usar el
+  // cuchillo/hacha, diría que podemos hacerlo una opción, aparte recuerda que todo debe de ser posible en el estudio y
+  // asegurar 99% de que sea similar en el juego"): a mod pack's melee/fists.dat (port/tools/fists_pack.py, the RE6
+  // animations ported to GTA San Andreas fitted to Leon) played on Leon; the combo's four places, each blow's clip,
+  // hit and cancel frames, kind, reach, step and pace; saved to melee/fists.cfg, which the game reads (also while it
+  // runs). The hit's mark comes from whole/runtime/fists_cfg.h, as the game's strike; the step shows the share of the
+  // clip's travel the game moves Leon by; the combo goes on at each blow's cancel frame, from where the last one left
+  // him, as a tap in time does in the game.
+  private static final String[] FIST_KINDS = {"Auto", "Punch", "Kick"};
+  private static final int FIST_SLOTS = 4;
+
+  private static final class FistClip {
+    int slot, part, entry, last, hit, cancel, travel, motion = -1;
+    String name;
+  }
+
+  private static final class FistStrike {
+    String clip = "";  // "" the library's default for the place, "none" no blow
+    int hit = -1, cancel = -1, kind;
+    float reach = -1f, step = 60f, speed = 100f;
+
+    boolean plain() {
+      return clip.isEmpty() && hit < 0 && cancel < 0 && kind == 0 && reach < 0 && step == 60f && speed == 100f;
+    }
+  }
+
+  // a combo being played (the GL thread reads it)
+  private static final class FistCombo {
+    final List<FistClip> clips = new ArrayList<>();
+    final List<FistStrike> strikes = new ArrayList<>();
+    int at;
+  }
+
+  private boolean fistsOpen;
+  private String fistsPack = "";
+  private final List<FistClip> fistClips = new ArrayList<>();
+  private final FistStrike[] fistTune = new FistStrike[FIST_SLOTS];
+  private float fistMagnet = 1800f;
+  private int fistSlot;
+  private boolean fistsDirty;
+  private Button fistSave;
+  private volatile FistCombo fistsCombo;
+
+  private void showFists() {
+    content.addView(note("Open a mod pack with Leon's fists (melee/fists.dat): put up to four blows in the combo, play "
+        + "them on Leon with the hit marked where the game lands it (red: a punch's line, a kick's ball), set each "
+        + "blow's frames, reach, step and pace, then save. In the game a quick tap of the knife button throws the next "
+        + "blow (the menu's \"Fists and kicks\"); the game reads the pack's melee/fists.cfg while it runs."));
+    if (!modelLoaded || ganadoShown) {
+      String leon = discFile("em/pl00.drs");
+      Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model the "
+          + "blows play on");
+      load.setEnabled(leon != null);
+      load.setOnClickListener(v -> { ganadoShown = false; openArchive(leon, "pl00.drs"); if (modelLoaded) showTab(4); });
+      content.addView(load, item());
+      return;
+    }
+    content.addView(text("Mod pack", 14, TEXT, true));
+    boolean any = false;
+    for (StudioFiles.Item p : files.list("mods")) {
+      if (!p.dir || files.size("mods/" + p.name + "/melee/fists.dat") < 0) continue;
+      any = true;
+      Button b = pill(p.name, fistsOpen && p.name.equals(fistsPack));
+      b.setOnClickListener(v -> openFists(p.name));
+      content.addView(b, item());
+    }
+    if (!any) content.addView(note("No mod pack with melee/fists.dat in CubeEvil4 Mods."));
+    if (!fistsOpen) return;
+
+    content.addView(section("The combo (a tap each)"));
+    LinearLayout slots = row();
+    for (int k = 0; k < FIST_SLOTS; k++) {
+      final int sk = k;
+      FistClip c = fistClipOf(k);
+      Button b = pill((k + 1) + " · " + (c == null ? "—" : c.name), fistSlot == k);
+      b.setOnClickListener(v -> { fistSlot = sk; fistsCombo = null; previewFist(sk); showTab(4); });
+      slots.addView(b, chip());
+    }
+    content.addView(wrap(slots));
+    LinearLayout plays = row();
+    Button combo = pill("Play the combo", false);
+    combo.setOnClickListener(v -> playFistCombo());
+    plays.addView(combo, chip());
+    Button blow = pill("Play this blow", false);
+    blow.setOnClickListener(v -> { fistsCombo = null; previewFist(fistSlot); });
+    plays.addView(blow, chip());
+    Button atHit = pill("Go to the hit", false);
+    atHit.setOnClickListener(v -> goToFistHit());
+    plays.addView(atHit, chip());
+    content.addView(wrap(plays));
+
+    final FistStrike t = fistTune[fistSlot];
+    final FistClip c = fistClipOf(fistSlot);
+    content.addView(section("Blow " + (fistSlot + 1) + (c == null ? ": none (the combo ends before it)" : ": " + c.name)));
+    LinearLayout which = row();
+    FistClip def = fistDefault(fistSlot);
+    Button useDef = pill("Default" + (def == null ? "" : " (" + def.name + ")"), t.clip.isEmpty());
+    useDef.setOnClickListener(v -> { t.clip = ""; t.hit = t.cancel = -1; fistChanged(); previewFist(fistSlot); showTab(4); });
+    which.addView(useDef, chip());
+    Button none = pill("None", t.clip.equals("none"));
+    none.setOnClickListener(v -> { t.clip = "none"; fistChanged(); StudioBridge.fistsMark(-1, 0, -1, 0); showTab(4); });
+    which.addView(none, chip());
+    content.addView(wrap(which));
+    if (c != null) {
+      LinearLayout kinds = row();
+      for (int k = 0; k < 3; k++) {
+        final int kk = k;
+        Button b = pill(FIST_KINDS[k] + (k == 0 ? " (" + (fistKicks(t, c) ? "kick" : "punch") + ")" : ""), t.kind == k);
+        b.setOnClickListener(v -> { t.kind = kk; fistChanged(); fistMark(); showTab(4); });
+        kinds.addView(b, chip());
+      }
+      content.addView(wrap(kinds));
+      content.addView(slider("Hit frame (" + partName(c.part) + ")", "", 0, c.last, 1, fistHit(t, c), x -> {
+        t.hit = Math.round(x);
+        if (t.cancel >= 0 && t.cancel < t.hit) t.cancel = t.hit;
+        fistChanged();
+        fistMark();
+      }));
+      content.addView(slider("Next blow from frame", "", 0, c.last, 1, fistCancel(t, c), x -> {
+        t.cancel = Math.round(x);
+        fistChanged();
+      }));
+      content.addView(slider(fistKicks(t, c) ? "Reach round the foot" : "Reach past the fist", "mm", 0, 1500, 25,
+          fistReach(t, c), x -> { t.reach = x; fistChanged(); fistMark(); }));
+      content.addView(slider("Step (share of the clip's " + Math.round(c.travel / 10f) / 100f + " m)", "%", 0, 150, 5,
+          t.step, x -> { t.step = x; StudioBridge.setTravel(x / 100f); fistChanged(); }));
+      content.addView(slider("Pace", "%", 50, 200, 5, t.speed, x -> {
+        t.speed = x;
+        if (fistsCombo == null) speed = x / 100f;
+        fistChanged();
+      }));
+    }
+
+    content.addView(section("Library (tap: this blow plays it)"));
+    for (FistClip clip : fistClips) {
+      final FistClip fc = clip;
+      String detail = partName(fc.part) + " · " + (fc.last + 1) + " frames · hit " + fc.hit + " · "
+          + String.format(Locale.ROOT, "%.1f m", fc.travel / 1000f) + (fc.slot < FIST_SLOTS ? " · blow " + (fc.slot + 1)
+          + " by default" : "");
+      Button b = card(fc.name, detail);
+      if (c == fc) b.setBackground(round(0xFF3A3220, ACCENT));
+      b.setOnClickListener(v -> {
+        t.clip = fc.name;
+        t.hit = t.cancel = -1;
+        fistChanged();
+        previewFist(fistSlot);
+        showTab(4);
+      });
+      content.addView(b, item());
+    }
+
+    content.addView(section("All blows"));
+    content.addView(slider("Turn to the nearest foe within", "mm", 0, 5000, 100, fistMagnet, x -> {
+      fistMagnet = x;
+      fistChanged();
+    }));
+    LinearLayout actions = row();
+    Button save = pill(fistsDirty ? "Save to pack ●" : "Save to pack", fistsDirty);
+    save.setOnClickListener(v -> saveFists());
+    fistSave = save;
+    actions.addView(save, chip());
+    Button reset = pill("Reset this blow", false);
+    reset.setOnClickListener(v -> { fistTune[fistSlot] = new FistStrike(); fistChanged(); previewFist(fistSlot); showTab(4); });
+    actions.addView(reset, chip());
+    content.addView(wrap(actions));
+  }
+
+  private static String partName(int part) {
+    switch (part) {
+      case 10: return "right hand";
+      case 16: return "left hand";
+      case 20: return "right foot";
+      case 24: return "left foot";
+      default: return "part " + part;
+    }
+  }
+
+  // whole/runtime/fists_cfg.h's rules, as the game takes them
+  private static boolean fistKicks(FistStrike t, FistClip c) {
+    return t.kind == 2 || (t.kind == 0 && (c.part == 20 || c.part == 24));
+  }
+
+  private static float fistReach(FistStrike t, FistClip c) {
+    return t.reach >= 0 ? t.reach : fistKicks(t, c) ? 700f : 450f;
+  }
+
+  private static int fistHit(FistStrike t, FistClip c) {
+    int f = t.hit >= 0 ? t.hit : c.hit;
+    return Math.max(0, Math.min(c.last, f));
+  }
+
+  private static int fistCancel(FistStrike t, FistClip c) {
+    int f = t.cancel >= 0 ? t.cancel : c.cancel;
+    f = Math.max(f, fistHit(t, c));
+    return Math.min(c.last, f);
+  }
+
+  private FistClip fistDefault(int slot) {
+    FistClip out = null;
+    for (FistClip c : fistClips) if (c.slot == slot) out = c;  // the last, as the game's build()
+    return out;
+  }
+
+  // the clip blow `slot` plays (null none), as runtime/fists.cpp build()
+  private FistClip fistClipOf(int slot) {
+    FistStrike t = fistTune[slot];
+    if (t.clip.isEmpty()) return fistDefault(slot);
+    if (t.clip.equals("none")) return null;
+    FistClip out = null;
+    for (FistClip c : fistClips) if (c.name.equals(t.clip)) out = c;
+    return out;
+  }
+
+  private void fistMark() {
+    FistClip c = fistClipOf(fistSlot);
+    FistStrike t = fistTune[fistSlot];
+    if (c == null) StudioBridge.fistsMark(-1, 0, -1, 0);
+    else StudioBridge.fistsMark(c.part, t.kind, t.reach, fistHit(t, c));
+  }
+
+  private void openFists(String pack) {
+    String dat = files.path("mods/" + pack + "/melee/fists.dat");
+    List<FistClip> clips = dat == null ? null : readFists(dat);
+    if (clips == null || clips.isEmpty()) {
+      toast(dat == null ? "fists.dat cannot be read" : "fists.dat holds no strikes");
+      return;
+    }
+    dat = files.path("mods/" + pack + "/melee/fists.dat");
+    int n = dat == null ? -1 : StudioBridge.useMotions(dat, "fists.dat");
+    if (n <= 0) {
+      toast("fists.dat: " + StudioBridge.lastError());
+      return;
+    }
+    String[] names = StudioBridge.motionNames();
+    for (FistClip c : clips) {
+      String tail = " #" + c.entry;
+      for (int k = 0; k < names.length; k++) if (names[k].endsWith(tail)) c.motion = k;
+    }
+    fistClips.clear();
+    fistClips.addAll(clips);
+    fistsOpen = true;
+    fistsPack = pack;
+    fistsDirty = false;
+    fistSlot = 0;
+    fistsCombo = null;
+    readFistTuning(files.readText("mods/" + pack + "/melee/fists.cfg"));
+    StudioBridge.setInPlace(false);
+    title.setText(pack + " · Fists");
+    frameModel();
+    previewFist(0);
+    showTab(4);
+  }
+
+  // fists.dat's table (whole/runtime/fists.cpp): 48 bytes a strike, its name at +16
+  private static List<FistClip> readFists(String path) {
+    byte[] b;
+    try (java.io.FileInputStream in = new java.io.FileInputStream(path)) {
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[1 << 16];
+      for (int got; (got = in.read(buf)) > 0; ) out.write(buf, 0, got);
+      b = out.toByteArray();
+    } catch (java.io.IOException e) {
+      return null;
+    }
+    if (b.length < 0x40) return null;
+    java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.BIG_ENDIAN);
+    int count = bb.getInt(0);
+    if (count < 2 || count > 128 || 0x10 + count * 8 > b.length) return null;
+    int at0 = bb.getInt(0x10), at1 = bb.getInt(0x14);
+    if (at0 < 0 || at1 <= at0 || at1 > b.length || at0 + 8 > b.length) return null;
+    if (b[at0] != 'F' || b[at0 + 1] != 'S' || b[at0 + 2] != 'T' || b[at0 + 3] != '1') return null;
+    int n = bb.getInt(at0 + 4);
+    if (n < 1 || n > 64 || 8 + n * 48 > at1 - at0) return null;
+    List<FistClip> out = new ArrayList<>();
+    for (int i = 0; i < n; i++) {
+      int r = at0 + 8 + i * 48;
+      FistClip c = new FistClip();
+      c.slot = b[r] & 0xFF;
+      c.part = b[r + 1] & 0xFF;
+      c.entry = bb.getShort(r + 2) & 0xFFFF;
+      c.last = bb.getShort(r + 4) & 0xFFFF;
+      c.hit = bb.getShort(r + 6) & 0xFFFF;
+      c.cancel = bb.getShort(r + 8) & 0xFFFF;
+      c.travel = bb.getShort(r + 10);  // signed: a step back
+      int e = r + 16;
+      while (e < r + 47 && b[e] != 0) e++;
+      c.name = new String(b, r + 16, e - r - 16, java.nio.charset.StandardCharsets.US_ASCII);
+      out.add(c);
+    }
+    return out;
+  }
+
+  // blow `slot` on Leon from the start, with its step, pace and hit mark
+  private void previewFist(int slot) {
+    FistClip c = fistClipOf(slot);
+    if (c == null || c.motion < 0) {
+      StudioBridge.fistsMark(-1, 0, -1, 0);
+      return;
+    }
+    FistStrike t = fistTune[slot];
+    String why = StudioBridge.setMotion(c.motion);
+    if (!why.isEmpty()) {
+      toast(c.name + ": " + why);
+      return;
+    }
+    StudioBridge.setTravel(t.step / 100f);
+    StudioBridge.fistsMark(c.part, t.kind, t.reach, fistHit(t, c));
+    speed = t.speed / 100f;
+    frame = 0;
+    length = StudioBridge.motionLength();
+    playing = true;
+    play.setText("Pause");
+    info.setText("Blow " + (slot + 1) + " · " + c.name + " · hit on " + fistHit(t, c));
+  }
+
+  private void goToFistHit() {
+    fistsCombo = null;
+    FistClip c = fistClipOf(fistSlot);
+    if (c == null) return;
+    if (StudioBridge.motionLength() != c.last || length != c.last) previewFist(fistSlot);
+    frame = fistHit(fistTune[fistSlot], c);
+    playing = false;
+    play.setText("Play");
+  }
+
+  private void playFistCombo() {
+    FistCombo combo = new FistCombo();
+    for (int k = 0; k < FIST_SLOTS; k++) {
+      FistClip c = fistClipOf(k);
+      if (c == null || c.motion < 0) continue;
+      combo.clips.add(c);
+      combo.strikes.add(fistTune[k]);
+    }
+    if (combo.clips.isEmpty()) {
+      toast("The combo has no blows");
+      return;
+    }
+    fistsCombo = null;
+    FistClip c = combo.clips.get(0);
+    FistStrike t = combo.strikes.get(0);
+    String why = StudioBridge.setMotion(c.motion);
+    if (!why.isEmpty()) {
+      toast(c.name + ": " + why);
+      return;
+    }
+    StudioBridge.setTravel(t.step / 100f);
+    StudioBridge.fistsMark(c.part, t.kind, t.reach, fistHit(t, c));
+    speed = t.speed / 100f;
+    frame = 0;
+    length = StudioBridge.motionLength();
+    playing = true;
+    play.setText("Pause");
+    info.setText("The combo: " + combo.clips.size() + " blows");
+    fistsCombo = combo;
+  }
+
+  // the GL thread, after the clock: at a blow's cancel frame the next one from where he stands (a tap in time); the
+  // last one plays to its end
+  private void fistsTick() {
+    FistCombo combo = fistsCombo;
+    if (combo == null) return;
+    FistClip c = combo.clips.get(combo.at);
+    FistStrike t = combo.strikes.get(combo.at);
+    if (combo.at + 1 < combo.clips.size()) {
+      if (frame < fistCancel(t, c)) return;
+      combo.at++;
+      FistClip n = combo.clips.get(combo.at);
+      FistStrike nt = combo.strikes.get(combo.at);
+      StudioBridge.carryInto(n.motion);
+      StudioBridge.setTravel(nt.step / 100f);
+      StudioBridge.fistsMark(n.part, nt.kind, nt.reach, fistHit(nt, n));
+      speed = nt.speed / 100f;
+      frame = 0;
+      length = StudioBridge.motionLength();
+      return;
+    }
+    if (frame >= c.last) {
+      frame = c.last;
+      playing = false;
+      fistsCombo = null;
+      main.post(() -> play.setText("Play"));
+    }
+  }
+
+  private void fistChanged() {
+    fistsDirty = true;
+    if (fistSave != null) {
+      fistSave.setText("Save to pack ●");
+      style(fistSave, true);
+    }
+  }
+
+  private void closeFists() {
+    fistsOpen = false;
+    fistsCombo = null;
+    speed = 1f;
+    StudioBridge.fistsMark(-1, 0, -1, 0);
+    StudioBridge.setTravel(1f);
+    StudioBridge.setInPlace(true);
+  }
+
+  private void saveFists() {
+    String why = files.writeText("mods/" + fistsPack + "/melee/fists.cfg", fistsTuningText());
+    if (!why.isEmpty()) {
+      toast("Not saved: " + why);
+      return;
+    }
+    fistsDirty = false;
+    toast("Saved to " + fistsPack + "/melee/fists.cfg");
+    showTab(4);
+  }
+
+  // melee/fists.cfg (whole/runtime/fists_cfg.h): the turn to foes, the blows that differ from the defaults
+  private String fistsTuningText() {
+    StringBuilder b = new StringBuilder("# CubeEvil4 fists tuning, written by CubeEvil4 Studio (Combat tab, Fists).\n"
+        + "# The game reads it next to fists.dat; frames of the clip, reach in mm, step and speed in %.\n\n[fists]\n");
+    b.append("magnet = ").append(num(fistMagnet)).append('\n');
+    for (int k = 0; k < FIST_SLOTS; k++) {
+      FistStrike t = fistTune[k];
+      if (t.plain()) continue;
+      b.append("\n[strike ").append(k + 1).append("]\n");
+      if (!t.clip.isEmpty()) b.append("clip = ").append(t.clip).append('\n');
+      if (t.hit >= 0) b.append("hit = ").append(t.hit).append('\n');
+      if (t.cancel >= 0) b.append("cancel = ").append(t.cancel).append('\n');
+      b.append("kind = ").append(t.kind == 1 ? "punch" : t.kind == 2 ? "kick" : "auto").append('\n');
+      if (t.reach >= 0) b.append("reach = ").append(num(t.reach)).append('\n');
+      b.append("step = ").append(num(t.step)).append('\n');
+      b.append("speed = ").append(num(t.speed)).append('\n');
+    }
+    return b.toString();
+  }
+
+  private void readFistTuning(String text) {
+    for (int k = 0; k < FIST_SLOTS; k++) fistTune[k] = new FistStrike();
+    fistMagnet = 1800f;
+    if (text == null) return;
+    FistStrike cur = null;
+    boolean global = false;
+    for (String raw : text.split("\n")) {
+      String line = raw.contains("#") ? raw.substring(0, raw.indexOf('#')) : raw;
+      line = line.trim();
+      if (line.isEmpty()) continue;
+      if (line.startsWith("[") && line.endsWith("]")) {
+        String[] w = line.substring(1, line.length() - 1).trim().split("\\s+", 2);
+        cur = null;
+        global = w[0].equals("fists");
+        if (w.length == 2 && w[0].equals("strike")) {
+          try {
+            int k = Integer.parseInt(w[1].trim());
+            if (k >= 1 && k <= FIST_SLOTS) cur = fistTune[k - 1];
+          } catch (NumberFormatException ignored) {
+          }
+        }
+        continue;
+      }
+      int eq = line.indexOf('=');
+      if (eq < 0 || (cur == null && !global)) continue;
+      String key = line.substring(0, eq).trim(), val = line.substring(eq + 1).trim();
+      if (cur != null && key.equals("clip")) { cur.clip = val.length() < 32 ? val : ""; continue; }
+      if (cur != null && key.equals("kind")) { cur.kind = val.equals("punch") ? 1 : val.equals("kick") ? 2 : 0; continue; }
+      float v;
+      try { v = Float.parseFloat(val); } catch (NumberFormatException e) { continue; }
+      if (global) {
+        if (key.equals("magnet")) fistMagnet = Math.max(0, Math.min(5000, v));
+        continue;
+      }
+      if (key.equals("hit")) cur.hit = v < 0 ? -1 : (int) v;
+      else if (key.equals("cancel")) cur.cancel = v < 0 ? -1 : (int) v;
+      else if (key.equals("reach")) cur.reach = v < 0 ? -1 : Math.min(3000, v);
+      else if (key.equals("step")) cur.step = Math.max(0, Math.min(150, v));
+      else if (key.equals("speed")) cur.speed = Math.max(50, Math.min(200, v));
     }
   }
 

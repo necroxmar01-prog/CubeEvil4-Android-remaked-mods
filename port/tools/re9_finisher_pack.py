@@ -223,14 +223,14 @@ class Fit:
         self.scale = model.parts[0].pos[1] / bpos[src.by_name["Hip"]][1]
         self.frames = frames if frames is not None else list(np.arange(0.0, min(end, motion.frames) + 1e-6, step))
         self.rows = RT.retarget(src, model, mapping, nexts, self.frames, self.scale, root_relative=True,
-                                yaw_offset=yaw_offset)
+                                yaw_offset=yaw_offset, inherit=RT.INHERIT.get(map_name))
         self.order = [p for p in sorted(mapping) if mapping[p] in src.by_name and p != 0] + [0]
         self.map_name = map_name
         self.hold_back = False
         if loop:
             self.rows = RT.close_loop(self.rows)
-        self.game_like = game_like or map_name == "leon"
-        if map_name == "leon":
+        self.game_like = game_like or map_name in ("leon", "gta")
+        if map_name in ("leon", "gta"):
             self.rows, self.order = RT.split_hips(self.rows, self.order)
         elif game_like:  # a Ganado's own reactions: his motions do not turn part 0 either (em10.drs)
             self.rows, self.order = RT.split_hips(self.rows, self.order, rest_parts=(9, 15))

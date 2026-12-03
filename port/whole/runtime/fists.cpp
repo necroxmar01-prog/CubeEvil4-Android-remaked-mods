@@ -1,0 +1,564 @@
+// Leon's melee with his fists and feet (wish of DevJunior, 02.12.2026: "mejorar el sistema melee para ya no usar el
+// cuchillo/hacha, diría que podemos hacerlo una opción", with the Resident Evil 6 animations ported to GTA San
+// Andreas; "todo debe de ser posible en el estudio y asegurar 99% de que sea similar en el juego"). Compiled with the
+// game's flags into libre4_main (re4_gamehooks_obj).
+//
+// With the app's "Fists and kicks" on (bit 11 of the third aim word, runtime/aim_options.cpp; off unless switched on) and a mod pack's melee/fists.dat
+// (port/tools/fists_pack.py: a library of strikes fitted to Leon) a tap of the knife key (released within kTap game
+// frames) strikes with the next blow of the combo instead of the hatchet's slash; the key held is the knife's stance
+// as ever (the game sees the press kTap frames late), and the parry (runtime/parry.cpp) keeps its knife. The combo's
+// places and every blow's frames, kind, reach, travel and pace come from the pack's melee/fists.cfg
+// (runtime/fists_cfg.h; CubeEvil4 Studio writes it and shows the hit where the game puts it), read again when it
+// changes.
+//
+// A blow is a routine of Leon's own (SetPlDamage: routine 4, as the dodge's): his gun and knife hidden meanwhile and
+// shown again at its end (or by the frame hook when something cut it short), the clip's root motion moving him by
+// `step` of its travel, at `speed`. Until the hit he turns to the nearest foe within `magnet` in front (or where the
+// stick points). On the hit frame: a punch hurts as the knife's slash does (PlWepHitCheck2, the knife 0x10) along
+// his arm from the chest past the fist by `reach`; a kick as the kick does (PlWepHitCheck3, 0x14, the foes within
+// `reach` of the foot stagger or fall). From the cancel frame a tap goes on to the next blow, aiming, running or the
+// stick end it. Only Leon (pl_type 0), not while aiming (the knife's quick slash stays).
+#include "types.h"
+#include "global.h"
+#include "main.h"
+#include "dvd.h"
+#include "re4_runtime.h"
+#include "player.h"
+#include "pl_body.h"
+#include "pl_sub.h"
+#include "pl_wep.h"
+#include "motion.h"
+#include "math_sub_decl.h"
+#include "snd.h"
+#include "game.h"
+#include "em.h"
+#include "joy.h"
+#include "fists_cfg.h"
+
+#include <atomic>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+extern "C" void re4_log(const char* fmt, ...);
+extern "C" const char* re4_mod_fists_path(void);              // runtime/dvd.cpp
+extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern cPlayer* pPL;
+extern GLOBAL_WK* pG;
+
+namespace {
+
+using re4fists::kSlots;
+const int kRows = 64;
+const unsigned kMaxBytes = 0x200000;
+const int kTap = 8;                 // a press of the knife key at most this long is a tap: a blow
+const int kQueue = 12;              // a tap during a blow waits this many frames for its cancel frame
+const u32 kKnifeKey = 0x800u;       // Key
+const u32 kKnifeJoy = 0x40u;        // Joy[0]
+const u32 kAim = 0x10u;
+const u32 kRun = 0x40000000u;
+const f32 kMagnetCone = 1.0f;       // radians either side of where he (or the stick) points
+const f32 kMagnetTurn = 0.2f;       // radians a frame at most
+const f32 kSteerTurn = 0.12f;
+
+struct Row {
+    u8* mot;
+    u16 last, hit, cancel, travel;
+    u8 slot, part;
+    char name[re4fists::kNameLen];
+};
+
+std::atomic<int> gOn(-1);  // the app's switch; -1 none sent yet (the PC: RE4_FISTS, else off: the knife's)
+char gLoaded[1600];
+u8* gPlace;
+Row gRow[kRows];
+int gRows;
+int gUse[kSlots];  // the combo: rows (-1 none)
+int gUsed;
+re4fists::Tuning gTune;
+char gCfgPath[1600];
+long long gCfgStamp = -2;
+unsigned gCfgCalls;
+
+int gHeld;          // frames the knife key is down (fists' own count)
+bool gRawDown;      // the knife key before the parry's input touched it
+int gQueued;        // a tap waiting for the blow's cancel frame
+int gSlot = -1;     // the combo's place playing (-1 none)
+int gRowNow = -1;
+bool gHit, gHidden;
+u32 gSaid;
+unsigned gStrikes;
+
+u32 be32At(const u8* p)
+{
+    return (u32) p[0] << 24 | (u32) p[1] << 16 | (u32) p[2] << 8 | p[3];
+}
+
+u16 be16At(const u8* p)
+{
+    return (u16) (p[0] << 8 | p[1]);
+}
+
+f32 wrapPi(f32 a)
+{
+    while (a > 3.1415927f) {
+        a -= 6.2831853f;
+    }
+    while (a < -3.1415927f) {
+        a += 6.2831853f;
+    }
+    return a;
+}
+
+bool switchedOn()
+{
+    int v = gOn.load();
+    if (v < 0) {
+        const char* env = getenv("RE4_FISTS");
+        v = env ? atoi(env) != 0 : 0;
+    }
+    return v != 0;
+}
+
+void build()
+{
+    gUsed = 0;
+    for (int k = 0; k < kSlots; k++) {
+        gUse[k] = -1;
+        const re4fists::Strike& s = gTune.strikes[k];
+        if (s.set && s.clip[0]) {
+            if (strcmp(s.clip, "none") == 0) {
+                continue;
+            }
+            for (int r = 0; r < gRows; r++) {
+                if (strcmp(gRow[r].name, s.clip) == 0) {
+                    gUse[k] = r;
+                }
+            }
+            if (gUse[k] < 0) {
+                re4_log("fists: strike %d: %s is not in fists.dat", k + 1, s.clip);
+            }
+        } else {
+            for (int r = 0; r < gRows; r++) {
+                if (gRow[r].slot == k) {
+                    gUse[k] = r;
+                }
+            }
+        }
+        gUsed += gUse[k] >= 0;
+    }
+}
+
+void tuning(const char* dat)
+{
+    char path[1600];
+    path[0] = 0;
+    if (*dat) {
+        snprintf(path, sizeof(path), "%s", dat);
+        char* slash = strrchr(path, '/');
+        snprintf(slash ? slash + 1 : path, sizeof(path) - (size_t) (slash ? slash + 1 - path : 0), "fists.cfg");
+    }
+    const bool again = strcmp(path, gCfgPath) != 0;
+    if (again) {
+        snprintf(gCfgPath, sizeof(gCfgPath), "%s", path);
+        gCfgStamp = -2;
+    }
+    if (!again && ++gCfgCalls < 30) {
+        return;
+    }
+    gCfgCalls = 0;
+    struct stat st;
+    const long long stamp = *gCfgPath && stat(gCfgPath, &st) == 0
+                                ? ((long long) st.st_mtime * 1000000000LL + st.st_mtim.tv_nsec) ^ (long long) st.st_size
+                                : -1;
+    if (stamp == gCfgStamp) {
+        return;
+    }
+    gCfgStamp = stamp;
+    re4fists::defaults(&gTune);
+    FILE* f = stamp != -1 ? fopen(gCfgPath, "rb") : 0;
+    if (f) {
+        static char text[16 * 1024];
+        const size_t n = fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+        text[n] = 0;
+        re4fists::parse(text, (unsigned long) n, &gTune);
+    }
+    build();
+    re4_log("fists: the tuning %s: %s, %d blows in the combo", gCfgPath, f ? "read" : "none (the defaults)", gUsed);
+    for (int k = 0; k < kSlots; k++) {
+        if (gUse[k] >= 0) {
+            const Row& r = gRow[gUse[k]];
+            const re4fists::Strike& s = gTune.strikes[k];
+            re4_log("fists: blow %d %s: %s, hit on %d, cancel from %d of %d, reach %.0f mm, step %.0f %%, pace %.0f %%",
+                    k + 1, r.name, re4fists::kicks(s, r.part) ? "kick" : "punch", re4fists::hitFrame(s, r.hit, r.last),
+                    re4fists::cancelFrame(s, r.hit, r.cancel, r.last), (int) r.last,
+                    (double) re4fists::reachOf(s, r.part), (double) (s.step * 100.0f), (double) (s.speed * 100.0f));
+        }
+    }
+}
+
+void load()
+{
+    const char* path = re4_mod_fists_path();
+    if (strcmp(path, gLoaded) == 0) {
+        tuning(path);
+        return;
+    }
+    snprintf(gLoaded, sizeof(gLoaded), "%s", path);
+    gRows = gUsed = 0;
+    gCfgPath[0] = 0;
+    if (gPlace) {
+        re4_mod_em_release(gPlace);
+        gPlace = 0;
+    }
+    if (!*path) {
+        return;
+    }
+    FILE* f = fopen(path, "rb");
+    long size = -1;
+    if (f && fseek(f, 0, SEEK_END) == 0) {
+        size = ftell(f);
+        fseek(f, 0, SEEK_SET);
+    }
+    if (f && size >= 0x40 && size <= (long) kMaxBytes) {
+        gPlace = (u8*) re4_mod_place_alloc((unsigned long) size, "Leon's strikes with fists and feet (melee/fists.dat)");
+    }
+    u8* const base = gPlace;
+    const bool whole = base && fread(base, 1, (size_t) size, f) == (size_t) size;
+    if (f) {
+        fclose(f);
+    }
+    const u32 count = whole ? be32At(base) : 0;
+    bool ok = count >= 2 && count <= 128 && 0x10 + count * 8 <= (u32) size;
+    static u32 at[129];
+    for (u32 i = 0; ok && i < count; i++) {
+        at[i] = be32At(base + 0x10 + i * 4);
+        ok = at[i] >= 0x10 + count * 8 && at[i] < (u32) size && !(at[i] & 3) && (i == 0 || at[i] >= at[i - 1]);
+    }
+    const u8* tab = ok ? base + at[0] : 0;
+    const u32 room = ok ? at[1] - at[0] : 0;
+    const u32 n = ok && room >= 8 && memcmp(tab, "FST1", 4) == 0 ? be32At(tab + 4) : 0;
+    ok = ok && n >= 1 && n <= kRows && 8 + n * 48 <= room;
+    for (u32 i = 0; ok && i < n; i++) {
+        const u8* r = tab + 8 + i * 48;
+        const u16 entry = be16At(r + 2), last = be16At(r + 4);
+        ok = entry && entry < count && last >= 2 && be16At(base + at[entry]) == last && base[at[entry] + 2] &&
+             (r[1] == 10 || r[1] == 16 || r[1] == 20 || r[1] == 24);
+        if (ok) {
+            Row& w = gRow[gRows++];
+            w.mot = base + at[entry];
+            w.slot = r[0];
+            w.part = r[1];
+            w.last = last;
+            w.hit = be16At(r + 6);
+            w.cancel = be16At(r + 8);
+            w.travel = be16At(r + 10);
+            memcpy(w.name, r + 16, sizeof(w.name) - 1);
+            w.name[sizeof(w.name) - 1] = 0;
+        }
+    }
+    if (!ok) {
+        gRows = 0;
+        re4_log("fists: %s is no archive of strikes (%ld bytes): the knife's", path, size);
+        return;
+    }
+    DvdHeader h;
+    memset(&h, 0, sizeof(h));
+    h.type = TRANS_MRAM;
+    h.size = (u32) size;
+    h.dest = (u32) (unsigned long) base;
+    re4_formats_part_loaded("mods/fists.drs", 0, 0, &h, (unsigned) (unsigned long) base);
+    re4_log("fists: %s: a library of %d strikes", path, gRows);
+    tuning(path);
+}
+
+bool active()
+{
+    if (!switchedOn() || !pG || pG->pl_type != 0) {
+        return false;
+    }
+    load();
+    return gUsed > 0;
+}
+
+void stripKnife()
+{
+    Key.on &= ~(u64) kKnifeKey;
+    Key.trg &= ~(u64) kKnifeKey;
+    Joy[0].on &= ~kKnifeJoy;
+    Joy[0].trg &= ~kKnifeJoy;
+}
+
+void showWeapon(cPlayer* pl)
+{
+    if (gHidden) {
+        gHidden = false;
+        setWepTrans(pl, 1);
+    }
+}
+
+// The next place of the combo after `slot` with a blow (-1 none: the first)
+int nextSlot(int slot)
+{
+    for (int k = 1; k <= kSlots; k++) {
+        const int s = (slot + k) % kSlots;
+        if (slot < 0 && s != (k - 1)) {
+            continue;
+        }
+        if (gUse[s] >= 0) {
+            return s;
+        }
+    }
+    return -1;
+}
+
+// Before the hit: he turns to the nearest foe in front (or where the stick points)
+void steer(cPlayer* pl)
+{
+    const f32 sx = (f32) Key.stickX / 56.0f, sy = (f32) Key.stickY / 56.0f;
+    const bool stick = sx * sx + sy * sy > 0.3f * 0.3f;
+    const f32 aim = stick ? LIMIT_ANGLE(pl->ang.y - atan2f(sx, sy)) : pl->ang.y;
+    cEm* best = 0;
+    f32 bestD = gTune.magnet * gTune.magnet;
+    for (cEm* m = EmMgr.getActiveWork(); gTune.magnet > 0.0f && m; m = EmMgr.getNext(m)) {
+        if (m->id < 0x10 || m->id >= 0x40 || m->hp <= 0 || fabsf(m->pos.y - pl->pos.y) > 1200.0f) {
+            continue;
+        }
+        const f32 dx = m->pos.x - pl->pos.x, dz = m->pos.z - pl->pos.z;
+        const f32 d = dx * dx + dz * dz;
+        if (d < bestD && fabsf(wrapPi(atan2f(dx, dz) - aim)) < kMagnetCone) {
+            bestD = d;
+            best = m;
+        }
+    }
+    f32 turn;
+    if (best) {
+        turn = wrapPi(atan2f(best->pos.x - pl->pos.x, best->pos.z - pl->pos.z) - pl->ang.y);
+        turn = turn > kMagnetTurn ? kMagnetTurn : turn < -kMagnetTurn ? -kMagnetTurn : turn;
+    } else if (stick) {
+        turn = wrapPi(aim - pl->ang.y);
+        turn = turn > kSteerTurn ? kSteerTurn : turn < -kSteerTurn ? -kSteerTurn : turn;
+    } else {
+        return;
+    }
+    pl->ang.y = LIMIT_ANGLE(pl->ang.y + turn);
+}
+
+void strike(cPlayer* pl, const Row& r, const re4fists::Strike& s)
+{
+    // the shape of the blow from fists_cfg.h, as CubeEvil4 Studio marks it on its hit frame
+    // the parts' places as the knife takes them (their matrices' origins, pl_knife.cpp hitCheck)
+    const cParts* lp = pl->getPartsPtr(r.part);
+    const cParts* cp = pl->getPartsPtr(2);
+    const float l[3] = {lp->mat[0][3], lp->mat[1][3], lp->mat[2][3]};
+    const float c[3] = {cp->mat[0][3], cp->mat[1][3], cp->mat[2][3]};
+    const re4fists::Shape sh = re4fists::shapeOf(s, r.part, c, l);
+    Vec a = {sh.a[0], sh.a[1], sh.a[2]}, b = {sh.b[0], sh.b[1], sh.b[2]};
+    const u32 n = sh.kick ? PlWepHitCheck3(&a, 0x14, sh.radius, 0xA)
+                          : PlWepHitCheck2(pl, &a, &b, 0x10, 1 | 2, 6000.0f);  // as the knife's slash (pl_knife.cpp)
+    if (n) {
+        SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
+    }
+    if (gSaid < 24 || n) {
+        gSaid++;
+        re4_log("fists: blow %d %s %s on frame %.0f: %u hit", gSlot + 1, r.name,
+                re4fists::kicks(s, r.part) ? "kicks" : "punches", (double) pl->Motion.Seq_frame, (unsigned) n);
+    }
+}
+
+void plFist(cPlayer* pl)
+{
+    if (gRowNow < 0 || gSlot < 0) {
+        EndPlDamage();
+        return;
+    }
+    const Row& r = gRow[gRowNow];
+    const re4fists::Strike& s = gTune.strikes[gSlot];
+    switch (pl->r_no_2) {
+    case 0:
+        MotionSetCore(pl, &pl->Motion, r.mot, 0, 3, 1, 0);
+        pl->Motion.Seq_speed = s.speed;
+        if (!gHidden) {
+            gHidden = true;
+            setWepTrans(pl, 0);
+        }
+        if (pl->Body) {
+            pl->Body->setKnife(false);
+        }
+        gHit = false;
+        SndCall(1, 3, &pl->pos, 0, 0, pPL);
+        pl->r_no_2 = 1;
+        break;
+    case 1: {
+        const int hit = re4fists::hitFrame(s, r.hit, r.last);
+        const int cancel = re4fists::cancelFrame(s, r.hit, r.cancel, r.last);
+        if (pl->Motion.Seq_frame < (f32) hit) {
+            steer(pl);
+        }
+        const Vec before = pl->pos;
+        const u32 end = MotionMove(pl, 0);
+        pl->pos.x = before.x + (pl->pos.x - before.x) * s.step;
+        pl->pos.z = before.z + (pl->pos.z - before.z) * s.step;
+        if (!gHit && pl->Motion.Seq_frame >= (f32) hit) {
+            gHit = true;
+            strike(pl, r, s);
+        }
+        if (gQueued > 0) {
+            gQueued--;
+        }
+        if (pl->Motion.Seq_frame >= (f32) cancel) {
+            const int next = gQueued > 0 ? nextSlot(gSlot) : -1;
+            if (next >= 0) {
+                gQueued = 0;
+                gSlot = next;
+                gRowNow = gUse[next];
+                gStrikes++;
+                pl->r_no_2 = 0;
+                break;
+            }
+            const f32 sx = (f32) Key.stickX / 56.0f, sy = (f32) Key.stickY / 56.0f;
+            if ((Key.on & kAim) || (Key.trg & kRun) || sx * sx + sy * sy > 0.5f * 0.5f) {
+                showWeapon(pl);
+                gSlot = gRowNow = -1;
+                EndPlDamage();
+                break;
+            }
+        }
+        if (end || pl->Motion.Seq_frame >= (f32) r.last) {
+            showWeapon(pl);
+            gSlot = gRowNow = -1;
+            EndPlDamage();
+        }
+        break;
+    }
+    }
+}
+
+// The frame hook: a blow cut short by a hit, a grab or an event shows the gun again
+void watch(unsigned)
+{
+    cPlayer* pl = pPL;
+    if (!pl || gSlot < 0 || (pl->r_no_0 == 4 && Pl_func_tbl[4] == plFist)) {
+        return;
+    }
+    if (gSaid < 24) {
+        gSaid++;
+        re4_log("fists: blow %d cut short (routine %d/%d): the gun shown", gSlot + 1, (int) pl->r_no_0, (int) pl->r_no_1);
+    }
+    gSlot = gRowNow = -1;
+    showWeapon(pl);
+}
+
+bool striking(cPlayer* pl)
+{
+    return gSlot >= 0 && pl->r_no_0 == 4 && Pl_func_tbl[4] == plFist;
+}
+
+void start(cPlayer* pl, int slot)
+{
+    static bool hooked = false;
+    if (!hooked) {
+        hooked = true;
+        re4_add_frame_hook(watch);
+    }
+    pl->interrupt();
+    gSlot = slot;
+    gRowNow = gUse[slot];
+    gQueued = 0;
+    gStrikes++;
+    SetPlDamage(0, plFist);
+    if (gSaid < 24 || gStrikes % 50 == 0) {
+        gSaid++;
+        re4_log("fists: blow %d (%s), strike %u", slot + 1, gRow[gRowNow].name, gStrikes);
+    }
+}
+
+}  // namespace
+
+extern "C" {
+
+void re4_fists_set(int v)
+{
+    v = v ? 1 : 0;
+    if (gOn.exchange(v) != v) {
+        re4_log("fists: Leon's fists %s (a mod pack's melee/fists.dat)", v ? "on" : "off");
+    }
+}
+
+// runtime/melee.cpp: the knife key's taps are the fists' (not the hatchet's combo)
+int re4_fists_active(void)
+{
+    return active() ? 1 : 0;
+}
+
+// runtime/parry.cpp re4_parry_input, before it reads the keys: the knife key as the pad has it
+void re4_fists_pre(cPlayer* pl)
+{
+    (void) pl;
+    gRawDown = (Key.on & kKnifeKey) || (Joy[0].on & kKnifeJoy);
+}
+
+// runtime/parry.cpp re4_parry_input, after it read the keys: a tap of the knife key strikes; held, the knife
+void re4_fists_input(cPlayer* pl)
+{
+    if (!pl || !active()) {
+        gHeld = 0;
+        return;
+    }
+    const bool down = (Key.on & kKnifeKey) || (Joy[0].on & kKnifeJoy);
+    if (down && !gRawDown) {
+        gHeld = 0;  // the parry holds the key for its answer: the knife's
+        return;
+    }
+    if (striking(pl)) {
+        if (down && gHeld == 0) {
+            gQueued = kQueue;
+        }
+        gHeld = down ? gHeld + 1 : 0;
+        stripKnife();
+        return;
+    }
+    const bool free = pl->r_no_0 == 0 && pl->r_no_1 <= 5 && !(Key.on & kAim) && !pl->stat.check(cPlayer::F_EVENT) &&
+                      !pl->stat.check(cPlayer::F_CROUCH) && pG->Rno0 == 3 && !StaFlagChk(pG, STA_EVENT) &&
+                      !StaFlagChk(pG, STA_SUB_SCRN);
+    if (!free && gHeld == 0) {
+        return;
+    }
+    if (down) {
+        gHeld++;
+        if (gHeld <= kTap) {
+            stripKnife();
+        } else if (gHeld == kTap + 1) {
+            Key.trg |= kKnifeKey;  // held: the knife's stance, its press now
+            Joy[0].trg |= kKnifeJoy;
+        }
+        return;
+    }
+    const bool tap = gHeld > 0 && gHeld <= kTap;
+    gHeld = 0;
+    if (tap && free) {
+        const int slot = nextSlot(-1);
+        if (slot >= 0) {
+            start(pl, slot);
+        }
+    }
+}
+
+// For the tests: the strikes the active archive holds, the combo's blows (<< 8)
+int re4_fists_count(void)
+{
+    load();
+    return gRows | gUsed << 8;
+}
+
+// For the tests: the library's row the combo's place `slot` plays (-1 none)
+int re4_fists_slot_row(int slot)
+{
+    load();
+    return slot >= 0 && slot < kSlots ? gUse[slot] : -1;
+}
+
+}  // extern "C"

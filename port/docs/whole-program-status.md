@@ -21078,3 +21078,35 @@ Spiel.
   linkes Bein aus, 18 im Spiel) und die alte v51 (18). Java gegen Stubs übersetzt (nur die bekannten Stub-Lücken).
   **Nicht getestet:** im Spiel, auf dem Gerät und das Studio auf dem Gerät.
 
+
+### Fäuste und Tritte statt Messer als Option, alles im Studio (02./03.12.2026)
+
+- Wunsch von DevJunior („mejorar el sistema melee para ya no usar el cuchillo/hacha, diría que podemos hacerlo una opción,
+  aparte recuerda que todo debe de ser posible en el estudio y asegurar 99% de que sea similar en el juego“), mit dem
+  Paket „Resident Evil 6 Animations Ported to GTA San Andreas“. Das mitgeschickte `LeonRE6Skeleton.zip` enthält kein
+  Leon-Modell: die als `pl0000.mod` benannte Datei ist eine Kollisionsdatei (CCL) mit angehängtem LMT, in allen 110
+  Einträgen nur zwei kleine Effekt-Modelle; deshalb der Weg über GTA (Skelett aus einer GTA-SA-.dff).
+- Neu `port/tools/gta_ifp.py` (GTA-SA-.ifp ANP3 und .dff-Rahmen lesen, nach Leons Achsen), `port/tools/fists_pack.py`
+  (`melee/fists.dat`, „FST1“: 51 Schläge mit Namen, je schlagender Teil 10/16/20/24, Trefferbild = schnellstes Bild ab
+  Bild 3, Abbruchbild, Weg nach vorn; Standard-Kombo FightA_1/_2/_3 + pl0000AcA_017; 1 621 952 Byte).
+  `re_motion_retarget.py`: Karte „gta“ (eine Fingerkette je Hand, `INHERIT`), `re9_finisher_pack.Fit` kennt sie.
+- Neu `runtime/fists_cfg.h` (nur Header, Spiel und Studio): `melee/fists.cfg` mit `[fists] magnet` und `[strike 1..4]`
+  `clip`, `hit`, `cancel`, `kind` (auto/punch/kick), `reach`, `step`, `speed`; dazu `shapeOf`: Schlag = Strecke Brust →
+  Faust + Reichweite (Test wie der Messerhieb, `PlWepHitCheck2` 0x10), Tritt = Kugel um den Fuß (`PlWepHitCheck3` 0x14).
+- Neu `runtime/fists.cpp`: mit dem App-Schalter „Fists and kicks“ (Bit 11 des dritten Ziel-Worts; die Messer-
+  Zielgeschwindigkeit braucht nur 9 Bit; Standard aus) und einem Paket mit `fists.dat` schlägt kurzes Tippen der
+  Messertaste (≤ 8 Bilder) den nächsten Schlag der Kombo statt des Messerhiebs (`melee.cpp re4_knife_tap_input` lässt
+  dann die Taps), Halten = Messer wie immer, die Parade bleibt. Eigene Routine (`SetPlDamage`, Routine 4), Waffe
+  versteckt, Wurzelbewegung × `step`, `Seq_speed` = `speed`, bis zum Treffer zum nächsten Gegner im Kegel drehen,
+  ab dem Abbruchbild Tippen → nächster Schlag, Zielen/Rennen/Stick beenden. `free_move.cpp`: `re4_fists_pre` vor und
+  `re4_fists_input` nach `re4_parry_input`. `dvd.cpp`: `melee/fists.dat`, `melee/fists.cfg`.
+- App: Menü „Melee“ → „Fists and kicks“ (11 Sprachen, Hilfe ergänzt, `check_translations.py` ok), `CoreBridge.setFists`.
+- Studio, Reiter „Combat“ → „Fists“: Leon mit den Schlägen des Pakets; Kombo-Plätze 1–4 (Standard, keiner oder ein
+  Clip der Bibliothek), je Schlag Art, Trefferbild, Abbruchbild, Reichweite, Schritt, Tempo, dazu „magnet“; rote
+  Markierung aus `shapeOf` (Strecke oder Kugel) hell auf dem Trefferbild; „Play the combo“ wechselt am Abbruchbild in
+  den nächsten Schlag von dort, wo Leon steht (`Viewer::carryInto`), der Schritt zeigt den Anteil des Wegs
+  (`Viewer::setTravel`, ab Bild 0 wie das Spiel). „Save to pack“ schreibt `fists.cfg`.
+- Geprüft: i686 gebaut, `runtime-test` 0 Fehler (neu `fists tuning`; mit `RE4_TEST_FISTS_DAT` 51 Schläge, 4 in der
+  Kombo, mit einer `fists.cfg` 2); Studio-C++ mit dem Host-Compiler syntaktisch, Java gegen Stubs übersetzt.
+  **Nicht getestet:** im Spiel und auf dem Gerät (Treffer an Ganados, Gefühl der Kombo, Studio-Bedienung).
+  Unterschiede Studio ↔ Spiel: im Studio kein Drehen zum Gegner und keine 3-Bilder-Überblendung am Schlagbeginn.

@@ -147,6 +147,8 @@ public final class CoreBridge {
   public static native void setRemakeMove(boolean on);
   /** The menu's "Remake reactions" (the Ganados' flinches of a mod pack's melee/react.dat, patch 0925): bit 15 of the third aim word. */
   public static native void setRemakeReact(boolean on);
+  /** The menu's "Fists and kicks": a tap of the knife key punches and kicks (a mod pack's melee/fists.dat). */
+  public static native void setFists(boolean on);
   /** The game's own options changed "reverse" since the last call (patch 0188): -1, else 0 / 1 for "Invert vertical". */
   public static native int aimFromGame();
   /** The menu's "Vibration" not Off (1.1.0): the game's own vibration switch follows it (runtime/aim_options.cpp). */

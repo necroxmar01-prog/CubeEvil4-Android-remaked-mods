@@ -71,6 +71,23 @@ def frame_of(primary, secondary):
 GANADO_NEXT = {k: v for k, v in LEON_NEXT.items() if k not in (10, 16)}
 MAPS = {"leon": (LEON, LEON_FINGERS, LEON_NEXT), "ganado": (LEON, {}, GANADO_NEXT)}
 
+# GTA San Andreas peds (gta_ifp.py names their bones as above): one finger chain a hand ("Finger", "Finger01"), so each
+# of Leon's fingers follows it (the thumbs their hand); the hips' direction goes to the chest (GTA's "Spine" sits on
+# the pelvis). INHERIT: parts that take another part's rest alignment (A) for want of a direction of their own.
+GTA_FINGERS = {}
+for side, base in (("R_", 34), ("L_", 49)):
+    for f in range(1, 5):
+        GTA_FINGERS[base + 3 * f] = side + "Finger"
+        GTA_FINGERS[base + 3 * f + 1] = side + "Finger01"
+        GTA_FINGERS[base + 3 * f + 2] = side + "Finger01"
+GTA_NEXT = dict(LEON_NEXT)
+GTA_NEXT[0] = 2
+GTA_NEXT[10] = 40
+GTA_NEXT[16] = 55
+GTA_INHERIT = {p: (10 if p < 49 else 16) for p in GTA_FINGERS}
+MAPS["gta"] = (LEON, GTA_FINGERS, GTA_NEXT)
+INHERIT = {"gta": GTA_INHERIT}
+
 
 # ---------------------------------------------------------------- quaternions (x, y, z, w) and matrices
 def qmul(a, b):
@@ -161,7 +178,7 @@ def rot_y(a):
     return np.array([[c, 0.0, s], [0.0, 1.0, 0.0], [-s, 0.0, c]])
 
 
-def retarget(src, model, mapping, nexts, frames, scale, root_relative=False, yaw_offset=0.0):
+def retarget(src, model, mapping, nexts, frames, scale, root_relative=False, yaw_offset=0.0, inherit=None):
     """Per frame: {part: local rotation matrix}, the hips' position (model space, mm), the mapped bones' positions
     (for --check) and the source root's (position in metres, heading). root_relative: the model space follows the
     source's root bone (its heading and its place on the floor), which the game moves as its own root motion (joint
@@ -193,6 +210,9 @@ def retarget(src, model, mapping, nexts, frames, scale, root_relative=False, yaw
                 s_gc = Q @ (rest_world[sec[0]] - rest_world[part])
                 s_re = bind_pos[src.by_name[sec[1]]] - bind_pos[bi]
                 A[part] = frame_of(d_re, s_re) @ frame_of(d_gc, s_gc).T @ Q
+    for part, src_part in (inherit or {}).items():
+        if part in A and src_part in A:
+            A[part] = A[src_part]
     inv_bind = {part: bind_rot[bi].T for part, bi in idx.items()}
     out = []
     for f in frames:

@@ -368,6 +368,7 @@ void Viewer::clearMotions() {
 
 bool Viewer::setMotion(int clip, std::string *why) {
   if (!model_) return false;
+  originX_ = originZ_ = originYaw_ = 0.f;  // a combo's carried place only through carryInto
   try {
     if (clip < 0 || clip >= int(clips_.size())) {
       rig_ = std::make_unique<AnimationRig>(*model_);
@@ -389,6 +390,7 @@ bool Viewer::setMotion(int clip, std::string *why) {
     rig->sample(0, 0);
     rig_ = std::move(rig);
     clip_ = clip;
+    if (!rig_->bones().empty()) root0_ = {rig_->bones()[0][3], rig_->bones()[0][11]};  // the travel's start (setTravel)
     skin(rig_->bones());
   } catch (const std::exception &e) {
     if (why) *why = e.what();
@@ -502,7 +504,26 @@ void Viewer::skin(const std::vector<Matrix34> &input) {
     // the root's travel on the floor taken off every part (the model stays over the grid's centre)
     const float dx = bones[0][3] - rig_->bindCenters()[0][0], dz = bones[0][11] - rig_->bindCenters()[0][2];
     for (auto &b : bones) b[3] -= dx, b[11] -= dz;
+  } else if (travel_ != 1.f && !bones.empty() && clip_ >= 0) {
+    // a share of the root's travel on the floor from the motion's first frame (the fists' "step": the game moves Leon
+    // by that share of the motion's own move, runtime/fists.cpp plFist)
+    const float k = 1.f - travel_, dx = (bones[0][3] - root0_[0]) * k, dz = (bones[0][11] - root0_[1]) * k;
+    for (auto &b : bones) b[3] -= dx, b[11] -= dz;
   }
+  if (originYaw_ != 0.f || originX_ != 0.f || originZ_ != 0.f) {
+    // the place a combo's earlier blows left him (carry): every part turned about the vertical and moved
+    const float c = std::cos(originYaw_), sn = std::sin(originYaw_);
+    for (auto &b : bones) {
+      for (int col = 0; col < 4; ++col) {
+        const float x = b[std::size_t(col)], z = b[std::size_t(8 + col)];
+        b[std::size_t(col)] = c * x + sn * z;
+        b[std::size_t(8 + col)] = -sn * x + c * z;
+      }
+      b[3] += originX_;
+      b[11] += originZ_;
+    }
+  }
+  if (!bones.empty()) rootNow_ = bones[0];
   std::size_t corners = 0;
   for (const auto &p : pieces_) corners += p.cornerPosition.size();
   positions_.resize(corners * 3);
@@ -556,4 +577,23 @@ void Viewer::skin(const std::vector<Matrix34> &input) {
   for (std::size_t i = 0; i < bones.size(); ++i) jointPositions_[i] = {bones[i][3], bones[i][7], bones[i][11]};
 }
 
+// where the root stands now (x, z) and where it faces (its z axis' heading), as drawn
+std::array<float, 3> Viewer::rootPlace() const {
+  return {rootNow_[3], rootNow_[11], std::atan2(rootNow_[2], rootNow_[10])};
+}
+
+// the next motion of a combo from where the last one left him: its first frame's root put on `from` (x, z, heading)
+bool Viewer::carryInto(int clip, const std::array<float, 3> &from, std::string *why) {
+  originX_ = originZ_ = originYaw_ = 0.f;
+  if (!setMotion(clip, why)) return false;
+  const std::array<float, 3> start = rootPlace();
+  originYaw_ = from[2] - start[2];
+  const float c = std::cos(originYaw_), sn = std::sin(originYaw_);
+  originX_ = from[0] - (c * start[0] + sn * start[1]);
+  originZ_ = from[1] - (-sn * start[0] + c * start[1]);
+  skin(rig_->bones());
+  return true;
+}
+
 }  // namespace re4::studio
+

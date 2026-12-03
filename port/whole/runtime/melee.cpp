@@ -1358,11 +1358,14 @@ void re4_knife_parry_mark(void)
 
 // Before the routines read the keys (runtime/parry.cpp re4_parry_input, patch 0900): a tap of the knife key (down at
 // most kTap frames) slashes with the combo: the knife's stance (routine 0xB, drawn by the press) goes into its slash
+extern "C" int re4_fists_active(void);  // runtime/fists.cpp
+
 // step as on the fire key; one tapped during a slash waits for its end (kTapQueue frames at most).
 void re4_knife_tap_input(void* p)
 {
     cPlayer* pl = (cPlayer*) p;
-    if (!pl || !leon() || (gBits.load() & 2)) {
+    // (02.12.2026) with the app's "Fists and kicks" and a pack's fists.dat the taps are the fists' (runtime/fists.cpp)
+    if (!pl || !leon() || (gBits.load() & 2) || re4_fists_active()) {
         gHeld = gTapQueued = 0;
         return;
     }

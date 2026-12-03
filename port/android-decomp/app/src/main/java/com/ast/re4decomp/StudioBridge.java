@@ -62,6 +62,13 @@ final class StudioBridge {
   static native String setMotion(int clip);
   static native float motionLength();
   static native void setInPlace(boolean on);
+  // with the root free: the share of its travel on the floor shown (the fists' step)
+  static native void setTravel(float share);
+  // a combo's next blow from where the last one left Leon ("" or why not)
+  static native String carryInto(int clip);
+  // the fists' hit mark (whole/runtime/fists_cfg.h): part -1 none, kind 0 auto 1 punch 2 kick, reach mm (<0 the kind's),
+  // bright on frame `hit`
+  static native void fistsMark(int part, int kind, float reach, float hit);
   static native float[] frameModel();
   static native String info();
   /** An .lfs file of the PC release unpacked to `out` (copied when it is not packed): "" or why not. */

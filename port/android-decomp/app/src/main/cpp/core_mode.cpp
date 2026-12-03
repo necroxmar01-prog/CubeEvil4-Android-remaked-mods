@@ -1240,6 +1240,7 @@ std::atomic<int> optBoxStrike{1};  // the menu's "Box strike" (bit 12 of the thi
 std::atomic<int> optFinishers{1};  // the menu's "Finishers" (bit 13 of the third aim word)
 std::atomic<int> optRemakeMove{1}; // the menu's "Remake movement" (bit 14 of the third aim word)
 std::atomic<int> optRemakeReact{1};  // the menu's "Remake reactions" (bit 15 of the third aim word)
+std::atomic<int> optFists{0};        // the menu's "Fists and kicks" (bit 11 of the third aim word)
 int knifeSpeedSent = -1;
 // The menu's AUDIO page (CoreBridge.setSoundVolume, wish of the project owner, 30.10.2026): music | effects << 8 in
 // percent (the core's runtime/sound_volume.cpp).
@@ -3050,7 +3051,8 @@ bool drawGx() {
       api.setAim(static_cast<int>(0x80000000u | static_cast<unsigned>(backPlace)));  // the second aim word
       backPlaceSent = backPlace;
     }
-    const int knife = optKnifeSpeed.load() | (optBoxStrike.load() & 1) << 12  // bit 12 "Box strike" (patch 0916)
+    const int knife = optKnifeSpeed.load() | (optFists.load() & 1) << 11  // bit 11 "Fists and kicks" (runtime/fists.cpp)
+        | (optBoxStrike.load() & 1) << 12  // bit 12 "Box strike" (patch 0916)
         | (optFinishers.load() & 1) << 13   // bit 13 "Finishers" (patch 0921)
         | (optRemakeMove.load() & 1) << 14   // bit 14 "Remake movement" (patch 0923)
         | (optRemakeReact.load() & 1) << 15   // bit 15 "Remake reactions" (patch 0925)
@@ -4218,6 +4220,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setRemakeMov
 // The menu's "Remake reactions" (wish of DevJunior, 15.11.2026: the Ganados' flinches of the 2023 remake, patch 0925).
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setRemakeReact(JNIEnv *, jclass, jboolean on) {
   if (optRemakeReact.exchange(on ? 1 : 0) != (on ? 1 : 0)) LOG("react: remake reactions %s", on ? "on" : "off");
+}
+
+// The menu's "Fists and kicks" (wish of DevJunior, 02.12.2026: Leon's melee with fists and feet as an option instead
+// of the knife, a mod pack's melee/fists.dat; the core's runtime/fists.cpp).
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setFists(JNIEnv *, jclass, jboolean on) {
+  if (optFists.exchange(on ? 1 : 0) != (on ? 1 : 0)) LOG("melee: fists and kicks %s", on ? "on" : "off");
 }
 
 // R3 (the right stick pressed): the free camera back behind Leon (patch 0900), a toggle of bit 6 of the aim bits.

@@ -109,6 +109,12 @@ public:
   void pose(float frame);
   // keep the root on the spot (the animation's walk does not carry the model away)
   void setInPlace(bool on) { inPlace_ = on; }
+  // with the root free: the share of its travel on the floor shown (1 all of it; the fists' "step")
+  void setTravel(float share) { travel_ = share; }
+  // a combo's place: where the root stands and faces now (x, z, heading), the next motion from there, back to none
+  std::array<float, 3> rootPlace() const;
+  bool carryInto(int clip, const std::array<float, 3> &from, std::string *why);
+  void clearCarry() { originX_ = originZ_ = originYaw_ = 0.f; }
 
   const std::vector<float> &positions() const { return positions_; }  // xyz per corner
   const std::vector<float> &normals() const { return normals_; }
@@ -149,6 +155,10 @@ private:
   std::vector<std::string> names_;
   int clip_ = -1;
   bool inPlace_ = true;
+  float travel_ = 1.f;
+  std::array<float, 2> root0_{};
+  float originX_ = 0.f, originZ_ = 0.f, originYaw_ = 0.f;
+  Matrix34 rootNow_{};
   int highlight_ = -1;
   std::vector<float> positions_, normals_, uvs_;
   std::vector<Draw> draws_;

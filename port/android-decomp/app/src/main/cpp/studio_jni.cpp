@@ -4,6 +4,7 @@
 #include "studio_gl.h"
 #include "studio_motion_edit.h"
 #include "studio_combat.h"
+#include "../../../../../whole/runtime/fists_cfg.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -41,6 +42,50 @@ int gDragAxis = 0;
 float gDragAmount = 0;
 bool gPreviewReady = false;  // the viewer's clips are the edited archive's (editPreview's fast way)
 CombatPreview gCombat;      // the Combat tab (studio_combat.h)
+int gFistPart = -1, gFistKind = 0;
+float gFistReach = -1.f, gFistHit = 0.f;
+
+// the fists' hit mark into the lines (see fistsMark)
+void fistsLines(const Viewer &viewer, float frame, std::vector<float> &out) {
+  const auto &j = viewer.joints();
+  if (gFistPart < 0 || std::size_t(gFistPart) >= j.size() || j.size() <= 2 || viewer.motion() < 0) return;
+  re4fists::Strike st{};
+  st.kind = gFistKind;
+  st.reach = gFistReach;
+  const float chest[3] = {j[2][0], j[2][1], j[2][2]};
+  const float limb[3] = {j[std::size_t(gFistPart)][0], j[std::size_t(gFistPart)][1], j[std::size_t(gFistPart)][2]};
+  const re4fists::Shape sh = re4fists::shapeOf(st, gFistPart, chest, limb);
+  const bool now = std::fabs(frame - gFistHit) <= 1.f;
+  const std::array<float, 4> col = now ? std::array<float, 4>{1.f, 0.15f, 0.1f, 1.f}
+                                       : std::array<float, 4>{1.f, 0.55f, 0.45f, 0.35f};
+  auto line = [&](const float *a, const float *b) {
+    out.insert(out.end(), {a[0], a[1], a[2], col[0], col[1], col[2], col[3], b[0], b[1], b[2], col[0], col[1], col[2],
+                           col[3]});
+  };
+  if (!sh.kick) {
+    line(sh.a, sh.b);
+    for (int ax = 0; ax < 3; ++ax) {  // a small cross where it ends
+      float p0[3] = {sh.b[0], sh.b[1], sh.b[2]}, p1[3] = {sh.b[0], sh.b[1], sh.b[2]};
+      p0[ax] -= 40.f;
+      p1[ax] += 40.f;
+      line(p0, p1);
+    }
+    return;
+  }
+  const int n = 24;
+  for (int ring = 0; ring < 3; ++ring) {
+    for (int k = 0; k < n; ++k) {
+      const float t0 = 6.2831853f * float(k) / n, t1 = 6.2831853f * float(k + 1) / n;
+      float a[3] = {sh.a[0], sh.a[1], sh.a[2]}, b[3] = {sh.a[0], sh.a[1], sh.a[2]};
+      const int u = ring == 2 ? 1 : 0, v = ring == 0 ? 1 : 2;
+      a[u] += sh.radius * std::cos(t0);
+      a[v] += sh.radius * std::sin(t0);
+      b[u] += sh.radius * std::cos(t1);
+      b[v] += sh.radius * std::sin(t1);
+      line(a, b);
+    }
+  }
+}
 
 motionedit::Skeleton skeletonOf(const Viewer &v) {
   motionedit::Skeleton s;
@@ -728,6 +773,30 @@ JNIEXPORT jfloat JNICALL STUDIO(motionLength)(JNIEnv *, jclass) {
   return gViewer.motionLength();
 }
 
+// the share of the root's travel shown with the root free (the Combat tab's fists: their "step")
+JNIEXPORT void JNICALL STUDIO(setTravel)(JNIEnv *, jclass, jfloat share) {
+  std::lock_guard<std::mutex> lock(gLock);
+  gViewer.setTravel(share);
+}
+
+// a combo's next blow from where the last one left Leon ("" or why not)
+JNIEXPORT jstring JNICALL STUDIO(carryInto)(JNIEnv *env, jclass, jint clip) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::string why;
+  const bool ok = gViewer.carryInto(clip, gViewer.rootPlace(), &why);
+  return env->NewStringUTF(ok ? "" : (why.empty() ? "it does not fit this skeleton" : why.c_str()));
+}
+
+// the fists' hit mark (whole/runtime/fists_cfg.h shapeOf, as the game's strike takes it): part -1 none; kind 0 auto,
+// 1 punch, 2 kick; reach mm (<0 the kind's default); on frame `hit` (bright within a frame of it, faint else)
+JNIEXPORT void JNICALL STUDIO(fistsMark)(JNIEnv *, jclass, jint part, jint kind, jfloat reach, jfloat hit) {
+  std::lock_guard<std::mutex> lock(gLock);
+  gFistPart = part;
+  gFistKind = kind;
+  gFistReach = reach;
+  gFistHit = hit;
+}
+
 JNIEXPORT void JNICALL STUDIO(setInPlace)(JNIEnv *, jclass, jboolean on) {
   std::lock_guard<std::mutex> lock(gLock);
   gViewer.setInPlace(on);
@@ -813,6 +882,7 @@ JNIEXPORT void JNICALL STUDIO(draw)(JNIEnv *, jclass, jint width, jint height, j
   c.target = {tx, ty, tz};
   ViewOptions o;
   const Viewer *partner = gCombat.prepare(gViewer, frame, gView, c, o);
+  fistsLines(gViewer, frame, o.extraLines);
   o.grid = flags & 1;
   o.axes = flags & 2;
   o.skeleton = flags & 4;

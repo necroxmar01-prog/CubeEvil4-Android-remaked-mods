@@ -225,6 +225,7 @@ extern "C" void re4_box_strike_set(int on);               // runtime/melee.cpp
 extern "C" void re4_finish_set(int on);                   // runtime/finisher.cpp
 extern "C" void re4_move_set(int on);                     // runtime/locomotion.cpp
 extern "C" void re4_react_set(int on);                    // runtime/react.cpp
+extern "C" void re4_fists_set(int on);                    // runtime/fists.cpp
 extern "C" int re4_move_sprint(int held);                 // runtime/locomotion.cpp
 extern "C" int re4_codec_walk_only(void);                  // runtime/codec_call.cpp
 extern "C" void re4_move_jog_press(void);                 // runtime/locomotion.cpp
@@ -240,7 +241,7 @@ int re4_skip_intro(void)
 
 void re4_aim_set(int bits)
 {
-    if (bits < 0 && (bits & 0x40000000)) {  // bits 31 and 30: the third word, the knife's aim speed (bits 0..11)
+    if (bits < 0 && (bits & 0x40000000)) {  // bits 31 and 30: the third word, the knife's aim speed (bits 0..8)
         re4_box_strike_set((bits >> 12) & 1);  // bit 12 "Box strike" (patch 0916, runtime/melee.cpp)
         re4_finish_set((bits >> 13) & 1);      // bit 13 "Finishers" (patch 0921, runtime/finisher.cpp)
         re4_move_set((bits >> 14) & 1);        // bit 14 "Remake movement" (patch 0923, runtime/locomotion.cpp)
@@ -266,7 +267,8 @@ void re4_aim_set(int bits)
         re4_health_bars_set((bits >> 19) & 1);
         re4_stack_items_set((bits >> 20) & 3);
         re4_case_key_set((bits >> 22) & 0xFF);  // bits 22..29 the case's arrange button (mods)
-        int knife = bits & 0xFFF;
+        re4_fists_set((bits >> 11) & 1);  // bit 11 "Fists and kicks" (runtime/fists.cpp; the speed needs 9 bits)
+        int knife = bits & 0x1FF;
         knife = knife == 0 ? 0 : knife < 50 ? 50 : knife > 300 ? 300 : knife;
         if (gKnifeSpeed.exchange(knife) != knife) {
             re4_log("aim: knife aim speed %d %% (0: as the aim speed)", knife);
