@@ -2101,7 +2101,7 @@ public final class StudioActivity extends Activity {
   private static final int FIST_SLOTS = 4;
 
   private static final class FistClip {
-    int slot, part, entry, last, hit, cancel, travel, motion = -1;
+    int slot, part, entry, last, hit, cancel, travel, hands, motion = -1;
     String name;
   }
 
@@ -2123,6 +2123,7 @@ public final class StudioActivity extends Activity {
   }
 
   private boolean fistsOpen;
+  private boolean fistsAllHands;  // the library with the blows that hold RE6's gun too
   private String fistsPack = "";
   private final List<FistClip> fistClips = new ArrayList<>();
   private final FistStrike[] fistTune = new FistStrike[FIST_SLOTS];
@@ -2163,7 +2164,7 @@ public final class StudioActivity extends Activity {
     for (int k = 0; k < FIST_SLOTS; k++) {
       final int sk = k;
       FistClip c = fistClipOf(k);
-      Button b = pill((k + 1) + " · " + (c == null ? "—" : c.name), fistSlot == k);
+      Button b = pill((k + 1) + " · " + (c == null ? "—" : c.name + (fistGun(c) ? " ⚠" : "")), fistSlot == k);
       b.setOnClickListener(v -> { fistSlot = sk; fistsCombo = null; previewFist(sk); showTab(4); });
       slots.addView(b, chip());
     }
@@ -2183,6 +2184,11 @@ public final class StudioActivity extends Activity {
     final FistStrike t = fistTune[fistSlot];
     final FistClip c = fistClipOf(fistSlot);
     content.addView(section("Blow " + (fistSlot + 1) + (c == null ? ": none (the combo ends before it)" : ": " + c.name)));
+    if (c != null && fistGun(c)) {
+      content.addView(note("⚠ In Resident Evil 6 Leon throws this blow with his gun in the right hand: the arm keeps "
+          + "the gun's pose" + (c.part == 10 ? " and it strikes with the gun" : "") + ". Pick one without a weapon "
+          + "from the library below."));
+    }
     LinearLayout which = row();
     FistClip def = fistDefault(fistSlot);
     Button useDef = pill("Default" + (def == null ? "" : " (" + def.name + ")"), t.clip.isEmpty());
@@ -2223,9 +2229,25 @@ public final class StudioActivity extends Activity {
     }
 
     content.addView(section("Library (tap: this blow plays it)"));
+    boolean known = false;
+    for (FistClip clip : fistClips) known |= clip.hands != 0;
+    if (known) {
+      LinearLayout filter = row();
+      Button bare = pill("Without a weapon", !fistsAllHands);
+      bare.setOnClickListener(v -> { fistsAllHands = false; showTab(4); });
+      filter.addView(bare, chip());
+      Button all = pill("All (with the gun's ⚠)", fistsAllHands);
+      all.setOnClickListener(v -> { fistsAllHands = true; showTab(4); });
+      filter.addView(all, chip());
+      content.addView(wrap(filter));
+    } else {
+      content.addView(note("This fists.dat is older: it does not say which blows hold RE6's gun. A pack made again with "
+          + "fists_pack.py (v58 on) does."));
+    }
     for (FistClip clip : fistClips) {
       final FistClip fc = clip;
-      String detail = partName(fc.part) + " · " + (fc.last + 1) + " frames · hit " + fc.hit + " · "
+      if (known && !fistsAllHands && fistGun(fc) && fc != c) continue;
+      String detail = fistHands(fc) + partName(fc.part) + " · " + (fc.last + 1) + " frames · hit " + fc.hit + " · "
           + String.format(Locale.ROOT, "%.1f m", fc.travel / 1000f) + (fc.slot < FIST_SLOTS ? " · blow " + (fc.slot + 1)
           + " by default" : "");
       Button b = card(fc.name, detail);
@@ -2254,6 +2276,17 @@ public final class StudioActivity extends Activity {
     reset.setOnClickListener(v -> { fistTune[fistSlot] = new FistStrike(); fistChanged(); previewFist(fistSlot); showTab(4); });
     actions.addView(reset, chip());
     content.addView(wrap(actions));
+  }
+
+  // fists_pack.py HANDS: bit 0 a right fist, bit 1 a left fist, bit 2 the gun in the right hand (RE6's)
+  private static boolean fistGun(FistClip c) {
+    return c != null && (c.hands & 4) != 0;
+  }
+
+  private static String fistHands(FistClip c) {
+    if (c.hands == 0) return "";
+    if (fistGun(c)) return "⚠ gun in the right hand" + (c.part == 10 ? " (strikes with it)" : "") + " · ";
+    return ((c.hands & 2) != 0 ? "both fists" : "right fist") + " · ";
   }
 
   private static String partName(int part) {
@@ -2373,6 +2406,7 @@ public final class StudioActivity extends Activity {
       c.hit = bb.getShort(r + 6) & 0xFFFF;
       c.cancel = bb.getShort(r + 8) & 0xFFFF;
       c.travel = bb.getShort(r + 10);  // signed: a step back
+      c.hands = b[r + 12] & 0xFF;  // fists_pack.py HANDS (0: an older fists.dat, not known)
       int e = r + 16;
       while (e < r + 47 && b[e] != 0) e++;
       c.name = new String(b, r + 16, e - r - 16, java.nio.charset.StandardCharsets.US_ASCII);

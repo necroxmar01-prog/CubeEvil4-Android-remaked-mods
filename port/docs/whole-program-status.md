@@ -22559,3 +22559,22 @@ Spiel.
   Ausrichtung auf den nächsten Gegner wie in RE6, gute Fläche beim Abschluss): Gruppen **nach Waffenart mit
   Ausnahmen** (ohne Waffe, Pistolen/Magnums, lange Waffen; jede Waffe darf ihr eigenes Set haben), Animationen
   **gemischt** (RE6 und RE4 Remake), und Leons bestehende Kombo bleibt im Studio bearbeitbar. Noch nicht umgesetzt.
+
+### Fäuste: Schläge ohne Waffe erkennbar und wählbar (03.12.2026)
+
+- DevJunior: „necesito elegir las animaciones correctas para que no haga animaciones que llevan armas“. Befund: Leon
+  kämpft in RE6 mit der Pistole in der rechten Hand; die Fingerschlüssel einer Aktion sagen es (rechte Finger
+  geschlüsselt = rechte Faust; keine = der Griff der Waffe, den RE6s Waffenebene hält). In `pl0000AcA` haben nur
+  059–069 (rechte Faust) und 093 (beide Fäuste) Fingerschlüssel rechts; alle übrigen Schläge der Bibliothek trugen
+  die Waffe, die bisherige Standardkombo (117, 013, 107 mit der rechten Hand) schlug mit ihr.
+- `fists_pack.py`: Byte 12 jeder FST1-Zeile = Hände (Bit 0 rechte Faust, Bit 1 linke, Bit 2 Waffe rechts;
+  Laufzeit liest das Byte nicht); neue Standardkombo nur ohne Waffe: 069 (rechts), 067 (links), 063 (rechts),
+  065 (Tritt); 093 neu in der Bibliothek (24 Schläge, 632 096 Byte). Die späte 90°-Drehung von 062–068 liegt nach
+  dem Ende des Schlags (Abbruch + 14).
+- Studio › Combat › Fists: die Bibliothek zeigt je Schlag „right fist“, „both fists“ oder „⚠ gun in the right hand“
+  (mit „strikes with it“ bei Schlägen der rechten Hand), Filter „Without a weapon“ (Standard) / „All“; Kombo-Plätze
+  mit Waffe tragen ⚠ und einen Hinweis. Ältere `fists.dat` ohne das Byte: Hinweis, alles sichtbar.
+- `fincam.dat` neu (11 Kameras, mit 093). Paket v58.
+- Geprüft: `fists_pack.py` (Rückübertragung 0,1–0,2°/0,8°), `runtime-test` mit `RE4_TEST_FISTS_DAT` 0 Fehler
+  (24 Schläge, neue Kombo), Bilder der vier Standardschläge im Studio-Renderer. **Nicht getestet:** App (CI), im Spiel
+  und auf dem Gerät.

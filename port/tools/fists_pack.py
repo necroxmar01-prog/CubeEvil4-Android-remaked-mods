@@ -15,8 +15,14 @@ does), named re6_AcA_NNN after the upper half's motion; each fitted to Leon's sk
 The archive (big-endian, a DAT of the game's form): entry 0 "FST1", u32 n, then n rows of 48 bytes: u8 its default
 place in the combo (0..3, 0xFF the library's only), u8 the striking part (10 / 16 the right / left hand, 20 / 24 the
 right / left foot: the fastest of them), u16 its entry, u16 its last frame, u16 the hit frame (where that part moves
-fastest), u16 the frame from which another key may cut it short, u16 its travel forward in mm, 32 bytes its name;
-entries 1.. the motions ("FCV").
+fastest), u16 the frame from which another key may cut it short, u16 its travel forward in mm, u8 its hands (HANDS),
+3 bytes 0, 32 bytes its name; entries 1.. the motions ("FCV").
+
+The hands (DevJunior, 03.12.2026: "necesito elegir las animaciones correctas para que no haga animaciones que llevan
+armas"): RE6's Leon fights with his gun in the right hand; an action's own finger keys say which hands are fists (the
+right hand's fingers keyed: a right fist; none: the gun's grip there, the game's weapon layer holds it). Bit 0 a right
+fist, bit 1 a left fist, bit 2 the gun in the right hand (a blow of the right hand then strikes with the gun).
+CubeEvil4 Studio shows them and offers only the blows without a gun unless asked.
 
 Game files never go into the repository; this tool only reads and writes the paths given.
 """
@@ -35,16 +41,20 @@ import re9_finisher_pack as P  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
 from tools.motion import fcv, modelbin  # noqa: E402
 
-# the defaults of the combo: a jab, a cross, a hook, the high side kick (03.12.2026; the Studio changes them)
-COMBO = ["re6_AcA_117", "re6_AcA_013", "re6_AcA_107", "re6_AcA_017"]
+# the defaults of the combo: since 03.12.2026 (DevJunior: "que no haga animaciones que llevan armas") only blows with
+# bare fists: a right, a left, a right, a kick (the Studio changes them); before 117, 013, 107, 017 (the gun's)
+COMBO = ["re6_AcA_069", "re6_AcA_067", "re6_AcA_063", "re6_AcA_065"]
 # the actions of pl0000AcA.lmt taken (the upper half's odd numbers; the melee ones of that file)
 STAND = 54  # pl00.drs: Leon standing, hands down at the thighs
 # Leon's empty-handed blows (DevJunior, 03.12.2026: "si vas a poner las animaciones Melee de Resident Evil 6 para
 # Melee normal sean las que no lleven armas"; "se agacha cuando no debe"): out are 3 and 9 (low, crouched), 7, 15 and
 # 55 (both hands together the whole blow: a long gun's), 59 and 61 (a leap down onto one lying)
 NOT_EMPTY_HANDED = {3, 7, 9, 15, 55, 59, 61}
-RE6_NUMBERS = [n for n in list(range(1, 30, 2)) + list(range(55, 90, 2)) + list(range(107, 122, 2))
+RE6_NUMBERS = [n for n in list(range(1, 30, 2)) + list(range(55, 90, 2)) + [93] + list(range(107, 122, 2))
                if n not in NOT_EMPTY_HANDED]
+# the hands (HANDS): bit 0 a right fist, bit 1 a left fist, bit 2 the gun in the right hand
+RIGHT_FIST, LEFT_FIST, GUN_RIGHT = 1, 2, 4
+RIGHT_FINGERS, LEFT_FINGERS = (27, 30, 34, 37), (43, 46, 50, 53)  # re6_lmt.NAMES: the index, middle, ring, little
 STRIKERS = (10, 16, 20, 24)
 CANCEL_AFTER = 6   # game frames after the hit from which another key may cut a strike short
 SKIP_START = 3     # frames at the start never taken for the hit
@@ -67,6 +77,16 @@ def strike_of(fit):
             best = (part, float(sp[i]), i + 1)
     track = fit.track(fit.scale)
     return best[0], best[2], float(track[-1][2])
+
+
+def hands_of(motions, lo, up):
+    """HANDS of the action (its lower and upper halves' finger keys)"""
+    keyed = set()
+    for i in (lo, up):
+        if i is not None:
+            keyed |= {t.bone for t in motions[i]["tracks"] if t.usage == 0}
+    out = (RIGHT_FIST if keyed & set(RIGHT_FINGERS) else 0) | (LEFT_FIST if keyed & set(LEFT_FINGERS) else 0)
+    return out if out & RIGHT_FIST else out | GUN_RIGHT
 
 
 def straight_stand(model, stand):
@@ -119,13 +139,13 @@ def main(argv=None):
         taken.add(lo)
         up = lo + 1 if lo + 1 in motions else None
         label = "re6_AcA_%03d" % n
-        todo.append((label, label, L6.motion_of(motions, skeleton, lo, up, name=label)))
+        todo.append((label, label, L6.motion_of(motions, skeleton, lo, up, name=label), hands_of(motions, lo, up)))
     entries, rows, names = [b""], [], []
     slot_of = {}
     combo = list(COMBO)
     for k, name in enumerate(combo):
         slot_of[name] = k
-    for label, key, an in todo:
+    for label, key, an, hands in todo:
         m = an  # RE6's own skeleton with the RE names, 30 frames a second
         fit = P.Fit(m, model, "re6", 1.0, a.tolerance, m.frames)
         # (DevJunior, 03.12.2026: "the hands are a bit crooked and shapeless") Leon keeps his own fingers (map "re6")
@@ -139,11 +159,13 @@ def main(argv=None):
         entries.append(data)
         slot = slot_of.get(key, slot_of.get(label, 0xFF))
         rows.append(struct.pack(">BBHHHHH", slot, part, len(entries) - 1, last, hit, cancel,
-                                max(0, min(65535, int(round(travel))))) + b"\0" * 4)
+                                max(0, min(65535, int(round(travel))))) + bytes([hands]) + b"\0" * 3)
         names.append(label.encode()[:31].ljust(32, b"\0"))
         print("fists %-14s %-5s part %2d, %3d frames, hit %3d, cancel %3d, %5.0f mm forward, %6d bytes; check "
-              "%.1f/%.1f deg" % (label, "slot %d" % slot if slot != 0xFF else "lib", part, last + 1, hit, cancel,
-                                 travel, len(data), mean, worst))
+              "%.1f/%.1f deg; %s" % (label, "slot %d" % slot if slot != 0xFF else "lib", part, last + 1, hit, cancel,
+                                     travel, len(data), mean, worst,
+                                     "the gun in the right hand" if hands & GUN_RIGHT else
+                                     "both fists" if hands & LEFT_FIST else "a right fist"))
     table = b"FST1" + struct.pack(">I", len(rows)) + b"".join(r + n for r, n in zip(rows, names))
     entries[0] = table
     body = U.build_body(entries, [b"FST\x00"] + [b"FCV\x00"] * (len(entries) - 1))
