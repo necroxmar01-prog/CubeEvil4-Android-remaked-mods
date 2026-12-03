@@ -778,8 +778,11 @@ constexpr char kColourFs[] =
     // (second round, 15.11.2026, "more power, it does not look like the picture": the cold cast on everything, a
     // third of it on strong colours and all of it on greys; the middle tones darker, the curve harder)
     "    float grey = 1.0 - clamp((hi - lo) / max(hi, 0.04) * 1.6, 0.0, 1.0);\n"
-    "    float w = 0.35 + 0.65 * grey;\n"
-    "    g = vec3(l) + (c - vec3(l)) * 1.15;\n"
+    // (fifth round, DevJunior 02.12.2026, a night forest picture: "the lighting on the model does not match the
+    // surroundings, it looks yellow": the figures kept their warm colours while everything round them turned cold)
+    // the scene's cold cast on coloured things too (70 %, greys all of it), and a gentler colour lift
+    "    float w = 0.7 + 0.3 * grey;\n"
+    "    g = vec3(l) + (c - vec3(l)) * 1.05;\n"
     // (fourth round, 16.11.2026, "the Requiem mode is very dark": the old curve took a 20 % grey down to 6 %; now the
     // brightness stays where the game had it, a 20 % grey 18 %, the middle tones as they were; the cold cast milder on
     // red; the corners less dark)

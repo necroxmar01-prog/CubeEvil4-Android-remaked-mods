@@ -307,18 +307,32 @@ void retireOld()
     }
 }
 
-void dropObj(const char* why)
+// roomEnds: the room's objects and models go with it (cObjMgr / cManager<cModelInfo> start over for the next one):
+// the body is left to that and never destroyed here. (DevJunior's report 02.12.2026, two crashes loading a game and
+// at a door, r103 -> r117: the body dropped at the room's start was destroyed 3 frames later, inside the new room,
+// through its stale cModelInfo: cManager<cModelInfo>::destroy read a pointer of the old room's heap, 0x2045290010.)
+void dropObj(const char* why, bool roomEnds = false)
 {
+    if (roomEnds) {
+        if (gOld) {
+            re4_log("wardrobe: the hidden weapon body goes with the room (not destroyed after it)");
+        }
+        gOld = 0;
+        gOldModel = 0;
+        gOldWait = 0;
+    }
     if (objOurs()) {
-        if (gOld && gOld != gObj) {
+        if (!roomEnds && gOld && gOld != gObj) {
             gOldWait = 0;
             retireOld();  // the one before it has been hidden long enough by now (gWait keeps them apart)
         }
         gObj->setTrans(0);
         OyaSetObj18(gObj, 0, 0);
-        gOld = gObj;
-        gOldModel = gObjModel;
-        gOldWait = 3;
+        if (!roomEnds) {
+            gOld = gObj;
+            gOldModel = gObjModel;
+            gOldWait = 3;
+        }
         re4_log("wardrobe: the weapon on the back removed (%s)", why);
     }
     gObj = 0;
@@ -692,7 +706,7 @@ extern "C" int re4_leon_outfit(int costume)
 // its body (the room's objects go with the old room)
 extern "C" void re4_wardrobe_room(void)
 {
-    dropObj("a room starts");
+    dropObj("a room starts", true);
     if (!outfitApplies()) {
         return;
     }

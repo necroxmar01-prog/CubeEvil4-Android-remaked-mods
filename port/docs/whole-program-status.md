@@ -21009,3 +21009,21 @@ Spiel.
   Bahnen, beide Kamera-Ansichten gerendert und angesehen, Einstellung verschiebt den Ganado wie im Spiel
   (1740 → 1942 mm bei apart 200/side 100). Java nur syntaktisch geprüft (kein Android-SDK in der Cloud: das baut die
   CI). Im Spiel und auf dem Gerät nicht getestet.
+
+### Absturz beim Laden (Waffe auf dem Rücken) und Licht auf der Figur im „Requiem“-Farbmodus (02.12.2026)
+
+- Fehlerbericht von DevJunior (Poco F7, ARM64, 02.12.2026: „a veces se cierra al cargar partida“): zwei gleiche
+  Abstürze (01.12. 18:59 und 02.12. 03:29) in `cManager<cModelInfo>::destroy` aus `cObjMgr::destroy`, aus einem
+  Bild-Hook, Adresse 0x2045290010; im Kern-Protokoll 0,2 s vorher „wardrobe: the weapon on the back removed (a room
+  starts)“ (Tür r103 → r117). Ursache: `wardrobe.cpp dropObj` versteckte den Körper der Waffe beim Raumwechsel und
+  zerstörte ihn 3 Bilder später – im neuen Raum, über das `cModelInfo` des alten (dessen Verwalter neu begonnen
+  hatte). Behoben: beim Raumwechsel (`re4_wardrobe_room`) wird der Körper nur versteckt und dem Raum überlassen, ein
+  noch wartender alter wird vergessen statt zerstört. Andere Fälle (anderes Ziel, Ereignis-Leon) wie bisher.
+- Bericht mit Bild (Wald bei Nacht, Farbmodus Requiem stark): „la iluminación a veces no coincide con el ambiente en
+  el modelo, lo hace ver amarillo“. Ursache: die Requiem-Farbgebung (`kColourFs`) legte den kalten Ton fast nur auf
+  Graues (Wände, Nebel; farbige Teile 35 %) und hob Farben um 15 %: die warme Haut und das Haar blieben warm vor
+  kaltem Wald. Jetzt 70 % des kalten Tons auch auf Farbigem, Farbanhebung 5 %. Mit der Rechnung auf dem Bild des
+  Berichts nachgestellt (Figur weniger gelb, Umgebung fast gleich). Auf dem Gerät nicht getestet.
+- Leistung im Bericht: meist 60 FPS mit Zwischenbildern, Einbrüche auf 30 (Render-Thread 13,7 ms je Stück), etwa
+  307 000 Ecken je Bild; das Haar des Skins hat 27 000 von 40 000 Punkten. Ein Lite-Haar mit 60 % der Karten
+  (17 331 Punkte) zeigte am Scheitel eine Lücke und öffnete die Stirn wieder (32 %): nicht ausgeliefert.
