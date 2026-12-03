@@ -2891,11 +2891,11 @@ public final class StudioActivity extends Activity {
 
   private void showEdit() {
     LinearLayout modes = row();
-    Button anims = pill("Animations", !editWeapons), weps = pill("Weapons", editWeapons);
-    anims.setOnClickListener(v -> { editWeapons = false; shownWeapon = ""; updateWeapon(); showTab(3); });
-    weps.setOnClickListener(v -> { editWeapons = true; if (!fitWeapon.isEmpty()) fitPreview(); showTab(3); });
-    modes.addView(anims, chip());
-    modes.addView(weps, chip());
+    Button modeAnims = pill("Animations", !editWeapons), modeWeps = pill("Weapons", editWeapons);
+    modeAnims.setOnClickListener(v -> { editWeapons = false; shownWeapon = ""; updateWeapon(); showTab(3); });
+    modeWeps.setOnClickListener(v -> { editWeapons = true; if (!fitWeapon.isEmpty()) fitPreview(); showTab(3); });
+    modes.addView(modeAnims, chip());
+    modes.addView(modeWeps, chip());
     content.addView(modes);
     if (editWeapons) {
       showWeaponEdit();
