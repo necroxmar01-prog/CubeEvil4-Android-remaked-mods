@@ -1,0 +1,37 @@
+# Patch 0969 (wish of DevJunior, 03.12.2026: "dale con los ganados por favor con su respectiva sección en la app
+# studio"). Not a bug of the prototype: a port feature of the mods.
+# em10.cpp AxeAtk (the hand weapon's swing, motion 0x80) and C_SawAtk (the chainsaw's, 0xE9): the swing is set through
+# runtime/react.cpp re4_ganado_attack_set, which may put the 2023 remake's strike of a mod pack's melee/react.dat in the
+# game's place (its sequence made so the game's blow, Free 1, starts on the clip's hit frame) and else sets the game's
+# own as before. The rest of the routines (the hit checks, the sounds, the turn) stay the game's.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -10252,6 +10252,9 @@
+     PSMTXMultVec(m, &v2, &v2);                                                                     \
+     em10AtkCk(em, &v2, base, atk, 0)
+ 
++/* port (patch 0969): runtime/react.cpp, the remake's strike in the game's swing (or the game's own) */
++extern "C" void re4_ganado_attack_set(cEm10* em, int kind, void* mot, void* seq, int hokan, int flag, int frame);
++
+ // R1 == 0x26 AxeAtk: the melee swing with the hand weapon (motion 0x80; 0x178 for Wep_type 0xB,
+ // 0x1A5 for 0xF, 0x170 with a shield, 0x1A2 bare-handed with the effect 0x98): turns to the target
+ // (Ashley when carrying her), swing SE by weapon, and on the hit frames sweeps em10AtkCk along the
+@@ -10291,7 +10294,7 @@
+         if (em->type == 0x18) {
+             EstSet(em, -1, 0, 0, EFF_EM10, 0x98, 0, ESP_CORE_KIND_NONE, em, 0);
+         }
+-        MotionSetCore(em, &em->Motion, m0, (void*) m1, 10, flag, 0);
++        re4_ganado_attack_set(em, 0, m0, (void*) m1, 10, flag, 0); /* port: patch 0969, the remake's swing */
+         em10CallVoiceSe2(em, w->Se_tbl[12], 8);
+         w->Timer = 20;
+         if (pG->Game_level <= 3) {
+@@ -11438,7 +11441,8 @@
+     switch (em->r_no_2) {
+     case 0:
+         flag = (em->flag & 0x1000000) ? 0x41 : 1;
+-        MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0xE9), PL_ARC_PTR(em->subArc, 0xEA), 10, flag, 0x1E);
++        re4_ganado_attack_set(em, 1, PL_ARC_PTR(em->subArc, 0xE9), PL_ARC_PTR(em->subArc, 0xEA), 10, flag,
++                              0x1E); /* port: patch 0969, the remake's chainsaw swing */
+         w->Atk_ck = 0;
+         w->Csaw_regist = 0;
+         w->Timer = 5;

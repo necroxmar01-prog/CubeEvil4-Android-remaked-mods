@@ -22590,3 +22590,29 @@ Spiel.
 - Geprüft: Build i686, `runtime-test` 0 Fehler (neu „aim sight“: Wert 4 ohne Strahl und Punkt, 5 fällt auf den
   Strahl zurück), Übersetzungsprüfung ok, Vorschaubild der Form. **Nicht getestet:** App (CI), im Spiel und auf dem
   Gerät.
+
+### Angriffe der Ganados aus dem Remake, Studio-Abschnitt (03.12.2026)
+
+- DevJunior: „Dale con los ganados por favor con su respectiva sección en la app studio“. Die Angriffe laufen über
+  die Bibliothek der Reaktionen (`melee/react.dat`, `runtime/react.cpp`): zwei neue Zonen in `ganado_cfg.h`
+  (`kZones` 16, ab `kFirstAttack` 14): `attack_swing` (Handwaffe, em10 `AxeAtk`, Bewegung 0x80) und
+  `attack_chainsaw` (`C_SawAtk`, 0xE9). Zeile RCT1 +6 = Trefferbild eines Angriffs.
+- **Patch 0969** (`em10.cpp`): beide Schwünge gehen über `re4_ganado_attack_set`; eine Zone mit Clips setzt den
+  Remake-Schlag an die Stelle des Spiels. `makeAttackSequence`: der Schlag des Spiels (Free 1, dort prüft es den
+  Treffer) beginnt auf dem Trefferbild des Clips und behält seine Länge in Bildern; die Schlüssel davor verteilen sich
+  über das Ausholen, die danach über den Rest; der Startschlüssel des Spiels (Kettensäge: 30) wird im selben Anteil
+  umgerechnet (MotionSetCore nimmt mit Sequenz einen Schlüssel). Nur der einfache Schwung (0x80): Schild, Bosse und
+  Sonderwaffen bleiben beim Spiel. Schalter: die App-Option „Remake reactions“. Die Zeile `(void*) m1` bleibt
+  unverändert (`lp64_int_casts.json`).
+- `re9_finisher_pack.py --react … --react-attacks DIR` (die Remake-Motlists `chc0_attack_2nd_wp5804` /
+  `_wp5300`): `ATTACKS` — Standard 3 Schwünge (0000, 0001, 0021) und 1 Kettensäge (0021), Bibliothek 7 Schwünge
+  (fat, parry, chc4, che0) und 2 Kettensäge (0020, 0365); Tempo des Remakes (Schritt 2), Ende 40 Bilder nach dem
+  Treffer, Weg höchstens 700 mm (das Herangehen des Remakes fällt weg), Trefferbild = schnellste Hand. 57 Clips,
+  1 933 664 Byte; `kRows` 96, `kMaxBytes` 3 MB.
+- Studio › Combat › Ganados: neuer Abschnitt „His attacks“ (Weapon swing, Chainsaw swing) mit Wahl der Clips, Anteil,
+  Tempo, Spiegeln und „Go to the hit“; die Liste zeigt je Art nur Schläge bzw. Reaktionen; „hit on N“ je Clip; der
+  Bild-Editor hält das Trefferbild beim Schneiden mit.
+- Geprüft: Build i686, `runtime-test` 0 Fehler (neu: `makeAttackSequence`, mit `RE4_TEST_REACT_DAT` der Tausch an
+  einem Ersatz-Ganado: Schlag auf Schlüssel 25 für 10 Schlüssel, Start 16), Bilder eines Schwungs im
+  Studio-Renderer; Build x86_64 (64 bit, Cast-Liste gefunden) mit 0 Fehlern. **Nicht getestet:** App (CI), im Spiel und auf dem Gerät; der Kettensägen-Ganado (sein Archiv
+  hat eigene 0xE9/0xEA) nur über den Test.

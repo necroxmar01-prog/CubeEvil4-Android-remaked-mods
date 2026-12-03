@@ -1637,6 +1637,8 @@ int re4_move_count(void);
 int re4_move_clips(void);
 int re4_react_count(void);
 int re4_react_zone_count(int zone);
+void re4_ganado_attack(void* em, int kind, void** m0, void** m1, int* flag, int* frame);
+void re4_react_set(int v);
 int re4_fists_count(void);
 int re4_fists_slot_row(int slot);
 void re4_mod_fists_path_set(const char* path);
@@ -2912,6 +2914,16 @@ static void testGanadoCfg()
     // slower than half: the keys at most kSeqMax, still ending on the last frame
     const int many = re4ganado::makeSequence(0, 300, 0.5f, seq);
     bad |= many != re4ganado::kSeqMax || k[many - 1].frame != 300 * 64 ? 0x40 : 0;
+    // an attack (makeAttackSequence): the game's 5 keys with the blow (Free 1) on 2..3 and a sound on 4; the clip 40
+    // frames with its hit on 30 at pace 1: the blow on keys 30..31, the sound on the last
+    g[2].free_ = 1;
+    g[3].free_ = 1;
+    int gh = -1, ch = -1;
+    const int akeys = re4ganado::makeAttackSequence(game, 40, 1.0f, 30, seq, &gh, &ch);
+    bad |= akeys != 41 || gh != 2 || ch != 30 || !(k[30].free_ & 1) || !(k[31].free_ & 1) || (k[29].free_ & 1) ||
+                   (k[32].free_ & 1) || k[40].se != 7
+               ? 0x80 : 0;
+    bad |= re4ganado::zoneOf("attack_chainsaw") != 15 ? 0x100 : 0;
     if (bad) {
         re4_log("  ganado tuning: failed checks 0x%x", bad);
     }
@@ -3042,10 +3054,44 @@ static void testFinish()
     if (const char* real = getenv("RE4_TEST_REACT_DAT")) {
         re4_mod_react_path_set(real);
         const int n = re4_react_count();
-        // the defaults (18 flinches; since 02.12.2026 also the head stagger's 3), the library's own not among them
-        re4_log("  finishers: %s: %d reactions in play (expected 18 or 21), %d for the head", real, n,
-                re4_react_zone_count(12));
-        bad |= n != 18 && n != 21 ? 0x80000 : 0;
+        // the defaults (18 flinches; since 02.12.2026 also the head stagger's 3; since 03.12.2026 the attacks' 3 swings
+        // and 1 chainsaw's), the library's own not among them
+        const int swings = re4_react_zone_count(14), saws = re4_react_zone_count(15);
+        const int flinches = n - swings - saws;
+        re4_log("  finishers: %s: %d reactions in play (expected 18 or 21), %d for the head; attacks %d swings, %d "
+                "chainsaw's", real, flinches, re4_react_zone_count(12), swings, saws);
+        bad |= flinches != 18 && flinches != 21 ? 0x80000 : 0;
+        bad |= (swings || saws) && (swings != 3 || saws != 1) ? 0x80000 : 0;
+        if (saws) {
+            // the chainsaw's swing in the game's place: a stand-in Ganado (the chainsaw's has no motion check), the
+            // game's sequence 60 keys with its blow (Free 1) on 30..39 and the swing set from key 20
+            static unsigned long long fake[256];
+            static unsigned short game[2 + 2 * 60];
+            memset(game, 0, sizeof(game));
+            game[0] = 60;
+            re4ganado::Key* g = (re4ganado::Key*) (game + 2);
+            for (int i = 0; i < 60; i++) {
+                g[i].frame = (unsigned short) (i * 64);
+                g[i].free_ = i >= 30 && i <= 39 ? 1 : 0;
+            }
+            void* mot = (void*) 0x1234;
+            void* seq = game;
+            int flag = 1, start = 20;
+            re4_react_set(1);  // the app's "Remake reactions" (an earlier test's aim words turned it off)
+            re4_ganado_attack(fake, 1, &mot, &seq, &flag, &start);
+            const unsigned short* out = (const unsigned short*) seq;
+            const re4ganado::Key* k = out != game ? (const re4ganado::Key*) (out + 2) : 0;
+            int first = -1, count = 0;
+            for (int i = 0; k && i < out[0]; i++) {
+                if (k[i].free_ & 1) {
+                    first = first < 0 ? i : first;
+                    count++;
+                }
+            }
+            re4_log("  finishers: the chainsaw's swing: %s, its blow on key %d for %d keys (10), from key %d",
+                    mot == (void*) 0x1234 ? "the game's" : "the remake's", first, count, start);
+            bad |= mot == (void*) 0x1234 || count != 10 || first < 1 || start <= 0 || start >= first ? 0x400000 : 0;
+        }
         // melee/ganado.cfg next to a copy (runtime/ganado_cfg.h): one zone with a clip of the library, one off
         char dir[] = "/tmp/re4-ganado-test-XXXXXX";
         if (n == 21 && mkdtemp(dir)) {
@@ -3068,9 +3114,10 @@ static void testFinish()
             }
             re4_mod_react_path_set(copy);
             const int body = re4_react_zone_count(0), leg = re4_react_zone_count(7), all = re4_react_count();
+            const int attacks = re4_react_zone_count(14) + re4_react_zone_count(15);
             re4_log("  finishers: with ganado.cfg: body_front %d (expected 1), leg_left %d (0), %d in play (18)", body,
-                    leg, all);
-            bad |= body != 1 || leg != 0 || all != 18 ? 0x100000 : 0;
+                    leg, all - attacks);
+            bad |= body != 1 || leg != 0 || all - attacks != 18 ? 0x100000 : 0;
             remove(cfg);
             remove(copy);
             rmdir(dir);

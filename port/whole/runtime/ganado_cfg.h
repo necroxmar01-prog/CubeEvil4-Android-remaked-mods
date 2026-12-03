@@ -22,15 +22,18 @@
 
 namespace re4ganado {
 
-enum { kZones = 14, kClipsPerZone = 8, kNameLen = 32, kSeqMax = 320 };
+enum { kZones = 16, kClipsPerZone = 8, kNameLen = 32, kSeqMax = 320, kFirstAttack = 14 };
 
 // The zones in the order of runtime/react.cpp's classes (re9_finisher_pack.py REACTS); 12, 13 the head stagger
-// (em10 Dm_Head, patch 0966) from the front and from behind
+// (em10 Dm_Head, patch 0966) from the front and from behind; (03.12.2026, DevJunior: "dale con los ganados por favor
+// con su respectiva sección en la app studio") 14, 15 the Ganados' own attacks (patch 0969): the weapon's swing
+// (em10 AxeAtk, motion 0x80) and the chainsaw's (C_SawAtk, 0xE9), the remake's strikes in their place
 inline const char* zoneName(int z)
 {
     static const char* const names[kZones] = {
         "body_front", "arm_right", "arm_left", "arm_right_hard", "arm_left_hard", "leg_right", "leg_right_hard",
-        "leg_left", "leg_left_hard", "body_back", "arm_right_back", "arm_left_back", "head_front", "head_back"};
+        "leg_left", "leg_left_hard", "body_back", "arm_right_back", "arm_left_back", "head_front", "head_back",
+        "attack_swing", "attack_chainsaw"};
     return z >= 0 && z < kZones ? names[z] : "";
 }
 
@@ -226,6 +229,67 @@ inline int makeSequence(const unsigned short* game, int last, float speed, unsig
             }
             k[i].free_ |= in[j].free_;
         }
+    }
+    return keys;
+}
+
+// An attack's sequence (zones kFirstAttack..): as makeSequence, but the game's blow (its keys with Free 1, where it
+// checks the hit) starts on the clip's own hit frame `hit` and keeps its length in game frames; the keys before it
+// spread over the swing up to there, those after it over the rest. A sequence without Free 1 keys: makeSequence.
+inline int makeAttackSequence(const unsigned short* game, int last, float speed, int hit, unsigned short* out,
+                              int* gameHit = 0, int* clipHit = 0)
+{
+    if (gameHit) {
+        *gameHit = -1;
+    }
+    const int keys = makeSequence(0, last, speed, out);
+    if (!game || game[0] < 2 || game[0] > 1024) {
+        return keys;
+    }
+    const int n = game[0];
+    const Key* in = (const Key*) (game + 2);
+    int j0 = -1, j1 = -1;
+    for (int j = 0; j < n; j++) {
+        if (in[j].free_ & 1) {
+            j0 = j0 < 0 ? j : j0;
+            j1 = j;
+        }
+    }
+    if (j0 < 0) {
+        return makeSequence(game, last, speed, out);
+    }
+    const float pace = (float) last / (float) (keys - 1);  // clip frames a key (makeSequence's speed, maybe raised)
+    int h = (int) ((float) hit / pace + 0.5f);
+    const int span = j1 - j0;
+    h = h < 1 ? 1 : h > keys - 1 - span ? keys - 1 - span : h;
+    if (h < 0) {
+        return makeSequence(game, last, speed, out);
+    }
+    if (gameHit) {
+        *gameHit = j0;
+    }
+    if (clipHit) {
+        *clipHit = h;
+    }
+    Key* k = (Key*) (out + 2);
+    for (int j = 0; j < n; j++) {
+        if (!in[j].se && !in[j].free_) {
+            continue;
+        }
+        int i;
+        if (j < j0) {
+            i = (int) ((float) j * (float) h / (float) j0 + 0.5f);
+        } else if (j <= j1) {
+            i = h + (j - j0);
+        } else {
+            const int rest = keys - 1 - (h + span), after = n - 1 - j1;
+            i = h + span + (after > 0 ? (int) ((float) (j - j1) * (float) rest / (float) after + 0.5f) : 0);
+        }
+        i = i < 0 ? 0 : i > keys - 1 ? keys - 1 : i;
+        if (in[j].se && !k[i].se) {
+            k[i].se = in[j].se;
+        }
+        k[i].free_ |= in[j].free_;
     }
     return keys;
 }

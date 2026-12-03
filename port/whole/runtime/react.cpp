@@ -18,6 +18,13 @@
 // ganado_cfg.h; CubeEvil4 Studio writes it) says per zone which clips play, how often (the rest the game's own), at
 // what pace and whether the body's may be mirrored; read again when it changes. Patch 0966 (em10.cpp Dm_Head, the
 // head stagger) asks re4_react_head after the game chose its motion: the zones head_front / head_back.
+//
+// (Mods, 03.12.2026, DevJunior: "dale con los ganados por favor con su respectiva sección en la app studio") The
+// Ganados' attacks: the library holds the remake's strikes too (zones attack_swing, attack_chainsaw; the row's hit
+// frame at +6), patch 0969 (em10.cpp AxeAtk, C_SawAtk) asks re4_ganado_attack before the swing is set: a clip of the
+// zone in the game's place, its sequence made so the game's blow (Free 1, where it checks the hit) starts on the
+// clip's hit frame (re4ganado::makeAttackSequence). Only the plain weapon swing (motion 0x80: not the shield's, the
+// bosses' or the special weapons') and the chainsaw's; tuned in CubeEvil4 Studio like the reactions.
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -44,8 +51,8 @@ namespace {
 using re4ganado::kZones;
 using re4ganado::kClipsPerZone;
 using re4ganado::kSeqMax;
-const int kRows = 64;
-const unsigned kMaxBytes = 0x200000;  // 1 MB before 02.12.2026 (the library: about 50 clips)
+const int kRows = 96;  // 64 before the attacks (03.12.2026)
+const unsigned kMaxBytes = 0x300000;  // 1 MB before 02.12.2026 (the library: about 50 clips), 2 MB before the attacks
 const int kSeqs = 24;      // sequences made at once (one per flinching Ganado)
 
 struct Seq {
@@ -56,6 +63,7 @@ struct Seq {
 struct Row {
     u8* mot;
     u16 last;
+    u16 hit;   // an attack's hit frame (its zone kFirstAttack..)
     u8 zone;
     u8 extra;  // the library's only: plays where the tuning names it (row flags bit 0)
     char name[re4ganado::kNameLen];
@@ -231,6 +239,7 @@ void load()
             Row& w = gRow[gRows++];
             w.mot = base + at[entry];
             w.last = be16At(base + at[entry]);
+            w.hit = be16At(r + 6) < w.last ? be16At(r + 6) : (u16) (w.last / 2);
             w.zone = r[0];
             w.extra = r[1] & 1;
             if (names) {
@@ -431,6 +440,67 @@ void re4_react_head(void* p, int front, int flag)
         re4_log("react: the head stagger (%s): the remake's %s (%d frames, pace %.0f %%)", re4ganado::zoneName(z),
                 gRow[r].name, (int) gRow[r].last, (double) (t.speed * 100.0f));
     }
+}
+
+// The remake's strike of the zone in the game's place (kind 0 the weapon's swing, 1 the chainsaw's), the game's blow on
+// its hit frame; `frame` the game's start frame, made the clip's (the same share of the swing before the blow)
+void re4_ganado_attack(void* p, int kind, void** m0, void** m1, int* flag, int* frame)
+{
+    cEm* em = (cEm*) p;
+    if (!em || !m0 || !m1 || !on() || kind < 0 || kind > 1) {
+        return;
+    }
+    if (kind == 0 && *m0 != PL_ARC_PTR(em->subArc, 0x80)) {
+        return;  // the shield's, the bosses' and the special weapons' swings stay the game's
+    }
+    load();
+    const int z = re4ganado::kFirstAttack + kind;
+    if (!gCount || !gNum[z]) {
+        return;
+    }
+    const int r = pick(z);
+    if (r < 0) {
+        return;
+    }
+    const re4ganado::Zone& t = gTune.zones[z];
+    const u16* game = (const u16*) *m1;
+    u16* seq = 0;
+    for (Seq& q : gSeq) {
+        if (q.em == em) {
+            seq = q.data;
+        }
+    }
+    if (!seq) {
+        Seq& q = gSeq[gNextSeq];
+        gNextSeq = (gNextSeq + 1) % kSeqs;
+        q.em = em;
+        seq = q.data;
+    }
+    int gameHit = -1, clipHit = -1;
+    const int keys = re4ganado::makeAttackSequence(game, gRow[r].last, t.speed, gRow[r].hit, seq, &gameHit, &clipHit);
+    if (frame && *frame > 0) {
+        // the game's start key (the chainsaw: 30 of its sequence; MotionSetCore takes a sequence's key): the same share
+        // of the way to the blow in the clip's keys
+        const int key = gameHit > 0 && clipHit > 0 ? *frame * clipHit / gameHit : 0;
+        *frame = key < 0 ? 0 : key >= keys ? keys - 1 : key;
+    }
+    *m1 = seq;
+    *m0 = gRow[r].mot;
+    if (flag && !t.mirror) {
+        *flag &= ~0x40;
+    }
+    if (!(gSaid & (1u << z))) {
+        gSaid |= 1u << z;
+        re4_log("react: the %s: the remake's %s (%d frames, hit on %d, pace %.0f %%)", kind ? "chainsaw's swing" :
+                "weapon's swing", gRow[r].name, (int) gRow[r].last, (int) gRow[r].hit, (double) (t.speed * 100.0f));
+    }
+}
+
+// Patch 0969 (em10.cpp AxeAtk, C_SawAtk): set the swing, the remake's (re4_ganado_attack) or the game's own
+void re4_ganado_attack_set(void* em, int kind, void* mot, void* seq, int hokan, int flag, int frame)
+{
+    re4_ganado_attack(em, kind, &mot, &seq, &flag, &frame);
+    MotionSetCore((cModel*) em, &((cEm*) em)->Motion, mot, seq, hokan, flag, frame);
 }
 
 // For the tests: the clips the zones play now (zone -1: all of them)

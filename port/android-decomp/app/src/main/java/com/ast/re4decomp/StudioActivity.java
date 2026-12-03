@@ -1756,13 +1756,17 @@ public final class StudioActivity extends Activity {
   // melee/ganado.cfg, which the game reads (also while it runs; whole/runtime/ganado_cfg.h has its form).
   private static final String[] ZONES = {"body_front", "arm_right", "arm_left", "arm_right_hard", "arm_left_hard",
       "leg_right", "leg_right_hard", "leg_left", "leg_left_hard", "body_back", "arm_right_back", "arm_left_back",
-      "head_front", "head_back"};
+      "head_front", "head_back", "attack_swing", "attack_chainsaw"};
+  // (DevJunior, 03.12.2026: "dale con los ganados por favor con su respectiva sección en la app studio") the zones from
+  // here on are the Ganados' own attacks (whole/runtime/ganado_cfg.h kFirstAttack, patch 0969)
+  private static final int FIRST_ATTACK = 14;
   private static final String[] ZONE_LABELS = {"Body (front)", "Right arm", "Left arm", "Right arm (hard)",
       "Left arm (hard)", "Right leg", "Right leg (hard)", "Left leg", "Left leg (hard)", "Body (back)",
-      "Right arm (back)", "Left arm (back)", "Head stagger (front)", "Head stagger (back)"};
+      "Right arm (back)", "Left arm (back)", "Head stagger (front)", "Head stagger (back)", "Weapon swing",
+      "Chainsaw swing"};
 
   private static final class GanClip {
-    int zone, entry, last, motion = -1;
+    int zone, entry, last, hit, motion = -1;  // hit: an attack's blow (its frame)
     boolean extra;
     String name;
   }
@@ -1784,9 +1788,9 @@ public final class StudioActivity extends Activity {
   private Button ganSave;
 
   private void showGanados() {
-    content.addView(note("Open a mod pack with the Ganados' reactions (melee/react.dat): pick where a bullet hits, play "
-        + "the remake's clips on the Ganado, choose which ones he uses there, how often and how fast, then save. The "
-        + "game reads the pack's melee/ganado.cfg while it runs (no restart)."));
+    content.addView(note("Open a mod pack with the Ganados' reactions (melee/react.dat): pick where a bullet hits, or "
+        + "one of his attacks, play the remake's clips on the Ganado, choose which ones he uses there, how often and how "
+        + "fast, then save. The game reads the pack's melee/ganado.cfg while it runs (no restart)."));
     content.addView(text("Mod pack", 14, TEXT, true));
     boolean any = false;
     for (StudioFiles.Item p : files.list("mods")) {
@@ -1802,6 +1806,12 @@ public final class StudioActivity extends Activity {
     content.addView(section("Where the hit lands"));
     LinearLayout zones = null;
     for (int z = 0; z < ZONES.length; z++) {
+      if (z == FIRST_ATTACK) {
+        content.addView(section("His attacks"));
+        content.addView(note("The remake's strikes in place of the game's swing: the game's blow (where it checks the "
+            + "hit) starts on the clip's hit frame, the sounds and the turn stay the game's. The shield carriers' and the "
+            + "bosses' swings stay the game's."));
+      }
       if (z % 2 == 0) {
         zones = row();
         content.addView(wrap(zones));
@@ -1820,16 +1830,35 @@ public final class StudioActivity extends Activity {
     final int zone = ganZone;
     content.addView(section(ZONE_LABELS[zone]));
     LinearLayout toggles = row();
-    Button on = pill(t.on ? "Remake's reactions: on" : "Remake's reactions: off (the game's)", t.on);
+    final boolean attack = zone >= FIRST_ATTACK;
+    Button on = pill(t.on ? (attack ? "Remake's strikes: on" : "Remake's reactions: on")
+        : (attack ? "Remake's strikes: off (the game's)" : "Remake's reactions: off (the game's)"), t.on);
     on.setOnClickListener(v -> { t.on = !t.on; ganChanged(); showTab(4); });
     toggles.addView(on, chip());
-    if (zone == 0 || zone == 9 || zone >= 12) {
+    if (zone == 0 || zone == 9 || zone >= 12) {  // the body, the head and the attacks: mirrored at times
       Button mirror = pill(t.mirror ? "Mirrored at times: yes" : "Mirrored at times: no", t.mirror);
       mirror.setOnClickListener(v -> { t.mirror = !t.mirror; ganChanged(); showTab(4); });
       toggles.addView(mirror, chip());
     }
     content.addView(wrap(toggles));
-    content.addView(slider("Chance (the rest: the game's own)", "%", 0, 100, 5, t.chance, x -> { t.chance = x; ganChanged(); }));
+    content.addView(slider(attack ? "Chance (the rest: the game's own swing)" : "Chance (the rest: the game's own)", "%", 0,
+        100, 5, t.chance, x -> { t.chance = x; ganChanged(); }));
+    if (attack) {
+      LinearLayout hits = row();
+      Button atHit = pill("Go to the hit", false);
+      atHit.setOnClickListener(v -> {
+        for (GanClip c : ganClips) {
+          if (c.entry == ganPreview) {
+            frame = c.hit;
+            playing = false;
+            play.setText("Play");
+            info.setText(c.name + " · the blow on frame " + c.hit);
+          }
+        }
+      });
+      hits.addView(atHit, chip());
+      content.addView(wrap(hits));
+    }
     content.addView(slider("Pace", "%", 50, 200, 5, t.speed, x -> {
       t.speed = x;
       if (ganPreview >= 0) speed = x / 100f;
@@ -1842,7 +1871,8 @@ public final class StudioActivity extends Activity {
         + "this zone. Clips of other zones can be used here too."));
     List<GanClip> order = new ArrayList<>();
     for (GanClip c : ganClips) if (c.zone == zone) order.add(c);
-    for (GanClip c : ganClips) if (c.zone != zone) order.add(c);
+    // the other zones' clips of the same kind (reactions for a hit, strikes for an attack)
+    for (GanClip c : ganClips) if (c.zone != zone && (c.zone >= FIRST_ATTACK) == attack) order.add(c);
     boolean others = false;
     for (GanClip c : order) {
       if (c.zone != zone && !others) {
@@ -1854,7 +1884,8 @@ public final class StudioActivity extends Activity {
       final GanClip clip = c;
       LinearLayout line = row();
       String detail = (c.zone >= 0 && c.zone < ZONE_LABELS.length ? ZONE_LABELS[c.zone] : "zone " + c.zone)
-          + (c.extra ? " · library" : " · default") + " · " + c.last + " frames ("
+          + (c.extra ? " · library" : " · default") + (c.zone >= FIRST_ATTACK ? " · hit on " + c.hit : "") + " · "
+          + c.last + " frames ("
           + String.format(Locale.ROOT, "%.1f s", c.last / 30f / (t.speed / 100f)) + ")";
       Button b = card(c.name, detail);
       if (ganPreview == c.entry) b.setBackground(round(0xFF3A3220, ACCENT));
@@ -1966,7 +1997,7 @@ public final class StudioActivity extends Activity {
     if (at0 < 0 || at1 <= at0 || at1 > b.length || at0 + 8 > b.length) return null;
     if (b[at0] != 'R' || b[at0 + 1] != 'C' || b[at0 + 2] != 'T' || b[at0 + 3] != '1') return null;
     int n = bb.getInt(at0 + 4);
-    if (n < 1 || n > 64 || 8 + n * 8 > at1 - at0) return null;
+    if (n < 1 || n > 96 || 8 + n * 8 > at1 - at0) return null;  // whole/runtime/react.cpp kRows
     int names = at0 + 8 + n * 8;
     boolean named = names + 4 + n * 32 <= at1 && b[names] == 'R' && b[names + 1] == 'C' && b[names + 2] == 'N'
         && b[names + 3] == '1';
@@ -1978,6 +2009,7 @@ public final class StudioActivity extends Activity {
       c.extra = (b[r + 1] & 1) != 0;
       c.entry = bb.getShort(r + 2) & 0xFFFF;
       c.last = bb.getShort(r + 4) & 0xFFFF;
+      c.hit = bb.getShort(r + 6) & 0xFFFF;
       if (named) {
         int o = names + 4 + i * 32, e = o;
         while (e < o + 31 && b[e] != 0) e++;

@@ -489,7 +489,7 @@ bool Editor::retimeOne(unsigned entry, float speed) {
 //  FIN1 / FIN2 (finish.dat): 60 / 72 bytes, u16 Leon's entry +8, the enemy's +10, the enemy's sequence +12, Leon's
 //   end +16, the enemy's +18, shot +20, kill +22, down +24, cancel +26 (Leon's frames: end, cancel; the enemy's: end,
 //   shot, kill, down); the enemy's sequence (u16 keys, then a key a frame: u16 frame * 64, 2 bytes) made anew
-//  RCT1 (react.dat): 8 bytes, u16 entry +2, its last frame +4
+//  RCT1 (react.dat): 8 bytes, u16 entry +2, its last frame +4, an attack's (zone 14 on) hit frame +6
 void Editor::retable(unsigned entry, const std::function<int(int)> &map, int now) {
   if (entries_.empty()) return;
   Bytes &t = entries_[0];
@@ -517,7 +517,9 @@ void Editor::retable(unsigned entry, const std::function<int(int)> &map, int now
   } else if (std::memcmp(t.data(), "RCT1", 4) == 0) {
     for (std::uint32_t i = 0; i < n && 8 + (i + 1) * 8 <= t.size(); ++i) {
       const std::size_t r = 8 + i * 8;
-      if (u16(t.data() + r + 2) == entry) set16(t, r + 4, unsigned(now));
+      if (u16(t.data() + r + 2) != entry) continue;
+      set16(t, r + 4, unsigned(now));
+      if (t[r] >= 14) fix(r + 6, false);  // an attack's hit frame (whole/runtime/ganado_cfg.h kFirstAttack)
     }
   } else if (std::memcmp(t.data(), "FIN1", 4) == 0 || std::memcmp(t.data(), "FIN2", 4) == 0) {
     const std::size_t rec = t[3] == '2' ? 72 : 60;

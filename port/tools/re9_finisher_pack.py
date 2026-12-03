@@ -57,7 +57,8 @@ saw off with his knife, then pushes it away).
 wish of DevJunior, 15.11.2026) for runtime/react.cpp (patch 0925, em10.cpp Dm_Small): the flinches by where the bullet
 hit (REACTS: the class, the motions drawn among), fitted to the Ganado's skeleton, three source frames a game frame
 (1.5 times the speed: 62..102 frames, as long as the game's own 55..97). Entry 0 ("RCT1", big-endian): per motion u8
-its class, u8 flags (bit 0: the library's only, not a default of its class), u16 its entry, u16 its last frame, u16 0;
+its class, u8 flags (bit 0: the library's only, not a default of its class), u16 its entry, u16 its last frame, u16 0
+(an attack's: its hit frame);
 then "RCN1" and each motion's name in 32 bytes. Since 02.12.2026 a library (wish of DevJunior: everything set in
 CubeEvil4 Studio, which writes melee/ganado.cfg, runtime/ganado_cfg.h): REACTS the defaults, REACT_EXTRAS more of the
 remake's (its medium and large flinches; with --react-extra the 2nd_wp5300 set of the remake's own chc0_damage) that
@@ -76,6 +77,7 @@ frame, 0x4000 the left foot), for the footstep sounds of the clips and of loops 
 Game files and the PC mod's files never go into the repository; this tool only reads and writes the paths given.
 """
 import argparse
+import re
 import copy
 import math
 import struct
@@ -1557,6 +1559,39 @@ REACT_EXTRAS = [("com", 0, ["0110_body_medium_F_verA", "0111_body_medium_FL_verB
                 ("w5300", 5, ["0500_LegR_small_F_verA"]), ("w5300", 6, ["0510_LegR_medium_F_verA", "0520_LegR_large_F_verA"])]
 REACT_STEP = 3.0
 REACT_TRAVEL = 1600.0  # mm a reaction carries the Ganado at most (the game's own: up to 1.5 m; the remake's: 3 m)
+# (03.12.2026, DevJunior: "dale con los ganados por favor con su respectiva sección en la app studio") the Ganados' own
+# attacks of the 2023 game, with --react-attacks DIR (its chc0_attack_2nd_wp5804 / _wp5300 motlists): zone 14 the hand
+# weapon's swing (em10 AxeAtk), 15 the chainsaw's (C_SawAtk; runtime/react.cpp, patch 0969); (source, zone, names,
+# flags: 1 the library's only). At the remake's own pace (two source frames a game frame), from the start to
+# ATTACK_AFTER game frames past the blow (the remake's clips stand long after it); the row's last u16 the hit frame (the
+# hand that moves fastest)
+ATTACKS = [("wp5804", 14, ["0000_strike_near_small_verA", "0001_strike_near_large_verA",
+                           "0021_strike_near_large_verA"], 0),
+           ("wp5804", 14, ["1105_strike_one_fat_verA", "1110_strike_medium_fat_verA", "3030_strike_parry_verA",
+                           "5000_strike_near_chc4_verA", "5005_strike_medium_chc4_verA",
+                           "7000_strike_near_che0_verA", "7001_strike_near_che0_verB"], 1),
+           ("wp5300", 15, ["0021_strike_near_large_verB"], 0),
+           ("wp5300", 15, ["0020_strike_near_large_verA", "0365_cancel_two_shot"], 1)]
+ATTACK_STEP = 2.0
+ATTACK_AFTER = 40
+ATTACK_TRAVEL = 700.0  # mm a swing carries the Ganado at most (the remake's walk up to the blow left out; the game
+                       # swings from where he stands)
+ATTACK_SKIP = 4  # game frames at the start never taken for the blow
+
+
+def attack_hit(fit):
+    """The game frame where a hand (part 10 / 16) moves fastest"""
+    best, frame = -1.0, len(fit.rows) // 2
+    for part in (10, 16):
+        pts = [r[2].get(part) for r in fit.rows]
+        if any(p is None for p in pts):
+            continue
+        sp = np.linalg.norm(np.diff(np.array(pts), axis=0), axis=1)
+        sp[:ATTACK_SKIP] = 0.0
+        i = int(np.argmax(sp))
+        if sp[i] > best:
+            best, frame = float(sp[i]), i + 1
+    return frame
 
 
 # em10.drs: the game's own motion whose hands the reactions keep. (Mods, 26.11.2026, DevJunior: "los ganados aparecen
@@ -1583,41 +1618,61 @@ def game_stand(model, data, frame=0):
     return {p: np.array(pose.l_mat[p], dtype=np.float64).reshape(3, 4)[:, :3] for p in range(model.n_parts)}
 
 
-def reacts(root, model, tol, out_path, ganado_arc=None, extra=None):
-    """The Ganados' hit reactions (see --react): the defaults, then the library's own"""
+def reacts(root, model, tol, out_path, ganado_arc=None, extra=None, attacks=None):
+    """The Ganados' hit reactions (see --react): the defaults, then the library's own; with `attacks` (a folder) their
+    attacks (ATTACKS)"""
     _v, mots = R.read_motlist(root / DAMAGE)
     sets = {"com": mots}
     if extra:
         sets["w5300"] = R.read_motlist(Path(extra))[1]
+    if attacks:
+        for src in ("wp5804", "wp5300"):
+            path = Path(attacks) / ("chc0_attack_2nd_%s.motlist.663" % src)
+            if path.is_file():
+                sets[src] = R.read_motlist(path)[1]
+            else:
+                print("react: %s is not there: no attacks of it" % path)
     wrists = game_stand(model, ganado_arc.entry(REACT_WRISTS)) if ganado_arc is not None else None
     todo = [("com", cls, name, 0) for cls, names in REACTS for name in names]
     todo += [(src, cls, name, 1) for src, cls, names in REACT_EXTRAS for name in names if src in sets]
+    todo += [(src, cls, name, flags) for src, cls, names, flags in ATTACKS for name in names if src in sets]
     entries, table, names = [b""], [], []
     for src, cls, name, flags in todo:
         m = next((x for x in sets[src] if x.name.endswith(name)), None)
         if m is None:
             print("react: %s %s is not in its motlist, left out" % (src, name))
             continue
-        fit = Fit(m, model, "ganado", REACT_STEP, tol, m.frames, game_like=True)
+        hit = 0
+        if cls >= 14:
+            fit = Fit(m, model, "ganado", ATTACK_STEP, tol, m.frames, game_like=True)
+            hit = attack_hit(fit)
+            end = min(m.frames, (hit + ATTACK_AFTER) * ATTACK_STEP)
+            if end < m.frames:
+                fit = Fit(m, model, "ganado", ATTACK_STEP, tol, end, game_like=True)
+        else:
+            fit = Fit(m, model, "ganado", REACT_STEP, tol, m.frames, game_like=True)
         if wrists:
             fit.natural_hands(wrists)
         far = max(math.hypot(t[0], t[2]) for t in fit.track(fit.scale))
-        k = min(1.0, REACT_TRAVEL / far) if far > 1.0 else 1.0
+        k = min(1.0, (ATTACK_TRAVEL if cls >= 14 else REACT_TRAVEL) / far) if far > 1.0 else 1.0
         data = fcv.serialise(fit.motion(fit.scale * k))
         c = fit.check(data)
         entries.append(data)
-        table.append(struct.pack(">BBHHH", cls, flags, len(entries) - 1, len(fit.frames) - 1, 0))
+        table.append(struct.pack(">BBHHH", cls, flags, len(entries) - 1, len(fit.frames) - 1, hit))
         label = name if src == "com" else "%s_%s" % (src, name)
+        if cls >= 14:  # the attacks: "5804_0000_strike_near_small" (32 bytes a name; their numbers tell them apart)
+            label = "%s_%s" % (src[2:], re.sub(r"_ver[A-Z]$", "", name))
         names.append(label.encode()[:31].ljust(32, b"\0"))
         end = fit.track(fit.scale * k)[-1]
-        print("react class %2d %-32s %3d game frames, %6d bytes, ends %5.0f, %5.0f mm away; check %.1f/%.1f deg%s" % (
-            cls, label, len(fit.frames), len(data), end[0], end[2], c[0], c[1], "" if not flags else " (library)"))
-    if len(table) > 64:
-        raise SystemExit("react.dat: %d motions, the game takes 64" % len(table))
+        print("react class %2d %-32s %3d game frames%s, %6d bytes, ends %5.0f, %5.0f mm away; check %.1f/%.1f deg%s" % (
+            cls, label, len(fit.frames), ", hit on %d" % hit if cls >= 14 else "", len(data), end[0], end[2], c[0],
+            c[1], "" if not flags else " (library)"))
+    if len(table) > 96:  # runtime/react.cpp kRows
+        raise SystemExit("react.dat: %d motions, the game takes 96" % len(table))
     entries[0] = b"RCT1" + struct.pack(">I", len(table)) + b"".join(table) + b"RCN1" + b"".join(names)
     body = U.build_body(entries, [b"RCT\x00"] + [b"FCV\x00"] * (len(entries) - 1))
-    if len(body) > 0x200000:  # runtime/react.cpp kMaxBytes
-        raise SystemExit("react.dat: %d bytes, the game takes 2 MB" % len(body))
+    if len(body) > 0x300000:  # runtime/react.cpp kMaxBytes
+        raise SystemExit("react.dat: %d bytes, the game takes 3 MB" % len(body))
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(body)
@@ -1670,6 +1725,8 @@ def main(argv=None):
     ap.add_argument("--react", help="also write the Ganados' hit reactions of the 2023 game (melee/react.dat)")
     ap.add_argument("--react-extra", help="with --react: the remake's chc0_damage_2nd_wp5300.motlist.663 (more of the "
                     "library, REACT_EXTRAS 'w5300')")
+    ap.add_argument("--react-attacks", help="with --react: the folder of the remake's chc0_attack_2nd_wp5804 / "
+                    "_wp5300.motlist.663 (the Ganados' swings, ATTACKS)")
     ap.add_argument("--move", help="also write Leon's movements of the 2023 game (melee/move.dat)")
     ap.add_argument("--weapons", help="with --move: the folder of Leon's weapon motlists (cha0_wp4100H …, the "
                     "'Tactical First-Person Mode' mod's _Chainsaw/Animation/ch/cha0/motlist)")
@@ -1703,7 +1760,7 @@ def main(argv=None):
         kicks(root, leon_model, a.tolerance, a.kicks, a.no_fingers, a.box_from, a.box_kick)
     if a.react:
         reacts(root, ganado_model, a.tolerance, a.react, U.Archive(Path(a.ganado.partition(":")[0]).read_bytes(), ">"),
-               a.react_extra)
+               a.react_extra, a.react_attacks)
     if a.move:
         pist = {Path(x).stem.lower(): x for x in a.pistols.split(",")} if a.pistols else None
         moves(root, leon_model, a.tolerance, a.move, a.weapons, a.wep07, a.general2, a.general, pist)
