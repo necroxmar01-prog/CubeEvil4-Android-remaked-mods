@@ -31,6 +31,7 @@ extern GLOBAL_WK* pG;
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_finish_path(void);  // runtime/dvd.cpp
+extern "C" const char* re4_mod_fists_path(void);   // runtime/dvd.cpp
 extern "C" int re4_melee_kick_clip(const void* mot);  // runtime/melee.cpp
 extern "C" const re4combat::Tuning* re4_combat_tuning(unsigned* version);  // runtime/combat_tuning.cpp
 
@@ -44,6 +45,10 @@ const f32 kMargin = 310.0f;       // the mod's 0.25 m kept from a wall
 const f32 kMinK = 0.5f;           // the mod's: pulled in further, no camera
 const f32 kLetOut = 0.08f;        // a frame, back out after a wall
 const int kSightWait = 3;         // game frames the first checks decide in
+// the RE9 mod's action shots of the kick, the parry and the escape (kickCamera): off since 03.12.2026 (DevJunior:
+// "las cámaras dramáticas que no sean de Resident Evil 4 o 6 quitarlas"): the game's own camera for them; the
+// tracks of fincam.dat (since then Resident Evil 6's own, port/tools/re6_cameras.py) stay
+const bool kActionShots = false;
 
 struct Cam {
     char name[17];
@@ -62,6 +67,13 @@ u32 gPlayTick;
 // this frame's finisher (re4_finish_cam_frame), taken by re4_finish_camera
 const Cam* gNow;
 f32 gNowFrame;
+int gNowLast = -1;     // the caller's end of the track (runtime/fists.cpp: its fists.cfg), -1 the file's
+int gEnd = -1;         // the playing track's
+// one track straight after another (a combo's next blow): from where the camera stood, not from the game's
+int gCross;            // frames left
+Vec gShownPos, gShownLook, gShownUp;
+f32 gShownFov;
+bool gShown;           // the camera stood on a track last frame
 // the camera playing
 const Cam* gCam;
 bool gRefused;         // the sight check refused it for this pair
@@ -97,7 +109,11 @@ void say(int bit, const char* fmt, const char* a)
 // melee/fincam.dat next to the pack's melee/finish.dat, read anew when another pack holds the finishers
 void load()
 {
+    // beside the pack's finish.dat, or its fists.dat (a pack of fists and their cameras alone)
     const char* fin = re4_mod_finish_path();
+    if (!*fin) {
+        fin = re4_mod_fists_path();
+    }
     char path[1600];
     path[0] = 0;
     if (*fin) {
@@ -508,8 +524,17 @@ void re4_finish_cam_frame(const char* name, f32 frame)
     load();
     gNow = gCount ? find(name) : 0;
     gNowFrame = frame;
+    gNowLast = -1;
     gPlayName = name;
     gPlayTick = pG ? pG->Frame_cnt : 0;
+}
+
+// runtime/fists.cpp plFist, every game frame a blow plays: its strike's name (fists.dat), Leon's motion frame and the
+// frame the blow ends on (fists.cfg; the camera goes back to the game's there)
+void re4_fists_cam_frame(const char* name, f32 frame, int last)
+{
+    re4_finish_cam_frame(name, frame);
+    gNowLast = last;
 }
 
 // Patch 0963 (game/camera.cpp CameraMove, after the game's camera control): the finisher's camera over the game's
@@ -517,6 +542,9 @@ void re4_finish_camera(CAMERA* cam)
 {
     const Cam* now = gNow;
     const f32 frame = gNowFrame;
+    const int nowLast = gNowLast;
+    const bool shown = gShown;
+    gShown = false;
     gNow = 0;  // plFinish says it again next frame
     const Vec yUp = {0.0f, 1.0f, 0.0f};
     if (!pPL || !pG || pG->pl_type != 0) {
@@ -525,8 +553,12 @@ void re4_finish_camera(CAMERA* cam)
         return;
     }
     if (now != gCam) {
+        gCross = 0;
         if (gCam && !gRefused && gWeight > 0.0f) {
             gOut = kBlend * gWeight;  // cut short or over: back to the game's camera from where it stands
+            if (now && shown) {
+                gCross = (int) kBlend;  // straight on to the next track: from where the camera stood
+            }
         }
         gCam = now;
         gRefused = false;
@@ -537,9 +569,14 @@ void re4_finish_camera(CAMERA* cam)
             re4_log("finisher camera: %s (%d frames, to %d)", now->name, (int) now->n, (int) now->last);
         }
     }
+    if (gCam) {
+        gEnd = nowLast >= 0 && nowLast < (int) gCam->last ? nowLast : (int) gCam->last;
+    }
     if (!gCam || gRefused) {
         if (gOut <= 0.0f && !gCam) {
-            kickCamera(cam);
+            if (kActionShots) {
+                kickCamera(cam);
+            }
             return;
         }
         if (gOut > 0.0f) {
@@ -585,7 +622,7 @@ void re4_finish_camera(CAMERA* cam)
     const Vec up = unit(toWorld(lu, ang, 0), yUp);
     // in from the game's camera, out to it at the track's end; a wall pressing it in under kMinK: out early
     f32 w = smooth(frame / kBlend);
-    const f32 out = smooth(((f32) c.last - frame) / kBlend);
+    const f32 out = smooth(((f32) gEnd - frame) / kBlend);
     w = w < out ? w : out;
     if (gK < kMinK) {
         say(1, "finisher camera: %s: a wall came in the way: the game's camera again", c.name);
@@ -597,12 +634,27 @@ void re4_finish_camera(CAMERA* cam)
     gLastUp = up;
     gLastFov = fov;
     gWeight = w;
-    if (w <= 0.0f) {
+    // the base it blends from: the game's camera, or (a track straight after another) where the camera stood
+    Vec basePos = cam->param.Campos, baseLook = unit(lookOf(cam), look), baseUp = cam->Up;
+    f32 baseFov = cam->param.Fovy;
+    const bool crossing = gCross > 0;
+    if (crossing) {
+        const f32 c2 = smooth((f32) gCross / kBlend);
+        gCross--;
+        basePos = lerp(basePos, gShownPos, c2);
+        baseLook = unit(lerp(baseLook, gShownLook, c2), look);
+        baseUp = unit(lerp(baseUp, gShownUp, c2), yUp);
+        baseFov += (gShownFov - baseFov) * c2;
+    }
+    if (w <= 0.0f && !crossing) {
         return;
     }
-    const Vec gameLook = unit(lookOf(cam), look);
-    put(cam, lerp(cam->param.Campos, pos, w), unit(lerp(gameLook, look, w), look), unit(lerp(cam->Up, up, w), yUp),
-        cam->param.Fovy + (fov - cam->param.Fovy) * w);
+    gShownPos = lerp(basePos, pos, w);
+    gShownLook = unit(lerp(baseLook, look, w), look);
+    gShownUp = unit(lerp(baseUp, up, w), yUp);
+    gShownFov = baseFov + (fov - baseFov) * w;
+    gShown = true;
+    put(cam, gShownPos, gShownLook, gShownUp, gShownFov);
 }
 
 }  // extern "C"

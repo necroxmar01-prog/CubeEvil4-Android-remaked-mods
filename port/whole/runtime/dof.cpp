@@ -208,10 +208,23 @@ extern "C" unsigned re4_dof_player_depth(void)
 
 // The OT callback (filter table 0x12): the marker in the GX command stream,
 // its value Leon's depth (at least 1).
+// A perfect dodge (runtime/dodge.cpp re4_dodge_blur, DevJunior 03.12.2026: "un pequeño blur"): bit 23 set, its
+// strength in bits 19..22 (1..15), Leon's depth in bits 0..18 then (at most 524287); the renderer blurs all behind
+// him harder for it (GxCore::DodgePulse). Without it the depth as before (at most 0x7FFFFF).
+extern "C" float re4_dodge_blur(void);  // runtime/dodge.cpp
+
 extern "C" void re4_dof_autofocus_mark(void* w)
 {
     (void) w;
     unsigned depth = re4_dof_player_depth();
+    depth = depth ? depth : 1;
+    const float pulse = re4_dodge_blur();
+    unsigned value = depth > 0x7FFFFFu ? 0x7FFFFFu : depth;
+    if (pulse > 0.0f) {
+        unsigned level = (unsigned) (pulse * 15.0f + 0.5f);
+        level = level < 1 ? 1 : level > 15 ? 15 : level;
+        value = 0x800000u | level << 19 | (depth > 0x7FFFFu ? 0x7FFFFu : depth);
+    }
     re4_gx_put_u8(0x61);
-    re4_gx_put_u32(0x5Au << 24 | (depth ? depth : 1));
+    re4_gx_put_u32(0x5Au << 24 | value);
 }

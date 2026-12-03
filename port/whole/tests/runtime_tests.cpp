@@ -2817,6 +2817,11 @@ static void testFollowCam()
     re4cam::Tuning t;
     bad |= re4cam::parse(text, sizeof(text) - 1, &t) ? 0 : 1;
     bad |= t.distance != 2000.0f || t.side != -300.0f || t.fov != 0.0f || t.ease != 0.5f || t.height != 1450.0f ? 2 : 0;
+    // the dodges' keys (03.12.2026): a frame's share of the way while he dodges, the perfect dodge's blur (clamped)
+    const char dodge[] = "[follow]\ndodge_follow = 80\ndodge_blur = 99\n";
+    bad |= !re4cam::parse(dodge, sizeof(dodge) - 1, &t) || t.dodgeFollow != 0.8f || t.dodgeBlur != 30.0f ? 2 : 0;
+    re4cam::defaults(&t);
+    bad |= t.dodgeFollow != 0.65f || t.dodgeBlur != 12.0f ? 2 : 0;
     re4cam::defaults(&t);
     re4cam::Ofs gc, rm;
     re4cam::gameStanding(0.0f, &gc);

@@ -2388,6 +2388,26 @@ float GxCore::StaticFocus(bool &restart) {
   const float zoom = perspY > kPlainY ? perspY / kPlainY : 1.0f;
   return std::min(65000.0f, kStaticFocus * zoom);
 }
+// The mods' perfect dodge (DevJunior, 03.12.2026: "si logra esquivar de una forma perfecta deben hacer un pequeño blur
+// para darle feeling al usuario"): for its few frames the focus is Leon himself (what lies behind him gets soft, he and
+// a Ganado at his back stay sharp) and the blur is wider and stronger, fading with the pulse; the measurement starts
+// anew when it begins and ends.
+float GxCore::PulseFocus(std::uint32_t player, float fixedFocus, bool &restart) {
+  const bool on = dodgePulse > 0.0f;
+  if (on != dodgePulseBefore) {
+    dodgePulseBefore = on;
+    restart = true;
+  }
+  if (!on)
+    return fixedFocus;
+  return std::max(1.0f, std::min(65000.0f, static_cast<float>(player)));
+}
+void GxCore::PulseBlur(float &radius, float &strength) const {
+  if (!(dodgePulse > 0.0f))
+    return;
+  radius *= 1.0f + 2.0f * dodgePulse;
+  strength += (1.0f - strength) * dodgePulse;
+}
 void GxCore::SetTvFilter(bool on) { this->tvFilter = on; }
 void GxCore::SetBandwidthSave(bool on) { this->bwSave = on; }
 void GxCore::SetWiden(float factor) {
@@ -3299,7 +3319,14 @@ void GxCore::BpWrite(std::uint32_t word, bool action) {
       GpuFinish();
       focusStart = std::chrono::steady_clock::now();
     }
-    Autofocus(value);
+    // the mods' perfect dodge (port/whole/runtime/dof.cpp): bit 23, its strength in bits 19..22, Leon's depth below
+    std::uint32_t depth = value & 0xFFFFFFu;
+    dodgePulse = 0.0f;
+    if (depth & 0x800000u) {
+      dodgePulse = static_cast<float>((depth >> 19) & 15u) / 15.0f;
+      depth &= 0x7FFFFu;
+    }
+    Autofocus(depth);
     stats.copyCount[GxStats::kCopyFocus]++;
     if (focusTime) {
       GpuFinish();

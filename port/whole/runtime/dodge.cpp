@@ -13,6 +13,12 @@
 //    remake's "escape from a stagger" (the mod's own option of the same name).
 // From the clip's cancel frame on (where its travel is done) the aim, the knife, the fire or action key or another
 // dodge cut it short; else it plays to its end. He is never hurt before the clip's safe frame.
+//
+// A perfect dodge (DevJunior, 03.12.2026: "si logra esquivar de una forma perfecta deben hacer un pequeño blur para
+// darle feeling al usuario"): an enemy's blow whose sphere reaches him (EmAtkHitCk2, patch 0968, kReach beyond its
+// radius) while the dodge keeps him unhurt: once a dodge, the picture blurs round him for the pack's camera.cfg
+// dodge_blur game frames (runtime/dof.cpp marks it for the renderer; runtime/follow_cam.cpp reads the tuning). The
+// camera follows a dodge faster too (runtime/follow_cam.cpp, dodge_follow).
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -32,6 +38,7 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);  // runtime/locomotion.cpp
 extern "C" int re4_free_cam_yaw(float* yaw);  // runtime/free_move.cpp: the free camera's yaw, 0 when it has none
 extern "C" int re4_fists_yield(int end);      // runtime/fists.cpp: a blow past its cancel frame (ends for the dodge)
+extern "C" float re4_follow_cam_dodge_blur(void);  // runtime/follow_cam.cpp: the perfect dodge's blur, game frames
 
 namespace {
 
@@ -51,7 +58,13 @@ enum {
 const char* const kName[8] = {"back (duck)", "back handspring", "backflip", "left", "right", "down on the spot",
                               "forward roll", "forward, turning"};
 
+const f32 kReach = 450.0f;         // mm beyond a blow's sphere that still counts as through him (a perfect dodge)
+
 int gSinceRun = 1000;   // game frames since the run key was last pressed
+bool gPerfect;          // this dodge was a perfect one already
+u32 gBlurAt;            // pG->Frame_cnt of the last perfect dodge
+f32 gBlurFrames;        // its blur's length (0: none)
+unsigned gPerfects;
 void* gMot;
 unsigned gLast, gCancel, gSafe;
 int gKind = -1;
@@ -89,6 +102,7 @@ void plDodge(cPlayer* pl)
         pl->Motion.Seq_speed = kPace;
         pl->dmg.set(0, (int) ((f32) gSafe / kPace) + 1);  // not hurt over the dodge's fast part
         gFrame = 0;
+        gPerfect = false;
         pl->r_no_2 = 1;
         break;
     case 1: {
@@ -226,6 +240,57 @@ void re4_dodge_input(cPlayer* pl)
                 hurt ? "out of a hit's reaction" : aiming ? "aiming, the run key" : "the run key twice", last, cancel,
                 safe);
     }
+}
+
+// 1 while Leon dodges (runtime/follow_cam.cpp: the camera follows him faster)
+int re4_dodge_active(void)
+{
+    cPlayer* pl = pPL;
+    return pl && gKind >= 0 && pl->r_no_0 == 4 && Pl_func_tbl[4] == plDodge;
+}
+
+// Patch 0968 (game/em_sub.cpp EmAtkHitCk2): an enemy's blow (its sphere at `pos`, `radius`) Leon's unhurt time let
+// through; inside the dodge's unhurt part and reaching him: a perfect dodge
+void re4_dodge_through(const Vec* pos, f32 radius)
+{
+    cPlayer* pl = pPL;
+    if (!pos || !pl || !pG || gPerfect || !re4_dodge_active() || gFrame >= gSafe) {
+        return;
+    }
+    const cParts* part = pl->getPartsPtr(0);
+    if (!part) {
+        return;
+    }
+    const Vec& hips = part->world;
+    const f32 dx = pos->x - hips.x, dy = pos->y - hips.y, dz = pos->z - hips.z;
+    const f32 reach = radius + kReach;
+    // the body from the feet to over the head: the blow's height against the hips' within a metre
+    if (dx * dx + dz * dz > reach * reach || dy > 1000.0f + radius || dy < -1000.0f - radius) {
+        return;
+    }
+    gPerfect = true;
+    gPerfects++;
+    gBlurFrames = re4_follow_cam_dodge_blur();
+    gBlurAt = pG->Frame_cnt;
+    if (gSaid < 12 || gPerfects % 50 == 0) {
+        gSaid++;
+        re4_log("dodge: a perfect %s (a blow %.0f mm off on frame %u of %u unhurt): blur %.0f frames", kName[gKind],
+                (double) sqrtf(dx * dx + dz * dz), gFrame, gSafe, (double) gBlurFrames);
+    }
+}
+
+// runtime/dof.cpp: the perfect dodge's blur now, 1 at its start down to 0 (none)
+float re4_dodge_blur(void)
+{
+    if (!pG || !(gBlurFrames > 0.0f)) {
+        return 0.0f;
+    }
+    const f32 t = (f32) (u32) (pG->Frame_cnt - gBlurAt) / gBlurFrames;
+    if (t >= 1.0f) {
+        gBlurFrames = 0.0f;
+        return 0.0f;
+    }
+    return 1.0f - t * t;
 }
 
 }  // extern "C"

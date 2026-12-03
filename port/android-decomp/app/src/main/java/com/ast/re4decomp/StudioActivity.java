@@ -2570,8 +2570,9 @@ public final class StudioActivity extends Activity {
   // follow_cam_cfg.h: the same shape the game takes), Leon seen through it as the game shows him walking or standing,
   // the stick's look up / down and running to try; saved to a pack's melee/camera.cfg, which the game reads (also while
   // it runs). The menu's "Remake camera" switches it in the game.
-  private static final String[] CAM_KEYS = {"distance", "height", "side", "pitch", "fov", "run_back", "run_fov", "ease"};
-  private static final float[] CAM_DEFAULTS = {1700f, 1450f, 400f, -6f, 50f, 350f, 3f, 15f};
+  private static final String[] CAM_KEYS = {"distance", "height", "side", "pitch", "fov", "run_back", "run_fov", "ease",
+      "dodge_follow", "dodge_blur"};
+  private static final float[] CAM_DEFAULTS = {1700f, 1450f, 400f, -6f, 50f, 350f, 3f, 15f, 65f, 12f};
   private boolean camOpen, camDirty, camThrough = true, camRun;
   private String camPack = "";
   private final float[] camValues = CAM_DEFAULTS.clone();
@@ -2581,7 +2582,9 @@ public final class StudioActivity extends Activity {
   private void showCamera() {
     content.addView(note("The remake's follow camera while Leon walks or stands (the menu's \"Remake camera\"): see him "
         + "through it as the game does, try the stick's look up / down and running, set its distance, height, side, "
-        + "pitch and field of view, then save to a mod pack. Aiming keeps the game's camera."));
+        + "pitch and field of view, then save to a mod pack. Aiming keeps the game's camera. The last two work in the "
+        + "game with any camera: how fast it follows Leon's dodges, and the short blur when an enemy's blow goes "
+        + "through a dodge (a perfect dodge)."));
     if (!modelLoaded || ganadoShown) {
       String leon = discFile("em/pl00.drs");
       Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model the "
@@ -2616,10 +2619,11 @@ public final class StudioActivity extends Activity {
 
     content.addView(section("The camera"));
     String[] labels = {"Distance behind", "Pivot height", "To his right", "Pitch at rest", "Field of view",
-        "Further back running", "Wider running", "Ease in and out"};
-    String[] units = {"mm", "mm", "mm", "°", "°", "mm", "°", "%"};
+        "Further back running", "Wider running", "Ease in and out", "Follows a dodge (a frame)",
+        "Blur after a perfect dodge"};
+    String[] units = {"mm", "mm", "mm", "°", "°", "mm", "°", "%", "%", "frames"};
     float[][] ranges = {{500, 4000, 50}, {800, 2500, 25}, {-1000, 1000, 25}, {-30, 30, 1}, {30, 90, 1},
-        {0, 1500, 50}, {0, 15, 1}, {5, 100, 5}};
+        {0, 1500, 50}, {0, 15, 1}, {5, 100, 5}, {20, 100, 5}, {0, 30, 1}};
     for (int k = 0; k < CAM_KEYS.length; k++) {
       final int kk = k;
       content.addView(slider(labels[k], units[k], ranges[k][0], ranges[k][1], ranges[k][2], camValues[k], x -> {
@@ -2715,7 +2719,7 @@ public final class StudioActivity extends Activity {
   private String weaponInto = "";  // Convert: the weapon an RE4 Remake weapon goes into ("" auto)
   private static final String[][] LEON_WEAPONS = {
       {"wep04", "Handgun"}, {"wep01", "Blacktail"}, {"wep02", "Punisher"}, {"wep03", "Red9"}, {"wep17", "Matilda"},
-      {"wep06", "Killer7"}, {"wep15", "Broken Butterfly"}, {"wep07", "Shotgun"}, {"wep33", "Riot gun"},
+      {"wep06", "Killer7"}, {"wep05", "Broken Butterfly"}, {"wep15", "Handcannon"}, {"wep07", "Shotgun"}, {"wep33", "Riot gun"},
       {"wep08", "Striker"}, {"wep09", "Rifle"}, {"wep10", "Semi-auto rifle"}, {"wep11", "TMP"},
       {"wep12", "Chicago Typewriter"}};
   private String fitWeapon = "";   // wepNN being fitted ("" none)

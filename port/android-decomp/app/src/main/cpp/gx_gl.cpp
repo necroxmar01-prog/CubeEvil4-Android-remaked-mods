@@ -3293,7 +3293,8 @@ struct GlRenderer final : GxCore {
     bool restart = focusChunk + 1 != stats.chunks + (interpPass ? 1u : 0u);
     if (!interpPass)
       focusChunk = stats.chunks;
-    const float fixedFocus = StaticFocus(restart);  // "Static": a fixed distance instead of the measurement
+    // "Static": a fixed distance instead of the measurement; the mods' perfect dodge: Leon himself
+    const float fixedFocus = PulseFocus(player, StaticFocus(restart), restart);
     const int next = focusCur ^ 1;
     BindFbo(focusFbo[next]);
     ForgetColor();  // its texels are drawn over
@@ -3313,9 +3314,10 @@ struct GlRenderer final : GxCore {
     focusCur = next;
     // the first port's tap distance: 1.5 pixels of a 480-line picture; "Strong" (the menu, 0.98.4) 2.5, and up to
     // 80 % of the blur instead of 60 %
-    const float radius = dofStrong ? std::min(6.0f, std::max(1.5f, rh / 480.0f * 2.5f))
-                                   : std::min(4.0f, std::max(1.0f, rh / 480.0f * 1.5f));
-    const float strength = dofStrong ? 0.8f : 0.6f;
+    float radius = dofStrong ? std::min(6.0f, std::max(1.5f, rh / 480.0f * 2.5f))
+                             : std::min(4.0f, std::max(1.0f, rh / 480.0f * 1.5f));
+    float strength = dofStrong ? 0.8f : 0.6f;
+    PulseBlur(radius, strength);
     if (options.halfDof && halfProgram) {
       // GPU step e: the blur at half the resolution (a quarter of the pixels, each of them the
       // four EFB texels around its centre and the taps behind the focus)

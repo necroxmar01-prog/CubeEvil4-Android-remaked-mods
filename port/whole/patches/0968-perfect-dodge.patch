@@ -1,0 +1,23 @@
+# Patch 0968 (wish of DevJunior, 03.12.2026: "si logra esquivar de una forma perfecta deben hacer un pequeño blur para
+# darle feeling al usuario"). Not a bug of the prototype: a port feature of the mods.
+# game/em_sub.cpp EmAtkHitCk2: an enemy's blow that Leon's unhurt time lets through (pPL->dmg set) is told to
+# runtime/dodge.cpp re4_dodge_through first; inside a dodge's unhurt part and reaching him it is a perfect dodge (the
+# picture blurs round him for a moment, runtime/dof.cpp). The blow still misses as before.
+--- a/src/game/em_sub.cpp
++++ b/src/game/em_sub.cpp
+@@ -2107,6 +2107,7 @@
+ }
+ 
+ extern "C" int re4_parry_hit(Vec* pos); /* port: runtime/parry.cpp (patch 0900) */
++extern "C" void re4_dodge_through(const Vec* pos, f32 radius); /* port: runtime/dodge.cpp (patch 0968) */
+ 
+ // Attack sphere against the player: 0 = miss, else the damage motion type + 1 (front/back, and the
+ // height: 4 low, 2 middle).
+@@ -2126,6 +2127,7 @@
+         return 0;
+     }
+     if (pPL->dmg.isDamage()) {
++        re4_dodge_through(pPos, pAtk->radius); /* port (patch 0968): a blow through a dodge, a perfect one */
+         return 0;
+     }
+     parts = pPL->getPartsPtr(0);

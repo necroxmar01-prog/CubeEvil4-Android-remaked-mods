@@ -16,6 +16,12 @@
 //   run_back = 350      mm further back while he runs
 //   run_fov = 3         degrees wider while he runs
 //   ease = 15           % a frame towards the remake's shape and back (aiming: the game's own camera)
+//   dodge_follow = 65   % of the way to Leon the camera closes each frame while he dodges (the game's: 20; DevJunior,
+//                       03.12.2026: "las cámaras cuando Leon esquive ... tiene que seguirlo rápidamente"); also with the
+//                       remake's camera off
+//   dodge_blur = 12     game frames of the blur round Leon after a perfect dodge (an enemy's blow through him while
+//                       the dodge keeps him unhurt: "si logra esquivar de una forma perfecta deben hacer un pequeño
+//                       blur"); 0: none
 #ifndef RE4_FOLLOW_CAM_CFG_H
 #define RE4_FOLLOW_CAM_CFG_H
 
@@ -26,7 +32,7 @@
 namespace re4cam {
 
 struct Tuning {
-    float distance, height, side, pitch, fov, runBack, runFov, ease;
+    float distance, height, side, pitch, fov, runBack, runFov, ease, dodgeFollow, dodgeBlur;
 };
 
 // The game's shoulder camera standing (cam_qfps.cpp g_transOfs[0][0][1]): its eye, close point, target, field of view
@@ -44,6 +50,8 @@ inline void defaults(Tuning* t)
     t->runBack = 350.0f;
     t->runFov = 3.0f;
     t->ease = 0.15f;
+    t->dodgeFollow = 0.65f;
+    t->dodgeBlur = 12.0f;
 }
 
 inline float clampf(float v, float lo, float hi)
@@ -109,6 +117,8 @@ inline bool parse(const char* text, unsigned long n, Tuning* out)
         else if (!strcmp(s, "run_back")) out->runBack = clampf(v, 0.0f, 2000.0f);
         else if (!strcmp(s, "run_fov")) out->runFov = clampf(v, 0.0f, 20.0f);
         else if (!strcmp(s, "ease")) out->ease = clampf(v, 1.0f, 100.0f) / 100.0f;
+        else if (!strcmp(s, "dodge_follow")) out->dodgeFollow = clampf(v, 20.0f, 100.0f) / 100.0f;
+        else if (!strcmp(s, "dodge_blur")) out->dodgeBlur = clampf(v, 0.0f, 30.0f);
     }
     return any;
 }

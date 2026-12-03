@@ -2859,6 +2859,11 @@ const char *ReWeaponTarget(const std::string &wp) {
       {"wp4002", "wep03"},  // Red9
       {"wp4003", "wep01"},  // Blacktail
       {"wp4004", "wep17"},  // Matilda
+      // the magnums (03.12.2026, the "Requiem (RE9)" mod for the Handcannon): the disc's ids from wep_info
+      // (item.cpp: 0x29 the Broken Butterfly -> weapon 5, 0x2A Killer7 -> 6, 0x37 the Handcannon -> 0x0F)
+      {"wp4500", "wep05"},  // Broken Butterfly
+      {"wp4501", "wep06"},  // Killer7
+      {"wp4502", "wep15"},  // Handcannon
   };
   auto it = kMap.find(wp);
   return it == kMap.end() ? "" : it->second;

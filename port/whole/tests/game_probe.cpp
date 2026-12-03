@@ -3867,6 +3867,8 @@ static void putBe32(u8* p, u32 v)
 // on frame 0 the game's camera stays (blend in), on frame 5 the track's (Leon's place and heading), a frame without
 // the pair blends back, another finisher's name leaves the game's; a broken file is none.
 extern "C" void re4_finish_cam_frame(const char* name, f32 frame);
+extern "C" void re4_fists_cam_frame(const char* name, f32 frame, int last);
+extern "C" void re4_mod_fists_path_set(const char* path);
 extern "C" void re4_finish_camera(CAMERA* cam);
 extern "C" void re4_combat_tuning_recheck(void);  // runtime/combat_tuning.cpp
 
@@ -4011,6 +4013,69 @@ extern "C" int re4probe_finish_cam(const char* dir)
     re4_finish_cam_frame("cam", 5.0f);
     re4_finish_camera(&cam);
     bad |= fabsf(cam.param.Fovy - 50.0f) > 0.01f ? 0x80 : 0;
+    // RE6's strike cameras (03.12.2026, port/tools/re6_cameras.py): two tracks ("cam" 40 degrees, "cam2" 30), read
+    // beside a pack's fists.dat when it has no finish.dat; a blow's end from fists.cfg; a blow straight after another
+    u8 two[8 + 48 + 2 * 12 * 40];
+    memset(two, 0, sizeof(two));
+    memcpy(two, "FCM1", 4);
+    putBe32(two + 4, 2);
+    for (int t = 0; t < 2; t++) {
+        u8* r = two + 8 + 24 * t;
+        memcpy(r, t ? "cam2" : "cam", t ? 4 : 3);
+        putBe16(r + 16, n);
+        putBe16(r + 18, n - 1);
+        putBe32(r + 20, 56 + t * n * 40);
+        for (int i = 0; i < n; i++) {
+            const f32 v[10] = {0.0f, 1500.0f, -2000.0f, 0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, t ? 30.0f : 40.0f};
+            for (int k = 0; k < 10; k++) {
+                u32 u;
+                memcpy(&u, &v[k], 4);
+                putBe32(two + 56 + ((t * n + i) * 10 + k) * 4, u);
+            }
+        }
+    }
+    f = fopen(cams, "wb");
+    if (!f || fwrite(two, 1, sizeof(two), f) != sizeof(two)) {
+        bad |= 0x4000;
+    }
+    if (f) {
+        fclose(f);
+    }
+    char fists[512];
+    snprintf(fists, sizeof(fists), "%s/fists.dat", dir);
+    re4_mod_finish_path_set("");
+    re4_mod_fists_path_set("");
+    re4_finish_cam_frame("cam", 0.0f);  // no pack: read anew on the next path
+    re4_mod_fists_path_set(fists);
+    for (int i = 0; i < 10; i++) {  // a frame with none: the camera of before blends out
+        cam = game;
+        re4_finish_camera(&cam);
+    }
+    cam = game;
+    re4_fists_cam_frame("cam", 6.0f, 11);
+    re4_finish_camera(&cam);
+    bad |= fabsf(cam.param.Fovy - 40.0f) > 0.01f ? 0x800 : 0;  // read beside fists.dat
+    cam = game;
+    re4_fists_cam_frame("cam", 7.0f, 7);  // fists.cfg ends the blow on frame 7: the game's camera there
+    re4_finish_camera(&cam);
+    bad |= fabsf(cam.param.Fovy - 50.0f) > 0.01f ? 0x1000 : 0;
+    cam = game;
+    re4_fists_cam_frame("cam", 6.0f, 11);  // a frame with the track whole again
+    re4_finish_camera(&cam);
+    cam = game;
+    re4_fists_cam_frame("cam2", 0.0f, 11);  // the next blow: from where the camera stood (40), not the game's (50)
+    re4_finish_camera(&cam);
+    const f32 crossed = cam.param.Fovy;
+    bad |= fabsf(crossed - 40.0f) > 0.5f ? 0x2000 : 0;
+    for (int i = 1; i <= 6; i++) {
+        cam = game;
+        re4_fists_cam_frame("cam2", (f32) i, 11);
+        re4_finish_camera(&cam);
+    }
+    bad |= fabsf(cam.param.Fovy - 30.0f) > 0.01f ? 0x2000 : 0;
+    re4_log("  strike cameras: beside fists.dat, the end from fists.cfg, the next blow from %.1f degrees to %.1f",
+            (double) crossed, (double) cam.param.Fovy);
+    re4_mod_fists_path_set("");
     re4_mod_finish_path_set("");
     re4_finish_cam_frame("cam", 0.0f);
     re4_finish_camera(&cam);

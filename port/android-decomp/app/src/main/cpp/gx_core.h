@@ -1048,6 +1048,11 @@ struct GxCore {
   // the focus of "Static" (game units, mm), 0 with "Dynamic"; `restart`: set when the mode changed since the last
   // autofocus (the measurements start anew)
   float StaticFocus(bool &restart);
+  // a perfect dodge of the mods (BP 0x5A bit 23, port/whole/runtime/dof.cpp): 0 none, else its strength (1 at its start)
+  float dodgePulse = 0.0f;
+  bool dodgePulseBefore = false;
+  float PulseFocus(std::uint32_t player, float fixedFocus, bool &restart);
+  void PulseBlur(float &radius, float &strength) const;
   void SetShownRows(int top, int bottom);
   void SetWiden(float factor);
   bool CanSkip(const Re4GxChunk &a, const Re4GxChunk &b) const;

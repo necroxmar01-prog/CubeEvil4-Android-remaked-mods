@@ -22519,3 +22519,39 @@ Spiel.
   ganz entfernt (Menüzeile, `CoreBridge.setSceneryShadows`, `optSceneryShadows`, die Texte in 11 Sprachen, die
   Renderer-Hülle); `gx_owner.cpp` und `re4_gx_frame.h` wieder wie im Original (kein `RE4_GX_OWNER_SCENERY`). Die
   Schatten sind jetzt ganz die des Originals.
+
+### Kameras aus Resident Evil 6, schnelle Kamera beim Ausweichen, perfektes Ausweichen, Handcannon „Requiem“ (03.12.2026)
+
+- DevJunior: „las cámaras dramáticas que no sean de Resident Evil 4 o 6 quitarlas“. Neu `port/tools/re6_cameras.py`:
+  Leons eigene Aktionskameras aus `PlayerBase.arc` (`data/chara/pl/pl0000/cam/pl0000AcA<NNN>_00`, Typ 0x39C52040,
+  „LCM“; Format entschlüsselt: Auge, Ziel in cm, Drehung als Quaternion mit Rollen, Bildwinkel als eigene Spur) als
+  `melee/fincam.dat` (FCM1, wie `finisher_cameras.py`), je Schlag der Bibliothek mit Kamera (`re6_AcA_<NNN+1>`; in
+  `fists.dat` v56: 013, 057, 063–077, zehn Kameras, 54 888 Byte). Raum der Kameras: Leons Wurzel im jeweiligen Bild
+  (an allen 26 Kameras mit Bewegung geprüft: so bleibt Leon nahe der Bildmitte; im Raum des ersten Bildes läuft er bis
+  96° aus dem Bild). Maßstab wie der Schlag (`Fit`, ~10,3 Spieleinheiten je cm).
+- `runtime/fists.cpp` meldet jeden Schlag mit Bild und Ende (`re4fists::endFrame`) an `re4_fists_cam_frame`
+  (`runtime/finisher_cam.cpp`); dort: Ende aus `fists.cfg` statt aus der Datei, Spur direkt nach Spur (nächster Schlag
+  der Kombo) blendet von der zuletzt gezeigten Kamera über statt vom Spiel, `fincam.dat` auch neben `fists.dat`
+  (Paket ohne `finish.dat`). Die Aktionsaufnahmen des RE9-Mods (Tritt, Parry, Befreiung; `kickCamera`) sind aus
+  (`kActionShots = false`): dort die Kamera des Spiels. Die RE9-Kameras der Finisher kommen nicht mehr ins Paket (v57:
+  `fincam.dat` nur mit den RE6-Kameras).
+- DevJunior: „las cámaras cuando Leon esquive ... tiene que seguirlo rápidamente“. `runtime/follow_cam.cpp`
+  (Patch 0967): während eines Ausweichens (`re4_dodge_active`) die Glättung des Spiels (`CamSmth`, 0,8) auf
+  `1 − dodge_follow` (Standard 65 % je Bild), danach in etwa 8 Bildern zurück; gilt mit jeder Kamera.
+- „Si logra esquivar de una forma perfecta deben hacer un pequeño blur“: **Patch 0968** (`em_sub.cpp`
+  `EmAtkHitCk2`): ein Schlag, den Leons Unverwundbarkeit durchlässt, geht an `re4_dodge_through`
+  (`runtime/dodge.cpp`); im unverwundbaren Teil eines Ausweichens und nahe genug (Kugel + 450 mm um die Hüfte, ±1 m
+  Höhe) = perfektes Ausweichen, einmal je Ausweichen, Log-Zeile. `runtime/dof.cpp`: die Marke BP 0x5A trägt dann
+  Bit 23 und die Stärke (Bits 19–22); die Renderer (GL und Vulkan, `GxCore::PulseFocus` / `PulseBlur`) nehmen Leon
+  als Fokus, Radius bis ×3 und Stärke bis 1, abklingend über `dodge_blur` Bilder (Standard 12). Nur mit
+  eingeschalteter Tiefenschärfe (Menü) und wenn das Spiel keinen eigenen Fokus setzt.
+- `follow_cam_cfg.h`: neue Schlüssel `dodge_follow`, `dodge_blur`; Studio › Combat › Camera: zwei neue Regler.
+- Handcannon: laut `wep_info` (`item.cpp`) ist die Handcannon (0x37) Modul **wep15**, der Broken Butterfly (0x29)
+  wep05, die Killer7 (0x2A) wep06. Studio-Liste korrigiert (wep15 „Handcannon“, neu wep05 „Broken Butterfly“);
+  `ReWeaponTarget` kennt jetzt wp4500/4501/4502. Der Mod „Requiem (RE9)“ (RE4-Remake-Mod für wp4502, nicht im Repo)
+  mit `studio_weapon_check` umgewandelt: drei Varianten (Main, Noir, Apocalypse), je 2048 Dreiecke, Texturen 256 px,
+  Datenteil 436 256 von 454 656 Byte; mit 128 px gingen 4000 Dreiecke. `re4_format_compare`: wep15 OK.
+- Geprüft: Build i686, `runtime-test` 0 Fehler (neu: „strike cameras“ — zweite Spur, Ende aus fists.cfg, Überblendung
+  40°→30° statt über das Spiel; `follow camera` mit den neuen Schlüsseln); RE6-Kameras über die Bildfolge
+  plausibel (Abstand 0,2–1,9 m, Bildwinkel 15–65°). **Nicht getestet:** App (baut nur die CI), Vulkan, im Spiel und
+  auf dem Gerät (Kameras, Ausweichen, Unschärfe, Handcannon in der Hand).

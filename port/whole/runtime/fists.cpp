@@ -45,6 +45,7 @@
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_fists_path(void);              // runtime/dvd.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_fists_cam_frame(const char* name, f32 frame, int last);  // runtime/finisher_cam.cpp
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
 
@@ -384,6 +385,9 @@ void plFist(cPlayer* pl)
     }
     const Row& r = gRow[gRowNow];
     const re4fists::Strike& s = gTune.strikes[gSlot];
+    // the strike's own Resident Evil 6 camera, if the pack's fincam.dat has it (port/tools/re6_cameras.py)
+    re4_fists_cam_frame(r.name, pl->r_no_2 == 0 ? 0.0f : pl->Motion.Seq_frame,
+                        re4fists::endFrame(s, r.hit, r.cancel, r.last));
     switch (pl->r_no_2) {
     case 0:
         MotionSetCore(pl, &pl->Motion, r.mot, 0, 3, 1, 0);

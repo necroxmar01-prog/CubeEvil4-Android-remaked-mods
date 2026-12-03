@@ -3314,7 +3314,8 @@ struct VkRenderer final : GxCore {
     bool restart = focusChunk + 1 != stats.chunks + (interpPass ? 1u : 0u);
     if (!interpPass)
       focusChunk = stats.chunks;
-    const float fixedFocus = StaticFocus(restart);  // "Static": a fixed distance instead of the measurement
+    // "Static": a fixed distance instead of the measurement; the mods' perfect dodge: Leon himself
+    const float fixedFocus = PulseFocus(player, StaticFocus(restart), restart);
     const int next = focusCur ^ 1;
     std::vector<std::uint8_t> pc;
     DofConstants(pc, focusFx, region, size, zmap);
@@ -3325,9 +3326,10 @@ struct VkRenderer final : GxCore {
     DofPass(focusFx, focusImg[next], 0, 0, 3, 1,
             {{"depths", efbDepth.view, nearestClamp}, {"history", focusImg[focusCur].view, nearestClamp}}, pc);
     focusCur = next;
-    const float radius = dofStrong ? std::min(6.0f, std::max(1.5f, rh / 480.0f * 2.5f))
-                                   : std::min(4.0f, std::max(1.0f, rh / 480.0f * 1.5f));
-    const float strength = dofStrong ? 0.8f : 0.6f;
+    float radius = dofStrong ? std::min(6.0f, std::max(1.5f, rh / 480.0f * 2.5f))
+                             : std::min(4.0f, std::max(1.0f, rh / 480.0f * 1.5f));
+    float strength = dofStrong ? 0.8f : 0.6f;
+    PulseBlur(radius, strength);
     const VkViewport efbVp{0.0f, 0.0f, float(efbColor.width), float(efbColor.height), 0.0f, 1.0f};
     const VkViewport regionVp{rx, ry, rw, rh, 0.0f, 1.0f};
     const VkRect2D regionSc{{Lo(x0), Lo(y0)}, {static_cast<std::uint32_t>(rw), static_cast<std::uint32_t>(rh)}};

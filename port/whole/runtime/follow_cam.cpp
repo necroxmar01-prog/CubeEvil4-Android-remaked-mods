@@ -11,6 +11,7 @@
 #include "main.h"
 #include "player.h"
 #include "cam_qfps.h"
+#include "cam_ctrl.h"
 #include "follow_cam_cfg.h"
 
 #include <atomic>
@@ -21,6 +22,7 @@
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_camera_path(void);  // runtime/dvd.cpp
+extern "C" int re4_dodge_active(void);              // runtime/dodge.cpp
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
 
@@ -34,6 +36,11 @@ long long gStamp = -2;
 unsigned gCalls;
 f32 gWeight, gRun;
 unsigned gSaid;
+// a dodge: the game's smoothing (CamSmth, 0.8 of the last place kept a frame) eased to the pack's dodge_follow
+const f32 kGameSmooth = 0.8f;     // cam_qfps.cpp: CamSmth's ratio of the shoulder camera
+const f32 kDodgeEaseBack = 0.12f; // back to the game's over about 8 frames after the dodge
+f32 gDodge;                       // 1 dodging, down to 0 after it
+unsigned gDodgeSaid;
 
 bool switchedOn()
 {
@@ -85,6 +92,13 @@ void tuning()
 
 extern "C" {
 
+// runtime/dodge.cpp: the perfect dodge's blur in game frames (the pack's camera.cfg dodge_blur)
+float re4_follow_cam_dodge_blur(void)
+{
+    tuning();
+    return gTune.dodgeBlur;
+}
+
 void re4_follow_cam_set(int v)
 {
     v = v ? 1 : 0;
@@ -98,6 +112,19 @@ void re4_follow_cam_set(int v)
 void re4_follow_cam(void* p, int site, int init)
 {
     QFPS_OFFSET* ofs = (QFPS_OFFSET*) p;
+    // (DevJunior, 03.12.2026: "las cámaras cuando Leon esquive o haga la voltereta o se lance hacia un lado ... tiene
+    // que seguirlo rápidamente") with any camera: the game's smoothing loosened while he dodges
+    const bool dodging = !init && re4_dodge_active();
+    if (dodging || gDodge > 0.0f) {
+        tuning();
+        gDodge = dodging ? 1.0f : (gDodge > kDodgeEaseBack ? gDodge - kDodgeEaseBack : 0.0f);
+        const f32 keep = 1.0f - gTune.dodgeFollow;
+        CamSmth.setRatio(kGameSmooth + (keep - kGameSmooth) * gDodge);
+        if (dodging && gDodgeSaid < 3) {
+            gDodgeSaid++;
+            re4_log("camera: following the dodge, %.0f %% a frame (the game's 20 %%)", (double) (gTune.dodgeFollow * 100.0f));
+        }
+    }
     const bool on = switchedOn() && pG && pG->pl_type == 0;
     const f32 want = on && site >= 2 ? 1.0f : 0.0f;
     if (on || gWeight > 0.0f) {
