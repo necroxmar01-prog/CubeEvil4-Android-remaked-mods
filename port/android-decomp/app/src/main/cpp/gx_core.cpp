@@ -186,7 +186,7 @@ std::uint64_t GxCore::OwnerKey(const std::uint32_t *p) {
   for (int i = 0; i < 3; i++) {
     // (word 2 without the real-time shadows' classes: they come and go with the shadows, the in-between picture
     // finds its draws either way)
-    h ^= i == 2 ? p[i] & ~(RE4_GX_OWNER_OBJECT | RE4_GX_OWNER_PART | RE4_GX_OWNER_SCENERY) : p[i];
+    h ^= i == 2 ? p[i] & ~(RE4_GX_OWNER_OBJECT | RE4_GX_OWNER_PART) : p[i];
     h *= 1099511628211ull;
   }
   return h | 1;
@@ -1455,7 +1455,6 @@ void GxCore::SetColour(int mode, int level) {
   this->colourStrength = level >= 2 ? 1.0f : 0.5f;
 }
 void GxCore::SetFlares(bool on) { this->flaresOn = on; }
-void GxCore::SetSceneryShadows(bool) {}  // (the mods' scenery shadows gave way to upstream's 1.2.2 shadows, 03.12.2026)
 void GxCore::SetLightFx(int level) { this->lightFx = level < 0 ? 0 : level > 2 ? 2 : level; }
 void GxCore::SetFlareHalos(bool on) { this->flareHalos = on; }
 void GxCore::SetBloom(int level) { this->bloomLevel = level < 0 ? 0 : level > 2 ? 2 : level; }

@@ -22515,3 +22515,7 @@ Spiel.
 - Geprüft: Build i686 und x86_64 (Runtime-, Core- und Remote-Tests 0 Fehler, Stubs wie erwartet), Java-Tests
   (CoreInput 1911, CoreTouch 421, ActionMap 117, ModSwitch), Übersetzungen. **Nicht getestet:** App (Java/Android,
   baut nur die CI), Vulkan, im Spiel und auf dem Gerät.
+- Nachtrag (03.12.2026, DevJunior: „lo de las sombras que era nuestro puedes quitarlo“): die Mods-„Scenery shadows“
+  ganz entfernt (Menüzeile, `CoreBridge.setSceneryShadows`, `optSceneryShadows`, die Texte in 11 Sprachen, die
+  Renderer-Hülle); `gx_owner.cpp` und `re4_gx_frame.h` wieder wie im Original (kein `RE4_GX_OWNER_SCENERY`). Die
+  Schatten sind jetzt ganz die des Originals.

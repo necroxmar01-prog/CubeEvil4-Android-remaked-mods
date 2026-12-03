@@ -1041,7 +1041,6 @@ struct GxCore {
   void SetColour(int mode, int level);
   void SetFlares(bool on);
   void SetLightFx(int level);
-  void SetSceneryShadows(bool on);  // (since the upstream 1.2.4 merge, 03.12.2026: no effect; its shadows are upstream's)
   void SetFlareHalos(bool on);
   void SetBloom(int level);
   void SetDofStrong(bool on);
