@@ -20960,3 +20960,23 @@ Spiel.
   Datei freigegeben. Protokoll: Bildzahl, genutzte Plätze, Formen des Kopfs. Ob die Plätze des Funkgerät-Kopfs
   dieselbe Belegung haben wie `ev0001`, ist ohne `ss_term.dat`/`ss_oc*.dat` nicht geprüft. Test: i686 und x86_64
   gebaut, `runtime-test` 0 Fehler; im Spiel und auf dem Gerät nicht getestet.
+
+### Skin: Gesicht im Stil der CG-Filme, weniger Stirn (02.12.2026)
+
+- Wunsch von DevJunior (Bild von Leon aus den CG-Filmen): „que nuestro modelo tenga el rostro así“, dann „ayúdame a
+  que no se le vea mucha frente“. Neu: `port/tools/skin_face_look.py` (nur die Farbtextur des Gesichts, Eintrag 3,
+  Material mit den meisten Dreiecken des Kopfs, Eintrag 2) und `port/tools/skin_fringe.py` (nur die Punkte des
+  Haars, Eintrag 5; Dreiecke, Normalen, Gewichte/Haarphysik bleiben).
+- `skin_face_look.py --preset cg`: Haut weniger rosa (pfirsich), Sättigung ×1,08, Flecken geglättet (feines Korn
+  bleibt), gemalte Licht/Schatten (Wangenhöhlen, Wangenknochen, Nasenrücken und -seiten, Schläfen, Kieferunterseite,
+  tiefliegende Augen), Wimpernlinie und Lidfalte dunkler (Abstand zur Augapfel-Kugel, Kugeln aus dem Kopf
+  angepasst), Brauen dunkler und voller (eigene Striche, y Augenmitte +0..+16), Lippen zu Rosé (Höhe aus dem
+  dunklen rötlichen Band der Mittellinie), Falte unter der Unterlippe heller.
+- `skin_fringe.py`: Stirn von vorn gegen eine Tiefenkarte der Haardreiecke (0,5 mm) geprüft; die Lücke (Mitte,
+  oben, unten) daraus. Die Seite, deren Haar am tiefsten hängt (Pony über einem Auge), wird bis 34 mm zur Lücke
+  gekämmt, die andere 8 mm, Wurzeln an der Spitze der Lücke fest, unter den Brauen wieder abklingend (das andere
+  Auge bleibt frei); Pony-Seite 8 mm tiefer. Sichtbare Stirn: pl08 36,3 % → 26,3 % (von vorn), 39,3 % → 28,2 %
+  (von oben); pl00 36,1 % → 27,0 %.
+- Angewandt auf „Leon Clásico Remasterizado“ v39 → v40 und „Leon Remasterizado Remake“ v35 → v36 (mit dem
+  optionalen Remake-Pullover). Nur Einträge 3 und 5 geändert, gleiche Größen. Studio-Bilder vorher/nachher
+  geprüft (vorn, ¾, beide Seiten, ohne Haar). Im Spiel und auf dem Gerät nicht getestet.
