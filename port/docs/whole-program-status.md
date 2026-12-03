@@ -22555,3 +22555,7 @@ Spiel.
   40°→30° statt über das Spiel; `follow camera` mit den neuen Schlüsseln); RE6-Kameras über die Bildfolge
   plausibel (Abstand 0,2–1,9 m, Bildwinkel 15–65°). **Nicht getestet:** App (baut nur die CI), Vulkan, im Spiel und
   auf dem Gerät (Kameras, Ausweichen, Unschärfe, Handcannon in der Hand).
+- Entscheidung DevJunior (03.12.2026) für das Nahkampfsystem je Waffe (Wunsch: Kombos im Studio bearbeitbar,
+  Ausrichtung auf den nächsten Gegner wie in RE6, gute Fläche beim Abschluss): Gruppen **nach Waffenart mit
+  Ausnahmen** (ohne Waffe, Pistolen/Magnums, lange Waffen; jede Waffe darf ihr eigenes Set haben), Animationen
+  **gemischt** (RE6 und RE4 Remake), und Leons bestehende Kombo bleibt im Studio bearbeitbar. Noch nicht umgesetzt.
