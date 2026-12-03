@@ -27,7 +27,8 @@
     <string name="ingame_aim_sight_beam">Rayon laser</string>
     <string name="ingame_aim_sight_dot">Point laser</string>
     <string name="ingame_aim_sight_cross">Réticule</string>
-    <string name="ingame_aim_sight_help">Aide à la visée : le rayon laser du jeu, seulement son point sur la cible, un petit réticule là où part le tir, ou rien. La visée et le verrouillage restent les mêmes.</string>
+    <string name="ingame_aim_sight_remake">Réticule du remake</string>
+    <string name="ingame_aim_sight_help">Aide à la visée : le rayon laser du jeu, seulement son point sur la cible, un petit réticule là où part le tir, ou rien. La visée et le verrouillage restent les mêmes. Le réticule du remake : blanc, large quand tu lèves l\'arme ou bouges, il se resserre tant que tu restes stable.</string>
     <string name="ingame_postprocessing">Post-traitement</string>
     <string name="ingame_effects">Effets</string>
     <string name="ingame_optional_features">Facultatif</string>

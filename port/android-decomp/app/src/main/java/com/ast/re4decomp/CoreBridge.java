@@ -375,7 +375,8 @@ public final class CoreBridge {
    *  medallions, 2 also those hidden in closed chests, crates and enemies (rings; runtime/minimap.cpp). */
   public static native void setMinimapPickups(int mode);
   /** The laser sight's colour (CONTROLS, LASER SIGHT): 0 the game's red, 1 blue, 2 green, 3 yellow; (1.2.3) the aim
-   *  sight in bits 4..7: 0 laser beam, 1 laser dot, 2 crosshair, 3 off (CoreActivity.laserSight). */
+   *  sight in bits 4..7: 0 laser beam, 1 laser dot, 2 crosshair, 3 off, 4 the remake's crosshair (mods)
+   *  (CoreActivity.laserSight). */
   public static native void setLaserColour(int colour);
   /** Vertex ring (experimental, for Mali): a new renderer takes it. */
   public static native void setVertexRing(boolean on);

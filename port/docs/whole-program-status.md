@@ -22578,3 +22578,15 @@ Spiel.
 - Geprüft: `fists_pack.py` (Rückübertragung 0,1–0,2°/0,8°), `runtime-test` mit `RE4_TEST_FISTS_DAT` 0 Fehler
   (24 Schläge, neue Kombo), Bilder der vier Standardschläge im Studio-Renderer. **Nicht getestet:** App (CI), im Spiel
   und auf dem Gerät.
+
+### Fadenkreuz des Remakes (03.12.2026)
+
+- DevJunior (Bild des Remakes beim Zielen): „podemos agregar la cruceta de mira“. Menü › Steuerung › „Aim sight“:
+  neue fünfte Wahl „Remake crosshair“ (Wert 4 nach „Off“, gespeicherte Wahlen bleiben; Texte in 11 Sprachen, die
+  Hilfe ergänzt). `runtime/laser_colour.cpp`: wie „Crosshair“ ohne Strahl und Punkt, am Ende der Zielrichtung, aber
+  vier dünne weiße Arme um eine Lücke mit dunklem Rand; weit (Lücke 7,3 Einheiten von 512), wenn die Waffe hochkommt,
+  weiter, wenn das Ziel schwenkt (0,05 je Einheit) oder Leon geht (mindestens 0,45), und in 22 Bildern (~0,7 s)
+  ruhig gehalten eng (1,3) wie der Fokus des Remakes. Zielen selbst unverändert.
+- Geprüft: Build i686, `runtime-test` 0 Fehler (neu „aim sight“: Wert 4 ohne Strahl und Punkt, 5 fällt auf den
+  Strahl zurück), Übersetzungsprüfung ok, Vorschaubild der Form. **Nicht getestet:** App (CI), im Spiel und auf dem
+  Gerät.

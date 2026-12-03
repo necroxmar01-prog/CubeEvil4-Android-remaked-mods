@@ -21,6 +21,11 @@
 // by re4_aim_sight_frame (from patch 0238's call after the HUD's move) as a flat 2D plus in the HUD's table 0x13, as
 // the enemy health bars (health_bars.cpp re4_hud_quads_*). The app sends colour | aim sight << 4 through
 // re4_core_set_laser_colour (one setting, no new channel); RE4_LASER_MODE=N at the start for the PC checks.
+//
+// (Mods, DevJunior 03.12.2026, a picture of the 2023 remake aiming: "podemos agregar la cruceta de mira") aim sight 4,
+// the remake's crosshair: four thin white arms round a gap where the shot goes (no beam, no dot), wide when the gun
+// comes up and while the aim swings or Leon moves, tightening over kFocusFrames while it is held steady, as the remake's
+// focus does; a dark edge keeps it on bright walls. Aiming itself does not change.
 #include "types.h"
 #include "global.h"
 #include "esp.h"
@@ -28,10 +33,13 @@
 #include "trans.h"
 #include "trans_ot.h"
 #include "math_sub_decl.h"
+#include "player.h"
 
+#include <math.h>
 #include <stdlib.h>
 
 extern "C" void re4_log(const char* fmt, ...);
+extern cPlayer* pPL;
 extern "C" int re4_hud_off_now(void);  // runtime/health_bars.cpp
 extern "C" void re4_hud_quads_begin(f32 vw, f32 vh, int quads);
 extern "C" void re4_hud_quad(f32 x0, f32 y0, f32 x1, f32 y1, u8 r, u8 g, u8 b, u8 a);
@@ -40,15 +48,15 @@ extern "C" void re4_hud_quads_end(void);
 namespace {
 
 volatile int gColour = -1;  // -1 not read yet; 0 default (red), 1 blue, 2 green, 3 yellow
-volatile int gMode = -1;    // -1 not read yet; 0 laser beam (the game's), 1 laser dot, 2 crosshair, 3 off
+volatile int gMode = -1;    // -1 not read yet; 0 laser beam (the game's), 1 laser dot, 2 crosshair, 3 off, 4 remake's
 
-enum { kBeam = 0, kDot = 1, kCross = 2, kOff = 3 };
+enum { kBeam = 0, kDot = 1, kCross = 2, kOff = 3, kRemake = 4 };
 
 int mode()
 {
     if (gMode < 0) {
         const char* e = getenv("RE4_LASER_MODE");
-        gMode = e && *e >= '0' && *e <= '3' ? *e - '0' : kBeam;
+        gMode = e && *e >= '0' && *e <= '4' ? *e - '0' : kBeam;
         if (gMode)
             re4_log("aim sight: %d (RE4_LASER_MODE)", gMode);
     }
@@ -64,7 +72,17 @@ struct Cross {
     f32 x, y;    // the aim's end in the viewport's units
     f32 vw, vh;  // the viewport
     u8 r, g, b;
+    f32 spread;  // the remake's crosshair: 1 wide, 0 focused
 };
+
+// the remake's crosshair (aim sight 4): its spread, the aim's place on the screen last frame, the frame it was shown
+const f32 kFocusFrames = 22.0f;   // wide to focused, held steady (about 0.7 s)
+const f32 kSwing = 0.05f;         // spread a frame per unit the aim moved on the 512-wide screen
+const f32 kMoving = 0.45f;        // at least this while Leon moves (move and aim)
+f32 gSpread = 1.0f;
+f32 gLastX, gLastY;
+Vec gLastPl;
+u32 gLastFrame;
 
 // the plus in the laser's colour (Default red, Blue, Green, Yellow), a thin dark edge so it shows on bright walls too
 const u8 kCrossColour[4][3] = {{235, 38, 32}, {70, 150, 255}, {60, 235, 80}, {245, 220, 40}};
@@ -81,6 +99,27 @@ void drawCross(void* data)
     re4_hud_quad(c->x - half - edge, c->y - arm - edge, c->x + half + edge, c->y + arm + edge, 0, 0, 0, 90);
     re4_hud_quad(c->x - arm, c->y - half, c->x + arm, c->y + half, c->r, c->g, c->b, 225);
     re4_hud_quad(c->x - half, c->y - arm, c->x + half, c->y + arm, c->r, c->g, c->b, 225);
+    re4_hud_quads_end();
+}
+
+void drawRemake(void* data)
+{
+    const Cross* c = (const Cross*) data;
+    if (!c) {
+        return;
+    }
+    // in the 512 units of the game's screen: the arms' length, half their width, the gap from the aim at 0 to 1 spread
+    const f32 arm = 3.6f, half = 0.42f, edge = 0.55f, gap = 1.3f + 6.0f * c->spread;
+    const f32 x = c->x, y = c->y;
+    re4_hud_quads_begin(c->vw, c->vh, 8);
+    for (int pass = 0; pass < 2; pass++) {
+        const f32 e = pass ? 0.0f : edge;
+        const u8 v = pass ? 245 : 0, a = pass ? 230 : 110;
+        re4_hud_quad(x - gap - arm - e, y - half - e, x - gap + e, y + half + e, v, v, v, a);
+        re4_hud_quad(x + gap - e, y - half - e, x + gap + arm + e, y + half + e, v, v, v, a);
+        re4_hud_quad(x - half - e, y - gap - arm - e, x + half + e, y - gap + e, v, v, v, a);
+        re4_hud_quad(x - half - e, y + gap - e, x + half + e, y + gap + arm + e, v, v, v, a);
+    }
     re4_hud_quads_end();
 }
 
@@ -139,13 +178,14 @@ void re4_core_set_laser_colour(int c)
 {
     const int colourWanted = c & 15, modeWanted = (c >> 4) & 15;
     const int want = colourWanted <= 3 ? colourWanted : 0;
-    const int wantMode = modeWanted <= 3 ? modeWanted : kBeam;
+    const int wantMode = modeWanted <= 4 ? modeWanted : kBeam;
     if (gColour != want)
         re4_log("laser sight: colour %d", want);
     gColour = want;
     if (gMode != wantMode)
         re4_log("aim sight: %s", wantMode == kBeam ? "laser beam" : wantMode == kDot ? "laser dot" :
-                                 wantMode == kCross ? "crosshair" : "off");
+                                 wantMode == kCross ? "crosshair" : wantMode == kRemake ? "the remake's crosshair"
+                                                                                        : "off");
     gMode = wantMode;
 }
 
@@ -153,7 +193,7 @@ void re4_core_set_laser_colour(int c)
 int re4_laser_beam(const Vec* aim)
 {
     const int m = mode();
-    if (m == kCross && aim) {
+    if ((m == kCross || m == kRemake) && aim) {
         gCross = *aim;
         gCrossOn = true;
     }
@@ -182,7 +222,8 @@ void re4_aim_sight_frame(void)
         return;
     }
     gCrossOn = false;
-    if (mode() != kCross || !pG || re4_hud_off_now()) {
+    const int m = mode();
+    if ((m != kCross && m != kRemake) || !pG || re4_hud_off_now()) {
         return;
     }
     Vec scr;
@@ -208,7 +249,32 @@ void re4_aim_sight_frame(void)
     c->r = rgb[0];
     c->g = rgb[1];
     c->b = rgb[2];
-    AddOtDirect(0x13, c, (void (*)()) drawCross, 0xFFFF, 0x1000, 0, 0.0f);
+    c->spread = 0.0f;
+    if (m == kRemake) {
+        // wide when the gun comes up (not shown on the frame before), wider while the aim swings or Leon moves
+        const bool fresh = pG->Frame_cnt - gLastFrame > 2;
+        if (fresh) {
+            gSpread = 1.0f;
+        } else {
+            const f32 dx = (x - gLastX) * 512.0f / vw, dy = (y - gLastY) * 512.0f / vw;
+            gSpread += sqrtf(dx * dx + dy * dy) * kSwing - 1.0f / kFocusFrames;
+            if (pPL) {
+                const f32 mx = pPL->pos.x - gLastPl.x, mz = pPL->pos.z - gLastPl.z;
+                if (mx * mx + mz * mz > 4.0f * 4.0f && gSpread < kMoving) {
+                    gSpread = kMoving;
+                }
+            }
+            gSpread = gSpread < 0.0f ? 0.0f : gSpread > 1.0f ? 1.0f : gSpread;
+        }
+        gLastFrame = pG->Frame_cnt;
+        gLastX = x;
+        gLastY = y;
+        if (pPL) {
+            gLastPl = pPL->pos;
+        }
+        c->spread = gSpread;
+    }
+    AddOtDirect(0x13, c, (void (*)()) (m == kRemake ? drawRemake : drawCross), 0xFFFF, 0x1000, 0, 0.0f);
     if (gCrossShown++ == 0)
         re4_log("aim sight: the crosshair at %.0f %.0f of %.0fx%.0f", (double) x, (double) y, (double) vw,
                 (double) vh);

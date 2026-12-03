@@ -3297,6 +3297,16 @@ static void testCheatExtras()
 }
 
 // The handcannon's firepower and endless ammo (patch 0146; game_probe.cpp re4probe_handcannon)
+extern "C" int re4probe_aim_sight(void);
+static void testAimSight()
+{
+    const int bad = re4probe_aim_sight();
+    if (bad) {
+        re4_log("  aim sight: failed checks 0x%x", bad);
+    }
+    report("aim sight", bad == 0);
+}
+
 static void testHandcannon()
 {
     const int bad = re4probe_handcannon();
@@ -3933,6 +3943,7 @@ int re4_runtime_tests()
     testStudio();
     testPotato();
     testHandcannon();
+    testAimSight();
     testGyroBoat();
     testAimKnife();
     testSndBank();

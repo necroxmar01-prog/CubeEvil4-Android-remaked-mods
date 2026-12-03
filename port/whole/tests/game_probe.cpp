@@ -3181,6 +3181,26 @@ extern "C" int re4probe_cheat_extras(void)
 // WeaponLevelTbl row 0x0F), capacity level 7 = endless ammo (0x8000): a shot uses no round, the slot
 // counts one round, reloadable answers 1, reload loads nothing; level 6 still uses rounds. Patch 0162: the
 // Chicago Typewriter is built with the same endless capacity. Bits: each failed check.
+// The aim sight (runtime/laser_colour.cpp): mode 4, the remake's crosshair (mods), takes neither the beam nor the dot;
+// a value past it falls back to the laser beam
+extern "C" void re4_core_set_laser_colour(int c);
+extern "C" int re4_laser_beam(const Vec* aim);
+extern "C" int re4_laser_dot(void);
+extern "C" int re4probe_aim_sight(void)
+{
+    int bad = 0;
+    const Vec aim = {0.0f, 1000.0f, 2000.0f};
+    re4_core_set_laser_colour(4 << 4);
+    bad |= re4_laser_beam(&aim) || re4_laser_dot() ? 1 : 0;
+    re4_core_set_laser_colour(2 << 4);
+    bad |= re4_laser_beam(&aim) || re4_laser_dot() ? 2 : 0;
+    re4_core_set_laser_colour(5 << 4);
+    bad |= !re4_laser_beam(&aim) || !re4_laser_dot() ? 4 : 0;
+    re4_core_set_laser_colour(0);
+    bad |= !re4_laser_beam(&aim) || !re4_laser_dot() ? 8 : 0;
+    return bad;
+}
+
 extern "C" int re4probe_handcannon(void)
 {
     static const int fire[7] = {300, 350, 400, 450, 500, 600, 999};
