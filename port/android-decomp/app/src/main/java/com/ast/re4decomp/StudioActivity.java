@@ -1593,15 +1593,22 @@ public final class StudioActivity extends Activity {
       return;
     }
     boolean cams = files.size(dir + "fincam.dat") >= 0;
-    // twice: StudioFiles keeps a few files open and closes them all when a new one would be too many
-    String g = null, finish = null, fincam = "";
-    for (int round = 0; round < 2; round++) {
-      g = files.path(ganado);
-      finish = files.path(dir + "finish.dat");
-      fincam = cams ? files.path(dir + "fincam.dat") : "";
+    // the pack's two files copied into the cache (device report 03.12.2026: "no finishers' archive": a file kept open
+    // since another tab, read through its number, can be another file by now); the Ganado's archive opened afresh
+    java.io.File finishCopy = new java.io.File(getCacheDir(), "combat_finish.dat");
+    java.io.File camCopy = new java.io.File(getCacheDir(), "combat_fincam.dat");
+    String why = files.copy(dir + "finish.dat", finishCopy);
+    if (!why.isEmpty()) {
+      toast("finish.dat cannot be read: " + why);
+      return;
     }
-    if (finish == null || g == null) {
-      toast(finish == null ? "finish.dat cannot be read" : "em10.drs cannot be read");
+    String fincam = "";
+    if (cams && files.copy(dir + "fincam.dat", camCopy).isEmpty()) fincam = camCopy.getPath();
+    files.closeFiles();
+    String g = files.path(ganado);
+    String finish = finishCopy.getPath();
+    if (g == null) {
+      toast("em10.drs cannot be read");
       return;
     }
     String[] out = StudioBridge.combatOpen(finish, fincam == null ? "" : fincam, g, 440, 441, 442);

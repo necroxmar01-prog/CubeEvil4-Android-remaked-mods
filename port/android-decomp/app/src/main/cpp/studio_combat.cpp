@@ -37,7 +37,9 @@ std::vector<std::uint8_t> readAll(const std::string &path) {
 std::string readPairs(const std::vector<std::uint8_t> &b, std::vector<CombatPreview::Pair> &out) {
   out.clear();
   const std::uint32_t count = be32(b, 0);
-  if (count < 2 || count > 0x400 || 0x10 + std::size_t(count) * 8 > b.size()) return "no finishers' archive";
+  if (b.size() < 0x20 || count < 2 || count > 0x400 || 0x10 + std::size_t(count) * 8 > b.size())
+    return "no finishers' archive (" + std::to_string(b.size()) + " bytes, " + std::to_string(b.size() >= 4 ? count : 0) +
+           " entries)";
   const std::size_t fin = be32(b, 0x10);
   if (fin + 8 > b.size()) return "no finishers' table";
   const bool fin2 = std::memcmp(b.data() + fin, "FIN2", 4) == 0;

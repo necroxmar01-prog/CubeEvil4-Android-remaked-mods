@@ -21204,3 +21204,7 @@ Spiel.
 - Geprüft: Build i686, `runtime-test` 0 Fehler (neue `fists.dat`, die Dateien des Nutzers, die vom Editor
   geschnittenen Dateien), Editor-Test (Tabellen aller drei Archive passen zu den Bewegungen), Waffen-Test und Bilder.
   **Nicht getestet:** im Spiel und auf dem Gerät; die App (Java) baut nur die CI.
+- Nachtrag (03.12.2026, Gerätebild): Studio › Combat › Finishers meldete „no finishers' archive“ (der Kern liest
+  dieselbe `finish.dat` am PC ohne Fehler, `studio_combat_check`). `openCombat` kopiert jetzt `finish.dat` (und
+  `fincam.dat`, wenn da) in den Cache der App statt sie über eine offen gehaltene Dateinummer zu lesen; die Meldung
+  nennt Größe und Einträge. Ohne `fincam.dat` gibt es keine Kamerafahrten zum Bearbeiten (RE9-Kameras entfernt).

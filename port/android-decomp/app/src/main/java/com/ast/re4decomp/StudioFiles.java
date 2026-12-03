@@ -255,7 +255,7 @@ final class StudioFiles {
     c.release();  // close() only from Android 7
   }
 
-  private void closeFiles() {
+  void closeFiles() {
     for (ParcelFileDescriptor p : open.values()) {
       try {
         p.close();
