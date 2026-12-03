@@ -46,6 +46,7 @@
 #include <thread>
 #include <string>
 #include <vector>
+#include "../runtime/combat_cfg.h"
 
 // u32 of the game (port/whole/include/types.h): unsigned long on ILP32 (as the
 // GameCube headers write it), 32 bits on LP64; part of the C++ names of the
@@ -2710,6 +2711,45 @@ static void testMelee()
     report("melee", bad == 0);
 }
 
+// The combat's tuning file (runtime/combat_cfg.h, melee/combat.cfg of CubeEvil4 Studio): read, defaults, the pair's
+// and the camera's arithmetic
+static void testCombatCfg()
+{
+    int bad = 0;
+    const char text[] = "# CubeEvil4 combat tuning\n[pair escape-front]\napart = 100\nside = -50  # mm\nturn = 90\n"
+                        "bogus line\n[camera standing-c2]\ndistance = 150\nfov = -5\n[shot parry]\nhit = 30\n"
+                        "shake_frames = 99\n[shot nonsense]\nfar = 1\n[pair this-name-is-too-long]\napart = 9\n";
+    re4combat::Tuning t;
+    bad |= re4combat::parse(text, sizeof(text) - 1, &t) ? 0 : 1;
+    const re4combat::Pair* p = re4combat::pairOf(&t, "escape-front");
+    bad |= !p || p->apart != 100.0f || p->side != -50.0f || fabsf(p->turn - 1.5707964f) > 1e-5f ? 2 : 0;
+    bad |= t.pairCount != 1 ? 4 : 0;
+    const re4combat::CamAdj* c = re4combat::camOf(&t, "standing-c2");
+    bad |= !c || c->distance != 1.5f || c->fov != -5.0f || c->height != 0.0f ? 8 : 0;
+    bad |= fabsf(t.shots[re4combat::kShotParry].hit - 0.3f) > 1e-6f || t.shots[re4combat::kShotParry].shakeFrames != 30
+               ? 0x10 : 0;
+    bad |= t.shots[re4combat::kShotKick].far_ != 2400.0f || fabsf(t.shots[re4combat::kShotEscape].hit - 0.25f) > 1e-6f
+               ? 0x20 : 0;
+    // the enemy 900 mm ahead: 100 further, 50 to Leon's right (-x); Leon's turn follows, the heading turns
+    float x = 0.0f, z = 900.0f, ang = 0.0f, heading = 3.1415927f;
+    re4combat::tunePair(p, &x, &z, &ang, &heading);
+    bad |= fabsf(x + 50.0f) > 0.01f || fabsf(z - 1000.0f) > 0.01f || fabsf(ang - atan2f(50.0f, 1000.0f)) > 1e-5f ||
+                   fabsf(heading - 3.1415927f - 1.5707964f) > 1e-5f
+               ? 0x40 : 0;
+    // a camera 1000 mm behind the pivot looking at it: 1.5 times as far, still looking at it, 5 degrees narrower
+    const float pivot[3] = {0.0f, 1490.0f, 560.0f};
+    float pos[3] = {0.0f, 1490.0f, -440.0f}, look[3] = {0.0f, 0.0f, 1.0f}, fov = 40.0f;
+    re4combat::tuneCam(c, pivot, pos, look, &fov);
+    bad |= fabsf(pos[2] + 940.0f) > 0.01f || fabsf(look[2] - 1.0f) > 1e-5f || fabsf(fov - 35.0f) > 1e-5f ? 0x80 : 0;
+    // nothing to read: the defaults
+    re4combat::Tuning d;
+    bad |= re4combat::parse("", 0, &d) || d.pairCount || d.shots[0].near_ != 1750.0f ? 0x100 : 0;
+    if (bad) {
+        re4_log("  combat tuning: failed checks 0x%x", bad);
+    }
+    report("combat tuning", bad == 0);
+}
+
 // The finishers' cameras (runtime/finisher_cam.cpp, patch 0963; game_probe.cpp re4probe_finish_cam)
 static void testFinishCam()
 {
@@ -3583,6 +3623,7 @@ int re4_runtime_tests()
     testWardrobe();
     testMelee();
     testFinish();
+    testCombatCfg();
     testFinishCam();
     testSkipIntro();
     testKnifeSpeed();

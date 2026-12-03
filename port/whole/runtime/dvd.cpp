@@ -569,6 +569,12 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             free(names[k]);
             continue;
         }
+        if (strcmp(name, "melee/combat.cfg") == 0) {
+            // the combat's tuning (runtime/combat_tuning.cpp, CubeEvil4 Studio's Combat tab): read next to finish.dat
+            re4_log("DVD: mod %s: %s holds the combat's tuning", pack, name);
+            free(names[k]);
+            continue;
+        }
         if (strcmp(name, "melee/finish.dat") == 0) {
             if (strcmp(gFinishPath, path) != 0) {
                 snprintf(gFinishPath, sizeof(gFinishPath), "%s", path);

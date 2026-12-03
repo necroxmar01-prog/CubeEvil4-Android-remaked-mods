@@ -24,6 +24,8 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import javax.microedition.khronos.egl.EGLConfig;
@@ -31,7 +33,9 @@ import javax.microedition.khronos.opengles.GL10;
 
 /**
  * CubeEvil4 Studio (Mods, 19.11.2026; port/docs/studio-plan.md). DevJunior's choice: an app screen of its own, without
- * the game running underneath; the viewer and the animations first. Left: the tabs (Models, Animations, Convert, Edit)
+ * the game running underneath; the viewer and the animations first. Left: the tabs (Models, Animations, Convert, Edit,
+ * Combat: the pairs' spacing and the combat cameras of a mod pack, seen with Leon and the Ganado and saved to its
+ * melee/combat.cfg)
  * and their lists; right: the 3D view (cpp/studio_gl.cpp) with the floor grid on X/Z and the axes (X red, Y green,
  * Z blue). One finger turns the camera, two fingers move it, a pinch zooms. The models come straight from the
  * imported discs (game/disc1, game/disc2: files/em/*.drs) and from the mod packs (game/mods).
@@ -88,7 +92,7 @@ public final class StudioActivity extends Activity {
     LinearLayout tabRow = new LinearLayout(this);
     tabRow.setOrientation(LinearLayout.HORIZONTAL);
     tabRow.setPadding(0, dp(10), 0, dp(8));
-    String[] names = {"Models", "Animations", "Convert", "Edit"};
+    String[] names = {"Models", "Animations", "Convert", "Edit", "Combat"};
     for (int i = 0; i < names.length; i++) {
       final int index = i;
       Button b = pill(names[i], false);
@@ -282,6 +286,7 @@ public final class StudioActivity extends Activity {
 
   // ---- the tabs
   private void showTab(int index) {
+    if (index != 4 && combatOpen) closeCombat();
     tab = index;
     updateOverlay();
     for (int i = 0; i < tabs.size(); i++) style(tabs.get(i), i == index);
@@ -294,7 +299,8 @@ public final class StudioActivity extends Activity {
     if (index == 0) showModels();
     else if (index == 1) showAnimations();
     else if (index == 2) showConvert();
-    else showEdit();
+    else if (index == 3) showEdit();
+    else showCombat();
   }
 
   private void showModels() {
@@ -1332,6 +1338,353 @@ public final class StudioActivity extends Activity {
     else if (!why.isEmpty()) { toast(why); return; }
     preview();
     frame = f;
+  }
+
+  // ---- the Combat tab (DevJunior, 01.12.2026: "this should be editable in the Studio app, and the cameras too, to see
+  // how it looks, and saved"): a mod pack's melee/finish.dat played as the game plays its pairs (Leon and the Ganado
+  // placed as the pack says), the spacing of each pair, its finisher camera (melee/fincam.dat) and the action shot of
+  // kicks, the parry's answer and the knife escapes; saved to the pack's melee/combat.cfg, which the game reads (also
+  // while it runs). The arithmetic is the game's own (whole/runtime/combat_cfg.h, through StudioBridge).
+  private static final String[] SHOT_NAMES = {"kick", "parry", "escape"};
+  private static final String[] SHOT_KEYS = {"start", "sweep", "far", "near", "low", "rise", "zoom", "punch", "shake",
+      "shake_frames", "hit"};
+  private static final String[] KIND_NAMES = {"standing", "kneeling", "face down", "face up", "stealth kill",
+      "escape (front)", "escape (back)", "grab's hold"};
+  private boolean combatOpen;
+  private String combatPack = "";
+  private String[] combatPairs = new String[0];  // "i\tname\tkind\tlast\tcamera"
+  private int combatPair = -1;
+  private int combatView = 0, combatShot = 0, combatSide = 1;
+  private final Map<String, float[]> tunePairs = new LinkedHashMap<>();  // apart mm, side mm, turn degrees
+  private final Map<String, float[]> tuneCams = new LinkedHashMap<>();   // distance %, height mm, side mm, fov degrees
+  private final float[][] tuneShots = new float[3][];
+  private boolean combatDirty;
+  private Button combatSave;
+
+  private static float[] shotDefaults(int shot) {
+    return new float[] {106f, 34f, 2400f, 1750f, 480f, 180f, 86f, 78f, 45f, 5f, shot == 2 ? 25f : 42f};
+  }
+
+  private void showCombat() {
+    content.addView(note("Open a mod pack with finishers (melee/finish.dat): pick a move, see Leon and the Ganado as "
+        + "the game places them, set how far apart they stand and how the camera frames it, then save. The game reads "
+        + "the pack's melee/combat.cfg the next time a move starts (no restart)."));
+    if (!modelLoaded) {
+      String leon = discFile("em/pl00.drs");
+      Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model the "
+          + "moves play on");
+      load.setEnabled(leon != null);
+      load.setOnClickListener(v -> { openArchive(leon, "pl00.drs"); if (modelLoaded) showTab(4); });
+      content.addView(load, item());
+      return;
+    }
+    content.addView(text("Mod pack", 14, TEXT, true));
+    boolean any = false;
+    for (StudioFiles.Item p : files.list("mods")) {
+      if (!p.dir || files.size("mods/" + p.name + "/melee/finish.dat") < 0) continue;
+      any = true;
+      Button b = pill(p.name, combatOpen && p.name.equals(combatPack));
+      b.setOnClickListener(v -> openCombat(p.name));
+      content.addView(b, item());
+    }
+    if (!any) content.addView(note("No mod pack with melee/finish.dat (the RE9 finishers pack) in CubeEvil4 Mods."));
+    if (!combatOpen) return;
+
+    TextView moves = text("Move", 14, TEXT, true);
+    moves.setPadding(0, dp(10), 0, dp(2));
+    content.addView(moves);
+    for (String line : combatPairs) {
+      String[] f = line.split("\t");
+      int i = Integer.parseInt(f[0]), kind = Integer.parseInt(f[2]);
+      Button b = card(f[1], (kind >= 0 && kind < KIND_NAMES.length ? KIND_NAMES[kind] : "kind " + kind) + " · "
+          + f[3] + " frames" + (f[4].equals("1") ? " · own camera" : ""));
+      if (i == combatPair) b.setBackground(round(0xFF3A3220, ACCENT));
+      b.setOnClickListener(v -> selectCombat(i));
+      content.addView(b, item());
+    }
+    if (combatPair < 0) return;
+    String[] cur = combatPairs[combatPair].split("\t");
+    String name = cur[1];
+    boolean hasCam = cur[4].equals("1");
+
+    TextView viewHead = text("View", 14, TEXT, true);
+    viewHead.setPadding(0, dp(10), 0, dp(2));
+    content.addView(viewHead);
+    LinearLayout views = row();
+    String[] viewNames = {"Free", "Finisher camera", "Action shot"};
+    for (int k = 0; k < 3; k++) {
+      final int vk = k;
+      Button b = pill(viewNames[k], combatView == k);
+      b.setEnabled(k != 1 || hasCam);
+      b.setOnClickListener(v -> { combatView = vk; pushCombatView(); showTab(4); });
+      views.addView(b, chip());
+    }
+    content.addView(wrap(views));
+    if (combatView == 0) {
+      content.addView(note("Orange: the finisher camera's path, white where it stands now. Blue: the action shot."));
+    }
+
+    content.addView(section("Spacing · " + name));
+    float[] pr0 = tunePairs.get(name);
+    if (pr0 == null) tunePairs.put(name, pr0 = new float[3]);
+    final float[] pr = pr0;
+    content.addView(slider("Apart", "mm", -600, 600, 5, pr[0], x -> { pr[0] = x; combatChanged(); }));
+    content.addView(slider("Sideways (+ Leon's left)", "mm", -600, 600, 5, pr[1], x -> { pr[1] = x; combatChanged(); }));
+    content.addView(slider("Ganado turned", "°", -180, 180, 1, pr[2], x -> { pr[2] = x; combatChanged(); }));
+
+    if (hasCam) {
+      content.addView(section("Finisher camera · " + name));
+      float[] cr0 = tuneCams.get(name);
+      if (cr0 == null) tuneCams.put(name, cr0 = new float[] {100f, 0, 0, 0});
+      final float[] cr = cr0;
+      content.addView(slider("Distance", "%", 40, 220, 1, cr[0], x -> { cr[0] = x; combatChanged(); }));
+      content.addView(slider("Height", "mm", -900, 900, 10, cr[1], x -> { cr[1] = x; combatChanged(); }));
+      content.addView(slider("Sideways (+ Leon's left)", "mm", -900, 900, 10, cr[2], x -> { cr[2] = x; combatChanged(); }));
+      content.addView(slider("Field of view", "°", -30, 30, 1, cr[3], x -> { cr[3] = x; combatChanged(); }));
+    }
+
+    content.addView(section("Action shot"));
+    LinearLayout shots = row();
+    String[] shotLabels = {"Kicks", "Parry", "Escapes"};
+    for (int k = 0; k < 3; k++) {
+      final int sk = k;
+      Button b = pill(shotLabels[k], combatShot == k);
+      b.setOnClickListener(v -> { combatShot = sk; pushCombatView(); showTab(4); });
+      shots.addView(b, chip());
+    }
+    Button side = pill(combatSide > 0 ? "From his left" : "From his right", false);
+    side.setOnClickListener(v -> { combatSide = -combatSide; pushCombatView(); showTab(4); });
+    shots.addView(side, chip());
+    content.addView(wrap(shots));
+    content.addView(note("The game picks the side its camera already is on; the preview shows the move above "
+        + "with the shot's settings."));
+    float[] sh = tuneShots[combatShot];
+    String[] labels = {"Starts at (from his front)", "Goes round", "Far", "Near", "Below the middle", "Rises by", "Zoom",
+        "Zoom on the blow", "Shake", "Shake frames", "Blow at"};
+    String[] units = {"°", "°", "mm", "mm", "mm", "mm", "%", "%", "mm", "", "%"};
+    float[][] range = {{0, 180, 1}, {-120, 120, 1}, {800, 5000, 50}, {500, 4000, 50}, {-600, 1500, 10},
+        {-600, 900, 10}, {40, 130, 1}, {40, 130, 1}, {0, 150, 1}, {0, 15, 1}, {0, 100, 1}};
+    for (int k = 0; k < labels.length; k++) {
+      final int key = k;
+      content.addView(slider(labels[k], units[k], range[k][0], range[k][1], range[k][2], sh[k],
+          x -> { sh[key] = x; combatChanged(); }));
+    }
+
+    LinearLayout actions = row();
+    Button save = pill(combatDirty ? "Save to pack ●" : "Save to pack", combatDirty);
+    save.setOnClickListener(v -> saveCombat());
+    combatSave = save;
+    actions.addView(save, chip());
+    Button reset = pill("Reset this move", false);
+    reset.setOnClickListener(v -> {
+      tunePairs.remove(name);
+      tuneCams.remove(name);
+      tuneShots[combatShot] = shotDefaults(combatShot);
+      combatChanged();
+      showTab(4);
+    });
+    actions.addView(reset, chip());
+    content.addView(wrap(actions));
+  }
+
+  private HorizontalScrollView wrap(LinearLayout row) {
+    HorizontalScrollView h = new HorizontalScrollView(this);
+    h.addView(row);
+    return h;
+  }
+
+  private TextView section(String s) {
+    TextView t = text(s, 14, ACCENT, true);
+    t.setPadding(0, dp(12), 0, dp(2));
+    return t;
+  }
+
+  private interface FloatSink { void set(float v); }
+
+  // a slider from `min` to `max` in steps of `step` (the value shown as it moves; `sink` takes each one)
+  private View slider(String label, String unit, float min, float max, float step, float value, FloatSink sink) {
+    LinearLayout box = new LinearLayout(this);
+    box.setOrientation(LinearLayout.VERTICAL);
+    box.setPadding(0, dp(2), 0, dp(2));
+    TextView head = text("", 12, TEXT, false);
+    final int steps = Math.max(1, Math.round((max - min) / step));
+    SeekBar bar = new SeekBar(this);
+    bar.setMax(steps);
+    Runnable show = () -> {
+      float v = min + bar.getProgress() * step;
+      head.setText(String.format(Locale.ROOT, "%s   %s%s", label,
+          step >= 1 ? String.valueOf(Math.round(v)) : String.format(Locale.ROOT, "%.1f", v), unit));
+    };
+    bar.setProgress(Math.max(0, Math.min(steps, Math.round((value - min) / step))));
+    show.run();
+    bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+      @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+        show.run();
+        if (user) sink.set(min + p * step);
+      }
+      @Override public void onStartTrackingTouch(SeekBar s) {}
+      @Override public void onStopTrackingTouch(SeekBar s) {}
+    });
+    box.addView(head);
+    box.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(32)));
+    return box;
+  }
+
+  private void openCombat(String pack) {
+    String dir = "mods/" + pack + "/melee/";
+    String ganado = discFile("em/em10.drs");
+    if (ganado == null) {
+      toast("em/em10.drs (the Ganado) is not on your discs");
+      return;
+    }
+    boolean cams = files.size(dir + "fincam.dat") >= 0;
+    // twice: StudioFiles keeps a few files open and closes them all when a new one would be too many
+    String g = null, finish = null, fincam = "";
+    for (int round = 0; round < 2; round++) {
+      g = files.path(ganado);
+      finish = files.path(dir + "finish.dat");
+      fincam = cams ? files.path(dir + "fincam.dat") : "";
+    }
+    if (finish == null || g == null) {
+      toast(finish == null ? "finish.dat cannot be read" : "em10.drs cannot be read");
+      return;
+    }
+    String[] out = StudioBridge.combatOpen(finish, fincam == null ? "" : fincam, g, 440, 441, 442);
+    if (out.length == 1 && out[0].startsWith("!")) {
+      toast(out[0].substring(1));
+      return;
+    }
+    combatOpen = true;
+    combatPack = pack;
+    combatPairs = out;
+    combatPair = -1;
+    combatDirty = false;
+    readTuning(files.readText(dir + "combat.cfg"));
+    StudioBridge.combatTune(tuningText());
+    pushCombatView();
+    title.setText(pack + " · combat");
+    if (out.length > 0) selectCombat(0);
+    else showTab(4);
+  }
+
+  private void selectCombat(int i) {
+    String why = StudioBridge.combatSelect(i);
+    if (!why.isEmpty()) {
+      toast(why);
+      return;
+    }
+    combatPair = i;
+    String[] f = combatPairs[i].split("\t");
+    if (combatView == 1 && !f[4].equals("1")) combatView = 0;
+    if (f[1].startsWith("escape")) combatShot = 2;
+    pushCombatView();
+    frame = 0;
+    length = StudioBridge.motionLength();
+    playing = true;
+    play.setText("Pause");
+    tx = 0;
+    ty = 900;
+    tz = 500;
+    distance = 4200;
+    yaw = 0.9f;
+    pitch = 0.25f;
+    info.setText(f[1] + " · " + StudioBridge.info());
+    showTab(4);
+  }
+
+  private void pushCombatView() { StudioBridge.combatView(combatView, combatShot, combatSide); }
+
+  private void combatChanged() {
+    combatDirty = true;
+    StudioBridge.combatTune(tuningText());
+    if (combatSave != null) {  // not the whole tab again: the slider under the finger keeps going
+      combatSave.setText("Save to pack ●");
+      style(combatSave, true);
+    }
+  }
+
+  private void closeCombat() {
+    StudioBridge.combatClose();
+    combatOpen = false;
+    combatPair = -1;
+    length = 0;
+    frame = 0;
+  }
+
+  private void saveCombat() {
+    String why = files.writeText("mods/" + combatPack + "/melee/combat.cfg", tuningText());
+    if (!why.isEmpty()) {
+      toast("Not saved: " + why);
+      return;
+    }
+    combatDirty = false;
+    toast("Saved to " + combatPack + "/melee/combat.cfg");
+    showTab(4);
+  }
+
+  // melee/combat.cfg (whole/runtime/combat_cfg.h): what differs from the game's defaults
+  private String tuningText() {
+    StringBuilder b = new StringBuilder("# CubeEvil4 combat tuning, written by CubeEvil4 Studio (its Combat tab).\n"
+        + "# The game reads it next to finish.dat; units: mm, degrees, %.\n");
+    for (Map.Entry<String, float[]> e : tunePairs.entrySet()) {
+      float[] v = e.getValue();
+      if (v[0] == 0 && v[1] == 0 && v[2] == 0) continue;
+      b.append("\n[pair ").append(e.getKey()).append("]\n");
+      b.append("apart = ").append(num(v[0])).append("\nside = ").append(num(v[1])).append("\nturn = ")
+          .append(num(v[2])).append('\n');
+    }
+    for (Map.Entry<String, float[]> e : tuneCams.entrySet()) {
+      float[] v = e.getValue();
+      if (v[0] == 100 && v[1] == 0 && v[2] == 0 && v[3] == 0) continue;
+      b.append("\n[camera ").append(e.getKey()).append("]\n");
+      b.append("distance = ").append(num(v[0])).append("\nheight = ").append(num(v[1])).append("\nside = ")
+          .append(num(v[2])).append("\nfov = ").append(num(v[3])).append('\n');
+    }
+    for (int k = 0; k < 3; k++) {
+      float[] v = tuneShots[k], d = shotDefaults(k);
+      if (java.util.Arrays.equals(v, d)) continue;
+      b.append("\n[shot ").append(SHOT_NAMES[k]).append("]\n");
+      for (int q = 0; q < SHOT_KEYS.length; q++) b.append(SHOT_KEYS[q]).append(" = ").append(num(v[q])).append('\n');
+    }
+    return b.toString();
+  }
+
+  private static String num(float v) {
+    return v == Math.round(v) ? String.valueOf(Math.round(v)) : String.format(Locale.ROOT, "%.1f", v);
+  }
+
+  private void readTuning(String text) {
+    tunePairs.clear();
+    tuneCams.clear();
+    for (int k = 0; k < 3; k++) tuneShots[k] = shotDefaults(k);
+    if (text == null) return;
+    float[] cur = null;
+    int kind = 0;
+    for (String raw : text.split("\n")) {
+      String line = raw.contains("#") ? raw.substring(0, raw.indexOf('#')) : raw;
+      line = line.trim();
+      if (line.isEmpty()) continue;
+      if (line.startsWith("[") && line.endsWith("]")) {
+        String[] w = line.substring(1, line.length() - 1).trim().split("\\s+", 2);
+        cur = null;
+        kind = 0;
+        if (w.length < 2) continue;
+        if (w[0].equals("pair")) { cur = new float[3]; tunePairs.put(w[1], cur); kind = 1; }
+        else if (w[0].equals("camera")) { cur = new float[] {100f, 0, 0, 0}; tuneCams.put(w[1], cur); kind = 2; }
+        else if (w[0].equals("shot")) {
+          for (int k = 0; k < 3; k++) if (SHOT_NAMES[k].equals(w[1])) { cur = tuneShots[k]; kind = 3; }
+        }
+        continue;
+      }
+      int eq = line.indexOf('=');
+      if (eq < 0 || cur == null) continue;
+      String key = line.substring(0, eq).trim();
+      float v;
+      try { v = Float.parseFloat(line.substring(eq + 1).trim()); } catch (NumberFormatException e) { continue; }
+      String[] keys = kind == 1 ? new String[] {"apart", "side", "turn"}
+          : kind == 2 ? new String[] {"distance", "height", "side", "fov"} : SHOT_KEYS;
+      for (int q = 0; q < keys.length; q++) if (keys[q].equals(key)) cur[q] = v;
+    }
   }
 
   private void showEdit() {

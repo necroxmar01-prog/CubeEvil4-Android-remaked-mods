@@ -3,7 +3,12 @@
 #include "studio_convert.h"
 #include "studio_gl.h"
 #include "studio_motion_edit.h"
+#include "studio_combat.h"
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstring>
+#include <iterator>
 #include <dirent.h>
 #include <fstream>
 #include <sys/stat.h>
@@ -35,6 +40,7 @@ bool gDragOn = false;
 int gDragAxis = 0;
 float gDragAmount = 0;
 bool gPreviewReady = false;  // the viewer's clips are the edited archive's (editPreview's fast way)
+CombatPreview gCombat;      // the Combat tab (studio_combat.h)
 
 motionedit::Skeleton skeletonOf(const Viewer &v) {
   motionedit::Skeleton s;
@@ -659,6 +665,44 @@ JNIEXPORT jstring JNICALL STUDIO(editWeapon)(JNIEnv *env, jclass, jstring path, 
   return env->NewStringUTF("");
 }
 
+// ---- the Combat tab (studio_combat.h)
+// a pack's finish.dat (its fincam.dat, "" none) with the Ganado (an em10.drs's model `bin`, palette `tpl`) next to
+// the Leon on the viewer (a head `head` on the Ganado, -1 none): "i\tname\tkind\tlast\tcamera(0/1)" per pair, or one
+// line "!why"
+JNIEXPORT jobjectArray JNICALL STUDIO(combatOpen)(JNIEnv *env, jclass, jstring finish, jstring fincam, jstring ganado,
+                                                   jint bin, jint tpl, jint head) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::vector<std::string> rows;
+  const std::string why = gCombat.open(gViewer, text(env, finish), text(env, fincam), text(env, ganado),
+                                       unsigned(bin), tpl, head, &rows);
+  if (!why.empty()) return strings(env, {"!" + why});
+  gPreviewReady = false;  // the viewer's animations are the finishers' now
+  log("combat: " + text(env, finish) + ": " + std::to_string(rows.size()) + " pairs");
+  return strings(env, rows);
+}
+
+// the pair `i` on both models: "" or why not
+JNIEXPORT jstring JNICALL STUDIO(combatSelect)(JNIEnv *env, jclass, jint i) {
+  std::lock_guard<std::mutex> lock(gLock);
+  return env->NewStringUTF(gCombat.select(gViewer, i).c_str());
+}
+
+// the tuning (melee/combat.cfg's text) the preview uses
+JNIEXPORT void JNICALL STUDIO(combatTune)(JNIEnv *env, jclass, jstring cfg) {
+  std::lock_guard<std::mutex> lock(gLock);
+  gCombat.tune(text(env, cfg));
+}
+
+JNIEXPORT void JNICALL STUDIO(combatView)(JNIEnv *, jclass, jint view, jint shot, jint side) {
+  std::lock_guard<std::mutex> lock(gLock);
+  gCombat.view(view, shot, side);
+}
+
+JNIEXPORT void JNICALL STUDIO(combatClose)(JNIEnv *, jclass) {
+  std::lock_guard<std::mutex> lock(gLock);
+  gCombat.close(gViewer);
+}
+
 JNIEXPORT jstring JNICALL STUDIO(lastError)(JNIEnv *env, jclass) {
   std::lock_guard<std::mutex> lock(gLock);
   return env->NewStringUTF(gError.c_str());
@@ -768,6 +812,7 @@ JNIEXPORT void JNICALL STUDIO(draw)(JNIEnv *, jclass, jint width, jint height, j
   c.distance = distance;
   c.target = {tx, ty, tz};
   ViewOptions o;
+  const Viewer *partner = gCombat.prepare(gViewer, frame, gView, c, o);
   o.grid = flags & 1;
   o.axes = flags & 2;
   o.skeleton = flags & 4;
@@ -775,7 +820,7 @@ JNIEXPORT void JNICALL STUDIO(draw)(JNIEnv *, jclass, jint width, jint height, j
   gOverlayFrame = frame;
   overlayOf(o);
   o.activeAxis = gDragOn ? gDragAxis : -1;
-  gView.draw(gViewer, width, height, c, o);
+  gView.draw(gViewer, width, height, c, o, partner);
   gLastCamera = c;
   gLastWidth = std::max(1, int(width));
   gLastHeight = std::max(1, int(height));

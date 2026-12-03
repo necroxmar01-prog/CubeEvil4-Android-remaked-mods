@@ -20980,3 +20980,32 @@ Spiel.
 - Angewandt auf „Leon Clásico Remasterizado“ v39 → v40 und „Leon Remasterizado Remake“ v35 → v36 (mit dem
   optionalen Remake-Pullover). Nur Einträge 3 und 5 geändert, gleiche Größen. Studio-Bilder vorher/nachher
   geprüft (vorn, ¾, beide Seiten, ohne Haar). Im Spiel und auf dem Gerät nicht getestet.
+
+### Studio: Kampf-Reiter – Abstände der Paare und Kampfkameras einstellen, ansehen, speichern (02.12.2026)
+
+- Wunsch von DevJunior (01.12.2026): „Esto debería poder modificarse en la app studio y también las cámaras para ver
+  cómo queda y aparte guardarse“; Entscheidung des Projektinhabers: im Studio (nicht im Spielmenü).
+- Neue Datei des Mod-Pakets `melee/combat.cfg` (Text, neben `finish.dat`/`fincam.dat`; Form in
+  `port/whole/runtime/combat_cfg.h`, nur Header, ohne Spieltypen, von Spiel und Studio gemeinsam benutzt):
+  `[pair NAME]` (apart, side, turn: der Ganado weiter weg / zur Seite / gedreht), `[camera NAME]` (distance %,
+  height, side, fov der Finisher-Kamera; der Blick behält seinen Punkt), `[shot kick|parry|escape]` (start, sweep, far,
+  near, low, rise, zoom, punch, shake, shake_frames, hit der Action-Kamera). Fehlende Werte = bisherige Werte.
+- Spiel: `runtime/combat_tuning.cpp` liest die Datei des aktiven Pakets und wieder, wenn sie sich ändert (Zeit und
+  Größe, alle 30 Aufrufe geprüft; Speichern im Studio wirkt ohne Neustart). `finisher.cpp` behält die Plätze aus
+  `finish.dat` (gBase) und setzt `x/z/ang/heading` neu, wenn sich die Einstellung ändert; `finisher_cam.cpp` nimmt
+  Kamera-Spuren und Action-Kamera aus der Einstellung (Konstanten kSweep… entfallen). `dvd.cpp` überspringt
+  `melee/combat.cfg` als Disc-Datei.
+- Studio: Reiter „Combat“ (`StudioActivity.showCombat`, `cpp/studio_combat.cpp`): Paket mit `melee/finish.dat` öffnen,
+  Leon (geladenes Modell) und der Ganado (`em10.drs` BIN 440, Palette 441, Kopf 442) als zweites Modell, so platziert
+  wie das Spiel (Start des Ganado in Leons Rahmen, Ausrichtung `heading`); Ansichten frei (Bahn der Finisher-Kamera
+  orange, Action-Kamera blau, Bildrahmen), durch die Finisher-Kamera, durch die Action-Kamera (Tritt, Parade,
+  Befreiung; links/rechts). Schieberegler für Abstand, Kamera und Action-Kamera; „Save to pack“ schreibt
+  `mods/PAKET/melee/combat.cfg` über `StudioDataProvider` (einzige Datei, die er schreiben lässt). `GlView`: zweites
+  Modell, eigene Kamera (Auge, Ziel, oben, Blickwinkel), Zusatzlinien. Leons Wurzel je Bild für die Kamera-Spuren
+  aus der Hüfte genähert (das Spiel bewegt Platz und Richtung mit der Wurzel der Bewegung).
+- Geprüft: i686 gebaut, `runtime-test` 0 Fehler (neu: `combat tuning`: Lesen, Vorgaben, Rechnung von Paar und Kamera;
+  `finisher camera` mit `combat.cfg`: Platz halbe Entfernung, 100 mm höher, Blickwinkel unverändert); Studio-Dateien
+  auf dem Host übersetzt; neue Host-Prüfung `studio_combat_check` mit RE9-Finishers und `escape-front`: Paare,
+  Bahnen, beide Kamera-Ansichten gerendert und angesehen, Einstellung verschiebt den Ganado wie im Spiel
+  (1740 → 1942 mm bei apart 200/side 100). Java nur syntaktisch geprüft (kein Android-SDK in der Cloud: das baut die
+  CI). Im Spiel und auf dem Gerät nicht getestet.

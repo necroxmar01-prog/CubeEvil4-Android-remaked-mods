@@ -92,6 +92,16 @@ final class StudioBridge {
   static native String convertReWeapon(String gc, String gcName, String[] dirs, String wp, int tex, String out);
   /** The disc's weapon archive (wep04 ...) an RE4 Remake weapon (wp4000 ...) replaces; "" none known. */
   static native String reWeaponTarget(String wp);
+  // the Combat tab (cpp/studio_jni.cpp; the game's arithmetic: whole/runtime/combat_cfg.h): a pack's finish.dat (its
+  // fincam.dat, "" none) with the Ganado (em10.drs's model `bin`, palette `tpl`, head `head`) beside the loaded Leon: per pair
+  // "i\tname\tkind\tlast frame\tcamera 0/1", or one "!why"; a pair on both; the tuning (combat.cfg's text); the view
+  // (0 free, 1 the finisher camera, 2 the action shot `shot` 0 kick 1 parry 2 escape, from Leon's left `side` 1 or
+  // right -1); the tab left
+  static native String[] combatOpen(String finish, String fincam, String ganado, int bin, int tpl, int head);
+  static native String combatSelect(int pair);
+  static native void combatTune(String cfg);
+  static native void combatView(int view, int shot, int side);
+  static native void combatClose();
   static native void surfaceCreated();
   static native void draw(int width, int height, float yaw, float pitch, float distance, float tx, float ty, float tz,
       int flags, float frame);

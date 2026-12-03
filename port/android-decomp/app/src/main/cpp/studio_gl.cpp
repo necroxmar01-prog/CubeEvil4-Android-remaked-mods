@@ -123,11 +123,13 @@ Mat4 perspective(float fovY, float aspect, float nearZ, float farZ) {
   return m;
 }
 
-Mat4 lookAt(const std::array<float, 3> &eye, const std::array<float, 3> &at) {
+Mat4 lookAt(const std::array<float, 3> &eye, const std::array<float, 3> &at,
+            const std::array<float, 3> &up = {0, 1, 0}) {
   std::array<float, 3> f{at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]};
   float l = std::sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+  if (l < 1e-6f) f = {0, 0, -1}, l = 1;
   for (auto &v : f) v /= l;
-  std::array<float, 3> s{f[1] * 0 - f[2] * 1, f[2] * 0 - f[0] * 0, f[0] * 1 - f[1] * 0};  // f x up(0,1,0)
+  std::array<float, 3> s{f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]};  // f x up
   l = std::sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]);
   if (l < 1e-6f) s = {1, 0, 0}, l = 1;
   for (auto &v : s) v /= l;
@@ -197,6 +199,20 @@ bool GlView::create(std::string *why) {
   glBindBuffer(GL_ARRAY_BUFFER, uvBuffer_);
   glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
   glEnableVertexAttribArray(2);
+  glGenVertexArrays(1, &partnerVao_);
+  glGenBuffers(1, &partnerPosition_);
+  glGenBuffers(1, &partnerNormal_);
+  glGenBuffers(1, &partnerUv_);
+  glBindVertexArray(partnerVao_);
+  glBindBuffer(GL_ARRAY_BUFFER, partnerPosition_);
+  glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
+  glEnableVertexAttribArray(0);
+  glBindBuffer(GL_ARRAY_BUFFER, partnerNormal_);
+  glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
+  glEnableVertexAttribArray(1);
+  glBindBuffer(GL_ARRAY_BUFFER, partnerUv_);
+  glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+  glEnableVertexAttribArray(2);
   glBindVertexArray(lineVao_);
   glBindBuffer(GL_ARRAY_BUFFER, lineBuffer_);
   glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 7 * sizeof(float), nullptr);
@@ -210,23 +226,28 @@ bool GlView::create(std::string *why) {
 void GlView::destroy() {
   if (!textures_.empty()) glDeleteTextures(GLsizei(textures_.size()), textures_.data());
   textures_.clear();
-  const unsigned buffers[] = {positionBuffer_, normalBuffer_, uvBuffer_, lineBuffer_};
-  glDeleteBuffers(4, buffers);
-  const unsigned vaos[] = {meshVao_, lineVao_};
-  glDeleteVertexArrays(2, vaos);
+  if (!partnerTextures_.empty()) glDeleteTextures(GLsizei(partnerTextures_.size()), partnerTextures_.data());
+  partnerTextures_.clear();
+  const unsigned buffers[] = {positionBuffer_, normalBuffer_, uvBuffer_, lineBuffer_, partnerPosition_, partnerNormal_,
+                              partnerUv_};
+  glDeleteBuffers(7, buffers);
+  const unsigned vaos[] = {meshVao_, lineVao_, partnerVao_};
+  glDeleteVertexArrays(3, vaos);
   glDeleteProgram(meshProgram_);
   glDeleteProgram(lineProgram_);
   meshProgram_ = lineProgram_ = 0;
 }
 
-void GlView::upload(const Viewer &viewer) {
-  if (!textures_.empty()) glDeleteTextures(GLsizei(textures_.size()), textures_.data());
-  textures_.assign(viewer.textures().size(), 0);
-  for (std::size_t i = 0; i < textures_.size(); ++i) {
+namespace {
+
+void uploadTextures(const Viewer &viewer, std::vector<unsigned> &textures) {
+  if (!textures.empty()) glDeleteTextures(GLsizei(textures.size()), textures.data());
+  textures.assign(viewer.textures().size(), 0);
+  for (std::size_t i = 0; i < textures.size(); ++i) {
     const auto &t = viewer.textures()[i];
     if (t.rgba.empty() || t.rgba.size() < std::size_t(t.width) * t.height * 4) continue;
-    glGenTextures(1, &textures_[i]);
-    glBindTexture(GL_TEXTURE_2D, textures_[i]);
+    glGenTextures(1, &textures[i]);
+    glBindTexture(GL_TEXTURE_2D, textures[i]);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(t.width), GLsizei(t.height), 0, GL_RGBA, GL_UNSIGNED_BYTE,
                  t.rgba.data());
     glGenerateMipmap(GL_TEXTURE_2D);
@@ -236,58 +257,76 @@ void GlView::upload(const Viewer &viewer) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap(t.wrapS));
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap(t.wrapT));
   }
+}
+
+}  // namespace
+
+void GlView::upload(const Viewer &viewer) {
+  uploadTextures(viewer, textures_);
   glBindBuffer(GL_ARRAY_BUFFER, uvBuffer_);
   glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(viewer.uvs().size() * sizeof(float)), viewer.uvs().data(), GL_STATIC_DRAW);
   uvCount_ = viewer.uvs().size();
 }
 
-void GlView::draw(const Viewer &viewer, int width, int height, const Camera &camera, const ViewOptions &options) {
+void GlView::uploadPartner(const Viewer &partner) {
+  uploadTextures(partner, partnerTextures_);
+  glBindBuffer(GL_ARRAY_BUFFER, partnerUv_);
+  glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(partner.uvs().size() * sizeof(float)), partner.uvs().data(),
+               GL_STATIC_DRAW);
+}
+
+void GlView::draw(const Viewer &viewer, int width, int height, const Camera &camera, const ViewOptions &options,
+                  const Viewer *partner) {
   glViewport(0, 0, width, height);
   glClearColor(0.105f, 0.11f, 0.125f, 1);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   const float cp = std::cos(camera.pitch), sp = std::sin(camera.pitch);
-  const std::array<float, 3> eye{camera.target[0] + camera.distance * cp * std::sin(camera.yaw),
-                                 camera.target[1] + camera.distance * sp,
-                                 camera.target[2] + camera.distance * cp * std::cos(camera.yaw)};
+  const std::array<float, 3> eye = camera.fixed ? camera.eye
+      : std::array<float, 3>{camera.target[0] + camera.distance * cp * std::sin(camera.yaw),
+                             camera.target[1] + camera.distance * sp,
+                             camera.target[2] + camera.distance * cp * std::cos(camera.yaw)};
   const float aspect = height > 0 ? float(width) / float(height) : 1.f;
-  viewProjection_ = multiply(perspective(0.8f, aspect, std::max(10.f, camera.distance * 0.01f),
-                                         camera.distance * 20 + 20000),
-                             lookAt(eye, camera.target));
+  viewProjection_ = camera.fixed
+      ? multiply(perspective(camera.fovy, aspect, 20.f, 60000.f), lookAt(eye, camera.target, camera.up))
+      : multiply(perspective(0.8f, aspect, std::max(10.f, camera.distance * 0.01f), camera.distance * 20 + 20000),
+                 lookAt(eye, camera.target));
   glEnable(GL_DEPTH_TEST);
   glDepthFunc(GL_LEQUAL);
   glDisable(GL_CULL_FACE);
-  // the model
-  if (viewer.hasModel() && !viewer.positions().empty()) {
+  // the model (and the partner)
+  auto drawModel = [&](const Viewer &v, unsigned vao, unsigned pos, unsigned nrm, const std::vector<unsigned> &tex) {
+    if (!v.hasModel() || v.positions().empty()) return;
     glUseProgram(meshProgram_);
     glUniformMatrix4fv(glGetUniformLocation(meshProgram_, "viewProjection"), 1, GL_FALSE, viewProjection_.data());
     // the light from over the viewer's shoulder
     std::array<float, 3> l{eye[0] - camera.target[0] + 600, eye[1] - camera.target[1] + 1500,
                            eye[2] - camera.target[2]};
-    const float ll = std::sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]);
+    const float ll = std::max(1e-3f, std::sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]));
     glUniform3f(glGetUniformLocation(meshProgram_, "light"), l[0] / ll, l[1] / ll, l[2] / ll);
     glUniform1i(glGetUniformLocation(meshProgram_, "image"), 0);
-    glBindVertexArray(meshVao_);
-    glBindBuffer(GL_ARRAY_BUFFER, positionBuffer_);
-    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(viewer.positions().size() * sizeof(float)), viewer.positions().data(),
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, pos);
+    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.positions().size() * sizeof(float)), v.positions().data(),
                  GL_STREAM_DRAW);
-    glBindBuffer(GL_ARRAY_BUFFER, normalBuffer_);
-    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(viewer.normals().size() * sizeof(float)), viewer.normals().data(),
-                 GL_STREAM_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, nrm);
+    glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(v.normals().size() * sizeof(float)), v.normals().data(), GL_STREAM_DRAW);
     glActiveTexture(GL_TEXTURE0);
     const GLint texturedAt = glGetUniformLocation(meshProgram_, "textured"),
                 alphaAt = glGetUniformLocation(meshProgram_, "alphaTest"),
                 highlightAt = glGetUniformLocation(meshProgram_, "highlight");
-    for (const auto &d : viewer.draws()) {
-      const bool tex = options.textured && d.texture >= 0 && std::size_t(d.texture) < textures_.size() &&
-                       textures_[std::size_t(d.texture)];
-      glUniform1i(texturedAt, tex ? 1 : 0);
+    for (const auto &d : v.draws()) {
+      const bool t = options.textured && d.texture >= 0 && std::size_t(d.texture) < tex.size() &&
+                     tex[std::size_t(d.texture)];
+      glUniform1i(texturedAt, t ? 1 : 0);
       glUniform1i(alphaAt, d.alphaTest ? 1 : 0);
-      glUniform1i(highlightAt, d.piece == viewer.highlight() ? 1 : 0);
-      if (tex) glBindTexture(GL_TEXTURE_2D, textures_[std::size_t(d.texture)]);
-      if ((d.first + d.count) * 3 <= viewer.positions().size() / 3)
+      glUniform1i(highlightAt, d.piece == v.highlight() ? 1 : 0);
+      if (t) glBindTexture(GL_TEXTURE_2D, tex[std::size_t(d.texture)]);
+      if ((d.first + d.count) * 3 <= v.positions().size() / 3)
         glDrawArrays(GL_TRIANGLES, GLint(d.first * 3), GLsizei(d.count * 3));
     }
-  }
+  };
+  drawModel(viewer, meshVao_, positionBuffer_, normalBuffer_, textures_);
+  if (partner) drawModel(*partner, partnerVao_, partnerPosition_, partnerNormal_, partnerTextures_);
   // the grid, the axes, the skeleton
   std::vector<float> lines, tris;
   const float floorY = viewer.hasModel() ? viewer.restMinimum()[1] : 0.f;
@@ -306,6 +345,7 @@ void GlView::draw(const Viewer &viewer, int width, int height, const Camera &cam
     pushLine(lines, {0, floorY + 1, 0}, {0, floorY + 1000, 0}, {0.4f, 0.9f, 0.4f, 1});   // Y green
     pushLine(lines, {0, floorY + 1, 0}, {0, floorY + 1, 1000}, {0.35f, 0.55f, 1.f, 1});  // Z blue
   }
+  lines.insert(lines.end(), options.extraLines.begin(), options.extraLines.end());
   const std::size_t worldLines = lines.size();
   if (options.skeleton && viewer.hasModel()) {
     const auto &j = viewer.joints();

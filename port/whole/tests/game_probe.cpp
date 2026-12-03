@@ -3521,6 +3521,7 @@ static void putBe32(u8* p, u32 v)
 // the pair blends back, another finisher's name leaves the game's; a broken file is none.
 extern "C" void re4_finish_cam_frame(const char* name, f32 frame);
 extern "C" void re4_finish_camera(CAMERA* cam);
+extern "C" void re4_combat_tuning_recheck(void);  // runtime/combat_tuning.cpp
 
 extern "C" int re4probe_finish_cam(const char* dir)
 {
@@ -3602,6 +3603,39 @@ extern "C" int re4probe_finish_cam(const char* dir)
     re4_log("  finisher camera: frame 5 at %.0f %.0f %.0f (%s), field of view %.1f", (double) cam.param.Campos.x,
             (double) cam.param.Campos.y, (double) cam.param.Campos.z, there ? "the track's place" : "pulled in",
             (double) cam.param.Fovy);
+    // the pack's melee/combat.cfg (runtime/combat_tuning.cpp, CubeEvil4 Studio): [camera cam] half the distance from
+    // the pivot, 100 mm up, 10 degrees wider: (0, 1490, 560) + (500, 10, -2560) / 2 + (0, 100, 0) = (250, 1595, -720)
+    // in Leon's frame -> (1000 - 720, 1595, 500 - 250); read again when the pack's path is set anew
+    char cfg[512];
+    snprintf(cfg, sizeof(cfg), "%s/combat.cfg", dir);
+    f = fopen(cfg, "w");
+    if (f) {
+        fputs("# test\n[camera cam]\ndistance = 50\nheight = 100\nfov = 10\n[shot kick]\nfar = 2000\n", f);
+        fclose(f);
+    }
+    re4_combat_tuning_recheck();
+    cam = game;
+    re4_finish_cam_frame("cam", 5.0f);
+    re4_finish_camera(&cam);
+    {
+        const Vec tw = {280.0f, 1595.0f, 250.0f};
+        const f32 ex = cam.param.Campos.x - pivot.x, ey = cam.param.Campos.y - pivot.y, ez = cam.param.Campos.z - pivot.z;
+        const f32 vx = tw.x - pivot.x, vy = tw.y - pivot.y, vz = tw.z - pivot.z;
+        const f32 qx = ey * vz - ez * vy, qy = ez * vx - ex * vz, qz = ex * vy - ey * vx;
+        const bool tunedThere = fabsf(cam.param.Campos.x - tw.x) < 1.0f && fabsf(cam.param.Campos.y - tw.y) < 1.0f &&
+                                fabsf(cam.param.Campos.z - tw.z) < 1.0f;
+        const bool tunedLine = sqrtf(qx * qx + qy * qy + qz * qz) < 1.0f * sqrtf(vx * vx + vy * vy + vz * vz);
+        bad |= !tunedThere && !tunedLine ? 0x100 : 0;
+        bad |= fabsf(cam.param.Fovy - 50.0f) > 0.01f ? 0x200 : 0;
+        re4_log("  finisher camera: tuned frame 5 at %.0f %.0f %.0f (%s), field of view %.1f",
+                (double) cam.param.Campos.x, (double) cam.param.Campos.y, (double) cam.param.Campos.z,
+                tunedThere ? "the tuned place" : "pulled in", (double) cam.param.Fovy);
+    }
+    remove(cfg);
+    re4_combat_tuning_recheck();
+    cam = game;
+    re4_finish_cam_frame("cam", 5.0f);
+    re4_finish_camera(&cam);
     // a frame without the pair: back towards the game's camera, not all the way at once
     cam = game;
     re4_finish_camera(&cam);

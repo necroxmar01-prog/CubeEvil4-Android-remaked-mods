@@ -8,6 +8,11 @@ struct Camera {
   float yaw = 0.6f, pitch = 0.25f;   // radians around the target
   float distance = 3500.f;           // mm
   std::array<float, 3> target{0, 900, 0};
+  // a camera of its own (the Combat tab's game camera: CubeEvil4 Studio shows what the game's would): from `eye`
+  // towards `target`, `up` its up, `fovy` its vertical field of view (radians); else round the target as above
+  bool fixed = false;
+  std::array<float, 3> eye{0, 0, 0}, up{0, 1, 0};
+  float fovy = 0.8f;
 };
 
 struct ViewOptions {
@@ -21,6 +26,9 @@ struct ViewOptions {
   int gizmo = 0;
   std::array<std::array<float, 3>, 3> gizmoAxes{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
   int activeAxis = -1;  // the axis being dragged (drawn yellow, as Unity does)
+  // lines in model space drawn with the floor (7 floats a corner: x, y, z, r, g, b, a; two corners a line): the
+  // Combat tab's camera path and its frustum
+  std::vector<float> extraLines;
 };
 
 // The editor's gizmo on the screen: a touch (pixels, y down) against the last draw. GizmoSize: its arrows' length and
@@ -37,7 +45,10 @@ public:
   void destroy();
   // the textures of a newly loaded model (once per model)
   void upload(const Viewer &viewer);
-  void draw(const Viewer &viewer, int width, int height, const Camera &camera, const ViewOptions &options);
+  // a second model drawn with the first (the Combat tab's Ganado): its textures and uvs (once per model)
+  void uploadPartner(const Viewer &partner);
+  void draw(const Viewer &viewer, int width, int height, const Camera &camera, const ViewOptions &options,
+            const Viewer *partner = nullptr);
   // the matrices of the last draw (for picking): projection * view
   const std::array<float, 16> &viewProjection() const { return viewProjection_; }
 
@@ -47,6 +58,8 @@ private:
   unsigned positionBuffer_ = 0, normalBuffer_ = 0, uvBuffer_ = 0, lineBuffer_ = 0;
   std::vector<unsigned> textures_;
   std::size_t uvCount_ = 0;
+  unsigned partnerVao_ = 0, partnerPosition_ = 0, partnerNormal_ = 0, partnerUv_ = 0;
+  std::vector<unsigned> partnerTextures_;
   std::array<float, 16> viewProjection_{};
 };
 

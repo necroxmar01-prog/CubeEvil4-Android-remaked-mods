@@ -154,6 +154,44 @@ final class StudioFiles {
     }
   }
 
+  /** `rel`'s text (UTF-8), read anew each time (never the kept descriptor); null when it is not there. */
+  String readText(String rel) {
+    try (java.io.InputStream in = local != null ? new java.io.FileInputStream(new File(local, rel)) : remoteStream(rel)) {
+      if (in == null) return null;
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[1 << 14];
+      for (int n; (n = in.read(buf)) > 0;) out.write(buf, 0, n);
+      return new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
+  /** `text` written to `rel` (the game app allows mods/PACK/melee/combat.cfg only): "" or why not. */
+  String writeText(String rel, String text) {
+    byte[] b = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    try {
+      if (local != null) {
+        try (java.io.OutputStream out = new java.io.FileOutputStream(new File(local, rel))) {
+          out.write(b);
+        }
+        return "";
+      }
+      android.content.ContentProviderClient c = client();
+      ParcelFileDescriptor pfd = c != null ? c.openFile(uri("file", rel), "wt")
+          : resolver.openFileDescriptor(uri("file", rel), "wt");
+      if (pfd == null) return app + " gave no answer";
+      try (java.io.OutputStream out = new ParcelFileDescriptor.AutoCloseOutputStream(pfd)) {
+        out.write(b);
+      }
+      return "";
+    } catch (Exception e) {
+      android.util.Log.w("RE4Studio", "write " + rel + ": " + e);
+      String m = e.getMessage() != null ? e.getMessage() : e.toString();
+      return m.contains("read only") ? "the game app does not take it yet: update CubeEvil4 Mods to this version" : m;
+    }
+  }
+
   private java.io.InputStream remoteStream(String rel) throws Exception {
     android.content.ContentProviderClient c = client();
     if (c == null) return resolver.openInputStream(uri("file", rel));

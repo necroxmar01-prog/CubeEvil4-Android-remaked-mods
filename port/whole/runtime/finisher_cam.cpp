@@ -25,11 +25,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "combat_cfg.h"
+
 extern GLOBAL_WK* pG;
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_finish_path(void);  // runtime/dvd.cpp
 extern "C" int re4_melee_kick_clip(const void* mot);  // runtime/melee.cpp
+extern "C" const re4combat::Tuning* re4_combat_tuning(unsigned* version);  // runtime/combat_tuning.cpp
 
 namespace {
 
@@ -310,42 +313,27 @@ int gKickClip;  // the kick the camera follows (0 none), for the log
 // "the kicks' cameras do not look good yet, dynamism, and for the combat moves too") the move's own shot first, for
 // the kicks, the mod's parry answer and the knife escapes from a grab: around the middle between Leon and his
 // Ganado (the one he holds or the nearest in front, else a step ahead), chest high; the camera low on the side the
-// game's camera already is, sweeping round them by kSweep from in front of Leon towards his back while it pushes in
-// (kFar to kNear) and rises a little; at the blow (kHitShare of the move) a short shake and a punch of the field of
-// view. Anchored as the move began (the roundhouse turns him). A wall too near at the start: the follow camera below;
+// game's camera already is, sweeping round them from in front of Leon towards his back while it pushes in and rises
+// a little; at the blow a short shake and a punch of the field of view (the numbers: re4combat::Shot, the pack's
+// melee/combat.cfg or its defaults). Anchored as the move began (the roundhouse turns him). A wall too near at the start: the follow camera below;
 // a wall later pulls it in.
 struct ActionShot {
     bool on;
     Vec mid;   // between Leon and the Ganado, chest high
     Vec fwd;   // Leon towards him, flat
     Vec side;  // flat, towards the game's camera
-    f32 hit;   // share of the move where the blow lands
+    re4combat::Shot tune;  // the pack's melee/combat.cfg ([shot kick], [shot parry], [shot escape]; combat_cfg.h)
 };
 ActionShot gShot;
-const f32 kSweepFrom = 1.85f;   // radians from Leon's forward line: in front of him, at his side
-const f32 kSweep = 0.60f;       // round towards his back over the move
-const f32 kFar = 2400.0f, kNear = 1750.0f;
-const f32 kLow = 480.0f, kRise = 180.0f;  // under the middle, rising by
-const f32 kShotFov = 0.86f, kPunchFov = 0.78f;
-const f32 kShake = 45.0f;       // mm
-const int kShakeFrames = 5;
 
 Vec shotPlace(f32 t, f32 frame, f32 last)
 {
-    const f32 e = t * t * (3.0f - 2.0f * t);
-    const f32 th = kSweepFrom - kSweep * e;
-    const f32 d = kFar + (kNear - kFar) * e;
-    const f32 c = cosf(th), sn = sinf(th);
-    Vec p = {gShot.mid.x + (gShot.fwd.x * c + gShot.side.x * sn) * d, gShot.mid.y - kLow + kRise * e,
-             gShot.mid.z + (gShot.fwd.z * c + gShot.side.z * sn) * d};
-    // the shake: a few frames from the blow, dying away
-    const f32 since = frame - gShot.hit * last;
-    if (since >= 0.0f && since < (f32) kShakeFrames) {
-        const f32 a = kShake * (1.0f - since / (f32) kShakeFrames);
-        p.x += gShot.side.x * a * sinf(since * 2.6f);
-        p.z += gShot.side.z * a * sinf(since * 2.6f);
-        p.y += a * 0.6f * cosf(since * 3.1f);
-    }
+    const float mid[3] = {gShot.mid.x, gShot.mid.y, gShot.mid.z};
+    const float fwd[3] = {gShot.fwd.x, gShot.fwd.y, gShot.fwd.z};
+    const float side[3] = {gShot.side.x, gShot.side.y, gShot.side.z};
+    float out[3];
+    re4combat::shotPlace(gShot.tune, mid, fwd, side, t, frame, last, out);
+    Vec p = {out[0], out[1], out[2]};
     return p;
 }
 
@@ -423,7 +411,9 @@ void kickCamera(CAMERA* cam)
             sd.x = -sd.x, sd.z = -sd.z;
         }
         gShot.side = sd;
-        gShot.hit = clip == 2 ? 0.25f : 0.42f;
+        gShot.tune = re4_combat_tuning(0)->shots[clip == 1   ? re4combat::kShotParry
+                                                   : clip == 2 ? re4combat::kShotEscape
+                                                               : re4combat::kShotKick];
         const Vec place = shotPlace(0.0f, 0.0f, last);
         const f32 k = freeShare(gShot.mid, place);
         gShot.on = k >= 0.6f;
@@ -445,8 +435,7 @@ void kickCamera(CAMERA* cam)
         Vec dir = {gShot.mid.x - place.x, gShot.mid.y - place.y, gShot.mid.z - place.z};
         dir = unit(dir, yUp);
         const Vec gameLook = unit(lookOf(cam), dir);
-        const f32 since = frame - gShot.hit * last;
-        const f32 punch = since >= 0.0f && since < 4.0f ? kPunchFov + (kShotFov - kPunchFov) * since / 4.0f : kShotFov;
+        const f32 punch = re4combat::shotZoom(gShot.tune, frame, last);
         gLastPos = lerp(cam->param.Campos, place, w);
         gLastLook = unit(lerp(gameLook, dir, w), dir);
         gLastUp = unit(lerp(cam->Up, yUp, w), yUp);
@@ -570,6 +559,15 @@ void re4_finish_camera(CAMERA* cam)
     Vec lp, ll, lu;
     f32 fov;
     sample(c, frame, &lp, &ll, &lu, &fov);
+    if (const re4combat::CamAdj* adj = re4combat::camOf(re4_combat_tuning(0), c.name)) {
+        // the pack's melee/combat.cfg ([camera NAME]; combat_cfg.h): nearer or further, up, to the side, wider
+        const float pivot[3] = {kPivot.x, kPivot.y, kPivot.z};
+        float p[3] = {lp.x, lp.y, lp.z}, l[3] = {ll.x, ll.y, ll.z};
+        re4combat::tuneCam(adj, pivot, p, l, &fov);
+        lp.x = p[0], lp.y = p[1], lp.z = p[2];
+        ll.x = l[0], ll.y = l[1], ll.z = l[2];
+        say(2, "finisher camera: %s tuned by the pack's combat.cfg", c.name);
+    }
     Vec pos = toWorld(lp, ang, &pPL->pos);
     const Vec pivot = toWorld(kPivot, ang, &pPL->pos);
     const f32 k = freeShare(pivot, pos);

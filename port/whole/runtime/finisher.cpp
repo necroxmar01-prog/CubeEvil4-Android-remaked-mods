@@ -52,10 +52,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "combat_cfg.h"
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" const char* re4_mod_finish_path(void);            // runtime/dvd.cpp
+extern "C" const re4combat::Tuning* re4_combat_tuning(unsigned* version);  // runtime/combat_tuning.cpp
 extern "C" void re4_finish_cam_frame(const char* name, f32 frame);  // runtime/finisher_cam.cpp
 extern cPlayer* pPL;
 
@@ -181,8 +183,39 @@ void release()
     }
 }
 
-// The active mods' finishers, read anew when another pack holds them
+// The pairs' places as finish.dat has them (gFin holds them tuned by melee/combat.cfg)
+struct Place {
+    f32 x, z, ang, heading;
+};
+Place gBase[kMax];
+unsigned gTuned;  // the tuning's version gFin follows (0: none yet)
+
+void loadArchive();
+
+// The active mods' finishers, read anew when another pack holds them; their places as the pack's combat.cfg says
 void load()
+{
+    loadArchive();
+    unsigned version = 0;
+    const re4combat::Tuning* tuning = re4_combat_tuning(&version);
+    if (version == gTuned) {
+        return;
+    }
+    gTuned = version;
+    for (int i = 0; i < gCount; i++) {
+        Finish& t = gFin[i];
+        t.x = gBase[i].x, t.z = gBase[i].z, t.ang = gBase[i].ang, t.heading = gBase[i].heading;
+        const re4combat::Pair* p = re4combat::pairOf(tuning, t.name);
+        if (p) {
+            re4combat::tunePair(p, &t.x, &t.z, &t.ang, &t.heading);
+            re4_log("finisher: %s tuned: the enemy %.0f, %.0f mm in front (was %.0f, %.0f), turned %.0f degrees",
+                    t.name, (double) t.x, (double) t.z, (double) gBase[i].x, (double) gBase[i].z,
+                    (double) (p->turn * 57.29578f));
+        }
+    }
+}
+
+void loadArchive()
 {
     const char* path = re4_mod_finish_path();
     if (strcmp(path, gLoaded) == 0) {
@@ -287,6 +320,10 @@ void load()
     re4_formats_part_loaded("mods/finish.drs", 0, 0, &h, (unsigned) (unsigned long) base);
     memcpy(gFin, table, sizeof(Finish) * n);
     gCount = (int) n;
+    for (int i = 0; i < gCount; i++) {
+        gBase[i].x = gFin[i].x, gBase[i].z = gFin[i].z, gBase[i].ang = gFin[i].ang, gBase[i].heading = gFin[i].heading;
+    }
+    gTuned = 0;
     for (int i = 0; i < gCount; i++) {
         re4_log("finisher: %s: %s on a %s enemy, %u / %u frames (kill %u%s), the enemy %.0f, %.0f mm in front", path,
                 gFin[i].name, kKindName[gFin[i].kind], (unsigned) gFin[i].leonEnd,
