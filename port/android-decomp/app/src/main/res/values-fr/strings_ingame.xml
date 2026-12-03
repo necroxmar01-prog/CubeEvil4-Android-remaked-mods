@@ -156,6 +156,8 @@
     <string name="ingame_gentle_qte">QTE plus doux (Professional)</string>
     <string name="ingame_gentle_qte_help">QTE plus doux\u00A0: en Professional, les séquences de boutons laissent autant de temps et demandent autant d’appuis qu’en Normal\u00A0; les dégâts et les ennemis restent ceux de Professional. Un doigt sur l’image appuie aussitôt sur les boutons d’une invite, dans toutes les difficultés.</string>
     <string name="ingame_far_camera_help">Garde la caméra d’épaule un peu plus loin derrière Leon\u00A0; en visant et dans les endroits étroits, elle se rapproche comme avant.</string>
+    <string name="ingame_remake_camera">Caméra du Remake</string>
+    <string name="ingame_remake_camera_help">Caméra du Remake : en marchant et à l\'arrêt, la caméra se place comme dans le remake de 2023, un peu plus en arrière et plus bas au-dessus de l\'épaule droite de Leon, et recule un peu quand il court ; en visant, c\'est celle du jeu. Le fichier melee/camera.cfg d\'un mod (CubeEvil4 Studio, Combat, Camera) change sa forme.</string>
     <string name="ingame_free_move">Déplacement libre</string>
     <string name="ingame_aim_move">Bouger en visant</string>
     <string name="ingame_free_move_help">Déplacement libre : Leon marche là où vous poussez le stick, vu depuis la caméra, et le stick droit fait tourner la caméra autour de lui. En dégainant une arme, il se tourne vers où regarde la caméra. La croix directionnelle garde les commandes classiques. Appuyez sur le stick droit pour replacer la caméra derrière lui.</string>

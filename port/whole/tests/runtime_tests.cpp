@@ -49,6 +49,7 @@
 #include "../runtime/combat_cfg.h"
 #include "../runtime/ganado_cfg.h"
 #include "../runtime/fists_cfg.h"
+#include "../runtime/follow_cam_cfg.h"
 
 // u32 of the game (port/whole/include/types.h): unsigned long on ILP32 (as the
 // GameCube headers write it), 32 bits on LP64; part of the C++ names of the
@@ -2757,6 +2758,41 @@ static void testCombatCfg()
     report("combat tuning", bad == 0);
 }
 
+// The remake's follow camera (runtime/follow_cam_cfg.h, patch 0967): the file, the shape the game and CubeEvil4
+// Studio share (the game's standing camera becomes the remake's at the tuning's pitch, the look up / down and the
+// turn carried over), and re4_follow_cam on a fake offset (on while walking, the game's while aiming, off as the game)
+extern "C" int re4probe_follow_cam(void);
+static void testFollowCam()
+{
+    int bad = 0;
+    const char text[] = "[follow]\ndistance = 2000\nside = -300\nfov = 0\nease = 50\n[other]\nheight = 10\n";
+    re4cam::Tuning t;
+    bad |= re4cam::parse(text, sizeof(text) - 1, &t) ? 0 : 1;
+    bad |= t.distance != 2000.0f || t.side != -300.0f || t.fov != 0.0f || t.ease != 0.5f || t.height != 1450.0f ? 2 : 0;
+    re4cam::defaults(&t);
+    re4cam::Ofs gc, rm;
+    re4cam::gameStanding(0.0f, &gc);
+    re4cam::shape(t, gc, 0.0f, &rm);
+    float yaw, pitch;
+    re4cam::lookOf(rm.cam, rm.target, &yaw, &pitch);
+    const float dist = sqrtf((rm.cam[0] + 400.0f) * (rm.cam[0] + 400.0f) + (rm.cam[1] - 1450.0f) * (rm.cam[1] - 1450.0f) +
+                             rm.cam[2] * rm.cam[2]);
+    bad |= fabsf(yaw) > 1e-4f || fabsf(pitch + 6.0f * 0.0174533f) > 1e-3f || fabsf(dist - 1700.0f) > 0.5f ||
+                   fabsf(rm.cam[0] + 400.0f) > 0.01f || rm.fov != 50.0f
+               ? 4 : 0;
+    // the stick looking 20 degrees up: the remake's looks 20 degrees further up too; running: further back, wider
+    re4cam::gameStanding(20.0f, &gc);
+    re4cam::shape(t, gc, 1.0f, &rm);
+    re4cam::lookOf(rm.cam, rm.target, &yaw, &pitch);
+    bad |= fabsf(pitch - 14.0f * 0.0174533f) > 2e-3f || rm.fov != 53.0f || rm.cam[2] > -1950.0f ? 8 : 0;
+    // the game's hook (tests/game_probe.cpp, game code: QFPS_OFFSET and pG)
+    bad |= re4probe_follow_cam() << 4;
+    if (bad) {
+        re4_log("  follow camera: failed checks 0x%x", bad);
+    }
+    report("follow camera", bad == 0);
+}
+
 // Leon's fists' tuning file (runtime/fists_cfg.h, melee/fists.cfg of CubeEvil4 Studio): read, defaults, frames,
 // kind and the hit's shape the game and the Studio share
 static void testFistsCfg()
@@ -3787,6 +3823,7 @@ int re4_runtime_tests()
     testCombatCfg();
     testGanadoCfg();
     testFistsCfg();
+    testFollowCam();
     testFinishCam();
     testSkipIntro();
     testKnifeSpeed();

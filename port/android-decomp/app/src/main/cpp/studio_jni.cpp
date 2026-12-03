@@ -5,6 +5,7 @@
 #include "studio_motion_edit.h"
 #include "studio_combat.h"
 #include "../../../../../whole/runtime/fists_cfg.h"
+#include "../../../../../whole/runtime/follow_cam_cfg.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -42,6 +43,10 @@ int gDragAxis = 0;
 float gDragAmount = 0;
 bool gPreviewReady = false;  // the viewer's clips are the edited archive's (editPreview's fast way)
 CombatPreview gCombat;      // the Combat tab (studio_combat.h)
+// the Combat tab's "Camera": the remake's follow camera (whole/runtime/follow_cam_cfg.h, as the game's patch 0967
+// shapes it) for Leon at the origin facing +z; seen through it or drawn
+bool gFollowOn = false, gFollowThrough = true;
+re4cam::Ofs gFollow{};
 int gFistPart = -1, gFistKind = 0;
 float gFistReach = -1.f, gFistHit = 0.f;
 
@@ -787,6 +792,27 @@ JNIEXPORT jstring JNICALL STUDIO(carryInto)(JNIEnv *env, jclass, jint clip) {
   return env->NewStringUTF(ok ? "" : (why.empty() ? "it does not fit this skeleton" : why.c_str()));
 }
 
+// the Combat tab's "Camera": the follow camera of `cfg` (melee/camera.cfg's text) with the stick looking `look` degrees
+// up, `run` 0..1 running; `through` seen through it, else drawn in the free view
+JNIEXPORT void JNICALL STUDIO(followView)(JNIEnv *env, jclass, jstring cfg, jfloat look, jfloat run,
+                                          jboolean through) {
+  const char *text = cfg ? env->GetStringUTFChars(cfg, nullptr) : nullptr;
+  re4cam::Tuning t;
+  re4cam::parse(text ? text : "", text ? std::strlen(text) : 0, &t);
+  if (text) env->ReleaseStringUTFChars(cfg, text);
+  re4cam::Ofs gc;
+  re4cam::gameStanding(look, &gc);
+  std::lock_guard<std::mutex> lock(gLock);
+  re4cam::shape(t, gc, run, &gFollow);
+  gFollowOn = true;
+  gFollowThrough = through;
+}
+
+JNIEXPORT void JNICALL STUDIO(followOff)(JNIEnv *, jclass) {
+  std::lock_guard<std::mutex> lock(gLock);
+  gFollowOn = false;
+}
+
 // the fists' hit mark (whole/runtime/fists_cfg.h shapeOf, as the game's strike takes it): part -1 none; kind 0 auto,
 // 1 punch, 2 kick; reach mm (<0 the kind's default); on frame `hit` (bright within a frame of it, faint else)
 JNIEXPORT void JNICALL STUDIO(fistsMark)(JNIEnv *, jclass, jint part, jint kind, jfloat reach, jfloat hit) {
@@ -883,6 +909,28 @@ JNIEXPORT void JNICALL STUDIO(draw)(JNIEnv *, jclass, jint width, jint height, j
   ViewOptions o;
   const Viewer *partner = gCombat.prepare(gViewer, frame, gView, c, o);
   fistsLines(gViewer, frame, o.extraLines);
+  if (gFollowOn && gFollowThrough) {
+    c.fixed = true;
+    c.eye = {gFollow.cam[0], gFollow.cam[1], gFollow.cam[2]};
+    c.target = {gFollow.target[0], gFollow.target[1], gFollow.target[2]};
+    c.up = {0, 1, 0};
+    c.fovy = gFollow.fov * 0.017453292f;
+  } else if (gFollowOn) {
+    auto line = [&](const float *a, const float *b, std::array<float, 4> col) {
+      o.extraLines.insert(o.extraLines.end(), {a[0], a[1], a[2], col[0], col[1], col[2], col[3], b[0], b[1], b[2],
+                                               col[0], col[1], col[2], col[3]});
+    };
+    float t[3];
+    for (int k = 0; k < 3; ++k) t[k] = gFollow.cam[k] + (gFollow.target[k] - gFollow.cam[k]) * 0.35f;
+    line(gFollow.cam, t, {1.f, 0.85f, 0.2f, 1.f});
+    line(gFollow.cam, gFollow.close, {0.4f, 0.8f, 1.f, 1.f});
+    for (int ax = 0; ax < 3; ++ax) {
+      float a[3] = {gFollow.cam[0], gFollow.cam[1], gFollow.cam[2]}, b[3] = {a[0], a[1], a[2]};
+      a[ax] -= 60.f;
+      b[ax] += 60.f;
+      line(a, b, {1.f, 0.85f, 0.2f, 1.f});
+    }
+  }
   o.grid = flags & 1;
   o.axes = flags & 2;
   o.skeleton = flags & 4;

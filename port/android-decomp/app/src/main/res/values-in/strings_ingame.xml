@@ -155,6 +155,8 @@
     <string name="ingame_gentle_qte">QTE Lebih Ringan (Professional)</string>
     <string name="ingame_gentle_qte_help">QTE Lebih Ringan: di Professional, event quick-time memberi waktu dan meminta jumlah tekanan sama seperti di Normal; kerusakan dan musuh tetap seperti Professional. Jari di gambar langsung menekan tombol perintah, di semua tingkat kesulitan.</string>
     <string name="ingame_far_camera_help">Menjaga kamera bahu sedikit lebih jauh di belakang Leon; saat membidik dan di tempat sempit kamera mendekat seperti sebelumnya.</string>
+    <string name="ingame_remake_camera">Kamera Remake</string>
+    <string name="ingame_remake_camera_help">Kamera Remake: saat berjalan dan berdiri, kamera berada seperti di remake 2023, sedikit lebih jauh dan lebih rendah di atas bahu kanan Leon, dan mundur sedikit saat ia berlari; saat membidik dipakai kamera game. Berkas melee/camera.cfg dari mod (CubeEvil4 Studio, Combat, Camera) mengubah bentuknya.</string>
     <string name="ingame_free_move">Gerak bebas</string>
     <string name="ingame_aim_move">Bergerak saat membidik</string>
     <string name="ingame_free_move_help">Gerak bebas: Leon berjalan ke arah stik didorong, dilihat dari kamera, dan stik kanan memutar kamera di sekelilingnya. Saat menyiapkan senjata, ia berbalik ke arah pandangan kamera. D-pad tetap memakai kontrol klasik. Tekan stik kanan untuk mengembalikan kamera ke belakangnya.</string>

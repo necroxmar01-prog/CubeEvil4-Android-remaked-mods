@@ -1473,6 +1473,9 @@ final class CoreMenu extends Dialog {
           input.edit().putInt(CoreActivity.FOV_OFFSET, degrees).apply(); CoreBridge.setFov(degrees);
         }, CoreMenu::degrees);
     view[1].setContentDescription(s(R.string.ingame_fov));
+    // the 2023 remake's follow camera while walking (wish of DevJunior, 03.12.2026; the core's patch 0967)
+    toggle(plainRow(), R.string.ingame_remake_camera, input.getBoolean(CoreActivity.REMAKE_CAMERA, true),
+        on -> { input.edit().putBoolean(CoreActivity.REMAKE_CAMERA, on).apply(); CoreBridge.setRemakeCamera(on); });
     // the laser sight's colour, beam and dot (wish of the project owner, 04.11.2026)
     into = buttonsRow(labelledOptions(R.string.ingame_laser_section));
     rowChoices(new String[] {s(R.string.ingame_laser_red), s(R.string.ingame_laser_blue),
@@ -1481,7 +1484,7 @@ final class CoreMenu extends Dialog {
           input.edit().putInt(CoreActivity.LASER_COLOUR, colour).apply();
           CoreBridge.setLaserColour(colour);
         });
-    help(R.string.ingame_far_camera_help); help(R.string.ingame_fov_help);
+    help(R.string.ingame_far_camera_help); help(R.string.ingame_remake_camera_help); help(R.string.ingame_fov_help);
     // the controller configuration (wish of the project owner, 27.10.2026): at the bottom, only with a controller;
     // since 30.10.2026 under a heading of its own
     heading(R.string.ingame_controller_section);

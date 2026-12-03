@@ -69,6 +69,10 @@ final class StudioBridge {
   // the fists' hit mark (whole/runtime/fists_cfg.h): part -1 none, kind 0 auto 1 punch 2 kick, reach mm (<0 the kind's),
   // bright on frame `hit`
   static native void fistsMark(int part, int kind, float reach, float hit);
+  // the remake's follow camera of melee/camera.cfg's text (whole/runtime/follow_cam_cfg.h): the stick looking `look`
+  // degrees up, `run` 0..1; seen through it or drawn
+  static native void followView(String cfg, float look, float run, boolean through);
+  static native void followOff();
   static native float[] frameModel();
   static native String info();
   /** An .lfs file of the PC release unpacked to `out` (copied when it is not packed): "" or why not. */

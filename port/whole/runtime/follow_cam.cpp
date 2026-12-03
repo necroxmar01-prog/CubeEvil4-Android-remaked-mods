@@ -1,0 +1,143 @@
+// The 2023 remake's follow camera (wish of DevJunior, 03.12.2026: "pon la cámara de Resident Evil 4 remake de
+// movimiento, para que combine todos nuestro sistema"). Patch 0967 (cam_qfps.cpp CameraQuasiFPS::move, after
+// calcOffset) hands the shoulder camera's offset of this frame here: while Leon walks or stands (the transit tables,
+// m_site 2 / 3) it eases into the remake's shape (runtime/follow_cam_cfg.h: further back, lower, over the right
+// shoulder, back a little more while he runs), aiming (the ready tables) back into the game's own; the look up / down,
+// the free camera's turn (patch 0900), the wall check, the far camera (patch 0171) and the smoothing stay the game's.
+// The app's "Remake camera" (bit 10 of the third aim word, runtime/aim_options.cpp) switches it; a mod pack's
+// melee/camera.cfg (CubeEvil4 Studio writes it, Combat tab "Camera") shapes it, read again when it changes.
+#include "types.h"
+#include "global.h"
+#include "main.h"
+#include "player.h"
+#include "cam_qfps.h"
+#include "follow_cam_cfg.h"
+
+#include <atomic>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+extern "C" void re4_log(const char* fmt, ...);
+extern "C" const char* re4_mod_camera_path(void);  // runtime/dvd.cpp
+extern cPlayer* pPL;
+extern GLOBAL_WK* pG;
+
+namespace {
+
+std::atomic<int> gOn(-1);  // the app's switch; -1 none sent yet (the PC: RE4_REMAKE_CAMERA, else off)
+re4cam::Tuning gTune;
+bool gTuned;
+char gPath[1600];
+long long gStamp = -2;
+unsigned gCalls;
+f32 gWeight, gRun;
+unsigned gSaid;
+
+bool switchedOn()
+{
+    int v = gOn.load();
+    if (v < 0) {
+        const char* env = getenv("RE4_REMAKE_CAMERA");
+        v = env ? atoi(env) != 0 : 0;
+    }
+    return v != 0;
+}
+
+void tuning()
+{
+    const char* path = re4_mod_camera_path();
+    const bool again = !gTuned || strcmp(path, gPath) != 0;
+    if (again) {
+        snprintf(gPath, sizeof(gPath), "%s", path);
+        gStamp = -2;
+    }
+    if (!again && ++gCalls < 30) {
+        return;
+    }
+    gCalls = 0;
+    struct stat st;
+    const long long stamp = *gPath && stat(gPath, &st) == 0
+                                ? ((long long) st.st_mtime * 1000000000LL + st.st_mtim.tv_nsec) ^ (long long) st.st_size
+                                : -1;
+    if (gTuned && stamp == gStamp) {
+        return;
+    }
+    gTuned = true;
+    gStamp = stamp;
+    re4cam::defaults(&gTune);
+    FILE* f = stamp != -1 ? fopen(gPath, "rb") : 0;
+    if (f) {
+        static char text[8 * 1024];
+        const size_t n = fread(text, 1, sizeof(text) - 1, f);
+        fclose(f);
+        text[n] = 0;
+        re4cam::parse(text, (unsigned long) n, &gTune);
+    }
+    re4_log("camera: the remake's follow camera %s: distance %.0f, pivot %.0f high, %.0f to the right, pitch %.0f, "
+            "fov %.0f, running +%.0f mm +%.0f deg",
+            f ? gPath : "(the defaults)", (double) gTune.distance, (double) gTune.height, (double) gTune.side,
+            (double) gTune.pitch, (double) gTune.fov, (double) gTune.runBack, (double) gTune.runFov);
+}
+
+}  // namespace
+
+extern "C" {
+
+void re4_follow_cam_set(int v)
+{
+    v = v ? 1 : 0;
+    if (gOn.exchange(v) != v) {
+        re4_log("camera: the remake's follow camera %s", v ? "on" : "off");
+    }
+}
+
+// Patch 0967 (CameraQuasiFPS::move, after calcOffset): the offset of this frame (Leon's frame), its site (2 / 3 the
+// walk's), the camera's first frame
+void re4_follow_cam(void* p, int site, int init)
+{
+    QFPS_OFFSET* ofs = (QFPS_OFFSET*) p;
+    const bool on = switchedOn() && pG && pG->pl_type == 0;
+    const f32 want = on && site >= 2 ? 1.0f : 0.0f;
+    if (on || gWeight > 0.0f) {
+        tuning();
+    }
+    const bool running = pPL && pPL->r_no_0 == 0 && pPL->r_no_1 == 4;
+    if (init) {
+        gWeight = want;
+        gRun = running ? 1.0f : 0.0f;
+    } else {
+        gWeight += (want - gWeight) * gTune.ease;
+        gRun += ((running ? 1.0f : 0.0f) - gRun) * 0.1f;
+        if (gWeight < 0.002f && want == 0.0f) {
+            gWeight = 0.0f;
+        }
+    }
+    if (gWeight <= 0.0f) {
+        return;
+    }
+    re4cam::Ofs gc, rm;
+    for (int k = 0; k < 3; k++) {
+        gc.cam[k] = (&ofs->m_campos[0].x)[k];
+        gc.close[k] = (&ofs->m_campos[1].x)[k];
+        gc.target[k] = (&ofs->m_target.x)[k];
+    }
+    gc.fov = ofs->m_fovy;
+    re4cam::shape(gTune, gc, gRun, &rm);
+    const f32 w = gWeight, u = 1.0f - w;
+    for (int k = 0; k < 3; k++) {
+        (&ofs->m_campos[0].x)[k] = u * gc.cam[k] + w * rm.cam[k];
+        (&ofs->m_campos[1].x)[k] = u * gc.close[k] + w * rm.close[k];
+        (&ofs->m_target.x)[k] = u * gc.target[k] + w * rm.target[k];
+    }
+    ofs->m_fovy = u * gc.fov + w * rm.fov;
+    if (gSaid < 3 && w > 0.99f) {
+        gSaid++;
+        re4_log("camera: the remake's follow camera at (%.0f, %.0f, %.0f) looking at (%.0f, %.0f, %.0f), fov %.1f",
+                (double) ofs->m_campos[0].x, (double) ofs->m_campos[0].y, (double) ofs->m_campos[0].z,
+                (double) ofs->m_target.x, (double) ofs->m_target.y, (double) ofs->m_target.z, (double) ofs->m_fovy);
+    }
+}
+
+}  // extern "C"

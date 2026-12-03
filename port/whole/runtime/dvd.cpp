@@ -525,6 +525,8 @@ char gMovePath[1600];
 char gReactPath[1600];
 // A mod's strikes for Leon's fists (mods/<pack>/melee/fists.dat; runtime/fists.cpp)
 char gFistsPath[1600];
+// A mod's follow camera (mods/<pack>/melee/camera.cfg; runtime/follow_cam.cpp, patch 0967)
+char gCameraPath[1600];
 
 void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int depth, int no)
 {
@@ -553,6 +555,15 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             if (strcmp(gFistsPath, path) != 0) {
                 snprintf(gFistsPath, sizeof(gFistsPath), "%s", path);
                 re4_log("DVD: mod %s: %s holds Leon's strikes with fists and feet", pack, name);
+            }
+            free(names[k]);
+            continue;
+        }
+        if (strcmp(name, "melee/camera.cfg") == 0) {
+            // the remake's follow camera to taste (runtime/follow_cam.cpp, CubeEvil4 Studio's Combat tab, "Camera")
+            if (strcmp(gCameraPath, path) != 0) {
+                snprintf(gCameraPath, sizeof(gCameraPath), "%s", path);
+                re4_log("DVD: mod %s: %s holds the follow camera's shape", pack, name);
             }
             free(names[k]);
             continue;
@@ -1001,6 +1012,17 @@ const char* re4_mod_melee_path(void)
 void re4_mod_melee_path_set(const char* path)
 {
     snprintf(gMeleePath, sizeof(gMeleePath), "%s", path);
+}
+
+// The active mods' follow camera (see gCameraPath), "" without it; the second for the runtime test.
+const char* re4_mod_camera_path(void)
+{
+    return gCameraPath;
+}
+
+void re4_mod_camera_path_set(const char* path)
+{
+    snprintf(gCameraPath, sizeof(gCameraPath), "%s", path);
 }
 
 // The active mods' strikes for Leon's fists (see gFistsPath), "" without them; the second for the runtime test.

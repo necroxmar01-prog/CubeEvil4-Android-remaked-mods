@@ -165,6 +165,8 @@
     <string name="ingame_gentle_qte">Gentler QTEs (Professional)</string>
     <string name="ingame_gentle_qte_help">Gentler QTEs: in Professional the quick-time events give as much time and need as many presses as in Normal; damage and enemies stay Professional\'s. A finger on the picture presses a prompt\'s buttons at once, in every difficulty.</string>
     <string name="ingame_far_camera_help">Keeps the shoulder camera a little further behind Leon; when aiming and in tight spots it comes close as before.</string>
+    <string name="ingame_remake_camera">Remake camera</string>
+    <string name="ingame_remake_camera_help">Remake camera: while walking and standing the camera sits like the 2023 remake\'s, a little further back and lower over Leon\'s right shoulder, and pulls back a bit when he runs; aiming uses the game\'s own. A mod pack\'s melee/camera.cfg (CubeEvil4 Studio, Combat, Camera) changes its shape.</string>
     <string name="ingame_free_move">Free movement</string>
     <string name="ingame_aim_move">Move while aiming</string>
     <string name="ingame_free_move_help">Free movement: Leon walks where you push the stick, seen from the camera, and the right stick turns the camera around him. Readying a weapon turns him to where the camera looks. The D-pad keeps the classic controls. Press the right stick to bring the camera back behind him.</string>

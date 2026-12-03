@@ -35,6 +35,7 @@
 #include "item.h"
 #include "main.h"
 #include "camera.h"
+#include "cam_qfps.h"
 #include "view.h"
 #include "id_sys.h"
 #include "sscrn.h"
@@ -3793,5 +3794,41 @@ extern "C" int re4probe_finish(const char* file)
     re4_aim_set((int) (0xC0000000u | 1u << 12 | 1u << 13));
     pG->pl_type = keepType;
     remove(file);
+    return bad;
+}
+
+// The remake's follow camera (patch 0967, runtime/follow_cam.cpp) on a fake offset of the game's standing camera:
+// off as the game; on while walking (site 2) the remake's (0.4 m to the right, 1.7 m behind the pivot); aiming (site
+// 0) the game's. 0: all right, else the failed checks' bits.
+extern "C" void re4_follow_cam(void* ofs, int site, int init);
+extern "C" void re4_follow_cam_set(int on);
+extern "C" int re4probe_follow_cam(void)
+{
+    int bad = 0;
+    QFPS_OFFSET o;
+    memset(&o, 0, sizeof(o));
+    o.m_campos[0].x = -500.0f;
+    o.m_campos[0].y = 1765.0f;
+    o.m_campos[0].z = -1190.0f;
+    o.m_target.y = 1340.0f;
+    o.m_target.z = 1480.0f;
+    o.m_fovy = 50.0f;
+    const QFPS_OFFSET keep = o;
+    re4_follow_cam_set(0);
+    re4_follow_cam(&o, 2, 1);
+    bad |= memcmp(&o, &keep, sizeof(o)) ? 1 : 0;
+    if (!pG) {
+        return bad | 8;
+    }
+    const u8 type = pG->pl_type;
+    pG->pl_type = 0;
+    re4_follow_cam_set(1);
+    re4_follow_cam(&o, 2, 1);
+    bad |= fabsf(o.m_campos[0].x + 400.0f) > 0.5f || fabsf(o.m_campos[0].z + 1690.7f) > 1.0f ? 2 : 0;
+    o = keep;
+    re4_follow_cam(&o, 0, 1);
+    bad |= memcmp(&o, &keep, sizeof(o)) ? 4 : 0;
+    re4_follow_cam_set(0);
+    pG->pl_type = type;
     return bad;
 }

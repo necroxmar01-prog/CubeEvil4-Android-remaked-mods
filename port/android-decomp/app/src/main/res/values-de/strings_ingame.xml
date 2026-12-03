@@ -154,6 +154,8 @@
     <string name="ingame_gentle_qte">Sanftere QTEs (Professional)</string>
     <string name="ingame_gentle_qte_help">Sanftere QTEs: In Professional lassen die Tastenaufforderungen so viel Zeit und brauchen so viele Drücke wie in Normal; Schaden und Gegner bleiben wie in Professional. Ein Finger auf dem Bild drückt die Tasten einer Aufforderung sofort, in jedem Schwierigkeitsgrad.</string>
     <string name="ingame_far_camera_help">Hält die Schulterkamera etwas weiter hinter Leon; beim Zielen und an engen Stellen kommt sie wie bisher nah heran.</string>
+    <string name="ingame_remake_camera">Remake-Kamera</string>
+    <string name="ingame_remake_camera_help">Remake-Kamera: Beim Gehen und Stehen sitzt die Kamera wie im Remake von 2023, etwas weiter hinten und tiefer über Leons rechter Schulter, und geht beim Rennen ein Stück zurück; beim Zielen gilt die Kamera des Spiels. Die Datei melee/camera.cfg eines Mods (CubeEvil4 Studio, Combat, Camera) ändert ihre Form.</string>
     <string name="ingame_free_move">Freie Bewegung</string>
     <string name="ingame_aim_move">Beim Zielen bewegen</string>
     <string name="ingame_free_move_help">Freie Bewegung: Leon geht dorthin, wohin du den Stick drückst, von der Kamera aus gesehen, und der rechte Stick dreht die Kamera um ihn. Ziehst du eine Waffe, dreht er sich dorthin, wohin die Kamera schaut. Das Steuerkreuz behält die klassische Steuerung. Drück den rechten Stick, um die Kamera wieder hinter ihn zu bringen.</string>

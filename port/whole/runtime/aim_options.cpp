@@ -226,6 +226,7 @@ extern "C" void re4_finish_set(int on);                   // runtime/finisher.cp
 extern "C" void re4_move_set(int on);                     // runtime/locomotion.cpp
 extern "C" void re4_react_set(int on);                    // runtime/react.cpp
 extern "C" void re4_fists_set(int on);                    // runtime/fists.cpp
+extern "C" void re4_follow_cam_set(int on);               // runtime/follow_cam.cpp
 extern "C" int re4_move_sprint(int held);                 // runtime/locomotion.cpp
 extern "C" int re4_codec_walk_only(void);                  // runtime/codec_call.cpp
 extern "C" void re4_move_jog_press(void);                 // runtime/locomotion.cpp
@@ -268,6 +269,7 @@ void re4_aim_set(int bits)
         re4_stack_items_set((bits >> 20) & 3);
         re4_case_key_set((bits >> 22) & 0xFF);  // bits 22..29 the case's arrange button (mods)
         re4_fists_set((bits >> 11) & 1);  // bit 11 "Fists and kicks" (runtime/fists.cpp; the speed needs 9 bits)
+        re4_follow_cam_set((bits >> 10) & 1);  // bit 10 "Remake camera" (patch 0967, runtime/follow_cam.cpp)
         int knife = bits & 0x1FF;
         knife = knife == 0 ? 0 : knife < 50 ? 50 : knife > 300 ? 300 : knife;
         if (gKnifeSpeed.exchange(knife) != knife) {

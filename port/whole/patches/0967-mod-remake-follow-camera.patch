@@ -1,0 +1,16 @@
+# Patch 0967 (wish of DevJunior, 3.12.2026: "pon la cámara de Resident Evil 4 remake de movimiento, para que combine
+# todos nuestro sistema"; not a bug of the prototype, a port feature of the mods). cam_qfps.cpp CameraQuasiFPS::move:
+# after calcOffset (and before the far camera of patch 0171 and the wall check), runtime/follow_cam.cpp
+# re4_follow_cam may turn the shoulder camera's offset of this frame into the 2023 remake's follow camera while
+# walking and standing (m_site 2 / 3), easing back into the game's own for aiming. Off (the app's "Remake camera",
+# runtime/aim_options.cpp): as the game.
+--- a/src/game/cam_qfps.cpp
++++ b/src/game/cam_qfps.cpp
+@@ -1276,6 +1276,7 @@
+         calcDepressionRatio();
+     }
+     calcOffset(&ofs);
++    re4_follow_cam(&ofs, m_site, m_init_flag); /* port: patch 0967 */
+     re4FarBefore(&ofs, m_site >= 2, m_init_flag); /* port (patch 0171) */
+     hitCheck(m, &ofs, &prm);
+     re4FarAfter(&ofs, &prm, m_init_flag); /* port (patch 0171) */

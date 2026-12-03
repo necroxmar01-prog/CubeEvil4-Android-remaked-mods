@@ -1241,6 +1241,7 @@ std::atomic<int> optFinishers{1};  // the menu's "Finishers" (bit 13 of the thir
 std::atomic<int> optRemakeMove{1}; // the menu's "Remake movement" (bit 14 of the third aim word)
 std::atomic<int> optRemakeReact{1};  // the menu's "Remake reactions" (bit 15 of the third aim word)
 std::atomic<int> optFists{0};        // the menu's "Fists and kicks" (bit 11 of the third aim word)
+std::atomic<int> optRemakeCamera{1}; // the menu's "Remake camera" (bit 10 of the third aim word)
 int knifeSpeedSent = -1;
 // The menu's AUDIO page (CoreBridge.setSoundVolume, wish of the project owner, 30.10.2026): music | effects << 8 in
 // percent (the core's runtime/sound_volume.cpp).
@@ -3052,6 +3053,7 @@ bool drawGx() {
       backPlaceSent = backPlace;
     }
     const int knife = optKnifeSpeed.load() | (optFists.load() & 1) << 11  // bit 11 "Fists and kicks" (runtime/fists.cpp)
+        | (optRemakeCamera.load() & 1) << 10  // bit 10 "Remake camera" (patch 0967)
         | (optBoxStrike.load() & 1) << 12  // bit 12 "Box strike" (patch 0916)
         | (optFinishers.load() & 1) << 13   // bit 13 "Finishers" (patch 0921)
         | (optRemakeMove.load() & 1) << 14   // bit 14 "Remake movement" (patch 0923)
@@ -4220,6 +4222,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setRemakeMov
 // The menu's "Remake reactions" (wish of DevJunior, 15.11.2026: the Ganados' flinches of the 2023 remake, patch 0925).
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setRemakeReact(JNIEnv *, jclass, jboolean on) {
   if (optRemakeReact.exchange(on ? 1 : 0) != (on ? 1 : 0)) LOG("react: remake reactions %s", on ? "on" : "off");
+}
+
+// The menu's "Remake camera" (wish of DevJunior, 03.12.2026: the 2023 remake's follow camera while walking, patch 0967).
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setRemakeCamera(JNIEnv *, jclass, jboolean on) {
+  if (optRemakeCamera.exchange(on ? 1 : 0) != (on ? 1 : 0)) LOG("camera: remake follow camera %s", on ? "on" : "off");
 }
 
 // The menu's "Fists and kicks" (wish of DevJunior, 02.12.2026: Leon's melee with fists and feet as an option instead

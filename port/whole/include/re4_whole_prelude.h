@@ -144,6 +144,9 @@ void re4_react_motion(void* em, int type, void** m0, void** m1, int* flag);
 /* Patch 0966 (em10.cpp Dm_Head; runtime/react.cpp): after the game's head stagger, the remake's of the zone head_front
  * (`front`) or head_back may take its place. */
 void re4_react_head(void* em, int front, int flag);
+/* Patch 0967 (cam_qfps.cpp CameraQuasiFPS::move; runtime/follow_cam.cpp): the shoulder camera's offset of this frame
+ * (a QFPS_OFFSET) into the remake's follow camera while walking and standing (`site` 2 / 3). */
+void re4_follow_cam(void* ofs, int site, int init);
 /* Patch 0924 (em10.cpp chainsaw C_SawHit / br_C_SawCriAtk; runtime/parry.cpp): the knife parry's clash with the
  * chainsaw: the window open, Leon's clash routine in place of the saw's catch, the clash's rules each frame. */
 int re4_csaw_parry_open(void);

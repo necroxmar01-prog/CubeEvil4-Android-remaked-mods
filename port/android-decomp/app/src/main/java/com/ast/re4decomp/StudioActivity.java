@@ -36,7 +36,7 @@ import javax.microedition.khronos.opengles.GL10;
  * the game running underneath; the viewer and the animations first. Left: the tabs (Models, Animations, Convert, Edit,
  * Combat: the pairs' spacing and the combat cameras of a mod pack, seen with Leon and the Ganado and saved to its
  * melee/combat.cfg; its "Ganados": the remake's reactions per hit zone played on the Ganado, saved to melee/ganado.cfg; its "Fists": Leon's blows with fists and feet in a combo, their hit marked where the game
- * puts it, saved to melee/fists.cfg)
+ * puts it, saved to melee/fists.cfg; its "Camera": the remake's follow camera seen as the game's, saved to melee/camera.cfg)
  * and their lists; right: the 3D view (cpp/studio_gl.cpp) with the floor grid on X/Z and the axes (X red, Y green,
  * Z blue). One finger turns the camera, two fingers move it, a pinch zooms. The models come straight from the
  * imported discs (game/disc1, game/disc2: files/em/*.drs) and from the mod packs (game/mods).
@@ -291,6 +291,7 @@ public final class StudioActivity extends Activity {
     if (index != 4 && combatOpen) closeCombat();
     if (index != 4 && ganOpen) closeGanados();
     if (index != 4 && fistsOpen) closeFists();
+    if (index != 4 && camOpen) closeCamera();
     tab = index;
     updateOverlay();
     for (int i = 0; i < tabs.size(); i++) style(tabs.get(i), i == index);
@@ -1371,8 +1372,8 @@ public final class StudioActivity extends Activity {
 
   private void showCombat() {
     LinearLayout modes = row();
-    String[] modeNames = {"Finishers", "Ganados", "Fists"};
-    for (int k = 0; k < 3; k++) {
+    String[] modeNames = {"Finishers", "Ganados", "Fists", "Camera"};
+    for (int k = 0; k < 4; k++) {
       final int mk = k;
       Button b = pill(modeNames[k], combatMode == k);
       b.setOnClickListener(v -> {
@@ -1380,6 +1381,7 @@ public final class StudioActivity extends Activity {
         if (combatOpen) closeCombat();
         if (ganOpen) closeGanados();
         if (fistsOpen) closeFists();
+        if (camOpen) closeCamera();
         combatMode = mk;
         showTab(4);
       });
@@ -1392,6 +1394,10 @@ public final class StudioActivity extends Activity {
     }
     if (combatMode == 2) {
       showFists();
+      return;
+    }
+    if (combatMode == 3) {
+      showCamera();
       return;
     }
     content.addView(note("Open a mod pack with finishers (melee/finish.dat): pick a move, see Leon and the Ganado as "
@@ -2527,6 +2533,149 @@ public final class StudioActivity extends Activity {
       else if (key.equals("step")) cur.step = Math.max(0, Math.min(150, v));
       else if (key.equals("speed")) cur.speed = Math.max(50, Math.min(200, v));
     }
+  }
+
+  // ---- the Combat tab's "Camera" (DevJunior, 03.12.2026: "pon la cámara de Resident Evil 4 remake de movimiento, para
+  // que combine todos nuestro sistema"): the remake's follow camera of the game's patch 0967 (whole/runtime/
+  // follow_cam_cfg.h: the same shape the game takes), Leon seen through it as the game shows him walking or standing,
+  // the stick's look up / down and running to try; saved to a pack's melee/camera.cfg, which the game reads (also while
+  // it runs). The menu's "Remake camera" switches it in the game.
+  private static final String[] CAM_KEYS = {"distance", "height", "side", "pitch", "fov", "run_back", "run_fov", "ease"};
+  private static final float[] CAM_DEFAULTS = {1700f, 1450f, 400f, -6f, 50f, 350f, 3f, 15f};
+  private boolean camOpen, camDirty, camThrough = true, camRun;
+  private String camPack = "";
+  private final float[] camValues = CAM_DEFAULTS.clone();
+  private float camLook;
+  private Button camSave;
+
+  private void showCamera() {
+    content.addView(note("The remake's follow camera while Leon walks or stands (the menu's \"Remake camera\"): see him "
+        + "through it as the game does, try the stick's look up / down and running, set its distance, height, side, "
+        + "pitch and field of view, then save to a mod pack. Aiming keeps the game's camera."));
+    if (!modelLoaded || ganadoShown) {
+      String leon = discFile("em/pl00.drs");
+      Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model the "
+          + "camera looks at");
+      load.setEnabled(leon != null);
+      load.setOnClickListener(v -> { ganadoShown = false; openArchive(leon, "pl00.drs"); if (modelLoaded) showTab(4); });
+      content.addView(load, item());
+      return;
+    }
+    content.addView(text("Mod pack", 14, TEXT, true));
+    boolean any = false;
+    for (StudioFiles.Item p : files.list("mods")) {
+      if (!p.dir || files.list("mods/" + p.name + "/melee").isEmpty()) continue;
+      any = true;
+      Button b = pill(p.name, camOpen && p.name.equals(camPack));
+      b.setOnClickListener(v -> openCamera(p.name));
+      content.addView(b, item());
+    }
+    if (!any) content.addView(note("No mod pack with a melee folder in CubeEvil4 Mods (the RE9 finishers pack has one)."));
+    if (!camOpen) return;
+
+    content.addView(section("Try it"));
+    LinearLayout tries = row();
+    Button through = pill(camThrough ? "Through the camera" : "Free view (the camera drawn)", camThrough);
+    through.setOnClickListener(v -> { camThrough = !camThrough; camPreview(); showTab(4); });
+    tries.addView(through, chip());
+    Button run = pill(camRun ? "Running" : "Walking / standing", camRun);
+    run.setOnClickListener(v -> { camRun = !camRun; camPreview(); showTab(4); });
+    tries.addView(run, chip());
+    content.addView(wrap(tries));
+    content.addView(slider("The stick looks up / down", "°", -40, 40, 1, camLook, x -> { camLook = x; camPreview(); }));
+
+    content.addView(section("The camera"));
+    String[] labels = {"Distance behind", "Pivot height", "To his right", "Pitch at rest", "Field of view",
+        "Further back running", "Wider running", "Ease in and out"};
+    String[] units = {"mm", "mm", "mm", "°", "°", "mm", "°", "%"};
+    float[][] ranges = {{500, 4000, 50}, {800, 2500, 25}, {-1000, 1000, 25}, {-30, 30, 1}, {30, 90, 1},
+        {0, 1500, 50}, {0, 15, 1}, {5, 100, 5}};
+    for (int k = 0; k < CAM_KEYS.length; k++) {
+      final int kk = k;
+      content.addView(slider(labels[k], units[k], ranges[k][0], ranges[k][1], ranges[k][2], camValues[k], x -> {
+        camValues[kk] = x;
+        camChanged();
+        camPreview();
+      }));
+    }
+    LinearLayout actions = row();
+    Button save = pill(camDirty ? "Save to pack ●" : "Save to pack", camDirty);
+    save.setOnClickListener(v -> saveCamera());
+    camSave = save;
+    actions.addView(save, chip());
+    Button reset = pill("The remake's defaults", false);
+    reset.setOnClickListener(v -> {
+      System.arraycopy(CAM_DEFAULTS, 0, camValues, 0, CAM_DEFAULTS.length);
+      camChanged();
+      camPreview();
+      showTab(4);
+    });
+    actions.addView(reset, chip());
+    content.addView(wrap(actions));
+  }
+
+  private void openCamera(String pack) {
+    camPack = pack;
+    camOpen = true;
+    camDirty = false;
+    System.arraycopy(CAM_DEFAULTS, 0, camValues, 0, CAM_DEFAULTS.length);
+    String text = files.readText("mods/" + pack + "/melee/camera.cfg");
+    if (text != null) {
+      boolean in = false;
+      for (String raw : text.split("\n")) {
+        String line = raw.contains("#") ? raw.substring(0, raw.indexOf('#')) : raw;
+        line = line.trim();
+        if (line.startsWith("[")) { in = line.startsWith("[follow]"); continue; }
+        int eq = line.indexOf('=');
+        if (!in || eq < 0) continue;
+        String key = line.substring(0, eq).trim();
+        try {
+          float v = Float.parseFloat(line.substring(eq + 1).trim());
+          for (int k = 0; k < CAM_KEYS.length; k++) if (CAM_KEYS[k].equals(key)) camValues[k] = v;
+        } catch (NumberFormatException ignored) {
+        }
+      }
+    }
+    title.setText(pack + " · Camera");
+    camPreview();
+    showTab(4);
+  }
+
+  // melee/camera.cfg (whole/runtime/follow_cam_cfg.h)
+  private String cameraText() {
+    StringBuilder b = new StringBuilder("# CubeEvil4 follow camera, written by CubeEvil4 Studio (Combat tab, Camera).\n"
+        + "# The game's \"Remake camera\" takes it; mm, degrees, %.\n\n[follow]\n");
+    for (int k = 0; k < CAM_KEYS.length; k++) b.append(CAM_KEYS[k]).append(" = ").append(num(camValues[k])).append('\n');
+    return b.toString();
+  }
+
+  private void camPreview() {
+    if (!camOpen) return;
+    StudioBridge.followView(cameraText(), camLook, camRun ? 1f : 0f, camThrough);
+  }
+
+  private void camChanged() {
+    camDirty = true;
+    if (camSave != null) {
+      camSave.setText("Save to pack ●");
+      style(camSave, true);
+    }
+  }
+
+  private void closeCamera() {
+    camOpen = false;
+    StudioBridge.followOff();
+  }
+
+  private void saveCamera() {
+    String why = files.writeText("mods/" + camPack + "/melee/camera.cfg", cameraText());
+    if (!why.isEmpty()) {
+      toast("Not saved: " + why);
+      return;
+    }
+    camDirty = false;
+    toast("Saved to " + camPack + "/melee/camera.cfg");
+    showTab(4);
   }
 
   private void showEdit() {
