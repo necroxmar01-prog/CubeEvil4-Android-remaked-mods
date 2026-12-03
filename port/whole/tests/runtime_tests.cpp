@@ -1609,6 +1609,7 @@ int re4_move_clips(void);
 int re4_react_count(void);
 void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
+void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);
 void re4_mod_melee_path_set(const char* path);
 int re4probe_qte_touch(void);
 int re4probe_qte_level(void);
@@ -2816,7 +2817,20 @@ static void testFinish()
         re4_log("  finishers: %s holds %d movements (expected 4) and %d transitions (expected 12, 16 with the side "
                 "steps, or none)", real, n, clips);
         bad |= n != 4 || (clips != 12 && clips != 16 && clips != 0) ? 0x40000 : 0;
+        // the dodges (port/tools/dodge_moves.py; runtime/dodge.cpp): 0 or all 8, each cut short before its end
+        int dodges = 0, marks = 0;
+        for (int k = 0; k < 8; k++) {
+            unsigned last = 0, cancel = 0, safe = 0;
+            if (re4_move_dodge(k, &last, &cancel, &safe)) {
+                dodges++;
+                marks += cancel <= last && safe < last && safe >= 6 ? 1 : 0;
+            }
+        }
+        re4_log("  finishers: %s holds %d dodges (%d with sane frames; expected 0 or 8)", real, dodges, marks);
+        bad |= (dodges != 0 && dodges != 8) || marks != dodges ? 0x80000 : 0;
         re4_mod_move_path_set("");
+        unsigned l0 = 0, c0 = 0, s0 = 0;
+        bad |= re4_move_dodge(0, &l0, &c0, &s0) ? 0x80000 : 0;
         bad |= re4_move_count() != 0 ? 0x40000 : 0;
     }
     // the Ganados' remake reactions (re9_finisher_pack.py --react; RE4_TEST_REACT_DAT=path)

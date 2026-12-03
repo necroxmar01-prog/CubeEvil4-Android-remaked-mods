@@ -28,6 +28,7 @@
 #include "snd.h"
 #include "pl_body.h"
 #include "pl_sub.h"
+#include "pl_wep.h"
 #include "motion.h"
 #include "game.h"
 #include "em_sub.h"
@@ -113,12 +114,28 @@ bool gunUp(const cPlayer* pl)
     return pl->r_no_1 == 0 && pl->r_no_2 == 2;  // wepDown: the gun going down
 }
 
+// The gun out of sight and the knife in the hand at once (DevJunior, 02.12.2026, a picture: the knife and the rifle in
+// his hands together): the knife routine hides the gun only on its draw's frame 4 (pl_knife.cpp knife_r3_ready10),
+// which the quick knife and the parry's slash, cut in at once, may never play; its end shows the gun again.
+void knifeOut(cPlayer* pl)
+{
+    const int w = pG->weapon_no;
+    const bool hand = w == 0x13 || w == 0x16 || w == 0x17 || w == 0x19 || w == 0x1F || w == 0x20;
+    if (pl->Wep && (hand ? pl->Wep->m_pWepHand : pl->Wep->m_pWep)) {
+        setWepTrans(pl, 0);  // (its own switch: these show the second object)
+    }
+    if (pl->Body) {
+        pl->Body->setKnife(true);
+    }
+}
+
 void quickKnife(cPlayer* pl, const char* why)
 {
     pl->r_no_0 = 0;
     pl->r_no_1 = 0xB;
     pl->r_no_2 = 0;
     pl->r_no_3 = 0;
+    knifeOut(pl);
     static int said;
     if (said < 3) {
         said++;
@@ -257,6 +274,7 @@ void re4_parry_input(cPlayer* pl)
             if (pl->r_no_2 != 2) {
                 pl->r_no_2 = 2;  // the slash, as pl_knife's stance step sets it on the fire key
                 pl->r_no_3 = 0;
+                knifeOut(pl);  // the draw (where the gun goes) may be skipped
                 re4_knife_parry_mark();  // a mod's parry answers it (runtime/melee.cpp, patch 0922)
             }
             gSlash = 0;

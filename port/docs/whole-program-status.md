@@ -21027,3 +21027,26 @@ Spiel.
 - Leistung im Bericht: meist 60 FPS mit Zwischenbildern, Einbrüche auf 30 (Render-Thread 13,7 ms je Stück), etwa
   307 000 Ecken je Bild; das Haar des Skins hat 27 000 von 40 000 Punkten. Ein Lite-Haar mit 60 % der Karten
   (17 331 Punkte) zeigte am Scheitel eine Lücke und öffnete die Stirn wieder (32 %): nicht ausgeliefert.
+
+### Ausweichen jederzeit, Messer mit Waffe, Waffe auf dem Rücken fehlt (02.12.2026)
+
+- Wunsch von DevJunior („vamos con lo primero y mejorar el movimiento“; Plan-Punkt 1: Ausweichen jederzeit mit den
+  Clips des PC-Mods „Dodge Roll and Sprint“). Neu: `port/tools/dodge_moves.py` legt die acht Ausweichbewegungen des
+  Remakes (`cha0_enemy_mod`: escape_B VerB/VerA/VerC, L, R, crouch, FF, FB) als move.dat-Zeilen 0xF0..0xF7 an
+  (Leon-Skelett wie die Tritte, Wurzelbewegung behalten, 1,15-fach schneller; je Zeile das Bild, ab dem eine andere
+  Taste abbrechen darf, und das letzte Bild ohne Schaden). `runtime/locomotion.cpp` liest sie (`re4_move_dodge`),
+  `runtime/dodge.cpp` (aus `re4_player_input`, Patch 0900) spielt sie als eigene Routine (`SetPlDamage`, Routine 4,
+  `MotionMove`, `dmg.set` für die Unverwundbarkeit): beim Zielen B → Ausweichen in Stick-Richtung gegen die
+  Zielrichtung (vor: Rolle vor, zurück: Ducken zurück, links/rechts: Seitenrollen, Stick in Ruhe: abducken auf der
+  Stelle); sonst B zweimal in 9 Bildern → Rolle in Stick-Richtung (ohne Stick: Ducken zurück); in einer Treffer-Reaktion
+  ab 55 % B → herausrollen. Ab dem Abbruch-Bild beenden Zielen, Messer, Feuer/Aktion oder ein neues Ausweichen es.
+  Waffe gezeigt/Messer weg (`interrupt`), Nachladen aufgegeben. Paket „RE9 Finishers“ v51 = v50 + neue move.dat
+  (56 Zeilen, 1 263 680 Byte). Geprüft: i686 gebaut, `runtime-test` 0 Fehler, mit `RE4_TEST_MOVE_DAT` 8 Ausweich-
+  bewegungen mit gültigen Bildern; Posen im Studio-Check angesehen. Im Spiel und auf dem Gerät nicht getestet (die
+  Wege sind lang: 2,5–4,6 m wie im Remake).
+- Bericht mit Bild (Gewehr im Anschlag, Messer zugleich in der Hand): das schnelle Messer (`parry.cpp quickKnife`) und
+  die Antwort der Parade springen in die Messer-Routine, ohne deren Ziehen (Bild 4 versteckt die Waffe,
+  `pl_knife.cpp knife_r3_ready10`). Jetzt versteckt `knifeOut` die Waffe und zeigt das Messer sofort.
+- „A veces no aparece el arma en la espalda“: im Bericht vom 02.12. waren alle 8 Blöcke des Mod-Platzes belegt
+  (move.dat, Nahkampf ×2, Primitiven-Überlauf, Finisher, Reaktionen, Luis-Skin, Ashleys Pistole), 9 MB noch frei.
+  `mod_place.cpp`: 32 Blöcke; das Protokoll sagt jetzt, ob Blöcke oder Platz fehlen.

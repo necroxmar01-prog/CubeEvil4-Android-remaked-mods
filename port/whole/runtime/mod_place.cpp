@@ -35,7 +35,11 @@ extern "C" __attribute__((visibility("default"))) unsigned int re4_game_top = 0x
 namespace {
 
 const unsigned long kSize = RE4_MOD_PLACE_SIZE;
-const int kBlocks = 8;
+// (DevJunior's report 02.12.2026: "sometimes the weapon on the back does not show"; its log: the eighth block was
+// Ashley's pistol, then "no room left" for the weapon on the back with 9 MB of the 24 still free) blocks, not bytes,
+// had run out: the remake's moves, the melee, the finishers, the reactions, the primitives' overflow and a skin take
+// eight already
+const int kBlocks = 32;
 
 struct Block {
     unsigned long at;    // 0: free entry
@@ -154,8 +158,10 @@ void* re4_mod_place_alloc(unsigned long size, const char* what)
     size = (size + 31) & ~31ul;
     pthread_mutex_lock(&gLock);
     void* result = 0;
+    bool slot = false;
     for (Block& b : gBlock) {
         if (!b.at) {
+            slot = true;
             if (take()) {
                 if (const unsigned long at = firstFit(size)) {
                     b.at = at;
@@ -170,7 +176,8 @@ void* re4_mod_place_alloc(unsigned long size, const char* what)
     if (result) {
         re4_log("mods: %s (%lu bytes) at %p", what, size, result);
     } else {
-        re4_log("mods: %s (%lu bytes): no room left in the place for the mods' character archives", what, size);
+        re4_log("mods: %s (%lu bytes): no room left in the place for the mods' character archives (%s)", what, size,
+                slot ? "not that much free in one piece" : "all its blocks taken");
     }
     return result;
 }

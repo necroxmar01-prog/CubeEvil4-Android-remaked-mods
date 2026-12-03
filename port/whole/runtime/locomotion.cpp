@@ -154,6 +154,14 @@ Move gCarry[kMoves];
 // same carry for the TMP (set 0, weapon_no 0xB), the bolt-action rifle (1, 9) and the semi-automatic rifle (2, 0xA),
 // each gun as the game holds it: move.dat 0xE0 + 4 * set + k, the frames of gMove[k]
 Move gLongCarry[3][kMoves];
+// (Mods, 02.12.2026, DevJunior: "the dodge at any time") the remake's escapes (the PC mod Dodge Roll's clips; move.dat
+// 0xF0 + k, port/tools/dodge_moves.py): the motion, its last frame, the frame from which another action may cut it
+// short and the last frame he cannot be hurt (the row's two u16 after the frames); re4_move_dodge, runtime/dodge.cpp
+struct Dodge {
+    u8* mot;
+    u16 last, cancel, safe;
+};
+Dodge gDodge[8];
 // (Mods, 26.11.2026, DevJunior: "while the pistol is equipped, the classic stance with the remake's torso, hips and
 // legs") the handguns' high ready (the "Classic Stance" mod's pose: cha0_wp4000M arm_1 held at its frame 60, the gun
 // up before the chest) as an arm layer over the stand, walk, jog and back step (move.dat 0xC8 + k, the frames of
@@ -307,6 +315,7 @@ void load()
     for (Move& m : gClip) {
         m.mot = 0;
     }
+    memset(gDodge, 0, sizeof(gDodge));  // (they pointed into the place given back below)
     gPlaying = -1;
     if (gPlace) {
         re4_mod_em_release(gPlace);
@@ -361,12 +370,21 @@ void load()
     u16 reloadLast[3] = {0, 0, 0};
     u8* pick[3] = {0, 0, 0};
     u16 pickLast[3] = {0, 0, 0};
+    Dodge dodge[8];
+    memset(dodge, 0, sizeof(dodge));
     for (u32 i = 0; ok && i < n; i++) {
         const u8* r = tab + 8 + i * 12;
         const u16 entry = be16At(r + 2), last = be16At(r + 4);
         if (entry == 0 || entry >= count || last < 2 || be16At(base + at[entry]) != last || !base[at[entry] + 2]) {
             ok = false;
             break;
+        }
+        if (r[0] >= 0xF0 && r[0] < 0xF8) {
+            Dodge& d = dodge[r[0] - 0xF0];
+            d.mot = base + at[entry];
+            d.last = last;
+            d.cancel = be16At(r + 6) <= last ? be16At(r + 6) : last;
+            d.safe = be16At(r + 8) <= last ? be16At(r + 8) : last;
         }
         if (r[0] >= 0xA0 && r[0] < 0xA3 && last <= kSeqMax) {
             pick[r[0] - 0xA0] = base + at[entry];
@@ -512,6 +530,16 @@ void load()
     }
     if (nHg) {
         re4_log("move: %s: the remake's handgun reloads, %d motions", path, nHg);
+    }
+    memcpy(gDodge, dodge, sizeof gDodge);
+    {
+        int nd = 0;
+        for (const Dodge& d : gDodge) {
+            nd += d.mot ? 1 : 0;
+        }
+        if (nd) {
+            re4_log("move: %s: the remake's dodges, %d of 8", path, nd);
+        }
     }
     memcpy(gHgPose, hgPose, sizeof gHgPose);
     memcpy(gHgPoseLast, hgPoseLast, sizeof gHgPoseLast);
@@ -1439,6 +1467,19 @@ void* re4_move_reload(int weapon, int level, void* mot)
 // remake's when move.dat has one for this gun as long as the game's and the remake's movements are on, else `mot`.
 // `machine` 1: pl_machine.cpp (the TMP's set for any of its guns), 0: pl_rifle.cpp (weapon_no 9 the bolt-action
 // set, 0xA the semi-automatic's; Ada's rifles and the rest: the game's).
+// runtime/dodge.cpp: dodge `k` (0..7, move.dat 0xF0 + k) of the active pack: its motion (0 none) and frames
+void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe)
+{
+    load();
+    if (k < 0 || k > 7 || !gDodge[k].mot) {
+        return 0;
+    }
+    *last = gDodge[k].last;
+    *cancel = gDodge[k].cancel;
+    *safe = gDodge[k].safe;
+    return gDodge[k].mot;
+}
+
 void* re4_move_long_reload(int machine, int weapon, int level, void* mot)
 {
     const int set = machine ? 0 : weapon == 9 ? 1 : weapon == 0xA ? 2 : -1;
