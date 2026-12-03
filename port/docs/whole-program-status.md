@@ -21126,3 +21126,23 @@ Spiel.
 - Geprüft: i686 gebaut, `runtime-test` 0 Fehler (neu „follow camera“: Datei, Form bei 0° und 20° Blick, Rennen, der
   Haken an/aus/zielen). Studio-C++ syntaktisch, Java gegen Stubs. **Nicht getestet:** im Spiel und auf dem Gerät.
 
+
+### Resident Evil 6: Leons Skelett und Bewegungen direkt aus den Spieldateien (03.12.2026)
+
+- DevJunior hat aus seiner RE6-Installation (PC, Droideck) `uPl00LeonUsa.arc`, `uPl00Hand{Left,Right}LeonUsa.arc`,
+  `uPl00HeadLeonUsa.arc`, `PlayerBase.arc` und die Liste aller 3668 `.arc` geschickt. Das Skelett: `pl0000.mod` im
+  Körper-Archiv (54 Knochen, cm, Ruhematrizen ohne Drehung) plus die Finger aus den Hand-Modellen (`pl0001`/`pl0002`,
+  je 17); die Bewegungen: `PlayerBase.arc` `soft/chara/pl/pl0000/motsoft/pl0000{AcA,CoA,DmA,InA,BhA,BhB}.lmt`.
+- Neu `port/tools/re6_lmt.py`: ARC v7, MOD-Knochen (0xD3), LMT v67 (alle Puffertypen 1–15; Extremwerte: erst
+  Spanne, dann Minimum; Typ 14 mit verschachtelten 11-Bit-Feldern, Typ 15 mit den niedrigsten Bits im fünften Byte;
+  geprüft: alle Drehschlüssel Einheitsquaternionen, Mittel 0,998–1,000, die Bildlängen der Schlüssel ergeben die
+  der Bewegung). Leons Aktionen sind Paare (gerade: Wurzel, Hüfte, Beine; die ungerade danach: Rumpf, Arme, Kopf).
+  RE6 beugt die Knie selbst (Schienbeine ohne Schlüssel, Zehen mit Zielpositionen): `motion_of` löst das mit
+  Zwei-Knochen-IK (Scharnier = x-Achse des Oberschenkels) nach den Zehenzielen; Übersetzungen nur für die Hüfte
+  (die der Hände/Zehen sind Ziele). Arme: nur FK (Hand-Ziele noch nicht angewandt).
+- `fists_pack.py --re6 PlayerBase.arc --re6-model …`: 30 von Leons RE6-Aktionen direkt (`re6_AcA_NNN`, die Nummern
+  des GTA-Ports; 10 davon fehlen in dieser `PlayerBase.arc`), dazu FightA_1/_2/_3 und stomp aus dem GTA-Port; der
+  Standard-Tritt der Kombo jetzt `re6_AcA_017` direkt aus RE6. 34 Schläge, 1 090 048 Byte (Paket v54).
+- Geprüft: Rückübertragung 0,2°/0,7°; Bilder: Leerlauf (CoA 24) steht, `re6_AcA_017` ist derselbe hohe Seitentritt
+  wie im GTA-Port; `runtime-test` mit der neuen `fists.dat`: 34 Schläge, 4 in der Kombo. **Nicht getestet:** im
+  Spiel und auf dem Gerät.
