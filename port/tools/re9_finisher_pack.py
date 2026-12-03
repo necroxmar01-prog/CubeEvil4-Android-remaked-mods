@@ -229,8 +229,8 @@ class Fit:
         self.hold_back = False
         if loop:
             self.rows = RT.close_loop(self.rows)
-        self.game_like = game_like or map_name in ("leon", "gta")
-        if map_name in ("leon", "gta"):
+        self.game_like = game_like or map_name in ("leon", "re6")
+        if map_name in ("leon", "re6"):
             self.rows, self.order = RT.split_hips(self.rows, self.order)
         elif game_like:  # a Ganado's own reactions: his motions do not turn part 0 either (em10.drs)
             self.rows, self.order = RT.split_hips(self.rows, self.order, rest_parts=(9, 15))

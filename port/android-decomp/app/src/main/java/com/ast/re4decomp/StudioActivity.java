@@ -2063,8 +2063,8 @@ public final class StudioActivity extends Activity {
 
   // ---- the Combat tab's "Fists" (DevJunior, 02.12.2026: "mejorar el sistema melee para ya no usar el
   // cuchillo/hacha, diría que podemos hacerlo una opción, aparte recuerda que todo debe de ser posible en el estudio y
-  // asegurar 99% de que sea similar en el juego"): a mod pack's melee/fists.dat (port/tools/fists_pack.py, the RE6
-  // animations ported to GTA San Andreas fitted to Leon) played on Leon; the combo's four places, each blow's clip,
+  // asegurar 99% de que sea similar en el juego"): a mod pack's melee/fists.dat (port/tools/fists_pack.py, Leon's
+  // Resident Evil 6 animations fitted to Leon) played on Leon; the combo's four places, each blow's clip,
   // hit and cancel frames, kind, reach, step and pace; saved to melee/fists.cfg, which the game reads (also while it
   // runs). The hit's mark comes from whole/runtime/fists_cfg.h, as the game's strike; the step shows the share of the
   // clip's travel the game moves Leon by; the combo goes on at each blow's cancel frame, from where the last one left

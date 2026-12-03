@@ -21146,3 +21146,23 @@ Spiel.
 - Geprüft: Rückübertragung 0,2°/0,7°; Bilder: Leerlauf (CoA 24) steht, `re6_AcA_017` ist derselbe hohe Seitentritt
   wie im GTA-Port; `runtime-test` mit der neuen `fists.dat`: 34 Schläge, 4 in der Kombo. **Nicht getestet:** im
   Spiel und auf dem Gerät.
+
+### Fäuste nur noch aus RE6, gerade Handgelenke (03.12.2026)
+
+- DevJunior: „Quita lo de GTA“ und „las manos te están quedando un poco chuecas y sin forma“. Der GTA-Port ist aus
+  den Werkzeugen entfernt (`port/tools/gta_ifp.py` gelöscht; `fists_pack.py` nimmt nur noch `--re6`;
+  `re_motion_retarget.py` ohne die GTA-Zuordnung). Die Bibliothek: 30 Aktionen aus `pl0000AcA` (`re6_AcA_NNN`),
+  Kombo `re6_AcA_117`, `_013`, `_003`, `_017`. GTA-Skins (Kleidung) sind davon nicht berührt.
+- Hände: neue Zuordnung `re6` in `re_motion_retarget.py` (Leons eigene Finger bleiben, RE6s Finger werden nicht
+  mehr übertragen); `fists_pack.py` richtet beide Hände nach `Fit.natural_hands` an den Unterarmen aus, mit Leons
+  Stand (`pl00.drs` Bewegung 54, neue Option `--stand`) und vorher gerade gezogenen Handgelenken
+  (`straight_stand`: Unterarm im Handrahmen wie in der Ruhepose). Gemessen (Winkel Unterarm → Mittelfingerwurzel,
+  alle Bilder): vorher Mittel 88°/p95 147°, jetzt 12° (= Ruhepose); Leons eigene Spielbewegungen 69°/137°.
+- Befund: Leons Handformen im Spiel sind Modell-Wechsel (`cPlLeon::setLeftHand`: 0x14 offen, 0x15 geschlossen;
+  `setRightHand(0)`: 0x12), die Fingerknochen bewegt das Spiel nie. Rechts bleibt also die offene Hand; eine echte
+  Faust rechts bräuchte ein Handmodell-Wechsel zur Laufzeit (offen).
+- `runtime_tests.cpp`: der fists.cfg-Test nimmt `re6_AcA_107` (stomp gibt es nicht mehr). Geprüft: Build i686,
+  `runtime-test` mit der neuen `fists.dat` 0 Fehler; 30 Schläge, 781 664 Byte (Paket v55); Rückübertragung
+  0,2°/0,7°; Bilder im Studio-Renderer (Hand gerade statt Kralle). **Nicht getestet:** im Spiel und auf dem Gerät.
+- Laufen mit langen Waffen (Wunsch, außer TMP): `PlayerBase.arc` hat dafür keine Schleifen (BhA: nur leere Hände);
+  die Waffen-Archive `uWp10xx/11xx` fehlen noch.

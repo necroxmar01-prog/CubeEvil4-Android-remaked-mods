@@ -1,7 +1,7 @@
 // Leon's melee with his fists and feet (wish of DevJunior, 02.12.2026: "mejorar el sistema melee para ya no usar el
-// cuchillo/hacha, diría que podemos hacerlo una opción", with the Resident Evil 6 animations ported to GTA San
-// Andreas; "todo debe de ser posible en el estudio y asegurar 99% de que sea similar en el juego"). Compiled with the
-// game's flags into libre4_main (re4_gamehooks_obj).
+// cuchillo/hacha, diría que podemos hacerlo una opción", with Leon's own Resident Evil 6 animations (PlayerBase.arc;
+// since 03.12.2026 directly from there, no GTA San Andreas port any more); "todo debe de ser posible en el estudio y
+// asegurar 99% de que sea similar en el juego"). Compiled with the game's flags into libre4_main (re4_gamehooks_obj).
 //
 // With the app's "Fists and kicks" on (bit 11 of the third aim word, runtime/aim_options.cpp; off unless switched on) and a mod pack's melee/fists.dat
 // (port/tools/fists_pack.py: a library of strikes fitted to Leon) a tap of the knife key (released within kTap game

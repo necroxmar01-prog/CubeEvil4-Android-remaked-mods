@@ -71,22 +71,12 @@ def frame_of(primary, secondary):
 GANADO_NEXT = {k: v for k, v in LEON_NEXT.items() if k not in (10, 16)}
 MAPS = {"leon": (LEON, LEON_FINGERS, LEON_NEXT), "ganado": (LEON, {}, GANADO_NEXT)}
 
-# GTA San Andreas peds (gta_ifp.py names their bones as above): one finger chain a hand ("Finger", "Finger01"), so each
-# of Leon's fingers follows it (the thumbs their hand); the hips' direction goes to the chest (GTA's "Spine" sits on
-# the pelvis). INHERIT: parts that take another part's rest alignment (A) for want of a direction of their own.
-GTA_FINGERS = {}
-for side, base in (("R_", 34), ("L_", 49)):
-    for f in range(1, 5):
-        GTA_FINGERS[base + 3 * f] = side + "Finger"
-        GTA_FINGERS[base + 3 * f + 1] = side + "Finger01"
-        GTA_FINGERS[base + 3 * f + 2] = side + "Finger01"
-GTA_NEXT = dict(LEON_NEXT)
-GTA_NEXT[0] = 2
-GTA_NEXT[10] = 40
-GTA_NEXT[16] = 55
-GTA_INHERIT = {p: (10 if p < 49 else 16) for p in GTA_FINGERS}
-MAPS["gta"] = (LEON, GTA_FINGERS, GTA_NEXT)
-INHERIT = {"gta": GTA_INHERIT}
+# Resident Evil 6 (re6_lmt.py: Leon's own skeleton with the RE names): the fingers stay Leon's own (DevJunior,
+# 03.12.2026: "las manos te están quedando un poco chuecas y sin forma"; RE6's action motions do not key the fingers,
+# its hands' rest pose is flat and splayed, while the game never moves Leon's fingers from his model's rest, the
+# hand that holds); the hands' turn still from RE6's (to the middle finger, the roll by the thumb)
+MAPS["re6"] = (LEON, {}, LEON_NEXT)
+INHERIT = {}  # parts that take another part's rest alignment, per map (none now)
 
 
 # ---------------------------------------------------------------- quaternions (x, y, z, w) and matrices
@@ -196,13 +186,19 @@ def retarget(src, model, mapping, nexts, frames, scale, root_relative=False, yaw
     root = next(i for i, b in enumerate(src.bones) if b.parent < 0)
     Q = bind_rot[root]
     A = {}
+    # the next part's source bone: a mapped one, else (a map that leaves the fingers Leon's own, "re6") the finger's
+    # source bone by its name, which still gives the hand its direction
+    ref = dict(idx)
+    for part, name in LEON_FINGERS.items():
+        if part not in ref and name in src.by_name:
+            ref[part] = src.by_name[name]
     for part, bi in idx.items():
         nxt = nexts.get(part)
         A[part] = Q
-        if nxt is None or nxt not in idx:
+        if nxt is None or nxt not in ref:
             continue
         d_gc = Q @ (rest_world[nxt] - rest_world[part])
-        d_re = bind_pos[idx[nxt]] - bind_pos[bi]
+        d_re = bind_pos[ref[nxt]] - bind_pos[bi]
         if np.linalg.norm(d_gc) > 1e-6 and np.linalg.norm(d_re) > 1e-9:
             A[part] = align(d_gc, d_re) @ Q
             sec = SECOND.get(part)

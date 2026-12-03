@@ -6,11 +6,11 @@
 // Header only and without the game's types: the Studio and the game take the same defaults, the same frames and the
 // same reach from here.
 //
-// fists.dat (port/tools/fists_pack.py) is a library of strikes (the Resident Evil 6 animations ported to GTA San
-// Andreas, fitted to Leon), each with its striking part, hit frame, cancel frame and a default place in the combo.
+// fists.dat (port/tools/fists_pack.py) is a library of strikes (Leon's own Resident Evil 6 animations from
+// PlayerBase.arc, fitted to Leon), each with its striking part, hit frame, cancel frame and a default place in the combo.
 // The file says per place of the combo (a tap of the knife key each; up to kSlots) what plays:
 //   [strike 1]          the combo's first blow (also [strike 2] .. [strike 4])
-//   clip = fist_1       a strike of the library by name; "none": the combo ends before it
+//   clip = re6_AcA_117  a strike of the library by name; "none": the combo ends before it
 //   hit = 21            the motion's frame of the blow (-1 or missing: the library's)
 //   cancel = 27         the frame from which a tap goes on to the next blow, or aiming / running / the stick end it
 //   kind = auto         punch (the knife's hurt), kick (the kick's: he staggers or falls) or auto (hands punch, feet kick)

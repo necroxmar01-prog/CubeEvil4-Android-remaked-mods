@@ -2968,7 +2968,7 @@ static void testFinish()
             if (in) fclose(in);
             if (out) fclose(out);
             if (FILE* f = fopen(cfg, "wb")) {
-                fputs("[strike 2]\nclip = stomp\n[strike 3]\nclip = none\n[strike 4]\nclip = nothing_such\n", f);
+                fputs("[strike 2]\nclip = re6_AcA_107\n[strike 3]\nclip = none\n[strike 4]\nclip = nothing_such\n", f);
                 fclose(f);
             }
             const int row1 = re4_fists_slot_row(1);
