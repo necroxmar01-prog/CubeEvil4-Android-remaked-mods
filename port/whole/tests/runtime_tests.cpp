@@ -1645,6 +1645,7 @@ void re4_mod_fists_path_set(const char* path);
 void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);
+int re4_move_crouch_clips(void);
 void re4_mod_melee_path_set(const char* path);
 int re4probe_qte_touch(void);
 int re4probe_qte_level(void);
@@ -3007,6 +3008,10 @@ static void testFinish()
         }
         re4_log("  finishers: %s holds %d dodges (%d with sane frames; expected 0 or 8)", real, dodges, marks);
         bad |= (dodges != 0 && dodges != 8) || marks != dodges ? 0x80000 : 0;
+        // the crouching (port/tools/crouch_moves.py, 03.12.2026): none or the stand, the walk and both switches
+        const int crouch = re4_move_crouch_clips();
+        re4_log("  finishers: %s holds %d crouching motions (expected 0 or 4)", real, crouch);
+        bad |= crouch != 0 && crouch != 4 ? 0x40000 : 0;
         re4_mod_move_path_set("");
         unsigned l0 = 0, c0 = 0, s0 = 0;
         bad |= re4_move_dodge(0, &l0, &c0, &s0) ? 0x80000 : 0;

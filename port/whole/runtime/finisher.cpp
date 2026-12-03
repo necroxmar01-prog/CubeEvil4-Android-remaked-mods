@@ -61,6 +61,8 @@ extern "C" const re4combat::Tuning* re4_combat_tuning(unsigned* version);  // ru
 extern "C" void re4_finish_cam_frame(const char* name, f32 frame);  // runtime/finisher_cam.cpp
 extern cPlayer* pPL;
 
+extern "C" int re4_move_crouched(void);  // runtime/locomotion.cpp
+
 namespace {
 
 const unsigned kMaxBytes = 0x300000;  // the archive at most (24 finishers with the stealth kills: 2.3 MB)
@@ -109,6 +111,7 @@ const f32 kStealthReach = 1700.0f;
 const f32 kStealthBehind = 1.92f;  // 110 degrees
 const f32 kQuietStep = 110.0f;     // mm a frame (the game's walk: about 40, the run: 130; and not his run routine)
 const f32 kSightCone = 1.0471976f;  // em10FindCk's 60 degrees
+const f32 kCrouchSeen = 6000.0f;   // mm within which a Ganado sees Leon crouching in front of him (the game: 15 m)
 f32 gLeonStep;                     // Leon's step of the last frame (watch)
 // the stealth kill's Ganado (Mods, 19.11.2026, DevJunior: "after a stealth kill the alarms go off"): the others
 // notice him dying only by sight (re4_stealth_quiet), for kVictimFrames game frames
@@ -1122,7 +1125,11 @@ int re4_stealth_unheard(void* p)
     // not running: the remake movement's walk may be faster than the game's)
     const f32 dx = pPL->pos.x - em->pos.x, dz = pPL->pos.z - em->pos.z;
     const f32 off = fabsf(wrapAngle(atan2f(dx, dz) - em->ang.y));
-    const bool quiet = pPL->r_no_1 != 3 && gLeonStep <= kQuietStep, aside = off >= kSightCone;
+    // (Mods, 03.12.2026, crouching: "para complementar el sistema de sigilo") crouched he is unseen beyond
+    // kCrouchSeen in front of a Ganado too, and heard only by the game's own rules within it
+    const bool crouched = re4_move_crouched() != 0;
+    const bool quiet = pPL->r_no_1 != 3 && gLeonStep <= kQuietStep;
+    const bool aside = off >= kSightCone || (crouched && dx * dx + dz * dz > kCrouchSeen * kCrouchSeen);
     static unsigned said;
     if ((!quiet || !aside) && em->l_pl < 12250000.0f && said++ % 30 == 0) {
         re4_log("finisher: Ganado id 0x%x hears Leon near (%s: step %.0f mm, routine %d, %.0f degrees off his sight)",

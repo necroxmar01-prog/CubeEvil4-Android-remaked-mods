@@ -516,7 +516,7 @@
     <string name="ingame_vibration_help">Где ощущается вибрация. Авто: в контроллере со своими моторами (Android 12 и новее), иначе в этом устройстве. Устройство: всегда в этом устройстве. Контроллер: только в контроллере. Собственная настройка игры «Вибрация» по-прежнему может её выключить.</string>
     <string name="ingame_controller_default">Стандартная раскладка</string>
     <string name="ingame_controller_remake">Раскладка RE4 Remake (2023)</string>
-    <string name="ingame_controller_remake_help">Тип управления A-1 ремейка 2023 года: A действие, R1 бег (назад + R1 быстрый разворот), L3 трусца, L2 прицел, R2 выстрел, X перезарядка, L1 нож и парирование, R2 с ножом удар, R3 Эшли, Y инвентарь, B карта, START настройки, SELECT это меню.</string>
+    <string name="ingame_controller_remake_help">Тип управления A-1 ремейка 2023 года: A действие, R1 бег (назад + R1 быстрый разворот), L3 трусца, L2 прицел, R2 выстрел, X перезарядка, L1 нож и парирование, R2 с ножом удар, R3 Эшли, Y инвентарь, B присесть, START настройки, SELECT это меню.</string>
     <string name="ingame_diagram_move">Движение</string>
     <string name="ingame_diagram_camera">Камера</string>
     <string name="ingame_diagram_press" formatted="false">Нажать: %s</string>
@@ -526,6 +526,7 @@
     <string name="ingame_act_menu_app">Меню приложения</string>
     <string name="ingame_act_quick_reload">Быстрая перезарядка (без прицеливания)</string>
     <string name="ingame_act_jog">Трусца (вкл./выкл.)</string>
+    <string name="ingame_act_crouch">Присесть (вкл./выкл.)</string>
     <string name="ingame_act_options">Настройки / Пропустить</string>
     <string name="ingame_act_map">Карта</string>
     <string name="ingame_act_inventory">Инвентарь</string>

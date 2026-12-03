@@ -125,6 +125,12 @@ Vec gLastPos = {0.0f, 0.0f, 0.0f};
 std::atomic<bool> gRecenterAsked(false);  // R3 pressed (any thread)
 bool gRecentering = false;
 int gStickRest = 0;                       // frames since the right stick last turned the camera
+// (Mods, 03.12.2026, DevJunior: "la cámara no permite voltear hacia atrás cuando corro hacia delante") looking round
+// while he moves: the stick's way stays measured from the camera's yaw when the right stick began to turn it (gMoveYaw),
+// so he runs on where he ran while the camera turns, also right round to see behind him; the right stick let go, the
+// camera turns back behind him (as R3) and the way is the camera's again; the left stick let go ends it too
+bool gLooking = false;
+f32 gMoveYaw = 0.0f;
 int gFollowSign = 0;                      // the way the camera last followed (-1, +1; 0 none)
 std::atomic<bool> gReloadAsked(false);    // the touch RLOAD button (any thread)
 f32 gWalkSpeed = kWalkDefault;            // his walk and run as measured (units per game frame)
@@ -199,6 +205,13 @@ f32 axis(s8 v, f32 range)
     return f > 1.0f ? 1.0f : f < -1.0f ? -1.0f : f;
 }
 
+// The yaw the main stick's way is measured from: the camera's, or while he looks round on the move (gLooking) the
+// camera's when it began
+f32 moveYaw()
+{
+    return gLooking ? gMoveYaw : gCamYaw;
+}
+
 // The prototype's direct reload (no aim key: PlReloadDirect) in the weapon routine's reload step.
 bool directReload(cPlayer* pl)
 {
@@ -247,7 +260,20 @@ void freeMove(cPlayer* pl)
     if (gRecenterAsked.exchange(false)) {
         gRecentering = true;
     }
+    const bool movingNow = pl->r_no_1 == 1 || pl->r_no_1 == 3 || reloading;
+    const f32 msx = axis(Key.stickX, kMainRange), msy = axis(Key.stickY, kMainRange);
+    const bool pushed = msx * msx + msy * msy > kMoveDead * kMoveDead;
+    if (gLooking && !pushed) {
+        gLooking = false;  // he stopped: the stick's way is the camera's again
+    }
+    if (fabsf(cx) <= kOrbitDead && gLooking && !gRecentering) {
+        gRecentering = true;  // let go while looking round: back behind him
+    }
     if (fabsf(cx) > kOrbitDead) {
+        if (movingNow && pushed && !gLooking) {
+            gLooking = true;
+            gMoveYaw = gCamYaw;
+        }
         gCamYaw = wrap(gCamYaw - cx * kOrbitSpeed);
         gRecentering = false;  // turning it by hand ends the way back
         gStickRest = 0;
@@ -255,18 +281,29 @@ void freeMove(cPlayer* pl)
         if (gStickRest < 1000) {
             gStickRest++;
         }
-        const f32 d = wrap(pl->ang.y - gCamYaw);
+        // back behind him; after looking round, to the way the stick is measured from (then nothing turns him)
+        const f32 home = gLooking ? gMoveYaw : pl->ang.y;
+        const f32 d = wrap(home - gCamYaw);
         gCamYaw = wrap(gCamYaw + d * kRecenter);
         if (fabsf(d) < 0.01f) {
-            gCamYaw = pl->ang.y;
+            gCamYaw = home;
             gRecentering = false;
+            gLooking = false;
         }
     } else if (gStickRest < 1000) {
         gStickRest++;
     }
     Key.substickX = 0;
     if (reloading) {
-        return;  // reloadMove walks him; he keeps facing where he faces
+        // (Mods, 03.12.2026, DevJunior: "cuando recarga se queda muy rígido en lugar voltear y moverse a la dirección que
+        // lo muevo") he turns toward the stick's way as walking (reloadMove walks him there)
+        if (pushed) {
+            const f32 want = wrap(moveYaw() - atan2f(msx, msy));
+            const f32 diff = wrap(want - pl->ang.y);
+            const f32 step = diff > kTurnWalk ? kTurnWalk : diff < -kTurnWalk ? -kTurnWalk : diff;
+            pl->ang.y = wrap(pl->ang.y + step);
+        }
+        return;
     }
     // (joyKamae asks the weapon; without one, between rooms, it would only log an error)
     if ((pl->Wep && pl->Wep->m_pWep && joyKamae()) || joyLKamae()) {
@@ -279,7 +316,7 @@ void freeMove(cPlayer* pl)
         gBackFrames = 0;
         return;  // the stick rests: the D-pad's tank controls as the game
     }
-    const f32 target = wrap(gCamYaw - atan2f(sx, sy));
+    const f32 target = wrap(moveYaw() - atan2f(sx, sy));
     const f32 diff = wrap(target - pl->ang.y);
     // a turn about of the remake (runtime/locomotion.cpp): its clip turns him, his heading stays; running he keeps
     // running, standing he stays until it ends
@@ -470,7 +507,7 @@ void reloadMove(cPlayer* pl)
         return;
     }
     // the way in world yaw: the camera's (Free movement) or his own, turned by the stick
-    const f32 base = re4_free_move_on() && gCamValid ? gCamYaw : pl->ang.y;
+    const f32 base = re4_free_move_on() && gCamValid ? moveYaw() : pl->ang.y;
     const f32 dir = wrap(base - atan2f(sx, sy));
     if (mag > 1.0f) {
         mag = 1.0f;
@@ -835,7 +872,7 @@ void re4_player_after_routine(cPlayer* pl)
     if (pl && !directReload(pl)) {
         gReloadFromMove = false;
     }
-    if (!pl || !re4_aim_move_on()) {
+    if (!pl || !(re4_aim_move_on() || (re4_free_move_on() && directReload(pl)))) {
         gLegW = 0.0f;
     } else {
         legs(pl);
@@ -895,7 +932,7 @@ int re4_free_cam_yaw(float* yaw)
     if (!re4_free_move_on() || !gCamValid) {
         return 0;
     }
-    *yaw = gCamYaw;
+    *yaw = moveYaw();  // the way the stick is measured from (looking round: the camera's when it began)
     return 1;
 }
 
@@ -943,6 +980,9 @@ void re4_player_input(cPlayer* pl)
     }
     if (re4_aim_move_on()) {
         aimMove(pl);
+    }
+    // (Mods, 03.12.2026) walking while reloading with "Free movement" too, not only with "Move while aiming"
+    if (re4_aim_move_on() || re4_free_move_on()) {
         reloadMove(pl);
     }
     gLastPl = pl;

@@ -513,7 +513,7 @@
     <string name="ingame_vibration_help">Dónde notas la vibración. Auto: en un mando con motores propios (Android 12 o posterior); si no, en este dispositivo. Dispositivo: siempre en este dispositivo. Mando: solo en el mando. La opción Vibración del propio juego puede seguir desactivándola.</string>
     <string name="ingame_controller_default">Configuración predeterminada</string>
     <string name="ingame_controller_remake">Configuración de RE4 Remake (2023)</string>
-    <string name="ingame_controller_remake_help">Tipo de control A-1 del remake de 2023: A acción, R1 correr (atrás + R1 giro rápido), L3 trotar, L2 apuntar, R2 disparar, X recargar, L1 cuchillo y parry, R2 con el cuchillo tajo, R3 Ashley, Y inventario, B mapa, START opciones, SELECT este menú.</string>
+    <string name="ingame_controller_remake_help">Tipo de control A-1 del remake de 2023: A acción, R1 correr (atrás + R1 giro rápido), L3 trotar, L2 apuntar, R2 disparar, X recargar, L1 cuchillo y parry, R2 con el cuchillo tajo, R3 Ashley, Y inventario, B agacharse, START opciones, SELECT este menú.</string>
     <string name="ingame_diagram_move">Moverse</string>
     <string name="ingame_diagram_camera">Cámara</string>
     <string name="ingame_diagram_press" formatted="false">Presionar: %s</string>
@@ -523,6 +523,7 @@
     <string name="ingame_act_menu_app">Menú de la app</string>
     <string name="ingame_act_quick_reload">Recarga rápida (sin apuntar)</string>
     <string name="ingame_act_jog">Trotar (alternar)</string>
+    <string name="ingame_act_crouch">Agacharse (alternar)</string>
     <string name="ingame_act_options">Opciones / Saltar</string>
     <string name="ingame_act_map">Mapa</string>
     <string name="ingame_act_inventory">Inventario</string>

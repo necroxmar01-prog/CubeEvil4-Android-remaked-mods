@@ -327,6 +327,8 @@ public final class CoreBridge {
   public static native void requestReload();
   /** L3 (the jog): each press toggles Leon's walk and jog with the remake's movements (runtime/locomotion.cpp). */
   public static native void toggleJog();
+  /** The crouch key (mods, 03.12.2026): each press crouches Leon or gets him up (runtime/locomotion.cpp). */
+  public static native void toggleCrouch();
   /** "Field of view" (PLAYER VIEW): the shoulder camera's vertical field of view changed by `degrees`
    *  (-15 .. +15; 0 as the game; patch 0205), sent with the aim settings. */
   public static native void setFov(int degrees);

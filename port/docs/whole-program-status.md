@@ -22630,3 +22630,28 @@ Spiel.
   Sprint. `locomotion.cpp` `re4_move_carry`: 8 Bilder lang weder Start- noch Stopp-Clip des Remakes.
 - Geprüft: Build i686, `runtime-test` 0 Fehler (Standard der Kamera-Schlüssel), Bildwerte der acht Ausweichclips
   aus `move.dat` v59 gelesen. **Nicht getestet:** im Spiel und auf dem Gerät (das Gefühl des Übergangs), App (CI).
+
+### Ducken, Nachladen in Bewegung, Kamera beim Laufen umsehen (03.12.2026)
+
+- DevJunior: „para complementar el sistema de sigilo, falta el estado agachado y que se pueda mover con el, también
+  cuando recarga se queda muy rígido en lugar voltear y moverse a la dirección que lo muevo, y la cámara no permite
+  voltear hacia atrás cuando corro hacia delante“. Taste fürs Ducken (seine Wahl): **B wie im Remake** im
+  Remake-Layout (die Karte dort jetzt ohne Taste); ohne Belegung R3 tippen (R3 halten 0,35 s = Kamera hinter Leon).
+- **Ducken** (`locomotion.cpp`): neue Aktion `CROUCH` (ActionMap 24, „Crouch (toggle)“ in 11 Sprachen),
+  `APP_CROUCH` → `CoreBridge.toggleCrouch` → Bit 5 des vierten Zielworts (umgeschaltet) → `re4_move_crouch_press`.
+  Geduckt nehmen Stand und Gehen (und ihre Verletzt-Paare) das geduckte Stehen und Gehen des Remakes (`move.dat`
+  0xA4/0xA5; neues Werkzeug `port/tools/crouch_moves.py`: `1160_stand_loop`, `1403_walk_F_loop`, Wechsel
+  `0169_switching_crouch` / `1169_switching_stand` als 0xA6/0xA7), das Gehen mit 55 % des Spieltempos; im Stand
+  spielt der Wechsel, in Bewegung wird überblendet. Rennen, Zielen, Messer, Ausweichen, Treffer oder Ereignis beenden
+  es. Schleichen (`finisher.cpp re4_stealth_unheard`): geduckt sieht ein Ganado Leon vor sich erst ab 6 m (sonst
+  15 m). `move.dat` darf jetzt 96 Einträge / 95 Zeilen haben (64 vorher). Paket v60 (60 Bewegungen, 1,29 MB).
+- **Nachladen** (`free_move.cpp`): mit „Free movement“ geht Leon beim direkten Nachladen auch ohne „Move while
+  aiming“ und dreht sich dabei zur Stickrichtung (wie beim Gehen, `kTurnWalk`); die Beine laufen mit.
+- **Umsehen beim Laufen** (`free_move.cpp`): dreht der rechte Stick die Kamera, während Leon sich bewegt, bleibt
+  die Richtung des linken Sticks an der Kamera-Gierung vom Beginn (`gMoveYaw`) — er läuft weiter, die Kamera kann
+  ganz herum; losgelassen kehrt sie dorthin zurück (wie R3), ohne ihn zu drehen. Auch die Ausweichrichtung nutzt sie.
+- Geprüft: Build i686, `runtime-test` 0 Fehler (neu: „freemove“ Nachladen dreht ihn zum Stick, Umsehen beim Laufen
+  1,5+ rad ohne Kursänderung und zurück; mit `RE4_TEST_MOVE_DAT` 4 Duck-Bewegungen), `ActionMapTests` 118 und
+  `CoreInputTests` bestanden, Übersetzungsprüfung ok, Bilder der vier Duck-Bewegungen im Studio-Renderer.
+  **Nicht getestet:** App (CI), im Spiel und auf dem Gerät; Ducken mit Schrotflinte/Gewehr (der Oberkörper ist der
+  des Remakes ohne Waffe).

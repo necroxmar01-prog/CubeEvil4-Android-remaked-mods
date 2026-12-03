@@ -510,7 +510,7 @@
     <string name="ingame_vibration_help">Wo du die Vibration spürst. Auto: in einem Controller mit eigenen Motoren (ab Android 12), sonst in diesem Gerät. Gerät: immer in diesem Gerät. Controller: nur im Controller. Die Spieloption „Vibration“ kann sie weiterhin ausschalten.</string>
     <string name="ingame_controller_default">Standardbelegung</string>
     <string name="ingame_controller_remake">Belegung von RE4 Remake (2023)</string>
-    <string name="ingame_controller_remake_help">Steuerungstyp A-1 des Remakes von 2023: A Aktion, R1 rennen (zurück + R1 schnelle Wende), L3 joggen, L2 zielen, R2 schießen, X nachladen, L1 Messer und Parieren, R2 mit dem Messer zustechen, R3 Ashley, Y Inventar, B Karte, START Optionen, SELECT dieses Menü.</string>
+    <string name="ingame_controller_remake_help">Steuerungstyp A-1 des Remakes von 2023: A Aktion, R1 rennen (zurück + R1 schnelle Wende), L3 joggen, L2 zielen, R2 schießen, X nachladen, L1 Messer und Parieren, R2 mit dem Messer zustechen, R3 Ashley, Y Inventar, B ducken, START Optionen, SELECT dieses Menü.</string>
     <string name="ingame_diagram_move">Bewegen</string>
     <string name="ingame_diagram_camera">Kamera</string>
     <string name="ingame_diagram_press" formatted="false">Drücken: %s</string>
@@ -520,6 +520,7 @@
     <string name="ingame_act_menu_app">App-Menü</string>
     <string name="ingame_act_quick_reload">Schnell nachladen (ohne Zielen)</string>
     <string name="ingame_act_jog">Joggen (umschalten)</string>
+    <string name="ingame_act_crouch">Ducken (umschalten)</string>
     <string name="ingame_act_options">Optionen / Überspringen</string>
     <string name="ingame_act_map">Karte</string>
     <string name="ingame_act_inventory">Inventar</string>

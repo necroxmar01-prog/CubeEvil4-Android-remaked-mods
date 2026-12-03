@@ -1775,7 +1775,8 @@ final class CoreMenu extends Dialog {
       R.string.ingame_act_slash, R.string.ingame_act_ashley, R.string.ingame_act_inventory, R.string.ingame_act_map,
       R.string.ingame_act_options, R.string.ingame_act_menu, R.string.ingame_act_c_up, R.string.ingame_act_c_down,
       R.string.ingame_act_c_left, R.string.ingame_act_c_right, R.string.ingame_act_quick_reload,
-      R.string.ingame_act_jog, R.string.ingame_act_next_weapon, R.string.ingame_act_prev_weapon};
+      R.string.ingame_act_jog, R.string.ingame_act_next_weapon, R.string.ingame_act_prev_weapon,
+      R.string.ingame_act_crouch};
 
   /** An action's name; the app menu's says "held: debug menu" only with the debug build's discs (the retail discs
    *  have none, 06.11.2026). */

@@ -245,6 +245,7 @@ extern "C" void re4_follow_cam_set(int on);               // runtime/follow_cam.
 extern "C" int re4_move_sprint(int held);                 // runtime/locomotion.cpp
 extern "C" int re4_codec_walk_only(void);                  // runtime/codec_call.cpp
 extern "C" void re4_move_jog_press(void);                 // runtime/locomotion.cpp
+extern "C" void re4_move_crouch_press(void);              // runtime/locomotion.cpp
 extern "C" void re4_back_adjust_set(int word);           // runtime/wardrobe.cpp
 extern "C" void re4_ashley_gun_set(int on);             // runtime/ashley_gun.cpp
 // Patch 0905 (title.cpp titleWait): 1 = the title starts at its main menu (the app's "Skip intro logos"; on the PC
@@ -268,6 +269,13 @@ void re4_aim_set(int bits)
         re4_rapid_fire_set((bits >> 3) & 1);
         re4_rapid_knife_set((bits >> 4) & 1);
         re4_parry_set(0);
+        // bit 5 toggled by the app's crouch key (mods, 03.12.2026; runtime/locomotion.cpp)
+        static std::atomic<int> crouchBit(-1);
+        const int crouch = (bits >> 5) & 1;
+        const int crouchBefore = crouchBit.exchange(crouch);
+        if (crouchBefore >= 0 && crouchBefore != crouch) {
+            re4_move_crouch_press();
+        }
         return;
     }
     if (bits < 0 && (bits & 0x40000000)) {  // bits 31 and 30 (9 clear): the third word, the knife's aim speed (bits 0..8)

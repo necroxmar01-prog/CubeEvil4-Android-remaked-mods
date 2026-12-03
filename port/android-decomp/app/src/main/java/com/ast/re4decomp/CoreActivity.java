@@ -2005,6 +2005,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
     @Override public void r3(boolean down) {
       if (down) r3Pressed();
+      else r3Released();
     }
 
     // the touch zoom buttons (0.99.15, GitHub #247): a notch of the wheel at once and every ZOOM_REPEAT_MS while held
@@ -2038,11 +2039,37 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
    */
   private void r3Pressed() {
     // with "Free movement" R3 is the camera's (it turns back behind Leon): no graphics capture then (DevJunior,
-    // 12.11.2026: "the stick that sets the view takes a screenshot"; the capture switched on in the menu ran too)
+    // 12.11.2026: "the stick that sets the view takes a screenshot"; the capture switched on in the menu ran too);
+    // (mods, 03.12.2026, the crouch) tapped it crouches Leon or gets him up, held R3_HOLD_MS the camera turns behind
     boolean freeMove = getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).getBoolean(FREE_MOVE, false);
-    Log.i(TAG, "R3 -> " + (freeMove ? "camera behind Leon" : tools ? "graphics capture" : "nothing (tools off)"));
+    if (freeMove) {
+      r3Held = false;
+      main.removeCallbacks(r3Hold);
+      main.postDelayed(r3Hold, R3_HOLD_MS);
+      return;
+    }
+    Log.i(TAG, "R3 -> " + (tools ? "graphics capture" : "nothing (tools off)"));
     CoreBridge.recenterCamera();
-    if (!freeMove) capture();
+    capture();
+  }
+
+  private static final long R3_HOLD_MS = 350;
+  private boolean r3Held;
+  private final Runnable r3Hold = () -> {
+    r3Held = true;
+    Log.i(TAG, "R3 held -> camera behind Leon");
+    CoreBridge.recenterCamera();
+  };
+
+  private void r3Released() {
+    boolean freeMove = getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).getBoolean(FREE_MOVE, false);
+    if (!freeMove) return;
+    main.removeCallbacks(r3Hold);
+    if (!r3Held && menu == null && !input.menu()) {
+      Log.i(TAG, "R3 tapped -> crouch");
+      CoreBridge.toggleCrouch();
+    }
+    r3Held = false;
   }
 
   private void capture() {
@@ -3283,7 +3310,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     int function = appFunction(keyboard ? CoreInput.KEYBOARD : e.getDeviceId(), code, keyboard, down, first);
     if (function != CoreInput.APP_NONE && first) {
       String what = function == CoreInput.APP_MENU ? "menu" : function == CoreInput.APP_RELOAD ? "quick reload"
-          : function == CoreInput.APP_JOG ? "jog"
+          : function == CoreInput.APP_JOG ? "jog" : function == CoreInput.APP_CROUCH ? "crouch"
           : tools ? "graphics capture" : "nothing (tools off)";
       Log.i(TAG, "key " + KeyEvent.keyCodeToString(code) + " (" + code + ") -> app " + what);
     }
@@ -3312,11 +3339,16 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         // the jog (wish of DevJunior, 18.11.2026): each press toggles walking and jogging (the remake's movements)
         if (first) CoreBridge.toggleJog();
         return true;
+      case CoreInput.APP_CROUCH:
+        // the crouch (wish of DevJunior, 03.12.2026): each press crouches Leon or gets him up (the remake's movements)
+        if (first && down && menu == null && !input.menu()) CoreBridge.toggleCrouch();
+        return true;
       case CoreInput.APP_GX_DUMP:
         // R3 (right stick pressed): the graphics data of the next pictures for the
         // diagnosis in the cloud (files/gx-dumps, test-core-app.ps1 / pull-gx-dumps.ps1 fetch them);
         // with "Free movement" the camera back behind Leon instead (patch 0900, see r3Pressed)
         if (first) r3Pressed();
+        else if (e.getAction() == KeyEvent.ACTION_UP) r3Released();
         return true;
       default:
         break;

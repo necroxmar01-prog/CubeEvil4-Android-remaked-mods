@@ -25,6 +25,14 @@
 // the jog's 180-degree turn, standing, the turn in place; their root turn (joint kind 0x40) turns Leon, free_move
 // leaves his heading alone meanwhile. The clips play at their loop's pace (the walk's or the run's speed and root
 // scale; the turns kTurnSpeed); any routine change of the game cuts them (its own motion replaces the clip).
+//
+// Crouching (Mods, 03.12.2026, DevJunior: "para complementar el sistema de sigilo, falta el estado agachado y que se
+// pueda mover con el"; his button: B, as the remake, in the app's remake layout; R3 tapped without a mapping): the
+// app's crouch key (re4_move_crouch_press) toggles a state. Crouched, the table's stand and walk (and their hurt pairs)
+// take the remake's crouched stand and walk (move.dat 0xA4 / 0xA5, port/tools/crouch_moves.py), the walk at
+// kCrouchPace of the game's walk; going down and getting up standing play the remake's switch (0xA6 / 0xA7), moving
+// the motions blend. Running, aiming, the knife, a dodge, a hit or an event get him up (the state ends); stealth
+// (runtime/finisher.cpp re4_stealth_unheard) hears him less (re4_move_crouched).
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -195,6 +203,16 @@ const int kLoopHokan = 6;      // frames the loop after it blends in
 // motion's), from the first frame on: no waiting, no foot that jumps
 const int kSprintBlend = 8;
 int gApplied = -1;         // what the table holds: 1 the remake's, 0 the game's, -1 unknown
+// crouching (see the head): 0 the stand, 1 the walk (as gMove[0] / [1]); the switches down and up
+Move gCrouchMv[2];
+Move gCrouchClip[2];
+const char* const kCrouchNames[2] = {"crouched stand", "crouched walk"};
+const char* const kCrouchClipNames[2] = {"going down", "getting up"};
+const f32 kCrouchPace = 0.55f;   // the crouched walk's speed against the game's walk
+const int kCrouchHokan = 8;      // frames the crouched loops blend in and out on the move
+bool gCrouched;
+int gCrouchClipNow = -1;         // the switch playing (-1 none)
+std::atomic<int> gCrouchPresses(0);  // the app's presses not yet seen (any thread)
 
 u32 be32At(const u8* p)
 {
@@ -345,15 +363,15 @@ void load()
         fclose(f);
     }
     const u32 count = whole ? be32At(base) : 0;
-    bool ok = count >= 2 && count <= 64 && 0x10 + count * 8 <= (u32) size;
-    u32 at[65];
+    bool ok = count >= 2 && count <= 96 && 0x10 + count * 8 <= (u32) size;
+    u32 at[97];
     for (u32 i = 0; ok && i < count; i++) {
         at[i] = be32At(base + 0x10 + i * 4);
         ok = at[i] >= 0x10 + count * 8 && at[i] < (u32) size && !(at[i] & 3) && (i == 0 || at[i] >= at[i - 1]);
     }
     const u8* tab = ok ? base + at[0] : 0;
     const u32 n = ok && at[1] - at[0] >= 8 && memcmp(tab, "MOV1", 4) == 0 ? be32At(tab + 4) : 0;
-    ok = ok && n >= 1 && n <= 64 && 8 + n * 12 <= at[1] - at[0];  // (23.11.2026: 33 rows with the shotgun carried; 32 before)
+    ok = ok && n >= 1 && n <= 95 && 8 + n * 12 <= at[1] - at[0];  // (23.11.2026: 33 rows with the shotgun carried; 32 before)
     Move found[kMoves];
     memset(found, 0, sizeof(found));
     static Move clips[kClips];
@@ -378,6 +396,8 @@ void load()
     u16 pickLast[3] = {0, 0, 0};
     Dodge dodge[8];
     memset(dodge, 0, sizeof(dodge));
+    Move crouch[4];
+    memset(crouch, 0, sizeof(crouch));
     for (u32 i = 0; ok && i < n; i++) {
         const u8* r = tab + 8 + i * 12;
         const u16 entry = be16At(r + 2), last = be16At(r + 4);
@@ -391,6 +411,16 @@ void load()
             d.last = last;
             d.cancel = be16At(r + 6) <= last ? be16At(r + 6) : last;
             d.safe = be16At(r + 8) <= last ? be16At(r + 8) : last;
+        }
+        if (r[0] >= 0xA4 && r[0] < 0xA8 && last <= kSeqMax) {
+            Move& c = crouch[r[0] - 0xA4];  // the crouched stand, walk; going down, getting up
+            c.mot = base + at[entry];
+            c.flags = r[1];
+            c.last = last;
+            c.foot[0] = be16At(r + 6);
+            c.foot[1] = be16At(r + 8);
+            c.scale = 1.0f;
+            c.time = 1.0f;
         }
         if (r[0] >= 0xA0 && r[0] < 0xA3 && last <= kSeqMax) {
             pick[r[0] - 0xA0] = base + at[entry];
@@ -538,6 +568,14 @@ void load()
         re4_log("move: %s: the remake's handgun reloads, %d motions", path, nHg);
     }
     memcpy(gDodge, dodge, sizeof gDodge);
+    for (int k = 0; k < 2; k++) {
+        gCrouchMv[k] = crouch[k];
+        gCrouchClip[k] = crouch[2 + k];
+    }
+    if (gCrouchMv[0].mot && gCrouchMv[1].mot) {
+        re4_log("move: %s: the remake's crouching, %u / %u frames, switches %s", path, (unsigned) gCrouchMv[0].last,
+                (unsigned) gCrouchMv[1].last, gCrouchClip[0].mot && gCrouchClip[1].mot ? "too" : "none");
+    }
     {
         int nd = 0;
         for (const Dodge& d : gDodge) {
@@ -676,10 +714,11 @@ void putSteps(const Move& mv, SEQUENCE_DATA* key, int keys, f32 perFrame, const 
     }
 }
 
-// The remake's movement k in place of the game's (`mot`, `seq`): its root motion scaled and its sequence made
-void fit(int k, void* mot, void* seq)
+// The remake's movement k in place of the game's (`mot`, `seq`): its root motion scaled and its sequence made; `mvp` a
+// crouched one (its pace kCrouchPace of the game's walk), else gMove[k]
+void fit(int k, void* mot, void* seq, Move* mvp = 0)
 {
-    Move& mv = gMove[k];
+    Move& mv = mvp ? *mvp : gMove[k];
     const f32 frames = (f32) mv.last;
     f32 time = 1.0f, scale = 1.0f, pace = 0.0f, own = 0.0f;
     if (mv.flags & 1) {
@@ -693,6 +732,9 @@ void fit(int k, void* mot, void* seq)
         }
         if (k == 2) {
             pace *= kJogPace;  // the jog slower than the game's run (the sprint is the fast one)
+        }
+        if (mvp) {
+            pace *= kCrouchPace;
         }
         if (pace > 5.0f && own > 5.0f) {
             time = sqrtf(pace / own);
@@ -730,7 +772,8 @@ void fit(int k, void* mot, void* seq)
     }
     re4_log("move: the remake's %s for weapon %d: the game's pace %.0f a frame, the cycle's %.0f: played at %.2f (%d "
             "frames), its steps scaled %.2f",
-            kNames[k], (int) pG->weapon_no, (double) pace, (double) own, (double) time, keys, (double) scale);
+            mvp ? kCrouchNames[k] : kNames[k], (int) pG->weapon_no, (double) pace, (double) own, (double) time, keys,
+            (double) scale);
 }
 
 // A transition's clip at its loop's pace (the walk's for 0 / 1, the run's for 2..5, kTurnSpeed for the turns): its
@@ -822,8 +865,9 @@ void apply(cPlayer* pl, bool fresh)
         Move& mv = gMove[k];
         const int slot = kSlots[k];
         const int hurt = kHurt[k];
-        const bool ours = tbl[slot] == mv.mot && mv.mot;
-        const bool oursH = tbl[hurt] == mv.mot && mv.mot;
+        Move* cm = k < 2 && gCrouchMv[0].mot && gCrouchMv[1].mot ? &gCrouchMv[k] : 0;
+        const bool ours = (tbl[slot] == mv.mot && mv.mot) || (cm && tbl[slot] == cm->mot);
+        const bool oursH = (tbl[hurt] == mv.mot && mv.mot) || (cm && tbl[hurt] == cm->mot);
         if (!ours) {
             mv.orig = tbl[slot];
             mv.origSeq = tbl[slot + 1];
@@ -834,11 +878,15 @@ void apply(cPlayer* pl, bool fresh)
         }
         if (want && mv.mot && mv.orig) {
             fit(k, mv.orig, mv.origSeq);
-            tbl[slot] = mv.mot;
-            tbl[slot + 1] = mv.seq;
+            Move& use = cm && gCrouched ? *cm : mv;
+            if (&use != &mv) {
+                fit(k, mv.orig, mv.origSeq, cm);  // crouched: the game's walk's pace, slower
+            }
+            tbl[slot] = use.mot;
+            tbl[slot + 1] = use.seq;
             if (mv.origH) {
-                tbl[hurt] = mv.mot;  // hurt too (the same movement; the game's hurt ones are slower)
-                tbl[hurt + 1] = mv.seq;
+                tbl[hurt] = use.mot;  // hurt too (the same movement; the game's hurt ones are slower)
+                tbl[hurt + 1] = use.seq;
             }
             if (kNeck[k] && (fresh || !mv.neckOut)) {
                 mv.neck[0] = tbl[kNeck[k]];
@@ -1232,6 +1280,79 @@ int heavyUpper(cPlayer* pl)
 }
 
 // The switch or the pack changed while Leon walks: the table follows (in the field's plain routines only)
+// a switch's sequence: its frames at its own pace (two of the remake's frames a game frame), no events
+void crouchClipSeq(Move& c)
+{
+    const int keys = c.last < 2 ? 2 : c.last > kSeqMax ? kSeqMax : c.last;
+    memset(c.seq, 0, sizeof(c.seq));
+    c.seq[0] = (u16) keys;
+    SEQUENCE_DATA* key = (SEQUENCE_DATA*) (c.seq + 2);
+    for (int k = 0; k < keys; k++) {
+        key[k].Frame = (u16) ((f32) k * (f32) c.last / (f32) (keys - 1) * 64.0f + 0.5f);
+    }
+}
+
+bool crouchable(cPlayer* pl)
+{
+    return pl->r_no_0 == 0 && (pl->r_no_1 == 0 || pl->r_no_1 == 1) && !pl->stat.check(cPlayer::F_EVENT) &&
+           !StaFlagChk(pG, STA_EVENT) && !StaFlagChk(pG, STA_SUB_SCRN);
+}
+
+// The crouch key and the state (see the head); before the routines
+void crouch(cPlayer* pl, bool want)
+{
+    const int presses = gCrouchPresses.exchange(0);
+    const bool have = want && gCrouchMv[0].mot && gCrouchMv[1].mot && gApplied == 1;
+    bool to = gCrouched;
+    if (presses & 1) {
+        to = !gCrouched;
+        if (to && (!have || !crouchable(pl))) {
+            static int said;
+            if (said < 4) {
+                said++;
+                re4_log("move: crouch: not now (%s; routine %d/%d)", have ? "he is busy" : "no crouching in move.dat",
+                        (int) pl->r_no_0, (int) pl->r_no_1);
+            }
+            to = false;
+        }
+    }
+    if (gCrouched && (!have || !crouchable(pl))) {
+        to = false;  // running, aiming, the knife, a dodge, a hit, an event: up again
+    }
+    if (gCrouchClipNow >= 0) {
+        Move& c = gCrouchClip[gCrouchClipNow];
+        if ((const void*) pl->Motion.pMot != (const void*) c.mot) {
+            gCrouchClipNow = -1;  // the game set its own motion
+        } else if (pl->Motion.Seq_frame >= (f32) c.seq[0] - 2.0f && pl->r_no_1 == 0 && pl->m_MotTbl) {
+            MotionSetCore(pl, &pl->Motion, pl->m_MotTbl[0], pl->m_MotTbl[1], kLoopHokan, 5, 0);
+            gCrouchClipNow = -1;
+        }
+    }
+    if (to == gCrouched) {
+        return;
+    }
+    gCrouched = to;
+    if (to) {
+        gJog = false;  // crouched he walks
+    }
+    apply(pl, false);
+    gPlaying = -1;
+    const int i = to ? 0 : 1;
+    if (pl->r_no_0 == 0 && pl->r_no_1 == 0 && gCrouchClip[i].mot) {
+        crouchClipSeq(gCrouchClip[i]);
+        MotionSetCore(pl, &pl->Motion, gCrouchClip[i].mot, gCrouchClip[i].seq, kClipHokan, 5, 0);
+        gCrouchClipNow = i;
+    } else if (pl->r_no_0 == 0 && (pl->r_no_1 == 0 || pl->r_no_1 == 1) && pl->m_MotTbl) {
+        const int slot = pl->r_no_1 == 1 ? 2 : 0;
+        MotionSetCore(pl, &pl->Motion, pl->m_MotTbl[slot], pl->m_MotTbl[slot + 1], kCrouchHokan, 5, 0);
+        gCrouchClipNow = -1;
+    }
+    if (pl->pMotionB) {
+        pl->pMotionB->Brate = 0.0f;
+    }
+    re4_log("move: crouch: %s (%s)", to ? "down" : "up", presses & 1 ? "the key" : "he does something else");
+}
+
 void watch(unsigned)
 {
     if (!pPL || !pG || pG->pl_type != 0 || gApplied < 0) {
@@ -1248,6 +1369,11 @@ void watch(unsigned)
         if (isClip((const void*) pPL->Motion.pMot)) {
             pPL->pMotionB->Brate = 0.0f;
         }
+        for (const Move& mv : gCrouchMv) {
+            if (mv.mot && (void*) pPL->Motion.pMot == (void*) mv.mot) {
+                pPL->pMotionB->Brate = 0.0f;
+            }
+        }
     }
     // the jog (L3) is a state (DevJunior, 18.11.2026: "pressed it is on, pressed again off, and it goes when you stop
     // completely"): it ends once he has stood (the footwork routine) for a few frames; aiming or reloading on the move
@@ -1262,9 +1388,12 @@ void watch(unsigned)
             re4_log("move: L3: walk (he stopped)");
         }
     }
+    crouch(pPL, want);
     if (gApplied == 1 && want) {
         matchPhase(pPL);
-        transitions(pPL);
+        if (!gCrouched && gCrouchClipNow < 0) {
+            transitions(pPL);  // crouched: no start, stop or turn clips of the upright walk
+        }
     } else {
         gPlaying = -1;
         gWasMoving = 0;
@@ -1621,6 +1750,26 @@ int re4_move_sprint(int held)
         re4_log("move: L3: %s", gJog ? "jog" : "walk");
     }
     return held || gJog ? 1 : 0;
+}
+
+// The app's crouch key (CoreBridge.toggleCrouch; any thread): down / up (see the head)
+void re4_move_crouch_press(void)
+{
+    gCrouchPresses.fetch_add(1);
+}
+
+// runtime/finisher.cpp (stealth): 1 while Leon crouches
+int re4_move_crouched(void)
+{
+    return gCrouched ? 1 : 0;
+}
+
+// For the tests: whether the active archive has the crouched stand and walk
+int re4_move_crouch_clips(void)
+{
+    load();
+    return (gCrouchMv[0].mot ? 1 : 0) + (gCrouchMv[1].mot ? 1 : 0) + (gCrouchClip[0].mot ? 1 : 0) +
+           (gCrouchClip[1].mot ? 1 : 0);
 }
 
 // The app (L3, the third aim word's toggling bit 16 through re4_aim_set; any thread): jog / walk

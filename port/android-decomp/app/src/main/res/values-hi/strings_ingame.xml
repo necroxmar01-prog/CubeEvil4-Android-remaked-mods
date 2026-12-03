@@ -510,7 +510,7 @@
     <string name="ingame_vibration_help">वाइब्रेशन कहाँ महसूस होता है। ऑटो: अपने मोटर वाले कंट्रोलर में (Android 12 और बाद में), वरना इसी डिवाइस में। डिवाइस: हमेशा इसी डिवाइस में। कंट्रोलर: सिर्फ़ कंट्रोलर में। गेम का अपना विकल्प वाइब्रेशन इसे अब भी बंद कर सकता है।</string>
     <string name="ingame_controller_default">डिफ़ॉल्ट लेआउट</string>
     <string name="ingame_controller_remake">RE4 Remake (2023) लेआउट</string>
-    <string name="ingame_controller_remake_help">2023 रीमेक का कंट्रोल टाइप A-1: A एक्शन, R1 दौड़ (पीछे + R1 तेज़ मुड़ना), L3 जॉग, L2 निशाना, R2 फ़ायर, X रीलोड, L1 चाकू और पैरी, चाकू के साथ R2 वार, R3 ऐशली, Y इन्वेंटरी, B नक्शा, START विकल्प, SELECT यह मेनू।</string>
+    <string name="ingame_controller_remake_help">2023 रीमेक का कंट्रोल टाइप A-1: A एक्शन, R1 दौड़ (पीछे + R1 तेज़ मुड़ना), L3 जॉग, L2 निशाना, R2 फ़ायर, X रीलोड, L1 चाकू और पैरी, चाकू के साथ R2 वार, R3 ऐशली, Y इन्वेंटरी, B झुकना, START विकल्प, SELECT यह मेनू।</string>
     <string name="ingame_diagram_move">चलना</string>
     <string name="ingame_diagram_camera">कैमरा</string>
     <string name="ingame_diagram_press" formatted="false">दबाएँ: %s</string>
@@ -520,6 +520,7 @@
     <string name="ingame_act_menu_app">ऐप मेनू</string>
     <string name="ingame_act_quick_reload">झटपट रीलोड (बिना निशाना लगाए)</string>
     <string name="ingame_act_jog">जॉग (चालू/बंद)</string>
+    <string name="ingame_act_crouch">झुकना (चालू/बंद)</string>
     <string name="ingame_act_options">विकल्प / छोड़ें</string>
     <string name="ingame_act_map">नक्शा</string>
     <string name="ingame_act_inventory">इन्वेंटरी</string>

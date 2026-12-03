@@ -31,7 +31,7 @@ public final class ActionMapTests {
     // one entry per action in every table (a missing one ended the app at its start, 08.11.2026)
     check(ActionMap.OUT.length == ActionMap.ACTIONS && ActionMap.HOLD.length == ActionMap.ACTIONS
         && ActionMap.NAMES.length == ActionMap.ACTIONS);
-    check(ActionMap.defaults(ActionMap.KIND_CONTROLLER).describe(k -> "k" + k).endsWith("quick reload = k102, jog = k106, next weapon = none, previous weapon = none"));
+    check(ActionMap.defaults(ActionMap.KIND_CONTROLLER).describe(k -> "k" + k).endsWith("quick reload = k102, jog = k106, next weapon = none, previous weapon = none, crouch = none"));
     check(ActionMap.defaults(ActionMap.KIND_KEYBOARD).describe(k -> "k" + k).contains("quick reload = k46"));
     ActionMap c = ActionMap.defaults(ActionMap.KIND_CONTROLLER);
     check(c.isDefault() && c.encode() == null);
@@ -53,7 +53,9 @@ public final class ActionMapTests {
     check(press(rm, A) == GA && press(rm, R1) == GB && press(rm, L2) == GR && press(rm, L2, R2) == (GR | GA));
     check(press(rm, L2, X) == (GR | GB) && press(rm, X) == 0 && rm.singleOn(X) == ActionMap.QUICK_RELOAD);
     check(press(rm, L1) == GL && press(rm, L1, R2) == (GL | GA) && press(rm, R2) == 0);
-    check(press(rm, R3) == CoreInput.GC_X && press(rm, Y) == CoreInput.GC_Y && press(rm, B) == CoreInput.GC_Z);
+    // B: the crouch since 03.12.2026 (the app's, no GameCube button; the map unset)
+    check(press(rm, R3) == CoreInput.GC_X && press(rm, Y) == CoreInput.GC_Y && press(rm, B) == 0);
+    check(rm.singleOn(B) == ActionMap.CROUCH && rm.keys(ActionMap.MAP).length == 0);
     check(rm.singleOn(L3) == ActionMap.JOG && rm.singleOn(CoreInput.KEYCODE_BUTTON_SELECT) == ActionMap.APP_MENU);
     check(ActionMap.decode(ActionMap.KIND_CONTROLLER, rm.encode()).isRemake());
     // its picture's legends (ControllerDiagram)

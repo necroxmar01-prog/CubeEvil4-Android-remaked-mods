@@ -1209,6 +1209,8 @@ std::atomic<int> optReload{0};
 // L3 presses (CoreBridge.toggleJog): each one toggles bit 16 of the third aim word, the core toggles Leon's walk and
 // jog (runtime/locomotion.cpp)
 std::atomic<int> optJog{0};
+// the crouch key's presses (CoreBridge.toggleCrouch, mods 03.12.2026): each one toggles bit 5 of the fourth aim word
+std::atomic<int> optCrouch{0};
 // the menu's "Vibration" not Off (CoreBridge.setGameVibration, 1.1.0): bits 17/18 of the third aim word (mods' fork), the game's own
 // vibration switch follows it (runtime/aim_options.cpp); -1 before the app sent it (bit 5 clear)
 std::atomic<int> optGameVibration{-1};
@@ -3220,7 +3222,8 @@ bool drawGx() {
     // the fourth aim word (mods fork, 03.12.2026: upstream's 1.1.3..1.2.4 switches; bits 31, 30 and 9 mark it,
     // runtime/aim_options.cpp): bit 0 "Bloody mode", bits 1..2 the merchant cheats, bit 3 "Rapid fire" for the guns,
     // bit 4 for the knife (upstream's knife parry stays off: the mods' parry)
-    const int fourth = (optBloody.load() ? 1 : 0) | (optMerchant.load() & 3) << 1 | (optRapidFire.load() & 3) << 3;
+    const int fourth = (optBloody.load() ? 1 : 0) | (optMerchant.load() & 3) << 1 | (optRapidFire.load() & 3) << 3 |
+                       (optCrouch.load() & 1) << 5;
     if (api.setAim && fourth != fourthSent) {
       api.setAim(static_cast<int>(0xC0000200u | static_cast<unsigned>(fourth)));
       fourthSent = fourth;
@@ -4439,6 +4442,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_recenterCame
 // L3 (the app's "Jog"): Leon's walk and jog with the remake's movements, a toggle of bit 16 of the third aim word.
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_toggleJog(JNIEnv *, jclass) {
   optJog.fetch_add(1);
+}
+
+// The crouch key (mods, 03.12.2026; the mapping's "Crouch", R3 tapped without one): a toggle of bit 5 of the fourth
+// aim word, the core crouches Leon or gets him up (runtime/locomotion.cpp)
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_toggleCrouch(JNIEnv *, jclass) {
+  optCrouch.fetch_add(1);
 }
 
 // The touch RLOAD button: reload without aiming (patch 0900), a toggle of bit 20 of the aim bits.

@@ -264,8 +264,8 @@ def read_move(path):
 
 
 def write_move(path, rows, ents, steps):
-    if len(rows) > 64:
-        raise SystemExit("move.dat: %d movements, the game takes 64" % len(rows))
+    if len(rows) > 95:  # runtime/locomotion.cpp (64 before the crouching, 03.12.2026)
+        raise SystemExit("move.dat: %d movements, the game takes 95" % len(rows))
     ents = list(ents)
     ents[0] = b"MOV1" + struct.pack(">I", len(rows)) + b"".join(rows) + b"STK1" + b"".join(steps)
     body = U.build_body(ents, [b"MOV\x00"] + [b"FCV\x00"] * (len(ents) - 1))

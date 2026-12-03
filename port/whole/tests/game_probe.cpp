@@ -2370,8 +2370,9 @@ extern "C" int re4probe_free_move(void)
         pl->pos.x = pl->pos.y = pl->pos.z = 0.0f;
         Key.stickY = 56;
         re4_player_input(pl);
+        // (03.12.2026, DevJunior: "cuando recarga se queda muy rígido") he turns toward the stick's way as he walks
         bad |= fabsf(pl->pos.x - sinf(0.415f) * walk) > 0.05f || fabsf(pl->pos.z - cosf(0.415f) * walk) > 0.05f
-            || !near(pl->ang.y, 0.5f) ? 0x10000 : 0;
+            || !near(pl->ang.y, 0.415f) ? 0x10000 : 0;
         re4_player_after_routine(pl);  // the legs: a stand-in without motions is left alone
         Key.stickY = 0;
         pl->r_no_1 = 0;
@@ -2422,6 +2423,32 @@ extern "C" int re4probe_free_move(void)
             re4_player_input(pl);
         }
         bad |= fabsf(camYaw() - before) < 0.3f ? 0x200000 : 0;
+        // (03.12.2026, DevJunior: "la cámara no permite voltear hacia atrás cuando corro hacia delante") running on with
+        // the stick forward, the right stick turns the camera right round: he runs on his way; let go, the camera
+        // comes back behind him and nothing turned him
+        Key.on = 0;
+        Key.substickX = 0;
+        Key.stickX = 0;
+        Key.stickY = 56;
+        for (int i = 0; i < 30; i++) {
+            re4_player_input(pl);  // the stick forward: he runs the camera's way
+        }
+        const f32 head = pl->ang.y;
+        for (int i = 0; i < 30; i++) {
+            Key.substickX = 59;
+            Key.stickY = 56;
+            re4_player_input(pl);
+        }
+        const f32 lookedAt = camYaw();
+        const bool stayed = near(pl->ang.y, head);
+        Key.substickX = 0;
+        for (int i = 0; i < 40; i++) {
+            Key.stickY = 56;
+            re4_player_input(pl);
+        }
+        f32 off = lookedAt - head;
+        off -= off > 3.1415927f ? 6.2831853f : off < -3.1415927f ? -6.2831853f : 0.0f;
+        bad |= !stayed || fabsf(off) < 1.5f || !near(pl->ang.y, head) || fabsf(camYaw() - head) > 0.05f ? 0x400000 : 0;
         Key.stickY = 0;
         Key.on = 0;
         pl->r_no_1 = 0;
