@@ -81,7 +81,17 @@ struct Image {
   VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
   unsigned width = 0, height = 0, levels = 1;
   VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
+  bool poisonable = false;  // RE4_GX_VK_POISON (PoisonOn): made with TRANSFER_DST for the PC check's garbage
 };
+
+// RE4_GX_VK_POISON=1 (1.2.3, the PC check of a tiling GPU's undefined contents): what Vulkan leaves undefined (an
+// image's first contents in reused memory, a pass's DONT_CARE load) is magenta here, the depth nearest (0), so a
+// picture that shows magenta or holes read something never written. Lavapipe keeps old contents there, an Adreno
+// shows its compressed blocks' garbage instead (the black boxes of a user's nubia, 1.2.2).
+bool PoisonOn() {
+  static const bool on = std::getenv("RE4_GX_VK_POISON") && *std::getenv("RE4_GX_VK_POISON") == '1';
+  return on;
+}
 
 // A host-visible buffer filled from the start (one frame's uniforms, vertices, uploads).
 struct Block {
@@ -407,6 +417,10 @@ const char kDepthResolveVs[] = "#version 450\n"
 const char kDepthResolveFs[] = "#version 450\n"
                                "layout(set = 0, binding = 0) uniform sampler2DMS src;\n"
                                "void main() { gl_FragDepth = texelFetch(src, ivec2(gl_FragCoord.xy), 0).r; }\n";
+// without MSAA: the EFB's depth into the real-time shadows' own copy of it (ShadowSceneDepth, 1.1.3)
+const char kDepthCopyFs[] = "#version 450\n"
+                            "layout(set = 0, binding = 0) uniform sampler2D src;\n"
+                            "void main() { gl_FragDepth = texelFetch(src, ivec2(gl_FragCoord.xy), 0).r; }\n";
 
 } // namespace
 
@@ -492,6 +506,17 @@ struct VkRenderer final : GxCore {
   VkDeviceSize boundVbOffset = 0, boundIbOffset = 0;
   VkDrawConstants boundConstants{};
   bool constantsValid = false, scissorValid = false;
+  // A fixed shader drew in the EFB pass since its viewport was set (the real-time shadows' mask times the colour, the
+  // bloom, the flares, a clear's quad): the next GX draw sets the same viewport again first (1.1.5). Those pipelines
+  // have GL's depth range off (VK_EXT_depth_clip_control), the GX pipelines on. An Adreno 735 (Xiaomi Poco F6, driver
+  // 0.762, user reports of 26.11.2026) turns a viewport into its depth mapping at the first draw after
+  // vkCmdSetViewport, with that draw's pipeline, and kept it when the GX pipelines came back: after the shadows' apply
+  // every GX draw went to the depth test with GL's z as Vulkan's (nearer than it is), and what the game draws after
+  // the shadow mark (the house's inside in r100, the fog's sheets) went over the walls in front of it. OpenGL ES, the
+  // PC's lavapipe and the validation layers: fine (a viewport and a pipeline are to be combined at each draw); the
+  // EFB's depth itself held there (the check of the 1.1.5 test build). After a new EFB pass the first draw is a GX
+  // draw, so only a fixed draw within the pass (the shadows' apply in the middle of the picture) shows it.
+  bool efbViewportStale = false;
   VkRect2D boundScissor{};
   float boundLineWidth = -1.0f;
   // where each uniform block lies now: the frame's uniform block and the offset per binding
@@ -540,6 +565,7 @@ struct VkRenderer final : GxCore {
   std::vector<VkPastPresentationTimingGOOGLE> pastTimes;
   std::vector<GxShownPicture> shownPictures;
   std::string swapLogged;         // the screen's line as last logged
+  std::string swapCountLogged;    // (1.2.2) the swapchain's image counts as last logged
   // every recording a number; done: the highest whose fence was seen signalled
   std::uint64_t serial = 0, done = 0;
   // the depth map for GXPeekZ (SnapshotDepth): its image, the pass, two read-back places
@@ -663,6 +689,10 @@ struct VkRenderer final : GxCore {
     ici.arrayLayers = 1;
     ici.samples = sampleCount;
     ici.tiling = VK_IMAGE_TILING_OPTIMAL;
+    const bool poison = PoisonOn() && sampleCount == VK_SAMPLE_COUNT_1_BIT &&
+                        (usage & (VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT));
+    if (poison)
+      usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     ici.usage = usage;
     ici.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     if (!Check(vkCreateImage(dev, &ici, nullptr, &img.image), "vkCreateImage"))
@@ -680,6 +710,7 @@ struct VkRenderer final : GxCore {
     img.levels = levels;
     img.aspect = aspect;
     img.layout = VK_IMAGE_LAYOUT_UNDEFINED;
+    img.poisonable = poison;
     if (!(usage & VK_IMAGE_USAGE_SAMPLED_BIT) && !(usage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) &&
         !(usage & VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT))
       return true;
@@ -758,7 +789,34 @@ struct VkRenderer final : GxCore {
       return;
     }
   }
+  // RE4_GX_VK_POISON: `img`'s contents made garbage now (magenta, the depth nearest), as undefined contents may be
+  void PoisonNow(VkCommandBuffer cb, Image &img) {
+    if (!img.poisonable)
+      return;
+    auto b = Make<VkImageMemoryBarrier>(VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER);
+    VkPipelineStageFlags src = 0, dst = 0;
+    Access(img.layout, &b.srcAccessMask, &src);
+    Access(VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &b.dstAccessMask, &dst);
+    b.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;  // (the contents go: as with a DONT_CARE load)
+    b.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    b.image = img.image;
+    b.subresourceRange = {img.aspect, 0, img.levels, 0, 1};
+    vkCmdPipelineBarrier(cb, src | VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, dst, 0, 0, nullptr, 0, nullptr, 1, &b);
+    if (img.aspect & VK_IMAGE_ASPECT_DEPTH_BIT) {
+      const VkClearDepthStencilValue z{0.0f, 0};
+      const VkImageSubresourceRange r{img.aspect, 0, img.levels, 0, 1};
+      vkCmdClearDepthStencilImage(cb, img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &z, 1, &r);
+    } else {
+      const VkClearColorValue magenta{{1.0f, 0.0f, 1.0f, 1.0f}};
+      const VkImageSubresourceRange r{VK_IMAGE_ASPECT_COLOR_BIT, 0, img.levels, 0, 1};
+      vkCmdClearColorImage(cb, img.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &magenta, 1, &r);
+    }
+    img.layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+  }
   void Transition(VkCommandBuffer cb, Image &img, VkImageLayout to) {
+    if (img.layout == VK_IMAGE_LAYOUT_UNDEFINED && img.poisonable)
+      PoisonNow(cb, img);
     if (img.layout == to)
       return;
     auto b = Make<VkImageMemoryBarrier>(VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER);
@@ -1224,17 +1282,27 @@ struct VkRenderer final : GxCore {
       // a kept clear (DeferClear): no pass is open
       const PendingClear c = pend;
       pend.on = false;
-      if (x0 >= c.x0 && y0 >= c.y0 && x1 <= c.x1 && y1 <= c.y1) {
+      // (1.2.3) cleared at the load only where the clear is the whole EFB: a pass on a part of it begun with the load
+      // op CLEAR showed a user's nubia NX709S (Adreno 730, driver 0.615 of 2022, "Save bandwidth" on) boxes 16 pixels
+      // wide on the 16-pixel grid where the rain's mist was missing over the lake's dock, while the benchmark's view
+      // went round (report 01.12.2026; most likely the driver kept its quick depth test, Adreno's low-resolution Z,
+      // of the frame before; the PC's lavapipe has none, its pictures never showed it). On a part the clear goes into the pass
+      // (loaded), as without "Save bandwidth"; it still begins with the next pass, not with a pass of its own.
+      // RE4_GX_BANDWIDTH_PART=1: on parts too, as until 1.2.2 (the PC comparison).
+      static const bool partsToo = std::getenv("RE4_GX_BANDWIDTH_PART") && *std::getenv("RE4_GX_BANDWIDTH_PART") == '1';
+      const bool whole = c.x0 == 0 && c.y0 == 0 && c.x1 == w && c.y1 == h;
+      if (x0 >= c.x0 && y0 >= c.y0 && x1 <= c.x1 && y1 <= c.y1 && (whole || partsToo)) {
         // the pass on the clear's rect, cleared at its load
         BeginEfbRaw(c.x0, c.y0, c.x1, c.y1, (c.color ? 1u : 0u) | (c.depth ? 2u : 0u), &c);
         timing.clearsFolded++;
         return;
       }
-      // more than the rect: loaded, the clear in the pass (as before)
+      // more than the rect (or a part of the EFB): loaded, the clear in the pass (as before)
       if (BwLog())
-        GXLOG("save bandwidth: the clear on %d,%d..%d,%d not folded: the pass wants %d,%d..%d,%d (op %u)", c.x0, c.y0,
-              c.x1, c.y1, x0, y0, x1, y1, curOpAt);
-      BeginEfbRaw(std::min(x0, c.x0), std::min(y0, c.y0), std::max(x1, c.x1), std::max(y1, c.y1), 0, nullptr);
+        GXLOG("save bandwidth: the clear on %d,%d..%d,%d not folded: the pass wants %d,%d..%d,%d (op %u)%s", c.x0, c.y0,
+              c.x1, c.y1, x0, y0, x1, y1, curOpAt, whole ? "" : ", the clear on a part");
+      BeginEfbRaw(std::max(0, std::min(x0, c.x0) & ~31), std::max(0, std::min(y0, c.y0) & ~31),
+                  std::min(w, (std::max(x1, c.x1) + 31) & ~31), std::min(h, (std::max(y1, c.y1) + 31) & ~31), 0, nullptr);
       VkClearAttachment a[2]{};
       std::uint32_t n = 0;
       if (c.color) {
@@ -1306,6 +1374,7 @@ struct VkRenderer final : GxCore {
     vkCmdBeginRenderPass(cb, &rbi, VK_SUBPASS_CONTENTS_INLINE);
     const VkViewport vp{0.0f, 0.0f, float(efbColor.width), float(efbColor.height), 0.0f, 1.0f};
     vkCmdSetViewport(cb, 0, 1, &vp);
+    efbViewportStale = false;
     pass = kEfbPass;
     boundPipeline = VK_NULL_HANDLE;
     scissorValid = false;
@@ -1315,6 +1384,8 @@ struct VkRenderer final : GxCore {
   void BeginTargetPass(VkRenderPass p, Image &target) {
     Begin();
     EndPass();
+    if (p == copyPass && PoisonOn())
+      PoisonNow(F().draw, target);  // (its DONT_CARE load: what it had is gone)
     if (!target.fb)
       target.fb = MakeFb(p, {target.attach ? target.attach : target.view}, target.width, target.height);
     auto rbi = Make<VkRenderPassBeginInfo>(VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO);
@@ -1946,7 +2017,8 @@ struct VkRenderer final : GxCore {
     ms.rasterizationSamples =
         renderPass == efbPass && samples > 1 ? static_cast<VkSampleCountFlagBits>(samples) : VK_SAMPLE_COUNT_1_BIT;
     auto cb = Make<VkPipelineColorBlendStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO);
-    cb.attachmentCount = renderPass == depthResolvePass || renderPass == shadowMapPass ? 0 : 1;
+    cb.attachmentCount =
+        renderPass == depthResolvePass || renderPass == shadowMapPass || renderPass == shadowScenePass ? 0 : 1;
     cb.pAttachments = &cba;
     VkDynamicState dyn[3] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_LINE_WIDTH};
     auto dy = Make<VkPipelineDynamicStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO);
@@ -2202,6 +2274,8 @@ struct VkRenderer final : GxCore {
     VkCommandBuffer cb = F().draw;
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, f.pipeline);
     boundPipeline = VK_NULL_HANDLE;
+    if (pass == kEfbPass)
+      efbViewportStale = true;  // (the viewport again before the next GX draw: efbViewportStale)
     if (n || f.constants.ubo) {
       const VkDescriptorSet set = TexSet(f.setLayout);
       if (n)
@@ -2586,13 +2660,31 @@ struct VkRenderer final : GxCore {
   VkFramebuffer shadowMarkFb = VK_NULL_HANDLE;
   VkImageView shadowMarkFbDepth = VK_NULL_HANDLE;  // the EFB depth view shadowMarkFb was made with
   VkSampler shadowCompare = VK_NULL_HANDLE;        // the map compared (sampler2DShadow), linear where it can
+  // (1.2.2) the figures' alpha-cut parts (ShadowCut): their pipelines (none: they cast nothing on this driver) and the
+  // textures read linearly and repeated
+  Fixed shadowCutFx, shadowCutMarkFx;
+  VkSampler shadowCutSampler = VK_NULL_HANDLE;
   VkFormat shadowFormat = VK_FORMAT_UNDEFINED;
+  // Without MSAA the marks' pass tests against a copy of the EFB's depth (1.1.3), never the EFB's own: with the
+  // EFB's depth image a depth attachment of the marks' framebuffer too, an Adreno 735 (Xiaomi Poco F6, driver
+  // 0.762, user report of 26.11.2026) gave the EFB pass after the shadows a depth as if cleared to the far plane:
+  // what the game draws after the shadow mark (the house's inside in r100, the fog's sheets) showed through the
+  // walls in front of it. The PC's lavapipe and the validation layers (also the synchronisation's) found nothing.
+  // The copy is drawn as the MSAA path resolves its depth (the EFB's depth sampled, as the autofocus and GXPeekZ
+  // read it in the middle of a picture on every GPU); with MSAA efbDepth is such a copy already.
+  // 1.1.5: not the cause there. A test build (e6e5a968) put the depth back after the shadows and checked it twice a
+  // run: on that Adreno 735 the EFB's depth after the shadows was the same as before them ("the depth held"), and the
+  // walls stayed see-through; the putting back and the check are out again. The cause is still open (the project
+  // owner parked it, 26.11.2026).
+  Image shadowScene;
+  VkRenderPass shadowScenePass = VK_NULL_HANDLE;
+  Fixed shadowSceneFx;
 
   // a pipeline of the casters' triangles (three floats a corner at location 0): the depth maps' (test LESS, written,
   // pushed back) or the marks' (test LEQUAL against the EFB's depth, not written, pulled forward; blended by the
   // larger, so that a figure's red and an object's green both stay)
   bool MakeShadowPipe(Fixed &f, const char *vsEs, const char *fsEs, VkRenderPass renderPass, bool map,
-                      std::string *error) {
+                      std::string *error, bool cut = false) {
     std::string vs, fs;
     f.constants = VulkanFixedProgram(vsEs, fsEs, &vs, &fs);
     std::string log;
@@ -2603,7 +2695,14 @@ struct VkRenderer final : GxCore {
         vkDestroyShaderModule(dev, v, nullptr);
       return false;
     }
+    // (1.2.2) a cut part's texture (kShadowCutFs's cut)
+    std::vector<VkDescriptorSetLayoutBinding> tb(f.constants.samplers.size());
+    for (std::size_t i = 0; i < tb.size(); i++)
+      tb[i] = {static_cast<std::uint32_t>(i), VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+               VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     auto dl = Make<VkDescriptorSetLayoutCreateInfo>(VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO);
+    dl.bindingCount = static_cast<std::uint32_t>(tb.size());
+    dl.pBindings = tb.empty() ? nullptr : tb.data();
     vkCreateDescriptorSetLayout(dev, &dl, nullptr, &f.setLayout);
     VkPushConstantRange range{VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
                               std::max(16u, f.constants.bytes)};
@@ -2622,13 +2721,14 @@ struct VkRenderer final : GxCore {
     stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
     stages[1].module = m;
     stages[1].pName = "main";
-    const VkVertexInputBindingDescription bind{0, 12, VK_VERTEX_INPUT_RATE_VERTEX};
-    const VkVertexInputAttributeDescription attr{0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0};
+    const VkVertexInputBindingDescription bind{0, cut ? 20u : 12u, VK_VERTEX_INPUT_RATE_VERTEX};
+    const VkVertexInputAttributeDescription attr[2] = {{0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0},
+                                                       {1, 0, VK_FORMAT_R32G32_SFLOAT, 12}};
     auto vin = Make<VkPipelineVertexInputStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO);
     vin.vertexBindingDescriptionCount = 1;
     vin.pVertexBindingDescriptions = &bind;
-    vin.vertexAttributeDescriptionCount = 1;
-    vin.pVertexAttributeDescriptions = &attr;
+    vin.vertexAttributeDescriptionCount = cut ? 2 : 1;
+    vin.pVertexAttributeDescriptions = attr;
     auto ia = Make<VkPipelineInputAssemblyStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO);
     ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     auto rs = Make<VkPipelineRasterizationStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO);
@@ -2716,6 +2816,17 @@ struct VkRenderer final : GxCore {
     std::string error;
     const VkColorComponentFlags rgb = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
     const VkColorComponentFlags all = rgb | VK_COLOR_COMPONENT_A_BIT;
+    {
+      // (made with MSAA too: the menu may turn it off while the shadows stay)
+      shadowScenePass = MakeDepthPass(depthFormat);
+      VkFixedLayout l;
+      l.samplers = {"src"};
+      if (!shadowScenePass ||
+          !MakeFixed(shadowSceneFx, kDepthResolveVs, kDepthCopyFs, shadowScenePass, 0, true, &error, true, &l)) {
+        GXLOG("real-time shadows (Vulkan): the depth's copy: %s", error.c_str());
+        return false;
+      }
+    }
     if (!MakeShadowPipe(shadowDepthFx, fixed::kShadowDepthVs, fixed::kShadowDepthFs, shadowMapPass, true, &error) ||
         !MakeShadowPipe(shadowMarkFx, fixed::kShadowMarkVs, fixed::kShadowMarkFs, shadowMarkPass, false, &error) ||
         !MakeFixed(shadowMaskFx, fixed::kQuadVs, fixed::kShadowMaskFs, copyPass, all, false, &error) ||
@@ -2724,7 +2835,52 @@ struct VkRenderer final : GxCore {
       GXLOG("real-time shadows (Vulkan): %s", error.c_str());
       return false;
     }
+    // (1.2.2) the alpha-cut parts' pipelines: without them the hair casts nothing, as before (the rest stays)
+    std::string cutError;
+    if (!MakeShadowPipe(shadowCutFx, fixed::kShadowCutVs, fixed::kShadowCutFs, shadowMapPass, true, &cutError, true) ||
+        !MakeShadowPipe(shadowCutMarkFx, fixed::kShadowCutMarkVs, fixed::kShadowCutMarkFs, shadowMarkPass, false,
+                        &cutError, true)) {
+      GXLOG("real-time shadows (Vulkan): the cut parts (hair casts no shadow): %s", cutError.c_str());
+      FreeFixed(shadowCutFx);
+      FreeFixed(shadowCutMarkFx);
+    } else {
+      auto cs = Make<VkSamplerCreateInfo>(VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO);
+      cs.magFilter = cs.minFilter = VK_FILTER_LINEAR;
+      cs.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+      cs.addressModeU = cs.addressModeV = cs.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+      cs.maxLod = 0.25f;
+      if (!Check(vkCreateSampler(dev, &cs, nullptr, &shadowCutSampler), "vkCreateSampler (shadow cut)")) {
+        FreeFixed(shadowCutFx);
+        FreeFixed(shadowCutMarkFx);
+      }
+    }
     return true;
+  }
+
+  // (1.2.2) the figures' alpha-cut parts (ShadowCut) with `f` (`pc` its constants but the cut's least alpha), each
+  // cut by its texture (one the GPU reads now); `shownOnly`: only those in the EFB already (the marks)
+  int ShadowCuts(const Fixed &f, std::vector<std::uint8_t> pc, VkBuffer vb, VkDeviceSize offset, bool shownOnly) {
+    VkCommandBuffer cb = F().draw;
+    bool bound = false;
+    int drawn = 0;
+    for (const ShadowCut &c : shadowCuts) {
+      if (shownOnly && !c.shown)
+        continue;
+      const Image *img = ImageOf(c.tex);
+      if (!img || !img->view || img->layout != VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL)
+        continue;
+      const float least[4] = {c.least, 0.0f, 0.0f, 0.0f};
+      Put(pc, f, "cutAlpha", least);
+      const VkImageView view = img->view;
+      BindFixed(f, &view, &shadowCutSampler, 1, pc);
+      if (!bound) {
+        vkCmdBindVertexBuffers(cb, 0, 1, &vb, &offset);
+        bound = true;
+      }
+      vkCmdDraw(cb, c.corners, 1, c.first, 0);
+      drawn++;
+    }
+    return drawn;
   }
 
   // the depth atlas (2 x 2 tiles, stage 5) at its size
@@ -2758,7 +2914,22 @@ struct VkRenderer final : GxCore {
         !MakeImage(shadowMarks, efbColor.width, efbColor.height, 1, VK_FORMAT_R8G8B8A8_UNORM,
                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT))
       return false;
-    const VkImageView depthView = efbDepth.attach ? efbDepth.attach : efbDepth.view;
+    // the marks' depth: with MSAA the resolved one (efbDepth), else the shadows' own copy (shadowScene)
+    VkImageView depthView = efbDepth.attach ? efbDepth.attach : efbDepth.view;
+    if (samples <= 1) {
+      if (shadowScene.image && (shadowScene.width != efbDepth.width || shadowScene.height != efbDepth.height))
+        Trash(shadowScene);
+      if (!shadowScene.image) {
+        if (!MakeImage(shadowScene, efbDepth.width, efbDepth.height, 1, depthFormat,
+                       VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, efbDepth.aspect))
+          return false;
+        shadowScene.fb = MakeFb(shadowScenePass, {shadowScene.attach ? shadowScene.attach : shadowScene.view},
+                                shadowScene.width, shadowScene.height);
+        if (!shadowScene.fb)
+          return false;
+      }
+      depthView = shadowScene.attach ? shadowScene.attach : shadowScene.view;
+    }
     if (!shadowMarkFb || shadowMarkFbDepth != depthView) {
       if (shadowMarkFb) {
         const VkDevice d = dev;
@@ -2790,21 +2961,25 @@ struct VkRenderer final : GxCore {
     Frame &fr = F();
     std::size_t blk = 0;
     VkDeviceSize at = 0;
-    const std::size_t figTris = s.figTriangles, objTris = s.objTriangles, scnTris = s.sceneryTriangles;
-    const std::size_t figBytes = figTris * 9 * sizeof(float), objEnd = figBytes + objTris * 9 * sizeof(float);
-    const std::size_t bytes = objEnd + scnTris * 9 * sizeof(float);
-    if (!Alloc(fr.vertex, bytes, 64, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT, &blk, &at))
+    const std::size_t figTris = s.figTriangles, objTris = s.objTriangles;
+    const std::size_t figBytes = figTris * 9 * sizeof(float), bytes = figBytes + objTris * 9 * sizeof(float);
+    // (1.2.2) the alpha-cut parts' corners after them (five floats each)
+    const bool cuts = shadowCutFx.pipeline && shadowCutMarkFx.pipeline && shadowCutSampler && s.cutCorners &&
+                      !shadowCuts.empty();
+    const std::size_t cutBytes = cuts ? s.cutCorners * 5 * sizeof(float) : 0;
+    int cutsDrawn = 0;  // (the log: those whose texture the GPU reads now)
+    if (!Alloc(fr.vertex, bytes + cutBytes, 64, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
+               &blk, &at))
       return;
     if (figTris)
       std::memcpy(fr.vertex[blk].map + at, shadowTris.data(), figBytes);
     if (objTris)
-      std::memcpy(fr.vertex[blk].map + at + figBytes, objectTris.data(), objEnd - figBytes);
-    if (scnTris)
-      std::memcpy(fr.vertex[blk].map + at + objEnd, sceneryTris.data(), bytes - objEnd);
+      std::memcpy(fr.vertex[blk].map + at + figBytes, objectTris.data(), bytes - figBytes);
+    if (cuts)
+      std::memcpy(fr.vertex[blk].map + at + bytes, shadowCutTris.data(), cutBytes);
     const VkBuffer vb = fr.vertex[blk].buffer;
     const std::uint32_t figCorners = static_cast<std::uint32_t>(figTris * 3);
     const std::uint32_t objCorners = static_cast<std::uint32_t>(objTris * 3);
-    const std::uint32_t scnCorners = static_cast<std::uint32_t>(scnTris * 3);
     const float glz[4] = {0.0f, 0.0f, 0.0f, 0.0f};  // Vulkan's depth 0..1 (kShadowDepthVs)
     // the marks' depth as the GX pipelines compute the EFB's (1.1.0): with VK_EXT_depth_clip_control GL's clip range
     // (2 z - w, then the viewport's (z / w + 1) / 2), as OpenGL ES does. Before, the marks went the shorter way (z / w
@@ -2857,16 +3032,49 @@ struct VkRenderer final : GxCore {
         Put(pc, shadowDepthFx, "lw", m.row[3]);
         Put(pc, shadowDepthFx, "glz", glz);
         BindFixed(shadowDepthFx, nullptr, nullptr, 0, pc);
-        const VkDeviceSize offset = at + (m.scenery ? objEnd : m.objects ? figBytes : 0);
+        const VkDeviceSize offset = at + (m.objects ? figBytes : 0);
         vkCmdBindVertexBuffers(cb, 0, 1, &vb, &offset);
-        vkCmdDraw(cb, m.scenery ? scnCorners : m.objects ? objCorners : figCorners, 1, 0, 0);
+        if (m.objects ? objCorners : figCorners)
+          vkCmdDraw(cb, m.objects ? objCorners : figCorners, 1, 0, 0);
+        // (1.2.2) the figures' alpha-cut parts into their tiles
+        if (cuts && !m.objects) {
+          std::vector<std::uint8_t> cpc(shadowCutFx.constants.bytes, 0);
+          Put(cpc, shadowCutFx, "lx", m.row[0]);
+          Put(cpc, shadowCutFx, "ly", m.row[1]);
+          Put(cpc, shadowCutFx, "lz", m.row[2]);
+          Put(cpc, shadowCutFx, "lw", m.row[3]);
+          Put(cpc, shadowCutFx, "glz", glz);
+          cutsDrawn += ShadowCuts(shadowCutFx, cpc, vb, at + bytes, false);
+        }
       }
       EndPass();
       map.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;  // the pass's final layout
     }
-    // 2. the casters' marks: where a figure (red) or an object (green) is the visible surface (the EFB's depth)
+    // 1b. without MSAA: the EFB's depth into the shadows' own copy (shadowScene: why there)
+    if (samples <= 1) {
+      Transition(cb, efbDepth, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+      Transition(cb, shadowScene, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+      auto rbi = Make<VkRenderPassBeginInfo>(VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO);
+      rbi.renderPass = shadowScenePass;
+      rbi.framebuffer = shadowScene.fb;
+      rbi.renderArea = {{0, 0}, {shadowScene.width, shadowScene.height}};
+      vkCmdBeginRenderPass(cb, &rbi, VK_SUBPASS_CONTENTS_INLINE);
+      pass = kOtherPass;
+      const VkViewport vp{0.0f, 0.0f, float(shadowScene.width), float(shadowScene.height), 0.0f, 1.0f};
+      const VkRect2D sc{{0, 0}, {shadowScene.width, shadowScene.height}};
+      vkCmdSetViewport(cb, 0, 1, &vp);
+      vkCmdSetScissor(cb, 0, 1, &sc);
+      const VkImageView view = efbDepth.view;
+      BindFixed(shadowSceneFx, &view, &nearestClamp, 1, {});
+      vkCmdDraw(cb, 4, 1, 0, 0);
+      EndPass();
+      scissorValid = false;
+    }
+    // 2. the casters' marks: where a figure (red) or an object (green) is the visible surface (the EFB's depth, or
+    // its copy)
     {
-      Transition(cb, efbDepth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+      if (samples > 1)
+        Transition(cb, efbDepth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
       auto rbi = Make<VkRenderPassBeginInfo>(VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO);
       rbi.renderPass = shadowMarkPass;
       rbi.framebuffer = shadowMarkFb;
@@ -2899,6 +3107,18 @@ struct VkRenderer final : GxCore {
         const VkDeviceSize offset = at + (i ? figBytes : 0);
         vkCmdBindVertexBuffers(cb, 0, 1, &vb, &offset);
         vkCmdDraw(cb, corners, 1, 0, 0);
+      }
+      // (1.2.2) the alpha-cut parts the EFB has already (drawn before the mark) as the figure's, where kept
+      if (cuts) {
+        const float red[4] = {1.0f, 0.0f, 0.0f, 1.0f};
+        std::vector<std::uint8_t> cpc(shadowCutMarkFx.constants.bytes, 0);
+        Put(cpc, shadowCutMarkFx, "vp0", s.vp0);
+        Put(cpc, shadowCutMarkFx, "vp1", s.markVp1);
+        Put(cpc, shadowCutMarkFx, "pr0", s.pr0);
+        Put(cpc, shadowCutMarkFx, "pr1", s.pr1);
+        Put(cpc, shadowCutMarkFx, "glz", markGlz);
+        Put(cpc, shadowCutMarkFx, "mark", red);
+        ShadowCuts(shadowCutMarkFx, cpc, vb, at + bytes, true);
       }
       EndPass();
       shadowMarks.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -2965,25 +3185,30 @@ struct VkRenderer final : GxCore {
     }
     stats.shadowPasses++;
     if (timed)
-      GXLOG("real-time shadows (Vulkan): %.2f ms recorded (CPU), %zu + %zu triangles (figures + objects), %d light(s), "
-            "atlas %d, mask %d x %d",
+      GXLOG("real-time shadows (Vulkan): %.2f ms recorded (CPU), %zu + %zu triangles (figures + objects), %zu cut "
+            "parts (%zu corners%s, %d drawn), %d light(s), atlas %d, mask %d x %d",
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count(), figTris,
-            objTris, s.lights, s.atlas, s.maskW, s.maskH);
+            objTris, shadowCuts.size(), s.cutCorners, cuts ? "" : ", not drawn", cutsDrawn, s.lights, s.atlas, s.maskW,
+            s.maskH);
   }
 
   void ShadowRelease() {
-    for (Fixed *f : {&shadowDepthFx, &shadowMarkFx, &shadowMaskFx, &shadowApplyFx})
+    for (Fixed *f : {&shadowDepthFx, &shadowMarkFx, &shadowMaskFx, &shadowApplyFx, &shadowCutFx, &shadowCutMarkFx})
       FreeFixed(*f);
-    for (Image *img : {&shadowAtlas, &shadowMarks, &shadowMask})
+    if (shadowCutSampler)
+      vkDestroySampler(dev, shadowCutSampler, nullptr);
+    shadowCutSampler = VK_NULL_HANDLE;
+    FreeFixed(shadowSceneFx);
+    for (Image *img : {&shadowAtlas, &shadowMarks, &shadowMask, &shadowScene})
       Destroy(*img);
     if (shadowMarkFb)
       vkDestroyFramebuffer(dev, shadowMarkFb, nullptr);
     shadowMarkFb = VK_NULL_HANDLE;
     shadowMarkFbDepth = VK_NULL_HANDLE;
-    for (VkRenderPass *p : {&shadowMapPass, &shadowMarkPass})
+    for (VkRenderPass *p : {&shadowMapPass, &shadowMarkPass, &shadowScenePass})
       if (*p)
         vkDestroyRenderPass(dev, *p, nullptr);
-    shadowMapPass = shadowMarkPass = VK_NULL_HANDLE;
+    shadowMapPass = shadowMarkPass = shadowScenePass = VK_NULL_HANDLE;
     if (shadowCompare)
       vkDestroySampler(dev, shadowCompare, nullptr);
     shadowCompare = VK_NULL_HANDLE;
@@ -3086,15 +3311,17 @@ struct VkRenderer final : GxCore {
     Transition(cb, efbDepth, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     Transition(cb, efbColor, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     // the focus (as GL: it follows the measurements from the chunk before, else it starts anew)
-    const bool restart = focusChunk + 1 != stats.chunks + (interpPass ? 1u : 0u);
+    bool restart = focusChunk + 1 != stats.chunks + (interpPass ? 1u : 0u);
     if (!interpPass)
       focusChunk = stats.chunks;
+    const float fixedFocus = StaticFocus(restart);  // "Static": a fixed distance instead of the measurement
     const int next = focusCur ^ 1;
     std::vector<std::uint8_t> pc;
     DofConstants(pc, focusFx, region, size, zmap);
     const float playerDepth = static_cast<float>(player), again = restart ? 1.0f : 0.0f;
     Put(pc, focusFx, "player", playerDepth);
     Put(pc, focusFx, "restart", again);
+    Put(pc, focusFx, "fixedFocus", fixedFocus);
     DofPass(focusFx, focusImg[next], 0, 0, 3, 1,
             {{"depths", efbDepth.view, nearestClamp}, {"history", focusImg[focusCur].view, nearestClamp}}, pc);
     focusCur = next;
@@ -3317,11 +3544,28 @@ struct VkRenderer final : GxCore {
       return;
     if (pipeline != boundPipeline) {
       vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+      // a pipeline of another layout before (BindFixed, the overlay, a new pass or command buffer: each of them sets
+      // boundPipeline to null): the sets and the constants again. From one GX pipeline to another they stay: every GX
+      // pipeline has gxLayout (CreateGxPipeline), and bound sets and push constants stay valid across pipelines of one
+      // layout (1.2.2, an idea from a user's profiling, issue 389: ~110 texture sets and constants a chunk again in
+      // r10f until then)
+      if (boundPipeline == VK_NULL_HANDLE) {
+        boundUbo = boundTex = VK_NULL_HANDLE;
+        constantsValid = false;
+      }
       boundPipeline = pipeline;
       stats.programSwitches++;
-      // (a pipeline of another layout before: the sets again)
-      boundUbo = boundTex = VK_NULL_HANDLE;
-      constantsValid = false;
+    }
+    if (efbViewportStale) {
+      // the EFB pass's viewport again, now with a GX pipeline bound (efbViewportStale: why)
+      const VkViewport vp{0.0f, 0.0f, float(efbColor.width), float(efbColor.height), 0.0f, 1.0f};
+      vkCmdSetViewport(cb, 0, 1, &vp);
+      efbViewportStale = false;
+      static bool logged = false;
+      if (!logged) {
+        logged = true;
+        GXLOG("Vulkan: the EFB pass's viewport set again for the GX draws after a fixed shader's draw in it (1.1.5)");
+      }
     }
     // the scissor within the pass's area (Vulkan: nothing may be drawn outside it)
     const int ax0 = efbArea.offset.x, ay0 = efbArea.offset.y, ax1 = ax0 + static_cast<int>(efbArea.extent.width),
@@ -4353,7 +4597,13 @@ struct VkRenderer final : GxCore {
     extent.width = std::max(caps.minImageExtent.width, std::min(extent.width, std::max(caps.maxImageExtent.width, 1u)));
     extent.height =
         std::max(caps.minImageExtent.height, std::min(extent.height, std::max(caps.maxImageExtent.height, 1u)));
-    std::uint32_t images = std::max(caps.minImageCount, 3u);
+    // (1.2.2) the images asked for: the driver's minimum + 1, at most 3 (one shown, one waiting, one drawn). Android's
+    // own swapchain adds the compositor's buffers to what an app asks (the asked count - 1 + its undequeued buffers)
+    // and reports a minimum with them already in it: max(minimum, 3) until 1.2.1 counted them twice (a user's
+    // Infinix X6880, Mali-G57: "10 images", and at nearly every picture "BLASTBufferQueue: Already acquired max frames
+    // 7 max:5 + 2"; the queue up to 10 pictures deep). Should the driver refuse fewer than its minimum: that minimum.
+    const std::uint32_t asked = std::max(2u, std::min(caps.minImageCount + 1, 3u));
+    std::uint32_t images = asked;
     if (caps.maxImageCount)
       images = std::min(images, caps.maxImageCount);
     VkCompositeAlphaFlagBitsKHR alpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
@@ -4377,12 +4627,29 @@ struct VkRenderer final : GxCore {
     ci.compositeAlpha = alpha;
     ci.presentMode = VK_PRESENT_MODE_FIFO_KHR;  // waits for the display's refresh, as eglSwapBuffers
     ci.clipped = VK_TRUE;
-    if (!Check(vkCreateSwapchainKHR(dev, &ci, nullptr, &swapchain), "vkCreateSwapchainKHR"))
+    VkResult made = vkCreateSwapchainKHR(dev, &ci, nullptr, &swapchain);
+    if (made != VK_SUCCESS && images < caps.minImageCount) {
+      ci.minImageCount = images = caps.maxImageCount ? std::min(caps.minImageCount, caps.maxImageCount)
+                                                     : caps.minImageCount;
+      made = vkCreateSwapchainKHR(dev, &ci, nullptr, &swapchain);
+    }
+    if (!Check(made, "vkCreateSwapchainKHR"))
       return false;
     swapExtent = extent;
     vkGetSwapchainImagesKHR(dev, swapchain, &n, nullptr);
     swapImages.resize(n);
     vkGetSwapchainImagesKHR(dev, swapchain, &n, swapImages.data());
+    {
+      // (1.2.2) what was asked and what came (logged when it differs from the last)
+      char counts[160];
+      std::snprintf(counts, sizeof(counts),
+                    "Vulkan swapchain images: %u asked (the driver's minimum %u, maximum %u), %u made", images,
+                    caps.minImageCount, caps.maxImageCount, n);
+      if (swapCountLogged != counts) {
+        swapCountLogged = counts;
+        GXLOG("%s", counts);
+      }
+    }
     if (format.format != swapFormat || !swapPass) {
       if (swapPass)
         vkDestroyRenderPass(dev, swapPass, nullptr);
@@ -4713,9 +4980,8 @@ struct VkRenderer final : GxCore {
       *error = "no depth format that can be drawn into and sampled";
       return false;
     }
-    anisotropy = std::max(1.0f, std::min(options.anisotropy, vk.enabled.samplerAnisotropy
-                                                                 ? vk.properties.limits.maxSamplerAnisotropy
-                                                                 : 1.0f));
+    deviceAnisotropy = std::max(1.0f, vk.enabled.samplerAnisotropy ? vk.properties.limits.maxSamplerAnisotropy : 1.0f);
+    anisotropy = std::max(1.0f, std::min(options.anisotropy, deviceAnisotropy));
     // MSAA: the samples asked for where the device draws and samples them (colour, depth; 4 always can), else
     // fewer
     samples = 1;

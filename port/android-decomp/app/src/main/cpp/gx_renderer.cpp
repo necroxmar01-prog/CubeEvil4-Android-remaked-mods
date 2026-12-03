@@ -38,6 +38,7 @@ void GxRenderer::HandOverCopies(GxRenderer &to) { impl_->HandOverCopies(*to.impl
 void GxRenderer::SetOptions(const GxOptions &options) { impl_->SetOptions(options); }
 int GxRenderer::Samples() const { return impl_->Samples(); }
 float GxRenderer::Anisotropy() const { return impl_->Anisotropy(); }
+float GxRenderer::MaxAnisotropy() const { return impl_->MaxAnisotropy(); }
 bool GxRenderer::Invalidates() const { return impl_->Invalidates(); }
 bool GxRenderer::TiledMsaa() const { return impl_->TiledMsaa(); }
 bool GxRenderer::HalfDof() const { return impl_->HalfDof(); }
@@ -59,6 +60,7 @@ void GxRenderer::SetFlareHalos(bool on) { impl_->SetFlareHalos(on); }
 void GxRenderer::SetBloom(int level) { impl_->SetBloom(level); }
 void GxRenderer::SetShadows(int level) { impl_->SetShadows(level); }
 void GxRenderer::SetDofStrong(bool on) { impl_->SetDofStrong(on); }
+void GxRenderer::SetDofStatic(bool on) { impl_->SetDofStatic(on); }
 void GxRenderer::SetTexturePackKeep(unsigned groups) { impl_->SetTexturePackKeep(groups); }
 void GxRenderer::SetTexturePack(std::shared_ptr<const TexPack> pack, unsigned firstLevel, std::size_t budgetBytes) {
   impl_->SetTexturePack(std::move(pack), firstLevel, budgetBytes);

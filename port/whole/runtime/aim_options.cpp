@@ -50,6 +50,11 @@ extern "C" unsigned re4_pad_frame(void);                      // runtime/pad.cpp
 extern "C" void re4_health_bars_set(int on);                 // runtime/health_bars.cpp (1.1.0)
 extern "C" void re4_case_key_set(int code);                 // runtime/case_arrange.cpp (mods, patch 0953)
 extern "C" void re4_stack_items_set(int step);               // runtime/cheats.cpp (1.1.0, patch 0254)
+extern "C" void re4_bloody_set(int on);                      // runtime/bloody.cpp (1.1.3, patch 0258)
+extern "C" void re4_rapid_fire_set(int on);                  // runtime/rapid_fire.cpp (1.1.6, patch 0263)
+extern "C" void re4_rapid_knife_set(int on);                 // runtime/rapid_fire.cpp (1.1.8, patch 0265)
+extern "C" void re4_parry_set(int on);                       // runtime/parry.cpp (1.1.8, patch 0264)
+extern "C" void re4_merchant_all_set(int bits);              // runtime/cheats.cpp (1.1.3, patch 0259)
 
 namespace {
 
@@ -161,8 +166,8 @@ struct StartSetting {
     StartSetting()
     {
         if (const char* v = getenv("RE4_TEST_AIM")) {
-            const int bits = (int) strtol(v, 0, 0);
-            const int speed = (bits >> 8) & 0xFFF;
+            const int bits = (int) strtoul(v, 0, 0);  // strtoul: bit 31 (the knife parry) on 32-bit longs
+            const int speed = (bits >> 8) & 0x7FF;  // (1.1.8: bits 8..18; at most 300)
             gSpeed = speed >= 50 && speed <= 300 ? speed : 100;
             gFov = fovOf(bits);
             gInvert = bits & 1;
@@ -172,6 +177,16 @@ struct StartSetting {
             gFreeMove = (bits & 0x10) != 0;
             gAimMove = (bits & 0x20) != 0;
             gQuickSlots = (bits & 0x80) != 0;
+            // (mods fork) upstream's 1.1.3..1.2.4 switches, the fourth aim word's bits (RE4_TEST_AIM4; see re4_aim_set);
+            // bit 5 upstream's knife parry (the app never sends it: the mods' parry is runtime/parry.cpp)
+            if (const char* w = getenv("RE4_TEST_AIM4")) {
+                const int b = (int) strtoul(w, 0, 0);
+                re4_bloody_set(b & 1);
+                re4_merchant_all_set((b >> 1) & 3);
+                re4_rapid_fire_set((b >> 3) & 1);
+                re4_rapid_knife_set((b >> 4) & 1);
+                re4_parry_set((b >> 5) & 1);
+            }
             gHooked = true;
             gPending = true;
             re4_add_frame_hook(hook);
@@ -242,7 +257,20 @@ int re4_skip_intro(void)
 
 void re4_aim_set(int bits)
 {
-    if (bits < 0 && (bits & 0x40000000)) {  // bits 31 and 30: the third word, the knife's aim speed (bits 0..8)
+    if (bits < 0 && (bits & 0x40000000) && (bits & 0x200)) {
+        // bits 31, 30 and 9: the fourth word (mods fork, 03.12.2026: upstream's 1.1.3..1.2.4 switches, the first word
+        // being full with the mods'): bit 0 the cheat "Bloody mode" (runtime/bloody.cpp, patch 0258), bits 1..2 the
+        // merchant cheats "All weapons" / "All tune-ups" (runtime/cheats.cpp, patch 0259), bit 3 "Rapid fire" for the
+        // guns (patch 0263), bit 4 for the knife (patch 0265). Upstream's knife parry (runtime/parry_original.cpp, patch
+        // 0264) stays off: the mods' runtime/parry.cpp is the knife parry (DevJunior's choice, 03.12.2026).
+        re4_bloody_set(bits & 1);
+        re4_merchant_all_set((bits >> 1) & 3);
+        re4_rapid_fire_set((bits >> 3) & 1);
+        re4_rapid_knife_set((bits >> 4) & 1);
+        re4_parry_set(0);
+        return;
+    }
+    if (bits < 0 && (bits & 0x40000000)) {  // bits 31 and 30 (9 clear): the third word, the knife's aim speed (bits 0..8)
         re4_box_strike_set((bits >> 12) & 1);  // bit 12 "Box strike" (patch 0916, runtime/melee.cpp)
         re4_finish_set((bits >> 13) & 1);      // bit 13 "Finishers" (patch 0921, runtime/finisher.cpp)
         re4_move_set((bits >> 14) & 1);        // bit 14 "Remake movement" (patch 0923, runtime/locomotion.cpp)

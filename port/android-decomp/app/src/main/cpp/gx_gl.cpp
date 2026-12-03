@@ -396,7 +396,7 @@ struct GlRenderer final : GxCore {
   // the focus (3 x 1 texels: the focus in use, the last two measurements), two in turn: each
   // autofocus reads the one before and writes the other (focusCur: the one in use)
   GLuint focusTex[2] = {}, focusFbo[2] = {};
-  GLint focusRestart = -1;
+  GLint focusRestart = -1, focusFixed = -1;
   // GPU step e: the blur at half the resolution into halfTex, mixed into the EFB at the full one
   // (colorFbo: the EFB's colour without its depth, which the mix reads)
   GLuint halfProgram = 0, mixProgram = 0, halfTex = 0, halfFbo = 0, colorFbo = 0;
@@ -2625,6 +2625,10 @@ struct GlRenderer final : GxCore {
   int shadowAtlasSize = 0;
   GLuint shadowVbo = 0, shadowVao = 0, shadowMarkTex = 0, shadowMarkFbo = 0, shadowMaskTex = 0;
   GLuint shadowRawSampler = 0;  // the atlas read without comparing (kShadowMaskFs raw)
+  // (1.2.2) the figures' alpha-cut parts (ShadowCut): their programs (0: they cast nothing on this driver), corners
+  // (five floats), the textures read linearly and repeated
+  GLuint shadowCutProg = 0, shadowCutMarkProg = 0, shadowCutVbo = 0, shadowCutVao = 0, shadowCutSampler = 0;
+  std::size_t shadowCutVboBytes = 0;
   GLuint shadowMarkDepth = 0;  // the depth texture shadowMarkFbo has attached (efbDepth changes with MSAA on the tiles)
   int shadowMarkW = 0, shadowMarkH = 0, shadowMaskW = 0, shadowMaskH = 0;
   std::size_t shadowVboBytes = 0;
@@ -2667,7 +2671,56 @@ struct GlRenderer final : GxCore {
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 12, nullptr);
     glBindVertexArray(0);
     vaoBound = false;
+    // (1.2.2) the alpha-cut parts' programs: without them the hair casts nothing, as before (the rest stays)
+    std::string cutLog;
+    shadowCutProg = Link(fixed::kShadowCutVs, fixed::kShadowCutFs, &cutLog);
+    shadowCutMarkProg = shadowCutProg ? Link(fixed::kShadowCutMarkVs, fixed::kShadowCutMarkFs, &cutLog) : 0;
+    if (!shadowCutMarkProg) {
+      GXLOG("real-time shadows: the cut parts' shader failed (hair casts no shadow): %s", cutLog.c_str());
+      if (shadowCutProg)
+        glDeleteProgram(shadowCutProg);
+      shadowCutProg = 0;
+    } else {
+      for (GLuint prog : {shadowCutProg, shadowCutMarkProg}) {
+        glUseProgram(prog);
+        glUniform1i(glGetUniformLocation(prog, "cut"), 0);
+      }
+      glGenSamplers(1, &shadowCutSampler);
+      glSamplerParameteri(shadowCutSampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+      glSamplerParameteri(shadowCutSampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+      glSamplerParameteri(shadowCutSampler, GL_TEXTURE_WRAP_S, GL_REPEAT);
+      glSamplerParameteri(shadowCutSampler, GL_TEXTURE_WRAP_T, GL_REPEAT);
+      glGenBuffers(1, &shadowCutVbo);
+      glGenVertexArrays(1, &shadowCutVao);
+      glBindVertexArray(shadowCutVao);
+      glBindBuffer(GL_ARRAY_BUFFER, shadowCutVbo);
+      glEnableVertexAttribArray(0);
+      glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 20, nullptr);
+      glEnableVertexAttribArray(1);
+      glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 20, reinterpret_cast<const void *>(12));
+      glBindVertexArray(0);
+    }
     return true;
+  }
+
+  // (1.2.2) the figures' alpha-cut parts (ShadowCut) with `prog` (its rows or the scene's camera set), each cut by its
+  // texture; `shownOnly`: only those in the EFB already (the marks)
+  void ShadowCuts(GLuint prog, bool shownOnly) {
+    if (!prog || shadowCuts.empty())
+      return;
+    glUseProgram(prog);
+    const GLint least = glGetUniformLocation(prog, "cutAlpha");
+    glBindVertexArray(shadowCutVao);
+    glActiveTexture(GL_TEXTURE0);
+    glBindSampler(0, shadowCutSampler);
+    for (const ShadowCut &c : shadowCuts) {
+      if (shownOnly && !c.shown)
+        continue;
+      glBindTexture(GL_TEXTURE_2D, c.tex);
+      glUniform4f(least, c.least, 0.0f, 0.0f, 0.0f);
+      glDrawArrays(GL_TRIANGLES, static_cast<GLint>(c.first), static_cast<GLsizei>(c.corners));
+    }
+    glBindSampler(0, 0);
   }
 
   // the depth atlas of `size` texels each way (2 x 2 tiles): a depth texture compared by its sampler
@@ -2757,9 +2810,8 @@ struct GlRenderer final : GxCore {
       return;
     }
     // the casters' corners: the figures', then the objects' (when tile 1 casts)
-    const std::size_t figTris = s.figTriangles, objTris = s.objTriangles, scnTris = s.sceneryTriangles;
-    const std::size_t figBytes = figTris * 9 * sizeof(float), objEnd = figBytes + objTris * 9 * sizeof(float);
-    const std::size_t bytes = objEnd + scnTris * 9 * sizeof(float);
+    const std::size_t figTris = s.figTriangles, objTris = s.objTriangles;
+    const std::size_t figBytes = figTris * 9 * sizeof(float), bytes = figBytes + objTris * 9 * sizeof(float);
     glBindVertexArray(shadowVao);
     glBindBuffer(GL_ARRAY_BUFFER, shadowVbo);
     if (bytes > shadowVboBytes) {
@@ -2769,13 +2821,21 @@ struct GlRenderer final : GxCore {
     if (figTris)
       glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(figBytes), shadowTris.data());
     if (objTris)
-      glBufferSubData(GL_ARRAY_BUFFER, static_cast<GLintptr>(figBytes), static_cast<GLsizeiptr>(objEnd - figBytes),
+      glBufferSubData(GL_ARRAY_BUFFER, static_cast<GLintptr>(figBytes), static_cast<GLsizeiptr>(bytes - figBytes),
                       objectTris.data());
-    if (scnTris)
-      glBufferSubData(GL_ARRAY_BUFFER, static_cast<GLintptr>(objEnd), static_cast<GLsizeiptr>(bytes - objEnd),
-                      sceneryTris.data());
     const GLsizei figCorners = static_cast<GLsizei>(figTris * 3), objCorners = static_cast<GLsizei>(objTris * 3);
-    const GLsizei scnCorners = static_cast<GLsizei>(scnTris * 3);
+    // (1.2.2) the alpha-cut parts' corners (five floats each)
+    const bool cuts = shadowCutProg && s.cutCorners && !shadowCuts.empty();
+    if (cuts) {
+      const std::size_t cutBytes = s.cutCorners * 5 * sizeof(float);
+      glBindBuffer(GL_ARRAY_BUFFER, shadowCutVbo);
+      if (cutBytes > shadowCutVboBytes) {
+        shadowCutVboBytes = std::max(cutBytes, shadowCutVboBytes * 2);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(shadowCutVboBytes), nullptr, GL_STREAM_DRAW);
+      }
+      glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(cutBytes), shadowCutTris.data());
+      glBindBuffer(GL_ARRAY_BUFFER, shadowVbo);
+    }
     // 1. the depth atlas: each casting tile's casters from its light (only those tiles cleared: one light without
     // objects clears a quarter of it)
     BindFbo(shadowAtlasFbo);
@@ -2797,13 +2857,21 @@ struct GlRenderer final : GxCore {
       glViewport((t & 1) * tile, (t >> 1) * tile, tile, tile);
       glScissor((t & 1) * tile, (t >> 1) * tile, tile, tile);
       glClear(GL_DEPTH_BUFFER_BIT);
+      glUseProgram(shadowDepthProg);
+      glBindVertexArray(shadowVao);
       ShadowRows(shadowDepthProg, m, "");
-      if (m.scenery)
-        glDrawArrays(GL_TRIANGLES, figCorners + objCorners, scnCorners);  // the scenery (no marks: never a receiver)
-      else
+      if (m.objects ? objCorners : figCorners)
         glDrawArrays(GL_TRIANGLES, m.objects ? figCorners : 0, m.objects ? objCorners : figCorners);
+      // (1.2.2) the figures' alpha-cut parts into their tiles
+      if (cuts && !m.objects) {
+        glUseProgram(shadowCutProg);
+        ShadowRows(shadowCutProg, m, "");
+        glUniform4f(glGetUniformLocation(shadowCutProg, "glz"), 1.0f, 0.0f, 0.0f, 0.0f);
+        ShadowCuts(shadowCutProg, false);
+      }
     }
     glDisable(GL_SCISSOR_TEST);
+    glBindVertexArray(shadowVao);  // (the marks: the casters' corners again, not the cut parts')
     // 2. the casters' marks: the same triangles with the scene's camera where they are the visible surface (the EFB's
     // depth, resolved with MSAA); red the figures, green the objects, blended by the larger
     Resolve(s.region[0], s.region[1], s.region[2], s.region[3], true);
@@ -2833,6 +2901,18 @@ struct GlRenderer final : GxCore {
     if (objCorners) {
       glUniform4f(shadowMarkColour, 0.0f, 1.0f, 0.0f, 1.0f);
       glDrawArrays(GL_TRIANGLES, figCorners, objCorners);
+    }
+    // (1.2.2) the alpha-cut parts the EFB has already (drawn before the mark) as the figure's, where kept
+    if (cuts) {
+      const GLuint p = shadowCutMarkProg;
+      glUseProgram(p);
+      glUniform4fv(glGetUniformLocation(p, "vp0"), 1, s.vp0);
+      glUniform4fv(glGetUniformLocation(p, "vp1"), 1, s.markVp1);
+      glUniform4fv(glGetUniformLocation(p, "pr0"), 1, s.pr0);
+      glUniform4fv(glGetUniformLocation(p, "pr1"), 1, s.pr1);
+      glUniform4f(glGetUniformLocation(p, "glz"), 1.0f, 0.0f, 0.0f, 0.0f);
+      glUniform4f(glGetUniformLocation(p, "mark"), 1.0f, 0.0f, 0.0f, 1.0f);
+      ShadowCuts(p, true);
     }
     glDisable(GL_BLEND);
     glBlendEquation(GL_FUNC_ADD);
@@ -2905,15 +2985,65 @@ struct GlRenderer final : GxCore {
     glDisable(GL_SCISSOR_TEST);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glDepthMask(GL_TRUE);
+    // (the PC checks, 1.2.2: "Leons Schatten hat eine Glatze") RE4_GX_SHADOW_MAP_FILE=<path>: light 0's map of the
+    // figures as it is, a 512 x 512 grey picture (PGM; white: no caster, darker: nearer the light), a file a picture
+    // (<path>-<n>.pgm)
+    static const char *mapFile = std::getenv("RE4_GX_SHADOW_MAP_FILE");
+    if (mapFile && *mapFile && s.tile[0].casts) {
+      static GLuint mapProg = 0, mapTex = 0, mapFbo = 0;
+      static unsigned mapNo = 0;
+      if (!mapProg) {
+        static const char kMapFs[] = "#version 300 es\nprecision highp float;\nuniform highp sampler2D map;\n"
+                                     "in vec2 vUv;\nout vec4 o;\n"
+                                     "void main() { float d = texture(map, vUv * 0.5).r;\n"
+                                     "  o = vec4(vec3(d < 0.99999 ? 0.15 + 0.6 * d : 1.0), 1.0); }\n";
+        std::string log;
+        mapProg = Link(fixed::kQuadVs, kMapFs, &log);
+        glGenTextures(1, &mapTex);
+        glBindTexture(GL_TEXTURE_2D, mapTex);
+        glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, 512, 512);
+        glGenFramebuffers(1, &mapFbo);
+        BindFbo(mapFbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mapTex, 0);
+      }
+      if (mapProg) {
+        BindFbo(mapFbo);
+        glViewport(0, 0, 512, 512);
+        glUseProgram(mapProg);
+        glUniform1i(glGetUniformLocation(mapProg, "map"), 0);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, shadowAtlasTex);
+        glBindSampler(0, shadowRawSampler);
+        glBindVertexArray(quadVao);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glBindSampler(0, 0);
+        std::vector<std::uint8_t> px(512 * 512 * 4);
+        glReadPixels(0, 0, 512, 512, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+        const std::string name = std::string(mapFile) + "-" + std::to_string(++mapNo) + ".pgm";
+        GXLOG("shadow map file %s: %zu + %zu triangles, %zu cut parts (%zu corners, %zu in the picture already)",
+              name.c_str(), s.figTriangles, s.objTriangles, shadowCuts.size(), s.cutCorners,
+              static_cast<std::size_t>(std::count_if(shadowCuts.begin(), shadowCuts.end(),
+                                                     [](const ShadowCut &c) { return c.shown; })));
+        if (FILE *f = std::fopen(name.c_str(), "wb")) {
+          std::fprintf(f, "P5\n512 512\n255\n");
+          for (int y = 511; y >= 0; y--)
+            for (int x = 0; x < 512; x++)
+              std::fputc(px[(static_cast<std::size_t>(y) * 512 + x) * 4], f);
+          std::fclose(f);
+        }
+        BindFbo(DrawFbo());
+      }
+    }
     current = nullptr;
     Touched();
     stats.shadowPasses++;
     if (timed) {
       glFinish();
-      GXLOG("real-time shadows: %.2f ms (with glFinish), %zu + %zu triangles (figures + objects), %d light(s), atlas "
-            "%d, mask %d x %d of %d x %d",
+      GXLOG("real-time shadows: %.2f ms (with glFinish), %zu + %zu triangles (figures + objects), %zu cut parts (%zu "
+            "corners%s), %d light(s), atlas %d, mask %d x %d of %d x %d",
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count(), figTris,
-            objTris, s.lights, s.atlas, s.maskW, s.maskH, s.region[2], s.region[3]);
+            objTris, shadowCuts.size(), s.cutCorners, cuts ? "" : ", not drawn", s.lights, s.atlas, s.maskW, s.maskH,
+            s.region[2], s.region[3]);
     }
   }
 
@@ -2939,6 +3069,18 @@ struct GlRenderer final : GxCore {
       glDeleteVertexArrays(1, &shadowVao);
     shadowVbo = shadowVao = 0;
     shadowVboBytes = 0;
+    for (GLuint *prog : {&shadowCutProg, &shadowCutMarkProg})
+      if (*prog)
+        glDeleteProgram(*prog);
+    shadowCutProg = shadowCutMarkProg = 0;
+    if (shadowCutSampler)
+      glDeleteSamplers(1, &shadowCutSampler);
+    if (shadowCutVbo)
+      glDeleteBuffers(1, &shadowCutVbo);
+    if (shadowCutVao)
+      glDeleteVertexArrays(1, &shadowCutVao);
+    shadowCutSampler = shadowCutVbo = shadowCutVao = 0;
+    shadowCutVboBytes = 0;
     shadowAtlasSize = shadowMarkW = shadowMarkH = shadowMaskW = shadowMaskH = 0;
     shadowMarkDepth = 0;
   }
@@ -3148,9 +3290,10 @@ struct GlRenderer final : GxCore {
     // the autofocus ran in the chunk before, else (the first, after a pause) it starts anew
     // (the in-between pass is not counted: it follows the measurements as Run(next) will, and
     // Interpolate puts focusCur back afterwards)
-    const bool restart = focusChunk + 1 != stats.chunks + (interpPass ? 1u : 0u);
+    bool restart = focusChunk + 1 != stats.chunks + (interpPass ? 1u : 0u);
     if (!interpPass)
       focusChunk = stats.chunks;
+    const float fixedFocus = StaticFocus(restart);  // "Static": a fixed distance instead of the measurement
     const int next = focusCur ^ 1;
     BindFbo(focusFbo[next]);
     ForgetColor();  // its texels are drawn over
@@ -3165,6 +3308,7 @@ struct GlRenderer final : GxCore {
     glUniform4f(focusZ, perspA, perspB, zRange, zFar);
     glUniform1f(focusPlayer, static_cast<float>(player));
     glUniform1f(focusRestart, restart ? 1.0f : 0.0f);
+    glUniform1f(focusFixed, fixedFocus);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     focusCur = next;
     // the first port's tap distance: 1.5 pixels of a 480-line picture; "Strong" (the menu, 0.98.4) 2.5, and up to
@@ -3292,6 +3436,7 @@ struct GlRenderer final : GxCore {
     glUniform1i(glGetUniformLocation(focusProgram, "depths"), 0);
     glUniform1i(glGetUniformLocation(focusProgram, "history"), 1);
     focusRestart = glGetUniformLocation(focusProgram, "restart");
+    focusFixed = glGetUniformLocation(focusProgram, "fixedFocus");
     focusRegion = glGetUniformLocation(focusProgram, "region");
     focusSize = glGetUniformLocation(focusProgram, "size");
     focusZ = glGetUniformLocation(focusProgram, "zmap");
@@ -3663,6 +3808,57 @@ struct GlRenderer final : GxCore {
     GlRenderer &m = *this;
     m.TimerEnd();
     m.FenceAfterChunk();
+    if (m.stats.chunks % 30 == 0 || m.testOom)
+      m.WatchErrors();
+  }
+  // (1.1.7, report Redmi 15 / Adreno 610: the case and the merchant "glitch, then crash") Every 30th chunk the GL
+  // errors since: a driver out of memory (GL_OUT_OF_MEMORY) fails its uploads first (wrong pictures) and crashes
+  // later. Then a line with what the renderer holds, and it lets go of what it can make again: the game's textures
+  // (the core sends them anew), half the programs (their binaries load again). At most once in 300 chunks; other
+  // errors only counted in a few lines. Nothing changes while the driver reports none.
+  unsigned glErrors = 0, glOutOfMemory = 0;
+  // RE4_GX_TEST_OOM=N (tests): chunk N reports GL_OUT_OF_MEMORY once, as a driver out of memory would
+  const unsigned testOom = [] {
+    const char *v = std::getenv("RE4_GX_TEST_OOM");
+    return v && *v ? static_cast<unsigned>(std::strtoul(v, nullptr, 10)) : 0u;
+  }();
+  std::uint32_t oomHandledAt = 0;
+  bool oomHandled = false;
+  void WatchErrors() {
+    bool oom = false;
+    for (int i = 0; i < 8; i++) {
+      const GLenum e = glGetError();
+      if (e == GL_NO_ERROR)
+        break;
+      if (e == GL_OUT_OF_MEMORY) {
+        oom = true;
+      } else if (glErrors++ < 5) {
+        GXLOG("GX: GL error 0x%x after chunk %u (%u so far; only the first 5 shown)", static_cast<unsigned>(e),
+              static_cast<unsigned>(stats.chunks), glErrors);
+      }
+    }
+    if (testOom && stats.chunks >= testOom && !oomHandled)
+      oom = true;
+    if (!oom)
+      return;
+    glOutOfMemory++;
+    const bool react = !oomHandled || stats.chunks - oomHandledAt >= 300;
+    if (glOutOfMemory <= 10)
+      GXLOG("GX: the GL driver is out of memory (GL_OUT_OF_MEMORY, %u so far) after chunk %u: %zu game textures, HD "
+            "%zu KB, sharper words %zu KB, %zu programs (%zu merged), at most %zu; %s",
+            glOutOfMemory, static_cast<unsigned>(stats.chunks), textures.size(), hdBytes >> 10, wordBytes >> 10,
+            programs.size(), mergedPrograms.size(), maxPrograms,
+            react ? "letting go of the textures and half the programs" : "(let go of them a short while ago)");
+    if (!react)
+      return;
+    oomHandled = true;
+    oomHandledAt = stats.chunks;
+    maxPrograms = std::max<std::size_t>(maxPrograms / 2, 500);
+    maxMerged = std::max<std::size_t>(maxMerged / 2, 250);
+    EvictPrograms(programs, maxPrograms * 3 / 4);
+    EvictPrograms(mergedPrograms, maxMerged * 3 / 4);
+    DropTextures();
+    texturesDropped = true;  // the game core sends them all again (TakeTexturesDropped, as after a pack change)
   }
   void RunLeave() override {
     GlRenderer &m = *this;
@@ -3835,6 +4031,7 @@ bool GlRenderer::InitHalves(int halves, std::string *error) {
     int maxSamples = 1;
     float maxAnisotropy = 1.0f;
     GxRenderer::Limits(&maxSamples, &maxAnisotropy);
+    m.deviceAnisotropy = std::max(1.0f, maxAnisotropy);
     m.anisotropy = std::max(1.0f, std::min(m.options.anisotropy, maxAnisotropy));
     const int want = std::min(m.options.samples, maxSamples);
     // RE4_GX_DOF_HALF=0 / 1: the depth of field's blur at the full or half resolution (experiments)

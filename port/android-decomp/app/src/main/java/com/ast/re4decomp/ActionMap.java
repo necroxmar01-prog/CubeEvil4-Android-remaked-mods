@@ -33,18 +33,23 @@ public final class ActionMap {
       QUICK_RELOAD = 20,
       // the mods' jog (the remake's movements: a press toggles walking and jogging, CoreBridge.toggleJog; wish of
       // DevJunior, 18.11.2026: "to jog you press the left stick while walking")
-      JOG = 21, ACTIONS = 22;
+      JOG = 21,
+      // "Quick weapon switch" (upstream 1.1.7, merged 03.12.2026: after the mods' numbers, which the saved mappings
+      // keep): the case's next / previous weapon (the app's, no GameCube button; unset)
+      NEXT_WEAPON = 22, PREV_WEAPON = 23, ACTIONS = 24;
   /** The actions in the order of the page: the C stick after the moves. */
   public static final int[] PAGE = {MOVE_FORWARD, MOVE_BACK, MOVE_LEFT, MOVE_RIGHT, C_UP, C_DOWN, C_LEFT, C_RIGHT,
-      ACTION, RUN, JOG, AIM, FIRE, RELOAD, QUICK_RELOAD, KNIFE, SLASH, ASHLEY, INVENTORY, MAP, OPTIONS, APP_MENU};
+      ACTION, RUN, JOG, AIM, FIRE, RELOAD, QUICK_RELOAD, KNIFE, SLASH, ASHLEY, INVENTORY, MAP, OPTIONS, APP_MENU,
+      NEXT_WEAPON, PREV_WEAPON};
   public static final int KIND_CONTROLLER = 0, KIND_KEYBOARD = 1;
 
   /** The GameCube button of each action (the moves: the stick; the app's menu: none). */
   static final int[] OUT = {0, 0, 0, 0, CoreInput.GC_A, CoreInput.GC_B, CoreInput.GC_R, CoreInput.GC_A,
       CoreInput.GC_B, CoreInput.GC_L, CoreInput.GC_A, CoreInput.GC_X, CoreInput.GC_Y, CoreInput.GC_Z,
-      CoreInput.GC_START, 0, 0, 0, 0, 0, 0, 0};
+      CoreInput.GC_START, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   /** The action a combination holds with its first key; -1: a single key. */
-  static final int[] HOLD = {-1, -1, -1, -1, -1, -1, -1, AIM, AIM, -1, KNIFE, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+  static final int[] HOLD = {-1, -1, -1, -1, -1, -1, -1, AIM, AIM, -1, KNIFE, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+      -1, -1, -1};
 
   // android.view.KeyEvent key codes
   static final int KEY_I = 37, KEY_J = 38, KEY_K = 39, KEY_L = 40;
@@ -255,7 +260,33 @@ public final class ActionMap {
       if (same) m.keys[a] = old.clone();
     }
     m.keys[action] = newKeys.clone();
+    // (1.2.2) aim's or the knife's key moved (or the two swapped): the combinations they hold (fire and reload, slash)
+    // take their first key along. Until 1.2.1 those kept the old key: Aim on L2 gave the knife R2, and then L2 held aim
+    // and the knife (slash's first key) and R2 both too (fire's and reload's), until the three were mapped again by hand
+    for (int h : new int[] {AIM, KNIFE}) {
+      if (keys[h].length != 1 || m.keys[h].length != 1 || keys[h][0] == m.keys[h][0]) continue;
+      for (int c = 0; c < ACTIONS; c++) {
+        if (c == action || HOLD[c] != h || m.keys[c].length != 2 || m.keys[c][0] != keys[h][0]) continue;
+        if (m.keys[c][1] == m.keys[h][0]) continue;  // (it would hold and press one key)
+        m.keys[c] = new int[] {m.keys[h][0], m.keys[c][1]};
+      }
+    }
     return m;
+  }
+
+  /**
+   * (1.2.2) Whether `keyCode` is the second key of a combination whose first key is held now (or whose hold, aim or the
+   * knife, is latched): then it is that combination's, not a single action's of the app (the next weapon on R1 made
+   * reload, L2+R1, impossible: R1 always switched the weapon).
+   */
+  public boolean secondOfHeld(int keyCode, Held h, boolean aimLatched, boolean knifeLatched) {
+    for (int a = 0; a < ACTIONS; a++) {
+      int[] k = keys[a];
+      if (HOLD[a] < 0 || k.length != 2 || k[1] != keyCode) continue;
+      boolean latched = HOLD[a] == AIM ? aimLatched : HOLD[a] == KNIFE && knifeLatched;
+      if (latched || h.held(k[0])) return true;
+    }
+    return false;
   }
 
   /** The single action whose key is `keyCode` (-1: none). */
@@ -333,7 +364,7 @@ public final class ActionMap {
 
   static final String[] NAMES = {"forward", "back", "left", "right", "action", "run", "aim", "fire", "reload",
       "knife", "slash", "Ashley", "inventory", "map", "options", "app menu", "C up", "C down", "C left", "C right", "quick reload",
-      "jog"};
+      "jog", "next weapon", "previous weapon"};
 
   /** The actions' names of the log (tests). */
   static final java.util.function.IntFunction<String> NAMES_OF = a -> NAMES[a];

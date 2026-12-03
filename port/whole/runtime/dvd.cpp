@@ -117,6 +117,8 @@ struct Disc {
     u32* parent;              // per entry: parent directory index
     char** mod;               // per entry: the replacing file of a mod (mods/), else 0
     u32 mods;                 // files replaced
+    char** pack;              // per entry: the language pack's file read instead (applyPack), else 0
+    bool packJapanese;        // the pack applied is for the Japanese slot (SS/jpn from it, lookup)
 };
 
 void applyMods(Disc& d, int no);
@@ -125,6 +127,21 @@ int gModsGeneration;  // counts applyMods: the skins of the cutscenes look again
 
 Disc gDiscs[2];
 int gCurrent = -1;
+
+// The player's language pack (port/docs/sprachpakete.md; the app's language_pack.cpp imports it): files of a fan
+// translation read instead of the disc's, with their own sizes in the FST, while the game language is the one whose
+// slot the pack replaces. RE4_LANGUAGE_PACK names the packs' folder (the app's language/packs, with
+// RE4_LANGUAGE_PACK_ID the chosen pack's folder in it) or one pack's folder itself (PC checks); RE4_LANGUAGE_PACK_ON=1
+// turns it on at the start; the app's restart turns it on or off and may choose another pack (re4_core_restart_game:
+// bit 0x100 of the language, the id from bit 12 on). A pack for the Japanese slot (language 0: Japanese, Korean)
+// plays in the game's Japanese mode; the European discs have no SS/jpn, so the pack brings it as SS/Esp (lookup).
+char gPackRoot[1024];
+char gPackDir[1024];
+int gPackRead;               // the variables were read
+volatile int gPackOn;        // the pack in use (what loadDisc applies)
+volatile int gPackRtl;       // the pack in use is written right to left (overlay.tsv "R\t1": Arabic)
+volatile int gPackWanted = -1;  // the restart's choice, -1 none
+volatile int gPackLanguage = -1;  // the game language (2..6, 0 Japanese) the restart or RE4_GAME_LANGUAGE asks for
 
 // The first disc file the game could not read, for the app's message (re4_core_disc_problem):
 // "<disc>\t<path on the disc>\t<why>"; written once on the game thread, read by any thread.
@@ -266,6 +283,203 @@ bool koreanOf(const char* root)
     return ok && be32(w[0]) == 0x3BC00001u && be32(w[1]) == 0x3BE00001u;
 }
 
+// The folder of pack `id` in the packs' folder; a packs' folder that is one pack itself (overlay.tsv in it) is that
+// pack whatever the id; none (an empty folder name) when there is no such pack.
+void packChoose(int id)
+{
+    char path[1100];
+    snprintf(path, sizeof(path), "%s/overlay.tsv", gPackRoot);
+    FILE* f = gPackRoot[0] ? fopen(path, "r") : 0;
+    if (f) {
+        fclose(f);
+        snprintf(gPackDir, sizeof(gPackDir), "%s", gPackRoot);
+    } else if (gPackRoot[0] && id > 0) {
+        snprintf(gPackDir, sizeof(gPackDir), "%s/%d", gPackRoot, id);
+    } else {
+        gPackDir[0] = 0;
+    }
+}
+
+// The language the pack in gPackDir replaces (its overlay.tsv "L" line), -1 none.
+int packLanguageOf()
+{
+    char path[1100];
+    snprintf(path, sizeof(path), "%s/overlay.tsv", gPackDir);
+    FILE* f = gPackDir[0] ? fopen(path, "r") : 0;
+    if (!f) {
+        return -1;
+    }
+    char line[256];
+    int language = -1;
+    while (fgets(line, sizeof(line), f)) {
+        if (line[0] == 'L' && line[1] == '\t') {
+            language = atoi(line + 2);
+            break;
+        }
+        if (line[0] == 'F') {
+            break;
+        }
+    }
+    fclose(f);
+    return language;
+}
+
+void packSetUp()
+{
+    if (gPackRead) {
+        return;
+    }
+    gPackRead = 1;
+    const char* dir = getenv("RE4_LANGUAGE_PACK");
+    const char* id = getenv("RE4_LANGUAGE_PACK_ID");
+    const char* on = getenv("RE4_LANGUAGE_PACK_ON");
+    snprintf(gPackRoot, sizeof(gPackRoot), "%s", dir ? dir : "");
+    packChoose(id ? atoi(id) : 0);
+    gPackOn = gPackDir[0] && on && atoi(on) == 1;
+    // as core_api.cpp parseLanguage reads it (the game library is not linked to this one)
+    const char* language = getenv("RE4_GAME_LANGUAGE");
+    static const char* const names[] = {"eng", "ger", "fra", "esp", "ita"};
+    gPackLanguage = language ? atoi(language) : -1;
+    for (int i = 0; language && i < 5; i++) {
+        if (strcasecmp(language, names[i]) == 0) {
+            gPackLanguage = i + 2;
+        }
+    }
+}
+
+long hostFileSize(const char* path)
+{
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        return -1;
+    }
+    long n = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    fclose(f);
+    return n;
+}
+
+s32 lookup(const Disc& d, const char* path);
+
+// The language pack's files of disc `no` (its overlay.tsv: "V\t1", "L\t<language>", then "F\t<disc>\t<path on the
+// disc>\t<size>\t<file in the pack>"): their lengths go into the FST, entryPath reads them instead. Only with the
+// European discs and while the game language is the one the pack replaces; a file whose size is not the list's
+// (a pack changed since its import) stays the disc's.
+void applyPack(Disc& d, int no)
+{
+    packSetUp();
+    gPackRtl = 0;
+    if (!gPackOn || !gPackDir[0]) {
+        return;
+    }
+    if (d.release != RE4_DISC_RETAIL_EU) {
+        re4_log("DVD: language pack %s: not used, it is for the European discs (these are the %s)", gPackDir,
+                releaseName(d.release));
+        return;
+    }
+    char path[1200];
+    snprintf(path, sizeof(path), "%s/overlay.tsv", gPackDir);
+    FILE* f = fopen(path, "r");
+    if (!f) {
+        re4_log("DVD: language pack %s: no overlay.tsv, not used", gPackDir);
+        return;
+    }
+    char line[2048];
+    int version = 0, language = 0;
+    unsigned files = 0, skipped = 0;
+    unsigned long bytes = 0;
+    bool use = false;
+    while (fgets(line, sizeof(line), f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (line[0] == 'V' && line[1] == '\t') {
+            version = atoi(line + 2);
+            continue;
+        }
+        if (line[0] == 'L' && line[1] == '\t') {
+            language = atoi(line + 2);
+            int wanted = gPackLanguage;
+            if (version != 1) {
+                re4_log("DVD: language pack %s: overlay version %d, not used", gPackDir, version);
+                break;
+            }
+            if (language != wanted) {
+                re4_log("DVD: language pack %s: replaces language %d, the game plays %d: not used", gPackDir,
+                        language, wanted);
+                break;
+            }
+            use = true;
+            continue;
+        }
+        if (use && line[0] == 'R' && line[1] == '\t') {  // written right to left (Arabic): patch 0267
+            gPackRtl = atoi(line + 2) == 1;
+            continue;
+        }
+        if (!use || line[0] != 'F' || line[1] != '\t') {
+            continue;
+        }
+        char* field[5];
+        int n = 0;
+        for (char* p = line; n < 5 && p;) {
+            field[n++] = p;
+            p = strchr(p, '\t');
+            if (p) {
+                *p++ = 0;
+            }
+        }
+        if (n < 5 || atoi(field[1]) != no + 1) {
+            continue;
+        }
+        const char* file = field[4];
+        unsigned long size = strtoul(field[3], 0, 10);
+        s32 e = strstr(file, "..") ? -1 : lookup(d, field[2]);
+        char host[1400];
+        snprintf(host, sizeof(host), "%s/%s", gPackDir, file);
+        if (e <= 0 || isDir(d, (u32) e) || hostFileSize(host) != (long) size) {
+            if (skipped++ < 4) {
+                re4_log("DVD: language pack: %s of disc %d not used (%s)", field[2], no + 1,
+                        e <= 0 ? "not on the disc" : "its file is missing or of another size");
+            }
+            continue;
+        }
+        if (!d.pack) {
+            d.pack = (char**) calloc(d.count, sizeof(char*));
+        }
+        free(d.pack[e]);
+        d.pack[e] = strdup(host);
+        unsigned char* len = d.fst + (u32) e * 12 + 8;
+        len[0] = (unsigned char) (size >> 24);
+        len[1] = (unsigned char) (size >> 16);
+        len[2] = (unsigned char) (size >> 8);
+        len[3] = (unsigned char) size;
+        files++;
+        bytes += size;
+    }
+    fclose(f);
+    if (use) {
+        d.packJapanese = language == 0 && files > 0;
+        re4_log("DVD: language pack %s (language %d): disc %d reads %u files from it (%lu KB)%s", gPackDir, language,
+                no + 1, files, bytes >> 10, skipped ? ", some not used" : "");
+    }
+}
+
+void unloadDisc(Disc& d)
+{
+    if (d.pack) {
+        for (u32 i = 0; i < d.count; i++) {
+            free(d.pack[i]);
+        }
+    }
+    free(d.pack);
+    if (d.mod) {  // (the mods' files, applyMods)
+        for (u32 i = 0; i < d.count; i++) {
+            free(d.mod[i]);
+        }
+    }
+    free(d.mod);
+    free(d.fst);
+    free(d.parent);
+    memset(&d, 0, sizeof(d));
+}
+
 bool loadDisc(int no)
 {
     Disc& d = gDiscs[no];
@@ -310,6 +524,7 @@ bool loadDisc(int no)
     }
     free(boot);
     d.korean = d.release == RE4_DISC_RETAIL_JP && koreanOf(d.root);
+    applyPack(d, no);
     d.loaded = true;
     re4_log("DVD: disc %d: %s, %u FST entries, %s%s", no, d.root, d.count, releaseName(d.release),
             d.korean ? " (Korean translation)" : "");
@@ -371,6 +586,10 @@ Disc* current()
 // Full path of entry i below files/.
 void entryPath(const Disc& d, u32 i, char* out, size_t outSize)
 {
+    if (d.pack && i < d.count && d.pack[i]) {
+        snprintf(out, outSize, "%s", d.pack[i]);  // the language pack's file (applyPack)
+        return;
+    }
     u32 chain[64];
     int n = 0;
     for (u32 e = i; e != 0 && n < 64; e = d.parent[e]) {
@@ -421,9 +640,39 @@ bool sameName(const char* a, size_t alen, const char* b)
     return i == alen && b[i] == 0;
 }
 
+s32 lookupFst(const Disc& d, const char* path);
+
 // DVDConvertPathToEntrynum: '/'-separated, case-insensitive, from the root
-// (the game never changes the current directory); "." and ".." allowed.
+// (the game never changes the current directory); "." and ".." allowed. With the European discs and a language pack
+// for the Japanese slot in use (port/docs/sprachpakete.md), SS/jpn/X is the pack's SS/Esp/X (the import puts its menu
+// files there; the European discs have no SS/jpn), else SS/Esy/X (the map objects, the same as SS/jpn's; patch 0141).
 s32 lookup(const Disc& d, const char* path)
+{
+    s32 e = lookupFst(d, path);
+    if (e >= 0 || !d.packJapanese || d.release != RE4_DISC_RETAIL_EU) {
+        return e;
+    }
+    const char* p = path;
+    while (*p == '/') {
+        p++;
+    }
+    if (strncasecmp(p, "ss/jpn/", 7) != 0) {
+        return e;
+    }
+    char alt[512];
+    snprintf(alt, sizeof(alt), "ss/Esp/%s", p + 7);
+    e = lookupFst(d, alt);
+    if (e < 0) {
+        snprintf(alt, sizeof(alt), "ss/Esy/%s", p + 7);
+        e = lookupFst(d, alt);
+    }
+    if (e < 0) {
+        re4_log("DVD: %s: not in the language pack", path);
+    }
+    return e;
+}
+
+s32 lookupFst(const Disc& d, const char* path)
 {
     u32 dir = 0;
     const char* p = path;
@@ -716,15 +965,7 @@ void applyMods(Disc& d, int no)
 
 void freeDisc(Disc& d)
 {
-    if (d.mod) {
-        for (u32 i = 0; i < d.count; i++) {
-            free(d.mod[i]);
-        }
-    }
-    free(d.mod);
-    free(d.fst);
-    free(d.parent);
-    memset(&d, 0, sizeof(d));
+    unloadDisc(d);  // (the merge of upstream 1.2.x: one way to let a disc go, its pack's and its mods' files)
 }
 
 s32 entryForStart(const Disc& d, u32 startAddr, u32 length)
@@ -884,9 +1125,83 @@ void re4_set_data_dir(const char* dir)
 {
     snprintf(gDataDir, sizeof(gDataDir), "%s", dir);
     for (Disc& d : gDiscs) {
-        freeDisc(d);
+        unloadDisc(d);
     }
     gCurrent = -1;
+}
+
+volatile int gPackWantedId = -1;  // the restart's pack (its id in the packs' folder), -1 the one before
+
+// The app's restart (re4_core_restart_game): a language pack on or off from the next restart on, which one (id, 0
+// the one before), and the game language of that restart (2..6; 0 the Japanese mode with a pack on, else it stays).
+void re4_language_pack_want(int on, int language, int id)
+{
+    packSetUp();
+    if ((language >= 2 && language <= 6) || (on && language == 0)) {
+        gPackLanguage = language;
+    }
+    if (id > 0) {
+        gPackWantedId = id;
+    }
+    gPackWanted = on ? 1 : 0;
+}
+
+// The language pack in use is written right to left (Arabic, overlay.tsv "R\t1"): runtime/text_rtl.cpp, patch 0267
+int re4_language_pack_rtl(void)
+{
+    return gPackOn && gPackRtl;
+}
+
+// A language pack for the Japanese slot is on (or turned on by the restart now running): the game may play in its
+// Japanese mode with the European discs (runtime/game_language.cpp).
+int re4_language_pack_japanese(void)
+{
+    packSetUp();
+    int on = gPackWanted >= 0 ? gPackWanted : gPackOn;
+    if (!on) {
+        return 0;
+    }
+    if (gPackWantedId > 0) {
+        packChoose(gPackWantedId);
+    }
+    return packLanguageOf() == 0;
+}
+
+// At the restart, on the game thread before the soft reset (runtime/game_language.cpp): both discs read again with
+// or without the pack (its files and their lengths, the FST in MEM1), so the game, which reads etc/core.das again at
+// the reset, gets the pack's texts or the disc's. The language may have changed with the restart, which decides
+// whether the pack applies (applyPack).
+void re4_language_pack_switch(void)
+{
+    packSetUp();
+    int wanted = gPackWanted;
+    if (wanted < 0) {
+        return;
+    }
+    if (gPackWantedId > 0) {
+        packChoose(gPackWantedId);
+        gPackWantedId = -1;
+    }
+    if (!gPackDir[0]) {
+        return;
+    }
+    gPackWanted = -1;
+    gPackOn = wanted;
+    int inserted = gCurrent;
+    for (Disc& d : gDiscs) {
+        unloadDisc(d);
+    }
+    gCurrent = -1;
+    re4_log("DVD: language pack %s at the restart: %s", gPackDir, wanted ? "on" : "off");
+    if (inserted >= 0) {
+        insertDisc(inserted);
+    }
+}
+
+int re4_language_pack_on(void)
+{
+    packSetUp();
+    return gPackOn && gPackDir[0];
 }
 
 const char* re4_data_dir(void)

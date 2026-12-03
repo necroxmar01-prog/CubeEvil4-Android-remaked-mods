@@ -111,6 +111,8 @@ public final class CoreBridge {
    *  gameplay autofocus of the first Android port: 0 off, 1 light (as until 0.98.3), 2 strong (the autofocus
    *  blurs more and wider; wish of the project owner, 05.11.2026). */
   public static native void setDof(int level);
+  /** The depth of field's focus (1.1.8): false "Dynamic" (the autofocus), true "Static" (a fixed distance). */
+  public static native void setDofStatic(boolean on);
   /**
    * The menu's "Force Performance": true keeps the game and the graphics thread on the fast cores
    * with Android's performance hint, false (the default) leaves them to Android.
@@ -165,11 +167,31 @@ public final class CoreBridge {
   /** (Mods) The button on the GameCube Z for the case's "Auto-arrange" hint: 0 Z, 1 A, 2 B, 3 X, 4 Y, 5 L1, 6 R1, 7 L2,
    * 8 R2, 9 L3, 10 R3, 11 START, 12 SELECT (patch 0953). */
   public static native void setCaseKey(int code);
+  /** The cheat "Bloody mode" (1.1.3, Cheats & Mods): blood pools on the floor stay until the room changes (patch 0258,
+   *  runtime/bloody.cpp). */
+  public static native void setBloody(boolean on);
+  /** "Rapid fire" (1.1.6, Controls): the guns of every playable character fire twice as fast (patch 0263,
+   *  runtime/rapid_fire.cpp); since 1.1.8 `mode` bit 0 the guns, bit 1 the knife's slash (patch 0265). */
+  public static native void setRapidFire(int mode);
+  /** "Knife parry" (1.1.8, Controls → Assists): a knife slash just before a Ganado's melee swing parries it (patch 0264,
+   *  runtime/parry.cpp). */
+  public static native void setKnifeParry(boolean on);
+  /** The cheats "All weapons at the merchant" (bit 0) and "All tune-ups at the merchant" (bit 1) (1.1.3, Cheats & Mods;
+   *  patch 0259): the merchant offers them from the next shop visit, never saved with the game. */
+  public static native void setMerchantAll(int bits);
   /** The mouse in the game's title and options menus (1.1.0): the app's own pointer (u, v 0..1 over the game's
    *  picture) at each move, `click` for a left click (runtime/mouse_menu.cpp). */
   public static native void mouseMenu(float u, float v, boolean click);
   /** "Reload without aiming" (1.1.0, keyboard): one reload through the game's own direct reload (patch 0241). */
   public static native void quickReload();
+  /** "Quick weapon switch" (1.1.7, runtime/quick_weapon.cpp): `how` 0x40000000 | on | grenades << 1 the menu's
+   *  switches, +1 / -1 the next / previous weapon of the case, 101..109 its 1st..9th (the keyboard's 1..9). */
+  public static native void quickWeapon(int how);
+  /** The quick weapon switch's state (QuickWeaponLabel): out[0] the switches done, out[1] the last one's place, out[2]
+   *  the case's count, out[3..6] the picture's box on the surface (x, y, width, height in its buffer's pixels),
+   *  out[7], out[8] the life gauge's left end and lowest line there (-1: not known); `out` holds 9. Returns the last
+   *  weapon's name, null with a core without it. */
+  public static native String quickWeaponState(int[] out);
   /** Photo mode (1.1.0): op 1 on with the mask (1 HUD, 2 Leon, 4 the partner, 8 the enemies hidden), 0 off, 2 the
    *  mask alone; false with a core without it (runtime/photo_mode.cpp). */
   public static native boolean photoMode(int op, int mask);
@@ -251,9 +273,13 @@ public final class CoreBridge {
    * The menu's "Game language" with the European discs: 2 English, 3 German, 4 French, 5 Spanish,
    * 6 Italian. The core takes it and restarts the game (its own soft reset); the start setting
    * RE4_GAME_LANGUAGE holds the one at the start. 0: a restart with the language as it is (the cheat
-   * menu's extra games).
+   * menu's extra games). Bit 0x200: the player's language pack is on (bit 0x100) or off from the restart on
+   * (port/docs/sprachpakete.md); without it the pack stays as it is.
    */
   public static native void restartGame(int language);
+
+  /** The language pack in use for the app's own readers of disc files ("" none; the core has RE4_LANGUAGE_PACK). */
+  public static native void setLanguagePack(String dir);
   /**
    * The cheat menu's switches (port/docs/cheat-menu-plan.md): 1 infinite health, 2 infinite ammo,
    * 4 one-hit kill, 8 automatic QTEs, 16 the extra games kept unlocked; the game sets them in every
@@ -348,7 +374,11 @@ public final class CoreBridge {
   public static native void setCodecPortrait(String name, int[] argb);
   /** Which portrait each radio call shows: the mods' codec/calls.txt lines ("0-13=hunnigan"), "" the app's own. */
   public static native void setCodecCallers(String lines);
-  /** The laser sight's colour (CONTROLS, LASER SIGHT): 0 the game's red, 1 blue, 2 green, 3 yellow. */
+  /** The minimap's "Treasures and items" (1.1.6, Display): 0 off, 1 the room's treasures (gold), items (blue) and blue
+   *  medallions, 2 also those hidden in closed chests, crates and enemies (rings; runtime/minimap.cpp). */
+  public static native void setMinimapPickups(int mode);
+  /** The laser sight's colour (CONTROLS, LASER SIGHT): 0 the game's red, 1 blue, 2 green, 3 yellow; (1.2.3) the aim
+   *  sight in bits 4..7: 0 laser beam, 1 laser dot, 2 crosshair, 3 off (CoreActivity.laserSight). */
   public static native void setLaserColour(int colour);
   /** Vertex ring (experimental, for Mali): a new renderer takes it. */
   public static native void setVertexRing(boolean on);
@@ -373,6 +403,12 @@ public final class CoreBridge {
    * asked for its vsync at 60 on screens faster than 60 Hz); off each picture at the next free vsync.
    */
   public static native void setEvenPacing(boolean on);
+  /**
+   * "Hold higher clocks" (1.2.4, Performance → Experimental; GitHub issue 419): on, the render thread's performance hint
+   * target is a quarter of the picture's time with "Use performance cores" (a third with "Default"), so Android keeps the
+   * clock up between pictures; off (the default) the targets as before. Android's thermal throttling stays.
+   */
+  public static native void setHoldClocks(boolean on);
   /**
    * Save bandwidth (Vulkan; 0.99.8): the clear after an EFB copy goes with the next pass, which then loads nothing
    * there (less memory traffic on a tiling GPU such as Mali or Adreno); the pictures stay the same. OpenGL ES: nothing.
@@ -440,6 +476,10 @@ public final class CoreBridge {
    * drops it while he aims, climbs, in an event and so on. Cores before 16.11.2026 ignore it.
    */
   public static native void bodyTurn(float yaw);
+
+  /** "Move and aim" (1.1.5): the left stick while L or R is held (x right, y forward, -1 .. 1); it walks Leon while
+   *  he aims (the core, runtime/move_aim.cpp). */
+  public static native void moveAim(float x, float y);
   /**
    * The mouse wheel (CoreActivity, 0.99.12): whole notches, up positive. While the scope or the binoculars are up
    * the core zooms by them (an eighth of the zoom a notch, up zooms in, as the C stick does); elsewhere it drops
@@ -456,6 +496,10 @@ public final class CoreBridge {
   /** The cheat "Costumes · Leon's jacket" (1.0, runtime/cheats.cpp, patch 0235): Leon keeps the brown jacket of chapter
    *  1 for the whole story; the story's Leon changes at once (his room starts again where he stands). */
   public static native void setLeonJacket(boolean on);
+  /** The cheat "Neck break (HUNK)" (1.2.2, GitHub issue 401; runtime/cheats.cpp, patch 0271): Leon finishes a staggered
+   *  Ganado with HUNK's neck break from The Mercenaries (always fatal); with a parasite out, kneeling or from behind his
+   *  own kick and suplex. */
+  public static native void setNeckBreak(boolean on);
   /**
    * A tap on the picture at (x, y) pixels of the surface (CoreActivity): the core uses it in the
    * game's sub screens (runtime/menu_touch.cpp: tabs, the attache case, its command menu); cores

@@ -53,7 +53,9 @@ public final class CoreInput {
       GC_Z = 0x0010, GC_R = 0x0020, GC_L = 0x0040, GC_A = 0x0100, GC_B = 0x0200, GC_X = 0x0400,
       GC_Y = 0x0800, GC_START = 0x1000;
   // what a key does for the app instead of the game
-  public static final int APP_NONE = 0, APP_MENU = 1, APP_GX_DUMP = 2, APP_RELOAD = 3, APP_JOG = 4;
+  public static final int APP_NONE = 0, APP_MENU = 1, APP_GX_DUMP = 2, APP_RELOAD = 3, APP_JOG = 4,
+      // "Quick weapon switch" (upstream 1.1.7, merged 03.12.2026 after the mods' numbers): "Next weapon" / "Previous weapon"
+      APP_NEXT_WEAPON = 5, APP_PREV_WEAPON = 6;
   // android.view.KeyEvent key codes
   static final int KEYCODE_DPAD_UP = 19, KEYCODE_DPAD_DOWN = 20, KEYCODE_DPAD_LEFT = 21,
       KEYCODE_DPAD_RIGHT = 22, KEYCODE_BUTTON_A = 96, KEYCODE_BUTTON_B = 97,
@@ -254,6 +256,100 @@ public final class CoreInput {
   public int touchAim() { return touchAim; }
 
   /**
+   * "Controller aim with" (1.1.5, wish of the project owner, 26.11.2026; the menu's AIMING): the stick a controller
+   * aims with while L or R holds a weapon ready. CONTROLLER_AIM_LEFT, the default: the left stick as on the GameCube;
+   * CONTROLLER_AIM_RIGHT: the right stick, as the alternate controls do (the left stick's up and down then zooms the
+   * scope and the binoculars, pad). The alternate controls aim with the right stick either way.
+   */
+  public static final int CONTROLLER_AIM_LEFT = 0, CONTROLLER_AIM_RIGHT = 1;
+  private int controllerAim = CONTROLLER_AIM_LEFT;
+
+  public void setControllerAim(int mode) {
+    controllerAim = mode == CONTROLLER_AIM_RIGHT ? CONTROLLER_AIM_RIGHT : CONTROLLER_AIM_LEFT;
+  }
+
+  public int controllerAim() { return controllerAim; }
+
+  /**
+   * "Move and aim" (1.1.5, wish of the project owner, 26.11.2026; the menu's "Stick options", off by default): while L
+   * or R holds a weapon ready, the left stick (a controller's, the touch move stick, the keyboard's move keys) walks
+   * Leon (CoreBridge.moveAim, the core's runtime/move_aim.cpp) and no longer aims; the aim is the other stick's alone
+   * (the right stick, the touch area or the touch C stick, the mouse). It works only where neither aims with the left
+   * stick: touch aiming not by the move stick and a controller aiming with the right stick (moveAimAvailable). 1.1.6
+   * (the project owner): the switch can always be turned on; it then puts the aiming there itself (moveAimTouch,
+   * CONTROLLER_AIM_RIGHT; CoreActivity keeps the choices before and gives them back when it goes off) and the menu
+   * locks both "aim with" choices while it is on.
+   */
+  private boolean moveAim;
+  private float moveX, moveY;  // at the last pad(): the left stick for the core, x right, y forward (0, 0: none)
+
+  public void setMoveAim(boolean on) { moveAim = on; }
+
+  public boolean moveAimOption() { return moveAim; }
+
+  /** Whether "Move and aim" can work with these choices of touch aiming and controller aiming (the menu's switch). */
+  public static boolean moveAimAvailable(int touchAim, int controllerAim) {
+    return touchAim != AIM_MOVE_STICK && controllerAim == CONTROLLER_AIM_RIGHT;
+  }
+
+  /** 1.1.6: the touch aiming while "Move and aim" is on: the touch area for the move stick, else as chosen. */
+  public static int moveAimTouch(int touchAim) {
+    return touchAim == AIM_MOVE_STICK ? AIM_LOOK : touchAim;
+  }
+
+  /** "Move and aim" is on and works with the aiming chosen. */
+  public boolean moveAimActive() { return moveAim && moveAimAvailable(touchAim, controllerAim); }
+
+  /**
+   * "Aim curve" (1.2.4, the project owner's choice from a player's suggestions, GitHub issue 417; the menu's "Stick
+   * options", off by default): while L or R holds a weapon or the knife ready, the stick that aims (a controller's left
+   * or right stick, the touch move stick, the touch C stick) answers on a curve (aimCurve): a small push turns the aim
+   * slowly for fine aiming, the full push as fast as before. Off, the sticks go to the game exactly as before. The
+   * mouse, the look zone's swipes and the gyro turn the aim by angles (CoreBridge.aimTurn) and are not touched; nor
+   * walking ("Move and aim" walks by the left stick apart), the C stick (the scope's zoom), the D-pad and the menus.
+   */
+  private boolean aimCurve;
+
+  public void setAimCurve(boolean on) { aimCurve = on; }
+
+  public boolean aimCurve() { return aimCurve; }
+
+  /**
+   * The game's main stick after the SDK's PADClamp (src/lib/Padclamp.c ClampStick, the left stick's region): 15 off each
+   * axis, then the octagon with 72 straight and its corner edge at 40 (xy), which gives 56.6 diagonally.
+   */
+  static final float CLAMP_DEAD = 15f, CLAMP_MAX = 72f, CLAMP_XY = 40f;
+  /** The aim curve's power: past the dead zone the turn grows with the push squared (half way: a quarter as fast). */
+  static final float AIM_CURVE_POWER = 2f;
+
+  /**
+   * The main stick `x`, `y` (-1..1 each, y down, as pad() sends it times MAIN_RAW) on the aim curve: {x, y}. On the
+   * game's own scale: the push past PADClamp's dead zone (each axis 15 off) as a share u of the way to the octagon's
+   * edge in its direction; that way becomes edge * u^AIM_CURVE_POWER, at least 1 (the game's slowest turn, as a stick
+   * just past the dead zone gives it now), in the same direction. A stick inside the dead zone, and one at the edge or
+   * past it (the full push, the keyboard's keys), stays as it is.
+   */
+  static float[] aimCurve(float x, float y) {
+    // the raw values as pad() rounds them for the core, the way past the dead zone as PADClamp takes it (whole steps)
+    float ax = Math.max(0f, Math.round(Math.abs(x) * MAIN_RAW) - CLAMP_DEAD);
+    float ay = Math.max(0f, Math.round(Math.abs(y) * MAIN_RAW) - CLAMP_DEAD);
+    float length = (float) Math.sqrt((double) ax * ax + (double) ay * ay);
+    if (!(length > 0f)) return new float[] {x, y};
+    // the octagon's edge in this direction: CLAMP_XY * major + (CLAMP_MAX - CLAMP_XY) * minor = CLAMP_XY * CLAMP_MAX
+    float major = Math.max(ax, ay) / length, minor = Math.min(ax, ay) / length;
+    float edge = CLAMP_XY * CLAMP_MAX / (CLAMP_XY * major + (CLAMP_MAX - CLAMP_XY) * minor);
+    if (length >= edge) return new float[] {x, y};
+    float curved = Math.max(1f, edge * (float) Math.pow(length / edge, AIM_CURVE_POWER));
+    float k = curved / length;
+    return new float[] {Math.signum(x) * (ax > 0f ? ax * k + CLAMP_DEAD : Math.abs(x) * MAIN_RAW) / MAIN_RAW,
+        Math.signum(y) * (ay > 0f ? ay * k + CLAMP_DEAD : Math.abs(y) * MAIN_RAW) / MAIN_RAW};
+  }
+
+  /** The left stick for the core at the last pad() (CoreBridge.moveAim): x right, y forward; 0, 0 when it does not move
+   *  Leon (no weapon ready, the option off or not available). */
+  public float[] moveStick() { return new float[] {moveX, moveY}; }
+
+  /**
    * The look zone's finger moved by dx/dy (shares of the shorter side, y down): true when it aims by
    * the swipe (AIM_LOOK while L or R is held, as the last pad() found), then it does not look.
    */
@@ -269,15 +365,27 @@ public final class CoreInput {
    * mouse's and the look zone's movement sideways turns Leon himself (CoreBridge.bodyTurn; the core turns him while he
    * stands, walks or runs and drops it while he aims, climbs, in an event ...), as the PC version's mouse turning mods;
    * his tank controls stay. Up and down stays the camera's C stick; aiming stays as it is (the aim turns by the same
-   * movement there, CoreBridge.aimTurn and the touch aiming above). Controllers and their sticks do not change.
+   * movement there, CoreBridge.aimTurn and the touch aiming above). Since 1.2.2 (a player's wish with an Xbox
+   * controller, the project owner's "Ja, in 1.2.2") a controller's right stick sideways turns Leon too while no weapon is
+   * ready (stickTurnRate: CoreActivity turns him by it every vsync, the stick being held, not moved); its up and down
+   * stays the camera's. While a weapon is ready (aiming with the right stick, the alternate controls, "Move and aim") and
+   * in the game's menus the sticks stay as they were.
    */
   private boolean bodyTurn;
   private float turnX;  // the look zone's movement sideways since takeBodyTurn (shares, right positive)
+  // (1.2.2) Leon's turn by a controller's right stick: radians a second (left positive) at the last pad(); full
+  // deflection turns STICK_TURN_RADIANS a second (times the menu's "Turn speed", CoreActivity)
+  private volatile float stickTurn;
+  public static final float STICK_TURN_RADIANS = 3.0f;
 
   public void setBodyTurn(boolean on) {
     bodyTurn = on;
     turnX = 0;
+    stickTurn = 0;
   }
+
+  /** A controller's right stick held sideways as Leon's turn, radians a second (left positive); 0: none. Any thread. */
+  public float stickTurnRate() { return stickTurn; }
 
   public boolean bodyTurn() { return bodyTurn; }
 
@@ -356,6 +464,20 @@ public final class CoreInput {
   }
 
   /**
+   * (1.2.2) Whether `keyCode` of `device` (a controller's id; the keyboard and the mouse: any, they are one) is the second
+   * key of a combination of its mapping whose first key is held now or whose hold is latched (ActionMap.secondOfHeld):
+   * CoreActivity then gives it to the game, not to the app function the same key has alone.
+   */
+  public boolean combinationSecond(int device, int keyCode, boolean keyboard) {
+    ActionMap m = mapping(keyboard);
+    if (m == null) return false;
+    Device d = devices.get(keyboard ? KEYBOARD : device);
+    if (d == null) return false;
+    return m.secondOfHeld(keyboard ? keyCode : faceLabel(keyCode), mappedHeld(d), latchLR && latchedR,
+        latchLR && latchedL);
+  }
+
+  /**
    * What a key of a controller or of a keyboard does for the app now (its mapping's menu key; R3 without a function;
    * the quick reload: the mapping's key, else L1 of the layout without a mapping, which has no function there but
    * with the alternate controls; the jog: the mapping's key, else L3, 18.11.2026; until then L3 reloaded too).
@@ -368,6 +490,8 @@ public final class CoreInput {
       return appFunction(keyCode);
     }
     if (m.singleOn(keyCode) == ActionMap.APP_MENU) return APP_MENU;
+    if (m.singleOn(keyCode) == ActionMap.NEXT_WEAPON) return APP_NEXT_WEAPON;
+    if (m.singleOn(keyCode) == ActionMap.PREV_WEAPON) return APP_PREV_WEAPON;
     if (m.singleOn(keyCode) == ActionMap.JOG) {
       return keyCode == KEYCODE_BUTTON_L2 || keyCode == KEYCODE_BUTTON_R2 ? APP_NONE : APP_JOG;
     }
@@ -482,9 +606,19 @@ public final class CoreInput {
    * the aim's yaw, the camera then only up and down. {aim's yaw, aim's pitch, Leon's yaw (0 without the option)}.
    */
   public float[] mouseMoved(float dx, float dy, float aimK, float lookK, boolean invertVertical) {
+    return mouseMoved(dx, dy, dx, dy, aimK, lookK, invertVertical, 1f);
+  }
+
+  /**
+   * As above, the camera from `lookX`, `lookY` (the counts per a usual mouse report, MouseLookRate, 1.1.3: the camera
+   * no longer slower with a mouse that reports more often) and Leon's turn times `turnScale` (the menu's "Turn speed"
+   * beside "Turn Leon with mouse / look area", 1.1.3; 1 as before).
+   */
+  public float[] mouseMoved(float dx, float dy, float lookX, float lookY, float aimK, float lookK,
+      boolean invertVertical, float turnScale) {
     float[] aim = mouseAim(dx, dy, aimK, invertVertical);
-    mouseLook(bodyTurn ? 0 : dx * lookK, dy * lookK);
-    return new float[] {aim[0], aim[1], bodyTurn ? aim[0] : 0};
+    mouseLook(bodyTurn ? 0 : lookX * lookK, lookY * lookK);
+    return new float[] {aim[0], aim[1], bodyTurn ? aim[0] * turnScale : 0};
   }
 
   /**
@@ -733,6 +867,14 @@ public final class CoreInput {
     boolean weaponReady = touchDevice != null && (touchDevice.l2Key || touchDevice.r2Key)
         || Math.round(padL * 255f) >= TRIGGER_PRESSED || Math.round(padR * 255f) >= TRIGGER_PRESSED;
     this.touchAiming = touchAiming;
+    // "Move and aim": with a weapon ready the left sticks walk Leon (moveX, moveY) and keep off the main stick; a
+    // controller aims with its right stick ("Controller aim with: Right Stick", or the alternate controls)
+    final boolean moving = weaponReady && moveAimActive();
+    final boolean rightAim = weaponReady && controllerAim == CONTROLLER_AIM_RIGHT;
+    // (1.2.2) "Turn Leon with mouse / look area": a controller's right stick sideways turns Leon, not the camera
+    final boolean stickTurns = bodyTurn && !weaponReady && !aiming && !menu;
+    float turnStick = 0;
+    float mvX = 0, mvY = 0;
     int buttons = padB ? GC_B : 0;
     float lx = 0, ly = 0, rx = 0, ry = 0, lt = padL, rt = padR, fireR2 = 0;
     for (Map.Entry<Integer, Device> e : devices.entrySet()) {
@@ -761,6 +903,28 @@ public final class CoreInput {
             cX = c[0];
             cY = c[1];
           }
+          if (moving) {
+            // the move keys walk Leon, the mouse aims (CoreBridge.aimTurn)
+            if (mainX * mainX + mainY * mainY > mvX * mvX + mvY * mvY) {
+              mvX = mainX;
+              mvY = mainY;
+            }
+            mainX = mainY = 0;
+          }
+        } else if (rightAim) {
+          // a mapped controller aiming with its right stick: as the alternate controls below
+          if (moving && d.lx * d.lx + d.ly * d.ly > mvX * mvX + mvY * mvY) {
+            mvX = d.lx;
+            mvY = d.ly;
+          }
+          mainX = d.rx;
+          mainY = d.ry;
+          cX = 0;
+          cY = d.ly;
+        }
+        if (stickTurns && !d.keyboard) {
+          if (Math.abs(cX) > Math.abs(turnStick)) turnStick = cX;
+          cX = 0;
         }
         if (mainX * mainX + mainY * mainY > lx * lx + ly * ly) {
           lx = mainX;
@@ -780,14 +944,22 @@ public final class CoreInput {
         mainX = walk[0];
         mainY = walk[1];
       }
-      if ((aiming || swapSticks) && !touch) {
+      if ((aiming || swapSticks || rightAim) && !touch) {
         // "Move while aiming" (patch 0900): the left stick as the C stick, which the game leaves unused then
+        if (moving && d.lx * d.lx + d.ly * d.ly > mvX * mvX + mvY * mvY) {
+          mvX = d.lx;  // (upstream's "Move and aim", off in the mods)
+          mvY = d.ly;
+        }
         mainX = d.rx;
         mainY = d.ry;
         // the left stick's up and down is also the C stick's y without "Move while aiming": it zooms the rifles' scope
         // and the binoculars (cam_extra.cpp reads only the C stick's y; upstream 1.0.0, a player's report, 16.11.2026)
         cX = aimMove ? d.lx : 0;
         cY = d.ly;
+      }
+      if (stickTurns && !touch) {
+        if (Math.abs(cX) > Math.abs(turnStick)) turnStick = cX;
+        cX = 0;
       }
       if (aimMove && touchHeld && touch) {
         // "Move while aiming" on the touch controls (user report, 08.11.2026: the look zone moved Leon, the
@@ -804,6 +976,22 @@ public final class CoreInput {
         } else {
           mainX = d.rx;
           mainY = d.ry;
+        }
+      } else if (moving && touch) {
+        // "Move and aim": the move stick walks Leon; only the touch C stick aims as a stick (the touch area by swipes)
+        if (d.lx * d.lx + d.ly * d.ly > mvX * mvX + mvY * mvY) {
+          mvX = d.lx;
+          mvY = d.ly;
+        }
+        if (touchAim == AIM_LOOK) {
+          mainX = mainY = 0;
+          cX = d.cStickX;
+          cY = d.cStickY;
+        } else {
+          mainX = d.cStickX;
+          mainY = d.cStickY;
+          cX = d.lookX;
+          cY = d.lookY;
         }
       } else if (touchAiming && touch && touchAim == AIM_LOOK) {
         // the look zone aims by swipes (takeAimSwipe), not as a stick; the C stick stays the C stick
@@ -835,6 +1023,15 @@ public final class CoreInput {
         fireR2 = Math.max(fireR2, r2);
       }
     }
+    // (1.2.4) "Aim curve": the stick that aims, while a weapon or the knife is ready and no menu shows
+    if (aimCurve && weaponReady && !menu) {
+      float[] curved = aimCurve(lx, ly);
+      lx = curved[0];
+      ly = curved[1];
+    }
+    moveX = moving ? mvX : 0;
+    moveY = moving ? -mvY : 0;  // (the sticks' y is down)
+    stickTurn = -turnStick * STICK_TURN_RADIANS;  // (the stick's x is right, a turn to the left positive)
     boolean fireNow = alternate && fireR2 >= (fire ? FIRE_RELEASE : FIRE_PRESS);
     // the alternate controls' R2 without L1 or L2: a quick reload as well (the core takes the A it presses
     // too away when the reload starts; with a full weapon A stays the action button)

@@ -6,11 +6,12 @@
 # steps stay as they are.
 --- a/src/game/pl_wep.cpp
 +++ b/src/game/pl_wep.cpp
-@@ -24,6 +24,7 @@
+@@ -24,7 +24,8 @@
  #include "em_sub.h"
  
  extern "C" f32 re4_aim_speed(void); /* port: runtime/aim_options.cpp (patch 0151) */
 +extern "C" f32 re4_aim_turn_boost(int stickX); /* port: runtime/aim_options.cpp (patch 0934) */
+ extern "C" int re4_quiet_shot_impact(const void* player, int weaponNo, const Vec* hit); /* port (patch 0273) */
  
  f32 rangeDist(Vec* pos, cEm* em, f32 range);
  int lockEmCk(cEm* em, Vec* pos);

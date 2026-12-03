@@ -30,10 +30,10 @@
          EstSet(em, -1, 0, 0, EFF_EM10, 0x90, 0, ESP_CORE_KIND_NONE, em, 0);
          EmCatchPLSet(em, 0.0f, 2, -75.21f, 0.0f, 1076.1f, plem10NeckBreak);
          em10SetDmWaterEff(em, 1);
-@@ -24153,7 +24153,7 @@
- {
-     switch (pG->pl_type) {
-     default:
+@@ -24228,7 +24228,7 @@
+             pPL->dmg.set(0, 0x1E);
+             break;
+         }
 -        SetPlDamage(em, plem10Kick);
 +        switch (re4_melee_neck(EM10_WK(em)->pCore != 0 || EM10_WK(em)->pParasite != 0 || (EM10_WK(em)->Be_flg & 0x80))) { case 1: em->setRno(2, 0x15, 0, 0); em->dmg.set(0, 0x1E); break; case 2: { FREE_EM10* w_ = EM10_WK(em); MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x39), PL_ARC_PTR(em->subArc, 0x3A), 6, 1, 0); w_->Timer = 10; w_->Timer2 = 0; w_->Timer3 = 0; w_->Timer4 = 10; w_->Timer5 = 0; w_->TmpU32 = 1; em->setRno(2, 0, 1, 0); SetPlDamage(em, (void (*)(cPlayer*)) re4_melee_execute()); break; } default: SetPlDamage(em, plem10Kick); break; } /* port: patch 0904 */
          break;

@@ -196,6 +196,8 @@ struct GxCore {
   GxOptions options;
   int samples = 1;
   float anisotropy = 1.0f;
+  // the strongest filtering the device can (1.1.3: the menu's "of N"; `anisotropy` is the level chosen, at most this)
+  float deviceAnisotropy = 1.0f;
   unsigned xfbWidth = 0, xfbHeight = 0;
   bool haveXfb = false;
   // FXAA (GxRenderer::SetFxaa): the smoothed copy of the XFB, shown instead of it while fxaaShown
@@ -310,10 +312,13 @@ struct GxCore {
   std::unordered_map<std::uint32_t, Copy> copies;  // by destination address
   std::unordered_map<std::uint64_t, Texture> paletted; // copies read through a palette
   bool dofStrong = false;
+  // the menu's depth of field "Static" (1.1.8): the focus a fixed distance from the camera (StaticFocus), not measured
+  bool dofStatic = false, dofStaticBefore = false;
   bool autofocusFailed = false;
   // the last perspective projection (XF 0x1024/0x1025, type 0 at 0x1026):
   // the scene's, for the distances behind the depths
   float perspA = 0.0f, perspB = 0.0f;
+  float perspY = 0.0f;  // its vertical scale (XF 0x1022: 1 / tan(half the field of view)), for StaticFocus
   bool havePerspective = false;
   // --- what GL already has (per-draw work is skipped while it holds) --------
   bool keyDirty = true;              // a register that shapes the shader changed
@@ -375,6 +380,10 @@ struct GxCore {
   };
   // GxStats::splitNs: the time since the last mark to `kind` (Run marks at its start)
   std::chrono::steady_clock::time_point splitAt;
+  // (1.2.2) this chunk's splits timed (Split), and how many chunks each timed one counts for
+  static constexpr unsigned kSplitEvery = 16;
+  bool splitTimed = true;
+  unsigned long long splitWeight = 1;
   void Split(int kind);
   // the texture bound to each map
   struct Bound {
@@ -794,7 +803,6 @@ struct GxCore {
     std::size_t triangles;
     bool casts;                      // it has casters; only such a tile is drawn
     bool objects;                    // the objects' triangles (tile 1), else the figures'
-    bool scenery;                    // the scenery's triangles, cast onto the figures only (tile 3, light 0, parallel)
   };
   // one light as kShadowMaskFs takes it (LightAt): lp place (point, spot) or direction it travels (parallel) in view
   // space, w the kind (0 parallel, 1 point, 2 spot); la the colour's luminance (negative: a fixed weight, the marks of
@@ -802,6 +810,20 @@ struct GxCore {
   // lc a spot's axis
   struct ShadowLightParams {
     float lp[4], la[4], lb[4], lc[4];
+  };
+  // (1.2.2, the project owner: "Prüfe bitte noch, ob Leons Schatten eine Glatze hat, es sieht im Spiel so aus") a
+  // figure's alpha-cut part: hair, fur, lashes, cloth with holes (an alpha test that throws texels away, the depth
+  // written). Its triangles go into the figures' maps cut by the same test on its texture (ShadowPass: the API's cut
+  // programs), so that the hair casts its own shape, not its cards' blocks. The game draws a figure's hair in its
+  // table of see-through things, sorted by depth after the mark (trans.cpp ExecOt 17; Leon's opaque parts are in
+  // table 11): the mark reads those ahead in the chunk (ShadowLookAhead). Such parts drawn before the mark (another
+  // figure's, r10f) are cut too; until 1.2.2 they cast their whole cards.
+  struct ShadowCut {
+    std::uint32_t first, corners;  // into shadowCutTris (five floats a corner: x, y, z in view space, s, t)
+    std::uint64_t key;             // the texture's key (resolved at the mark: tex)
+    unsigned tex;                  // the API's texture (ShadowMark), 0 none
+    float least;                   // the least alpha (0..1) the test keeps
+    bool shown;                    // drawn before the mark: in the EFB, so marked as the figure's pixels
   };
   struct ShadowParams {
     ShadowMapParams tile[kShadowTiles];
@@ -811,13 +833,14 @@ struct GxCore {
                                      // with the camera), the darkest one light's shadow gets (stage 7: 0.6), 0, 0
     int lights;                      // lights that cast
     int atlas;                       // the atlas' texels each way (2 tiles)
-    std::size_t figTriangles, objTriangles, sceneryTriangles;
+    std::size_t figTriangles, objTriangles;
     int region[4];                   // the scene's part of the EFB in the renderer's texels
     int maskW, maskH;                // the mask's texels (one per GameCube pixel from 2x on, else one per texel)
     float grid[4];                   // EFB texels per mask texel (x, y)
     float vp0[4], vp1[4], pr0[4], pr1[4];  // the scene's XF viewport and projection (kShadowMaskFs; vp1.z the scale)
     float markVp1[4];                // kShadowMarkVs's vp1: oy, zo, the EFB's width and height
     float look[4];                   // the darkest (1 - x), fade start, fade end (view units), half an atlas texel
+    std::size_t cutCorners;          // (1.2.2) shadowCutTris' corners (shadowCuts: the draws, each with its texture)
   };
   int shadowLevel = 0;               // 0 off, 1 the figures, 2 the figures and the objects
   bool shadowFailed = false;         // the pass failed on this driver: off for good (the menu's choice stays)
@@ -825,37 +848,46 @@ struct GxCore {
   bool shadowLogged = false;
   std::vector<float> shadowTris;     // the figures' triangles so far, view space, three floats a corner
   std::vector<float> objectTris;     // the objects' (level 2: RE4_GX_OWNER_OBJECT)
-  // the static scenery's near the camera (level 2: RE4_GX_OWNER_SCENERY; 27.11.2026, DevJunior: "el carro por ejemplo
-  // no afecta a Leon"): its shadows are painted into the room, so it casts onto the figures only, from light 0 when
-  // that is parallel (the sky), in tile 3 (light 2's figures then cast nothing)
-  std::vector<float> sceneryTris;
-  static constexpr std::size_t kSceneryBudget = 6000;  // triangles a picture at most
-  bool sceneryShadows = false;       // the menu's "Scenery shadows" (CoreBridge.setSceneryShadows), off by default
-  bool sceneryLast = false;           // last picture had a parallel light 0 and figures: collect the scenery
-  float figLo[3] = {}, figHi[3] = {}; // last picture's figures' box (view space, 1 m more)
-  static constexpr float kSceneryReach = 6000.0f;   // how far behind the scenery its shadow reaches a figure
   std::vector<float> shadowVerts;    // one draw's corners (ShadowCollect's scratch)
+  // (1.2.2) every vertex of shadowTris / objectTris once (view space, three floats) and how many corners it is: the fits'
+  // input; shadowUse is ShadowCollect's scratch (corners per vertex of one draw)
+  std::vector<float> shadowFitPts, objectFitPts;
+  std::vector<std::uint32_t> shadowFitUses, objectFitUses, shadowUse;
+  // (1.2.2) the figures' alpha-cut parts (ShadowCut), five floats a corner; the look-ahead's of the last real pass with
+  // their draws' keys (owner, place among its cuts, corners): the in-between picture of 60 FPS blends its own to them
+  std::vector<float> shadowCutTris, shadowCutBefore;
+  std::vector<ShadowCut> shadowCuts;
+  struct ShadowCutKey {
+    std::uint32_t owner[2], nth, corners, first;
+  };
+  std::vector<ShadowCutKey> shadowCutKeys, shadowCutKeysBefore;
+  // the alpha test (BP 0xF3) as the least alpha (0..255) it keeps when it keeps every alpha from there up; -1 when it
+  // keeps all (nothing cut) or is of another shape (drawn whole, as until 1.2.2), 256 when it keeps none
+  static int ShadowAlphaLeast(std::uint32_t alphaTest);
+  // one alpha-cut draw's triangles into shadowCutTris (view space with the matrices `pos`; the texture coordinates
+  // of the TEV's first stage), its vertices into the fit's; false when it has no such coordinates
+  bool ShadowCutCollect(const Re4GxDraw &d, const Re4GxChunk &chunk, const float (*pos)[4], std::uint32_t tref,
+                        std::uint64_t key, int least, bool shown);
+  // the figures' alpha-cut draws after the mark at `from` (the ops up to the chunk's end, read ahead: their matrices,
+  // tests, textures and owners, nothing run)
+  void ShadowLookAhead(const Re4GxChunk &chunk, std::uint32_t from);
   std::uint32_t shadowXf[12] = {};   // XF 0x101A..0x1025 of the last figure draw: the scene's viewport and projection
   bool shadowXfValid = false;
+  // (1.2.2) the camera's view matrix of the last mark (1.2.2, 3 x 4: world to view): the parallel lights' maps are
+  // anchored to the world with it (ShadowFitParallel); false with a mark of before (the PC dumps of stage 6)
+  float shadowView[12] = {};
+  bool shadowViewValid = false;
   void SetShadows(int level);
   // the chunk has a shadow mark (only asked with the level on)
   static bool HasShadowMark(const Re4GxChunk &chunk);
   void ShadowCollect(const Re4GxDraw &d, const Re4GxChunk &chunk);
   // a parallel light's map along D (unit, view space), a point light's or a spot's from its place (L.lp), aimed with
-  // the scene's projection `proj` (XF 0x1020..0x1023); false without triangles
-  // (`occluders`: the map's depth range also takes those of them that lie over its square towards the light; false
-  // when none does)
-  // (`cam`: the camera's view matrix, 3 x 4 world to view, or null: then the light's frame and grid are the view's;
-  // `keepHalf`: the square's half side the tile had, kept while the casters fit in it and fill more than half of it)
-  static bool ShadowFitParallel(const std::vector<float> &tris, const float D[3], int size, ShadowMapParams *m,
-                                const std::vector<float> *occluders = nullptr, const float *cam = nullptr,
-                                float *keepHalf = nullptr);
-  // the camera's view matrix from the lights' mark (28.11.2026), and each tile's last parallel square (half side)
-  float shadowCam[12] = {};
-  bool shadowCamValid = false;
-  float shadowHalf[kShadowTiles] = {};
-  bool ShadowFitPoint(const std::vector<float> &tris, const ShadowLightParams &L, int which, int size,
-                      ShadowMapParams *m);
+  // the scene's projection `proj` (XF 0x1020..0x1023); false without triangles. `view` (1.2.2): the camera's view
+  // matrix (3 x 4, world to view) the parallel map is anchored to the world with, or null (the view's frame)
+  static bool ShadowFitParallel(const std::vector<float> &pts, std::size_t triangles, const float D[3], int size,
+                                const float *view, ShadowMapParams *m);
+  bool ShadowFitPoint(const std::vector<float> &pts, const std::vector<std::uint32_t> &uses, std::size_t triangles,
+                      const ShadowLightParams &L, int which, int size, ShadowMapParams *m);
   // a point light's map as ShadowFitPoint fitted it last, per tile: kept while the light stays where it was in view
   // space and every caster still fits
   struct ShadowCone {
@@ -865,7 +897,7 @@ struct GxCore {
   ShadowCone shadowCone[kShadowTiles] = {};
   std::vector<float> shadowDirs;     // ShadowFitPoint's scratch: the casters' directions from the light
   // the mark's op (stage 5: the lights; stages 1 to 4: one direction and strength): the parameters, then ShadowPass
-  void ShadowMark(const std::uint32_t *p, std::uint32_t n);
+  void ShadowMark(const std::uint32_t *p, std::uint32_t n, const Re4GxChunk &chunk, std::uint32_t next);
   virtual void ShadowPass(const ShadowParams &) {}
   // One op of the chunk at `at` (Run); the next op's place (the end when the op is cut off).
   std::uint32_t Op(const Re4GxChunk &chunk, std::uint32_t at);
@@ -993,6 +1025,7 @@ struct GxCore {
   void SetOptions(const GxOptions &options);
   int Samples() const;
   float Anisotropy() const;
+  float MaxAnisotropy() const;
   bool Invalidates() const;
   virtual bool TiledMsaa() const = 0;
   bool HalfDof() const;
@@ -1008,10 +1041,14 @@ struct GxCore {
   void SetColour(int mode, int level);
   void SetFlares(bool on);
   void SetLightFx(int level);
-  void SetSceneryShadows(bool on);
+  void SetSceneryShadows(bool on);  // (since the upstream 1.2.4 merge, 03.12.2026: no effect; its shadows are upstream's)
   void SetFlareHalos(bool on);
   void SetBloom(int level);
   void SetDofStrong(bool on);
+  void SetDofStatic(bool on);
+  // the focus of "Static" (game units, mm), 0 with "Dynamic"; `restart`: set when the mode changed since the last
+  // autofocus (the measurements start anew)
+  float StaticFocus(bool &restart);
   void SetShownRows(int top, int bottom);
   void SetWiden(float factor);
   bool CanSkip(const Re4GxChunk &a, const Re4GxChunk &b) const;

@@ -77,6 +77,8 @@ enum MsgType : uint32_t {
     kSetSoundVolume = 36,  // a = music | effects << 8, percent (no reply; re4_core_set_sound_volume)
     kSetLaserColour = 38,  // a = the laser sight's colour 0..3 (no reply; re4_core_set_laser_colour)
     kRoomOutline = 37,     // a = max edges -> a = edges; data: 2 words info, then 5 floats an edge (re4_core_room_outline)
+    kRoomPickups = 55,     // a = max pickups -> a = pickups; data: 2 words info, then 4 floats each (re4_core_room_pickups,
+                           // 1.1.6; 54 is taken by the paused "move and aim" work)
     kSetViewAspect = 39,   // a = the 3D's aspect x 10000, 0 the game's (no reply; re4_core_set_view_aspect, "Native")
     kSetHudLayout = 40,    // a = rows, b = stretch x 10000, c = flags (no reply; re4_core_set_hud_layout)
     kSetViewDistance = 41, // a = percent of the room's view (no reply; re4_core_set_view_distance, patch 0223)
@@ -88,10 +90,15 @@ enum MsgType : uint32_t {
                            // replies -1 "unknown command")
     kBodyTurn = 47,        // a = Leon's turn in radians as float bits (no reply; re4_core_body_turn, 1.0)
     kLeonJacket = 48,      // a = on: the cheat "Leon's jacket" (no reply; re4_core_set_leon_jacket, 1.0)
+    kNeckBreak = 57,       // a = on: the cheat "HUNK's neck break" (no reply; re4_core_set_neck_break, 1.2.2)
     kPhotoInput = 53,      // a, b, c = the free camera's input (no reply; re4_core_photo_input, 1.1.0)
     kPhotoMode = 52,       // a = op (1 on, 0 off, 2 mask), b = the mask (no reply; re4_core_photo_mode, 1.1.0)
     kSetMoreEnemies = 51,  // a = the seed of "More enemies", 0 off (no reply; re4_core_set_more_enemies, 1.1.0)
     kQuickReload = 50,     // one reload without the aim (no reply; re4_core_quick_reload, 1.1.0)
+    kMoveAim = 54,         // a, b = the left stick x (right), y (forward) as float bits (no reply; re4_core_move_aim, 1.1.5)
+    kQuickWeapon = 56,     // a = how -> a = switches done; data: 4 words (place, count, the gauge's left and
+                           // lowest row), then the name, 40 bytes
+                           // (re4_core_quick_weapon, 1.1.7)
     kMouseMenu = 49,       // a, b = the pointer's u, v as float bits, c = a click (no reply; re4_core_mouse_menu, 1.1.0)
 };
 

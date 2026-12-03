@@ -6,13 +6,13 @@
 # prototype as its texts are (the debug discs' title options have no such jump); the retail texts need it.
 --- a/src/game/mes.cpp
 +++ b/src/game/mes.cpp
-@@ -255,6 +255,9 @@
+@@ -263,6 +263,9 @@
  u16* MessageData::getAddr(int no, int data_type)
  {
      u32* tbl = (u32*) m_Data[data_type];
 +    if (tbl == NULL && data_type == 3) {
 +        tbl = (u32*) CORE_ARC(CORE_MESSAGE_3); /* port (patch 0957): the title before gameInit bound type 3 */
 +    }
-     MesTblBlock* blk = mesBlock(tbl, m_language);
- 
-     /* port: the European core table (etc/core.das CORE_MESSAGE, 173 messages instead of 153) has 15
+     if (tbl == NULL) {
+         /* port (patch 0268): a message file not bound (type 3, the item names, only from MessageControl::gameInit on) */
+         return 0;

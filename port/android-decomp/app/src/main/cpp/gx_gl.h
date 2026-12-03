@@ -289,6 +289,8 @@ public:
   // After Init: the multisampling and the filtering in use.
   int Samples() const;
   float Anisotropy() const;
+  // After Init: the strongest filtering the device can (1.1.3; Anisotropy() is the level chosen, at most this)
+  float MaxAnisotropy() const;
   // the copy targets are forgotten before they are drawn over (GxOptions::invalidate)
   bool Invalidates() const;
   // the samples live in the GPU's tile memory (GxOptions::tiledMsaa and the device can)
@@ -378,6 +380,9 @@ public:
   void SetShadows(int level);
   // the menu's depth of field "Strong" (0.98.4): the gameplay autofocus blurs more and wider than "Light"
   void SetDofStrong(bool on);
+  // the menu's depth of field "Static" (1.1.8): no autofocus, the focus a fixed distance from the camera (further when
+  // the view zooms in)
+  void SetDofStatic(bool on);
   // HD textures (port/docs/textur-lader-plan.md): the player's texture pack (null: none), the first of each
   // replacement's levels to load (0 "Sharpness: Full", 1 "Half"), the replacements' budget on the GPU. Another pack
   // or level drops every texture: TakeTexturesDropped then says once that the game core must send them again.

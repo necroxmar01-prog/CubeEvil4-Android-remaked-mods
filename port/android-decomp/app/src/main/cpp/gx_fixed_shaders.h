@@ -427,10 +427,12 @@ constexpr char kDofHead[] = "#version 300 es\nprecision highp float;\nprecision 
 // way each picture: one picture measured wrong (a twig or the gun at the centre for a moment,
 // a GPU's depth of an edge; the Retroid with MSAA, 19.10.2026: thin branches went soft for
 // one picture) changes nothing, a new distance is taken over in about a quarter of a second.
-// Texels 1 and 2: the last two measurements. restart: no picture before (all three anew).
+// Texels 1 and 2: the last two measurements. restart: no picture before (all three anew). fixedFocus (the menu's
+// "Static", 1.1.8, GxCore::StaticFocus): above 0 no measurement, all three texels that distance at full strength.
 // (its body: kDofHead + kDofDistance + this)
 constexpr char kDofFocusFs[] =
-    "uniform float player;\nuniform highp sampler2D history;\nuniform float restart;\nout vec4 o;\n"
+    "uniform float player;\nuniform highp sampler2D history;\nuniform float restart;\nuniform float fixedFocus;\n"
+    "out vec4 o;\n"
     "float measure() {\n"
     "  float z[35];\n"
     "  for (int i = 0; i < 35; ++i) z[i] = 0.0;\n"
@@ -465,6 +467,7 @@ constexpr char kDofFocusFs[] =
     "}\n"
     "void main() {\n"
     "  int i = int(gl_FragCoord.x);\n"
+    "  if (fixedFocus > 0.0) { o = vec4(focus(fixedFocus).rg, 1.0, 1.0); return; }\n"
     "  if (i == 2 && restart < 0.5) { o = texelFetch(history, ivec2(1, 0), 0); return; }\n"
     "  float m = measure();\n"
     "  if (i != 0 || restart > 0.5) { o = focus(m); return; }\n"
@@ -1017,6 +1020,55 @@ constexpr char kShadowMarkVs[] =
     "}\n";
 constexpr char kShadowMarkFs[] = "#version 300 es\nprecision mediump float;\nuniform vec4 mark;\nout vec4 o;\n"
                                  "void main() { o = mark; }\n";
+// (1.2.2) a figure's alpha-cut part (GxCore::ShadowCut: hair, fur): the same corners with the coordinates of its
+// texture (five floats a corner), cut by the game's alpha test on it (cutAlpha.x: the least alpha it keeps, half a
+// step below), into the map and as the figure's marks: the hair casts its own shape, not its cards' blocks
+constexpr char kShadowCutVs[] = "#version 300 es\n"
+                                "layout(location = 0) in vec3 aPos;\n"
+                                "layout(location = 1) in vec2 aUv;\n"
+                                "uniform vec4 lx;\n"
+                                "uniform vec4 ly;\n"
+                                "uniform vec4 lz;\n"
+                                "uniform vec4 lw;\n"
+                                "uniform vec4 glz;\n"
+                                "out vec2 vUv;\n"
+                                "void main() {\n"
+                                "  vec4 p = vec4(aPos, 1.0);\n"
+                                "  vec4 c = vec4(dot(lx, p), dot(ly, p), dot(lz, p), dot(lw, p));\n"
+                                "  c.z = mix(0.5 * c.z + 0.5 * c.w, c.z, glz.x);\n"
+                                "  gl_Position = c;\n"
+                                "  vUv = aUv;\n"
+                                "}\n";
+constexpr char kShadowCutFs[] = "#version 300 es\nprecision mediump float;\nuniform sampler2D cut;\n"
+                                "uniform vec4 cutAlpha;\nin vec2 vUv;\n"
+                                "void main() { if (texture(cut, vUv).a < cutAlpha.x) discard; }\n";
+constexpr char kShadowCutMarkVs[] =
+    "#version 300 es\n"
+    "layout(location = 0) in vec3 aPos;\n"
+    "layout(location = 1) in vec2 aUv;\n"
+    "uniform vec4 vp0;\n"
+    "uniform vec4 vp1;\n"
+    "uniform vec4 pr0;\n"
+    "uniform vec4 pr1;\n"
+    "uniform vec4 glz;\n"
+    "out vec2 vUv;\n"
+    "void main() {\n"
+    "  vec4 clip = vec4(pr0.x * aPos.x + pr0.y * aPos.z, pr0.z * aPos.y + pr0.w * aPos.z, pr1.x * aPos.z + pr1.y, -aPos.z);\n"
+    "  float W = vp1.z, H = vp1.w;\n"
+    "  gl_Position = vec4(((vp0.w - 342.0) * 2.0 / W - 1.0) * clip.w + vp0.x * 2.0 / W * clip.x,\n"
+    "                     ((vp1.x - 342.0) * 2.0 / H - 1.0) * clip.w + vp0.y * 2.0 / H * clip.y,\n"
+    "                     0.0, clip.w);\n"
+    "  float z01 = (vp0.z * clip.z + vp1.y * clip.w) / 16777215.0;\n"
+    "  gl_Position.z = mix(z01, 2.0 * z01 - clip.w, glz.x);\n"
+    "  gl_Position.xy -= gl_Position.w * vec2(1.0 / (6.0 * W), 1.0 / (6.0 * H));\n"
+    "  vUv = aUv;\n"
+    "}\n";
+constexpr char kShadowCutMarkFs[] = "#version 300 es\nprecision mediump float;\nuniform sampler2D cut;\n"
+                                    "uniform vec4 cutAlpha;\nuniform vec4 mark;\nin vec2 vUv;\nout vec4 o;\n"
+                                    "void main() {\n"
+                                    "  if (texture(cut, vUv).a < cutAlpha.x) discard;\n"
+                                    "  o = mark;\n"
+                                    "}\n";
 // One tile's darkening (0 lit .. 1 in full shadow) at the view-space surface e with its normal n (stage 5: the maps
 // share one depth atlas of 2 x 2 tiles; T.xy the tile's corner in the atlas, 0 or 0.5). Stage 6: a tile is a parallel
 // map or a point light's perspective one (TP.z 1; rows LX LY LZ LW, TP near, far along its axis, a texel's size per
@@ -1071,7 +1123,6 @@ constexpr char kShadowMarkFs[] = "#version 300 es\nprecision mediump float;\nuni
 // 1.7 times as large as the caster (none from 3.3 times: a real lamp is no point; stage 7)
 #define RE4_SHADOW_LIGHT(W, TOL, C, KEEP, DIST, LB, OCC_EXPR)                                                       \
   "  f = dot(n, " TOL ");\n"                                                                                        \
-  "  if (onFig) f = max(f, 0.6);\n"                                                                                \
   "  if ((" W " > 0.0 || " KEEP " > 0.0) && f > 0.0) {\n"                                                           \
   "    float s = sqrt(max(0.0, 1.0 - f * f)) / max(f, 0.1);\n"                                                     \
   "    float occ = 0.0, rat = 1.0;\n" OCC_EXPR                                                                      \
@@ -1194,25 +1245,7 @@ constexpr char kShadowMaskFs[] =
     "  float d, d1, d2, d3, d4;\n"
     "  vec3 e = ViewAt(fc, d);\n"
     "  vec2 mk = texelFetch(fig, ivec2(fc), 0).rg;\n"
-    // a figure takes the objects' shadows too (DevJunior, 27.11.2026: "the shadows have to affect the character"),
-    // never the figures' maps (its own: stripes)
-    "  if (d >= 0.9999995) return;\n"
-    "  bool onFig = mk.r > 0.5;\n"
-    // a pixel next to a figure at its depth counts as the figure's (27.11.2026: the hair cards cast and mark nothing
-    // since the cost cut, and the head's own map shaded them anew each picture: the hair flickered); about 5 cm
-    // around the figure on screen
-    "  if (!onFig) {\n"
-    "    float rr = clamp(pr0.x * 0.5 * vp1.z * 50.0 / max(-e.z, 1.0), 1.0, 48.0);\n"
-    "    for (int k = 0; k < 4 && !onFig; k++) {\n"
-    "      vec2 off = k == 0 ? vec2(rr, 0.0) : k == 1 ? vec2(-rr, 0.0) : k == 2 ? vec2(0.0, rr) : vec2(0.0, -rr);\n"
-    "      vec2 q = floor(clamp(fc + off, region.xy, region.xy + region.zw - 1.0)) + 0.5;\n"
-    "      if (texelFetch(fig, ivec2(q), 0).r > 0.5) {\n"
-    "        float dn;\n"
-    "        vec3 en = ViewAt(q, dn);\n"
-    "        onFig = abs(en.z - e.z) < 150.0;\n"
-    "      }\n"
-    "    }\n"
-    "  }\n"
+    "  if (d >= 0.9999995 || mk.r > 0.5) return;\n"
     "  float fade = 1.0 - smoothstep(look.y, look.z, -e.z);\n"
     "  if (fade <= 0.0) return;\n"
     "  vec3 ex1 = ViewAt(fc + vec2(1.0, 0.0), d1), ex0 = ViewAt(fc - vec2(1.0, 0.0), d2);\n"
@@ -1236,11 +1269,10 @@ constexpr char kShadowMaskFs[] =
     "  float w2 = la2.x < 0.0 ? -la2.x : min(amb.y, c2 / max(total, 1e-4)) * lit;\n"
     "  float dark = 0.0, f;\n"
     RE4_SHADOW_LIGHT("w0", "to0", "c0", "kl0", "dl0", "lb0",
-                     "    if (t0.w > 0.5 && !onFig) occ = Occ0(e, n, s, rat);\n"
-                     "    if (t1.w > 0.5 && mk.g < 0.5) occ = max(occ, Occ1(e, n, s, rat));\n"
-                     "    if (t3.w > 1.5 && onFig) occ = max(occ, Occ3(e, n, s, rat));\n")
-    RE4_SHADOW_LIGHT("w1", "to1", "c1", "kl1", "dl1", "lb1", "    if (t2.w > 0.5 && !onFig) occ = Occ2(e, n, s, rat);\n")
-    RE4_SHADOW_LIGHT("w2", "to2", "c2", "kl2", "dl2", "lb2", "    if (t3.w > 0.5 && t3.w < 1.5 && !onFig) occ = Occ3(e, n, s, rat);\n")
+                     "    if (t0.w > 0.5) occ = Occ0(e, n, s, rat);\n"
+                     "    if (t1.w > 0.5 && mk.g < 0.5) occ = max(occ, Occ1(e, n, s, rat));\n")
+    RE4_SHADOW_LIGHT("w1", "to1", "c1", "kl1", "dl1", "lb1", "    if (t2.w > 0.5) occ = Occ2(e, n, s, rat);\n")
+    RE4_SHADOW_LIGHT("w2", "to2", "c2", "kl2", "dl2", "lb2", "    if (t3.w > 0.5) occ = Occ3(e, n, s, rat);\n")
     "  o = vec4(vec3(1.0 - min(dark * fade, look.x)), 1.0);\n"
     "}\n";
 #undef RE4_SHADOW_OCC
