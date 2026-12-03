@@ -244,17 +244,24 @@ void load()
     ok = ok && n >= 1 && n <= kRows && 8 + n * 48 <= room;
     for (u32 i = 0; ok && i < n; i++) {
         const u8* r = tab + 8 + i * 48;
-        const u16 entry = be16At(r + 2), last = be16At(r + 4);
-        ok = entry && entry < count && last >= 2 && be16At(base + at[entry]) == last && base[at[entry] + 2] &&
+        const u16 entry = be16At(r + 2);
+        // the motion's own length (device report 03.12.2026: a strike cut in the Studio before it wrote the table's
+        // length too turned the whole archive down); the hit and cancel frames within it
+        const u16 last = entry && entry < count ? be16At(base + at[entry]) : 0;
+        ok = entry && entry < count && last >= 2 && base[at[entry] + 2] &&
              (r[1] == 10 || r[1] == 16 || r[1] == 20 || r[1] == 24);
+        if (ok && last != be16At(r + 4)) {
+            re4_log("fists: %s: %s is %u frames long, the table says %u: its own taken", path, (const char*) (r + 16),
+                    (unsigned) last, (unsigned) be16At(r + 4));
+        }
         if (ok) {
             Row& w = gRow[gRows++];
             w.mot = base + at[entry];
             w.slot = r[0];
             w.part = r[1];
             w.last = last;
-            w.hit = be16At(r + 6);
-            w.cancel = be16At(r + 8);
+            w.hit = be16At(r + 6) > last ? last : be16At(r + 6);
+            w.cancel = be16At(r + 8) > last ? last : be16At(r + 8);
             w.travel = be16At(r + 10);
             memcpy(w.name, r + 16, sizeof(w.name) - 1);
             w.name[sizeof(w.name) - 1] = 0;
@@ -427,7 +434,9 @@ void plFist(cPlayer* pl)
                 break;
             }
         }
-        if (end || pl->Motion.Seq_frame >= (f32) r.last) {
+        // (DevJunior, 03.12.2026: "las animaciones de re6 son algo lentas") not the RE6 clip's whole way back to
+        // its stance: re4fists::endFrame, the game's own stand blends in from there
+        if (end || pl->Motion.Seq_frame >= (f32) re4fists::endFrame(s, r.hit, r.cancel, r.last)) {
             showWeapon(pl);
             gSlot = gRowNow = -1;
             EndPlDamage();
@@ -479,6 +488,26 @@ void start(cPlayer* pl, int slot)
 }  // namespace
 
 extern "C" {
+
+// runtime/dodge.cpp: a blow past its cancel frame may give way to a dodge (DevJunior, 03.12.2026: "algunos esquives
+// no suceden"); 1 then (with `end` the blow ends: the gun shown again)
+int re4_fists_yield(int end)
+{
+    cPlayer* pl = pPL;
+    if (!pl || !striking(pl) || gRowNow < 0) {
+        return 0;
+    }
+    const Row& r = gRow[gRowNow];
+    const re4fists::Strike& s = gTune.strikes[gSlot];
+    if (pl->Motion.Seq_frame < (f32) re4fists::cancelFrame(s, r.hit, r.cancel, r.last)) {
+        return 0;
+    }
+    if (end) {
+        showWeapon(pl);
+        gSlot = gRowNow = -1;
+    }
+    return 1;
+}
 
 void re4_fists_set(int v)
 {

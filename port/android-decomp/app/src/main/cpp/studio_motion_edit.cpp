@@ -399,6 +399,8 @@ void Editor::remember(std::vector<unsigned> which) {
   for (unsigned e : which)
     if (const Motion *m = motion(e)) s.motions.push_back({e, *m});
   if (!entries_.empty()) s.table = entries_[0];
+  for (unsigned i = 1; i < entries_.size(); ++i)
+    if (!isMotion_[i] && entries_[i].size() <= 0x10000) s.raws.push_back({i, entries_[i]});
   undo_.push_back(std::move(s));
   if (undo_.size() > 40) undo_.erase(undo_.begin());
 }
@@ -412,6 +414,8 @@ bool Editor::undo() {
     changed_[p.first] = true;
   }
   if (!entries_.empty()) entries_[0] = s.table;
+  for (auto &r : s.raws)
+    if (r.first < entries_.size()) entries_[r.first] = std::move(r.second);
   edited_ = true;
   return true;
 }
@@ -472,17 +476,89 @@ bool Editor::retimeOne(unsigned entry, float speed) {
   }
   m->rawMax = std::uint16_t((m->rawMax & 0xC000) | now);
   changed_[entry] = true;
-  if (!entries_.empty())
-    for (auto r : movRows(entries_[0])) {
-      Bytes &t = entries_[0];
+  retable(entry, [&](int f) { return int(std::lround(double(f) * now / last)); }, now);
+  return true;
+}
+
+// The tables at entry 0 that name a motion's length and frames, after `entry` became `now` frames long (`map`: a frame
+// of it as it was -> as it is; outside 0..now clamped). (Device report 03.12.2026, DevJunior: "no funcionan las
+// animaciones si las edito": only MOV1 followed, and the game turned a whole fists.dat or finish.dat down when a
+// strike's or a finisher's length no longer matched its motion.)
+//  MOV1 (move.dat): 12 bytes a row, u16 entry at +2, its length +4, two foot frames +6 / +8 (0xFFFF none)
+//  FST1 (fists.dat): 48 bytes, u16 entry +2, last +4, hit +6, cancel +8
+//  FIN1 / FIN2 (finish.dat): 60 / 72 bytes, u16 Leon's entry +8, the enemy's +10, the enemy's sequence +12, Leon's
+//   end +16, the enemy's +18, shot +20, kill +22, down +24, cancel +26 (Leon's frames: end, cancel; the enemy's: end,
+//   shot, kill, down); the enemy's sequence (u16 keys, then a key a frame: u16 frame * 64, 2 bytes) made anew
+//  RCT1 (react.dat): 8 bytes, u16 entry +2, its last frame +4
+void Editor::retable(unsigned entry, const std::function<int(int)> &map, int now) {
+  if (entries_.empty()) return;
+  Bytes &t = entries_[0];
+  auto fix = [&](std::size_t at, bool none) {
+    const unsigned f = u16(t.data() + at);
+    if (none && f == 0xFFFF) return;
+    set16(t, at, unsigned(std::clamp(map(int(f)), 0, now)));
+  };
+  for (auto r : movRows(t)) {
+    if (u16(t.data() + r + 2) != entry) continue;
+    set16(t, r + 4, unsigned(now));
+    fix(r + 6, true);
+    fix(r + 8, true);
+  }
+  if (t.size() < 8) return;
+  const std::uint32_t n = u32(t.data() + 4);
+  if (std::memcmp(t.data(), "FST1", 4) == 0) {
+    for (std::uint32_t i = 0; i < n && 8 + (i + 1) * 48 <= t.size(); ++i) {
+      const std::size_t r = 8 + i * 48;
       if (u16(t.data() + r + 2) != entry) continue;
       set16(t, r + 4, unsigned(now));
-      for (std::size_t at : {r + 6, r + 8}) {
-        const unsigned f = u16(t.data() + at);
-        if (f != 0xFFFF) set16(t, at, unsigned(std::lround(double(f) * now / last)));
-      }
+      fix(r + 6, false);
+      fix(r + 8, false);
     }
-  return true;
+  } else if (std::memcmp(t.data(), "RCT1", 4) == 0) {
+    for (std::uint32_t i = 0; i < n && 8 + (i + 1) * 8 <= t.size(); ++i) {
+      const std::size_t r = 8 + i * 8;
+      if (u16(t.data() + r + 2) == entry) set16(t, r + 4, unsigned(now));
+    }
+  } else if (std::memcmp(t.data(), "FIN1", 4) == 0 || std::memcmp(t.data(), "FIN2", 4) == 0) {
+    const std::size_t rec = t[3] == '2' ? 72 : 60;
+    for (std::uint32_t i = 0; i < n && 8 + (i + 1) * rec <= t.size(); ++i) {
+      const std::size_t r = 8 + i * rec;
+      if (u16(t.data() + r + 8) == entry) {
+        set16(t, r + 16, unsigned(now));
+        fix(r + 26, false);
+      }
+      if (u16(t.data() + r + 10) == entry) {
+        set16(t, r + 18, unsigned(now));
+        for (std::size_t at : {r + 20, r + 22, r + 24}) fix(at, false);
+        const unsigned seq = u16(t.data() + r + 12);
+        if (seq < entries_.size() && !isMotion_[seq]) {
+          Bytes q(4 + std::size_t(now + 1) * 4, 0);
+          set16(q, 0, unsigned(now + 1));
+          for (int k = 0; k <= now; ++k) set16(q, 4 + std::size_t(k) * 4, unsigned(k) * 64u);
+          entries_[seq] = q;
+        }
+      }
+      // Leon's cancel no later than his end, the kill no later than the enemy's
+      if (u16(t.data() + r + 26) > u16(t.data() + r + 16)) set16(t, r + 26, u16(t.data() + r + 16));
+      if (u16(t.data() + r + 22) > u16(t.data() + r + 18)) set16(t, r + 22, u16(t.data() + r + 18));
+    }
+  }
+}
+
+// a finisher's other half (finish.dat: Leon's motion and the enemy's play together): its entry, or -1
+int Editor::partner(unsigned entry) const {
+  if (entries_.empty()) return -1;
+  const Bytes &t = entries_[0];
+  if (t.size() < 8 || (std::memcmp(t.data(), "FIN1", 4) != 0 && std::memcmp(t.data(), "FIN2", 4) != 0)) return -1;
+  const std::size_t rec = t[3] == '2' ? 72 : 60;
+  const std::uint32_t n = u32(t.data() + 4);
+  for (std::uint32_t i = 0; i < n && 8 + (i + 1) * rec <= t.size(); ++i) {
+    const std::size_t r = 8 + i * rec;
+    const unsigned li = u16(t.data() + r + 8), ei = u16(t.data() + r + 10);
+    if (li == entry && ei < entries_.size() && isMotion_[ei]) return int(ei);
+    if (ei == entry && li < entries_.size() && isMotion_[li]) return int(li);
+  }
+  return -1;
 }
 
 int Editor::codeOf(unsigned entry) const {
@@ -493,6 +569,7 @@ int Editor::codeOf(unsigned entry) const {
 
 std::vector<unsigned> Editor::withLayers(unsigned entry) const {
   std::vector<unsigned> which{entry};
+  if (const int other = partner(entry); other >= 0) which.push_back(unsigned(other));  // a finisher's two halves
   const int code = codeOf(entry);
   const int moves[4] = {0x00, 0x02, 0x06, 0x08};
   for (int k = 0; k < 4; ++k)
@@ -514,16 +591,7 @@ bool Editor::trimOne(unsigned entry, int f0, int f1) {
   const int now = f1 - f0;
   m->rawMax = std::uint16_t((m->rawMax & 0xC000) | now);
   changed_[entry] = true;
-  if (!entries_.empty())
-    for (auto r : movRows(entries_[0])) {
-      Bytes &t = entries_[0];
-      if (u16(t.data() + r + 2) != entry) continue;
-      set16(t, r + 4, unsigned(now));
-      for (std::size_t at : {r + 6, r + 8}) {
-        const unsigned f = u16(t.data() + at);
-        if (f != 0xFFFF) set16(t, at, unsigned(std::clamp(int(f) - f0, 0, now)));
-      }
-    }
+  retable(entry, [&](int f) { return f - f0; }, now);
   (void) last;
   return true;
 }
@@ -556,7 +624,236 @@ bool Editor::trim(unsigned entry, int f0, int f1, std::string *why) {
   }
   const auto which = withLayers(entry);
   remember(which);
-  for (unsigned e : which) trimOne(e, f0, f1);
+  const int last = motion(entry)->maxFrame();
+  for (unsigned e : which) {
+    // a finisher's other half: the same start; its own end when the cut keeps this one's end
+    const int own = motion(e) ? motion(e)->maxFrame() : last;
+    const int to = e == entry ? f1 : f1 >= last ? own : std::min(f1, own);
+    if (to - f0 >= 1) trimOne(e, f0, to);
+  }
+  edited_ = true;
+  return true;
+}
+
+// ---- rearranging frames (splice)
+namespace {
+
+// the axis' slope (value per frame) at `frame`, 0 outside its keys
+float slopeAt(const Axis &a, float frame) {
+  const std::size_t n = a.keys.size();
+  for (std::size_t i = 0; i + 1 < n; ++i) {
+    const float f0 = a.frames[i], f1 = a.frames[i + 1];
+    if (frame >= f0 && frame <= f1 && f1 > f0)
+      return hermiteSlope(a.keys[i].value, a.keys[i + 1].value, a.keys[i].out, a.keys[i + 1].in, (frame - f0) / (f1 - f0)) /
+             (f1 - f0);
+  }
+  return 0.0f;
+}
+
+// the axis played backwards over 0..len (a piece's tangents per segment: in and out swap and turn round)
+Axis backwards(const Axis &a, int len) {
+  Axis o;
+  for (std::size_t i = a.keys.size(); i-- > 0;) {
+    o.frames.push_back(std::uint16_t(len - int(a.frames[i])));
+    o.keys.push_back({a.keys[i].value, -a.keys[i].out, -a.keys[i].in});
+  }
+  return o;
+}
+
+// how a seam treats an axis: 0 smoothed, 1 an angle (the shortest way round, then smoothed), 2 goes on from where the
+// last piece ended (the root's travel), 3 both (the root's turn about Y)
+struct Placed {
+  Axis axis;  // frames 0..len
+  int len;
+  int at;     // its frame 0 in the result
+};
+
+void pushKey(Axis &o, int frame, float value, float in, float out) {
+  const auto f = std::uint16_t(frame);
+  if (!o.frames.empty() && o.frames.back() >= f) {  // the same frame: the next piece's tangent leaves it
+    o.keys.back().out = out;
+    return;
+  }
+  o.frames.push_back(f);
+  o.keys.push_back({value, in, out});
+}
+
+void appendAxis(Axis &o, const Axis &a, int offset) {
+  for (std::size_t i = 0; i < a.keys.size(); ++i)
+    pushKey(o, int(a.frames[i]) + offset, a.keys[i].value, a.keys[i].in, a.keys[i].out);
+}
+
+Axis joinPieces(const Axis &src, const std::vector<std::array<int, 3>> &pieces, int fade, int mode) {
+  if (src.keys.empty()) return src;
+  std::vector<Placed> ps;
+  int at = 0;
+  for (const auto &p : pieces) {
+    const int len = p[1] - p[0];
+    Axis a = cutAxis(src, p[0], p[1]);
+    if (p[2]) a = backwards(a, len);
+    ps.push_back({std::move(a), len, at});
+    at += len;
+  }
+  // the values of each piece against the one before
+  constexpr float kTwoPi = 6.28318530718f;
+  for (std::size_t k = 1; k < ps.size(); ++k) {
+    const float end = Evaluate(ps[k - 1].axis, float(ps[k - 1].len), ps[k - 1].len);
+    const float start = Evaluate(ps[k].axis, 0.0f, ps[k].len);
+    float shift = 0.0f;
+    if (mode & 2) shift = end - start;
+    else if (mode & 1) shift = kTwoPi * std::round((end - start) / kTwoPi);
+    if (shift != 0.0f)
+      for (auto &key : ps[k].axis.keys) key.value += shift;
+  }
+  // the room each seam takes on either side: `fade` frames, at most what the pieces have
+  std::vector<int> room(ps.size() + 1, 0);  // room[k]: the seam before piece k
+  for (std::size_t k = 1; k < ps.size(); ++k) room[k] = std::max(1, fade);
+  for (std::size_t k = 0; k < ps.size(); ++k) {
+    const int need = room[k] + room[k + 1];
+    if (need > ps[k].len && need > 0) {
+      // share the piece between its two seams
+      const int a = room[k] * ps[k].len / need, b = ps[k].len - a;
+      room[k] = std::min(room[k], a);
+      room[k + 1] = std::min(room[k + 1], b);
+    }
+  }
+  Axis o;
+  for (std::size_t k = 0; k < ps.size(); ++k) {
+    const Placed &p = ps[k];
+    const int a = room[k], b = p.len - room[k + 1];
+    if (k > 0) {
+      // the bridge from the last piece's kept end to this piece's kept start: one curve with the slopes of both
+      const Placed &q = ps[k - 1];
+      const int qb = q.len - room[k];
+      const int x0 = q.at + qb, x1 = p.at + a;
+      const float span = float(x1 - x0);
+      if (span > 0) {
+        const float v0 = Evaluate(q.axis, float(qb), q.len), v1 = Evaluate(p.axis, float(a), p.len);
+        const float s0 = slopeAt(q.axis, float(qb)) * span, s1 = slopeAt(p.axis, float(a)) * span;
+        pushKey(o, x0, v0, o.keys.empty() ? s0 : o.keys.back().in, s0);
+        pushKey(o, x1, v1, s1, s1);
+      }
+    }
+    if (b > a) {
+      Axis kept = cutAxis(p.axis, a, b);
+      appendAxis(o, kept, p.at + a);
+    }
+  }
+  return o;
+}
+
+}  // namespace
+
+void Editor::spliceOne(unsigned entry, const std::vector<Piece> &pieces, int fade) {
+  Motion *m = motion(entry);
+  if (!m) return;
+  std::vector<std::array<int, 3>> ps;
+  int now = 0;
+  for (const auto &p : pieces) ps.push_back({p.from, p.to, p.back ? 1 : 0}), now += p.to - p.from;
+  for (auto &j : m->joints) {
+    if (j.type() == 15) continue;
+    for (int ax = 0; ax < 3; ++ax) {
+      int mode = 0;
+      if (j.kind() == 1) mode = ax == 1 ? 0 : 2;              // the root's place: X and Z go on
+      else if (j.kind() == 0x40) mode = ax == 1 ? 3 : 1;      // the root's turn: about Y it goes on
+      else if (j.target() == 1) mode = 1;
+      j.axes[std::size_t(ax)] = joinPieces(j.axes[std::size_t(ax)], ps, fade, mode);
+    }
+    j.edited = true;
+  }
+  m->rawMax = std::uint16_t((m->rawMax & 0xC000) | std::clamp(now, 1, 0x3FFF));
+  changed_[entry] = true;
+  // a frame of the clip as it was -> as it is now (a frame taken out: the join)
+  auto mapFrame = [&](int f) {
+    int at = 0;
+    for (const auto &p : pieces) {
+      if (f >= p.from && f <= p.to) return at + (p.back ? p.to - f : f - p.from);
+      at += p.to - p.from;
+    }
+    at = 0;
+    for (const auto &p : pieces) {
+      if (f < p.from) return at;
+      at += p.to - p.from;
+    }
+    return now;
+  };
+  retable(entry, mapFrame, now);
+}
+
+bool Editor::splice(unsigned entry, Splice op, int f0, int f1, int fade, std::string *why) {
+  const Motion *m = motion(entry);
+  if (!m) {
+    if (why) *why = "no such animation";
+    return false;
+  }
+  const int last = m->maxFrame();
+  f0 = std::clamp(f0, 0, last);
+  f1 = std::clamp(f1, 0, last);
+  if (f1 < f0) std::swap(f0, f1);
+  if (f1 - f0 < 1) {
+    if (why) *why = "mark at least 2 frames (From and To)";
+    return false;
+  }
+  const int code = codeOf(entry);
+  if ((code >= 0x98 && code <= 0x9B) || (code >= 0xC8 && code <= 0xCB)) {
+    if (why) *why = "this arm layer has the frames of its movement: change the movement (Stand, Walk ...) instead";
+    return false;
+  }
+  if (op != kReverse && ((code >= 0x90 && code <= 0x92) || (code >= 0xB0 && code <= 0xC6))) {
+    if (why) *why = "the game matches the weapon animations by their length: frames cannot be taken out or added here";
+    return false;
+  }
+  std::vector<Piece> pieces;
+  auto add = [&](int a, int b, bool back) {
+    if (b > a) pieces.push_back({a, b, back});
+  };
+  switch (op) {
+    case kDelete:
+      if (f0 == 0 && f1 == last) {
+        if (why) *why = "that would take out the whole animation";
+        return false;
+      }
+      if (last - (f1 - f0) < 2) {
+        if (why) *why = "keep at least 2 frames";
+        return false;
+      }
+      add(0, f0, false);
+      add(f1, last, false);
+      break;
+    case kRepeat:
+      if (last + (f1 - f0) > 0x3FFF) {
+        if (why) *why = "the animation would be too long";
+        return false;
+      }
+      add(0, f1, false);
+      add(f0, f1, false);
+      add(f1, last, false);
+      break;
+    case kReverse:
+      add(0, f0, false);
+      add(f0, f1, true);
+      add(f1, last, false);
+      break;
+    default:
+      if (why) *why = "unknown change";
+      return false;
+  }
+  const auto which = withLayers(entry);
+  remember(which);
+  for (unsigned e : which) {
+    // a finisher's other half: the pieces on its own length (the last piece to its own end)
+    const int own = motion(e) ? motion(e)->maxFrame() : last;
+    std::vector<Piece> mine;
+    for (auto p : pieces) {
+      if (e != entry) {
+        if (p.to >= last && !p.back) p.to = own;
+        p.from = std::min(p.from, own);
+        p.to = std::min(p.to, own);
+      }
+      if (p.to > p.from) mine.push_back(p);
+    }
+    if (!mine.empty()) spliceOne(e, mine, fade);
+  }
   edited_ = true;
   return true;
 }

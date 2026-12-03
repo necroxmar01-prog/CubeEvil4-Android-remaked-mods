@@ -223,13 +223,14 @@ void load()
                           : 0;
     for (u32 i = 0; ok && i < n; i++) {
         const u8* r = tab + 8 + i * 8;
-        const u16 entry = be16At(r + 2), end = be16At(r + 4);
-        ok = r[0] < kZones && entry && entry < count && end >= 2 && end < kSeqMax &&
-             be16At(base + at[entry]) == end && base[at[entry] + 2];
+        const u16 entry = be16At(r + 2), end = be16At(r + 4);  // its length as the table has it (the motion's own counts)
+        // the motion's own length counts (a reaction cut in the Studio before it wrote the table too, 03.12.2026)
+        ok = r[0] < kZones && entry && entry < count && end >= 2 && base[at[entry] + 2] &&
+             be16At(base + at[entry]) >= 2 && be16At(base + at[entry]) < kSeqMax;
         if (ok) {
             Row& w = gRow[gRows++];
             w.mot = base + at[entry];
-            w.last = end;
+            w.last = be16At(base + at[entry]);
             w.zone = r[0];
             w.extra = r[1] & 1;
             if (names) {

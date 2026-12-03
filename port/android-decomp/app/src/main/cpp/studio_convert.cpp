@@ -3183,6 +3183,155 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
   }
 }
 
+// ---- a weapon's models moved, turned and sized in the hand (DevJunior, 03.12.2026: "mejoras a la herramienta para
+// poder modificar armas y reemplazarlas a gusto")
+namespace {
+
+// the weapon's models in its archive: the first BIN on a skeleton of a few bones at the weapon's place, then the ones
+// on the same skeleton (its variants: a silencer, a stock), as ConvertReWeapon finds them
+std::vector<std::size_t> weaponModels(const Archive &gc) {
+  std::vector<std::size_t> out;
+  std::map<int, DiscBone> first;
+  for (std::size_t e = 0; e < gc.count(); ++e) {
+    if (gc.kind(e) != "BIN" || gc.entry(e).size() < 0x60) continue;
+    const Bytes model = gc.entry(e);
+    std::map<int, DiscBone> skel;
+    try {
+      skel = discSkeleton(model);
+    } catch (const std::exception &) {
+      continue;
+    }
+    bool sane = skel.size() >= 2 && skel.size() <= 64;
+    for (const auto &[id, b] : skel) sane = sane && id < 64 && std::fabs(b.at.x) < 2000 && std::fabs(b.at.z) < 2000;
+    if (!sane) continue;
+    double lo = 1e30, hi = -1e30;
+    for (const auto &v : weaponVertices(model)) lo = std::min(lo, v.p.x), hi = std::max(hi, v.p.x);
+    if (hi - lo < 60) continue;
+    if (!out.empty()) {
+      bool same = skel.size() == first.size();
+      for (const auto &[id, b] : skel) {
+        auto it = first.find(id);
+        same = same && it != first.end() && len(it->second.at - b.at) < 0.5;
+      }
+      if (!same) continue;
+    } else {
+      first = skel;
+    }
+    out.push_back(e);
+  }
+  return out;
+}
+
+// the turn of `f` (pitch about the side axis y, yaw about up z, roll about the barrel x; degrees): R = Rz Ry Rx
+std::array<V3, 3> fitTurn(const WeaponFit &f) {
+  const double k = 3.14159265358979 / 180.0;
+  const double cx = std::cos(f.turn[2] * k), sx = std::sin(f.turn[2] * k);
+  const double cy = std::cos(f.turn[0] * k), sy = std::sin(f.turn[0] * k);
+  const double cz = std::cos(f.turn[1] * k), sz = std::sin(f.turn[1] * k);
+  // rows
+  return {V3{cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx},
+          V3{sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx},
+          V3{-sy, cy * sx, cy * cx}};
+}
+
+// one model's vertices and normals moved about `pivot`; its bones stay (the hand holds the weapon by them)
+Bytes fitModel(const Bytes &model, const WeaponFit &f, V3 pivot, std::string &log) {
+  Bytes m = model;
+  const auto R = fitTurn(f);
+  auto turn = [&](V3 v) { return V3{dot(R[0], v), dot(R[1], v), dot(R[2], v)}; };
+  // the weapon's axes: -x the barrel's way, +z up, y the side
+  const V3 move{-f.move[0], f.move[2], f.move[1]};
+  unsigned shift = m.at(0x28);
+  const std::uint32_t vtx = be32(m, 0x30), nrm = be32(m, 0x34), flags = be32(m, 0x20);
+  const unsigned nv = be16(m, 0x38), nn = be16(m, 0x3A);
+  if (vtx + std::size_t(nv) * 8 > m.size()) fail("its vertices run past the model");
+  const bool turned = f.turn[0] != 0 || f.turn[1] != 0 || f.turn[2] != 0;
+  if (be32(m, 0x2C) != 0 && (turned || f.scale != 1.0)) fail("a model with shapes cannot be turned or sized");
+  std::vector<V3> pos(nv);
+  double far = 0;
+  for (unsigned i = 0; i < nv; ++i) {
+    const std::size_t q = vtx + std::size_t(i) * 8;
+    const double s = 1.0 / double(1u << shift);
+    const V3 p{double(std::int16_t(be16(m, q))) * s, double(std::int16_t(be16(m, q + 2))) * s,
+               double(std::int16_t(be16(m, q + 4))) * s};
+    pos[i] = pivot + turn(p - pivot) * f.scale + move;
+    far = std::max({far, std::fabs(pos[i].x), std::fabs(pos[i].y), std::fabs(pos[i].z)});
+  }
+  // fewer fraction bits when it grew past what the positions hold (s16 << shift)
+  const unsigned was = shift;
+  while (shift > 0 && far * double(1u << shift) > 32767.0) --shift;
+  if (far * double(1u << shift) > 32767.0) fail("too large");
+  if (shift != was) log += fmt("  positions now with %u fraction bits (were %u)\n", shift, was);
+  m[0x28] = std::uint8_t(shift);
+  for (unsigned i = 0; i < nv; ++i) {
+    const std::size_t q = vtx + std::size_t(i) * 8;
+    const double u = double(1u << shift);
+    const int c[3] = {quant(pos[i].x, u), quant(pos[i].y, u), quant(pos[i].z, u)};
+    for (int k = 0; k < 3; ++k) m[q + 2 * k] = std::uint8_t(unsigned(c[k]) >> 8), m[q + 2 * k + 1] = std::uint8_t(c[k]);
+  }
+  if (turned && nrm && nn) {
+    const bool small = (flags & 0x20000000u) != 0;  // s8 1.6 else s16 1.14
+    const std::size_t stride = small ? 4 : 8;
+    const double one = small ? 64.0 : 16384.0;
+    if (nrm + std::size_t(nn) * stride > m.size()) fail("its normals run past the model");
+    for (unsigned i = 0; i < nn; ++i) {
+      const std::size_t q = nrm + std::size_t(i) * stride;
+      V3 n;
+      if (small) n = V3{double(std::int8_t(m[q])), double(std::int8_t(m[q + 1])), double(std::int8_t(m[q + 2]))};
+      else n = V3{double(std::int16_t(be16(m, q))), double(std::int16_t(be16(m, q + 2))), double(std::int16_t(be16(m, q + 4)))};
+      if (len(n) < 1e-9) continue;
+      n = unit(turn(n)) * one;
+      if (small) {
+        const int c[3] = {quant(n.x, 1.0, -128, 127), quant(n.y, 1.0, -128, 127), quant(n.z, 1.0, -128, 127)};
+        for (int k = 0; k < 3; ++k) m[q + std::size_t(k)] = std::uint8_t(c[k]);
+      } else {
+        const int c[3] = {quant(n.x, 1.0), quant(n.y, 1.0), quant(n.z, 1.0)};
+        for (int k = 0; k < 3; ++k) m[q + 2 * std::size_t(k)] = std::uint8_t(unsigned(c[k]) >> 8), m[q + 2 * std::size_t(k) + 1] = std::uint8_t(c[k]);
+      }
+    }
+  }
+  return m;
+}
+
+}  // namespace
+
+bool AdjustWeapon(const Bytes &drs, const std::string &name, const WeaponFit &f, Bytes &result, std::string &log,
+                  std::vector<std::size_t> *models, std::string *why) {
+  try {
+    if (!(f.scale > 0.2 && f.scale < 5.0)) fail("the size is out of range");
+    const Archive gc(drs, true);
+    const auto which = weaponModels(gc);
+    if (which.empty()) fail(name + " has no weapon model");
+    if (models) *models = which;
+    // the turn's pivot: the weapon's first bone (where the hand holds it)
+    const auto skel = discSkeleton(gc.entry(which[0]));
+    V3 pivot{};
+    for (const auto &[id, b] : skel)
+      if (b.parent < 0) {
+        pivot = b.at;
+        break;
+      }
+    log += fmt("%s: moved %.0f / %.0f / %.0f mm (forward, up, side), turned %.0f / %.0f / %.0f deg (pitch, yaw, roll), "
+               "size %.0f %%, about the grip (%.0f, %.0f, %.0f)\n",
+               name.c_str(), f.move[0], f.move[1], f.move[2], f.turn[0], f.turn[1], f.turn[2], f.scale * 100.0, pivot.x,
+               pivot.y, pivot.z);
+    std::vector<Bytes> entries;
+    for (std::size_t e = 0; e < gc.count(); ++e) {
+      if (std::find(which.begin(), which.end(), e) != which.end()) {
+        log += fmt("  entry %zu (BIN)\n", e);
+        entries.push_back(fitModel(gc.entry(e), f, pivot, log));
+      } else {
+        entries.push_back(gc.entry(e));
+      }
+    }
+    result = buildArchive(gc, buildBody(entries, gc.types));
+    return true;
+  } catch (const std::exception &e) {
+    if (why) *why = e.what();
+    return false;
+  }
+}
+
 namespace {
 
 // An image padded to whole tiles (its edge repeated): GX keeps the tiles whole, the header the image's own size

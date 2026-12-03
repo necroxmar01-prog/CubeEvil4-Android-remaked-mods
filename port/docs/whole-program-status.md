@@ -21166,3 +21166,41 @@ Spiel.
   0,2°/0,7°; Bilder im Studio-Renderer (Hand gerade statt Kralle). **Nicht getestet:** im Spiel und auf dem Gerät.
 - Laufen mit langen Waffen (Wunsch, außer TMP): `PlayerBase.arc` hat dafür keine Schleifen (BhA: nur leere Hände);
   die Waffen-Archive `uWp10xx/11xx` fehlen noch.
+
+### Studio: Waffen in der Hand, Bilder umstellen; Gerätebericht 03.12.2026 (03.12.2026)
+
+- Wunsch (DevJunior): „mejoras a la herramienta para poder modificar armas y reemplazarlas a gusto y también poder
+  modificar animaciones quitándoles cuadros y así“.
+  - Studio › Edit hat oben „Animations“ / „Weapons“. **Weapons:** eine Waffe Leons (Platte oder Paket, auch eine
+    umgewandelte RE4-Remake-Waffe) in seiner rechten Hand, verschieben (vor / hoch / seitlich, mm), drehen
+    (Nicken / Gieren / Rollen), Größe (50–200 %), Speichern als `mods/PAKET/em/wepNN.drs`. Kern:
+    `convert::AdjustWeapon` (`studio_convert.cpp`): alle Modelle der Waffe (die Varianten auf demselben Skelett), nur
+    Punkte und Normalen, um den ersten Knochen (den Griff), die Knochen bleiben; mehr Platz → weniger Nachkommabits.
+    Ohne Änderung byte-gleich (wep04, wep07, wep11). `StudioDataProvider` lässt `mods/*/em/wepNN.drs` schreiben
+    (legt `em/` im Paket an). Werkzeug `tools/test_studio_weapon_fit.cpp`.
+  - Convert: „Into“ für RE4-Remake-Waffen: jede von Leons 14 Waffen als Ziel (bisher nur Pistolen).
+  - Edit › Animations: „Delete / Repeat / Reverse From–To“ (`Editor::splice`): Übergänge über „Adapt“ geglättet,
+    Drehungen auf dem kürzesten Weg, Leons Weg und Drehung (Wurzel) laufen weiter. Test: größter Sprung von Bild zu
+    Bild 0,25–0,30 rad (der Clip selbst 0,28).
+- Gerätebericht 03.12.2026: „no funcionan las animaciones si las edito“. Ursache: der Editor schrieb nur MOV1 nach;
+  `fists.dat` (FST1) und `finish.dat` (FIN1/2) mit gekürzten Bewegungen lehnte das Spiel ganz ab („is no archive of
+  strikes“). Jetzt `Editor::retable` für MOV1, FST1, FIN1/2 (beide Hälften eines Finishers zusammen, die Sequenz des
+  Gegners neu), RCT1; das Spiel nimmt bei abweichender Länge die der Bewegung (fists, react) bzw. kürzt die Enden
+  (finisher). Geprüft mit den Dateien des Nutzers: fists 7 Schläge „its own taken“, finisher h4 und knee-c „taken in“.
+- Weitere Punkte des Berichts:
+  - Fäuste nur ohne Waffe: aus der Bibliothek raus 3 und 9 (tief, geduckt), 7, 15, 55 (beide Hände die ganze Zeit
+    zusammen: Langwaffe), 59, 61 (Sprung auf Liegende); 23 Schläge, Kombo 117, 013, 107, 017.
+  - „algo lentas“: Standardtempo der Schläge 130 % (`fists_cfg.h`, Studio gleich); ein Schlag endet 14 Bilder nach
+    dem Abbruchbild (`endFrame`), nicht erst am Ende des RE6-Clips.
+  - „se agacha cuando no debe“: Zielen + B mit Stick in Ruhe ist jetzt das schnelle Ducken nach hinten (vorher „down
+    on the spot“).
+  - „algunos esquives no suceden“: Doppeltipp 14 statt 9 Bilder; Ausweichen auch aus einem Faustschlag ab seinem
+    Abbruchbild (`re4_fists_yield`); Ausweichen 1,3-fach schneller (die Vorwärtsrolle dauerte 2 s).
+  - „los giros tardan mucho en reponerse“: Wenden 1,8× (vorher 1,35×), auf der Stelle 2,6× (2,1×); im Lauf endet die
+    Wende nach 50 % (die Drehung der Wurzel ist bei 43 % bzw. 40 % fertig), die Schleife blendet ein.
+  - Dramatische Kameras außer RE4/RE6: `fincam.dat` (RE9-Kameras) nicht mehr im Paket (ohne die Datei: die Kamera
+    des Spiels). Befund: `PlayerBase.arc` hat 121 Kamerafahrten (LCM, `data/chara/pl/pl0000/cam/pl0000AcA054_00` …)
+    zu Leons RE6-Aktionen: nächster Schritt.
+- Geprüft: Build i686, `runtime-test` 0 Fehler (neue `fists.dat`, die Dateien des Nutzers, die vom Editor
+  geschnittenen Dateien), Editor-Test (Tabellen aller drei Archive passen zu den Bewegungen), Waffen-Test und Bilder.
+  **Nicht getestet:** im Spiel und auf dem Gerät; die App (Java) baut nur die CI.

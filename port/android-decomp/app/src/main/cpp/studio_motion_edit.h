@@ -6,6 +6,7 @@
 // writes the body again. The FCV format is the one of tools/motion/fcv.py; what is not edited keeps its bytes.
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -77,6 +78,13 @@ class Editor {
   // keeps frames f0..f1 of the clip (frame f0 becomes 0): every curve cut exactly (the Hermite pieces split with their
   // tangents scaled), its MOV1 rows' length and foot frames with it
   bool trim(unsigned entry, int f0, int f1, std::string *why);
+  // (DevJunior, 03.12.2026: "modificar animaciones quitándoles cuadros y así") frames f0..f1 of the clip rearranged:
+  // kDelete takes them out (frame f0 - 1 runs on into f1 + 1), kRepeat plays them twice, kReverse plays them backwards.
+  // The joins are smoothed over `fade` frames on either side (at least 1); turns take the shortest way round and the
+  // root's travel (its X and Z, its turn about Y) goes on from where it was. Its MOV1 rows' length and foot frames
+  // follow, the shotgun's carry layers with it.
+  enum Splice { kDelete = 0, kRepeat = 1, kReverse = 2 };
+  bool splice(unsigned entry, Splice op, int f0, int f1, int fade, std::string *why);
   // the model-space matrix of every part at `frame` (the game's cCoord: T(pos) R(z) R(y) R(x), the parent's times the
   // own; the root's own placement left out)
   bool pose(unsigned entry, float frame, const Skeleton &s, std::vector<Matrix> &out) const;
@@ -103,12 +111,20 @@ class Editor {
   struct Saved {
     std::vector<std::pair<unsigned, Motion>> motions;
     Bytes table;  // entry 0 (the MOV1 table) before
+    std::vector<std::pair<unsigned, Bytes>> raws;  // the other entries (a finisher's sequences)
   };
   Motion *motion(unsigned entry);
   const Motion *motion(unsigned entry) const;
   void remember(std::vector<unsigned> which);
   bool retimeOne(unsigned entry, float speed);
   bool trimOne(unsigned entry, int f0, int f1);
+  struct Piece {
+    int from, to;  // frames of the clip as it is (to > from)
+    bool back;     // played backwards
+  };
+  void spliceOne(unsigned entry, const std::vector<Piece> &pieces, int fade);
+  void retable(unsigned entry, const std::function<int(int)> &map, int now);
+  int partner(unsigned entry) const;
   // the clip's code and the shotgun carry layers that share its frames (gCarry: 0x98 + k for the moves)
   int codeOf(unsigned entry) const;
   std::vector<unsigned> withLayers(unsigned entry) const;

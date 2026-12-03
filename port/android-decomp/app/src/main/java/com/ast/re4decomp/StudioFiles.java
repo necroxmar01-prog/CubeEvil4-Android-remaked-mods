@@ -169,9 +169,15 @@ final class StudioFiles {
 
   /** `text` written to `rel` (the game app allows mods/PACK/melee/combat.cfg only): "" or why not. */
   String writeText(String rel, String text) {
-    byte[] b = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    return writeBytes(rel, text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  }
+
+  /** `b` written to `rel` (the game app allows a pack's melee/*.cfg and em/wepNN.drs): "" or why not. */
+  String writeBytes(String rel, byte[] b) {
     try {
       if (local != null) {
+        File parent = new File(local, rel).getParentFile();
+        if (parent != null && !parent.isDirectory()) parent.mkdirs();
         try (java.io.OutputStream out = new java.io.FileOutputStream(new File(local, rel))) {
           out.write(b);
         }

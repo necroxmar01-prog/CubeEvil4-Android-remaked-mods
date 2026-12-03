@@ -467,6 +467,29 @@ JNIEXPORT jstring JNICALL STUDIO(reWeaponTarget)(JNIEnv *env, jclass, jstring wp
   return env->NewStringUTF(convert::ReWeaponTarget(text(env, wp)));
 }
 
+// A weapon's models moved, turned and sized in the hand (Edit tab, Weapons; convert::AdjustWeapon): v = forward, up,
+// side (mm), pitch, yaw, roll (degrees), size (1 = as it is); "ok\nENTRY,ENTRY\nLOG" (its models' entries) or
+// "error\nWHY"
+JNIEXPORT jstring JNICALL STUDIO(weaponFit)(JNIEnv *env, jclass, jstring src, jstring name, jstring out, jfloatArray v) {
+  convert::Bytes g, result;
+  if (!readAll(text(env, src), g)) return env->NewStringUTF("error\nthe weapon's archive cannot be read");
+  convert::WeaponFit f;
+  if (env->GetArrayLength(v) >= 7) {
+    jfloat k[7];
+    env->GetFloatArrayRegion(v, 0, 7, k);
+    for (int i = 0; i < 3; ++i) f.move[i] = k[i], f.turn[i] = k[3 + i];
+    f.scale = k[6];
+  }
+  std::string log, why;
+  std::vector<std::size_t> models;
+  if (!convert::AdjustWeapon(g, text(env, name), f, result, log, &models, &why))
+    return env->NewStringUTF(("error\n" + why).c_str());
+  if (!writeAll(text(env, out), result)) return env->NewStringUTF("error\nthe result cannot be written");
+  std::string list;
+  for (auto m : models) list += (list.empty() ? "" : ",") + std::to_string(m);
+  return env->NewStringUTF(("ok\n" + list + "\n" + log).c_str());
+}
+
 // ---- the animation editor (Edit tab; studio_motion_edit.cpp)
 // a motion archive's body (move.dat, finish.dat ...) to edit: "" or why not
 JNIEXPORT jstring JNICALL STUDIO(editOpen)(JNIEnv *env, jclass, jstring path) {
@@ -528,6 +551,14 @@ JNIEXPORT jstring JNICALL STUDIO(editTrim)(JNIEnv *env, jclass, jint entry, jint
   std::lock_guard<std::mutex> lock(gLock);
   std::string why;
   return env->NewStringUTF(gEdit.trim(unsigned(entry), f0, f1, &why) ? "" : why.c_str());
+}
+
+// op 0 delete frames f0..f1, 1 repeat them, 2 play them backwards (Editor::splice)
+JNIEXPORT jstring JNICALL STUDIO(editSplice)(JNIEnv *env, jclass, jint entry, jint op, jint f0, jint f1, jint fade) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::string why;
+  return env->NewStringUTF(
+      gEdit.splice(unsigned(entry), re4::studio::motionedit::Editor::Splice(op), f0, f1, fade, &why) ? "" : why.c_str());
 }
 
 JNIEXPORT jstring JNICALL STUDIO(editSpeed)(JNIEnv *env, jclass, jint entry, jfloat speed) {

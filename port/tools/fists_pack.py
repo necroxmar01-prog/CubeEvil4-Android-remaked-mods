@@ -36,10 +36,15 @@ import uhd_skin_convert as U  # noqa: E402
 from tools.motion import fcv, modelbin  # noqa: E402
 
 # the defaults of the combo: a jab, a cross, a hook, the high side kick (03.12.2026; the Studio changes them)
-COMBO = ["re6_AcA_117", "re6_AcA_013", "re6_AcA_003", "re6_AcA_017"]
+COMBO = ["re6_AcA_117", "re6_AcA_013", "re6_AcA_107", "re6_AcA_017"]
 # the actions of pl0000AcA.lmt taken (the upper half's odd numbers; the melee ones of that file)
 STAND = 54  # pl00.drs: Leon standing, hands down at the thighs
-RE6_NUMBERS = list(range(1, 30, 2)) + list(range(55, 90, 2)) + list(range(107, 122, 2))
+# Leon's empty-handed blows (DevJunior, 03.12.2026: "si vas a poner las animaciones Melee de Resident Evil 6 para
+# Melee normal sean las que no lleven armas"; "se agacha cuando no debe"): out are 3 and 9 (low, crouched), 7, 15 and
+# 55 (both hands together the whole blow: a long gun's), 59 and 61 (a leap down onto one lying)
+NOT_EMPTY_HANDED = {3, 7, 9, 15, 55, 59, 61}
+RE6_NUMBERS = [n for n in list(range(1, 30, 2)) + list(range(55, 90, 2)) + list(range(107, 122, 2))
+               if n not in NOT_EMPTY_HANDED]
 STRIKERS = (10, 16, 20, 24)
 CANCEL_AFTER = 6   # game frames after the hit from which another key may cut a strike short
 SKIP_START = 3     # frames at the start never taken for the hit

@@ -2,6 +2,8 @@
 // unchanged, then an edit and a speed change written to files for tools/test_studio_motion_edit.py.
 // g++ -O2 -std=c++17 -Iapp/src/main/cpp -o /tmp/motion_edit_check tools/test_studio_motion_edit.cpp app/src/main/cpp/studio_motion_edit.cpp
 #include "studio_motion_edit.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -73,6 +75,55 @@ int main(int argc, char **argv) {
     ++bad;
   }
   writeAll(out + "/trim.dat", e.save());
+  e.undo();
+  // rearranged frames: the length each change gives, the joins without a jump, undo back to the original
+  auto lastOf = [&](unsigned entry) {
+    for (const auto &c : e.clips())
+      if (c.entry == entry) return c.frames;
+    return -1;
+  };
+  const int len0 = lastOf(walk);
+  auto worstTurn = [&](int len) {
+    Motion now;
+    ParseMotion(e.clipBytes(walk), now, nullptr);
+    float worst = 0.0f;
+    for (const auto &j : now.joints) {
+      if (j.target() != 1 || j.type() == 15) continue;
+      for (const auto &a : j.axes)
+        for (int f = 0; f < len; ++f)
+          worst = std::max(worst, std::fabs(Evaluate(a, float(f + 1), len) - Evaluate(a, float(f), len)));
+    }
+    return worst;
+  };
+  const float worst0 = worstTurn(len0);
+  std::printf("the clip's own largest turn from one frame to the next: %.3f rad\n", worst0);
+  const char *names[3] = {"delete", "repeat", "reverse"};
+  const int expect[3] = {len0 - 10, len0 + 10, len0};
+  for (int op = 0; op < 3; ++op) {
+    if (!e.splice(walk, Editor::Splice(op), 6, 16, 2, &why)) {
+      std::fprintf(stderr, "%s: %s\n", names[op], why.c_str());
+      ++bad;
+      continue;
+    }
+    const int len = lastOf(walk);
+    std::printf("%s: %d frames (was %d)\n", names[op], len, len0);
+    if (len != expect[op]) {
+      std::fprintf(stderr, "FAIL: %s gives %d frames, not %d\n", names[op], len, expect[op]);
+      ++bad;
+    }
+    const float worst = worstTurn(len);
+    std::printf("  largest turn from one frame to the next: %.3f rad\n", worst);
+    if (worst > std::max(1.0f, worst0 * 3.0f)) {
+      std::fprintf(stderr, "FAIL: %s jumps %.3f rad at a join\n", names[op], worst);
+      ++bad;
+    }
+    writeAll(out + "/" + names[op] + ".dat", e.save());
+    e.undo();
+  }
+  if (e.save() != in) {
+    std::fprintf(stderr, "FAIL: undo after the splices is not the original\n");
+    ++bad;
+  }
   std::printf("edited entry %u; %s\n", walk, bad ? "FAILED" : "ok");
   return bad ? 1 : 0;
 }

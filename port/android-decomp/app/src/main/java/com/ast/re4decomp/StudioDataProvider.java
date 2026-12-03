@@ -23,7 +23,7 @@ import java.util.List;
  * to the Studio; this hands it the files instead.
  *
  * content://AUTHORITY/list/REL  a folder: rows name, dir (0/1), size
- * content://AUTHORITY/file/REL  a file, opened read only; two kinds written too: a mod pack's combat tuning,
+ * content://AUTHORITY/file/REL  a file, opened read only; some kinds written too (a pack's weapons, mods/PACK/em/wepNN.drs, the Studio's Edit tab): a mod pack's combat tuning,
  *                               mods/PACK/melee/combat.cfg, its Ganados' tuning, mods/PACK/melee/ganado.cfg, its fists', fists.cfg, and its follow camera, camera.cfg
  *                               (mode "w" / "wt": the Studio's Combat tab saves them)
  * REL is a path below game/ ("disc1/files/em/pl00.drs"); "..", hidden names and anything outside are refused.
@@ -94,7 +94,15 @@ public final class StudioDataProvider extends ContentProvider {
       List<String> s = uri.getPathSegments();
       boolean tuning = (mode.equals("w") || mode.equals("wt")) && s.size() == 5 && s.get(1).equals("mods")
           && s.get(3).equals("melee") && (s.get(4).equals("combat.cfg") || s.get(4).equals("ganado.cfg") || s.get(4).equals("fists.cfg") || s.get(4).equals("camera.cfg"));
-      File f = tuning ? resolve(uri, "file") : null;
+      // a weapon of a pack, mods/PACK/em/wepNN.drs (the Studio's Edit tab, Weapons: its place in the hand; the em
+      // folder made in an existing pack)
+      boolean weapon = (mode.equals("w") || mode.equals("wt")) && s.size() == 5 && s.get(1).equals("mods")
+          && s.get(3).equals("em") && s.get(4).matches("wep[0-9][0-9]\\.drs");
+      if (weapon) {
+        File pack = resolve(Uri.parse("content://x/file/mods/" + s.get(2)), "file");
+        if (pack != null && pack.isDirectory()) new File(pack, "em").mkdir();
+      }
+      File f = tuning || weapon ? resolve(uri, "file") : null;
       if (f == null || f.getParentFile() == null || !f.getParentFile().isDirectory()) {
         throw new FileNotFoundException("read only");
       }

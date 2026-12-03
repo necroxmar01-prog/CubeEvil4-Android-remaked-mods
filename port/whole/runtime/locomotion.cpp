@@ -177,10 +177,15 @@ const f32 kPickFade = 4.0f;    // frames its share takes in and out
 int gPlaying = -1;     // the clip Leon plays (-1 none)
 int gWasMoving = 0;    // the movement he was in (1 walk, 3 run; 0 none): the stop's clip
 const f32 kTurnStart = 2.4f;   // radians the stick points away from him for a turn about (about 140 degrees)
-const f32 kTurnSpeed = 1.35f;  // the turns' speed against the remake's own (its 0.9 / 1.5 s too slow beside the game)
+// the turns' speed against the remake's own (its 0.9 / 1.5 s too slow beside the game; 1.35 before 03.12.2026,
+// DevJunior: "los giros tardan mucho en reponerse quitando la sensación de movimiento fluido")
+const f32 kTurnSpeed = 1.8f;
 // the turn in place standing (Mods, 19.11.2026, DevJunior: "standing among enemies the turn on the spot is slow, it
-// left me exposed"): faster still
-const f32 kTurnInPlace = 2.1f;
+// left me exposed"): faster still (2.1 before 03.12.2026)
+const f32 kTurnInPlace = 2.6f;
+// a turn about left for the walk or the run once this share of it is played (its root has turned by then; the rest
+// is the remake's settling back into its stride), the loop blending in over kLoopHokan
+const f32 kTurnLeave = 0.5f;  // the root turn is done by 43 % (run) and 40 % (standing) of the clips
 const int kClipHokan = 5;      // frames a clip blends in
 const int kLoopHokan = 6;      // frames the loop after it blends in
 // (Mods, 21.11.2026, DevJunior: "the change from jog to run and from walk to run smooth, for the eye, but without it
@@ -964,7 +969,8 @@ void transitions(cPlayer* pl)
             if (gPlaying == 8) {
                 return;  // the sprint's loop plays round until the key or the run ends (below)
             }
-            if (pl->Motion.Seq_frame >= (f32) c.seq[0] - 2.0f) {
+            const bool turning = gPlaying >= 4 && gPlaying < 8 && (r1 == 1 || r1 == 3);
+            if (pl->Motion.Seq_frame >= (turning ? (f32) c.seq[0] * kTurnLeave : (f32) c.seq[0] - 2.0f)) {
                 const int k = r1 == 1 ? 1 : r1 == 3 ? 2 : r1 == 2 ? 3 : 0;
                 if (r1 == 3 && gSprintKey && gClip[8].mot) {
                     play(pl, 8);

@@ -544,7 +544,7 @@ public final class StudioActivity extends Activity {
       return;
     }
     content.addView(note("UHD skins of the PC release (Nexus mods: em/plXX.udas with BIO4/ImagePackHD/*.pack), GTA San "
-        + "Andreas ped skins (.dff with its .txd), rigged models (binary .fbx or XNALara's generic_item.mesh, with their .png / .tga pictures), outfits for Leon, Ashley or Ada and handguns of the RE4 Remake (natives/STM/..., "
+        + "Andreas ped skins (.dff with its .txd), rigged models (binary .fbx or XNALara's generic_item.mesh, with their .png / .tga pictures), outfits for Leon, Ashley or Ada and weapons of the RE4 Remake (natives/STM/..., "
         + ".mesh with its .mdf2 and .tex) become a mod pack for CubeEvil4. Pick the mod's .zip (or its files)."));
     Button pick = card("Pick a mod (.zip)", modName.isEmpty() ? "" : "Now: " + modName);
     pick.setOnClickListener(v -> {
@@ -604,6 +604,25 @@ public final class StudioActivity extends Activity {
         content.addView(build);
         content.addView(note("RE4 Remake outfits. Slim: sized as the GTA skins come out (smaller trunk and head, a "
             + "little slimmer). Its own: the outfit's own build."));
+      }
+      boolean remakeWeapon = false;
+      for (String[] u : udasFiles) remakeWeapon |= u[0].endsWith(REMAKE_WEAPON);
+      if (remakeWeapon) {
+        // (DevJunior, 03.12.2026: "reemplazarlas a gusto") any of Leon's weapons, not only the one it is known as
+        LinearLayout into = row();
+        into.addView(text("Into ", 12, DIM, false));
+        Button auto = pill("Auto", weaponInto.isEmpty());
+        auto.setOnClickListener(v -> { weaponInto = ""; results.clear(); listSkins(); showTab(2); });
+        into.addView(auto, chip());
+        for (String[] w : LEON_WEAPONS) {
+          Button b = pill(w[1], w[0].equals(weaponInto));
+          b.setOnClickListener(v -> { weaponInto = w[0]; results.clear(); listSkins(); showTab(2); });
+          into.addView(b, chip());
+        }
+        content.addView(wrap(into));
+        content.addView(note("RE4 Remake weapons. Auto: the handgun it is in the Remake, else the handguns to pick from. "
+            + "Any other: the weapon takes that one's place (it is laid onto that weapon's model: the grip in Leon's hand, "
+            + "the muzzles together). Then Edit › Weapons moves, turns and sizes it in the hand."));
       }
       content.addView(note(convertTex == 0
           ? "Best: the sharpest textures (512) that fit the game's place for the character, else 256, else 128."
@@ -941,7 +960,8 @@ public final class StudioActivity extends Activity {
       }
       else if (u[0].endsWith(REMAKE_WEAPON)) {
         String known = StudioBridge.reWeaponTarget(u[2]);
-        if (!known.isEmpty()) targets.add(known);
+        if (!weaponInto.isEmpty()) targets.add(weaponInto);  // the one picked under "Into"
+        else if (!known.isEmpty()) targets.add(known);
         else for (String[] w : WEAPONS) targets.add(w[0]);
       } else targets.add(u[0]);
       for (String[] alt : PC_ONLY) {
@@ -1248,6 +1268,7 @@ public final class StudioActivity extends Activity {
   private String shownWeapon = "";
 
   private void updateWeapon() {
+    if (editWeapons && !fitWeapon.isEmpty()) return;  // the Weapons view's weapon stays in the hand
     int pick = editWeaponPick;
     if (pick == 0) {
       int c = clipCode();
@@ -2080,10 +2101,10 @@ public final class StudioActivity extends Activity {
   private static final class FistStrike {
     String clip = "";  // "" the library's default for the place, "none" no blow
     int hit = -1, cancel = -1, kind;
-    float reach = -1f, step = 60f, speed = 100f;
+    float reach = -1f, step = 60f, speed = 130f;  // the game's default pace (fists_cfg.h, 03.12.2026)
 
     boolean plain() {
-      return clip.isEmpty() && hit < 0 && cancel < 0 && kind == 0 && reach < 0 && step == 60f && speed == 100f;
+      return clip.isEmpty() && hit < 0 && cancel < 0 && kind == 0 && reach < 0 && step == 60f && speed == 130f;
     }
   }
 
@@ -2437,8 +2458,10 @@ public final class StudioActivity extends Activity {
       length = StudioBridge.motionLength();
       return;
     }
-    if (frame >= c.last) {
-      frame = c.last;
+    // the game's end of a blow (fists_cfg.h endFrame): 14 frames after its cancel frame, its stand blending in
+    int end = Math.min(c.last, fistCancel(t, c) + 14);
+    if (frame >= end) {
+      frame = end;
       playing = false;
       fistsCombo = null;
       main.post(() -> play.setText("Play"));
@@ -2678,7 +2701,206 @@ public final class StudioActivity extends Activity {
     showTab(4);
   }
 
+  // ---- the Edit tab's "Weapons" (DevJunior, 03.12.2026: "mejoras a la herramienta para poder modificar armas y
+  // reemplazarlas a gusto"): a weapon of Leon's (the disc's or a pack's: a converted one too) in his hand, moved,
+  // turned and sized there, saved into a pack's em/wepNN.drs
+  private boolean editWeapons;
+  private String weaponInto = "";  // Convert: the weapon an RE4 Remake weapon goes into ("" auto)
+  private static final String[][] LEON_WEAPONS = {
+      {"wep04", "Handgun"}, {"wep01", "Blacktail"}, {"wep02", "Punisher"}, {"wep03", "Red9"}, {"wep17", "Matilda"},
+      {"wep06", "Killer7"}, {"wep15", "Broken Butterfly"}, {"wep07", "Shotgun"}, {"wep33", "Riot gun"},
+      {"wep08", "Striker"}, {"wep09", "Rifle"}, {"wep10", "Semi-auto rifle"}, {"wep11", "TMP"},
+      {"wep12", "Chicago Typewriter"}};
+  private String fitWeapon = "";   // wepNN being fitted ("" none)
+  private String fitFrom = "";     // its archive: "disc" or a pack's name
+  private String fitPack = "";     // the pack it is saved to
+  private final float[] fitValues = {0, 0, 0, 0, 0, 0, 1};  // forward, up, side mm; pitch, yaw, roll °; size
+  private boolean fitDirty;
+  private String fitLog = "";
+
+  private static String weaponName(String stem) {
+    for (String[] w : LEON_WEAPONS) if (w[0].equals(stem)) return w[1];
+    return stem;
+  }
+
+  // where the weapon's archive comes from: rel below game/ ("" none)
+  private String fitSource() {
+    if (fitWeapon.isEmpty()) return "";
+    if (fitFrom.equals("disc")) {
+      String d = discFile("em/" + fitWeapon + ".drs");
+      return d == null ? "" : d;
+    }
+    String r = "mods/" + fitFrom + "/em/" + fitWeapon + ".drs";
+    return files.size(r) >= 0 ? r : "";
+  }
+
+  private void showWeaponEdit() {
+    content.addView(note("A weapon in Leon's hand: pick it (the disc's or a mod pack's, a converted RE4 Remake weapon "
+        + "too), move, turn and size it until it sits right, then save it into a mod pack. Pick a pose with the "
+        + "weapon in Animations above (your pack's melee/move.dat has the shotgun's and the handguns') or in the "
+        + "Animations tab. To put another model in a weapon's place: Convert tab, \"Into\"."));
+    if (!modelLoaded) {
+      String leon = discFile("em/pl00.drs");
+      Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model that "
+          + "holds the weapon");
+      load.setEnabled(leon != null);
+      load.setOnClickListener(v -> { openArchive(leon, "pl00.drs"); if (modelLoaded) showTab(3); });
+      content.addView(load, item());
+      return;
+    }
+    content.addView(section("Weapon"));
+    LinearLayout ws = row();
+    for (String[] w : LEON_WEAPONS) {
+      Button b = pill(w[1], w[0].equals(fitWeapon));
+      b.setOnClickListener(v -> openFit(w[0]));
+      ws.addView(b, chip());
+    }
+    content.addView(wrap(ws));
+    if (fitWeapon.isEmpty()) return;
+
+    // its archive: the disc's or a pack's
+    List<String> froms = new ArrayList<>();
+    if (discFile("em/" + fitWeapon + ".drs") != null) froms.add("disc");
+    List<String> packs = new ArrayList<>();
+    for (StudioFiles.Item p : files.list("mods")) {
+      if (!p.dir) continue;
+      packs.add(p.name);
+      if (files.size("mods/" + p.name + "/em/" + fitWeapon + ".drs") >= 0) froms.add(p.name);
+    }
+    content.addView(note(fitWeapon + ".drs from:"));
+    LinearLayout fr = row();
+    for (String f : froms) {
+      Button b = pill(f.equals("disc") ? "The disc" : f, f.equals(fitFrom));
+      b.setOnClickListener(v -> { fitFrom = f; resetFit(); fitPreview(); showTab(3); });
+      fr.addView(b, chip());
+    }
+    content.addView(wrap(fr));
+    if (froms.isEmpty()) {
+      content.addView(note(fitWeapon + ".drs is neither on your discs nor in a mod pack."));
+      return;
+    }
+
+    content.addView(section("In the hand"));
+    String[] labels = {"Forward (along the barrel)", "Up", "Side", "Pitch (muzzle up / down)", "Yaw (left / right)",
+        "Roll (about the barrel)", "Size"};
+    String[] units = {" mm", " mm", " mm", "°", "°", "°", " %"};
+    float[][] ranges = {{-300, 300, 2}, {-200, 200, 2}, {-200, 200, 2}, {-180, 180, 1}, {-180, 180, 1}, {-180, 180, 1},
+        {50, 200, 1}};
+    for (int k = 0; k < 7; k++) {
+      final int kk = k;
+      float shown = k == 6 ? fitValues[6] * 100f : fitValues[k];
+      content.addView(slider(labels[k], units[k], ranges[k][0], ranges[k][1], ranges[k][2], shown, x -> {
+        fitValues[kk] = kk == 6 ? x / 100f : x;
+        fitDirty = true;
+        fitPreview();
+      }));
+    }
+    LinearLayout act = row();
+    Button reset = pill("As it was", false);
+    reset.setOnClickListener(v -> { resetFit(); fitPreview(); showTab(3); });
+    act.addView(reset, chip());
+    content.addView(wrap(act));
+
+    content.addView(section("Save"));
+    content.addView(note("Into the mod pack (its em/" + fitWeapon + ".drs; switch the pack on in CubeEvil4 › Mods):"));
+    LinearLayout ps = row();
+    for (String p : packs) {
+      Button b = pill(p, p.equals(fitPack));
+      b.setOnClickListener(v -> { fitPack = p; showTab(3); });
+      ps.addView(b, chip());
+    }
+    content.addView(wrap(ps));
+    if (packs.isEmpty()) content.addView(note("No mod pack in CubeEvil4 Mods yet: import one there first."));
+    Button save = card(fitDirty ? "Save ●" : "Save", fitPack.isEmpty() ? "pick a pack" : "mods/" + fitPack + "/em/"
+        + fitWeapon + ".drs");
+    save.setEnabled(!fitPack.isEmpty());
+    save.setOnClickListener(v -> saveFit());
+    content.addView(save, item());
+    if (!fitLog.isEmpty()) {
+      TextView log = text(fitLog, 11, DIM, false);
+      log.setTypeface(android.graphics.Typeface.MONOSPACE);
+      log.setTextIsSelectable(true);
+      content.addView(log);
+    }
+  }
+
+  private void openFit(String stem) {
+    fitWeapon = stem;
+    fitFrom = "";
+    if (discFile("em/" + stem + ".drs") != null) fitFrom = "disc";
+    for (StudioFiles.Item p : files.list("mods"))  // a pack's own copy first (it is what the game shows)
+      if (p.dir && files.size("mods/" + p.name + "/em/" + stem + ".drs") >= 0) { fitFrom = p.name; break; }
+    if (fitPack.isEmpty() && !fitFrom.isEmpty() && !fitFrom.equals("disc")) fitPack = fitFrom;
+    resetFit();
+    fitPreview();
+    showTab(3);
+  }
+
+  private void resetFit() {
+    for (int k = 0; k < 6; k++) fitValues[k] = 0;
+    fitValues[6] = 1;
+    fitDirty = false;
+    fitLog = "";
+  }
+
+  // the weapon as the sliders have it, in Leon's right hand: "" or why not (its archive written to the cache)
+  private String fitWrite(java.io.File out) {
+    String rel = fitSource();
+    if (rel.isEmpty()) return "the weapon's archive is not there";
+    String path = files.path(rel);
+    if (path == null) return "cannot be read: " + files.lastError;
+    String r = StudioBridge.weaponFit(path, fitWeapon + ".drs", out.getPath(), fitValues.clone());
+    String[] lines = r.split("\n", 3);
+    if (!lines[0].equals("ok")) return lines.length > 1 ? lines[1] : r;
+    fitModels = lines.length > 1 ? lines[1] : "";
+    fitLog = lines.length > 2 ? lines[2].trim() : "";
+    return "";
+  }
+  private String fitModels = "";
+
+  private void fitPreview() {
+    java.io.File out = new java.io.File(getCacheDir(), "weapon_fit.drs");
+    String why = fitWrite(out);
+    if (!why.isEmpty()) { toast("Weapon: " + why); return; }
+    int bin = 1;
+    try { bin = Integer.parseInt(fitModels.split(",")[0]); } catch (NumberFormatException e) { /* the first */ }
+    why = StudioBridge.editWeapon(out.getPath(), fitWeapon + ".drs", bin, -1);
+    if (!why.isEmpty()) toast("Weapon: " + why);
+    shownWeapon = "fit";  // the animations' weapon comes back when another is picked there
+  }
+
+  private void saveFit() {
+    java.io.File out = new java.io.File(getCacheDir(), "weapon_save.drs");
+    String why = fitWrite(out);
+    if (why.isEmpty()) {
+      try {
+        byte[] b = java.nio.file.Files.readAllBytes(out.toPath());
+        why = files.writeBytes("mods/" + fitPack + "/em/" + fitWeapon + ".drs", b);
+      } catch (java.io.IOException e) {
+        why = e.getMessage() != null ? e.getMessage() : e.toString();
+      }
+    }
+    if (!why.isEmpty()) { toast("Not saved: " + why); return; }
+    toast("Saved to " + fitPack + "/em/" + fitWeapon + ".drs");
+    // what was saved is now the pack's weapon: the sliders start from it
+    fitFrom = fitPack;
+    resetFit();
+    fitPreview();
+    showTab(3);
+  }
+
   private void showEdit() {
+    LinearLayout modes = row();
+    Button anims = pill("Animations", !editWeapons), weps = pill("Weapons", editWeapons);
+    anims.setOnClickListener(v -> { editWeapons = false; shownWeapon = ""; updateWeapon(); showTab(3); });
+    weps.setOnClickListener(v -> { editWeapons = true; if (!fitWeapon.isEmpty()) fitPreview(); showTab(3); });
+    modes.addView(anims, chip());
+    modes.addView(weps, chip());
+    content.addView(modes);
+    if (editWeapons) {
+      showWeaponEdit();
+      return;
+    }
     content.addView(note("Animations: open a motion archive (your mod pack's melee/move.dat, or a .dat on the phone), "
         + "pick an animation and a bone, turn it on X, Y, Z over a range of frames, then save it as a .dat and put it "
         + "in your mod pack's melee folder. IK: pick \"IK: right hand\" (or a foot) as the bone and move it in mm. "
@@ -2792,6 +3014,32 @@ public final class StudioActivity extends Activity {
       showTab(3);
     });
     content.addView(cut, item());
+    // (DevJunior, 03.12.2026: "modificar animaciones quitándoles cuadros y así") the marked frames taken out, played
+    // twice or backwards; the joins smoothed over "Adapt"
+    LinearLayout frameOps = row();
+    String[] opNames = {"Delete " + editFrom + "–" + editTo, "Repeat " + editFrom + "–" + editTo,
+        "Reverse " + editFrom + "–" + editTo};
+    for (int k = 0; k < opNames.length; k++) {
+      final int op = k;
+      Button b = pill(opNames[k], false);
+      b.setOnClickListener(v -> {
+        String why = StudioBridge.editSplice(clipEntry(), op, editFrom, editTo, editFade);
+        if (!why.isEmpty()) { toast(why); return; }
+        editClips = StudioBridge.editClips();
+        editFrom = 0;
+        editTo = -1;
+        frame = Math.min(frame, clipLast());
+        preview();
+        showTab(3);
+      });
+      frameOps.addView(b, chip());
+    }
+    HorizontalScrollView opScroll = new HorizontalScrollView(this);
+    opScroll.addView(frameOps);
+    content.addView(opScroll);
+    content.addView(note("Delete takes the marked frames out (the frame before runs on into the one after), Repeat plays "
+        + "them twice, Reverse backwards. The joins are smoothed over \"Adapt\"; Leon's travel and turn go on from "
+        + "where they were. Undo takes a change back."));
     content.addView(slider("Adapt", 0, 30, editFade, " frames around", 3));
 
     LinearLayout act = row();

@@ -303,10 +303,25 @@ void loadArchive()
             t.hipZ = beF32At(r + 64);
             t.line = beF32At(r + 68);
         }
-        // a motion's head: its last frame (big-endian here) and its joints
-        ok = be16At(base + at[li]) >= t.leonEnd && base[at[li] + 2] && be16At(base + at[ei]) >= t.enemyEnd &&
-             base[at[ei] + 2] && be16At(base + at[si]) == t.enemyEnd + 1u && t.kill <= t.enemyEnd &&
-             t.cancel <= t.leonEnd && t.x == t.x && t.z == t.z && fabsf(t.x) < 5000.0f && fabsf(t.z) < 5000.0f;
+        // a motion's head: its last frame (big-endian here) and its joints. A motion cut in the Studio before it
+        // wrote the table too (device report 03.12.2026): the ends taken in to the motions' own, the frames after
+        // them to the ends, the enemy's sequence (a key a frame) no longer than it holds
+        const u16 leonLast = be16At(base + at[li]), enemyLast = be16At(base + at[ei]), keys = be16At(base + at[si]);
+        if (leonLast < t.leonEnd || enemyLast < t.enemyEnd || keys < t.enemyEnd + 1u) {
+            re4_log("finisher: %s: %.16s's motions (%u / %u frames, %u keys) shorter than its table (%u / %u): taken "
+                    "in", path, t.name, (unsigned) leonLast, (unsigned) enemyLast, (unsigned) keys,
+                    (unsigned) t.leonEnd, (unsigned) t.enemyEnd);
+            if (t.leonEnd > leonLast) t.leonEnd = leonLast;
+            if (t.enemyEnd > enemyLast) t.enemyEnd = enemyLast;
+            if (keys >= 2 && t.enemyEnd + 1u > keys) t.enemyEnd = (u16) (keys - 1);
+            if (t.cancel > t.leonEnd) t.cancel = t.leonEnd;
+            if (t.kill > t.enemyEnd) t.kill = t.enemyEnd;
+            if (t.shot > t.enemyEnd) t.shot = t.enemyEnd;
+            if (t.down > t.enemyEnd) t.down = t.enemyEnd;
+        }
+        ok = base[at[li] + 2] && base[at[ei] + 2] && keys >= t.enemyEnd + 1u && t.leonEnd >= 2 && t.enemyEnd >= 2 &&
+             t.kill <= t.enemyEnd && t.cancel <= t.leonEnd && t.x == t.x && t.z == t.z && fabsf(t.x) < 5000.0f &&
+             fabsf(t.z) < 5000.0f;
     }
     if (!ok) {
         re4_log("finisher: %s is no finishers' archive (%ld bytes, %u entries): none", path, size, (unsigned) count);

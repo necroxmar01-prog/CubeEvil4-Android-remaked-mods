@@ -16,7 +16,7 @@
 //   kind = auto         punch (the knife's hurt), kick (the kick's: he staggers or falls) or auto (hands punch, feet kick)
 //   reach = 450         mm: a punch past the fist along the arm, a kick round the foot
 //   step = 60           % of the strike's travel forward (the RE6 lunges carry up to 2.5 m)
-//   speed = 100         % of its pace (50..200)
+//   speed = 130         % of its pace (50..200; 130 when not set)
 //   [fists]
 //   magnet = 1800       mm within which he turns to the nearest foe in front before the blow (0: none)
 #ifndef RE4_FISTS_CFG_H
@@ -55,7 +55,7 @@ inline void defaults(Tuning* t)
         t->strikes[i].hit = t->strikes[i].cancel = -1;
         t->strikes[i].reach = -1.0f;
         t->strikes[i].step = 0.6f;
-        t->strikes[i].speed = 1.0f;
+        t->strikes[i].speed = 1.3f;  // (03.12.2026: "las animaciones de re6 son algo lentas")
     }
     t->magnet = 1800.0f;
 }
@@ -119,6 +119,15 @@ inline int cancelFrame(const Strike& s, int hit, int cancel, int last)
     int f = s.cancel >= 0 ? s.cancel : cancel;
     const int h = hitFrame(s, hit, last);
     f = f < h ? h : f;
+    return f > last ? last : f;
+}
+
+// The blow's end: kSettle frames of its clip after the cancel frame (the RE6 clips take seconds back to their
+// stance; the game's stand blends in from here), never past its last
+const int kSettle = 14;
+inline int endFrame(const Strike& s, int hit, int cancel, int last)
+{
+    const int f = cancelFrame(s, hit, cancel, last) + kSettle;
     return f > last ? last : f;
 }
 

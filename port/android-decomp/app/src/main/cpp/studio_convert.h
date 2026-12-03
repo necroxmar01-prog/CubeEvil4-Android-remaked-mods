@@ -115,6 +115,17 @@ bool ConvertReWeapon(const Bytes &gc, const std::string &gcName, const std::map<
 bool ConvertCoreHud(const Bytes &gc, const Bytes &pc, const Packs &packs, const Options &o, Bytes &out,
                     std::string &log, std::string *why);
 
+// A weapon's place in Leon's hand changed (DevJunior, 03.12.2026: "modificar armas y reemplazarlas a gusto"): every
+// model of the weapon in its archive (a disc's em/wepNN.drs or a mod pack's) moved (mm: forward along the barrel, up,
+// side), turned (degrees: pitch, yaw, roll) and sized about the grip; its bones, textures and the rest stay.
+struct WeaponFit {
+  double move[3] = {0, 0, 0};
+  double turn[3] = {0, 0, 0};
+  double scale = 1.0;
+};
+bool AdjustWeapon(const Bytes &drs, const std::string &name, const WeaponFit &f, Bytes &out, std::string &log,
+                  std::vector<std::size_t> *models, std::string *why);
+
 // The disc's weapon archive an RE4 Remake weapon (its folder name, wp4000 ...) replaces; "" none known
 const char *ReWeaponTarget(const std::string &wp);
 

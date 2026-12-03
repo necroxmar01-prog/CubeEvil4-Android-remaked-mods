@@ -45,6 +45,9 @@ final class StudioBridge {
   static native String editSpeed(int entry, float speed);
   // cut: keeps frames f0..f1 of the animation (f0 becomes frame 0)
   static native String editTrim(int entry, int f0, int f1);
+  // frames f0..f1: op 0 deleted (the frames before and after joined), 1 played twice, 2 played backwards; the joins
+  // smoothed over `fade` frames
+  static native String editSplice(int entry, int op, int f0, int f1, int fade);
   // IK: end 0 right hand, 1 left hand, 2 right foot, 3 left foot moved by x, y, z mm; "" done, "!..." out of reach
   static native String editReach(int entry, int end, float x, float y, float z, int f0, int f1, int fade);
   static native int editUndo();
@@ -103,6 +106,11 @@ final class StudioBridge {
   static native String convertReWeapon(String gc, String gcName, String[] dirs, String wp, int tex, String out);
   /** The disc's weapon archive (wep04 ...) an RE4 Remake weapon (wp4000 ...) replaces; "" none known. */
   static native String reWeaponTarget(String wp);
+  /**
+   * A weapon's models (its archive at `src`, em/wepNN.drs) moved, turned and sized in the hand, written to `out`:
+   * v = forward, up, side (mm), pitch, yaw, roll (degrees), size (1 as it is). "ok\nENTRY,ENTRY\nLOG" or "error\nWHY".
+   */
+  static native String weaponFit(String src, String name, String out, float[] v);
   // the Combat tab (cpp/studio_jni.cpp; the game's arithmetic: whole/runtime/combat_cfg.h): a pack's finish.dat (its
   // fincam.dat, "" none) with the Ganado (em10.drs's model `bin`, palette `tpl`, head `head`) beside the loaded Leon: per pair
   // "i\tname\tkind\tlast frame\tcamera 0/1", or one "!why"; a pair on both; the tuning (combat.cfg's text); the view

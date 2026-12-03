@@ -5,8 +5,8 @@
 //
 // The keys (the game's own; no new button):
 //  - aiming (the aim key held): the run key (B) dodges at once, the way the main stick points against where he aims:
-//    ahead a forward roll, back the quick duck back, left / right the side rolls; the stick at rest: down under the
-//    swing on the spot. He keeps facing where he aimed;
+//    ahead a forward roll, back the quick duck back, left / right the side rolls; the stick at rest: the quick duck
+//    back too (03.12.2026; before: down on the spot). He keeps facing where he aimed;
 //  - otherwise the run key twice within kTapFrames game frames: a roll the way the stick points (he turns to it
 //    first), the stick at rest the quick duck back;
 //  - hurt (a hit's reaction, routine 1) from kEscapeShare of its motion on: the run key rolls him out of it, as the
@@ -31,10 +31,13 @@ extern cPlayer* pPL;
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);  // runtime/locomotion.cpp
 extern "C" int re4_free_cam_yaw(float* yaw);  // runtime/free_move.cpp: the free camera's yaw, 0 when it has none
+extern "C" int re4_fists_yield(int end);      // runtime/fists.cpp: a blow past its cancel frame (ends for the dodge)
 
 namespace {
 
-const int kTapFrames = 9;          // the run key's second press within this many game frames: a dodge
+const int kTapFrames = 14;         // the run key's second press within this many game frames: a dodge (9 before
+                                   // 03.12.2026, DevJunior: "algunos esquives no suceden")
+const f32 kPace = 1.3f;            // the dodges' pace against their clips' (the forward roll took 2 s)
 const f32 kEscapeShare = 0.55f;    // of a hit's reaction played before the run key rolls him out
 const f32 kRange = 56.0f;          // the main stick's reach after PADClamp
 const f32 kDead = 0.35f;           // below this share of the stick: at rest
@@ -83,15 +86,16 @@ void plDodge(cPlayer* pl)
     switch (pl->r_no_2) {
     case 0:
         MotionSetCore(pl, &pl->Motion, gMot, 0, 3, 1, 0);
-        pl->dmg.set(0, (int) gSafe + 1);  // not hurt over the dodge's fast part
+        pl->Motion.Seq_speed = kPace;
+        pl->dmg.set(0, (int) ((f32) gSafe / kPace) + 1);  // not hurt over the dodge's fast part
         gFrame = 0;
         pl->r_no_2 = 1;
         break;
     case 1: {
-        MotionMove(pl, 0);
-        gFrame++;
+        const u32 end = MotionMove(pl, 0);
+        gFrame = (unsigned) pl->Motion.Seq_frame;  // the clip's frame (it plays at kPace)
         const bool act = (Key.on & kAim) || (Key.trg & (kAct | kRun)) || knifeKey();
-        if (gFrame >= gLast || (gFrame >= gCancel && act)) {
+        if (end || gFrame >= gLast || (gFrame >= gCancel && act)) {
             if (gSaid < 12) {
                 gSaid++;
                 re4_log("dodge: %s over after %u of %u frames%s", kName[gKind], gFrame, gLast,
@@ -117,6 +121,9 @@ bool canDodge(cPlayer* pl, bool* hurt)
         const f32 last = (f32) (pl->Motion.pMot ? (pl->Motion.pMot->maxFrame & 0x3FFF) : 0);
         *hurt = last > 0.0f && pl->Motion.Seq_frame >= kEscapeShare * last;
         return *hurt;
+    }
+    if (pl->r_no_0 == 4 && Pl_func_tbl[4] != plDodge && re4_fists_yield(0)) {
+        return true;  // a fists blow past its cancel frame
     }
     return pl->r_no_0 == 0 && (pl->r_no_1 <= 6 || pl->r_no_1 == 0xB);
 }
@@ -168,7 +175,9 @@ void re4_dodge_input(cPlayer* pl)
     if (aiming) {
         // where he aims stays ahead: the clip by the stick's way against it (right = a smaller angle)
         const f32 rel = wrap(way - pl->ang.y);
-        kind = still ? kCrouch : fabsf(rel) < 0.785f ? kForward : fabsf(rel) > 2.356f ? kBackDuck
+        // the stick at rest: the quick duck back (before 03.12.2026 down on the spot; DevJunior: "se agacha cuando no
+        // debe de hacer eso en un enfrentamiento")
+        kind = still ? kBackDuck : fabsf(rel) < 0.785f ? kForward : fabsf(rel) > 2.356f ? kBackDuck
                                                                   : rel > 0.0f ? kLeft : kRight;
     } else if (still) {
         kind = kBackDuck;
@@ -196,6 +205,9 @@ void re4_dodge_input(cPlayer* pl)
             pl->Wep->m_pWep->setStat(cObjWep::S_STAY);
         }
         pl->interrupt();
+    }
+    if (pl->r_no_0 == 4) {
+        re4_fists_yield(1);  // out of a fists blow
     }
     gMot = mot;
     gLast = last;
