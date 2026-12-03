@@ -39,6 +39,7 @@ extern "C" void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigne
 extern "C" int re4_free_cam_yaw(float* yaw);  // runtime/free_move.cpp: the free camera's yaw, 0 when it has none
 extern "C" int re4_fists_yield(int end);      // runtime/fists.cpp: a blow past its cancel frame (ends for the dodge)
 extern "C" float re4_follow_cam_dodge_blur(void);  // runtime/follow_cam.cpp: the perfect dodge's blur, game frames
+extern "C" void re4_move_carry(int frames);        // runtime/locomotion.cpp: no start / stop clip for a few frames
 
 namespace {
 
@@ -59,6 +60,16 @@ const char* const kName[8] = {"back (duck)", "back handspring", "backflip", "lef
                               "forward roll", "forward, turning"};
 
 const f32 kReach = 450.0f;         // mm beyond a blow's sphere that still counts as through him (a perfect dodge)
+// Out of a dodge on the move (DevJunior, 03.12.2026: "el movimiento tiene que ser fluido para cuando termine cada esquive
+// y voltereta para no detener su movimiento"): the stick pushed from the clip's cancel frame on ends it there and he
+// walks on at once (the walk routine, blended over kCarryHokan; it goes on into the run or the sprint as the keys say),
+// without standing first and without the remake's start / stop clip (runtime/locomotion.cpp, kCarryFrames)
+const int kCarryHokan = 6;
+const int kCarryFrames = 8;
+// the stick may end it this share of the way from the unhurt part's end to the cancel frame (the clips' cancel frames
+// lie near their ends, where Leon stands again: dodge_moves.py marks them where the root stops; the forward roll from
+// frame 43 of 59 then, the cancel 58)
+const f32 kMoveOutShare = 0.6f;
 
 int gSinceRun = 1000;   // game frames since the run key was last pressed
 bool gPerfect;          // this dodge was a perfect one already
@@ -109,14 +120,25 @@ void plDodge(cPlayer* pl)
         const u32 end = MotionMove(pl, 0);
         gFrame = (unsigned) pl->Motion.Seq_frame;  // the clip's frame (it plays at kPace)
         const bool act = (Key.on & kAim) || (Key.trg & (kAct | kRun)) || knifeKey();
-        if (end || gFrame >= gLast || (gFrame >= gCancel && act)) {
+        const f32 sx = axis(Key.stickX), sy = axis(Key.stickY);
+        const bool steer = sqrtf(sx * sx + sy * sy) >= kDead && !(Key.on & kAim);
+        const unsigned moveOut = gSafe + (unsigned) ((f32) (gCancel > gSafe ? gCancel - gSafe : 0) * kMoveOutShare);
+        if (end || gFrame >= gLast || (gFrame >= gCancel && act) || (gFrame >= moveOut && steer)) {
             if (gSaid < 12) {
                 gSaid++;
                 re4_log("dodge: %s over after %u of %u frames%s", kName[gKind], gFrame, gLast,
-                        gFrame < gLast ? " (cut short by a key)" : "");
+                        steer ? " (on the move)" : gFrame < gLast ? " (cut short by a key)" : "");
             }
             gKind = -1;
             EndPlDamage();
+            if (steer) {
+                // straight on into the walk (the game's walk routine from its start), blended, no stand between
+                pl->r_no_1 = 1;
+                pl->r_no_2 = 0;
+                pl->r_no_3 = 0;
+                pl->m_Hokan = kCarryHokan;
+                re4_move_carry(kCarryFrames);
+            }
         }
         break;
     }

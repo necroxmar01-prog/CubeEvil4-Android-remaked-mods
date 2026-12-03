@@ -16,9 +16,10 @@
 //   run_back = 350      mm further back while he runs
 //   run_fov = 3         degrees wider while he runs
 //   ease = 15           % a frame towards the remake's shape and back (aiming: the game's own camera)
-//   dodge_follow = 65   % of the way to Leon the camera closes each frame while he dodges (the game's: 20; DevJunior,
-//                       03.12.2026: "las cámaras cuando Leon esquive ... tiene que seguirlo rápidamente"); also with the
-//                       remake's camera off
+//   dodge_follow = 100  % of the way to Leon the camera closes each frame while he dodges (the game's: 20; DevJunior,
+//                       03.12.2026: "las cámaras cuando Leon esquive ... tiene que seguirlo rápidamente"; 65 at first,
+//                       100 since "debe seguirlo ... al mismo ritmo para que no haya desface": in step with him); also
+//                       with the remake's camera off
 //   dodge_blur = 12     game frames of the blur round Leon after a perfect dodge (an enemy's blow through him while
 //                       the dodge keeps him unhurt: "si logra esquivar de una forma perfecta deben hacer un pequeño
 //                       blur"); 0: none
@@ -50,7 +51,7 @@ inline void defaults(Tuning* t)
     t->runBack = 350.0f;
     t->runFov = 3.0f;
     t->ease = 0.15f;
-    t->dodgeFollow = 0.65f;
+    t->dodgeFollow = 1.0f;
     t->dodgeBlur = 12.0f;
 }
 

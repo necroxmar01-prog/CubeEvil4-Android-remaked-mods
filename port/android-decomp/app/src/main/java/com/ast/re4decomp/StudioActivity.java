@@ -2638,7 +2638,7 @@ public final class StudioActivity extends Activity {
   // it runs). The menu's "Remake camera" switches it in the game.
   private static final String[] CAM_KEYS = {"distance", "height", "side", "pitch", "fov", "run_back", "run_fov", "ease",
       "dodge_follow", "dodge_blur"};
-  private static final float[] CAM_DEFAULTS = {1700f, 1450f, 400f, -6f, 50f, 350f, 3f, 15f, 65f, 12f};
+  private static final float[] CAM_DEFAULTS = {1700f, 1450f, 400f, -6f, 50f, 350f, 3f, 15f, 100f, 12f};
   private boolean camOpen, camDirty, camThrough = true, camRun;
   private String camPack = "";
   private final float[] camValues = CAM_DEFAULTS.clone();

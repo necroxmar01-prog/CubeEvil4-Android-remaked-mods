@@ -115,6 +115,7 @@ const char* const kClipNames[kClips] = {"walk start",   "walk stop",      "run s
 const f32 kJogPace = 0.85f;
 const f32 kSprintSpeed = 0.9785f;
 bool gSprintKey;  // the run key held (the sprint)
+int gDodgeCarry;  // frames out of a dodge on the move (re4_move_carry): no start or stop clip
 std::atomic<int> gJogPresses(0);  // L3 presses not yet seen (any thread)
 bool gJog;                        // he jogs (L3 while walking)
 int gJogIdle;                     // frames he has stood (gJog ends after kJogIdle)
@@ -949,6 +950,14 @@ void transitions(cPlayer* pl)
         gWasMoving = 0;
         return;
     }
+    if (gDodgeCarry > 0) {
+        // out of a dodge on the move (re4_move_carry): he is moving already, no start clip; standing, no stop clip
+        gDodgeCarry--;
+        gWasMoving = r1 == 1 || r1 == 3 ? r1 : 0;
+        if (gPlaying < 0) {
+            return;
+        }
+    }
     if (gPlaying == 8 && cur == (const void*) gClip[8].mot && (r1 != 3 || !gSprintKey)) {
         // the sprint let go: back to the jog (the run routine), its stop when the game stands him
         if (r1 == 3 && gMove[2].mot) {
@@ -1584,6 +1593,12 @@ int re4_move_heavy_legs(void* p)
 }
 
 // For the tests: the movements the active archive holds
+// runtime/dodge.cpp: a dodge ended on the move; for `frames` no start or stop clip
+void re4_move_carry(int frames)
+{
+    gDodgeCarry = frames > 0 ? frames : 0;
+}
+
 int re4_move_count(void)
 {
     load();

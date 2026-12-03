@@ -38,7 +38,11 @@ f32 gWeight, gRun;
 unsigned gSaid;
 // a dodge: the game's smoothing (CamSmth, 0.8 of the last place kept a frame) eased to the pack's dodge_follow
 const f32 kGameSmooth = 0.8f;     // cam_qfps.cpp: CamSmth's ratio of the shoulder camera
-const f32 kDodgeEaseBack = 0.12f; // back to the game's over about 8 frames after the dodge
+// (03.12.2026, DevJunior: "debe seguirlo cuando haga los esquives al mismo ritmo para que no haya desface, el movimiento
+// tiene que ser fluido") in over kDodgeEaseIn frames (the lag the camera had when he set off taken up, not jumped), back
+// to the game's over kDodgeEaseBack after it (he runs on out of a dodge: the game's lag comes back slowly)
+const f32 kDodgeEaseIn = 0.34f;   // about 3 frames
+const f32 kDodgeEaseBack = 0.05f; // about 20 frames (0.12 before)
 f32 gDodge;                       // 1 dodging, down to 0 after it
 unsigned gDodgeSaid;
 
@@ -117,7 +121,8 @@ void re4_follow_cam(void* p, int site, int init)
     const bool dodging = !init && re4_dodge_active();
     if (dodging || gDodge > 0.0f) {
         tuning();
-        gDodge = dodging ? 1.0f : (gDodge > kDodgeEaseBack ? gDodge - kDodgeEaseBack : 0.0f);
+        gDodge = dodging ? (gDodge + kDodgeEaseIn < 1.0f ? gDodge + kDodgeEaseIn : 1.0f)
+                         : (gDodge > kDodgeEaseBack ? gDodge - kDodgeEaseBack : 0.0f);
         const f32 keep = 1.0f - gTune.dodgeFollow;
         CamSmth.setRatio(kGameSmooth + (keep - kGameSmooth) * gDodge);
         if (dodging && gDodgeSaid < 3) {

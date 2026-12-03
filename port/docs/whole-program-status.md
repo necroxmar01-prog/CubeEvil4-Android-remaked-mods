@@ -22616,3 +22616,17 @@ Spiel.
   einem Ersatz-Ganado: Schlag auf Schlüssel 25 für 10 Schlüssel, Start 16), Bilder eines Schwungs im
   Studio-Renderer; Build x86_64 (64 bit, Cast-Liste gefunden) mit 0 Fehlern. **Nicht getestet:** App (CI), im Spiel und auf dem Gerät; der Kettensägen-Ganado (sein Archiv
   hat eigene 0xE9/0xEA) nur über den Test.
+
+### Ausweichen: Kamera im Takt, flüssiger Übergang ins Gehen (03.12.2026)
+
+- DevJunior: „La cámara de Leon debe seguirlo cuando haga los esquives al mismo ritmo para que no haya desface, el
+  movimiento tiene que ser fluido para cuando termine cada esquive y voltereta para no detener su movimiento“.
+- Kamera (`follow_cam.cpp`, `follow_cam_cfg.h`): `dodge_follow` Standard 100 % (vorher 65 %): während des
+  Ausweichens keine Glättung, die Kamera bleibt im Takt; eingeblendet über ~3 Bilder (der Rückstand vom Laufen wird
+  aufgeholt statt gesprungen), danach über ~20 Bilder (vorher 8) zurück zur Glättung des Spiels. Studio-Standard 100.
+- Ende (`dodge.cpp`): mit gedrücktem Stick endet ein Ausweichen schon bei `safe + 0,6 · (cancel − safe)` (die
+  Abbruchbilder der Clips liegen fast am Ende, wo Leon wieder steht; Vorwärtsrolle ab Bild 43 von 59) und geht ohne
+  Stehen direkt in die Geh-Routine des Spiels (`r_no_1` 1, Überblendung 6 Bilder); von dort wie immer in Laufen oder
+  Sprint. `locomotion.cpp` `re4_move_carry`: 8 Bilder lang weder Start- noch Stopp-Clip des Remakes.
+- Geprüft: Build i686, `runtime-test` 0 Fehler (Standard der Kamera-Schlüssel), Bildwerte der acht Ausweichclips
+  aus `move.dat` v59 gelesen. **Nicht getestet:** im Spiel und auf dem Gerät (das Gefühl des Übergangs), App (CI).

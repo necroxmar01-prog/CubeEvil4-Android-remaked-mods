@@ -2823,7 +2823,7 @@ static void testFollowCam()
     const char dodge[] = "[follow]\ndodge_follow = 80\ndodge_blur = 99\n";
     bad |= !re4cam::parse(dodge, sizeof(dodge) - 1, &t) || t.dodgeFollow != 0.8f || t.dodgeBlur != 30.0f ? 2 : 0;
     re4cam::defaults(&t);
-    bad |= t.dodgeFollow != 0.65f || t.dodgeBlur != 12.0f ? 2 : 0;
+    bad |= t.dodgeFollow != 1.0f || t.dodgeBlur != 12.0f ? 2 : 0;
     re4cam::defaults(&t);
     re4cam::Ofs gc, rm;
     re4cam::gameStanding(0.0f, &gc);
