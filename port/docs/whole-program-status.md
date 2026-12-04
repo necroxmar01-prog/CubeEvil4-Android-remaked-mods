@@ -22861,3 +22861,14 @@ Spiel.
 - Geprüft: i686- und x86_64-Build, Laufzeittest mit dem neuen `fists.dat` (29 Schläge, 4 in der Kombo, Konter-Reihe,
   `fists.cfg`-Test) ok; Paket RE9 Finishers v64. **Nicht getestet:** auf dem Gerät (Treffer, Gefühl der Kombo,
   gespiegelte Schläge im Spiel, Studio-Selbstspeichern).
+
+### Leons Tempo nach Schlägen und Ausweichen zurück (04.12.2026)
+
+- DevJunior (Bericht 04:37, Video): „después de realizarlo camina y corre muy rápido“. `fists.cpp` setzt Leons
+  Bewegungstempo auf das Tempo des Schlags (seine Kombo: 145 %), `dodge.cpp` auf das des Ausweichens; beim Ende
+  blieb es stehen (das Spiel setzt `Motion.Seq_speed` nur in `interrupt()` und beim Ende seiner Zeitlupe auf 1),
+  Gehen und Laufen liefen danach mit 145 %.
+- Beide Dateien: `normalPace` setzt beim Ende, beim Abbruch durch eine andere Routine (Treffer, Griff, Ereignis)
+  und beim Wechsel in einen anderen Schlag 1, wenn das Tempo noch das selbst gesetzte ist (`gPaceSet`; die
+  Zeitlupe des Spiels setzt ihres jedes Bild selbst).
+- Geprüft: i686- und x86_64-Build, Laufzeittest ok. **Nicht getestet:** auf dem Gerät.

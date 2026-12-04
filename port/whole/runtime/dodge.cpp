@@ -168,6 +168,17 @@ f32 axis(s8 v)
     return f > 1.0f ? 1.0f : f < -1.0f ? -1.0f : f;
 }
 
+// Leon's motions at the game's own pace again after a dodge (as fists.cpp normalPace: the dodge's pace stayed on his
+// walk and run; the game sets 1, or its slow mode's pace every frame)
+float gPaceSet = 1.0f;
+
+void normalPace(cPlayer* pl)
+{
+    if (pl->Motion.Seq_speed == gPaceSet) {
+        pl->Motion.Seq_speed = 1.0f;
+    }
+}
+
 bool knifeKey()
 {
     return (Key.trg & 0x800) != 0 || (Joy[0].trg & 0x40) != 0;
@@ -178,14 +189,14 @@ void plDodge(cPlayer* pl)
     switch (pl->r_no_2) {
     case 0:
         MotionSetCore(pl, &pl->Motion, gMot, 0, 3, 1, 0);
-        pl->Motion.Seq_speed = gPace;
+        pl->Motion.Seq_speed = gPaceSet = gPace;
         pl->dmg.set(0, (int) ((f32) gSafe / gPace) + 1);  // not hurt over the dodge's fast part
         gFrame = 0;
         gPerfect = false;
         pl->r_no_2 = 1;
         break;
     case 1: {
-        pl->Motion.Seq_speed = gPace * re4_bullet_share();  // (the game's slow mode sets it every frame)
+        pl->Motion.Seq_speed = gPaceSet = gPace * re4_bullet_share();  // (the game's slow mode sets it every frame)
         // no foot IK on the floor (ik.cpp InverseKinematics puts a foot within the leg's reach on the floor: a step's or a roll's feet
         // was pulled down, the leg bent wrong; DevJunior, 03.12.2026: "algunas piernas se buguean"); player.cpp clears it
         // every frame
@@ -203,6 +214,7 @@ void plDodge(cPlayer* pl)
                         steer ? " (on the move)" : gFrame < gLast ? " (cut short by a key)" : "");
             }
             gKind = -1;
+            normalPace(pl);
             EndPlDamage();
             if (steer) {
                 // straight on into the walk (the game's walk routine from its start), blended, no stand between
@@ -481,6 +493,7 @@ void re4_dodge_input(cPlayer* pl)
                     (int) pl->r_no_1);
         }
         gKind = -1;  // a grab, a hit, an event took him out of it
+        normalPace(pl);
     }
     const bool run = (Key.trg & kRun) != 0;
     const bool press = gPress.exchange(false);

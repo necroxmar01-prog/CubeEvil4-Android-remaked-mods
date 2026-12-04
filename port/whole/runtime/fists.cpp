@@ -105,6 +105,7 @@ unsigned gCfgCalls;
 int gHeld;          // frames the knife key is down (fists' own count)
 bool gRawDown;      // the knife key before the parry's input touched it
 int gQueued;        // a tap waiting for the blow's cancel frame
+f32 gPaceSet = 1.0f; // Leon's motion pace as a blow set it last
 int gSlot = -1;     // the combo's place playing (-1 none)
 int gRowNow = -1;
 bool gHit, gHidden;
@@ -337,6 +338,15 @@ void stripKnife()
     Joy[0].trg &= ~kKnifeJoy;
 }
 
+// Leon's motions at the game's own pace again (DevJunior, 04.12.2026: "después de realizarlo camina y corre muy
+// rápido": the blow's pace stayed on his walk and run; the game sets 1, or its slow mode's pace every frame)
+void normalPace(cPlayer* pl)
+{
+    if (pl->Motion.Seq_speed == gPaceSet) {
+        pl->Motion.Seq_speed = 1.0f;
+    }
+}
+
 void showWeapon(cPlayer* pl)
 {
     if (gHidden) {
@@ -464,6 +474,7 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
 void plFist(cPlayer* pl)
 {
     if (gRowNow < 0 || gSlot < 0) {
+        normalPace(pl);
         EndPlDamage();
         return;
     }
@@ -477,7 +488,7 @@ void plFist(cPlayer* pl)
     switch (pl->r_no_2) {
     case 0:
         MotionSetCore(pl, &pl->Motion, r.mot, 0, 3, 1, re4fists::startFrame(s, r.hit, r.last));
-        pl->Motion.Seq_speed = s.speed * re4_bullet_share();
+        pl->Motion.Seq_speed = gPaceSet = s.speed * re4_bullet_share();
         gFirst = true;
         if (gSlot == kCounter) {
             steer(pl);  // turned to the foe before the kick's first frame
@@ -495,7 +506,7 @@ void plFist(cPlayer* pl)
     case 1: {
         const int hit = re4fists::hitFrame(s, r.hit, r.last);
         const int cancel = re4fists::cancelFrame(s, r.hit, r.cancel, r.last);
-        pl->Motion.Seq_speed = s.speed * re4_bullet_share();  // (the game's slow sets it every frame)
+        pl->Motion.Seq_speed = gPaceSet = s.speed * re4_bullet_share();  // (the game's slow sets it every frame)
         cEm* foe = 0;
         if (pl->Motion.Seq_frame < (f32) hit) {
             foe = steer(pl);
@@ -535,6 +546,7 @@ void plFist(cPlayer* pl)
             const f32 sx = (f32) Key.stickX / 56.0f, sy = (f32) Key.stickY / 56.0f;
             if ((Key.on & kAim) || (Key.trg & kRun) || sx * sx + sy * sy > 0.5f * 0.5f) {
                 showWeapon(pl);
+                normalPace(pl);
                 gSlot = gRowNow = -1;
                 EndPlDamage();
                 break;
@@ -544,6 +556,7 @@ void plFist(cPlayer* pl)
         // its stance: re4fists::endFrame, the game's own stand blends in from there
         if (end || pl->Motion.Seq_frame >= (f32) re4fists::endFrame(s, r.hit, r.cancel, r.last)) {
             showWeapon(pl);
+            normalPace(pl);
             gSlot = gRowNow = -1;
             EndPlDamage();
         }
@@ -565,6 +578,7 @@ void watch(unsigned)
     }
     gSlot = gRowNow = -1;
     showWeapon(pl);
+    normalPace(pl);
 }
 
 bool striking(cPlayer* pl)
