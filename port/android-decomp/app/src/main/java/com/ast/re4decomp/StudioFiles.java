@@ -167,6 +167,22 @@ final class StudioFiles {
     }
   }
 
+  /** `rel`'s bytes, read anew through the game app (never the kept descriptor: reopening /proc/self/fd/N of the game
+   *  app's file is not allowed to the Studio, DevJunior's report 03.12.2026 "fists.dat holds no strikes"); null when it is
+   *  not there. */
+  byte[] readBytes(String rel) {
+    try (java.io.InputStream in = local != null ? new java.io.FileInputStream(new File(local, rel)) : remoteStream(rel)) {
+      if (in == null) return null;
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[1 << 16];
+      for (int n; (n = in.read(buf)) > 0;) out.write(buf, 0, n);
+      return out.toByteArray();
+    } catch (Exception e) {
+      lastError = e.getMessage() != null ? e.getMessage() : e.toString();
+      return null;
+    }
+  }
+
   /** `text` written to `rel` (the game app allows mods/PACK/melee/combat.cfg only): "" or why not. */
   String writeText(String rel, String text) {
     return writeBytes(rel, text.getBytes(java.nio.charset.StandardCharsets.UTF_8));

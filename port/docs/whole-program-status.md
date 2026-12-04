@@ -22778,3 +22778,13 @@ Spiel.
 - **Patch 0971** (`em10.cpp em10_R0_Move`, kein Fehler des Prototyps): jedes Bild des normalen Lebens eines Ganados
   gibt `re4_ganado_kick_action(em10KickAction)` (deklariert in `re4_whole_prelude.h`); ohne sie keine Taste.
 - Geprüft: Build i686 und x86_64, `runtime-test` 0 Fehler. **Nicht getestet:** im Spiel und auf dem Gerät.
+
+### Studio: Fäuste und Ganados öffnen wieder (03.12.2026, 23:17)
+
+- DevJunior (Bildschirmfoto): Studio → Combat → Fists → „RE9 Finishers“ meldet „fists.dat holds no strikes“.
+- Ursache: `readFists` (und `readLibrary` der Ganados-Seite) lasen die Tabelle mit einem `FileInputStream` auf den
+  Pfad `/proc/self/fd/N` des offenen Deskriptors aus der Spiel-App; das erneute Öffnen dieses Pfads prüft die Rechte
+  der Originaldatei im Ordner der Spiel-App und wird der Studio-App verweigert (der native Teil nimmt den Deskriptor
+  direkt und ging). Neu `StudioFiles.readBytes(rel)`: liest neu über den Content-Provider der Spiel-App (wie
+  `readText`); beide Seiten nehmen die Bytes daraus.
+- Geprüft: nichts lokal (Android-Java ohne SDK in der Cloud), CI baut die App. **Nicht getestet:** auf dem Gerät.

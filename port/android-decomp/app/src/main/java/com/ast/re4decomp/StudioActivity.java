@@ -1939,7 +1939,9 @@ public final class StudioActivity extends Activity {
       return;
     }
     String react = files.path(dir + "react.dat");
-    List<GanClip> clips = react == null ? null : readLibrary(react);
+    // the table read through the game app (a FileInputStream of the kept /proc/self/fd path is refused)
+    byte[] reactBytes = react == null ? null : files.readBytes(dir + "react.dat");
+    List<GanClip> clips = reactBytes == null ? null : readLibrary(reactBytes);
     if (clips == null || clips.isEmpty()) {
       toast(react == null ? "react.dat cannot be read" : "react.dat holds no reactions");
       return;
@@ -1979,16 +1981,7 @@ public final class StudioActivity extends Activity {
   }
 
   // react.dat's table (whole/runtime/react.cpp): per clip its zone, flags, entry, last frame; the names after it
-  private static List<GanClip> readLibrary(String path) {
-    byte[] b;
-    try (java.io.FileInputStream in = new java.io.FileInputStream(path)) {
-      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-      byte[] buf = new byte[1 << 16];
-      for (int got; (got = in.read(buf)) > 0; ) out.write(buf, 0, got);
-      b = out.toByteArray();
-    } catch (java.io.IOException e) {
-      return null;
-    }
+  private static List<GanClip> readLibrary(byte[] b) {
     java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.BIG_ENDIAN);
     if (b.length < 0x40) return null;
     int count = bb.getInt(0);
@@ -2439,7 +2432,10 @@ public final class StudioActivity extends Activity {
 
   private void openFists(String pack) {
     String dat = files.path("mods/" + pack + "/melee/fists.dat");
-    List<FistClip> clips = dat == null ? null : readFists(dat);
+    // the table read through the game app (a FileInputStream of the kept /proc/self/fd path is refused: DevJunior's
+    // report 03.12.2026, "fists.dat holds no strikes")
+    byte[] datBytes = dat == null ? null : files.readBytes("mods/" + pack + "/melee/fists.dat");
+    List<FistClip> clips = datBytes == null ? null : readFists(datBytes);
     if (clips == null || clips.isEmpty()) {
       toast(dat == null ? "fists.dat cannot be read" : "fists.dat holds no strikes");
       return;
@@ -2471,16 +2467,7 @@ public final class StudioActivity extends Activity {
   }
 
   // fists.dat's table (whole/runtime/fists.cpp): 48 bytes a strike, its name at +16
-  private static List<FistClip> readFists(String path) {
-    byte[] b;
-    try (java.io.FileInputStream in = new java.io.FileInputStream(path)) {
-      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-      byte[] buf = new byte[1 << 16];
-      for (int got; (got = in.read(buf)) > 0; ) out.write(buf, 0, got);
-      b = out.toByteArray();
-    } catch (java.io.IOException e) {
-      return null;
-    }
+  private static List<FistClip> readFists(byte[] b) {
     if (b.length < 0x40) return null;
     java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.BIG_ENDIAN);
     int count = bb.getInt(0);
