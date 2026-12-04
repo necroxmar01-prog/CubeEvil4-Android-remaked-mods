@@ -22872,3 +22872,11 @@ Spiel.
   1, wenn das Tempo noch das selbst gesetzte ist (`gPaceSet`; die
   Zeitlupe des Spiels setzt ihres jedes Bild selbst).
 - Geprüft: i686- und x86_64-Build, Laufzeittest ok. **Nicht getestet:** auf dem Gerät.
+
+### Fäuste: Tritte in der Kombo werfen nicht mehr um (04.12.2026)
+
+- DevJunior: „el ataque melee con un golpe manda a volar a los zombies“. Seine Kombo hatte drei Tritte; jeder Tritt
+  traf mit Leons eigenem Tritt-Schaden 0x14, der den Ganado umwirft: nach dem ersten Treffer blieb niemand für die
+  Kombo. `fists.cpp strike`: 0x14 nur noch für den letzten Schlag der Kombo (`nextSlot` springt zurück) und den
+  Konter; Tritte davor treffen mit dem Messer-Schaden 0x10 (Zurückzucken, wie die Fäuste).
+- Geprüft: i686- und x86_64-Build, Laufzeittest ok. **Nicht getestet:** auf dem Gerät.

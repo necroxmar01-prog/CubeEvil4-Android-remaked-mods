@@ -453,9 +453,13 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
     Vec a = {sh.a[0], sh.a[1], sh.a[2]}, b = {sh.b[0], sh.b[1], sh.b[2]};
     // a punch: the knife's hurt (0x10) on the foes round the fist's reach (kPunchBall), not along one thin line (the
     // knife sweeps seven; DevJunior's log 03.12.2026: nearly every punch "0 hit")
+    // a kick: Leon's own kick's hurt (0x14, it knocks the foe over) only for the combo's last blow and the counter;
+    // earlier in the combo the knife's (a flinch: DevJunior, 04.12.2026, "con un golpe manda a volar a los zombies",
+    // and the combo had no one left to strike)
     u32 n;
     if (sh.kick) {
-        n = PlWepHitCheck3(&a, 0x14, sh.radius, 0xA);
+        const bool finish = gSlot == kCounter || nextSlot(gSlot) <= gSlot;
+        n = PlWepHitCheck3(&a, finish ? 0x14 : 0x10, sh.radius, 0xA);
     } else {
         Vec mid = {(sh.b[0] + l[0]) * 0.5f, (sh.b[1] + l[1]) * 0.5f, (sh.b[2] + l[2]) * 0.5f};
         n = PlWepHitCheck3(&mid, 0x10, kPunchBall, 0xA);
