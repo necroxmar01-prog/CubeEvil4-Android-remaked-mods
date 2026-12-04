@@ -213,13 +213,14 @@ class Fit:
     """One motion fitted to a skeleton, its root kept apart (the root motion)."""
 
     def __init__(self, motion, model, map_name, step, tol, end, no_fingers=False, frames=None, loop=False,
-                 game_like=False, yaw_offset=0.0):
+                 game_like=False, yaw_offset=0.0, mirror=False):
         body, fingers, nexts = RT.MAPS[map_name]
         mapping = dict(body)
         if not no_fingers:
             mapping.update(fingers)
         mapping = {p: n for p, n in mapping.items() if p < model.n_parts}
-        src = RT.Source(motion)
+        # mirror: left and right swapped (RT.MirroredSource; port/tools/fists_pack.py's mirrored blows)
+        src = RT.MirroredSource(motion) if mirror else RT.Source(motion)
         self.motion_src = motion
         _r, bpos = src.pose(None)
         self.scale = model.parts[0].pos[1] / bpos[src.by_name["Hip"]][1]

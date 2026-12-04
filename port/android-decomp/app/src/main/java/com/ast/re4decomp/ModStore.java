@@ -121,6 +121,28 @@ final class ModStore {
     return out;
   }
 
+  // CubeEvil4 Studio's tuning of a pack (StudioDataProvider: melee/combat.cfg, ganado.cfg, fists.cfg, camera.cfg)
+  private static final String[] TUNING = {"combat.cfg", "ganado.cfg", "fists.cfg", "camera.cfg"};
+
+  /**
+   * The Studio's tuning of the pack `old` that a new copy replaces, carried into `incoming` where it brings none of its
+   * own (DevJunior's report 04.12.2026: the combo changed in the Studio, the pack installed again, "nada cambia").
+   */
+  private static void keepTuning(File old, File incoming) {
+    for (String name : TUNING) {
+      File from = new File(old, "melee/" + name), to = new File(incoming, "melee/" + name);
+      if (!from.isFile() || to.exists()) continue;
+      File dir = to.getParentFile();
+      if (dir != null && !dir.isDirectory() && !dir.mkdirs()) continue;
+      try (java.io.InputStream in = new java.io.FileInputStream(from); OutputStream out = new FileOutputStream(to)) {
+        byte[] buf = new byte[1 << 14];
+        for (int n; (n = in.read(buf)) > 0;) out.write(buf, 0, n);
+      } catch (IOException e) {
+        android.util.Log.w("RE4Mods", "keep " + from + ": " + e);
+      }
+    }
+  }
+
   static boolean delete(File f) {
     File[] all = f.listFiles();
     if (all != null) for (File c : all) delete(c);
@@ -165,6 +187,7 @@ final class ModStore {
       delete(staging);
       throw new IOException("the folder holds no files");
     }
+    keepTuning(target, staging);
     delete(target);
     if (!staging.renameTo(target)) {
       delete(staging);
@@ -232,6 +255,7 @@ final class ModStore {
       name = safeName(top[0].getName());
     }
     File target = new File(mods, name);
+    keepTuning(target, source);
     delete(target);
     File moved = source == staging ? staging : new File(mods, ".incoming-pack");
     if (source != staging) {

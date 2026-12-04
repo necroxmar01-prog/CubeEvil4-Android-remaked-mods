@@ -1586,6 +1586,7 @@ public final class StudioActivity extends Activity {
   }
 
   private void openCombat(String pack) {
+    autosaveNow();
     String dir = "mods/" + pack + "/melee/";
     String ganado = discFile("em/em10.drs");
     if (ganado == null) {
@@ -1663,9 +1664,11 @@ public final class StudioActivity extends Activity {
       combatSave.setText("Save to pack ●");
       style(combatSave, true);
     }
+    autosaveSoon();
   }
 
   private void closeCombat() {
+    autosaveNow();  // a change still waiting is the pack open now
     StudioBridge.combatClose();
     combatOpen = false;
     combatPair = -1;
@@ -1943,6 +1946,7 @@ public final class StudioActivity extends Activity {
   }
 
   private void openGanados(String pack) {
+    autosaveNow();
     String dir = "mods/" + pack + "/melee/";
     String ganado = discFile("em/em10.drs");
     if (ganado == null) {
@@ -2052,9 +2056,11 @@ public final class StudioActivity extends Activity {
       ganSave.setText("Save to pack ●");
       style(ganSave, true);
     }
+    autosaveSoon();
   }
 
   private void closeGanados() {
+    autosaveNow();  // a change still waiting is the pack open now
     ganOpen = false;
     ganPreview = -1;
     speed = 1f;
@@ -2448,6 +2454,7 @@ public final class StudioActivity extends Activity {
   }
 
   private void openFists(String pack) {
+    autosaveNow();
     String dat = files.path("mods/" + pack + "/melee/fists.dat");
     // the table read through the game app (a FileInputStream of the kept /proc/self/fd path is refused: DevJunior's
     // report 03.12.2026, "fists.dat holds no strikes")
@@ -2615,15 +2622,57 @@ public final class StudioActivity extends Activity {
       fistSave.setText("Save to pack ●");
       style(fistSave, true);
     }
+    autosaveSoon();
   }
 
   private void closeFists() {
+    autosaveNow();  // a change still waiting is the pack open now
     fistsOpen = false;
     fistsCombo = null;
     speed = 1f;
     StudioBridge.fistsMark(-1, 0, -1, 0);
     StudioBridge.setTravel(1f);
     StudioBridge.setInPlace(true);
+  }
+
+  // The tuning saved by itself (DevJunior's report 04.12.2026: the combo changed in the Studio, "nada cambia": the
+  // pack's fists.cfg was never written, the button at the page's foot unseen): AUTOSAVE_MS after the last change, and
+  // when the Studio goes to the background; the game reads the file again while it runs.
+  private static final long AUTOSAVE_MS = 700;
+  private final Runnable autosave = this::autosaveNow;
+
+  private void autosaveSoon() {
+    main.removeCallbacks(autosave);
+    main.postDelayed(autosave, AUTOSAVE_MS);
+  }
+
+  private void autosaveNow() {
+    main.removeCallbacks(autosave);
+    if (files == null) return;
+    if (combatDirty && !combatPack.isEmpty()) {
+      combatDirty = !quietSave("mods/" + combatPack + "/melee/combat.cfg", tuningText(), combatSave);
+    }
+    if (ganDirty && !ganPack.isEmpty()) {
+      ganDirty = !quietSave("mods/" + ganPack + "/melee/ganado.cfg", ganTuningText(), ganSave);
+    }
+    if (fistsDirty && !fistsPack.isEmpty()) {
+      fistsDirty = !quietSave("mods/" + fistsPack + "/melee/fists.cfg", fistsTuningText(), fistSave);
+    }
+    if (camDirty && !camPack.isEmpty()) {
+      camDirty = !quietSave("mods/" + camPack + "/melee/camera.cfg", cameraText(), camSave);
+    }
+  }
+
+  // `text` to `rel` without a toast unless it fails; the page's save button says so (true saved)
+  private boolean quietSave(String rel, String text, Button button) {
+    String why = files.writeText(rel, text);
+    boolean ok = why.isEmpty();
+    if (!ok) toast("Not saved: " + why);
+    if (button != null) {
+      button.setText(ok ? "Saved to pack \u2713" : "Save to pack \u25cf");
+      style(button, !ok);
+    }
+    return ok;
   }
 
   private void saveFists() {
@@ -2857,6 +2906,7 @@ public final class StudioActivity extends Activity {
   }
 
   private void openCamera(String pack) {
+    autosaveNow();
     camPack = pack;
     camOpen = true;
     camDirty = false;
@@ -2913,9 +2963,11 @@ public final class StudioActivity extends Activity {
       camSave.setText("Save to pack ●");
       style(camSave, true);
     }
+    autosaveSoon();
   }
 
   private void closeCamera() {
+    autosaveNow();  // a change still waiting is the pack open now
     camOpen = false;
     StudioBridge.followOff();
   }
@@ -3640,6 +3692,7 @@ public final class StudioActivity extends Activity {
   }
 
   @Override protected void onPause() {
+    autosaveNow();
     view.onPause();
     super.onPause();
   }

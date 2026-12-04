@@ -165,6 +165,28 @@ class Source:
         return rot, pos
 
 
+class MirroredSource(Source):
+    """`motion` mirrored left to right (the source's x): each bone takes its other side's pose (R_ and L_ by name),
+    reflected (DevJunior, 04.12.2026, of the fists' combo: "no hay movimiento coherente": RE6's empty-handed blows are
+    all left jabs; mirrored, a right). The delta from the bind pose mirrors whatever the bones' own axes, as long as
+    the bind skeleton is symmetric."""
+
+    S = np.diag([-1.0, 1.0, 1.0])
+
+    def __init__(self, motion):
+        super().__init__(motion)
+        self.other = []
+        for b in self.bones:
+            n = b.name
+            o = "L_" + n[2:] if n.startswith("R_") else "R_" + n[2:] if n.startswith("L_") else n
+            self.other.append(self.by_name.get(o, self.by_name[n]))
+
+    def pose(self, frame=None):
+        rot, pos = Source.pose(self, frame)
+        S = self.S
+        return ([S @ rot[j] @ S for j in self.other], [S @ pos[j] for j in self.other])
+
+
 def yaw_of(m):
     """The heading of a rotation (y up): the angle of where it turns +z, as the game's RotMatrix measures ang.y."""
     f = m @ np.array([0.0, 0.0, 1.0])

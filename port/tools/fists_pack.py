@@ -9,13 +9,13 @@ tunes (melee/fists.cfg, runtime/fists_cfg.h).
 
 The strikes: Leon's own actions of Resident Evil 6 (DevJunior's copy: PlayerBase.arc, its pl0000AcA.lmt; the
 skeleton from uPl00LeonUsa.arc and the hands' arcs; port/tools/re6_lmt.py, the knees bent to the toes' keys as RE6
-does), named re6_AcA_NNN after the upper half's motion; each fitted to Leon's skeleton (re9_finisher_pack.Fit, map
+does), named re6_AcA_NNN after the upper half's motion (re6_AcA_NNNm: an empty-handed one mirrored, the other hand); each fitted to Leon's skeleton (re9_finisher_pack.Fit, map
 "re6": his own fingers as the game keeps them, 30 frames a second), its root motion kept.
 
 The archive (big-endian, a DAT of the game's form): entry 0 "FST1", u32 n, then n rows of 48 bytes: u8 its default
 place in the combo (0..3, 0xFF the library's only), u8 the striking part (10 / 16 the right / left hand, 20 / 24 the
-right / left foot: the fastest of them), u16 its entry, u16 its last frame, u16 the hit frame (where that part moves
-fastest), u16 the frame from which another key may cut it short, u16 its travel forward in mm, u8 its hands (HANDS),
+right / left foot: the one reaching farthest forward, strike_of), u16 its entry, u16 its last frame, u16 the hit frame
+(where that part nearly reaches farthest), u16 the frame from which another key may cut it short, u16 its travel forward in mm, u8 its hands (HANDS),
 3 bytes 0, 32 bytes its name; entries 1.. the motions ("FCV").
 
 The hands (DevJunior, 03.12.2026: "necesito elegir las animaciones correctas para que no haga animaciones que llevan
@@ -43,7 +43,12 @@ from tools.motion import fcv, modelbin  # noqa: E402
 
 # the defaults of the combo: since 03.12.2026 (DevJunior: "que no haga animaciones que llevan armas") only blows with
 # bare fists: a right, a left, a right, a kick (the Studio changes them); before 117, 013, 107, 017 (the gun's)
-COMBO = ["re6_AcA_069", "re6_AcA_067", "re6_AcA_063", "re6_AcA_065"]
+# (04.12.2026, DevJunior: "no hay movimiento coherente": the four were each a left jab, and with the hit found by
+# the fastest part the stepping foot was taken for the striker) a left jab, a right (the jab mirrored), a left and a
+# front kick with the right foot
+COMBO = ["re6_AcA_069", "re6_AcA_069m", "re6_AcA_067", "re6_AcA_121"]
+# the empty-handed blows also mirrored (RT.MirroredSource): "re6_AcA_NNNm", the other hand
+MIRRORED = [63, 65, 67, 69, 93]
 # the actions of pl0000AcA.lmt taken (the upper half's odd numbers; the melee ones of that file)
 STAND = 54  # pl00.drs: Leon standing, hands down at the thighs
 # Leon's empty-handed blows (DevJunior, 03.12.2026: "si vas a poner las animaciones Melee de Resident Evil 6 para
@@ -58,23 +63,38 @@ RIGHT_FINGERS, LEFT_FINGERS = (27, 30, 34, 37), (43, 46, 50, 53)  # re6_lmt.NAME
 STRIKERS = (10, 16, 20, 24)
 CANCEL_AFTER = 6   # game frames after the hit from which another key may cut a strike short
 SKIP_START = 3     # frames at the start never taken for the hit
+KICK_HEIGHT = 350.0  # mm: a foot higher than this off the floor strikes (lower: a step)
+HIT_SHARE = 0.9      # the hit: the first frame the striking part has come this share of its way out
 MAX_BYTES = 0x200000  # runtime/fists.cpp kMaxBytes
 
 
 def strike_of(fit):
-    """The striking part (the fastest hand or foot against the root), its fastest frame, the root's travel forward"""
+    """The striking part, its hit frame, the root's travel forward. (04.12.2026: no longer the fastest hand or foot:
+    the feet of a step moved fastest, root-relative, and every jab was a "kick" whose ball sat on the foot, its hit 20
+    frames early.) The part that reaches farthest forward of the body: a hand ahead of the chest (part 2), a foot
+    ahead of the hips (part 17) while it is off the floor (KICK_HEIGHT); the hit on the first frame it has come
+    HIT_SHARE of the way from its farthest back before to that reach."""
     best = None
     rows = fit.rows
     for part in STRIKERS:
+        ref = 2 if part in (10, 16) else 17
         pts = [r[2].get(part) for r in rows]
-        if any(p is None for p in pts):
+        refs = [r[2].get(ref) for r in rows]
+        if any(p is None for p in pts + refs):
             continue
-        pts = np.array(pts)
-        sp = np.linalg.norm(np.diff(pts, axis=0), axis=1)
-        sp[:SKIP_START] = 0.0  # the clip's first frames: the blend from the stance before, no blow
-        i = int(np.argmax(sp))
-        if best is None or sp[i] > best[1]:
-            best = (part, float(sp[i]), i + 1)
+        pts, refs = np.array(pts), np.array(refs)
+        out = pts[:, 2] - refs[:, 2]
+        up = pts[:, 1] > KICK_HEIGHT if part in (20, 24) else np.ones(len(out), bool)
+        ahead = np.where(up, out, -1e9)
+        ahead[:SKIP_START] = -1e9  # the clip's first frames: the blend from the stance before, no blow
+        i = int(np.argmax(ahead))
+        if best is None or ahead[i] > best[1]:
+            # the rise from its farthest back before then (a follow-up blow starts with the fist already out)
+            low = float(np.min(out[SKIP_START:i + 1]))
+            j = i
+            while j > SKIP_START and up[j - 1] and out[j - 1] - low >= HIT_SHARE * (out[i] - low):
+                j -= 1
+            best = (part, float(ahead[i]), j)
     track = fit.track(fit.scale)
     return best[0], best[2], float(track[-1][2])
 
@@ -139,15 +159,21 @@ def main(argv=None):
         taken.add(lo)
         up = lo + 1 if lo + 1 in motions else None
         label = "re6_AcA_%03d" % n
-        todo.append((label, label, L6.motion_of(motions, skeleton, lo, up, name=label), hands_of(motions, lo, up)))
+        an = L6.motion_of(motions, skeleton, lo, up, name=label)
+        hands = hands_of(motions, lo, up)
+        todo.append((label, label, an, hands, False))
+        if n in MIRRORED and not hands & GUN_RIGHT:
+            # the other hand: the fists' bits swapped
+            other = (LEFT_FIST if hands & RIGHT_FIST else 0) | (RIGHT_FIST if hands & LEFT_FIST else 0)
+            todo.append((label + "m", label + "m", an, other, True))
     entries, rows, names = [b""], [], []
     slot_of = {}
     combo = list(COMBO)
     for k, name in enumerate(combo):
         slot_of[name] = k
-    for label, key, an, hands in todo:
+    for label, key, an, hands, mirror in todo:
         m = an  # RE6's own skeleton with the RE names, 30 frames a second
-        fit = P.Fit(m, model, "re6", 1.0, a.tolerance, m.frames)
+        fit = P.Fit(m, model, "re6", 1.0, a.tolerance, m.frames, mirror=mirror)
         # (DevJunior, 03.12.2026: "the hands are a bit crooked and shapeless") Leon keeps his own fingers (map "re6")
         # and his hands stay in line with the forearms, the palms as in the game's stand
         fit.natural_hands(stand)
@@ -165,7 +191,8 @@ def main(argv=None):
               "%.1f/%.1f deg; %s" % (label, "slot %d" % slot if slot != 0xFF else "lib", part, last + 1, hit, cancel,
                                      travel, len(data), mean, worst,
                                      "the gun in the right hand" if hands & GUN_RIGHT else
-                                     "both fists" if hands & LEFT_FIST else "a right fist"))
+                                     "both fists" if hands & LEFT_FIST and hands & RIGHT_FIST else
+                                     "a left fist" if hands & LEFT_FIST else "a right fist"))
     table = b"FST1" + struct.pack(">I", len(rows)) + b"".join(r + n for r, n in zip(rows, names))
     entries[0] = table
     body = U.build_body(entries, [b"FST\x00"] + [b"FCV\x00"] * (len(entries) - 1))

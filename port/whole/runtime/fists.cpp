@@ -69,7 +69,7 @@ const f32 kCounterReach = 3500.0f;  // mm all round within which the counter kic
 const int kRows = 64;
 const unsigned kMaxBytes = 0x200000;
 const int kTap = 8;                 // a press of the knife key at most this long is a tap: a blow
-const int kQueue = 12;              // a tap during a blow waits this many frames for its cancel frame
+const int kQueue = 1;               // a tap during a blow: the next blow from its cancel frame
 const u32 kKnifeKey = 0x800u;       // Key
 const u32 kKnifeJoy = 0x40u;        // Joy[0]
 const u32 kAim = 0x10u;
@@ -516,12 +516,12 @@ void plFist(cPlayer* pl)
         pl->pos.z = before.z + (pl->pos.z - before.z) * step;
         approach(pl, foe, re4fists::reachOf(s, r.part), re4_bullet_share());
         // the blow lands on its hit frame or, missing, over the kHitFrames after it (the foe steps in)
+        // (the last frame of the window: the next frame passes it, at the blow's pace; a miss is told too)
         if (!gHit && pl->Motion.Seq_frame >= (f32) hit && pl->Motion.Seq_frame <= (f32) (hit + kHitFrames)) {
-            gHit = strike(pl, r, s, pl->Motion.Seq_frame >= (f32) (hit + kHitFrames));
+            gHit = strike(pl, r, s, pl->Motion.Seq_frame + pl->Motion.Seq_speed > (f32) (hit + kHitFrames));
         }
-        if (gQueued > 0) {
-            gQueued--;
-        }
+        // (a tap anywhere in the blow waits for its cancel frame; until 04.12.2026 only kQueue frames, so a tap
+        // before the hit was lost: DevJunior, "no hay movimiento coherente")
         if (pl->Motion.Seq_frame >= (f32) cancel) {
             const int next = gQueued > 0 && gSlot < kSlots ? nextSlot(gSlot) : -1;
             if (next >= 0) {

@@ -22836,3 +22836,28 @@ Spiel.
 - DevJunior: „en el título agregues by Andiweli&DevParalax después de CubeEvil4“: `ingame_title` in 11 Sprachen endet
   auf „by Andiweli&DevParalax“ (auf Spanisch „Opciones de CubeEvil4 by Andiweli&DevParalax“).
 - Geprüft: Übersetzungsprüfung ok; CI baut die App. **Nicht getestet:** auf dem Gerät.
+
+### Fäuste: Treffer an der richtigen Hand, gespiegelte Schläge, Kombo mit Puffer; Studio speichert selbst (04.12.2026)
+
+- DevJuniors Bericht (01:52): „modifiqué el combo de golpes y nada cambia … no hay movimiento coherente“. Befund im
+  Protokoll und im geschickten Paket: (1) `fists.cfg` fehlte; die vorige Sitzung hatte sie noch, das Paket wurde
+  neu installiert und der Ordner ersetzt; (2) alle vier Schläge der Kombo als „kick“ auf dem linken Fuß, Treffer
+  auf Bild 20: `fists_pack.py strike_of` nahm den schnellsten Teil relativ zur Wurzel, das war seit den Hüft- und
+  Fußänderungen (re6_15, `_leg_ik`) der Fuß des Schritts; die Trefferkugel lag am Fuß, nur 1 Treffer; (3) die vier
+  Standardschläge waren alle linke Geraden.
+- `fists_pack.py strike_of`: der Teil, der am weitesten vor den Körper reicht (Hand vor der Brust, Teil 2; Fuß vor
+  der Hüfte, Teil 17, nur über `KICK_HEIGHT` 350 mm), Treffer beim ersten Bild mit 90 % des Wegs (`HIT_SHARE`) von
+  der hintersten Stellung davor. Ergebnis: 069/067/063/065 linke Hand, Treffer 18–20; 121 rechter Fuß, 23; 005 16.
+- Gespiegelte Schläge: `re_motion_retarget.MirroredSource` (jede Seite nimmt die Haltung der anderen, an x
+  gespiegelt; die Bindehaltung von RE6-Leon ist symmetrisch, geprüft), `Fit(mirror=True)`; `fists_pack.py` legt
+  `re6_AcA_NNNm` für 063, 065, 067, 069, 093 dazu (29 Schläge, 847 456 Bytes).
+- Kombo-Standard: 069 (links), 069m (rechts), 067 (links), 121 (Fußtritt rechts, Treffertyp 0x14 wirft um).
+- `fists.cpp`: ein Tipp während eines Schlags wartet bis zu dessen Abbruchbild (vorher nur `kQueue` 12 Bilder, ein
+  Tipp vor dem Treffer ging verloren); ein Fehlschlag wird am Fensterende auch bei krummen Bildern gemeldet.
+- `ModStore`: ein Paket, das ein gleichnamiges ersetzt, behält dessen Studio-Einstellungen (`melee/combat.cfg`,
+  `ganado.cfg`, `fists.cfg`, `camera.cfg`), wenn es selbst keine mitbringt.
+- Studio: Kampf, Ganados, Fäuste und Kamera speichern 0,7 s nach der letzten Änderung selbst (auch beim Wechsel der
+  Seite und im Hintergrund); der Knopf zeigt „Saved to pack ✓“.
+- Geprüft: i686- und x86_64-Build, Laufzeittest mit dem neuen `fists.dat` (29 Schläge, 4 in der Kombo, Konter-Reihe,
+  `fists.cfg`-Test) ok; Paket RE9 Finishers v64. **Nicht getestet:** auf dem Gerät (Treffer, Gefühl der Kombo,
+  gespiegelte Schläge im Spiel, Studio-Selbstspeichern).
