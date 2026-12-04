@@ -22880,3 +22880,14 @@ Spiel.
   Kombo. `fists.cpp strike`: 0x14 nur noch für den letzten Schlag der Kombo (`nextSlot` springt zurück) und den
   Konter; Tritte davor treffen mit dem Messer-Schaden 0x10 (Zurückzucken, wie die Fäuste).
 - Geprüft: i686- und x86_64-Build, Laufzeittest ok. **Nicht getestet:** auf dem Gerät.
+
+### Auto-Zielen: kein Federn mehr (04.12.2026)
+
+- DevJunior (Video 123238): „sigue el rebote al apuntar“. `lock_on.cpp re4_lock_track_pitch` steuerte nach dem
+  Fehler des Lasers; der Laser folgt der Haltung, die Haltung der Mischung einige Bilder später: ein Regelkreis mit
+  Verzögerung, der auch mit kleinem Anteil (0,2) und Glättung überschwingt.
+- Jetzt misst der Laser nur seinen Abstand zur Mischung (Linie der Waffe, Wippen der Schritte), gemittelt mit 5 %
+  je Bild (`kBiasShare`); das Zielen geht je Bild ein Viertel (`kGain` 0,25) des Wegs zum Zielpunkt minus diesem
+  Abstand, unter 0,35° nichts. Am PC simuliert (Verzögerung 4–8 Bilder, Wippen ±0,45°): einmal bis 2,4° über das
+  Ziel, dann ruhig, kein Hin und Her.
+- Geprüft: i686- und x86_64-Build, Laufzeittest ok. **Nicht getestet:** auf dem Gerät.
