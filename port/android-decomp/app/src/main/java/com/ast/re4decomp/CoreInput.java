@@ -57,7 +57,9 @@ public final class CoreInput {
       // "Quick weapon switch" (upstream 1.1.7, merged 03.12.2026 after the mods' numbers): "Next weapon" / "Previous weapon"
       APP_NEXT_WEAPON = 5, APP_PREV_WEAPON = 6,
       // the mods' crouch (03.12.2026): the mapping's key; without a mapping R3 tapped (held: the camera behind Leon)
-      APP_CROUCH = 7;
+      APP_CROUCH = 7,
+      // the mods' dodge key (03.12.2026): tapped a dodge, held the crouch
+      APP_DODGE = 8;
   // android.view.KeyEvent key codes
   static final int KEYCODE_DPAD_UP = 19, KEYCODE_DPAD_DOWN = 20, KEYCODE_DPAD_LEFT = 21,
       KEYCODE_DPAD_RIGHT = 22, KEYCODE_BUTTON_A = 96, KEYCODE_BUTTON_B = 97,
@@ -494,6 +496,9 @@ public final class CoreInput {
     if (m.singleOn(keyCode) == ActionMap.APP_MENU) return APP_MENU;
     if (m.singleOn(keyCode) == ActionMap.NEXT_WEAPON) return APP_NEXT_WEAPON;
     if (m.singleOn(keyCode) == ActionMap.PREV_WEAPON) return APP_PREV_WEAPON;
+    if (m.singleOn(keyCode) == ActionMap.DODGE) {
+      return keyCode == KEYCODE_BUTTON_L2 || keyCode == KEYCODE_BUTTON_R2 ? APP_NONE : APP_DODGE;
+    }
     if (m.singleOn(keyCode) == ActionMap.CROUCH) {
       return keyCode == KEYCODE_BUTTON_L2 || keyCode == KEYCODE_BUTTON_R2 ? APP_NONE : APP_CROUCH;
     }

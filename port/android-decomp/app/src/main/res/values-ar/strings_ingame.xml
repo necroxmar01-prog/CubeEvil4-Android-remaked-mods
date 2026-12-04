@@ -527,7 +527,7 @@
     <string name="ingame_vibration_help">أين تشعر بالاهتزاز. تلقائي: في وحدة تحكم لها محركاتها الخاصة (Android 12 وما بعده)، وإلا ففي هذا الجهاز. الجهاز: دائمًا في هذا الجهاز. وحدة التحكم: في وحدة التحكم فقط. لا يزال بإمكان خيار الاهتزاز في اللعبة نفسها إيقافه.</string>
     <string name="ingame_controller_default">التوزيع الافتراضي</string>
     <string name="ingame_controller_remake">تخطيط RE4 Remake (2023)</string>
-    <string name="ingame_controller_remake_help">نوع التحكم A-1 في نسخة 2023: A فعل، R1 جري (للخلف + R1 استدارة سريعة)، L3 هرولة، L2 تصويب، R2 إطلاق، X إعادة تعبئة، L1 السكين والصد، R2 مع السكين ضربة، R3 آشلي، Y الحقيبة، B الانحناء، START الخيارات، SELECT هذه القائمة.</string>
+    <string name="ingame_controller_remake_help">نوع التحكم A-1 في نسخة 2023: A فعل، R1 جري (للخلف + R1 استدارة سريعة)، L3 هرولة، L2 تصويب، R2 إطلاق، X إعادة تعبئة، L1 السكين والصد، R2 مع السكين ضربة، R3 آشلي، Y الحقيبة، B مراوغة (مطوّلًا: الانحناء)، START الخيارات، SELECT هذه القائمة.</string>
     <string name="ingame_diagram_move">الحركة</string>
     <string name="ingame_diagram_camera">الكاميرا</string>
     <string name="ingame_diagram_press" formatted="false">&#x200F;ضغط: %s</string>
@@ -538,6 +538,7 @@
     <string name="ingame_act_quick_reload">إعادة تعبئة سريعة (دون تصويب)</string>
     <string name="ingame_act_jog">هرولة (تبديل)</string>
     <string name="ingame_act_crouch">انحناء (تبديل)</string>
+    <string name="ingame_act_dodge">مراوغة (مطوّلًا: انحناء)</string>
     <string name="ingame_act_options">الخيارات / تخطٍ</string>
     <string name="ingame_act_map">الخريطة</string>
     <string name="ingame_act_inventory">الحقيبة</string>

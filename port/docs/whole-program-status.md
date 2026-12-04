@@ -22681,3 +22681,10 @@ Spiel.
   und begrenzt), Bilder des Schritts links im Studio-Renderer (Ausfallschritt, steht am Ende). Paket v61 (64
   Bewegungen, 1,34 MB). **Nicht getestet:** App (CI), im Spiel und auf dem Gerät; wie sich die Schritte gegen
   Gegner anfühlen.
+- **Ausweichtaste** (DevJunior wählt „B toque = esquive“, gehalten ducken): neue Aktion `DODGE` (ActionMap 25, „Dodge
+  (hold: crouch)“ in 11 Sprachen), im Remake-Layout auf B (Ducken dort ohne eigene Taste, B 0,3 s halten). App:
+  `APP_DODGE` → angetippt `CoreBridge.dodge` (Bit 6 des vierten Zielworts, umgeschaltet → `re4_dodge_press`),
+  gehalten `toggleCrouch`. `dodge.cpp`: der Druck weicht sofort aus (wie die Lauftaste beim Zielen), wo Ausweichen
+  erlaubt ist; R1 zweimal bleibt. Geprüft: Build i686, `runtime-test` 0 Fehler, `ActionMapTests` 119 und
+  `CoreInputTests` bestanden, Übersetzungsprüfung ok. **Nicht getestet:** die Taste in der App und im Spiel. Karte im
+  Remake-Layout weiter ohne Taste (DevJunior fragt zuerst, was X macht).

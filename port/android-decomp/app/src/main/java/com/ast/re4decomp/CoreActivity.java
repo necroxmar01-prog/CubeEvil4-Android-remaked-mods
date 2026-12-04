@@ -2053,6 +2053,14 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     capture();
   }
 
+  private static final long DODGE_HOLD_MS = 300;
+  private boolean dodgeHeld;
+  private final Runnable dodgeHold = () -> {
+    dodgeHeld = true;
+    Log.i(TAG, "dodge key held -> crouch");
+    CoreBridge.toggleCrouch();
+  };
+
   private static final long R3_HOLD_MS = 350;
   private boolean r3Held;
   private final Runnable r3Hold = () -> {
@@ -3311,6 +3319,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     if (function != CoreInput.APP_NONE && first) {
       String what = function == CoreInput.APP_MENU ? "menu" : function == CoreInput.APP_RELOAD ? "quick reload"
           : function == CoreInput.APP_JOG ? "jog" : function == CoreInput.APP_CROUCH ? "crouch"
+          : function == CoreInput.APP_DODGE ? "dodge (held: crouch)"
           : tools ? "graphics capture" : "nothing (tools off)";
       Log.i(TAG, "key " + KeyEvent.keyCodeToString(code) + " (" + code + ") -> app " + what);
     }
@@ -3342,6 +3351,20 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       case CoreInput.APP_CROUCH:
         // the crouch (wish of DevJunior, 03.12.2026): each press crouches Leon or gets him up (the remake's movements)
         if (first && down && menu == null && !input.menu()) CoreBridge.toggleCrouch();
+        return true;
+      case CoreInput.APP_DODGE:
+        // the dodge key (DevJunior's choice, 03.12.2026: B in the remake's layout): tapped Leon dodges, held
+        // DODGE_HOLD_MS he crouches or gets up
+        if (first && down) {
+          dodgeHeld = false;
+          main.removeCallbacks(dodgeHold);
+          if (menu == null && !input.menu()) main.postDelayed(dodgeHold, DODGE_HOLD_MS);
+        } else if (e.getAction() == KeyEvent.ACTION_UP) {
+          boolean wasHeld = dodgeHeld;
+          main.removeCallbacks(dodgeHold);
+          dodgeHeld = false;
+          if (!wasHeld && menu == null && !input.menu()) CoreBridge.dodge();
+        }
         return true;
       case CoreInput.APP_GX_DUMP:
         // R3 (right stick pressed): the graphics data of the next pictures for the

@@ -508,7 +508,7 @@
     <string name="ingame_vibration_help">在哪里感受到振动。自动：在有自带马达的手柄中（Android 12 及以上），否则在本设备中。设备：始终在本设备中。手柄：只在手柄中。游戏自己的“振动”选项仍可将其关闭。</string>
     <string name="ingame_controller_default">默认配置</string>
     <string name="ingame_controller_remake">RE4 重制版（2023）按键布局</string>
-    <string name="ingame_controller_remake_help">2023 年重制版的 A-1 操作类型：A 动作，R1 奔跑（后 + R1 快速转身），L3 慢跑，L2 瞄准，R2 射击，X 装弹，L1 小刀与弹反，持刀时 R2 挥砍，R3 阿什莉，Y 物品栏，B 蹲下，START 选项，SELECT 本菜单。</string>
+    <string name="ingame_controller_remake_help">2023 年重制版的 A-1 操作类型：A 动作，R1 奔跑（后 + R1 快速转身），L3 慢跑，L2 瞄准，R2 射击，X 装弹，L1 小刀与弹反，持刀时 R2 挥砍，R3 阿什莉，Y 物品栏，B 闪避（按住：蹲下），START 选项，SELECT 本菜单。</string>
     <string name="ingame_diagram_move">移动</string>
     <string name="ingame_diagram_camera">镜头</string>
     <string name="ingame_diagram_press" formatted="false">按下：%s</string>
@@ -519,6 +519,7 @@
     <string name="ingame_act_quick_reload">快速装填（不瞄准）</string>
     <string name="ingame_act_jog">慢跑（切换）</string>
     <string name="ingame_act_crouch">蹲下（切换）</string>
+    <string name="ingame_act_dodge">闪避（按住：蹲下）</string>
     <string name="ingame_act_options">选项 / 跳过</string>
     <string name="ingame_act_map">地图</string>
     <string name="ingame_act_inventory">物品栏</string>

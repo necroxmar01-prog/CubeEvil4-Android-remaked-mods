@@ -506,7 +506,7 @@
     <string name="ingame_vibration_help">Di mana getaran terasa. Otomatis: di controller yang punya motor sendiri (Android 12 dan setelahnya), jika tidak di perangkat ini. Perangkat: selalu di perangkat ini. Controller: hanya di controller. Opsi Getaran milik game sendiri tetap bisa mematikannya.</string>
     <string name="ingame_controller_default">Tata Letak Bawaan</string>
     <string name="ingame_controller_remake">Tata letak RE4 Remake (2023)</string>
-    <string name="ingame_controller_remake_help">Tipe kontrol A-1 dari remake 2023: A aksi, R1 lari (mundur + R1 putar cepat), L3 jogging, L2 bidik, R2 tembak, X isi ulang, L1 pisau dan tangkis, R2 dengan pisau tebas, R3 Ashley, Y inventaris, B jongkok, START opsi, SELECT menu ini.</string>
+    <string name="ingame_controller_remake_help">Tipe kontrol A-1 dari remake 2023: A aksi, R1 lari (mundur + R1 putar cepat), L3 jogging, L2 bidik, R2 tembak, X isi ulang, L1 pisau dan tangkis, R2 dengan pisau tebas, R3 Ashley, Y inventaris, B menghindar (tahan: jongkok), START opsi, SELECT menu ini.</string>
     <string name="ingame_diagram_move">Bergerak</string>
     <string name="ingame_diagram_camera">Kamera</string>
     <string name="ingame_diagram_press" formatted="false">Tekan: %s</string>
@@ -517,6 +517,7 @@
     <string name="ingame_act_quick_reload">Isi ulang cepat (tanpa membidik)</string>
     <string name="ingame_act_jog">Jogging (alih)</string>
     <string name="ingame_act_crouch">Jongkok (alih)</string>
+    <string name="ingame_act_dodge">Menghindar (tahan: jongkok)</string>
     <string name="ingame_act_options">Opsi / Lewati</string>
     <string name="ingame_act_map">Peta</string>
     <string name="ingame_act_inventory">Inventaris</string>

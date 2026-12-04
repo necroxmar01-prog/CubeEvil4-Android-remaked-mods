@@ -28,6 +28,9 @@
 // aiming is read where the app sends it then: the game's main stick, the C stick ("alternate controls": the left stick
 // goes there while aiming) or "Move and aim"'s own (before: the stick seemed at rest there, every dodge went back).
 // All dodges play at kPace times the pack's [move] dodge share (default 100 %).
+//
+// The app's dodge key (DevJunior's choice, 03.12.2026: B tapped in the remake's layout, held the crouch;
+// re4_dodge_press): a dodge at once, as the run key while aiming, wherever he may dodge.
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -39,6 +42,8 @@
 #include "item.h"
 
 #include <math.h>
+
+#include <atomic>
 
 extern GLOBAL_WK* pG;
 extern cPlayer* pPL;
@@ -88,6 +93,7 @@ const int kCarryFrames = 8;
 const f32 kMoveOutShare = 0.6f;
 
 int gSinceRun = 1000;   // game frames since the run key was last pressed
+std::atomic<bool> gPress;  // the app's dodge key tapped (any thread), taken by the next re4_dodge_input
 bool gPerfect;          // this dodge was a perfect one already
 u32 gBlurAt;            // pG->Frame_cnt of the last perfect dodge
 f32 gBlurFrames;        // its blur's length (0: none)
@@ -201,6 +207,7 @@ void re4_dodge_input(cPlayer* pl)
         gKind = -1;  // a grab, a hit, an event took him out of it
     }
     const bool run = (Key.trg & kRun) != 0;
+    const bool press = gPress.exchange(false);
     const int since = gSinceRun;
     if (gSinceRun < 1000) {
         gSinceRun++;
@@ -209,12 +216,12 @@ void re4_dodge_input(cPlayer* pl)
         gSinceRun = 0;
     }
     bool hurt = false;
-    if (!run || !canDodge(pl, &hurt)) {
+    if ((!run && !press) || !canDodge(pl, &hurt)) {
         return;
     }
     const bool aiming = (Key.on & kAim) != 0 && pl->r_no_0 == 0 && pl->r_no_1 == 6;
     bool relStick = false;  // the stick read against his facing (the aim's other sticks), not against the camera
-    if (!aiming && !hurt && since > kTapFrames) {
+    if (!press && !aiming && !hurt && since > kTapFrames) {
         return;  // the first press: he runs as ever
     }
     f32 sx = axis(Key.stickX), sy = axis(Key.stickY);
@@ -301,16 +308,25 @@ void re4_dodge_input(cPlayer* pl)
     gPace = kPace * re4_move_tune(4);
     pl->ang.y = face;
     SetPlDamage(0, plDodge);
-    Key.trg &= ~(u64) kRun;  // the press is the dodge's, not a run's or the camera's
-    Key.on &= ~(u64) kRun;
+    if (run) {
+        Key.trg &= ~(u64) kRun;  // the press is the dodge's, not a run's or the camera's
+        Key.on &= ~(u64) kRun;
+    }
     gSinceRun = 1000;
     gDodges++;
     if (gSaid < 12 || gDodges % 50 == 0) {
         gSaid++;
         re4_log("dodge %u: %s (%s; %u frames, cut short from %u, not hurt to %u)", gDodges, kName[kind],
-                hurt ? "out of a hit's reaction" : aiming ? "aiming, the run key" : "the run key twice", last, cancel,
+                hurt ? "out of a hit's reaction" : press ? "the dodge key" : aiming ? "aiming, the run key"
+                                                                                    : "the run key twice", last, cancel,
                 safe);
     }
+}
+
+// runtime/aim_options.cpp (any thread): the app's dodge key tapped
+void re4_dodge_press(void)
+{
+    gPress.store(true);
 }
 
 // 1 while Leon dodges (runtime/follow_cam.cpp: the camera follows him faster)

@@ -39,20 +39,23 @@ public final class ActionMap {
       NEXT_WEAPON = 22, PREV_WEAPON = 23,
       // the mods' crouch (wish of DevJunior, 03.12.2026: the remake's crouch, toggled; the app's, no GameCube button;
       // B in the remake's layout, his choice)
-      CROUCH = 24, ACTIONS = 25;
+      CROUCH = 24,
+      // the mods' dodge key (DevJunior's choice, 03.12.2026: "B tapped = dodge, held = crouch" in the remake's layout;
+      // the app's: tapped CoreBridge.dodge, held 0.3 s CoreBridge.toggleCrouch)
+      DODGE = 25, ACTIONS = 26;
   /** The actions in the order of the page: the C stick after the moves. */
   public static final int[] PAGE = {MOVE_FORWARD, MOVE_BACK, MOVE_LEFT, MOVE_RIGHT, C_UP, C_DOWN, C_LEFT, C_RIGHT,
-      ACTION, RUN, JOG, CROUCH, AIM, FIRE, RELOAD, QUICK_RELOAD, KNIFE, SLASH, ASHLEY, INVENTORY, MAP, OPTIONS,
+      ACTION, RUN, JOG, CROUCH, DODGE, AIM, FIRE, RELOAD, QUICK_RELOAD, KNIFE, SLASH, ASHLEY, INVENTORY, MAP, OPTIONS,
       APP_MENU, NEXT_WEAPON, PREV_WEAPON};
   public static final int KIND_CONTROLLER = 0, KIND_KEYBOARD = 1;
 
   /** The GameCube button of each action (the moves: the stick; the app's menu: none). */
   static final int[] OUT = {0, 0, 0, 0, CoreInput.GC_A, CoreInput.GC_B, CoreInput.GC_R, CoreInput.GC_A,
       CoreInput.GC_B, CoreInput.GC_L, CoreInput.GC_A, CoreInput.GC_X, CoreInput.GC_Y, CoreInput.GC_Z,
-      CoreInput.GC_START, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+      CoreInput.GC_START, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   /** The action a combination holds with its first key; -1: a single key. */
   static final int[] HOLD = {-1, -1, -1, -1, -1, -1, -1, AIM, AIM, -1, KNIFE, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-      -1, -1, -1, -1};
+      -1, -1, -1, -1, -1};
 
   // android.view.KeyEvent key codes
   static final int KEY_I = 37, KEY_J = 38, KEY_K = 39, KEY_L = 40;
@@ -173,8 +176,9 @@ public final class ActionMap {
    * action, R1 run (the sprint; back + R1 the quick turn, as there), L3 the jog (the remake's "press the left stick"),
    * L2 aim, L2 + R2 fire, L2 + X reload, X the quick reload (the remake reloads with X without aiming too), L1 the knife
    * (ready knife and parry), L1 + R2 slash, R3 Ashley (command partner), Y inventory, START options, SELECT the app's
-   * menu (its hold the debug menu, as before), B the crouch (the mods' since 03.12.2026, as the remake; the map,
-   * on SELECT (View) there, on B before: unset). The keyboard: its default (null).
+   * menu (its hold the debug menu, as before), B the dodge, held the crouch (the mods' since 03.12.2026: the crouch
+   * as the remake, the dodge DevJunior's choice; the map, on SELECT (View) there, on B before: unset). The keyboard:
+   * its default (null).
    */
   public static ActionMap remake(int kind) {
     if (kind != KIND_CONTROLLER) return null;
@@ -194,7 +198,8 @@ public final class ActionMap {
     m.keys[INVENTORY] = new int[] {CoreInput.KEYCODE_BUTTON_Y};
     // B: the remake's crouch (03.12.2026, DevJunior's choice; the map before, which the remake has on View, the app's
     // menu here: unset now, the list sets it)
-    m.keys[CROUCH] = new int[] {CoreInput.KEYCODE_BUTTON_B};
+    // (the same day) tapped the dodge, held the crouch (CoreActivity, APP_DODGE)
+    m.keys[DODGE] = new int[] {CoreInput.KEYCODE_BUTTON_B};
     m.keys[OPTIONS] = new int[] {CoreInput.KEYCODE_BUTTON_START};
     m.keys[APP_MENU] = new int[] {CoreInput.KEYCODE_BUTTON_SELECT};
     return m;
@@ -369,7 +374,7 @@ public final class ActionMap {
 
   static final String[] NAMES = {"forward", "back", "left", "right", "action", "run", "aim", "fire", "reload",
       "knife", "slash", "Ashley", "inventory", "map", "options", "app menu", "C up", "C down", "C left", "C right", "quick reload",
-      "jog", "next weapon", "previous weapon", "crouch"};
+      "jog", "next weapon", "previous weapon", "crouch", "dodge"};
 
   /** The actions' names of the log (tests). */
   static final java.util.function.IntFunction<String> NAMES_OF = a -> NAMES[a];

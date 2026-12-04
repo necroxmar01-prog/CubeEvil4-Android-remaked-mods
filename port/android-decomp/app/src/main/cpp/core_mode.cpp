@@ -1211,6 +1211,8 @@ std::atomic<int> optReload{0};
 std::atomic<int> optJog{0};
 // the crouch key's presses (CoreBridge.toggleCrouch, mods 03.12.2026): each one toggles bit 5 of the fourth aim word
 std::atomic<int> optCrouch{0};
+// the dodge key's taps (CoreBridge.dodge, mods 03.12.2026): each one toggles bit 6 of the fourth aim word
+std::atomic<int> optDodge{0};
 // the menu's "Vibration" not Off (CoreBridge.setGameVibration, 1.1.0): bits 17/18 of the third aim word (mods' fork), the game's own
 // vibration switch follows it (runtime/aim_options.cpp); -1 before the app sent it (bit 5 clear)
 std::atomic<int> optGameVibration{-1};
@@ -3223,7 +3225,7 @@ bool drawGx() {
     // runtime/aim_options.cpp): bit 0 "Bloody mode", bits 1..2 the merchant cheats, bit 3 "Rapid fire" for the guns,
     // bit 4 for the knife (upstream's knife parry stays off: the mods' parry)
     const int fourth = (optBloody.load() ? 1 : 0) | (optMerchant.load() & 3) << 1 | (optRapidFire.load() & 3) << 3 |
-                       (optCrouch.load() & 1) << 5;
+                       (optCrouch.load() & 1) << 5 | (optDodge.load() & 1) << 6;
     if (api.setAim && fourth != fourthSent) {
       api.setAim(static_cast<int>(0xC0000200u | static_cast<unsigned>(fourth)));
       fourthSent = fourth;
@@ -4448,6 +4450,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_toggleJog(JN
 // aim word, the core crouches Leon or gets him up (runtime/locomotion.cpp)
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_toggleCrouch(JNIEnv *, jclass) {
   optCrouch.fetch_add(1);
+}
+
+// The dodge key tapped (mods, 03.12.2026; B in the remake's layout): a toggle of bit 6 of the fourth aim word, the core
+// dodges Leon at once (runtime/dodge.cpp)
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_dodge(JNIEnv *, jclass) {
+  optDodge.fetch_add(1);
 }
 
 // The touch RLOAD button: reload without aiming (patch 0900), a toggle of bit 20 of the aim bits.

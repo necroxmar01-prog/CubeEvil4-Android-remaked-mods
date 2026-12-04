@@ -513,7 +513,7 @@
     <string name="ingame_vibration_help">Dove senti la vibrazione. Auto: in un controller con motori propri (Android 12 e successivi), altrimenti in questo dispositivo. Dispositivo: sempre in questo dispositivo. Controller: solo nel controller. L’opzione Vibrazione del gioco può ancora disattivarla.</string>
     <string name="ingame_controller_default">Configurazione predefinita</string>
     <string name="ingame_controller_remake">Configurazione di RE4 Remake (2023)</string>
-    <string name="ingame_controller_remake_help">Tipo di controllo A-1 del remake del 2023: A azione, R1 correre (indietro + R1 giravolta rapida), L3 corsa leggera, L2 mirare, R2 sparare, X ricaricare, L1 coltello e parata, R2 con il coltello fendente, R3 Ashley, Y inventario, B accovacciarsi, START opzioni, SELECT questo menu.</string>
+    <string name="ingame_controller_remake_help">Tipo di controllo A-1 del remake del 2023: A azione, R1 correre (indietro + R1 giravolta rapida), L3 corsa leggera, L2 mirare, R2 sparare, X ricaricare, L1 coltello e parata, R2 con il coltello fendente, R3 Ashley, Y inventario, B schivare (tieni premuto: accovacciarsi), START opzioni, SELECT questo menu.</string>
     <string name="ingame_diagram_move">Muoversi</string>
     <string name="ingame_diagram_camera">Telecamera</string>
     <string name="ingame_diagram_press" formatted="false">Premere: %s</string>
@@ -524,6 +524,7 @@
     <string name="ingame_act_quick_reload">Ricarica rapida (senza mirare)</string>
     <string name="ingame_act_jog">Corsa leggera (attiva/disattiva)</string>
     <string name="ingame_act_crouch">Accovacciarsi (attiva/disattiva)</string>
+    <string name="ingame_act_dodge">Schivare (tieni premuto: accovacciarsi)</string>
     <string name="ingame_act_options">Opzioni / Salta</string>
     <string name="ingame_act_map">Mappa</string>
     <string name="ingame_act_inventory">Inventario</string>

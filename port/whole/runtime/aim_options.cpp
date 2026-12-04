@@ -246,6 +246,7 @@ extern "C" int re4_move_sprint(int held);                 // runtime/locomotion.
 extern "C" int re4_codec_walk_only(void);                  // runtime/codec_call.cpp
 extern "C" void re4_move_jog_press(void);                 // runtime/locomotion.cpp
 extern "C" void re4_move_crouch_press(void);              // runtime/locomotion.cpp
+extern "C" void re4_dodge_press(void);                    // runtime/dodge.cpp
 extern "C" void re4_back_adjust_set(int word);           // runtime/wardrobe.cpp
 extern "C" void re4_ashley_gun_set(int on);             // runtime/ashley_gun.cpp
 // Patch 0905 (title.cpp titleWait): 1 = the title starts at its main menu (the app's "Skip intro logos"; on the PC
@@ -275,6 +276,13 @@ void re4_aim_set(int bits)
         const int crouchBefore = crouchBit.exchange(crouch);
         if (crouchBefore >= 0 && crouchBefore != crouch) {
             re4_move_crouch_press();
+        }
+        // bit 6 toggled by the app's dodge key (mods, 03.12.2026; runtime/dodge.cpp)
+        static std::atomic<int> dodgeBit(-1);
+        const int dodge = (bits >> 6) & 1;
+        const int dodgeBefore = dodgeBit.exchange(dodge);
+        if (dodgeBefore >= 0 && dodgeBefore != dodge) {
+            re4_dodge_press();
         }
         return;
     }
