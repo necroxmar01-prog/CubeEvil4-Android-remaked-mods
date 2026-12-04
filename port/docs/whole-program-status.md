@@ -22891,3 +22891,25 @@ Spiel.
   Abstand, unter 0,35° nichts. Am PC simuliert (Verzögerung 4–8 Bilder, Wippen ±0,45°): einmal bis 2,4° über das
   Ziel, dann ruhig, kein Hin und Her.
 - Geprüft: i686- und x86_64-Build, Laufzeittest ok. **Nicht getestet:** auf dem Gerät.
+
+### Funkgespräch: Leon bewegt den Mund (04.12.2026, vierter Anlauf)
+
+- DevJunior: „cuando tienen la llamada de radio … leon pueda mover la boca para simular que habla, ya han sido varios
+  intentos“. Befund aus allen Berichten seit 1.12.2026: „Leon's face has no face shapes (no shapes in the model)“: der
+  Anlauf vom 1.12. nahm `Body->m_pFace` (Archivteil 8, die Augen), die Gesichtsformen des Skins
+  (`skin_shapes.py`, 29 Plätze aus ev0001: 1–8 Mund, 1 Kiefer, 9 Lidschlag) liegen auf Teil 6 = `Body->m_pHead`
+  (dort spielen sie in den Zwischensequenzen, Patch 0906/0907). Der Anlauf vom 29.11. nahm den Kopf, spielte aber die
+  ganze Codec-Animation (anderes Modell, andere Plätze) und gab auf, sobald sie einen Platz jenseits der 29 nannte.
+- `codec_call.cpp` neu: Kopf mit Formen (`m_pHead` zuerst, sonst `m_pFace`); eine eigene Formen-Animation im Platz der
+  Mods (`re4_mod_place_alloc`, 2 KB; Bit 31 gesetzt, sonst hielte `CalculateShape_new` die Tabelle für Offsets): Kiefer
+  (Platz 1) und Lidschlag (Platz 9) als Kurven mit zwei gleichen Schlüsseln (Werte big-endian wie `FCC_F32` liest),
+  jedes Bild neu gesetzt; auf `head->shape[0]` (rate = Bild), nicht über `ShapeSet` (das Spiel schreitet nur die Liste
+  von `m_pFace` fort). Der Kiefer klappt (etwa 4-mal je Sekunde, wechselnd weit, bis 55 %), solange sich in der
+  Codec-Animation des Gesprächs (`ss_oc<Gespräch>.dat` Teil 13, Leons Gesicht ab Start der Stimme) mindestens zwei
+  Kanäle zugleich bewegen (seine Sätze; Lidschlag oder Braue bewegen einen); ohne Datei, solange die Stimme läuft.
+  Lidschlag alle 3,7–5,3 s. Die eigenen Mundkanäle der Codec-Animation sind abgeschaltet (`kUseCodecMouth`: ob ihre
+  Plätze dasselbe bedeuten, ist ohne Disc-Daten nicht prüfbar); das Protokoll nennt ihre Plätze.
+- Protokoll je Gespräch: Kopf, Formen von Teil 6 und 8, Modus, Plätze der Codec-Animation; Bild 0 und 60: Kiefer in %,
+  `be_flag`.
+- Geprüft: i686- und x86_64-Build, Laufzeittest neu `codecface` (Kanäle gelesen, Kurvenwerte über
+  `HermiteInterpolation` 40 % / 62 %, Tabelle als Adressen) ok. **Nicht getestet:** im Spiel und auf dem Gerät.

@@ -3391,6 +3391,17 @@ static void testModPlace()
     report("modplace", bad == 0);
 }
 
+// The radio call's face (runtime/codec_call.cpp): its animation as game/shape.cpp reads it; in the mods' place
+extern "C" int re4_codec_face_selftest(void);
+static void testCodecFace()
+{
+    const int bad = re4_codec_face_selftest();
+    if (bad) {
+        re4_log("  codecface: failed checks 0x%x", bad);
+    }
+    report("codecface", bad == 0);
+}
+
 // The cheat button "unlock the extra games" (runtime/cheats.cpp; game_probe.cpp re4probe_cheat_extras)
 static void testCheatExtras()
 {
@@ -4044,6 +4055,7 @@ int re4_runtime_tests()
     testQteAuto();
     testCheatExtras();
     testModPlace();
+    testCodecFace();
     testEventSkins();
     testStudio();
     testPotato();

@@ -40,6 +40,7 @@
 #include "player.h"
 #include "pl_body.h"
 #include "model.h"
+#include "motion.h"
 #include "sscrn.h"
 #include "mes.h"
 #include "snd.h"
@@ -61,8 +62,7 @@ extern "C" u16 re4_pad_raw(void);                             // runtime/pad.cpp
 extern "C" int re4_move_on(void);                            // runtime/locomotion.cpp
 extern cPlayer* pPL;
 
-int ShapeSet(void* work, int frame, void* data, int flags);  // game/shape.cpp
-void ShapeEnd(void* pModelInfo);                             // game/shape.cpp
+void SetOriginalShape(cModelInfo* pModelInfo);               // game/shape.cpp
 
 namespace {
 
@@ -109,138 +109,355 @@ bool inField(cPlayer* pl)
 }
 
 // ---- Leon's face talks and blinks (DevJunior, 29.11.2026: "when he uses the radio, that he talks and blinks too, as
-// in the cutscenes"): the codec screen played the call's face animation (SS/cmn/ss_oc<call>.dat sub-file 13, the
-// player's; ss_term.cpp termMotionSet, from the voice's start, ShapeSet flags 2: it holds at its last frame) on the
-// codec's own Leon head, and with a skin on the skin's head (patch 0910). Here it goes on the face Leon wears in the
-// field: Body->m_pFace (archive 8, the model the game's own face animations play on: t_option.cpp's ShapeSet, player.cpp
-// ShapeMove every frame), started with ShapeSet (flags 2: held at its end) once the voice plays, ShapeEnd after; only a
-// face with face shapes (a skin made with port/tools/skin_shapes.py) with at least as many slots as the animation
-// names; the disc's has none: as before. (Until 1.12.2026 it went on Body->m_pHead, archive 6, frame by frame: device
-// report of DevJunior, 1.12.2026: "he still does not move his lips and face when he talks on the radio".) ----
+// in the cutscenes"; 04.12.2026: "ya han sido varios intentos y aún no se logra"). The skin's face shapes
+// (port/tools/skin_shapes.py, carried from the event head ev0001: 29 slots, 1..8 the mouth, 1 the jaw, 9 the blink) sit
+// on the head of Leon's archive, part 6: in the field Body->m_pHead (the event draws the same part for ev0001, patch
+// 0906/0907, and there it talks). Body->m_pFace (part 8, the eyes) has none: the attempt of 1.12.2026 took that one
+// ("Leon's face has no face shapes (no shapes in the model)" in every report since). The one of 29.11.2026 took the
+// head but played the codec's animation whole and gave up when it named a slot past the skin's (the codec's head is
+// another model). Now:
+//   - the head with face shapes (m_pHead first, else m_pFace);
+//   - the jaw (slot 1) flaps while the call's codec animation (SS/cmn/ss_oc<call>.dat sub-file 13, the player's,
+//     ss_term.cpp termMotionSet, from the voice's start) moves: his lines; without the file, while the voice plays
+//     (kUseCodecMouth: that animation's own mouth channels instead, off);
+//   - a blink (slot 9) every few seconds.
+// Set on the head's first shape key every frame (shape[0]: rate = the frame, data = our animation; game/trans.cpp works
+// the shapes out every frame for a model info with be_flag 2, game/shape.cpp CalculateShape_new), not through ShapeSet:
+// the game's ShapeMove steps only m_pFace's list. Our animation lies in the mods' place (bit 31 set: shape.cpp takes a
+// table entry >= 0 for an offset still to relocate). ----
 
 const char* const kOcNames[24] = {"101", "102", "103a", "103b", "104", "105", "106", "107", "108", "109", "110", "111",
                                   "112", "201", "202", "203", "204", "205", "206", "301", "302", "303", "304", "305"};
+
+extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // runtime/mod_place.cpp
+
+const unsigned kJaw = 1;          // the skin's jaw slot (ev0001)
+const unsigned kMouthTop = 8;     // the mouth: slots 1..8
+const unsigned kBlink = 9;        // the blink slot
+const unsigned kBufBytes = 2048;  // our animation (header, channels, the synthetic curves)
+const unsigned kMaxChannels = 48;
+// The codec's own mouth and blink channels on the skin's slots: off. The codec's Leon head is another model than the
+// event's ev0001 the skin's shapes come from; whether its slots mean the same is not known (no disc data in the cloud),
+// and a wrong slot pulls the face out of shape (the transplant of 27.11.2026). The jaw's flap on the codec's timing
+// is sure to look like talking; the log lists the codec's slots for a later look.
+const bool kUseCodecMouth = false;
+
+u8* gFaceBuf;            // kBufBytes in the mods' place (taken once)
+ShapeData* gUse;         // our animation in gFaceBuf, 0 none
+u8* gJawKey;             // the synthetic jaw's value (f32, percent), 0 none
+u8* gBlinkKey;           // the synthetic blink's
+unsigned gUseFrames;     // frames of the codec's animation (0: none, the flap follows the voice)
+bool gLipSync;           // the codec's mouth channels themselves
+unsigned gSaidFace;
+
+// a shape slot count of a model (0: no shapes)
+unsigned shapesOf(const cModelInfo* h)
+{
+    if (!h || !h->model_addr || h->model_addr->shapeOfs == 0) {
+        return 0;
+    }
+    return *(const u32*) ((const u8*) h->model_addr + h->model_addr->shapeOfs);
+}
 
 cModelInfo* fieldHead()
 {
     if (!pPL || pG->pl_type != 0 || !pPL->Body) {
         return 0;
     }
-    cModelInfo* h = pPL->Body->m_pFace;
-    // be_flag 2 (trans.cpp: the shapes worked out each frame, a vertex buffer of their own) is not needed here: the
-    // field's face has it off (device log 1.12.2026: "no shape flag"); faceStep sets it for the call
-    if (!h || !h->model_addr || h->model_addr->shapeOfs == 0) {
-        return 0;
+    cModelInfo* h = pPL->Body->m_pHead;
+    if (shapesOf(h) > kBlink) {
+        return h;
     }
-    return h;
+    h = pPL->Body->m_pFace;
+    return shapesOf(h) > kJaw ? h : 0;
 }
 
-// the slots the animation's active channels name (the largest + 1)
-unsigned faceSlots(const ShapeData* d)
+// The channels of a ShapeData (include/model.h; game/shape.cpp CalculateShape_new): flags at 3, slots after them, the
+// curves' table 4-aligned + 4 (an entry >= 0 is an offset from the data)
+struct Channel {
+    u16 flags;
+    u8 slot;
+    u32 curve;  // its address
+};
+
+unsigned channelsOf(const ShapeData* d, Channel* out, unsigned most)
 {
     const u8* b = (const u8*) d;
     const unsigned num = d->num;
-    unsigned top = 0;
-    for (unsigned i = 0; i < num; i++) {
-        const u16 flags = ((const u16*) (b + 3))[i];
-        const u8 idx = b[3 + num * 2 + i];
-        if ((flags & 4) && idx + 1u > top) {
-            top = idx + 1u;
-        }
+    const u8* idx = b + 3 + num * 2;
+    const s32* tab = (const s32*) ((((unsigned long) (idx + num)) + 3) & ~3ul) + 1;
+    unsigned n = 0;
+    for (unsigned i = 0; i < num && n < most; i++) {
+        u16 f;
+        memcpy(&f, b + 3 + i * 2, 2);
+        const s32 e = tab[i];
+        out[n].flags = f;
+        out[n].slot = idx[i];
+        out[n].curve = e >= 0 ? (u32) (unsigned long) d + (u32) e : (u32) e;
+        n++;
     }
-    return top;
+    return n;
+}
+
+// a channel's weight (percent) at `frame` (as CalculateShape_new: game/motion.cpp HermiteInterpolation, the y axis)
+f32 weightAt(const Channel& c, f32 frame, f32 frames)
+{
+    HERMITE_SET pp;
+    memset(&pp, 0, sizeof(pp));
+    pp.Frame = frame;
+    pp.Frame_max = frames + 1.0f;
+    pp.Attr = 2;
+    pp.Data_fmt = (u8) (c.flags >> 12);
+    pp.pData = (u8*) (unsigned long) c.curve;
+    f32 r[4] = {0, 0, 0, 0};
+    u8 hist[8];
+    memset(hist, 0, sizeof(hist));
+    HermiteInterpolation(&pp, (Vec*) r, (u16*) hist);
+    return r[1];
+}
+
+// a synthetic curve (Fcc type 0, game/motion.cpp HermiteInterpolation: per axis u16 keys, u16 frames, 12 bytes a key:
+// value, two tangents, big-endian): two keys, frames 0 and 0xFFFF, the same value, flat (one key gives no value between keys);
+// returns the y axis' first key (setKey writes both)
+const unsigned kSynthAxis = 2 + 2 * 2 + 2 * 12;
+
+u8* synthCurve(u8*& at)
+{
+    u8* yKey = 0;
+    for (int axis = 0; axis < 3; axis++) {
+        const u16 two = 2, first = 0, last = 0xFFFF;
+        memcpy(at, &two, 2);
+        memcpy(at + 2, &first, 2);
+        memcpy(at + 4, &last, 2);
+        memset(at + 6, 0, 24);
+        if (axis == 1) {
+            yKey = at + 6;
+        }
+        at += kSynthAxis;
+    }
+    return yKey;
+}
+
+// a synthetic curve's value (percent; the key values stay big-endian, motion.cpp FCC_F32 reads them bytewise)
+void putBe(u8* q, f32 v)
+{
+    u32 bits;
+    memcpy(&bits, &v, 4);
+    q[0] = (u8) (bits >> 24);
+    q[1] = (u8) (bits >> 16);
+    q[2] = (u8) (bits >> 8);
+    q[3] = (u8) bits;
+}
+
+void setKey(u8* key, f32 v)
+{
+    putBe(key, v);
+    putBe(key + 12, v);
+}
+
+f32 keyOf(const u8* key)
+{
+    const u32 bits = (u32) key[0] << 24 | (u32) key[1] << 16 | (u32) key[2] << 8 | key[3];
+    f32 v;
+    memcpy(&v, &bits, 4);
+    return v;
+}
+
+// our animation: `keep` of the codec's channels, then the synthetic jaw / blink when wanted
+ShapeData* build(const Channel* keep, unsigned nKeep, u16 frames, bool jaw, bool blink)
+{
+    const unsigned num = nKeep + (jaw ? 1 : 0) + (blink ? 1 : 0);
+    u8* b = gFaceBuf;
+    memset(b, 0, kBufBytes);
+    const u16 nf = frames < 2 ? 2 : frames;
+    memcpy(b, &nf, 2);
+    b[2] = (u8) num;
+    u8* idx = b + 3 + num * 2;
+    s32* tab = (s32*) ((((unsigned long) (idx + num)) + 3) & ~3ul) + 1;
+    u8* curves = (u8*) (tab + num);
+    curves = (u8*) ((((unsigned long) curves) + 3) & ~3ul);
+    unsigned i = 0;
+    for (; i < nKeep; i++) {
+        memcpy(b + 3 + i * 2, &keep[i].flags, 2);
+        idx[i] = keep[i].slot;
+        tab[i] = (s32) keep[i].curve;
+    }
+    gJawKey = gBlinkKey = 0;
+    const u16 synthFlags = 4;  // active, Fcc type 0
+    if (jaw) {
+        memcpy(b + 3 + i * 2, &synthFlags, 2);
+        idx[i] = kJaw;
+        tab[i] = (s32) (u32) (unsigned long) curves;
+        gJawKey = synthCurve(curves);
+        i++;
+    }
+    if (blink) {
+        memcpy(b + 3 + i * 2, &synthFlags, 2);
+        idx[i] = kBlink;
+        tab[i] = (s32) (u32) (unsigned long) curves;
+        gBlinkKey = synthCurve(curves);
+        i++;
+    }
+    return (ShapeData*) b;
 }
 
 void faceLoad(int no)
 {
     gOc = 0;
     gFace = 0;
+    gUse = 0;
     gFaceFrame = -1;
     gFaceHead = 0;
+    gUseFrames = 0;
+    gLipSync = false;
+    gSaidFace = 0;
     cModelInfo* head = fieldHead();
+    const unsigned hs = pPL && pPL->Body ? shapesOf(pPL->Body->m_pHead) : 0;
+    const unsigned fs = pPL && pPL->Body ? shapesOf(pPL->Body->m_pFace) : 0;
     if (!head) {
-        // the disc's face (no face shapes): nothing to play
-        cModelInfo* f = pPL && pPL->Body ? pPL->Body->m_pFace : 0;
-        re4_log("codec: call %d: Leon's face has no face shapes (%s): his face stays still", no,
-                !f ? "none" : "no shapes in the model");
+        re4_log("codec: call %d: no face shapes on Leon's head (part 6: %u, part 8: %u; the disc's head has none, a "
+                "skin made with skin_shapes.py has 29): his face stays still", no, hs, fs);
         return;
     }
+    if (!gFaceBuf) {
+        gFaceBuf = (u8*) re4_mod_place_alloc(kBufBytes, "the radio call's face");
+        if (!gFaceBuf) {
+            re4_log("codec: call %d: no room for the face's animation: his face stays still", no);
+            return;
+        }
+    }
+    const unsigned have = shapesOf(head);
+    // the codec's animation of the call (its timing, and its mouth if it names the skin's slots)
     char name[32];
     sprintf(name, "SS/cmn/ss_oc%s.dat", kOcNames[no]);
     const int req = DvdReadN(name, 0, 0, 0, 0, 4, __FILE__, __LINE__);
     DVD_READINFO info;
     int ret, t = 0;
+    void* oc = 0;
+    u32 size = 0;
     while ((ret = Dvd.ReadCheck(req, &info)) != 1) {
         if (ret < 0 || ++t > 600) {
-            re4_log("codec: call %d: %s not readable: his face stays still", no, name);
-            return;
+            break;
         }
         SceSleep(1);
     }
-    void* oc = (void*) (unsigned long) info.start_addr[0][0];
-    u32* arc = (u32*) oc;
-    if (!oc || info.read_size[0][0] < 0x40 || arc[0] < 14 || arc[13] == 0 || arc[13] >= info.read_size[0][0]) {
-        re4_log("codec: call %d: %s has no face animation (sub-file 13): his face stays still", no, name);
-        if (oc) {
-            Mem_free(oc);
-        }
-        return;
+    if (ret == 1) {
+        oc = (void*) (unsigned long) info.start_addr[0][0];
+        size = info.read_size[0][0];
     }
-    ShapeData* d = (ShapeData*) SS_ARC_PTR(arc, 13);
-    const unsigned slots = faceSlots(d);
-    const u32 have = *(u32*) ((u8*) head->model_addr + head->model_addr->shapeOfs);
-    // the channels, for the log (which slots the codec's face uses)
-    {
-        const u8* b = (const u8*) d;
-        char list[160];
-        int at = 0;
-        list[0] = 0;
-        for (unsigned i = 0; i < d->num && at < (int) sizeof(list) - 8; i++) {
-            if (((const u16*) (b + 3))[i] & 4) {
-                at += snprintf(list + at, sizeof(list) - at, " %u", (unsigned) b[3 + d->num * 2 + i]);
+    u32* arc = (u32*) oc;
+    if (oc && size >= 0x40 && arc[0] >= 14 && arc[13] != 0 && arc[13] < size) {
+        gFace = (ShapeData*) SS_ARC_PTR(arc, 13);
+        gOc = oc;
+    } else if (oc) {
+        Mem_free(oc);
+    }
+    Channel all[kMaxChannels], keep[kMaxChannels];
+    unsigned nAll = 0, nKeep = 0, mouth = 0;
+    bool blinks = false;
+    char list[200];
+    int at = 0;
+    list[0] = 0;
+    if (gFace && (gFace->nFrame & 0x3FFF) >= 2) {
+        gUseFrames = gFace->nFrame & 0x3FFF;
+        nAll = channelsOf(gFace, all, kMaxChannels);
+        for (unsigned i = 0; i < nAll; i++) {
+            if (!(all[i].flags & 4)) {
+                continue;
+            }
+            if (at < (int) sizeof(list) - 6) {
+                at += snprintf(list + at, sizeof(list) - at, " %u", (unsigned) all[i].slot);
+            }
+            if (kUseCodecMouth && all[i].slot >= 1 && all[i].slot <= kMouthTop && all[i].slot < have) {
+                keep[nKeep++] = all[i];
+                mouth++;
+            } else if (kUseCodecMouth && all[i].slot == kBlink && kBlink < have) {
+                keep[nKeep++] = all[i];
+                blinks = true;
             }
         }
-        re4_log("codec: call %d: %s: Leon's face animation, %u frames, slots%s; the head has %u shapes", no, name,
-                (unsigned) (d->nFrame & 0x3FFF), list, (unsigned) have);
+    } else {
+        gFace = 0;
     }
-    if ((d->nFrame & 0x3FFF) < 2 || slots == 0 || have < slots) {
-        re4_log("codec: call %d: the head has fewer face shapes than the animation names: his face stays still", no);
-        Mem_free(oc);
-        return;
-    }
-    gOc = oc;
-    gFace = d;
+    gLipSync = mouth > 0;
+    gUse = build(keep, nKeep, (u16) (gUseFrames ? gUseFrames : 2), !gLipSync, !blinks);
     gFaceHead = head;
+    re4_log("codec: call %d: Leon's face on his %s (%u shapes; part 6 %u, part 8 %u): %s%s; the call's codec face %s%s",
+            no, head == pPL->Body->m_pHead ? "head (part 6)" : "face (part 8)", have, hs, fs,
+            gLipSync ? "its mouth channels" : "the jaw flaps", blinks ? ", its blinks" : ", a blink every few seconds",
+            gFace ? "has slots" : "was not read", gFace ? list : "");
 }
 
-// the face started once the voice plays (the game's ShapeMove in cPlayer::move steps it from there; flags 2: held at
-// its end); afterwards only watched: another face or another animation on it (an event's) ends ours
+// a frame of the face (from the voice's start; the call's step)
 void faceStep()
 {
-    if (!gFace || gFaceFrame < 0) {
+    if (!gUse || !gFaceHead || gFaceFrame < 0) {
         return;
     }
     cModelInfo* head = fieldHead();
-    if (head != gFaceHead) {
-        gFaceHead = 0;  // the face was changed (an event's)
-        gFace = 0;
+    if (head != gFaceHead || (head->pShape && head->pShape != gUse)) {
+        re4_log("codec: Leon's face taken by the game (%s): ours ends", head != gFaceHead ? "another head" : "an animation");
+        gFaceHead = 0;
+        gUse = 0;
         return;
     }
-    if (gFaceFrame == 0) {
-        gFaceFlag = !(head->be_flag & 2);
-        head->be_flag |= 2;  // trans.cpp works the shapes out only for a model info with be_flag 2
-        ShapeSet(head, 0, gFace, 2);
-        gFaceFrame = 1;
-        re4_log("codec: Leon's face animation started");
-    } else if (head->pShape != gFace) {
-        gFace = 0;  // somebody else's now
+    const int f = gFaceFrame;
+    const f32 frame = gUseFrames ? (f32) (f < (int) gUseFrames - 1 ? f : (int) gUseFrames - 1) : 0.0f;
+    if (gJawKey) {
+        // the flap: open and close about four times a second, now wider, now narrower, while he speaks
+        f32 talk = 1.0f;
+        if (gFace && gUseFrames) {
+            // his lines: several channels of the codec's face move at once (a blink or a brow moves one)
+            Channel all[kMaxChannels];
+            const unsigned n = channelsOf(gFace, all, kMaxChannels);
+            unsigned moving = 0;
+            const f32 a = frame, b = frame >= 2.0f ? frame - 2.0f : 0.0f;
+            for (unsigned i = 0; i < n; i++) {
+                if ((all[i].flags & 4) &&
+                    fabsf(weightAt(all[i], a, (f32) gUseFrames) - weightAt(all[i], b, (f32) gUseFrames)) > 1.5f) {
+                    moving++;
+                }
+            }
+            static f32 heard = 0.0f;
+            if (f == 0) {
+                heard = 0.0f;
+            }
+            const f32 now = moving >= 2 ? 1.0f : 0.0f;
+            heard += (now - heard) * (now > heard ? 0.5f : 0.08f);  // opens at once, closes slowly
+            talk = f < (int) gUseFrames ? heard : 0.0f;
+        } else if (!gStr) {
+            talk = 0.0f;
+        }
+        const f32 tt = (f32) f;
+        const f32 open = 0.5f + 0.5f * sinf(tt * 0.85f);
+        const f32 wide = 0.55f + 0.45f * fabsf(sinf(tt * 0.23f + 1.3f));
+        setKey(gJawKey, talk * open * wide * 55.0f);  // percent of the skin's jaw
     }
+    if (gBlinkKey) {
+        const int period = 110 + (f / 110 % 3) * 25;  // every 3.7..5.3 s
+        const int k = f % period;
+        setKey(gBlinkKey, k < 3 ? (f32) k * 33.0f : k < 6 ? (f32) (6 - k) * 33.0f : 0.0f);
+    }
+    if (!(head->be_flag & 2)) {
+        head->be_flag |= 2;  // trans.cpp works the shapes out only for a model info with be_flag 2
+        gFaceFlag = true;
+    }
+    SetOriginalShape(head);
+    head->shape[0].rate = frame;
+    head->shape[0].data = gUse;
+    if (gSaidFace < 2 && (f == 0 || f == 60)) {
+        gSaidFace++;
+        const f32 jaw = gJawKey ? keyOf(gJawKey) : 0.0f;
+        re4_log("codec: Leon's face, frame %d: %s, the jaw %.0f %%, be_flag 0x%x", f,
+                f == 0 ? "started" : "on", (double) jaw, (unsigned) head->be_flag);
+    }
+    gFaceFrame = f + 1;
 }
 
 void faceEnd(bool sameRoom)
 {
-    if (gFaceHead && fieldHead() == gFaceHead && gFace && gFaceHead->pShape == gFace) {
-        ShapeEnd(gFaceHead);
+    if (gFaceHead && fieldHead() == gFaceHead && (!gFaceHead->pShape || gFaceHead->pShape == gUse)) {
+        SetOriginalShape(gFaceHead);
     }
     if (gFaceHead && gFaceFlag && fieldHead() == gFaceHead) {
         gFaceHead->be_flag &= ~2;
@@ -248,6 +465,8 @@ void faceEnd(bool sameRoom)
     gFaceFlag = false;
     gFaceHead = 0;
     gFace = 0;
+    gUse = 0;
+    gJawKey = gBlinkKey = 0;
     gFaceFrame = -1;
     if (gOc && sameRoom) {
         Mem_free(gOc);
@@ -676,3 +895,69 @@ void re4_codec_arm(cPlayer* pl)
 }
 
 }  // extern "C"
+
+// runtime-test (tests/runtime_tests.cpp, after the mods' place is taken): the radio face's animation as
+// CalculateShape_new reads it. 0 ok, else the failed checks' bits.
+extern "C" int re4_codec_face_selftest(void)
+{
+    int bad = 0;
+    if (!gFaceBuf) {
+        gFaceBuf = (u8*) re4_mod_place_alloc(kBufBytes, "the radio call's face");
+    }
+    if (!gFaceBuf) {
+        return 1;
+    }
+    // a codec animation of two channels, slots 3 and 20, its table still offsets (as read from the disc)
+    u8* raw = (u8*) re4_mod_place_alloc(512, "the radio face's test");
+    if (!raw) {
+        return 1;
+    }
+    memset(raw, 0, 512);
+    const u16 nf = 30, act = 4;
+    memcpy(raw, &nf, 2);
+    raw[2] = 2;
+    memcpy(raw + 3, &act, 2);
+    memcpy(raw + 5, &act, 2);
+    raw[7] = 3;
+    raw[8] = 20;
+    // idx ends at 9 -> 4-aligned 12, +4: the table at 16 (two entries), the curves at 24 and 24 + 3 axes
+    s32 o1 = 24, o2 = 24 + 3 * (s32) kSynthAxis;
+    memcpy(raw + 16, &o1, 4);
+    memcpy(raw + 20, &o2, 4);
+    u8* c = raw + 24;
+    u8* y1 = synthCurve(c);
+    u8* y2 = synthCurve(c);
+    setKey(y1, 62.0f);
+    setKey(y2, 17.0f);
+    Channel ch[4];
+    const unsigned n = channelsOf((ShapeData*) raw, ch, 4);
+    if (n != 2 || ch[0].slot != 3 || ch[1].slot != 20) {
+        bad |= 2;
+    }
+    if (n == 2 && (fabsf(weightAt(ch[0], 5.0f, 30.0f) - 62.0f) > 0.01f || fabsf(weightAt(ch[1], 0.0f, 30.0f) - 17.0f) > 0.01f)) {
+        bad |= 4;
+    }
+    // ours: the codec's slot 3 kept, the jaw and the blink synthetic
+    ShapeData* use = build(ch, 1, 30, true, true);
+    Channel got[4];
+    const unsigned m = channelsOf(use, got, 4);
+    if (m != 3 || got[0].slot != 3 || got[1].slot != kJaw || got[2].slot != kBlink || !gJawKey || !gBlinkKey) {
+        bad |= 8;
+    }
+    setKey(gJawKey, 40.0f);
+    if (m == 3 && (fabsf(weightAt(got[1], 12.0f, 30.0f) - 40.0f) > 0.01f || fabsf(weightAt(got[0], 12.0f, 30.0f) - 62.0f) > 0.01f)) {
+        bad |= 0x10;
+    }
+    // shape.cpp relocates a table whose first entry is >= 0: ours must read as addresses already
+    const u8* idx = (const u8*) use + 3 + use->num * 2;
+    const s32* tab = (const s32*) ((((unsigned long) (idx + use->num)) + 3) & ~3ul) + 1;
+    if (tab[0] >= 0) {
+        bad |= 0x20;
+    }
+    re4_log("  codecface: channels %u -> %u (slots %u %u %u), jaw %.1f, codec slot 3 %.1f", n, m, m > 0 ? got[0].slot : 0,
+            m > 1 ? got[1].slot : 0, m > 2 ? got[2].slot : 0, m > 1 ? (double) weightAt(got[1], 12.0f, 30.0f) : 0.0,
+            m > 0 ? (double) weightAt(got[0], 12.0f, 30.0f) : 0.0);
+    gUse = 0;
+    gJawKey = gBlinkKey = 0;
+    return bad;
+}
