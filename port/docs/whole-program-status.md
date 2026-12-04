@@ -22937,3 +22937,21 @@ Spiel.
   0,3–0,5° im Mittel; Strichbilder angesehen (Ausholen, Loslassen nach vorn oben, Ausschwingen).
 - Geprüft: i686- und x86_64-Build, Laufzeittests (`grenadearc`, move.dat mit 5 Granaten-Bewegungen) ok. **Nicht
   getestet:** im Spiel und auf dem Gerät (Lage der Granate in der Hand, ob der Bogen zum echten Wurf passt).
+
+### Ganados: gerade Handgelenke in den Remake-Animationen; Remake-Fadenkreuz besser sichtbar (04.12.2026)
+
+- DevJunior (Video 123251): „los enemigos tienen las manos chuecas al hacer las animaciones remake“. Befund: alle 57
+  Reaktionen und Angriffe aus `react.dat` (v65) knicken beide Hände 75–82° gegen den Stand des Spiels, in jedem Bild
+  gleich. `re9_finisher_pack.py game_stand` spielte den Stand (em10.drs Bewegung 0x01) ohne die Arm-IK; die
+  Positionsschlüssel der Hände sind aber IK-Ziele: ohne IK bleiben die Unterarme gerade, das Ziel liegt 1 m weg, und
+  die Handdrehung ist die für einen gebeugten Unterarm. `Fit.natural_hands` richtete die Hände nach diesem falschen
+  Stand. Jetzt `game_stand(..., ik=True)` (Vorgabe): gemessen (evalhost mit IK, Richtung Unterarm im Rahmen der Hand
+  gegen den Stand) 0,2–0,3° statt 75–82°. Neu gebaut `react.dat` (57 Bewegungen, dieselbe Tabelle) → Paket RE9
+  Finishers v66. Die Ganados der Finisher (`ganado_wrists`) und `fists_pack.py --stand` nehmen beim nächsten Bau
+  denselben Stand; `finish.dat` und `fists.dat` sind nicht neu gebaut.
+- DevJunior: „agregar un poco más de visibilidad a la mira remake, se pierde mucho en el entorno en ambas opciones“.
+  `laser_colour.cpp drawRemake`: Arme länger und breiter (4,6 / 0,62 statt 3,6 / 0,42), dunkler Rand breiter und
+  kräftiger (0,85, Alpha 175 statt 0,55 / 110), dazu ein Punkt in der Mitte (wohin der Schuss geht); gilt für
+  „Remake“ und „Remake + laser“.
+- Geprüft: i686- und x86_64-Build, Laufzeittests mit dem neuen `react.dat` ok. **Nicht getestet:** im Spiel und auf
+  dem Gerät.

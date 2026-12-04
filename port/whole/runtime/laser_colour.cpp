@@ -117,17 +117,21 @@ void drawRemake(void* data)
     if (!c) {
         return;
     }
-    // in the 512 units of the game's screen: the arms' length, half their width, the gap from the aim at 0 to 1 spread
-    const f32 arm = 3.6f, half = 0.42f, edge = 0.55f, gap = 1.3f + 6.0f * c->spread;
+    // in the 512 units of the game's screen: the arms' length, half their width, the gap from the aim at 0 to 1 spread.
+    // (DevJunior, 04.12.2026: "agregar un poco más de visibilidad a la mira remake, se pierde mucho en el entorno")
+    // longer, thicker arms (until then 3.6 / 0.42) with a wider, darker edge (0.55, alpha 110), and a dot in the middle
+    // where the shot goes
+    const f32 arm = 4.6f, half = 0.62f, edge = 0.85f, gap = 1.6f + 6.0f * c->spread, dot = 0.62f;
     const f32 x = c->x, y = c->y;
-    re4_hud_quads_begin(c->vw, c->vh, 8);
+    re4_hud_quads_begin(c->vw, c->vh, 10);
     for (int pass = 0; pass < 2; pass++) {
         const f32 e = pass ? 0.0f : edge;
-        const u8 v = pass ? 245 : 0, a = pass ? 230 : 110;
+        const u8 v = pass ? 250 : 0, a = pass ? 245 : 175;
         re4_hud_quad(x - gap - arm - e, y - half - e, x - gap + e, y + half + e, v, v, v, a);
         re4_hud_quad(x + gap - e, y - half - e, x + gap + arm + e, y + half + e, v, v, v, a);
         re4_hud_quad(x - half - e, y - gap - arm - e, x + half + e, y - gap + e, v, v, v, a);
         re4_hud_quad(x - half - e, y + gap - e, x + half + e, y + gap + arm + e, v, v, v, a);
+        re4_hud_quad(x - dot - e, y - dot - e, x + dot + e, y + dot + e, v, v, v, a);
     }
     re4_hud_quads_end();
 }

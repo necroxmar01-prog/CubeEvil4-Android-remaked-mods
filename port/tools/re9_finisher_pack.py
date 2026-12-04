@@ -1612,10 +1612,15 @@ def game_wrists(model, data):
     return out
 
 
-def game_stand(model, data, frame=0):
-    """Every part's local rotation on `frame` of a motion of the game's own (Fit.natural_hands)."""
+def game_stand(model, data, frame=0, ik=True):
+    """Every part's local rotation on `frame` of a motion of the game's own (Fit.natural_hands), as the game plays it:
+    with its arm IK (DevJunior, 04.12.2026, video 123251: "los enemigos tienen las manos chuecas al hacer las
+    animaciones remake"). The game's hands and feet carry position keys that are the IK's goals; without the IK
+    (until then) the forearms stayed straight, the hand's goal a metre away, and the hand's turn was the one the game
+    gives a bent forearm: every reaction and attack's hands came out bent 75..82 degrees at the wrist against the
+    game's stand (played with the IK; 0.2 degrees now)."""
     from tools.motion import evalhost
-    pose = evalhost.Player(model, fcv.parse(data), ik=False).frame(frame)
+    pose = evalhost.Player(model, fcv.parse(data), ik=ik).frame(frame)
     return {p: np.array(pose.l_mat[p], dtype=np.float64).reshape(3, 4)[:, :3] for p in range(model.n_parts)}
 
 
