@@ -22788,3 +22788,19 @@ Spiel.
   direkt und ging). Neu `StudioFiles.readBytes(rel)`: liest neu über den Content-Provider der Spiel-App (wie
   `readText`); beide Seiten nehmen die Bytes daraus.
 - Geprüft: nichts lokal (Android-Java ohne SDK in der Cloud), CI baut die App. **Nicht getestet:** auf dem Gerät.
+
+### RE6-Schläge: Becken bewegt sich mit, kein Fuß-IK bei Schlägen und Ausweichen (03.12.2026, 23:44)
+
+- DevJunior: „la cadera no se mueve cuando hace patadas y algunas piernas se buguean … la cadera siempre está tiesa“;
+  „podrías basarte un poco en el esqueleto del Resident Evil remake o el de Resident Evil 6“.
+- Ursache 1 (`re_motion_retarget.py`, Karte `re6`): RE6 hat unter der Hüfte (Knochen 0) ein eigenes Becken (Knochen
+  15, Elter der Oberschenkel; `re6_lmt.py` nennt es `re6_15`), das sich bei Tritten bis 96° gegen die Hüfte dreht
+  (AcA_005 96°, 065 75°, 069 73°). Es war nicht zugeordnet: Leons Becken (Teil 17) blieb bei der Hüfte, die richtig
+  gezielten Beine verdrehten sich daraus. Jetzt 17 → `re6_15` (Drehung gegenüber der Bindepose, kein Folgeteil). Das
+  Remake (RE Engine) hat kein eigenes Becken (Oberschenkel direkt unter `Hip`): dort bleibt es wie es war.
+- Ursache 2 (`fists.cpp`, `dodge.cpp`): das Fuß-IK des Spiels (`ik.cpp` InverseKinematics) setzt einen Fuß in
+  Beinreichweite auf den Boden; bei Tritten zog es den Fuß herunter. Während Schlag und Ausweichen jetzt jedes Bild
+  `EM_STATUS_IK_OFF` (player.cpp löscht es jedes Bild).
+- `fists.dat` neu gebaut (24 Schläge, 654 016 Bytes, Prüfung 0,2/0,8°), Paket v62. Bilder von AcA_005 vorher/nachher
+  im Studio-Renderer: das Becken kippt mit dem Tritt.
+- Geprüft: Build i686 und x86_64, `runtime-test` 0 Fehler mit dem neuen fists.dat. **Nicht getestet:** im Spiel.

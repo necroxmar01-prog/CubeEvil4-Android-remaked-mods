@@ -501,6 +501,10 @@ void plFist(cPlayer* pl)
             foe = steer(pl);
         }
         const Vec before = pl->pos;
+        // no foot IK on the floor (ik.cpp InverseKinematics puts a foot within the leg's reach on the floor: a blow's kick
+        // was pulled down, the leg bent wrong; DevJunior, 03.12.2026: "algunas piernas se buguean"); player.cpp clears it
+        // every frame
+        pl->setStatus(EM_STATUS_IK_OFF);
         const u32 end = MotionMove(pl, 0);
         // (the first frame from a later start frame: the root's offset there is no move)
         const f32 step = gFirst ? 0.0f : s.step;

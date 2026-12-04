@@ -186,6 +186,10 @@ void plDodge(cPlayer* pl)
         break;
     case 1: {
         pl->Motion.Seq_speed = gPace * re4_bullet_share();  // (the game's slow mode sets it every frame)
+        // no foot IK on the floor (ik.cpp InverseKinematics puts a foot within the leg's reach on the floor: a step's or a roll's feet
+        // was pulled down, the leg bent wrong; DevJunior, 03.12.2026: "algunas piernas se buguean"); player.cpp clears it
+        // every frame
+        pl->setStatus(EM_STATUS_IK_OFF);
         const u32 end = MotionMove(pl, 0);
         gFrame = (unsigned) pl->Motion.Seq_frame;  // the clip's frame (it plays at gPace)
         const bool act = (Key.on & kAim) || (Key.trg & (kAct | kRun)) || knifeKey();

@@ -75,7 +75,11 @@ MAPS = {"leon": (LEON, LEON_FINGERS, LEON_NEXT), "ganado": (LEON, {}, GANADO_NEX
 # 03.12.2026: "las manos te están quedando un poco chuecas y sin forma"; RE6's action motions do not key the fingers,
 # its hands' rest pose is flat and splayed, while the game never moves Leon's fingers from his model's rest, the
 # hand that holds); the hands' turn still from RE6's (to the middle finger, the roll by the thumb)
-MAPS["re6"] = (LEON, {}, LEON_NEXT)
+# (DevJunior, 03.12.2026: "la cadera no se mueve cuando hace patadas y algunas piernas se buguean ... la cadera siempre
+# está tiesa") RE6's pelvis is a bone of its own under the hips, the thighs' parent (its id 15, re6_lmt.py names it
+# re6_15): its kicks turn it up to 96 degrees against the hips; left out, Leon's pelvis (17) stayed with the hips and
+# the legs, aimed right, twisted out of it. It maps to part 17 by its turn from the bind pose (no next part).
+MAPS["re6"] = ({**LEON, 17: "re6_15"}, {}, LEON_NEXT)
 INHERIT = {}  # parts that take another part's rest alignment, per map (none now)
 
 
