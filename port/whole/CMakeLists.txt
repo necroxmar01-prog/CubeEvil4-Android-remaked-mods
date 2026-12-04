@@ -323,7 +323,9 @@ add_library(re4_gamehooks_obj OBJECT runtime/state_trace.cpp runtime/core_bridge
     runtime/photo_mode.cpp
     # upstream 1.1.3 .. 1.2.4 (merged 03.12.2026; upstream's knife parry as parry_original.cpp, the mods' is parry.cpp)
     runtime/bloody.cpp runtime/rapid_fire.cpp runtime/parry_original.cpp runtime/move_aim.cpp runtime/move_aim_legs.cpp
-    runtime/quick_weapon.cpp runtime/text_rtl.cpp runtime/quiet_shot.cpp)
+    runtime/quick_weapon.cpp runtime/text_rtl.cpp runtime/quiet_shot.cpp
+    # the grenade's throw arc (Mods, 04.12.2026)
+    runtime/grenade_arc.cpp)
 target_link_libraries(re4_gamehooks_obj PRIVATE re4_game_flags)
 target_include_directories(re4_gamehooks_obj PRIVATE runtime)
 string(APPEND RE4_LINK_OBJECTS "main=$<TARGET_OBJECTS:re4_gamehooks_obj>\n")

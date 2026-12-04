@@ -22913,3 +22913,27 @@ Spiel.
   `be_flag`.
 - Geprüft: i686- und x86_64-Build, Laufzeittest neu `codecface` (Kanäle gelesen, Kurvenwerte über
   `HermiteInterpolation` 40 % / 62 %, Tabelle als Adressen) ok. **Nicht getestet:** im Spiel und auf dem Gerät.
+
+### Granaten: Wurfbogen und Remake-Animationen (04.12.2026, Patch 0972)
+
+- DevJunior: „falta aplicar las animaciones cuando utiliza granadas y el sistemita de un aproximado de donde quería la
+  granada“.
+- **Wurfbogen** (`runtime/grenade_arc.cpp` neu, in `CMakeLists.txt`; aufgerufen aus `laser_colour.cpp
+  re4_aim_sight_frame`): beim Zielen mit einer Wurfwaffe (`pl_grenade.cpp`: r_no_1 6, r_no_2 1) eine gepunktete Linie
+  entlang der Flugbahn und ein Ring (450 mm) dort, wo sie zuerst auf die Kulisse trifft (`EatMgr.hitCheck`), als
+  flache 2D-Vierecke in Tabelle 0x13 wie Fadenkreuz und Lebensbalken. Bahn wie im Spiel: `objSubWep.cpp
+  setThrowSpeed` (283,5 vor / 30 hoch, Eier 500 / 5; Skalierung und Neigung nach `m3r`, mit Leon gedreht; mit den
+  Spielfunktionen `RotVector`, `PSMTXMultVecSR`) und `cSubWep::addSpeed` (Schwerkraft 20 je Bild). Start: die Hand
+  (Teil 10), mit dem Remake-Wurf ihr Loslasspunkt auf Bild 5 im Modellraum (−20, 1546, 723); Wand zwischen Hüfte und
+  Hand wie `cSubWep::init`. Weggelassen: der kleine Zufall zur Seite, die Eigenbewegung der Hand, Abpraller. Mit
+  „Remake movement“; `RE4_GRENADE_ARC=0` aus. Laufzeittest `grenadearc`: eben 2,7 m, nach oben 7,5 m bis Handhöhe.
+- **Animationen** (`port/tools/grenade_moves.py` neu, wie `crouch_moves.py`): aus `cha0_wp5400H` (Handgranate des
+  Remakes) move.dat 0xA8 Ziehen (`0140_hold_start_L0`, 23 Bilder), 0xA9..0xAB Zielhaltung (`0160_hold_loop`) unten /
+  eben / oben (Oberkörper aus Taille und Brust je halb um 22° geneigt, damit die Dreifach-Mischung `mot3` nach `m3r`
+  ihn neigt), 0xAC Wurf (`1400_throwing`, ab 5 Bilder vor dem Loslassen = schnellstes Bild der rechten Hand, sodass sie
+  auf dem Spielbild 5 loslässt; bis die Hand wieder ruht: 41 Bilder); alle ohne Wurzelweg. **Patch 0972**
+  (`wep/pl_grenade.cpp`): Ziehen 0xF, Zielen 0x11/0x14/0x17 und Würfe 0x12..0x19 über `locomotion.cpp
+  re4_move_grenade` (Leon, „Remake movement“, Paket mit den Zeilen), sonst die des Spiels. Prüfung der Anpassung
+  0,3–0,5° im Mittel; Strichbilder angesehen (Ausholen, Loslassen nach vorn oben, Ausschwingen).
+- Geprüft: i686- und x86_64-Build, Laufzeittests (`grenadearc`, move.dat mit 5 Granaten-Bewegungen) ok. **Nicht
+  getestet:** im Spiel und auf dem Gerät (Lage der Granate in der Hand, ob der Bogen zum echten Wurf passt).

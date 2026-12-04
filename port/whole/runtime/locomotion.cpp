@@ -184,6 +184,11 @@ Move gPistolCarry[kMoves];
 // (Mods, 21.11.2026, DevJunior: "add the animation of taking objects") the remake's hand reaching for an item, on the
 // upper body (move.dat codes 0xA0 on the move, 0xA1 standing for a low item, 0xA2 at a table's height; re4_move_pickup)
 Move gPick[3];
+// (Mods, 04.12.2026, DevJunior: "falta aplicar las animaciones cuando utiliza granadas") the remake's hand grenade
+// (port/tools/grenade_moves.py): move.dat 0xA8 the draw, 0xA9..0xAB the aim down / level / up, 0xAC the throw;
+// re4_move_grenade (patch 0972, wep/pl_grenade.cpp) gives them for the game's grenade motions
+u8* gGren[5];
+u16 gGrenLast[5];
 int gPickNow = -1;     // the one playing, -1 none
 f32 gPickFrame;        // its frame
 const f32 kPickSpeed = 0.85f;  // its frames per game frame (the remake's at 30 a second a little hurried)
@@ -400,6 +405,8 @@ void load()
     u16 aimLast[3] = {0, 0, 0};
     u16 reloadLast[3] = {0, 0, 0};
     u8* pick[3] = {0, 0, 0};
+    u8* gren[5] = {0, 0, 0, 0, 0};
+    u16 grenLast[5] = {0, 0, 0, 0, 0};
     u16 pickLast[3] = {0, 0, 0};
     Dodge dodge[kDodges];
     memset(dodge, 0, sizeof(dodge));
@@ -432,6 +439,10 @@ void load()
         if (r[0] >= 0xA0 && r[0] < 0xA3 && last <= kSeqMax) {
             pick[r[0] - 0xA0] = base + at[entry];
             pickLast[r[0] - 0xA0] = last;
+        }
+        if (r[0] >= 0xA8 && r[0] <= 0xAC) {
+            gren[r[0] - 0xA8] = base + at[entry];
+            grenLast[r[0] - 0xA8] = last;
         }
         if (r[0] >= 0xC8 && r[0] < 0xC8 + kMoves && last <= kSeqMax) {
             pcarry[r[0] - 0xC8] = base + at[entry];
@@ -661,6 +672,13 @@ void load()
     }
     if (nPistol) {
         re4_log("move: %s: the handguns' classic stance, %d movements", path, nPistol);
+    }
+    memcpy(gGren, gren, sizeof gGren);
+    memcpy(gGrenLast, grenLast, sizeof gGrenLast);
+    if (gren[0] || gren[1] || gren[4]) {
+        re4_log("move: %s: the remake's hand grenade: draw %u, aim %u/%u/%u, throw %u frames", path,
+                (unsigned) grenLast[0], (unsigned) grenLast[1], (unsigned) grenLast[2], (unsigned) grenLast[3],
+                (unsigned) grenLast[4]);
     }
     int nPick = 0;
     for (int i = 0; i < 3; i++) {
@@ -1597,6 +1615,51 @@ void* re4_move_hg_pose(int weapon, int index, void* mot)
         re4_log("move: the remake's handgun %s 0x%x (weapon %d, %u frames)", fire ? "fire" : "aim", index, weapon, own);
     }
     return gHgPose[set][fire][k];
+}
+
+// Patch 0972 (wep/pl_grenade.cpp, Leon's grenade modules wep19/30/41/42/45): the remake's motion for the game's
+// grenade motion `index` of its archive (0xF the draw; 0x11 / 0x14 / 0x17 the aim down / level / up; 0x12..0x13,
+// 0x15..0x16, 0x18..0x19 the throw), else `mot`. The throw is made with its release on the game's frame 5.
+void* re4_move_grenade(int index, void* mot)
+{
+    if (!mot || !on() || !pG || pG->pl_type != 0) {
+        return mot;
+    }
+    int k = -1;
+    switch (index) {
+    case 0xF: k = 0; break;
+    case 0x11: k = 1; break;
+    case 0x14: k = 2; break;
+    case 0x17: k = 3; break;
+    case 0x12: case 0x13: case 0x15: case 0x16: case 0x18: case 0x19: k = 4; break;
+    default: break;
+    }
+    if (k < 0 || !gGren[k]) {
+        return mot;
+    }
+    static int told;
+    if (!(told & (1 << k))) {
+        told |= 1 << k;
+        re4_log("move: the remake's hand grenade %s (motion 0x%x, weapon 0x%x, %u frames)",
+                k == 0 ? "draw" : k == 4 ? "throw" : "aim", index, (unsigned) pG->weapon_no, (unsigned) gGrenLast[k]);
+    }
+    return gGren[k];
+}
+
+// runtime/grenade_arc.cpp: 1 when Leon throws with the remake's throw (its release point is another than the game's)
+int re4_move_grenade_active(void)
+{
+    return on() && gGren[4] && pG && pG->pl_type == 0 ? 1 : 0;
+}
+
+// runtime-test: the grenade's motions move.dat holds (0 or 5)
+int re4_move_grenade_clips(void)
+{
+    int n = 0;
+    for (u8* g : gGren) {
+        n += g ? 1 : 0;
+    }
+    return n;
 }
 
 void* re4_move_reload(int weapon, int level, void* mot)

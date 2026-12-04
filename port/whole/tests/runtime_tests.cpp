@@ -1649,6 +1649,7 @@ void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);
 int re4_move_crouch_clips(void);
+int re4_move_grenade_clips(void);
 void re4_mod_melee_path_set(const char* path);
 int re4probe_qte_touch(void);
 int re4probe_qte_level(void);
@@ -3057,6 +3058,10 @@ static void testFinish()
         const int crouch = re4_move_crouch_clips();
         re4_log("  finishers: %s holds %d crouching motions (expected 0 or 4)", real, crouch);
         bad |= crouch != 0 && crouch != 4 ? 0x40000 : 0;
+        // the hand grenade (port/tools/grenade_moves.py, 04.12.2026): none or the draw, three aims and the throw
+        const int gren = re4_move_grenade_clips();
+        re4_log("  finishers: %s holds %d grenade motions (expected 0 or 5)", real, gren);
+        bad |= gren != 0 && gren != 5 ? 0x40000 : 0;
         re4_mod_move_path_set("");
         unsigned l0 = 0, c0 = 0, s0 = 0;
         bad |= re4_move_dodge(0, &l0, &c0, &s0) ? 0x80000 : 0;
@@ -3400,6 +3405,14 @@ static void testCodecFace()
         re4_log("  codecface: failed checks 0x%x", bad);
     }
     report("codecface", bad == 0);
+}
+
+// The grenade's throw arc (runtime/grenade_arc.cpp): the game's throw speed, aimed higher farther
+extern "C" int re4_grenade_arc_selftest(void);
+static void testGrenadeArc()
+{
+    const int bad = re4_grenade_arc_selftest();
+    report("grenadearc", bad == 0);
 }
 
 // The cheat button "unlock the extra games" (runtime/cheats.cpp; game_probe.cpp re4probe_cheat_extras)
@@ -4056,6 +4069,7 @@ int re4_runtime_tests()
     testCheatExtras();
     testModPlace();
     testCodecFace();
+    testGrenadeArc();
     testEventSkins();
     testStudio();
     testPotato();

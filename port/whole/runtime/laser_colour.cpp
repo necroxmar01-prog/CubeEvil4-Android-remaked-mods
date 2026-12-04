@@ -225,8 +225,11 @@ int re4_laser_dot_on_scenery(void)
 
 // Once a game frame after the HUD's move (health_bars.cpp re4_health_bars_call): the crosshair of the laser sight set
 // up this frame, at the aim's end on the screen
+extern "C" void re4_grenade_arc_frame(void);  // runtime/grenade_arc.cpp
+
 void re4_aim_sight_frame(void)
 {
+    re4_grenade_arc_frame();  // (Mods, 04.12.2026) the grenade's throw arc, in the same place
     if (!gCrossOn) {
         return;
     }

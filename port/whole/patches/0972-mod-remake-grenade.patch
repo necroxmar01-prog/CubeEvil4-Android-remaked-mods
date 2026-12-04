@@ -1,0 +1,51 @@
+# Patch 0972 (wish of DevJunior, 04.12.2026: "falta aplicar las animaciones cuando utiliza granadas"). Not a bug of the
+# prototype: a port feature of the mods.
+# wep/pl_grenade.cpp (the hand grenade modules wep19/30/41/42/45): the draw (0xF), the three-way aim idle
+# (0x11 / 0x14 / 0x17) and the throws (0x12..0x19) through runtime/locomotion.cpp re4_move_grenade: the remake's
+# (move.dat 0xA8..0xAC, port/tools/grenade_moves.py; the throw's release on the game's frame 5) for Leon with
+# "Remake movement" on and a pack that has them; else the game's.
+--- a/src/wep/pl_grenade.cpp
++++ b/src/wep/pl_grenade.cpp
+@@ -17,6 +17,9 @@
+ #include "snd.h"
+ #include "item.h"
+ #include "math_sub.h"
++extern "C" void* re4_move_grenade(int index, void* mot); /* port (patch 0972): runtime/locomotion.cpp */
++/* port (patch 0972, mods): Leon's grenade motions of the remake (DevJunior, 04.12.2026), the game's otherwise */
++#define GREN_MOT(arc, i) re4_move_grenade((i), PL_ARC_PTR(arc, i))
+ 
+ static void wep19_r2_ready(cPlayer* pl);
+ static void wep19_r3_ready00(cPlayer* pl);
+@@ -141,7 +144,7 @@
+     pl->m_Fwork0 = 0.0f;
+     pl->Neck->init(0, 0, 0);
+     pl->Wep->lockInit();
+-    mot = WEP_ARC_PTR(0xF);
++    mot = GREN_MOT(pG->pWep, 0xF);
+     mot3.set(pl, mot, mot, mot, 0, 3, 0, 4, 0);
+     mot3.move(m3r);
+     m3r.reset(0.0f);
+@@ -271,7 +274,7 @@
+ {
+     PlArc* arc = pG->pWep;
+ 
+-    mot3.set(pl, PL_ARC_PTR(arc, 0x11), PL_ARC_PTR(arc, 0x14), PL_ARC_PTR(arc, 0x17), 0, 3, 0, 4, 0);
++    mot3.set(pl, GREN_MOT(arc, 0x11), GREN_MOT(arc, 0x14), GREN_MOT(arc, 0x17), 0, 3, 0, 4, 0);
+     mot3.move(m3r);
+     pl->motionMove();
+     pl->r_no_3 = 1;
+@@ -375,12 +378,12 @@
+     if (ItemMgr.bulletNum() > 1) {
+         PlArc* arc = pG->pWep;
+ 
+-        mot3.set(pl, PL_ARC_PTR(arc, 0x12), PL_ARC_PTR(arc, 0x15), PL_ARC_PTR(arc, 0x18), 0, 3, 0, 4, 0);
++        mot3.set(pl, GREN_MOT(arc, 0x12), GREN_MOT(arc, 0x15), GREN_MOT(arc, 0x18), 0, 3, 0, 4, 0);
+         pl->m_Work4 = 0;
+     } else {
+         PlArc* arc = pG->pWep;
+ 
+-        mot3.set(pl, PL_ARC_PTR(arc, 0x13), PL_ARC_PTR(arc, 0x16), PL_ARC_PTR(arc, 0x19), 0, 3, 0, 4, 0);
++        mot3.set(pl, GREN_MOT(arc, 0x13), GREN_MOT(arc, 0x16), GREN_MOT(arc, 0x19), 0, 3, 0, 4, 0);
+         pl->m_Work4 = 1;
+     }
+     mot3.move(m3r);
