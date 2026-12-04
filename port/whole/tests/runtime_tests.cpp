@@ -2872,8 +2872,9 @@ static void testFistsCfg()
                    re4fists::hitFrame(t.strikes[0], 50, 40) != 40 || re4fists::cancelFrame(t.strikes[0], 10, 16, 40) != 16
                ? 8 : 0;
     // the start: the file's (never after the hit), else kLead before the hit; the default pace 150 %
-    bad |= re4fists::startFrame(s, 30, 40) != 4 || re4fists::startFrame(t.strikes[0], 38, 146) != 26 ||
-                   re4fists::startFrame(t.strikes[0], 5, 146) != 0 || t.strikes[0].speed != 1.5f
+    bad |= re4fists::startFrame(s, 30, 40) != 4 || re4fists::startFrame(t.strikes[0], 38, 146) != 24 ||
+                   re4fists::startFrame(t.strikes[0], 5, 146) != 0 || t.strikes[0].speed != 1.2f ||
+                   t.cameras != 0
                ? 0x80 : 0;
     // auto: hands punch (450 mm past the fist), feet kick (700 mm round the foot)
     const float chest[3] = {0, 1300, 0}, fist[3] = {0, 1300, 300}, foot[3] = {100, 400, 500};

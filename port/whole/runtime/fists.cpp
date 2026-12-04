@@ -78,6 +78,8 @@ const f32 kMagnetCone = 1.0f;       // radians either side of where he (or the s
 const f32 kMagnetTurn = 0.2f;       // radians a frame at most
 const f32 kSteerTurn = 0.12f;
 const f32 kApproach = 55.0f;        // mm a frame at most that he closes in on his foe before the hit
+const f32 kPunchBall = 420.0f;      // mm round the middle of the fist's reach a punch hurts
+const int kHitFrames = 4;           // motion frames after the hit frame a missing blow still lands
 const f32 kBodyGap = 350.0f;        // mm of the foe's body inside the blow's reach
 
 struct Row {
@@ -429,7 +431,7 @@ void approach(cPlayer* pl, const cEm* foe, f32 reach, f32 share)
     pl->pos.z += dz / d * go;
 }
 
-void strike(cPlayer* pl, const Row& r, const re4fists::Strike& s)
+bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
 {
     // the shape of the blow from fists_cfg.h, as CubeEvil4 Studio marks it on its hit frame
     // the parts' places as the knife takes them (their matrices' origins, pl_knife.cpp hitCheck)
@@ -439,16 +441,24 @@ void strike(cPlayer* pl, const Row& r, const re4fists::Strike& s)
     const float c[3] = {cp->mat[0][3], cp->mat[1][3], cp->mat[2][3]};
     const re4fists::Shape sh = re4fists::shapeOf(s, r.part, c, l);
     Vec a = {sh.a[0], sh.a[1], sh.a[2]}, b = {sh.b[0], sh.b[1], sh.b[2]};
-    const u32 n = sh.kick ? PlWepHitCheck3(&a, 0x14, sh.radius, 0xA)
-                          : PlWepHitCheck2(pl, &a, &b, 0x10, 1 | 2, 6000.0f);  // as the knife's slash (pl_knife.cpp)
+    // a punch: the knife's hurt (0x10) on the foes round the fist's reach (kPunchBall), not along one thin line (the
+    // knife sweeps seven; DevJunior's log 03.12.2026: nearly every punch "0 hit")
+    u32 n;
+    if (sh.kick) {
+        n = PlWepHitCheck3(&a, 0x14, sh.radius, 0xA);
+    } else {
+        Vec mid = {(sh.b[0] + l[0]) * 0.5f, (sh.b[1] + l[1]) * 0.5f, (sh.b[2] + l[2]) * 0.5f};
+        n = PlWepHitCheck3(&mid, 0x10, kPunchBall, 0xA);
+    }
     if (n) {
         SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
     }
-    if (gSaid < 24 || n) {
+    if ((gSaid < 24 && (n || last)) || n) {
         gSaid++;
         re4_log("fists: blow %d %s %s on frame %.0f: %u hit", gSlot + 1, r.name,
                 re4fists::kicks(s, r.part) ? "kicks" : "punches", (double) pl->Motion.Seq_frame, (unsigned) n);
     }
+    return n != 0;
 }
 
 void plFist(cPlayer* pl)
@@ -460,8 +470,10 @@ void plFist(cPlayer* pl)
     const Row& r = gRow[gRowNow];
     const re4fists::Strike& s = gTune.strikes[gSlot];
     // the strike's own Resident Evil 6 camera, if the pack's fincam.dat has it (port/tools/re6_cameras.py)
-    re4_fists_cam_frame(r.name, pl->r_no_2 == 0 ? 0.0f : pl->Motion.Seq_frame,
-                        re4fists::endFrame(s, r.hit, r.cancel, r.last));
+    if (gTune.cameras) {
+        re4_fists_cam_frame(r.name, pl->r_no_2 == 0 ? 0.0f : pl->Motion.Seq_frame,
+                            re4fists::endFrame(s, r.hit, r.cancel, r.last));
+    }
     switch (pl->r_no_2) {
     case 0:
         MotionSetCore(pl, &pl->Motion, r.mot, 0, 3, 1, re4fists::startFrame(s, r.hit, r.last));
@@ -499,9 +511,9 @@ void plFist(cPlayer* pl)
         pl->pos.x = before.x + (pl->pos.x - before.x) * step;
         pl->pos.z = before.z + (pl->pos.z - before.z) * step;
         approach(pl, foe, re4fists::reachOf(s, r.part), re4_bullet_share());
-        if (!gHit && pl->Motion.Seq_frame >= (f32) hit) {
-            gHit = true;
-            strike(pl, r, s);
+        // the blow lands on its hit frame or, missing, over the kHitFrames after it (the foe steps in)
+        if (!gHit && pl->Motion.Seq_frame >= (f32) hit && pl->Motion.Seq_frame <= (f32) (hit + kHitFrames)) {
+            gHit = strike(pl, r, s, pl->Motion.Seq_frame >= (f32) (hit + kHitFrames));
         }
         if (gQueued > 0) {
             gQueued--;

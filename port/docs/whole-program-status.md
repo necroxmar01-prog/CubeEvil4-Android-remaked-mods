@@ -22740,3 +22740,28 @@ Spiel.
   `ReadPlayerData`) ging bei einem Merge der Cheats von upstream verloren; der Raum startete neu, das Kostüm des
   Spiels blieb 0. Wieder eingefügt.
 - Geprüft: Build i686, `runtime-test` 0 Fehler. **Nicht getestet:** der Wechsel im Spiel (braucht Disc-Daten).
+
+### Konter wie beim Betäuben, Fäuste ohne RE6-Kamera, Remake-Fadenkreuz, Magnum im Stand (03.12.2026, 22 Uhr)
+
+- DevJunior (Berichte 21:54 und 22:02, Videos): Schläge „se sobre acelera“, „la cámara para los puños … te deja muy
+  vendido y creo que ni les das“; „el tiempo bala se active cuando esquivas y puedas responder rápido un ataque Melee
+  como si lo hubieras aturdido“; „en la retícula del remake no sale la +“; „al disparar hay un error de animaciones
+  raro, y la animación de movimiento de la handcannon no queda bien con las del remake“.
+- **Fadenkreuz des Remakes**: `core_mode.cpp` (JNI `setLaserColour`) schnitt das Visier auf 0–3; die 4 (Remake) wurde
+  zum Laserstrahl. Jetzt bis 4.
+- **Fäuste**: die RE6-Kameras der Schläge aus (`fists.cfg [fists] cameras`, Standard 0; Studio-Schalter), Tempo 120 %,
+  Start 14 Bilder vor dem Treffer. Ein Schlag trifft jetzt die Gegner im Umkreis (420 mm) um die Mitte zwischen Faust
+  und Reichweite (`PlWepHitCheck3` mit der Messerart 0x10; vorher eine dünne Linie: fast immer „0 hit“), und verfehlt
+  er, noch bis 4 Bilder nach dem Trefferbild.
+- **Zeitlupe als Betäubung** (`dodge.cpp`): jedes perfekte Ausweichen (nicht nur beim Zielen) startet sie; der Ganado,
+  dessen Schlag durchging (der nächste am Schlag, 2,2 m), wird beim nächsten Eingabebild betäubt wie von der
+  Blendgranate (`em10.cpp` Dm_Flash, `setRno(2, 0x0D)`: Augen bedeckt, kein Schaden, die Nahkampf-Taste des Spiels
+  über ihm: Tritt, Finisher und die Moves der Mods). Nicht bei Gepanzerten (Typ 0xA/0xD), mit Parasit, Schild,
+  Gatling, liegend oder außerhalb seines normalen Lebens (Log nennt den Grund). Beginnt Leons Nahkampf, bleiben 12
+  Bilder Zeitlupe. Die Messertaste wirft weiter den Konter-Tritt.
+- **Waffen im Stand** (`locomotion.cpp`): Magnums (Broken Butterfly 5, Killer7 6, Handcannon 0x0F) wie Handfeuerwaffen
+  (`pistolLike`: die Bewegungen des Remakes und die klassische Haltung) statt des Oberkörpers des Spiels über den
+  Beinen des Remakes. Beim Zielen und Schießen verschwindet der Arm-Layer der klassischen Haltung sofort (vorher über
+  4 Bilder ausgeblendet: die Waffe zeigte beim Anheben kurz nach oben).
+- Geprüft: Build i686 und x86_64, `runtime-test` 0 Fehler (Fäuste: Tempo 120 %, Start 24 bei Treffer 38, Kameras aus).
+  **Nicht getestet:** alles im Spiel (Betäubung, Treffer der Schläge, Fadenkreuz, Magnum-Haltung), App (CI), Gerät.

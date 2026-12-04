@@ -2144,12 +2144,12 @@ public final class StudioActivity extends Activity {
   private static final class FistStrike {
     String clip = "";  // "" the library's default for the place, "none" no blow
     int hit = -1, cancel = -1, start = -1, kind;
-    // the game's default pace (fists_cfg.h; 150 since 03.12.2026 evening: "los golpes son demasiado lentos")
-    float reach = -1f, step = 60f, speed = 150f;
+    // the game's default pace (fists_cfg.h; 150 on 03.12.2026 evening: "los golpes son demasiado lentos", 120 since)
+    float reach = -1f, step = 60f, speed = 120f;
 
     boolean plain() {
       return clip.isEmpty() && hit < 0 && cancel < 0 && start < 0 && kind == 0 && reach < 0 && step == 60f
-          && speed == 150f;
+          && speed == 120f;
     }
 
     // fists_cfg.h defaults(): the counter kick a kick, 900 mm round the foot, 80 % of its step
@@ -2163,7 +2163,7 @@ public final class StudioActivity extends Activity {
 
     boolean plainCounter() {
       return clip.isEmpty() && hit < 0 && cancel < 0 && start < 0 && kind == 2 && reach == 900f && step == 80f
-          && speed == 150f;
+          && speed == 120f;
     }
   }
 
@@ -2180,6 +2180,8 @@ public final class StudioActivity extends Activity {
   private final List<FistClip> fistClips = new ArrayList<>();
   private final FistStrike[] fistTune = new FistStrike[FIST_SLOTS + 1];
   private float fistMagnet = 1800f;
+  // the blows' RE6 cameras (fists.cfg [fists] cameras; off by default since 03.12.2026: "te deja muy vendido")
+  private boolean fistCameras;
   private int fistSlot;
   private boolean fistsDirty;
   private Button fistSave;
@@ -2243,8 +2245,9 @@ public final class StudioActivity extends Activity {
     final FistClip c = fistClipOf(fistSlot);
     if (fistSlot == FIST_COUNTER) {
       content.addView(section("Counter kick" + (c == null ? ": none" : ": " + c.name)));
-      content.addView(note("After a perfect dodge begun while aiming the game slows (bullet time, Camera & movement "
-          + "page); the knife button then throws this at the nearest foe, the gun kept in the hand."));
+      content.addView(note("After a perfect dodge the game slows (bullet time, Camera & movement page) and the Ganado "
+          + "is stunned: the action button gives the game's melee on him; the knife button throws this at the "
+          + "nearest foe, the gun kept in the hand."));
     } else {
       content.addView(section("Blow " + (fistSlot + 1) + (c == null ? ": none (the combo ends before it)" : ": "
           + c.name)));
@@ -2336,6 +2339,11 @@ public final class StudioActivity extends Activity {
       fistMagnet = x;
       fistChanged();
     }));
+    LinearLayout camRow = row();
+    Button cams = pill(fistCameras ? "RE6 cameras on the blows: on" : "RE6 cameras on the blows: off", fistCameras);
+    cams.setOnClickListener(v -> { fistCameras = !fistCameras; fistChanged(); showTab(4); });
+    camRow.addView(cams, chip());
+    content.addView(wrap(camRow));
     LinearLayout actions = row();
     Button save = pill(fistsDirty ? "Save to pack ●" : "Save to pack", fistsDirty);
     save.setOnClickListener(v -> saveFists());
@@ -2387,10 +2395,10 @@ public final class StudioActivity extends Activity {
     return Math.max(0, Math.min(c.last, f));
   }
 
-  // fists_cfg.h startFrame: the file's (never after the hit), else 12 frames before the hit
+  // fists_cfg.h startFrame: the file's (never after the hit), else 14 frames before the hit (kLead)
   private static int fistStart(FistStrike t, FistClip c) {
     int h = fistHit(t, c);
-    int f = t.start >= 0 ? t.start : h - 12;
+    int f = t.start >= 0 ? t.start : h - 14;
     return Math.max(0, Math.min(h, f));
   }
 
@@ -2630,6 +2638,7 @@ public final class StudioActivity extends Activity {
     StringBuilder b = new StringBuilder("# CubeEvil4 fists tuning, written by CubeEvil4 Studio (Combat tab, Fists).\n"
         + "# The game reads it next to fists.dat; frames of the clip, reach in mm, step and speed in %.\n\n[fists]\n");
     b.append("magnet = ").append(num(fistMagnet)).append('\n');
+    b.append("cameras = ").append(fistCameras ? 1 : 0).append('\n');
     for (int k = 0; k < FIST_SLOTS; k++) {
       FistStrike t = fistTune[k];
       if (t.plain()) continue;
@@ -2662,6 +2671,7 @@ public final class StudioActivity extends Activity {
     for (int k = 0; k < FIST_SLOTS; k++) fistTune[k] = new FistStrike();
     fistTune[FIST_COUNTER] = FistStrike.counter();
     fistMagnet = 1800f;
+    fistCameras = false;
     if (text == null) return;
     FistStrike cur = null;
     boolean global = false;
@@ -2692,6 +2702,7 @@ public final class StudioActivity extends Activity {
       try { v = Float.parseFloat(val); } catch (NumberFormatException e) { continue; }
       if (global) {
         if (key.equals("magnet")) fistMagnet = Math.max(0, Math.min(5000, v));
+        else if (key.equals("cameras")) fistCameras = v >= 0.5f;
         continue;
       }
       if (key.equals("hit")) cur.hit = v < 0 ? -1 : (int) v;
@@ -2812,8 +2823,9 @@ public final class StudioActivity extends Activity {
     }
 
     content.addView(section("Bullet time"));
-    content.addView(note("A perfect dodge begun while aiming (an enemy's blow goes through the dodge) slows the game; "
-        + "meanwhile the knife button throws the counter kick at the nearest foe (Fists page: \"Counter\")."));
+    content.addView(note("A perfect dodge (an enemy's blow goes through the dodge) slows the game and stuns that "
+        + "Ganado: the action button's melee (kick, finishers) on him, or the knife button's counter kick (Fists page: "
+        + "\"Counter\")."));
     content.addView(slider("Bullet time (0: none)", "frames", 0, 300, 5, moveValues[8], x -> {
       moveValues[8] = x;
       camChanged();

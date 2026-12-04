@@ -844,10 +844,18 @@ bool throwable(int no)
     return no == 0x13 || no == 0x16 || no == 0x17 || no == 0x19 || no == 0x1F || no == 0x20;
 }
 
+// A handgun, or (DevJunior, 03.12.2026: "la animación de movimiento de la handcannon no queda bien con las del remake":
+// its game upper body over the remake's legs) a magnum, held in one hand as the remake does: the Broken Butterfly (5),
+// the Killer7 (6), the Handcannon (0x0F)
+bool pistolLike(int no)
+{
+    return HandgunCk(no) || no == 0x05 || no == 0x06 || no == 0x0F;
+}
+
 // Leon with bare hands, a handgun or a throwable: the remake's motions as they are
 bool light()
 {
-    return pG && pG->pl_type == 0 && (pG->weapon_no == 0 || HandgunCk(pG->weapon_no) || throwable(pG->weapon_no));
+    return pG && pG->pl_type == 0 && (pG->weapon_no == 0 || pistolLike(pG->weapon_no) || throwable(pG->weapon_no));
 }
 
 // The remake's movements for every weapon of Leon's: with a big one (rifle, shotgun, TMP, launcher) its upper body is
@@ -1192,7 +1200,7 @@ f32 gameStrike(const void* seq)
 // a handgun out with the classic stance loaded (its arms as gPistolCarry)
 bool pistolStance()
 {
-    return pG && pG->pl_type == 0 && pG->weapon_no != 0 && HandgunCk(pG->weapon_no) && gPistolCarry[0].mot;
+    return pG && pG->pl_type == 0 && pG->weapon_no != 0 && pistolLike(pG->weapon_no) && gPistolCarry[0].mot;
 }
 
 int heavy(cPlayer* pl)
@@ -1223,6 +1231,11 @@ int heavyUpper(cPlayer* pl)
     const int k = heavy(pl);
     if (k >= 0) {
         gHeavyK = k;
+    }
+    // (DevJunior, 03.12.2026, a video: "al disparar hay un error de animaciones raro": the classic stance's arms,
+    // the gun up, faded out over the aim's first frames) out of the plain routines the stance's arms go at once
+    if (k < 0 && pistolStance() && pl && (pl->r_no_0 != 0 || pl->r_no_1 > 3)) {
+        gHeavyW = 0.0f;
     }
     gHeavyW = k >= 0 ? (gHeavyW + kHeavyFade > 1.0f ? 1.0f : gHeavyW + kHeavyFade)
                      : (gHeavyW - kHeavyFade < 0.0f ? 0.0f : gHeavyW - kHeavyFade);

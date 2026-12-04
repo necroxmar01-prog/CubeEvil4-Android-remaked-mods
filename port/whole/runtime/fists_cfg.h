@@ -22,6 +22,8 @@
 //   speed = 150         % of its pace (50..250; 150 when not set, 130 before 03.12.2026 evening)
 //   [fists]
 //   magnet = 1800       mm within which he turns to the nearest foe in front before the blow (0: none)
+//   cameras = 0         1: the blows' own RE6 cameras (fincam.dat); off by default since 03.12.2026 (DevJunior: "la
+//                       cámara para los puños no está bien, te deja muy vendido")
 //   [counter]           the counter kick after a perfect dodge while aiming (DevJunior, 03.12.2026: "se active tiempo
 //                       bala y me permita regresar con un ataque patada melee"; runtime/dodge.cpp): the same keys as a
 //                       strike's; by default kCounterClip, a kick, reach 900, step 80, speed 130
@@ -52,6 +54,7 @@ struct Strike {
 struct Tuning {
     Strike strikes[kPlaces];
     float magnet;
+    int cameras;  // the blows' RE6 cameras (0 off)
 };
 
 inline const char* kindName(int k)
@@ -66,13 +69,15 @@ inline void defaults(Tuning* t)
         t->strikes[i].hit = t->strikes[i].cancel = t->strikes[i].start = -1;
         t->strikes[i].reach = -1.0f;
         t->strikes[i].step = 0.6f;
-        t->strikes[i].speed = 1.5f;  // (03.12.2026: "las animaciones de re6 son algo lentas"; 1.3 until the evening)
+        // (03.12.2026: "las animaciones de re6 son algo lentas"; 1.3, then 1.5 until 21:57: "se sobre acelera")
+        t->strikes[i].speed = 1.2f;
     }
     Strike& c = t->strikes[kCounter];
     c.kind = kKick;
     c.reach = 900.0f;
     c.step = 0.8f;
     t->magnet = 1800.0f;
+    t->cameras = 0;
 }
 
 inline float clampf(float v, float lo, float hi)
@@ -138,7 +143,7 @@ inline int cancelFrame(const Strike& s, int hit, int cancel, int last)
 }
 
 // The frame the blow starts from: the file's, else kLead frames before the hit (the wind-up from RE6's stance left out)
-const int kLead = 12;
+const int kLead = 14;
 inline int startFrame(const Strike& s, int hit, int last)
 {
     const int h = hitFrame(s, hit, last);
@@ -249,6 +254,7 @@ inline bool parse(const char* text, unsigned long n, Tuning* out)
         }
         if (fists) {
             if (!strcmp(key, "magnet")) out->magnet = clampf(v, 0.0f, 5000.0f);
+            else if (!strcmp(key, "cameras")) out->cameras = v >= 0.5f ? 1 : 0;
             continue;
         }
         if (!strcmp(key, "hit")) cur->hit = v < 0.0f ? -1 : (int) v;

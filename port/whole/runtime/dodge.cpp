@@ -40,6 +40,14 @@
 // the counter kick (runtime/fists.cpp re4_fists_counter: fists.cfg's [counter], any pack's fists.dat) at the nearest
 // foe, out of the dodge or the aim; the bullet time then ends kBulletAfterHit frames after the kick lands. An event,
 // a sub screen, a hit or a grab end it at once.
+//
+// (DevJunior, 03.12.2026 21:57: "el tiempo bala se active cuando esquivas y puedas responder rápido un ataque Melee como
+// si lo hubieras aturdido") any perfect dodge starts the bullet time now, not only one begun while aiming, and the
+// Ganado whose blow went through is stunned as the flash grenade stuns (em10.cpp Dm_Flash, R0 2 / R1 0x0D: his eyes
+// covered, no hurt, the game's own melee prompt over him throughout: the kick, and the mods' finishers and melee moves
+// on a standing stunned Ganado). The game's rule for the flash holds otherwise: not the armoured ones (type 0xA /
+// 0xD), not with a parasite out, a shield or on a gatling, not lying. Leon's melee (the game's kick or a finisher)
+// leaves kBulletAfterMelee frames of bullet time.
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -49,6 +57,9 @@
 #include "pl_wep.h"
 #include "motion.h"
 #include "item.h"
+#include "em.h"
+#include "em10.h"
+#include "game.h"
 
 #include <math.h>
 
@@ -92,6 +103,8 @@ const char* const kName[12] = {"back (duck)", "back handspring", "backflip", "le
 
 const f32 kBulletPace = 0.8f;      // Leon's pace in the bullet time (the game's slow mode: 0.6)
 const int kBulletAfterHit = 14;    // game frames of bullet time left after the counter kick lands
+const int kBulletAfterMelee = 12;  // ... after the game's melee (the kick, a finisher) starts
+const f32 kStunReach = 2200.0f;    // mm from the blow within which its Ganado is looked for
 const u32 kKnifeKeyBit = 0x800u;   // Key: the knife key
 const u32 kKnifeJoyBit = 0x40u;    // Joy[0]
 
@@ -113,6 +126,8 @@ bool gFromAim;             // this dodge began while aiming (a perfect one start
 int gBullet;               // game frames of bullet time left (0: none)
 bool gOurSlow;             // STA_SLOW is ours (the bullet time's), not the debug menu's
 bool gCounterReady;        // the bullet time's counter kick not thrown yet
+bool gStunDue;             // the perfect dodge's Ganado to be stunned (at gStunAt)
+Vec gStunAt;
 unsigned gBullets;
 bool gPerfect;          // this dodge was a perfect one already
 u32 gBlurAt;            // pG->Frame_cnt of the last perfect dodge
@@ -208,6 +223,42 @@ bool canDodge(cPlayer* pl, bool* hurt)
     return pl->r_no_0 == 0 && (pl->r_no_1 <= 6 || pl->r_no_1 == 0xB);
 }
 
+// The Ganado whose blow (at `at`) went through the perfect dodge, stunned as by the flash grenade; 0 none
+cEm* stunAttacker(const Vec* at)
+{
+    cEm* best = 0;
+    f32 bestD = kStunReach * kStunReach;
+    for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+        if (m->id < 0x10 || m->id > 0x20 || m->id == 0x18 || m->hp <= 0) {
+            continue;
+        }
+        const f32 dx = m->pos.x - at->x, dz = m->pos.z - at->z;
+        if (dx * dx + dz * dz < bestD) {
+            bestD = dx * dx + dz * dz;
+            best = m;
+        }
+    }
+    if (!best) {
+        return 0;
+    }
+    FREE_EM10* w = EM10_WK(best);
+    const char* no = best->type == 0xA || best->type == 0xD ? "armoured"
+                     : w->pCore || w->pParasite         ? "a parasite out"
+                     : w->pShield || w->pGatling        ? "a shield or a gatling"
+                     : (w->Be_flg & 0x10)               ? "lying"
+                     : best->r_no_0 != 1                ? "not in his normal life"
+                                                        : 0;
+    if (no) {
+        if (gSaid < 24) {
+            gSaid++;
+            re4_log("dodge: the Ganado id 0x%x is not stunned (%s)", (unsigned) best->id, no);
+        }
+        return 0;
+    }
+    best->setRno(2, 0xD, 0, 0);  // em10.cpp Dm_Flash
+    return best;
+}
+
 void bulletEnd(const char* why)
 {
     if (gOurSlow && pG) {
@@ -220,6 +271,7 @@ void bulletEnd(const char* why)
     }
     gBullet = 0;
     gCounterReady = false;
+    gStunDue = false;
 }
 
 // once a frame in Leon's input: the bullet time kept on or ended
@@ -236,6 +288,25 @@ void bulletFrame(cPlayer* pl)
         bulletEnd("an event, a hit or a grab");
         return;
     }
+    if (gStunDue) {
+        gStunDue = false;
+        const cEm* stunned = stunAttacker(&gStunAt);
+        if (stunned && gSaid < 24) {
+            gSaid++;
+            re4_log("dodge: the Ganado id 0x%x stunned (the flash's daze): the action button's melee", (unsigned) stunned->id);
+        }
+    }
+    // Leon's melee started (the game's kick on the stunned Ganado, a finisher): a little bullet time left
+    static bool meleeSeen;
+    const bool melee = pl->r_no_0 == 4 && Pl_func_tbl[4] != plDodge;
+    if (melee && !meleeSeen && gBullet > kBulletAfterMelee) {
+        gBullet = kBulletAfterMelee;
+        if (gSaid < 24) {
+            gSaid++;
+            re4_log("dodge: Leon's melee in the bullet time (%d frames of it left)", gBullet);
+        }
+    }
+    meleeSeen = melee;
     if (!StaFlagChk(pG, STA_SLOW)) {
         StaFlagOn(pG, STA_SLOW);
     }
@@ -494,13 +565,17 @@ void re4_dodge_through(const Vec* pos, f32 radius)
     gBlurFrames = re4_follow_cam_dodge_blur();
     gBlurAt = pG->Frame_cnt;
     const int bullet = (int) re4_move_tune(8);
-    if (gFromAim && bullet > 0 && gBullet <= 0) {
+    if (bullet > 0 && gBullet <= 0) {
         gBullet = bullet;
         gCounterReady = true;
         gBullets++;
+        // the Ganado is stunned at Leon's next input (not inside his own attack's routine, which called here)
+        gStunAt = *pos;
+        gStunDue = true;
         if (gSaid < 24 || gBullets % 50 == 0) {
             gSaid++;
-            re4_log("dodge: bullet time %u, %d frames (the knife key: the counter kick)", gBullets, bullet);
+            re4_log("dodge: bullet time %u, %d frames%s (the knife key: the counter kick)", gBullets, bullet,
+                    gFromAim ? ", aiming" : "");
         }
     }
     if (gSaid < 12 || gPerfects % 50 == 0) {

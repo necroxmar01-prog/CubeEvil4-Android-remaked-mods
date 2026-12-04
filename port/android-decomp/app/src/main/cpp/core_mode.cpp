@@ -4768,7 +4768,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setPsx(JNIEn
 // remake's crosshair (mods; laser_colour.cpp).
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setLaserColour(JNIEnv *, jclass, jint value) {
   const int colour = value & 15, sight = (value >> 4) & 15;
-  const int want = (colour <= 3 ? colour : 0) | (sight <= 3 ? sight : 0) << 4;
+  const int want = (colour <= 3 ? colour : 0) | (sight <= 4 ? sight : 0) << 4;  // (4 kept: it was cut to 0 here)
   if (optLaserColour.exchange(want) != want) LOG("laser sight colour: %d, aim sight %d", want & 15, want >> 4);
   if (api.setLaserColour) api.setLaserColour(want);
 }
