@@ -326,7 +326,11 @@ def _mat_quat(m):
 def _leg_ik(motion, skeleton, index, goals, frames):
     """RE6 bends Leon's knees itself: the shins have no keys, the toes' translation keys are where the toes go (in
     the root's space). Per frame the knee is bent (its hinge the thigh's own x axis) and the thigh turned so the
-    toe lands there, the foot keeping its own keys; thigh and shin get keys on every frame."""
+    toe lands there; thigh and shin get keys on every frame.
+
+    The foot keeps the turn in the world its keys give it on the unbent leg (DevJunior, 03.12.2026: "a veces los pies
+    se enchuecan de manera incorrecta": kept as keys under the bent shin, every knee bend tipped the foot by as much,
+    a bent standing knee put him on his toes); it gets keys on every frame too."""
     bones = motion.bones
     parent = {b.index: b.parent for b in bones}
     rest = {b.index: np.array(b.trans, float) for b in bones}
@@ -359,6 +363,7 @@ def _leg_ik(motion, skeleton, index, goals, frames):
 
         for thigh, shin, foot, toe, gid in legs:
             goal = wp[0] + wr[0] @ _value_at(goals[gid], f)
+            foot_world = world(foot)[0]  # on the unbent leg (the shin has no keys)
             for _it in range(3):
                 for k in (thigh, shin, foot, toe):
                     wr.pop(k, None)
@@ -378,13 +383,22 @@ def _leg_ik(motion, skeleton, index, goals, frames):
                 for k in (shin, foot, toe):
                     wr.pop(k, None)
                     wp.pop(k, None)
+                loc[foot] = (world(shin)[0].T @ foot_world, loc[foot][1])
+                for k in (foot, toe):
+                    wr.pop(k, None)
+                    wp.pop(k, None)
                 _a, fp2 = world(foot)
                 turn = _rot_between(fp2 - tp, ankle_goal - tp)
                 pr = world(parent[thigh])[0]
                 new_thigh_world = turn @ tr_
                 loc[thigh] = (pr.T @ new_thigh_world, loc[thigh][1])
+                for k in (thigh, shin, foot, toe):
+                    wr.pop(k, None)
+                    wp.pop(k, None)
+                loc[foot] = (world(shin)[0].T @ foot_world, loc[foot][1])
             out.setdefault(thigh, []).append(_mat_quat(loc[thigh][0]))
             out.setdefault(shin, []).append(_mat_quat(loc[shin][0]))
+            out.setdefault(foot, []).append(_mat_quat(loc[foot][0]))
     for i, qs in out.items():
         motion.tracks.setdefault((i, i), {})[R.ROTATION] = R.Track(R.ROTATION, 0, list(range(len(qs))), qs)
 

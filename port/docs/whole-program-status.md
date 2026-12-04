@@ -22804,3 +22804,15 @@ Spiel.
 - `fists.dat` neu gebaut (24 Schläge, 654 016 Bytes, Prüfung 0,2/0,8°), Paket v62. Bilder von AcA_005 vorher/nachher
   im Studio-Renderer: das Becken kippt mit dem Tritt.
 - Geprüft: Build i686 und x86_64, `runtime-test` 0 Fehler mit dem neuen fists.dat. **Nicht getestet:** im Spiel.
+
+### RE6-Schläge: Füße bleiben flach (04.12.2026)
+
+- DevJunior: „a veces los pies se enchuecan de manera incorrecta“ (in den Bildern der Schläge).
+- Ursache (`re6_lmt.py _leg_ik`): RE6 beugt die Knie selbst (die Schienbeine ohne Schlüssel, die Zehen als IK-Ziel);
+  unser Ersatz beugte das Knie, ließ dem Fuß aber seine Schlüssel unter dem gebeugten Schienbein: jede Kniebeuge
+  kippte den Fuß mit, das Standbein stand auf den Zehenspitzen (Fuß→Zeh im Mittel 60–65° nach unten, bis 88°). Jetzt
+  behält der Fuß die Drehung in der Welt, die seine Schlüssel ihm am ungebeugten Bein geben (12–36° im Mittel, wie
+  in der Grundstellung), mit Schlüsseln auf jedem Bild. Dazu in `re_motion_retarget.py` die Rollrichtung der Füße
+  über das Knie (`SECOND` 20/24; an RE6s Bindepose ändert es nichts).
+- `fists.dat` neu (24 Schläge, 700 896 Bytes, Prüfung 0,2/0,8°), Paket v63. Geprüft: `runtime-test` 0 Fehler mit dem
+  neuen fists.dat, Bilder im Studio-Renderer. **Nicht getestet:** im Spiel.

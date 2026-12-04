@@ -57,7 +57,11 @@ LEON_NEXT = {0: 1, 1: 2, 2: 3, 3: 4, 5: 7, 7: 8, 8: 10, 10: 40, 11: 13, 13: 14, 
 # The hands' roll: their direction alone (to the middle finger) leaves the turn round it open, and the minimal turn
 # put Leon's hands 36 (right) / 72 (left) degrees off the source's (device report 13.11.2026: the free hand palm up
 # while striking); the thumb's root gives the second direction. Parts the model lacks (the Ganados') are skipped.
-SECOND = {10: (34, "R_Thumb1"), 16: (49, "L_Thumb1")}
+SECOND = {10: (34, "R_Thumb1"), 16: (49, "L_Thumb1"),
+          # (DevJunior, 03.12.2026: "a veces los pies se enchuecan de manera incorrecta") the feet's roll the same way:
+          # their direction to the toe left the turn round it open, the minimal turn rolled them onto their edge; the
+          # knee (the shin's root) gives the second direction (the plane of the leg)
+          20: (19, "R_Shin"), 24: (23, "L_Shin")}
 
 
 def frame_of(primary, secondary):
