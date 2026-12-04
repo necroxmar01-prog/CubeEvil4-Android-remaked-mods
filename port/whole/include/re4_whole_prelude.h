@@ -128,6 +128,9 @@ int re4_finish_on_floor(void);
  * has not found Leon, and 1 when Leon, walking behind him, is not heard (the near and footstep rules of the sight check
  * left out). */
 void re4_stealth_prompt(void* em);
+/* Patch 0971 (em10.cpp em10_R0_Move; runtime/dodge.cpp): the Ganados' kick prompt's action (em10KickAction, with
+ * patch 0904's melee moves), for the bullet time's melee prompt after a perfect dodge. */
+void re4_ganado_kick_action(void* action);
 int re4_stealth_unheard(void* em);
 /* Patch 0931 (em10SomebodyDamageNowCk): 1 when `hurt` is the stealth kill's Ganado and `watcher` does not see him. */
 int re4_stealth_quiet(void* hurt, void* watcher);

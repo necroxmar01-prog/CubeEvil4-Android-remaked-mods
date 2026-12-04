@@ -42,12 +42,13 @@
 // a sub screen, a hit or a grab end it at once.
 //
 // (DevJunior, 03.12.2026 21:57: "el tiempo bala se active cuando esquivas y puedas responder rápido un ataque Melee como
-// si lo hubieras aturdido") any perfect dodge starts the bullet time now, not only one begun while aiming, and the
-// Ganado whose blow went through is stunned as the flash grenade stuns (em10.cpp Dm_Flash, R0 2 / R1 0x0D: his eyes
-// covered, no hurt, the game's own melee prompt over him throughout: the kick, and the mods' finishers and melee moves
-// on a standing stunned Ganado). The game's rule for the flash holds otherwise: not the armoured ones (type 0xA /
-// 0xD), not with a parasite out, a shield or on a gatling, not lying. Leon's melee (the game's kick or a finisher)
-// leaves kBulletAfterMelee frames of bullet time.
+// si lo hubieras aturdido"; 22:52: "que al esquivar como tal no se aturdan los zombies sino que se habilita la opción de
+// Melee y que acerque al Leon para realizar dicha acción si está cerca") any perfect dodge starts the bullet time, and
+// over the Ganado whose blow went through (the nearest to it, kTargetReach) the game's melee prompt shows (the kick's,
+// ACT_KICK) while Leon stands within kMeleeReach of him, without stunning him. The action button (also during the
+// dodge) draws Leon to kMeleeGap in front of him over kPullFrames and gives the game's own action of that prompt
+// (em10KickAction, patch 0971: the kick, or patch 0904's melee moves, the neck break, the axe). Leon's melee leaves
+// kBulletAfterMelee frames of bullet time.
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -60,6 +61,7 @@
 #include "em.h"
 #include "em10.h"
 #include "game.h"
+#include "act_btn.h"
 
 #include <math.h>
 
@@ -104,7 +106,11 @@ const char* const kName[12] = {"back (duck)", "back handspring", "backflip", "le
 const f32 kBulletPace = 0.8f;      // Leon's pace in the bullet time (the game's slow mode: 0.6)
 const int kBulletAfterHit = 14;    // game frames of bullet time left after the counter kick lands
 const int kBulletAfterMelee = 12;  // ... after the game's melee (the kick, a finisher) starts
-const f32 kStunReach = 2200.0f;    // mm from the blow within which its Ganado is looked for
+const f32 kTargetReach = 2200.0f;  // mm from the blow within which its Ganado is looked for
+const f32 kMeleeReach = 3200.0f;   // mm within which the bullet time's melee prompt shows
+const f32 kMeleeGap = 1000.0f;     // mm from the Ganado where Leon's melee starts
+const int kPullFrames = 6;         // game frames in which Leon is drawn there
+const u64 kActionKey = 0x80000;    // Key: the action button (act_btn.cpp checkButton)
 const u32 kKnifeKeyBit = 0x800u;   // Key: the knife key
 const u32 kKnifeJoyBit = 0x40u;    // Joy[0]
 
@@ -126,8 +132,12 @@ bool gFromAim;             // this dodge began while aiming (a perfect one start
 int gBullet;               // game frames of bullet time left (0: none)
 bool gOurSlow;             // STA_SLOW is ours (the bullet time's), not the debug menu's
 bool gCounterReady;        // the bullet time's counter kick not thrown yet
-bool gStunDue;             // the perfect dodge's Ganado to be stunned (at gStunAt)
-Vec gStunAt;
+bool gTargetDue;           // the perfect dodge's Ganado to be found (at gTargetAt)
+Vec gTargetAt;
+cEm* gTarget;              // the bullet time's melee target (0 none)
+bool gMeleeReady;          // its prompt not taken yet
+int gPull;                 // game frames Leon is still drawn to gTarget
+void* gKickAction;         // patch 0971: em10KickAction
 unsigned gBullets;
 bool gPerfect;          // this dodge was a perfect one already
 u32 gBlurAt;            // pG->Frame_cnt of the last perfect dodge
@@ -223,11 +233,11 @@ bool canDodge(cPlayer* pl, bool* hurt)
     return pl->r_no_0 == 0 && (pl->r_no_1 <= 6 || pl->r_no_1 == 0xB);
 }
 
-// The Ganado whose blow (at `at`) went through the perfect dodge, stunned as by the flash grenade; 0 none
-cEm* stunAttacker(const Vec* at)
+// The Ganado whose blow (at `at`) went through the perfect dodge; 0 none
+cEm* targetOf(const Vec* at)
 {
     cEm* best = 0;
-    f32 bestD = kStunReach * kStunReach;
+    f32 bestD = kTargetReach * kTargetReach;
     for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
         if (m->id < 0x10 || m->id > 0x20 || m->id == 0x18 || m->hp <= 0) {
             continue;
@@ -238,25 +248,46 @@ cEm* stunAttacker(const Vec* at)
             best = m;
         }
     }
-    if (!best) {
-        return 0;
-    }
-    FREE_EM10* w = EM10_WK(best);
-    const char* no = best->type == 0xA || best->type == 0xD ? "armoured"
-                     : w->pCore || w->pParasite         ? "a parasite out"
-                     : w->pShield || w->pGatling        ? "a shield or a gatling"
-                     : (w->Be_flg & 0x10)               ? "lying"
-                     : best->r_no_0 != 1                ? "not in his normal life"
-                                                        : 0;
-    if (no) {
-        if (gSaid < 24) {
-            gSaid++;
-            re4_log("dodge: the Ganado id 0x%x is not stunned (%s)", (unsigned) best->id, no);
-        }
-        return 0;
-    }
-    best->setRno(2, 0xD, 0, 0);  // em10.cpp Dm_Flash
     return best;
+}
+
+// gTarget still one of the living Ganados (an enemy's slot may go)
+bool targetAlive()
+{
+    if (!gTarget) {
+        return false;
+    }
+    for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+        if (m == gTarget) {
+            return m->hp > 0 && m->id >= 0x10 && m->id <= 0x20 && m->r_no_0 < 3;
+        }
+    }
+    return false;
+}
+
+f32 targetDistance(const cPlayer* pl)
+{
+    const f32 dx = gTarget->pos.x - pl->pos.x, dz = gTarget->pos.z - pl->pos.z;
+    return sqrtf(dx * dx + dz * dz);
+}
+
+// The prompt's action (the action button, or pressed during the dodge): Leon turns to the Ganado, is drawn in front of
+// him and does the game's melee of the kick's prompt
+void meleeAction(cEm* em)
+{
+    cPlayer* pl = pPL;
+    if (!pl || !em || em != gTarget || !gMeleeReady || !gKickAction) {
+        return;
+    }
+    gMeleeReady = false;
+    pl->ang.y = LIMIT_ANGLE(atan2f(em->pos.x - pl->pos.x, em->pos.z - pl->pos.z));
+    gPull = kPullFrames;
+    if (gSaid < 24) {
+        gSaid++;
+        re4_log("dodge: the bullet time's melee on the Ganado id 0x%x (%.0f mm, drawn to %.0f)", (unsigned) em->id,
+                (double) targetDistance(pl), (double) kMeleeGap);
+    }
+    ((void (*)(cEm*)) gKickAction)(em);
 }
 
 void bulletEnd(const char* why)
@@ -271,7 +302,10 @@ void bulletEnd(const char* why)
     }
     gBullet = 0;
     gCounterReady = false;
-    gStunDue = false;
+    gTargetDue = false;
+    gTarget = 0;
+    gMeleeReady = false;
+    gPull = 0;
 }
 
 // once a frame in Leon's input: the bullet time kept on or ended
@@ -288,15 +322,49 @@ void bulletFrame(cPlayer* pl)
         bulletEnd("an event, a hit or a grab");
         return;
     }
-    if (gStunDue) {
-        gStunDue = false;
-        const cEm* stunned = stunAttacker(&gStunAt);
-        if (stunned && gSaid < 24) {
+    if (gTargetDue) {
+        gTargetDue = false;
+        gTarget = targetOf(&gTargetAt);
+        gMeleeReady = gTarget != 0 && gKickAction != 0;
+        if (gSaid < 24) {
             gSaid++;
-            re4_log("dodge: the Ganado id 0x%x stunned (the flash's daze): the action button's melee", (unsigned) stunned->id);
+            if (gTarget) {
+                re4_log("dodge: the melee prompt over the Ganado id 0x%x%s", (unsigned) gTarget->id,
+                        gKickAction ? "" : " (no kick action yet: patch 0971)");
+            } else {
+                re4_log("dodge: no Ganado for the melee prompt");
+            }
         }
     }
-    // Leon's melee started (the game's kick on the stunned Ganado, a finisher): a little bullet time left
+    if (gTarget && !targetAlive()) {
+        gTarget = 0;
+        gMeleeReady = false;
+        gPull = 0;
+    }
+    // Leon drawn to the Ganado as his melee starts
+    if (gPull > 0 && gTarget) {
+        gPull--;
+        const f32 d = targetDistance(pl);
+        if (d > kMeleeGap && d > 1.0f) {
+            const f32 go = (d - kMeleeGap) / (f32) (gPull + 1);
+            pl->pos.x += (gTarget->pos.x - pl->pos.x) / d * go;
+            pl->pos.z += (gTarget->pos.z - pl->pos.z) / d * go;
+        }
+        pl->ang.y = LIMIT_ANGLE(atan2f(gTarget->pos.x - pl->pos.x, gTarget->pos.z - pl->pos.z));
+    }
+    // the melee prompt: the game's own button over him while Leon stands near; pressed during the dodge it acts at once
+    if (gMeleeReady && gTarget && targetDistance(pl) <= kMeleeReach) {
+        const bool dodging = gKind >= 0 && pl->r_no_0 == 4 && Pl_func_tbl[4] == plDodge;
+        if (dodging && (Key.trg & kActionKey)) {
+            gKind = -1;  // the melee takes routine 4 over
+            Key.trg &= ~kActionKey;
+            meleeAction(gTarget);
+        } else if (pl->r_no_0 == 0) {
+            ActBtn.set(ACT_KICK, 0xB, (void*) meleeAction, gTarget, ACTCTR_WEP_SET_IGNORE, DISP_A_NORMAL,
+                       ACT_FUNC_NORMAL, 0);
+        }
+    }
+    // Leon's melee started (the prompt's kick or melee move, a finisher): a little bullet time left
     static bool meleeSeen;
     const bool melee = pl->r_no_0 == 4 && Pl_func_tbl[4] != plDodge;
     if (melee && !meleeSeen && gBullet > kBulletAfterMelee) {
@@ -528,6 +596,12 @@ void re4_dodge_input(cPlayer* pl)
     }
 }
 
+// Patch 0971 (em10.cpp em10_R0_Move, every Ganado's frame of normal life): the kick prompt's action
+void re4_ganado_kick_action(void* action)
+{
+    gKickAction = action;
+}
+
 // runtime/aim_options.cpp (any thread): the app's dodge key tapped
 void re4_dodge_press(void)
 {
@@ -569,9 +643,9 @@ void re4_dodge_through(const Vec* pos, f32 radius)
         gBullet = bullet;
         gCounterReady = true;
         gBullets++;
-        // the Ganado is stunned at Leon's next input (not inside his own attack's routine, which called here)
-        gStunAt = *pos;
-        gStunDue = true;
+        // the Ganado is looked for at Leon's next input (not inside his own attack's routine, which called here)
+        gTargetAt = *pos;
+        gTargetDue = true;
         if (gSaid < 24 || gBullets % 50 == 0) {
             gSaid++;
             re4_log("dodge: bullet time %u, %d frames%s (the knife key: the counter kick)", gBullets, bullet,

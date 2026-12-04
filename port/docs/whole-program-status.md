@@ -22765,3 +22765,16 @@ Spiel.
   4 Bilder ausgeblendet: die Waffe zeigte beim Anheben kurz nach oben).
 - Geprüft: Build i686 und x86_64, `runtime-test` 0 Fehler (Fäuste: Tempo 120 %, Start 24 bei Treffer 38, Kameras aus).
   **Nicht getestet:** alles im Spiel (Betäubung, Treffer der Schläge, Fadenkreuz, Magnum-Haltung), App (CI), Gerät.
+
+### Nahkampf-Taste statt Betäubung nach perfektem Ausweichen (03.12.2026, 22:52)
+
+- DevJunior: „que al esquivar como tal no se aturdan los zombies sino que se habilita la opción de Melee y que acerque
+  al Leon para realizar dicha acción si está cerca“.
+- `dodge.cpp`: keine Betäubung mehr (Dm_Flash entfernt). Nach einem perfekten Ausweichen zeigt die Zeitlupe über dem
+  Ganado, dessen Schlag durchging, die Nahkampf-Taste des Spiels (ACT_KICK), solange Leon höchstens 3,2 m entfernt
+  steht; während des Ausweichens wirkt die Aktionstaste sofort. Die Aktion dreht Leon zu ihm, zieht ihn in 6 Bildern
+  auf 1 m heran und gibt die Aktion der Tritt-Taste des Spiels (em10KickAction: Tritt oder die Nahkampf-Moves von
+  Patch 0904).
+- **Patch 0971** (`em10.cpp em10_R0_Move`, kein Fehler des Prototyps): jedes Bild des normalen Lebens eines Ganados
+  gibt `re4_ganado_kick_action(em10KickAction)` (deklariert in `re4_whole_prelude.h`); ohne sie keine Taste.
+- Geprüft: Build i686 und x86_64, `runtime-test` 0 Fehler. **Nicht getestet:** im Spiel und auf dem Gerät.

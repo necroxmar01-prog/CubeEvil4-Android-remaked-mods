@@ -2245,9 +2245,9 @@ public final class StudioActivity extends Activity {
     final FistClip c = fistClipOf(fistSlot);
     if (fistSlot == FIST_COUNTER) {
       content.addView(section("Counter kick" + (c == null ? ": none" : ": " + c.name)));
-      content.addView(note("After a perfect dodge the game slows (bullet time, Camera & movement page) and the Ganado "
-          + "is stunned: the action button gives the game's melee on him; the knife button throws this at the "
-          + "nearest foe, the gun kept in the hand."));
+      content.addView(note("After a perfect dodge the game slows (bullet time, Camera & movement page) and the melee "
+          + "prompt shows over that Ganado: the action button draws Leon to him for the game's melee; the knife button "
+          + "throws this at the nearest foe, the gun kept in the hand."));
     } else {
       content.addView(section("Blow " + (fistSlot + 1) + (c == null ? ": none (the combo ends before it)" : ": "
           + c.name)));
@@ -2823,9 +2823,9 @@ public final class StudioActivity extends Activity {
     }
 
     content.addView(section("Bullet time"));
-    content.addView(note("A perfect dodge (an enemy's blow goes through the dodge) slows the game and stuns that "
-        + "Ganado: the action button's melee (kick, finishers) on him, or the knife button's counter kick (Fists page: "
-        + "\"Counter\")."));
+    content.addView(note("A perfect dodge (an enemy's blow goes through the dodge) slows the game and shows the melee "
+        + "prompt over that Ganado: the action button draws Leon to him for the game's melee (kick, melee moves), or "
+        + "the knife button's counter kick (Fists page: \"Counter\")."));
     content.addView(slider("Bullet time (0: none)", "frames", 0, 300, 5, moveValues[8], x -> {
       moveValues[8] = x;
       camChanged();

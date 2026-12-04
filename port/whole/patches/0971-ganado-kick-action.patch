@@ -1,0 +1,15 @@
+# Patch 0971 (wish of DevJunior, 03.12.2026: after a perfect dodge "se habilita la opción de Melee y que acerque al
+# Leon para realizar dicha acción si está cerca"). Not a bug of the prototype: a port feature of the mods.
+# em10.cpp em10_R0_Move: every frame of a Ganado's normal life hands runtime/dodge.cpp the kick prompt's action
+# (em10KickAction: the kick, or patch 0904's melee moves); the bullet time's melee prompt gives it (re4_ganado_kick_action,
+# declared in re4_whole_prelude.h).
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -3464,6 +3464,7 @@
+     Em10_R1_move_tbl[em->r_no_1 * 2](em);
+     Em10_R1_move_tbl[em->r_no_1 * 2 + 1](em);
+     re4_stealth_prompt(em); /* port: patch 0931 */
++    re4_ganado_kick_action((void*) em10KickAction); /* port: patch 0971 */
+ }
+ 
+ // Branch check of the routines that have none (most Em10_R1_move_tbl entries): empty in the original too.
