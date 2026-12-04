@@ -26,7 +26,8 @@
     <string name="ingame_aim_sight_dot">Лазерная точка</string>
     <string name="ingame_aim_sight_cross">Перекрестие</string>
     <string name="ingame_aim_sight_remake">Прицел ремейка</string>
-    <string name="ingame_aim_sight_help">Прицел: лазерный луч игры, только его точка на цели, небольшое перекрестие там, куда идёт выстрел, или ничего. Прицеливание и захват цели не меняются. Прицел ремейка: белый, широкий, когда поднимаешь оружие или двигаешься, и сужается, пока держишь прицел ровно.</string>
+    <string name="ingame_aim_sight_remake_laser">Ремейк + лазер</string>
+    <string name="ingame_aim_sight_help">Прицел: лазерный луч игры, только его точка на цели, небольшое перекрестие там, куда идёт выстрел, или ничего. Прицеливание и захват цели не меняются. Прицел ремейка: белый, широкий, когда поднимаешь оружие или двигаешься, и сужается, пока держишь прицел ровно. Ремейк + лазер: этот прицел вместе с лазерным лучом.</string>
     <string name="ingame_postprocessing">Постобработка</string>
     <string name="ingame_effects">Эффекты</string>
     <string name="ingame_optional_features">Дополнительно</string>

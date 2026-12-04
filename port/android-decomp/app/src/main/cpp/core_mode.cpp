@@ -4765,10 +4765,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setPsx(JNIEn
 
 // The laser sight's colour (the menu, CONTROLS, LASER SIGHT; wish of the project owner, 04.11.2026): 0 red .. 3 yellow
 // in bits 0..3; (1.2.3) the aim sight in bits 4..7: 0 laser beam, 1 laser dot, 2 crosshair, 3 off, 4 the
-// remake's crosshair (mods; laser_colour.cpp).
+// remake's crosshair, 5 it with the laser beam (mods; laser_colour.cpp).
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setLaserColour(JNIEnv *, jclass, jint value) {
   const int colour = value & 15, sight = (value >> 4) & 15;
-  const int want = (colour <= 3 ? colour : 0) | (sight <= 4 ? sight : 0) << 4;  // (4 kept: it was cut to 0 here)
+  // (4 and 5 kept: 4 was cut to 0 here until 03.12.2026)
+  const int want = (colour <= 3 ? colour : 0) | (sight <= 5 ? sight : 0) << 4;
   if (optLaserColour.exchange(want) != want) LOG("laser sight colour: %d, aim sight %d", want & 15, want >> 4);
   if (api.setLaserColour) api.setLaserColour(want);
 }

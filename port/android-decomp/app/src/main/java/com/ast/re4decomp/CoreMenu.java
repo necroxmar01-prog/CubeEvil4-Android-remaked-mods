@@ -1707,8 +1707,8 @@ final class CoreMenu extends Dialog {
     // the remake: "podemos agregar la cruceta de mira") the remake's crosshair, value 4 after "Off" (saved choices stay)
     selector(laserRow, R.string.ingame_aim_sight, new String[] {s(R.string.ingame_aim_sight_beam),
         s(R.string.ingame_aim_sight_dot), s(R.string.ingame_aim_sight_cross), s(R.string.ingame_off),
-        s(R.string.ingame_aim_sight_remake)},
-        Math.max(0, Math.min(4, input.getInt(CoreActivity.AIM_SIGHT, 0))), 0, step -> {
+        s(R.string.ingame_aim_sight_remake), s(R.string.ingame_aim_sight_remake_laser)},
+        Math.max(0, Math.min(5, input.getInt(CoreActivity.AIM_SIGHT, 0))), 0, step -> {
           input.edit().putInt(CoreActivity.AIM_SIGHT, step).apply();
           CoreBridge.setLaserColour(CoreActivity.laserSight(input));
         });

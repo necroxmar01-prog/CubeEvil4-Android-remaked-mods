@@ -3209,7 +3209,8 @@ extern "C" int re4probe_cheat_extras(void)
 // counts one round, reloadable answers 1, reload loads nothing; level 6 still uses rounds. Patch 0162: the
 // Chicago Typewriter is built with the same endless capacity. Bits: each failed check.
 // The aim sight (runtime/laser_colour.cpp): mode 4, the remake's crosshair (mods), takes neither the beam nor the dot;
-// a value past it falls back to the laser beam
+// mode 5, the remake's crosshair with the laser (mods, 04.12.2026), takes both; a value past it falls back to the
+// laser beam
 extern "C" void re4_core_set_laser_colour(int c);
 extern "C" int re4_laser_beam(const Vec* aim);
 extern "C" int re4_laser_dot(void);
@@ -3223,6 +3224,8 @@ extern "C" int re4probe_aim_sight(void)
     bad |= re4_laser_beam(&aim) || re4_laser_dot() ? 2 : 0;
     re4_core_set_laser_colour(5 << 4);
     bad |= !re4_laser_beam(&aim) || !re4_laser_dot() ? 4 : 0;
+    re4_core_set_laser_colour(6 << 4);
+    bad |= !re4_laser_beam(&aim) || !re4_laser_dot() ? 0x10 : 0;
     re4_core_set_laser_colour(0);
     bad |= !re4_laser_beam(&aim) || !re4_laser_dot() ? 8 : 0;
     return bad;

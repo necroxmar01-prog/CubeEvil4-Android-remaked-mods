@@ -27,7 +27,8 @@
     <string name="ingame_aim_sight_dot">Ponto laser</string>
     <string name="ingame_aim_sight_cross">Retícula</string>
     <string name="ingame_aim_sight_remake">Retícula do remake</string>
-    <string name="ingame_aim_sight_help">Auxílio de mira: o feixe laser do jogo, só o seu ponto no alvo, uma pequena retícula onde vai o tiro, ou nada. A mira e o travamento continuam iguais. A retícula do remake: branca, aberta ao erguer a arma ou ao se mover, e se fecha enquanto a mira fica parada.</string>
+    <string name="ingame_aim_sight_remake_laser">Remake + laser</string>
+    <string name="ingame_aim_sight_help">Auxílio de mira: o feixe laser do jogo, só o seu ponto no alvo, uma pequena retícula onde vai o tiro, ou nada. A mira e o travamento continuam iguais. A retícula do remake: branca, aberta ao erguer a arma ou ao se mover, e se fecha enquanto a mira fica parada. Remake + laser: essa mira junto com o feixe de laser.</string>
     <string name="ingame_postprocessing">Pós-processamento</string>
     <string name="ingame_effects">Efeitos</string>
     <string name="ingame_optional_features">Opcional</string>

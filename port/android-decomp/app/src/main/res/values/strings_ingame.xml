@@ -35,7 +35,8 @@
     <string name="ingame_aim_sight_dot">Laser dot</string>
     <string name="ingame_aim_sight_cross">Crosshair</string>
     <string name="ingame_aim_sight_remake">Remake crosshair</string>
-    <string name="ingame_aim_sight_help">Aim sight: the game\'s laser beam, only its dot on what you aim at, a small crosshair where the shot goes, or nothing. Aiming and the lock-on stay the same. The remake\'s crosshair: white, wide when you raise the gun or move and tightening while you hold steady.</string>
+    <string name="ingame_aim_sight_remake_laser">Remake + laser</string>
+    <string name="ingame_aim_sight_help">Aim sight: the game\'s laser beam, only its dot on what you aim at, a small crosshair where the shot goes, or nothing. Aiming and the lock-on stay the same. The remake\'s crosshair: white, wide when you raise the gun or move and tightening while you hold steady. Remake + laser: that crosshair with the laser beam.</string>
     <string name="ingame_postprocessing">Post-processing</string>
     <string name="ingame_effects">Effects</string>
     <string name="ingame_optional_features">Optional</string>

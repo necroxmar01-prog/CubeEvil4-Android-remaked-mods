@@ -26,6 +26,9 @@
 // the remake's crosshair: four thin white arms round a gap where the shot goes (no beam, no dot), wide when the gun
 // comes up and while the aim swings or Leon moves, tightening over kFocusFrames while it is held steady, as the remake's
 // focus does; a dark edge keeps it on bright walls. Aiming itself does not change.
+//
+// (Mods, DevJunior 04.12.2026: "aparte de la mira de re4 remake tenga disponible el láser ... en conjunto ... como una
+// opción extra") aim sight 5: the remake's crosshair and the game's laser beam (with its dot) together.
 #include "types.h"
 #include "global.h"
 #include "esp.h"
@@ -50,13 +53,19 @@ namespace {
 volatile int gColour = -1;  // -1 not read yet; 0 default (red), 1 blue, 2 green, 3 yellow
 volatile int gMode = -1;    // -1 not read yet; 0 laser beam (the game's), 1 laser dot, 2 crosshair, 3 off, 4 remake's
 
-enum { kBeam = 0, kDot = 1, kCross = 2, kOff = 3, kRemake = 4 };
+enum { kBeam = 0, kDot = 1, kCross = 2, kOff = 3, kRemake = 4, kRemakeLaser = 5 };
+
+// the remake's crosshair drawn (alone or with the beam)
+bool remakeSight(int m)
+{
+    return m == kRemake || m == kRemakeLaser;
+}
 
 int mode()
 {
     if (gMode < 0) {
         const char* e = getenv("RE4_LASER_MODE");
-        gMode = e && *e >= '0' && *e <= '4' ? *e - '0' : kBeam;
+        gMode = e && *e >= '0' && *e <= '5' ? *e - '0' : kBeam;
         if (gMode)
             re4_log("aim sight: %d (RE4_LASER_MODE)", gMode);
     }
@@ -178,14 +187,14 @@ void re4_core_set_laser_colour(int c)
 {
     const int colourWanted = c & 15, modeWanted = (c >> 4) & 15;
     const int want = colourWanted <= 3 ? colourWanted : 0;
-    const int wantMode = modeWanted <= 4 ? modeWanted : kBeam;
+    const int wantMode = modeWanted <= 5 ? modeWanted : kBeam;
     if (gColour != want)
         re4_log("laser sight: colour %d", want);
     gColour = want;
     if (gMode != wantMode)
         re4_log("aim sight: %s", wantMode == kBeam ? "laser beam" : wantMode == kDot ? "laser dot" :
                                  wantMode == kCross ? "crosshair" : wantMode == kRemake ? "the remake's crosshair"
-                                                                                        : "off");
+                                 : wantMode == kRemakeLaser ? "the remake's crosshair and the laser beam" : "off");
     gMode = wantMode;
 }
 
@@ -193,18 +202,18 @@ void re4_core_set_laser_colour(int c)
 int re4_laser_beam(const Vec* aim)
 {
     const int m = mode();
-    if ((m == kCross || m == kRemake) && aim) {
+    if ((m == kCross || remakeSight(m)) && aim) {
         gCross = *aim;
         gCrossOn = true;
     }
-    return m == kBeam;
+    return m == kBeam || m == kRemakeLaser;
 }
 
 // Patch 0272: the dot drawn (1) with "Laser beam" and "Laser dot"
 int re4_laser_dot(void)
 {
     const int m = mode();
-    return m == kBeam || m == kDot;
+    return m == kBeam || m == kDot || m == kRemakeLaser;
 }
 
 // Patch 0272: with "Laser dot" the dot also on the scenery (the game draws it on enemies only; without the beam the
@@ -223,7 +232,7 @@ void re4_aim_sight_frame(void)
     }
     gCrossOn = false;
     const int m = mode();
-    if ((m != kCross && m != kRemake) || !pG || re4_hud_off_now()) {
+    if ((m != kCross && !remakeSight(m)) || !pG || re4_hud_off_now()) {
         return;
     }
     Vec scr;
@@ -250,7 +259,7 @@ void re4_aim_sight_frame(void)
     c->g = rgb[1];
     c->b = rgb[2];
     c->spread = 0.0f;
-    if (m == kRemake) {
+    if (remakeSight(m)) {
         // wide when the gun comes up (not shown on the frame before), wider while the aim swings or Leon moves
         const bool fresh = pG->Frame_cnt - gLastFrame > 2;
         if (fresh) {
@@ -274,7 +283,7 @@ void re4_aim_sight_frame(void)
         }
         c->spread = gSpread;
     }
-    AddOtDirect(0x13, c, (void (*)()) (m == kRemake ? drawRemake : drawCross), 0xFFFF, 0x1000, 0, 0.0f);
+    AddOtDirect(0x13, c, (void (*)()) (remakeSight(m) ? drawRemake : drawCross), 0xFFFF, 0x1000, 0, 0.0f);
     if (gCrossShown++ == 0)
         re4_log("aim sight: the crosshair at %.0f %.0f of %.0fx%.0f", (double) x, (double) y, (double) vw,
                 (double) vh);

@@ -27,7 +27,8 @@
     <string name="ingame_aim_sight_dot">Titik laser</string>
     <string name="ingame_aim_sight_cross">Tanda silang</string>
     <string name="ingame_aim_sight_remake">Tanda silang Remake</string>
-    <string name="ingame_aim_sight_help">Bantuan bidik: sinar laser bawaan game, hanya titiknya pada sasaran, tanda silang kecil di tempat tembakan mengenai, atau tidak ada. Membidik dan kunci sasaran tetap sama. Tanda silang Remake: putih, melebar saat mengangkat senjata atau bergerak dan menyempit selama bidikan stabil.</string>
+    <string name="ingame_aim_sight_remake_laser">Remake + laser</string>
+    <string name="ingame_aim_sight_help">Bantuan bidik: sinar laser bawaan game, hanya titiknya pada sasaran, tanda silang kecil di tempat tembakan mengenai, atau tidak ada. Membidik dan kunci sasaran tetap sama. Tanda silang Remake: putih, melebar saat mengangkat senjata atau bergerak dan menyempit selama bidikan stabil. Remake + laser: bidikan itu bersama sinar laser.</string>
     <string name="ingame_postprocessing">Pascaproses</string>
     <string name="ingame_effects">Efek</string>
     <string name="ingame_optional_features">Opsional</string>

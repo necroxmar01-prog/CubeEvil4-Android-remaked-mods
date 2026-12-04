@@ -156,7 +156,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   /** The laser sight for CoreBridge.setLaserColour: the colour in bits 0..3, the aim sight in bits 4..7. */
   static int laserSight(SharedPreferences input) {
     int colour = Math.max(0, Math.min(3, input.getInt(LASER_COLOUR, 0)));
-    int sight = Math.max(0, Math.min(4, input.getInt(AIM_SIGHT, 0)));  // 4: the remake's crosshair (mods)
+    // 4: the remake's crosshair, 5: it with the laser beam (mods)
+    int sight = Math.max(0, Math.min(5, input.getInt(AIM_SIGHT, 0)));
     return colour | sight << 4;
   }
   // the menu's slider of gyro aiming (GyroAim.setSensitivity, a float, 1 = as before)

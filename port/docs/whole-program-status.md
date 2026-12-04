@@ -22816,3 +22816,12 @@ Spiel.
   über das Knie (`SECOND` 20/24; an RE6s Bindepose ändert es nichts).
 - `fists.dat` neu (24 Schläge, 700 896 Bytes, Prüfung 0,2/0,8°), Paket v63. Geprüft: `runtime-test` 0 Fehler mit dem
   neuen fists.dat, Bilder im Studio-Renderer. **Nicht getestet:** im Spiel.
+
+### Visier „Remake + laser“ (04.12.2026)
+
+- DevJunior: „aparte de la mira de re4 remake tenga disponible el láser … en conjunto … como una opción extra“.
+- Visier 5 (`laser_colour.cpp` `kRemakeLaser`): das Fadenkreuz des Remakes und der Laserstrahl des Spiels mit seinem
+  Punkt zugleich. App: sechste Wahl „Remake + laser“ im Menü (11 Sprachen, Hilfetext ergänzt), `laserSight` und JNI
+  lassen 5 durch.
+- Geprüft: Build i686, `runtime-test` 0 Fehler (`aim sight`: 5 nimmt Strahl und Punkt, 6 fällt auf den Strahl zurück),
+  Übersetzungsprüfung ok. **Nicht getestet:** App (CI), im Spiel.
