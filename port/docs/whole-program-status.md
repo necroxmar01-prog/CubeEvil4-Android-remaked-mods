@@ -22868,7 +22868,7 @@ Spiel.
   Bewegungstempo auf das Tempo des Schlags (seine Kombo: 145 %), `dodge.cpp` auf das des Ausweichens; beim Ende
   blieb es stehen (das Spiel setzt `Motion.Seq_speed` nur in `interrupt()` und beim Ende seiner Zeitlupe auf 1),
   Gehen und Laufen liefen danach mit 145 %.
-- Beide Dateien: `normalPace` setzt beim Ende, beim Abbruch durch eine andere Routine (Treffer, Griff, Ereignis)
-  und beim Wechsel in einen anderen Schlag 1, wenn das Tempo noch das selbst gesetzte ist (`gPaceSet`; die
+- Beide Dateien: `normalPace` setzt beim Ende und beim Abbruch durch eine andere Routine (Treffer, Griff, Ereignis)
+  1, wenn das Tempo noch das selbst gesetzte ist (`gPaceSet`; die
   Zeitlupe des Spiels setzt ihres jedes Bild selbst).
 - Geprüft: i686- und x86_64-Build, Laufzeittest ok. **Nicht getestet:** auf dem Gerät.
