@@ -22713,3 +22713,20 @@ Spiel.
   `bullet_time`/`bullet_slow` begrenzt, ohne Zeitlupe die Werte des Spiels), Bilder des Tritts im Studio-Renderer.
   **Nicht getestet:** Zeitlupe und Konter im Spiel (kein Ablauf mit angreifendem Gegner in der Cloud), App (CI),
   Gerät; wie ruckelig die Gegner bei 50 % wirken.
+
+### Fäuste schneller und treffsicher, Mod-Pakete mit eigenem Ordner (03.12.2026, Abend)
+
+- DevJunior (Bericht 19:52, drei Videos): „la requiem no se instaló bien … los golpes son demasiado lentos“. Sein
+  Protokoll: vom Tippen bis zum ersten Schlag 1 s (`re6_AcA_069`, Treffer auf Bild 38 bei 130 %), fast jeder Schlag
+  „0 hit“.
+- **Fäuste** (`fists_cfg.h`, `fists.cpp`): ein Schlag beginnt `kLead` = 12 Bilder vor seinem Treffer (neuer Schlüssel
+  `start`, -1 automatisch; das Ausholen aus RE6s Grundstellung fällt weg), Standardtempo 150 % (Bereich 50–250 %).
+  Bis zum Treffer rückt Leon auf den Gegner zu, zu dem er sich dreht (höchstens 55 mm je Bild, bis er in Reichweite
+  + 350 mm steht). Das erste Bild ab einem späteren Startbild bewegt ihn nicht (der Versatz der Wurzel dort ist kein
+  Schritt). Studio: Regler „Starts from frame“, Vorschau und Kombo ab dem Startbild, Tempo bis 250 %.
+- **Mod-Pakete** (`dvd.cpp`): eine Datei, die keine der Disc ist, aber unter ihrem ersten Ordner eine wäre
+  („Requiem Handcannon/em/wep15.drs“), ersetzt diese; von mehreren solchen Ordnern (Varianten in einem Paket) behält
+  der erste sie. Die drei Varianten der Requiem gehen als drei Pakete (`em/wep15.drs` an der Wurzel) an DevJunior.
+- Geprüft: Build i686, `runtime-test` 0 Fehler (neu: `start`, Standardstart 12 vor dem Treffer, Tempo 150 %,
+  Begrenzung 250 %). **Nicht getestet:** Fäuste und Pakete im Spiel und auf dem Gerät; die Ordnerregel ohne Disc in
+  der Cloud.

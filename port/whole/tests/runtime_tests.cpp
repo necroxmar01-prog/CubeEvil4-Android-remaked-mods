@@ -2858,12 +2858,12 @@ static void testFistsCfg()
 {
     int bad = 0;
     const char text[] = "[fists]\nmagnet = 900\n[strike 2]\nclip = stomp\nhit = 12\ncancel = 5\nkind = kick\n"
-                        "reach = 600\nstep = 50\nspeed = 300\n[strike 9]\nclip = x\n[strike 4]\nclip = none\n";
+                        "reach = 600\nstep = 50\nspeed = 300\nstart = 4\n[strike 9]\nclip = x\n[strike 4]\nclip = none\n";
     re4fists::Tuning t;
     bad |= re4fists::parse(text, sizeof(text) - 1, &t) ? 0 : 1;
     const re4fists::Strike& s = t.strikes[1];
     bad |= t.magnet != 900.0f || !s.set || strcmp(s.clip, "stomp") || s.hit != 12 || s.kind != re4fists::kKick ||
-                   s.reach != 600.0f || s.step != 0.5f || s.speed != 2.0f
+                   s.reach != 600.0f || s.step != 0.5f || s.speed != 2.5f || s.start != 4
                ? 2 : 0;
     bad |= t.strikes[0].set || t.strikes[0].hit != -1 || t.strikes[0].step != 0.6f || strcmp(t.strikes[3].clip, "none")
                ? 4 : 0;
@@ -2871,6 +2871,10 @@ static void testFistsCfg()
     bad |= re4fists::hitFrame(s, 30, 40) != 12 || re4fists::cancelFrame(s, 30, 35, 40) != 12 ||
                    re4fists::hitFrame(t.strikes[0], 50, 40) != 40 || re4fists::cancelFrame(t.strikes[0], 10, 16, 40) != 16
                ? 8 : 0;
+    // the start: the file's (never after the hit), else kLead before the hit; the default pace 150 %
+    bad |= re4fists::startFrame(s, 30, 40) != 4 || re4fists::startFrame(t.strikes[0], 38, 146) != 26 ||
+                   re4fists::startFrame(t.strikes[0], 5, 146) != 0 || t.strikes[0].speed != 1.5f
+               ? 0x80 : 0;
     // auto: hands punch (450 mm past the fist), feet kick (700 mm round the foot)
     const float chest[3] = {0, 1300, 0}, fist[3] = {0, 1300, 300}, foot[3] = {100, 400, 500};
     const re4fists::Shape p = re4fists::shapeOf(t.strikes[0], 10, chest, fist);

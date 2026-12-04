@@ -11,12 +11,15 @@
 // The file says per place of the combo (a tap of the knife key each; up to kSlots) what plays:
 //   [strike 1]          the combo's first blow (also [strike 2] .. [strike 4])
 //   clip = re6_AcA_117  a strike of the library by name; "none": the combo ends before it
+//   start = 9           the motion's frame the blow starts from (-1 or missing: kLead frames before the hit; the
+//                       RE6 clips take up to 1.3 s from their stance to the blow: DevJunior, 03.12.2026, "los
+//                       golpes son demasiado lentos")
 //   hit = 21            the motion's frame of the blow (-1 or missing: the library's)
 //   cancel = 27         the frame from which a tap goes on to the next blow, or aiming / running / the stick end it
 //   kind = auto         punch (the knife's hurt), kick (the kick's: he staggers or falls) or auto (hands punch, feet kick)
 //   reach = 450         mm: a punch past the fist along the arm, a kick round the foot
 //   step = 60           % of the strike's travel forward (the RE6 lunges carry up to 2.5 m)
-//   speed = 130         % of its pace (50..200; 130 when not set)
+//   speed = 150         % of its pace (50..250; 150 when not set, 130 before 03.12.2026 evening)
 //   [fists]
 //   magnet = 1800       mm within which he turns to the nearest foe in front before the blow (0: none)
 //   [counter]           the counter kick after a perfect dodge while aiming (DevJunior, 03.12.2026: "se active tiempo
@@ -40,6 +43,7 @@ struct Strike {
     bool set;              // a section for it
     char clip[kNameLen];   // "" the library's default for the place, "none" no blow
     int hit, cancel;       // motion frames, -1 the library's
+    int start;             // motion frame, -1 kLead before the hit
     int kind;
     float reach;           // mm, <0 the default for the kind
     float step, speed;     // shares
@@ -59,10 +63,10 @@ inline void defaults(Tuning* t)
 {
     memset(t, 0, sizeof(*t));
     for (int i = 0; i < kPlaces; i++) {
-        t->strikes[i].hit = t->strikes[i].cancel = -1;
+        t->strikes[i].hit = t->strikes[i].cancel = t->strikes[i].start = -1;
         t->strikes[i].reach = -1.0f;
         t->strikes[i].step = 0.6f;
-        t->strikes[i].speed = 1.3f;  // (03.12.2026: "las animaciones de re6 son algo lentas")
+        t->strikes[i].speed = 1.5f;  // (03.12.2026: "las animaciones de re6 son algo lentas"; 1.3 until the evening)
     }
     Strike& c = t->strikes[kCounter];
     c.kind = kKick;
@@ -131,6 +135,15 @@ inline int cancelFrame(const Strike& s, int hit, int cancel, int last)
     const int h = hitFrame(s, hit, last);
     f = f < h ? h : f;
     return f > last ? last : f;
+}
+
+// The frame the blow starts from: the file's, else kLead frames before the hit (the wind-up from RE6's stance left out)
+const int kLead = 12;
+inline int startFrame(const Strike& s, int hit, int last)
+{
+    const int h = hitFrame(s, hit, last);
+    const int f = s.start >= 0 ? s.start : h - kLead;
+    return f < 0 ? 0 : f > h ? h : f;
 }
 
 // The blow's end: kSettle frames of its clip after the cancel frame (the RE6 clips take seconds back to their
@@ -239,10 +252,11 @@ inline bool parse(const char* text, unsigned long n, Tuning* out)
             continue;
         }
         if (!strcmp(key, "hit")) cur->hit = v < 0.0f ? -1 : (int) v;
+        else if (!strcmp(key, "start")) cur->start = v < 0.0f ? -1 : (int) v;
         else if (!strcmp(key, "cancel")) cur->cancel = v < 0.0f ? -1 : (int) v;
         else if (!strcmp(key, "reach")) cur->reach = v < 0.0f ? -1.0f : clampf(v, 0.0f, 3000.0f);
         else if (!strcmp(key, "step")) cur->step = clampf(v, 0.0f, 150.0f) / 100.0f;
-        else if (!strcmp(key, "speed")) cur->speed = clampf(v, 50.0f, 200.0f) / 100.0f;
+        else if (!strcmp(key, "speed")) cur->speed = clampf(v, 50.0f, 250.0f) / 100.0f;
     }
     return any;
 }

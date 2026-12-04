@@ -24,6 +24,11 @@
 // re6_AcA_005, RE6's high side kick with the gun kept in the hand), with any pack's fists.dat whether or not "Fists and
 // kicks" is on: he turns at once to the nearest foe all round within kCounterReach, the gun stays shown, no blow after
 // it. It plays at its pace times the bullet time's (runtime/dodge.cpp re4_bullet_share).
+//
+// (DevJunior, 03.12.2026 evening: "los golpes son demasiado lentos"; his log: 1 s from the tap to the first blow, and
+// nearly every blow in the air) a blow starts kLead frames before its hit (fists_cfg.h startFrame, the RE6 wind-up
+// left out), at 150 % by default, and until the hit he closes in on the foe he turned to, up to kApproach mm a frame,
+// until it stands within the blow's reach (as RE6's melee draws Leon to his target).
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -72,6 +77,8 @@ const u32 kRun = 0x40000000u;
 const f32 kMagnetCone = 1.0f;       // radians either side of where he (or the stick) points
 const f32 kMagnetTurn = 0.2f;       // radians a frame at most
 const f32 kSteerTurn = 0.12f;
+const f32 kApproach = 55.0f;        // mm a frame at most that he closes in on his foe before the hit
+const f32 kBodyGap = 350.0f;        // mm of the foe's body inside the blow's reach
 
 struct Row {
     u8* mot;
@@ -99,6 +106,7 @@ int gQueued;        // a tap waiting for the blow's cancel frame
 int gSlot = -1;     // the combo's place playing (-1 none)
 int gRowNow = -1;
 bool gHit, gHidden;
+bool gFirst;        // the blow's first frame (its start frame's root offset is not a move)
 u32 gSaid;
 unsigned gStrikes;
 
@@ -350,8 +358,8 @@ int nextSlot(int slot)
     return -1;
 }
 
-// Before the hit: he turns to the nearest foe in front (or where the stick points)
-void steer(cPlayer* pl)
+// Before the hit: he turns to the nearest foe in front (or where the stick points); that foe (0 none)
+cEm* steer(cPlayer* pl)
 {
     if (gSlot == kCounter) {
         // the counter: the nearest foe all round, at once
@@ -370,7 +378,7 @@ void steer(cPlayer* pl)
         if (best) {
             pl->ang.y = LIMIT_ANGLE(atan2f(best->pos.x - pl->pos.x, best->pos.z - pl->pos.z));
         }
-        return;
+        return best;
     }
     const f32 sx = (f32) Key.stickX / 56.0f, sy = (f32) Key.stickY / 56.0f;
     const bool stick = sx * sx + sy * sy > 0.3f * 0.3f;
@@ -396,9 +404,29 @@ void steer(cPlayer* pl)
         turn = wrapPi(aim - pl->ang.y);
         turn = turn > kSteerTurn ? kSteerTurn : turn < -kSteerTurn ? -kSteerTurn : turn;
     } else {
-        return;
+        return 0;
     }
     pl->ang.y = LIMIT_ANGLE(pl->ang.y + turn);
+    return best;
+}
+
+// Before the hit: closer to `foe` until it stands within the blow's reach (`share` the pace's: the bullet time)
+void approach(cPlayer* pl, const cEm* foe, f32 reach, f32 share)
+{
+    if (!foe) {
+        return;
+    }
+    const f32 dx = foe->pos.x - pl->pos.x, dz = foe->pos.z - pl->pos.z;
+    const f32 d = sqrtf(dx * dx + dz * dz);
+    const f32 want = reach + kBodyGap;
+    if (d <= want || d < 1.0f) {
+        return;
+    }
+    f32 go = d - want;
+    const f32 most = kApproach * share;
+    go = go > most ? most : go;
+    pl->pos.x += dx / d * go;
+    pl->pos.z += dz / d * go;
 }
 
 void strike(cPlayer* pl, const Row& r, const re4fists::Strike& s)
@@ -436,8 +464,9 @@ void plFist(cPlayer* pl)
                         re4fists::endFrame(s, r.hit, r.cancel, r.last));
     switch (pl->r_no_2) {
     case 0:
-        MotionSetCore(pl, &pl->Motion, r.mot, 0, 3, 1, 0);
+        MotionSetCore(pl, &pl->Motion, r.mot, 0, 3, 1, re4fists::startFrame(s, r.hit, r.last));
         pl->Motion.Seq_speed = s.speed * re4_bullet_share();
+        gFirst = true;
         if (gSlot == kCounter) {
             steer(pl);  // turned to the foe before the kick's first frame
         } else if (!gHidden) {
@@ -455,13 +484,21 @@ void plFist(cPlayer* pl)
         const int hit = re4fists::hitFrame(s, r.hit, r.last);
         const int cancel = re4fists::cancelFrame(s, r.hit, r.cancel, r.last);
         pl->Motion.Seq_speed = s.speed * re4_bullet_share();  // (the game's slow sets it every frame)
+        cEm* foe = 0;
         if (pl->Motion.Seq_frame < (f32) hit) {
-            steer(pl);
+            foe = steer(pl);
         }
         const Vec before = pl->pos;
         const u32 end = MotionMove(pl, 0);
-        pl->pos.x = before.x + (pl->pos.x - before.x) * s.step;
-        pl->pos.z = before.z + (pl->pos.z - before.z) * s.step;
+        // (the first frame from a later start frame: the root's offset there is no move)
+        const f32 step = gFirst ? 0.0f : s.step;
+        if (gFirst) {
+            pl->pos.y = before.y;
+        }
+        gFirst = false;
+        pl->pos.x = before.x + (pl->pos.x - before.x) * step;
+        pl->pos.z = before.z + (pl->pos.z - before.z) * step;
+        approach(pl, foe, re4fists::reachOf(s, r.part), re4_bullet_share());
         if (!gHit && pl->Motion.Seq_frame >= (f32) hit) {
             gHit = true;
             strike(pl, r, s);

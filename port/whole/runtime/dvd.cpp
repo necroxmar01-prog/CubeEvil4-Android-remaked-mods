@@ -897,6 +897,23 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             continue;
         }
         s32 entry = lookup(d, name);
+        // (03.12.2026, DevJunior's report: a pack zipped with its own folder, "Requiem Handcannon/em/wep15.drs") a
+        // path that is no file of the disc but is one below its first folder: that file; of several such folders
+        // (variants of one mod in one pack) the first keeps it
+        const char* slash = strchr(name, '/');
+        if ((entry <= 0 || isDir(d, (u32) entry)) && slash && slash[1]) {
+            const s32 inner = lookup(d, slash + 1);
+            if (inner > 0 && !isDir(d, (u32) inner)) {
+                if (d.mod[inner] && strstr(d.mod[inner], pack)) {  // the same pack's already
+                    re4_log("DVD: mod %s: %s is another variant of %s, left out (one pack per variant)", pack, name,
+                            slash + 1);
+                    free(names[k]);
+                    continue;
+                }
+                re4_log("DVD: mod %s: %s taken as %s (the pack's own folder)", pack, name, slash + 1);
+                entry = inner;
+            }
+        }
         errno = 0;
         FILE* f = fopen(path, "rb");
         const int openErr = f ? 0 : errno;

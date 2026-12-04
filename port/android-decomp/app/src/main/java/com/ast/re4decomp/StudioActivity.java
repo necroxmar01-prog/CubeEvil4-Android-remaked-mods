@@ -2116,7 +2116,7 @@ public final class StudioActivity extends Activity {
       try { v = Float.parseFloat(val); } catch (NumberFormatException e) { continue; }
       if (key.equals("on")) cur.on = v != 0;
       else if (key.equals("chance")) cur.chance = Math.max(0, Math.min(100, v));
-      else if (key.equals("speed")) cur.speed = Math.max(50, Math.min(200, v));
+      else if (key.equals("speed")) cur.speed = Math.max(50, Math.min(250, v));
       else if (key.equals("mirror")) cur.mirror = v != 0;
     }
   }
@@ -2143,11 +2143,13 @@ public final class StudioActivity extends Activity {
 
   private static final class FistStrike {
     String clip = "";  // "" the library's default for the place, "none" no blow
-    int hit = -1, cancel = -1, kind;
-    float reach = -1f, step = 60f, speed = 130f;  // the game's default pace (fists_cfg.h, 03.12.2026)
+    int hit = -1, cancel = -1, start = -1, kind;
+    // the game's default pace (fists_cfg.h; 150 since 03.12.2026 evening: "los golpes son demasiado lentos")
+    float reach = -1f, step = 60f, speed = 150f;
 
     boolean plain() {
-      return clip.isEmpty() && hit < 0 && cancel < 0 && kind == 0 && reach < 0 && step == 60f && speed == 130f;
+      return clip.isEmpty() && hit < 0 && cancel < 0 && start < 0 && kind == 0 && reach < 0 && step == 60f
+          && speed == 150f;
     }
 
     // fists_cfg.h defaults(): the counter kick a kick, 900 mm round the foot, 80 % of its step
@@ -2160,7 +2162,8 @@ public final class StudioActivity extends Activity {
     }
 
     boolean plainCounter() {
-      return clip.isEmpty() && hit < 0 && cancel < 0 && kind == 2 && reach == 900f && step == 80f && speed == 130f;
+      return clip.isEmpty() && hit < 0 && cancel < 0 && start < 0 && kind == 2 && reach == 900f && step == 80f
+          && speed == 150f;
     }
   }
 
@@ -2254,7 +2257,7 @@ public final class StudioActivity extends Activity {
     LinearLayout which = row();
     FistClip def = fistDefault(fistSlot);
     Button useDef = pill("Default" + (def == null ? "" : " (" + def.name + ")"), t.clip.isEmpty());
-    useDef.setOnClickListener(v -> { t.clip = ""; t.hit = t.cancel = -1; fistChanged(); previewFist(fistSlot); showTab(4); });
+    useDef.setOnClickListener(v -> { t.clip = ""; t.hit = t.cancel = t.start = -1; fistChanged(); previewFist(fistSlot); showTab(4); });
     which.addView(useDef, chip());
     Button none = pill("None", t.clip.equals("none"));
     none.setOnClickListener(v -> { t.clip = "none"; fistChanged(); StudioBridge.fistsMark(-1, 0, -1, 0); showTab(4); });
@@ -2269,6 +2272,10 @@ public final class StudioActivity extends Activity {
         kinds.addView(b, chip());
       }
       content.addView(wrap(kinds));
+      content.addView(slider("Starts from frame (the wind-up left out)", "", 0, c.last, 1, fistStart(t, c), x -> {
+        t.start = Math.round(x);
+        fistChanged();
+      }));
       content.addView(slider("Hit frame (" + partName(c.part) + ")", "", 0, c.last, 1, fistHit(t, c), x -> {
         t.hit = Math.round(x);
         if (t.cancel >= 0 && t.cancel < t.hit) t.cancel = t.hit;
@@ -2283,7 +2290,7 @@ public final class StudioActivity extends Activity {
           fistReach(t, c), x -> { t.reach = x; fistChanged(); fistMark(); }));
       content.addView(slider("Step (share of the clip's " + Math.round(c.travel / 10f) / 100f + " m)", "%", 0, 150, 5,
           t.step, x -> { t.step = x; StudioBridge.setTravel(x / 100f); fistChanged(); }));
-      content.addView(slider("Pace", "%", 50, 200, 5, t.speed, x -> {
+      content.addView(slider("Pace", "%", 50, 250, 5, t.speed, x -> {
         t.speed = x;
         if (fistsCombo == null) speed = x / 100f;
         fistChanged();
@@ -2316,7 +2323,7 @@ public final class StudioActivity extends Activity {
       if (c == fc) b.setBackground(round(0xFF3A3220, ACCENT));
       b.setOnClickListener(v -> {
         t.clip = fc.name;
-        t.hit = t.cancel = -1;
+        t.hit = t.cancel = t.start = -1;
         fistChanged();
         previewFist(fistSlot);
         showTab(4);
@@ -2378,6 +2385,13 @@ public final class StudioActivity extends Activity {
   private static int fistHit(FistStrike t, FistClip c) {
     int f = t.hit >= 0 ? t.hit : c.hit;
     return Math.max(0, Math.min(c.last, f));
+  }
+
+  // fists_cfg.h startFrame: the file's (never after the hit), else 12 frames before the hit
+  private static int fistStart(FistStrike t, FistClip c) {
+    int h = fistHit(t, c);
+    int f = t.start >= 0 ? t.start : h - 12;
+    return Math.max(0, Math.min(h, f));
   }
 
   private static int fistCancel(FistStrike t, FistClip c) {
@@ -2504,7 +2518,7 @@ public final class StudioActivity extends Activity {
     StudioBridge.setTravel(t.step / 100f);
     StudioBridge.fistsMark(c.part, t.kind, t.reach, fistHit(t, c));
     speed = t.speed / 100f;
-    frame = 0;
+    frame = fistStart(t, c);
     length = StudioBridge.motionLength();
     playing = true;
     play.setText("Pause");
@@ -2545,7 +2559,7 @@ public final class StudioActivity extends Activity {
     StudioBridge.setTravel(t.step / 100f);
     StudioBridge.fistsMark(c.part, t.kind, t.reach, fistHit(t, c));
     speed = t.speed / 100f;
-    frame = 0;
+    frame = fistStart(t, c);
     length = StudioBridge.motionLength();
     playing = true;
     play.setText("Pause");
@@ -2569,7 +2583,7 @@ public final class StudioActivity extends Activity {
       StudioBridge.setTravel(nt.step / 100f);
       StudioBridge.fistsMark(n.part, nt.kind, nt.reach, fistHit(nt, n));
       speed = nt.speed / 100f;
-      frame = 0;
+      frame = fistStart(nt, n);
       length = StudioBridge.motionLength();
       return;
     }
@@ -2621,6 +2635,7 @@ public final class StudioActivity extends Activity {
       if (t.plain()) continue;
       b.append("\n[strike ").append(k + 1).append("]\n");
       if (!t.clip.isEmpty()) b.append("clip = ").append(t.clip).append('\n');
+      if (t.start >= 0) b.append("start = ").append(t.start).append('\n');
       if (t.hit >= 0) b.append("hit = ").append(t.hit).append('\n');
       if (t.cancel >= 0) b.append("cancel = ").append(t.cancel).append('\n');
       b.append("kind = ").append(t.kind == 1 ? "punch" : t.kind == 2 ? "kick" : "auto").append('\n');
@@ -2632,6 +2647,7 @@ public final class StudioActivity extends Activity {
     if (!ct.plainCounter()) {
       b.append("\n[counter]\n");
       if (!ct.clip.isEmpty()) b.append("clip = ").append(ct.clip).append('\n');
+      if (ct.start >= 0) b.append("start = ").append(ct.start).append('\n');
       if (ct.hit >= 0) b.append("hit = ").append(ct.hit).append('\n');
       if (ct.cancel >= 0) b.append("cancel = ").append(ct.cancel).append('\n');
       b.append("kind = ").append(ct.kind == 1 ? "punch" : ct.kind == 2 ? "kick" : "auto").append('\n');
@@ -2679,6 +2695,7 @@ public final class StudioActivity extends Activity {
         continue;
       }
       if (key.equals("hit")) cur.hit = v < 0 ? -1 : (int) v;
+      else if (key.equals("start")) cur.start = v < 0 ? -1 : (int) v;
       else if (key.equals("cancel")) cur.cancel = v < 0 ? -1 : (int) v;
       else if (key.equals("reach")) cur.reach = v < 0 ? -1 : Math.min(3000, v);
       else if (key.equals("step")) cur.step = Math.max(0, Math.min(150, v));
