@@ -22730,3 +22730,13 @@ Spiel.
 - Geprüft: Build i686, `runtime-test` 0 Fehler (neu: `start`, Standardstart 12 vor dem Treffer, Tempo 150 %,
   Begrenzung 250 %). **Nicht getestet:** Fäuste und Pakete im Spiel und auf dem Gerät; die Ordnerregel ohne Disc in
   der Cloud.
+
+### Leons Kleidung: Wechsel lädt sein Archiv wieder (03.12.2026)
+
+- DevJunior: „intento ponerle el traje dos para ponerlo sin la chaqueta del Requiem y nunca cambia“. Sein Protokoll:
+  „Leon's outfit 2 (costume 1, was 0): r120 starts again“, danach aber kein neues Lesen von `em/pl08.drs`. Das Paket
+  ist richtig (pl08 ohne Jacke, im Renderer geprüft).
+- Ursache: der Aufruf `re4_wardrobe_room()` am Anfang von `re4_story_char_room` (`cheats.cpp`, Raumstart vor
+  `ReadPlayerData`) ging bei einem Merge der Cheats von upstream verloren; der Raum startete neu, das Kostüm des
+  Spiels blieb 0. Wieder eingefügt.
+- Geprüft: Build i686, `runtime-test` 0 Fehler. **Nicht getestet:** der Wechsel im Spiel (braucht Disc-Daten).
