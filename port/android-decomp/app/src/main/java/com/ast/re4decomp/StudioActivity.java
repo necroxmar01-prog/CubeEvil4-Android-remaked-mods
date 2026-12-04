@@ -2131,6 +2131,10 @@ public final class StudioActivity extends Activity {
   // him, as a tap in time does in the game.
   private static final String[] FIST_KINDS = {"Auto", "Punch", "Kick"};
   private static final int FIST_SLOTS = 4;
+  // the counter kick after a perfect dodge while aiming (fists.cfg [counter], whole/runtime/fists_cfg.h kCounter): its
+  // place after the combo's
+  private static final int FIST_COUNTER = FIST_SLOTS;
+  private static final String FIST_COUNTER_CLIP = "re6_AcA_005";
 
   private static final class FistClip {
     int slot, part, entry, last, hit, cancel, travel, hands, motion = -1;
@@ -2145,6 +2149,19 @@ public final class StudioActivity extends Activity {
     boolean plain() {
       return clip.isEmpty() && hit < 0 && cancel < 0 && kind == 0 && reach < 0 && step == 60f && speed == 130f;
     }
+
+    // fists_cfg.h defaults(): the counter kick a kick, 900 mm round the foot, 80 % of its step
+    static FistStrike counter() {
+      FistStrike t = new FistStrike();
+      t.kind = 2;
+      t.reach = 900f;
+      t.step = 80f;
+      return t;
+    }
+
+    boolean plainCounter() {
+      return clip.isEmpty() && hit < 0 && cancel < 0 && kind == 2 && reach == 900f && step == 80f && speed == 130f;
+    }
   }
 
   // a combo being played (the GL thread reads it)
@@ -2158,7 +2175,7 @@ public final class StudioActivity extends Activity {
   private boolean fistsAllHands;  // the library with the blows that hold RE6's gun too
   private String fistsPack = "";
   private final List<FistClip> fistClips = new ArrayList<>();
-  private final FistStrike[] fistTune = new FistStrike[FIST_SLOTS];
+  private final FistStrike[] fistTune = new FistStrike[FIST_SLOTS + 1];
   private float fistMagnet = 1800f;
   private int fistSlot;
   private boolean fistsDirty;
@@ -2200,6 +2217,12 @@ public final class StudioActivity extends Activity {
       b.setOnClickListener(v -> { fistSlot = sk; fistsCombo = null; previewFist(sk); showTab(4); });
       slots.addView(b, chip());
     }
+    {
+      FistClip cc = fistClipOf(FIST_COUNTER);
+      Button b = pill("Counter · " + (cc == null ? "—" : cc.name), fistSlot == FIST_COUNTER);
+      b.setOnClickListener(v -> { fistSlot = FIST_COUNTER; fistsCombo = null; previewFist(FIST_COUNTER); showTab(4); });
+      slots.addView(b, chip());
+    }
     content.addView(wrap(slots));
     LinearLayout plays = row();
     Button combo = pill("Play the combo", false);
@@ -2215,8 +2238,15 @@ public final class StudioActivity extends Activity {
 
     final FistStrike t = fistTune[fistSlot];
     final FistClip c = fistClipOf(fistSlot);
-    content.addView(section("Blow " + (fistSlot + 1) + (c == null ? ": none (the combo ends before it)" : ": " + c.name)));
-    if (c != null && fistGun(c)) {
+    if (fistSlot == FIST_COUNTER) {
+      content.addView(section("Counter kick" + (c == null ? ": none" : ": " + c.name)));
+      content.addView(note("After a perfect dodge begun while aiming the game slows (bullet time, Camera & movement "
+          + "page); the knife button then throws this at the nearest foe, the gun kept in the hand."));
+    } else {
+      content.addView(section("Blow " + (fistSlot + 1) + (c == null ? ": none (the combo ends before it)" : ": "
+          + c.name)));
+    }
+    if (c != null && fistGun(c) && fistSlot != FIST_COUNTER) {
       content.addView(note("⚠ In Resident Evil 6 Leon throws this blow with his gun in the right hand: the arm keeps "
           + "the gun's pose" + (c.part == 10 ? " and it strikes with the gun" : "") + ". Pick one without a weapon "
           + "from the library below."));
@@ -2278,7 +2308,7 @@ public final class StudioActivity extends Activity {
     }
     for (FistClip clip : fistClips) {
       final FistClip fc = clip;
-      if (known && !fistsAllHands && fistGun(fc) && fc != c) continue;
+      if (known && !fistsAllHands && fistGun(fc) && fc != c && fistSlot != FIST_COUNTER) continue;
       String detail = fistHands(fc) + partName(fc.part) + " · " + (fc.last + 1) + " frames · hit " + fc.hit + " · "
           + String.format(Locale.ROOT, "%.1f m", fc.travel / 1000f) + (fc.slot < FIST_SLOTS ? " · blow " + (fc.slot + 1)
           + " by default" : "");
@@ -2305,7 +2335,12 @@ public final class StudioActivity extends Activity {
     fistSave = save;
     actions.addView(save, chip());
     Button reset = pill("Reset this blow", false);
-    reset.setOnClickListener(v -> { fistTune[fistSlot] = new FistStrike(); fistChanged(); previewFist(fistSlot); showTab(4); });
+    reset.setOnClickListener(v -> {
+      fistTune[fistSlot] = fistSlot == FIST_COUNTER ? FistStrike.counter() : new FistStrike();
+      fistChanged();
+      previewFist(fistSlot);
+      showTab(4);
+    });
     actions.addView(reset, chip());
     content.addView(wrap(actions));
   }
@@ -2353,6 +2388,12 @@ public final class StudioActivity extends Activity {
 
   private FistClip fistDefault(int slot) {
     FistClip out = null;
+    if (slot == FIST_COUNTER) {
+      // as the game's build(): FIST_COUNTER_CLIP, else the library's last kick
+      for (FistClip c : fistClips) if (c.name.equals(FIST_COUNTER_CLIP)) out = c;
+      if (out == null) for (FistClip c : fistClips) if (c.part == 20 || c.part == 24) out = c;
+      return out;
+    }
     for (FistClip c : fistClips) if (c.slot == slot) out = c;  // the last, as the game's build()
     return out;
   }
@@ -2467,7 +2508,8 @@ public final class StudioActivity extends Activity {
     length = StudioBridge.motionLength();
     playing = true;
     play.setText("Pause");
-    info.setText("Blow " + (slot + 1) + " · " + c.name + " · hit on " + fistHit(t, c));
+    info.setText((slot == FIST_COUNTER ? "Counter" : "Blow " + (slot + 1)) + " · " + c.name + " · hit on "
+        + fistHit(t, c));
   }
 
   private void goToFistHit() {
@@ -2586,11 +2628,23 @@ public final class StudioActivity extends Activity {
       b.append("step = ").append(num(t.step)).append('\n');
       b.append("speed = ").append(num(t.speed)).append('\n');
     }
+    FistStrike ct = fistTune[FIST_COUNTER];
+    if (!ct.plainCounter()) {
+      b.append("\n[counter]\n");
+      if (!ct.clip.isEmpty()) b.append("clip = ").append(ct.clip).append('\n');
+      if (ct.hit >= 0) b.append("hit = ").append(ct.hit).append('\n');
+      if (ct.cancel >= 0) b.append("cancel = ").append(ct.cancel).append('\n');
+      b.append("kind = ").append(ct.kind == 1 ? "punch" : ct.kind == 2 ? "kick" : "auto").append('\n');
+      if (ct.reach >= 0) b.append("reach = ").append(num(ct.reach)).append('\n');
+      b.append("step = ").append(num(ct.step)).append('\n');
+      b.append("speed = ").append(num(ct.speed)).append('\n');
+    }
     return b.toString();
   }
 
   private void readFistTuning(String text) {
     for (int k = 0; k < FIST_SLOTS; k++) fistTune[k] = new FistStrike();
+    fistTune[FIST_COUNTER] = FistStrike.counter();
     fistMagnet = 1800f;
     if (text == null) return;
     FistStrike cur = null;
@@ -2603,6 +2657,7 @@ public final class StudioActivity extends Activity {
         String[] w = line.substring(1, line.length() - 1).trim().split("\\s+", 2);
         cur = null;
         global = w[0].equals("fists");
+        if (w[0].equals("counter")) cur = fistTune[FIST_COUNTER];
         if (w.length == 2 && w[0].equals("strike")) {
           try {
             int k = Integer.parseInt(w[1].trim());
@@ -2649,8 +2704,10 @@ public final class StudioActivity extends Activity {
   // walk, jog, sprint, turns, dodges and crouched walk in %, the dodge's style (0 the remake's light steps, 1 rolls)
   // and the roll while running (0 / 1)
   private static final String[] MOVE_KEYS = {"walk", "jog", "sprint", "turn", "dodge", "crouch", "dodge_style",
-      "roll_running"};
-  private static final float[] MOVE_DEFAULTS = {100f, 100f, 100f, 100f, 100f, 100f, 0f, 1f};
+      "roll_running", "bullet_time", "bullet_slow"};
+  // (the same day: "si logro esquivar perfectamente un golpe cuando estoy apuntando ... se active tiempo bala") the
+  // bullet time's game frames after a perfect dodge begun while aiming (0 none) and the enemies' pace in it (%)
+  private static final float[] MOVE_DEFAULTS = {100f, 100f, 100f, 100f, 100f, 100f, 0f, 1f, 75f, 50f};
   private final float[] moveValues = MOVE_DEFAULTS.clone();
 
   private void showCamera() {
@@ -2737,6 +2794,18 @@ public final class StudioActivity extends Activity {
       content.addView(wrap(rr));
     }
 
+    content.addView(section("Bullet time"));
+    content.addView(note("A perfect dodge begun while aiming (an enemy's blow goes through the dodge) slows the game; "
+        + "meanwhile the knife button throws the counter kick at the nearest foe (Fists page: \"Counter\")."));
+    content.addView(slider("Bullet time (0: none)", "frames", 0, 300, 5, moveValues[8], x -> {
+      moveValues[8] = x;
+      camChanged();
+    }));
+    content.addView(slider("Enemies' pace in it", "%", 25, 75, 1, moveValues[9], x -> {
+      moveValues[9] = x;
+      camChanged();
+    }));
+
     LinearLayout actions = row();
     Button save = pill(camDirty ? "Save to pack ●" : "Save to pack", camDirty);
     save.setOnClickListener(v -> saveCamera());
@@ -2792,7 +2861,8 @@ public final class StudioActivity extends Activity {
         + "(Combat tab, Camera & movement).\n"
         + "# The game's \"Remake camera\" takes it; mm, degrees, %.\n\n[follow]\n");
     for (int k = 0; k < CAM_KEYS.length; k++) b.append(CAM_KEYS[k]).append(" = ").append(num(camValues[k])).append('\n');
-    b.append("\n# Leon's movement (%; dodge_style 0 the remake's light steps, 1 rolls; roll_running 0 / 1)\n[move]\n");
+    b.append("\n# Leon's movement (%; dodge_style 0 the remake's light steps, 1 rolls; roll_running 0 / 1;\n"
+        + "# bullet_time game frames after a perfect dodge while aiming, 0 none; bullet_slow the enemies' pace %)\n[move]\n");
     for (int k = 0; k < MOVE_KEYS.length; k++) {
       b.append(MOVE_KEYS[k]).append(" = ").append(num(moveValues[k])).append('\n');
     }

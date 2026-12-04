@@ -35,6 +35,8 @@
 //   crouch = 100        % of the crouched walk (55 % of the walk at 100)
 //   dodge_style = 0     0 the remake's light steps (forward, back, left, right; the stick's way), 1 the rolls
 //   roll_running = 1    1: running or sprinting the dodge forward is the roll, whatever the style
+//   bullet_time = 75    game frames of bullet time after a perfect dodge begun while aiming (0: none; runtime/dodge.cpp)
+//   bullet_slow = 50    % of their pace the enemies keep in it (25..75: they move every 4th .. every 2nd frame)
 #ifndef RE4_FOLLOW_CAM_CFG_H
 #define RE4_FOLLOW_CAM_CFG_H
 
@@ -48,6 +50,7 @@ struct Tuning {
     float distance, height, side, pitch, fov, runBack, runFov, ease, dodgeFollow, dodgeBlur;
     // [move]: shares (1 = 100 %), the dodge's style and the roll running
     float walk, jog, sprint, turn, dodge, crouch;
+    float bullet, bulletSlow;  // the bullet time's game frames (0 none), the enemies' pace in it (share)
     int dodgeStyle, rollRunning;
 };
 
@@ -70,6 +73,8 @@ inline void defaults(Tuning* t)
     t->dodgeBlur = 12.0f;
     t->walk = t->jog = t->sprint = t->turn = t->dodge = t->crouch = 1.0f;
     t->dodgeStyle = 0;
+    t->bullet = 75.0f;
+    t->bulletSlow = 0.5f;
     t->rollRunning = 1;
 }
 
@@ -138,6 +143,8 @@ inline bool parse(const char* text, unsigned long n, Tuning* out)
             else if (!strcmp(s, "crouch")) out->crouch = clampf(v, 50.0f, 200.0f) / 100.0f;
             else if (!strcmp(s, "dodge_style")) out->dodgeStyle = v >= 0.5f ? 1 : 0;
             else if (!strcmp(s, "roll_running")) out->rollRunning = v >= 0.5f ? 1 : 0;
+            else if (!strcmp(s, "bullet_time")) out->bullet = (float) (int) clampf(v, 0.0f, 300.0f);
+            else if (!strcmp(s, "bullet_slow")) out->bulletSlow = clampf(v, 25.0f, 75.0f) / 100.0f;
             continue;
         }
         if (!strcmp(s, "distance")) out->distance = clampf(v, 300.0f, 5000.0f);

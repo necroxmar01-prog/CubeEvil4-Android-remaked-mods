@@ -1,0 +1,25 @@
+# Patch 0970 (wish of DevJunior, 03.12.2026: "si logro esquivar perfectamente un golpe cuando estoy apuntando y hago
+# el esquive se active tiempo bala y me permita regresar con un ataque patada melee"). Not a bug of the prototype: a
+# port feature of the mods.
+# game/game.cpp gameMainLoop: the game's own slow mode (STA_SLOW: the enemies, objects and effects move only every
+# other_slow-th frame, Leon's motions at player_Seq_speed, filter 08 on the picture) takes both from
+# runtime/dodge.cpp re4_bullet_time every frame: the bullet time's while it runs (camera.cfg [move] bullet_slow,
+# Leon 0.8), else the game's own 3 and 0.6 (the debug menu's slow is unchanged).
+--- a/src/game/game.cpp
++++ b/src/game/game.cpp
+@@ -588,6 +588,7 @@
+ // screen (Rno0 = 6) when OptionOpenCheck allows.
+ // instant slot (patch 0111)
+ extern "C" int re4_instant_game_tick(void); int re4_photo_frame(); /* photo mode: patch 0243, runtime/photo_mode.cpp */
++extern "C" void re4_bullet_time(int* every, float* plSpeed); /* port: runtime/dodge.cpp (patch 0970) */
+ void gameMainLoop()
+ {
+     if (re4_instant_game_tick() || re4_photo_frame()) return; /* port (patch 0243): photo mode leaves the frame out */
+@@ -612,6 +613,7 @@
+         ScenarioMove();
+     }
+     ProcessTickGet(5, "ScenarioMove");
++    re4_bullet_time(&other_slow, &player_Seq_speed); /* port (patch 0970): the bullet time's slow mode */
+     if (StaFlagChk(pG, STA_SLOW)) {
+         pPL->setSlow(player_Seq_speed);
+         preb_slow_flg = 1;

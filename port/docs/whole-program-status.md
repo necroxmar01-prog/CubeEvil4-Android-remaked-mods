@@ -22688,3 +22688,28 @@ Spiel.
   erlaubt ist; R1 zweimal bleibt. Geprüft: Build i686, `runtime-test` 0 Fehler, `ActionMapTests` 119 und
   `CoreInputTests` bestanden, Übersetzungsprüfung ok. **Nicht getestet:** die Taste in der App und im Spiel. Karte im
   Remake-Layout weiter ohne Taste (DevJunior fragt zuerst, was X macht).
+
+### Zeitlupe nach perfektem Ausweichen beim Zielen, Konter-Tritt (03.12.2026)
+
+- DevJunior: „si logro esquivar perfectamente un golpe cuando estoy apuntando y hago el esquive se active tiempo bala y
+  me permita regresar con un ataque patada melee“.
+- **Zeitlupe** (`dodge.cpp`): ein perfektes Ausweichen (Patch 0968) eines beim Zielen begonnenen Ausweichens setzt
+  den eigenen Zeitlupenmodus des Spiels (`STA_SLOW`: Gegner, Objekte, Effekte bewegen sich nur jedes n-te Bild,
+  Filter 08 aufs Bild) für `camera.cfg [move] bullet_time` Spielbilder (Standard 75, 0 aus). Ereignis, Untermenü,
+  Treffer, Griff oder Tod beenden sie sofort; das Flag gehört nur dann uns, das Debug-Menü bleibt unberührt.
+- **Patch 0970** (`game.cpp gameMainLoop`, kein Fehler des Prototyps): vor der Abfrage von `STA_SLOW` holt
+  `re4_bullet_time` jedes Bild den Schritt (`bullet_slow` 50 % → jedes 2. Bild; 25–75 %) und Leons Tempo (0,8);
+  ohne unsere Zeitlupe die Werte des Spiels (3, 0,6). `byte_views.json`: die zwei Stellen in `game.cpp` nach dem
+  Einfügepunkt um 2 Zeilen verschoben (sonst außerhalb des Suchfensters von ±40 Zeilen).
+- **Konter-Tritt** (`fists.cpp re4_fists_counter`): während der Zeitlupe wirft die Messertaste (vor der Parade
+  gelesen) den Konter aus `fists.cfg [counter]` (Standard `re6_AcA_005`, RE6s hoher Seitentritt mit der Waffe in der
+  Hand; Tritt, Reichweite 900 mm, Schritt 80 %), mit jedem `fists.dat`, auch wenn „Fists and kicks“ aus ist: Leon
+  dreht sich sofort zum nächsten Gegner rundum (3,5 m), die Waffe bleibt sichtbar, keine Kombo danach, unverwundbar
+  bis zum Treffer; die Zeitlupe endet 14 Bilder nach dem Treffer. Ausweichen und Schläge setzen ihr Tempo jedes Bild
+  neu (`re4_bullet_share`), weil der Zeitlupenmodus es sonst überschreibt.
+- **Studio**: „Camera & movement“ mit „Bullet time“ (Bilder) und „Enemies' pace in it“; Fists-Seite mit dem Platz
+  „Counter“ (Clip, Treffer, Reichweite, Schritt, Tempo), gespeichert als `[counter]`.
+- Geprüft: Build i686 und x86_64, `runtime-test` 0 Fehler (neu: Konter-Zeile per Standard, `[counter] clip = none`,
+  `bullet_time`/`bullet_slow` begrenzt, ohne Zeitlupe die Werte des Spiels), Bilder des Tritts im Studio-Renderer.
+  **Nicht getestet:** Zeitlupe und Konter im Spiel (kein Ablauf mit angreifendem Gegner in der Cloud), App (CI),
+  Gerät; wie ruckelig die Gegner bei 50 % wirken.

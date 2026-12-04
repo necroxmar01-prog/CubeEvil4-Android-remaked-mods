@@ -19,6 +19,9 @@
 //   speed = 130         % of its pace (50..200; 130 when not set)
 //   [fists]
 //   magnet = 1800       mm within which he turns to the nearest foe in front before the blow (0: none)
+//   [counter]           the counter kick after a perfect dodge while aiming (DevJunior, 03.12.2026: "se active tiempo
+//                       bala y me permita regresar con un ataque patada melee"; runtime/dodge.cpp): the same keys as a
+//                       strike's; by default kCounterClip, a kick, reach 900, step 80, speed 130
 #ifndef RE4_FISTS_CFG_H
 #define RE4_FISTS_CFG_H
 
@@ -28,6 +31,10 @@
 namespace re4fists {
 
 enum { kSlots = 4, kNameLen = 32, kAuto = 0, kPunch = 1, kKick = 2 };
+// the combo's places and the counter kick's (strikes[kCounter])
+enum { kCounter = kSlots, kPlaces = kSlots + 1 };
+// the counter kick's clip unless the file says (RE6's high side kick, the gun kept in the right hand)
+const char* const kCounterClip = "re6_AcA_005";
 
 struct Strike {
     bool set;              // a section for it
@@ -39,7 +46,7 @@ struct Strike {
 };
 
 struct Tuning {
-    Strike strikes[kSlots];
+    Strike strikes[kPlaces];
     float magnet;
 };
 
@@ -51,12 +58,16 @@ inline const char* kindName(int k)
 inline void defaults(Tuning* t)
 {
     memset(t, 0, sizeof(*t));
-    for (int i = 0; i < kSlots; i++) {
+    for (int i = 0; i < kPlaces; i++) {
         t->strikes[i].hit = t->strikes[i].cancel = -1;
         t->strikes[i].reach = -1.0f;
         t->strikes[i].step = 0.6f;
         t->strikes[i].speed = 1.3f;  // (03.12.2026: "las animaciones de re6 son algo lentas")
     }
+    Strike& c = t->strikes[kCounter];
+    c.kind = kKick;
+    c.reach = 900.0f;
+    c.step = 0.8f;
     t->magnet = 1800.0f;
 }
 
@@ -174,6 +185,11 @@ inline bool parse(const char* text, unsigned long n, Tuning* out)
             char* word = s + 1;
             if (strcmp(word, "fists") == 0) {
                 fists = any = true;
+                continue;
+            }
+            if (strcmp(word, "counter") == 0) {
+                cur = &out->strikes[kCounter];
+                cur->set = any = true;
                 continue;
             }
             char* name = strchr(word, ' ');

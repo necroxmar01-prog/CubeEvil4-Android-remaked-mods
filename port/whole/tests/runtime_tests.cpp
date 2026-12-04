@@ -1641,6 +1641,9 @@ void re4_ganado_attack(void* em, int kind, void** m0, void** m1, int* flag, int*
 void re4_react_set(int v);
 int re4_fists_count(void);
 int re4_fists_slot_row(int slot);
+int re4_fists_counter_row(void);
+void re4_bullet_time(int* every, float* plSpeed);
+float re4_bullet_share(void);
 void re4_mod_fists_path_set(const char* path);
 void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
@@ -3024,11 +3027,22 @@ static void testFinish()
             re4cam::Tuning t;
             re4cam::defaults(&t);
             const char cfg[] = "[follow]\ndistance = 2000\n[move]\nwalk = 80\njog = 300\nturn = 120\n"
-                               "dodge_style = 1\nroll_running = 0\n";
+                               "dodge_style = 1\nroll_running = 0\nbullet_time = 500\nbullet_slow = 33\n";
             const bool ok = re4cam::parse(cfg, sizeof(cfg) - 1, &t);
             const bool good = ok && fabsf(t.walk - 0.8f) < 1e-4f && fabsf(t.jog - 2.0f) < 1e-4f &&
                               fabsf(t.turn - 1.2f) < 1e-4f && t.sprint == 1.0f && t.dodgeStyle == 1 &&
-                              t.rollRunning == 0;
+                              t.rollRunning == 0 && t.bullet == 300.0f && fabsf(t.bulletSlow - 0.33f) < 1e-4f;
+            re4cam::Tuning d;
+            re4cam::defaults(&d);
+            int every = 0;
+            float plSpeed = 0.0f;
+            re4_bullet_time(&every, &plSpeed);  // no bullet time: the game's own slow mode
+            const bool calm = d.bullet == 75.0f && d.bulletSlow == 0.5f && every == 3 && plSpeed == 0.6f &&
+                              re4_bullet_share() == 1.0f;
+            re4_log("  bullet time: %.0f frames (500 clamped), enemies %.0f %%; defaults %.0f frames %.0f %%, outside "
+                    "it the game's slow %d / %.1f: %s", (double) t.bullet, (double) (t.bulletSlow * 100.0f),
+                    (double) d.bullet, (double) (d.bulletSlow * 100.0f), every, (double) plSpeed, calm ? "ok" : "WRONG");
+            bad |= calm ? 0 : 0x80000;
             re4_log("  move tuning: walk %.0f %%, jog %.0f %% (300 clamped), turn %.0f %%, style %d, roll running %d: "
                     "%s", (double) (t.walk * 100.0f), (double) (t.jog * 100.0f), (double) (t.turn * 100.0f),
                     t.dodgeStyle, t.rollRunning, good ? "ok" : "WRONG");
@@ -3049,6 +3063,10 @@ static void testFinish()
         const int c = re4_fists_count();
         re4_log("  finishers: %s: %d strikes, %d blows in the combo (expected 4)", real, c & 0xFF, c >> 8);
         bad |= (c & 0xFF) < 4 || (c >> 8) != 4 ? 0x200000 : 0;
+        // the counter kick (after a perfect dodge while aiming): kCounterClip by default
+        const int counter = re4_fists_counter_row();
+        re4_log("  finishers: %s: the counter kick row %d", real, counter);
+        bad |= counter < 0 ? 0x200000 : 0;
         char dir[] = "/tmp/re4-fists-test-XXXXXX";
         if ((c >> 8) == 4 && mkdtemp(dir)) {
             char copy[128], cfg[128];
@@ -3064,7 +3082,8 @@ static void testFinish()
             if (in) fclose(in);
             if (out) fclose(out);
             if (FILE* f = fopen(cfg, "wb")) {
-                fputs("[strike 2]\nclip = re6_AcA_107\n[strike 3]\nclip = none\n[strike 4]\nclip = nothing_such\n", f);
+                fputs("[strike 2]\nclip = re6_AcA_107\n[strike 3]\nclip = none\n[strike 4]\nclip = nothing_such\n"
+                      "[counter]\nclip = none\n", f);
                 fclose(f);
             }
             const int row1 = re4_fists_slot_row(1);
@@ -3074,6 +3093,9 @@ static void testFinish()
             re4_log("  finishers: with fists.cfg: %d blows (expected 2), blow 2 row %d (was %d), 3 and 4: %d %d", c2 >> 8,
                     r1, row1, r2, r3);
             bad |= (c2 >> 8) != 2 || r1 < 0 || r1 == row1 || r2 != -1 || r3 != -1 ? 0x400000 : 0;
+            re4_log("  finishers: with fists.cfg [counter] clip = none: counter row %d (expected -1)",
+                    re4_fists_counter_row());
+            bad |= re4_fists_counter_row() != -1 ? 0x400000 : 0;
             remove(cfg);
             remove(copy);
             rmdir(dir);

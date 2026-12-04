@@ -31,6 +31,15 @@
 //
 // The app's dodge key (DevJunior's choice, 03.12.2026: B tapped in the remake's layout, held the crouch;
 // re4_dodge_press): a dodge at once, as the run key while aiming, wherever he may dodge.
+//
+// The bullet time (DevJunior, 03.12.2026: "si logro esquivar perfectamente un golpe cuando estoy apuntando y hago el
+// esquive se active tiempo bala y me permita regresar con un ataque patada melee"): a perfect dodge of a dodge begun
+// while aiming slows the game for the pack's camera.cfg [move] bullet_time game frames (0: never) with the game's own
+// slow mode (STA_SLOW, game.cpp gameMainLoop: the enemies, objects and effects move only every n-th frame, its filter
+// 08 on the picture; patch 0970 sets n from bullet_slow, and Leon's pace kBulletPace). Meanwhile the knife key throws
+// the counter kick (runtime/fists.cpp re4_fists_counter: fists.cfg's [counter], any pack's fists.dat) at the nearest
+// foe, out of the dodge or the aim; the bullet time then ends kBulletAfterHit frames after the kick lands. An event,
+// a sub screen, a hit or a grab end it at once.
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -56,6 +65,7 @@ extern "C" float re4_follow_cam_dodge_blur(void);  // runtime/follow_cam.cpp: th
 extern "C" void re4_move_carry(int frames);        // runtime/locomotion.cpp: no start / stop clip for a few frames
 extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [move] (4 the dodges' pace, 6 style, 7 rolls)
 extern "C" void re4_move_aim_stick(float* x, float* y);  // runtime/move_aim.cpp: "Move and aim"'s left stick
+extern "C" float re4_bullet_share(void);  // below
 
 namespace {
 
@@ -80,6 +90,11 @@ const char* const kName[12] = {"back (duck)", "back handspring", "backflip", "le
                                "forward roll", "forward, turning", "step forward", "step back", "step left",
                                "step right"};
 
+const f32 kBulletPace = 0.8f;      // Leon's pace in the bullet time (the game's slow mode: 0.6)
+const int kBulletAfterHit = 14;    // game frames of bullet time left after the counter kick lands
+const u32 kKnifeKeyBit = 0x800u;   // Key: the knife key
+const u32 kKnifeJoyBit = 0x40u;    // Joy[0]
+
 const f32 kReach = 450.0f;         // mm beyond a blow's sphere that still counts as through him (a perfect dodge)
 // Out of a dodge on the move (DevJunior, 03.12.2026: "el movimiento tiene que ser fluido para cuando termine cada esquive
 // y voltereta para no detener su movimiento"): the stick pushed from the clip's cancel frame on ends it there and he
@@ -94,6 +109,11 @@ const f32 kMoveOutShare = 0.6f;
 
 int gSinceRun = 1000;   // game frames since the run key was last pressed
 std::atomic<bool> gPress;  // the app's dodge key tapped (any thread), taken by the next re4_dodge_input
+bool gFromAim;             // this dodge began while aiming (a perfect one starts the bullet time)
+int gBullet;               // game frames of bullet time left (0: none)
+bool gOurSlow;             // STA_SLOW is ours (the bullet time's), not the debug menu's
+bool gCounterReady;        // the bullet time's counter kick not thrown yet
+unsigned gBullets;
 bool gPerfect;          // this dodge was a perfect one already
 u32 gBlurAt;            // pG->Frame_cnt of the last perfect dodge
 f32 gBlurFrames;        // its blur's length (0: none)
@@ -140,6 +160,7 @@ void plDodge(cPlayer* pl)
         pl->r_no_2 = 1;
         break;
     case 1: {
+        pl->Motion.Seq_speed = gPace * re4_bullet_share();  // (the game's slow mode sets it every frame)
         const u32 end = MotionMove(pl, 0);
         gFrame = (unsigned) pl->Motion.Seq_frame;  // the clip's frame (it plays at gPace)
         const bool act = (Key.on & kAim) || (Key.trg & (kAct | kRun)) || knifeKey();
@@ -187,9 +208,121 @@ bool canDodge(cPlayer* pl, bool* hurt)
     return pl->r_no_0 == 0 && (pl->r_no_1 <= 6 || pl->r_no_1 == 0xB);
 }
 
+void bulletEnd(const char* why)
+{
+    if (gOurSlow && pG) {
+        StaFlagOff(pG, STA_SLOW);
+    }
+    gOurSlow = false;
+    if (gBullet > 0 && gSaid < 24) {
+        gSaid++;
+        re4_log("dodge: the bullet time ends (%s)", why);
+    }
+    gBullet = 0;
+    gCounterReady = false;
+}
+
+// once a frame in Leon's input: the bullet time kept on or ended
+void bulletFrame(cPlayer* pl)
+{
+    if (gBullet <= 0) {
+        if (gOurSlow) {
+            bulletEnd("over");
+        }
+        return;
+    }
+    if (!pG || pG->Rno0 != 3 || StaFlagChk(pG, STA_EVENT) || StaFlagChk(pG, STA_SUB_SCRN) ||
+        pl->stat.check(cPlayer::F_EVENT) || pl->r_no_0 == 1 || pl->r_no_0 == 2 || pl->r_no_0 == 3 || pl->hp <= 0) {
+        bulletEnd("an event, a hit or a grab");
+        return;
+    }
+    if (!StaFlagChk(pG, STA_SLOW)) {
+        StaFlagOn(pG, STA_SLOW);
+    }
+    gOurSlow = true;
+    gBullet--;
+}
+
+bool knifePressed()
+{
+    return (Key.trg & kKnifeKeyBit) != 0 || (Joy[0].trg & kKnifeJoyBit) != 0;
+}
+
+void stripKnifeKey()
+{
+    Key.on &= ~(u64) kKnifeKeyBit;
+    Key.trg &= ~(u64) kKnifeKeyBit;
+    Joy[0].on &= ~kKnifeJoyBit;
+    Joy[0].trg &= ~kKnifeJoyBit;
+}
+
 }  // namespace
 
+extern "C" int re4_fists_counter(cPlayer* pl, float* hitFrames);  // runtime/fists.cpp
+
 extern "C" {
+
+// runtime/free_move.cpp re4_player_input, before the parry and the fists read the knife key: the bullet time and its
+// counter kick
+void re4_dodge_counter_input(cPlayer* pl)
+{
+    if (!pl) {
+        return;
+    }
+    bulletFrame(pl);
+    if (gBullet <= 0 || !gCounterReady || !knifePressed()) {
+        return;
+    }
+    const bool dodging = gKind >= 0 && pl->r_no_0 == 4 && Pl_func_tbl[4] == plDodge;
+    if (!dodging && pl->r_no_0 != 0) {
+        return;
+    }
+    if (dodging) {
+        gKind = -1;  // the kick takes routine 4 over
+    }
+    float hit = 0.0f;
+    if (!re4_fists_counter(pl, &hit)) {
+        if (gSaid < 24) {
+            gSaid++;
+            re4_log("dodge: no counter kick (the pack has no fists.dat with a kick)");
+        }
+        gCounterReady = false;
+        return;
+    }
+    stripKnifeKey();
+    gCounterReady = false;
+    pl->dmg.set(0, (int) (hit / kBulletPace) + 2);  // not hurt until the kick lands
+    const int left = (int) (hit / kBulletPace) + kBulletAfterHit;
+    if (gBullet > left) {
+        gBullet = left;
+    }
+    if (gSaid < 24 || gBullets % 50 == 0) {
+        gSaid++;
+        re4_log("dodge: the counter kick (bullet time %d frames more)", gBullet);
+    }
+}
+
+// Patch 0970 (game.cpp gameMainLoop, every frame before it reads STA_SLOW): the slow mode's step and Leon's pace;
+// the bullet time's while it runs, else the game's own (3, 0.6: the debug menu's slow)
+void re4_bullet_time(int* every, float* plSpeed)
+{
+    if (gOurSlow) {
+        const float share = re4_move_tune(9);
+        int n = (int) (1.0f / (share > 0.1f ? share : 0.1f) + 0.5f);
+        *every = n < 2 ? 2 : n > 4 ? 4 : n;
+        *plSpeed = kBulletPace;
+    } else {
+        *every = 3;
+        *plSpeed = 0.6f;
+    }
+}
+
+// runtime/fists.cpp, dodge.cpp: Leon's own routines' pace share now (the game's slow mode sets his motions' pace
+// every frame)
+float re4_bullet_share(void)
+{
+    return gOurSlow ? kBulletPace : 1.0f;
+}
 
 // runtime/free_move.cpp re4_player_input (patch 0900, the game thread, every frame of Leon's move before the routines
 // read the keys)
@@ -305,6 +438,7 @@ void re4_dodge_input(cPlayer* pl)
     gCancel = cancel;
     gSafe = safe;
     gKind = kind;
+    gFromAim = aiming;
     gPace = kPace * re4_move_tune(4);
     pl->ang.y = face;
     SetPlDamage(0, plDodge);
@@ -359,6 +493,16 @@ void re4_dodge_through(const Vec* pos, f32 radius)
     gPerfects++;
     gBlurFrames = re4_follow_cam_dodge_blur();
     gBlurAt = pG->Frame_cnt;
+    const int bullet = (int) re4_move_tune(8);
+    if (gFromAim && bullet > 0 && gBullet <= 0) {
+        gBullet = bullet;
+        gCounterReady = true;
+        gBullets++;
+        if (gSaid < 24 || gBullets % 50 == 0) {
+            gSaid++;
+            re4_log("dodge: bullet time %u, %d frames (the knife key: the counter kick)", gBullets, bullet);
+        }
+    }
     if (gSaid < 12 || gPerfects % 50 == 0) {
         gSaid++;
         re4_log("dodge: a perfect %s (a blow %.0f mm off on frame %u of %u unhurt): blur %.0f frames", kName[gKind],

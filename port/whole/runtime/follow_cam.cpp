@@ -107,7 +107,8 @@ float re4_follow_cam_dodge_blur(void)
 }
 
 // Leon's movement to taste (camera.cfg [move]; runtime/locomotion.cpp, dodge.cpp, free_move.cpp): 0 walk, 1 jog,
-// 2 sprint, 3 turn, 4 dodge, 5 crouch (shares), 6 the dodge's style (0 steps, 1 rolls), 7 the roll running (0 / 1)
+// 2 sprint, 3 turn, 4 dodge, 5 crouch (shares), 6 the dodge's style (0 steps, 1 rolls), 7 the roll running (0 / 1),
+// 8 the bullet time's game frames (0 none), 9 the enemies' pace in it (share)
 float re4_move_tune(int i)
 {
     tuning();
@@ -121,6 +122,8 @@ float re4_move_tune(int i)
     case 5: return t.crouch;
     case 6: return (float) t.dodgeStyle;
     case 7: return (float) t.rollRunning;
+    case 8: return t.bullet;
+    case 9: return t.bulletSlow;
     default: return 1.0f;
     }
 }

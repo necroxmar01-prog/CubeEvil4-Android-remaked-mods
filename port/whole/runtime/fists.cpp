@@ -18,6 +18,12 @@
 // his arm from the chest past the fist by `reach`; a kick as the kick does (PlWepHitCheck3, 0x14, the foes within
 // `reach` of the foot stagger or fall). From the cancel frame a tap goes on to the next blow, aiming, running or the
 // stick end it. Only Leon (pl_type 0), not while aiming (the knife's quick slash stays).
+//
+// The counter kick (DevJunior, 03.12.2026: after a perfect dodge while aiming "se active tiempo bala y me permita
+// regresar con un ataque patada melee"; runtime/dodge.cpp re4_fists_counter): fists.cfg's [counter] (by default
+// re6_AcA_005, RE6's high side kick with the gun kept in the hand), with any pack's fists.dat whether or not "Fists and
+// kicks" is on: he turns at once to the nearest foe all round within kCounterReach, the gun stays shown, no blow after
+// it. It plays at its pace times the bullet time's (runtime/dodge.cpp re4_bullet_share).
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -46,12 +52,15 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_fists_path(void);              // runtime/dvd.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_fists_cam_frame(const char* name, f32 frame, int last);  // runtime/finisher_cam.cpp
+extern "C" float re4_bullet_share(void);  // runtime/dodge.cpp: Leon's pace in the bullet time (1 outside it)
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
 
 namespace {
 
 using re4fists::kSlots;
+using re4fists::kCounter;
+const f32 kCounterReach = 3500.0f;  // mm all round within which the counter kick turns him to a foe
 const int kRows = 64;
 const unsigned kMaxBytes = 0x200000;
 const int kTap = 8;                 // a press of the knife key at most this long is a tap: a blow
@@ -77,6 +86,7 @@ u8* gPlace;
 Row gRow[kRows];
 int gRows;
 int gUse[kSlots];  // the combo: rows (-1 none)
+int gCounterRow = -1;  // the counter kick's row (-1 none)
 int gUsed;
 re4fists::Tuning gTune;
 char gCfgPath[1600];
@@ -150,6 +160,22 @@ void build()
         }
         gUsed += gUse[k] >= 0;
     }
+    // the counter kick: the file's clip, else kCounterClip, else the library's first kick
+    gCounterRow = -1;
+    const re4fists::Strike& cs = gTune.strikes[kCounter];
+    const char* want = cs.set && cs.clip[0] ? cs.clip : re4fists::kCounterClip;
+    if (strcmp(want, "none") != 0) {
+        for (int r = 0; r < gRows; r++) {
+            if (strcmp(gRow[r].name, want) == 0) {
+                gCounterRow = r;
+            }
+        }
+        for (int r = 0; gCounterRow < 0 && r < gRows; r++) {
+            if (gRow[r].part == 20 || gRow[r].part == 24) {
+                gCounterRow = r;
+            }
+        }
+    }
 }
 
 void tuning(const char* dat)
@@ -189,12 +215,13 @@ void tuning(const char* dat)
     }
     build();
     re4_log("fists: the tuning %s: %s, %d blows in the combo", gCfgPath, f ? "read" : "none (the defaults)", gUsed);
-    for (int k = 0; k < kSlots; k++) {
-        if (gUse[k] >= 0) {
-            const Row& r = gRow[gUse[k]];
+    for (int k = 0; k <= kSlots; k++) {
+        const int row = k == kCounter ? gCounterRow : gUse[k];
+        if (row >= 0) {
+            const Row& r = gRow[row];
             const re4fists::Strike& s = gTune.strikes[k];
-            re4_log("fists: blow %d %s: %s, hit on %d, cancel from %d of %d, reach %.0f mm, step %.0f %%, pace %.0f %%",
-                    k + 1, r.name, re4fists::kicks(s, r.part) ? "kick" : "punch", re4fists::hitFrame(s, r.hit, r.last),
+            re4_log("fists: %s %d %s: %s, hit on %d, cancel from %d of %d, reach %.0f mm, step %.0f %%, pace %.0f %%",
+                    k == kCounter ? "the counter kick, place" : "blow", k + 1, r.name, re4fists::kicks(s, r.part) ? "kick" : "punch", re4fists::hitFrame(s, r.hit, r.last),
                     re4fists::cancelFrame(s, r.hit, r.cancel, r.last), (int) r.last,
                     (double) re4fists::reachOf(s, r.part), (double) (s.step * 100.0f), (double) (s.speed * 100.0f));
         }
@@ -326,6 +353,25 @@ int nextSlot(int slot)
 // Before the hit: he turns to the nearest foe in front (or where the stick points)
 void steer(cPlayer* pl)
 {
+    if (gSlot == kCounter) {
+        // the counter: the nearest foe all round, at once
+        cEm* best = 0;
+        f32 bestD = kCounterReach * kCounterReach;
+        for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+            if (m->id < 0x10 || m->id >= 0x40 || m->hp <= 0 || fabsf(m->pos.y - pl->pos.y) > 1200.0f) {
+                continue;
+            }
+            const f32 dx = m->pos.x - pl->pos.x, dz = m->pos.z - pl->pos.z;
+            if (dx * dx + dz * dz < bestD) {
+                bestD = dx * dx + dz * dz;
+                best = m;
+            }
+        }
+        if (best) {
+            pl->ang.y = LIMIT_ANGLE(atan2f(best->pos.x - pl->pos.x, best->pos.z - pl->pos.z));
+        }
+        return;
+    }
     const f32 sx = (f32) Key.stickX / 56.0f, sy = (f32) Key.stickY / 56.0f;
     const bool stick = sx * sx + sy * sy > 0.3f * 0.3f;
     const f32 aim = stick ? LIMIT_ANGLE(pl->ang.y - atan2f(sx, sy)) : pl->ang.y;
@@ -391,8 +437,10 @@ void plFist(cPlayer* pl)
     switch (pl->r_no_2) {
     case 0:
         MotionSetCore(pl, &pl->Motion, r.mot, 0, 3, 1, 0);
-        pl->Motion.Seq_speed = s.speed;
-        if (!gHidden) {
+        pl->Motion.Seq_speed = s.speed * re4_bullet_share();
+        if (gSlot == kCounter) {
+            steer(pl);  // turned to the foe before the kick's first frame
+        } else if (!gHidden) {
             gHidden = true;
             setWepTrans(pl, 0);
         }
@@ -406,6 +454,7 @@ void plFist(cPlayer* pl)
     case 1: {
         const int hit = re4fists::hitFrame(s, r.hit, r.last);
         const int cancel = re4fists::cancelFrame(s, r.hit, r.cancel, r.last);
+        pl->Motion.Seq_speed = s.speed * re4_bullet_share();  // (the game's slow sets it every frame)
         if (pl->Motion.Seq_frame < (f32) hit) {
             steer(pl);
         }
@@ -421,7 +470,7 @@ void plFist(cPlayer* pl)
             gQueued--;
         }
         if (pl->Motion.Seq_frame >= (f32) cancel) {
-            const int next = gQueued > 0 ? nextSlot(gSlot) : -1;
+            const int next = gQueued > 0 && gSlot < kSlots ? nextSlot(gSlot) : -1;
             if (next >= 0) {
                 gQueued = 0;
                 gSlot = next;
@@ -479,13 +528,14 @@ void start(cPlayer* pl, int slot)
     }
     pl->interrupt();
     gSlot = slot;
-    gRowNow = gUse[slot];
+    gRowNow = slot == kCounter ? gCounterRow : gUse[slot];
     gQueued = 0;
     gStrikes++;
     SetPlDamage(0, plFist);
     if (gSaid < 24 || gStrikes % 50 == 0) {
         gSaid++;
-        re4_log("fists: blow %d (%s), strike %u", slot + 1, gRow[gRowNow].name, gStrikes);
+        re4_log("fists: %s (%s), strike %u", slot == kCounter ? "the counter kick" : "a blow", gRow[gRowNow].name,
+                gStrikes);
     }
 }
 
@@ -578,6 +628,34 @@ void re4_fists_input(cPlayer* pl)
             start(pl, slot);
         }
     }
+}
+
+// runtime/dodge.cpp (the game thread, in Leon's input): the counter kick now; 1 and its hit frame in game frames at its
+// pace (`hitFrames`) when it starts, 0 without a pack's fists.dat or a kick in it
+int re4_fists_counter(cPlayer* pl, float* hitFrames)
+{
+    if (!pl || !pG || pG->pl_type != 0) {
+        return 0;
+    }
+    load();
+    if (gCounterRow < 0) {
+        return 0;
+    }
+    const Row& r = gRow[gCounterRow];
+    const re4fists::Strike& s = gTune.strikes[kCounter];
+    if (hitFrames) {
+        *hitFrames = (f32) re4fists::hitFrame(s, r.hit, r.last) / (s.speed > 0.1f ? s.speed : 1.0f);
+    }
+    showWeapon(pl);
+    start(pl, kCounter);
+    return 1;
+}
+
+// For the tests: the counter kick's row (-1 none)
+int re4_fists_counter_row(void)
+{
+    load();
+    return gCounterRow;
 }
 
 // For the tests: the strikes the active archive holds, the combo's blows (<< 8)

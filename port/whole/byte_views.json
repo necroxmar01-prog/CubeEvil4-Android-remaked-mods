@@ -385,7 +385,7 @@
  },
  {
   "file": "src/game/game.cpp",
-  "line": 719,
+  "line": 721,
   "text": "(u32*)&pG->Rno0",
   "use": "deref",
   "type": "u32",
@@ -399,7 +399,7 @@
  },
  {
   "file": "src/game/game.cpp",
-  "line": 1029,
+  "line": 1031,
   "text": "(u32*)&pG->Rno0",
   "use": "deref",
   "type": "u32",
