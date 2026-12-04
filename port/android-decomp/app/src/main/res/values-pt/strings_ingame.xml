@@ -2,7 +2,7 @@
 <!-- Portuguese (Português, worded for Brazil; Portugal gets the same texts): the texts of
      values/strings_ingame.xml, same names and placeholders. -->
 <resources>
-    <string name="ingame_title">Opções do CubeEvil4</string>
+    <string name="ingame_title">Opções do CubeEvil4 by Andiweli&amp;DevParalax</string>
     <string name="ingame_back">Voltar ao jogo</string>
 
     <string name="ingame_graphics">Gráficos</string>

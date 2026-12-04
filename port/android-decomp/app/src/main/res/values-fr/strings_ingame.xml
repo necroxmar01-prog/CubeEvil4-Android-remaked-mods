@@ -3,7 +3,7 @@
      Before : and ? a no-break space, written \u00A0 (Android's resource build turns the
      character itself into a normal space), as French typography wants it. -->
 <resources>
-    <string name="ingame_title">Options CubeEvil4</string>
+    <string name="ingame_title">Options CubeEvil4 by Andiweli&amp;DevParalax</string>
     <string name="ingame_back">Retour au jeu</string>
 
     <string name="ingame_graphics">Graphismes</string>

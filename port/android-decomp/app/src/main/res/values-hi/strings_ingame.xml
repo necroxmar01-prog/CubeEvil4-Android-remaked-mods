@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Hindi (हिन्दी): the texts of values/strings_ingame.xml, same names and placeholders. -->
 <resources>
-    <string name="ingame_title">CubeEvil4 विकल्प</string>
+    <string name="ingame_title">CubeEvil4 विकल्प by Andiweli&amp;DevParalax</string>
     <string name="ingame_back">गेम पर लौटें</string>
 
     <string name="ingame_graphics">ग्राफ़िक्स</string>

@@ -2,7 +2,7 @@
 <!-- Chinese, Simplified (简体中文; Android uses it for zh-Hans: China, Singapore): the texts of
      values/strings_ingame.xml, same names and placeholders. -->
 <resources>
-    <string name="ingame_title">CubeEvil4 选项</string>
+    <string name="ingame_title">CubeEvil4 选项 by Andiweli&amp;DevParalax</string>
     <string name="ingame_back">返回游戏</string>
 
     <string name="ingame_graphics">图形</string>

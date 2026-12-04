@@ -1864,6 +1864,17 @@ public final class StudioActivity extends Activity {
       if (ganPreview >= 0) speed = x / 100f;
       ganChanged();
     }));
+    // (DevJunior, 04.12.2026: "una opción para acelerar todas las animaciones de un grupo para que así sea uniforme")
+    LinearLayout ganAll = row();
+    Button ganSame = pill("This pace for every reaction and attack", false);
+    ganSame.setOnClickListener(v -> {
+      for (GanZone g : ganTune) if (g != null) g.speed = t.speed;
+      ganChanged();
+      toast("Every reaction and attack at " + Math.round(t.speed) + " %");
+      showTab(4);
+    });
+    ganAll.addView(ganSame, chip());
+    content.addView(wrap(ganAll));
 
     List<String> use = zoneClips(zone);
     content.addView(section("Clips here (" + use.size() + " of 8 at most)"));
@@ -2109,7 +2120,7 @@ public final class StudioActivity extends Activity {
       try { v = Float.parseFloat(val); } catch (NumberFormatException e) { continue; }
       if (key.equals("on")) cur.on = v != 0;
       else if (key.equals("chance")) cur.chance = Math.max(0, Math.min(100, v));
-      else if (key.equals("speed")) cur.speed = Math.max(50, Math.min(250, v));
+      else if (key.equals("speed")) cur.speed = Math.max(50, Math.min(200, v));
       else if (key.equals("mirror")) cur.mirror = v != 0;
     }
   }
@@ -2328,6 +2339,12 @@ public final class StudioActivity extends Activity {
     }
 
     content.addView(section("All blows"));
+    // (DevJunior, 04.12.2026: "una opción para acelerar todas las animaciones de un grupo para que así sea uniforme")
+    content.addView(slider("Pace of every blow and the counter", "%", 50, 250, 5, fistTune[fistSlot].speed, x -> {
+      for (FistStrike f : fistTune) if (f != null) f.speed = x;
+      if (fistsCombo == null) speed = x / 100f;
+      fistChanged();
+    }));
     content.addView(slider("Turn to the nearest foe within", "mm", 0, 5000, 100, fistMagnet, x -> {
       fistMagnet = x;
       fistChanged();
@@ -2697,7 +2714,7 @@ public final class StudioActivity extends Activity {
       else if (key.equals("cancel")) cur.cancel = v < 0 ? -1 : (int) v;
       else if (key.equals("reach")) cur.reach = v < 0 ? -1 : Math.min(3000, v);
       else if (key.equals("step")) cur.step = Math.max(0, Math.min(150, v));
-      else if (key.equals("speed")) cur.speed = Math.max(50, Math.min(200, v));
+      else if (key.equals("speed")) cur.speed = Math.max(50, Math.min(250, v));
     }
   }
 

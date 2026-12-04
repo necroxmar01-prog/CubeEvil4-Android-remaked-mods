@@ -22825,3 +22825,14 @@ Spiel.
   lassen 5 durch.
 - Geprüft: Build i686, `runtime-test` 0 Fehler (`aim sight`: 5 nimmt Strahl und Punkt, 6 fällt auf den Strahl zurück),
   Übersetzungsprüfung ok. **Nicht getestet:** App (CI), im Spiel.
+
+### Studio: ein Tempo für eine ganze Gruppe; Titel des Menüs (04.12.2026)
+
+- DevJunior: „una opción para acelerar todas las animaciones de un grupo para que así sea uniforme“. Studio, Fists:
+  Regler „Pace of every blow and the counter“ (setzt das Tempo aller vier Schläge und des Konters); Ganados: Knopf
+  „This pace for every reaction and attack“ (das Tempo der gewählten Zone für alle Zonen). Dazu: das Lesen von
+  `fists.cfg` begrenzte das Tempo noch auf 200 % (die Ganados-Datei war versehentlich auf 250 % gesetzt), richtig
+  vertauscht.
+- DevJunior: „en el título agregues by Andiweli&DevParalax después de CubeEvil4“: `ingame_title` in 11 Sprachen endet
+  auf „by Andiweli&DevParalax“ (auf Spanisch „Opciones de CubeEvil4 by Andiweli&DevParalax“).
+- Geprüft: Übersetzungsprüfung ok; CI baut die App. **Nicht getestet:** auf dem Gerät.

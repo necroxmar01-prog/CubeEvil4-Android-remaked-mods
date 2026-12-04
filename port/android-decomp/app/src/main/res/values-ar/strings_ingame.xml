@@ -5,7 +5,7 @@
      left-to-right mark &#x200E; keeps "1280 × 672" and ".gci" in their order. The FPS display
      stays left to right (CoreActivity). tools/check_translations.py checks all three. -->
 <resources>
-    <string name="ingame_title">‏خيارات CubeEvil4</string>
+    <string name="ingame_title">‏خيارات CubeEvil4 by Andiweli&amp;DevParalax</string>
     <string name="ingame_back">العودة إلى اللعبة</string>
 
     <string name="ingame_graphics">الرسومات</string>

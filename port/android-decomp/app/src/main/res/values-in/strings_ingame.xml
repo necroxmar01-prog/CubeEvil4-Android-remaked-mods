@@ -2,7 +2,7 @@
 <!-- Indonesian (Bahasa Indonesia): the texts of values/strings_ingame.xml, same names and placeholders.
      The folder is values-in, the code every Android version uses for Indonesian (locales_config: id). -->
 <resources>
-    <string name="ingame_title">Opsi CubeEvil4</string>
+    <string name="ingame_title">Opsi CubeEvil4 by Andiweli&amp;DevParalax</string>
     <string name="ingame_back">Kembali ke game</string>
 
     <string name="ingame_graphics">Grafis</string>

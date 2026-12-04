@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Spanish (Español): the texts of values/strings_ingame.xml, same names and placeholders. -->
 <resources>
-    <string name="ingame_title">Opciones de CubeEvil4</string>
+    <string name="ingame_title">Opciones de CubeEvil4 by Andiweli&amp;DevParalax</string>
     <string name="ingame_back">Volver al juego</string>
 
     <string name="ingame_graphics">Gráficos</string>
