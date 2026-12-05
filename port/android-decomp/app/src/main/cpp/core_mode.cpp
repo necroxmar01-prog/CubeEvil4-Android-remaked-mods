@@ -1213,6 +1213,10 @@ std::atomic<int> optJog{0};
 std::atomic<int> optCrouch{0};
 // the dodge key's taps (CoreBridge.dodge, mods 03.12.2026): each one toggles bit 6 of the fourth aim word
 std::atomic<int> optDodge{0};
+// the fire key pressed without aiming (CoreBridge.fistsPress, mods 04.12.2026: the fists' combo): each one toggles bit 7
+// of the fourth aim word; bit 8 whether the fists are on that key (CoreBridge.setFistsKey)
+std::atomic<int> optFists{0};
+std::atomic<int> optFistsKey{0};
 // the menu's "Vibration" not Off (CoreBridge.setGameVibration, 1.1.0): bits 17/18 of the third aim word (mods' fork), the game's own
 // vibration switch follows it (runtime/aim_options.cpp); -1 before the app sent it (bit 5 clear)
 std::atomic<int> optGameVibration{-1};
@@ -3225,7 +3229,8 @@ bool drawGx() {
     // runtime/aim_options.cpp): bit 0 "Bloody mode", bits 1..2 the merchant cheats, bit 3 "Rapid fire" for the guns,
     // bit 4 for the knife (upstream's knife parry stays off: the mods' parry)
     const int fourth = (optBloody.load() ? 1 : 0) | (optMerchant.load() & 3) << 1 | (optRapidFire.load() & 3) << 3 |
-                       (optCrouch.load() & 1) << 5 | (optDodge.load() & 1) << 6;
+                       (optCrouch.load() & 1) << 5 | (optDodge.load() & 1) << 6 |
+                       (optFists.load() & 1) << 7 | (optFistsKey.load() ? 1 << 8 : 0);
     if (api.setAim && fourth != fourthSent) {
       api.setAim(static_cast<int>(0xC0000200u | static_cast<unsigned>(fourth)));
       fourthSent = fourth;
@@ -4456,6 +4461,19 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_toggleCrouch
 // dodges Leon at once (runtime/dodge.cpp)
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_dodge(JNIEnv *, jclass) {
   optDodge.fetch_add(1);
+}
+
+// The fire key pressed without aiming (mods, 04.12.2026, DevJunior: "al usar el gatillo derecho sin apuntar sea el
+// combo melee de re6"): a toggle of bit 7 of the fourth aim word, the core throws the fists' next blow
+// (runtime/fists.cpp)
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_fistsPress(JNIEnv *, jclass) {
+  optFists.fetch_add(1);
+}
+
+// Whether the fists are on the fire key (bit 8 of the fourth aim word): the knife key's taps then slash with the
+// hatchet's combo
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setFistsKey(JNIEnv *, jclass, jboolean on) {
+  optFistsKey.store(on == JNI_TRUE ? 1 : 0);
 }
 
 // The touch RLOAD button: reload without aiming (patch 0900), a toggle of bit 20 of the aim bits.

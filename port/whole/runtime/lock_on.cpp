@@ -39,6 +39,8 @@ const f32 kPiF = 3.14159265f;
 const f32 kGain = 0.25f;      // the share of the way to the lock point taken a frame (until 1.12.2026: the laser's
                               // error, 0.5; until 04.12.2026 0.2 of it)
 const f32 kBiasShare = 0.05f; // the laser's offset from the aim's blend: averaged this share a frame
+const int kSettle = 12;       // an aim's first frames: the gun swings into place, no offset learnt
+const f32 kMaxBias = 0.12f;   // the offset at most (blend units, about 5 degrees)
 
 bool enemy(int id)
 {
@@ -161,18 +163,38 @@ float re4_lock_track_pitch(void* player, void* target, float game)
         // aim's blend (its offset: the gun's line, the bob of the steps), averaged over many frames (kBiasShare a
         // frame); the aim steps to the lock point less that offset (kGain of the way a frame), with nothing to answer
         // the lag.
+        // (04.12.2026, 22:50, video 123432: "la cámara sigue haciendo rebote al apuntado automático": at the aim's
+        // start the view dipped to the floor and came back) the first frames of an aim the gun still swings up into
+        // place and its laser says nothing of the gun's line: the offset was taken from the first of them (meanBias =
+        // bias), and the aim stepped by it. Now: no offset for kSettle frames, then learnt from 0 and held to
+        // kMaxBias (the gun's line and the steps' bob lie within a few degrees).
         const f32 toU = 4.0f / kPiF;  // radians to blend units
         const f32 bias = atan2f(ay, aFlat) * toU - now;
         static f32 meanBias = 0.0f;
         static u32 lastTick = 0;
+        static int settled = 0;
+        static int aims = 0;
         if (pG->Frame_cnt != lastTick + 1) {
-            meanBias = bias;  // a new aim
+            meanBias = 0.0f;  // a new aim
+            settled = 0;
+            aims++;
         }
         lastTick = pG->Frame_cnt;
-        meanBias += (bias - meanBias) * kBiasShare;
+        if (settled < kSettle) {
+            settled++;
+        } else {
+            const f32 b = bias > kMaxBias ? kMaxBias : bias < -kMaxBias ? -kMaxBias : bias;
+            meanBias += (b - meanBias) * kBiasShare;
+        }
         const f32 want = atan2f(ty, tFlat) * toU - meanBias;
         const f32 kHold = 0.006f * toU;  // 0.35 degrees
         e = fabsf(want - now) < kHold ? 0.0f : (want - now) * kGain;
+        if (aims <= 3 && (settled < kSettle || settled == kSettle) && (settled % 3 == 1 || settled == kSettle)) {
+            // the first aims' start in the log (the next report shows what the bounce still is)
+            re4_log("aim: auto aim %d frame %d: pitch %.1f, laser %+.1f off it, the lock point %.1f, step %+.2f deg", aims,
+                    settled, (double) (now * 45.0f), (double) (bias * 45.0f), (double) (atan2f(ty, tFlat) * 57.29578f),
+                    (double) (e * 45.0f));
+        }
     } else {
         Vec& from = pl->getPartsPtr(pl->lockParts)->world;
         const f32 dx = tgt->x - from.x, dy = tgt->y - from.y, dz = tgt->z - from.z;

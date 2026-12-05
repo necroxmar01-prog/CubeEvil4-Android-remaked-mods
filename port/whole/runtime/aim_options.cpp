@@ -247,6 +247,8 @@ extern "C" int re4_codec_walk_only(void);                  // runtime/codec_call
 extern "C" void re4_move_jog_press(void);                 // runtime/locomotion.cpp
 extern "C" void re4_move_crouch_press(void);              // runtime/locomotion.cpp
 extern "C" void re4_dodge_press(void);                    // runtime/dodge.cpp
+extern "C" void re4_fists_press(void);                    // runtime/fists.cpp
+extern "C" void re4_fists_key(int on);                    // runtime/fists.cpp
 extern "C" void re4_back_adjust_set(int word);           // runtime/wardrobe.cpp
 extern "C" void re4_ashley_gun_set(int on);             // runtime/ashley_gun.cpp
 // Patch 0905 (title.cpp titleWait): 1 = the title starts at its main menu (the app's "Skip intro logos"; on the PC
@@ -284,6 +286,15 @@ void re4_aim_set(int bits)
         if (dodgeBefore >= 0 && dodgeBefore != dodge) {
             re4_dodge_press();
         }
+        // bit 7 toggled by the fire key pressed without aiming (mods, 04.12.2026: the fists' combo; runtime/fists.cpp),
+        // bit 8: the fists are on that key (the knife key's taps then the hatchet's combo)
+        static std::atomic<int> fistsBit(-1);
+        const int fists = (bits >> 7) & 1;
+        const int fistsBefore = fistsBit.exchange(fists);
+        if (fistsBefore >= 0 && fistsBefore != fists) {
+            re4_fists_press();
+        }
+        re4_fists_key((bits >> 8) & 1);
         return;
     }
     if (bits < 0 && (bits & 0x40000000)) {  // bits 31 and 30 (9 clear): the third word, the knife's aim speed (bits 0..8)

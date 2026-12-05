@@ -105,6 +105,12 @@ unsigned gCfgCalls;
 int gHeld;          // frames the knife key is down (fists' own count)
 bool gRawDown;      // the knife key before the parry's input touched it
 int gQueued;        // a tap waiting for the blow's cancel frame
+// (DevJunior, 04.12.2026, 22:50: "al usar el gatillo derecho sin apuntar sea el combo mele de re6 y así el botón de
+// cuchillo puede hacer el ataque del hacha Melee y el parry cómodamente") the app's fire key pressed without aiming
+// throws the blows (re4_fists_press, the fourth aim word's bit 7) while gKeyMode (its bit 8: the app's mapping has a
+// fire key of its own); the knife key's taps are then the hatchet combo's (runtime/melee.cpp), its hold the knife
+std::atomic<int> gKeyMode{0};
+std::atomic<int> gPresses{0};
 f32 gPaceSet = 1.0f; // Leon's motion pace as a blow set it last
 int gSlot = -1;     // the combo's place playing (-1 none)
 int gRowNow = -1;
@@ -651,7 +657,26 @@ int re4_fists_striking(void)
 // runtime/melee.cpp: the knife key's taps are the fists' (not the hatchet's combo)
 int re4_fists_active(void)
 {
-    return active() ? 1 : 0;
+    return active() && !gKeyMode.load() ? 1 : 0;
+}
+
+// runtime/aim_options.cpp (any thread): the fire key pressed without aiming
+void re4_fists_press(void)
+{
+    if (gKeyMode.load()) {
+        gPresses.fetch_add(1);
+    }
+}
+
+// runtime/aim_options.cpp (any thread): the fists on the fire key (1) or on the knife key's taps (0)
+void re4_fists_key(int on)
+{
+    on = on ? 1 : 0;
+    if (gKeyMode.exchange(on) != on) {
+        gPresses.store(0);
+        re4_log("fists: the blows on %s", on ? "the fire key without aiming (the knife key's taps: the hatchet's combo)"
+                                             : "the knife key's taps");
+    }
 }
 
 // runtime/parry.cpp re4_parry_input, before it reads the keys: the knife key as the pad has it
@@ -666,6 +691,28 @@ void re4_fists_input(cPlayer* pl)
 {
     if (!pl || !active()) {
         gHeld = 0;
+        gPresses.store(0);
+        return;
+    }
+    if (gKeyMode.load()) {
+        gHeld = 0;  // the knife key is the knife's and the hatchet's
+        const bool press = gPresses.exchange(0) > 0;
+        if (!press) {
+            return;
+        }
+        if (striking(pl)) {
+            gQueued = kQueue;
+            return;
+        }
+        const bool free = pl->r_no_0 == 0 && pl->r_no_1 <= 5 && !(Key.on & kAim) &&
+                          !pl->stat.check(cPlayer::F_EVENT) && !pl->stat.check(cPlayer::F_CROUCH) && pG->Rno0 == 3 &&
+                          !StaFlagChk(pG, STA_EVENT) && !StaFlagChk(pG, STA_SUB_SCRN);
+        if (free) {
+            const int slot = nextSlot(-1);
+            if (slot >= 0) {
+                start(pl, slot);
+            }
+        }
         return;
     }
     const bool down = (Key.on & kKnifeKey) || (Joy[0].on & kKnifeJoy);

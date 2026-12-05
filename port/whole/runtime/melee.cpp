@@ -1266,13 +1266,16 @@ int re4_melee_neck(int special)
     }
     const bool exec = (gBits.load() & 4) && !special && pPL && pPL->Body;
     re4_finish_clear();
-    const bool fits = !special && re4_finish_worn(gTarget) && re4_finish_ready(0);
-    gTarget = 0;
+    // a standing Ganado's finisher only in the bullet time after a perfect dodge (DevJunior, 04.12.2026, 22:50: "si
+    // deben suceder en tiempo bala deben de corroborar que el enemigo tenga esa poca vida"); the gun finishers are
+    // the kneeling Ganado's otherwise (runtime/finisher.cpp fitsKind)
     const bool dodged = gFinishNext.exchange(0) != 0;
+    const bool fits = !special && dodged && re4_finish_worn(gTarget) && re4_finish_ready(0);
+    gTarget = 0;
     int c;
     if (fits) {
-        c = kFinish;  // worn down (after a perfect dodge too: the RE9 counter, a gun finisher)
-        re4_log("melee: on a standing enemy worn down%s: a finisher", dodged ? ", after a perfect dodge" : "");
+        c = kFinish;  // worn down, after a perfect dodge: the RE9 counter, a gun finisher
+        re4_log("melee: on a standing enemy worn down, after a perfect dodge: a finisher");
     } else {
         c = pick(0, neck ? kNeck : kGame, exec ? kExec : kGame);
     }

@@ -696,6 +696,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     CoreBridge.setRemakeMove(inputPrefs.getBoolean(REMAKE_MOVE, true));
     CoreBridge.setRemakeReact(inputPrefs.getBoolean(REMAKE_REACT, true));
     CoreBridge.setFists(inputPrefs.getBoolean(FISTS, false));
+    CoreInput.fistsOn = inputPrefs.getBoolean(FISTS, false);
     CoreBridge.setRemakeCamera(inputPrefs.getBoolean(REMAKE_CAMERA, true));
     input.setStickShape(inputPrefs.getInt(STICK_DEAD_ZONE, 0), inputPrefs.getInt(STICK_RANGE, 100));
     stickWatch.setShape(input.deadZone(), input.range());
@@ -3082,6 +3083,12 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     if (photo != null && photo.active()) return;
     int[] p = input.pad();
     if (input.takeReload()) CoreBridge.requestReload();  // the fire key without aiming (CoreInput)
+    if (input.takeFists()) CoreBridge.fistsPress();  // the same with "Fists and kicks" on: the fists' next blow (mods)
+    boolean fistsKey = input.fistsKey();
+    if (fistsKey != fistsKeySent) {
+      fistsKeySent = fistsKey;
+      CoreBridge.setFistsKey(fistsKey);
+    }
     if (input.takeJog()) CoreBridge.toggleJog();  // the jog on a trigger (CoreInput)
     CoreBridge.pad(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
     String stick = stickWatch.sample(SystemClock.uptimeMillis(), p[1], p[2]);
@@ -3926,6 +3933,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private float mouseSensitivity = 1f;
   private int mouseButtons;  // the captured mouse's buttons held (MotionEvent.BUTTON_*)
   private boolean quickReload;  // "Reload without aiming" (1.1.0)
+  private boolean fistsKeySent;  // CoreBridge.setFistsKey's last value (mods, 04.12.2026)
 
   // "Quick weapon switch" (1.1.7, wish of the project owner, 28.11.2026; runtime/quick_weapon.cpp)
   private boolean quickWeapon;

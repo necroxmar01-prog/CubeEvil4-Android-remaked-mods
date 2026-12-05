@@ -116,6 +116,13 @@ public final class CoreInput {
   private boolean pressedL, pressedR, pressedB;  // the controller's L, R, B at the last pad()
   private boolean clickL, clickR, fire;          // the triggers' digital L/R and fire at the last pad()
   private boolean reloadAsked;                   // the fire key pressed without aiming: a quick reload (takeReload)
+  // (mods, 04.12.2026, DevJunior: "al usar el gatillo derecho sin apuntar sea el combo mele de re6") with the menu's
+  // "Fists and kicks" on (fistsOn), the fire key pressed without aiming throws the fists' next blow instead of the
+  // quick reload (takeFists); fistsKey: some device has such a fire key now (the core: the knife key's taps then slash
+  // with the hatchet's combo)
+  public static volatile boolean fistsOn;
+  private boolean fistsAsked;
+  private boolean fistsKey;
   private boolean jogAsked;                      // the mapping's jog on a trigger pressed (takeJog)
   private ActionMap controllerMap;               // the controller's own mapping, null: the layout above
   private ActionMap keyboardMap = ActionMap.defaults(ActionMap.KIND_KEYBOARD);
@@ -791,6 +798,7 @@ public final class CoreInput {
     // at its end stop and L2 = R; then latched where the menu says so
     float padL = 0, padR = 0;
     boolean padB = false;
+    boolean fireKeyNow = alternate;  // a fire key of its own (the alternate controls' R2, a mapping's): fistsKey
     for (Map.Entry<Integer, Device> e : devices.entrySet()) {
       if (e.getKey() == TOUCH) continue;
       Device d = e.getValue();
@@ -809,7 +817,11 @@ public final class CoreInput {
         int[] fireKeys = m.keys(ActionMap.FIRE);
         // (only a key that is no single action of its own: with the default mapping fire's key is A, the action)
         boolean fireKey = fireKeys.length == 2 && m.singleOn(fireKeys[1]) < 0 && keyHeld.held(fireKeys[1]);
-        if (fireKey && !d.fireKeyDown && !keyHeld.held(fireKeys[0]) && !menu) reloadAsked = true;
+        boolean fireAlone = fireKeys.length == 2 && m.singleOn(fireKeys[1]) < 0;
+        fireKeyNow |= fireAlone;
+        if (fireKey && !d.fireKeyDown && !keyHeld.held(fireKeys[0]) && !menu) {
+          if (fistsOn) fistsAsked = true; else reloadAsked = true;
+        }
         d.fireKeyDown = fireKey;
         // the quick reload on a trigger: the Retroid's triggers are axes, no key reaches appFunctionOf
         int[] quick = m.keys(ActionMap.QUICK_RELOAD);
@@ -833,6 +845,7 @@ public final class CoreInput {
       padR = Math.max(padR, alternate ? l2 : r2);
       padB |= (d.buttons & GC_B) != 0;
     }
+    fistsKey = fireKeyNow;
     if (latchLR) {
       boolean downL = padL >= (pressedL ? LATCH_RELEASE : LATCH_PRESS);
       boolean downR = padR >= (pressedR ? LATCH_RELEASE : LATCH_PRESS);
@@ -1045,7 +1058,9 @@ public final class CoreInput {
     boolean fireNow = alternate && fireR2 >= (fire ? FIRE_RELEASE : FIRE_PRESS);
     // the alternate controls' R2 without L1 or L2: a quick reload as well (the core takes the A it presses
     // too away when the reload starts; with a full weapon A stays the action button)
-    if (fireNow && !fire && !aiming && !menu) reloadAsked = true;
+    if (fireNow && !fire && !aiming && !menu) {
+      if (fistsOn) fistsAsked = true; else reloadAsked = true;
+    }
     fire = fireNow;
     if (fire) buttons |= GC_A;
     // the triggers' digital L/R: only at the end stop, the game reads the analog
@@ -1072,6 +1087,16 @@ public final class CoreInput {
     reloadAsked = false;
     return r;
   }
+
+  /** Whether the fire key went down without aiming with the fists on since the last call (CoreBridge.fistsPress). */
+  public boolean takeFists() {
+    boolean r = fistsAsked;
+    fistsAsked = false;
+    return r;
+  }
+
+  /** Whether the fists are on the fire key now (the menu's switch and a fire key of its own; CoreBridge.setFistsKey). */
+  public boolean fistsKey() { return fistsOn && fistsKey; }
 
   /** Whether the mapping's jog on a trigger went down since the last call (CoreBridge.toggleJog). */
   public boolean takeJog() {

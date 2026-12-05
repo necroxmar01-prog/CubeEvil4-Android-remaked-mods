@@ -329,6 +329,10 @@ public final class CoreBridge {
   public static native void toggleJog();
   /** The crouch key (mods, 03.12.2026): each press crouches Leon or gets him up (runtime/locomotion.cpp). */
   public static native void toggleCrouch();
+  /** The fire key pressed without aiming (mods, 04.12.2026): the fists' next blow (the RE6 combo). */
+  public static native void fistsPress();
+  /** Whether the fists are on the fire key (then the knife key's taps slash with the hatchet's combo). */
+  public static native void setFistsKey(boolean on);
   /** The dodge key tapped (mods, 03.12.2026): Leon dodges at once (runtime/dodge.cpp; a light step or a roll). */
   public static native void dodge();
   /** "Field of view" (PLAYER VIEW): the shoulder camera's vertical field of view changed by `degrees`

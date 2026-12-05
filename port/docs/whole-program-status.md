@@ -23000,3 +23000,29 @@ Spiel.
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler, Übersetzungsprüfung ok. **Nicht getestet:** im Spiel und
   auf dem Gerät (Finisher bei wenig Leben, Familien-Finisher mit der Pistole, Parry im Schlag, Funkgesicht mit
   Disc-Daten, Credits-Fenster); die APK baut nur die CI.
+
+### Schuss-Finisher auf kniende Ganados, c2 nur in der Zeitlupe, Fäuste auf der Feuertaste, Auto-Zielen ohne Absacken (04.12.2026, spät)
+
+- Bericht von DevJunior (22:44, Video 123432): „la animación … de ejecución con el pistolazo debería ser para queden
+  incados“, „si deben suceder en tiempo bala deben de corroborar que el enemigo tenga esa poca vida“, „al usar el
+  gatillo derecho sin apuntar sea el combo mele de re6 y así el botón de cuchillo puede hacer el ataque del hacha“,
+  „la cámara sigue haciendo rebote al apuntado automático“, „problemas con el movimiento al dar la vuelta“ (offen, siehe
+  unten).
+- **Finisher (`finisher.cpp fitsKind`):** die Schuss-Finisher eines stehenden Gegners (c3c, c4b2, c5b) gehören jetzt
+  dem knienden Ganado (Gegnerbewegung blendet über 5 Bilder aus dem Knien ein), c2 (der Konter) bleibt der einzige
+  stehende; den gibt es nur in der Zeitlupe nach dem perfekten Ausweichen und bei höchstens 35 % Leben (`melee.cpp
+  re4_melee_neck`). Die „execute“-Anzeige auf nicht betäubten Ganados vom Mittag ist aus (`kLowPrompt`).
+- **Fäuste auf der Feuertaste:** mit „Fists and kicks“ an und einer Feuertaste, die allein wirkt (Remake-Belegung: R2;
+  die alternative Steuerung), löst diese Taste ohne Zielen statt des Schnell-Nachladens den nächsten Schlag aus
+  (`CoreInput.takeFists` → `CoreBridge.fistsPress` → viertes Zielwort Bit 7 → `fists.cpp re4_fists_press`); Bit 8
+  (`setFistsKey`) meldet den Modus, dann gehören die kurzen Tipper der Messertaste der Beil-Kombo (`re4_fists_active`
+  0) und das Halten dem Messer und der Parade. Ohne solche Feuertaste (Standardbelegung) bleiben die Fäuste auf den
+  Messer-Tippern. Hilfetext „Fists and kicks“ in 11 Sprachen ergänzt.
+- **Auto-Zielen (`lock_on.cpp`):** im Bericht der erste Laserschritt −0,050 (am Anschlag nach unten): der Versatz des
+  Lasers wurde aus dem ersten Bild genommen, in dem die Waffe noch hochschwingt. Jetzt 12 Bilder ohne Versatz
+  (`kSettle`), danach von 0 gelernt und auf ±0,12 (etwa 5°) begrenzt; die ersten drei Zielvorgänge schreiben ihren Start
+  ins Protokoll („aim: auto aim N frame F“).
+- Offen: das Drehen (Video zeigt Leon beim Umdrehen mehrmals hin und her); Rückfrage an DevJunior.
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler, Übersetzungsprüfung ok. **Nicht getestet:** im Spiel und
+  auf dem Gerät (Finisher auf knienden Ganados, R2-Fäuste, Beil-Kombo auf der Messertaste, Auto-Zielen); die APK baut
+  nur die CI.

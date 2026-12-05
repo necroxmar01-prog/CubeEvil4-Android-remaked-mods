@@ -396,6 +396,27 @@ bool weaponFits(const Finish& t)
 }
 
 // The finishers of `kind` that fit now (Leon's weapon, a round in its magazine for a shot)
+// c2, the RE9 counter (Leon steps aside of the swing, the gun to the head, the shot): the finisher of the bullet time
+// after a perfect dodge (runtime/melee.cpp re4_melee_neck), never on a kneeling enemy
+bool counterPair(const Finish& t)
+{
+    return t.name[0] == 'c' && t.name[1] == '2' && (t.name[2] == 0 || t.name[2] == '-');
+}
+
+// (DevJunior, 04.12.2026, 22:50: "la animación que hace de ejecución con el pistolazo debería ser para queden incados o
+// incapacitados por su rodilla") the gun finishers of a standing enemy (c3c, c4b2, c5b: a shot) are drawn for a
+// kneeling one instead (the enemy's motion blends in over 5 frames from his kneeling pose); a standing one gets c2 alone
+bool fitsKind(const Finish& t, int kind)
+{
+    if (t.kind == 0 && kind == 0) {
+        return counterPair(t);  // a standing Ganado: the counter alone (the bullet time)
+    }
+    if (t.kind == kind) {
+        return true;
+    }
+    return kind == 1 && t.kind == 0 && (t.flags & 2) && !counterPair(t);
+}
+
 int candidates(int kind, int* out)
 {
     int n = 0;
@@ -405,7 +426,7 @@ int candidates(int kind, int* out)
     load();
     for (int i = 0; i < gCount; i++) {
         const Finish& t = gFin[i];
-        if (t.kind != kind || !weaponFits(t)) {
+        if (!fitsKind(t, kind) || !weaponFits(t)) {
             continue;
         }
         if ((t.flags & 2) && !(pPL->Wep && WEP_OBJ(pPL) && WEP_OBJ(pPL)->bulletNum())) {
@@ -1038,6 +1059,9 @@ void stealthAction(cEm* em)
 // (DevJunior, 04.12.2026: "que sea más recurrente hacer remates como en el Resident Evil Requiem … que se presente la
 // oportunidad cuando tienen poca vida") a Ganado worn down to kLowShare of his life offers a standing finisher with
 // the weapon in hand (the "execute" prompt), as the stunned ones do
+// the "execute" prompt on a worn-down Ganado who is neither stunned nor kneeling (noon, 04.12.2026) is off since the
+// evening's report: the gun finishers belong to the kneeling Ganado, c2 to the bullet time
+const bool kLowPrompt = false;
 const f32 kLowReach = 2000.0f;     // mm from Leon
 const f32 kLowCone = 1.0471976f;   // Leon faces him within 60 degrees
 
@@ -1163,7 +1187,7 @@ void re4_stealth_prompt(void* p)
                     (unsigned) em->id, (double) sqrtf(em->l_pl), (unsigned) EM10_WK(em)->Be_flg);
         }
     }
-    if (lowReady(em)) {
+    if (kLowPrompt && lowReady(em)) {
         static void* told;
         if (told != em) {
             told = em;
