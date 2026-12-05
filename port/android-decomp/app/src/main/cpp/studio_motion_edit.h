@@ -65,6 +65,9 @@ class Editor {
   };
 
   bool open(const Bytes &file, std::string *why);
+  // the names the archive gives its entries ("" none): finish.dat's pairs, fists.dat's blows, react.dat's clips,
+  // melee.dat's fixed places
+  std::vector<std::string> names() const;
   bool isOpen() const { return !entries_.empty(); }
   Bytes save() const;
   std::vector<Clip> clips() const;

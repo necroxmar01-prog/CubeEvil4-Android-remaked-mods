@@ -359,6 +359,62 @@ Bytes Editor::save() const {
   return out;
 }
 
+namespace {
+std::string fixedName(const std::uint8_t *p, std::size_t n) {
+  std::string s;
+  for (std::size_t i = 0; i < n && p[i]; ++i) s += char(p[i] >= 0x20 && p[i] < 0x7F ? p[i] : '?');
+  return s;
+}
+}  // namespace
+
+// (DevJunior, 05.12.2026: "no puedo editar la animación de cuando Leon se escapa de los Ganados … tampoco la del choque
+// de sierras con el Dr. Salvador": they were "Animation #N" among dozens) the names the archives carry: finish.dat's
+// pairs (FIN2: the name at +44, 16 bytes; Leon's and the enemy's half), fists.dat's blows (FST1: +16, 32 bytes),
+// react.dat's clips (RCN1 after RCT1: 32 bytes each), and melee.dat's fixed places (runtime/melee.cpp: the mods'
+// moves, the hatchet's combo 18..20, the parry's answers 21..23, the chainsaw clash 24 / 25, the box kick 26)
+std::vector<std::string> Editor::names() const {
+  std::vector<std::string> out(entries_.size());
+  if (entries_.empty()) return out;
+  const Bytes &t = entries_[0];
+  auto name = [&](unsigned e, const std::string &s) {
+    if (e < out.size() && out[e].empty() && !s.empty()) out[e] = s;
+  };
+  if (t.size() >= 8 && !isMotion_[0]) {
+    const std::uint32_t n = u32(t.data() + 4);
+    if (std::memcmp(t.data(), "FIN2", 4) == 0) {
+      for (std::uint32_t i = 0; i < n && 8 + (i + 1) * 72 <= t.size(); ++i) {
+        const std::size_t r = 8 + i * 72;
+        const std::string f = fixedName(t.data() + r + 44, 16);
+        name(u16(t.data() + r + 8), f + " (Leon)");
+        name(u16(t.data() + r + 10), f + " (enemy)");
+      }
+    } else if (std::memcmp(t.data(), "FST1", 4) == 0) {
+      for (std::uint32_t i = 0; i < n && 8 + (i + 1) * 48 <= t.size(); ++i) {
+        const std::size_t r = 8 + i * 48;
+        name(u16(t.data() + r + 2), "Blow: " + fixedName(t.data() + r + 16, 32));
+      }
+    } else if (std::memcmp(t.data(), "RCT1", 4) == 0) {
+      const std::size_t names = 8 + std::size_t(n) * 8;
+      if (names + 4 + std::size_t(n) * 32 <= t.size() && std::memcmp(t.data() + names, "RCN1", 4) == 0)
+        for (std::uint32_t i = 0; i < n; ++i)
+          name(u16(t.data() + 8 + i * 8 + 2), "Reaction: " + fixedName(t.data() + names + 4 + i * 32, 32));
+    }
+  } else if (entries_.size() >= 26 && entries_.size() <= 28) {
+    // melee.dat: no table, its places fixed (the moves in turn on a standing and a kneeling enemy, then the rest)
+    for (unsigned i = 0; i < 16; ++i)
+      name(i, "Stun move " + std::to_string(i / 2 + 1) + (i & 1 ? " (kneeling enemy)" : " (standing enemy)"));
+    name(16, "Box strike");
+    for (unsigned i = 0; i < 3; ++i) {
+      name(18 + i, "Hatchet combo: slash " + std::to_string(i + 1));
+      name(21 + i, "Parry answer " + std::to_string(i + 1));
+    }
+    name(24, "Chainsaw clash: Leon's block");
+    name(25, "Chainsaw clash: Leon's push");
+    name(26, "Box kick");
+  }
+  return out;
+}
+
 std::vector<Editor::Clip> Editor::clips() const {
   std::vector<int> codes(entries_.size(), -1);
   if (!entries_.empty())
@@ -366,6 +422,7 @@ std::vector<Editor::Clip> Editor::clips() const {
       const unsigned e = u16(entries_[0].data() + r + 2);
       if (e < codes.size() && codes[e] < 0) codes[e] = entries_[0][r];
     }
+  const std::vector<std::string> named = names();
   std::vector<Clip> out;
   for (unsigned i = 0; i < entries_.size(); ++i) {
     if (!isMotion_[i]) continue;
@@ -373,7 +430,7 @@ std::vector<Editor::Clip> Editor::clips() const {
     c.entry = i;
     c.code = codes[i];
     c.frames = motions_[i].maxFrame();
-    c.name = c.code >= 0 ? clipName(c.code) : "Animation #" + std::to_string(i);
+    c.name = c.code >= 0 ? clipName(c.code) : !named[i].empty() ? named[i] : "Animation #" + std::to_string(i);
     out.push_back(c);
   }
   return out;

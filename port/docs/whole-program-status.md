@@ -23069,3 +23069,18 @@ Spiel.
   another pack's already“); die eigene Datei eines Packs an ihrem Platz ersetzt eine Variante weiterhin. Laufzeittest
   `mods` erweitert (Pack `z` mit „Leon Asia/em/pl09.das“ nach a und b: deren Datei bleibt).
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.
+
+### Studio „Edit“: die Animationen tragen ihre Namen (05.12.2026)
+
+- DevJunior (14:04): „no puedo editar la animación de cuando Leon se escapa de los Ganados … tampoco la del choque de
+  sierras con el doctor Salvador“. Beide liegen in Archiven ohne MOV1-Tabelle (`finish.dat` Art 5/6, `melee.dat`
+  Einträge 24/25) und standen im Editor als „Animation #N“ unter Dutzenden.
+- `studio_motion_edit.cpp Editor::names`: Namen aus dem Archiv: `finish.dat` (FIN2, Name bei +44: „escape-front
+  (Leon)“ / „(enemy)“), `fists.dat` (FST1 +16: „Blow: …“), `react.dat` (RCN1: „Reaction: …“), `melee.dat` nach den
+  festen Plätzen aus `melee.cpp` (Stun-Moves stehend/kniend im Wechsel, Kistenschlag 16, Beil-Kombo 18–20,
+  Parade-Antworten 21–23, „Chainsaw clash: Leon's block / push“ 24/25, Kistentritt 26). Host-Prüfung mit dem Pack v66:
+  alle Clips aller sechs Archive benannt.
+- Befund: im Protokoll vom 05.12. (02:57) stehen Leon und der Ganado beim Stich von „escape-front“ (Bild 18) 1127 mm
+  auseinander; der Abstand lässt sich im Studio (Combat → Finishers → escape-front, „apart“) enger stellen. Für den
+  Kettensägen-Zusammenprall spielt nur Leon eine Remake-Bewegung, Salvador die des Spiels (die Gegnerseite fehlt im
+  Material). **Nicht getestet** in der App (nur die CI baut sie).
