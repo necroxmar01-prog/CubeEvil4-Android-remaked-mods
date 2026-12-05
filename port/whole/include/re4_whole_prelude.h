@@ -115,6 +115,8 @@ void* re4_ganado_rocket(int tpl);
  * when Leon breaks the neck of a standing stunned Ganado instead of kicking (`special`: it has a parasite or core). */
 void* re4_melee_motion(int kind, void* game);
 int re4_melee_neck(int special);
+/* Patch 0904: the Ganado whose stun or kneel prompt Leon answers (runtime/melee.cpp: finishers once he is worn down) */
+void re4_melee_target(void* em);
 /* The routine of Leon's move on a kneeling stunned Ganado: `game` (plem10Kick), or the axe strike's (patch 0904). */
 void* re4_melee_kneel(void* game);
 /* Patch 0904: re4_melee_neck gives 2 for the axe execution of a standing stunned Ganado (it kneels, then the axe

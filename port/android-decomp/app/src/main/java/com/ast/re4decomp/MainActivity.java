@@ -31,6 +31,8 @@ public final class MainActivity extends Activity implements ImportManager.Listen
   private boolean loading, startupShown;
   /** The warning of an unofficial build while it shows (warnFirst). */
   private AlertDialog warning;
+  /** The credits at the first start while they show (CreditsNotice). */
+  private AlertDialog credits;
   /** Core flavor: the original game core runs the game (CoreActivity). */
   private boolean core;
   private ImportManager imports;
@@ -112,6 +114,14 @@ public final class MainActivity extends Activity implements ImportManager.Listen
       v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom()); return insets;
     });
   }
+  /** The credits at the first start of an installation (CreditsNotice): shown before anything starts. */
+  private boolean creditsFirst() {
+    if (!CreditsNotice.due(this)) return false;
+    if (credits == null || !credits.isShowing()) {
+      credits = CreditsNotice.show(this, () -> { credits = null; if (!destroyed) { warnFirst(); changed(); } });
+    }
+    return true;
+  }
   private void startOriginalTitle(){if(warnFirst())return;if(!loading&&!imports.busy&&gameReady()){startupShown=true;Intent start=new Intent(this,core?CoreActivity.class:StartupActivity.class);if(core)start.putExtra("coreSettings",getIntent().getStringExtra("coreSettings"));startActivity(start);}else importPanel.setVisibility(View.VISIBLE);}
   @Override protected void onSaveInstanceState(Bundle state){state.putBoolean("startupShown",startupShown);super.onSaveInstanceState(state);}
   private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
@@ -130,6 +140,7 @@ public final class MainActivity extends Activity implements ImportManager.Listen
    *  the start screen goes on as it would have (changed(): the game starts by itself when its discs are ready).
    *  True while it is due. */
   private boolean warnFirst() {
+    if (creditsFirst()) return true;
     if (!OfficialBuild.mustWarn(this)) return false;
     if (warning == null || !warning.isShowing()) {
       warning = UnofficialWarning.show(this, () -> { warning = null; if (!destroyed) changed(); });
@@ -479,5 +490,5 @@ public final class MainActivity extends Activity implements ImportManager.Listen
           e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), InputDevice.SOURCE_DPAD));
     return super.dispatchKeyEvent(e);
   }
-  @Override protected void onDestroy() { destroyed = true; if (warning != null) warning.dismiss(); worker.shutdownNow(); main.removeCallbacksAndMessages(null); super.onDestroy(); }
+  @Override protected void onDestroy() { destroyed = true; if (warning != null) warning.dismiss(); if (credits != null) credits.dismiss(); worker.shutdownNow(); main.removeCallbacksAndMessages(null); super.onDestroy(); }
 }

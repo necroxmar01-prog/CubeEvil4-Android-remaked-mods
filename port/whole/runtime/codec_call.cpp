@@ -88,6 +88,7 @@ u16 gRoom;
 void* gOp;        // op/op<stage>.das (room heap)
 void* gOc;        // SS/cmn/ss_oc<call>.dat, the codec screen's motions of the call (room heap; the face, below)
 ShapeData* gFace; // its sub-file 13: Leon's face animation of the call (ss_term.cpp termMotionSet), 0 none
+ShapeData* gPartnerFace;  // its sub-file 15: the partner's (Hunnigan's, Salazar's ...), 0 none
 int gFaceFrame;   // its frame (-1: before the voice)
 cModelInfo* gFaceHead;  // the head it is set on
 bool gFaceFlag;          // be_flag 2 (shapes worked out each frame) set by us on it, taken off after
@@ -216,6 +217,27 @@ f32 weightAt(const Channel& c, f32 frame, f32 frames)
     return r[1];
 }
 
+// the channels of a face animation that move at `frame` (more than 1.5 % within two frames)
+unsigned movingChannels(const ShapeData* d, f32 frame, unsigned frames)
+{
+    if (!d || frames < 2) {
+        return 0;
+    }
+    if (frame > (f32) (frames - 1)) {
+        frame = (f32) (frames - 1);
+    }
+    Channel all[kMaxChannels];
+    const unsigned n = channelsOf(d, all, kMaxChannels);
+    unsigned moving = 0;
+    const f32 b = frame >= 2.0f ? frame - 2.0f : 0.0f;
+    for (unsigned i = 0; i < n; i++) {
+        if ((all[i].flags & 4) && fabsf(weightAt(all[i], frame, (f32) frames) - weightAt(all[i], b, (f32) frames)) > 1.5f) {
+            moving++;
+        }
+    }
+    return moving;
+}
+
 // a synthetic curve (Fcc type 0, game/motion.cpp HermiteInterpolation: per axis u16 keys, u16 frames, 12 bytes a key:
 // value, two tangents, big-endian): two keys, frames 0 and 0xFFFF, the same value, flat (one key gives no value between keys);
 // returns the y axis' first key (setKey writes both)
@@ -305,6 +327,7 @@ void faceLoad(int no)
 {
     gOc = 0;
     gFace = 0;
+    gPartnerFace = 0;
     gUse = 0;
     gFaceFrame = -1;
     gFaceHead = 0;
@@ -346,8 +369,14 @@ void faceLoad(int no)
         size = info.read_size[0][0];
     }
     u32* arc = (u32*) oc;
-    if (oc && size >= 0x40 && arc[0] >= 14 && arc[13] != 0 && arc[13] < size) {
+    // the archive's head (formats_arc.cpp, already in host order): its entry count, then (from word 4) the offsets;
+    // ss_term.cpp's sub-file 13 is word 13, entry 9 (device report 04.12.2026: the check asked 14 entries of a file
+    // with 12, so the face was never read and the jaw flapped through the whole call, Hunnigan's lines too)
+    if (oc && size >= 0x40 && arc[0] + 4 > 13 && arc[13] != 0 && arc[13] < size) {
         gFace = (ShapeData*) SS_ARC_PTR(arc, 13);
+        if (arc[0] + 4 > 15 && arc[15] != 0 && arc[15] < size) {
+            gPartnerFace = (ShapeData*) SS_ARC_PTR(arc, 15);
+        }
         gOc = oc;
     } else if (oc) {
         Mem_free(oc);
@@ -386,6 +415,13 @@ void faceLoad(int no)
             no, head == pPL->Body->m_pHead ? "head (part 6)" : "face (part 8)", have, hs, fs,
             gLipSync ? "its mouth channels" : "the jaw flaps", blinks ? ", its blinks" : ", a blink every few seconds",
             gFace ? "has slots" : "was not read", gFace ? list : "");
+    if (!gFace) {
+        re4_log("codec: call %d: %s: %s (%u bytes, %u entries): the jaw flaps while the voice plays", no, name,
+                oc ? "no face of Leon's in it" : "not readable", (unsigned) size, oc && size >= 4 ? (unsigned) arc[0] : 0u);
+    } else {
+        re4_log("codec: call %d: the partner's face %s: Leon talks when his face moves more than the partner's", no,
+                gPartnerFace ? "read" : "not there (his face alone decides)");
+    }
 }
 
 // a frame of the face (from the voice's start; the call's step)
@@ -407,22 +443,15 @@ void faceStep()
         // the flap: open and close about four times a second, now wider, now narrower, while he speaks
         f32 talk = 1.0f;
         if (gFace && gUseFrames) {
-            // his lines: several channels of the codec's face move at once (a blink or a brow moves one)
-            Channel all[kMaxChannels];
-            const unsigned n = channelsOf(gFace, all, kMaxChannels);
-            unsigned moving = 0;
-            const f32 a = frame, b = frame >= 2.0f ? frame - 2.0f : 0.0f;
-            for (unsigned i = 0; i < n; i++) {
-                if ((all[i].flags & 4) &&
-                    fabsf(weightAt(all[i], a, (f32) gUseFrames) - weightAt(all[i], b, (f32) gUseFrames)) > 1.5f) {
-                    moving++;
-                }
-            }
+            // his lines: several channels of the codec's face move at once (a blink or a brow moves one); his turn
+            // (DevJunior, 04.12.2026: "habla siempre, no espera su turno"): his face moves more than the partner's
+            const unsigned moving = movingChannels(gFace, frame, gUseFrames);
+            const unsigned other = gPartnerFace ? movingChannels(gPartnerFace, frame, gPartnerFace->nFrame & 0x3FFF) : 0;
             static f32 heard = 0.0f;
             if (f == 0) {
                 heard = 0.0f;
             }
-            const f32 now = moving >= 2 ? 1.0f : 0.0f;
+            const f32 now = moving >= 2 && moving > other ? 1.0f : 0.0f;
             heard += (now - heard) * (now > heard ? 0.5f : 0.08f);  // opens at once, closes slowly
             talk = f < (int) gUseFrames ? heard : 0.0f;
         } else if (!gStr) {
@@ -465,6 +494,7 @@ void faceEnd(bool sameRoom)
     gFaceFlag = false;
     gFaceHead = 0;
     gFace = 0;
+    gPartnerFace = 0;
     gUse = 0;
     gJawKey = gBlinkKey = 0;
     gFaceFrame = -1;

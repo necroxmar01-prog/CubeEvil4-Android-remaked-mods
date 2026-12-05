@@ -22972,3 +22972,31 @@ Spiel.
 - Geprüft: i686- und x86_64-Build, Laufzeittests ok. **Nicht getestet:** im Spiel und auf dem Gerät (ob die Paarung
   einen nicht betäubten Ganado sauber übernimmt).
 - Offen: g1171 (`counters_pair_v023`, Konter nach dem Abwehren: der Ganado geht in die Knie) ist noch nicht umgewandelt.
+
+### Finisher nur bei wenig Leben, Waffenfamilien, Parry im Faustschlag, Funkgesicht nach Sprecher, Credits beim ersten Start (04.12.2026, abends)
+
+- Bericht von DevJunior (20:11): „a veces no sale el parry“, „solo sale una ejecución … no de todas“, „ya no hace las
+  patadas que mandaban a volar“, „las ejecuciones son solo para cuando ya tengan poca vida pero parece usarlas en todos
+  los ganados“, beim Funkspruch „habla siempre, no espera su turno“; dazu der Wunsch nach einem Credits-Hinweis beim
+  ersten Start.
+- **Finisher:** `finisher.cpp worn` (höchstens 35 % Leben, `kLowShare`) gilt jetzt für alle Finisher-Wege: betäubt
+  stehend, kniend (`melee.cpp re4_melee_neck/re4_melee_kneel`, der Ganado kommt über `re4_melee_target`, Patch 0904
+  ändert dafür zwei Zeilen, Prelude-Deklaration), am Boden (`re4_ground_prompt`) und die „execute“-Anzeige. Bei vollem
+  Leben zieht der Mix wieder nur Tritte (Spiel, Mod-Tritte, Genickbruch, Hinrichtung); der 65-%-Anteil vom Mittag ist
+  weg. Abgenutzt: immer ein Finisher, auch nach dem perfekten Ausweichen.
+- **Mehr Finisher je Waffe:** `weaponFits` nach Familien: Pistolen und Magnums teilen sich c2 und c5b, Schrotflinten,
+  Maschinenpistolen und Gewehre c3c und c4b2 (vorher mit der Pistole nur c2: „1 fit, weapon 2“ im Bericht).
+- **Parry:** im Bericht drückte Leon die Messertaste vier Bilder vor dem Treffer, aber mitten in einem Faustschlag
+  (`r_no_0` 4): die Taste ging nur an die Kombo. `parry.cpp canParry`: Fenster und Abwehr auch während eines Schlags
+  (`fists.cpp re4_fists_striking`); Fenster 8 → 10 Bilder (Prüfung `re4probe_parry` angepasst).
+- **Funkgesicht:** `ss_oc<Gespräch>.dat` wurde gelesen, aber verworfen: die Prüfung verlangte 14 Einträge, die Datei
+  hat 12 (Wort 0 ist die Anzahl, Unterdatei 13 = Eintrag 9). Jetzt gelesen, dazu Unterdatei 15 (das Gesicht des
+  Partners): Leons Kiefer bewegt sich nur, wenn sich sein Codec-Gesicht stärker bewegt als das des Partners.
+  Ohne Datei bleibt es wie bisher (Kiefer während der Stimme), mit einer Meldung mit Größe und Eintragszahl.
+- **Credits:** `CreditsNotice.java`, beim ersten Start einer Installation vor allem anderen (`MainActivity
+  creditsFirst`): „Credits to Andiweli for the port, and DevParalax for the mods.“ mit „Accept“ (11 Sprachen in
+  `strings_ingame.xml`, `check_translations.py` ok); gemerkt in den App-Einstellungen (`allowBackup=false`: neu
+  installiert erscheint er wieder, ein Update nicht).
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler, Übersetzungsprüfung ok. **Nicht getestet:** im Spiel und
+  auf dem Gerät (Finisher bei wenig Leben, Familien-Finisher mit der Pistole, Parry im Schlag, Funkgesicht mit
+  Disc-Daten, Credits-Fenster); die APK baut nur die CI.

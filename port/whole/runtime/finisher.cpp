@@ -356,13 +356,39 @@ bool leon()
     return pG && pG->pl_type == 0 && pPL && pPL->Body;
 }
 
+// (DevJunior, 04.12.2026: "las ejecuciones son solo para cuando ya tengan poca vida pero parece usarlas en todos los
+// ganados") the finishers on a stunned, kneeling or fallen Ganado only once he is worn down to kLowShare of his life;
+// before that his prompt is the kicks' mix as ever (the game's, the mod's)
+const s32 kLowShare = 35;  // percent of his life left
+
+bool worn(const cEm* em)
+{
+    return em && em->hp > 0 && em->hp_max > 0 && (s32) em->hp * 100 <= (s32) em->hp_max * kLowShare;
+}
+
+// The weapons a gun finisher plays with, by family (DevJunior, 04.12.2026: "solo sale una ejecución de Resident Evil
+// Requiem, no de todas"; with a handgun only c2 fitted): the handguns and the magnums share theirs (one gun in the
+// hands: c2, c5b), the shotguns, machine guns and rifles theirs (a long gun: c3c, c4b2)
+int family(int weapon)
+{
+    switch (weapon) {
+    case 1: case 2: case 3: case 4: case 5: case 6: case 0x11:
+        return 1;
+    case 7: case 8: case 9: case 0x0A: case 0x0B: case 0x0E: case 0x21:
+        return 2;
+    default:
+        return 0;
+    }
+}
+
 bool weaponFits(const Finish& t)
 {
     if (!t.weapons[0]) {
         return true;
     }
+    const int mine = family(pG->weapon_no);
     for (int i = 0; i < 6 && t.weapons[i]; i++) {
-        if (t.weapons[i] == pG->weapon_no) {
+        if (t.weapons[i] == pG->weapon_no || (mine && family(t.weapons[i]) == mine)) {
             return true;
         }
     }
@@ -736,6 +762,12 @@ void re4_finish_set(int v)
     }
 }
 
+// runtime/melee.cpp: 1 when the Ganado of the prompt is worn down enough for a finisher
+int re4_finish_worn(void* em)
+{
+    return worn((const cEm*) em) ? 1 : 0;
+}
+
 // runtime/melee.cpp: 1 when a finisher of `kind` (0 standing, 1 kneeling) may be drawn now
 int re4_finish_ready(int kind)
 {
@@ -867,7 +899,7 @@ void re4_ground_prompt(void* p)
         return;
     }
     FREE_EM10* w = EM10_WK(em);
-    if (w->pCore || w->pParasite || (w->Be_flg & 0x80)) {
+    if (w->pCore || w->pParasite || (w->Be_flg & 0x80) || !worn(em)) {
         return;
     }
     int c[kMax];
@@ -1006,7 +1038,6 @@ void stealthAction(cEm* em)
 // (DevJunior, 04.12.2026: "que sea más recurrente hacer remates como en el Resident Evil Requiem … que se presente la
 // oportunidad cuando tienen poca vida") a Ganado worn down to kLowShare of his life offers a standing finisher with
 // the weapon in hand (the "execute" prompt), as the stunned ones do
-const s32 kLowShare = 35;          // percent of his life left
 const f32 kLowReach = 2000.0f;     // mm from Leon
 const f32 kLowCone = 1.0471976f;   // Leon faces him within 60 degrees
 
@@ -1028,8 +1059,7 @@ void lowAction(cEm* em)
 // free or aiming, and a standing finisher for the weapon in hand
 bool lowReady(cEm* em)
 {
-    if (!em || !leon() || em->hp <= 0 || em->hp_max <= 0 || em->r_no_0 != 1 || em->id == 0x18 ||
-        (s32) em->hp * 100 > (s32) em->hp_max * kLowShare) {
+    if (!em || !leon() || em->r_no_0 != 1 || em->id == 0x18 || !worn(em)) {
         return false;
     }
     FREE_EM10* w = EM10_WK(em);

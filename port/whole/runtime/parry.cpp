@@ -46,11 +46,12 @@ extern "C" int re4_parry_on(void);  // runtime/aim_options.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_knife_tap_input(void* pl);  // runtime/melee.cpp: a tap of the knife key slashes (patch 0922)
 extern "C" void re4_knife_parry_mark(void);
-extern "C" void* re4_csaw_motion(int i);  // runtime/melee.cpp: the mod's chainsaw clash (0 the block, 1 the push)
+extern "C" void* re4_csaw_motion(int i);
+extern "C" int re4_fists_striking(void);  // runtime/fists.cpp: Leon in a blow of the fists' combo  // runtime/melee.cpp: the mod's chainsaw clash (0 the block, 1 the push)
 
 namespace {
 
-const int kWindow = 8;   // game frames after the key's press in which a blow is parried (about a quarter second)
+const int kWindow = 10;  // game frames after the key's press in which a blow is parried (a third of a second)
 const int kGuard = 24;   // game frames after a parry in which no blow lands
 const int kSlash = 10;   // game frames the slash may wait for his knife stance
 const int kGrabWindow = 30;  // game frames after a grab in which the knife key breaks it (one second)
@@ -77,6 +78,13 @@ int gSawFrames = 0;
 int gSawLife = 0;           // Leon's life before the saw's hit (em10CsawHitCk sets it to 1)
 
 bool villager(int id);
+
+// Leon can parry: free, or in a blow of the fists' combo (device report 04.12.2026, "a veces no sale el parry": the
+// knife key during a blow went to the combo's next blow only, and the Ganado's swing landed)
+bool canParry(const cPlayer* pl)
+{
+    return pl && (pl->r_no_0 == 0 || re4_fists_striking());
+}
 
 bool villagerId(int id)
 {
@@ -254,7 +262,7 @@ void re4_parry_input(cPlayer* pl)
     if (knifeKey && gunUp(pl)) {
         quickKnife(pl, "the knife key");
     }
-    if (pl->r_no_0 == 0 && (knifeKey || slashKey || gBuffered > 0)) {
+    if (canParry(pl) && (knifeKey || slashKey || gBuffered > 0)) {
         if (!knifeKey && !slashKey) {
             re4_log("parry: the press during the hit reaction opens the window now");
         }
@@ -355,7 +363,7 @@ int re4_parry_hit(Vec* pos)
     if (gGuard > 0) {
         return 1;
     }
-    if (gWindow > 0 && pPL && pPL->r_no_0 == 0) {
+    if (gWindow > 0 && canParry(pPL)) {
         if (pos) {
             noteAttacker(pos);
         }
@@ -367,7 +375,7 @@ int re4_parry_hit(Vec* pos)
             gStunEm = gAttacker;
             gStunTimer = kStunAfter;
         }
-        re4_log("parry: a blow turned aside (%d so far)", gParries);
+        re4_log("parry: a blow turned aside (%d so far%s)", gParries, pPL->r_no_0 ? ", during a fists' blow" : "");
         if (pos) {
             clash(pos);
         }

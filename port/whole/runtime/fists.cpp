@@ -642,6 +642,12 @@ void re4_fists_set(int v)
     }
 }
 
+// runtime/parry.cpp: 1 while Leon throws a blow of the combo (a parry may turn a Ganado's blow aside meanwhile)
+int re4_fists_striking(void)
+{
+    return pPL && striking(pPL) ? 1 : 0;
+}
+
 // runtime/melee.cpp: the knife key's taps are the fists' (not the hatchet's combo)
 int re4_fists_active(void)
 {

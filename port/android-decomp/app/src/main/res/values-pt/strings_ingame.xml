@@ -827,4 +827,6 @@
     <string name="ingame_quick_weapon_help">Troca rápida de arma: troque de arma sem abrir a maleta, na ordem da maleta (de cima à esquerda até embaixo à direita); a faca mantém seu próprio botão. Controle: direcional esquerda e direita (não ao mirar; o analógico continua andando e girando) ou as teclas atribuídas a \"Próxima arma\" e \"Arma anterior\". Teclado: 1 a 9 escolhem uma arma, a roda do mouse passa por elas (fora da mira). Toque: tocar no medidor de vida redondo escolhe a próxima arma; deslizar sobre ele para a esquerda a próxima, para a direita a anterior. Só direcional, Só deslizar, Direcional e deslizar: qual dos dois troca de arma (deslizar: tocar e deslizar no medidor de vida); as teclas atribuídas, o teclado e a roda do mouse trocam sempre que não estiver em Desligado. Granadas no ciclo: as granadas também.</string>
     <string name="ingame_act_next_weapon">Próxima arma</string>
     <string name="ingame_act_prev_weapon">Arma anterior</string>
+    <string name="ingame_credits_text">Créditos a Andiweli pelo port e a DevParalax pelos mods.</string>
+    <string name="ingame_credits_ok">Aceitar</string>
 </resources>

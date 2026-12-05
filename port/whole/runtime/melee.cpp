@@ -83,6 +83,7 @@ extern "C" void* re4_melee_hunk_entry(unsigned no);  // runtime/cheats.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" int re4_finish_ready(int kind);                    // runtime/finisher.cpp
 extern "C" int re4_finish_arm(int kind);
+extern "C" int re4_finish_worn(void* em);
 extern "C" void* re4_finish_kneel_routine(void* kick);
 extern "C" void* re4_finish_motion(int kind);
 extern "C" void re4_finish_clear(void);
@@ -458,12 +459,13 @@ bool hunkReady()
     return re4_melee_hunk_entry(0x2B9) && re4_melee_hunk_entry(0x2BA) && re4_melee_hunk_entry(0x2BB);
 }
 
-// (DevJunior, 04.12.2026: "que sea más recurrente hacer remates como en el Resident Evil Requiem, casi no he visto las
-// ejecuciones del requiem") a finisher that fits is drawn this share of the time; the other moves share the rest
-// (until then it was one among all: the game's, the mod's eight kicks, the neck break, the execution: 1 in 12)
-const u32 kFinishShare = 65;  // percent
-// set by runtime/dodge.cpp's melee after a perfect dodge: the next standing prompt is a finisher whenever one fits
+// (DevJunior, 04.12.2026: "que sea más recurrente hacer remates como en el Resident Evil Requiem"; the same evening:
+// "las ejecuciones son solo para cuando ya tengan poca vida pero parece usarlas en todos los ganados", "ya no hace las
+// patadas que mandaban a volar") a Ganado worn down (runtime/finisher.cpp re4_finish_worn: 35 % of his life) gets a
+// finisher whenever one fits; before that the prompt draws among the kicks (the game's, the mod's, the neck break,
+// the execution) as ever, no finisher among them
 std::atomic<int> gFinishNext{0};
+void* gTarget;  // the Ganado of the prompt being answered (patch 0904 re4_melee_target)
 
 // One of the candidates (count > 0), not the last one drawn while there are others
 int draw(int k, const int* cand, int count)
@@ -509,18 +511,7 @@ int pick(int k, int extra, int extra2 = kGame, int finish = kGame)
             cand[n++] = finish;
         }
     }
-    int c = -100;
-    if (finish != kGame && n > 1) {
-        gSeed = gSeed * 1664525u + 1013904223u;
-        if ((gSeed >> 16) % 100u < kFinishShare) {
-            c = finish;
-        } else {
-            n--;  // the finisher is the last candidate: the others drawn among
-        }
-    }
-    if (c == -100) {
-        c = draw(k, cand, n);
-    }
+    const int c = draw(k, cand, n);
     gLast[k] = c;
     gPick[k] = c;
     gDrawn[k] = true;
@@ -1135,7 +1126,12 @@ void* re4_melee_kneel(void* game)
     }
     const bool axe = (gBits.load() & 4) && pPL && pPL->Body;
     re4_finish_clear();
-    const int c = pick(1, axe ? kAxe : kGame, kGame, re4_finish_ready(1) ? kFinish : kGame);
+    const bool fits = re4_finish_worn(gTarget) && re4_finish_ready(1);
+    gTarget = 0;
+    const int c = fits ? kFinish : pick(1, axe ? kAxe : kGame);
+    if (fits) {
+        re4_log("melee: on a kneeling enemy worn down: a finisher");
+    }
     if (c == kFinish && re4_finish_arm(1)) {
         gDrawn[1] = false;
         return re4_finish_kneel_routine(game);
@@ -1246,6 +1242,12 @@ void* re4_melee_motion(int kind, void* game)
     return game;
 }
 
+// Patch 0904 (em10.cpp em10KickAction, em10KneeDownAction): the Ganado whose prompt Leon answers now
+void re4_melee_target(void* em)
+{
+    gTarget = em;
+}
+
 // runtime/dodge.cpp: the next stunned Ganado's prompt (its melee after a perfect dodge) plays a finisher if one fits
 void re4_melee_finish_next(void)
 {
@@ -1264,13 +1266,15 @@ int re4_melee_neck(int special)
     }
     const bool exec = (gBits.load() & 4) && !special && pPL && pPL->Body;
     re4_finish_clear();
-    const bool fits = !special && re4_finish_ready(0);
+    const bool fits = !special && re4_finish_worn(gTarget) && re4_finish_ready(0);
+    gTarget = 0;
+    const bool dodged = gFinishNext.exchange(0) != 0;
     int c;
-    if (gFinishNext.exchange(0) && fits) {
-        c = kFinish;  // after a perfect dodge (runtime/dodge.cpp): the RE9 counter, a gun finisher
-        re4_log("melee: after a perfect dodge: a finisher");
+    if (fits) {
+        c = kFinish;  // worn down (after a perfect dodge too: the RE9 counter, a gun finisher)
+        re4_log("melee: on a standing enemy worn down%s: a finisher", dodged ? ", after a perfect dodge" : "");
     } else {
-        c = pick(0, neck ? kNeck : kGame, exec ? kExec : kGame, fits ? kFinish : kGame);
+        c = pick(0, neck ? kNeck : kGame, exec ? kExec : kGame);
     }
     if (c == kFinish && re4_finish_arm(0)) {
         gDrawn[0] = false;

@@ -2707,7 +2707,7 @@ extern "C" int re4probe_parry(void)
     Joy[0].trg = 0x40;
     re4_player_input(pl);
     Joy[0].trg = 0;
-    for (int i = 0; i < 9; i++) {
+    for (int i = 0; i < 11; i++) {  // past the window (parry.cpp kWindow 10)
         re4_player_input(pl);
     }
     bad |= re4_parry_hit(0) != 0 ? 0x20 : 0;

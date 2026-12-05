@@ -35,7 +35,7 @@
              break;
          }
 -        SetPlDamage(em, plem10Kick);
-+        switch (re4_melee_neck(EM10_WK(em)->pCore != 0 || EM10_WK(em)->pParasite != 0 || (EM10_WK(em)->Be_flg & 0x80))) { case 1: em->setRno(2, 0x15, 0, 0); em->dmg.set(0, 0x1E); break; case 2: { FREE_EM10* w_ = EM10_WK(em); MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x39), PL_ARC_PTR(em->subArc, 0x3A), 6, 1, 0); w_->Timer = 10; w_->Timer2 = 0; w_->Timer3 = 0; w_->Timer4 = 10; w_->Timer5 = 0; w_->TmpU32 = 1; em->setRno(2, 0, 1, 0); SetPlDamage(em, (void (*)(cPlayer*)) re4_melee_execute()); break; } default: SetPlDamage(em, plem10Kick); break; } /* port: patch 0904 */
++        switch ((re4_melee_target(em), re4_melee_neck(EM10_WK(em)->pCore != 0 || EM10_WK(em)->pParasite != 0 || (EM10_WK(em)->Be_flg & 0x80)))) { case 1: em->setRno(2, 0x15, 0, 0); em->dmg.set(0, 0x1E); break; case 2: { FREE_EM10* w_ = EM10_WK(em); MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x39), PL_ARC_PTR(em->subArc, 0x3A), 6, 1, 0); w_->Timer = 10; w_->Timer2 = 0; w_->Timer3 = 0; w_->Timer4 = 10; w_->Timer5 = 0; w_->TmpU32 = 1; em->setRno(2, 0, 1, 0); SetPlDamage(em, (void (*)(cPlayer*)) re4_melee_execute()); break; } default: SetPlDamage(em, plem10Kick); break; } /* port: patch 0904 */
          break;
      case 5:
          SetPlDamage(em, plem10Showtay);
@@ -44,7 +44,7 @@
          break;
      default:
 -        SetPlDamage(em, plem10Kick);
-+        SetPlDamage(em, (void (*)(cPlayer*)) re4_melee_kneel((void*) plem10Kick)); /* port: patch 0904 */
++        re4_melee_target(em); SetPlDamage(em, (void (*)(cPlayer*)) re4_melee_kneel((void*) plem10Kick)); /* port: patch 0904 */
          pPL->r_no_3 = 1;
          break;
      }
