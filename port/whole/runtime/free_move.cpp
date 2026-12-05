@@ -219,8 +219,17 @@ f32 axis(s8 v, f32 range)
 
 // The yaw the main stick's way is measured from: the camera's, or while he looks round on the move (gLooking) the
 // camera's when it began
+// (DevJunior, 05.12.2026, 05:27: the camera hinders the movement, what hinders: "no puedo girar a Leon" when the
+// right stick turns the camera) as the remake: the way is always the camera's of this frame, the right stick steers
+// him; the looking round of 03.12 (gLooking: the way kept while the camera turned) and the held way of the night
+// before (gHeldOn) are off (kKeepWay)
+const bool kKeepWay = false;
+
 f32 moveYaw()
 {
+    if (!kKeepWay) {
+        return gCamYaw;
+    }
     return gLooking ? gMoveYaw : gHeldOn ? gHeldYaw : gCamYaw;
 }
 
@@ -280,7 +289,7 @@ void freeMove(cPlayer* pl)
     if (gLooking && !pushed) {
         gLooking = false;  // he stopped: the stick's way is the camera's again
     }
-    if (pushed) {
+    if (pushed && kKeepWay) {
         const f32 way = atan2f(msx, msy);
         if (!gHeldOn || fabsf(wrap(way - gHeldStick)) > kHeldSlack) {
             gHeldOn = true;  // a new way of the stick: from the camera as it is now
@@ -294,7 +303,7 @@ void freeMove(cPlayer* pl)
         gRecentering = true;  // let go while looking round: back behind him
     }
     if (fabsf(cx) > kOrbitDead) {
-        if (movingNow && pushed && !gLooking) {
+        if (kKeepWay && movingNow && pushed && !gLooking) {
             gMoveYaw = moveYaw();  // (before gLooking: the held way's yaw while it holds)
             gLooking = true;
         }
@@ -379,7 +388,9 @@ void freeMove(cPlayer* pl)
         if (running && fabsf(d) > kFollowFlip && gFollowSign != 0 && (d > 0) != (gFollowSign > 0)) {
             d += gFollowSign > 0 ? 2.0f * kPi : -2.0f * kPi;  // near 180 degrees: keep swinging the same way
         }
-        if (fabsf(d) < kFollowAngle || running) {
+        // (05.12.2026: with the way the camera's of each frame, its swing behind him while he runs toward it turned
+        // him back and forth: it follows within kFollowAngle only, running too)
+        if (fabsf(d) < kFollowAngle) {
             const f32 mag = sqrtf(sx * sx + sy * sy);
             f32 turn = d * (running ? kFollowRun : kFollowWalk) * (mag > 1.0f ? 1.0f : mag);
             turn = turn > kFollowStep ? kFollowStep : turn < -kFollowStep ? -kFollowStep : turn;

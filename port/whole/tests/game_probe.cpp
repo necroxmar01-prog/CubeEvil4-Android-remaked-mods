@@ -2416,16 +2416,14 @@ extern "C" int re4probe_free_move(void)
             re4_player_input(pl);
         }
         bad |= fabsf(camYaw() - before) > 0.01f ? 0x100000 : 0;
-        // running toward the camera (12.11.2026): it swings round behind him
+        // running toward the camera: it stays too (05.12.2026; its swing behind him turned him back and forth)
         pl->r_no_1 = 3;
         for (int i = 0; i < 40; i++) {
             Key.on = 2;
             re4_player_input(pl);
         }
-        bad |= fabsf(camYaw() - before) < 0.3f ? 0x200000 : 0;
-        // (03.12.2026, DevJunior: "la cámara no permite voltear hacia atrás cuando corro hacia delante") running on with
-        // the stick forward, the right stick turns the camera right round: he runs on his way; let go, the camera
-        // comes back behind him and nothing turned him
+        bad |= fabsf(camYaw() - before) > 0.01f ? 0x200000 : 0;
+        // running on with the stick forward, the right stick turns the camera right round
         Key.on = 0;
         Key.substickX = 0;
         Key.stickX = 0;
@@ -2448,7 +2446,11 @@ extern "C" int re4probe_free_move(void)
         }
         f32 off = lookedAt - head;
         off -= off > 3.1415927f ? 6.2831853f : off < -3.1415927f ? -6.2831853f : 0.0f;
-        bad |= !stayed || fabsf(off) < 1.5f || !near(pl->ang.y, head) || fabsf(camYaw() - head) > 0.05f ? 0x400000 : 0;
+        // (05.12.2026, DevJunior: "no puedo girar a Leon" with the camera) as the remake: the right stick steers him,
+        // he runs where the camera now looks, the camera stays there
+        f32 steer = pl->ang.y - camYaw();
+        steer -= steer > 3.1415927f ? 6.2831853f : steer < -3.1415927f ? -6.2831853f : 0.0f;
+        bad |= stayed || fabsf(off) < 1.5f || fabsf(steer) > 0.3f ? 0x400000 : 0;
         Key.stickY = 0;
         Key.on = 0;
         pl->r_no_1 = 0;

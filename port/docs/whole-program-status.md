@@ -23045,3 +23045,15 @@ Spiel.
   Messertaste gibt es mit der Remake-Belegung (oder der alternativen Steuerung). Das Protokoll zeigt außerdem, dass das
   Auto-Zielen nun ruhig startet (Laser im ersten Bild +50° daneben, ignoriert; danach Schritte unter 1°).
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** im Spiel und auf dem Gerät.
+
+### Freie Bewegung: der rechte Stick lenkt Leon wieder (05.12.2026, früh)
+
+- DevJunior (05:21–05:30): die Kamera behindert die Bewegung, auch mit „Remake camera“ aus; was stört (Rückfrage):
+  „no puedo girar a Leon“, „se clava en una dirección, no puedo moverlo, y si muevo la cámara se va hacia otro lado“.
+- `free_move.cpp moveYaw` (`kKeepWay` false): die Richtung des Sticks ist immer die der Kamera dieses Bildes, wie im
+  Remake: dreht der rechte Stick die Kamera, läuft Leon dorthin. Das Umschauen beim Laufen vom 03.12. (`gLooking`,
+  Richtung festgehalten, Kamera kehrt beim Loslassen zurück) und die gehaltene Richtung vom Vorabend (`gHeldOn`) sind
+  aus. Damit das Hin und Her nicht zurückkommt: die Kamera folgt beim Laufen nur noch innerhalb von 135° (kein
+  Herumschwenken, wenn er auf sie zu läuft; vorher seit 12.11. bei jedem Winkel).
+- Prüfung `re4probe_free_move` angepasst (0x200000: auf die Kamera zu laufen lässt sie stehen; 0x400000: der rechte
+  Stick lenkt ihn). Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.
