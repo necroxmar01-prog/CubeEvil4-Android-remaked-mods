@@ -182,6 +182,7 @@ int re4_lock_frames(int game);
  * Leon's chest (a Vec*), its pitch step following the gun's laser to the lock point (the game's step passed in). */
 void* re4_lock_aim_origin(void* player);
 float re4_lock_track_pitch(void* player, void* target, float game);
+int re4_lock_alive(void* player);
 /* Patch 0919 (pl_class.cpp cPlayer::moveEyeNormal; runtime/blink.cpp): the eyelid part's angle, scaled by a skin's
  * head (its model byte 0x29, tenths) while the player's file is a mod's. */
 float re4_blink_angle(float set);

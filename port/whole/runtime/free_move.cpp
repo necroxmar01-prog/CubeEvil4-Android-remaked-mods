@@ -134,6 +134,16 @@ int gStickRest = 0;                       // frames since the right stick last t
 bool gLooking = false;
 f32 gMoveYaw = 0.0f;
 int gFollowSign = 0;                      // the way the camera last followed (-1, +1; 0 none)
+// (DevJunior, 04./05.12.2026, videos 123432 and 123446: "problemas con el movimiento al dar la vuelta", "un tema con la
+// cámara para el movimiento, la entorpece mucho") the stick's way was measured from the camera's yaw of each frame:
+// while the camera followed him round (running toward it, it swings behind him) or a wall pushed it, the same stick
+// pointed somewhere else, he turned, the camera followed again, and he went back and forth. Now the yaw it is
+// measured from is held while the stick keeps its way (within kHeldSlack, about 35 degrees): he keeps the way he
+// went, in the world, until the stick turns or rests
+bool gHeldOn = false;
+f32 gHeldYaw = 0.0f;
+f32 gHeldStick = 0.0f;
+const f32 kHeldSlack = 0.6f;
 std::atomic<bool> gReloadAsked(false);    // the touch RLOAD button (any thread)
 f32 gWalkSpeed = kWalkDefault;            // his walk and run as measured (units per game frame)
 f32 gRunSpeed = kRunDefault;
@@ -211,7 +221,7 @@ f32 axis(s8 v, f32 range)
 // camera's when it began
 f32 moveYaw()
 {
-    return gLooking ? gMoveYaw : gCamYaw;
+    return gLooking ? gMoveYaw : gHeldOn ? gHeldYaw : gCamYaw;
 }
 
 // The prototype's direct reload (no aim key: PlReloadDirect) in the weapon routine's reload step.
@@ -242,11 +252,13 @@ void freeMove(cPlayer* pl)
         gCamYaw = pl->ang.y;
         gCamValid = true;
         gStickRest = 0;
+        gHeldOn = false;
     }
     const bool reloading = directReload(pl);
     if (!walkRoutine(pl) && !reloading) {
         gRecentering = false;
         gRecenterAsked = false;
+        gHeldOn = false;
         if (pl->isKamae()) {
             gCamYaw = pl->ang.y;  // aiming: exactly behind him, as the game
             gCamOn = false;
@@ -268,13 +280,23 @@ void freeMove(cPlayer* pl)
     if (gLooking && !pushed) {
         gLooking = false;  // he stopped: the stick's way is the camera's again
     }
+    if (pushed) {
+        const f32 way = atan2f(msx, msy);
+        if (!gHeldOn || fabsf(wrap(way - gHeldStick)) > kHeldSlack) {
+            gHeldOn = true;  // a new way of the stick: from the camera as it is now
+            gHeldStick = way;
+            gHeldYaw = gCamYaw;
+        }
+    } else {
+        gHeldOn = false;
+    }
     if (fabsf(cx) <= kOrbitDead && gLooking && !gRecentering) {
         gRecentering = true;  // let go while looking round: back behind him
     }
     if (fabsf(cx) > kOrbitDead) {
         if (movingNow && pushed && !gLooking) {
+            gMoveYaw = moveYaw();  // (before gLooking: the held way's yaw while it holds)
             gLooking = true;
-            gMoveYaw = gCamYaw;
         }
         gCamYaw = wrap(gCamYaw - cx * kOrbitSpeed);
         gRecentering = false;  // turning it by hand ends the way back

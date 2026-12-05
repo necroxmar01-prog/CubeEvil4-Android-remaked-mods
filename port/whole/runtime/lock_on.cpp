@@ -128,6 +128,28 @@ void* re4_lock_aim_origin(void* player)
     return &pl->getPartsPtr(pl->lockParts)->world;
 }
 
+// Patch 0932 (PlWepAutoTrack): whether the lock target can still be followed: alive and with its lock part (device
+// crash of DevJunior, 05.12.2026: with the shotgun right after a cutscene the target's lock part was NULL, its matrix
+// read at 0x20). Else the lock ends.
+int re4_lock_alive(void* player)
+{
+    cPlayer* pl = (cPlayer*) player;
+    cEm* em = pl ? pl->m_pEm : 0;
+    if (!em) {
+        return 0;
+    }
+    if (em->isAlive() && em->getPartsPtr(em->lockParts & 7) != 0) {
+        return 1;
+    }
+    static int told = 0;
+    if (told < 3) {
+        told++;
+        re4_log("aim: the lock target (id 0x%x) is gone or without its lock part: the lock ends", (unsigned) em->id);
+    }
+    pl->m_pEm = 0;
+    return 0;
+}
+
 // Patch 0932 (PlWepAutoTrack, the auto aim following its target): the pitch step (blend units, the caller clamps it
 // to +-0.05 as before). Aiming a gun (the set state, the laser up) it follows the laser itself: the weapon's marker
 // line (cObjWep::getMarkerPos) against the line from its muzzle to the lock point, half of the difference a frame

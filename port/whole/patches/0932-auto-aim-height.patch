@@ -6,8 +6,21 @@
 # pitch step: with the gun up it follows its own laser (cObjWep::getMarkerPos) to the lock point, and it moves the
 # aim's centre (cPlWep::pitch) with it: the game left that at the start pitch, and once the lock's frames ran out
 # PlWepLockRand's sway pulled the aim back up there. Declared in re4_whole_prelude.h.
+# (device crash of DevJunior, 05.12.2026: PlWepAutoTrack with the shotgun right after a cutscene, the lock target's
+# lock part NULL: cModel::getPartsPtr out of range, its matrix read at 0x20) both read the target's part only while
+# re4_lock_alive (runtime/lock_on.cpp) finds it alive with that part; else the lock ends (m_pEm 0).
+
 --- a/src/game/pl_wep.cpp
 +++ b/src/game/pl_wep.cpp
+@@ -1083,7 +1083,7 @@
+     // did not die at the copy; the HImode read of r4 keeps it live past the copy (regmove only moves
+     // the death when the dying mode matches the copy's), see docs/matching.md #8.
+     asm("" : "=m"(pl->m_Fwork0) : "r"(hm));
+-    if (pl->m_pEm == 0) {
++    if (pl->m_pEm == 0 || !re4_lock_alive(pl)) { /* port: patch 0932 */
+         return;
+     }
+     hand = &pl->getPartsPtr(10)->world;
 @@ -1122,7 +1122,7 @@
              pl->ang.y = LIMIT_ANGLE(pl->ang.y);
          }

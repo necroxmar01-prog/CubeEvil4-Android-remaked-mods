@@ -23026,3 +23026,22 @@ Spiel.
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler, Übersetzungsprüfung ok. **Nicht getestet:** im Spiel und
   auf dem Gerät (Finisher auf knienden Ganados, R2-Fäuste, Beil-Kombo auf der Messertaste, Auto-Zielen); die APK baut
   nur die CI.
+
+### Absturz beim Auto-Zielen nach einer Zwischensequenz, Laufrichtung beim Mitdrehen der Kamera gehalten (05.12.2026)
+
+- Bericht von DevJunior (02:57, Video 123446): „tengo un tema con la cámara para el movimiento, la entorpece mucho, no
+  hace el combo del hacha y aparte se cerró“.
+- **Absturz:** SIGSEGV in `C_MTXMultVec` aus `PlWepAutoTrack` (Schrotflinte, direkt nach der Zwischensequenz r101s30
+  und dem Funkspruch): der Lock-Teil des gemerkten Ziels war NULL (`getPartsPtr` außerhalb), die Matrix bei 0x20
+  gelesen. Patch 0932 neue Stelle: `PlWepAutoTrack` liest das Ziel nur, wenn `lock_on.cpp re4_lock_alive` es lebend mit
+  seinem Lock-Teil findet; sonst endet das Zielen (`m_pEm` 0, Meldung „aim: the lock target … is gone“).
+- **Kamera/Bewegung:** die Richtung des Sticks wurde jedes Bild von der Kamera aus gemessen; drehte die Kamera mit (beim
+  Laufen auf sie zu schwenkt sie hinter ihn, Wände schieben sie), zeigte derselbe Stick woandershin, Leon drehte sich,
+  die Kamera folgte wieder: hin und her (auch das „al dar la vuelta“ vom 04.12.). `free_move.cpp`: die Bezugsrichtung
+  wird gehalten (`gHeldOn/gHeldYaw`), solange der Stick seine Richtung behält (±35°, `kHeldSlack`); neu gemessen erst,
+  wenn er sich dreht oder losgelassen wird, nach einem Sprung (Tür, Raum) und außerhalb der Gehroutinen.
+- **Beil-Kombo:** laut Protokoll „layout: … R2 = R, L2 = L, R1 = Z“, also die Standardbelegung ohne eigene Feuertaste
+  (Feuer = A): die Fäuste bleiben dort wie vorgesehen auf den Messer-Tippern. R2-Fäuste und Beil-Kombo auf der
+  Messertaste gibt es mit der Remake-Belegung (oder der alternativen Steuerung). Das Protokoll zeigt außerdem, dass das
+  Auto-Zielen nun ruhig startet (Laser im ersten Bild +50° daneben, ignoriert; danach Schritte unter 1°).
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** im Spiel und auf dem Gerät.
