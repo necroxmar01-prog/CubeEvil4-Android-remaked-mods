@@ -464,6 +464,9 @@ static void testDvdMods()
     CHECK(writeFile(base + "/mods/a/EM/pl09.das", "A09", 3));
     CHECK(writeFile(base + "/mods/b/files/em/pl09.das", "B-09!", 5));  // pack b after a: b wins
     CHECK(writeFile(base + "/mods/a/notes.txt", "x", 1));              // not on the disc
+    // (05.12.2026) pack z, a collection of skins in folders, after a and b: its variant never replaces their own files
+    CHECK(makeDirs(base + "/mods/z/Leon Asia/em") &&
+          writeFile(base + "/mods/z/Leon Asia/em/pl09.das", "Z-nested-09", 11));
     CHECK(writeFile(base + "/mods/.hidden/etc.dat", "NO", 2));         // hidden: not a pack
     CHECK(makeDirs(base + "/mods/b/files/sound") &&
           writeFile(base + "/mods/b/files/sound/quickslot.wav", "RIFF", 4));  // the quick slots' sound, no disc file

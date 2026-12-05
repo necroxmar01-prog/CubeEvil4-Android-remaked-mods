@@ -23057,3 +23057,15 @@ Spiel.
   Herumschwenken, wenn er auf sie zu läuft; vorher seit 12.11. bei jedem Winkel).
 - Prüfung `re4probe_free_move` angepasst (0x200000: auf die Kamera zu laufen lässt sie stehen; 0x400000: der rechte
   Stick lenkt ihn). Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.
+
+### Skin-Wahl: eine Sammlung von Skins in Ordnern überschreibt nicht mehr den gewählten Pack (05.12.2026)
+
+- DevJunior (15:58): „no me deja cambiar de Skin y siempre me pone la que ves en la imagen“. Im Protokoll: der Pack
+  `modsresidentevil4` enthält viele Skins in eigenen Ordnern („Leon Asia/em/pl00.drs“, „Leon Black Coat/…“, „PLAY AS
+  CJ/…“); seit 03.12. wird die erste Variante eines Ordners als `em/pl00.drs` genommen, und weil der Pack nach dem
+  gewählten (`Leon_Remasterizado_Remake_v36`) in der Namensfolge kam, ersetzte er dessen Datei; `ModSwitch` schaltet ihn
+  nicht ab (andere Pfade).
+- `dvd.cpp modFolder`: eine Ordner-Variante füllt nur eine Datei, die kein anderer Pack schon hat („left out: … is
+  another pack's already“); die eigene Datei eines Packs an ihrem Platz ersetzt eine Variante weiterhin. Laufzeittest
+  `mods` erweitert (Pack `z` mit „Leon Asia/em/pl09.das“ nach a und b: deren Datei bleibt).
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.

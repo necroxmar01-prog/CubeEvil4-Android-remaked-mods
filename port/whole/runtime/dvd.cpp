@@ -910,6 +910,16 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
                     free(names[k]);
                     continue;
                 }
+                if (d.mod[inner]) {
+                    // (DevJunior, 05.12.2026: "no me deja cambiar de Skin y siempre me pone la misma": a pack holding
+                    // a whole collection of skins in folders, "modsresidentevil4/Leon Asia/em/pl00.drs", came after
+                    // the chosen skin's pack in name order and replaced its em/pl00.drs) a pack's own file at its
+                    // place keeps it: a collection's variant only fills a file no other pack has
+                    re4_log("DVD: mod %s: %s left out: %s is another pack's already (%s)", pack, name, slash + 1,
+                            d.mod[inner]);
+                    free(names[k]);
+                    continue;
+                }
                 re4_log("DVD: mod %s: %s taken as %s (the pack's own folder)", pack, name, slash + 1);
                 entry = inner;
             }
