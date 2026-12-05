@@ -22955,3 +22955,20 @@ Spiel.
   „Remake“ und „Remake + laser“.
 - Geprüft: i686- und x86_64-Build, Laufzeittests mit dem neuen `react.dat` ok. **Nicht getestet:** im Spiel und auf
   dem Gerät.
+
+### RE9-Finisher öfter: bei wenig Leben, nach dem perfekten Ausweichen, im Zufallsmix bevorzugt (04.12.2026)
+
+- DevJunior: „que sea más recurrente hacer remates como en el Resident Evil Requiem, casi no he visto las ejecuciones
+  … hay uno donde esquiva a un zombie y lo mata … apuntándole a la cabeza y disparando“ (das ist c2, der
+  Pistolen-Finisher: Leon weicht aus, setzt die Waffe an den Kopf, schießt), „que se presente la oportunidad cuando
+  tienen poca vida“.
+- `finisher.cpp`: ein Ganado mit höchstens 35 % seines Lebens (`kLowShare`; normales Leben, ohne Parasit oder Kern),
+  höchstens 2 m vor Leon (60°-Kegel), Leon frei oder zielend, ein stehender Finisher für die Waffe in der Hand (mit
+  Patrone): die „execute“-Anzeige (`re4_stealth_prompt`, Patch 0931, jedes Bild); gedrückt `lowAction`: Finisher
+  gezogen, `plFinishStart` (wie der Schleichangriff).
+- `melee.cpp pick`: passt ein Finisher, wird er zu 65 % gezogen (`kFinishShare`; vorher einer unter allen: Spiel,
+  acht Mod-Tritte, Genickbruch, Hinrichtung, etwa 1 zu 12), sonst unter den übrigen. Nach dem perfekten Ausweichen
+  (`dodge.cpp meleeAction`, `re4_melee_finish_next`): der nächste Stand-Prompt ist immer ein Finisher, wenn einer passt.
+- Geprüft: i686- und x86_64-Build, Laufzeittests ok. **Nicht getestet:** im Spiel und auf dem Gerät (ob die Paarung
+  einen nicht betäubten Ganado sauber übernimmt).
+- Offen: g1171 (`counters_pair_v023`, Konter nach dem Abwehren: der Ganado geht in die Knie) ist noch nicht umgewandelt.

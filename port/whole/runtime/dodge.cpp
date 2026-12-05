@@ -75,6 +75,7 @@ extern "C" void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigne
 extern "C" int re4_free_cam_yaw(float* yaw);  // runtime/free_move.cpp: the free camera's yaw, 0 when it has none
 extern "C" int re4_fists_yield(int end);      // runtime/fists.cpp: a blow past its cancel frame (ends for the dodge)
 extern "C" float re4_follow_cam_dodge_blur(void);  // runtime/follow_cam.cpp: the perfect dodge's blur, game frames
+extern "C" void re4_melee_finish_next(void);   // runtime/melee.cpp: the next stunned prompt plays a finisher
 extern "C" void re4_move_carry(int frames);        // runtime/locomotion.cpp: no start / stop clip for a few frames
 extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [move] (4 the dodges' pace, 6 style, 7 rolls)
 extern "C" void re4_move_aim_stick(float* x, float* y);  // runtime/move_aim.cpp: "Move and aim"'s left stick
@@ -303,6 +304,10 @@ void meleeAction(cEm* em)
         re4_log("dodge: the bullet time's melee on the Ganado id 0x%x (%.0f mm, drawn to %.0f)", (unsigned) em->id,
                 (double) targetDistance(pl), (double) kMeleeGap);
     }
+    // (DevJunior, 04.12.2026: the RE9 finishers, "hay uno donde esquiva a un zombie y lo mata esquivando y luego
+    // apuntándole a la cabeza y disparando": the handgun's c2 begins with that dodge) the counter is a finisher with
+    // the weapon in hand whenever one fits (runtime/melee.cpp); else the game's kick
+    re4_melee_finish_next();
     ((void (*)(cEm*)) gKickAction)(em);
 }
 

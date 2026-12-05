@@ -458,6 +458,13 @@ bool hunkReady()
     return re4_melee_hunk_entry(0x2B9) && re4_melee_hunk_entry(0x2BA) && re4_melee_hunk_entry(0x2BB);
 }
 
+// (DevJunior, 04.12.2026: "que sea más recurrente hacer remates como en el Resident Evil Requiem, casi no he visto las
+// ejecuciones del requiem") a finisher that fits is drawn this share of the time; the other moves share the rest
+// (until then it was one among all: the game's, the mod's eight kicks, the neck break, the execution: 1 in 12)
+const u32 kFinishShare = 65;  // percent
+// set by runtime/dodge.cpp's melee after a perfect dodge: the next standing prompt is a finisher whenever one fits
+std::atomic<int> gFinishNext{0};
+
 // One of the candidates (count > 0), not the last one drawn while there are others
 int draw(int k, const int* cand, int count)
 {
@@ -502,7 +509,18 @@ int pick(int k, int extra, int extra2 = kGame, int finish = kGame)
             cand[n++] = finish;
         }
     }
-    const int c = draw(k, cand, n);
+    int c = -100;
+    if (finish != kGame && n > 1) {
+        gSeed = gSeed * 1664525u + 1013904223u;
+        if ((gSeed >> 16) % 100u < kFinishShare) {
+            c = finish;
+        } else {
+            n--;  // the finisher is the last candidate: the others drawn among
+        }
+    }
+    if (c == -100) {
+        c = draw(k, cand, n);
+    }
     gLast[k] = c;
     gPick[k] = c;
     gDrawn[k] = true;
@@ -1228,6 +1246,12 @@ void* re4_melee_motion(int kind, void* game)
     return game;
 }
 
+// runtime/dodge.cpp: the next stunned Ganado's prompt (its melee after a perfect dodge) plays a finisher if one fits
+void re4_melee_finish_next(void)
+{
+    gFinishNext.store(1);
+}
+
 int re4_melee_neck(int special)
 {
     if (!leon()) {
@@ -1240,7 +1264,14 @@ int re4_melee_neck(int special)
     }
     const bool exec = (gBits.load() & 4) && !special && pPL && pPL->Body;
     re4_finish_clear();
-    const int c = pick(0, neck ? kNeck : kGame, exec ? kExec : kGame, !special && re4_finish_ready(0) ? kFinish : kGame);
+    const bool fits = !special && re4_finish_ready(0);
+    int c;
+    if (gFinishNext.exchange(0) && fits) {
+        c = kFinish;  // after a perfect dodge (runtime/dodge.cpp): the RE9 counter, a gun finisher
+        re4_log("melee: after a perfect dodge: a finisher");
+    } else {
+        c = pick(0, neck ? kNeck : kGame, exec ? kExec : kGame, fits ? kFinish : kGame);
+    }
     if (c == kFinish && re4_finish_arm(0)) {
         gDrawn[0] = false;
         say(12, "a finisher on a standing stunned Ganado (runtime/finisher.cpp)");

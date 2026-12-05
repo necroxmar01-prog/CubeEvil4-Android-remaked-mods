@@ -1003,6 +1003,50 @@ void stealthAction(cEm* em)
     pPL->dmg.set(0, 0x1E);
 }
 
+// (DevJunior, 04.12.2026: "que sea más recurrente hacer remates como en el Resident Evil Requiem … que se presente la
+// oportunidad cuando tienen poca vida") a Ganado worn down to kLowShare of his life offers a standing finisher with
+// the weapon in hand (the "execute" prompt), as the stunned ones do
+const s32 kLowShare = 35;          // percent of his life left
+const f32 kLowReach = 2000.0f;     // mm from Leon
+const f32 kLowCone = 1.0471976f;   // Leon faces him within 60 degrees
+
+// The low life finisher's prompt (Leon pressed it): a standing finisher drawn, Leon into plFinishStart (the Ganado
+// Dm_NeckBreak, the catch puts them in the pair's places)
+void lowAction(cEm* em)
+{
+    if (!em || em->hp <= 0 || !re4_finish_arm(0)) {
+        return;
+    }
+    gGround = true;  // no kick to fall back on
+    re4_log("finisher: %s on the Ganado id 0x%x worn down to %d of %d", gFin[gActive].name, (unsigned) em->id,
+            (int) em->hp, (int) em->hp_max);
+    SetPlDamage(em, (void (*)(cPlayer*)) plFinishStart);
+    pPL->dmg.set(0, 0x1E);
+}
+
+// a Ganado worn down (alive, his normal life, no parasite or core: HUNK's rule), near and in front of Leon, who is
+// free or aiming, and a standing finisher for the weapon in hand
+bool lowReady(cEm* em)
+{
+    if (!em || !leon() || em->hp <= 0 || em->hp_max <= 0 || em->r_no_0 != 1 || em->id == 0x18 ||
+        (s32) em->hp * 100 > (s32) em->hp_max * kLowShare) {
+        return false;
+    }
+    FREE_EM10* w = EM10_WK(em);
+    if (w->pCore || w->pParasite || (w->Be_flg & 0x80)) {
+        return false;
+    }
+    if (pPL->r_no_0 != 0 || pPL->r_no_1 > 6 || fabsf(em->pos.y - pPL->pos.y) > 600.0f) {
+        return false;
+    }
+    const f32 dx = em->pos.x - pPL->pos.x, dz = em->pos.z - pPL->pos.z;
+    if (dx * dx + dz * dz > kLowReach * kLowReach || fabsf(wrapAngle(atan2f(dx, dz) - pPL->ang.y)) > kLowCone) {
+        return false;
+    }
+    int c[kMax];
+    return candidates(0, c) > 0;
+}
+
 // Leon behind the Ganado and near: the angle from where the Ganado faces to Leon over kStealthBehind
 bool behind(cEm* em, f32 reach)
 {
@@ -1088,6 +1132,16 @@ void re4_stealth_prompt(void* p)
             re4_log("finisher: no stealth kill: Ganado id 0x%x behind %.0f mm has found Leon already (Be_flg 0x%x)",
                     (unsigned) em->id, (double) sqrtf(em->l_pl), (unsigned) EM10_WK(em)->Be_flg);
         }
+    }
+    if (lowReady(em)) {
+        static void* told;
+        if (told != em) {
+            told = em;
+            re4_log("finisher: offered on the Ganado id 0x%x worn down to %d of %d (%.0f mm)", (unsigned) em->id,
+                    (int) em->hp, (int) em->hp_max, (double) sqrtf(em->l_pl));
+        }
+        ActBtn.set(ACT_EXECUTE, 0xB, (void*) lowAction, em, ACTCTR_WEP_SET_IGNORE, DISP_A_NORMAL, ACT_FUNC_NORMAL, 0);
+        return;
     }
     if (!stealthReady(em, true) || pPL->r_no_0 != 0 || pPL->r_no_1 > 4 || pPL->isKamae()) {
         return;
