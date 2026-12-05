@@ -132,6 +132,14 @@ ESCAPES = (("escape-front", "0020_hold_escape", 5, dict(contact=36, kill=36, dow
 # struggle (em10 NeckHang R2 0 / 1: 35 game frames, then the mashing decides), cut to its first 72 frames (36 game
 # frames); runtime/finisher.cpp re4_grab_hold (patch 0965)
 GRABS = (("grab-front", "0000_hold_F_start", 7, dict(contact=0, kill=60, down=9999, cancel=70), 72),)
+# (DevJunior, 05.12.2026: "tampoco la del choque de sierras con el doctor Salvador … ¿aquí sí viene esa animación?")
+# the chainsaw clash as a pair: kind 8 the block (1200_knife_parry_F_start), kind 9 the push (1202_knife_parry_F_end);
+# Leon's half from chc0_jack_pl_2nd_wp5300 (as melee.dat 24 / 25), the chainsaw Ganado's from chc0_grapple_2nd_wp5300
+# (the same clips on the Ganado's skeleton). runtime/parry.cpp plays the enemy's half on the chainsaw Ganado; frames
+# as 60 a second: the push's shove at 24, its end at 124 (runtime kPushFrom 12, kPushEnd 62)
+CLASH_DIR = "_chainsaw/animation/ch/chc0/motlist/2nd"
+CLASH = (("csaw-block", "_1200_knife_parry_F_start", 8, dict(contact=0, kill=190, down=9999, cancel=380)),
+         ("csaw-push", "_1202_knife_parry_F_end", 9, dict(contact=0, kill=24, down=9999, cancel=124)))
 CHA0 = "_chainsaw/animation/ch/cha0/motlist/cha0_general.motlist.663"
 KICKS_STANDING = ["0900", "0901", "0902", "0903", "0904", "0905", "0906", "0907"]
 KICKS_KNEELING = ["9904", "9905"]
@@ -192,6 +200,10 @@ def finishers():
         out.append(dict(name=name, kind=kind, flags=1, weapons=[], dir=CHC0, leon="chc0_jack_pl_0th_com",
                         enemy="chc0_grapple_0th_com", leon_motion="_%s" % clip, enemy_motion="_%s" % clip,
                         frames=frames, keep_gap=True))
+    for name, clip, kind, frames in CLASH:
+        out.append(dict(name=name, kind=kind, flags=0, weapons=[], dir=CLASH_DIR, leon="chc0_jack_pl_2nd_wp5300",
+                        enemy="chc0_grapple_2nd_wp5300", leon_motion=clip, enemy_motion=clip, frames=frames,
+                        keep_gap=True))
     for name, clip, kind, frames, cut in GRABS:
         out.append(dict(name=name, kind=kind, flags=0, weapons=[], dir=CHC0, leon="chc0_jack_pl_0th_com",
                         enemy="chc0_grapple_0th_com", leon_motion="_%s" % clip, enemy_motion="_%s" % clip,

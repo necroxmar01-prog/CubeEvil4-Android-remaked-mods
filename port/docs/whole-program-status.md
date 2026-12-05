@@ -23084,3 +23084,18 @@ Spiel.
   auseinander; der Abstand lässt sich im Studio (Combat → Finishers → escape-front, „apart“) enger stellen. Für den
   Kettensägen-Zusammenprall spielt nur Leon eine Remake-Bewegung, Salvador die des Spiels (die Gegnerseite fehlt im
   Material). **Nicht getestet** in der App (nur die CI baut sie).
+
+### Kettensägen-Zusammenprall: Salvador spielt die Remake-Bewegung mit (05.12.2026)
+
+- DevJunior (16:21): „¿Y aquí sí viene esa animación?“ (03_Enemigos_y_Ganados). Die Gegnerseite des Zusammenpralls
+  liegt in `chc0_grapple_2nd_wp5300` (1200 `knife_parry_F_start`, 1202 `knife_parry_F_end`, Ganado-Skelett, 137
+  Knochen); Leons Seite war schon `chc0_jack_pl_2nd_wp5300` (melee.dat 24/25).
+- `re9_finisher_pack.py CLASH`: zwei Paare in `finish.dat`, Art 8 `csaw-block` und Art 9 `csaw-push` (Leon und Ganado,
+  `keep_gap`). Pack v67 = v66 mit dieser `finish.dat` (29 Paare).
+- Laufzeit: `finisher.cpp` nimmt Arten bis 9 an (`re4_csaw_enemy`); `parry.cpp re4_csaw_clash_frame` setzt dem
+  Ganado im ersten Bild des Zusammenpralls den Block (gehalten bei Leons Haltebild, auf seine Länge umgerechnet: Bild 90
+  von 180), Patch 0924 neue Stelle: `em10_R1_C_SawHit` R2 2 nimmt über `re4_csaw_push_motion` den Stoß des Remakes
+  statt 0xFE/0xFF. Ohne diese Paare wie bisher. **Achtung:** ältere App-Stände lehnen eine `finish.dat` mit Art 8/9 ganz
+  ab (Prüfung `kind > 7`): erst die App, dann den Pack.
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler, mit der neuen `finish.dat` geladen (29 Paare, „csaw-block
+  … 190 / 180 frames“). **Nicht getestet:** im Spiel (Ausrichtung, Abstand, ob Salvador nach dem Stoß normal weitergeht).

@@ -96,8 +96,8 @@ int gActive = -1;          // the finisher the last prompt drew, until Leon's ro
 int gLastDrawn[5] = {-1, -1, -1, -1, -1};
 const f32 kGroundReach = 1500.0f;  // Leon this near the hips of a Ganado on the floor for the prompt
 const f32 kGroundCone = 1.2f;      // within about 70 degrees of where he faces
-const char* const kKindName[8] = {"standing", "kneeling", "face-down", "face-up", "unaware", "front grab",
-                                  "back hold", "grab's hold"};
+const char* const kKindName[10] = {"standing", "kneeling", "face-down", "face-up", "unaware", "front grab",
+                                   "back hold", "grab's hold", "chainsaw block", "chainsaw push"};
 // the grab's hold (kind 7, patch 0965): the Ganado holding Leon with the 2023 game's
 cEm* gGrabEm;
 void* gGrabLeon;
@@ -282,7 +282,7 @@ void loadArchive()
         memcpy(t.weapons, r + 2, 6);
         const u16 li = be16At(r + 8), ei = be16At(r + 10), si = be16At(r + 12);
         if (li == 0 || ei == 0 || si == 0 || li >= count || ei >= count || si >= count ||
-            t.kind > 7 || (t.kind > 1 && !fin2)) {
+            t.kind > 9 || (t.kind > 1 && !fin2)) {
             ok = false;
             break;
         }
@@ -781,6 +781,28 @@ void re4_finish_set(int v)
     if (gOn.exchange(v) != v) {
         re4_log("finisher: %s (a mod pack's melee/finish.dat on stunned Ganados)", v ? "on" : "off");
     }
+}
+
+// runtime/parry.cpp (the chainsaw clash, 05.12.2026): the chainsaw Ganado's half of the clash's pair (kind 8 the
+// block, 9 the push; re9_finisher_pack.py CLASH): his motion, its sequence and its last frame; 0 none (the game's)
+void* re4_csaw_enemy(int push, void** seq, unsigned* last)
+{
+    load();
+    if (!on()) {
+        return 0;
+    }
+    for (int i = 0; i < gCount; i++) {
+        if (gFin[i].kind == (push ? 9 : 8)) {
+            if (seq) {
+                *seq = gFin[i].seq;
+            }
+            if (last) {
+                *last = gFin[i].enemyEnd;
+            }
+            return gFin[i].enemy;
+        }
+    }
+    return 0;
 }
 
 // runtime/melee.cpp: 1 when the Ganado of the prompt is worn down enough for a finisher

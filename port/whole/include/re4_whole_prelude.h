@@ -157,6 +157,7 @@ void re4_follow_cam(void* ofs, int site, int init);
 int re4_csaw_parry_open(void);
 void* re4_csaw_clash_routine(void* em, void* orig);
 void re4_csaw_clash_frame(void* em);
+void* re4_csaw_push_motion(void* em, void* orig, void** seq);
 /* Patch 0923 (pl_wep.cpp cPlayer::weaponInit; runtime/locomotion.cpp): the weapon's module filled the player's motion
  * table; a mod's remake movements take the stand, walk, run and back step. */
 void re4_move_table(void* pl);

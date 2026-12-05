@@ -47,6 +47,7 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_knife_tap_input(void* pl);  // runtime/melee.cpp: a tap of the knife key slashes (patch 0922)
 extern "C" void re4_knife_parry_mark(void);
 extern "C" void* re4_csaw_motion(int i);
+extern "C" void* re4_csaw_enemy(int push, void** seq, unsigned* last);  // runtime/finisher.cpp: the Ganado's half
 extern "C" int re4_fists_striking(void);  // runtime/fists.cpp: Leon in a blow of the fists' combo  // runtime/melee.cpp: the mod's chainsaw clash (0 the block, 1 the push)
 
 namespace {
@@ -411,6 +412,12 @@ const f32 kPushEnd = 62.0f;
 cEm* gClashEm;               // the chainsaw Ganado in the clash
 int gClashSe;
 bool gClashCut;              // the cutting sound stopped
+// (DevJunior, 05.12.2026: "tampoco la del choque de sierras con el doctor Salvador", the enemy's side found in his
+// 03_Enemigos_y_Ganados: chc0_grapple_2nd_wp5300 1200 / 1202) the Ganado plays the remake's clash too: the block
+// (finish.dat kind 8) from the clash's first frame, held at Leon's hold frame scaled to its length while the mash goes
+// on, the push (kind 9) in place of his stagger back 0xFE (patch 0924, re4_csaw_push_motion)
+bool gClashEnemy;            // his block set
+f32 gClashHold;              // its frame held
 
 void endClash(cPlayer* pl)
 {
@@ -502,6 +509,7 @@ void* re4_csaw_clash_routine(void* em, void* orig)
     gClashEm = (cEm*) em;
     gClashSe = 0;
     gClashCut = false;
+    gClashEnemy = false;
     re4_log("parry: the chainsaw parried: the clash (%d parries so far)", gParries);
     return (void*) plCsawClash;
 }
@@ -526,10 +534,47 @@ void re4_csaw_clash_frame(void* p)
         SndStop(w->TmpU32, 0);
         w->TmpU32 = 0;
     }
+    if (!gClashEnemy) {
+        gClashEnemy = true;
+        void* seq = 0;
+        unsigned last = 0;
+        void* block = re4_csaw_enemy(0, &seq, &last);
+        if (block && seq && last > 1) {
+            MotionSetCore(em, &em->Motion, block, seq, 5, 1, 0);
+            gClashHold = kHold * (f32) last / 190.0f;  // Leon's block: 191 frames
+            re4_log("parry: the chainsaw Ganado plays the remake's block (%u frames, held at %.0f)", last,
+                    (double) gClashHold);
+        } else {
+            gClashHold = -1.0f;
+        }
+    }
+    if (gClashHold > 0.0f && em->Motion.Seq_frame >= gClashHold) {
+        em->Motion.Seq_speed = 0.0f;  // his saw against the knife while Leon mashes
+    }
     if (gClashSe-- <= 0) {
         gClashSe = kClashSe;
         SndCall(8, 0x3F, &em->pos, em->id, 0, em);
     }
+}
+
+// Patch 0924 (em10_R1_C_SawHit R2 2, Leon broke free): the Ganado's motion as he is thrown back: the remake's push
+// (finish.dat kind 9) in the clash, else `orig` (0xFE); *seq its sequence (else the caller's 0xFF)
+void* re4_csaw_push_motion(void* p, void* orig, void** seq)
+{
+    cEm* em = (cEm*) p;
+    if (!em || em != gClashEm || gClashHold <= 0.0f) {
+        return orig;
+    }
+    void* s = 0;
+    unsigned last = 0;
+    void* push = re4_csaw_enemy(1, &s, &last);
+    if (!push || !s) {
+        return orig;
+    }
+    em->Motion.Seq_speed = 1.0f;
+    *seq = s;
+    re4_log("parry: the chainsaw Ganado is pushed back as in the remake (%u frames)", last);
+    return push;
 }
 
 // Patch 0927 (em10_R1_C_SawHit, in place of its close cut-in camera em10CamMoveCri): 1 = the clash's camera is set.

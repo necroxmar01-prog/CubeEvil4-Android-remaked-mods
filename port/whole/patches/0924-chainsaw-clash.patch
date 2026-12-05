@@ -4,6 +4,8 @@
 # overhead swing goes into the struggle C_SawHit (0x30) instead of the one-shot decapitation C_SawCriHit (0x32); in
 # C_SawHit re4_csaw_clash_routine gives Leon the clash routine instead of plem10_C_SawHit, and re4_csaw_clash_frame
 # keeps the clash without the death timer, the blood or the cutting sound. The game's mash and break free stay.
+# (05.12.2026) R2 2, the Ganado thrown back as Leon breaks free: re4_csaw_push_motion gives the remake's push (finish.dat
+# kind 9) in place of 0xFE / 0xFF when the clash's pair is in the pack.
 # Declared in re4_whole_prelude.h.
 --- a/src/em10/em10.cpp
 +++ b/src/em10/em10.cpp
@@ -28,6 +30,15 @@
          if (w->pWeapon) {
              if (w->Timer3) {
                  w->Timer3--;
+@@ -11542,7 +11542,7 @@
+     case 2:
+         flag = (em->flag & 0x1000000) ? 0x41 : 1;
+         em->atari.m_flag &= ~8;
+-        MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0xFE), PL_ARC_PTR(em->subArc, 0xFF), 5, flag, 0);
++        { void* seq = PL_ARC_PTR(em->subArc, 0xFF); void* mot = re4_csaw_push_motion(em, PL_ARC_PTR(em->subArc, 0xFE), &seq); MotionSetCore(em, &em->Motion, mot, seq, 5, flag, 0); } /* port: patch 0924 */
+         em->r_no_2++;
+     case 3:
+         em->dmg.m_Timer = 2;
 @@ -11654,7 +11654,7 @@
          if (fabsf(pPL->pos.y - em->pos.y) > 50.0f) {
              EmRoutineSetW(em, 1, 0x30, 0, 0);
