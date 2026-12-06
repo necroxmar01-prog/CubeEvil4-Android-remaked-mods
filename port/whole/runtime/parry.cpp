@@ -49,7 +49,8 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_knife_tap_input(void* pl);  // runtime/melee.cpp: a tap of the knife key slashes (patch 0922)
 extern "C" void re4_knife_parry_mark(void);
 extern "C" void* re4_csaw_motion(int i);
-extern "C" void* re4_csaw_pair(int push, float* x, float* z, float* ang, float* heading, unsigned* end);  // runtime/finisher.cpp
+extern "C" void* re4_csaw_pair(int push, float* x, float* z, float* ang, float* heading, unsigned* end,
+                                float* apart);  // runtime/finisher.cpp
 extern "C" void* re4_csaw_enemy(int push, void** seq, unsigned* last);  // runtime/finisher.cpp: the Ganado's half
 extern "C" int re4_fists_striking(void);  // runtime/fists.cpp: Leon in a blow of the fists' combo  // runtime/melee.cpp: the mod's chainsaw clash (0 the block, 1 the push)
 
@@ -622,7 +623,8 @@ void plCsawClash(cPlayer* pl)
     case 0: {
         f32 x, z, ang, heading;
         unsigned end = 0;
-        void* pair = re4_csaw_pair(0, &x, &z, &ang, &heading, &end);
+        f32 apart = 0.0f;  // CubeEvil4 Studio's "apart" for csaw-block (Combat, pairs), on the lock's distance
+        void* pair = re4_csaw_pair(0, &x, &z, &ang, &heading, &end, &apart);
         gPair = pair != 0 && end > 20;
         gPairEnd = (f32) end;
         gClashBlock = gPair ? pair : re4_csaw_motion(0);
@@ -632,9 +634,10 @@ void plCsawClash(cPlayer* pl)
                       gPair ? (u16) (kLockFrom * gPairEnd) : 0);
         if (gPair) {
             const f32 d = sqrtf(x * x + z * z);  // the pair's frame-0 place, at the lock's distance
+            const f32 gap = kLockGap + apart > 600.0f ? kLockGap + apart : 600.0f;
             if (d > 1.0f) {
-                x *= kLockGap / d;
-                z *= kLockGap / d;
+                x *= gap / d;
+                z *= gap / d;
             }
         }
         setWepTrans(pl, 0);

@@ -808,7 +808,7 @@ void* re4_csaw_enemy(int push, void** seq, unsigned* last)
 // runtime/parry.cpp (the chainsaw clash, 06.12.2026: "se atraviesan … se quedan trabados"): Leon's half of the clash's
 // pair (kind 8 the block, 9 the push) and where the pair has him against the Ganado (his place x, z in front of the
 // Ganado's... as every finisher's: EmCatchPLSet's x, z, ang; heading the Ganado's turn); 0 none in the pack
-void* re4_csaw_pair(int push, float* x, float* z, float* ang, float* heading, unsigned* end)
+void* re4_csaw_pair(int push, float* x, float* z, float* ang, float* heading, unsigned* end, float* apart)
 {
     load();
     if (!on()) {
@@ -821,6 +821,9 @@ void* re4_csaw_pair(int push, float* x, float* z, float* ang, float* heading, un
             *ang = gFin[i].ang;
             *heading = gFin[i].heading;
             *end = gFin[i].leonEnd;
+            // the Studio's tuning of the pair ("apart"): what it adds to the pair's own distance, for the lock's
+            *apart = sqrtf(gFin[i].x * gFin[i].x + gFin[i].z * gFin[i].z) -
+                     sqrtf(gBase[i].x * gBase[i].x + gBase[i].z * gBase[i].z);
             return gFin[i].leon;
         }
     }

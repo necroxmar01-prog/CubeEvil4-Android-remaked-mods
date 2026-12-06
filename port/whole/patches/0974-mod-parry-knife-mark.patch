@@ -5,9 +5,11 @@
 # gun: the game's knife icon (bullet icon 0x34) a size smaller in the free id class 57 under the digits' parent (as
 # patch 0943's reserve), left of the loaded rounds and a little over them; faint while the parry is on, brighter while
 # a Ganado swings at Leon, full and pulsing in the moment a press of the knife key parries.
+# (06.12.2026, device test: it did not show under the digits' parent) hung under the ring's unit 0x30 as the game's
+# own bullet icon, up and to the left of its own place; one log line when it is made.
 --- a/src/game/cockpit.cpp
 +++ b/src/game/cockpit.cpp
-@@ -689,6 +689,96 @@
+@@ -689,6 +689,107 @@
      }
  }
  
@@ -27,17 +29,29 @@
 +static f32 knifeMarkH;
 +static u32 knifeMarkTick;
 +
++static f32 knifeMarkX;
++static f32 knifeMarkY;
++static int knifeMarkSaid;
++extern "C" void re4_log(const char* fmt, ...);
++
 +static void knifeMark(ID_UNIT** u)
 +{
-+    ID_UNIT* par = u[0]->pParent;
++    /* hung under the life ring's unit 0x30 as the game's own bullet icon (the knife's icon shows there with the knife in
++       hand), placed from its own layout's place: a size smaller, up and to the left of the bullet icon (device test of
++       06.12.2026: under the digits' parent it did not show) */
++    ID_UNIT* par = IdSys.unitPtr(0x30, IDC_LIFE_METER);
 +    ID_UNIT* k = knifeMarkUnit;
 +    int glow = re4_parry_glow();
-+    int ok = k != 0 && par != 0 && knifeMarkParent == par && k->be_flag != 0xFF && k->classNo == KNIFE_MARK_CLASS
-+             && k->pParent == par;
-+    f32 minY = u[0]->ver[0].y, maxY = minY, digitH, pitch, s, pulse;
++    int ok;
++    f32 s, pulse;
 +    u8 a, g, b;
-+    int v;
 +
++    (void) u;
++    if (par->classNo != IDC_LIFE_METER) {
++        par = 0;
++    }
++    ok = k != 0 && par != 0 && knifeMarkParent == par && k->be_flag != 0xFF && k->classNo == KNIFE_MARK_CLASS
++         && k->pParent == par;
 +    if (glow == 0 || par == 0) {
 +        if (ok) {
 +            k->be_flag &= ~8;
@@ -54,6 +68,10 @@
 +        k = IdSys.unitPtr(0x34, (ID_CLASS) KNIFE_MARK_CLASS);
 +        if (k->classNo != KNIFE_MARK_CLASS) { /* the id work is full */
 +            IdSys.kill(0xFF, (ID_CLASS) KNIFE_MARK_CLASS);
++            if (knifeMarkSaid < 2) {
++                knifeMarkSaid = 2;
++                re4_log("hud: the knife's mark not made (no unit 0x34 of the bullet icons)");
++            }
 +            return;
 +        }
 +        IdSys.unitParent(par, k);
@@ -61,23 +79,19 @@
 +        k->curve[2] = 0;
 +        knifeMarkW = k->size_W;
 +        knifeMarkH = k->size_H;
++        knifeMarkX = k->pos0.x;
++        knifeMarkY = k->pos0.y;
 +        knifeMarkUnit = k;
 +        knifeMarkParent = par;
++        if (knifeMarkSaid < 1) {
++            knifeMarkSaid = 1;
++            re4_log("hud: the knife's mark made: type %d, flags 0x%x, tex %d, %.1f x %.1f at %.1f, %.1f (the ring's unit: "
++                    "type %d, flags 0x%x)", (int) k->type, (unsigned) k->be_flag, (int) k->texId, (double) k->size_W,
++                    (double) k->size_H, (double) k->pos0.x, (double) k->pos0.y, (int) par->type,
++                    (unsigned) par->be_flag);
++        }
 +    }
-+    for (v = 1; v < 4; v++) {
-+        minY = u[0]->ver[v].y < minY ? u[0]->ver[v].y : minY;
-+        maxY = u[0]->ver[v].y > maxY ? u[0]->ver[v].y : maxY;
-+    }
-+    digitH = maxY - minY;
-+    pitch = u[1]->pos0.x != u[0]->pos0.x ? u[0]->pos0.x - u[1]->pos0.x : u[0]->size_W;
-+    if (pitch < 0.0f) {
-+        pitch = -pitch;
-+    }
-+    /* as tall as two thirds of a digit (the remake's knife is about the gun's size, smaller than the rounds) */
-+    s = knifeMarkH > 0.0f ? digitH * 0.66f / knifeMarkH : 0.5f;
-+    if (s > 0.8f) {
-+        s = 0.8f;
-+    }
++    s = 0.7f;
 +    knifeMarkTick++;
 +    pulse = 1.0f;
 +    if (glow >= 3) {
@@ -87,24 +101,23 @@
 +    }
 +    k->size_W = knifeMarkW * s * pulse;
 +    k->size_H = knifeMarkH * s * pulse;
-+    /* left of the tens digit, its middle a little over the digits' top */
-+    k->pos0.x = u[1]->pos0.x - pitch * 1.25f;
-+    k->pos0.y = u[0]->pos0.y + maxY + digitH * 0.1f;
-+    k->pos0.z = u[0]->pos0.z;
-+    a = glow >= 3 ? 255 : glow == 2 ? 170 : 80;
++    /* up and to the left of the bullet icon's own place, as the remake's knife over its gun */
++    k->pos0.x = knifeMarkX - knifeMarkW * 0.45f;
++    k->pos0.y = knifeMarkY + knifeMarkH * 0.85f;
++    a = glow >= 3 ? 255 : glow == 2 ? 190 : 110;
 +    g = glow >= 3 ? 236 : 255; /* the moment a warm white */
 +    b = glow >= 3 ? 160 : 255;
 +    k->col0[0] = 255;
 +    k->col0[1] = g;
 +    k->col0[2] = b;
 +    k->col0[3] = a;
-+    k->be_flag |= 8;
++    k->be_flag |= 8 | 1;
 +}
 +
  void BulletInfo::move()
  {
      u8 digit[3];
-@@ -821,6 +911,7 @@
+@@ -821,6 +922,7 @@
          }
          bulletReserve(u, show && bid != 0xFFFF && bid != 0, bid != 0xFFFF ? ItemMgr.num(bid) : 0);
      }

@@ -23263,3 +23263,18 @@ Spiel.
   ohne Akzente); längere Texte schmaler auf die Breite des englischen (150 Einheiten), damit lange Gegenstandsnamen links
   frei bleiben.
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.
+
+### Messer-Zeichen am Platz des Munitionssymbols, Abstand des Zusammenpralls im Studio (06.12.2026, früh)
+
+- DevJunior (04:28): „no aparece el símbolo del cuchillo en el Hud y tampoco se ilumina al momento correcto de hacer
+  parry“; Frage, ob Nähe und Ringen des Zusammenpralls im Studio einstellbar sind. Das Protokoll seines Berichts
+  (03:59) zeigt das Aufleuchten in `parry.cpp` (Ganado 0x12, Routine 0x29, 9..7 Bilder vor dem Treffer), das Zeichen
+  selbst war nicht zu sehen.
+- **Patch 0974 geändert:** das Zeichen hängt jetzt wie das Munitionssymbol des Spiels unter Einheit 0x30 des
+  Lebensrings (dort zeigt das Spiel selbst das Messer-Symbol mit dem Messer in der Hand), 0,7-fach, oben links von
+  dessen eigenem Platz aus dem Layout (unter dem Elternteil der Ziffern erschien es nicht); Helligkeit 110 / 190 / 255.
+  Eine Protokollzeile beim Anlegen („hud: the knife's mark made: …“ mit Typ, Flags, Größe, Platz) bzw. warum nicht.
+- **Abstand im Studio:** „apart“ des Paares csaw-block (Studio, Combat, Paare) gilt jetzt auf dem Abstand der Sperre
+  (1440 mm + apart, mindestens 600 mm), „side“ und „turn“ wie bei jedem Paar. Das Ringen (Wiegen ±4 Bilder ab Bild 130)
+  ist noch fest im Code.
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.
