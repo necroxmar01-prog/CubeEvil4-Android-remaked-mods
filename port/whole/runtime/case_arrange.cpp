@@ -220,8 +220,18 @@ extern "C" void re4_case_key_set(int code)
 void re4_case_arrange_hint()
 {
     MessageFont& f = MesFont[0];
+    static int told;
     if (!(f.be_flag & 1) || f.m_char_w != 32 || f.m_char_h != 32 || !f.pWidth) {
+        if (told != 1) {
+            told = 1;
+            re4_log("case: the arrange hint not drawn: not the Latin message font (flag 0x%x, %dx%d)",
+                    (unsigned) f.be_flag, (int) f.m_char_w, (int) f.m_char_h);
+        }
         return;  // not the Latin font (Japanese: common_j)
+    }
+    if (told != 2) {
+        told = 2;
+        re4_log("case: the arrange hint drawn (%s)", kKeyNames[gCaseKey.load()]);
     }
     char text[40];
     snprintf(text, sizeof text, "%s: Auto-arrange", kKeyNames[gCaseKey.load()]);
@@ -233,8 +243,11 @@ void re4_case_arrange_hint()
         const int g = glyphOf(*c);
         width += g < 0 ? space : (int) ((f.pWidth[g * 2 + 1] - (s8) f.pWidth[g * 2]) * sx + 0.5f);
     }
-    int x = 500 - width;
-    const int y = 384 - 20 - h;
+    // (DevJunior, 06.12.2026: "en el inventario no aparece el botón de reorganizar automáticamente") in the message
+    // space (512 x 384, ss_pzzl.cpp: x = (pos.x + 320) * 0.8): until now at the bottom right (x up to 500, y 340), under
+    // Leon's picture, which covers it; now under the case, its right end at the case's right foot, below its handle
+    int x = 296 - width;
+    const int y = 282;
     MSG_QUE* q = gHint[gHintBuf];
     gHintBuf ^= 1;
     const Message& slot = *(const Message*) cMes.getWork();

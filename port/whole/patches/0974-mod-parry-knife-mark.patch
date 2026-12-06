@@ -1,0 +1,114 @@
+# Patch 0974 (mods; DevJunior, 06.12.2026: "el botón de parry también debe de aparecer pero como un cuchillo pequeño en
+# la interfaz de la vida … que se ilumine intenso cuando sea el momento justo, no siempre"). Not a bug of the
+# prototype: a port feature of the mods with runtime/parry.cpp re4_parry_glow.
+# src/game/cockpit.cpp BulletInfo::move: the knife parry's mark in the life ring, as the 2023 remake's knife above the
+# gun: the game's knife icon (bullet icon 0x34) a size smaller in the free id class 57 under the digits' parent (as
+# patch 0943's reserve), left of the loaded rounds and a little over them; faint while the parry is on, brighter while
+# a Ganado swings at Leon, full and pulsing in the moment a press of the knife key parries.
+--- a/src/game/cockpit.cpp
++++ b/src/game/cockpit.cpp
+@@ -689,6 +689,96 @@
+     }
+ }
+ 
++/* port (patch 0974, mods; DevJunior, 06.12.2026: "el botón de parry también debe de aparecer pero como un cuchillo
++   pequeño en la interfaz de la vida algo pequeño y que se ilumine intenso cuando sea el momento justo, no siempre"):
++   the knife parry's mark, as the 2023 remake's knife above the gun in the life ring. The game's own knife icon (the
++   bullet icon 0x34 the HUD shows with the knife in hand) a size smaller in the free id class 57, hung under the
++   digits' own parent (as the reserve, patch 0943), left of the loaded rounds and a little over them. Faint while the
++   parry is on, brighter while a Ganado swings at Leon, full and pulsing in the moment a press of the knife key parries
++   (runtime/parry.cpp re4_parry_glow: 0 hidden, 1 faint, 2 a swing coming, 3 the moment). Its size and colour are set
++   here every frame (its own size and colour curves dropped). */
++extern "C" int re4_parry_glow(void);
++enum { KNIFE_MARK_CLASS = 57 };
++static ID_UNIT* knifeMarkUnit;
++static ID_UNIT* knifeMarkParent;
++static f32 knifeMarkW;
++static f32 knifeMarkH;
++static u32 knifeMarkTick;
++
++static void knifeMark(ID_UNIT** u)
++{
++    ID_UNIT* par = u[0]->pParent;
++    ID_UNIT* k = knifeMarkUnit;
++    int glow = re4_parry_glow();
++    int ok = k != 0 && par != 0 && knifeMarkParent == par && k->be_flag != 0xFF && k->classNo == KNIFE_MARK_CLASS
++             && k->pParent == par;
++    f32 minY = u[0]->ver[0].y, maxY = minY, digitH, pitch, s, pulse;
++    u8 a, g, b;
++    int v;
++
++    if (glow == 0 || par == 0) {
++        if (ok) {
++            k->be_flag &= ~8;
++        }
++        return;
++    }
++    if (!ok) {
++        if (knifeMarkParent != 0) {
++            IdSys.kill(0xFF, (ID_CLASS) KNIFE_MARK_CLASS);
++        }
++        knifeMarkParent = 0;
++        knifeMarkUnit = 0;
++        IdSys.set((ID_FILE_HEADER*) CORE_ARC(CORE_BULLET_ICON_ID), 0x34, (ID_CLASS) KNIFE_MARK_CLASS, 0x13, 5, 0);
++        k = IdSys.unitPtr(0x34, (ID_CLASS) KNIFE_MARK_CLASS);
++        if (k->classNo != KNIFE_MARK_CLASS) { /* the id work is full */
++            IdSys.kill(0xFF, (ID_CLASS) KNIFE_MARK_CLASS);
++            return;
++        }
++        IdSys.unitParent(par, k);
++        k->curve[1] = 0; /* the size and the colour are ours */
++        k->curve[2] = 0;
++        knifeMarkW = k->size_W;
++        knifeMarkH = k->size_H;
++        knifeMarkUnit = k;
++        knifeMarkParent = par;
++    }
++    for (v = 1; v < 4; v++) {
++        minY = u[0]->ver[v].y < minY ? u[0]->ver[v].y : minY;
++        maxY = u[0]->ver[v].y > maxY ? u[0]->ver[v].y : maxY;
++    }
++    digitH = maxY - minY;
++    pitch = u[1]->pos0.x != u[0]->pos0.x ? u[0]->pos0.x - u[1]->pos0.x : u[0]->size_W;
++    if (pitch < 0.0f) {
++        pitch = -pitch;
++    }
++    /* as tall as two thirds of a digit (the remake's knife is about the gun's size, smaller than the rounds) */
++    s = knifeMarkH > 0.0f ? digitH * 0.66f / knifeMarkH : 0.5f;
++    if (s > 0.8f) {
++        s = 0.8f;
++    }
++    knifeMarkTick++;
++    pulse = 1.0f;
++    if (glow >= 3) {
++        int t = (int) (knifeMarkTick % 8); /* a quick beat in the moment: up and down over 8 frames */
++
++        pulse = 1.08f + 0.05f * (f32) (t < 4 ? t : 8 - t);
++    }
++    k->size_W = knifeMarkW * s * pulse;
++    k->size_H = knifeMarkH * s * pulse;
++    /* left of the tens digit, its middle a little over the digits' top */
++    k->pos0.x = u[1]->pos0.x - pitch * 1.25f;
++    k->pos0.y = u[0]->pos0.y + maxY + digitH * 0.1f;
++    k->pos0.z = u[0]->pos0.z;
++    a = glow >= 3 ? 255 : glow == 2 ? 170 : 80;
++    g = glow >= 3 ? 236 : 255; /* the moment a warm white */
++    b = glow >= 3 ? 160 : 255;
++    k->col0[0] = 255;
++    k->col0[1] = g;
++    k->col0[2] = b;
++    k->col0[3] = a;
++    k->be_flag |= 8;
++}
++
+ void BulletInfo::move()
+ {
+     u8 digit[3];
+@@ -821,6 +911,7 @@
+         }
+         bulletReserve(u, show && bid != 0xFFFF && bid != 0, bid != 0xFFFF ? ItemMgr.num(bid) : 0);
+     }
++    knifeMark(u); /* port (patch 0974, mods): the knife parry's mark */
+ }
+ 
+ // 1 when weapon number `no` shows an ammo count (guns), 0 for the knife / thrown / special

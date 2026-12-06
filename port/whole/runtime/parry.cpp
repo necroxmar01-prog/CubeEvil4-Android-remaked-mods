@@ -309,7 +309,6 @@ namespace {
 // text (ACT_GUARD, DISP_L, as r226's knife fight). It runs nothing (no function; DISP_L never fires in checkButton): the
 // knife key stays the parry's. The same prompt in a Ganado's hold while the knife still breaks it (re4_grab_escape).
 const f32 kPromptReach = 2600.0f;
-const int kPromptSlot = 12;  // above the kick's and the finishers' prompts (0xB)
 
 bool swingsAt(const cEm* m)
 {
@@ -320,21 +319,65 @@ bool swingsAt(const cEm* m)
     return (r >= 0x26 && r <= 0x2D && r != 0x28) || r == 0x2F || r == 0x31;
 }
 
+// (DevJunior, 06.12.2026: "el botón de esquivar es demasiado grande … aparece todo el tiempo incluso en tiempo bala y no
+// deja hacer el ataque Melee"; "el botón de parry … como un cuchillo pequeño en la interfaz de la vida … que se ilumine
+// intenso cuando sea el momento justo") no more action button: the prompt took the button's place (the kick's and the
+// finishers' prompts did not show) and read "dodge" with L. Instead the knife's mark in the life ring (patch 0974,
+// re4_parry_glow): gGlow is set here each frame, 2 while a Ganado swings at Leon, 3 in the moment a press parries: his
+// blow's hit frames (the sequence's Free bits 0/1, as em10 sweeps em10AtkCk on them) begin within kGlowLead game
+// frames, or run already.
+const int kGlowLead = 9;  // a press up to this many frames before the hit frames still holds the window (kWindow 10)
+int gGlow = 0;
+int gGrabGlow = 0;        // game frames the knife still breaks a hold (re4_grab_escape)
+
+// game frames until m's hit frames (0: they run), -1: none ahead in its sequence
+int framesToHit(const cEm* m)
+{
+    const SEQUENCE_DATA* seq = m->Motion.pSeq_top;
+    if (m->Motion.Seq_old.Free & 3) {
+        return 0;
+    }
+    if (!seq || m->Motion.Seq_frame < 0.0f) {
+        return -1;
+    }
+    const int now = (int) m->Motion.Seq_frame, n = m->Motion.Seq_frame_num;
+    const f32 speed = m->Motion.Seq_speed > 0.05f ? m->Motion.Seq_speed : 1.0f;
+    for (int i = now + 1; i < n && i <= now + 60; i++) {
+        if (seq[i].Free & 3) {
+            return (int) (((f32) i - m->Motion.Seq_frame) / speed + 0.5f);
+        }
+    }
+    return -1;
+}
+
 void parryPrompt(cPlayer* pl)
 {
-    if (!pl || pG->pl_type != 0 || !canParry(pl) || pl->dmg.isDamage()) {
+    gGlow = 0;
+    if (!pl || pG->pl_type != 0) {
+        return;
+    }
+    gGlow = 1;
+    if (gGrabGlow > 0) {
+        gGrabGlow--;
+        gGlow = 3;
+        return;
+    }
+    if (!canParry(pl) || pl->dmg.isDamage()) {
         return;
     }
     for (cEm* m = EmMgr.getActiveWork(); m != 0; m = EmMgr.getNext(m)) {
         if (swingsAt(m)) {
-            ActBtn.set(ACT_GUARD, kPromptSlot, 0, 0, ACTCTR_WEP_SET_IGNORE | ACTCTR_ENFORCE_EXEC | ACTCTR_EXACT_KEY, DISP_L,
-                       ACT_FUNC_NORMAL, 0);
-            static int told;
-            if (told < 3) {
-                told++;
-                re4_log("parry: the prompt shows (Ganado id 0x%x, routine 0x%x)", (unsigned) m->id, (unsigned) m->r_no_1);
+            const int t = framesToHit(m);
+            const int g = t >= 0 && t <= kGlowLead ? 3 : 2;
+            if (g > gGlow) {
+                gGlow = g;
             }
-            return;
+            static int told;
+            if (g == 3 && told < 3) {
+                told++;
+                re4_log("parry: the knife's mark lights up (Ganado id 0x%x, routine 0x%x, %d frames to the hit)",
+                        (unsigned) m->id, (unsigned) m->r_no_1, t);
+            }
         }
     }
 }
@@ -377,6 +420,16 @@ int re4_giant_dodge(void* p)
         re4_log("parry: El Gigante reaches for Leon: L+R dodges (%.0f mm away)", (double) sqrtf(em->l_pl));
     }
     return 1;
+}
+
+// Patch 0974 (cockpit.cpp BulletInfo::move, each frame the life ring shows): the knife parry's mark, 0 hidden (the
+// parry off, Ashley), 1 faint, 2 a Ganado swings at Leon, 3 the moment a press of the knife key parries
+int re4_parry_glow(void)
+{
+    if (!re4_parry_on() || pG->pl_type != 0 || !pPL) {
+        return 0;
+    }
+    return gGlow;
 }
 
 int re4_parry_hit(Vec* pos)
@@ -745,8 +798,7 @@ int re4_grab_escape(void* em)
         return 0;
     }
     gGrabFrames++;
-    ActBtn.set(ACT_GUARD, kPromptSlot + 2, 0, 0, ACTCTR_WEP_SET_IGNORE | ACTCTR_ENFORCE_EXEC | ACTCTR_EXACT_KEY, DISP_L,
-               ACT_FUNC_NORMAL, 0);  // the parry's prompt while the knife still breaks the hold
+    gGrabGlow = 2;  // the knife's mark full while the knife still breaks the hold (06.12.2026: no action button)
     if ((Key.trg & 0x800) || (Joy[0].trg & 0x40)) {
         gGrabFrames = kGrabWindow + 1;  // once per hold
         gEscapes++;

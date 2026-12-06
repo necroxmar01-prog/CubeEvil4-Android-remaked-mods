@@ -510,6 +510,12 @@ void re4_dodge_input(cPlayer* pl)
     if (run) {
         gSinceRun = 0;
     }
+    // (DevJunior, 06.12.2026: "el botón X aún funciona como esquivar y no debería") with a dodge key of the app's own
+    // (gAppKey: the remake's layout, B) only that key dodges: the run key (R1 there) and the reload while aiming (aim +
+    // X reaches the game as R + B) never do, not even with a full magazine (then the game's B did nothing and he dodged)
+    if (gAppKey.load() && !press) {
+        return;
+    }
     bool hurt = false;
     if ((!run && !press) || !canDodge(pl, &hurt)) {
         return;

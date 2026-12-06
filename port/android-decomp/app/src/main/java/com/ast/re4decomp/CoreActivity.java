@@ -3054,7 +3054,9 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private void sendCaseKey() {
     int code = 0;
     try {
-      int[] k = input.controllerMap().keys(ActionMap.MAP);
+      // the case is a menu: there the controller's default layout applies (CoreInput.mapping), not the player's
+      // mapping (06.12.2026: the remake's layout has the map on L1 + Y, the case's Z stays on R1)
+      int[] k = ActionMap.defaults(ActionMap.KIND_CONTROLLER).keys(ActionMap.MAP);
       if (k != null && k.length == 1) {
         switch (input.faceLabel(k[0])) {
           case KeyEvent.KEYCODE_BUTTON_A: code = 1; break;
