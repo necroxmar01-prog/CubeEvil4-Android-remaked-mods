@@ -737,6 +737,15 @@ void axeHit(cPlayer* pl)
         PSMTXMultVec(pl->mat, &v, &v);
         hit = PlWepHitCheck3(&v, 0x14, 1200.0f, 0xA) || hit;
     }
+    // (05.12.2026, DevJunior: the melee breaking glass, "como el de la casa de la villa para conseguir la granada") the
+    // glass ignores the kick's 0x14 and the sphere (runtime/fists.cpp strike): the knife's line in front of him too,
+    // at the swing's two heights; no map effects, no shot counted, a foe hurt already not twice
+    for (int i = 0; i < 2; i++) {
+        Vec p0 = {0.0f, kHeights[i], 0.0f}, p1 = {0.0f, kHeights[i], 1300.0f};
+        PSMTXMultVec(pl->mat, &p0, &p0);
+        PSMTXMultVec(pl->mat, &p1, &p1);
+        hit = PlWepHitCheck2(pl, &p0, &p1, 0x10, 1 | 2, 6000.0f) || hit;
+    }
     if (hit) {
         SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
     }

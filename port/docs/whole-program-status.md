@@ -23160,3 +23160,25 @@ Spiel.
   „dynamic view distance: …“.
 - Geprüft: `ActionMapChordTest` lokal mit JUnit (5/5), `tests/ActionMapTests.java` angepasst (Karte jetzt Akkord, 121 Prüfungen), i686- und x86_64-Build, Laufzeittests; der App-Teil baut nur in
   der CI. **Nicht getestet:** auf dem Gerät.
+
+### Kettensägen-Zusammenprall: Abstand und Kamera; Nahkampf zerbricht Glas (05.12.2026, nachts)
+
+- DevJunior (22:26, Video): „el choque no se ve como en el remake, y se atraviesan y la cámara no es como el remake en
+  ese enfrentamiento“; (22:31) „que el melee de re6 que tenemos pueda romper cristales como el de la casa de la villa
+  para conseguir la granada“.
+- **Abstand (`parry.cpp clashSpread`, `kClashGap`):** Der Griff des Spiels stellt Leon 853 mm vor den Ganado (die Säge
+  am Hals); die Remake-Bewegungen beugen beide nach vorn, die Köpfe gingen ineinander. Ab dem ersten Bild des
+  Zusammenpralls treten beide je zur Hälfte auseinander, über ihre Griff-Versätze (`Catch_pos_adj`, mit der Rate des
+  Griffs geschlossen), auf 1150 mm; am PC `RE4_CLASH_GAP=mm`.
+- **Kamera (`re4_csaw_clash_cam`, Patch 0927 unverändert):** Die Einstellung vom 16.11. stand hinter Leons linker
+  Schulter (die Rechnung bestätigt das Video: Leon rechts mit dem Rücken zur Kamera, der Ganado links hinter ihm). Jetzt
+  von der Seite, etwas hinter Leon, auf Höhe der gekreuzten Klingen (1,35–1,45 m), 2,3 m neben der Mitte der beiden:
+  Leon links, der Ganado rechts ihm zugewandt, Messer und Säge in der Mitte; Sichtwinkel 50°; aus den beiden Positionen
+  gebaut (nicht aus Leons Matrix, die seine Bewegung dreht); Wackeln und Wand-Abfang wie bisher.
+- **Glas (`fists.cpp strike`, `melee.cpp axeHit`):** Fenster und Glas (`cEmWindow`, id 0x46) brechen vom Messer
+  (0x10, Größengruppe 2), erreichen aber nie die Kugel von `PlWepHitCheck3`, und den Tritt (0x14) ignorieren sie. Jetzt
+  zusätzlich die Linie des Messers (`PlWepHitCheck2` 0x10, ohne Karteneffekte, ohne Schusszählung): bei den Fäusten von
+  der Brust durch das Ende des Schlags plus 150 mm, beim Axt-Kombo auf den zwei Höhen des Schwungs 1,3 m nach vorn. Ein
+  schon getroffener Gegner wird nicht doppelt getroffen (`dmg m_Flag`).
+- Geprüft: i686- und x86_64-Build, Laufzeittests. **Nicht getestet:** auf dem Gerät (Abstand, Kamera und das Glas am
+  Haus mit der Granate).

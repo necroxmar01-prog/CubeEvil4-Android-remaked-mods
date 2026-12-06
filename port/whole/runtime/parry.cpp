@@ -41,6 +41,7 @@
 #include "act_btn.h"
 
 #include <math.h>
+#include <stdlib.h>
 
 extern cPlayer* pPL;
 extern "C" int re4_parry_on(void);  // runtime/aim_options.cpp
@@ -459,6 +460,43 @@ bool gClashCut;              // the cutting sound stopped
 bool gClashEnemy;            // his block set
 f32 gClashHold;              // its frame held
 
+// (DevJunior's video, 05.12.2026: "se atraviesan") the pair's distance in the clash: the game's catch puts Leon 853 mm
+// in front of the Ganado (the saw at his neck); the remake's block motions lean both forward, their heads met. From
+// the clash's first frame both step apart (half each, through their catch offsets, closed at the catch's own rate) to
+// kClashGap between their feet; RE4_CLASH_GAP=mm on the PC.
+const f32 kClashGap = 1150.0f;
+
+f32 clashGap()
+{
+    static f32 gap = -1.0f;
+    if (gap < 0.0f) {
+        const char* v = getenv("RE4_CLASH_GAP");
+        gap = v && *v ? (f32) atof(v) : kClashGap;
+        if (gap < 600.0f || gap > 2500.0f) {
+            gap = kClashGap;
+        }
+    }
+    return gap;
+}
+
+// Both apart to clashGap(): what is left of their catch offsets taken into account
+void clashSpread(cPlayer* pl, cEm* em)
+{
+    Vec pp, ep, d;
+    PSVECAdd(&pl->pos, &pl->Catch_pos_adj, &pp);
+    PSVECAdd(&em->pos, &em->Catch_pos_adj, &ep);
+    PSVECSubtract(&pp, &ep, &d);
+    d.y = 0.0f;
+    const f32 mag = PSVECMag(&d);
+    if (mag < 1.0f) {
+        return;
+    }
+    PSVECScale(&d, &d, (clashGap() - mag) / mag * 0.5f);
+    PSVECAdd(&pl->Catch_pos_adj, &d, &pl->Catch_pos_adj);
+    PSVECSubtract(&em->Catch_pos_adj, &d, &em->Catch_pos_adj);
+    re4_log("parry: the clash's pair from %.0f to %.0f mm apart", (double) mag, (double) clashGap());
+}
+
 void endClash(cPlayer* pl)
 {
     pl->Body->setKnife(false);
@@ -483,6 +521,7 @@ void plCsawClash(cPlayer* pl)
         setWepTrans(pl, 0);
         pl->Body->setKnife(true);
         pl->atari.set(400.0f, 700.0f, 10);
+        clashSpread(pl, em);
         pl->r_no_2++;
     case 1:
         if (block && pl->Motion.Seq_frame >= kHold) {
@@ -618,9 +657,11 @@ void* re4_csaw_push_motion(void* p, void* orig, void** seq)
 }
 
 // Patch 0927 (em10_R1_C_SawHit, in place of its close cut-in camera em10CamMoveCri): 1 = the clash's camera is set.
-// The remake's shot of the clash (DevJunior's reference picture, 16.11.2026: "the camera in the same shot as the
-// remake"): beside and behind Leon's left shoulder at his head's height, both in the picture, Leon in front at the
-// left, the Ganado and his saw at the right; a slight shake with the saw; pulled in front of walls as the game's.
+// The remake's shot of the clash (DevJunior, 05.12.2026, video: "la cámara no es como el remake en ese enfrentamiento";
+// the shot of 16.11.2026 stood behind Leon's left shoulder and showed his back, the Ganado's head behind his): from the
+// side, a little behind Leon, at the locked blades' height, the two in profile: Leon at the left, the Ganado facing
+// him at the right, the knife and the saw between them in the middle; a slight shake with the saw; pulled in front of
+// walls as the game's. Built from the two positions (not Leon's matrix: his block motion turns him).
 int re4_csaw_clash_cam(void* p)
 {
     cEm* em = (cEm*) p;
@@ -629,10 +670,25 @@ int re4_csaw_clash_cam(void* p)
     }
     FREE_EM10* w = EM10_WK(em);
     CAMERA* c = &pG->Camera;
-    Vec a = {950.0f, 1550.0f, -750.0f};  // Leon's frame: +x his left, +z towards the Ganado
-    Vec b = {-180.0f, 1300.0f, 430.0f};
-    PSMTXMultVec(pPL->mat, &a, &a);
-    PSMTXMultVec(pPL->mat, &b, &b);
+    Vec f, mid;
+    PSVECSubtract(&em->pos, &pPL->pos, &f);
+    f.y = 0.0f;
+    if (PSVECMag(&f) < 1.0f) {
+        f.x = sinf(pPL->ang.y);
+        f.z = cosf(pPL->ang.y);
+    }
+    VECNormalize(&f, &f);
+    const Vec right = {-f.z, 0.0f, f.x};  // Leon's right (his matrix's -x)
+    PSVECAdd(&pPL->pos, &em->pos, &mid);
+    PSVECScale(&mid, &mid, 0.5f);
+    mid.y = pPL->pos.y;
+    Vec a, b;
+    a.x = mid.x + right.x * 2300.0f - f.x * 700.0f;
+    a.y = mid.y + 1450.0f;
+    a.z = mid.z + right.z * 2300.0f - f.z * 700.0f;
+    b.x = mid.x + f.x * 100.0f;
+    b.y = mid.y + 1350.0f;
+    b.z = mid.z + f.z * 100.0f;
     PosToPos(&c->param.Target, &b, &w->Cam.param.Target, 1.0f);
     PosToPos(&c->param.Campos, &a, &w->Cam.param.Campos, 1.0f);
     Vec j = {fRand1_1() * 6.0f, fRand1_1() * 6.0f, fRand1_1() * 6.0f};
@@ -649,7 +705,7 @@ int re4_csaw_clash_cam(void* p)
         }
         PSVECSubtract(&w->Cam.param.Campos, &d, &w->Cam.param.Campos);
     }
-    w->Cam.param.Fovy = 55.0f;
+    w->Cam.param.Fovy = 50.0f;
     w->Cam.Up.x = 0.0f;
     w->Cam.Up.y = 1.0f;
     w->Cam.Up.z = 0.0f;

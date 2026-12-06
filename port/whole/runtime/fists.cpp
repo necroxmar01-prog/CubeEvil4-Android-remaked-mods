@@ -79,6 +79,7 @@ const f32 kMagnetTurn = 0.2f;       // radians a frame at most
 const f32 kSteerTurn = 0.12f;
 const f32 kApproach = 55.0f;        // mm a frame at most that he closes in on his foe before the hit
 const f32 kPunchBall = 420.0f;      // mm round the middle of the fist's reach a punch hurts
+const f32 kGlassPast = 150.0f;      // mm the line for the glass (strike) reaches past the fist or the foot
 const int kHitFrames = 4;           // motion frames after the hit frame a missing blow still lands
 const f32 kBodyGap = 350.0f;        // mm of the foe's body inside the blow's reach
 
@@ -469,6 +470,27 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
     } else {
         Vec mid = {(sh.b[0] + l[0]) * 0.5f, (sh.b[1] + l[1]) * 0.5f, (sh.b[2] + l[2]) * 0.5f};
         n = PlWepHitCheck3(&mid, 0x10, kPunchBall, 0xA);
+    }
+    // (DevJunior, 05.12.2026: "que el melee de re6 pueda romper cristales como el de la casa de la villa para conseguir
+    // la granada") the glass: the knife's line too, from his chest through the blow's far end, as the knife's slash
+    // (pl_knife.cpp hitCheck: PlWepHitCheck2 0x10, a line). The windows and glass (cEmWindow, id 0x46) break from the
+    // knife's hurt (GetWepSizeGroup 0x10: 2) but never meet the sphere of PlWepHitCheck3, and a kick's 0x14 they ignore
+    // (cEmWindow::DmCk). A foe the sphere hurt already is not hurt twice (dmg m_Flag); no map effects, no shot counted.
+    {
+        Vec from = {c[0], c[1], c[2]};
+        Vec to = sh.kick ? a : b;
+        Vec d;
+        PSVECSubtract(&to, &from, &d);
+        const f32 len = PSVECMag(&d);
+        if (len > 1.0f) {
+            PSVECScale(&d, &d, (len + kGlassPast) / len);  // a little past the fist or the foot
+            PSVECAdd(&from, &d, &to);
+            const u32 line = PlWepHitCheck2(pl, &from, &to, 0x10, 1 | 2, 6000.0f);
+            if (line && !n && gSaid < 24) {
+                re4_log("fists: blow %d's line hit %u (glass or a foe the sphere missed)", gSlot + 1, (unsigned) line);
+            }
+            n += line;
+        }
     }
     if (n) {
         SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
