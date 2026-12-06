@@ -23123,3 +23123,20 @@ Spiel.
   an DevJunior: Echtzeit-Schatten niedriger stellen. Kein Codewechsel.
 - Kartentaste: Standardbelegung R1 (GameCube Z); in der Remake-Belegung keine (offen, Rückfrage).
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** im Spiel und auf dem Gerät.
+
+### Nachladen im Gehen beim Zielen, dynamische Schatten (05.12.2026, spät)
+
+- DevJunior (20:55): „me ando moviendo mientras apunto, ¿puedo recargar al mismo tiempo que me muevo al apuntar?“ und
+  „pongas ya gráficos dinámicos en general para ir optimizando de acuerdo al gasto“.
+- **Nachladen:** `CoreInput` meldet, ob die Belegung eine eigene Ausweichtaste hat (Remake-Belegung: B) →
+  `CoreBridge.setDodgeKey` → viertes Zielwort Bit 10 → `dodge.cpp re4_dodge_key`. Dann ist die Lauftaste beim Zielen
+  (Remake: Zielen + X) immer das Nachladen, auch mit gedrücktem Stick, solange die Waffe Patronen aufnimmt; ohne eigene
+  Ausweichtaste wie am Nachmittag (nur mit ruhendem Stick). `move_aim.cpp`: „Move and aim“ läuft auch im Nachladen aus
+  dem Zielen weiter (Routine 0/6, `r_no_2` 4), die Beine darunter.
+- **Dynamische Schatten (`core_mode.cpp dynShadowStep`, `dynShadowCap`):** liegt der Lauf des Render-Threads über 60
+  Chunks im Mittel über dem Budget (15 ms mit 60 FPS, sonst 30), geht die Echtzeit-Schatten-Stufe eine Stufe herunter
+  (Objekte, dann Figuren), nach 450 ruhigen Chunks unter 60 % des Budgets eine wieder hinauf, höchstens bis zur Stufe
+  des Menüs. Mit Protokollzeile („dynamic shadows: …“, mit der Wärme des Geräts). Die dynamische Auflösung gibt es
+  schon („Dynamic“ im Menü); DevJunior hatte fest 2,5×.
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler; der App-Teil baut nur in der CI. **Nicht getestet:** auf dem
+  Gerät.

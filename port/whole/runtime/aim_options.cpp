@@ -249,6 +249,7 @@ extern "C" void re4_move_crouch_press(void);              // runtime/locomotion.
 extern "C" void re4_dodge_press(void);                    // runtime/dodge.cpp
 extern "C" void re4_fists_press(void);                    // runtime/fists.cpp
 extern "C" void re4_fists_key(int on);                    // runtime/fists.cpp
+extern "C" void re4_dodge_key(int on);                    // runtime/dodge.cpp
 extern "C" void re4_back_adjust_set(int word);           // runtime/wardrobe.cpp
 extern "C" void re4_ashley_gun_set(int on);             // runtime/ashley_gun.cpp
 // Patch 0905 (title.cpp titleWait): 1 = the title starts at its main menu (the app's "Skip intro logos"; on the PC
@@ -295,6 +296,7 @@ void re4_aim_set(int bits)
             re4_fists_press();
         }
         re4_fists_key((bits >> 8) & 1);
+        re4_dodge_key((bits >> 10) & 1);  // bit 10: the app's mapping has a dodge key of its own
         return;
     }
     if (bits < 0 && (bits & 0x40000000)) {  // bits 31 and 30 (9 clear): the third word, the knife's aim speed (bits 0..8)

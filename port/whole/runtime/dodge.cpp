@@ -129,6 +129,7 @@ const f32 kMoveOutShare = 0.6f;
 
 int gSinceRun = 1000;   // game frames since the run key was last pressed
 std::atomic<bool> gPress;  // the app's dodge key tapped (any thread), taken by the next re4_dodge_input
+std::atomic<int> gAppKey{0};  // the app's mapping has a dodge key of its own (re4_dodge_key)
 bool gFromAim;             // this dodge began while aiming (a perfect one starts the bullet time)
 int gBullet;               // game frames of bullet time left (0: none)
 bool gOurSlow;             // STA_SLOW is ours (the bullet time's), not the debug menu's
@@ -534,11 +535,12 @@ void re4_dodge_input(cPlayer* pl)
             relStick = true;
         }
     }
-    if (!press && aiming && still && pl->Wep && pl->Wep->m_pWep && pl->Wep->m_pWep->reloadable()) {
+    if (!press && aiming && (gAppKey.load() || still) && pl->Wep && pl->Wep->m_pWep && pl->Wep->m_pWep->reloadable()) {
         // (DevJunior, 05.12.2026: "no puedo recargar con el X mientras estoy apuntando": the remake layout's reload,
         // aim + X, reaches the game as R + B, the run key while aiming, and ducked him back instead) the run key while
         // aiming with the stick at rest is the game's reload whenever the gun takes shells; the dodge then wants the
-        // stick pushed or the app's dodge key
+        // stick pushed or the app's dodge key. (20:55: "me ando moviendo mientras apunto": with a dodge key of the app's
+        // own, gAppKey, the run key while aiming reloads moving too)
         return;
     }
     f32 camYaw = pl->ang.y;
@@ -632,6 +634,12 @@ void re4_ganado_kick_action(void* action)
 }
 
 // runtime/aim_options.cpp (any thread): the app's dodge key tapped
+// runtime/aim_options.cpp (any thread): the app's mapping has a dodge key of its own
+void re4_dodge_key(int on)
+{
+    gAppKey.store(on ? 1 : 0);
+}
+
 void re4_dodge_press(void)
 {
     gPress.store(true);

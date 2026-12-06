@@ -123,6 +123,9 @@ public final class CoreInput {
   public static volatile boolean fistsOn;
   private boolean fistsAsked;
   private boolean fistsKey;
+  // (mods, 05.12.2026, DevJunior: "me ando moviendo mientras apunto, ¿puedo recargar al mismo tiempo?") a mapping with
+  // a dodge key of its own: the core's run key while aiming is then the reload's only (CoreBridge.setDodgeKey)
+  private boolean dodgeKey;
   private boolean jogAsked;                      // the mapping's jog on a trigger pressed (takeJog)
   private ActionMap controllerMap;               // the controller's own mapping, null: the layout above
   private ActionMap keyboardMap = ActionMap.defaults(ActionMap.KIND_KEYBOARD);
@@ -799,6 +802,7 @@ public final class CoreInput {
     float padL = 0, padR = 0;
     boolean padB = false;
     boolean fireKeyNow = alternate;  // a fire key of its own (the alternate controls' R2, a mapping's): fistsKey
+    boolean dodgeKeyNow = false;     // a dodge key of its own (the remake layout's B): dodgeKey
     for (Map.Entry<Integer, Device> e : devices.entrySet()) {
       if (e.getKey() == TOUCH) continue;
       Device d = e.getValue();
@@ -819,6 +823,7 @@ public final class CoreInput {
         boolean fireKey = fireKeys.length == 2 && m.singleOn(fireKeys[1]) < 0 && keyHeld.held(fireKeys[1]);
         boolean fireAlone = fireKeys.length == 2 && m.singleOn(fireKeys[1]) < 0;
         fireKeyNow |= fireAlone;
+        dodgeKeyNow |= m.keys(ActionMap.DODGE).length == 1;
         if (fireKey && !d.fireKeyDown && !keyHeld.held(fireKeys[0]) && !menu) {
           if (fistsOn) fistsAsked = true; else reloadAsked = true;
         }
@@ -846,6 +851,7 @@ public final class CoreInput {
       padB |= (d.buttons & GC_B) != 0;
     }
     fistsKey = fireKeyNow;
+    dodgeKey = dodgeKeyNow;
     if (latchLR) {
       boolean downL = padL >= (pressedL ? LATCH_RELEASE : LATCH_PRESS);
       boolean downR = padR >= (pressedR ? LATCH_RELEASE : LATCH_PRESS);
@@ -1094,6 +1100,9 @@ public final class CoreInput {
     fistsAsked = false;
     return r;
   }
+
+  /** Whether some device's mapping has a dodge key of its own now (CoreBridge.setDodgeKey). */
+  public boolean dodgeKey() { return dodgeKey; }
 
   /** Whether the fists are on the fire key now (the menu's switch and a fire key of its own; CoreBridge.setFistsKey). */
   public boolean fistsKey() { return fistsOn && fistsKey; }

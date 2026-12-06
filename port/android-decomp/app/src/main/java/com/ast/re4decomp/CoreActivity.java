@@ -3084,6 +3084,11 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     int[] p = input.pad();
     if (input.takeReload()) CoreBridge.requestReload();  // the fire key without aiming (CoreInput)
     if (input.takeFists()) CoreBridge.fistsPress();  // the same with "Fists and kicks" on: the fists' next blow (mods)
+    boolean dodgeKey = input.dodgeKey();
+    if (dodgeKey != dodgeKeySent) {
+      dodgeKeySent = dodgeKey;
+      CoreBridge.setDodgeKey(dodgeKey);
+    }
     boolean fistsKey = input.fistsKey();
     if (fistsKey != fistsKeySent) {
       fistsKeySent = fistsKey;
@@ -3934,6 +3939,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private int mouseButtons;  // the captured mouse's buttons held (MotionEvent.BUTTON_*)
   private boolean quickReload;  // "Reload without aiming" (1.1.0)
   private boolean fistsKeySent;  // CoreBridge.setFistsKey's last value (mods, 04.12.2026)
+  private boolean dodgeKeySent;  // CoreBridge.setDodgeKey's last value (mods, 05.12.2026)
 
   // "Quick weapon switch" (1.1.7, wish of the project owner, 28.11.2026; runtime/quick_weapon.cpp)
   private boolean quickWeapon;

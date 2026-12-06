@@ -754,6 +754,51 @@ std::atomic<int> optMinimapPickups{0};
 std::atomic<int> optFlares{0};    // the menu's lens flares: 0 off, 1 lens flares, 2 halos + lens flares (CoreBridge.setFlares; or RE4_GX_FLARES=1)
 std::atomic<int> optCrt{0};       // the menu's CRT (CoreBridge.setCrt: 0 off, 1 light, 2 strong; or RE4_GX_CRT)
 std::atomic<int> optShadows{0};  // real-time shadows (CoreBridge.setShadows, RealtimeShadows.java)
+// (mods, 05.12.2026, DevJunior: "pongas ya gráficos dinámicos en general para ir optimizando de acuerdo al gasto"; his
+// report: 11.3 of 19.8 ms a chunk the real-time shadows, the phone at 1.4 GHz, 60 FPS down to 30 again and again)
+// dynamic shadows: the level drawn at most (2 all, 1 the figures, 0 none), lowered a step when the chunks' run took
+// longer than the picture's budget over kShadowWindow chunks, raised again a step after kShadowCalm calm chunks; the
+// menu's level stays the top (dynShadowStep)
+std::atomic<int> dynShadowCap{2};
+
+// Dynamic shadows (05.12.2026, dynShadowCap): one chunk's run in ms; `sixty` with 60 FPS making in-between pictures
+// (a chunk then has about 15 ms, else 30). Over kShadowWindow chunks above the budget: a step down (the objects' first,
+// then the figures'); kShadowCalm chunks in a row under 60 % of it: a step up, at most to the menu's level.
+void dynShadowStep(double ms, bool sixty) {
+  constexpr int kShadowWindow = 60, kShadowCalm = 450;
+  static double sum = 0.0;
+  static int count = 0, calm = 0;
+  const int chosen = optShadows.load();
+  if (chosen <= 0) {
+    dynShadowCap.store(2);
+    sum = 0.0;
+    count = calm = 0;
+    return;
+  }
+  const double budget = sixty ? 15.0 : 30.0;
+  sum += ms;
+  calm = ms < budget * 0.6 ? calm + 1 : 0;
+  int cap = std::min(dynShadowCap.load(), chosen);
+  if (++count >= kShadowWindow) {
+    const double mean = sum / count;
+    if (mean > budget && cap > 0) {
+      dynShadowCap.store(cap - 1);
+      LOG("dynamic shadows: %.1f ms a chunk over %d chunks (the budget %.0f ms): %s%s", mean, count, budget,
+          cap - 1 == 0 ? "the real-time shadows off for now" : "the figures' shadows only for now", heatText().c_str());
+      calm = 0;
+    }
+    sum = 0.0;
+    count = 0;
+  }
+  cap = dynShadowCap.load();
+  if (calm >= kShadowCalm && cap < chosen) {
+    dynShadowCap.store(cap + 1);
+    calm = 0;
+    LOG("dynamic shadows: %d calm chunks under %.0f ms: %s again", kShadowCalm, budget * 0.6,
+        cap + 1 >= 2 ? "the objects' shadows" : "the figures' shadows");
+  }
+}
+
 std::atomic<int> optBloom{0};     // the menu's bloom (CoreBridge.setBloom, 0.99.13: 0 off, 1 light, 2 strong; or RE4_GX_BLOOM)
 std::atomic<int> optColour{0};    // the menu's colour (CoreBridge.setColour: mode * 4 + level; or RE4_GX_COLOUR=M,L)
 std::atomic<int> optPsx{0};       // the menu's PSone demake (CoreBridge.setPsx; or RE4_GX_PSX=1)
@@ -1217,6 +1262,8 @@ std::atomic<int> optDodge{0};
 // of the fourth aim word; bit 8 whether the fists are on that key (CoreBridge.setFistsKey)
 std::atomic<int> optFistsPress{0};
 std::atomic<int> optFistsKey{0};
+// bit 10: the mapping has a dodge key of its own (CoreBridge.setDodgeKey, mods 05.12.2026)
+std::atomic<int> optDodgeKey{0};
 // the menu's "Vibration" not Off (CoreBridge.setGameVibration, 1.1.0): bits 17/18 of the third aim word (mods' fork), the game's own
 // vibration switch follows it (runtime/aim_options.cpp); -1 before the app sent it (bit 5 clear)
 std::atomic<int> optGameVibration{-1};
@@ -2882,7 +2929,8 @@ bool drawGx() {
   gx->SetBloom(bloomEnv > 0 ? bloomEnv : optBloom.load());
   // real-time shadows (every build since 16.11.2026; Off: 0, nothing of them runs)
   static const int shadowsEnv = getenv("RE4_GX_SHADOWS") ? atoi(getenv("RE4_GX_SHADOWS")) : -1;
-  const int shadowsWanted = shadowsEnv >= 0 ? shadowsEnv : optShadows.load();
+  const int shadowsChosen = shadowsEnv >= 0 ? shadowsEnv : optShadows.load();
+  const int shadowsWanted = shadowsEnv >= 0 ? shadowsEnv : std::min(shadowsChosen, dynShadowCap.load());
   gx->SetShadows(shadowsWanted);
   // the core's part of them, asked once while they are wanted and the core runs (16.11.2026: on the device the menu
   // said "on" and nothing changed, and nothing in the log said why): a core built before them, or one that knows
@@ -3230,7 +3278,8 @@ bool drawGx() {
     // bit 4 for the knife (upstream's knife parry stays off: the mods' parry)
     const int fourth = (optBloody.load() ? 1 : 0) | (optMerchant.load() & 3) << 1 | (optRapidFire.load() & 3) << 3 |
                        (optCrouch.load() & 1) << 5 | (optDodge.load() & 1) << 6 |
-                       (optFistsPress.load() & 1) << 7 | (optFistsKey.load() ? 1 << 8 : 0);
+                       (optFistsPress.load() & 1) << 7 | (optFistsKey.load() ? 1 << 8 : 0) |
+                       (optDodgeKey.load() ? 1 << 10 : 0);
     if (api.setAim && fourth != fourthSent) {
       api.setAim(static_cast<int>(0xC0000200u | static_cast<unsigned>(fourth)));
       fourthSent = fourth;
@@ -3396,6 +3445,8 @@ bool drawGx() {
       bench.runCount++;
     }
     levelBenchTick(now, !between, between ? 0u : chunkCpuUs);
+    if (!between && !benchForcing() && !gameMenuNow() && !chunkStill)
+      dynShadowStep(ms, optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff);
     // the FPS display's level: the one the renderer really draws at (the benchmark's or Dynamic's steps, a new renderer)
     infoScale = gx->Halves();
     // Dynamic: another level from the next chunk on (not while an R3 series or the hit pictures are
@@ -4474,6 +4525,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_fistsPress(J
 // hatchet's combo
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setFistsKey(JNIEnv *, jclass, jboolean on) {
   optFistsKey.store(on == JNI_TRUE ? 1 : 0);
+}
+
+// Whether the mapping has a dodge key of its own (bit 10 of the fourth aim word): the core's run key while aiming is
+// then the reload's (runtime/dodge.cpp re4_dodge_key)
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setDodgeKey(JNIEnv *, jclass, jboolean on) {
+  optDodgeKey.store(on == JNI_TRUE ? 1 : 0);
 }
 
 // The touch RLOAD button: reload without aiming (patch 0900), a toggle of bit 20 of the aim bits.

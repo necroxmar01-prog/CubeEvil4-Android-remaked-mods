@@ -333,6 +333,8 @@ public final class CoreBridge {
   public static native void fistsPress();
   /** Whether the fists are on the fire key (then the knife key's taps slash with the hatchet's combo). */
   public static native void setFistsKey(boolean on);
+  /** Whether the mapping has a dodge key of its own (then the run key while aiming reloads, never dodges). */
+  public static native void setDodgeKey(boolean on);
   /** The dodge key tapped (mods, 03.12.2026): Leon dodges at once (runtime/dodge.cpp; a light step or a roll). */
   public static native void dodge();
   /** "Field of view" (PLAYER VIEW): the shoulder camera's vertical field of view changed by `degrees`

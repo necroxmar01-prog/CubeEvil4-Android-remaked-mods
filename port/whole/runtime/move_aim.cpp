@@ -119,6 +119,11 @@ const char* why(cPlayer* pl)
     if (pl->r_no_1 == 6 && set && PlGetWeaponNo() != 0x10) {
         return 0;  // a gun set or firing
     }
+    // (mods, 05.12.2026, DevJunior: "me ando moviendo mientras apunto, ¿puedo recargar al mismo tiempo que me muevo?")
+    // the reload begun from the aim (the weapon's r_no_2 4) walks on as the aim does, the legs below it
+    if (pl->r_no_1 == 6 && pl->r_no_2 == 4 && PlGetWeaponNo() != 0x10) {  // (the app sends the stick only with the aim held)
+        return 0;
+    }
     return "not aiming";
 }
 
