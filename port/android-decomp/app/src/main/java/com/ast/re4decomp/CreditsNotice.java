@@ -19,19 +19,30 @@ import android.widget.TextView;
  * The credits at the first start (wish of DevJunior, 04.12.2026: "un anuncio la primera vez que abran el juego …
  * Creditos para Andiweli por el port, y DevParalax por los mods, y se cierre con el botón aceptar … que ya no vuelva a
  * aparecer a menos que vuelvan a instalarlo"): a popup in the app menu's colours with one button, "Accept". Back, B or a
- * tap beside it do not close it; touch, A or Start accept it. Once accepted it is kept in the app's own preferences,
- * which go with the app (android:allowBackup="false"): a new installation shows it again, an update does not. Texts:
- * strings_ingame.xml (the phone's language, English as the fallback).
+ * tap beside it do not close it; touch, A or Start accept it. Once accepted it is kept in the app's own preferences
+ * with the installation's time (PackageInfo.lastUpdateTime): a new installation and (DevJunior, 05.12.2026: "cada
+ * actualización debería de contar como la primera vez") every update show it again, also one with the same version
+ * number (the test builds). Texts: strings_ingame.xml (the phone's language, English as the fallback).
  */
 final class CreditsNotice {
   private CreditsNotice() {}
 
-  private static final String PREFS = "credits_notice", SEEN = "accepted";
+  private static final String PREFS = "credits_notice", SEEN = "accepted", SEEN_INSTALL = "accepted_install";
   private static final int PANEL = 0xff191f1c, BORDER = 0xff414b41, BUTTON = 0xff2d5233, BUTTON_EDGE = 0xff4f8a57;
 
-  /** 1 when the credits have not been accepted on this installation yet. */
+  /** 1 when the credits have not been accepted since this installation or update yet. */
   static boolean due(Context c) {
-    return !prefs(c).getBoolean(SEEN, false);
+    SharedPreferences p = prefs(c);
+    return !p.getBoolean(SEEN, false) || p.getLong(SEEN_INSTALL, -1L) != installed(c);
+  }
+
+  /** When the app was installed or updated last (0 when not known: then only the first acceptance counts). */
+  private static long installed(Context c) {
+    try {
+      return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).lastUpdateTime;
+    } catch (Exception e) {
+      return 0L;
+    }
   }
 
   /** Shows the credits over `activity`; `accepted` runs once the player accepted them. */
@@ -60,7 +71,7 @@ final class CreditsNotice {
     ok.setBackground(look);
     ok.setTextColor(FocusLook.text(ColorStateList.valueOf(CoreMenu.INK)));
     ok.setOnClickListener(v -> {
-      prefs(activity).edit().putBoolean(SEEN, true).apply();
+      prefs(activity).edit().putBoolean(SEEN, true).putLong(SEEN_INSTALL, installed(activity)).apply();
       shown[0].dismiss();
       if (accepted != null) accepted.run();
     });

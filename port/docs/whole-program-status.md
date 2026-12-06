@@ -23182,3 +23182,13 @@ Spiel.
   schon getroffener Gegner wird nicht doppelt getroffen (`dmg m_Flag`).
 - Geprüft: i686- und x86_64-Build, Laufzeittests. **Nicht getestet:** auf dem Gerät (Abstand, Kamera und das Glas am
   Haus mit der Granate).
+
+### Danksagung nach jedem Update (05.12.2026, nachts)
+
+- DevJunior (23:02): „el aviso … ya no aparece cada que instalo una actualización … cada actualización debería de
+  contar como la primera vez“.
+- `CreditsNotice`: beim Annehmen wird neben `accepted` die Installationszeit gespeichert
+  (`PackageInfo.lastUpdateTime`, `accepted_install`); `due` zeigt den Hinweis wieder, sobald sie sich ändert, also
+  nach jeder Neuinstallation und jedem Update, auch mit gleicher Versionsnummer (Testbuilds). Wer ihn vor diesem Build
+  angenommen hat, sieht ihn beim nächsten Start einmal (noch keine Zeit gespeichert).
+- Geprüft: Übersetzungsprüfung; der App-Teil baut nur in der CI. **Nicht getestet:** auf dem Gerät.
