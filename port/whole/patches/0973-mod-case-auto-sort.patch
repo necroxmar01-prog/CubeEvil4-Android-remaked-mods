@@ -1,0 +1,17 @@
+# Patch 0973 (wish of DevJunior, 05.12.2026: "falta … el de acomodado automático en el inventario"). Not a bug of the
+# prototype: a port feature of the mods.
+# Sscrn/ss_pzzl.cpp PieceSelect::move, state 0 (no piece in hand, no message): Z (R1 on a controller; the menus keep
+# the GameCube's layout) sorts the case (runtime/case_sort.cpp re4_case_sort: largest first, each at the first free
+# place in columns from the left, upright or turned); when every piece found a place their models are set anew and
+# the put-down sound plays; else the case stays as it was. One line, the file's numbering kept.
+--- a/src/Sscrn/ss_pzzl.cpp
++++ b/src/Sscrn/ss_pzzl.cpp
+@@ -1883,7 +1883,7 @@
+     int st = state;
+     switch (st) {
+     case 0:
+-        mode = st;
++        mode = st; if ((Joy[0].trg & 0x10) && re4_case_sort(wk->puzzlePlayer)) { for (int k_ = 0; k_ < wk->puzzlePlayer->pieceMax(); k_++) { pzlPiece* q_ = wk->puzzlePlayer->pieceAt(k_); if (q_->isAlive() && q_->isOnBoard()) { pieceModelSet(q_); pieceModelOrientation(wk, q_); } } SndCall(0, 0xC, 0, 0, 0, 0); return; } /* port: patch 0973 */
+         if (Key.trg & 0x00100000) {
+             mode = 1;
+             if (!isTerminable(wk)) {

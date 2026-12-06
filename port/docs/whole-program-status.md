@@ -23099,3 +23099,27 @@ Spiel.
   ab (Prüfung `kind > 7`): erst die App, dann den Pack.
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler, mit der neuen `finish.dat` geladen (29 Paare, „csaw-block
   … 190 / 180 frames“). **Nicht getestet:** im Spiel (Ausrichtung, Abstand, ob Salvador nach dem Stoß normal weitergeht).
+
+### Parade-Hinweis, Koffer automatisch ordnen (Patch 0973), Nachladen beim Zielen, Leistung (05.12.2026, abends)
+
+- DevJunior (17:29 und 20:11): „falta el aviso de parry como en el remake … y también el de acomodado automático en el
+  inventario“, „no puedo recargar con el X mientras estoy apuntando“, „el rendimiento está demasiado bajo“; dazu die
+  Frage nach der Kartentaste.
+- **Parade-Hinweis (`parry.cpp parryPrompt`):** schwingt ein Ganado innerhalb von 2,6 m eine Waffe (em10-Routinen
+  0x26..0x2D außer 0x28, Kettensäge 0x2F/0x31) und Leon kann parieren, zeigt die Aktionstaste „L“ mit dem Text
+  „guard“ des Spiels (`ACT_GUARD`, `DISP_L`, wie r226), Platz 12 vor den Tritt- und Finisher-Hinweisen; ohne Funktion
+  (DISP_L löst in `checkButton` nie aus), die Messertaste bleibt die der Parade. Derselbe Hinweis im Griff eines
+  Ganados, solange das Messer ihn noch löst (`re4_grab_escape`).
+- **Koffer ordnen (Patch 0973, `Sscrn/ss_pzzl.cpp PieceSelect::move` Zustand 0, eine Zeile):** Z (R1 am Controller,
+  die Menüs behalten die GameCube-Belegung) ruft `case_sort.cpp re4_case_sort`: alle Teile vom Brett, größte zuerst,
+  jedes an die erste freie Stelle spaltenweise von links (aufrecht oder gedreht, gespiegelte bleiben gespiegelt); passt
+  eines nicht mehr, bleibt der Koffer wie er war. Danach setzt der Bildschirm die Modelle neu, die Gegenstände nehmen die
+  Plätze beim Schließen (`pzlPlayer::save`). Laufzeittest `casesort` (10×6, zehn Teile, 45 Felder).
+- **Nachladen beim Zielen:** die Remake-Belegung schickt Zielen + X als R + B; `dodge.cpp` nahm B beim Zielen als
+  Ausweichtaste (im Video duckt Leon sich nach hinten). Jetzt lädt die Lauftaste beim Zielen mit ruhendem Stick nach,
+  wenn die Waffe Patronen aufnimmt; ausweichen dann mit gedrücktem Stick oder der Ausweichtaste der App.
+- **Leistung (Bericht):** der GX-Render-Thread braucht 19–20 ms pro Bild, davon 11,3 ms Echtzeit-Schatten
+  (`rtShadows=2`), meist auf den mittleren Kernen bei 1,4 GHz (das Telefon drosselt): 60 FPS fallen auf 30. Empfehlung
+  an DevJunior: Echtzeit-Schatten niedriger stellen. Kein Codewechsel.
+- Kartentaste: Standardbelegung R1 (GameCube Z); in der Remake-Belegung keine (offen, Rückfrage).
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** im Spiel und auf dem Gerät.

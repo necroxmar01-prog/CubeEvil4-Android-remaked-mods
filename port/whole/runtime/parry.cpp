@@ -38,6 +38,7 @@
 #include "atari.h"
 #include "math_sub_decl.h"
 #include "rnd.h"
+#include "act_btn.h"
 
 #include <math.h>
 
@@ -82,6 +83,8 @@ bool villager(int id);
 
 // Leon can parry: free, or in a blow of the fists' combo (device report 04.12.2026, "a veces no sale el parry": the
 // knife key during a blow went to the combo's next blow only, and the Ganado's swing landed)
+void parryPrompt(cPlayer* pl);  // below: the prompt as in the remake
+
 bool canParry(const cPlayer* pl)
 {
     return pl && (pl->r_no_0 == 0 || re4_fists_striking());
@@ -260,6 +263,7 @@ void re4_parry_input(cPlayer* pl)
         gBuffered = kBuffer;
     }
     stunStep();
+    parryPrompt(pl);
     if (knifeKey && gunUp(pl)) {
         quickKnife(pl, "the knife key");
     }
@@ -297,6 +301,42 @@ void re4_parry_input(cPlayer* pl)
 }  // extern "C"
 
 namespace {
+
+// The parry's prompt as in the remake (DevJunior, 05.12.2026: "falta el aviso de parry como en el remake en el
+// gameplay"): while a Ganado within kPromptReach swings a weapon at Leon (axe, shield, sickle, scythe, claw, chainsaw:
+// em10 routines 0x26..0x2D, 0x2F, 0x31) and Leon can parry, the action button shows "L" with the game's "guard"
+// text (ACT_GUARD, DISP_L, as r226's knife fight). It runs nothing (no function; DISP_L never fires in checkButton): the
+// knife key stays the parry's. The same prompt in a Ganado's hold while the knife still breaks it (re4_grab_escape).
+const f32 kPromptReach = 2600.0f;
+const int kPromptSlot = 12;  // above the kick's and the finishers' prompts (0xB)
+
+bool swingsAt(const cEm* m)
+{
+    if (!villager(m->id) || m->hp <= 0 || m->r_no_0 != 1 || m->l_pl > kPromptReach * kPromptReach) {
+        return false;
+    }
+    const int r = m->r_no_1;
+    return (r >= 0x26 && r <= 0x2D && r != 0x28) || r == 0x2F || r == 0x31;
+}
+
+void parryPrompt(cPlayer* pl)
+{
+    if (!pl || pG->pl_type != 0 || !canParry(pl) || pl->dmg.isDamage()) {
+        return;
+    }
+    for (cEm* m = EmMgr.getActiveWork(); m != 0; m = EmMgr.getNext(m)) {
+        if (swingsAt(m)) {
+            ActBtn.set(ACT_GUARD, kPromptSlot, 0, 0, ACTCTR_WEP_SET_IGNORE | ACTCTR_ENFORCE_EXEC | ACTCTR_EXACT_KEY, DISP_L,
+                       ACT_FUNC_NORMAL, 0);
+            static int told;
+            if (told < 3) {
+                told++;
+                re4_log("parry: the prompt shows (Ganado id 0x%x, routine 0x%x)", (unsigned) m->id, (unsigned) m->r_no_1);
+            }
+            return;
+        }
+    }
+}
 
 // The chainsaw Ganado whose swing is cutting now (C_SawAtk 0x2F / C_SawCriAtk 0x31 on its saw's hit frames, the
 // sequence's Free 1 that em10CsawHitCk asks), else 0. Found among all the enemies, not by the blow's place: the saw's
@@ -649,6 +689,8 @@ int re4_grab_escape(void* em)
         return 0;
     }
     gGrabFrames++;
+    ActBtn.set(ACT_GUARD, kPromptSlot + 2, 0, 0, ACTCTR_WEP_SET_IGNORE | ACTCTR_ENFORCE_EXEC | ACTCTR_EXACT_KEY, DISP_L,
+               ACT_FUNC_NORMAL, 0);  // the parry's prompt while the knife still breaks the hold
     if ((Key.trg & 0x800) || (Joy[0].trg & 0x40)) {
         gGrabFrames = kGrabWindow + 1;  // once per hold
         gEscapes++;

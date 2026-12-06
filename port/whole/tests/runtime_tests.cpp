@@ -3418,6 +3418,17 @@ static void testGrenadeArc()
     report("grenadearc", bad == 0);
 }
 
+// The case's auto sort (runtime/case_sort.cpp, patch 0973)
+extern "C" int re4_case_sort_selftest(void);
+static void testCaseSort()
+{
+    const int bad = re4_case_sort_selftest();
+    if (bad) {
+        re4_log("  casesort: failed checks 0x%x", bad);
+    }
+    report("casesort", bad == 0);
+}
+
 // The cheat button "unlock the extra games" (runtime/cheats.cpp; game_probe.cpp re4probe_cheat_extras)
 static void testCheatExtras()
 {
@@ -4073,6 +4084,7 @@ int re4_runtime_tests()
     testModPlace();
     testCodecFace();
     testGrenadeArc();
+    testCaseSort();
     testEventSkins();
     testStudio();
     testPotato();

@@ -534,6 +534,13 @@ void re4_dodge_input(cPlayer* pl)
             relStick = true;
         }
     }
+    if (!press && aiming && still && pl->Wep && pl->Wep->m_pWep && pl->Wep->m_pWep->reloadable()) {
+        // (DevJunior, 05.12.2026: "no puedo recargar con el X mientras estoy apuntando": the remake layout's reload,
+        // aim + X, reaches the game as R + B, the run key while aiming, and ducked him back instead) the run key while
+        // aiming with the stick at rest is the game's reload whenever the gun takes shells; the dodge then wants the
+        // stick pushed or the app's dodge key
+        return;
+    }
     f32 camYaw = pl->ang.y;
     if (!re4_free_cam_yaw(&camYaw)) {
         camYaw = pl->ang.y;

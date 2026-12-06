@@ -157,6 +157,8 @@ void re4_follow_cam(void* ofs, int site, int init);
 int re4_csaw_parry_open(void);
 void* re4_csaw_clash_routine(void* em, void* orig);
 void re4_csaw_clash_frame(void* em);
+/* Patch 0973 (Sscrn/ss_pzzl.cpp PieceSelect::move): the case's auto sort, runtime/case_sort.cpp */
+int re4_case_sort(void* player);
 void* re4_csaw_push_motion(void* em, void* orig, void** seq);
 /* Patch 0923 (pl_wep.cpp cPlayer::weaponInit; runtime/locomotion.cpp): the weapon's module filled the player's motion
  * table; a mod's remake movements take the stand, walk, run and back step. */
