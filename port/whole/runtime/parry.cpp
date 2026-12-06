@@ -672,6 +672,9 @@ void plCsawClash(cPlayer* pl)
         if (gPair) {
             // on into the pair's own throw (a 5-frame blend from the lock), the Ganado on the same frame
             MotionSetCore(pl, &pl->Motion, gClashBlock, 0, 5, 1, (u16) (kPairThrow * gPairEnd));
+            // (DevJunior, 06.12.2026: "se traba": the rocking left his pace at 0, so he stood in the lock's pose for
+            // good and the clash never ended) at full pace again
+            pl->Motion.Seq_speed = 1.0f;
             gThrowFix = true;
         } else if ((push = re4_csaw_motion(1)) != 0) {
             MotionSetCore(pl, &pl->Motion, push, 0, 4, 1, kPushFrom);  // the shove at once, with the Ganado's
@@ -685,6 +688,9 @@ void plCsawClash(cPlayer* pl)
         pl->r_no_2++;
     }
     case 3:
+        if (pl->Motion.Seq_speed <= 0.0f) {
+            pl->Motion.Seq_speed = 1.0f;  // never stuck in the push
+        }
         if (gThrowFix && em->r_no_2 >= 3) {
             // the game set his throw (patch 0924, re4_csaw_push_motion: the pair's half) from frame 0: on Leon's frame
             if (em->Motion.Seq_frame < pl->Motion.Seq_frame - 2.0f) {

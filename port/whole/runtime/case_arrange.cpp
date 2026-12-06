@@ -15,6 +15,8 @@
 #include "item.h"
 #include "mes.h"
 #include "trans_ot.h"
+#include "global.h"
+#include "main.h"
 
 #include <atomic>
 #include <stdio.h>
@@ -233,21 +235,39 @@ void re4_case_arrange_hint()
         told = 2;
         re4_log("case: the arrange hint drawn (%s)", kKeyNames[gCaseKey.load()]);
     }
-    char text[40];
-    snprintf(text, sizeof text, "%s: Auto-arrange", kKeyNames[gCaseKey.load()]);
-    // the size of the case's item names (ss_pzzl.cpp pzzl_font_w / _h: 18 x 24 for a 32-texel cell)
-    const f32 sx = 18.0f / 32.0f;
-    const int h = 24, space = 8;
+    // (DevJunior, 06.12.2026: "que la opción de autoacomodado esté en español y los otros idiomas porque si no entonces
+    // va a quedar raro") in the game's language (pSys->language: 2 English, 3 German, 4 French, 5 Spanish, 6 Italian;
+    // English otherwise), letters the font has (no accents needed)
+    static const char* const kWords[7] = {"Auto-arrange", "Auto-arrange", "Auto-arrange", "Automatisch ordnen",
+                                          "Rangement auto", "Autoacomodar", "Riordino automatico"};
+    const int lang = pSys && pSys->language < 7 ? pSys->language : 2;
+    char text[48];
+    snprintf(text, sizeof text, "%s: %s", kKeyNames[gCaseKey.load()], kWords[lang]);
+    // the size of the case's item names (ss_pzzl.cpp pzzl_font_w / _h: 18 x 24 for a 32-texel cell); a longer text is
+    // drawn narrower to the English one's width (kMaxWidth), clear of a long item name on the left of the bar
+    const f32 kMaxWidth = 150.0f;
+    f32 sx = 18.0f / 32.0f;
+    int h = 24, space = 8;
     int width = 0;
     for (const char* c = text; *c; c++) {
         const int g = glyphOf(*c);
-        width += g < 0 ? space : (int) ((f.pWidth[g * 2 + 1] - (s8) f.pWidth[g * 2]) * sx + 0.5f);
+        width += g < 0 ? space : (int) (((s8) f.pWidth[g * 2 + 1] - (s8) f.pWidth[g * 2]) * sx + 0.5f);
+    }
+    if (width > kMaxWidth) {
+        const f32 k = kMaxWidth / (f32) width;
+        sx *= k;
+        space = (int) (space * k + 0.5f);
+        width = 0;
+        for (const char* c = text; *c; c++) {
+            const int g = glyphOf(*c);
+            width += g < 0 ? space : (int) (((s8) f.pWidth[g * 2 + 1] - (s8) f.pWidth[g * 2]) * sx + 0.5f);
+        }
     }
     // (DevJunior, 06.12.2026: "en el inventario no aparece el botón de reorganizar automáticamente") in the message
     // space (512 x 384, ss_pzzl.cpp: x = (pos.x + 320) * 0.8): until now at the bottom right (x up to 500, y 340), under
     // Leon's picture, which covers it; now under the case, its right end at the case's right foot, below its handle
     int x = 296 - width;
-    const int y = 282;
+    const int y = 282 + (24 - h) / 2;
     MSG_QUE* q = gHint[gHintBuf];
     gHintBuf ^= 1;
     const Message& slot = *(const Message*) cMes.getWork();

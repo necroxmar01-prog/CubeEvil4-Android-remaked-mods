@@ -23247,3 +23247,19 @@ Spiel.
   erbeten.
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler; das echte finish.dat (v67) liest csaw-block mit 190/180
   Bildern. **Nicht getestet:** im Spiel und auf dem Gerät.
+
+### Zusammenprall hängt nicht mehr, Kofferhinweis in der Sprache des Spiels (06.12.2026, früh)
+
+- DevJunior (04:01, Bild, Video, Bericht): „me puedes arreglar el hecho de que se traba y que la opción de
+  autoacomodado esté en español y los otros idiomas porque si no entonces va a quedar raro“. Der Kofferhinweis steht
+  jetzt sichtbar in der Leiste unter dem Koffer (Bild).
+- **Hängen (`parry.cpp plCsawClash`):** das Wiegen in der Sperre setzt Leons Tempo auf 0; beim Wurf des Paares setzte
+  `MotionSetCore` das Tempo nicht zurück, Leon blieb in der Pose der Sperre stehen und der Zusammenprall endete nie
+  (Protokoll: „Leon broke free“, danach nichts; im Video steht er mit erhobenem Messer, der Ganado greift wieder an).
+  Jetzt Tempo 1 beim Wurf und im Wurf nie 0.
+- **Kofferhinweis in der Sprache des Spiels (Entscheidung von DevJunior, 06.12.2026, Ausnahme von „Texte im Spiel auf
+  Englisch“):** `case_arrange.cpp` nach `pSys->language`: Englisch „Auto-arrange“, Deutsch „Automatisch ordnen“,
+  Französisch „Rangement auto“, Spanisch „Autoacomodar“, Italienisch „Riordino automatico“ (nur Buchstaben der Schrift,
+  ohne Akzente); längere Texte schmaler auf die Breite des englischen (150 Einheiten), damit lange Gegenstandsnamen links
+  frei bleiben.
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.
