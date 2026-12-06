@@ -53,9 +53,13 @@ public final class ActionMapTests {
     check(press(rm, A) == GA && press(rm, R1) == GB && press(rm, L2) == GR && press(rm, L2, R2) == (GR | GA));
     check(press(rm, L2, X) == (GR | GB) && press(rm, X) == 0 && rm.singleOn(X) == ActionMap.QUICK_RELOAD);
     check(press(rm, L1) == GL && press(rm, L1, R2) == (GL | GA) && press(rm, R2) == 0);
-    // B: the dodge, held the crouch since 03.12.2026 (the app's, no GameCube button; the map unset)
+    // B: the dodge, held the crouch since 03.12.2026 (the app's, no GameCube button); the map on L1 + Y since
+    // 05.12.2026, a chord: only Z, neither the knife's L nor the inventory's Y
     check(press(rm, R3) == CoreInput.GC_X && press(rm, Y) == CoreInput.GC_Y && press(rm, B) == 0);
-    check(rm.singleOn(B) == ActionMap.DODGE && rm.keys(ActionMap.MAP).length == 0);
+    check(rm.singleOn(B) == ActionMap.DODGE && rm.chord(ActionMap.MAP) && !c.chord(ActionMap.MAP));
+    check(press(rm, L1, Y) == CoreInput.GC_Z && press(rm, L1, Y, A) == (CoreInput.GC_Z | GA));
+    check(rm.legend(Y, ActionMap.NAMES_OF, k -> k == L1 ? "LB" : "?").equals(
+        java.util.Arrays.asList("inventory", "map (LB +)")));
     check(rm.keys(ActionMap.CROUCH).length == 0 && ActionMap.NAMES[ActionMap.DODGE].equals("dodge"));
     check(rm.singleOn(L3) == ActionMap.JOG && rm.singleOn(CoreInput.KEYCODE_BUTTON_SELECT) == ActionMap.APP_MENU);
     check(ActionMap.decode(ActionMap.KIND_CONTROLLER, rm.encode()).isRemake());

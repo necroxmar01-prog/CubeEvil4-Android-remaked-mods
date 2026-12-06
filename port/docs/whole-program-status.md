@@ -23158,5 +23158,5 @@ Spiel.
   300 ruhigen Chunks unter 60 % des Budgets 10 Punkte zurück (vor den Schatten, deren Ruhe länger ist). Nicht während
   des GPU-Benchmarks. Der Kern stellt Nebel und Fernebene sofort um (`runtime/view_distance.cpp`). Protokollzeile
   „dynamic view distance: …“.
-- Geprüft: `ActionMapChordTest` lokal mit JUnit (5/5), i686- und x86_64-Build, Laufzeittests; der App-Teil baut nur in
+- Geprüft: `ActionMapChordTest` lokal mit JUnit (5/5), `tests/ActionMapTests.java` angepasst (Karte jetzt Akkord, 121 Prüfungen), i686- und x86_64-Build, Laufzeittests; der App-Teil baut nur in
   der CI. **Nicht getestet:** auf dem Gerät.
