@@ -23140,3 +23140,23 @@ Spiel.
   schon („Dynamic“ im Menü); DevJunior hatte fest 2,5×.
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler; der App-Teil baut nur in der CI. **Nicht getestet:** auf dem
   Gerät.
+
+### Karte auf L1 + Y, dynamische Sichtweite (05.12.2026, nachts)
+
+- DevJunior (22:05): „L1 + y suena bien para el mapa, y pues creo que distancia de dibujado dinámica estaría bien
+  también“.
+- **Karte (`ActionMap.remake`, `chord`):** In der Remake-Belegung liegt die Karte (GameCube Z) jetzt auf L1 + Y, als
+  „Akkord“: anders als eine Kombination hält sie nichts fest; sind beide Tasten gedrückt, geht nur Z an das Spiel, nicht
+  L (Messer) und nicht Y (Inventar). Y allein bleibt das Inventar, L1 allein das Messer. `decode` nimmt für die Karte
+  (Controller) auch zwei Tasten an; eine gespeicherte Remake-Belegung ohne Karte bekommt L1 + Y, eine veränderte
+  Belegung behält ihre leere Karte. Die Belegungsseite setzt die Karte wie bisher auf eine Taste. Das Spiel öffnet
+  Untermenüs auch in der Messerhaltung (`cPlayer::subScrCheck` sperrt nur Zielen 6/2, 6/4, 6/5).
+  JUnit-Test `ActionMapChordTest` (5 Fälle).
+- **Dynamische Sichtweite (`core_mode.cpp dynViewStep`, `dynViewCut`, `dynViewPercent`):** erst wenn die Schatten schon
+  aus sind (oder die Schatten im Menü aus), und der Lauf über 120 Chunks im Mittel über dem Budget liegt, geht die
+  Sichtweite 10 Prozentpunkte unter die des Menüs, höchstens bis 60 % (oder die des Menüs, wenn sie näher ist); nach
+  300 ruhigen Chunks unter 60 % des Budgets 10 Punkte zurück (vor den Schatten, deren Ruhe länger ist). Nicht während
+  des GPU-Benchmarks. Der Kern stellt Nebel und Fernebene sofort um (`runtime/view_distance.cpp`). Protokollzeile
+  „dynamic view distance: …“.
+- Geprüft: `ActionMapChordTest` lokal mit JUnit (5/5), i686- und x86_64-Build, Laufzeittests; der App-Teil baut nur in
+  der CI. **Nicht getestet:** auf dem Gerät.

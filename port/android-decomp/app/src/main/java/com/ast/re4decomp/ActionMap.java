@@ -177,7 +177,7 @@ public final class ActionMap {
    * L2 aim, L2 + R2 fire, L2 + X reload, X the quick reload (the remake reloads with X without aiming too), L1 the knife
    * (ready knife and parry), L1 + R2 slash, R3 Ashley (command partner), Y inventory, START options, SELECT the app's
    * menu (its hold the debug menu, as before), B the dodge, held the crouch (the mods' since 03.12.2026: the crouch
-   * as the remake, the dodge DevJunior's choice; the map, on SELECT (View) there, on B before: unset). The keyboard:
+   * as the remake, the dodge DevJunior's choice; the map, on SELECT (View) there, on B before: L1 + Y since 05.12.2026, a chord). The keyboard:
    * its default (null).
    */
   public static ActionMap remake(int kind) {
@@ -202,8 +202,17 @@ public final class ActionMap {
     m.keys[DODGE] = new int[] {CoreInput.KEYCODE_BUTTON_B};
     m.keys[OPTIONS] = new int[] {CoreInput.KEYCODE_BUTTON_START};
     m.keys[APP_MENU] = new int[] {CoreInput.KEYCODE_BUTTON_SELECT};
+    // the map: L1 + Y (DevJunior's choice, 05.12.2026), a chord (chord): Y alone stays the inventory, L1 alone the knife
+    m.keys[MAP] = new int[] {l1, CoreInput.KEYCODE_BUTTON_Y};
     return m;
   }
+
+  /**
+   * (Mods, 05.12.2026) Whether `action` is on a chord: the map on two keys (the remake's layout, L1 + Y). Unlike a
+   * combination it holds nothing: with both keys held only its button is pressed, none of the two keys' own (the
+   * knife's L, the inventory's Y). The page sets it as a single key again.
+   */
+  public boolean chord(int action) { return action == MAP && keys[MAP].length == 2; }
 
   /**
    * The legend of `keyCode` for the controller's picture (ControllerDiagram), in the page's order: each single action on
@@ -323,6 +332,12 @@ public final class ActionMap {
    * its hold latched) gives only the combination's button, not its single action's as well (see above).
    */
   public int buttons(Held h, boolean aimLatched, boolean knifeLatched) {
+    if (chord(MAP)) {
+      final int c0 = keys[MAP][0], c1 = keys[MAP][1];
+      if (h.held(c0) && h.held(c1)) {
+        return buttons(code -> code != c0 && code != c1 && h.held(code), aimLatched, knifeLatched) | OUT[MAP];
+      }
+    }
     int out = 0;
     int[] taken = new int[ACTIONS];
     int nTaken = 0;
@@ -421,7 +436,9 @@ public final class ActionMap {
         String[] codes = rest.split("\\+");
         int[] k = new int[codes.length];
         for (int i = 0; i < k.length; i++) k[i] = Integer.parseInt(codes[i].trim());
-        if (k.length != (combination(a) ? 2 : 1)) return defaults(kind);
+        boolean fits = combination(a) ? k.length == 2
+            : k.length == 1 || (a == MAP && kind == KIND_CONTROLLER && k.length == 2 && k[0] != k[1]);
+        if (!fits) return defaults(kind);
         m.keys[a] = k;
       }
     } catch (NumberFormatException e) {
@@ -435,6 +452,13 @@ public final class ActionMap {
       boolean free = true;
       for (int k : def.keys[a]) free &= !m.uses(k);
       if (free) m.keys[a] = def.keys[a].clone();
+    }
+    // (Mods, 05.12.2026) the remake's layout saved before the map came to L1 + Y: it gets it
+    ActionMap r = remake(kind);
+    if (r != null && m.keys[MAP].length == 0) {
+      ActionMap t = m.copy();
+      t.keys[MAP] = r.keys[MAP].clone();
+      if (t.equals(r)) return t;
     }
     return m;
   }

@@ -1225,6 +1225,50 @@ int potatoSent = -1;  // what the core was told last (-1: nothing yet; the GPU b
 // 100 Far (the core: the far plane out into the room's own fog)
 std::atomic<int> optViewDistance{100};
 int viewDistanceSent = -1;  // what the core was told last (-1: nothing yet)
+// (mods, 05.12.2026, DevJunior: "distancia de dibujado dinámica estaría bien también") the dynamic view distance:
+// percentage points taken off the menu's view distance while the chunks run over the picture's budget, after the
+// dynamic shadows had their turn (dynShadowStep: they cost most); never below kViewFloor (the menu's own level when it is
+// nearer); given back a step after kViewCalm calm chunks, before the shadows come back (their calm is longer)
+std::atomic<int> dynViewCut{0};
+constexpr int kViewFloor = 60, kViewStepCut = 10;
+
+/** The view distance the core gets: the menu's minus the dynamic cut, not below kViewFloor (nor the menu's own). */
+int dynViewPercent(int chosen) {
+  const int floor = std::min(chosen, kViewFloor);
+  return std::max(floor, chosen - dynViewCut.load());
+}
+
+// Dynamic view distance (05.12.2026): one chunk's run in ms, `sixty` as in dynShadowStep. Over kViewWindow chunks above
+// the budget while the shadows are already off (or at their lowest the menu allows) a step nearer; kViewCalm chunks in a
+// row under 60 % of it a step back.
+void dynViewStep(double ms, bool sixty) {
+  constexpr int kViewWindow = 120, kViewCalm = 300;
+  static double sum = 0.0;
+  static int count = 0, calm = 0;
+  const int chosen = optViewDistance.load();
+  const double budget = sixty ? 15.0 : 30.0;
+  sum += ms;
+  calm = ms < budget * 0.6 ? calm + 1 : 0;
+  const bool shadowsDone = optShadows.load() <= 0 || dynShadowCap.load() <= 0;
+  if (++count >= kViewWindow) {
+    const double mean = sum / count;
+    const int now = dynViewPercent(chosen);
+    if (mean > budget && shadowsDone && now > std::min(chosen, kViewFloor)) {
+      dynViewCut.store(dynViewCut.load() + kViewStepCut);
+      LOG("dynamic view distance: %.1f ms a chunk over %d chunks (the budget %.0f ms): %d %% for now (the menu's %d %%)%s",
+          mean, count, budget, dynViewPercent(chosen), chosen, heatText().c_str());
+      calm = 0;
+    }
+    sum = 0.0;
+    count = 0;
+  }
+  if (calm >= kViewCalm && dynViewCut.load() > 0) {
+    dynViewCut.store(std::max(0, dynViewCut.load() - kViewStepCut));
+    calm = 0;
+    LOG("dynamic view distance: %d calm chunks under %.0f ms: %d %% again", kViewCalm, budget * 0.6,
+        dynViewPercent(chosen));
+  }
+}
 // The menu's "Aggressive frame skip" (CoreBridge.setCpuSkip, wish of the project owner, 10.11.2026; patch 0227): the
 // game leaves a picture out itself while its frames run late (saves the processor's time, the renderer's Frame
 // skip only the GPU's); the core is told "off" while 60 FPS is on
@@ -3216,7 +3260,7 @@ bool drawGx() {
       api.setPotato(potato);
       potatoSent = potato;
     }
-    const int viewDistance = optViewDistance.load();
+    const int viewDistance = bench.index < 0 ? dynViewPercent(optViewDistance.load()) : optViewDistance.load();
     if (api.setViewDistance && viewDistance != viewDistanceSent) {
       api.setViewDistance(viewDistance);
       viewDistanceSent = viewDistance;
@@ -3446,7 +3490,11 @@ bool drawGx() {
     }
     levelBenchTick(now, !between, between ? 0u : chunkCpuUs);
     if (!between && !benchForcing() && !gameMenuNow() && !chunkStill)
-      dynShadowStep(ms, optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff);
+    {
+      const bool sixty = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff;
+      dynShadowStep(ms, sixty);
+      dynViewStep(ms, sixty);
+    }
     // the FPS display's level: the one the renderer really draws at (the benchmark's or Dynamic's steps, a new renderer)
     infoScale = gx->Halves();
     // Dynamic: another level from the next chunk on (not while an R3 series or the hit pictures are
