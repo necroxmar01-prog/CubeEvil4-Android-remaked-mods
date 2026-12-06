@@ -805,6 +805,28 @@ void* re4_csaw_enemy(int push, void** seq, unsigned* last)
     return 0;
 }
 
+// runtime/parry.cpp (the chainsaw clash, 06.12.2026: "se atraviesan … se quedan trabados"): Leon's half of the clash's
+// pair (kind 8 the block, 9 the push) and where the pair has him against the Ganado (his place x, z in front of the
+// Ganado's... as every finisher's: EmCatchPLSet's x, z, ang; heading the Ganado's turn); 0 none in the pack
+void* re4_csaw_pair(int push, float* x, float* z, float* ang, float* heading, unsigned* end)
+{
+    load();
+    if (!on()) {
+        return 0;
+    }
+    for (int i = 0; i < gCount; i++) {
+        if (gFin[i].kind == (push ? 9 : 8) && gFin[i].leon && gFin[i].enemy) {
+            *x = gFin[i].x;
+            *z = gFin[i].z;
+            *ang = gFin[i].ang;
+            *heading = gFin[i].heading;
+            *end = gFin[i].leonEnd;
+            return gFin[i].leon;
+        }
+    }
+    return 0;
+}
+
 // runtime/melee.cpp: 1 when the Ganado of the prompt is worn down enough for a finisher
 int re4_finish_worn(void* em)
 {

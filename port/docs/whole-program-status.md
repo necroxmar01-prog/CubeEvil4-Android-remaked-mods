@@ -23220,3 +23220,30 @@ Spiel.
   arrange hint drawn“ bzw. warum nicht (Schrift).
 - Geprüft: i686- und x86_64-Build (Patch angewandt), Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät (Lage
   und Größe des Messer-Zeichens geschätzt, Zeitpunkt des Aufleuchtens, Lage des Kofferhinweises).
+
+### Kettensägen-Zusammenprall nach dem Paar des Remakes, Requiem-Kameras der knienden Schuss-Finisher (06.12.2026, nachts)
+
+- DevJunior (02:29/02:33): „la cámara de la animación del remate de rodillas con la pistola no se enfoca similar a
+  requiem, y aparte el brazo se estira raro“; „la animación de pelea con la motosierra no coincide, se atraviesan y no
+  se ve como el remake y se quedan trabados antinaturalmente“.
+- **Befund Zusammenprall:** das Paar des Remakes (`chc0_jack_pl` / `chc0_grapple_2nd_wp5300` 1200, beide Hälften ein
+  Clip, 190 Spielbilder) nachgemessen (Hüften in Quellmetern): Anlauf aus 1,57 m (Quellbilder 0–40), die Sperre mit
+  1,11–1,19 m zwischen den Hüften (40–270, im Maßstab des Pakets 1244 mm/m rund 1440 mm), ab 280 wird der Ganado auf
+  2,8 m zurückgeworfen, Leon steht ab etwa 350 wieder. Das Spiel fängt Leon mit 853 mm (am 05.12. auf 1150 mm
+  gespreizt): zu nah, die Köpfe gingen ineinander. Leon spielte außerdem die Bewegung aus melee.dat (Eintrag 24), der
+  Ganado seine Hälfte aus finish.dat, und beide standen auf einem Bild still.
+- **Jetzt (`parry.cpp plCsawClash`, `clashPlace`, `re4_csaw_clash_frame`, `re4_csaw_push_motion`; `finisher.cpp
+  re4_csaw_pair`):** mit dem Paar im Paket (finish.dat Art 8 mit beiden Hälften) spielt Leon dessen eigene Hälfte; beide
+  beginnen auf Bild 20 (Sperre erreicht), stehen 1440 mm auseinander in der Richtung und Drehung des Paares (x, z, ang,
+  heading wie jeder Finisher, `EmCatchPLSet` Typ 2 nachgebaut ohne `SetPlDamage`), spielen die Sperre wie sie ist und
+  wiegen sich erst nach Bild 130 hin und her (±4 Bilder, beide im selben Takt), statt einzufrieren. Befreit sich Leon,
+  gehen beide (5 Bilder Überblendung) in den Wurf des Paares selbst über (Bild 138, der Ganado auf Leons Bild gesetzt,
+  nachdem das Spiel seine Bewegung von Bild 0 setzt); Leon ist mit Bild 175 fertig. Bildzahlen als Anteile von Leons
+  Hälfte. Ohne Paar wie bisher (melee.dat, 1150 mm).
+- **Requiem-Kameras (nur Paket, v68):** `fincam.dat` behält die elf RE6-Kameras und bekommt die Spuren des RE9-Mods für
+  die knienden Schuss-Finisher c3c (5), c4b2 (2), c5b (2) zurück (`finisher_cameras.py` mit pl00/em10 der Disc,
+  zusammengeführt; 20 Kameras, 81 208 Bytes). h4 und c2 bleiben bei der Kamera des Spiels.
+- **Arm:** noch nicht behoben; im Video streckt Leon den Arm zur Seite, wo der Ganado nicht steht – Bild des Moments
+  erbeten.
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler; das echte finish.dat (v67) liest csaw-block mit 190/180
+  Bildern. **Nicht getestet:** im Spiel und auf dem Gerät.

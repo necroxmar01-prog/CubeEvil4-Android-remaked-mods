@@ -49,6 +49,7 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_knife_tap_input(void* pl);  // runtime/melee.cpp: a tap of the knife key slashes (patch 0922)
 extern "C" void re4_knife_parry_mark(void);
 extern "C" void* re4_csaw_motion(int i);
+extern "C" void* re4_csaw_pair(int push, float* x, float* z, float* ang, float* heading, unsigned* end);  // runtime/finisher.cpp
 extern "C" void* re4_csaw_enemy(int push, void** seq, unsigned* last);  // runtime/finisher.cpp: the Ganado's half
 extern "C" int re4_fists_striking(void);  // runtime/fists.cpp: Leon in a blow of the fists' combo  // runtime/melee.cpp: the mod's chainsaw clash (0 the block, 1 the push)
 
@@ -518,6 +519,28 @@ f32 gClashHold;              // its frame held
 // the clash's first frame both step apart (half each, through their catch offsets, closed at the catch's own rate) to
 // kClashGap between their feet; RE4_CLASH_GAP=mm on the PC.
 const f32 kClashGap = 1150.0f;
+// (DevJunior, 06.12.2026, second video: "la animación de pelea con la motosierra no coincide, se atraviesan … y se quedan
+// trabados antinaturalmente") with the pair from the pack (finish.dat kinds 8 / 9: Leon's and the Ganado's halves of the
+// same clip) Leon plays its own half, not melee.dat's, and both stand where the pair has them (gPair); while the mash
+// goes on they do not freeze on one frame but rock around it (kSway frames each way, a kSwayRate beat), both on the
+// same beat
+// The pair (the remake's chc0_jack_pl / chc0_grapple_2nd_wp5300 1200, both halves one clip, 190 game frames): the
+// Ganado comes in from 1.6 m (frames 0..20), the knife holds the saw with their hips 1.11..1.19 m apart (source metres,
+// 1440 mm in the pair's 1244 mm a metre) from frame 20 to 135, he is thrown back from 140 (2.8 m at the end), Leon
+// stands again by 175. The game's catch comes when the saw already touches him: both start on kLockFrom, placed
+// kLockGap apart the way the pair has them (its frame 0's place, the distance of the lock), play the lock as it is,
+// rock round kLockEnd if the mash lasts longer, and when he breaks free go on into the pair's own throw (kPairThrow)
+// together, Leon done at kPairDone. Frames as parts of Leon's half (pair packs of other lengths).
+void* gClashBlock;           // Leon's block motion in this clash (the pair's or melee.dat's), 0 the game's
+bool gPair;                  // the pair's own halves and places
+f32 gPairEnd;                // Leon's half's last frame
+bool gThrowFix;              // the Ganado's throw set by the game (frame 0): to be put on Leon's frame
+f32 gSway;                   // the rocking's phase
+const f32 kSway = 4.0f;
+const f32 kSwayRate = 0.28f;
+const f32 kLockFrom = 20.0f / 190.0f, kLockEnd = 130.0f / 190.0f, kPairThrow = 138.0f / 190.0f,
+          kPairDone = 175.0f / 190.0f;
+const f32 kLockGap = 1440.0f;
 
 f32 clashGap()
 {
@@ -550,6 +573,34 @@ void clashSpread(cPlayer* pl, cEm* em)
     re4_log("parry: the clash's pair from %.0f to %.0f mm apart", (double) mag, (double) clashGap());
 }
 
+// Both where the clash's pair has them (finish.dat's x, z, ang, heading; EmCatchPLSet type 2: each closes half the
+// gap through his catch offset, the Ganado turned as the pair has him, as re4_grab_turn), without SetPlDamage (Leon
+// is in his routine already)
+void clashPlace(cPlayer* pl, cEm* em, f32 x, f32 z, f32 ang, f32 heading)
+{
+    f32 r = em->ang.y;
+    r = LIMIT_ANGLE(r + Muku(&em->pos, &pl->pos, r, PI));
+    em->Catch_dir = Muku2(em->ang.y, r, PI);
+    r = pl->ang.y + Muku(&pl->pos, &em->pos, pl->ang.y, PI);
+    r = LIMIT_ANGLE(r + ang);
+    pl->Catch_dir = Muku2(pl->ang.y, r, PI);
+    Mtx m;
+    PSMTXRotRad(m, 'y', LIMIT_ANGLE(pl->ang.y + pl->Catch_dir));
+    TransMatrix(m, &pl->pos);
+    Vec p = {x, 0.0f, z}, d;
+    PSMTXMultVec(m, &p, &p);
+    PSVECSubtract(&p, &em->pos, &d);
+    d.y = 0.0f;
+    PSVECScale(&d, &d, 0.5f);
+    PSVECScale(&d, &pl->Catch_pos_adj, -1.0f);
+    em->Catch_pos_adj = d;
+    em->Catch_dir = LIMIT_ANGLE(em->Catch_dir + heading - PI + ang);
+    em->Catch_at_adj = em->pos;
+    pl->Catch_at_adj = pl->pos;
+    re4_log("parry: the clash's pair places them: the Ganado %.0f, %.0f mm in front, turned %.0f degrees", (double) x,
+            (double) z, (double) (ang * 57.29578f));
+}
+
 void endClash(cPlayer* pl)
 {
     pl->Body->setKnife(false);
@@ -567,18 +618,45 @@ void plCsawClash(cPlayer* pl)
     pl->subArc = pl->pEmCatch->subArc;
     pl->dmg.set(0, 2);
     cEm* em = pl->pEmCatch;
-    void* block = re4_csaw_motion(0);
     switch (pl->r_no_2) {
-    case 0:
-        MotionSetCore(pl, &pl->Motion, block ? block : PL_ARC_PTR(pl->subArc, 0x101), 0, 5, 1, 0);
+    case 0: {
+        f32 x, z, ang, heading;
+        unsigned end = 0;
+        void* pair = re4_csaw_pair(0, &x, &z, &ang, &heading, &end);
+        gPair = pair != 0 && end > 20;
+        gPairEnd = (f32) end;
+        gClashBlock = gPair ? pair : re4_csaw_motion(0);
+        gSway = 0.0f;
+        gThrowFix = false;
+        MotionSetCore(pl, &pl->Motion, gClashBlock ? gClashBlock : PL_ARC_PTR(pl->subArc, 0x101), 0, 5, 1,
+                      gPair ? (u16) (kLockFrom * gPairEnd) : 0);
+        if (gPair) {
+            const f32 d = sqrtf(x * x + z * z);  // the pair's frame-0 place, at the lock's distance
+            if (d > 1.0f) {
+                x *= kLockGap / d;
+                z *= kLockGap / d;
+            }
+        }
         setWepTrans(pl, 0);
         pl->Body->setKnife(true);
         pl->atari.set(400.0f, 700.0f, 10);
-        clashSpread(pl, em);
+        if (gPair) {
+            clashPlace(pl, em, x, z, ang, heading);
+        } else {
+            clashSpread(pl, em);
+        }
         pl->r_no_2++;
+    }
     case 1:
-        if (block && pl->Motion.Seq_frame >= kHold) {
-            pl->Motion.Seq_speed = 0.0f;  // the knife against the saw while he mashes
+        {
+            // the knife against the saw while he mashes: the pair's lock as it plays, then rocking round its end (or,
+            // with melee.dat's block, round kHold), not frozen
+            const f32 hold = gPair ? kLockEnd * gPairEnd - kSway : kHold;
+            if (gClashBlock && pl->Motion.Seq_frame >= hold) {
+                gSway += kSwayRate;
+                pl->Motion.Seq_speed = 0.0f;
+                pl->Motion.Seq_frame = hold + kSway * sinf(gSway);
+            }
         }
         EmCatchMotionMove(pl, 0.3f, 0.2f);
         if (em->r_no_0 != 1 || em->r_no_1 != 0x30) {
@@ -590,11 +668,15 @@ void plCsawClash(cPlayer* pl)
         }
         break;
     case 2: {
-        void* push = re4_csaw_motion(1);
-        if (push) {
+        void* push = 0;
+        if (gPair) {
+            // on into the pair's own throw (a 5-frame blend from the lock), the Ganado on the same frame
+            MotionSetCore(pl, &pl->Motion, gClashBlock, 0, 5, 1, (u16) (kPairThrow * gPairEnd));
+            gThrowFix = true;
+        } else if ((push = re4_csaw_motion(1)) != 0) {
             MotionSetCore(pl, &pl->Motion, push, 0, 4, 1, kPushFrom);  // the shove at once, with the Ganado's
             pl->Motion.Seq_speed = kPushSpeed;
-        } else if (block) {
+        } else if (gClashBlock) {
             pl->Motion.Seq_speed = 1.0f;  // on into the block motion's own push
         } else {
             MotionSetCore(pl, &pl->Motion, PL_ARC_PTR(pl->subArc, 0x102), 0, 5, 1, 0);
@@ -603,7 +685,15 @@ void plCsawClash(cPlayer* pl)
         pl->r_no_2++;
     }
     case 3:
-        if (MotionMove(pl, 0) || (re4_csaw_motion(1) && pl->Motion.Seq_frame >= kPushEnd)) {
+        if (gThrowFix && em->r_no_2 >= 3) {
+            // the game set his throw (patch 0924, re4_csaw_push_motion: the pair's half) from frame 0: on Leon's frame
+            if (em->Motion.Seq_frame < pl->Motion.Seq_frame - 2.0f) {
+                em->Motion.Seq_frame = pl->Motion.Seq_frame;
+            }
+            gThrowFix = false;
+        }
+        if (MotionMove(pl, 0) || (!gPair && re4_csaw_motion(1) && pl->Motion.Seq_frame >= kPushEnd) ||
+            (gPair && pl->Motion.Seq_frame >= kPairDone * gPairEnd)) {
             endClash(pl);
         }
         break;
@@ -672,8 +762,9 @@ void re4_csaw_clash_frame(void* p)
         unsigned last = 0;
         void* block = re4_csaw_enemy(0, &seq, &last);
         if (block && seq && last > 1) {
-            MotionSetCore(em, &em->Motion, block, seq, 5, 1, 0);
-            gClashHold = kHold * (f32) last / 190.0f;  // Leon's block: 191 frames
+            // the pair's half on Leon's frames (both halves start together), else scaled to its length
+            MotionSetCore(em, &em->Motion, block, seq, 5, 1, gPair ? (u16) (kLockFrom * gPairEnd) : 0);
+            gClashHold = gPair ? kLockEnd * gPairEnd - kSway : kHold * (f32) last / 190.0f;  // Leon's block: 191 frames
             re4_log("parry: the chainsaw Ganado plays the remake's block (%u frames, held at %.0f)", last,
                     (double) gClashHold);
         } else {
@@ -681,7 +772,8 @@ void re4_csaw_clash_frame(void* p)
         }
     }
     if (gClashHold > 0.0f && em->Motion.Seq_frame >= gClashHold) {
-        em->Motion.Seq_speed = 0.0f;  // his saw against the knife while Leon mashes
+        em->Motion.Seq_speed = 0.0f;  // his saw against the knife while Leon mashes, rocking on Leon's beat
+        em->Motion.Seq_frame = gClashHold + kSway * (gPair ? 1.0f : gClashHold / kHold) * sinf(gSway);
     }
     if (gClashSe-- <= 0) {
         gClashSe = kClashSe;
@@ -699,6 +791,16 @@ void* re4_csaw_push_motion(void* p, void* orig, void** seq)
     }
     void* s = 0;
     unsigned last = 0;
+    if (gPair) {
+        // the pair's own throw: his block half goes on (Leon's routine puts it on Leon's frame, kPairThrow)
+        void* block = re4_csaw_enemy(0, &s, &last);
+        if (block && s) {
+            em->Motion.Seq_speed = 1.0f;
+            *seq = s;
+            re4_log("parry: the chainsaw Ganado is thrown back as in the remake's pair");
+            return block;
+        }
+    }
     void* push = re4_csaw_enemy(1, &s, &last);
     if (!push || !s) {
         return orig;
