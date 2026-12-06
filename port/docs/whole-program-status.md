@@ -23278,3 +23278,7 @@ Spiel.
   (1440 mm + apart, mindestens 600 mm), „side“ und „turn“ wie bei jedem Paar. Das Ringen (Wiegen ±4 Bilder ab Bild 130)
   ist noch fest im Code.
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.
+- Nachtrag (04:41, DevJunior: „no puedo salir fácilmente de los binoculares“): mit einer eigenen Belegung lag das B des
+  Spiels (Fernglas verlassen) woanders (Remake: R1; B ist dort das Ausweichen der App). `CoreInput`: ist das Fernglas
+  oder Zielfernrohr oben (Bit 6 des Kernworts) und ohne Zielen (das Zielfernrohr hält die Zieltaste), gibt die B-Taste
+  des Controllers auch das B des Spiels. Nicht getestet auf dem Gerät.

@@ -870,6 +870,11 @@ public final class CoreInput {
       int bits = mapping(d.keyboard).buttons(mappedHeld(d), latchLR && latchedR, latchLR && latchedL);
       for (int code : d.held) bits |= d.keyboard ? ActionMap.fixedKeyboardButton(code) : dpad(code);
       if (!d.keyboard) bits |= d.hats;
+      // (DevJunior, 06.12.2026: "no puedo salir fácilmente de los binoculares") the binoculars (the core's zoom bit,
+      // without the aim: the scope is held up by the aim key) leave on the game's B; a mapping may have put B on an
+      // action of the app's own (the remake's layout: the dodge) or the game's B elsewhere (R1): the controller's B
+      // is the game's B there too
+      if (zoomView && !d.keyboard && (bits & GC_R) == 0 && d.held.contains(KEYCODE_BUTTON_B)) bits |= GC_B;
       d.mapped = bits;
       padB |= (bits & GC_B) != 0;
     }
