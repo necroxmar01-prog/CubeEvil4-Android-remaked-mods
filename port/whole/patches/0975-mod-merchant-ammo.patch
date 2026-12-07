@@ -6,6 +6,7 @@
 # list without end while the merchant's own stock does not list it; a purchase is a box of the floor's count
 # (itemDefNum) at the price table's own price. src/Sscrn/ss_shop.cpp: bought ammo the case's stacks of it hold
 # (itemMaxNum each) goes into them, no piece to place; else a new box is placed as any item.
+# The Buy list shows no stock count for what is without end (stock 1000: three digits read 0).
 --- a/src/game/merchant.cpp
 +++ b/src/game/merchant.cpp
 @@ -1829,6 +1829,33 @@
@@ -83,7 +84,18 @@
  void dispLvUpItemList(SUB_SCREEN* wk, int n, int cursor);
  void levelItemDisp(SUB_SCREEN* wk, int sw);
  int specialCaption(int id);
-@@ -1555,7 +1556,8 @@
+@@ -1408,7 +1409,9 @@
+             } else {
+                 weaponLevelDisp(0, pe->id, 0, 1);
+             }
+-            stockNumDisp(stock, 1);
++            /* port (patch 0975, mods; DevJunior, 06.12.2026: "quitarle lo de disponible 0 cuando compras cartuchos de
++               munición"): without end (1000: the ammo, -1 stock) no count, its three digits read 0 */
++            stockNumDisp(stock, stock < 1000);
+         }
+         {
+             ID_UNIT* u = IdSub.unitPtr(row + 0x40, IDC_SSCRN_CKPT_1);
+@@ -1555,7 +1558,8 @@
      dispBuyItemList(wk, 5, 1);
      switch (state) {
      case 0:
@@ -93,7 +105,7 @@
              state = 1;
              if ((int) pG->peseta >= m->sellPrice(sw->_item_id, sw->_item_num)) {
                  switch (sw->_item_id) {
-@@ -1724,12 +1726,62 @@
+@@ -1724,12 +1728,62 @@
  // Completes a purchase: Merchant::sell takes the pesetas, ItemMgr.get adds `count`; a placed piece
  // copies its case position from the template (sw->buy); a bought case (0x7C..0x7F) sets board_next
  // and returns 1 (the caller runs CaseChange). Saves the layout.

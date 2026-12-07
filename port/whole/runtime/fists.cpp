@@ -57,8 +57,9 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_fists_path(void);              // runtime/dvd.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_fists_cam_frame(const char* name, f32 frame, int last);  // runtime/finisher_cam.cpp
-extern "C" float re4_bullet_share(void);
-extern "C" unsigned re4_pad_frame(void);  // runtime/pad.cpp  // runtime/dodge.cpp: Leon's pace in the bullet time (1 outside it)
+extern "C" float re4_bullet_share(void);  // runtime/dodge.cpp: Leon's pace in the bullet time (1 outside it)
+extern "C" unsigned re4_pad_frame(void);  // runtime/pad.cpp
+extern "C" int re4_finish_ground_ready(void* em);  // runtime/finisher.cpp
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
 
@@ -424,6 +425,9 @@ cEm* groundTarget(cPlayer* pl)
     for (Lying& l : gLying) {
         if (!l.em || now - l.frame > 2u || l.em->hp <= 0 || !(l.em->be_flag & 1)) {
             continue;
+        }
+        if (re4_finish_ground_ready(l.em)) {
+            continue;  // worn down: the floor's finisher is his (its prompt), not a stomp
         }
         const cParts* hip = l.em->getPartsPtr(0);
         if (!hip || fabsf(l.em->pos.y - pl->pos.y) > 600.0f) {

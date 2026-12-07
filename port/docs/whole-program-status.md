@@ -23382,3 +23382,20 @@ Spiel.
   line“ (sechsmal). Schrotflinte und Gewehr unverändert.
 - Geprüft: i686- und x86_64-Build (Patch angewandt), Laufzeittests 0 Fehler. **Nicht getestet:** im Spiel und auf dem
   Gerät.
+
+### App-Symbol, „Disponible 0“ beim Händler, Stampfer nur ohne Bodenfinisher (06.12.2026, nachts)
+
+Wunsch von DevJunior (06.12.2026, 21:30: „Puedes ponerle este icono a la app?, y puedes quitarle lo de disponible 0
+cuando compras cartuchos de munición? Y amm el pisotón tiene que ser con cierta cantidad de vida para no reemplazar los
+remates de muerte en el suelo“):
+
+- **App-Symbol:** `drawable-nodpi/icon_cubeevil4.png` durch das Bild von DevJunior ersetzt („CUBE EVIL4 MODS“,
+  ohne den weißen Rand, Ecken dunkel gefüllt, 512×512). Hintergrund des adaptiven Symbols `launcher_background`
+  von #9A1B1C auf #0A0E14 (dunkel wie das Bild).
+- **Patch 0975 ergänzt:** `stockNumDisp(stock, stock < 1000)` – unbegrenzter Vorrat (1000, Munition und unbegrenzte
+  Waren) zeigt keine Zahl mehr statt „0“.
+- **Stampfer (`fists.cpp groundTarget`):** liegende Ganados, für die ein Bodenfinisher bereitsteht (Lebenspunkte unter
+  der Schwelle der Finisher, neu `re4_finish_ground_ready` in `finisher.cpp`), werden übersprungen; der Stampfer trifft
+  nur Gegner, die noch zu viel Leben für einen Finisher haben.
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** Symbol im Launcher, Laden und Stampfer
+  im Spiel und auf dem Gerät.

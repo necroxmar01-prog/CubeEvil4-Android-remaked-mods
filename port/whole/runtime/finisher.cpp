@@ -960,6 +960,23 @@ void groundAction(cEm* em)
 
 extern "C" {
 
+// runtime/fists.cpp (DevJunior, 06.12.2026: "el pisotón tiene que ser con cierta cantidad de vida para no reemplazar los
+// remates de muerte en el suelo"): 1 when the floor's finisher would be offered for this one lying (worn down, a
+// finisher of his kind in the pack, no parasite or core): then no stomp
+int re4_finish_ground_ready(void* p)
+{
+    cEm* em = (cEm*) p;
+    if (!em || em->hp <= 0 || !on()) {
+        return 0;
+    }
+    FREE_EM10* w = EM10_WK(em);
+    if (w->pCore || w->pParasite || (w->Be_flg & 0x80) || !worn(em)) {
+        return 0;
+    }
+    int c[kMax];
+    return candidates(lyingKind(em), c) > 0;
+}
+
 // Patch 0928 (em10.cpp DownWakeWait, every frame a Ganado lies on the floor): the prompt of a finisher on the floor
 void re4_ground_prompt(void* p)
 {
