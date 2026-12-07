@@ -373,7 +373,7 @@ bool worn(const cEm* em)
 int family(int weapon)
 {
     switch (weapon) {
-    case 1: case 2: case 3: case 4: case 5: case 6: case 0x11:
+    case 1: case 2: case 3: case 4: case 5: case 6: case 0x0F: case 0x11:  // 0x0F the Handcannon (DevJunior, 06.12.2026)
         return 1;
     case 7: case 8: case 9: case 0x0A: case 0x0B: case 0x0E: case 0x21:
         return 2;

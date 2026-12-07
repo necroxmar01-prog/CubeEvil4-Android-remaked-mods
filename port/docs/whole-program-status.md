@@ -23399,3 +23399,6 @@ remates de muerte en el suelo“):
   nur Gegner, die noch zu viel Leben für einen Finisher haben.
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** Symbol im Launcher, Laden und Stampfer
   im Spiel und auf dem Gerät.
+- **Nachtrag (21:41, „la ejecución que se hace con la pistola...se podrá hacer con la hand canon?“):** `finisher.cpp
+  family()` zählt die Handcannon (Waffennummer 0x0F) jetzt zu den Pistolen und Magnums; sie bekommt dieselben
+  Pistolen-Finisher (c2, c5b). Geprüft: i686-Build, Laufzeittests 0 Fehler. **Nicht getestet:** im Spiel.
