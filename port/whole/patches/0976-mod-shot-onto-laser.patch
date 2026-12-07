@@ -1,0 +1,44 @@
+# Patch 0976 (mods; DevJunior, 06.12.2026: "no le puedo dar a los medallones azules"; "como ves el medallón azul no
+# acepta el tiro bien apuntado"). Not a bug of the prototype: the mods' remake aim and fire poses (patch 0956) and the
+# skins' own hands turn the right hand away from the gun's barrel; the laser runs from the gun's marker, the bullet
+# along the hand's -X: a few degrees off, a small target (a blue medallion) missed with the dot on it.
+# wep/pl_handgun.cpp wep02_r3_fire00, wep/pl_machine.cpp wep11_r3_fire00: the bullet's line turned onto the laser's end
+# (cObjWep::m_ShotPos) keeping its spread (runtime/shot_laser.cpp re4_shot_onto_laser).
+--- a/src/wep/pl_handgun.cpp
++++ b/src/wep/pl_handgun.cpp
+@@ -26,6 +26,8 @@
+ #include "snd.h"
+ #include "rnd.h"
+ #include "math_sub.h"
++/* port (patch 0976, mods): the bullet along the laser sight (runtime/shot_laser.cpp) */
++extern "C" void re4_shot_onto_laser(cPlayer* pl, Vec* p0, Vec* p1, Mtx mat);
+ /* PORT (patch 0230): the reload motion's level (runtime/cheats.cpp) */
+ extern "C" int re4_story_char_reload_level(int lv);
+ extern "C" void* re4_move_hg_pose(int weapon, int index, void* mot); /* port (patch 0956): runtime/locomotion.cpp */
+@@ -384,6 +386,7 @@
+     p1.z = fRand1_1() * 200.0f;
+     PSMTXMultVecSR(parts->mat, &p1, &p1);
+     PSVECAdd(&p0, &p1, &p1);
++    re4_shot_onto_laser(pl, &p0, &p1, parts->mat); /* port (patch 0976, mods): along the laser */
+     PlWepHitCheck2(pl, &p0, &p1, pG->weapon_no, 0, 6000.0f);
+     pl->m_Work5 = 1;
+     pl->m_Work4 = 1;
+--- a/src/wep/pl_machine.cpp
++++ b/src/wep/pl_machine.cpp
+@@ -14,6 +14,8 @@
+ #include "snd.h"
+ #include "rnd.h"
+ #include "math_sub.h"
++/* port (patch 0976, mods): the bullet along the laser sight (runtime/shot_laser.cpp) */
++extern "C" void re4_shot_onto_laser(cPlayer* pl, Vec* p0, Vec* p1, Mtx mat);
+ /* PORT (patch 0230): the reload motion's level (runtime/cheats.cpp) */
+ extern "C" int re4_story_char_reload_level(int lv);
+ extern "C" void* re4_move_long_reload(int machine, int weapon, int level, void* mot); /* port (patch 0961): runtime/locomotion.cpp */
+@@ -319,6 +321,7 @@
+     p1.z = fRand1_1() * 200.0f;
+     PSMTXMultVecSR(parts->mat, &p1, &p1);
+     PSVECAdd(&p0, &p1, &p1);
++    re4_shot_onto_laser(pl, &p0, &p1, parts->mat); /* port (patch 0976, mods): along the laser */
+     PlWepHitCheck2(pl, &p0, &p1, pG->weapon_no, 0, 6000.0f);
+     obj = pl->Wep->m_pWep;
+     obj->r_no_0 = 2;
