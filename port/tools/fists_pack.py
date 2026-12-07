@@ -55,8 +55,12 @@ STAND = 54  # pl00.drs: Leon standing, hands down at the thighs
 # Melee normal sean las que no lleven armas"; "se agacha cuando no debe"): out are 3 and 9 (low, crouched), 7, 15 and
 # 55 (both hands together the whole blow: a long gun's), 59 and 61 (a leap down onto one lying)
 NOT_EMPTY_HANDED = {3, 7, 9, 15, 55, 59, 61}
+# (06.12.2026, DevJunior: "en el re6 viene una animación para hacer golpes rápidos a los que están en el suelo") the
+# blow on one lying: 47, RE6's stomp (the right foot down on the body on frame 38, then a kneel with the gun; the
+# runtime ends it at its cancel: fists_cfg.h kGroundClip); a library entry only (no combo place)
+GROUND_NUMBERS = [47]
 RE6_NUMBERS = [n for n in list(range(1, 30, 2)) + list(range(55, 90, 2)) + [93] + list(range(107, 122, 2))
-               if n not in NOT_EMPTY_HANDED]
+               if n not in NOT_EMPTY_HANDED] + GROUND_NUMBERS
 # the hands (HANDS): bit 0 a right fist, bit 1 a left fist, bit 2 the gun in the right hand
 RIGHT_FIST, LEFT_FIST, GUN_RIGHT = 1, 2, 4
 RIGHT_FINGERS, LEFT_FINGERS = (27, 30, 34, 37), (43, 46, 50, 53)  # re6_lmt.NAMES: the index, middle, ring, little

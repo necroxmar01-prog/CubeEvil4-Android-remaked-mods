@@ -57,7 +57,8 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_fists_path(void);              // runtime/dvd.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_fists_cam_frame(const char* name, f32 frame, int last);  // runtime/finisher_cam.cpp
-extern "C" float re4_bullet_share(void);  // runtime/dodge.cpp: Leon's pace in the bullet time (1 outside it)
+extern "C" float re4_bullet_share(void);
+extern "C" unsigned re4_pad_frame(void);  // runtime/pad.cpp  // runtime/dodge.cpp: Leon's pace in the bullet time (1 outside it)
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
 
@@ -97,6 +98,24 @@ Row gRow[kRows];
 int gRows;
 int gUse[kSlots];  // the combo: rows (-1 none)
 int gCounterRow = -1;  // the counter kick's row (-1 none)
+// (DevJunior, 06.12.2026: "en el re6 viene una animación para hacer golpes rápidos a los que están en el suelo";
+// "algunos zombies tirados no les puedo hacer ataques de remate supongo que por la vida") the blow on a Ganado lying on
+// the floor, whatever his life (the finishers there want him worn down): fists.cfg's [ground] (re4fists::kGroundClip,
+// RE6's stomp) instead of the combo while one lies within kGroundReach in front (or where the stick points). The
+// lying ones are those em10's DownWakeWait asks about each frame (patch 0928, runtime/finisher.cpp re4_ground_prompt
+// notes them here: re4_fists_lying). He turns and steps to the body's hips (kGroundStand from them), the foot hurts
+// as the knife does (0x10, round the foot and the line through it: the knife hurts the ones on the floor), the blow
+// ends at its cancel frame (no kneel after the stomp); a press meanwhile stomps again while one lies there.
+int gGroundRow = -1;
+const f32 kGroundReach = 2200.0f;  // mm from Leon to the hips of one lying
+const f32 kGroundStand = 520.0f;   // mm from the hips where he stands for the stomp
+const f32 kGroundCone = 1.1f;      // radians either side
+struct Lying {
+    cEm* em;
+    unsigned frame;
+};
+Lying gLying[8];
+cEm* gGroundFoe;  // the one the ground blow is for
 int gUsed;
 re4fists::Tuning gTune;
 char gCfgPath[1600];
@@ -178,6 +197,17 @@ void build()
         }
         gUsed += gUse[k] >= 0;
     }
+    // the ground blow: the file's clip, else kGroundClip (none: the combo also on the floor)
+    gGroundRow = -1;
+    {
+        const re4fists::Strike& gs = gTune.strikes[re4fists::kGround];
+        const char* g = gs.set && gs.clip[0] ? gs.clip : re4fists::kGroundClip;
+        for (int r = 0; strcmp(g, "none") != 0 && r < gRows; r++) {
+            if (strcmp(gRow[r].name, g) == 0) {
+                gGroundRow = r;
+            }
+        }
+    }
     // the counter kick: the file's clip, else kCounterClip, else the library's first kick
     gCounterRow = -1;
     const re4fists::Strike& cs = gTune.strikes[kCounter];
@@ -233,13 +263,14 @@ void tuning(const char* dat)
     }
     build();
     re4_log("fists: the tuning %s: %s, %d blows in the combo", gCfgPath, f ? "read" : "none (the defaults)", gUsed);
-    for (int k = 0; k <= kSlots; k++) {
-        const int row = k == kCounter ? gCounterRow : gUse[k];
+    for (int k = 0; k <= re4fists::kGround; k++) {
+        const int row = k == kCounter ? gCounterRow : k == re4fists::kGround ? gGroundRow : gUse[k];
         if (row >= 0) {
             const Row& r = gRow[row];
             const re4fists::Strike& s = gTune.strikes[k];
             re4_log("fists: %s %d %s: %s, hit on %d, cancel from %d of %d, reach %.0f mm, step %.0f %%, pace %.0f %%",
-                    k == kCounter ? "the counter kick, place" : "blow", k + 1, r.name, re4fists::kicks(s, r.part) ? "kick" : "punch", re4fists::hitFrame(s, r.hit, r.last),
+                    k == kCounter ? "the counter kick, place" : k == re4fists::kGround ? "the blow on one lying, place"
+                                                                        : "blow", k + 1, r.name, re4fists::kicks(s, r.part) ? "kick" : "punch", re4fists::hitFrame(s, r.hit, r.last),
                     re4fists::cancelFrame(s, r.hit, r.cancel, r.last), (int) r.last,
                     (double) re4fists::reachOf(s, r.part), (double) (s.step * 100.0f), (double) (s.speed * 100.0f));
         }
@@ -377,9 +408,61 @@ int nextSlot(int slot)
     return -1;
 }
 
+// One lying on the floor in front (or where the stick points) within kGroundReach of his hips, noted this frame or the
+// last (0 none)
+cEm* groundTarget(cPlayer* pl)
+{
+    if (gGroundRow < 0) {
+        return 0;
+    }
+    const unsigned now = re4_pad_frame();
+    const f32 sx = (f32) Key.stickX / 56.0f, sy = (f32) Key.stickY / 56.0f;
+    const bool stick = sx * sx + sy * sy > 0.3f * 0.3f;
+    const f32 aim = stick ? LIMIT_ANGLE(pl->ang.y - atan2f(sx, sy)) : pl->ang.y;
+    cEm* best = 0;
+    f32 bestD = kGroundReach * kGroundReach;
+    for (Lying& l : gLying) {
+        if (!l.em || now - l.frame > 2u || l.em->hp <= 0 || !(l.em->be_flag & 1)) {
+            continue;
+        }
+        const cParts* hip = l.em->getPartsPtr(0);
+        if (!hip || fabsf(l.em->pos.y - pl->pos.y) > 600.0f) {
+            continue;
+        }
+        const f32 dx = hip->world.x - pl->pos.x, dz = hip->world.z - pl->pos.z;
+        const f32 d = dx * dx + dz * dz;
+        if (d < bestD && fabsf(wrapPi(atan2f(dx, dz) - aim)) < kGroundCone) {
+            bestD = d;
+            best = l.em;
+        }
+    }
+    return best;
+}
+
 // Before the hit: he turns to the nearest foe in front (or where the stick points); that foe (0 none)
 cEm* steer(cPlayer* pl)
 {
+    if (gSlot == re4fists::kGround) {
+        // the ground blow: to the body's hips, and a step there (kGroundStand) before the foot comes down
+        cEm* g = gGroundFoe;
+        if (!g || g->hp <= 0) {
+            return 0;
+        }
+        const Vec hip = g->getPartsPtr(0)->world;
+        f32 turn = wrapPi(atan2f(hip.x - pl->pos.x, hip.z - pl->pos.z) - pl->ang.y);
+        turn = turn > kMagnetTurn ? kMagnetTurn : turn < -kMagnetTurn ? -kMagnetTurn : turn;
+        pl->ang.y = LIMIT_ANGLE(pl->ang.y + turn);
+        const f32 dx = hip.x - pl->pos.x, dz = hip.z - pl->pos.z;
+        const f32 d = sqrtf(dx * dx + dz * dz);
+        if (d > kGroundStand && d > 1.0f) {
+            f32 go = d - kGroundStand;
+            const f32 most = kApproach * re4_bullet_share();
+            go = go > most ? most : go;
+            pl->pos.x += dx / d * go;
+            pl->pos.z += dz / d * go;
+        }
+        return 0;  // (approach() is the standing foes')
+    }
     if (gSlot == kCounter) {
         // the counter: the nearest foe all round, at once
         cEm* best = 0;
@@ -452,11 +535,13 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
 {
     // the shape of the blow from fists_cfg.h, as CubeEvil4 Studio marks it on its hit frame
     // the parts' places as the knife takes them (their matrices' origins, pl_knife.cpp hitCheck)
-    const cParts* lp = pl->getPartsPtr(r.part);
+    // (the stomp strikes with the right foot, part 20; the library takes the hand that reaches farthest forward)
+    const int part = gSlot == re4fists::kGround ? 20 : r.part;
+    const cParts* lp = pl->getPartsPtr(part);
     const cParts* cp = pl->getPartsPtr(2);
     const float l[3] = {lp->mat[0][3], lp->mat[1][3], lp->mat[2][3]};
     const float c[3] = {cp->mat[0][3], cp->mat[1][3], cp->mat[2][3]};
-    const re4fists::Shape sh = re4fists::shapeOf(s, r.part, c, l);
+    const re4fists::Shape sh = re4fists::shapeOf(s, part, c, l);
     Vec a = {sh.a[0], sh.a[1], sh.a[2]}, b = {sh.b[0], sh.b[1], sh.b[2]};
     // a punch: the knife's hurt (0x10) on the foes round the fist's reach (kPunchBall), not along one thin line (the
     // knife sweeps seven; DevJunior's log 03.12.2026: nearly every punch "0 hit")
@@ -465,7 +550,8 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
     // and the combo had no one left to strike)
     u32 n;
     if (sh.kick) {
-        const bool finish = gSlot == kCounter || nextSlot(gSlot) <= gSlot;
+        // (the ground blow: the knife's hurt, as the knife on one lying; the kick's 0x14 knocks over the standing)
+        const bool finish = gSlot == kCounter || (gSlot < kSlots && nextSlot(gSlot) <= gSlot);
         n = PlWepHitCheck3(&a, finish ? 0x14 : 0x10, sh.radius, 0xA);
     } else {
         Vec mid = {(sh.b[0] + l[0]) * 0.5f, (sh.b[1] + l[1]) * 0.5f, (sh.b[2] + l[2]) * 0.5f};
@@ -565,6 +651,26 @@ void plFist(cPlayer* pl)
         }
         // (a tap anywhere in the blow waits for its cancel frame; until 04.12.2026 only kQueue frames, so a tap
         // before the hit was lost: DevJunior, "no hay movimiento coherente")
+        if (pl->Motion.Seq_frame >= (f32) cancel && gSlot == re4fists::kGround) {
+            // the stomp ends at its cancel (the kneel after it left out); a press meanwhile stomps again on one lying,
+            // else the combo
+            cEm* again = gQueued > 0 ? groundTarget(pl) : 0;
+            const int next = gQueued > 0 && !again ? nextSlot(-1) : -1;
+            gQueued = 0;
+            if (again || next >= 0) {
+                gGroundFoe = again;
+                gSlot = again ? re4fists::kGround : next;
+                gRowNow = again ? gGroundRow : gUse[next];
+                gStrikes++;
+                pl->r_no_2 = 0;
+                break;
+            }
+            showWeapon(pl);
+            normalPace(pl);
+            gSlot = gRowNow = -1;
+            EndPlDamage();
+            break;
+        }
         if (pl->Motion.Seq_frame >= (f32) cancel) {
             const int next = gQueued > 0 && gSlot < kSlots ? nextSlot(gSlot) : -1;
             if (next >= 0) {
@@ -627,20 +733,45 @@ void start(cPlayer* pl, int slot)
     }
     pl->interrupt();
     gSlot = slot;
-    gRowNow = slot == kCounter ? gCounterRow : gUse[slot];
+    gRowNow = slot == kCounter ? gCounterRow : slot == re4fists::kGround ? gGroundRow : gUse[slot];
     gQueued = 0;
     gStrikes++;
     SetPlDamage(0, plFist);
     if (gSaid < 24 || gStrikes % 50 == 0) {
         gSaid++;
-        re4_log("fists: %s (%s), strike %u", slot == kCounter ? "the counter kick" : "a blow", gRow[gRowNow].name,
-                gStrikes);
+        re4_log("fists: %s (%s), strike %u", slot == kCounter ? "the counter kick" : slot == re4fists::kGround ?
+                "the blow on one lying" : "a blow", gRow[gRowNow].name, gStrikes);
     }
 }
 
 }  // namespace
 
 extern "C" {
+
+// Patch 0928 through runtime/finisher.cpp re4_ground_prompt (em10 DownWakeWait, each frame a Ganado lies on the floor):
+// noted for the ground blow
+void re4_fists_lying(void* p)
+{
+    cEm* em = (cEm*) p;
+    if (!em) {
+        return;
+    }
+    const unsigned now = re4_pad_frame();
+    Lying* slot = 0;
+    for (Lying& l : gLying) {
+        if (l.em == em) {
+            slot = &l;
+            break;
+        }
+        if (!slot && (!l.em || now - l.frame > 2u)) {
+            slot = &l;
+        }
+    }
+    if (slot) {
+        slot->em = em;
+        slot->frame = now;
+    }
+}
 
 // runtime/dodge.cpp: a blow past its cancel frame may give way to a dodge (DevJunior, 03.12.2026: "algunos esquives
 // no suceden"); 1 then (with `end` the blow ends: the gun shown again)
@@ -730,6 +861,10 @@ void re4_fists_input(cPlayer* pl)
                           !pl->stat.check(cPlayer::F_EVENT) && !pl->stat.check(cPlayer::F_CROUCH) && pG->Rno0 == 3 &&
                           !StaFlagChk(pG, STA_EVENT) && !StaFlagChk(pG, STA_SUB_SCRN);
         if (free) {
+            if ((gGroundFoe = groundTarget(pl)) != 0) {
+                start(pl, re4fists::kGround);
+                return;
+            }
             const int slot = nextSlot(-1);
             if (slot >= 0) {
                 start(pl, slot);
@@ -769,6 +904,10 @@ void re4_fists_input(cPlayer* pl)
     const bool tap = gHeld > 0 && gHeld <= kTap;
     gHeld = 0;
     if (tap && free) {
+        if ((gGroundFoe = groundTarget(pl)) != 0) {
+            start(pl, re4fists::kGround);
+            return;
+        }
         const int slot = nextSlot(-1);
         if (slot >= 0) {
             start(pl, slot);

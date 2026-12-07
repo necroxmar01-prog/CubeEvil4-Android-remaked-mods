@@ -23344,3 +23344,24 @@ Spiel.
 - Medaillons (Video 20:35): sie brechen (Protokoll: r108 von 8 auf 7), aber selten: sechs Schüsse auf ein schwingendes
   Medaillon, einer traf. Ursache offen; Gegenprobe mit Zielhilfe aus und Sichtfeld +0 erbeten.
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.
+
+### Stampfer von RE6 auf liegende Ganados (06.12.2026, abends)
+
+- DevJunior (19:48 / 20:35): „en el re6 viene una animación para hacer golpes rápidos a los que están en el suelo“;
+  „algunos zombies tirados no les puedo hacer ataques de remate supongo que por la vida, así que con lo de Resident
+  Evil 6 quedaría bien“.
+- **Auswahl (PlayerBase.arc, pl0000AcA, alle Aktionen vermessen):** 47 ist RE6s Stampfer: der rechte Fuß hebt sich ab
+  Bild 10, kommt auf Bild 38 auf den Körper (35: 460 mm über dem Boden, 40: 92 mm), danach kniet Leon mit der Waffe
+  (ab 45). 59/61 sind Sprünge von oben auf einen Liegenden (Hüfte bei 1,9 m am Anfang), nicht für ebenen Boden.
+- **`fists_pack.py`:** `GROUND_NUMBERS` = [47] in der Bibliothek (kein Platz im Kombo); fists.dat jetzt 30 Schläge.
+- **`fists_cfg.h`:** Platz `[ground]` (`kGround`, `kGroundClip` „re6_AcA_047“; Standard: Tritt-Form, Reichweite
+  550 mm, Start 20, Treffer 37, Abbruch 41, Schritt 30 %, Tempo 140 %), lesbar wie `[counter]`.
+- **`fists.cpp`:** die Liegenden meldet `finisher.cpp re4_ground_prompt` (Patch 0928, em10 DownWakeWait, jedes Bild)
+  über `re4_fists_lying`, unabhängig vom Leben. Liegt einer innerhalb 2,2 m vor Leon (oder wohin der Stick zeigt,
+  ±63°), wird der Druck (Feuertaste ohne Zielen bzw. Messertipp) zum Stampfer statt zum Kombo: Leon dreht sich zur
+  Hüfte und tritt bis 520 mm heran, der rechte Fuß (Teil 20) verletzt wie das Messer (0x10, Kugel um den Fuß und die
+  Linie durch ihn: das Messer trifft Liegende), der Schlag endet an seinem Abbruchbild (das Knien danach entfällt);
+  ein Druck währenddessen stampft erneut, sonst geht es ins Kombo.
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler mit dem neuen fists.dat (Platz 6 gelesen: Treffer 37,
+  Abbruch 41 von 158). **Nicht getestet:** im Spiel (trifft der Fuß, Schaden, wie es aussieht) und auf dem Gerät.
+- Paket: RE9 Finishers v69 (v68 mit neuem fists.dat).

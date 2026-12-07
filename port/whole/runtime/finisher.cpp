@@ -56,6 +56,7 @@
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_fists_lying(void* em);                     // runtime/fists.cpp: one lying, noted
 extern "C" const char* re4_mod_finish_path(void);            // runtime/dvd.cpp
 extern "C" const re4combat::Tuning* re4_combat_tuning(unsigned* version);  // runtime/combat_tuning.cpp
 extern "C" void re4_finish_cam_frame(const char* name, f32 frame);  // runtime/finisher_cam.cpp
@@ -963,6 +964,7 @@ extern "C" {
 void re4_ground_prompt(void* p)
 {
     cEm* em = (cEm*) p;
+    re4_fists_lying(p);  // (06.12.2026) the fists' blow on one lying, whatever his life (runtime/fists.cpp)
     if (!em || !leon() || em->hp <= 0 || pPL->r_no_0 != 0 || pPL->r_no_1 > 4 || pPL->isKamae()) {
         return;
     }

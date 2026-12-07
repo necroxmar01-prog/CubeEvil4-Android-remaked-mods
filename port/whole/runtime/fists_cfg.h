@@ -27,6 +27,10 @@
 //   [counter]           the counter kick after a perfect dodge while aiming (DevJunior, 03.12.2026: "se active tiempo
 //                       bala y me permita regresar con un ataque patada melee"; runtime/dodge.cpp): the same keys as a
 //                       strike's; by default kCounterClip, a kick, reach 900, step 80, speed 130
+//   [ground]            the blow on a Ganado lying on the floor (DevJunior, 06.12.2026: "en el re6 viene una animación
+//                       para hacer golpes rápidos a los que están en el suelo"; "algunos zombies tirados no les puedo
+//                       hacer ataques de remate supongo que por la vida"): the same keys; by default kGroundClip, RE6's
+//                       stomp (the foot comes down on frame 38; the kneel after it left out: it ends at its cancel)
 #ifndef RE4_FISTS_CFG_H
 #define RE4_FISTS_CFG_H
 
@@ -37,9 +41,12 @@ namespace re4fists {
 
 enum { kSlots = 4, kNameLen = 32, kAuto = 0, kPunch = 1, kKick = 2 };
 // the combo's places and the counter kick's (strikes[kCounter])
-enum { kCounter = kSlots, kPlaces = kSlots + 1 };
+enum { kCounter = kSlots, kGround = kSlots + 1, kPlaces = kSlots + 2 };
 // the counter kick's clip unless the file says (RE6's high side kick, the gun kept in the right hand)
 const char* const kCounterClip = "re6_AcA_005";
+// the blow on one lying (06.12.2026): RE6's stomp (pl0000AcA 46/47: the right foot up from frame 10, down on the body
+// on frame 38 (the foot 92 mm over the floor on 40, 460 on 35), then a kneel down to him with the gun from 45 on)
+const char* const kGroundClip = "re6_AcA_047";
 
 struct Strike {
     bool set;              // a section for it
@@ -76,6 +83,14 @@ inline void defaults(Tuning* t)
     c.kind = kKick;
     c.reach = 900.0f;
     c.step = 0.8f;
+    Strike& g = t->strikes[kGround];
+    g.kind = kKick;     // the ball round the foot (the knife's hurt: runtime/fists.cpp strike)
+    g.reach = 550.0f;
+    g.start = 20;       // the foot already rising
+    g.hit = 37;
+    g.cancel = 41;      // and the blow ends there (runtime/fists.cpp: no kneel after the stomp)
+    g.step = 0.3f;      // its 0.5 m forward mostly left to the approach
+    g.speed = 1.4f;
     t->magnet = 1800.0f;
     t->cameras = 0;
 }
@@ -207,6 +222,11 @@ inline bool parse(const char* text, unsigned long n, Tuning* out)
             }
             if (strcmp(word, "counter") == 0) {
                 cur = &out->strikes[kCounter];
+                cur->set = any = true;
+                continue;
+            }
+            if (strcmp(word, "ground") == 0) {
+                cur = &out->strikes[kGround];
                 cur->set = any = true;
                 continue;
             }
