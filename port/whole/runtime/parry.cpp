@@ -770,6 +770,15 @@ void re4_csaw_clash_frame(void* p)
         void* seq = 0;
         unsigned last = 0;
         void* block = re4_csaw_enemy(0, &seq, &last);
+        // (06.12.2026, DevJunior: "se bugea en sus animaciones y responde algo más lento que yo") his routine comes
+        // before Leon's first clash frame: the pair is looked up here too (it was the last clash's or none: the first
+        // clash started him on frame 0, the approach, 20 frames behind Leon)
+        {
+            f32 x, z, ang, heading, apart;
+            unsigned end = 0;
+            gPair = re4_csaw_pair(0, &x, &z, &ang, &heading, &end, &apart) != 0 && end > 20;
+            gPairEnd = (f32) end;
+        }
         if (block && seq && last > 1) {
             // the pair's half on Leon's frames (both halves start together), else scaled to its length
             MotionSetCore(em, &em->Motion, block, seq, 5, 1, gPair ? (u16) (kLockFrom * gPairEnd) : 0);
@@ -780,7 +789,11 @@ void re4_csaw_clash_frame(void* p)
             gClashHold = -1.0f;
         }
     }
-    if (gClashHold > 0.0f && em->Motion.Seq_frame >= gClashHold) {
+    if (gPair && gClashHold > 0.0f && pPL && pPL->pEmCatch == em && pPL->r_no_2 == 1) {
+        // the pair's halves are one clip: his frame is Leon's (Leon's routine plays, rocks and holds it)
+        em->Motion.Seq_speed = 0.0f;
+        em->Motion.Seq_frame = pPL->Motion.Seq_frame;
+    } else if (gClashHold > 0.0f && em->Motion.Seq_frame >= gClashHold) {
         em->Motion.Seq_speed = 0.0f;  // his saw against the knife while Leon mashes, rocking on Leon's beat
         em->Motion.Seq_frame = gClashHold + kSway * (gPair ? 1.0f : gClashHold / kHold) * sinf(gSway);
     }

@@ -23282,3 +23282,23 @@ Spiel.
   Spiels (Fernglas verlassen) woanders (Remake: R1; B ist dort das Ausweichen der App). `CoreInput`: ist das Fernglas
   oder Zielfernrohr oben (Bit 6 des Kernworts) und ohne Zielen (das Zielfernrohr hält die Zieltaste), gibt die B-Taste
   des Controllers auch das B des Spiels. Nicht getestet auf dem Gerät.
+
+### Kleine Korrekturen nach dem Bericht vom 06.12.2026 abends (Zusammenprall im Takt, Kofferhinweis, B nach dem Pausenmenü)
+
+- DevJunior (18:45, vier Videos, Bild, Bericht): u. a. „a veces se mueve al presionar la B para salir del menú de
+  pausa“, „las letras de algunos elementos tapan las de reorganización“, „el de la motosierra se bugea en sus
+  animaciones y responde algo más lento que yo“; (18:53) „Continúa con lo más barato que puedas atender“.
+- **Zusammenprall im Takt (`parry.cpp re4_csaw_clash_frame`):** die Routine des Ganados läuft vor Leons erstem Bild
+  des Zusammenpralls; beim ersten Zusammenprall war das Paar dort noch nicht bekannt (Protokoll: „held at 90“): er
+  begann auf Bild 0 (Anlauf), 20 Bilder hinter Leon. Jetzt sucht auch seine Routine das Paar, und solange Leon in der
+  Sperre ist, steht der Ganado jedes Bild auf Leons Bild (beide Hälften ein Clip; Leon spielt, wiegt und hält).
+- **Kofferhinweis:** rechts bündig am Ende der Leiste (x 330), höchstens 92 Einheiten breit (lange Namen wie
+  „Mezcla de hierbas (V+R)“ liefen hinein).
+- **B nach dem Pausenmenü (`CoreActivity`, APP_DODGE):** das Ausweichen kommt beim Loslassen der Taste; B im Menü
+  gedrückt (dort das B des Spiels, es schließt das Menü) und danach losgelassen wich aus. Jetzt zählt nur ein Druck
+  außerhalb der Menüs.
+- Protokoll des Berichts: „hud: the knife's mark made: type 0, flags 0xd, tex 82, 61.0 x 12.4 at -5.0, -2.0“ – das
+  Messer-Zeichen wird angelegt.
+- Offen aus dem Bericht: Waffenwechsel stört die Bewegung, Animation des Scharfschützengewehrs, Tasten in Pause- und
+  Speicherbildschirmen manchmal falsch, Munition beim Händler für eigene Waffen (Wunsch).
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.

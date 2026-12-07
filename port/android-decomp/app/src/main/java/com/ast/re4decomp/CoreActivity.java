@@ -2057,6 +2057,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
   private static final long DODGE_HOLD_MS = 300;
   private boolean dodgeHeld;
+  // (DevJunior, 06.12.2026: "a veces se mueve al presionar la B para salir del menú de pausa") the dodge goes on the
+  // key's release: B pressed in a game menu (there the game's B, it closes the menu) was let go after it closed and
+  // dodged; only a press outside the menus counts
+  private boolean dodgeArmed;
   private final Runnable dodgeHold = () -> {
     dodgeHeld = true;
     Log.i(TAG, "dodge key held -> crouch");
@@ -3373,12 +3377,14 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         if (first && down) {
           dodgeHeld = false;
           main.removeCallbacks(dodgeHold);
-          if (menu == null && !input.menu()) main.postDelayed(dodgeHold, DODGE_HOLD_MS);
+          dodgeArmed = menu == null && !input.menu();
+          if (dodgeArmed) main.postDelayed(dodgeHold, DODGE_HOLD_MS);
         } else if (e.getAction() == KeyEvent.ACTION_UP) {
           boolean wasHeld = dodgeHeld;
           main.removeCallbacks(dodgeHold);
           dodgeHeld = false;
-          if (!wasHeld && menu == null && !input.menu()) CoreBridge.dodge();
+          if (!wasHeld && dodgeArmed && menu == null && !input.menu()) CoreBridge.dodge();
+          dodgeArmed = false;
         }
         return true;
       case CoreInput.APP_GX_DUMP:

@@ -245,7 +245,9 @@ void re4_case_arrange_hint()
     snprintf(text, sizeof text, "%s: %s", kKeyNames[gCaseKey.load()], kWords[lang]);
     // the size of the case's item names (ss_pzzl.cpp pzzl_font_w / _h: 18 x 24 for a 32-texel cell); a longer text is
     // drawn narrower to the English one's width (kMaxWidth), clear of a long item name on the left of the bar
-    const f32 kMaxWidth = 150.0f;
+    // (06.12.2026, DevJunior's picture: "Mezcla de hierbas (V+R)" ran into the hint) the hint at the bar's right end
+    // and at most kMaxWidth wide (the item names start at the bar's left and reach a third of it)
+    const f32 kMaxWidth = 92.0f;
     f32 sx = 18.0f / 32.0f;
     int h = 24, space = 8;
     int width = 0;
@@ -266,7 +268,7 @@ void re4_case_arrange_hint()
     // (DevJunior, 06.12.2026: "en el inventario no aparece el botón de reorganizar automáticamente") in the message
     // space (512 x 384, ss_pzzl.cpp: x = (pos.x + 320) * 0.8): until now at the bottom right (x up to 500, y 340), under
     // Leon's picture, which covers it; now under the case, its right end at the case's right foot, below its handle
-    int x = 296 - width;
+    int x = 330 - width;
     const int y = 282 + (24 - h) / 2;
     MSG_QUE* q = gHint[gHintBuf];
     gHintBuf ^= 1;
