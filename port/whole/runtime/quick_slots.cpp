@@ -130,11 +130,27 @@ void swapTask(int)
         const int type = WeaponId2WeaponType(ItemMgr.weaponId());
         const int lv = ItemMgr.weapon() ? ItemMgr.weapon()->getBulletType() : 0;
         if (pG->weapon_no != no || pG->weapon_type != type || pG->bullet_type != lv) {
+            // (DevJunior, 06.12.2026: "las armas que rompen el ritmo al moverse trotando o corriendo, lo estoy haciendo
+            // con la cruceta") weaponInit puts Leon back to standing (routine 0/0/0, frame 0): walking (1) or running
+            // (3) he goes on in it with the new weapon's cycle at the same step, as the game's own change from running
+            // to walking (player.cpp pl_R1_Walk / pl_R1_Run: r_no_3 4, m_Frame the cycle's share, m_Hokan 5)
+            const bool moving = pl->r_no_0 == 0 && (pl->r_no_1 == 1 || pl->r_no_1 == 3) &&
+                                !pl->stat.check(cPlayer::F_CROUCH) && pl->Motion.Seq_frame_num > 0;
+            const u8 r1 = pl->r_no_1;
+            const u8 step = moving ? (u8) (pl->Motion.Seq_frame * 255.0f / (f32) pl->Motion.Seq_frame_num) : 0;
             SndBlkStop(2);
             pl->weaponRelease();
             pl->weaponLoad(no, type);
             pG->bullet_type = lv;
             pl->weaponInit();
+            if (moving && pl->r_no_1 == 0) {
+                pl->r_no_1 = r1;
+                pl->r_no_2 = 0;
+                pl->r_no_3 = 4;
+                pl->m_Hokan = 5;
+                pl->m_Frame = step;
+                re4_log("quick slot: %s on at the same step", r1 == 3 ? "running" : "walking");
+            }
         }
         re4_log("quick slot: %s (item 0x%x, weapon %d, type %d)", bare ? "weapon put away" : "equipped",
                 (unsigned) ItemMgr.weaponId(), no, type);

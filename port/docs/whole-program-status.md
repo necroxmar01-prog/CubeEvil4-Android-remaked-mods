@@ -23302,3 +23302,14 @@ Spiel.
 - Offen aus dem Bericht: Waffenwechsel stört die Bewegung, Animation des Scharfschützengewehrs, Tasten in Pause- und
   Speicherbildschirmen manchmal falsch, Munition beim Händler für eigene Waffen (Wunsch).
 - Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.
+
+### Waffenwechsel per Steuerkreuz unterbricht das Laufen nicht mehr (06.12.2026, abends)
+
+- DevJunior (19:15, Video): „las armas que rompen el ritmo al moverse trotando o corriendo, lo estoy haciendo con la
+  cruceta“.
+- `quick_slots.cpp swapTask`: `cPlayer::weaponInit` setzt Leon auf Stehen zurück (Routine 0/0/0, Bild 0); jetzt geht
+  er beim Gehen (Routine 1) oder Laufen (3) darin weiter, mit dem Zyklus der neuen Waffe am selben Schritt, wie beim
+  eigenen Wechsel des Spiels vom Laufen zum Gehen (`pl_R1_Walk` / `pl_R1_Run`: `r_no_3` 4, `m_Frame` Anteil am
+  Zyklus, `m_Hokan` 5). Nicht beim Kauern. Protokoll „quick slot: running on at the same step“. Das Laden des
+  Waffenmoduls von der Disc hält das Spiel weiter kurz an (wie das Inventar).
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.
