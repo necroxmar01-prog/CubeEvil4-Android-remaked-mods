@@ -3154,9 +3154,10 @@ static void testFinish()
                     count++;
                 }
             }
-            re4_log("  finishers: the chainsaw's swing: %s, its blow on key %d for %d keys (10), from key %d",
-                    mot == (void*) 0x1234 ? "the game's" : "the remake's", first, count, start);
-            bad |= mot == (void*) 0x1234 || count != 10 || first < 1 || start <= 0 || start >= first ? 0x400000 : 0;
+            // (06.12.2026, DevJunior: the chainsaw's own animations outside the clash) the game's swing stays
+            re4_log("  finishers: the chainsaw's swing: %s (expected the game's), blow keys %d from %d, start %d",
+                    mot == (void*) 0x1234 ? "the game's" : "the remake's", count, first, start);
+            bad |= mot != (void*) 0x1234 || seq != game || start != 20 ? 0x400000 : 0;
         }
         // melee/ganado.cfg next to a copy (runtime/ganado_cfg.h): one zone with a clip of the library, one off
         char dir[] = "/tmp/re4-ganado-test-XXXXXX";

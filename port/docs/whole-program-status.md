@@ -23333,3 +23333,14 @@ Spiel.
   Preise, Stapel) und auf dem Gerät.
 - Offen (19:48): blaue Medaillons lassen sich nicht treffen (Protokoll nach dem Schuss erbeten); Schläge gegen liegende
   Gegner (RE6 hat dafür eigene Bodenangriffe).
+
+### Motorsägen-Ganado außerhalb des Zusammenpralls mit seinen eigenen Bewegungen (06.12.2026, abends)
+
+- DevJunior (20:35, Bericht, zwei Videos): „al de la motosierra creo que le vamos a dejar sus animaciones
+  predeterminadas excepto esté en el choque, porque queda muy raro“.
+- `react.cpp re4_ganado_attack`: der Schwung der Motorsäge (Art 1, Patch 0969 `C_SawAtk`) bleibt der des Spiels; nur
+  der Zusammenprall spielt das Paar des Remakes. Seine Reaktionen waren schon ausgenommen (`skips`). Laufzeittest
+  angepasst (erwartet den Schwung des Spiels).
+- Medaillons (Video 20:35): sie brechen (Protokoll: r108 von 8 auf 7), aber selten: sechs Schüsse auf ein schwingendes
+  Medaillon, einer traf. Ursache offen; Gegenprobe mit Zielhilfe aus und Sichtfeld +0 erbeten.
+- Geprüft: i686- und x86_64-Build, Laufzeittests 0 Fehler. **Nicht getestet:** auf dem Gerät.

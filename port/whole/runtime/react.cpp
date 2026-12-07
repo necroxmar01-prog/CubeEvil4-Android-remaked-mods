@@ -453,6 +453,12 @@ void re4_ganado_attack(void* p, int kind, void** m0, void** m1, int* flag, int* 
     if (kind == 0 && *m0 != PL_ARC_PTR(em->subArc, 0x80)) {
         return;  // the shield's, the bosses' and the special weapons' swings stay the game's
     }
+    if (kind == 1) {
+        // (DevJunior, 06.12.2026: "al de la motosierra creo que le vamos a dejar sus animaciones predeterminadas excepto
+        // esté en el choque, porque queda muy raro") the chainsaw's swing stays the game's; only the clash plays the
+        // remake's pair (runtime/parry.cpp)
+        return;
+    }
     load();
     const int z = re4ganado::kFirstAttack + kind;
     if (!gCount || !gNum[z]) {
