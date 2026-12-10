@@ -2016,6 +2016,21 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         for (std::size_t q = 0; q < px; q += 7) clear += img.px[q * 4 + 3] < 128;
         if (px && clear * 7 > px * 2 / 100) solid[m.vertPart[t[0]]] = 0;
       }
+      // only skin is ever hidden or pressed in (DevJunior, 10.12.2026, "falta el hueco del pecho": the coat's own
+      // triangles under its woven strap went, the chest showed through): a part named or textured as a body
+      std::vector<char> skinPart(m.partName.size(), 0);
+      for (std::size_t k = 0; k < m.partName.size(); ++k) {
+        std::string n = lower(m.partName[k]);
+        if (auto bar = n.find('|'); bar != std::string::npos)
+          if (auto dot = n.find('.', bar); dot != std::string::npos) n = n.substr(dot + 1);
+        for (const char *w : {"body", "skin", "torso", "chest", "naked", "nude", "arm", "leg", "base"})
+          if (n.find(w) != std::string::npos) skinPart[k] = 1;
+      }
+      for (const auto &t : m.tris)
+        if (t[0] < n0 && t[3] < m.matTex.size()) {
+          const std::string tx = lower(m.matTex[t[3]]);
+          if (tx.find("body") != std::string::npos || tx.find("skin") != std::string::npos) skinPart[m.vertPart[t[0]]] = 1;
+        }
       // the solid parts' triangles in a grid of kCover cells
       std::map<std::array<long, 3>, std::vector<std::size_t>> grid;
       auto cellOf = [&](const V3 &p) {
@@ -2028,6 +2043,8 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         for (int c = 0; c < 3; ++c) cells.insert(cellOf(m.pos[t[std::size_t(c)]]));
         for (const auto &c : cells) grid[c].push_back(i);
       }
+      std::size_t hitTri = 0;
+      double hitU = 0, hitW = 0;
       auto covered = [&](const V3 &o0, const V3 &dir, unsigned part) {
         const V3 d = unit(dir);
         std::set<std::size_t> seen;
@@ -2053,7 +2070,10 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
                   const double w = dot(d, qv) / det;
                   if (w < 0 || u + w > 1) continue;
                   const double dist = dot(e2, qv) / det;
-                  if (dist > 1e-6 && dist <= kCover) return true;
+                  if (dist > 1e-6 && dist <= kCover) {
+                    hitTri = i, hitU = u, hitW = w;
+                    return true;
+                  }
                 }
               }
         }
@@ -2062,13 +2082,30 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       std::vector<std::array<unsigned, 4>> kept;
       std::size_t dropped = 0;
       for (const auto &t : m.tris) {
-        bool hid = t[0] < n0 && t[1] < n0 && t[2] < n0 && solid[m.vertPart[t[0]]] && !grid.empty();
+        bool hid = t[0] < n0 && t[1] < n0 && t[2] < n0 && skinPart[m.vertPart[t[0]]] && !grid.empty();
         if (hid) {
           const unsigned part = m.vertPart[t[0]];
           const V3 mid = (m.pos[t[0]] + m.pos[t[1]] + m.pos[t[2]]) * (1.0 / 3.0);
           const V3 nm = m.nrm[t[0]] + m.nrm[t[1]] + m.nrm[t[2]];
           hid = covered(mid, nm, part);
-          for (int c = 0; c < 3 && hid; ++c) hid = covered(m.pos[t[std::size_t(c)]], m.nrm[t[std::size_t(c)]], part);
+          int seen = 0;
+          for (int c = 0; c < 3 && hid; ++c) seen += !covered(m.pos[t[std::size_t(c)]], m.nrm[t[std::size_t(c)]], part);
+          // a covered middle with corners in the open: left out only on the shoulders (skin there turns with the
+          // arm and comes out between a coat's lapel and its sleeve when the arms come down, DevJunior 10.12.2026:
+          // "falta el hueco del pecho"); elsewhere (the open chest) it stays
+          if (hid && seen) {
+            double arm = 0, all = 0;
+            for (int c = 0; c < 3; ++c)
+              for (int j = 0; j < 4; ++j) {
+                const double x = m.weight[t[std::size_t(c)]][std::size_t(j)];
+                const unsigned b = m.bone[t[std::size_t(c)]][std::size_t(j)];
+                if (x <= 0 || b >= m.boneName.size()) continue;
+                const std::string key = gtaKey(m.boneName[b]);
+                all += x;
+                if (key.find("clavicle") != std::string::npos || key.find("upperarm") != std::string::npos) arm += x;
+              }
+            hid = all > 0 && arm >= 0.25 * all;
+          }
         }
         if (hid) ++dropped;
         else kept.push_back(t);
@@ -2077,6 +2114,49 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         m.tris.swap(kept);
         log += fmt("hidden skin: %zu triangles under another part (within %.3f) left out\n", dropped, kCover);
       }
+      // The edge of what is covered (DevJunior, 10.12.2026: "falta el hueco del pecho": in Leon's pose, arms down,
+      // the coat's lapel moved off the chest near the armpit and the skin under it showed): every corner of a solid
+      // part still drawn that looks onto another part within kCover is pressed kTuck in along its normal, so the
+      // skin at a covered edge slips under the lapel instead of standing at its height. Corners in the open (the
+      // middle of the chest) stay where they are.
+      const double kTuck = 0.01 * std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z});
+      std::vector<char> used(n0, 0);
+      for (const auto &t : m.tris)
+        for (int c = 0; c < 3; ++c)
+          if (t[std::size_t(c)] < n0) used[t[std::size_t(c)]] = 1;
+      std::vector<V3> moved = m.pos;
+      auto newBone = m.bone;
+      auto newWeight = m.weight;
+      std::size_t tucked = 0;
+      for (std::size_t v = 0; v < n0; ++v) {
+        if (!used[v] || !skinPart[m.vertPart[v]] || len(m.nrm[v]) < 1e-9) continue;
+        if (!covered(m.pos[v], m.nrm[v], m.vertPart[v])) continue;
+        moved[v] = m.pos[v] - unit(m.nrm[v]) * kTuck;
+        // and it moves as the part over it (its weights where the ray met it): the armpit's skin followed the arm
+        // out through the coat when the arms came down
+        const auto &h = m.tris[hitTri];
+        std::map<unsigned, double> mix;
+        const double bary[3] = {1 - hitU - hitW, hitU, hitW};
+        for (int c = 0; c < 3; ++c)
+          for (int j = 0; j < 4; ++j)
+            if (m.weight[h[std::size_t(c)]][std::size_t(j)] > 0)
+              mix[m.bone[h[std::size_t(c)]][std::size_t(j)]] += bary[c] * m.weight[h[std::size_t(c)]][std::size_t(j)];
+        std::vector<std::pair<unsigned, double>> list(mix.begin(), mix.end());
+        std::sort(list.begin(), list.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
+        if (list.size() > 4) list.resize(4);
+        double sum = 0;
+        for (const auto &x : list) sum += x.second;
+        if (sum > 0) {
+          std::array<std::uint8_t, 4> bi{};
+          std::array<float, 4> bw{};
+          for (std::size_t j = 0; j < list.size(); ++j) bi[j] = std::uint8_t(list[j].first), bw[j] = float(list[j].second / sum);
+          newBone[v] = bi, newWeight[v] = bw;
+        }
+        ++tucked;
+      }
+      m.pos.swap(moved);
+      m.bone.swap(newBone), m.weight.swap(newWeight);
+      if (tucked) log += fmt("covered edges: %zu corners pressed %.3f under the part over them, moving with it\n", tucked, kTuck);
     }
     // Layers (DevJunior, 10.12.2026, Dante: the chest's skin came out through the coat's lapels and collar): the parts
     // of a rigged model are weighted each on its own; turned from its T-pose into Leon's the coat followed the arms
@@ -3121,6 +3201,79 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
                  ks.empty() ? "none" : ks.c_str(), lo, hi, lo2, hi2);
     }
 
+    // Skin through the clothes in Leon's pose (DevJunior, 10.12.2026: "falta el hueco del pecho"): turned from its
+    // T-pose into Leon's (arms down), the skin of the chest beside the armpit came out in front of the coat. Every corner
+    // of a skin part (named or textured as a body) whose inside, within kPoke, meets a cloth part (its ray along the
+    // normal turned inward hits a triangle of another part, which then lies outside... behind the skin's front) is put
+    // kBehind under that triangle and takes its weights, so it stays under the coat.
+    if (o.hidden && m.vertPart.size() == nv && m.partName.size() > 1) {
+      const double kPoke = 60.0, kBehind = 6.0;
+      std::vector<char> skinPart(m.partName.size(), 0);
+      for (std::size_t k = 0; k < m.partName.size(); ++k) {
+        std::string n = lower(m.partName[k]);
+        if (auto bar = n.find('|'); bar != std::string::npos)
+          if (auto dot = n.find('.', bar); dot != std::string::npos) n = n.substr(dot + 1);
+        for (const char *w : {"body", "skin", "torso", "chest", "naked", "nude", "arm", "leg", "base"})
+          if (n.find(w) != std::string::npos) skinPart[k] = 1;
+      }
+      std::map<std::array<long, 3>, std::vector<std::size_t>> grid;
+      auto cellOf = [&](const V3 &p) {
+        return std::array<long, 3>{long(std::floor(p.x / kPoke)), long(std::floor(p.y / kPoke)), long(std::floor(p.z / kPoke))};
+      };
+      for (std::size_t i = 0; i < m.tris.size(); ++i) {
+        const auto &t = m.tris[i];
+        if (t[0] >= nv || t[1] >= nv || t[2] >= nv || skinPart[m.vertPart[t[0]]]) continue;
+        std::set<std::array<long, 3>> cells;
+        for (int c = 0; c < 3; ++c) cells.insert(cellOf(P[t[std::size_t(c)]]));
+        for (const auto &c : cells) grid[c].push_back(i);
+      }
+      std::vector<char> isSkin(nv, 0);
+      for (const auto &t : m.tris)
+        for (int c = 0; c < 3; ++c)
+          if (t[std::size_t(c)] < nv && skinPart[m.vertPart[t[std::size_t(c)]]]) isSkin[t[std::size_t(c)]] = 1;
+      std::size_t pushed = 0;
+      for (std::size_t v = 0; v < nv; ++v) {
+        if (!isSkin[v] || len(N[v]) < 1e-9) continue;
+        const V3 d = unit(N[v]) * -1.0;
+        double best = kPoke;
+        std::size_t hit = m.tris.size();
+        double hu = 0, hw = 0;
+        const auto c0 = cellOf(P[v]);
+        for (long dx = -1; dx <= 1; ++dx)
+          for (long dy = -1; dy <= 1; ++dy)
+            for (long dz = -1; dz <= 1; ++dz) {
+              auto it = grid.find({c0[0] + dx, c0[1] + dy, c0[2] + dz});
+              if (it == grid.end()) continue;
+              for (std::size_t i : it->second) {
+                const auto &t = m.tris[i];
+                const V3 a = P[t[0]], e1 = P[t[1]] - a, e2 = P[t[2]] - a, pv = cross(d, e2);
+                const double det = dot(e1, pv);
+                if (std::fabs(det) < 1e-9) continue;
+                const V3 tv = P[v] - a;
+                const double u = dot(tv, pv) / det;
+                if (u < 0 || u > 1) continue;
+                const V3 qv = cross(tv, e1);
+                const double w = dot(d, qv) / det;
+                if (w < 0 || u + w > 1) continue;
+                const double dist = dot(e2, qv) / det;
+                if (dist > 0.5 && dist < best) best = dist, hit = i, hu = u, hw = w;
+              }
+            }
+        if (hit >= m.tris.size()) continue;
+        // the cloth behind it faces the same way (it is the coat's front seen from inside: the skin stands out)
+        const auto &t = m.tris[hit];
+        const V3 cn = N[t[0]] + N[t[1]] + N[t[2]];
+        if (dot(cn, N[v]) <= 0) continue;
+        P[v] = P[v] + d * (best + kBehind);
+        std::map<int, double> mix;
+        const double bary[3] = {1 - hu - hw, hu, hw};
+        for (int c = 0; c < 3; ++c)
+          for (const auto &[b, r] : W[t[std::size_t(c)]]) mix[b] += bary[c] * r;
+        W[v] = toWeight(mix);
+        ++pushed;
+      }
+      if (pushed) log += fmt("skin through the clothes in Leon's pose: %zu corners put under the cloth\n", pushed);
+    }
     // The shoulders higher (DevJunior, 10.12.2026: "los hombros un poco más arriba"): the clavicles and upper arms by
     // their weights (the elbows, forearms and hands stay at Leon's joints)
     if (o.shoulderLift != 0) {

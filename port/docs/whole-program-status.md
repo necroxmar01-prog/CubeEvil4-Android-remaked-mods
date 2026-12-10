@@ -24584,3 +24584,19 @@ correctamente“.
 - Geprüft: `whole_build.sh i686` 0 Fehler, Laufzeit- und Kerntests 0 Fehler, `studio_xps_check` Dante, Host-Renderer
   (vorn, seitlich, Gehen, Hocke), `re4studio_link_check`. **Nicht getestet:** die Stoffphysik im Spiel (keine
   Disc-Daten in der Cloud) und alles auf dem Gerät.
+
+### Studio: Brustfleck und Loch am Rücken (10.12.2026)
+
+- DevJunior: „Pero falta el hueco del pecho“, dann (Bilder vom Gerät und aus dem Studio): „hay un hueco en la
+  espalda“.
+- Ursache Rücken: `hidden` entfernte auch Dreiecke des Mantels selbst, die unter seinem geflochtenen Riemen lagen;
+  löste sich der Riemen beim Bewegen, war dort ein Loch. Jetzt werden nur Hautteile versteckt oder eingedrückt (Teil
+  oder Textur heißt body/skin/torso/chest/naked/nude/arm/leg/base).
+- Ursache Brust (mit grau gefärbten Teilen im Host-Renderer bestimmt): die Haut des Körpers neben der Achsel stand
+  in Leons Pose (Arme unten) vor dem Mantel, in der T-Pose dahinter. Neu, in Leons Pose nach dem Einpassen: jede
+  Hautecke, deren Strahl nach innen (gegen die Normale, bis 60 mm) einen Stoffteil trifft, dessen Normale in dieselbe
+  Richtung zeigt (die Haut steht also davor), kommt 6 mm hinter dieses Dreieck und nimmt seine Gewichte (Dante: 12
+  Ecken). Dazu werden an den verdeckten Rändern die Hautecken 1 % der Modellgröße unter den Stoff gedrückt und
+  bewegen sich mit ihm.
+- Geprüft: Host-Renderer Ruhe (zwei Winkel), Rücken, T-Pose, Gehen, Arm oben; der Fleck ist weg. **Nicht getestet:**
+  auf dem Gerät.
