@@ -24283,3 +24283,14 @@ aturdidos“).
   Arme 64×128 → 256×512), Hemd danach warm-schwarz (`skin_recolor --grey 26`, sonst grünlich), Holster neu 512×512
   weinrot-braun (64,30,27). Daten 3,37 MB. pl00/pl09 wie v8.
 - Geprüft: Host-Renderer (vorn, nah, hinten, vier Schrägansichten, keine Löcher). **Nicht getestet:** auf dem Gerät.
+
+### Skin: Leon Requiem Lite RE9 Head optimiert (v16, 10.12.2026)
+
+- DevJunior: „podrías mejorar el modelo con el que envié que trae todo lo mejorado del requiem y optimizarlo?“
+  (`LeonRequiemRemake.zip` = v15: pl08 7.132.160, pl00 6.773.856 Bytes Daten; Haar 44.676 Punkte / 42.756 Dreiecke).
+- Neu: `skin_tailor.py i4` (Alphamasken I8 einer Palette als I4 mit Mipmaps: halbe Bytes).
+- v16: `skin_slim.py --cards 5:0.55 --prune 1 --prune 3` (Haar 524 von 958 Strähnen, die äußeren zuerst, Physik-
+  Gewichte bleiben: 25.892 Punkte; ungenutzte Bilder der Paletten weg), `skin_tailor.py i4` (Haar-Alpha 1024×512
+  699 → 350 KB), `skin_face.py --remaster 0.8` (Form der RE9-Gesichts eingebacken). Daten pl08 5.438.688 (−24 %),
+  pl00 5.539.392 (−18 %). Kopf (26.264 Dreiecke mit Formen und Blinzeln) unverändert.
+- Geprüft: Host-Renderer vorher/nachher (Haar deckt). **Nicht getestet:** auf dem Gerät (I4-Alpha, Physik).

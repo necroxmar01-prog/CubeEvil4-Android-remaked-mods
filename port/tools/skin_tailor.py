@@ -1440,6 +1440,11 @@ def main(argv=None):
     rt.add_argument("--detail", type=float, default=1.3)
     rt.add_argument("--relief", type=float, default=0.6)
     rt.add_argument("--cut", type=float, default=400.0)
+    i4 = sub.add_parser("i4", help="alpha masks (I8) of a palette as I4: half the bytes, 16 steps")
+    i4.add_argument("skin")
+    i4.add_argument("out")
+    i4.add_argument("--tpl", type=int, default=3)
+    i4.add_argument("--min-texels", type=int, default=65536)
     tr = sub.add_parser("trim")
     tr.add_argument("skin")
     tr.add_argument("out")
@@ -1495,6 +1500,23 @@ def main(argv=None):
         return
     if a.what == "retex":
         retex(entries, a)
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "i4":
+        imgs = G.tpl_images(entries[a.tpl])
+        for k, (hdr, dat) in enumerate(imgs):
+            h, w, fmt = struct.unpack_from(">HHI", hdr)
+            if fmt != 0x1 or w * h < a.min_texels:
+                continue
+            base = U.decode_gx(h, w, fmt, dat).convert("L")
+            levels = [base] + [base.resize(sz, Image.BOX) for sz in H.mip_sizes(w, h)[1:]] if hdr[0x22] > hdr[0x21] \
+                else [base]
+            imgs[k] = H.encode_levels([im.convert("RGB") for im in levels], 0x0, hdr,
+                                      lambda im: H.enc_i4(im))
+            print("palette %d image %d: I8 -> I4 %dx%d, %d -> %d bytes" % (a.tpl, k, w, h, len(dat), len(imgs[k][1])))
+        entries[a.tpl] = G.build_tpl(imgs)
         body = U.build_body(entries, arc.types)
         Path(a.out).write_bytes(U.build_archive(arc, body))
         print("%s: data part %d bytes" % (a.out, len(body)))
