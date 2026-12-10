@@ -208,6 +208,12 @@ void build()
                 gGroundRow = r;
             }
         }
+        // (DevJunior, 09.12.2026: "habilitar los pisotones de Resident Evil 6 porque siguen sin funcionar"; his pack's
+        // fists.dat had 29 strikes, the stomp came with the 30th) said plainly, so a pack without it is found at once
+        if (gGroundRow < 0 && strcmp(g, "none") != 0) {
+            re4_log("fists: the blow on one lying: %s is not in fists.dat (%d strikes; RE9 Finishers v69 and later have "
+                    "RE6's stomp): no stomp, the combo also on the floor", g, gRows);
+        }
     }
     // the counter kick: the file's clip, else kCounterClip, else the library's first kick
     gCounterRow = -1;

@@ -24029,3 +24029,11 @@ vom Lauf aus daran vorbeigeht (Parallaxe). Kein Fehler des Prototyps (dort gibt 
   Fadenkreuz (Laserstrahl, Laserpunkt) wie bisher aufs Laserende. Neu `re4_aim_sight_mode` in `laser_colour.cpp`.
   Protokoll „shot: … (under the crosshair) … target …“ 24-mal.
 - Geprüft: i686-Build, Laufzeittests 0 Fehler. **Nicht getestet:** im Spiel.
+
+### Stampfer: deutliche Meldung, wenn er im Paket fehlt (09.12.2026, nachts)
+
+DevJunior (09.12.2026: „Habilitar los pisotones de Resident Evil 6 porque siguen sin funcionar“). Sein Fehlerbericht von
+21:12: „fists: … fists.dat: a library of 29 strikes“: das Paket auf dem Gerät ist älter als RE9 Finishers v69 (30 Schläge,
+der 30. ist RE6s Stampfer `re6_AcA_047`); ohne ihn gibt es keinen Stampfer (`gGroundRow` -1, der Code ist in Ordnung).
+`runtime/fists.cpp build()` sagt das jetzt einmal im Protokoll („the blow on one lying: re6_AcA_047 is not in fists.dat
+… RE9 Finishers v69 and later have RE6's stomp“). Geprüft: i686-Build, Laufzeittests mit der fists.dat aus v69 0 Fehler.
