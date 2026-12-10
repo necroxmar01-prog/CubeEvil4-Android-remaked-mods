@@ -1358,6 +1358,78 @@ def relax(entries, a):
         a.entry, len(sel), float(np.abs(Q - P).max()) if len(sel) else 0.0))
 
 
+def bulk(entries, a):
+    """(DevJunior's device with Requiem v19, 10.12.2026: "encorvado con los hombros abajo, el cuello adelgazado, parece
+    desnutrido") the RE9 body on Leon's skeleton (skin_body_fbx --fit-body) built up as Leon of RE4 is:
+    --inflate DIST: skin_graft.inflate "athletic" on model 0 (chest, back and deltoids wide, the waist hardly, the legs
+    in proportion; a field over space, so the harness on the shirt moves with it);
+    --shoulders DY: the shoulders' top raised (|x| 70..250 above y 1420, in full from 110 to 200 and above 1500; the
+    RE9 slope sat 28 under Leon's line at |x| 150);
+    --back DZ: the upper back forward (behind z -40, y 1350..1640, in full behind -80 from 1440 to 1580: the hunch);
+    --neck F: the head's neck (model 2 under y 1650) and the shirt's collar (model 0, |x| < 110 above 1540) wider by
+    F about the neck's axis (the middle of the head's lowest ring), fading out to the jaw at 1670 and to the shoulders
+    at 1540."""
+    import skin_graft as GG
+    b0 = bytearray(entries[0])
+    if a.inflate:
+        n = GG.inflate(b0, a.inflate, "athletic")
+        print("bulk: model 0 athletic by %.0f, %d positions" % (a.inflate, n))
+    P = G.positions(bytes(b0)).astype(np.float64)
+    Q = P.copy()
+    clip = lambda v: np.clip(v, 0, 1)
+    ax = np.abs(P[:, 0])
+    y = P[:, 1]
+    if a.shoulders:
+        wx = clip((ax - 70) / 40) * clip((250 - ax) / 50)
+        wy = clip((y - 1420) / 80)
+        Q[:, 1] += a.shoulders * wx * wy
+    if a.back:
+        wz = clip((-P[:, 2] - 40) / 40)
+        wy = clip((y - 1350) / 90) * clip((1640 - y) / 60)
+        Q[:, 2] += a.back * wz * wy * clip((300 - ax) / 80)
+    # --back-profile / --front-profile Y:DZ,...: the back (behind z -40) and the front (before z 40) of the torso
+    # (|x| < 300) moved in depth by height, piecewise linear (0 outside): its posture as Leon's of the disc, upright
+    # with the chest out (v20: the lower back 20 too far back and the shoulder blades 12 too far forward: a hunch)
+    for spec, side in ((a.back_profile, -1.0), (a.front_profile, 1.0)):
+        if not spec:
+            continue
+        pts = sorted((float(k), float(v)) for k, v in (q.split(":") for q in spec.split(",")))
+        ys = [pts[0][0] - 60] + [k for k, _ in pts] + [pts[-1][0] + 60]
+        ds = [0.0] + [v for _, v in pts] + [0.0]
+        wz = clip((side * P[:, 2] - 40) / 40)
+        Q[:, 2] += np.interp(y, ys, ds) * wz * clip((300 - ax) / 80)
+    head = bytearray(entries[2])
+    H = G.positions(bytes(head)).astype(np.float64)
+    if a.neck and a.neck != 1.0:
+        low = H[H[:, 1] < H[:, 1].min() + 15]
+        c = np.array([low[:, 0].mean(), 0.0, low[:, 2].mean()])
+        def widen(X, w):
+            d = X - c
+            d[:, 1] = 0
+            return X + d * ((a.neck - 1.0) * w)[:, None]
+        wh = clip((1670 - H[:, 1]) / 40)
+        H2 = widen(H, wh)
+        for i in np.nonzero(wh > 0)[0]:
+            G.set_position(head, int(i), H2[i])
+        r = np.hypot(P[:, 0] - c[0], P[:, 2] - c[2])
+        wc = clip((Q[:, 1] - 1540) / 40) * clip((140 - r) / 30)
+        Q = widen(Q, wc)
+        print("bulk: neck about (%.0f, %.0f) x%.2f: head %d, collar %d positions" % (
+            c[0], c[2], a.neck, int((wh > 0).sum()), int((wc > 0).sum())))
+        entries[2] = bytes(head)
+    if a.waist:
+        # --waist DY: the trousers' waist and the belt up (low-rise RE9 trousers: the belt 35 under Leon's, the torso
+        # long and the legs short): heights from 990 to 1320 piecewise, 1090 to 1090 + DY (the shirt above shorter)
+        ys, yd = [990.0, 1090.0, 1320.0], [990.0, 1090.0 + a.waist, 1320.0]
+        body = clip((330 - ax) / 60)
+        inside = (Q[:, 1] > ys[0]) & (Q[:, 1] < ys[-1])  # (np.interp holds its ends outside: only inside)
+        Q[:, 1] += np.where(inside, np.interp(Q[:, 1], ys, yd) - Q[:, 1], 0.0) * body
+    for i in np.nonzero(np.abs(Q - P).max(1) > 0.05)[0]:
+        G.set_position(b0, int(i), Q[i])
+    entries[0] = bytes(b0)
+    print("bulk: shoulders +%.0f, back +%.0f, waist +%.0f" % (a.shoulders, a.back, a.waist))
+
+
 def follow(entries, a):
     """The positions of model --entry's parts with textures --mats (a harness on a shirt) take the weight entry of the
     nearest position of the parts with --from (the shirt) within --near mm, the normals drawn with them too: in the
@@ -1874,6 +1946,16 @@ def main(argv=None):
     i4.add_argument("out")
     i4.add_argument("--tpl", type=int, default=3)
     i4.add_argument("--min-texels", type=int, default=65536)
+    bk = sub.add_parser("bulk")
+    bk.add_argument("skin")
+    bk.add_argument("out")
+    bk.add_argument("--inflate", type=float, default=0.0)
+    bk.add_argument("--shoulders", type=float, default=0.0)
+    bk.add_argument("--back", type=float, default=0.0)
+    bk.add_argument("--neck", type=float, default=1.0)
+    bk.add_argument("--back-profile", default="")
+    bk.add_argument("--waist", type=float, default=0.0)
+    bk.add_argument("--front-profile", default="")
     fo = sub.add_parser("follow")
     fo.add_argument("skin")
     fo.add_argument("out")
@@ -2005,6 +2087,12 @@ def main(argv=None):
                                       lambda im: H.enc_i4(im))
             print("palette %d image %d: I8 -> I4 %dx%d, %d -> %d bytes" % (a.tpl, k, w, h, len(dat), len(imgs[k][1])))
         entries[a.tpl] = G.build_tpl(imgs)
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "bulk":
+        bulk(entries, a)
         body = U.build_body(entries, arc.types)
         Path(a.out).write_bytes(U.build_archive(arc, body))
         print("%s: data part %d bytes" % (a.out, len(body)))

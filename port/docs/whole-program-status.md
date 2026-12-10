@@ -24389,3 +24389,23 @@ correctamente“.
 - Geprüft: `re4_format_compare --data` pl08 31 759 Werte gleich, 0 abweichend; Host-Renderer mit `STUDIO_CULL=back` in
   Bewegungen der Disc (Ruhe, T-Pose, Hocke, Arm oben, Gehen) neben v18 und dem Disc-Leon. **Nicht getestet:** auf dem
   Gerät.
+
+### Skin: Leon Requiem v20, Statur wie Leon aus RE4 (10.12.2026)
+
+- DevJunior nach dem Gerätetest von v19 (Bericht 06:52, pl08 8,5 MB geladen, kein Absturz): „se ve bastante mal nada
+  estético, encorvado con los hombros abajo, el cuello adelgazado, parece desnutrido“.
+- Gemessen gegen den Disc-Leon: Schulterlinie bei |x| 150 bei 1570 statt 1598, der Rücken unten 20 zu weit hinten und
+  an den Schulterblättern 12 zu weit vorn (Buckel), der Gürtel vorn 35 tiefer (langer Rumpf, kurze Beine), der Körper
+  schmaler.
+- Neu `skin_tailor.py bulk`: `--inflate` (`skin_graft.inflate` „athletic“ auf Modell 0, ein Feld im Raum: das Geschirr
+  bleibt auf dem Hemd), `--shoulders` (Schultern hoch), `--back-profile`/`--front-profile Y:DZ,...` (Tiefe von Rücken
+  und Vorderseite je Höhe), `--waist` (Hosenbund und Gürtel hoch, Höhen 990..1320 stückweise), `--neck F` (Hals des
+  Kopfmodells und Kragen gemeinsam breiter um die Halsachse). np.interp hält außerhalb seine Enden: `--waist` wirkt nur
+  innerhalb (der erste Versuch legte alle Beine auf 990).
+- v20 = v19 + `bulk --inflate 22 --shoulders 26 --neck 1.15 --waist 35 --back-profile
+  1250:15,1350:20,1400:22,1450:16,1500:0,1550:11 --front-profile 1300:-10,1350:-15,1400:-15,1450:-10`: Schulterlinie
+  1588..1623 (Disc 1577..1636), Breite bei 1450 518 (512), Rücken 1350..1500 −132..−146 (Disc −130..−140).
+  `skin_graft --lower-collar 0:0.5` probiert und verworfen (senkte den Kragen hinten, der Nacken mit der Farbe unter dem
+  Haar wurde sichtbar).
+- Geprüft: `re4_format_compare --data` pl08 31 759 Werte gleich, 0 abweichend; Host-Renderer (`STUDIO_CULL=back`) in
+  Ruhe, T-Pose, Gehen, Arm oben neben v19 und dem Disc-Leon. **Nicht getestet:** auf dem Gerät.
