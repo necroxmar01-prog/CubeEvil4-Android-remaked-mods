@@ -168,6 +168,60 @@ def arm_moves(bind, s, t):
     return moves
 
 
+def leon_joints(model):
+    """The absolute rest positions of a GameCube model's bones (its table at 0x60: id, parent, offset)."""
+    n = model[0x19]
+    rel, par = {}, {}
+    for i in range(n):
+        r = model[0x60 + i * 16:0x60 + i * 16 + 16]
+        rel[r[0]] = np.array(struct.unpack_from(">3f", r, 4))
+        par[r[0]] = r[1]
+    out = {}
+
+    def absolute(b):
+        if b in out:
+            return out[b]
+        p = par.get(b, 255)
+        out[b] = rel[b] + (absolute(p) if p != 255 and p in rel else 0.0)
+        return out[b]
+    for b in rel:
+        absolute(b)
+    return out
+
+
+def fit_legs(P, bind, s, t, body):
+    """(DevJunior, 10.12.2026: Dante's trousers of Devil May Cry 3 on Leon) a model with longer or shorter legs onto
+    Leon's: below the thighs' joints each height goes piecewise linearly from the model's thigh, knee and ankle to
+    Leon's (the feet below the ankles move with them), and each side moves across by the difference of the legs'
+    spacing (fading in from the hips to the thighs)."""
+    L = leon_joints(body)
+    out = P.copy()
+    for side, sign, bones in (("R", -1.0, (18, 19, 20)), ("L", 1.0, (22, 23, 24))):
+        try:
+            src = [bind[side + n] * s + t for n in ("_Leg_Upper", "_Leg_Lower", "_Leg_Ankle")]
+        except KeyError:
+            return P
+        dst = [L[b] for b in bones]
+        sy = [q[1] for q in src][::-1]
+        dy = [q[1] for q in dst][::-1]
+        sel = (P[:, 0] * sign) > -10.0
+        y = P[sel, 1]
+        y2 = np.interp(y, sy, dy, left=None, right=None)
+        below = y < sy[0]
+        y2 = np.where(below, y - sy[0] + dy[0], y2)
+        above = y > sy[-1]
+        hip_y = sy[-1] + 120.0
+        f = np.clip((hip_y - y) / 120.0, 0, 1)
+        y2 = np.where(above, y + (dy[-1] - sy[-1]) * f, y2)
+        dx = abs(dst[0][0]) - abs(src[0][0])
+        fx = np.clip((hip_y - y) / 120.0, 0, 1)
+        out[sel, 1] = y2
+        out[sel, 0] = P[sel, 0] + sign * dx * fx
+        print("legs %s: thigh/knee/ankle %s -> %s, across %+.0f" % (side, [round(v) for v in sy[::-1]],
+                                                                  [round(v) for v in dy[::-1]], dx))
+    return out
+
+
 def repose(P, N, weights, moves):
     """Positions and normals moved by their bones' moves (linear blend; bones without a move stay)."""
     P2, N2 = np.zeros_like(P), np.zeros_like(N)
@@ -362,6 +416,7 @@ def main(argv=None):
     ap.add_argument("--neck", type=float, default=0.0, help="the head's neck longer by this at its lower edge")
     ap.add_argument("--inside", action="append", default=[], metavar="ENTRY:COVER",
                     help="positions of ENTRY poking out through COVER pushed back under it (skin_slim.inside, from y 950)")
+    ap.add_argument("--fit-legs", action="store_true", help="the model's legs onto Leon's (fit_legs)")
     ap.add_argument("--bind-json", help="the bones' rest positions from Blender (blend_export.py), when the FBX's "
                     "TransformLinks are not in the RE-Mesh-Editor's axes (an FBX Blender wrote)")
     ap.add_argument("--place-on", metavar="SKIN.drs", help="place the FBX by this skin's head (the game's Leon), not the "
@@ -441,6 +496,8 @@ def main(argv=None):
         P, tris, N, T = fbx[mat]
         weights = leon_weights(len(P), skins[mat], parent)
         Pp, _ = repose(P * s + t, np.zeros_like(P), weights, moves)
+        if a.fit_legs:
+            Pp = fit_legs(Pp, bind, s, t, entries[0])
         V, VN, WT, F, Porig, used = reduce(Pp, tris, T, int(target or 10 ** 9))
         from scipy.spatial import cKDTree
         _, near = cKDTree(Porig).query(V)

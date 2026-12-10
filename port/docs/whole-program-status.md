@@ -24251,3 +24251,15 @@ aturdidos“).
   `--inside 0:6`) + Hals und Carbon-Schulterpolster (12) + Amulett vor der Weste (`--push …=34@2040@1900@50`).
   Daten 3,56 MB. pl00 v5, pl08 v4.
 - Geprüft: Host-Renderer. **Nicht getestet:** auf dem Gerät.
+
+### Skin: Dante v7, Version ohne Jacke nach den Bildern (10.12.2026)
+
+- DevJunior: „primero hazme la versión sin chaqueta mejor y con la parte del original“, dazu ein Bild von hinten
+  (H-Joch des Holsters in Weinrot, schräger Hüftgurt mit Emblem-Schnalle und rotem Täschchen, Leons Cargohose braun).
+- Neu: `skin_tailor.py belt` (schräger Ledergurt um die Hüften auf der Hose: Strahlen auf die Hose, `--tilt`/`--phase`,
+  Schnalle vorn, Emblem hinten, rotes Täschchen), `skin_tailor.py trim` (Dreiecke einer Textur unter/über einer Höhe
+  weg), `shirt --blur/--folds` (glatteres T-Shirt). `skin_body_fbx.py --fit-legs` (Beine eines Modells auf Leons
+  Hüft-/Knie-/Knöchelhöhen; mit Dantes DMC3-Hose probiert, verworfen: die Bilder zeigen Leons Cargohose).
+- pl08 v7 = Disc-pl08 + Kopf v3 + `shirt --blur 35 --folds 0.6` + Holster weinrot (68,30,27), Hose braun + `belt`
+  + Patronen und Hals + Amulett (12). Daten 3,11 MB. pl00 v5, pl09 v6.
+- Geprüft: Host-Renderer vorn/nah/hinten. **Nicht getestet:** auf dem Gerät.

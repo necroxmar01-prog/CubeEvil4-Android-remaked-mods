@@ -963,9 +963,9 @@ def shirt(entries, a):
     p = np.nan_to_num(pos)
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     lum = old.mean(-1)
-    big = gaussian_filter(lum, max(w, h) / 90.0)
+    big = gaussian_filter(lum, max(w, h) / a.blur)
     shade = big / max(float(big[ok].mean()), 1.0)
-    shade = 1.0 + (shade - 1.0) * 0.8
+    shade = 1.0 + (shade - 1.0) * a.folds
     rng = np.random.default_rng(11)
     knit = 1.0 + gaussian_filter(rng.standard_normal((h, w)), 0.6) * 0.06
     shade = np.clip(shade * knit, 0.4, 1.6)
@@ -1222,6 +1222,98 @@ def classic(entries, src, a):
         sum(len(q[1]) for q in keep), a.cut, len(mesh.Fc), sum(len(q[1]) for q in moved), bones))
 
 
+def hip_belt(entries, a):
+    """A leather belt slung round the hips at a slant (picture of DevJunior, 10.12.2026: high on the left hip, low on
+    the right one at the back), on the trousers (texture --mat of the body), with a quick-release buckle in front, an
+    emblem buckle and a small red pouch at the back."""
+    T = body_tris(entries, [a.mat], keep=lambda c: (c[:, 1] > 850) & (c[:, 1] < 1200))
+    mesh = Mesh()
+    th = np.linspace(-np.pi, np.pi, 73)
+    path, nrm = [], []
+    for t in th:
+        y = a.y + a.tilt * np.sin(t + a.phase)
+        d = np.array([np.sin(t), 0.0, np.cos(t)])
+        o = np.array([0.0, y, -15.0])
+        r = raycast(T, o[None], d[None])[0]
+        if not np.isfinite(r):
+            continue
+        path.append(o + d * (r + a.gap))
+        nrm.append(d)
+    path, nrm = np.array(path), np.array(nrm)
+    ribbon(mesh, path, nrm, a.width, 10, 1600.0, side_dir=np.array([0.0, 1.0, 0.0]))
+
+    def at(t):
+        k = int(np.argmin(np.abs(np.angle(np.exp(1j * (th[:len(path)] - t))))))
+        return path[k], nrm[k]
+    q, n = at(np.radians(a.front_buckle))
+    box(mesh, q + n * 4.0, (34.0, a.width + 6.0, 6.0), np.array([0.0, 1.0, 0.0]), n, 12)
+    q, n = at(np.radians(a.back_buckle))
+    box(mesh, q + n * 4.0, (30.0, a.width + 4.0, 6.0), np.array([0.0, 1.0, 0.0]), n, 18)
+    q, n = at(np.radians(a.pouch))
+    box(mesh, q + n * 14.0, (55.0, 45.0, 22.0), np.array([0.0, 1.0, 0.0]), n, 17)
+    # the texture: 4 x 4 cells as armor(): 0 the strap (brown leather, stitched edges), 2 the buckle (silver frame),
+    # 6 the emblem (silver), 7 the pouch (red leather)
+    cells = {10: 0, 12: 2, 18: 6, 17: 7}
+    UV = mesh.UV.copy()
+    for tg, cid in cells.items():
+        sel = mesh.tag == tg
+        uu = UV[sel][..., 0]
+        vv = np.full_like(uu, 0.5) if tg == 10 else UV[sel][..., 1]
+        UV[sel, :, 0] = (cid % 4 + 0.03 + np.clip(uu, 0, 1) * 0.94) / 4.0
+        UV[sel, :, 1] = (cid // 4 + 0.03 + np.clip(vv, 0, 1) * 0.94) / 4.0
+    mesh.UV = UV
+    w = h = 256
+    gu, gv = np.meshgrid((np.arange(w) + 0.5) / w * 4, (np.arange(h) + 0.5) / h * 4)
+    cu, cv = np.floor(gu).astype(int), np.floor(gv).astype(int)
+    fu, fv = (gu - cu - 0.03) / 0.94, (gv - cv - 0.03) / 0.94
+    cid = cv * 4 + cu
+    rng = np.random.default_rng(8)
+    grain = 1.0 + rng.standard_normal((h, w)) * 0.05
+    brown = np.array([float(c) for c in a.colour.split(",")])
+    col = brown[None, None] * grain[..., None]
+    col = np.where(((cid == 0) & ((fu < 0.12) | (fu > 0.88)))[..., None], col * 0.65, col)
+    holes = (cid == 0) & (np.abs(fu - 0.5) < 0.08)
+    col = np.where(holes[..., None], col * 0.8, col)
+    silver = np.array([165.0, 165.0, 170.0])
+    frame = (cid == 2) & ((np.abs(fu - 0.5) > 0.3) | (np.abs(fv - 0.5) > 0.3))
+    col = np.where((cid == 2)[..., None], brown * 0.6, col)
+    col = np.where(frame[..., None], silver, col)
+    emb = (cid == 6)
+    pattern = (np.abs(np.sin(fu * 9) * np.cos(fv * 7)) > 0.35)
+    col = np.where(emb[..., None], np.where(pattern[..., None], silver, silver * 0.45), col)
+    red = np.array([110.0, 26.0, 28.0])
+    col = np.where((cid == 7)[..., None], red * grain[..., None], col)
+    col = np.where(((cid == 7) & (np.abs(fv - 0.7) < 0.03))[..., None], red * 0.55, col)
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., :3] = np.clip(col, 0, 255)
+    out[..., 3] = 255
+    return mesh, Image.fromarray(out, "RGBA")
+
+
+def trim(entries, a):
+    """The triangles of model --entry with textures --mats whose middle lies below --below or above --above go
+    (Leon's trousers and shoes under other ones)."""
+    import skin_slim as S
+    b = entries[a.entry]
+    P = G.positions(b)
+    kept, gone = [], 0
+    for p, tris in S.part_lists(b):
+        if b[p + 0xC] not in a.mats:
+            kept.append(tris)
+            continue
+        keep = []
+        for t in tris:
+            c = P[[r[0] for r in t]].mean(0)
+            if (a.below is not None and c[1] < a.below) or (a.above is not None and c[1] > a.above) or \
+                    (a.below is None and a.above is None):
+                gone += 1
+                continue
+            keep.append(t)
+        kept.append(keep)
+    entries[a.entry] = S.rebuild(b, kept)
+    print("trim: entry %d, %d triangles of textures %s gone" % (a.entry, gone, a.mats))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
@@ -1261,6 +1353,9 @@ def main(argv=None):
     t.add_argument("--colour", default="30,29,30")
     t.add_argument("--skin-colour", dest="skin_colour", default="174,128,98")
     t.add_argument("--sleeve-hem", type=float, default=325.0)
+    t.add_argument("--blur", type=float, default=90.0, help="the old shirt's shade blurred by size / this (smaller: "
+                   "plainer)")
+    t.add_argument("--folds", type=float, default=0.8, help="how much of that shade stays (0 flat .. 1)")
     t.add_argument("--drop", type=lambda v: [int(x) for x in v.split(",") if x], default=[],
                    help="the body's parts with these textures go (Leon pl08's shoulder holster: 6)")
     t.add_argument("--neck-reach", type=float, default=0.0, help="the head's neck longer at its lower edge")
@@ -1298,6 +1393,27 @@ def main(argv=None):
                     help="which: straps (and the straps across with buckles), pads, pouches")
     ar.add_argument("--pad-gap", type=float, default=10.0, help="the pads' distance over the sleeve")
     ar.add_argument("--preview")
+    be = sub.add_parser("belt")
+    be.add_argument("skin")
+    be.add_argument("out")
+    be.add_argument("--into", type=int, default=12)
+    be.add_argument("--mat", type=int, default=8, help="the trousers' texture (Leon pl08: 8)")
+    be.add_argument("--y", type=float, default=1030.0, help="the belt's mean height")
+    be.add_argument("--tilt", type=float, default=55.0, help="half its rise round the hips")
+    be.add_argument("--phase", type=float, default=-0.9, help="where it is highest (radians)")
+    be.add_argument("--gap", type=float, default=7.0)
+    be.add_argument("--width", type=float, default=36.0)
+    be.add_argument("--front-buckle", type=float, default=-25.0, help="degrees round from the front (+: Leon's left)")
+    be.add_argument("--back-buckle", type=float, default=-150.0)
+    be.add_argument("--pouch", type=float, default=-120.0)
+    be.add_argument("--colour", default="70,46,32")
+    tr = sub.add_parser("trim")
+    tr.add_argument("skin")
+    tr.add_argument("out")
+    tr.add_argument("--entry", type=int, default=0)
+    tr.add_argument("--mats", type=lambda v: [int(x) for x in v.split(",")], required=True)
+    tr.add_argument("--below", type=float)
+    tr.add_argument("--above", type=float)
     cl = sub.add_parser("classic")
     cl.add_argument("skin")
     cl.add_argument("out")
@@ -1329,6 +1445,23 @@ def main(argv=None):
         entries[a.into] = model
         print("bullets: %d positions, %d triangles into entry %d (its own parts kept), texture %d" % (
             len(mesh.V), len(mesh.Fc), a.into, k))
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "belt":
+        mesh, img = hip_belt(entries, a)
+        k = add_texture(entries, img)
+        model, ne, bones = build(entries[a.into], [(mesh, k)], entries[BODY], keep_old=True)
+        entries[a.into] = model
+        print("belt: %d positions, %d triangles into entry %d, texture %d; bones %s" % (
+            len(mesh.V), len(mesh.Fc), a.into, k, bones))
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "trim":
+        trim(entries, a)
         body = U.build_body(entries, arc.types)
         Path(a.out).write_bytes(U.build_archive(arc, body))
         print("%s: data part %d bytes" % (a.out, len(body)))
