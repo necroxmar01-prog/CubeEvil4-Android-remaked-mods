@@ -2371,6 +2371,72 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       return pc;
     };
     for (std::size_t b = 0; b < nb; ++b) make(b, 0);
+    // The fingers on Leon's (DevJunior, 10.12.2026: "las manos del modelo no se mueven como las originales"): a rigged
+    // model's finger bones moved with its hand, so its fingers never closed round a weapon. Each finger chain (bones
+    // named finger / thumb, joined parent to child) goes on one of Leon's: per hand (by the side its joints are on)
+    // the thumb is the chain lowest and most forward, the rest from the front back index, middle, ring, little; a
+    // chain of four starts at the palm (its first bone stays the hand's), else the three joints one to one.
+    if (o.fingers) {
+      auto isFinger = [&](std::size_t b) {
+        const std::string n = lower(m.boneName[b]);
+        return n.find("finger") != std::string::npos || n.find("thumb") != std::string::npos;
+      };
+      std::map<std::size_t, std::vector<std::size_t>> chains;  // top bone -> chain from the top
+      for (std::size_t b = 0; b < nb; ++b) {
+        if (!isFinger(b)) continue;
+        const int parent = m.boneParent[b];
+        if (parent >= 0 && isFinger(std::size_t(parent))) continue;
+        std::vector<std::size_t> chain{b};
+        for (bool more = true; more && chain.size() < 6;) {
+          more = false;
+          for (std::size_t c = 0; c < nb; ++c)
+            if (m.boneParent[c] == int(chain.back()) && isFinger(c)) {
+              chain.push_back(c), more = true;
+              break;
+            }
+        }
+        if (chain.size() >= 2) chains[b] = chain;
+      }
+      std::size_t placed = 0;
+      for (int side = 0; side < 2; ++side) {  // 0 Leon's right hand (x < 0), 1 his left
+        struct Ch {
+          std::vector<std::size_t> bones;
+          V3 at;
+        };
+        std::vector<Ch> hand;
+        for (const auto &[top, chain] : chains) {
+          const std::size_t first = chain.size() >= 4 ? chain[1] : chain[0];
+          const V3 at = piece[first].apply(gj[first]);
+          if ((at.x > 0) != (side == 1)) continue;
+          hand.push_back({chain, at});
+        }
+        if (hand.size() < 2 || hand.size() > 5) continue;
+        auto thumb = std::max_element(hand.begin(), hand.end(), [](const Ch &a, const Ch &b) {
+          return a.at.z - a.at.y < b.at.z - b.at.y;
+        });
+        std::vector<Ch> order{*thumb};
+        hand.erase(thumb);
+        std::sort(hand.begin(), hand.end(), [](const Ch &a, const Ch &b) { return a.at.z > b.at.z; });
+        order.insert(order.end(), hand.begin(), hand.end());
+        const int base = side == 0 ? 34 : 49, palm = side == 0 ? 10 : 16;
+        {
+          std::string names;
+          for (const auto &c : order) names += (names.empty() ? "" : ", ") + m.boneName[c.bones.front()];
+          log += fmt("  Leon's %s hand, thumb to little finger: %s\n", side ? "left" : "right", names.c_str());
+        }
+        // with fewer than five chains the thumb and the first fingers (index, middle ...)
+        for (std::size_t f = 0; f < order.size(); ++f) {
+          const auto &bones = order[f].bones;
+          const std::size_t skip = bones.size() >= 4 ? 1 : 0;
+          for (std::size_t k = 0; k < bones.size(); ++k) {
+            const int joint = k < skip ? palm : base + int(f) * 3 + int(std::min<std::size_t>(k - skip, 2));
+            piece[bones[k]].disc = joint;
+            ++placed;
+          }
+        }
+      }
+      if (placed) log += fmt("the fingers on Leon's finger joints: %zu bones\n", placed);
+    }
     if (!unknown.empty()) {
       std::string list;
       for (const auto &u : unknown) list += (list.empty() ? "" : ", ") + u;
@@ -3296,7 +3362,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       for (std::size_t v = 0; v < nv; ++v) {
         int hand = 0;
         for (const auto &[b, r] : W[v])
-          if (b == 10 || b == 16 || (b >= 40 && b <= 69)) hand += r;
+          if (b == 10 || b == 16 || (b >= 34 && b <= 63)) hand += r;  // the hands and their fingers (34..63)
         handVert[v] = hand >= 50;
       }
     }
@@ -3677,7 +3743,7 @@ bool ConvertXps(const Bytes &gcData, const std::string &gcName, const Bytes &mes
     DffMesh m = readXps(mesh, files, images, notes, log, &o);
     Options own = o;  // its own weights, as an .fbx
     own.transfer = 0;
-    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = own.faceRig = own.weld = own.coatCloth = true;
+    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = own.faceRig = own.weld = own.coatCloth = own.fingers = true;
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), own, result, log, "XNALara model", true);
     return true;
   } catch (const std::exception &e) {
@@ -3697,7 +3763,7 @@ bool ConvertFbx(const Bytes &gcData, const std::string &gcName, const Bytes &fbx
     // (DevJunior's Ashley: her upper arms took the trunk's weights from the character's skin and stayed at her sides)
     Options own = o;
     own.transfer = 0;
-    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = own.faceRig = own.weld = own.coatCloth = true;
+    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = own.faceRig = own.weld = own.coatCloth = own.fingers = true;
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), own, result, log, "FBX model", true);
     return true;
   } catch (const std::exception &e) {

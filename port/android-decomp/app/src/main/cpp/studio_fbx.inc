@@ -920,6 +920,23 @@ DffMesh rigToDff(const std::vector<RigBone> &bones, const std::vector<RigPart> &
   std::map<int, unsigned> index;
   for (const auto &[key, v] : pick)
     if (!index.count(v.second)) index[v.second] = unsigned(m.boneName.size()), m.boneName.push_back(key), m.boneAt.push_back(bones[std::size_t(v.second)].at);
+  // the fingers kept as bones of their own (DevJunior, 10.12.2026: "las manos del modelo no se mueven como las
+  // originales"; skinOnLeon puts them on Leon's finger joints): every bone named finger / thumb below a hand
+  {
+    std::set<int> hands;
+    for (const char *h : {"l hand", "r hand"})
+      if (pick.count(h)) hands.insert(pick.at(h).second);
+    for (std::size_t i = 0; i < nb; ++i) {
+      if (index.count(int(i))) continue;
+      const std::string n = lower(bones[i].name);
+      if (n.find("finger") == std::string::npos && n.find("thumb") == std::string::npos) continue;
+      bool underHand = false;
+      for (int a = bones[i].parent, hops = 0; a >= 0 && std::size_t(a) < nb && hops < 16; a = bones[std::size_t(a)].parent, ++hops)
+        if (hands.count(a)) underHand = true;
+      if (!underHand) continue;
+      index[int(i)] = unsigned(m.boneName.size()), m.boneName.push_back(n), m.boneAt.push_back(bones[i].at);
+    }
+  }
   m.boneParent.assign(m.boneName.size(), -1);
   auto mapped = [&](int id) -> unsigned {
     if (id >= 0 && std::size_t(id) < nb && !index.count(id)) {

@@ -104,6 +104,8 @@ struct Options {
   // a long coat on Leon's jacket bones (86..109, moved down the coat), swung by the game's cloth (runtime/coat_cloth.cpp,
   // patch 0980; the body marked 0xC0)
   bool coatCloth = false;
+  // the model's finger bones on Leon's finger joints (34..63), so its fingers close round a weapon
+  bool fingers = false;
   Bytes handsFrom;
   // the PC HUD (ConvertCoreHud): a picture this close to the disc's (mean difference per pixel, 0..255) is not the
   // mod's and stays the disc's

@@ -24600,3 +24600,16 @@ correctamente“.
   bewegen sich mit ihm.
 - Geprüft: Host-Renderer Ruhe (zwei Winkel), Rücken, T-Pose, Gehen, Arm oben; der Fleck ist weg. **Nicht getestet:**
   auf dem Gerät.
+
+### Studio: Finger des Modells auf Leons Fingergelenken (10.12.2026)
+
+- DevJunior: „las manos del modelo no se mueven como las originales“. `rigToDff` legte alle Fingerknochen auf die
+  Hand (Dante: 224 → 21 Knochen); die Finger schlossen sich nie um eine Waffe.
+- Jetzt behält `rigToDff` jeden Knochen namens finger/thumb unter einer Hand (Dante: 61 Knochen), und
+  `Options::fingers` (für .fbx/XNALara an) legt jede Fingerkette auf eine von Leons: je Hand (nach der Seite) der
+  Daumen = die Kette am weitesten vorn und unten (z − y), die übrigen von vorn nach hinten Zeige-, Mittel-, Ring-,
+  kleiner Finger (rechte Hand 34..48, linke 49..63, je drei Gelenke); eine Kette aus vier beginnt in der Handfläche
+  (ihr erster Knochen bleibt die Hand). Dante: „finger 1“ = Daumen … „finger 5“ = kleiner Finger, beide Hände.
+- Nebenbei: die Handecken für „Leons Hände“ zählten die Knochen 40..69 (64..69 sind Kopf und Haar, 34..39 fehlten),
+  jetzt 10, 16 und 34..63.
+- **Nicht getestet:** im Spiel und auf dem Gerät (Host-Renderer ohne Griffbewegung geprüft).
