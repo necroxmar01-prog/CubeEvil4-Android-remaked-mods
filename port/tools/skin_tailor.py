@@ -796,7 +796,7 @@ def armor(entries, a):
     arm_t = body_tris(entries, [a.mat, 0], keep=lambda c: np.abs(c[:, 0]) > 150)
     mesh = Mesh()
     gap = 4.0
-    for sx in (-1.0, 1.0):
+    for sx in ((-1.0, 1.0) if "straps" in a.parts else ()):
         x = sx * a.strap_x
         # front: up from the belt to the shoulder; over the top; down the back
         path, nrm = [], []
@@ -823,7 +823,7 @@ def armor(entries, a):
                 box(mesh, q + np.array([0, 0, gap + 1.0]), (a.strap_w + 6.0, 16.0, 7.0), np.array([0, 1.0, 0]),
                     np.array([0, 0, 1.0]), 17)
     # the straps across the chest
-    for yy in a.cross_y:
+    for yy in (a.cross_y if "straps" in a.parts else ()):
         path, nrm = [], []
         for x in np.arange(-a.strap_x - 25, a.strap_x + 26, 12.0):
             q = surface_point(torso_t, np.array([x, yy, 0.0]), np.array([0.0, 0.0, 1.0]))
@@ -836,7 +836,7 @@ def armor(entries, a):
         box(mesh, q + np.array([0, 0, gap + 5.0]), (30.0, 30.0, 5.0), np.array([0, 1.0, 0]),
             np.array([0, 0, 1.0]), 12)
     # shoulder pads
-    for sx in (-1.0, 1.0):
+    for sx in ((-1.0, 1.0) if "pads" in a.parts else ()):
         xs = np.linspace(a.pad_from, a.pad_to, 8)
         phis = np.radians(np.linspace(-80, 95, 14))  # round the arm from front-down over the top to the back
         G_ = np.zeros((len(xs), len(phis), 3))
@@ -850,7 +850,7 @@ def armor(entries, a):
                 t = raycast(arm_t if x > 200 else np.concatenate([arm_t, torso_t]), c[None], d[None])[0]
                 r = (t if np.isfinite(t) else 80.0)
                 # a dome: higher over the middle of the pad
-                dome = 10.0 + 6.0 * np.sin(np.pi * i / (len(xs) - 1)) * np.cos(ph * 0.9)
+                dome = a.pad_gap + 6.0 * np.sin(np.pi * i / (len(xs) - 1)) * np.cos(ph * 0.9)
                 G_[i, j] = c + d * (r + dome)
                 Nn[i, j] = d
         Fg = grid_faces(len(xs), len(phis))
@@ -860,7 +860,8 @@ def armor(entries, a):
         mesh.add(G_.reshape(-1, 3) - Nn.reshape(-1, 3) * 3.0, Fg[:, ::-1], np.full((len(Fg), 3, 2), 0.5), 14)
         orient(mesh, len(Fg), -Nn.reshape(-1, 3)[Fg[:, 0]])
     # holster (left of the chest: +x is Leon's left) and magazine pouch (right)
-    for sx, size, tag in ((1.0, (52.0, 150.0, 38.0), 15), (-1.0, (58.0, 95.0, 32.0), 16)):
+    for sx, size, tag in (((1.0, (52.0, 150.0, 38.0), 15), (-1.0, (58.0, 95.0, 32.0), 16))
+                          if "pouches" in a.parts else ()):
         y = 1330.0 if tag == 15 else 1350.0
         q = surface_point(torso_t, np.array([sx * (a.strap_x + 10), y, 0.0]), np.array([0.0, 0.0, 1.0]))
         box(mesh, q + np.array([0, 0, gap + size[2] / 2]), size, np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), tag)
@@ -1293,6 +1294,9 @@ def main(argv=None):
     ar.add_argument("--pad-from", type=float, default=150.0)
     ar.add_argument("--pad-to", type=float, default=300.0)
     ar.add_argument("--size", type=int, default=512)
+    ar.add_argument("--parts", type=lambda v: set(v.split(",")), default={"straps", "pads", "pouches"},
+                    help="which: straps (and the straps across with buckles), pads, pouches")
+    ar.add_argument("--pad-gap", type=float, default=10.0, help="the pads' distance over the sleeve")
     ar.add_argument("--preview")
     cl = sub.add_parser("classic")
     cl.add_argument("skin")

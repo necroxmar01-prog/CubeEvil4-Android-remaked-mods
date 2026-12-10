@@ -362,6 +362,10 @@ def main(argv=None):
     ap.add_argument("--neck", type=float, default=0.0, help="the head's neck longer by this at its lower edge")
     ap.add_argument("--inside", action="append", default=[], metavar="ENTRY:COVER",
                     help="positions of ENTRY poking out through COVER pushed back under it (skin_slim.inside, from y 950)")
+    ap.add_argument("--bind-json", help="the bones' rest positions from Blender (blend_export.py), when the FBX's "
+                    "TransformLinks are not in the RE-Mesh-Editor's axes (an FBX Blender wrote)")
+    ap.add_argument("--place-on", metavar="SKIN.drs", help="place the FBX by this skin's head (the game's Leon), not the "
+                    "skin's own (another character's head)")
     ap.add_argument("--relief", type=float, default=0.3)
     ap.add_argument("--occlusion", type=float, default=0.5)
     ap.add_argument("--cavity", type=float, default=0.25)
@@ -372,7 +376,11 @@ def main(argv=None):
     root = H.load_fbx(a.fbx)
     fbx = H.meshes(root)
     skins, parent, bind = rig(root)
-    s, t = H.place(fbx, entries[HEAD])
+    if a.bind_json:  # bone heads exported from Blender (metres, z up, facing -y): the game's axes, millimetres
+        import json
+        bind = {k: np.array([v[0], v[2], -v[1]]) * 1000.0 for k, v in json.load(open(a.bind_json)).items()}
+    place_head = U.Archive(open(a.place_on, "rb").read(), ">").entry(HEAD) if a.place_on else entries[HEAD]
+    s, t = H.place(fbx, place_head)
     print("FBX on the skin's head: scale %.3f, shift (%.1f, %.1f, %.1f)" % (s, *t))
     moves = arm_moves(bind, s, t)
     tpl_users = [int(x) for x in a.tpl_users.split(",")]

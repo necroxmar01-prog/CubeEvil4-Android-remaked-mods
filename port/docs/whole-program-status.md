@@ -24236,3 +24236,18 @@ aturdidos“).
 - Mit pl08s Hemd stachen dessen breitere Teile vorn durch die klassische Jacke: darum Leons eigenes Hemd.
 - Geprüft: Host-Renderer. **Nicht getestet:** auf dem Gerät (Stoffknochen der Jacke mit kurzen Ärmeln, Holster beim
   Bewegen; kleine Splitter des Holsters an der rechten Achsel).
+
+### Skin: Dante v6, Weste aus „Leon No Jacket.blend“ (10.12.2026)
+
+- DevJunior: „Mira te puedo pasar esto para la armadura“ (`LeonNoJacket.zip.001–004`: `Leon No Jacket.blend`,
+  Blender 4.5, Resident Evil Requiem-Leon aus RE-Mesh-Editor mit gepackten DDS-Texturen).
+- Neu: `port/tools/blend_export.py` (läuft mit `bpy` 4.5 unter Python 3.11): schreibt die gewünschten Meshes samt
+  Gesicht/Augen und Skelett als FBX (Meter, z oben, Blick −y), `bones.json` (Knochenköpfe) und die gepackten Bilder
+  als TGA (Blender dekodiert die DDS). `skin_body_fbx.py --bind-json` (die Knochen aus Blender: Blenders FBX hat die
+  TransformLinks in anderen Achsen) und `--place-on SKIN` (Platz nach Leons Kopf, nicht nach Dantes).
+  `skin_tailor.py armor --parts pads --pad-gap` (nur Schulterpolster).
+- pl09 v6 = Disc-pl09 mit Körper/Kopf wie v4 + Requiem-Weste in Eintrag 6 (TacticalVest Cloth1/Plastic/Cloth2/
+  MagicTape 512, Brusttasche BH und Patronen 256, Holster 256; 3.049 Dreiecke + Holster/Taschen, zusammen 5.349;
+  `--inside 0:6`) + Hals und Carbon-Schulterpolster (12) + Amulett vor der Weste (`--push …=34@2040@1900@50`).
+  Daten 3,56 MB. pl00 v5, pl08 v4.
+- Geprüft: Host-Renderer. **Nicht getestet:** auf dem Gerät.
