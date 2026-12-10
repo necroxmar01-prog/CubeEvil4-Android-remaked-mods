@@ -478,6 +478,32 @@ void finish(cPlayer* pl)
 }
 
 // Leon's routine (set by re4_finish_catch through EmCatchPLSet): r_no_2 0 start, 1 the pair plays
+// (DevJunior, 09.12.2026: "que las patadas vuelvan a alejar a los enemigos colindantes") the game's kick on a stunned
+// Ganado knocks back the others round Leon (its 0x14 hurt); the finisher that takes the kick's place did not: as it
+// starts, the others within kPushRound get the kick's hurt (dmg.set, as PlWepHitCheck3 gives it), not the one it is
+// for, not Ashley or Luis, not one hurt already this frame
+const f32 kPushRound = 2000.0f;  // mm round Leon
+
+void pushOthers(cPlayer* pl, cEm* victim)
+{
+    unsigned pushed = 0;
+    for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+        if (m == victim || m->id < 0x10 || m->id >= 0x40 || m->hp <= 0 || !(m->be_flag & 1) || (m->dmg.m_Flag & 1)) {
+            continue;
+        }
+        const f32 dx = m->pos.x - pl->pos.x, dy = m->pos.y - pl->pos.y, dz = m->pos.z - pl->pos.z;
+        const f32 d2 = dx * dx + dz * dz;
+        if (d2 > kPushRound * kPushRound || fabsf(dy) > 1200.0f) {
+            continue;
+        }
+        m->dmg.set(0, 10, 0x14, &pl->pos, d2, &m->hitInfo);
+        pushed++;
+    }
+    if (pushed) {
+        re4_log("finisher: the kick's sweep knocks back %u round Leon", pushed);
+    }
+}
+
 void plFinish(cPlayer* pl)
 {
     cEm* em = pl->pEmCatch;
@@ -499,6 +525,9 @@ void plFinish(cPlayer* pl)
             pl->Body->setKnife(true);
         }
         gLive = true;
+        if (t.kind < 5) {
+            pushOthers(pl, em);
+        }
         pl->m_Work0 = kCatchFrames;
         pl->m_Work1 = 0;  // bit 0 the shot, bit 1 the kill
         pl->r_no_2 = 1;

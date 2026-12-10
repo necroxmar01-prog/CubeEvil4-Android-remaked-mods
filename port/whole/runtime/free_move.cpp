@@ -98,6 +98,15 @@ const f32 kTurnStand = 0.42f;     // Leon's turn per game frame toward the stick
 const f32 kTurnWalk = 0.26f;      // walking,
 const f32 kTurnRun = 0.18f;       // running (the game's tank turn: SPEED_WALK_TURN 0.042)
 const f32 kWalkStart = 1.05f;     // from standing he sets off once within 60 degrees of the stick's direction
+// (DevJunior, 09.12.2026: "mejora de movimiento para hacer un movimiento más fluido", two pictures of a motion-matching
+// mod of another game: the body leaning into a sprint's turn) walking and running his turn toward the stick eases in and
+// out (a turning speed that follows the wanted one: gTurnVel) instead of the same step every frame up to the stick's
+// way, and his model leans into the turn (re4_move_lean, patch 0977)
+const f32 kTurnGain = 0.45f;      // the wanted turn a frame: this share of what is left, at most the rate above
+const f32 kTurnEase = 0.35f;      // the turning speed's share per frame toward the wanted one
+const f32 kLeanGain = 0.0075f;    // radians of lean per (radian of turn a frame x mm a frame)
+const f32 kLeanMax = 0.21f;       // at most about 12 degrees
+const f32 kLeanEase = 0.18f;      // the lean's share per frame toward the wanted one
 const f32 kFollow = 0.12f;        // share per frame the camera goes back behind him outside the walk routines
 const f32 kAimWalk = 38.0f;       // units per game frame at full C stick while aiming (0.99.2-mods: 26, too slow)
 const f32 kLegFade = 0.2f;        // the legs' share of the walk pose per frame, in and out
@@ -172,6 +181,8 @@ Vec gHipT;              // their running mean: translation, turn
 Quaternion gHipQ;
 bool gHipMean = false;
 MOTION_INFO gWalk;
+f32 gTurnVel;   // his turn toward the stick last frame (radians, walking and running)
+f32 gLean;      // his lean into the turn now (radians, + to his left)
 void* gWalkMot = 0;
 int gWalkFlags = 4;  // MotionSetCore's flags it was set with (0x40: mirrored, a side step)
 cPlayer* gWalkPl = 0;
@@ -373,7 +384,20 @@ void freeMove(cPlayer* pl)
     }
     const bool moving = pl->r_no_1 == 1 || pl->r_no_1 == 3;
     const f32 rate = (pl->r_no_1 == 3 ? kTurnRun : moving ? kTurnWalk : kTurnStand) * re4_move_tune(3);
-    const f32 step = diff > rate ? rate : diff < -rate ? -rate : diff;
+    f32 step = diff > rate ? rate : diff < -rate ? -rate : diff;
+    if (moving) {
+        // eased: the wanted turn a share of what is left (slowing as he comes round), the turning speed following it
+        f32 want = diff * kTurnGain;
+        want = want > rate ? rate : want < -rate ? -rate : want;
+        gTurnVel += (want - gTurnVel) * kTurnEase;
+        step = gTurnVel;
+        if ((step > 0.0f) == (diff > 0.0f) ? fabsf(step) > fabsf(diff) : fabsf(diff) < 0.02f) {
+            step = diff;  // no turning past the stick's way
+        }
+        gTurnVel = step;
+    } else {
+        gTurnVel = 0.0f;
+    }
     pl->ang.y = wrap(pl->ang.y + step);
     // only "forward" for the game: back, left and right (and with them the quick turn of keyConfigTypeA) stay off
     Key.on &= ~(u64) 0xF;
@@ -898,12 +922,67 @@ void legs(cPlayer* pl)
 
 }  // namespace
 
+extern "C" int re4_reload_end_moving(cPlayer* pl);
+
+// Patch 0977 (cPlayer::move, right before partsWorldCalc, the game thread): Leon's model leans into his turns while
+// he walks, jogs or runs, as the motion-matching mods do (DevJunior, 09.12.2026). The turn is what his heading really
+// did this frame (the stick's turn, the remake's turn clips' root turn), the pace how far he really went; the lean the
+// two multiplied (kLeanGain, at most kLeanMax), eased in and out (kLeanEase). A roll of the model's matrix about the
+// way he faces, its origin at his feet: the feet stay, the body tilts to the turn's inside. Leon only, in the walk
+// routines (footwork, walk, back step, turn, run); anything else (aiming, a hit, an event, crouched) straight at once.
+void re4_move_lean(cPlayer* pl)
+{
+    static f32 lastYaw;
+    static Vec lastPos;
+    static bool seen;
+    if (!pl || pl != pPL || !pG || pG->pl_type != 0) {
+        return;
+    }
+    const bool walking = pl->r_no_0 == 0 && pl->r_no_1 <= 4 && !pl->stat.check(cPlayer::F_EVENT) &&
+                         !pl->stat.check(cPlayer::F_CROUCH) && re4_free_move_on();
+    f32 turn = 0.0f, pace = 0.0f;
+    if (seen) {
+        turn = wrap(pl->ang.y - lastYaw);
+        const f32 dx = pl->pos.x - lastPos.x, dz = pl->pos.z - lastPos.z;
+        pace = sqrtf(dx * dx + dz * dz);
+        if (pace > 400.0f || fabsf(turn) > 0.6f) {
+            turn = 0.0f, pace = 0.0f;  // a jump (a door, a cut): no lean from it
+        }
+    }
+    seen = true;
+    lastYaw = pl->ang.y;
+    lastPos = pl->pos;
+    if (!walking) {
+        gLean = 0.0f;
+        return;
+    }
+    f32 want = turn * pace * kLeanGain;
+    want = want > kLeanMax ? kLeanMax : want < -kLeanMax ? -kLeanMax : want;
+    gLean += (want - gLean) * kLeanEase;
+    if (fabsf(gLean) < 0.002f) {
+        return;
+    }
+    // + to his left: the model's +x is his left (forward (sin, cos), right (-cos, sin)); a roll about z by -lean tilts
+    // its up toward +x
+    Mtx roll;
+    PSMTXRotRad(roll, 'z', -gLean);
+    PSMTXConcat(pl->mat, roll, pl->mat);
+}
+
 extern "C" {
 
 // Patch 0900 (cPlayer::move, right after the routines, the game thread): the walk motion on the legs while he
 // moves aiming.
 void re4_player_after_routine(cPlayer* pl)
 {
+    // the reload without aiming ended this frame into standing (patches 0909 / 0933, re4_reload_quick_end): on the
+    // move he goes on walking or running (re4_reload_end_moving), before the legs below fade out
+    static bool wasReload;
+    const bool nowReload = pl && directReload(pl);
+    if (wasReload && !nowReload && pl->r_no_0 == 0 && pl->r_no_1 == 0 && joyKamae() == 0) {
+        re4_reload_end_moving(pl);
+    }
+    wasReload = nowReload;
     if (pl && !directReload(pl)) {
         gReloadFromMove = false;
     }
@@ -939,6 +1018,35 @@ int re4_reload_quick_end(void)
         return 0;
     }
     return ++loaded > kQuickEnd ? (loaded = 0, 1) : 0;
+}
+
+// Patches 0909 / 0933 (the reload's end without aiming, the game thread; DevJunior, 09.12.2026: "cuando se recarguen
+// las armas al finalizar no se detenga de correr, caminar o trotar"): until then the end put Leon back to standing
+// (routine 0/0/0) and the stick started him walking again from a stop. While the stick still moves him and his legs
+// walk or run under the reload (legs, gWalk), he goes on in his walk (1; the jog is one) or run (3) at the step the
+// legs were in, as the game's own change between them (player.cpp pl_R1_Walk / pl_R1_Run: r_no_3 4, m_Frame the
+// cycle's share, m_Hokan 5). 1 when he does.
+int re4_reload_end_moving(cPlayer* pl)
+{
+    static unsigned told;
+    if (!pl || !re4_free_move_on() || !gAimMoving || gLegW <= 0.0f || pl->stat.check(cPlayer::F_CROUCH) ||
+        !gWalk.Seq_frame_num) {
+        return 0;
+    }
+    f32 share = gWalk.Seq_frame / (f32) gWalk.Seq_frame_num;
+    share = share < 0.0f ? 0.0f : share > 0.996f ? 0.996f : share;
+    pl->r_no_0 = 0;
+    pl->r_no_1 = gLegRun ? 3 : 1;
+    pl->r_no_2 = 0;
+    pl->r_no_3 = 4;
+    pl->m_Hokan = 5;
+    pl->m_Frame = (u8) (share * 255.0f);
+    if (told < 4) {
+        told++;
+        re4_log("reload: done on the move, he goes on %s at the step he was in (%.0f %%)", gLegRun ? "running" : "walking",
+                (double) (share * 100.0f));
+    }
+    return 1;
 }
 
 // The app (the touch RLOAD button, the aim bits' toggling bit 20 through re4_aim_set; any thread): reload

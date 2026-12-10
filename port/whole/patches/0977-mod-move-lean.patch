@@ -1,0 +1,15 @@
+# Patch 0977 (mods; DevJunior, 09.12.2026: "mejora de movimiento para hacer un movimiento más fluido", pictures of a
+# motion-matching mod leaning into its sprint turns). Not a bug of the prototype. game/player.cpp cPlayer::move: right
+# before partsWorldCalc (the model's matrix set by the routine's MotionMove and nothing after it), Leon's model leans
+# into his turns while he walks, jogs or runs (runtime/free_move.cpp re4_move_lean: a roll of the model's matrix about
+# his feet).
+--- a/src/game/player.cpp
++++ b/src/game/player.cpp
+@@ -374,6 +374,7 @@
+     Body->move();
+     moveMatCalcBefore();
+     re4_codec_arm(this); /* port (patch 0940, mods): the hand at the ear during a remake call */
++    { extern void re4_move_lean(cPlayer* pl); re4_move_lean(this); } /* port (patch 0977, mods): the lean into turns */
+     partsWorldCalc();
+     partsFixAdjust();
+     PartsWorldPosCalc(this);

@@ -111,6 +111,7 @@ int gGroundRow = -1;
 // (DevJunior, 09.12.2026, a video: the stomp in the air, the Ganado 3 m away getting up on his knees: "tiene que ser
 // solo con los enemigos en el suelo") only one flat on the floor (his hips at most kGroundFlat over his feet' ground)
 // and near (kGroundReach, until then 2200)
+const f32 kKickPush = 700.0f;      // mm past a kick's ball: the others it knocks back (DevJunior, 09.12.2026)
 const f32 kGroundReach = 1400.0f;  // mm from Leon to the hips of one lying
 const f32 kGroundFlat = 450.0f;    // mm: the hips' most over the floor (kneeling or getting up: higher)
 const f32 kGroundStand = 520.0f;   // mm from the hips where he stands for the stomp
@@ -567,6 +568,17 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
         // (the ground blow: the knife's hurt, as the knife on one lying; the kick's 0x14 knocks over the standing)
         const bool finish = gSlot == kCounter || (gSlot < kSlots && nextSlot(gSlot) <= gSlot);
         n = PlWepHitCheck3(&a, finish ? 0x14 : 0x10, sh.radius, 0xA);
+        // (DevJunior, 09.12.2026: "que las patadas vuelvan a alejar a los enemigos colindantes") every kick also
+        // knocks back the others close by, as Leon's own kick does round him: Leon's kick's hurt (0x14) in a wider
+        // ball (kKickPush more); the one the kick struck is not hurt twice (dmg m_Flag), so the combo's foe only
+        // flinches and the combo goes on. Not the stomp (one lying).
+        if (gSlot != re4fists::kGround) {
+            const u32 pushed = PlWepHitCheck3(&a, 0x14, sh.radius + kKickPush, 0xA);
+            if (pushed > n && gSaid < 24) {
+                re4_log("fists: blow %d knocks back %u close by", gSlot + 1, (unsigned) (pushed - n));
+            }
+            n = pushed > n ? pushed : n;
+        }
     } else {
         Vec mid = {(sh.b[0] + l[0]) * 0.5f, (sh.b[1] + l[1]) * 0.5f, (sh.b[2] + l[2]) * 0.5f};
         n = PlWepHitCheck3(&mid, 0x10, kPunchBall, 0xA);
