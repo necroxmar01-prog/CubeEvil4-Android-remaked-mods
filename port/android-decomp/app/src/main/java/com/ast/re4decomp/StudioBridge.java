@@ -90,11 +90,14 @@ final class StudioBridge {
       boolean fitLeon, String out);
   /** A rigged model as a binary .fbx (its pictures, .png / .tga, in the same folder) on the character's disc archive as
    *  a GTA skin: "ok\n" + report or "error\n" + why. */
-  static native String convertFbx(String gc, String gcName, String fbx, int tex, boolean keepHead, String out);
+  static native String convertFbx(String gc, String gcName, String fbx, int tex, boolean keepHead, int shoulders,
+      String hands, String out);
   /** An XNALara model (the classic binary generic_item.mesh, its pictures in the same folder), as convertFbx; its
    *  optional items ("group|option", see xpsOptions) in `show` shown, in `hide` hidden, the rest as XNALara has them. */
   static native String convertXps(String gc, String gcName, String mesh, int tex, boolean keepHead, String[] show,
-      String[] hide, String out);
+      String[] hide, int shoulders, String hands, String out);
+  /* Rigged models (convertFbx, convertXps): `shoulders` the shoulders that many mm higher; `hands` "" the model's
+   * own, "-" its hands taken off and Leon's of this outfit put on, else the disc archive of Leon's outfit whose hands. */
   /** An XNALara model's optional items: "+group|option" shown by default, "-group|option" hidden (none: empty). */
   static native String[] xpsOptions(String mesh);
   /**

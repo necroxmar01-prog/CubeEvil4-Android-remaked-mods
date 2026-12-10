@@ -109,6 +109,8 @@ struct DffMesh {
   std::vector<V3> boneAt;             // per skin bone: its joint in the bind pose
   std::vector<int> boneParent;        // per skin bone: its parent skin bone, -1 none
   std::vector<float> cloth;           // per vertex: its share on a skirt's bones (.fbx; empty: none)
+  std::vector<std::string> partName;  // the model's parts (rigged models; empty: none known)
+  std::vector<unsigned> vertPart;     // per vertex: its part
 };
 
 DffMesh readDff(const Bytes &b) {

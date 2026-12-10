@@ -555,6 +555,26 @@ public final class StudioActivity extends Activity {
   private final java.util.Map<String, String[]> xpsItems = new java.util.concurrent.ConcurrentHashMap<>();
   private final java.util.Map<String, java.util.Set<String>> xpsOn = new java.util.concurrent.ConcurrentHashMap<>();
   private final java.util.Map<String, String> resultItems = new java.util.HashMap<>();
+  // (DevJunior, 10.12.2026: "los hombros un poco más arriba y las manos si se van a reemplazar quitar las manos y poner
+  // unas por defecto"; the hands from a list) rigged models: the shoulders higher (mm) and whose hands
+  private int shoulderLift = 0;
+  private String handsOf = "";  // "" the model's own, "-" Leon's of the outfit converted into, else pl00 / pl08 / ...
+  private static final String[][] HANDS = {{"", "The model's"}, {"-", "Leon's (that outfit)"}, {"pl00", "Leon pl00"},
+      {"pl08", "Leon pl08"}, {"pl09", "Leon pl09"}, {"pl10", "Leon pl10"}};
+
+  // the hands argument for the converter: "" / "-" / the disc archive of the outfit picked ("-" if it is not on the discs)
+  private String handsArg() {
+    if (handsOf.isEmpty() || handsOf.equals("-")) return handsOf;
+    for (String disc : new String[] {"disc1", "disc2"})
+      for (String ext : new String[] {".drs", ".das"}) {
+        String r = disc + "/files/em/" + handsOf + ext;
+        if (files.size(r) >= 0) {
+          java.io.File f = new java.io.File(convertDir, "hands_" + handsOf + ext);
+          if (f.length() > 0 || files.copy(r, f).isEmpty()) return f.getAbsolutePath();
+        }
+      }
+    return "-";
+  }
 
   // the XNALara model's items now: those shown and those hidden against XNALara's own choice
   private String[][] xpsChoice(String path) {
@@ -639,6 +659,30 @@ public final class StudioActivity extends Activity {
         }
         content.addView(head);
         content.addView(note("Hidden for a skin with its own head or helmet; shown for one without a head."));
+      }
+      boolean rigged = false;
+      for (String[] k : skins) rigged |= k[0].endsWith(".fbx") || k[0].endsWith(".mesh");
+      if (rigged) {
+        LinearLayout sh = row();
+        sh.addView(text("Shoulders ", 12, DIM, false));
+        for (int mm : new int[] {0, 10, 20, 30}) {
+          Button b = pill(mm == 0 ? "As made" : "+" + mm + " mm", shoulderLift == mm);
+          b.setOnClickListener(v -> { shoulderLift = mm; showTab(2); });
+          sh.addView(b, chip());
+        }
+        content.addView(wrap(sh));
+        LinearLayout hd = row();
+        hd.addView(text("Hands ", 12, DIM, false));
+        for (String[] h : HANDS) {
+          Button b = pill(h[1], handsOf.equals(h[0]));
+          b.setOnClickListener(v -> { handsOf = h[0]; showTab(2); });
+          hd.addView(b, chip());
+        }
+        content.addView(wrap(hd));
+        content.addView(note("Rigged models (.fbx, XNALara). Shoulders: the clavicles and upper arms a little higher. Hands: "
+            + "the model's own, or taken off and Leon's put on (his fingers move with the game; that outfit's, or the "
+            + "gloves or bare hands of another of his outfits). Applies to the outfits converted next (long-press one to "
+            + "convert it again)."));
       }
       for (String[] u : udasFiles) {
         String[] items = u[0].endsWith(".mesh") ? xpsItems.get(u[1]) : null;
@@ -1280,7 +1324,8 @@ public final class StudioActivity extends Activity {
         : k[0].endsWith(".mesh")
         ? convertXps(k, disc, dest, convertTex)
         : k[0].endsWith(".fbx")
-        ? StudioBridge.convertFbx(disc.getAbsolutePath(), k[3], k[1], convertTex, keepHead, dest.getAbsolutePath())
+        ? StudioBridge.convertFbx(disc.getAbsolutePath(), k[3], k[1], convertTex, keepHead, shoulderLift, handsArg(),
+            dest.getAbsolutePath())
         : k[0].endsWith(".dff")
         ? StudioBridge.convertDff(disc.getAbsolutePath(), k[3], k[1], txdFor(k[1]), convertTex, keepHead, fitLeon,
             dest.getAbsolutePath())
@@ -1290,7 +1335,8 @@ public final class StudioActivity extends Activity {
 
   private String convertXps(String[] k, java.io.File disc, java.io.File dest, int tex) {
     String[][] c = xpsChoice(k[1]);
-    String r = StudioBridge.convertXps(disc.getAbsolutePath(), k[3], k[1], tex, keepHead, c[0], c[1], dest.getAbsolutePath());
+    String r = StudioBridge.convertXps(disc.getAbsolutePath(), k[3], k[1], tex, keepHead, c[0], c[1], shoulderLift,
+        handsArg(), dest.getAbsolutePath());
     if (r.startsWith("ok\n") && xpsItems.containsKey(k[1])) {
       final String sum = xpsSummary(k[1]);
       main.post(() -> resultItems.put(resultKey(k), sum));

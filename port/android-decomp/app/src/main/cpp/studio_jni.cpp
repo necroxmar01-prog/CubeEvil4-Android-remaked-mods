@@ -362,7 +362,8 @@ static std::map<std::string, convert::Bytes> picturesBeside(const std::string &p
 // character's archive of the disc (`gc`, its name `gcName`) as a GTA skin, written to `out`: "ok\n" + the report, or
 // "error\n" + why
 static jstring convertRig(JNIEnv *env, jstring gc, jstring gcName, jstring model, jint tex, jboolean keepHead, jstring out,
-                          bool xps, jobjectArray show = nullptr, jobjectArray hide = nullptr) {
+                          bool xps, jobjectArray show = nullptr, jobjectArray hide = nullptr, jint shoulders = 0,
+                          jstring hands = nullptr) {
   convert::Bytes g, f, result;
   if (!readAll(text(env, gc), g)) return env->NewStringUTF("error\nthe disc's archive cannot be read");
   const std::string path = text(env, model);
@@ -377,6 +378,14 @@ static jstring convertRig(JNIEnv *env, jstring gc, jstring gcName, jstring model
       into->insert(text(env, s));
       env->DeleteLocalRef(s);
     }
+  // (10.12.2026) the shoulders higher (mm); the hands: "" the model's own, "-" Leon's of this outfit, else the archive
+  // of Leon's outfit whose hands to take
+  o.shoulderLift = shoulders;
+  if (hands) {
+    const std::string h = text(env, hands);
+    o.leonHands = !h.empty();
+    if (h.size() > 1 && !readAll(h, o.handsFrom)) o.handsFrom.clear();
+  }
   std::string log, why;
   const bool ok = xps ? convert::ConvertXps(g, text(env, gcName), f, files, o, result, log, &why)
                       : convert::ConvertFbx(g, text(env, gcName), f, files, o, result, log, &why);
@@ -386,13 +395,14 @@ static jstring convertRig(JNIEnv *env, jstring gc, jstring gcName, jstring model
 }
 
 JNIEXPORT jstring JNICALL STUDIO(convertFbx)(JNIEnv *env, jclass, jstring gc, jstring gcName, jstring fbx, jint tex,
-                                            jboolean keepHead, jstring out) {
-  return convertRig(env, gc, gcName, fbx, tex, keepHead, out, false);
+                                            jboolean keepHead, jint shoulders, jstring hands, jstring out) {
+  return convertRig(env, gc, gcName, fbx, tex, keepHead, out, false, nullptr, nullptr, shoulders, hands);
 }
 
 JNIEXPORT jstring JNICALL STUDIO(convertXps)(JNIEnv *env, jclass, jstring gc, jstring gcName, jstring mesh, jint tex,
-                                            jboolean keepHead, jobjectArray show, jobjectArray hide, jstring out) {
-  return convertRig(env, gc, gcName, mesh, tex, keepHead, out, true, show, hide);
+                                            jboolean keepHead, jobjectArray show, jobjectArray hide, jint shoulders,
+                                            jstring hands, jstring out) {
+  return convertRig(env, gc, gcName, mesh, tex, keepHead, out, true, show, hide, shoulders, hands);
 }
 
 // (DevJunior, 10.12.2026, Dante with and without his coat) an XNALara model's optional items: "+group|option" shown by

@@ -1607,6 +1607,7 @@ void reduceSkin(DffMesh &m, std::size_t target, std::string &log) {
     if (v < m.bone.size()) m.bone.push_back(m.bone[v]);
     if (v < m.weight.size()) m.weight.push_back(m.weight[v]);
     if (v < m.cloth.size()) m.cloth.push_back(m.cloth[v]);
+    if (v < m.vertPart.size()) m.vertPart.push_back(m.vertPart[v]);
     return unsigned(m.pos.size() - 1);
   };
   std::vector<std::array<unsigned, 4>> tris;
@@ -1656,6 +1657,7 @@ void reduceSkin(DffMesh &m, std::size_t target, std::string &log) {
   std::vector<unsigned> remap(nv, ~0u);
   DffMesh r = m;
   r.pos.clear(), r.nrm.clear(), r.uv.clear(), r.bone.clear(), r.weight.clear(), r.cloth.clear(), r.tris.clear();
+  r.vertPart.clear();
   for (std::size_t i = 0; i < n; i += 3) {
     std::array<unsigned, 4> t{out[i], out[i + 1], out[i + 2], vmat[out[i]]};
     for (int c = 0; c < 3; ++c) {
@@ -1666,6 +1668,7 @@ void reduceSkin(DffMesh &m, std::size_t target, std::string &log) {
         if (t[c] < m.bone.size()) r.bone.push_back(m.bone[t[c]]);
         if (t[c] < m.weight.size()) r.weight.push_back(m.weight[t[c]]);
         if (t[c] < m.cloth.size()) r.cloth.push_back(m.cloth[t[c]]);
+        if (t[c] < m.vertPart.size()) r.vertPart.push_back(m.vertPart[t[c]]);
       }
       t[c] = w;
     }
@@ -1953,6 +1956,161 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
     const std::size_t room = (o.innerLayer ? 19100 : 21800) * (1 + extra.size());
     reduceSkin(m, o.maxSkinTris ? std::min(o.maxSkinTris, room) : room, log);
     const std::size_t nb = m.boneAt.size(), nv = m.pos.size();
+
+    // Hidden skin (DevJunior, 10.12.2026, Dante: in the arms-down pose the skin under his coat came out through it at
+    // the chest): a triangle whose corners and middle all look (along their normals) onto another, solid part within
+    // kCover of the model's size is never seen; it is left out. Solid: not see-through (its picture less than 2 % clear:
+    // hair strands are not) and not gear (a chain, an amulet: the skin shows between them).
+    if (o.hidden && m.vertPart.size() == m.pos.size() && m.partName.size() > 1 && m.nrm.size() == m.pos.size()) {
+      const std::size_t n0 = m.pos.size();
+      V3 lo{1e30, 1e30, 1e30}, hi{-1e30, -1e30, -1e30};
+      for (const auto &p : m.pos)
+        lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)},
+        hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+      const double kCover = 0.03 * std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z});
+      std::vector<char> solid(m.partName.size(), 1);
+      for (std::size_t k = 0; k < m.partName.size(); ++k) {
+        const std::string n = lower(m.partName[k]);
+        for (const char *w : {"chain", "amulet", "pendant", "strap", "belt", "holster", "gun", "sword", "hair", "eye",
+                              "lash", "brow", "teeth", "tongue"})
+          if (n.find(w) != std::string::npos) solid[k] = 0;
+      }
+      for (const auto &t : m.tris) {
+        if (t[0] >= n0 || t[3] >= m.matTex.size() || !images.count(m.matTex[t[3]])) continue;
+        const Rgba &img = images.at(m.matTex[t[3]]);
+        std::size_t clear = 0, px = img.px.size() / 4;
+        for (std::size_t q = 0; q < px; q += 7) clear += img.px[q * 4 + 3] < 128;
+        if (px && clear * 7 > px * 2 / 100) solid[m.vertPart[t[0]]] = 0;
+      }
+      // the solid parts' triangles in a grid of kCover cells
+      std::map<std::array<long, 3>, std::vector<std::size_t>> grid;
+      auto cellOf = [&](const V3 &p) {
+        return std::array<long, 3>{long(std::floor(p.x / kCover)), long(std::floor(p.y / kCover)), long(std::floor(p.z / kCover))};
+      };
+      for (std::size_t i = 0; i < m.tris.size(); ++i) {
+        const auto &t = m.tris[i];
+        if (t[0] >= n0 || t[1] >= n0 || t[2] >= n0 || !solid[m.vertPart[t[0]]]) continue;
+        std::set<std::array<long, 3>> cells;
+        for (int c = 0; c < 3; ++c) cells.insert(cellOf(m.pos[t[std::size_t(c)]]));
+        for (const auto &c : cells) grid[c].push_back(i);
+      }
+      auto covered = [&](const V3 &o0, const V3 &dir, unsigned part) {
+        const V3 d = unit(dir);
+        std::set<std::size_t> seen;
+        for (double s = 0; s <= kCover; s += kCover * 0.5) {
+          const auto c = cellOf(o0 + d * s);
+          for (long dx = -1; dx <= 1; ++dx)
+            for (long dy = -1; dy <= 1; ++dy)
+              for (long dz = -1; dz <= 1; ++dz) {
+                auto it = grid.find({c[0] + dx, c[1] + dy, c[2] + dz});
+                if (it == grid.end()) continue;
+                for (std::size_t i : it->second) {
+                  if (!seen.insert(i).second) continue;
+                  const auto &t = m.tris[i];
+                  if (m.vertPart[t[0]] == part) continue;
+                  // Moeller-Trumbore, both faces
+                  const V3 a = m.pos[t[0]], e1 = m.pos[t[1]] - a, e2 = m.pos[t[2]] - a, pv = cross(d, e2);
+                  const double det = dot(e1, pv);
+                  if (std::fabs(det) < 1e-12) continue;
+                  const V3 tv = o0 - a;
+                  const double u = dot(tv, pv) / det;
+                  if (u < 0 || u > 1) continue;
+                  const V3 qv = cross(tv, e1);
+                  const double w = dot(d, qv) / det;
+                  if (w < 0 || u + w > 1) continue;
+                  const double dist = dot(e2, qv) / det;
+                  if (dist > 1e-6 && dist <= kCover) return true;
+                }
+              }
+        }
+        return false;
+      };
+      std::vector<std::array<unsigned, 4>> kept;
+      std::size_t dropped = 0;
+      for (const auto &t : m.tris) {
+        bool hid = t[0] < n0 && t[1] < n0 && t[2] < n0 && solid[m.vertPart[t[0]]] && !grid.empty();
+        if (hid) {
+          const unsigned part = m.vertPart[t[0]];
+          const V3 mid = (m.pos[t[0]] + m.pos[t[1]] + m.pos[t[2]]) * (1.0 / 3.0);
+          const V3 nm = m.nrm[t[0]] + m.nrm[t[1]] + m.nrm[t[2]];
+          hid = covered(mid, nm, part);
+          for (int c = 0; c < 3 && hid; ++c) hid = covered(m.pos[t[std::size_t(c)]], m.nrm[t[std::size_t(c)]], part);
+        }
+        if (hid) ++dropped;
+        else kept.push_back(t);
+      }
+      if (dropped) {
+        m.tris.swap(kept);
+        log += fmt("hidden skin: %zu triangles under another part (within %.3f) left out\n", dropped, kCover);
+      }
+    }
+    // Layers (DevJunior, 10.12.2026, Dante: the chest's skin came out through the coat's lapels and collar): the parts
+    // of a rigged model are weighted each on its own; turned from its T-pose into Leon's the coat followed the arms
+    // and the chest the spine (in the arms-down pose its lapels folded in, the skin showed). Where a corner lies within
+    // kNear (of the model's size) outside another part (in front of that part's nearest corner, along its normal), it
+    // takes that corner's weights: the outer layer moves as the one under it.
+    if (o.layers && m.vertPart.size() == nv && m.partName.size() > 1) {
+      V3 lo{1e30, 1e30, 1e30}, hi{-1e30, -1e30, -1e30};
+      for (const auto &p : m.pos)
+        lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)},
+        hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+      const double kNear = 0.02 * std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z});
+      std::map<std::array<long, 3>, std::vector<unsigned>> grid;
+      auto cell = [&](const V3 &p) {
+        return std::array<long, 3>{long(std::floor(p.x / kNear)), long(std::floor(p.y / kNear)), long(std::floor(p.z / kNear))};
+      };
+      for (std::size_t v = 0; v < nv; ++v) grid[cell(m.pos[v])].push_back(unsigned(v));
+      auto weights = [&](std::size_t v) {
+        std::map<unsigned, double> w;
+        for (int j = 0; j < 4; ++j)
+          if (m.weight[v][std::size_t(j)] > 0) w[m.bone[v][std::size_t(j)]] += m.weight[v][std::size_t(j)];
+        return w;
+      };
+      std::vector<std::array<std::uint8_t, 4>> nbone = m.bone;
+      std::vector<std::array<float, 4>> nweight = m.weight;
+      std::size_t joined = 0;
+      for (std::size_t v = 0; v < nv; ++v) {
+        const auto c = cell(m.pos[v]);
+        double best = kNear * kNear;
+        std::size_t u = nv;
+        for (long dx = -1; dx <= 1; ++dx)
+          for (long dy = -1; dy <= 1; ++dy)
+            for (long dz = -1; dz <= 1; ++dz) {
+              auto it = grid.find({c[0] + dx, c[1] + dy, c[2] + dz});
+              if (it == grid.end()) continue;
+              for (unsigned k : it->second) {
+                if (m.vertPart[k] == m.vertPart[v]) continue;
+                const V3 d = m.pos[k] - m.pos[v];
+                const double dd = dot(d, d);
+                if (dd < best) best = dd, u = k;
+              }
+            }
+        if (u >= nv || u >= m.nrm.size() || dot(m.pos[v] - m.pos[u], m.nrm[u]) <= 0) continue;  // not outside it
+        const auto mix = weights(u);
+        if (mix.empty()) continue;
+        // only on the trunk: a coat's tails over the legs keep their own (taking the trousers' they went with the legs)
+        double trunk = 0, all = 0;
+        for (const auto &[b, x] : mix) {
+          const std::string key = b < m.boneName.size() ? gtaKey(m.boneName[b]) : "";
+          all += x;
+          if (key == "spine" || key == "spine1" || key == "neck" || key == "pelvis" || key == "root" || key.empty() ||
+              key.find("clavicle") != std::string::npos || key.find("breast") != std::string::npos || key == "belly")
+            trunk += x;
+        }
+        if (all <= 0 || trunk < 0.8 * all) continue;
+        std::vector<std::pair<unsigned, double>> list(mix.begin(), mix.end());
+        std::sort(list.begin(), list.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
+        if (list.size() > 4) list.resize(4);
+        double sum = 0;
+        for (const auto &x : list) sum += x.second;
+        std::array<std::uint8_t, 4> bi{};
+        std::array<float, 4> bw{};
+        for (std::size_t j = 0; j < list.size(); ++j) bi[j] = std::uint8_t(list[j].first), bw[j] = float(list[j].second / sum);
+        nbone[v] = bi, nweight[v] = bw, ++joined;
+      }
+      m.bone.swap(nbone), m.weight.swap(nweight);
+      log += fmt("layers: %zu corners lying on another part (within %.3f) share its weights\n", joined, kNear);
+    }
 
     // Some rigs name the back "Spine 1" / "Spine 2" for GTA's "Spine" / "Spine1" (DevJunior, 25.11.2026: Sergio Van
     // Dyk's Ashley: the back then moved with the hips, stiff)
@@ -2318,6 +2476,135 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         }
       log += fmt("the skirt on the character's skirt bones (cloth): %zu vertices (%zu of hers)\n", moved, skirt.size());
     }
+    // weights as a list of at most 3 bones in hundredths
+    auto toWeight = [](const std::map<int, double> &mix) {
+      std::vector<std::pair<int, double>> list;
+      for (const auto &[b, x] : mix)
+        if (x > 1e-9) list.push_back({b, x});
+      std::stable_sort(list.begin(), list.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
+      if (list.size() > 3) list.resize(3);
+      double sum = 0;
+      for (const auto &x : list) sum += x.second;
+      Weight e;
+      int given = 0;
+      for (std::size_t k = 0; k < list.size() && sum > 0; ++k) {
+        const int r = k + 1 == list.size() ? 100 - given : int(std::lround(list[k].second * 100.0 / sum));
+        if (r <= 0) continue;
+        e.push_back({list[k].first, r});
+        given += r;
+      }
+      return e;
+    };
+    const bool leonSkel = skel.count(17) && skel.count(18) && skel.count(19) && skel.count(22);
+    // The legs apart (DevJunior, 10.12.2026, Leon Requiem's trousers: "2 picos en el pantalón por sus muslos que se
+    // mueven en direcciones contrarias"): from the waist to the knees, a vertex on one leg's side gives what it had on
+    // the other leg to the hips; in the middle (kMid mm either side, from kDeep under the hip joint up) a share of both
+    // legs goes to the hips, so the crotch moves with the pelvis, not pulled two ways.
+    if (o.crotch && leonSkel) {
+      const V3 h = skel.at(17).at;
+      const double side = skel.at(22).at.x > h.x ? 1.0 : -1.0;  // the left leg's side (chain 3: bones 22..25)
+      const double kSide = 15, kMid = 60, kDeep = 330, kShare = 0.6;
+      std::size_t fixed = 0;
+      for (std::size_t v = 0; v < nv; ++v) {
+        if (P[v].y > h.y + 60 || P[v].y < skel.at(19).at.y) continue;
+        double legL = 0, legR = 0;
+        for (const auto &[b, r] : W[v]) legL += chainOf(b) == 3 ? r : 0, legR += chainOf(b) == 4 ? r : 0;
+        if (legL + legR <= 0) continue;
+        const double d = (P[v].x - h.x) * side;  // > 0 on the left leg's side
+        std::map<int, double> mix;
+        for (const auto &[b, r] : W[v]) mix[b] += r;
+        bool changed = false;
+        for (auto &[b, x] : mix) {
+          const int c = chainOf(b);
+          if ((c == 4 && d > kSide) || (c == 3 && d < -kSide)) mix[17] += x, x = 0, changed = true;
+        }
+        if (std::fabs(d) < kMid && P[v].y > h.y - kDeep) {
+          const double f = kShare * (1 - std::fabs(d) / kMid) * std::min(1.0, (P[v].y - (h.y - kDeep)) / 120.0);
+          double moved = 0;
+          for (auto &[b, x] : mix)
+            if (chainOf(b) == 3 || chainOf(b) == 4) moved += x * f, x *= 1 - f;
+          if (moved > 0) mix[17] += moved, changed = true;
+        }
+        if (changed) W[v] = toWeight(mix), ++fixed;
+      }
+      log += fmt("the legs apart: %zu vertices between the waist and the knees no longer pulled by the other leg\n", fixed);
+    }
+    // Gear (DevJunior, 10.12.2026: "tampoco su arnés de la parte de los hombros debe de deformarse"), by the names of
+    // the model's parts: straps, harnesses, belts, chains take the weights of the body's nearest vertex (they move as
+    // the shirt under them, not on their own); holsters, guns, swords, amulets, buckles, pouches: each piece one set of
+    // weights (the average of its own), rigid.
+    if (o.gear) {
+      auto kindName = [&](std::string n) {
+        n = lower(n);
+        if (auto dot = n.find('.'); dot != std::string::npos && n.find('|') != std::string::npos) n = n.substr(dot + 1);
+        for (const char *w : {"holster", "gun", "sword", "sheath", "scabbard", "knife", "amulet", "pendant", "buckle",
+                              "pouch", "bag", "badge", "radio", "flashlight", "grenade", "magazine"})
+          if (n.find(w) != std::string::npos) return 2;
+        for (const char *w : {"strap", "harness", "belt", "chain", "suspender", "sling"})
+          if (n.find(w) != std::string::npos) return 1;
+        return 0;
+      };
+      // by the vertex's part (rigged models), else by its material's name
+      std::vector<int> partKind(m.partName.size());
+      for (std::size_t k = 0; k < m.partName.size(); ++k) partKind[k] = kindName(m.partName[k]);
+      std::vector<int> kind(nv, -1);  // per vertex: 0 body, 1 following, 2 rigid (-1 on no triangle)
+      for (const auto &t : m.tris) {
+        const int k = kindName(t[3] < m.matName.size() ? m.matName[t[3]] : "");
+        for (int c = 0; c < 3; ++c) {
+          const unsigned v = t[std::size_t(c)];
+          if (v >= nv) continue;
+          kind[v] = std::max(kind[v], m.vertPart.size() == nv && m.vertPart[v] < partKind.size() ? partKind[m.vertPart[v]] : k);
+        }
+      }
+      std::vector<std::size_t> body;
+      for (std::size_t v = 0; v < nv; ++v)
+        if (kind[v] == 0) body.push_back(v);
+      auto nearestBody = [&](const V3 &p) -> std::size_t {
+        std::size_t best = nv;
+        double bd = 1e30;
+        for (auto b : body) {
+          const V3 d = P[b] - p;
+          const double dd = dot(d, d);
+          if (dd < bd) bd = dd, best = b;
+        }
+        return best;
+      };
+      std::size_t follow = 0, rigid = 0, pieces = 0;
+      std::vector<Weight> under(nv);
+      for (std::size_t v = 0; v < nv && !body.empty(); ++v)
+        if (kind[v] > 0) {
+          const std::size_t b = nearestBody(P[v]);
+          if (b < nv) under[v] = W[b];
+        }
+      for (std::size_t v = 0; v < nv; ++v)
+        if (kind[v] == 1 && !under[v].empty()) W[v] = under[v], ++follow;
+      // rigid pieces: joined by shared triangles within the rigid parts
+      std::vector<std::size_t> root(nv);
+      for (std::size_t v = 0; v < nv; ++v) root[v] = v;
+      std::function<std::size_t(std::size_t)> find = [&](std::size_t x) {
+        while (root[x] != x) x = root[x] = root[root[x]];
+        return x;
+      };
+      for (const auto &t : m.tris)
+        if (t[0] < nv && t[1] < nv && t[2] < nv && kind[t[0]] == 2 && kind[t[1]] == 2 && kind[t[2]] == 2)
+          root[find(t[1])] = find(t[0]), root[find(t[2])] = find(t[0]);
+      std::map<std::size_t, std::vector<std::size_t>> groups;
+      for (std::size_t v = 0; v < nv; ++v)
+        if (kind[v] == 2) groups[find(v)].push_back(v);
+      // the piece's own weights averaged (a sword on the back hangs past the hips: the body under it would give it
+      // the legs' weights and it would bend with them)
+      for (const auto &[r, vs] : groups) {
+        std::map<int, double> avg;
+        for (auto v : vs)
+          for (const auto &[b, x] : W[v]) avg[b] += x;
+        const Weight one = toWeight(avg);
+        if (one.empty()) continue;
+        for (auto v : vs) W[v] = one;
+        rigid += vs.size(), ++pieces;
+      }
+      log += fmt("gear: %zu vertices of straps and chains move as the body under them, %zu pieces (%zu vertices) rigid\n",
+                 follow, pieces, rigid);
+    }
     const std::vector<Weight> Wsoft = W;  // before the plates: the inner layer bends smoothly
     std::vector<char> plated(nv, 0);
     // The armour round the hips (DevJunior, 19.11.2026): a separate small piece of the mesh there (its triangles joined
@@ -2573,6 +2860,32 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
                  ks.empty() ? "none" : ks.c_str(), lo, hi, lo2, hi2);
     }
 
+    // The shoulders higher (DevJunior, 10.12.2026: "los hombros un poco más arriba"): the clavicles and upper arms by
+    // their weights (the elbows, forearms and hands stay at Leon's joints)
+    if (o.shoulderLift != 0) {
+      std::size_t lifted = 0;
+      for (std::size_t v = 0; v < nv; ++v) {
+        double s = 0;
+        for (const auto &[b, r] : W[v])
+          if (b == 5 || b == 11 || b == 7 || b == 13) s += r / 100.0;
+        if (s <= 0) continue;
+        P[v].y += o.shoulderLift * s, ++lifted;
+      }
+      log += fmt("the shoulders %+.0f mm (%zu vertices)\n", o.shoulderLift, lifted);
+    }
+    // Leon's hands instead of the model's (DevJunior, 10.12.2026: "las manos si se van a reemplazar quitar las manos y
+    // poner unas por defecto"): the model's triangles on its hands (a corner mostly on a hand or finger bone) left out;
+    // the hand models stay (below, not folded)
+    std::vector<char> handVert(nv, 0);
+    const bool leonHands = o.leonHands && (stem == "pl00" || stem == "pl08" || stem == "pl09" || stem == "pl10");
+    if (leonHands) {
+      for (std::size_t v = 0; v < nv; ++v) {
+        int hand = 0;
+        for (const auto &[b, r] : W[v])
+          if (b == 10 || b == 16 || (b >= 40 && b <= 69)) hand += r;
+        handVert[v] = hand >= 50;
+      }
+    }
     // the triangles by material, facing as the disc's do (corners counter-clockwise round their normal)
     long facing = 0;
     for (const auto &t : m.tris) {
@@ -2581,11 +2894,17 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       facing += dot(c, N[t[0]] + N[t[1]] + N[t[2]]) >= 0 ? 1 : -1;
     }
     std::map<unsigned, std::vector<std::array<unsigned, 3>>> byMat;
+    std::size_t handTris = 0;
     for (const auto &t : m.tris) {
       if (t[0] >= nv || t[1] >= nv || t[2] >= nv || t[0] == t[1] || t[1] == t[2] || t[0] == t[2]) continue;
+      if (leonHands && (handVert[t[0]] || handVert[t[1]] || handVert[t[2]])) {
+        ++handTris;
+        continue;
+      }
       const unsigned mat = t[3] < m.matTex.size() ? t[3] : 0;
       byMat[mat].push_back(facing >= 0 ? std::array<unsigned, 3>{t[0], t[1], t[2]} : std::array<unsigned, 3>{t[0], t[2], t[1]});
     }
+    if (leonHands) log += fmt("the model's hands left out (%zu triangles): Leon's hands on\n", handTris);
     // An inner layer (DevJunior, 19.11.2026: "where it breaks, fill those gaps with the same tone"): the skin round the
     // bending joints once more, kInset under its surface (deeper under the rigid plates) towards the bones, with the same
     // texture and the smooth weights: where plates or pieces part at a bending joint, the inside shows the same colours,
@@ -2641,6 +2960,65 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         }
       }
       log += fmt("an inner layer of %zu triangles under the surface fills the gaps at the bending joints\n", inner);
+    }
+    // Open parts from behind (DevJunior, 10.12.2026, Dante: through the coat's lapels and collar his chest showed, the
+    // game draws only the front of a triangle; XNALara draws both): a part with free edges (more than kOpen of its
+    // edges on one triangle only: a coat, a sleeve, hair strands) gets its triangles once more, turned round, on copies
+    // of its corners with the normals turned (lit from the inside as from the outside)
+    if (o.twoSided && m.vertPart.size() == nv && !m.partName.empty()) {
+      const double kOpen = 0.03;
+      // corners joined by their place (a closed body is cut along its texture seams into separate corners)
+      std::map<std::array<long, 3>, unsigned> spot;
+      std::vector<unsigned> same(nv);
+      for (std::size_t v = 0; v < nv; ++v) {
+        const std::array<long, 3> q{std::lround(m.pos[v].x * 1e4), std::lround(m.pos[v].y * 1e4), std::lround(m.pos[v].z * 1e4)};
+        same[v] = spot.emplace(q, unsigned(v)).first->second;
+      }
+      std::vector<std::map<std::pair<unsigned, unsigned>, int>> edges(m.partName.size());
+      for (const auto &[mat, list] : byMat)
+        for (const auto &t : list) {
+          if (t[0] >= nv || t[1] >= nv || t[2] >= nv) continue;
+          auto &e = edges[m.vertPart[t[0]]];
+          for (int c = 0; c < 3; ++c) {
+            const unsigned a = same[t[std::size_t(c)]], b = same[t[std::size_t((c + 1) % 3)]];
+            ++e[{std::min(a, b), std::max(a, b)}];
+          }
+        }
+      std::vector<char> open(m.partName.size(), 0);
+      std::string names;
+      for (std::size_t k = 0; k < edges.size(); ++k) {
+        std::size_t free = 0;
+        for (const auto &[ab, n] : edges[k]) free += n == 1;
+        open[k] = !edges[k].empty() && double(free) > kOpen * double(edges[k].size());
+        if (open[k]) {
+          std::string n = m.partName[k];
+          if (auto u = n.find('_'); u != std::string::npos) n = n.substr(u + 1);
+          names += (names.empty() ? "" : ", ") + n.substr(0, n.find('_'));
+        }
+      }
+      std::map<unsigned, unsigned> twin;
+      std::size_t added = 0;
+      for (auto &[mat, list] : byMat) {
+        const std::size_t before = list.size();
+        for (std::size_t i = 0; i < before; ++i) {
+          const auto t = list[i];
+          if (t[0] >= nv || t[1] >= nv || t[2] >= nv || !open[m.vertPart[t[0]]]) continue;
+          std::array<unsigned, 3> back{};
+          for (int c = 0; c < 3; ++c) {
+            const unsigned v = t[std::size_t(c)];
+            auto it = twin.find(v);
+            if (it == twin.end()) {
+              const unsigned at = unsigned(P.size());
+              P.push_back(P[v] - N[v] * 0.3), N.push_back(N[v] * -1.0), W.push_back(W[v]), m.uv.push_back(m.uv[v]);
+              it = twin.emplace(v, at).first;
+            }
+            back[std::size_t(c)] = it->second;
+          }
+          list.push_back({back[0], back[2], back[1]});
+          ++added;
+        }
+      }
+      if (added) log += fmt("drawn from behind too: %zu triangles of the open parts (%s)\n", added, names.c_str());
     }
     std::size_t corners = 0;
     for (const auto &[mat, list] : byMat) corners += list.size() * 3;
@@ -2745,7 +3123,19 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       fold = {6, 10};
       if (!keepHead) fold.insert({2, 4, 5});
       if (stem != "pl00") fold.insert(12);
-      for (std::size_t i = 14; i <= 21; ++i) fold.insert(i);
+      if (!leonHands)
+        for (std::size_t i = 14; i <= 21; ++i) fold.insert(i);
+    }
+    // Leon's hands of another outfit: its hands' TPL (13) and models (14..21), the skeleton the same
+    std::map<std::size_t, Bytes> handsIn;
+    if (leonHands && !o.handsFrom.empty()) {
+      const Archive other(o.handsFrom, true);
+      bool fits = other.count() > 21 && other.kind(13) == "TPL";
+      for (std::size_t i = 14; fits && i <= 21; ++i) fits = other.kind(i) == "BIN" && !other.entry(i).empty();
+      if (fits)
+        for (std::size_t i = 13; i <= 21; ++i) handsIn[i] = other.entry(i);
+      log += fits ? "Leon's hands of the outfit picked (its entries 13..21)\n"
+                  : "the outfit picked for the hands has none where Leon's are: the outfit's own kept\n";
     }
     if (!keepHead) fold.insert(hair.begin(), hair.end()), hair.clear();
     // below the neck (her spine's top less 22 cm) a hair model's other part (the skirt) goes
@@ -2756,6 +3146,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       if (i == 0) entries.push_back(conv.blob);
       else if (i == 1) entries.push_back(appendTpl(tpl, add));
       else if (lentModel.count(i)) entries.push_back(lentModel.at(i).blob);
+      else if (handsIn.count(i)) entries.push_back(handsIn.at(i));
       else if (fold.count(i) && gc.kind(i) == "BIN" && !gc.entry(i).empty()) {
         entries.push_back(foldModel(gc.entry(i), skel));
         folded += (folded.empty() ? "" : ", ") + std::to_string(i);
@@ -2841,6 +3232,7 @@ bool ConvertXps(const Bytes &gcData, const std::string &gcName, const Bytes &mes
     DffMesh m = readXps(mesh, files, images, notes, log, &o);
     Options own = o;  // its own weights, as an .fbx
     own.transfer = 0;
+    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = true;
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), own, result, log, "XNALara model", true);
     return true;
   } catch (const std::exception &e) {
@@ -2860,6 +3252,7 @@ bool ConvertFbx(const Bytes &gcData, const std::string &gcName, const Bytes &fbx
     // (DevJunior's Ashley: her upper arms took the trunk's weights from the character's skin and stayed at her sides)
     Options own = o;
     own.transfer = 0;
+    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = true;
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), own, result, log, "FBX model", true);
     return true;
   } catch (const std::exception &e) {

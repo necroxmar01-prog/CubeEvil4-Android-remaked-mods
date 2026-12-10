@@ -24511,3 +24511,32 @@ correctamente“.
 - Geprüft: `studio_xps_check` Dante in pl08 mit und ohne Mantel, Host-Renderer (`STUDIO_CULL=back`) vorn, hinten, seitlich,
   T-Pose, Hocke, Gehen, Arm oben; `re4studio_link_check` und `studio_gl_check` gebaut; Java nur auf Syntax geprüft
   (kein Android-SDK in der Cloud). **Nicht getestet:** die Studio-APK auf dem Gerät (CI baut sie).
+
+### Studio: Modell-Editor Schritte 2/3 – Gewichte, Schichten, Hände, Schultern (10.12.2026)
+
+- DevJunior: Studio öffnet Dante auf dem Gerät („Bueno ya los abre“, Bild: Dante · pl08.drs, 119 Knochen, 15 668
+  Dreiecke). Weiter mit Gewichten und Händen (`port/docs/studio-model-editor-plan.md`).
+- Neue `Options` für geriggte Modelle (.fbx, XNALara; für GTA und Remake aus, deren Ausgabe bleibt gleich):
+  - `crotch`: zwischen Hüfte und Knie gibt eine Ecke auf der Seite eines Beins das Gewicht des anderen Beins der
+    Hüfte (17), in der Mitte (±60 mm) zusätzlich bis 60 % beider Beine (Requiems „zwei Spitzen“ an der Hose).
+  - `gear` (nach Teilnamen): Riemen, Gurte, Gürtel, Ketten nehmen die Gewichte der nächsten Körperecke; Holster,
+    Waffen, Schwerter, Amulette, Schnallen je Stück einen gemittelten eigenen Gewichtssatz (starr).
+  - `shoulderLift` (mm): Schlüsselbeine und Oberarme nach ihren Gewichten höher.
+  - `leonHands` / `handsFrom`: die Hand- und Fingerdreiecke des Modells (≥ 50 % auf 10, 16, 40..69) weg, Leons
+    Handmodelle 14..21 nicht weggefaltet; aus einem anderen Leon-Kostüm Einträge 13 (TPL der Hände) bis 21.
+  - `layers`: eine Ecke bis 2 % der Modellgröße außerhalb eines anderen Teils (vor dessen nächster Ecke entlang der
+    Normale) nimmt dessen Gewichte, nur wenn diese am Rumpf liegen (der Mantelkragen folgt der Brust, die Mantelschöße
+    nicht den Hosenbeinen).
+  - `hidden`: Dreiecke, deren Ecken und Mitte entlang der Normale auf ein anderes festes Teil (nicht durchsichtig,
+    keine Kette, kein Haar) innerhalb 3 % treffen, fallen weg (Haut unter dem Mantel).
+  - `twoSided`: offene Teile auch von hinten (umgedrehte Kopien mit gedrehten Normalen), wie XNALara.
+  - XNALara: Spiegelungsebenen („…ref“, „eyeref“: Kopien für XNALaras Glanz) fallen weg (Dante: 12).
+  - `reduceSkin` behält `vertPart` (Teil je Ecke).
+- Studio (Convert): Reihen „Shoulders“ (wie gemacht / +10 / +20 / +30 mm) und „Hands“ (die des Modells / Leons dieses
+  Kostüms / Leon pl00, pl08, pl09, pl10); JNI `convertFbx/convertXps(…, shoulders, hands, …)`.
+- Geprüft: `studio_xps_check` Dante pl08 (`--shoulders 20 --hands pl00.drs`): 254 verdeckte Dreiecke weg, 2 609
+  Ecken auf Schichten, 41 Ecken im Schritt, 2 806 Kettenecken folgen, 212 starre Stücke, Hände von pl00; 3,85 MB;
+  Host-Renderer Ruhe, Hocke, Gehen, Arm oben, T-Pose. `re4studio_link_check` gebaut, Java nur Syntax. Bekannt offen: ein
+  kleiner Hautfleck neben dem linken Revers in der Ruhepose; der Mantel geht beim Laufen durch die Beine (keine
+  Stoffphysik). Der FBX-Prüfer bricht bei Requiems `model.fbx` mit „map::at“ ab, auch ohne diese Änderungen.
+  **Nicht getestet:** auf dem Gerät.

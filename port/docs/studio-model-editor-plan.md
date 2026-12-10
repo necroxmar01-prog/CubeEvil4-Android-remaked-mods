@@ -32,10 +32,10 @@ Studio's converter (host `studio_xps_check`, 10.12.2026) on it:
 1. ✅ (10.12.2026) **Import and variants.** Read the `+`/`-` groups as options: a variant = a choice per group (Dante: coat / no coat;
    weapons left out by default). Per variant the outfit it goes to. Cloth bones (coat, skirt, hair, strap) never stand
    for the spine. The texture size chosen by the room left, not failing.
-2. **Skeleton fit** (C++ of `skin_body_fbx.py --fit-body`): the body's heights mapped piece by piece onto Leon's joints
+2. (10.12.2026: shoulders done; the rest open) **Skeleton fit** (C++ of `skin_body_fbx.py --fit-body`): the body's heights mapped piece by piece onto Leon's joints
    (hips, knees, ankles, waist, chest, neck), the arms pivoted at Leon's shoulders; sliders: shoulders up/down, width,
    bulk (as `skin_tailor.py bulk`).
-3. **Weights.**
+3. ✅ (10.12.2026) **Weights.** (also layers, hidden skin, both faces of open parts)
    - The crotch: no vertex between the legs follows one thigh against the other (Requiem's two points on the trousers):
      the inner thigh's weights blend towards the hips near the middle, the thighs never both on one vertex across.
    - Stiff accessories (harness, straps, belts, holsters, amulet): one rigid set of weights each, taken from the body

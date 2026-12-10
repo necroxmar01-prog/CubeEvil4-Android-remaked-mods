@@ -75,6 +75,27 @@ struct Options {
   // XNALara; key "group|option" in small letters) to show or hide instead (DevJunior, 10.12.2026: Dante with or
   // without his coat, each to its own outfit)
   std::set<std::string> xpsShow, xpsHide;
+  // (DevJunior, 10.12.2026, the model editor: "no deberían pasar cosas como en el réquiem que tiene 2 picos en el
+  // pantalón ... tampoco su arnés ... debe de deformarse y los hombros un poco más arriba y las manos si se van a
+  // reemplazar quitar las manos y poner unas por defecto") rigged models (.fbx, XNALara):
+  // between the legs no vertex follows the other leg, the middle partly the hips
+  bool crotch = false;
+  // gear (straps, belts, chains: as the body under them; holsters, guns, swords, amulets: rigid, one set of weights)
+  bool gear = false;
+  // the shoulders (clavicles and upper arms) this many mm higher
+  double shoulderLift = 0;
+  // the hands: false the model's own; true its hands taken off and Leon's put on: those of the archive `handsFrom`
+  // (another of Leon's outfits, entries 13..21: the hands' TPL and models) or, empty, the outfit's own
+  bool leonHands = false;
+  // the open parts (a coat, hair strands: their edges free) drawn from behind too, as XNALara does (the game culls
+  // the back of every triangle: through a coat's lapel the chest showed)
+  bool twoSided = false;
+  // layers: where two parts lie on each other (a coat's lapel on the chest) both take the same weights, so the one
+  // under does not come out through the other when the model is turned into Leon's pose or moves
+  bool layers = false;
+  // hidden skin: triangles under another solid part (the chest under a coat) left out, so they cannot come through
+  bool hidden = false;
+  Bytes handsFrom;
   // the PC HUD (ConvertCoreHud): a picture this close to the disc's (mean difference per pixel, 0..255) is not the
   // mod's and stays the disc's
   double hudSame = 14.0;

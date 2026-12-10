@@ -1,5 +1,6 @@
 // CubeEvil4 Studio's XNALara converter on the host (cpp/studio_fbx.inc):
 //   studio_xps_check GC_ARCHIVE MODEL.mesh OUT [--tex N] [--head 0|1] [--show ITEM] [--hide ITEM]
+//                     [--shoulders MM] [--hands ARCHIVE|-]   (Leon's hands: of that outfit, - its own)
 //   studio_xps_check --list MODEL.mesh   (its optional items: +shown / -hidden by XNALara)   (its pictures: the files beside the .fbx)
 #include "studio_convert.h"
 #include <cctype>
@@ -29,6 +30,11 @@ int main(int argc, char **argv) {
     else if (!std::strcmp(argv[i], "--transfer")) o.transfer = std::atof(argv[i + 1]);
     else if (!std::strcmp(argv[i], "--show")) o.xpsShow.insert(argv[i + 1]);
     else if (!std::strcmp(argv[i], "--hide")) o.xpsHide.insert(argv[i + 1]);
+    else if (!std::strcmp(argv[i], "--shoulders")) o.shoulderLift = std::atof(argv[i + 1]);
+    else if (!std::strcmp(argv[i], "--hands")) {
+      o.leonHands = true;
+      if (std::strcmp(argv[i + 1], "-")) o.handsFrom = slurp(argv[i + 1]);
+    }
   const std::string fbx = argv[2];
   const std::string dir = fbx.find('/') == std::string::npos ? "." : fbx.substr(0, fbx.find_last_of('/'));
   std::map<std::string, Bytes> files;

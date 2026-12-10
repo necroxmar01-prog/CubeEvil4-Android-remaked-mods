@@ -1003,7 +1003,9 @@ DffMesh rigToDff(const std::vector<RigBone> &bones, const std::vector<RigPart> &
       m.matName.push_back(pt.name);
     }
     const unsigned first = unsigned(m.pos.size());
+    m.partName.push_back(pt.name);
     for (std::size_t v = 0; v < pt.pos.size(); ++v) {
+      m.vertPart.push_back(unsigned(m.partName.size() - 1));
       m.pos.push_back(pt.pos[v]);
       m.nrm.push_back(v < pt.nrm.size() ? pt.nrm[v] : V3{0, 1, 0});
       m.uv.push_back(v < pt.uv.size() ? pt.uv[v] : std::array<double, 2>{0, 0});
@@ -1140,7 +1142,24 @@ DffMesh readXps(const Bytes &b, const std::map<std::string, Bytes> &files, std::
   std::vector<RigPart> shownParts;
   std::set<std::string> listed;
   std::string hidden;
+  std::size_t refs = 0;
   for (auto &pt : parts) {
+    // (10.12.2026, Dante) reflection layers ("…Amulet.ref", "eyeref"): copies of a part for XNALara's shine, drawn
+    // over it; the game has no use for them (the same triangles twice, flickering)
+    {
+      std::string n = lower(pt.name);
+      if (auto u = n.find('_'); u != std::string::npos && u > 0 && std::isdigit(static_cast<unsigned char>(n[0]))) n = n.substr(u + 1);
+      for (int k = 0; k < 3; ++k) {  // the three numbers XNALara keeps at the end of a name
+        const auto u = n.rfind('_');
+        if (u == std::string::npos || n.find_first_not_of("0123456789.-", u + 1) != std::string::npos || u + 1 == n.size()) break;
+        n = n.substr(0, u);
+      }
+      if (auto dot = n.rfind('.'); dot != std::string::npos && n.find('|') != std::string::npos) n = n.substr(dot + 1);
+      if (n.size() >= 3 && n.compare(n.size() - 3, 3, "ref") == 0) {
+        ++refs;
+        continue;
+      }
+    }
     bool shown = true;
     const std::string key = xpsOption(pt.name, shown);
     if (!key.empty() && optionsOut && listed.insert(key).second) optionsOut->push_back((shown ? "+" : "-") + key);
@@ -1156,5 +1175,6 @@ DffMesh readXps(const Bytes &b, const std::map<std::string, Bytes> &files, std::
   }
   if (optionsOut) return DffMesh{};
   if (!hidden.empty()) log += "the XNALara model's hidden items left out: " + hidden + "\n";
+  if (refs) log += fmt("%zu reflection layers left out (copies of parts for XNALara's shine)\n", refs);
   return rigToDff(bones, shownParts, files, images, notes, log, "XNALara model");
 }
