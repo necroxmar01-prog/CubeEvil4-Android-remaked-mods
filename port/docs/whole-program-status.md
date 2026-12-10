@@ -23992,3 +23992,10 @@ versionCode 142; 33 Commits seit 1.2.4) in `mods/free-movement` zusammengeführt
 - Geprüft: i686- und x86_64-Build (0 fehlgeschlagene Schritte, Patches 0275–0277 und die des Forks angewandt),
   Laufzeittests 0 Fehler, Java-Tests (CoreInput 1955+, CoreTouch 421, ActionMap 177, ModSwitch 10), Übersetzungen ok.
   **Nicht getestet:** Gradle-Build der App (die CI), auf dem Gerät.
+
+### App-Symbol „CE4 MODS“ (09.12.2026)
+
+Wunsch von DevJunior (07.12.2026: „cambiar el icono de la app para que quede bien por esto“, Bild „CE4 MODS“):
+`drawable-nodpi/icon_cubeevil4.png` aus seinem Bild (das abgerundete Quadrat ohne den hellen Rand, die Ecken in der
+Farbe des Bildrands aufgefüllt, 512×512); `launcher_background` #1D2F3D (das Dunkelblau des Bildes). **Nicht getestet:**
+im Launcher des Geräts.
