@@ -24272,3 +24272,14 @@ aturdidos“).
   über 40 Einheiten geteilten Schub (vorher 15: Zacken am Rücken), `--harness-gap 4`.
 - Alle drei Kostüme neu gebaut (pl00 3,84 MB, pl08 3,11 MB, pl09 3,56 MB). Geprüft: Host-Renderer, je acht
   Ansichten rundum, keine Löcher mehr. **Nicht getestet:** auf dem Gerät.
+
+### Skin: Dante v9, Version ohne Jacke verfeinert (10.12.2026)
+
+- DevJunior (Bilder der Jackenversion von vorn und hinten): „primero mejor dedícate al del sin suéter“.
+- Neu: `skin_tailor.py retex` (eine Textur von Palette 1 neu als Leder einer Farbe in höherer Auflösung: eigene Details
+  geschärft, Metall grau, Form beleuchtet; `leather_from(..., flames=False)`).
+- pl08 v9 = wie v8, dazu Körper, Holsterteil (6) und Eintrag 12 athletisch breiter (`skin_graft --inflate 0:9 6:9
+  12:9 --physique athletic`), Muskeln leicht auf Hemd und Armen (`skin_muscles --strength 0.3 --arms 0 --scale 4`;
+  Arme 64×128 → 256×512), Hemd danach warm-schwarz (`skin_recolor --grey 26`, sonst grünlich), Holster neu 512×512
+  weinrot-braun (64,30,27). Daten 3,37 MB. pl00/pl09 wie v8.
+- Geprüft: Host-Renderer (vorn, nah, hinten, vier Schrägansichten, keine Löcher). **Nicht getestet:** auf dem Gerät.

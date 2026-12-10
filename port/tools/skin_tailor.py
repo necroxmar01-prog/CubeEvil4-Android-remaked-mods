@@ -1029,7 +1029,7 @@ def raster_tris(Pc, UV, w, h):
     return pos
 
 
-def leather_from(old, pos, colour, a):
+def leather_from(old, pos, colour, a, flames=True):
     """The classic jacket's texture as red leather: its own detail (seams, pockets, creases: its brightness against
     its blurred self) and large shading kept, the fur of the collar made leather, metal (zips, pulls) kept grey;
     embossed flames on the chest and the sleeves, a stud on each epaulette."""
@@ -1058,9 +1058,10 @@ def leather_from(old, pos, colour, a):
     flame = np.abs(np.sin(fl * 4.5)) < 0.16
     chest = ok & (z > 40) & (y > 1440) & (y < 1560) & (ax_ > 70) & (ax_ < 170)
     arm = ok & (ax_ > 250) & (ax_ < a.cut - 70) & (y > 1500)
-    col = np.where((flame & (chest | arm) & ~fur)[..., None], col * 0.6, col)
-    stud = ok & (np.abs(ax_ - 140.0) < 5.0) & (np.abs(z + 10.0) < 5.0) & (y > 1585)
-    col = np.where(stud[..., None], np.array([185.0, 185.0, 190.0]), col)
+    if flames:
+        col = np.where((flame & (chest | arm) & ~fur)[..., None], col * 0.6, col)
+        stud = ok & (np.abs(ax_ - 140.0) < 5.0) & (np.abs(z + 10.0) < 5.0) & (y > 1585)
+        col = np.where(stud[..., None], np.array([185.0, 185.0, 190.0]), col)
     mcol = np.array([150.0, 148.0, 145.0]) * (lum / max(float(lum[metal].mean()) if metal.any() else 1.0, 1.0))[..., None]
     col = np.where(metal[..., None], mcol, col)
     out = np.zeros((h, w, 4), np.uint8)
@@ -1291,6 +1292,27 @@ def hip_belt(entries, a):
     return mesh, Image.fromarray(out, "RGBA")
 
 
+def retex(entries, a):
+    """A texture of palette 1 anew as leather of one colour at --size: its own detail (stitches, edges, holes) kept
+    and sharpened (--detail), its large shade kept, metal (buckles, studs) grey; lit by the models' form."""
+    users = [e for e in (0, 6, 9, 12) if e < len(entries) and entries[e]]
+    imgs = G.tpl_images(entries[BODY_TPL])
+    hdr, dat = imgs[a.slot]
+    old = U.decode_gx(*struct.unpack_from(">HHI", hdr), dat).convert("RGB")
+    w, h = (int(v) for v in a.size.split("x"))
+    old = np.asarray(old.resize((w, h), Image.BICUBIC)).astype(np.float32)
+    pos = F.uv_positions([entries[e] for e in users], a.slot, w, h)
+    img, nf, nm = leather_from(old, pos, [float(v) for v in a.colour.split(",")], a, flames=False)
+    if a.relief:
+        img = F.add_remaster(img, pos, a.relief)
+    hdr = bytearray(hdr)
+    struct.pack_into(">I", hdr, 0x14, 5)
+    hdr[0x21], hdr[0x22] = 0, int(np.log2(max(w, h)))
+    imgs[a.slot] = G.encode_image(Image.fromarray(img, "RGBA"), bytes(hdr))
+    entries[BODY_TPL] = G.build_tpl(imgs)
+    print("retex: texture %d anew %dx%d as %s leather, %d texels of metal kept" % (a.slot, w, h, a.colour, nm))
+
+
 def trim(entries, a):
     """The triangles of model --entry with textures --mats whose middle lies below --below or above --above go
     (Leon's trousers and shoes under other ones)."""
@@ -1409,6 +1431,15 @@ def main(argv=None):
     be.add_argument("--back-buckle", type=float, default=-150.0)
     be.add_argument("--pouch", type=float, default=-120.0)
     be.add_argument("--colour", default="70,46,32")
+    rt = sub.add_parser("retex")
+    rt.add_argument("skin")
+    rt.add_argument("out")
+    rt.add_argument("--slot", type=int, required=True, help="the texture of palette 1 (Leon pl08's holster: 6)")
+    rt.add_argument("--colour", default="72,28,26")
+    rt.add_argument("--size", default="512x512")
+    rt.add_argument("--detail", type=float, default=1.3)
+    rt.add_argument("--relief", type=float, default=0.6)
+    rt.add_argument("--cut", type=float, default=400.0)
     tr = sub.add_parser("trim")
     tr.add_argument("skin")
     tr.add_argument("out")
@@ -1458,6 +1489,12 @@ def main(argv=None):
         entries[a.into] = model
         print("belt: %d positions, %d triangles into entry %d, texture %d; bones %s" % (
             len(mesh.V), len(mesh.Fc), a.into, k, bones))
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "retex":
+        retex(entries, a)
         body = U.build_body(entries, arc.types)
         Path(a.out).write_bytes(U.build_archive(arc, body))
         print("%s: data part %d bytes" % (a.out, len(body)))
