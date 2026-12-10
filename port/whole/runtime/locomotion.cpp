@@ -1222,9 +1222,25 @@ f32 gameStrike(const void* seq)
 // The movement whose game motion holds the upper body now (0 stand, 1 walk, 2 run, 3 back step), -1 none: one of the
 // remake's motions or clips plays in the field's plain routines with a big weapon
 // a handgun out with the classic stance loaded (its arms as gPistolCarry)
+// (DevJunior, 10.12.2026, a picture of the gun held up before the chest: "con las pistolas quisiera que volviera la
+// postura de las manos hacia arriba como en la imagen y solo al caminar y trotar") the classic stance comes back on
+// the walk and the jog only (move.dat 0xC9 / 0xCA; pack v71): the stand, the back step and the sprint keep the
+// remake's own arms (the sprint with the gun up was the hunched run of 26.11.2026)
 bool pistolStance()
 {
-    return pG && pG->pl_type == 0 && pG->weapon_no != 0 && pistolLike(pG->weapon_no) && gPistolCarry[0].mot;
+    return pG && pG->pl_type == 0 && pG->weapon_no != 0 && pistolLike(pG->weapon_no) &&
+           (gPistolCarry[1].mot || gPistolCarry[2].mot);
+}
+
+// the sprint's clips (its loop, setting off, stopping, from the jog: kClipNames 8..11) play now
+bool sprinting(const cPlayer* pl)
+{
+    for (int i = 8; i < 12; i++) {
+        if (gClip[i].mot && (const void*) pl->Motion.pMot == (const void*) gClip[i].mot) {
+            return true;
+        }
+    }
+    return false;
 }
 
 int heavy(cPlayer* pl)
@@ -1252,7 +1268,10 @@ int heavy(cPlayer* pl)
 // After the routines: the big weapon's upper body (see heavy); 1 when posed
 int heavyUpper(cPlayer* pl)
 {
-    const int k = heavy(pl);
+    int k = heavy(pl);
+    if (k >= 0 && pistolStance() && ((k != 1 && k != 2) || !gPistolCarry[k].mot || sprinting(pl))) {
+        k = -1;  // the handgun's stance only on the walk and the jog: the arms fade back to the remake's own
+    }
     if (k >= 0) {
         gHeavyK = k;
     }
@@ -1311,7 +1330,10 @@ int heavyUpper(cPlayer* pl)
     // Chicago (0xC) and the heavy special weapons (0xD the rocket launcher, 0xE the mine thrower) carry as the shotgun,
     // the TMP and the rifles their own sets
     const int w = pG->weapon_no;
-    const bool shotgunLike = w == 7 || w == 8 || w == 0x21 || w == 0xC || w == 0xD || w == 0xE;
+    // (DevJunior, 10.12.2026, two videos: "hay error en el lanza cohetes y la striker para moverse, trotar y correr e
+    // idle") the rocket launcher (0xD, held at its grip over the shoulder) and the Striker (0x21, held at its pistol
+    // grip) do not sit in the shotgun's hands: the game's upper body again
+    const bool shotgunLike = w == 7 || w == 8 || w == 0xC || w == 0xE;
     static u64 saidWeapon;  // per weapon_no: what it got, once (the device's log names every weapon's path)
     const u64 bit = (u64) 1 << (w & 63);
     if ((shotgunLike || lset >= 0) && cm.mot && cm.last == mv.last) {

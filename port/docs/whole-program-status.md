@@ -24472,3 +24472,18 @@ correctamente“.
 - Tests: `whole_build.sh` i686 und armhf 0 Baufehler, Laufzeit- und Kerntests 0 Fehler. Der armhf-Filmtest unter qemu
   ist in dieser Cloud-Sitzung rot („no sound“), auch ohne diese Änderungen (Stand vorher, gleich gebaut): Umgebung.
   **Nicht getestet:** auf dem Gerät.
+
+### Raketenwerfer und Striker mit dem Oberkörper des Spiels, Pistolen-Haltung nur beim Gehen und Traben (10.12.2026)
+
+- DevJunior (10.12.2026, Videos 124671/124672): „hay error en el lanza cohetes y la striker para moverse, trotar y correr
+  e idle“. Seit `5011065` trugen beide die Arme der Schrotflinte; der Raketenwerfer (0xD) sitzt aber am Griff über der
+  Schulter, die Striker (0x21) an ihrem Pistolengriff: beide hingen falsch in den Händen. `heavyUpper`: wieder der
+  Oberkörper des Spiels. Schrotflinte, Riot Gun, Chicago (0xC) und Minenwerfer (0xE) bleiben bei der Schrotflinte.
+- Derselbe Wunsch, mit einem Bild (Pistole vor der Brust nach oben): „con las pistolas quisiera que volviera la postura
+  de las manos hacia arriba … y solo al caminar y trotar“. `pistolStance()` gilt jetzt, sobald move.dat die Haltung
+  fürs Gehen (0xC9) oder Traben (0xCA) hat; `heavyUpper` legt sie nur auf Gehen und Traben (samt deren Anfang, Ende
+  und Wenden), nicht im Stand, beim Rückwärtsgehen und beim Sprint (`sprinting`: die Sprint-Clips 8..11; der Sprint
+  mit erhobener Pistole war der „gebückte Lauf“ vom 26.11.2026); dort blendet sie in 4 Bildern aus. Das Paket v70 hat
+  keine Zeilen 0xC8..0xCB (`PISTOL_CARRY = False` seit 26.11.2026): ohne neues Paket ändert sich nichts. Für die Zeilen
+  braucht `re9_finisher_pack.py` die Disc-Datei `em/wep01.drs` (Griff der Hand), in der Cloud nicht vorhanden.
+- Tests: `whole_build.sh i686` 0 Baufehler, Laufzeit- und Kerntests 0 Fehler. **Nicht getestet:** auf dem Gerät.
