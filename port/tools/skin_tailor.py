@@ -1426,7 +1426,33 @@ def bulk(entries, a):
         Q[:, 1] += np.where(inside, np.interp(Q[:, 1], ys, yd) - Q[:, 1], 0.0) * body
     for i in np.nonzero(np.abs(Q - P).max(1) > 0.05)[0]:
         G.set_position(b0, int(i), Q[i])
+    if a.matte:
+        # (DevJunior's device with v20, 10.12.2026: "tiene un brillo que parece que le echaron aceite") the parts of
+        # model 0 made by skin_body_fbx took the template part's header: flag 3 with a second texture (0xD, the old
+        # body's shine map; after --prune 1 any texture): drawn without it, as the disc's plain parts (0, 0xFF)
+        n = 0
+        for p in G.parts(bytes(b0)):
+            if b0[p + 0xB] & 1 or b0[p + 0xD] != 0xFF:
+                b0[p + 0xB] = 0
+                b0[p + 0xD] = 0xFF
+                n += 1
+        print("bulk: model 0 matte, %d parts without their second texture" % n)
     entries[0] = bytes(b0)
+    if a.throat and a.throat != 1.0:
+        # (v20: "el cuello se ve delgado en cierta parte") the head's throat lay back at z 0..27 under the jaw
+        # (skin_head_fbx tucked it into Leon's old high collar), the RE9 shirt's open collar 40..60 in front of it: the
+        # neck's front half (z over its middle, -50) from 1500 up to the jaw brought forward by the factor --throat,
+        # in full up to 1600, fading out to 1625 (the chin and jaw, the beard under it, stay)
+        hb = bytearray(entries[2])
+        H = G.positions(bytes(hb)).astype(np.float64)
+        cz = -50.0
+        w = clip((1625 - H[:, 1]) / 25) * clip((H[:, 2] - cz) / 20)
+        sel = np.nonzero(w > 0)[0]
+        for i in sel:
+            z2 = cz + (H[i, 2] - cz) * (1.0 + (a.throat - 1.0) * w[i])
+            G.set_position(hb, int(i), np.array([H[i, 0], H[i, 1], z2]))
+        entries[2] = bytes(hb)
+        print("bulk: throat forward x%.2f, %d positions" % (a.throat, len(sel)))
     print("bulk: shoulders +%.0f, back +%.0f, waist +%.0f" % (a.shoulders, a.back, a.waist))
 
 
@@ -1955,6 +1981,8 @@ def main(argv=None):
     bk.add_argument("--neck", type=float, default=1.0)
     bk.add_argument("--back-profile", default="")
     bk.add_argument("--waist", type=float, default=0.0)
+    bk.add_argument("--matte", action="store_true")
+    bk.add_argument("--throat", type=float, default=0.0)
     bk.add_argument("--front-profile", default="")
     fo = sub.add_parser("follow")
     fo.add_argument("skin")

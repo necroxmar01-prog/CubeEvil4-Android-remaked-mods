@@ -24431,3 +24431,22 @@ correctamente“.
   Chicago (dann behoben).
 - Geprüft: i686- und x86_64-Build mit allen Prüfungen, Laufzeittests mit seinen Daten (v70) 0 Fehler. **Nicht
   getestet:** im Spiel.
+
+### Skin: Leon Requiem v21, matt, schlanker, Hals bis zum Kragen (10.12.2026)
+
+- DevJunior mit v20 (zwei Bilder, Bericht 07:07): „ahora está más gordo de lo que debería, y tiene un brillo que parece
+  que le echaron aceite y el cuello se ve delgado en cierta parte“.
+- **Glanz:** alle Teile von Modell 0 aus `skin_body_fbx.py` übernahmen den Kopf des Vorlageteils: Flag 3 mit einer
+  zweiten Textur (0xD = 2, die Glanztextur des alten Körpers, nach `--prune 1` irgendeine Farbtextur). `bulk --matte`:
+  Flag 0, 0xD 0xFF wie die schlichten Teile der Disc (8 Teile).
+- **Hals:** die Kehle des Kopfmodells lag unter dem Kiefer (1580..1620) bei z 0..27 (`skin_head_fbx` hatte sie in den
+  hohen Kragen des alten Leon gedrückt), der offene Kragen des RE9-Hemds 40..60 davor. `bulk --throat F`: die vordere
+  Hälfte des Halses (z über −50) um den Faktor nach vorn, voll bis 1600, bis 1625 ausgeblendet (Kinn und Bart bleiben).
+  Ein erster Versuch (Kehle nach unten strecken) fand einen Punkt bei 1506 und stauchte: verworfen.
+- v21 = v19 + `bulk --inflate 10` (statt 22) `--shoulders 26 --neck 1.15 --waist 35 --matte --throat 1.35` und den
+  Profilen von v20, dann `--prune 1`. `re4_format_compare --data` pl08 31 759 Werte gleich, 0 abweichend; Host-Renderer
+  (`STUDIO_CULL=back`) nah von vorn, schräg, seitlich, hinten. **Nicht getestet:** auf dem Gerät.
+- Video 124662 (Bericht 07:07): Leichen in r100 verschwinden nicht: das ist das Spiel (`em10_R1_Die_Cramp`: in Stufe 1,
+  Raum 0 bleiben die Toten liegen, sonst lösen sie sich nach 15..25 Bildern auf). Die „Zeitlupe“: der Schlag des Remakes
+  `5804_0001_strike_near_large` (87 Bilder, Treffer im Bild 47, Tempo 100 %, `ATTACK_STEP` 2 = Echtzeit), der schwere
+  Schlag mit 1,6 s Ausholen. Rückfrage an DevJunior offen.
