@@ -24263,3 +24263,12 @@ aturdidos“).
 - pl08 v7 = Disc-pl08 + Kopf v3 + `shirt --blur 35 --folds 0.6` + Holster weinrot (68,30,27), Hose braun + `belt`
   + Patronen und Hals + Amulett (12). Daten 3,11 MB. pl00 v5, pl09 v6.
 - Geprüft: Host-Renderer vorn/nah/hinten. **Nicht getestet:** auf dem Gerät.
+
+### Skin: Dante v8, Löcher im Körper (10.12.2026)
+
+- DevJunior: „Se ven huecos en el cuerpo“. Ursache: `skin_tailor.py shirt` nahm alle Hemd-Dreiecke über `--neck`
+  (1574) weg, auch die Schulteroberseiten (Trapez bis y 1600) — man sah durch die Schultern. Jetzt nur der Kragen:
+  über `--neck` und näher als `--neck-r` (82) an der Halsachse. Dazu `classic`: das Holster über der Jacke mit einem
+  über 40 Einheiten geteilten Schub (vorher 15: Zacken am Rücken), `--harness-gap 4`.
+- Alle drei Kostüme neu gebaut (pl00 3,84 MB, pl08 3,11 MB, pl09 3,56 MB). Geprüft: Host-Renderer, je acht
+  Ansichten rundum, keine Löcher mehr. **Nicht getestet:** auf dem Gerät.

@@ -943,7 +943,8 @@ def shirt(entries, a):
         for t in tris:
             if b[p + 0xC] == a.mat:
                 c = P[[r[0] for r in t]].mean(0)
-                if c[1] > a.neck:
+                # only the collar round the neck (the shoulders' tops reach as high further out)
+                if c[1] > a.neck and np.hypot(c[0], c[2] + 22.0) < a.neck_r:
                     gone += 1
                     continue
             keep.append(t)
@@ -1068,7 +1069,7 @@ def leather_from(old, pos, colour, a):
     return out, int(fur.sum()), int(metal.sum())
 
 
-def push_out(Pc, Nc, T, gap):
+def push_out(Pc, Nc, T, gap, a_radius=40.0):
     """Corner positions (m x 3 x 3) lying inside the surface T moved out along their normals to `gap` over it
     (within 45 units), the push shared with the neighbours within 15."""
     from scipy.spatial import cKDTree
@@ -1079,7 +1080,7 @@ def push_out(Pc, Nc, T, gap):
     push = np.where(np.isfinite(t) & (t < 45.0), t - 2.0 + gap, 0.0)
     push = np.clip(push, 0, None)
     tree = cKDTree(P)
-    sm = np.array([push[tree.query_ball_point(P[i], 15.0)].max() for i in range(len(P))])
+    sm = np.array([push[tree.query_ball_point(P[i], a_radius)].max() for i in range(len(P))])
     return (P + N * sm[:, None]).reshape(Pc.shape), int((sm > 0.1).sum()), float(sm.max())
 
 
@@ -1348,6 +1349,7 @@ def main(argv=None):
     t.add_argument("out")
     t.add_argument("--mat", type=int, default=5)
     t.add_argument("--neck", type=float, default=1574.0)
+    t.add_argument("--neck-r", type=float, default=82.0, help="the collar: within this of the neck's axis")
     t.add_argument("--v-low", type=float, default=1485.0)
     t.add_argument("--v-width", type=float, default=70.0)
     t.add_argument("--colour", default="30,29,30")
