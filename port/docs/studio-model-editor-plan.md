@@ -1,0 +1,50 @@
+# CubeEvil4 Studio: model editor (custom models, skeleton, weights, textures)
+
+DevJunior's request, 10.12.2026: "quisiera editar el modelo de dante pero esta vez me voy a encargar yo, nuestra
+herramienta de estudio debería poder manejarlo, poder hacer modelos custom, editar texturas, etc. … debe poder convertir
+y adaptar el esqueleto perfectamente y los pesos al nuevo modelo también, no deberían pasar cosas como en el réquiem que
+tiene 2 picos en el pantalón por sus muslos que se mueven en direcciones contrarias y tampoco su arnés de la parte de los
+hombros debe de deformarse y los hombros un poco más arriba y las manos si se van a reemplazar quitar las manos y poner
+unas por defecto y poder ser editables las texturas en tiempo real de forma optimizada".
+
+## Decisions (DevJunior, 10.12.2026)
+
+- Textures: all four: colour per piece (hue, saturation, brightness, contrast), replace with a PNG, paint with a brush,
+  shine / reflection off per piece. Seen on the model at once.
+- Hands: when the model's own hands are taken off, the Studio offers a list (Leon's hands with or without gloves, of
+  each outfit) to put in their place.
+- Variants: one model can bring several (Dante: with the coat, without it); the Studio lets him choose per variant the
+  outfit it goes to (pl00, pl08, pl09, pl10 …).
+- Order: skeleton and weights first, the texture editor after.
+
+## The test model: Dante (DMC3, XNALara `Generic_Item.mesh`, 224 bones, 48 parts)
+
+XNALara's part names carry the variants: `+Group|Option.part` shown by default, `-Group|Option.part` hidden
+(`+Clothes|Coat.coat`, `-Body|Arms Base.arms`, weapons in the hands or on the back, two swords). The first run of the
+Studio's converter (host `studio_xps_check`, 10.12.2026) on it:
+
+- every part taken, shown and hidden alike (the swords and guns in both hands, both swords on the back);
+- "spine1" picked as `coat back middle 6` (a coat bone with "spine" in no name: the deepest of the spine-like bones);
+- too large for the mods' place for the player even with 64-pixel textures (6.63 MB of 6.29 MB).
+
+## Steps
+
+1. **Import and variants.** Read the `+`/`-` groups as options: a variant = a choice per group (Dante: coat / no coat;
+   weapons left out by default). Per variant the outfit it goes to. Cloth bones (coat, skirt, hair, strap) never stand
+   for the spine. The texture size chosen by the room left, not failing.
+2. **Skeleton fit** (C++ of `skin_body_fbx.py --fit-body`): the body's heights mapped piece by piece onto Leon's joints
+   (hips, knees, ankles, waist, chest, neck), the arms pivoted at Leon's shoulders; sliders: shoulders up/down, width,
+   bulk (as `skin_tailor.py bulk`).
+3. **Weights.**
+   - The crotch: no vertex between the legs follows one thigh against the other (Requiem's two points on the trousers):
+     the inner thigh's weights blend towards the hips near the middle, the thighs never both on one vertex across.
+   - Stiff accessories (harness, straps, belts, holsters, amulet): one rigid set of weights each, taken from the body
+     under it (as `skin_tailor.py follow`), so they move with the chest and do not stretch.
+   - Hands: the model's hand and finger vertices taken off; the chosen hands of the list joined at the wrist.
+4. **Check in poses:** T-pose, walk, crouch, arm raised, aiming (the game's motions in the Studio's view).
+5. **Texture editor:** per piece colour (shader uniforms, live), PNG replace, brush (CPU copy, only the changed
+   rectangle sent to the GPU), shine off (the part's second texture slot off, as `bulk --matte`); written into the TPL
+   when saved.
+
+Each step: host check on Dante (both variants) and on the Leon Requiem model, renders from front, back and side in the
+four poses; then the Studio APK by the CI. Not tested on the device until DevJunior runs it.
