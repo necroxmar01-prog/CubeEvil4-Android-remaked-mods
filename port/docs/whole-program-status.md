@@ -24540,3 +24540,21 @@ correctamente“.
   kleiner Hautfleck neben dem linken Revers in der Ruhepose; der Mantel geht beim Laufen durch die Beine (keine
   Stoffphysik). Der FBX-Prüfer bricht bei Requiems `model.fbx` mit „map::at“ ab, auch ohne diese Änderungen.
   **Nicht getestet:** auf dem Gerät.
+
+### Studio: Nähte, verdeckte Haut, Gesichtsbewegungen (10.12.2026)
+
+- DevJunior: „quisiera que no tuviera huecos para así poder usarlo y también las expresiones“.
+- `weld` (neu): Ecken an derselben Stelle (0,15 % der Modellgröße; Texturnähte, zwei Teile, die sich treffen) teilen
+  einen gemittelten Gewichtssatz (Dante: 6 044 Ecken).
+- `hidden`: Abstand jetzt 5 % der Modellgröße (vorher 3 %): der Hautfleck an Dantes linker Hüfte (Haut ragte durch den
+  offenen Mantel) ist weg (282 Dreiecke).
+- `layers`: die äußere Schicht nimmt die Gewichte der inneren überall außer über den Beinen (≤ 20 % Beingewicht; vorher
+  nur am Rumpf).
+- `faceRig` (neu): der Kopf des Modells (Ecken ≥ 60 % auf 4/27/28, nicht Haar) wird über Leons eigenen Kopf und seine
+  Augen (Einträge 2 und 4, oberhalb Kiefer − 120 mm) nach Ausdehnung gelegt; jede Ecke nimmt die Gewichte seiner 4
+  nächsten Ecken mit deren Knochen (27 Kiefer, 28, 32/33 Augenpartie). Dante: 1 208 Ecken, Kiefer 234, 28: 46,
+  Augen 151. Leons Kopf selbst: 32/33 auf 757/725 Ecken (Augenlider und -partie), 27 auf 20 als Hauptknochen.
+- Alle neuen Optionen für geriggte Modelle an (.fbx, XNALara). Geprüft: `studio_xps_check` und Host-Renderer (8 Winkel,
+  Nahaufnahmen, Ruhe, Hocke, Gehen, Arm oben, T-Pose), `re4studio_link_check`. Offen: ein kleiner Hautfleck neben dem
+  linken Revers in der Ruhepose (Arme unten; in der T-Pose bedeckt), Stoffphysik für den Mantel. **Nicht getestet:**
+  Gesichtsbewegungen (keine Zwischensequenzen in der Cloud) und alles auf dem Gerät.

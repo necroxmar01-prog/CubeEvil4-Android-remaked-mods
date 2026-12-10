@@ -95,6 +95,12 @@ struct Options {
   bool layers = false;
   // hidden skin: triangles under another solid part (the chest under a coat) left out, so they cannot come through
   bool hidden = false;
+  // the face's motions (DevJunior, 10.12.2026: "y también las expresiones"): the model's own head takes the jaw (27),
+  // brow (28) and eye (32, 33) weights of the character's own face, matched over the face's size
+  bool faceRig = false;
+  // seams: corners in the same place (a part cut along its texture seams, two parts meeting) share one set of weights,
+  // so no crack opens between them when the model bends
+  bool weld = false;
   Bytes handsFrom;
   // the PC HUD (ConvertCoreHud): a picture this close to the disc's (mean difference per pixel, 0..255) is not the
   // mod's and stays the disc's

@@ -1957,9 +1957,43 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
     reduceSkin(m, o.maxSkinTris ? std::min(o.maxSkinTris, room) : room, log);
     const std::size_t nb = m.boneAt.size(), nv = m.pos.size();
 
+    // Seams (DevJunior, 10.12.2026: "quisiera que no tuviera huecos"; Dante's coat opened at his left hip, his skin
+    // showing): corners in the same place within kWeld of the model's size (the two halves of a seam of a part cut along
+    // its texture, two parts meeting) take the average of their weights, so the seam bends as one.
+    if (o.weld && !m.pos.empty()) {
+      V3 lo{1e30, 1e30, 1e30}, hi{-1e30, -1e30, -1e30};
+      for (const auto &p : m.pos)
+        lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)},
+        hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+      const double kWeld = 0.0015 * std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z});
+      std::map<std::array<long, 3>, std::vector<std::size_t>> at;
+      for (std::size_t v = 0; v < m.pos.size(); ++v)
+        at[{long(std::lround(m.pos[v].x / kWeld)), long(std::lround(m.pos[v].y / kWeld)), long(std::lround(m.pos[v].z / kWeld))}]
+            .push_back(v);
+      std::size_t welded = 0;
+      for (const auto &[key, vs] : at) {
+        if (vs.size() < 2) continue;
+        std::map<unsigned, double> mix;
+        for (auto v : vs)
+          for (int j = 0; j < 4; ++j)
+            if (m.weight[v][std::size_t(j)] > 0) mix[m.bone[v][std::size_t(j)]] += m.weight[v][std::size_t(j)];
+        std::vector<std::pair<unsigned, double>> list(mix.begin(), mix.end());
+        std::sort(list.begin(), list.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
+        if (list.size() > 4) list.resize(4);
+        double sum = 0;
+        for (const auto &x : list) sum += x.second;
+        if (sum <= 0) continue;
+        std::array<std::uint8_t, 4> bi{};
+        std::array<float, 4> bw{};
+        for (std::size_t j = 0; j < list.size(); ++j) bi[j] = std::uint8_t(list[j].first), bw[j] = float(list[j].second / sum);
+        for (auto v : vs) m.bone[v] = bi, m.weight[v] = bw;
+        welded += vs.size();
+      }
+      log += fmt("seams: %zu corners sharing a place share their weights\n", welded);
+    }
     // Hidden skin (DevJunior, 10.12.2026, Dante: in the arms-down pose the skin under his coat came out through it at
     // the chest): a triangle whose corners and middle all look (along their normals) onto another, solid part within
-    // kCover of the model's size is never seen; it is left out. Solid: not see-through (its picture less than 2 % clear:
+    // kCover (5 %) of the model's size is never seen; it is left out. Solid: not see-through (its picture less than 2 % clear:
     // hair strands are not) and not gear (a chain, an amulet: the skin shows between them).
     if (o.hidden && m.vertPart.size() == m.pos.size() && m.partName.size() > 1 && m.nrm.size() == m.pos.size()) {
       const std::size_t n0 = m.pos.size();
@@ -1967,7 +2001,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       for (const auto &p : m.pos)
         lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)},
         hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
-      const double kCover = 0.03 * std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z});
+      const double kCover = 0.05 * std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z});
       std::vector<char> solid(m.partName.size(), 1);
       for (std::size_t k = 0; k < m.partName.size(); ++k) {
         const std::string n = lower(m.partName[k]);
@@ -2088,16 +2122,17 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         if (u >= nv || u >= m.nrm.size() || dot(m.pos[v] - m.pos[u], m.nrm[u]) <= 0) continue;  // not outside it
         const auto mix = weights(u);
         if (mix.empty()) continue;
-        // only on the trunk: a coat's tails over the legs keep their own (taking the trousers' they went with the legs)
-        double trunk = 0, all = 0;
+        // not over the legs: a coat's tails keep their own (taking the trousers' they went with the legs); over the
+        // chest, the shoulders and the arms the layer under leads (the lapels at the armpits followed the arms and opened)
+        double legs = 0, all = 0;
         for (const auto &[b, x] : mix) {
           const std::string key = b < m.boneName.size() ? gtaKey(m.boneName[b]) : "";
           all += x;
-          if (key == "spine" || key == "spine1" || key == "neck" || key == "pelvis" || key == "root" || key.empty() ||
-              key.find("clavicle") != std::string::npos || key.find("breast") != std::string::npos || key == "belly")
-            trunk += x;
+          if (key.find("thigh") != std::string::npos || key.find("calf") != std::string::npos ||
+              key.find("foot") != std::string::npos || key.find("toe") != std::string::npos)
+            legs += x;
         }
-        if (all <= 0 || trunk < 0.8 * all) continue;
+        if (all <= 0 || legs > 0.2 * all) continue;
         std::vector<std::pair<unsigned, double>> list(mix.begin(), mix.end());
         std::sort(list.begin(), list.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
         if (list.size() > 4) list.resize(4);
@@ -2604,6 +2639,126 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       }
       log += fmt("gear: %zu vertices of straps and chains move as the body under them, %zu pieces (%zu vertices) rigid\n",
                  follow, pieces, rigid);
+    }
+    // The face's motions (DevJunior, 10.12.2026: "y también las expresiones"): the game moves a face with the jaw (27),
+    // the brows and eyelids (28) and the eyes (32, 33; Leon's eyeballs, entry 4). The model's head (its corners mostly on
+    // the head, not its hair) is laid over the character's own head and face (entries 2 and 4) by their extents (the
+    // middle of each, the size of each in x, y, z) and every corner takes the weights of the 4 nearest of his (inverse
+    // square of the distance), with their own bone ids: it talks, blinks and looks as he does in the cutscenes.
+    if (o.faceRig && leonSkel && skel.count(27) && (stem == "pl00" || stem == "pl08" || stem == "pl09" || stem == "pl10")) {
+      struct Fv {
+        V3 p;
+        std::vector<std::pair<int, double>> w;
+      };
+      std::vector<Fv> face;
+      for (std::size_t e : {std::size_t(2), std::size_t(4)}) {
+        if (e >= gc.count() || gc.kind(e) != "BIN") continue;
+        const Bytes &md = gc.entry(e);
+        if (md.size() < 0x60) continue;
+        const unsigned shift = md[0x28], nvv = be16(md, 0x38);
+        const std::uint32_t vtx = be32(md, 0x30), wgt = be32(md, 0x14);
+        const unsigned ext = be16(md, 0x2A), n = ext > 0xFF ? ext : md[0x18];
+        const bool big = ext > 0xFF;
+        std::vector<std::vector<std::pair<int, double>>> entries;
+        for (unsigned k = 0; k < n; ++k) {
+          const std::size_t q = wgt + std::size_t(k) * (big ? 12 : 8);
+          if (q + (big ? 12 : 8) > md.size()) break;
+          const unsigned cnt = std::min<unsigned>(big ? be16(md, q + 6) : md.at(q + 3), 3);
+          std::vector<std::pair<int, double>> list;
+          for (unsigned j = 0; j < cnt; ++j) {
+            const int id = big ? int(be16(md, q + j * 2)) : int(md.at(q + j));
+            const double r = md.at(q + (big ? 8 : 4) + j);
+            if (r > 0) list.push_back({id, r});
+          }
+          entries.push_back(list);
+        }
+        const double sc = 1.0 / double(1 << shift);
+        for (unsigned i = 0; i < nvv; ++i) {
+          const std::size_t q = vtx + std::size_t(i) * 8;
+          if (q + 8 > md.size()) break;
+          const unsigned wi = be16(md, q + 6);
+          if (wi >= entries.size() || entries[wi].empty()) continue;
+          face.push_back({V3{double(std::int16_t(be16(md, q))) * sc, double(std::int16_t(be16(md, q + 2))) * sc,
+                             double(std::int16_t(be16(md, q + 4))) * sc},
+                          entries[wi]});
+        }
+      }
+      // the model's head: corners mostly on the head (4), not its hair
+      std::vector<char> onHead(nv, 0);
+      for (std::size_t v = 0; v < nv; ++v) {
+        int head = 0;
+        for (const auto &[b, r] : W[v]) head += b == 4 || b == 27 || b == 28 ? r : 0;
+        bool hair = false;
+        if (m.vertPart.size() == nv && m.vertPart[v] < m.partName.size())
+          hair = lower(m.partName[m.vertPart[v]]).find("hair") != std::string::npos;
+        onHead[v] = head >= 60 && !hair;
+      }
+      auto box = [](auto begin, auto end, auto at, V3 &lo, V3 &hi) {
+        lo = {1e30, 1e30, 1e30}, hi = {-1e30, -1e30, -1e30};
+        for (auto it = begin; it != end; ++it) {
+          const V3 p = at(*it);
+          lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)},
+          hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+        }
+      };
+      std::vector<std::size_t> mine;
+      for (std::size_t v = 0; v < nv; ++v)
+        if (onHead[v]) mine.push_back(v);
+      // his head without the neck below the jaw's line (the model's head part may stop higher or lower)
+      const double neckCut = skel.at(27).at.y - 120.0;
+      std::vector<const Fv *> his;
+      for (const auto &f : face)
+        if (f.p.y > neckCut) his.push_back(&f);
+      std::size_t moved = 0;
+      if (mine.size() >= 30 && his.size() >= 30) {
+        V3 mlo, mhi, hlo, hhi;
+        box(mine.begin(), mine.end(), [&](std::size_t v) { return P[v]; }, mlo, mhi);
+        box(his.begin(), his.end(), [&](const Fv *f) { return f->p; }, hlo, hhi);
+        // only the model's head above the same cut (its height scaled as his)
+        auto onto = [&](const V3 &p) {
+          auto one = [](double x, double a0, double a1, double b0, double b1) {
+            return a1 - a0 > 1e-6 ? b0 + (x - a0) / (a1 - a0) * (b1 - b0) : x;
+          };
+          return V3{one(p.x, mlo.x, mhi.x, hlo.x, hhi.x), one(p.y, mlo.y, mhi.y, hlo.y, hhi.y), one(p.z, mlo.z, mhi.z, hlo.z, hhi.z)};
+        };
+        for (auto v : mine) {
+          const V3 q = onto(P[v]);
+          std::array<std::pair<double, const Fv *>, 4> near;
+          near.fill({1e30, nullptr});
+          for (const Fv *f : his) {
+            const V3 d = f->p - q;
+            const double dd = dot(d, d);
+            if (dd >= near.back().first) continue;
+            std::size_t k = near.size() - 1;
+            while (k > 0 && near[k - 1].first > dd) near[k] = near[k - 1], --k;
+            near[k] = {dd, f};
+          }
+          if (!near[0].second) continue;
+          std::map<int, double> mix;
+          for (const auto &[dd, f] : near) {
+            if (!f) break;
+            const double w = 1.0 / (dd + 4.0);
+            double sum = 0;
+            for (const auto &[b, r] : f->w) sum += r;
+            for (const auto &[b, r] : f->w) mix[b] += w * r / sum;
+          }
+          // the head's share stays the head's (a corner on the head and the neck keeps its neck share)
+          int headShare = 0;
+          for (const auto &[b, r] : W[v]) headShare += b == 4 || b == 27 || b == 28 ? r : 0;
+          double total = 0;
+          for (const auto &[b, x] : mix) total += x;
+          std::map<int, double> out;
+          for (const auto &[b, x] : mix) out[b] += headShare / 100.0 * x / total;
+          for (const auto &[b, r] : W[v])
+            if (!(b == 4 || b == 27 || b == 28)) out[b] += r / 100.0;
+          W[v] = toWeight(out), ++moved;
+        }
+      }
+      std::size_t jaw = 0, brow = 0, eyes = 0;
+      for (auto v : mine)
+        for (const auto &[b, r] : W[v]) jaw += b == 27 && r > 0, brow += b == 28 && r > 0, eyes += (b == 32 || b == 33) && r > 0;
+      log += fmt("the face's motions: %zu corners of its head on the character's face (jaw %zu, brows %zu, eyes %zu)\n",
+                 moved, jaw, brow, eyes);
     }
     const std::vector<Weight> Wsoft = W;  // before the plates: the inner layer bends smoothly
     std::vector<char> plated(nv, 0);
@@ -3232,7 +3387,7 @@ bool ConvertXps(const Bytes &gcData, const std::string &gcName, const Bytes &mes
     DffMesh m = readXps(mesh, files, images, notes, log, &o);
     Options own = o;  // its own weights, as an .fbx
     own.transfer = 0;
-    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = true;
+    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = own.faceRig = own.weld = true;
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), own, result, log, "XNALara model", true);
     return true;
   } catch (const std::exception &e) {
@@ -3252,7 +3407,7 @@ bool ConvertFbx(const Bytes &gcData, const std::string &gcName, const Bytes &fbx
     // (DevJunior's Ashley: her upper arms took the trunk's weights from the character's skin and stayed at her sides)
     Options own = o;
     own.transfer = 0;
-    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = true;
+    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = own.faceRig = own.weld = true;
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), own, result, log, "FBX model", true);
     return true;
   } catch (const std::exception &e) {
