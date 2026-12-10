@@ -24641,3 +24641,13 @@ correctamente“.
   3 gekürzt). Der Körperanteil oben am Mantel ohne Beine (Oberschenkel → Hüfte).
 - Geprüft: `whole_build.sh` i686 0 Fehler, Laufzeit- und Kerntests 0 fehlgeschlagen, armhf gebaut; Dante pl08 mit dem
   Prüfprogramm konvertiert (347 Ecken auf 11 Strängen). Nicht geprüft: im Spiel / auf dem Gerät.
+
+### Mantel: größere Beinkugeln (10.12.2026)
+
+- DevJunior (Bericht 15:56, Video 124817, Build mit „19 volumes“): „Aún sigue teniendo huecos … se atraviesan
+  modelos“. Im Video kommt die Hose hinten zwischen den Strängen heraus (Gehen, Vorbeugen). Zwischen zwei Strängen
+  (hinten 130 auseinander) ist der Mantel eine gerade Sehne; die Kugel muss Bein (Schienbein 70) plus Durchhang
+  abdecken: Oberschenkel 125…110, Schienbein 110…95 (vorher 105…75).
+- Geprüft: `whole_build.sh` i686 und armhf 0 Fehler, Laufzeit- und Kerntests 0 fehlgeschlagen. Nicht geprüft: im Spiel.
+- Offen: Haltung der Pistole beim Gehen „no se parece a la del original“ (Vergleichsbild erbeten); als Nächstes der
+  Modell- und Texturbearbeiter im Studio (vor den Gesichtsausdrücken, Wunsch von DevJunior).

@@ -41,16 +41,19 @@ f32 kCoatWindR[24] = {0.5f, 1.0f, 1.0f, 0.5f, 1.0f, 0.5f, 1.0f, 0.5f, 1.0f, 0.5f
 // penClothAtCk, the check of every link's end, knows only spheres: a cylinder there is a sphere at its first joint,
 // so the shins had nothing round them, DevJunior 10.12.2026: "atraviesa su pantalón"): the back and the hips, then
 // four down each thigh and four down each shin (Leon: 2 spine, 17 hips, 18 / 19 the right thigh and knee, 22 / 23
-// the left; thigh 435 long, shin 440, both straight down the bone's -y in the bind pose)
+// the left; thigh 435 long, shin 440, both straight down the bone's -y in the bind pose). The spheres keep the
+// strands' ends off the leg; between two strands (130 apart at the back) the coat is a straight chord, so a sphere is
+// the leg (70 at the shin) plus the chord's sag: 125..110 the thigh, 110..95 the shin (DevJunior 10.12.2026, video
+// 124817, the second try at 105..75: the trousers still came out at the back between the strands)
 #define COAT_LEG(t, k)                                                                       \
-    {0x0000, t, t, 1.0f, 105.0f, {0.0f, -60.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                  \
-    {0x0000, t, t, 1.0f, 100.0f, {0.0f, -170.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                 \
-    {0x0000, t, t, 1.0f, 95.0f, {0.0f, -280.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                  \
-    {0x0000, t, t, 1.0f, 90.0f, {0.0f, -390.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                  \
-    {0x0000, k, k, 1.0f, 85.0f, {0.0f, -40.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                   \
-    {0x0000, k, k, 1.0f, 85.0f, {0.0f, -150.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                  \
-    {0x0000, k, k, 1.0f, 80.0f, {0.0f, -260.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                  \
-    {0x0000, k, k, 1.0f, 75.0f, {0.0f, -370.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}
+    {0x0000, t, t, 1.0f, 125.0f, {0.0f, -60.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                  \
+    {0x0000, t, t, 1.0f, 120.0f, {0.0f, -170.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                 \
+    {0x0000, t, t, 1.0f, 115.0f, {0.0f, -280.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                  \
+    {0x0000, t, t, 1.0f, 110.0f, {0.0f, -390.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                  \
+    {0x0000, k, k, 1.0f, 110.0f, {0.0f, -40.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                   \
+    {0x0000, k, k, 1.0f, 105.0f, {0.0f, -150.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                  \
+    {0x0000, k, k, 1.0f, 100.0f, {0.0f, -260.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},                  \
+    {0x0000, k, k, 1.0f, 95.0f, {0.0f, -370.0f, 0.0f}, {0.0f, 0.0f, 0.0f}}
 CLOTH_AT_SET kCoatAt[19] = {
     {0x0000, 0x02, 0x02, 1.0f, 130.0f, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},
     {0x0000, 0x02, 0x11, 0.5f, 130.0f, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},
