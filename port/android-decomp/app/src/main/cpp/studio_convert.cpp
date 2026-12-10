@@ -2981,27 +2981,31 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
           }
           if ((s0 == frontL && s1 == frontR) || (s0 == frontR && s1 == frontL)) d1 = 1e9;
           std::map<int, double> cloth;
+          // a corner moves with the link it hangs on; only within kBend of a joint it shares the two links (so at
+          // most two bones per strand there and one elsewhere: a corner keeps 3 bones; blended over the whole link
+          // the lower link turned the upper half and 4 or 5 bones were cut to 3, DevJunior 10.12.2026: holes)
           auto onStrand = [&](std::size_t k, double share) {
             const auto &L = links[k];
-            for (std::size_t i = 0; i < L.size(); ++i) {
-              const double y0 = L[i].second, y1 = i + 1 < L.size() ? L[i + 1].second : -1e30;
-              if (P[v].y <= y0 && P[v].y > y1) {
-                if (i + 1 < L.size()) {
-                  const double t = (y0 - P[v].y) / (y0 - y1);
-                  cloth[L[i].first] += share * (1 - t), cloth[L[i + 1].first] += share * t;
-                } else {
-                  cloth[L[i].first] += share;
-                }
-                return;
-              }
+            std::size_t i = 0;
+            while (i + 1 < L.size() && P[v].y <= L[i + 1].second) ++i;
+            const auto addLink = [&](std::size_t j, double x) { cloth[L[j].first] += share * x; };
+            const double bend = L.size() > 1 ? std::min(120.0, 0.25 * (L[0].second - L[1].second)) : 0.0;
+            if (i + 1 < L.size() && P[v].y - L[i + 1].second < bend) {
+              const double t = 0.5 * (1 - (P[v].y - L[i + 1].second) / bend);  // 0.5 at the joint below
+              addLink(i, 1 - t), addLink(i + 1, t);
+            } else if (i > 0 && L[i].second - P[v].y < bend) {
+              const double t = 0.5 * (1 - (L[i].second - P[v].y) / bend);  // 0.5 at its own joint
+              addLink(i, 1 - t), addLink(i - 1, t);
+            } else {
+              addLink(i, 1);
             }
-            cloth[L.front().first] += share;
           };
           if (d1 > 1e8) onStrand(s0, 1.0);
           else onStrand(s0, d1 / (d0 + d1)), onStrand(s1, d0 / (d0 + d1));
           const double c = std::min(1.0, (yTop - P[v].y) / kFade);
           std::map<int, double> mix;
-          for (const auto &[b, r] : W[v]) mix[b] += (1 - c) * r / 100.0;
+          // its share of the body without the legs (the thighs pulled the coat's top into the trousers): on the hips
+          for (const auto &[b, r] : W[v]) mix[b >= 18 && b <= 25 ? 17 : b] += (1 - c) * r / 100.0;
           for (const auto &[b, x] : cloth) mix[b] += c * x;
           W[v] = toWeight(mix), ++moved;
         }

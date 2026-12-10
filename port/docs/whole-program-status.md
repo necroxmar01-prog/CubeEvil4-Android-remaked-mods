@@ -24623,3 +24623,21 @@ correctamente“.
 - Bericht 14:29 / Video 124772: kein „coat:“ im Protokoll, der Mantel fliegt beim Laufen waagrecht. Das Modell hat
   schon die verlegten Stränge (Studio neu), das Spiel aber nicht `fa8afdf5` (sonst schwingt der Stoff und setzt die
   Knochen jedes Bild): die Bewegungen drehen die Jackenknochen, auf den langen Strängen fliegt der Mantel.
+
+### Mantel: Kugeln an den Beinen, Drehung aus der Hüfte, Boden (10.12.2026)
+
+- DevJunior (Bilder 124799–124805, Build `91e8675`): „Ya tiene físicas pero no correctamente atraviesa su pantalón y
+  hay huecos en la gabardina“, dann „Atraviesa el piso algunas secciones“.
+- Ursachen: `penClothAtCk` (Prüfung jedes Gliedendes) kennt nur Kugeln; die Zylinder Oberschenkel–Knie und
+  Knie–Knöchel waren dort Kugeln am ersten Gelenk, die Schienbeine hatten nichts. Die Obergrenze des ersten Glieds
+  galt ab der Drehung, die die Bewegungen den Jackenknochen geben (für die kurze Jacke), also warf der Lauf die
+  Schöße mit. Flag 0x100 schaltete den Boden ab.
+- `coat_cloth.cpp`: 19 Kugeln wie um Ashleys Rock (`girlSkirtAt`): Rücken, Rücken–Hüfte, Hüfte, je vier den
+  Oberschenkel (R 105…90) und vier das Schienbein (R 85…75) hinab, im Raum des Knochens. Vor `PenClothMove3` bekommen
+  die 24 Mantelknochen die Drehung der Hüfte (17); Grenze erstes Glied 0.5, darunter 0.6. Stretchy 0.5 (Abstände der
+  Stränge halten, kein Bein dazwischen). Flag 0 wie Adas Bänder: 30 über dem Boden unter ihm.
+- Studio (`studio_convert.cpp`, coatCloth): eine Ecke folgt dem Glied, an dem sie hängt; nur innerhalb von
+  min(120, ¼ Glied) um ein Gelenk teilt sie die zwei Glieder (vorher über das ganze Glied gemischt: 4–5 Knochen, auf
+  3 gekürzt). Der Körperanteil oben am Mantel ohne Beine (Oberschenkel → Hüfte).
+- Geprüft: `whole_build.sh` i686 0 Fehler, Laufzeit- und Kerntests 0 fehlgeschlagen, armhf gebaut; Dante pl08 mit dem
+  Prüfprogramm konvertiert (347 Ecken auf 11 Strängen). Nicht geprüft: im Spiel / auf dem Gerät.
