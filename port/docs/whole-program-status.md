@@ -24487,3 +24487,8 @@ correctamente“.
   keine Zeilen 0xC8..0xCB (`PISTOL_CARRY = False` seit 26.11.2026): ohne neues Paket ändert sich nichts. Für die Zeilen
   braucht `re9_finisher_pack.py` die Disc-Datei `em/wep01.drs` (Griff der Hand), in der Cloud nicht vorhanden.
 - Tests: `whole_build.sh i686` 0 Baufehler, Laufzeit- und Kerntests 0 Fehler. **Nicht getestet:** auf dem Gerät.
+- **Paket v71** (10.12.2026, DevJunior lieferte `em/wep01.drs`): neues Werkzeug `port/tools/move_pistol_stance.py`
+  setzt die klassische Haltung (cha0_wp4000M „0000_arm_1“, Bild 60, Griff nach der Zielhaltung von wep01) für Gehen
+  (0xC9, 33 Bilder) und Traben (0xCA, 181 Bilder) in das move.dat von v70; alles andere unverändert (71 Zeilen,
+  1 440 288 Bytes). Laufzeittest mit `RE4_TEST_MOVE_DAT`: „the handguns' classic stance, 2 movements“, finishers ok;
+  Host-Renderer: Pistole mit beiden Händen vor der Brust. **Nicht getestet:** im Spiel.
