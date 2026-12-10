@@ -1358,6 +1358,224 @@ def relax(entries, a):
         a.entry, len(sel), float(np.abs(Q - P).max()) if len(sel) else 0.0))
 
 
+def tone(entries, a):
+    """The skin of texture --slot of palette --tpl to the skin tone of texture --like (TPL:SLOT) (DevJunior's device,
+    10.12.2026: "las texturas de sus brazos y cuerpo no coinciden": Leon's arms darker and browner than Dante's face):
+    each colour channel scaled so that the skin-like texels (red over green over blue, not too dark) have the other's
+    mean, details kept; at least --size wide (upscaled). A changed image is no longer one of the disc's, so an HD
+    texture pack does not put Leon's own back over it."""
+    def skin_mean(img):
+        c = img[..., :3]
+        m = (img[..., 3] > 128) & (c[..., 0] > c[..., 1]) & (c[..., 1] > c[..., 2]) & (c[..., 0] > 60) & \
+            (c[..., 0] - c[..., 2] > 15)
+        return c[m].mean(0) if m.sum() > 50 else c[img[..., 3] > 128].mean(0)
+
+    def load(t, k):
+        hdr, dat = G.tpl_images(entries[t])[k]
+        return hdr, np.asarray(U.decode_gx(*struct.unpack_from(">HHI", hdr), dat).convert("RGBA")).astype(np.float32)
+
+    lt, _, ls = a.like.partition(":")
+    _, ref = load(int(lt), int(ls))
+    want = skin_mean(ref)
+    hdr, img = load(a.tpl, a.slot)
+    have = skin_mean(img)
+    gain = np.clip(want / np.maximum(have, 1.0), 0.5, 2.2)
+    img[..., :3] = np.clip(img[..., :3] * gain[None, None], 0, 255)
+    im = Image.fromarray(img.astype(np.uint8), "RGBA")
+    if im.size[0] < a.size:
+        f = a.size // im.size[0]
+        im = im.resize((im.size[0] * f, im.size[1] * f), Image.LANCZOS)
+    imgs = G.tpl_images(entries[a.tpl])
+    imgs[a.slot] = G.encode_image(im, imgs[a.slot][0])
+    entries[a.tpl] = G.build_tpl(imgs)
+    print("tone: palette %d texture %d, skin %s -> %s (gain %s), %dx%d" % (
+        a.tpl, a.slot, np.round(have).tolist(), np.round(want).tolist(), np.round(gain, 2).tolist(), *im.size))
+
+
+def turned(b, cos_least=0.0):
+    """Per non-empty part of model b: (header offset, triangles, the mask of those whose corner order points against
+    their normals (cosine below -cos_least))."""
+    import skin_slim as S
+    lists = S.part_lists(b)
+    P = G.positions(b).astype(np.float64)
+    u = lambda o: struct.unpack_from(">I", b, o)[0]
+    nn = struct.unpack_from(">H", b, 0x3A)[0]
+    if u(0x20) & 0x20000000:
+        N = np.frombuffer(b, ">i1", nn * 4, u(0x34)).reshape(-1, 4)[:, :3] / 64.0
+    else:
+        N = np.frombuffer(b, ">i2", nn * 4, u(0x34)).reshape(-1, 4)[:, :3] / 16384.0
+    out = []
+    for p, tris in lists:
+        if not tris:
+            out.append((p, tris, np.zeros(0, bool)))
+            continue
+        r = np.array(tris)
+        g = np.cross(P[r[:, 1, 0]] - P[r[:, 0, 0]], P[r[:, 2, 0]] - P[r[:, 0, 0]])
+        vn = N[r[:, :, 1]].sum(1)
+        gl, vl = np.linalg.norm(g, axis=1), np.linalg.norm(vn, axis=1)
+        ok = (gl > 1e-9) & (vl > 1e-9)
+        cos = np.where(ok, (g * vn).sum(1) / np.maximum(gl * vl, 1e-12), 0.0)
+        out.append((p, tris, ok & (cos < -cos_least)))
+    return out
+
+
+def inside_out(P, tris, N=None, outward=0):
+    """Closed pieces of a part (triangles joined by their positions, nearly every edge shared by two) whose volume by
+    their corner order is negative: drawn inside out (normals and corners both turned: a gem, a chain link); their
+    triangles turned. Returns (triangles, pieces turned, the indices of the triangles in closed pieces, of those
+    turned (per piece))."""
+    n = len(tris)
+    parent = {}
+
+    def find(x):
+        while parent.setdefault(x, x) != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for t in tris:
+        a0, b0, c0 = (int(r[0]) for r in t)
+        for x, y in ((a0, b0), (b0, c0)):
+            rx, ry = find(x), find(y)
+            if rx != ry:
+                parent[rx] = ry
+    groups = {}
+    for k, t in enumerate(tris):
+        groups.setdefault(find(int(t[0][0])), []).append(k)
+    out = list(tris)
+    turned_n = 0
+    closed, inside = set(), []
+    for ks in groups.values():
+        if len(ks) < 4:
+            continue
+        edges = {}
+        for k in ks:
+            ids = [int(r[0]) for r in tris[k]]
+            for i in range(3):
+                e = tuple(sorted((ids[i], ids[(i + 1) % 3])))
+                edges[e] = edges.get(e, 0) + 1
+        if sum(1 for v in edges.values() if v == 2) < 0.9 * len(edges):
+            # open: with `outward`, a small one in front of or beside the body (a gem on an amulet) whose triangles
+            # all face the body's middle line (x 0, z -22) is turned to face away from it
+            shared = sum(1 for v in edges.values() if v == 2) / max(len(edges), 1)
+            # (a shell like the gem, 0.83 of its edges shared; not a strap loop's 4-triangle inner side)
+            if outward and N is not None and 20 <= len(ks) <= outward and shared >= 0.6:
+                r = np.array([tris[k] for k in ks])
+                A, B, C = P[r[:, 0, 0]], P[r[:, 1, 0]], P[r[:, 2, 0]]
+                gn = np.cross(B - A, C - A)
+                gn /= np.maximum(np.linalg.norm(gn, axis=1, keepdims=True), 1e-9)
+                cen = (A + B + C).mean(0) / 3.0
+                away = np.array([cen[0], 0.0, cen[2] + 22.0])
+                if np.linalg.norm(away) > 90.0:
+                    away /= np.linalg.norm(away)
+                    if float((gn @ away).mean()) < -0.5 and float((N[r[:, :, 1]].sum(1) @ away).mean()) < 0:
+                        for k in ks:
+                            t = out[k]
+                            out[k] = (t[0], t[2], t[1])
+                        turned_n += 1
+                        inside.append(ks)
+            continue  # open (a face, a sleeve): no inside to tell
+        closed.update(ks)
+        T = np.array([[P[int(r[0])] for r in tris[k]] for k in ks])
+        T = T - T.reshape(-1, 3).mean(0)
+        vol = float(np.einsum("ij,ij->i", T[:, 0], np.cross(T[:, 1], T[:, 2])).sum()) / 6.0
+        area = float(np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1).sum()) / 2.0
+        if vol < -0.02 * area ** 1.5:
+            for k in ks:
+                t = out[k]
+                out[k] = (t[0], t[2], t[1])
+            turned_n += 1
+            inside.append(ks)
+    return out, turned_n, closed, inside
+
+
+def wind(entries, a):
+    """Triangles turned the wrong way made right (DevJunior's device, 10.12.2026: Dante's face and chain drawn wrong):
+    the game culls the back of every triangle (GX, as CubeEvil4 Studio's check with STUDIO_CULL=back), so a triangle
+    whose corners run the other way round than its normals say is invisible from outside (the XPS face: 697 of 703).
+    Per part of every model: such triangles (cosine below --cos) get two corners swapped; left are parts with a share
+    of them under --least, two-sided ones (a share near half: hair cards drawn from both sides) and, with --disc, parts
+    the disc's same model has as they are (the same triangles and the same number turned: the game's own)."""
+    import skin_slim as S
+    disc = None
+    if a.disc:
+        darc = U.Archive(Path(a.disc).read_bytes(), ">")
+        disc = [darc.entry(i) for i in range(len(darc.offsets))]
+    for e in range(len(entries)):
+        b = entries[e]
+        if a.entries and e not in a.entries:
+            continue
+        try:
+            parts = turned(b, a.cos)
+        except Exception:
+            continue
+        same = set()
+        if disc and e < len(disc):
+            try:
+                same = {(len(t), int(m.sum())) for _, t, m in turned(disc[e], a.cos) if t}
+            except Exception:
+                same = set()
+        kept, changed = [], False
+        P = G.positions(b).astype(np.float64)
+        flip_n, keep_n = set(), set()  # normals of the pieces turned inside out, of everything else
+        nn_ = struct.unpack_from(">H", b, 0x3A)[0]
+        no_ = struct.unpack_from(">I", b, 0x34)[0]
+        if struct.unpack_from(">I", b, 0x20)[0] & 0x20000000:
+            Nn = np.frombuffer(b, ">i1", nn_ * 4, no_).reshape(-1, 4)[:, :3] / 64.0
+        else:
+            Nn = np.frombuffer(b, ">i2", nn_ * 4, no_).reshape(-1, 4)[:, :3] / 16384.0
+        for p, tris, bad in parts:
+            if not tris or (len(tris), int(bad.sum())) in same:
+                kept.append(tris)
+                continue
+            closed = set()
+            if a.closed:
+                # closed pieces by their volume (their normals may be turned with them), the rest by its normals
+                tris, n, closed, inside = inside_out(P, tris, Nn, a.outward)
+                flipped_ks = set()
+                for ks in inside:
+                    # the piece's normals turned too when they now point against its corners (a chain link: both
+                    # were inward), not when they pointed out already (the XPS face: corners alone wrong)
+                    r = np.array([tris[k] for k in ks])
+                    g = np.cross(P[r[:, 1, 0]] - P[r[:, 0, 0]], P[r[:, 2, 0]] - P[r[:, 0, 0]])
+                    if float((g * Nn[r[:, :, 1]].sum(1)).sum(1).mean()) < 0:
+                        flipped_ks.update(ks)
+                for k, t in enumerate(tris):
+                    (flip_n if k in flipped_ks else keep_n).update(int(r[1]) for r in t)
+                if n:
+                    changed = True
+                    print("wind: entry %d, texture %d: %d closed pieces inside out, turned" % (e, b[p + 0xC], n))
+            bad = np.array([bool(x) and k not in closed for k, x in enumerate(bad)])
+            share = float(bad.sum()) / max(len(tris) - len(closed), 1)
+            if bad.any() and not (share < a.least or 0.35 <= share <= 0.65):
+                tris = [(t[0], t[2], t[1]) if bad[k] else t for k, t in enumerate(tris)]
+                changed = True
+                print("wind: entry %d, texture %d: %d of %d triangles turned" % (e, b[p + 0xC], int(bad.sum()),
+                                                                                 len(tris)))
+            kept.append(tris)
+        if changed:
+            only = flip_n - keep_n
+            if only:
+                # their normals pointed inside with them: turned too (only those no other triangle uses)
+                bb = bytearray(b)
+                no = struct.unpack_from(">I", bb, 0x34)[0]
+                s8 = bool(struct.unpack_from(">I", bb, 0x20)[0] & 0x20000000)
+                for i in only:
+                    if s8:
+                        for c in range(3):
+                            o = no + i * 4 + c
+                            bb[o] = (-struct.unpack_from(">b", bb, o)[0]) & 0xFF
+                    else:
+                        for c in range(3):
+                            o = no + i * 8 + c * 2
+                            v = struct.unpack_from(">h", bb, o)[0]
+                            struct.pack_into(">h", bb, o, max(-32768, min(32767, -v)))
+                b = bytes(bb)
+                print("wind: entry %d: %d normals of the pieces turned inside out turned with them" % (e, len(only)))
+            entries[e] = S.rebuild(b, kept)
+    return entries
+
+
 def trim(entries, a):
     """The triangles of model --entry with textures --mats whose middle lies below --below or above --above go
     (Leon's trousers and shoes under other ones); with --behind Z those further back than Z and with --wider X those
@@ -1498,6 +1716,23 @@ def main(argv=None):
     i4.add_argument("out")
     i4.add_argument("--tpl", type=int, default=3)
     i4.add_argument("--min-texels", type=int, default=65536)
+    tn = sub.add_parser("tone")
+    tn.add_argument("skin")
+    tn.add_argument("out")
+    tn.add_argument("--tpl", type=int, default=1)
+    tn.add_argument("--slot", type=int, required=True)
+    tn.add_argument("--like", required=True, help="TPL:SLOT, the texture whose skin tone to take (Dante: 3:23)")
+    tn.add_argument("--size", type=int, default=128, help="at least this wide (upscaled)")
+    wd = sub.add_parser("wind")
+    wd.add_argument("skin")
+    wd.add_argument("out")
+    wd.add_argument("--entries", type=lambda v: [int(x) for x in v.split(",") if x], default=[])
+    wd.add_argument("--cos", type=float, default=0.0, help="a triangle facing against its normals beyond this")
+    wd.add_argument("--least", type=float, default=0.005, help="a part's share of them below this: left")
+    wd.add_argument("--outward", type=int, default=0, help="with --closed: open pieces up to this many triangles "
+                    "facing the body's middle line turned away from it (a gem on an amulet)")
+    wd.add_argument("--closed", action="store_true", help="also closed pieces drawn inside out (inside_out)")
+    wd.add_argument("--disc", help="the disc's archive: its own parts (texture and triangle count) are left")
     rl = sub.add_parser("relax")
     rl.add_argument("skin")
     rl.add_argument("out")
@@ -1582,6 +1817,18 @@ def main(argv=None):
                                       lambda im: H.enc_i4(im))
             print("palette %d image %d: I8 -> I4 %dx%d, %d -> %d bytes" % (a.tpl, k, w, h, len(dat), len(imgs[k][1])))
         entries[a.tpl] = G.build_tpl(imgs)
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "tone":
+        tone(entries, a)
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "wind":
+        wind(entries, a)
         body = U.build_body(entries, arc.types)
         Path(a.out).write_bytes(U.build_archive(arc, body))
         print("%s: data part %d bytes" % (a.out, len(body)))

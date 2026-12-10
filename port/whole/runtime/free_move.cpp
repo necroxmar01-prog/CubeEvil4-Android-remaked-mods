@@ -513,7 +513,18 @@ void reloadCancel(cPlayer* pl)
         return;
     }
     const bool loaded = ItemMgr.reloadable() == 0;
-    const bool run = (Key.trg & 0x40000000) != 0;
+    // (DevJunior's device report 10.12.2026: "las nuevas animaciones y sistema fluido" do not flow: the run key during
+    // a reload on the move cancelled it, no rounds loaded) the run key no longer cancels the direct reload before the
+    // rounds are in: he goes on reloading and runs with it (reloadMove: the run key held, his run's speed); once the
+    // rounds are in, it ends the rest for the run as before
+    const bool run = (Key.trg & 0x40000000) != 0 && (loaded || !directReload(pl));
+    if (!run && (Key.trg & 0x40000000) != 0 && !loaded) {
+        static int said = 0;
+        if (said < 8) {
+            said++;
+            re4_log("reload: the run key keeps the reload going (running with it, frame %d)", gReloadAge);
+        }
+    }
     const bool knife = (Key.trg & 0x800) != 0 || (Joy[0].trg & 0x40) != 0;
     const bool slot = re4_quick_slots_on() && (Joy[0].trg & 0xF) != 0;
     const bool aim = loaded && (Key.trg & 0x10) != 0;

@@ -24312,3 +24312,36 @@ aturdidos“).
   verworfen). Daten 5.963.520 Bytes.
 - Arme aus dem Modell nicht übernommen (Textur „Arm_Virus01“ = infizierte Haut); Holster und Hose der v16 bleiben.
 - Geprüft: Host-Renderer vorn/nah/seitlich/hinten. **Nicht getestet:** auf dem Gerät.
+
+### Gerätebericht 10.12.2026, 03:01: Stampfer, Nachladen im Laufen, Dante v10 (10.12.2026)
+
+DevJunior (Bericht `cubeevil4-report-20261210-030132`, App 1.2.9-core, Xiaomi onyx, Dante v9 im Kostüm 1): „Todavía no
+entran bien las nuevas animaciones y sistema fluido, así como los pistones a enemigos tirados con suficiente vida“;
+„Dante tiene huecos, las texturas de sus brazos y cuerpo no coinciden y luego la cara y collar no se renderizan
+correctamente“.
+
+- **Befund Stampfer (Protokoll):** drei Ganados lagen (em10 DownWakeWait, „r 1/30“), bei jedem Druck kam der Tritt des
+  Kombos („blow 1 re6_AcA_001“), nie der Stampfer; s18 hatte 300/500 (genug Leben). Der Tritt (0x14) wirft den Ganado
+  über die 1,4 m von `kGroundReach` hinaus, und ein Druck während eines Schlags ging nur ins Kombo.
+  `runtime/fists.cpp`: `kGroundReach` 1900 mm, Schritt zum Körper `kGroundApproach` 110 mm je Bild (statt 55), ein Druck
+  während eines Schlags wird an dessen Abbruchbild zum Stampfer, wenn einer liegt; `groundTarget` schreibt bei jedem
+  Druck, warum ein Liegender keinen Stampfer bekam (Abstand, Hüfthöhe, Winkel, „worn down“), höchstens 40 Zeilen.
+- **Befund Nachladen:** zweimal „reload: cancelled by running after 6/11 frames, no rounds loaded“: die Lauftaste brach
+  das Nachladen in Bewegung ab. `runtime/free_move.cpp reloadCancel`: beim direkten Nachladen bricht die Lauftaste vor dem
+  Laden der Patronen nicht mehr ab, er lädt weiter und läuft dabei (`reloadMove`); sind die Patronen drin, endet der Rest
+  wie bisher für das Laufen. Protokoll „reload: the run key keeps the reload going …“.
+- **Dante (Ursache):** das Spiel zeichnet jedes Dreieck nur von vorn (GX-Culling), der Host-Renderer zeichnete beide
+  Seiten. `studio_gl.cpp`: `STUDIO_CULL=back|front` (nur die Host-Prüfung): mit `back` ist das Disc-pl08 vollständig, Dante
+  v9 nicht: Dantes XPS-Gesicht 697 von 703 Dreiecken verkehrt (Ecken falsch, Normalen richtig), 57 Kettenglieder
+  innen nach außen (Ecken und Normalen), der rote Stein des Anhängers zur Brust gedreht.
+- Neu: `skin_tailor.py wind` (`--closed`: geschlossene Stücke nach ihrem Volumen, Normalen mitgedreht, wenn sie mit
+  nach innen zeigten; `--outward N`: kleine fast geschlossene Schalen, die zur Körpermitte schauen; die übrigen
+  Dreiecke nach ihren Normalen; `--disc`: Teile wie auf der Disc bleiben), `skin_tailor.py tone` (Hauttextur auf den
+  Hautton einer anderen: Leons Arme 90,72,62 → Dantes Gesicht 153,117,93; eine geänderte Textur ersetzt das HD-Paket nicht
+  mehr durch Leons eigene), `trim --behind` auch für pl00 (Holster unter der Jacke, unter y 1390, nicht das Joch).
+- **Dante v10** = v9 (pl08) / v8 (pl00, pl09) + `wind --closed --outward 200 --disc` + `tone` (pl08 Textur 0, pl00 8,
+  pl09 0) + pl00 `trim --entry 6 --mats 12 --behind -40 --keep-above 1390` (287 Dreiecke). Daten pl00 3,84 MB,
+  pl08 3,37 MB, pl09 3,57 MB.
+- Geprüft: i686- und x86_64-Build mit allen Prüfungen, Laufzeittests mit seinen Daten (v70, RE4_TEST_FINISH_COUNT 29)
+  0 Fehler; Host-Renderer mit `STUDIO_CULL=back` (Disc-pl08 vollständig; Dante vorn, nah, Rücken, schräg).
+  **Nicht getestet:** im Spiel und auf dem Gerät (Stampfer, Nachladen beim Laufen, Dante mit dem HD-Paket).

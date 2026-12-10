@@ -1,5 +1,7 @@
 // CubeEvil4 Studio's 3D view (studio_gl.h)
 #include "studio_gl.h"
+#include <string>
+#include <cstdlib>
 #include <GLES3/gl3.h>
 #include <algorithm>
 #include <cmath>
@@ -293,6 +295,12 @@ void GlView::draw(const Viewer &viewer, int width, int height, const Camera &cam
   glEnable(GL_DEPTH_TEST);
   glDepthFunc(GL_LEQUAL);
   glDisable(GL_CULL_FACE);
+  // (host check, 10.12.2026) STUDIO_CULL=back|front: one side culled as the game's GX does, to see holes a model
+  // with turned triangles shows in the game and not here (both sides drawn)
+  if (const char *cull = std::getenv("STUDIO_CULL")) {
+    glEnable(GL_CULL_FACE);
+    glCullFace(std::string(cull) == "front" ? GL_FRONT : GL_BACK);
+  }
   // the model (and the partner)
   auto drawModel = [&](const Viewer &v, unsigned vao, unsigned pos, unsigned nrm, const std::vector<unsigned> &tex) {
     if (!v.hasModel() || v.positions().empty()) return;

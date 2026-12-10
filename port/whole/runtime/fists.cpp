@@ -112,7 +112,11 @@ int gGroundRow = -1;
 // solo con los enemigos en el suelo") only one flat on the floor (his hips at most kGroundFlat over his feet' ground)
 // and near (kGroundReach, until then 2200)
 const f32 kKickPush = 700.0f;      // mm past a kick's ball: the others it knocks back (DevJunior, 09.12.2026)
-const f32 kGroundReach = 1400.0f;  // mm from Leon to the hips of one lying
+// (DevJunior's device report 10.12.2026: "los pisotones a enemigos tirados con suficiente vida" do not come: a kick
+// throws the Ganado back past 1.4 m, every press there was the combo's kick) 1900 mm again, with the step to the
+// body at kGroundApproach a frame (the stomp's foot comes down about 12 frames after its start)
+const f32 kGroundReach = 1900.0f;  // mm from Leon to the hips of one lying
+const f32 kGroundApproach = 110.0f;  // mm a frame at most that he closes in on the body before the stomp
 const f32 kGroundFlat = 450.0f;    // mm: the hips' most over the floor (kneeling or getting up: higher)
 const f32 kGroundStand = 520.0f;   // mm from the hips where he stands for the stomp
 const f32 kGroundCone = 1.1f;      // radians either side
@@ -422,11 +426,12 @@ int nextSlot(int slot)
 
 // One lying on the floor in front (or where the stick points) within kGroundReach of his hips, noted this frame or the
 // last (0 none)
-cEm* groundTarget(cPlayer* pl)
+cEm* groundTarget(cPlayer* pl, bool press = true)
 {
     if (gGroundRow < 0) {
         return 0;
     }
+    static int said = 0;
     const unsigned now = re4_pad_frame();
     const f32 sx = (f32) Key.stickX / 56.0f, sy = (f32) Key.stickY / 56.0f;
     const bool stick = sx * sx + sy * sy > 0.3f * 0.3f;
@@ -437,19 +442,39 @@ cEm* groundTarget(cPlayer* pl)
         if (!l.em || now - l.frame > 2u || l.em->hp <= 0 || !(l.em->be_flag & 1)) {
             continue;
         }
-        if (re4_finish_ground_ready(l.em)) {
-            continue;  // worn down: the floor's finisher is his (its prompt), not a stomp
-        }
         const cParts* hip = l.em->getPartsPtr(0);
-        if (!hip || fabsf(l.em->pos.y - pl->pos.y) > 600.0f || hip->world.y - l.em->pos.y > kGroundFlat) {
-            continue;
-        }
-        const f32 dx = hip->world.x - pl->pos.x, dz = hip->world.z - pl->pos.z;
+        const f32 dx = hip ? hip->world.x - pl->pos.x : 0.0f, dz = hip ? hip->world.z - pl->pos.z : 0.0f;
         const f32 d = dx * dx + dz * dz;
-        if (d < bestD && fabsf(wrapPi(atan2f(dx, dz) - aim)) < kGroundCone) {
-            bestD = d;
-            best = l.em;
+        const f32 turn = fabsf(wrapPi(atan2f(dx, dz) - aim));
+        const char* why = 0;
+        if (re4_finish_ground_ready(l.em)) {
+            why = "worn down: the floor's finisher (its prompt) is his";
+        } else if (!hip || fabsf(l.em->pos.y - pl->pos.y) > 600.0f) {
+            why = "not on Leon's floor";
+        } else if (hip->world.y - l.em->pos.y > kGroundFlat) {
+            why = "not flat (kneeling or getting up)";
+        } else if (d >= kGroundReach * kGroundReach) {
+            why = "too far";
+        } else if (turn >= kGroundCone) {
+            why = "not in front";
         }
+        // (10.12.2026) why a press near one lying was no stomp, for the device's log
+        if (why && press && said < 40) {
+            said++;
+            re4_log("fists: the stomp not on %#x (hp %d/%d, %.0f mm away, hips %.0f mm up, %.0f deg off): %s",
+                    (unsigned) l.em->id, (int) l.em->hp, (int) l.em->hp_max, (double) sqrtf(d),
+                    hip ? (double) (hip->world.y - l.em->pos.y) : -1.0, (double) (turn * 57.29578f), why);
+        }
+        if (why || d >= bestD) {
+            continue;  // (or one nearer already)
+        }
+        bestD = d;
+        best = l.em;
+    }
+    if (best && press && said < 40) {
+        said++;
+        re4_log("fists: the stomp on %#x (hp %d/%d), %.0f mm to his hips", (unsigned) best->id, (int) best->hp,
+                (int) best->hp_max, (double) sqrtf(bestD));
     }
     return best;
 }
@@ -471,7 +496,7 @@ cEm* steer(cPlayer* pl)
         const f32 d = sqrtf(dx * dx + dz * dz);
         if (d > kGroundStand && d > 1.0f) {
             f32 go = d - kGroundStand;
-            const f32 most = kApproach * re4_bullet_share();
+            const f32 most = kGroundApproach * re4_bullet_share();
             go = go > most ? most : go;
             pl->pos.x += dx / d * go;
             pl->pos.z += dz / d * go;
@@ -698,6 +723,18 @@ void plFist(cPlayer* pl)
             break;
         }
         if (pl->Motion.Seq_frame >= (f32) cancel) {
+            // (10.12.2026) a press during a blow that knocked the Ganado over: the stomp on him, not the combo's
+            // next blow into the air
+            cEm* lying = gQueued > 0 && gSlot < kSlots ? groundTarget(pl) : 0;
+            if (lying) {
+                gQueued = 0;
+                gGroundFoe = lying;
+                gSlot = re4fists::kGround;
+                gRowNow = gGroundRow;
+                gStrikes++;
+                pl->r_no_2 = 0;
+                break;
+            }
             const int next = gQueued > 0 && gSlot < kSlots ? nextSlot(gSlot) : -1;
             if (next >= 0) {
                 gQueued = 0;
