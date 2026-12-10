@@ -24369,3 +24369,23 @@ correctamente“.
 - Daten pl08 7,38 MB (Platz 8 MB). Geprüft: `re4_format_compare --data` pl08 31 761 Werte gleich, 0 abweichend;
   Host-Renderer mit `STUDIO_CULL=back` (vorn, schräg, hinten, seitlich, nah). **Nicht getestet:** auf dem Gerät
   (Pose beim Zielen und Laufen, Leistung mit 21,6k Körperdreiecken).
+
+### Skin: Leon Requiem v19, der RE9-Körper auf Leons Skelett (10.12.2026)
+
+- DevJunior zu v18: „se sigue viendo mal con los huesos mal posicionados“ (dazu: Antworten auf Spanisch, auch
+  Zwischentexte und Bildunterschriften).
+- Befund: vom Kopf aus gesetzt lagen die Gelenke des FBX neben Leons: Oberschenkel 49 tiefer und 31 hinter, Knie
+  15 vor, Knöchel 68 hinter (Leons Beine stehen gerade: |x| 92, z 0; die des FBX gespreizt: Knie |x| 122, Knöchel 136),
+  Schultern 22 tiefer, 27 hinter, 25 weiter außen, die Wirbelsäule 33 hinter. Das Spiel biegt den Körper an Leons
+  Gelenken: Buckel, Knie nach innen. `--fit-legs` setzte nur die Höhen der Beine.
+- Neu `skin_body_fbx.py --fit-body` (statt `--fit-legs`): `body_move` nimmt alles außer den Armen stückweise linear von
+  den Gelenken des FBX (Knöchel, Knie, Oberschenkel, Wirbelsäule, Schultern, Hals) auf Leons: Höhe, Tiefe je Höhe, die
+  Beine je Höhe zur Seite (Knöchel −42, Knie −28, Oberschenkel −7, über den Hüften ausgeblendet); über dem oberen
+  Halsgelenk bleibt alles (der Kragen am Kopf). Die Arme drehen jetzt von Leons Schultergelenk aus (`arm_moves` mit
+  `shoulders`), statt um das des FBX; `repose` nimmt `body_move` für alle Knochen ohne eigene Bewegung, an den
+  Schultern mischen sich beide nach den Gewichten.
+- v19 = v18 mit `--fit-body` (dann `follow`, `--prune 1`, `tone`, Eintrag 12 wie v18). Umriss in der Ruhepose:
+  Rücken −153 (Disc −140, v18 −182), Brust 118 (120, v18 78), Knie und Knöchel wie Leons. Daten pl08 7,38 MB.
+- Geprüft: `re4_format_compare --data` pl08 31 759 Werte gleich, 0 abweichend; Host-Renderer mit `STUDIO_CULL=back` in
+  Bewegungen der Disc (Ruhe, T-Pose, Hocke, Arm oben, Gehen) neben v18 und dem Disc-Leon. **Nicht getestet:** auf dem
+  Gerät.

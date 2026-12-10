@@ -151,15 +151,18 @@ def segment(a, b, a2, b2):
     return R, f
 
 
-def arm_moves(bind, s, t):
-    """Leon's bone -> (rotation, function on points) for the arms (the rest stays), from the FBX's joints placed."""
+def arm_moves(bind, s, t, shoulders=None):
+    """Leon's bone -> (rotation, function on points) for the arms (the rest stays), from the FBX's joints placed;
+    with `shoulders` ({7: point, 13: point}, Leon's shoulder joints: --fit-body) the upper arm also moves from the
+    FBX's shoulder to Leon's, else it turns about its own."""
     J = lambda n: bind[n] * s + t
     moves = {}
     for side, sign, (up, lo, lo2, hand) in (("R", -1.0, (7, 8, 9, 10)), ("L", 1.0, (13, 14, 15, 16))):
         sh, el, wr = J(side + "_Arm_Upper"), J(side + "_Arm_Lower"), J(side + "_Arm_Hand")
         el2 = np.array([sign * LEON_ELBOW, LEON_Y, LEON_Z])
         wr2 = np.array([sign * LEON_WRIST, LEON_Y, LEON_Z])
-        moves[up] = segment(sh, el, sh, el2)
+        sh2 = np.asarray(shoulders[up], np.float64) if shoulders else sh
+        moves[up] = segment(sh, el, sh2, el2)
         low = segment(el, wr, el2, wr2)
         for b in (lo, lo2, hand):
             moves[b] = low
@@ -187,6 +190,52 @@ def leon_joints(model):
     for b in rel:
         absolute(b)
     return out
+
+
+ARM_BONES = (7, 8, 9, 10, 13, 14, 15, 16)
+
+
+def body_move(bind, s, t, body):
+    """(DevJunior, 10.12.2026, device: "los huesos mal posicionados" with the RE9 body of "Leon No Jacket.blend")
+    (identity, function on points) taking everything but the arms onto Leon's skeleton. Placed by the head, the FBX's
+    joints lay off Leon's (thighs 49 lower and 31 back, shoulders 22 lower and 27 back, the spine 33 back): the game
+    bends the body at Leon's joints, so the body goes to them: each height goes piecewise linearly from the FBX's
+    ankle, knee, thigh, shoulder and neck joints to Leon's (the collar at the head, where the placement put it, stays),
+    forward by the depth difference at that height, the legs across by their spacing (fading in below the hips)."""
+    L = leon_joints(body)
+    J = lambda n: bind[n] * s + t
+    mid = lambda a, b: (J("R_" + a) + J("L_" + a)) / 2.0
+    lmid = lambda a, b: (L[a] + L[b]) / 2.0
+    src = [mid("Leg_Ankle", 0), mid("Leg_Lower", 0), mid("Leg_Upper", 0), J("Spine_2"), mid("Arm_Upper", 0),
+           J("Neck_0"), J("Neck_1")]
+    dst = [lmid(20, 24), lmid(19, 23), lmid(18, 22), L[2], lmid(7, 13), L[3], J("Neck_1")]
+    sy = np.array([q[1] for q in src])
+    dy = np.array([q[1] for q in dst])
+    dz = np.array([d[2] - q[2] for q, d in zip(src, dst)])
+    dz[-1] = 0.0
+    dy[3] = sy[3] + np.interp(sy[3], [sy[2], sy[4]], [dy[2] - sy[2], dy[4] - sy[4]])  # the spine: no height of its own
+    order = np.argsort(sy)
+    sy, dy, dz = sy[order], dy[order], dz[order]
+    # the legs across: Leon's stand straight (thigh, knee, ankle at |x| 92), the FBX's apart (knee 122, ankle 136):
+    # each height of a leg in by the difference at the ankle, knee and thigh, fading out above the hips
+    ax = lambda a: (abs(J("R_" + a)[0]) + abs(J("L_" + a)[0])) / 2.0
+    lx = lambda a, b: (abs(L[a][0]) + abs(L[b][0])) / 2.0
+    ly = [mid("Leg_Ankle", 0)[1], mid("Leg_Lower", 0)[1], mid("Leg_Upper", 0)[1]]
+    lxd = [lx(20, 24) - ax("Leg_Ankle"), lx(19, 23) - ax("Leg_Lower"), lx(18, 22) - ax("Leg_Upper")]
+    hip_y = mid("Leg_Upper", 0)[1] + 120.0
+    print("body: heights %s -> %s, forward %s, legs across %s" % (
+        [round(v) for v in sy], [round(v) for v in dy], [round(v) for v in dz], [round(v) for v in lxd]))
+
+    def f(X):
+        y = X[:, 1]
+        y2 = np.interp(y, sy, dy)
+        y2 = np.where(y < sy[0], y - sy[0] + dy[0], y2)  # the feet with the ankles
+        y2 = np.where(y > sy[-1], y, y2)  # above the neck's top joint: the collar at the head
+        z2 = X[:, 2] + np.interp(y, sy, dz)
+        fx = np.clip((hip_y - y) / 120.0, 0, 1)
+        x2 = X[:, 0] + np.sign(X[:, 0]) * np.interp(y, ly, lxd) * fx
+        return np.stack([x2, y2, z2], 1)
+    return np.eye(3), f
 
 
 def fit_legs(P, bind, s, t, body):
@@ -222,10 +271,11 @@ def fit_legs(P, bind, s, t, body):
     return out
 
 
-def repose(P, N, weights, moves):
-    """Positions and normals moved by their bones' moves (linear blend; bones without a move stay)."""
+def repose(P, N, weights, moves, default=None):
+    """Positions and normals moved by their bones' moves (linear blend; bones without a move stay, or take
+    `default`)."""
     P2, N2 = np.zeros_like(P), np.zeros_like(N)
-    for b, (R, f) in list(moves.items()) + [(None, (np.eye(3), lambda X: X))]:
+    for b, (R, f) in list(moves.items()) + [(None, default or (np.eye(3), lambda X: X))]:
         w = np.array([sum(v for k, v in wd.items() if (k == b if b is not None else k not in moves))
                       for wd in weights])
         if not w.any():
@@ -416,6 +466,8 @@ def main(argv=None):
     ap.add_argument("--neck", type=float, default=0.0, help="the head's neck longer by this at its lower edge")
     ap.add_argument("--inside", action="append", default=[], metavar="ENTRY:COVER",
                     help="positions of ENTRY poking out through COVER pushed back under it (skin_slim.inside, from y 950)")
+    ap.add_argument("--fit-body", action="store_true", help="everything onto Leon's skeleton (body_move; the arms "
+                    "from his shoulders; replaces --fit-legs)")
     ap.add_argument("--fit-legs", action="store_true", help="the model's legs onto Leon's (fit_legs)")
     ap.add_argument("--bind-json", help="the bones' rest positions from Blender (blend_export.py), when the FBX's "
                     "TransformLinks are not in the RE-Mesh-Editor's axes (an FBX Blender wrote)")
@@ -437,7 +489,13 @@ def main(argv=None):
     place_head = U.Archive(open(a.place_on, "rb").read(), ">").entry(HEAD) if a.place_on else entries[HEAD]
     s, t = H.place(fbx, place_head)
     print("FBX on the skin's head: scale %.3f, shift (%.1f, %.1f, %.1f)" % (s, *t))
-    moves = arm_moves(bind, s, t)
+    if a.fit_body:
+        Lj = leon_joints(entries[0])
+        moves = arm_moves(bind, s, t, {7: Lj[7], 13: Lj[13]})
+        default_move = body_move(bind, s, t, entries[0])
+    else:
+        moves = arm_moves(bind, s, t)
+        default_move = None
     tpl_users = [int(x) for x in a.tpl_users.split(",")]
     imgs = G.tpl_images(entries[a.tpl])
     # the parts emptied, the palette images nobody else draws with any more
@@ -495,8 +553,8 @@ def main(argv=None):
         key, _, target = rest.partition(":")
         P, tris, N, T = fbx[mat]
         weights = leon_weights(len(P), skins[mat], parent)
-        Pp, _ = repose(P * s + t, np.zeros_like(P), weights, moves)
-        if a.fit_legs:
+        Pp, _ = repose(P * s + t, np.zeros_like(P), weights, moves, default_move)
+        if a.fit_legs and not a.fit_body:
             Pp = fit_legs(Pp, bind, s, t, entries[0])
         V, VN, WT, F, Porig, used = reduce(Pp, tris, T, int(target or 10 ** 9))
         from scipy.spatial import cKDTree
