@@ -102,6 +102,9 @@ bool ConvertFbx(const Bytes &gc, const std::string &gcName, const Bytes &fbx, co
 bool ConvertReMod(const Bytes &gc, const std::string &gcName, const std::map<std::string, Bytes> &files,
                   const Options &o, Bytes &out, std::string &log, std::string *why);
 
+// The main colours of an RE4 Remake outfit (`files` as for ConvertReMod): up to `n` as "#RRGGBB,..." ("" none)
+std::string ReModColours(const std::map<std::string, Bytes> &files, int n);
+
 // An RE4 Remake weapon mod (its meshes under natives/STM/_Chainsaw/Character/wp/wpNN/`wp`, "" the first) put into the
 // disc's weapon archive (`gc`, em/wepNN.drs): every model of the weapon anew, as long as the disc's plain one with the
 // muzzles on each other, each piece rigid on the disc bone nearest to it, the textures behind the weapon's palette;

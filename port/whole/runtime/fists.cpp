@@ -108,7 +108,11 @@ int gCounterRow = -1;  // the counter kick's row (-1 none)
 // as the knife does (0x10, round the foot and the line through it: the knife hurts the ones on the floor), the blow
 // ends at its cancel frame (no kneel after the stomp); a press meanwhile stomps again while one lies there.
 int gGroundRow = -1;
-const f32 kGroundReach = 2200.0f;  // mm from Leon to the hips of one lying
+// (DevJunior, 09.12.2026, a video: the stomp in the air, the Ganado 3 m away getting up on his knees: "tiene que ser
+// solo con los enemigos en el suelo") only one flat on the floor (his hips at most kGroundFlat over his feet' ground)
+// and near (kGroundReach, until then 2200)
+const f32 kGroundReach = 1400.0f;  // mm from Leon to the hips of one lying
+const f32 kGroundFlat = 450.0f;    // mm: the hips' most over the floor (kneeling or getting up: higher)
 const f32 kGroundStand = 520.0f;   // mm from the hips where he stands for the stomp
 const f32 kGroundCone = 1.1f;      // radians either side
 struct Lying {
@@ -436,7 +440,7 @@ cEm* groundTarget(cPlayer* pl)
             continue;  // worn down: the floor's finisher is his (its prompt), not a stomp
         }
         const cParts* hip = l.em->getPartsPtr(0);
-        if (!hip || fabsf(l.em->pos.y - pl->pos.y) > 600.0f) {
+        if (!hip || fabsf(l.em->pos.y - pl->pos.y) > 600.0f || hip->world.y - l.em->pos.y > kGroundFlat) {
             continue;
         }
         const f32 dx = hip->world.x - pl->pos.x, dz = hip->world.z - pl->pos.z;

@@ -99,6 +99,8 @@ final class StudioBridge {
    */
   static native String convertReMod(String gc, String gcName, String[] dirs, int tex, boolean keepHead,
       boolean fitLeon, String out);
+  /** (Mods, 09.12.2026) An RE4 Remake outfit's main colours (its folders: the base, then a variant): "#RRGGBB,..." */
+  static native String reColours(String[] dirs, int n);
   /**
    * An RE4 Remake (PC) weapon mod into the disc's weapon archive (em/wepNN.drs): `dirs` its folders (natives/STM/...
    * inside; the base, then a colour variant), `wp` the weapon's folder (wp4000 ...): "ok\n" + report or "error\n" + why.

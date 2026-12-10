@@ -106,6 +106,50 @@ Rgba readReTex(const Bytes &b) {
   return img;
 }
 
+// (DevJunior, 09.12.2026: "que permita visualizar el color y escoger cuál es el que quieres para los trajes") about
+// `most` pixels of a .tex's first level, spread over the picture (a block in every so many): the outfits' colours for
+// the Studio's list without decoding a 4K picture whole
+void sampleReTex(const Bytes &b, std::vector<std::array<std::uint8_t, 3>> &out, std::size_t most) {
+  if (b.size() < 56 || le32(b, 0) != 0x00584554u) return;
+  const int w = le16(b, 8), h = le16(b, 10);
+  const unsigned format = le32(b, 16);
+  if (w <= 0 || h <= 0 || w > 8192 || h > 8192) return;
+  const std::size_t at = std::size_t(le64(b, 40)), scan = le32(b, 48);
+  int block = 0;
+  switch (format) {
+  case 71: case 72: block = 8; break;
+  case 74: case 75: case 77: case 78: case 98: case 99: block = 16; break;
+  case 28: case 29: block = 0; break;
+  default: return;
+  }
+  if (block == 0) {
+    const std::size_t line = scan ? scan : std::size_t(w) * 4;
+    if (at + line * std::size_t(h) > b.size()) return;
+    const std::size_t all = std::size_t(w) * std::size_t(h), step = std::max<std::size_t>(1, all / most);
+    for (std::size_t i = 0; i < all; i += step) {
+      const std::uint8_t *q = &b[at + (i / std::size_t(w)) * line + (i % std::size_t(w)) * 4];
+      out.push_back({q[0], q[1], q[2]});
+    }
+    return;
+  }
+  const int bw = (w + 3) / 4, bh = (h + 3) / 4;
+  const std::size_t line = scan ? scan : std::size_t(bw) * std::size_t(block);
+  if (line < std::size_t(bw) * std::size_t(block) || at + line * std::size_t(bh) > b.size()) return;
+  const std::size_t blocks = std::size_t(bw) * std::size_t(bh), step = std::max<std::size_t>(1, blocks * 4 / most);
+  std::uint8_t px[4 * 4 * 4];
+  for (std::size_t i = 0; i < blocks; i += step) {
+    const std::size_t bx = i % std::size_t(bw), by = i / std::size_t(bw);
+    const std::uint8_t *src = &b[at + by * line + bx * std::size_t(block)];
+    switch (format) {
+    case 71: case 72: bcdec_bc1(src, px, 16); break;
+    case 74: case 75: bcdec_bc2(src, px, 16); break;
+    case 77: case 78: bcdec_bc3(src, px, 16); break;
+    default: bcdec_bc7(src, px, 16); break;
+    }
+    for (int k : {0, 5, 10, 15}) out.push_back({px[k * 4], px[k * 4 + 1], px[k * 4 + 2]});
+  }
+}
+
 // ---- materials: name -> the colour map's path (lower case, '/', without ".tex") ------------------------------------
 
 std::map<std::string, std::string> readMdf2(const Bytes &b) {

@@ -544,6 +544,9 @@ public final class StudioActivity extends Activity {
   private boolean fitLeon = true;
   // whom GTA skins and RE4 Remake outfits go on: "" by the outfit's folder (cha1.. Ashley, cha2.. Ada, else Leon)
   private String skinFor = "";
+  // (DevJunior, 09.12.2026: "que permita visualizar el color y escoger cuál es el que quieres para los trajes") an RE4
+  // Remake outfit's main colours by its folders (udasFiles' second field): "#RRGGBB,..." shown beside it in the list
+  private final java.util.Map<String, String> remakeColours = new java.util.concurrent.ConcurrentHashMap<>();
   private final java.util.Map<String, String> remakeWho = new java.util.HashMap<>();  // mod folder -> its character
   private volatile boolean busy;
 
@@ -644,6 +647,13 @@ public final class StudioActivity extends Activity {
             : done != null ? "converted ✓ · tap to view" : "tap to convert into " + k[3];
         String head = (k[0].equals(k[4]) ? k[0] : k[0] + " → " + k[4]) + " · " + character(k[4]);
         Button b = card(head, detail);
+        if (k[0].endsWith(REMAKE)) {
+          android.graphics.drawable.Drawable look = outfitLook(k[1], remakeColours.get(k[1]));
+          if (look != null) {
+            b.setCompoundDrawablesWithIntrinsicBounds(look, null, null, null);
+            b.setCompoundDrawablePadding(dp(12));
+          }
+        }
         b.setEnabled(!busy && !k[2].isEmpty());
         b.setOnClickListener(v -> {
           if (results.containsKey(resultKey(k)) && k[0].endsWith(REMAKE_WEAPON)) toast(k[3] + " is converted; the view shows characters only");
@@ -833,6 +843,20 @@ public final class StudioActivity extends Activity {
                 found++;
                 continue;
               }
+              // (Mods, 09.12.2026) an RE4 Remake mod's preview picture (pic.jpg beside natives/, as the mod managers
+              // show it): kept with its folder (remake/<top>/_preview.*) for the list
+              String base = n.substring(n.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
+              if (n.lastIndexOf('/') > 0 && (base.equals("pic.jpg") || base.equals("pic.png") || base.equals("pic.jpeg")
+                  || base.equals("preview.jpg") || base.equals("preview.png") || base.equals("screenshot.jpg")
+                  || base.equals("screenshot.png"))) {
+                String top = n.substring(0, n.lastIndexOf('/')).replace('/', '_');
+                if (!top.contains("..")) {
+                  java.io.File pic = new java.io.File(new java.io.File(remake, top), "_preview" + base.substring(base.lastIndexOf('.')));
+                  pic.getParentFile().mkdirs();
+                  store(zip, pic);
+                  continue;
+                }
+              }
               // a rigged model (.fbx, XNALara's .mesh) and its pictures: each zip folder in a folder of its own (two
               // XNALara models are both generic_item.mesh; DevJunior, 26.11.2026)
               String lowN = n.toLowerCase(Locale.ROOT);
@@ -939,6 +963,10 @@ public final class StudioActivity extends Activity {
           udasFiles.add(new String[] {base.getName() + REMAKE, base.getAbsolutePath()});
           for (java.io.File t : tops) {
             if (t.equals(base) || !t.isDirectory() || weaponTex.containsKey(t) || weaponBase.containsValue(t)) continue;
+            boolean game = false;  // a folder with only its preview picture (no files of the game) is no variant
+            String[] inside = t.list();
+            if (inside != null) for (String i : inside) game |= i.equalsIgnoreCase("natives");
+            if (!game) continue;
             udasFiles.add(new String[] {t.getName() + REMAKE, base.getAbsolutePath() + "\n" + t.getAbsolutePath()});
           }
         } else if (tops.length > 0 && weaponBase.isEmpty()) {
@@ -946,6 +974,16 @@ public final class StudioActivity extends Activity {
         }
       }
       listSkins();
+      // each outfit's colours (its colour maps sampled), so the variants are told apart before converting
+      remakeColours.clear();
+      for (String[] u : udasFiles) {
+        if (!u[0].endsWith(REMAKE)) continue;
+        String c = StudioBridge.reColours(u[1].split("\n"), 3);
+        if (!c.isEmpty()) {
+          remakeColours.put(u[1], c);
+          log(u[0] + ": colours " + c.replace(",", " "));
+        }
+      }
       String[] packNames = packs.list();
       log(skins.size() + " skins, " + (packNames == null ? 0 : packNames.length) + " texture packs");
       if (skins.isEmpty()) {
@@ -3672,6 +3710,72 @@ public final class StudioActivity extends Activity {
     b.setSelected(on);
     b.setTextColor(on ? 0xFF15171B : TEXT);
     b.setBackground(round(on ? ACCENT : CARD, on ? 0 : 0xFF2C313A));
+  }
+
+  // an RE4 Remake outfit in the list: the mod's own preview picture (pic.jpg of the variant, else of the base) above
+  // its colours as squares ("#RRGGBB,...", the first its main one); null with neither
+  private final java.util.Map<String, android.graphics.Bitmap> previewCache = new java.util.HashMap<>();
+
+  private android.graphics.drawable.Drawable outfitLook(String folders, String colours) {
+    android.graphics.Bitmap pic = null;
+    String[] dirs = folders.split("\n");
+    for (int i = dirs.length - 1; i >= 0 && pic == null; i--) {
+      for (String ext : new String[] {".jpg", ".png", ".jpeg"}) {
+        java.io.File f = new java.io.File(dirs[i], "_preview" + ext);
+        if (!f.isFile()) continue;
+        String key = f.getAbsolutePath();
+        pic = previewCache.get(key);
+        if (pic == null) {
+          android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+          o.inSampleSize = 4;  // a thumbnail
+          pic = android.graphics.BitmapFactory.decodeFile(key, o);
+          if (pic != null) previewCache.put(key, pic);
+        }
+        if (pic != null) break;
+      }
+    }
+    android.graphics.Bitmap sw = colours == null || colours.isEmpty() ? null : swatchBitmap(colours);
+    if (pic == null && sw == null) return null;
+    int picH = dp(72), picW = pic == null ? 0 : Math.round(picH * pic.getWidth() / (float) Math.max(1, pic.getHeight()));
+    int w = Math.max(picW, sw == null ? 0 : sw.getWidth()), h = (pic == null ? 0 : picH) + (sw == null ? 0 : sw.getHeight())
+        + (pic != null && sw != null ? dp(6) : 0);
+    android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Canvas cv = new android.graphics.Canvas(bm);
+    if (pic != null) {
+      cv.drawBitmap(pic, null, new android.graphics.Rect(0, 0, picW, picH),
+          new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+    }
+    if (sw != null) cv.drawBitmap(sw, 0, pic == null ? 0 : picH + dp(6), null);
+    return new android.graphics.drawable.BitmapDrawable(getResources(), bm);
+  }
+
+  // an outfit's colours as squares side by side ("#RRGGBB,..."), the first (its main one) the largest
+  private android.graphics.Bitmap swatchBitmap(String colours) {
+    String[] c = colours.split(",");
+    int big = dp(30), small = dp(18), gap = dp(4);
+    int w = big + (c.length - 1) * (small + gap);
+    android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(w, big, android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Canvas cv = new android.graphics.Canvas(bm);
+    android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    android.graphics.Paint edge = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    edge.setStyle(android.graphics.Paint.Style.STROKE);
+    edge.setStrokeWidth(dp(1));
+    edge.setColor(0x66FFFFFF);
+    float x = 0;
+    for (int i = 0; i < c.length; i++) {
+      int side = i == 0 ? big : small;
+      float top = (big - side) / 2f;
+      try {
+        fill.setColor(android.graphics.Color.parseColor(c[i].trim()));
+      } catch (IllegalArgumentException e) {
+        continue;
+      }
+      android.graphics.RectF r = new android.graphics.RectF(x, top, x + side, top + side);
+      cv.drawRoundRect(r, dp(4), dp(4), fill);
+      cv.drawRoundRect(r, dp(4), dp(4), edge);
+      x += side + gap;
+    }
+    return bm;
   }
 
   private Button card(String head, String detail) {

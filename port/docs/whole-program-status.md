@@ -24052,3 +24052,20 @@ hingen nur am Ziel (pl00 …), also teilten sich vier Skins einen Platz, schrieb
   Protokoll genannt statt still übersprungen.
 - „Save as .zip“: ein Skin je Paket (der in der Ansicht); bei mehreren heißt der Ordner „<Mod> - <Skin>“.
 - Geprüft: Host-Umwandlung der vier Skins, Java-Syntax. **Nicht getestet:** Gradle-Build (die CI), auf dem Gerät.
+
+### Stampfer nur auf Liegende in der Nähe; Studio zeigt die Farben der Remake-Anzüge (09.12.2026, nachts)
+
+- **Stampfer** (DevJunior, ein Video: der Stampfer ins Leere, der Ganado 3 m entfernt beim Aufstehen auf den Knien;
+  „tiene que ser solo con los enemigos en el suelo“): `runtime/fists.cpp groundTarget` nur noch für einen, der flach
+  liegt (Hüfte, Teil 0, höchstens `kGroundFlat` 450 mm über seinem Boden; kniend oder beim Aufstehen höher) und nahe ist
+  (`kGroundReach` 1400 statt 2200 mm). Geprüft: i686, Laufzeittests mit seiner move.dat und der fists.dat aus v70 0
+  Fehler. **Nicht getestet:** im Spiel.
+- **Studio, Farben der Anzüge** (DevJunior: „que permita visualizar el color y escoger cuál es el que quieres para los
+  trajes“): jeder Eintrag eines RE4-Remake-Anzugs (Basis und jede Farbvariante) zeigt links das Vorschaubild des Mods
+  (`pic.jpg`/`preview`/`screenshot` neben `natives/`, beim Lesen als `remake/<Ordner>/_preview.*` behalten) und darunter
+  seine Hauptfarben als Quadrate. Die Farben: `convert::ReModColours` (neu, `studio_convert.cpp`; JNI `reColours`)
+  nimmt die Farbkarten der Materialien der Figur (ohne Augen, Haut, Haare), tastet sie ab (`sampleReTex` in
+  `studio_remesh.inc`: etwa 6000 Punkte je Bild ohne es ganz zu entpacken), gewichtet nach Bildgröße und Sättigung,
+  ohne fast Schwarz; bis zu 3 deutlich verschiedene Farben. Ordner nur mit Vorschaubild gelten nicht als Variante.
+  Geprüft am PC mit „Halo CE - Master Chief (Leon)“: Basis olivgrün (#4B5734), Red #781413, Blue #0B3487, Greener
+  #597538, Greener2 #556944, Glow wie die Basis (nur Leuchten). **Nicht getestet:** Gradle-Build (die CI), auf dem Gerät.

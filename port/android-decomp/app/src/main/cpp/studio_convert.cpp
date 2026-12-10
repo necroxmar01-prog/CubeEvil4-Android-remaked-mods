@@ -2908,6 +2908,68 @@ std::vector<WepVert> weaponVertices(const Bytes &model) {
 
 }  // namespace
 
+// (DevJunior, 09.12.2026: "que permita visualizar el color y escoger cuál es el que quieres para los trajes") the
+// main colours of an RE4 Remake outfit: the colour maps its character meshes' materials name (a variant's over the
+// base's, as ConvertReMod takes them), sampled, the near-black of empty picture space left out; the colours by their
+// share of the surface, the more coloured ones weighed up a little, `n` of them far enough apart; "#RRGGBB,..." ("" none)
+std::string ReModColours(const std::map<std::string, Bytes> &files, int n) {
+  std::set<std::string> maps;
+  for (const auto &[path, data] : files) {
+    if (path.find(".mdf2.") == std::string::npos || path.find("character/ch/") == std::string::npos) continue;
+    for (const auto &[mat, tex] : readMdf2(data)) {
+      std::string low = mat;
+      for (auto &c : low) c = char(std::tolower(static_cast<unsigned char>(c)));
+      // the eyes, the teeth, the hair's cards and the skin say little about the outfit's colour
+      if (low.find("eye") != std::string::npos || low.find("teeth") != std::string::npos ||
+          low.find("tongue") != std::string::npos || low.find("hair") != std::string::npos ||
+          low.find("skin") != std::string::npos || low.find("face") != std::string::npos ||
+          low.find("lash") != std::string::npos || low.find("brow") != std::string::npos)
+        continue;
+      maps.insert(tex);
+    }
+  }
+  // each picture's samples weighed by its size (a 4K body over a 1K pair of hands)
+  std::vector<std::array<std::uint8_t, 3>> samples;
+  std::vector<double> share;
+  for (const auto &tex : maps)
+    for (const auto &[path, data] : files)
+      if (path.compare(0, tex.size() + 5, tex + ".tex.") == 0) {
+        const std::size_t before = samples.size();
+        sampleReTex(data, samples, 6000);
+        const double area = data.size() >= 12 ? double(le16(data, 8)) * double(le16(data, 10)) : 0.0;
+        const std::size_t got = samples.size() - before;
+        share.resize(samples.size(), got ? area / double(got) / 1000.0 : 0.0);
+        break;
+      }
+  // a histogram of 4 bits a channel, each bin's mean colour
+  std::map<unsigned, std::array<double, 4>> bins;  // r, g, b, weight
+  for (std::size_t i = 0; i < samples.size(); ++i) {
+    const auto &c = samples[i];
+    const int hi = std::max({c[0], c[1], c[2]}), lo = std::min({c[0], c[1], c[2]});
+    if (hi < 40) continue;  // the dark undersuit and the empty picture space say little
+    const double weight = (1.0 + 6.0 * double(hi - lo) / double(hi)) * share[i];  // the coloured parts weighed up
+    auto &bin = bins[unsigned(c[0] >> 4) << 8 | unsigned(c[1] >> 4) << 4 | unsigned(c[2] >> 4)];
+    bin[0] += c[0] * weight, bin[1] += c[1] * weight, bin[2] += c[2] * weight, bin[3] += weight;
+  }
+  std::vector<std::array<double, 4>> order;
+  for (auto &[key, bin] : bins) order.push_back(bin);
+  std::sort(order.begin(), order.end(), [](const auto &a, const auto &b) { return a[3] > b[3]; });
+  std::vector<std::array<int, 3>> picked;
+  for (const auto &bin : order) {
+    if (int(picked.size()) >= n) break;
+    const std::array<int, 3> c{int(bin[0] / bin[3]), int(bin[1] / bin[3]), int(bin[2] / bin[3])};
+    bool far = true;
+    for (const auto &p : picked) {
+      const int d = std::abs(p[0] - c[0]) + std::abs(p[1] - c[1]) + std::abs(p[2] - c[2]);
+      if (d < 90) far = false;
+    }
+    if (far) picked.push_back(c);
+  }
+  std::string out;
+  for (const auto &c : picked) out += fmt("%s#%02X%02X%02X", out.empty() ? "" : ",", c[0], c[1], c[2]);
+  return out;
+}
+
 bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::map<std::string, Bytes> &files,
                      const std::string &wp, const Options &o, Bytes &result, std::string &log, std::string *why) {
   try {

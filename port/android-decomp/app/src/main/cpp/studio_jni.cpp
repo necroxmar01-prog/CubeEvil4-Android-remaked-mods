@@ -441,6 +441,22 @@ JNIEXPORT jstring JNICALL STUDIO(convertReMod)(JNIEnv *env, jclass, jstring gc, 
   return env->NewStringUTF(("ok\n" + log).c_str());
 }
 
+// (Mods, 09.12.2026) the main colours of an RE4 Remake outfit (its folders `dirs`: the base, then a variant): up to
+// `n` as "#RRGGBB,..." ("" none), for the Studio's list
+JNIEXPORT jstring JNICALL STUDIO(reColours)(JNIEnv *env, jclass, jobjectArray dirs, jint n) {
+  std::map<std::string, convert::Bytes> files;
+  for (jsize i = 0; i < env->GetArrayLength(dirs); ++i) {
+    auto *s = static_cast<jstring>(env->GetObjectArrayElement(dirs, i));
+    readReFolder(text(env, s), "", files);
+    env->DeleteLocalRef(s);
+  }
+  try {
+    return env->NewStringUTF(convert::ReModColours(files, n).c_str());
+  } catch (const std::exception &) {
+    return env->NewStringUTF("");
+  }
+}
+
 // An RE4 Remake weapon mod (its folders `dirs`, the weapon `wp`: wp4000 ...; "" the first) into the disc's weapon
 // archive (`gc`, em/wepNN.drs), written to `out`: "ok\n" + the report, or "error\n" + why
 JNIEXPORT jstring JNICALL STUDIO(convertReWeapon)(JNIEnv *env, jclass, jstring gc, jstring gcName, jobjectArray dirs,
