@@ -856,6 +856,14 @@ public final class StudioActivity extends Activity {
       paintPicked(data.getData());
     } else if (request == SAVE_MODEL_ZIP && data.getData() != null) {
       paintZip(data.getData());
+    } else if (request == SAVE_PICTURE && data.getData() != null && paintTpl >= 0) {
+      android.graphics.Bitmap b = paintBitmap(paintTpl, paintImage, 0);
+      try (java.io.OutputStream os = getContentResolver().openOutputStream(data.getData(), "w")) {
+        b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, os);
+        toast("Saved: " + displayName(data.getData()) + " (" + b.getWidth() + "×" + b.getHeight() + ")");
+      } catch (Exception e) {
+        toast("Not saved: " + e.getMessage());
+      }
     } else if (request == PICK_ANIM && data.getData() != null) {
       android.net.Uri u = data.getData();
       java.io.File tmp = new java.io.File(getCacheDir(), "edit_source.dat");
@@ -3230,7 +3238,7 @@ public final class StudioActivity extends Activity {
   private final Map<String, android.graphics.Bitmap> brushLayers = new LinkedHashMap<>();
   private android.graphics.Bitmap paintShown;
   private android.widget.ImageView paintView;
-  private static final int PICK_PICTURE = 46, SAVE_MODEL_ZIP = 47;
+  private static final int PICK_PICTURE = 46, SAVE_MODEL_ZIP = 47, SAVE_PICTURE = 48;
   private static final int[] SWATCHES = {0xFFB01818, 0xFF7A1010, 0xFF2A2A2A, 0xFF101010, 0xFFF0F0F0, 0xFF6B4A2A,
       0xFF3B2A1A, 0xFF1A3A7A, 0xFF2A6A2A, 0xFFC8A040, 0xFF8A8A8A, 0xFFD8B08C};
   private String weaponInto = "";  // Convert: the weapon an RE4 Remake weapon goes into ("" auto)
@@ -3393,11 +3401,25 @@ public final class StudioActivity extends Activity {
     });
     Button own = pill("Its own picture", false);
     own.setOnClickListener(v -> { StudioBridge.paintReplace(paintTpl, paintImage, null, 0, 0); paintRefresh(); });
+    // (DevJunior, 10.12.2026: "falta la función que permite extraer una textura para editarla en otro software")
+    Button export = pill("Export as PNG…", false);
+    export.setOnClickListener(v -> {
+      android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+      i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+      i.setType("image/png");
+      String base = viewFile.replaceAll("\\.[A-Za-z0-9]+$", "");
+      i.putExtra(android.content.Intent.EXTRA_TITLE, base + " picture " + paintImage + ".png");
+      try { startActivityForResult(i, SAVE_PICTURE); } catch (Exception e) { toast("No file picker: " + e.getMessage()); }
+    });
+    r2.addView(export, chip());
     r2.addView(pick, chip());
     r2.addView(own, chip());
-    content.addView(r2);
-    content.addView(note("A picture of yours (PNG, JPG) takes this one's place, scaled to its size; its colours above "
-        + "still apply."));
+    HorizontalScrollView s2 = new HorizontalScrollView(this);
+    s2.addView(r2);
+    content.addView(s2);
+    content.addView(note("Export as PNG: the picture as it is now (its full size, with the colours and the brush), to "
+        + "edit in another app; bring it back with \"Picture of yours\" (its colours above still apply: put them back to "
+        + "100 % if they are in the PNG already)."));
 
     TextView bh = text("Brush", 13, TEXT, true);
     bh.setPadding(0, dp(8), 0, 0);

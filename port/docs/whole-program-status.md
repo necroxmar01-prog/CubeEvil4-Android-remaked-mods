@@ -24676,3 +24676,10 @@ correctamente“.
 - Geprüft: Host `test_studio_paint` (Dante pl08: Mantelbild gedreht, Pinsel, Holster; Länge gleich, nur die Bildbytes
   geändert, Rücklesen im Rahmen des Formats), Studio-Ansicht gerendert, `re4studio_link_check` gebaut, Viewer findet
   die Texturen je Palette. Java nur auf Syntax geprüft (kein Android-SDK hier). Nicht geprüft: auf dem Gerät.
+
+### Studio: Bild als PNG exportieren (10.12.2026)
+
+- DevJunior: „Okey funciona, nomás falta la función que permite extraer una textura para editarla en otro software“.
+  Edit › Model: „Export as PNG…“ speichert das gewählte Bild in voller Größe, so wie es gerade ist (Farben, Pinsel),
+  zurück kommt es mit „Picture of yours“.
+- Geprüft: Java auf Syntax; die CI baut die APK. Nicht geprüft: auf dem Gerät.
