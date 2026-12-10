@@ -803,6 +803,145 @@ void re4_csaw_clash_frame(void* p)
     }
 }
 
+}  // extern "C"
+
+namespace {
+
+// (DevJunior, 09.12.2026, a video of the clash with Dr. Salvador: "reparar animación … del enfrentamiento en caso de
+// forcejeo") the remake's pair, retargeted to a Ganado's build, holds the saw at his waist while Leon's knife blocks
+// at his head: the blades never meet. While the lock plays (and blending out over the throw) the Ganado's arms bring
+// the saw onto the knife: a two-bone turn of each arm (7 upper arm, 8 forearm, 10 hand; 13, 14, 16 the left), the
+// right hand (the saw's rear grip, where the game hangs the weapon) kGrip short of Leon's knife hand on the line
+// between them, the left a little further on and higher (the front handle), the elbows out and down
+const f32 kGrip = 430.0f;     // mm from the saw's rear grip to where its blade meets the knife
+const int kPoseIn = 6;        // frames in and out
+f32 gPoseW;
+
+Vec pv(f32 x, f32 y, f32 z)
+{
+    Vec v = {x, y, z};
+    return v;
+}
+Vec psub(const Vec& a, const Vec& b) { return pv(a.x - b.x, a.y - b.y, a.z - b.z); }
+Vec padd(const Vec& a, const Vec& b) { return pv(a.x + b.x, a.y + b.y, a.z + b.z); }
+Vec pmul(const Vec& a, f32 k) { return pv(a.x * k, a.y * k, a.z * k); }
+f32 pdot(const Vec& a, const Vec& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+f32 plen(const Vec& a) { return sqrtf(pdot(a, a)); }
+Vec punit(const Vec& a)
+{
+    const f32 l = plen(a);
+    return l > 1e-6f ? pmul(a, 1.0f / l) : pv(0.0f, 0.0f, 1.0f);
+}
+Vec bindOf(const cParts* p)
+{
+    return pv(-p->lt_inv_mat[0][3], -p->lt_inv_mat[1][3], -p->lt_inv_mat[2][3]);
+}
+// the direction `d` (world) in the frame of `c`'s rotation (its matrix's columns, scale taken out)
+Vec intoFrame(const cCoord* c, const Vec& d)
+{
+    Vec col[3];
+    for (int k = 0; k < 3; k++) {
+        col[k] = punit(pv(c->mat[0][k], c->mat[1][k], c->mat[2][k]));
+    }
+    return pv(pdot(col[0], d), pdot(col[1], d), pdot(col[2], d));
+}
+void fromTo(const Vec& a, const Vec& b, Quaternion* q)
+{
+    const f32 d = pdot(a, b);
+    const Vec c = pv(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+    const f32 s = sqrtf((1.0f + (d > -0.9999f ? d : -0.9999f)) * 2.0f);
+    q->x = c.x / s;
+    q->y = c.y / s;
+    q->z = c.z / s;
+    q->w = s * 0.5f;
+}
+void turnPart(cParts* p, const Quaternion& q, f32 w)
+{
+    Quaternion qa, r;
+    C_QUATMtx(&qa, p->l_mat);
+    C_QUATSlerp(&qa, (Quaternion*) &q, &r, w);
+    Vec t = pv(p->l_mat[0][3], p->l_mat[1][3], p->l_mat[2][3]);
+    PSMTXQuat(p->l_mat, &r);
+    TransMatrix(p->l_mat, &t);
+    ScaleMatrix(p->l_mat, &p->scale);
+}
+
+// the arm (upper arm `ui`, forearm `fi`, hand `hi`) of `m` with its hand on `g`, the elbow toward `pole`; m's parts
+// computed for this frame first (the game computes them again after)
+void armOnto(cModel* m, int ui, int fi, int hi, const Vec& g, const Vec& pole, f32 w)
+{
+    cParts* u = m->getPartsPtr(ui);
+    cParts* f = m->getPartsPtr(fi);
+    cParts* h = m->getPartsPtr(hi);
+    if (!u || !f || !h || !u->pParent) {
+        return;
+    }
+    const Vec restUF = psub(bindOf(f), bindOf(u)), restFH = psub(bindOf(h), bindOf(f));
+    const f32 l1 = plen(restUF), l2 = plen(restFH);
+    if (l1 < 1.0f || l2 < 1.0f) {
+        return;
+    }
+    m->partsWorldCalc();
+    const Vec s = u->world;
+    const Vec dv = psub(g, s);
+    f32 dist = plen(dv);
+    const Vec dir = punit(dv);
+    dist = dist > l1 + l2 - 1.0f ? l1 + l2 - 1.0f : dist < 1.0f ? 1.0f : dist;
+    const f32 along = (l1 * l1 - l2 * l2 + dist * dist) / (2.0f * dist);
+    const f32 hh = l1 * l1 - along * along;
+    const Vec pp = punit(psub(pole, pmul(dir, pdot(pole, dir))));
+    const Vec e = padd(padd(s, pmul(dir, along)), pmul(pp, hh > 0.0f ? sqrtf(hh) : 0.0f));
+    const Vec reach = padd(s, pmul(dir, dist));
+    Quaternion qu, qf;
+    fromTo(punit(restUF), punit(intoFrame(u->pParent, psub(e, s))), &qu);
+    turnPart(u, qu, w);
+    m->partsWorldCalc();
+    fromTo(punit(restFH), punit(intoFrame(u, psub(reach, e))), &qf);
+    turnPart(f, qf, w);
+}
+
+}  // namespace
+
+extern "C" {
+
+// Patch 0978 (em10.cpp em10_R1_C_SawHit, after its catch's motion moved): the clash's Ganado's arms bring the saw onto
+// Leon's knife while the lock plays, out again over the throw
+void re4_csaw_clash_pose(void* p)
+{
+    cEm* em = (cEm*) p;
+    if (!em || em != gClashEm || !gPair || !pPL) {
+        gPoseW = 0.0f;
+        return;
+    }
+    const bool lock = pPL->pEmCatch == em && pPL->r_no_2 == 1;
+    gPoseW += lock ? 1.0f / kPoseIn : -1.0f / kPoseIn;
+    gPoseW = gPoseW < 0.0f ? 0.0f : gPoseW > 1.0f ? 1.0f : gPoseW;
+    if (gPoseW <= 0.0f) {
+        return;
+    }
+    const cParts* knifeHand = pPL->getPartsPtr(10);
+    if (!knifeHand) {
+        return;
+    }
+    const Vec knife = knifeHand->world;
+    Vec toLeon = psub(pPL->pos, em->pos);
+    toLeon.y = 0.0f;
+    toLeon = punit(toLeon);
+    const Vec up = pv(0.0f, 1.0f, 0.0f);
+    const Vec right = pv(-toLeon.z, 0.0f, toLeon.x);  // his right (forward (sin, cos), right (-cos, sin))
+    // the blade a little downward onto the knife from the grip
+    const Vec grip = padd(psub(knife, pmul(toLeon, kGrip)), pmul(up, 60.0f));
+    const Vec front = padd(padd(grip, pmul(toLeon, 170.0f)), pmul(up, 110.0f));
+    static bool said;
+    if (!said) {
+        said = true;
+        re4_log("parry: the clash's saw onto the knife (the Ganado's hands %.0f mm up to the knife's height)",
+                (double) (knife.y - em->getPartsPtr(10)->world.y));
+    }
+    armOnto(em, 7, 8, 10, grip, padd(right, pmul(up, -0.6f)), gPoseW);
+    armOnto(em, 13, 14, 16, front, padd(pmul(right, -1.0f), pmul(up, -0.6f)), gPoseW);
+}
+
 // Patch 0924 (em10_R1_C_SawHit R2 2, Leon broke free): the Ganado's motion as he is thrown back: the remake's push
 // (finish.dat kind 9) in the clash, else `orig` (0xFE); *seq its sequence (else the caller's 0xFF)
 void* re4_csaw_push_motion(void* p, void* orig, void** seq)

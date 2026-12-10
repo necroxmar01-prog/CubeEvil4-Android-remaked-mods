@@ -413,6 +413,73 @@ void re4_react_motion(void* p, int type, void** m0, void** m1, int* flag)
     }
 }
 
+// Patch 0978 (em10.cpp Dm_Small, each frame before the flinch's motion moves; DevJunior, 09.12.2026: "que los zombies
+// aturdidos de la rodilla duren un poco más aturdidos"): the knee's stun (motion 0x51, `knee`) once it is down on the
+// knee (its sequence's "bent over" key set Be_flg 0x40000000: the kick's / the finisher's prompt may come) plays
+// kKneeHold frames at kKneeSlow (about a second more down there, still swaying), then at its own pace again
+namespace {
+const int kKneeHold = 45;
+const f32 kKneeSlow = 0.3f;
+struct KneeStun {
+    void* em;
+    int left;
+    f32 last;  // his sequence's frame last time (lower now: a new stun)
+};
+KneeStun gKnee[16];
+unsigned gKneeSaid;
+}  // namespace
+
+void re4_knee_stun(void* p, int knee)
+{
+    cEm* em = (cEm*) p;
+    if (!em) {
+        return;
+    }
+    KneeStun* k = 0;
+    for (KneeStun& s : gKnee) {
+        if (s.em == em) {
+            k = &s;
+        }
+    }
+    const bool down = knee && (EM10_WK(em)->Be_flg & 0x40000000);
+    if (!down) {
+        if (k) {
+            if (k->left > 0 && em->Motion.Seq_speed == kKneeSlow) {
+                em->Motion.Seq_speed = 1.0f;
+            }
+            k->em = 0;
+        }
+        return;
+    }
+    if (!k) {
+        for (KneeStun& s : gKnee) {
+            if (!s.em) {
+                k = &s;
+                break;
+            }
+        }
+        if (!k) {
+            return;
+        }
+        k->em = em;
+        k->left = kKneeHold;
+        k->last = em->Motion.Seq_frame;
+        if (gKneeSaid < 4) {
+            gKneeSaid++;
+            re4_log("react: a Ganado down on his knee: stunned %d frames longer at %.0f %%", kKneeHold,
+                    (double) (kKneeSlow * 100.0f));
+        }
+    }
+    if (em->Motion.Seq_frame + 1.0f < k->last) {
+        k->left = kKneeHold;  // the same Ganado on his knee again
+    }
+    k->last = em->Motion.Seq_frame;
+    if (k->left > 0) {
+        k->left--;
+        em->Motion.Seq_speed = k->left > 0 ? kKneeSlow : 1.0f;
+    }
+}
+
 // Patch 0966 (em10.cpp Dm_Head, after the game set its head stagger; `front`: the shot came from his front): the
 // remake's head_front / head_back in its place, with the game's events at the same shares
 void re4_react_head(void* p, int front, int flag)

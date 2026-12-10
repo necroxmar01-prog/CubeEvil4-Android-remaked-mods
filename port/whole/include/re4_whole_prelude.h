@@ -157,6 +157,10 @@ void re4_follow_cam(void* ofs, int site, int init);
 int re4_csaw_parry_open(void);
 void* re4_csaw_clash_routine(void* em, void* orig);
 void re4_csaw_clash_frame(void* em);
+/* Patch 0978 (em10.cpp C_SawHit, after its catch's motion; runtime/parry.cpp): the clash's arms onto the blades */
+void re4_csaw_clash_pose(void* em);
+/* Patch 0978 (em10.cpp Dm_Small, before its motion moves; runtime/react.cpp): the knee's stun held longer */
+void re4_knee_stun(void* em, int knee);
 /* Patch 0973 (Sscrn/ss_pzzl.cpp PieceSelect::move): the case's auto sort, runtime/case_sort.cpp */
 int re4_case_sort(void* player);
 void* re4_csaw_push_motion(void* em, void* orig, void** seq);

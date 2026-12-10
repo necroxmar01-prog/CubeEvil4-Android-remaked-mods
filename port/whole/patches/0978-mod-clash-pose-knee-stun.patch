@@ -1,0 +1,25 @@
+# Patch 0978 (mods; DevJunior, 09.12.2026, a video: "reparar animación … y del enfrentamiento en caso de forcejeo"; "que
+# los zombies aturdidos de la rodilla duren un poco más aturdidos"). Not a bug of the prototype.
+# em10.cpp em10_R1_C_SawHit (the chainsaw's catch, the clash with the knife): after the catch's motion moved, the
+# Ganado's arms bring the saw onto Leon's knife (runtime/parry.cpp re4_csaw_clash_pose: the remake's pair retargeted to
+# a Ganado held the saw at his waist, Leon's knife at his head). em10_R1_Dm_Small (a flinch): before the motion moves,
+# the knee's stun (motion 0x51, its sequence's "bent over" keys) plays slower (runtime/react.cpp re4_knee_stun).
+# Declared in re4_whole_prelude.h.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -11565,6 +11565,7 @@
+             SndStop(w->TmpU32, 0);
+             SndCall(6, 0x54, &em->pos, 0, 0, em);
+         }
++        re4_csaw_clash_pose(em); /* port (patch 0978, mods): the saw onto Leon's knife */
+         break;
+     case 2:
+         flag = (em->flag & 0x1000000) ? 0x41 : 1;
+@@ -14022,6 +14023,7 @@
+                 EstSet(em, -1, 0, 0, EFF_EM10, 0x1A, 0, ESP_CORE_KIND_NONE, em, 0);
+             }
+         }
++        re4_knee_stun(em, em->Motion.pMot == PL_ARC_PTR(em->subArc, 0x51)); /* port (patch 0978, mods) */
+         if (MotionMove(em, 0) || (em->Motion.Seq_old.Free & 4)) {
+             if (em->Motion.Seq_old.Free & 0x80) {
+                 w->Be_flg |= 0x10;
