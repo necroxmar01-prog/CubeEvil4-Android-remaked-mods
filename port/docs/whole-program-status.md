@@ -24037,3 +24037,18 @@ DevJunior (09.12.2026: „Habilitar los pisotones de Resident Evil 6 porque sigu
 der 30. ist RE6s Stampfer `re6_AcA_047`); ohne ihn gibt es keinen Stampfer (`gGroundRow` -1, der Code ist in Ordnung).
 `runtime/fists.cpp build()` sagt das jetzt einmal im Protokoll („the blow on one lying: re6_AcA_047 is not in fists.dat
 … RE9 Finishers v69 and later have RE6's stomp“). Geprüft: i686-Build, Laufzeittests mit der fists.dat aus v69 0 Fehler.
+
+### Studio: mehrere Skins in einem .zip (halo3.zip, 09.12.2026, nachts)
+
+DevJunior (09.12.2026: „Reparar la herramienta para convertir skins“, `halo3.zip`; „no aparece el skin, la visualización
+se queda en blanco y no termina de convertir“). Das .zip trägt vier GTA-Skins (H3, H3-spartan, H3 spartan, Halo 3
+Spartan), alle für Leon. Der Umwandler selbst arbeitet richtig (Host-Werkzeug `test_studio_dff.cpp` auf pl00 und pl08:
+alle vier umgewandelt, 0,1–0,3 s; Bilder des Studio-Renderers in Ordnung). Fehler in `StudioActivity`: die Ergebnisse
+hingen nur am Ziel (pl00 …), also teilten sich vier Skins einen Platz, schrieben dieselbe Datei `out/pl00.drs` über,
+„Convert all“ zeigte danach nichts an, und ein anderer Skin galt als schon umgewandelt.
+
+- Ergebnisse je Skin und Ziel (`resultKey`), jede Datei im eigenen Ordner des Skins; nach „Convert all“ kommt der erste
+  umgewandelte Skin in die Ansicht; Fortschritt „Converting N of M…“; ein Ziel, das auf den Discs fehlt, wird im
+  Protokoll genannt statt still übersprungen.
+- „Save as .zip“: ein Skin je Paket (der in der Ansicht); bei mehreren heißt der Ordner „<Mod> - <Skin>“.
+- Geprüft: Host-Umwandlung der vier Skins, Java-Syntax. **Nicht getestet:** Gradle-Build (die CI), auf dem Gerät.

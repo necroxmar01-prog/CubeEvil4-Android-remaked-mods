@@ -523,7 +523,16 @@ public final class StudioActivity extends Activity {
   private java.io.File convertDir;          // cache/convert: udas/, packs/, out/
   private String modName = "";
   private final List<String[]> skins = new ArrayList<>();  // PC stem, udas path, disc rel ("" none), disc file, disc stem
-  private final java.util.Map<String, String> results = new java.util.HashMap<>();  // stem -> converted file
+  // (DevJunior, 09.12.2026, halo3.zip: four skins in one .zip, "no aparece el skin, la visualización se queda en blanco
+  // y no termina de convertir") a skin and its target (resultKey) -> its converted file: until then by the target only,
+  // so four skins into pl00 shared one place, a second skin showed the first's (or none), and each wrote over the
+  // others' file
+  private final java.util.Map<String, String> results = new java.util.LinkedHashMap<>();
+  private String shownSkin = "";  // the skin the view shows (saveZip: its archives)
+
+  private static String resultKey(String[] k) {
+    return k[0] + "\n" + k[1] + "\n" + k[4];
+  }
   private final List<String[]> udasFiles = new ArrayList<>();  // the mod's skins: PC stem, unpacked .udas
   private final StringBuilder convertLog = new StringBuilder();
   // the largest texture side; 0 = Best: 512, else 256, else 128, the largest whose archive fits the mods' place
@@ -628,7 +637,7 @@ public final class StudioActivity extends Activity {
           ? "Best: the sharpest textures (512) that fit the game's place for the character, else 256, else 128."
           : "Larger textures look sharper but need more of the game's memory."));
       for (String[] k : skins) {
-        String done = results.get(k[4]);
+        String done = results.get(resultKey(k));
         String detail = k[2].isEmpty()
             ? (files.lastError.isEmpty() ? k[4] + " is not on your discs: import them in CubeEvil4 first"
                 : "the discs cannot be read: " + files.lastError)
@@ -637,8 +646,8 @@ public final class StudioActivity extends Activity {
         Button b = card(head, detail);
         b.setEnabled(!busy && !k[2].isEmpty());
         b.setOnClickListener(v -> {
-          if (results.containsKey(k[4]) && k[0].endsWith(REMAKE_WEAPON)) toast(k[3] + " is converted; the view shows characters only");
-          else if (results.containsKey(k[4])) preview(k[4], k[3]);
+          if (results.containsKey(resultKey(k)) && k[0].endsWith(REMAKE_WEAPON)) toast(k[3] + " is converted; the view shows characters only");
+          else if (results.containsKey(resultKey(k))) preview(resultKey(k), k[3]);
           else {
             // Ashley (DevJunior, 25.11.2026: "Ashley stops using the skin in the campaign"): the player's Ashley (pl01,
             // pl05) and the partner at Leon's side in the story (pl11) are three archives; one tap converts the model
@@ -647,10 +656,10 @@ public final class StudioActivity extends Activity {
             boolean ashley = k[4].equals("pl01") || k[4].equals("pl05") || k[4].equals("pl11");
             for (String[] o : skins)
               if (o == k || (ashley && o[0].equals(k[0]) && o[1].equals(k[1]) && !o[2].isEmpty()
-                  && (o[4].equals("pl01") || o[4].equals("pl05") || o[4].equals("pl11")) && !results.containsKey(o[4])))
+                  && (o[4].equals("pl01") || o[4].equals("pl05") || o[4].equals("pl11")) && !results.containsKey(resultKey(o))))
                 if (!rows.contains(o)) rows.add(o);
             if (!rows.contains(k)) rows.add(0, k);
-            convert(rows, k[4]);
+            convert(rows, resultKey(k));
           }
         });
         content.addView(b, item());
@@ -1090,15 +1099,29 @@ public final class StudioActivity extends Activity {
       String[] packNames = packDir.list();
       List<String> packs = new ArrayList<>();
       if (packNames != null) for (String n : packNames) if (n.endsWith(".pack")) packs.add(new java.io.File(packDir, n).getAbsolutePath());
+      int n = 0;
+      String firstDone = null;
       for (String[] k : which) {
-        if (k[2].isEmpty()) continue;
+        n++;
+        if (k[2].isEmpty()) {
+          log("── " + k[0] + " → " + k[4] + ": not on the discs the Studio can read, left out"
+              + (files.lastError.isEmpty() ? "" : " (" + files.lastError + ")"));
+          continue;
+        }
+        if (which.size() > 1) {
+          final String step = "Converting " + n + " of " + which.size() + "…";
+          main.post(() -> toast(step));
+        }
         java.io.File disc = new java.io.File(convertDir, "disc_" + k[3]);
         String why = files.copy(k[2], disc);
         if (!why.isEmpty()) {
           log(k[0] + " → " + k[3] + ": the disc's file cannot be read: " + why);
           continue;
         }
-        java.io.File dest = new java.io.File(out, k[3]);
+        // each skin its own folder: several skins of one .zip into the same archive keep their own results
+        java.io.File skinDir = new java.io.File(out, Integer.toHexString((k[0] + "\n" + k[1]).hashCode()));
+        skinDir.mkdirs();
+        java.io.File dest = new java.io.File(skinDir, k[3]);
         String r = "";
         for (int tex : convertTex == 0 ? new int[] {512, 256, 128} : new int[] {convertTex}) {
           r = convertOne(k, disc, dest, packs, tex);
@@ -1111,13 +1134,18 @@ public final class StudioActivity extends Activity {
         boolean ok = r.startsWith("ok\n");
         log("── " + k[0] + " → " + k[3] + " · " + character(k[4]) + (ok ? ": converted" : ": failed"));
         log(r.substring(r.indexOf('\n') + 1).trim());
-        if (ok) results.put(k[4], dest.getAbsolutePath());
+        if (ok) {
+          results.put(resultKey(k), dest.getAbsolutePath());
+          if (firstDone == null && !k[0].endsWith(REMAKE_WEAPON)) firstDone = resultKey(k);
+        }
       }
-      if (preview != null && results.containsKey(preview)) {
+      // "Convert all" (no skin tapped): the first one converted on the view, not an empty view
+      final String show = preview != null && results.containsKey(preview) ? preview : firstDone;
+      if (show != null) {
         String file = null;
-        for (String[] k : which) if (k[4].equals(preview)) file = k[3];
+        for (String[] k : which) if (resultKey(k).equals(show)) file = k[3];
         final String f = file;
-        main.post(() -> preview(preview, f));
+        main.post(() -> preview(show, f));
       }
     });
   }
@@ -1145,6 +1173,7 @@ public final class StudioActivity extends Activity {
   private void preview(String stem, String file) {
     String path = results.get(stem);
     if (path == null) return;
+    shownSkin = stem.substring(0, stem.lastIndexOf('\n'));
     String why = StudioBridge.openArchive(path, file);
     if (!why.isEmpty()) {
       toast(file + ": " + why);
@@ -1172,7 +1201,18 @@ public final class StudioActivity extends Activity {
       if (folder.isEmpty()) folder = "UHD skin";
       try (java.io.OutputStream os = getContentResolver().openOutputStream(uri, "w");
            java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(os))) {
+        // one skin per pack: the one on the view (several skins of one .zip each saved on its own)
+        java.util.Set<String> skinsDone = new java.util.LinkedHashSet<>();
+        for (String key : results.keySet()) skinsDone.add(key.substring(0, key.lastIndexOf('\n')));
+        final String pick = skinsDone.contains(shownSkin) ? shownSkin : skinsDone.iterator().next();
+        if (skinsDone.size() > 1) {
+          String name = pick.substring(0, pick.indexOf('\n')).replaceAll("\\.[A-Za-z0-9]+$", "");
+          folder = (folder + " - " + name).replaceAll("[^A-Za-z0-9 _.-]", "").trim();
+        }
+        int saved = 0;
         for (java.util.Map.Entry<String, String> r : results.entrySet()) {
+          if (!r.getKey().startsWith(pick + "\n")) continue;
+          saved++;
           java.io.File f = new java.io.File(r.getValue());
           zip.putNextEntry(new java.util.zip.ZipEntry(folder + "/em/" + f.getName()));
           try (java.io.InputStream in = new java.io.FileInputStream(f)) {
@@ -1181,7 +1221,8 @@ public final class StudioActivity extends Activity {
           }
           zip.closeEntry();
         }
-        log("saved: " + folder + ".zip (" + results.size() + " archives)");
+        log("saved: " + folder + " (" + saved + " archives)"
+            + (skinsDone.size() > 1 ? "; " + (skinsDone.size() - 1) + " other skins converted: view one and save it too" : ""));
       } catch (Exception e) {
         log("cannot be saved: " + e.getMessage());
       }
