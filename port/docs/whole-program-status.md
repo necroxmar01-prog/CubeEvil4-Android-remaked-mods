@@ -23999,3 +23999,18 @@ Wunsch von DevJunior (07.12.2026: „cambiar el icono de la app para que quede b
 `drawable-nodpi/icon_cubeevil4.png` aus seinem Bild (das abgerundete Quadrat ohne den hellen Rand, die Ecken in der
 Farbe des Bildrands aufgefüllt, 512×512); `launcher_background` #1D2F3D (das Dunkelblau des Bildes). **Nicht getestet:**
 im Launcher des Geräts.
+
+### Kugel auf den Laser: 30°, frisches Laserziel, Medaillons ohne Streuung; Symbol des Studio (09.12.2026, abends)
+
+Wunsch von DevJunior (09.12.2026, ein Video: das Remake-Fadenkreuz und der Laser auf einem blauen Medaillon, die
+Schüsse gehen trotzdem vorbei; „Reparar la puntería para los medallones azules y cambiar el icono de la app de Studio“):
+
+- **`runtime/shot_laser.cpp` (Patch 0976):** die Grenze, bis zu der die Kugel auf das Laserende gedreht wird, von 8° auf
+  30° (die Linie der Kugel ist die der Hand im ersten Bild der Schussbewegung, nicht der Zielpose; 8° waren dafür zu
+  eng). Neu: das Laserende muss höchstens 20 Pad-Bilder alt sein (`re4_laser_aim_frame` in `laser_colour.cpp`, gesetzt
+  in `re4_laser_beam`). Zeigt der Laser auf ein Medaillon (`cObjWep::m_SightEm`, em 0x4C Typ 1), läuft die Kugel ohne
+  Streuung genau auf das Laserende. Protokoll „shot: … degrees from the hand's line, aimed N frames ago, target …“
+  (zwölfmal) für die nächste Fehlersuche.
+- **Symbol des Studio:** `app/src/studio/res/drawable-nodpi/icon_cubeevil4.png` (Bild „CE4 STUDIO“ von DevJunior,
+  wie das Spielsymbol zugeschnitten) überdeckt im Flavour `studio` das Symbol der App.
+- Geprüft: i686-Build, Laufzeittests 0 Fehler. **Nicht getestet:** Medaillons im Spiel, Symbol im Launcher.

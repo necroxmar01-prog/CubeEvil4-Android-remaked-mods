@@ -232,8 +232,17 @@ void re4_core_set_laser_colour(int c)
 }
 
 // Patch 0272: the beam drawn (1) with "Laser beam"; with "Crosshair" the aim's end noted for re4_aim_sight_frame
+// (Mods, 09.12.2026) the pad frame of the laser's last aim (runtime/shot_laser.cpp: a bullet turns onto a fresh one)
+extern "C" unsigned re4_pad_frame(void);  // runtime/pad.cpp
+static unsigned gLaserFrame;
+extern "C" unsigned re4_laser_aim_frame(void)
+{
+    return gLaserFrame;
+}
+
 int re4_laser_beam(const Vec* aim)
 {
+    gLaserFrame = re4_pad_frame();
     const int m = mode();
     if ((m == kCross || remakeSight(m)) && aim) {
         gCross = *aim;
