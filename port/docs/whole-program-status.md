@@ -24345,3 +24345,27 @@ correctamente“.
 - Geprüft: i686- und x86_64-Build mit allen Prüfungen, Laufzeittests mit seinen Daten (v70, RE4_TEST_FINISH_COUNT 29)
   0 Fehler; Host-Renderer mit `STUDIO_CULL=back` (Disc-pl08 vollständig; Dante vorn, nah, Rücken, schräg).
   **Nicht getestet:** im Spiel und auf dem Gerät (Stampfer, Nachladen beim Laufen, Dante mit dem HD-Paket).
+
+### Skin: Leon Requiem, Körper aus „Leon No Jacket.blend“ (v18, 10.12.2026)
+
+- DevJunior (sechs Bilder vom Gerät mit v17: Arme zu massig, Ärmel am Ellbogen abgeschnitten, Hemd wie eine Schale;
+  noch einmal `LeonNoJacket.zip.001–004`, gleiche Prüfsumme): „tiene que tener casi todo el cuerpo nuevo que te había
+  mandado, porque no queda bien“.
+- pl08 v18: Kopf, Gesicht, Haar und die behandschuhten Hände (Einträge 2, 4, 5, 14..21) aus v16; Eintrag 0 (in allen
+  Lagen und Zwischensequenzen gezeichnet) ganz neu aus dem Blend (`blend_export.py` nach /tmp/rv4,
+  `skin_body_fbx.py --into 0 --place-on --fit-legs`): Hemd (Inner_Cloth1..3, Inner_Metal; 1024), Arme (Arm_L/R; die
+  „Virus“-Stellen der Textur durch Haut mit der Körnung des sauberen Unterarmfelds ersetzt, 512), Hose, Gürtelband und
+  Schuhe (LowerBody, 1024), Brustgeschirr (TacticalVest Cloth1/2, Plastic, MagicTape; 1024), Gürtel (50_00_Props,
+  512), Patronenhalter BH und Patronen (40_00_Props, 512), Holster (RequiemHolster, 512), Lampe und Messerscheide
+  (Props_B, 256): 21 653 Dreiecke. „BH“ im Blend ist der Patronenhalter, die Schultergurte sind die TacticalVest.
+- Befund: in der Ruhepose liegt das Geschirr 1..20 mm über dem Hemd, in der Pose des Spiels (Arme unten) stieg das Hemd
+  an den Achseln (an den Oberarmen gewichtet) über die vorderen Gurte. Neu `skin_tailor.py follow` (Positionen einer
+  Textur nehmen den Gewichtseintrag der nächsten Position einer anderen, die Normalen mit): Geschirr (Textur 8) wie das
+  Hemd gewichtet, 1447 Positionen. Probiert und für v18 nicht gebraucht: `lift` (entlang der Normalen hinaus; mit
+  großer Reichweite traf es die Gegenseite) und `tuck` (Hemd hinter das Geschirr, von einem Mittelpunkt der Brust aus).
+- Dann `skin_slim.py --prune 1`, `skin_tailor.py tone --slot 3 --like 3:3` (Arme 186,147,129 → Hautton des Gesichts
+  100,79,64). Eintrag 12 (das alte RE9-Hemd, Kostüm 1..3) bis auf ein Dreieck von 1 mm in der Brust leer (ganz ohne
+  Dreiecke lasen App und Kern ihn verschieden: 230 Werte). pl00 bleibt v17.
+- Daten pl08 7,38 MB (Platz 8 MB). Geprüft: `re4_format_compare --data` pl08 31 761 Werte gleich, 0 abweichend;
+  Host-Renderer mit `STUDIO_CULL=back` (vorn, schräg, hinten, seitlich, nah). **Nicht getestet:** auf dem Gerät
+  (Pose beim Zielen und Laufen, Leistung mit 21,6k Körperdreiecken).

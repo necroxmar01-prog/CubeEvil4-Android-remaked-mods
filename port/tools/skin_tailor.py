@@ -1358,6 +1358,164 @@ def relax(entries, a):
         a.entry, len(sel), float(np.abs(Q - P).max()) if len(sel) else 0.0))
 
 
+def follow(entries, a):
+    """The positions of model --entry's parts with textures --mats (a harness on a shirt) take the weight entry of the
+    nearest position of the parts with --from (the shirt) within --near mm, the normals drawn with them too: in the
+    game's pose (arms down) they bend with the cloth under them instead of the shirt, its armpits weighted to the upper
+    arms, rising over them (DevJunior's device and the RE9 body, 10.12.2026: the front straps under the shirt; in the
+    rest pose the harness lies 1..20 mm over it)."""
+    import skin_slim as S
+    from scipy.spatial import cKDTree
+    b = bytearray(entries[a.entry])
+    P = G.positions(bytes(b))
+    mine, theirs = set(), set()
+    for p, tris in S.part_lists(bytes(b)):
+        t = b[p + 0xC]
+        for tr in tris:
+            (mine if t in a.mats else theirs if t in a.src else set()).update(int(r[0]) for r in tr)
+    mine, theirs = np.array(sorted(mine)), np.array(sorted(theirs - mine))
+    if not len(mine) or not len(theirs):
+        print("follow: nothing")
+        return
+    vo = struct.unpack_from(">I", b, 0x30)[0]
+    no = struct.unpack_from(">I", b, 0x34)[0]
+    d, j = cKDTree(P[theirs]).query(P[mine])
+    new = {}
+    for i, dist, k in zip(mine, d, j):
+        if dist <= a.near:
+            new[int(i)] = struct.unpack_from(">H", b, vo + int(theirs[k]) * 8 + 6)[0]
+    for i, w in new.items():
+        struct.pack_into(">H", b, vo + i * 8 + 6, w)
+    if struct.unpack_from(">I", b, 0x20)[0] & 0x20000000:  # s8 normals carry the weight entry too
+        rec = 4 if struct.unpack_from(">I", b, 0x20)[0] & 0x80000000 else 3
+        for p in G.parts(bytes(b)):
+            size = struct.unpack_from(">I", b, p + 0x18)[0]
+            s0, e = p + 0x20, p + 0x20 + size
+            while s0 < e and b[s0] != 0:
+                cnt = struct.unpack_from(">H", b, s0 + 1)[0]
+                for c in range(cnt):
+                    pi, ni = struct.unpack_from(">HH", b, s0 + 3 + c * rec * 2)
+                    if pi in new:
+                        b[no + ni * 4 + 3] = new[pi] & 0xFF
+                s0 += 3 + cnt * rec * 2
+    entries[a.entry] = bytes(b)
+    print("follow: entry %d, %d of %d positions of textures %s weighted as the nearest of %s (within %.0f)" % (
+        a.entry, len(new), len(mine), a.mats, a.src, a.near))
+
+
+def tuck(entries, a):
+    """The positions of model --entry's parts with textures --mats (a shirt) pulled in behind those with --over (a
+    harness lying on it), seen from a centre in the chest (--centre x,y,z): directions in cells of --cell degrees
+    (azimuth and elevation), each cell the outermost distance of the harness there (its corners and points on its
+    triangles), widened by --widen cells (a shirt triangle that spans a strap with its corners beside it goes under
+    too); a shirt position in such a cell further out than that, by at most --reach, goes to --gap behind it along its
+    direction from the centre, the pull fading over --fade mm below --low (the trousers' waist). DevJunior's device
+    and the RE9 body of "Leon No Jacket.blend", 10.12.2026: the reduced shirt lay over the harness's straps."""
+    import skin_slim as S
+    b = bytearray(entries[a.entry])
+    P = G.positions(bytes(b)).astype(np.float64)
+    C = np.array(a.centre, np.float64)
+    used, pts = set(), []
+    for p, tris in S.part_lists(bytes(b)):
+        t = b[p + 0xC]
+        for tr in tris:
+            ids = [int(r[0]) for r in tr]
+            if t in a.mats:
+                used.update(ids)
+            elif t in a.over:
+                A, B, D = P[ids[0]], P[ids[1]], P[ids[2]]
+                for w in ((1, 0, 0), (0, 1, 0), (0, 0, 1), (.5, .5, 0), (0, .5, .5), (.5, 0, .5), (1/3., 1/3., 1/3.)):
+                    pts.append(w[0] * A + w[1] * B + w[2] * D)
+    if not used or not pts:
+        print("tuck: nothing")
+        return
+
+    def cells(X):
+        v = X - C
+        r = np.linalg.norm(v, axis=1)
+        az = np.degrees(np.arctan2(v[:, 0], v[:, 2]))
+        el = np.degrees(np.arcsin(np.clip(v[:, 1] / np.maximum(r, 1e-9), -1, 1)))
+        return np.floor((az + 180) / a.cell).astype(int), np.floor((el + 90) / a.cell).astype(int), r
+
+    Q = np.array(pts)
+    ia, ie, rq = cells(Q)
+    na, ne = int(np.ceil(360 / a.cell)) + 1, int(np.ceil(180 / a.cell)) + 1
+    grid = np.full((na, ne), -1.0)
+    np.maximum.at(grid, (ia, ie), rq)
+    wide = grid.copy()
+    for da in range(-a.widen, a.widen + 1):
+        for de in range(-a.widen, a.widen + 1):
+            wide = np.maximum(wide, np.roll(np.roll(grid, da, 0), de, 1))
+    sel = np.array(sorted(used))
+    ja, je, rs = cells(P[sel])
+    rv = wide[ja % na, np.clip(je, 0, ne - 1)]
+    want = rv - a.gap
+    hit = (rv > 0) & (rs > want) & (rs - rv < a.reach)
+    fade = np.clip((P[sel, 1] - (a.low - a.fade)) / max(a.fade, 1e-9), 0, 1)
+    moved = 0
+    most = 0.0
+    for k in np.nonzero(hit)[0]:
+        i = int(sel[k])
+        d = (P[i] - C) / max(rs[k], 1e-9)
+        nr = rs[k] + (want[k] - rs[k]) * fade[k]
+        if rs[k] - nr > 0.05:
+            G.set_position(b, i, C + d * nr)
+            moved += 1
+            most = max(most, rs[k] - nr)
+    entries[a.entry] = bytes(b)
+    print("tuck: entry %d, %d of %d positions of textures %s pulled in behind %s, at most %.1f" % (
+        a.entry, moved, len(sel), a.mats, a.over, most))
+
+
+def lift(entries, a):
+    """Positions of model --entry's parts with textures --mats lying under the surface of its parts with --over (a
+    shoulder strap under a shirt that its reduction made a few millimetres fuller; DevJunior's device, 10.12.2026)
+    moved out along their normals to --gap over it (searched --reach along the normal), each push shared as a maximum
+    with the lifted positions within --radius (a strap moves as one piece, it does not crumple)."""
+    import skin_slim as S
+    from scipy.spatial import cKDTree
+    b = bytearray(entries[a.entry])
+    P = G.positions(bytes(b)).astype(np.float64)
+    nn = struct.unpack_from(">H", b, 0x3A)[0]
+    no = struct.unpack_from(">I", b, 0x34)[0]
+    if struct.unpack_from(">I", b, 0x20)[0] & 0x20000000:
+        N = np.frombuffer(bytes(b), ">i1", nn * 4, no).reshape(-1, 4)[:, :3] / 64.0
+    else:
+        N = np.frombuffer(bytes(b), ">i2", nn * 4, no).reshape(-1, 4)[:, :3] / 16384.0
+    acc = np.zeros_like(P)
+    cover = []
+    for p, tris in S.part_lists(bytes(b)):
+        t = b[p + 0xC]
+        for tr in tris:
+            if t in a.mats:
+                for r in tr:
+                    acc[int(r[0])] += N[int(r[1])]
+            elif t in a.over:
+                cover.append([P[int(r[0])] for r in tr])
+    sel = np.nonzero(np.linalg.norm(acc, axis=1) > 1e-9)[0]
+    if not len(sel) or not cover:
+        print("lift: nothing to lift")
+        return
+    T = np.array(cover)
+    D = acc[sel] / np.linalg.norm(acc[sel], axis=1, keepdims=True)
+    if a.under:
+        # (--under) the other way round: --mats (a shirt) pulled in under --over (the harness lying on it): along
+        # their inward normal, the over surface found within --reach, the position put --gap under it
+        D = -D
+    t = raycast(T, P[sel] - D * 1.0, D, nearest=not a.under)
+    push = np.where(np.isfinite(t) & (t < a.reach), t - 1.0 + a.gap, 0.0)
+    push = np.clip(push, 0.0, None)
+    tree = cKDTree(P[sel])
+    sm = np.array([push[tree.query_ball_point(P[i], a.radius)].max() for i in sel])
+    for k, i in enumerate(sel):
+        if sm[k] > 0.05:
+            G.set_position(b, int(i), P[i] + D[k] * sm[k])
+    entries[a.entry] = bytes(b)
+    print("lift: entry %d, %d of %d positions of textures %s %s %s, at most %.1f" % (
+        a.entry, int((sm > 0.05).sum()), len(sel), a.mats, "in under" if a.under else "out from under", a.over,
+        float(sm.max())))
+
+
 def tone(entries, a):
     """The skin of texture --slot of palette --tpl to the skin tone of texture --like (TPL:SLOT) (DevJunior's device,
     10.12.2026: "las texturas de sus brazos y cuerpo no coinciden": Leon's arms darker and browner than Dante's face):
@@ -1716,6 +1874,36 @@ def main(argv=None):
     i4.add_argument("out")
     i4.add_argument("--tpl", type=int, default=3)
     i4.add_argument("--min-texels", type=int, default=65536)
+    fo = sub.add_parser("follow")
+    fo.add_argument("skin")
+    fo.add_argument("out")
+    fo.add_argument("--entry", type=int, default=0)
+    fo.add_argument("--mats", type=lambda v: [int(x) for x in v.split(",") if x], required=True)
+    fo.add_argument("--from", dest="src", type=lambda v: [int(x) for x in v.split(",") if x], required=True)
+    fo.add_argument("--near", type=float, default=35.0)
+    tk = sub.add_parser("tuck")
+    tk.add_argument("skin")
+    tk.add_argument("out")
+    tk.add_argument("--entry", type=int, default=0)
+    tk.add_argument("--mats", type=lambda v: [int(x) for x in v.split(",") if x], required=True)
+    tk.add_argument("--over", type=lambda v: [int(x) for x in v.split(",") if x], required=True)
+    tk.add_argument("--centre", type=lambda v: [float(x) for x in v.split(",")], default=[0.0, 1330.0, -20.0])
+    tk.add_argument("--cell", type=float, default=2.0)
+    tk.add_argument("--widen", type=int, default=2)
+    tk.add_argument("--gap", type=float, default=3.0)
+    tk.add_argument("--reach", type=float, default=60.0)
+    tk.add_argument("--low", type=float, default=1150.0)
+    tk.add_argument("--fade", type=float, default=60.0)
+    lf = sub.add_parser("lift")
+    lf.add_argument("skin")
+    lf.add_argument("out")
+    lf.add_argument("--entry", type=int, default=0)
+    lf.add_argument("--mats", type=lambda v: [int(x) for x in v.split(",") if x], required=True)
+    lf.add_argument("--over", type=lambda v: [int(x) for x in v.split(",") if x], required=True)
+    lf.add_argument("--gap", type=float, default=2.5)
+    lf.add_argument("--reach", type=float, default=30.0)
+    lf.add_argument("--radius", type=float, default=20.0)
+    lf.add_argument("--under", action="store_true", help="--mats in under --over instead of out over it")
     tn = sub.add_parser("tone")
     tn.add_argument("skin")
     tn.add_argument("out")
@@ -1817,6 +2005,24 @@ def main(argv=None):
                                       lambda im: H.enc_i4(im))
             print("palette %d image %d: I8 -> I4 %dx%d, %d -> %d bytes" % (a.tpl, k, w, h, len(dat), len(imgs[k][1])))
         entries[a.tpl] = G.build_tpl(imgs)
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "follow":
+        follow(entries, a)
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "tuck":
+        tuck(entries, a)
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "lift":
+        lift(entries, a)
         body = U.build_body(entries, arc.types)
         Path(a.out).write_bytes(U.build_archive(arc, body))
         print("%s: data part %d bytes" % (a.out, len(body)))
