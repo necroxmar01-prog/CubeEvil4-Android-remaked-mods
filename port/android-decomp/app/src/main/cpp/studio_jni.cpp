@@ -16,6 +16,7 @@
 #include <sys/stat.h>
 #include <android/log.h>
 #include <jni.h>
+#include <map>
 #include <mutex>
 
 namespace {
@@ -155,6 +156,49 @@ jobjectArray strings(JNIEnv *env, const std::vector<std::string> &list) {
 
 void log(const std::string &what) { __android_log_print(ANDROID_LOG_INFO, "RE4Studio", "%s", what.c_str()); }
 
+// The model editor (Edit › Model, DevJunior 10.12.2026): the edits of the open archive's pictures by (TPL entry,
+// image) and their pictures as the archive has them; the viewer's textures follow every change
+std::map<std::pair<int, unsigned>, convert::PaintEdit> gPaint;
+std::map<std::pair<int, unsigned>, re4::Texture> gPaintOrig;
+
+const re4::Texture *paintOriginal(int tpl, unsigned image) {
+  const auto key = std::make_pair(tpl, image);
+  auto it = gPaintOrig.find(key);
+  if (it == gPaintOrig.end()) {
+    re4::Texture t;
+    try {
+      t = re4::DecodeTpl(gArchive.entry(unsigned(tpl)), image);
+    } catch (const std::exception &) {
+    }
+    it = gPaintOrig.emplace(key, std::move(t)).first;
+  }
+  return it->second.rgba.empty() ? nullptr : &it->second;
+}
+
+// the picture as edited (the archive's own when not)
+std::vector<std::uint8_t> paintNow(int tpl, unsigned image, unsigned &w, unsigned &h) {
+  const re4::Texture *t = paintOriginal(tpl, image);
+  if (!t) return {};
+  w = t->width, h = t->height;
+  const auto it = gPaint.find({tpl, image});
+  if (it == gPaint.end() || !it->second.changes()) return t->rgba;
+  return convert::PaintPixels(t->rgba, int(w), int(h), it->second);
+}
+
+// the viewer's textures of one picture made again (all of them with `tpl` < 0)
+void paintShow(int tpl = -1, unsigned image = 0) {
+  std::vector<std::pair<int, unsigned>> keys;
+  if (tpl >= 0) keys.push_back({tpl, image});
+  else for (const auto &[k, e] : gPaint) keys.push_back(k);
+  for (const auto &[t, i] : keys) {
+    unsigned w = 0, h = 0;
+    const auto px = paintNow(t, i, w, h);
+    if (px.empty()) continue;
+    for (int index : gViewer.texturesOf(gArchive.path(), t, i)) gViewer.setTexturePixels(index, px);
+  }
+  gUpload = true;
+}
+
 // the game's own part for a BIN of the open archive (its palette and name), if it is one
 PartSpec specFor(unsigned bin) {
   for (const auto &p : GameParts(gArchive.name(), gArchive))
@@ -173,6 +217,7 @@ JNIEXPORT jstring JNICALL STUDIO(openArchive)(JNIEnv *env, jclass, jstring path,
   std::lock_guard<std::mutex> lock(gLock);
   std::string why;
   const bool ok = gArchive.open(text(env, path), &why, text(env, name));
+  gPaint.clear(), gPaintOrig.clear();
   log("archive " + text(env, path) + (ok ? ": " + std::to_string(gArchive.entries().size()) + " entries" : ": " + why));
   return env->NewStringUTF(ok ? "" : why.c_str());
 }
@@ -195,6 +240,7 @@ JNIEXPORT jstring JNICALL STUDIO(loadModel)(JNIEnv *env, jclass, jint bin, jint 
     gViewer.clearMotions();
     gViewer.addMotions(gArchive, nullptr);  // the model's own archive's animations first
     gUpload = true;
+    paintShow();
   }
   log("model #" + std::to_string(bin) + (ok ? ": " + std::to_string(gViewer.triangles()) + " triangles" : ": " + why));
   return env->NewStringUTF(ok ? "" : why.c_str());
@@ -215,6 +261,7 @@ JNIEXPORT jstring JNICALL STUDIO(loadComplete)(JNIEnv *env, jclass) {
     gViewer.clearMotions();
     gViewer.addMotions(gArchive, nullptr);
     gUpload = true;
+    paintShow();
   }
   log("complete model of " + gArchive.name() + (ok ? ": " + std::to_string(gViewer.pieces().size()) + " pieces, " +
       std::to_string(gViewer.triangles()) + " triangles" : ": " + why));
@@ -253,7 +300,7 @@ JNIEXPORT jstring JNICALL STUDIO(togglePiece)(JNIEnv *env, jclass, jint bin) {
   bool added = false;
   const auto spec = specFor(unsigned(bin));
   const bool ok = gViewer.togglePiece(gArchive, unsigned(bin), spec.tpl, &added, &why, spec.label);
-  if (ok) gUpload = true;
+  if (ok) gUpload = true, paintShow();
   return env->NewStringUTF(ok ? (added ? "added" : "removed") : why.c_str());
 }
 
@@ -822,6 +869,161 @@ JNIEXPORT void JNICALL STUDIO(combatView)(JNIEnv *, jclass, jint view, jint shot
 JNIEXPORT void JNICALL STUDIO(combatClose)(JNIEnv *, jclass) {
   std::lock_guard<std::mutex> lock(gLock);
   gCombat.close(gViewer);
+}
+
+// ---- Edit › Model: the outfit's pictures
+
+// the file the open archive was read from
+JNIEXPORT jstring JNICALL STUDIO(archivePath)(JNIEnv *env, jclass) {
+  std::lock_guard<std::mutex> lock(gLock);
+  return env->NewStringUTF(gArchive.path().c_str());
+}
+
+// the pictures the shown outfit draws: "tpl\timage\twidth\theight\tpieces\tedited" (pieces: their names, ", ")
+JNIEXPORT jobjectArray JNICALL STUDIO(paintList)(JNIEnv *env, jclass) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::map<std::pair<int, unsigned>, std::string> by;
+  for (const auto &p : gViewer.pieceTextures()) {
+    if (p.path != gArchive.path()) continue;
+    for (unsigned i : p.used) {
+      auto &names = by[{p.tpl, i}];
+      const std::string label = p.label.empty() ? "#" + std::to_string(p.bin) : p.label;
+      if (names.find(label) == std::string::npos) names += (names.empty() ? "" : ", ") + label;
+    }
+  }
+  std::vector<std::string> out;
+  for (const auto &[k, names] : by) {
+    const re4::Texture *t = paintOriginal(k.first, k.second);
+    if (!t || t->width * t->height <= 64) continue;  // the 8x8 grey of a model folded away (thinTpl)
+    const auto it = gPaint.find(k);
+    out.push_back(std::to_string(k.first) + "\t" + std::to_string(k.second) + "\t" + std::to_string(t->width) + "\t" +
+                  std::to_string(t->height) + "\t" + names + "\t" +
+                  (it != gPaint.end() && it->second.changes() ? "1" : "0"));
+  }
+  return strings(env, out);
+}
+
+// the picture as it is now, ARGB for a Bitmap: [width, height, pixels...] at most `side` on its longer side
+JNIEXPORT jintArray JNICALL STUDIO(paintPixels)(JNIEnv *env, jclass, jint tpl, jint image, jint side) {
+  std::lock_guard<std::mutex> lock(gLock);
+  unsigned w = 0, h = 0;
+  const auto px = paintNow(tpl, unsigned(image), w, h);
+  if (px.empty()) return env->NewIntArray(0);
+  unsigned ow = w, oh = h;
+  if (side > 0 && std::max(w, h) > unsigned(side)) {
+    const double k = double(side) / double(std::max(w, h));
+    ow = std::max(1u, unsigned(w * k)), oh = std::max(1u, unsigned(h * k));
+  }
+  std::vector<jint> out(2 + std::size_t(ow) * oh);
+  out[0] = jint(ow), out[1] = jint(oh);
+  for (unsigned y = 0; y < oh; ++y)
+    for (unsigned x = 0; x < ow; ++x) {
+      const std::size_t q = (std::size_t(y * h / oh) * w + std::size_t(x * w / ow)) * 4;
+      out[2 + std::size_t(y) * ow + x] =
+          jint(std::uint32_t(px[q + 3]) << 24 | std::uint32_t(px[q]) << 16 | std::uint32_t(px[q + 1]) << 8 | px[q + 2]);
+    }
+  jintArray a = env->NewIntArray(jsize(out.size()));
+  env->SetIntArrayRegion(a, 0, jsize(out.size()), out.data());
+  return a;
+}
+
+// colours (hue in degrees; saturation, brightness and contrast as factors) and shine off of one picture
+JNIEXPORT void JNICALL STUDIO(paintColour)(JNIEnv *, jclass, jint tpl, jint image, jfloat hue, jfloat sat,
+                                           jfloat bright, jfloat contrast, jboolean matte) {
+  std::lock_guard<std::mutex> lock(gLock);
+  auto &e = gPaint[{tpl, unsigned(image)}];
+  e.tpl = unsigned(tpl), e.image = unsigned(image);
+  e.hue = hue, e.saturation = sat, e.brightness = bright, e.contrast = contrast, e.matte = matte;
+  paintShow(tpl, unsigned(image));
+}
+
+// ARGB pixels to put in its place (any size, scaled to the picture's), or null: its own again
+JNIEXPORT void JNICALL STUDIO(paintReplace)(JNIEnv *env, jclass, jint tpl, jint image, jintArray argb, jint w, jint h) {
+  std::lock_guard<std::mutex> lock(gLock);
+  auto &e = gPaint[{tpl, unsigned(image)}];
+  e.tpl = unsigned(tpl), e.image = unsigned(image);
+  e.replace.clear(), e.replaceWidth = e.replaceHeight = 0;
+  if (argb && w > 0 && h > 0 && env->GetArrayLength(argb) >= w * h) {
+    std::vector<jint> px(std::size_t(w) * std::size_t(h));
+    env->GetIntArrayRegion(argb, 0, jsize(px.size()), px.data());
+    e.replace.resize(px.size() * 4);
+    for (std::size_t i = 0; i < px.size(); ++i) {
+      const std::uint32_t c = std::uint32_t(px[i]);
+      e.replace[i * 4] = std::uint8_t(c >> 16), e.replace[i * 4 + 1] = std::uint8_t(c >> 8),
+      e.replace[i * 4 + 2] = std::uint8_t(c), e.replace[i * 4 + 3] = std::uint8_t(c >> 24);
+    }
+    e.replaceWidth = w, e.replaceHeight = h;
+  }
+  paintShow(tpl, unsigned(image));
+}
+
+// the brush's layer at the picture's size (ARGB; alpha: how much of its colour), or null: none
+JNIEXPORT void JNICALL STUDIO(paintBrush)(JNIEnv *env, jclass, jint tpl, jint image, jintArray argb) {
+  std::lock_guard<std::mutex> lock(gLock);
+  auto &e = gPaint[{tpl, unsigned(image)}];
+  e.tpl = unsigned(tpl), e.image = unsigned(image);
+  e.brush.clear();
+  const re4::Texture *t = paintOriginal(tpl, unsigned(image));
+  if (argb && t && std::size_t(env->GetArrayLength(argb)) == std::size_t(t->width) * t->height) {
+    std::vector<jint> px(std::size_t(t->width) * t->height);
+    env->GetIntArrayRegion(argb, 0, jsize(px.size()), px.data());
+    e.brush.resize(px.size() * 4);
+    bool any = false;
+    for (std::size_t i = 0; i < px.size(); ++i) {
+      const std::uint32_t c = std::uint32_t(px[i]);
+      e.brush[i * 4] = std::uint8_t(c >> 16), e.brush[i * 4 + 1] = std::uint8_t(c >> 8),
+      e.brush[i * 4 + 2] = std::uint8_t(c), e.brush[i * 4 + 3] = std::uint8_t(c >> 24);
+      any = any || (c >> 24) != 0;
+    }
+    if (!any) e.brush.clear();
+  }
+  paintShow(tpl, unsigned(image));
+}
+
+// one picture as the archive has it again
+JNIEXPORT void JNICALL STUDIO(paintReset)(JNIEnv *, jclass, jint tpl, jint image) {
+  std::lock_guard<std::mutex> lock(gLock);
+  gPaint.erase({tpl, unsigned(image)});
+  paintShow(tpl, unsigned(image));
+}
+
+// the edits' settings of one picture: [hue, saturation, brightness, contrast, matte, has picture, has brush]
+JNIEXPORT jfloatArray JNICALL STUDIO(paintGet)(JNIEnv *env, jclass, jint tpl, jint image) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::PaintEdit e;
+  const auto it = gPaint.find({tpl, unsigned(image)});
+  if (it != gPaint.end()) e = it->second;
+  const float v[7] = {e.hue, e.saturation, e.brightness, e.contrast, e.matte ? 1.f : 0.f, e.replace.empty() ? 0.f : 1.f,
+                      e.brush.empty() ? 0.f : 1.f};
+  jfloatArray a = env->NewFloatArray(7);
+  env->SetFloatArrayRegion(a, 0, 7, v);
+  return a;
+}
+
+// the open archive with every edit written into `out`: "ok\n" + the report, or why not
+JNIEXPORT jstring JNICALL STUDIO(paintSave)(JNIEnv *env, jclass, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in;
+  if (!ReadWhole(gArchive.path(), in, 64u * 1024 * 1024)) return env->NewStringUTF("the archive cannot be read again");
+  std::vector<convert::PaintEdit> edits;
+  // the models drawn with each palette (their parts lose the shine with "Shine off")
+  std::map<int, std::vector<unsigned>> binsOf;
+  for (const auto &p : gViewer.pieceTextures())
+    if (p.path == gArchive.path()) binsOf[p.tpl].push_back(p.bin);
+  for (const auto &[k, e] : gPaint) {
+    if (!e.changes()) continue;
+    convert::PaintEdit x = e;
+    x.bins = binsOf[k.first];
+    edits.push_back(std::move(x));
+  }
+  convert::Bytes data;
+  std::string report, why;
+  if (!convert::PaintSave(in, edits, data, report, &why)) return env->NewStringUTF(why.c_str());
+  std::ofstream f(text(env, out), std::ios::binary);
+  f.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
+  if (!f) return env->NewStringUTF("cannot be written");
+  log("model editor: " + report);
+  return env->NewStringUTF(("ok\n" + report).c_str());
 }
 
 JNIEXPORT jstring JNICALL STUDIO(lastError)(JNIEnv *env, jclass) {

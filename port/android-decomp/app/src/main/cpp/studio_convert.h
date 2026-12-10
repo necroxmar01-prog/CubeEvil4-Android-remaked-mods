@@ -172,4 +172,30 @@ bool AdjustWeapon(const Bytes &drs, const std::string &name, const WeaponFit &f,
 // The disc's weapon archive an RE4 Remake weapon (its folder name, wp4000 ...) replaces; "" none known
 const char *ReWeaponTarget(const std::string &wp);
 
+// ---- The model editor's pictures (DevJunior, 10.12.2026: "editar texturas … en tiempo real de forma optimizada";
+// his choice: colour per piece, a picture in place, a brush, shine off). An edit of one image of a TPL entry of an
+// archive: its colours turned, a picture put in its place (any size, scaled to the image's), its parts drawn without
+// the second texture (the shine). Saved in place: the image keeps its size, format and mipmaps, so nothing else in
+// the archive moves.
+struct PaintEdit {
+  unsigned tpl = 0, image = 0;
+  float hue = 0;          // degrees
+  float saturation = 1;   // factors (1 as it was)
+  float brightness = 1;
+  float contrast = 1;
+  bool matte = false;
+  std::vector<unsigned> bins;  // the models drawn with this TPL (their parts with this image as colour lose the shine)
+  int replaceWidth = 0, replaceHeight = 0;
+  std::vector<std::uint8_t> replace;  // RGBA, replaceWidth * replaceHeight * 4 (empty: the image's own)
+  std::vector<std::uint8_t> brush;    // RGBA at the image's size painted over it (alpha: how much; empty: none)
+  bool changes() const {
+    return hue != 0 || saturation != 1 || brightness != 1 || contrast != 1 || matte || !replace.empty() || !brush.empty();
+  }
+};
+// The image's pixels with the edit's colours, picture and brush (`rgba` the image as it is: width * height * 4)
+std::vector<std::uint8_t> PaintPixels(const std::vector<std::uint8_t> &rgba, int width, int height, const PaintEdit &e);
+// The archive (a disc archive with its part table) with the edits written in; false and `why` when one cannot be
+// (an image with a colour palette, a format the Studio does not write)
+bool PaintSave(const Bytes &archive, const std::vector<PaintEdit> &edits, Bytes &out, std::string &log, std::string *why);
+
 }  // namespace re4::studio::convert

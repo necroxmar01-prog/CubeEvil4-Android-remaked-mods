@@ -48,3 +48,26 @@ Studio's converter (host `studio_xps_check`, 10.12.2026) on it:
 
 Each step: host check on Dante (both variants) and on the Leon Requiem model, renders from front, back and side in the
 four poses; then the Studio APK by the CI. Not tested on the device until DevJunior runs it.
+
+## Step 5, first part (10.12.2026): Edit › Model
+
+DevJunior: "Adelante con el editor por favor" (he builds his own Dante out of pieces, a short red jacket and Leon's
+trousers). The Edit tab's third mode, **Model**, works on the outfit on the view (a converted one, or a copy of a
+disc's or a mod pack's outfit in the Studio's own files):
+
+- the pictures its models draw, each with a thumbnail and the pieces that use it (the 8x8 greys of folded models left
+  out);
+- per picture: hue, saturation, brightness, contrast (live on the model: the viewer's textures replaced, then sent to
+  the GPU again), **Shine off** (its parts drawn without their second texture, as `skin_tailor.py bulk --matte`; seen
+  in the game only), **a picture of yours** in its place (scaled to its size, the colours still apply), **a brush**
+  (painted on the picture: colours, size, strength, eraser; its own layer over the picture);
+- **Save into the outfit** writes it in place (`PaintSave`: every picture keeps its size, format and mipmaps, so no
+  other byte of the archive moves; CMPR, I8, IA8, RGB565, RGB5A3, RGBA8; pictures with a palette refused), **Save as
+  .zip** makes a mod pack `<name>/em/plXX.drs`.
+
+Host check `tools/test_studio_paint.cpp` (Dante pl08 converted): the coat's picture turned (hue, saturation,
+brightness), filled by the brush, the holster's turned; the archive as long as before, only the picture's bytes
+changed, read back within the format's own loss (mean 1.8..2.5 of 255); Studio view renders as asked.
+
+Next in step 5: painting on the model itself (a touch on the model to the picture's place), and pieces of other
+models (a head, hands, a jacket) put together.

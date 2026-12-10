@@ -8,6 +8,7 @@
 #include "texture.h"
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -121,6 +122,17 @@ public:
   const std::vector<float> &uvs() const { return uvs_; }
   const std::vector<Draw> &draws() const { return draws_; }
   const std::vector<Texture> &textures() const { return textures_; }
+  // The model editor's pictures (Edit › Model): per piece its archive, model entry, palette entry and the palette's
+  // images its parts draw; the viewer's textures made from one image of a palette; one of them replaced (same size)
+  struct PieceTextures {
+    std::string path, label;
+    unsigned bin = 0;
+    int tpl = -1;
+    std::set<unsigned> used;
+  };
+  std::vector<PieceTextures> pieceTextures() const;
+  std::vector<int> texturesOf(const std::string &path, int tpl, unsigned image) const;
+  void setTexturePixels(int index, const std::vector<std::uint8_t> &rgba);
   // the skeleton: joint positions and parents (255 the root) of the current pose
   const std::vector<std::array<float, 3>> &joints() const { return jointPositions_; }
   const std::vector<std::uint8_t> &parents() const { return parents_; }
@@ -142,6 +154,9 @@ private:
     std::vector<Draw> draws;  // `first` within the piece, `texture` within textures_
     int attach = -1;               // a weapon: the part it is drawn on (not skinned)
     std::size_t textureBase = 0;   // its first image in textures_
+    int tpl = -1;                  // the palette's entry in its archive, its images and those the model draws
+    unsigned images = 0;
+    std::set<unsigned> used;
   };
   bool buildPiece(const Archive &archive, unsigned bin, int tpl, Piece &piece, std::string *why);
   void rebuild();

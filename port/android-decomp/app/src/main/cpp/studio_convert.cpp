@@ -4710,4 +4710,157 @@ Bytes UnpackLfs(const Bytes &data) {
   return out;
 }
 
+// ---- the model editor's pictures (studio_convert.h PaintEdit)
+
+std::vector<std::uint8_t> PaintPixels(const std::vector<std::uint8_t> &rgba, int width, int height, const PaintEdit &e) {
+  Rgba base;
+  if (!e.replace.empty() && e.replaceWidth > 0 && e.replaceHeight > 0 &&
+      e.replace.size() >= std::size_t(e.replaceWidth) * std::size_t(e.replaceHeight) * 4) {
+    Rgba pic;
+    pic.w = e.replaceWidth, pic.h = e.replaceHeight, pic.px = e.replace;
+    pic.px.resize(std::size_t(pic.w) * std::size_t(pic.h) * 4);
+    base = resize(pic, width, height);
+  } else {
+    base.w = width, base.h = height, base.px = rgba;
+  }
+  std::vector<std::uint8_t> out = std::move(base.px);
+  out.resize(std::size_t(width) * std::size_t(height) * 4, 0);
+  // the colours: the hue turned and the saturation scaled in YIQ (I and Q round the grey axis), then the brightness
+  // and the contrast round the middle grey
+  const bool colour = e.hue != 0 || e.saturation != 1 || e.brightness != 1 || e.contrast != 1;
+  if (colour) {
+    const double a = e.hue * M_PI / 180.0, cs = std::cos(a) * e.saturation, sn = std::sin(a) * e.saturation;
+    auto clip = [](double v) { return std::uint8_t(std::max(0.0, std::min(255.0, v + 0.5))); };
+    for (std::size_t i = 0; i + 3 < out.size(); i += 4) {
+      const double r = out[i], g = out[i + 1], b = out[i + 2];
+      const double y = 0.299 * r + 0.587 * g + 0.114 * b;
+      const double ci = 0.596 * r - 0.274 * g - 0.322 * b, cq = 0.211 * r - 0.523 * g + 0.312 * b;
+      const double i2 = ci * cs - cq * sn, q2 = ci * sn + cq * cs;
+      double rr = y + 0.956 * i2 + 0.621 * q2, gg = y - 0.272 * i2 - 0.647 * q2, bb = y - 1.106 * i2 + 1.703 * q2;
+      rr = (rr * e.brightness - 128.0) * e.contrast + 128.0;
+      gg = (gg * e.brightness - 128.0) * e.contrast + 128.0;
+      bb = (bb * e.brightness - 128.0) * e.contrast + 128.0;
+      out[i] = clip(rr), out[i + 1] = clip(gg), out[i + 2] = clip(bb);
+    }
+  }
+  // the brush over it (its alpha how much of its colour; the picture's own alpha kept)
+  if (e.brush.size() == out.size())
+    for (std::size_t i = 0; i + 3 < out.size(); i += 4) {
+      const unsigned k = e.brush[i + 3];
+      if (!k) continue;
+      for (int c = 0; c < 3; ++c)
+        out[i + std::size_t(c)] = std::uint8_t((out[i + std::size_t(c)] * (255 - k) + e.brush[i + std::size_t(c)] * k + 127) / 255);
+    }
+  return out;
+}
+
+namespace {
+// GX RGB565 (4): 4x4 tiles of 16 bits
+Bytes encRgb565Any(const Rgba &in) {
+  const Rgba img = padTiles(in);
+  Bytes out;
+  for (int by = 0; by < img.h; by += 4)
+    for (int bx = 0; bx < img.w; bx += 4)
+      for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x) {
+          const unsigned c = c565(&img.px[(std::size_t(by + y) * std::size_t(img.w) + std::size_t(bx + x)) * 4]);
+          out.push_back(std::uint8_t(c >> 8)), out.push_back(std::uint8_t(c));
+        }
+  return out;
+}
+// one level of a picture in a GX format the Studio writes (empty: one it does not)
+Bytes encodeLevel(unsigned format, const Rgba &img) {
+  switch (format) {
+    case 0x1: return encI8Any(img);
+    case 0x3: return encIa8Any(img);
+    case 0x4: return encRgb565Any(img);
+    case 0x5: return encRgb5a3(img);
+    case 0x6: return encRgba8(img);
+    case 0xE: return encCmpr(padTiles(img, 8, 8));
+    default: return {};
+  }
+}
+const char *formatName(unsigned f) {
+  switch (f) {
+    case 0x0: return "I4"; case 0x1: return "I8"; case 0x2: return "IA4"; case 0x3: return "IA8"; case 0x4: return "RGB565";
+    case 0x5: return "RGB5A3"; case 0x6: return "RGBA8"; case 0x8: return "C4"; case 0x9: return "C8"; case 0xE: return "CMPR";
+    default: return "?";
+  }
+}
+}  // namespace
+
+bool PaintSave(const Bytes &archive, const std::vector<PaintEdit> &edits, Bytes &out, std::string &log, std::string *why) {
+  try {
+    const Archive a(archive, true);
+    out = archive;
+    const std::size_t body = a.parts[0].off;
+    auto entryAt = [&](unsigned i) -> std::size_t {
+      if (i >= a.count()) fail("entry " + std::to_string(i) + " is not in the archive");
+      return body + a.offsets[i];
+    };
+    std::size_t pictures = 0, matte = 0;
+    for (const auto &e : edits) {
+      if (!e.changes()) continue;
+      const Bytes tpl = a.entry(e.tpl);
+      if (tpl.size() < 12 || be32(tpl, 0) != 0x0020AF30) fail("entry " + std::to_string(e.tpl) + " is not a TPL");
+      const std::uint32_t n = be32(tpl, 4), table = be32(tpl, 8);
+      if (e.image >= n) fail("picture " + std::to_string(e.image) + " is not in entry " + std::to_string(e.tpl));
+      const std::uint32_t ih = be32(tpl, table + e.image * 8), ph = be32(tpl, table + e.image * 8 + 4);
+      if (!ih || ih + 0x24 > tpl.size()) fail("picture " + std::to_string(e.image) + " has no header");
+      const unsigned h = be16(tpl, ih), w = be16(tpl, ih + 2), f = be32(tpl, ih + 4), at = be32(tpl, ih + 8);
+      const bool pixels = e.hue != 0 || e.saturation != 1 || e.brightness != 1 || e.contrast != 1 || !e.replace.empty() ||
+                          !e.brush.empty();
+      if (pixels) {
+        if (ph) fail("picture " + std::to_string(e.image) + " has a colour palette (" + formatName(f) + "): not editable here");
+        const unsigned levels = tpl[ih + 0x22] > tpl[ih + 0x21] ? tpl[ih + 0x22] + 1u : 1u;
+        const re4::Texture t = re4::DecodeTpl(tpl, e.image);
+        if (t.width != w || t.height != h || t.rgba.size() != std::size_t(w) * h * 4)
+          fail("picture " + std::to_string(e.image) + " cannot be read");
+        Rgba img;
+        img.w = int(w), img.h = int(h), img.px = PaintPixels(t.rgba, int(w), int(h), e);
+        Bytes data;
+        unsigned lw = w, lh = h;
+        for (unsigned l = 0; l < levels; ++l) {
+          const Bytes level = encodeLevel(f, l == 0 ? img : resize(img, int(lw), int(lh)));
+          if (level.empty()) fail(std::string("picture ") + std::to_string(e.image) + " is " + formatName(f) +
+                                  ", a format the Studio does not write");
+          data.insert(data.end(), level.begin(), level.end());
+          lw = std::max(1u, lw / 2), lh = std::max(1u, lh / 2);
+        }
+        if (data.size() != gxImageBytes(tpl, ih) || at + data.size() > tpl.size())
+          fail("picture " + std::to_string(e.image) + ": " + std::to_string(data.size()) + " bytes, its place " +
+               std::to_string(gxImageBytes(tpl, ih)));
+        std::copy(data.begin(), data.end(), out.begin() + long(entryAt(e.tpl) + at));
+        ++pictures;
+        log += fmt("picture %u of entry %u (%ux%u %s, %u levels) written\n", e.image, e.tpl, w, h, formatName(f), levels);
+      }
+      if (e.matte) {
+        std::size_t parts = 0;
+        for (unsigned bin : e.bins) {
+          const Bytes m = a.entry(bin);
+          if (m.size() < 0x60) continue;
+          std::size_t p = be32(m, 0x1C);
+          const unsigned count = be16(m, 0x1A);
+          for (unsigned i = 0; i < count && p + 0x20 <= m.size(); ++i) {
+            // (skin_tailor.py bulk --matte) drawn without the second texture: flag bits 0..1 off, no second texture
+            if (m[p + 0xC] == e.image && ((m[p + 0xB] & 3) || m[p + 0xD] != 0xFF)) {
+              const std::size_t q = entryAt(bin) + p;
+              out[q + 0xB] = std::uint8_t(out[q + 0xB] & ~3u), out[q + 0xD] = 0xFF;
+              ++parts;
+            }
+            p += 0x20 + be32(m, p + 0x18);
+          }
+        }
+        matte += parts;
+        log += fmt("picture %u of entry %u: %zu parts without their shine\n", e.image, e.tpl, parts);
+      }
+    }
+    log += fmt("%zu pictures written, %zu parts made matte\n", pictures, matte);
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
 }  // namespace re4::studio::convert

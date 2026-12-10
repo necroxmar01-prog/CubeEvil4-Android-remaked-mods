@@ -852,6 +852,10 @@ public final class StudioActivity extends Activity {
       importMod(picked);
     } else if (request == SAVE_ZIP && data.getData() != null) {
       saveZip(data.getData());
+    } else if (request == PICK_PICTURE && data.getData() != null && paintTpl >= 0) {
+      paintPicked(data.getData());
+    } else if (request == SAVE_MODEL_ZIP && data.getData() != null) {
+      paintZip(data.getData());
     } else if (request == PICK_ANIM && data.getData() != null) {
       android.net.Uri u = data.getData();
       java.io.File tmp = new java.io.File(getCacheDir(), "edit_source.dat");
@@ -1366,6 +1370,7 @@ public final class StudioActivity extends Activity {
     }
     archivePath = null;
     archiveName = modName + " · " + file;
+    viewFile = file;
     String w = StudioBridge.loadComplete();
     if (!w.isEmpty()) {
       toast(file + ": " + w);
@@ -3213,6 +3218,21 @@ public final class StudioActivity extends Activity {
   // reemplazarlas a gusto"): a weapon of Leon's (the disc's or a pack's: a converted one too) in his hand, moved,
   // turned and sized there, saved into a pack's em/wepNN.drs
   private boolean editWeapons;
+  // Edit › Model (DevJunior, 10.12.2026: "editar texturas … en tiempo real"; colour per picture, a picture in its
+  // place, a brush, shine off): the picture chosen (its TPL entry and number) and its settings
+  private boolean editModel;
+  private String viewFile = "";
+  private int paintTpl = -1, paintImage = -1;
+  private float pHue = 0, pSat = 1, pBright = 1, pContrast = 1;
+  private boolean pMatte, brushOn;
+  private int brushColour = 0xFFB01818, brushSize = 6, brushStrength = 100;
+  private boolean brushErase;
+  private final Map<String, android.graphics.Bitmap> brushLayers = new LinkedHashMap<>();
+  private android.graphics.Bitmap paintShown;
+  private android.widget.ImageView paintView;
+  private static final int PICK_PICTURE = 46, SAVE_MODEL_ZIP = 47;
+  private static final int[] SWATCHES = {0xFFB01818, 0xFF7A1010, 0xFF2A2A2A, 0xFF101010, 0xFFF0F0F0, 0xFF6B4A2A,
+      0xFF3B2A1A, 0xFF1A3A7A, 0xFF2A6A2A, 0xFFC8A040, 0xFF8A8A8A, 0xFFD8B08C};
   private String weaponInto = "";  // Convert: the weapon an RE4 Remake weapon goes into ("" auto)
   private static final String[][] LEON_WEAPONS = {
       {"wep04", "Handgun"}, {"wep01", "Blacktail"}, {"wep02", "Punisher"}, {"wep03", "Red9"}, {"wep17", "Matilda"},
@@ -3241,6 +3261,353 @@ public final class StudioActivity extends Activity {
     String r = "mods/" + fitFrom + "/em/" + fitWeapon + ".drs";
     return files.size(r) >= 0 ? r : "";
   }
+
+  // ---- Edit › Model: the outfit's pictures, coloured, replaced, painted, without their shine; seen on the model at
+  // once (the viewer's textures follow) and written into the archive when saved
+  private boolean paintWritable(String path) {
+    return path != null && (path.startsWith(getCacheDir().getPath()) || path.startsWith(getFilesDir().getPath()));
+  }
+
+  private String paintKey() { return paintTpl + ":" + paintImage; }
+
+  private void showModelEdit() {
+    content.addView(note("Pick a picture of the outfit on the view: turn its colours, put a picture of yours in its "
+        + "place, paint on it, or take its shine off. The model shows it at once; \"Save\" writes it into the outfit."));
+    if (!modelLoaded) {
+      content.addView(note("Open an outfit first: in Models (your discs' or a mod pack's) or one you converted in "
+          + "Convert, then come back here."));
+      return;
+    }
+    final String path = StudioBridge.archivePath();
+    if (!paintWritable(path)) {
+      Button copy = card("Edit a copy of " + viewFile, "the disc's file stays as it is; the copy is saved as a mod pack");
+      copy.setOnClickListener(v -> paintCopy());
+      content.addView(copy, item());
+      return;
+    }
+    TextView head = text(viewFile + ": pictures", 14, TEXT, true);
+    content.addView(head);
+    String[] list = StudioBridge.paintList();
+    boolean selectedThere = false;
+    for (String line : list) selectedThere |= line.startsWith(paintTpl + "\t" + paintImage + "\t");
+    if (!selectedThere) paintTpl = paintImage = -1;
+    if (list.length == 0) content.addView(note("This outfit draws no pictures the editor can show."));
+    for (String line : list) {
+      String[] f = line.split("\t", -1);
+      if (f.length < 6) continue;
+      final int tpl = Integer.parseInt(f[0]), image = Integer.parseInt(f[1]);
+      LinearLayout r = row();
+      android.widget.ImageView thumb = new android.widget.ImageView(this);
+      thumb.setImageBitmap(paintBitmap(tpl, image, 96));
+      thumb.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+      r.addView(thumb, new LinearLayout.LayoutParams(dp(48), dp(48)));
+      boolean sel = tpl == paintTpl && image == paintImage;
+      Button b = pill("Picture " + image + " · " + f[2] + "×" + f[3] + ("1".equals(f[5]) ? " · edited" : "")
+          + "\n" + f[4], sel);
+      b.setAllCaps(false);
+      b.setOnClickListener(v -> paintSelect(tpl, image));
+      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+      lp.setMargins(dp(6), 0, 0, 0);
+      r.addView(b, lp);
+      content.addView(r, item());
+    }
+    if (paintTpl >= 0) paintControls();
+
+    TextView save = text("Save", 13, TEXT, true);
+    save.setPadding(0, dp(10), 0, 0);
+    content.addView(save);
+    Button into = card("Save into the outfit", "the changes written into " + viewFile
+        + (archivePath == null ? " (Convert's \"Save as .zip\" takes it as it is now)" : ""));
+    into.setOnClickListener(v -> paintSaveInto(false));
+    content.addView(into, item());
+    Button zip = card("Save as .zip…", "a mod pack with " + viewFile + " for CubeEvil4 (Mods › import)");
+    zip.setOnClickListener(v -> paintSaveInto(true));
+    content.addView(zip, item());
+  }
+
+  private void paintSelect(int tpl, int image) {
+    paintTpl = tpl;
+    paintImage = image;
+    float[] g = StudioBridge.paintGet(tpl, image);
+    pHue = g[0];
+    pSat = g[1];
+    pBright = g[2];
+    pContrast = g[3];
+    pMatte = g[4] != 0;
+    showTab(3);
+  }
+
+  private android.graphics.Bitmap paintBitmap(int tpl, int image, int side) {
+    int[] px = StudioBridge.paintPixels(tpl, image, side);
+    if (px.length < 2 || px[0] <= 0 || px[1] <= 0) {
+      return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888);
+    }
+    return android.graphics.Bitmap.createBitmap(px, 2, px[0], px[0], px[1], android.graphics.Bitmap.Config.ARGB_8888)
+        .copy(android.graphics.Bitmap.Config.ARGB_8888, true);
+  }
+
+  // the picture's settings, the brush and the picture replaced
+  @SuppressLint("ClickableViewAccessibility")
+  private void paintControls() {
+    TextView name = text("Picture " + paintImage, 14, ACCENT, true);
+    name.setPadding(0, dp(10), 0, dp(2));
+    content.addView(name);
+    paintShown = paintBitmap(paintTpl, paintImage, 0);
+    paintView = new android.widget.ImageView(this);
+    paintView.setImageBitmap(paintShown);
+    paintView.setAdjustViewBounds(true);
+    paintView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+    paintView.setBackgroundColor(0xFF2A2E36);
+    int side = Math.min(dp(300), getResources().getDisplayMetrics().widthPixels - dp(40));
+    content.addView(paintView, new LinearLayout.LayoutParams(side, side));
+    paintView.setOnTouchListener((v, e) -> paintTouch(v, e));
+
+    content.addView(slider("Hue", "°", -180, 180, 1, pHue, x -> { pHue = x; paintApply(); }));
+    content.addView(slider("Saturation", " %", 0, 200, 1, pSat * 100, x -> { pSat = x / 100f; paintApply(); }));
+    content.addView(slider("Brightness", " %", 0, 200, 1, pBright * 100, x -> { pBright = x / 100f; paintApply(); }));
+    content.addView(slider("Contrast", " %", 0, 200, 1, pContrast * 100, x -> { pContrast = x / 100f; paintApply(); }));
+    LinearLayout r1 = row();
+    Button matte = pill("Shine off", pMatte);
+    matte.setOnClickListener(v -> { pMatte = !pMatte; style(matte, pMatte); paintApply(); });
+    Button reset = pill("Reset", false);
+    reset.setOnClickListener(v -> {
+      StudioBridge.paintReset(paintTpl, paintImage);
+      brushLayers.remove(paintKey());
+      pHue = 0;
+      pSat = pBright = pContrast = 1;
+      pMatte = false;
+      showTab(3);
+    });
+    r1.addView(matte, chip());
+    r1.addView(reset, chip());
+    content.addView(r1);
+    content.addView(note("Shine off shows in the game (the view draws no shine)."));
+
+    LinearLayout r2 = row();
+    Button pick = pill("Picture of yours…", false);
+    pick.setOnClickListener(v -> {
+      android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+      i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+      i.setType("image/*");
+      try { startActivityForResult(i, PICK_PICTURE); } catch (Exception e) { toast("No file picker: " + e.getMessage()); }
+    });
+    Button own = pill("Its own picture", false);
+    own.setOnClickListener(v -> { StudioBridge.paintReplace(paintTpl, paintImage, null, 0, 0); paintRefresh(); });
+    r2.addView(pick, chip());
+    r2.addView(own, chip());
+    content.addView(r2);
+    content.addView(note("A picture of yours (PNG, JPG) takes this one's place, scaled to its size; its colours above "
+        + "still apply."));
+
+    TextView bh = text("Brush", 13, TEXT, true);
+    bh.setPadding(0, dp(8), 0, 0);
+    content.addView(bh);
+    LinearLayout r3 = row();
+    Button on = pill(brushOn ? "Brush: on (paint on the picture)" : "Brush: off", brushOn);
+    on.setOnClickListener(v -> { brushOn = !brushOn; showTab(3); });
+    Button erase = pill("Eraser", brushErase);
+    erase.setOnClickListener(v -> { brushErase = !brushErase; style(erase, brushErase); });
+    Button clear = pill("Clear brush", false);
+    clear.setOnClickListener(v -> {
+      brushLayers.remove(paintKey());
+      StudioBridge.paintBrush(paintTpl, paintImage, null);
+      paintRefresh();
+    });
+    r3.addView(on, chip());
+    r3.addView(erase, chip());
+    r3.addView(clear, chip());
+    HorizontalScrollView s3 = new HorizontalScrollView(this);
+    s3.addView(r3);
+    content.addView(s3);
+    LinearLayout sw = row();
+    for (int c : SWATCHES) {
+      Button b = new Button(this);
+      GradientDrawable d = new GradientDrawable();
+      d.setColor(c);
+      d.setCornerRadius(dp(14));
+      d.setStroke(dp(c == brushColour ? 3 : 1), c == brushColour ? ACCENT : 0xFF555555);
+      b.setBackground(d);
+      b.setOnClickListener(v -> { brushColour = c; brushErase = false; showTab(3); });
+      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(28), dp(28));
+      lp.setMargins(0, 0, dp(6), 0);
+      sw.addView(b, lp);
+    }
+    HorizontalScrollView ss = new HorizontalScrollView(this);
+    ss.addView(sw);
+    content.addView(ss);
+    content.addView(slider("Size", " px", 1, 64, 1, brushSize, x -> brushSize = Math.round(x)));
+    content.addView(slider("Strength", " %", 5, 100, 1, brushStrength, x -> brushStrength = Math.round(x)));
+  }
+
+  private void paintApply() {
+    StudioBridge.paintColour(paintTpl, paintImage, pHue, pSat, pBright, pContrast, pMatte);
+    paintRefresh();
+  }
+
+  private void paintRefresh() {
+    if (paintView == null || paintTpl < 0) return;
+    paintShown = paintBitmap(paintTpl, paintImage, 0);
+    paintView.setImageBitmap(paintShown);
+  }
+
+  private android.graphics.PointF paintLast;
+
+  // the brush: a stroke drawn on the picture's own layer (its pixels), sent to the model when the finger lifts
+  private boolean paintTouch(View v, MotionEvent e) {
+    if (!brushOn || paintShown == null) return false;
+    v.getParent().requestDisallowInterceptTouchEvent(true);
+    final int w = paintShown.getWidth(), h = paintShown.getHeight();
+    // the picture's place in the view (FIT_CENTER)
+    float k = Math.min(v.getWidth() / (float) w, v.getHeight() / (float) h);
+    float ox = (v.getWidth() - w * k) / 2f, oy = (v.getHeight() - h * k) / 2f;
+    android.graphics.PointF at = new android.graphics.PointF((e.getX() - ox) / k, (e.getY() - oy) / k);
+    android.graphics.Bitmap layer = brushLayers.get(paintKey());
+    if (layer == null || layer.getWidth() != w || layer.getHeight() != h) {
+      layer = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+      brushLayers.put(paintKey(), layer);
+    }
+    android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    p.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+    p.setStrokeWidth(brushSize);
+    if (brushErase) {
+      p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
+    } else {
+      p.setColor((brushColour & 0xFFFFFF) | (Math.round(brushStrength * 2.55f) << 24));
+    }
+    android.graphics.Canvas onLayer = new android.graphics.Canvas(layer);
+    android.graphics.Paint shown = new android.graphics.Paint(p);
+    android.graphics.Canvas onView = new android.graphics.Canvas(paintShown);
+    switch (e.getActionMasked()) {
+      case MotionEvent.ACTION_DOWN:
+        paintLast = at;
+        onLayer.drawPoint(at.x, at.y, p);
+        if (!brushErase) onView.drawPoint(at.x, at.y, shown);
+        break;
+      case MotionEvent.ACTION_MOVE:
+        if (paintLast != null) {
+          onLayer.drawLine(paintLast.x, paintLast.y, at.x, at.y, p);
+          if (!brushErase) onView.drawLine(paintLast.x, paintLast.y, at.x, at.y, shown);
+        }
+        paintLast = at;
+        break;
+      case MotionEvent.ACTION_UP:
+      case MotionEvent.ACTION_CANCEL:
+        paintLast = null;
+        int[] px = new int[w * h];
+        layer.getPixels(px, 0, w, 0, 0, w, h);
+        StudioBridge.paintBrush(paintTpl, paintImage, px);
+        paintRefresh();
+        return true;
+      default:
+        break;
+    }
+    paintView.invalidate();
+    return true;
+  }
+
+  // a disc's (or a mod pack's) outfit copied into the Studio's own files, opened from there (the disc stays as it is)
+  private void paintCopy() {
+    java.io.File dir = new java.io.File(getFilesDir(), "edited");
+    dir.mkdirs();
+    java.io.File dest = new java.io.File(dir, viewFile.isEmpty() ? "outfit.drs" : viewFile);
+    String why = archivePath != null ? files.copy(archivePath, dest) : "the outfit's file is not known";
+    if (!why.isEmpty()) {
+      toast("Cannot be copied: " + why);
+      return;
+    }
+    paintReopen(dest.getPath());
+  }
+
+  private void paintReopen(String path) {
+    String why = StudioBridge.openArchive(path, viewFile);
+    if (why.isEmpty()) why = StudioBridge.loadComplete();
+    if (!why.isEmpty()) {
+      toast(viewFile + ": " + why);
+      return;
+    }
+    brushLayers.clear();
+    modelLoaded = true;
+    updateInfo();
+    showTab(3);
+  }
+
+  // the edits written into the outfit's file (then opened again: the edits are its own now), and as a .zip if asked
+  private void paintSaveInto(boolean asZip) {
+    final String path = StudioBridge.archivePath();
+    java.io.File tmp = new java.io.File(path + ".saving");
+    String r = StudioBridge.paintSave(tmp.getPath());
+    if (!r.startsWith("ok\n")) {
+      tmp.delete();
+      toast("Not saved: " + r);
+      return;
+    }
+    java.io.File target = new java.io.File(path);
+    if (!tmp.renameTo(target)) {
+      tmp.delete();
+      toast("Not saved: the outfit's file cannot be replaced");
+      return;
+    }
+    log("model editor: " + viewFile + "\n" + r.substring(3).trim());
+    paintReopen(path);
+    toast("Saved into " + viewFile);
+    if (asZip) {
+      android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+      i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+      i.setType("application/zip");
+      String base = viewFile.replaceAll("\\.[A-Za-z0-9]+$", "");
+      i.putExtra(android.content.Intent.EXTRA_TITLE, (modName.isEmpty() ? "Edited " + base : modName + " edited") + ".zip");
+      try { startActivityForResult(i, SAVE_MODEL_ZIP); } catch (Exception e) { toast("No file picker: " + e.getMessage()); }
+    }
+  }
+
+  // the edited outfit as a mod pack: <name>/em/<file>
+  private void paintZip(android.net.Uri uri) {
+    final java.io.File f = new java.io.File(StudioBridge.archivePath());
+    String folder = (displayName(uri).replaceAll("\\.zip$", "")).replaceAll("[^A-Za-z0-9 _.-]", "").trim();
+    if (folder.isEmpty()) folder = "Edited outfit";
+    try (java.io.OutputStream os = getContentResolver().openOutputStream(uri, "w");
+         java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(os));
+         java.io.InputStream in = new java.io.FileInputStream(f)) {
+      zip.putNextEntry(new java.util.zip.ZipEntry(folder + "/em/" + viewFile));
+      byte[] buf = new byte[1 << 16];
+      for (int n; (n = in.read(buf)) > 0;) zip.write(buf, 0, n);
+      zip.closeEntry();
+      toast("Saved: " + folder + ".zip (CubeEvil4: menu › Mods › import)");
+    } catch (Exception e) {
+      toast("Not saved: " + e.getMessage());
+    }
+  }
+
+  // a picture of the phone in the chosen picture's place (at most 1024 on its longer side)
+  private void paintPicked(android.net.Uri u) {
+    try {
+      android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+      o.inJustDecodeBounds = true;
+      try (java.io.InputStream in = getContentResolver().openInputStream(u)) {
+        android.graphics.BitmapFactory.decodeStream(in, null, o);
+      }
+      int sample = 1;
+      while (Math.max(o.outWidth, o.outHeight) / sample > 1024) sample *= 2;
+      android.graphics.BitmapFactory.Options o2 = new android.graphics.BitmapFactory.Options();
+      o2.inSampleSize = sample;
+      o2.inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888;
+      android.graphics.Bitmap b;
+      try (java.io.InputStream in = getContentResolver().openInputStream(u)) {
+        b = android.graphics.BitmapFactory.decodeStream(in, null, o2);
+      }
+      if (b == null) {
+        toast("Not a picture this phone can read");
+        return;
+      }
+      int[] px = new int[b.getWidth() * b.getHeight()];
+      b.getPixels(px, 0, b.getWidth(), 0, 0, b.getWidth(), b.getHeight());
+      StudioBridge.paintReplace(paintTpl, paintImage, px, b.getWidth(), b.getHeight());
+      showTab(3);
+    } catch (Exception e) {
+      toast("Cannot be read: " + e.getMessage());
+    }
+  }
+
 
   private void showWeaponEdit() {
     content.addView(note("A weapon in Leon's hand: pick it (the disc's or a mod pack's, a converted RE4 Remake weapon "
@@ -3399,12 +3766,24 @@ public final class StudioActivity extends Activity {
 
   private void showEdit() {
     LinearLayout modes = row();
-    Button modeAnims = pill("Animations", !editWeapons), modeWeps = pill("Weapons", editWeapons);
-    modeAnims.setOnClickListener(v -> { editWeapons = false; shownWeapon = ""; updateWeapon(); showTab(3); });
-    modeWeps.setOnClickListener(v -> { editWeapons = true; if (!fitWeapon.isEmpty()) fitPreview(); showTab(3); });
+    Button modeAnims = pill("Animations", !editWeapons && !editModel), modeWeps = pill("Weapons", editWeapons),
+        modeModel = pill("Model", editModel);
+    modeAnims.setOnClickListener(v -> { editWeapons = editModel = false; shownWeapon = ""; updateWeapon(); showTab(3); });
+    modeWeps.setOnClickListener(v -> {
+      editWeapons = true;
+      editModel = false;
+      if (!fitWeapon.isEmpty()) fitPreview();
+      showTab(3);
+    });
+    modeModel.setOnClickListener(v -> { editModel = true; editWeapons = false; shownWeapon = ""; updateWeapon(); showTab(3); });
     modes.addView(modeAnims, chip());
     modes.addView(modeWeps, chip());
+    modes.addView(modeModel, chip());
     content.addView(modes);
+    if (editModel) {
+      showModelEdit();
+      return;
+    }
     if (editWeapons) {
       showWeaponEdit();
       return;
@@ -3412,7 +3791,7 @@ public final class StudioActivity extends Activity {
     content.addView(note("Animations: open a motion archive (your mod pack's melee/move.dat, or a .dat on the phone), "
         + "pick an animation and a bone, turn it on X, Y, Z over a range of frames, then save it as a .dat and put it "
         + "in your mod pack's melee folder. IK: pick \"IK: right hand\" (or a foot) as the bone and move it in mm. "
-        + "Model colours and textures come next."));
+        + "Model: the outfit's colours and pictures."));
     if (!modelLoaded) {
       String leon = discFile("em/pl00.drs");
       Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model the "
@@ -3697,6 +4076,7 @@ public final class StudioActivity extends Activity {
     }
     archivePath = rel;
     archiveName = name;
+    viewFile = name;
     loadComplete();
   }
 

@@ -24663,3 +24663,16 @@ correctamente“.
   behaltenen abgezogen statt hart abgeschnitten (stetig, wo 3. und 4. tauschen).
 - Geprüft: Dante pl08 mit dem Prüfprogramm konvertiert, Studio-Ansicht von hinten, vorne, seitlich: keine Löcher
   mehr (vorher Spalten unter dem Holster). Nicht geprüft: im Spiel / auf dem Gerät.
+
+### Studio: Edit › Model, Farben und Bilder des Outfits (10.12.2026)
+
+- DevJunior: „Adelante con el editor por favor“ (er baut seinen Dante aus Teilen). Plan:
+  `port/docs/studio-model-editor-plan.md`, Schritt 5 erster Teil.
+- Neuer Modus „Model“ im Edit-Tab: die Bilder des gezeigten Outfits (Vorschau, welche Teile sie nutzen), je Bild
+  Farbton, Sättigung, Helligkeit, Kontrast (sofort am Modell), „Shine off“, eigenes Bild an seiner Stelle, Pinsel
+  (Farben, Größe, Stärke, Radierer); „Save into the outfit“ schreibt an Ort und Stelle (`PaintSave`: Größe, Format und
+  Mipmaps bleiben, kein anderes Byte verschiebt sich), „Save as .zip“ macht ein Mod-Paket. Disc-Outfits werden als
+  Kopie in den Dateien des Studios bearbeitet.
+- Geprüft: Host `test_studio_paint` (Dante pl08: Mantelbild gedreht, Pinsel, Holster; Länge gleich, nur die Bildbytes
+  geändert, Rücklesen im Rahmen des Formats), Studio-Ansicht gerendert, `re4studio_link_check` gebaut, Viewer findet
+  die Texturen je Palette. Java nur auf Syntax geprüft (kein Android-SDK hier). Nicht geprüft: auf dem Gerät.

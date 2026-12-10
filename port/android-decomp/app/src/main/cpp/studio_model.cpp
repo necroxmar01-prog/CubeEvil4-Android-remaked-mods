@@ -243,7 +243,9 @@ bool Viewer::buildPiece(const Archive &archive, unsigned bin, int tpl, Piece &pi
           piece.uvs.push_back(uv[1]);
         }
       piece.draws.push_back(d);
+      if (image < images) piece.used.insert(image);
     }
+    piece.textureBase = std::size_t(textureBase), piece.tpl = tpl, piece.images = images;
   } catch (const std::exception &e) {
     if (why) *why = e.what();
     return false;
@@ -337,6 +339,35 @@ bool Viewer::togglePiece(const Archive &archive, unsigned bin, int tpl, bool *ad
   rebuild();
   skin(rig_->bones());
   return true;
+}
+
+std::vector<Viewer::PieceTextures> Viewer::pieceTextures() const {
+  std::vector<PieceTextures> out;
+  for (std::size_t k = 0; k < pieces_.size(); ++k) {
+    const auto &p = pieces_[k];
+    if (p.attach >= 0 || p.tpl < 0) continue;  // a weapon in the hand: not the outfit's
+    out.push_back({pieceKeys_[k].first, k < pieceNames_.size() ? pieceNames_[k] : "", pieceKeys_[k].second, p.tpl, p.used});
+  }
+  return out;
+}
+
+std::vector<int> Viewer::texturesOf(const std::string &path, int tpl, unsigned image) const {
+  std::vector<int> out;
+  for (std::size_t k = 0; k < pieces_.size(); ++k) {
+    const auto &p = pieces_[k];
+    if (p.attach >= 0 || p.tpl != tpl || pieceKeys_[k].first != path || image >= p.images) continue;
+    const std::size_t i = p.textureBase + image;
+    if (i < textures_.size() && !textures_[i].rgba.empty()) out.push_back(int(i));
+  }
+  return out;
+}
+
+void Viewer::setTexturePixels(int index, const std::vector<std::uint8_t> &rgba) {
+  if (index < 0 || std::size_t(index) >= textures_.size()) return;
+  auto &t = textures_[std::size_t(index)];
+  if (rgba.size() != t.rgba.size()) return;
+  t.rgba = rgba;
+  t.mips.clear();  // the levels below made again by the GPU from the new picture
 }
 
 int Viewer::addMotions(const Archive &archive, std::string *why) {

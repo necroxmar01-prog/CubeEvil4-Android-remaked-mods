@@ -32,6 +32,22 @@ final class StudioBridge {
   static native String togglePiece(int bin);
   static native int useMotions(String path, String name);
   static native String lastError();
+  /** Edit › Model (cpp/studio_jni.cpp, studio_convert.cpp PaintSave): the open archive's file. */
+  static native String archivePath();
+  /** The pictures the shown outfit draws: "tpl\timage\twidth\theight\tpieces\tedited". */
+  static native String[] paintList();
+  /** A picture as it is now, ARGB: [width, height, pixels...], at most `side` on its longer side. */
+  static native int[] paintPixels(int tpl, int image, int side);
+  static native void paintColour(int tpl, int image, float hue, float sat, float bright, float contrast, boolean matte);
+  /** ARGB pixels put in the picture's place (scaled to it), null its own again. */
+  static native void paintReplace(int tpl, int image, int[] argb, int w, int h);
+  /** The brush's layer at the picture's size (ARGB, alpha how much), null none. */
+  static native void paintBrush(int tpl, int image, int[] argb);
+  static native void paintReset(int tpl, int image);
+  /** [hue, saturation, brightness, contrast, matte, has picture, has brush] */
+  static native float[] paintGet(int tpl, int image);
+  /** The open archive with the edits written to `out`: "ok\n" + report, or why not. */
+  static native String paintSave(String out);
   static native String[] motionNames();
   // the animation editor (Edit tab; cpp/studio_motion_edit.cpp): a motion archive (move.dat ...) opened, its
   // animations ("entry|last frame|name"), the bones with a rotation (pos false) or a position track, a bone turned
