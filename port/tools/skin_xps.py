@@ -118,10 +118,12 @@ def as_fbx(model, face="head"):
 
 
 def push(fbx, spec):
-    """--push MESH[,MESH...]=DZ@TOP@FULL (the model's millimetres): those meshes forward by DZ below height FULL, by
-    nothing above TOP, smoothly between (a pendant over a vest, its chain still round the neck)."""
+    """--push MESH[,MESH...]=DZ@TOP@FULL[@DY] (the model's millimetres): those meshes forward by DZ (and up by DY)
+    below height FULL, by nothing above TOP, smoothly between (a pendant over a vest, its chain still round the neck)."""
     names, _, rest = spec.partition("=")
-    dz, top, full = (float(v) for v in rest.split("@"))
+    vals = [float(v) for v in rest.split("@")]
+    dz, top, full = vals[:3]
+    dy = vals[3] if len(vals) > 3 else 0.0
     for n in names.split(","):
         key = n if n in fbx else n + "_Mat"
         P, tris, N, T = fbx[key]
@@ -129,8 +131,9 @@ def push(fbx, spec):
         k = k * k * (3 - 2 * k)
         P = P.copy()
         P[:, 2] += dz * k
+        P[:, 1] += dy * k
         fbx[key] = (P, tris, N, T)
-        print("push: %s up to %.0f forward" % (key, dz))
+        print("push: %s up to %.0f forward, %.0f up" % (key, dz, dy))
 
 
 def install(path, face="head", pushes=()):

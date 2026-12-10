@@ -24191,3 +24191,30 @@ aturdidos“).
   pl09 mit neuem `skin_xps.py --push chain,amulet1,amulet2=44@2015@1920` vor die Weste.
 - Daten pl00 3.496.960, pl08 3.982.880, pl09 2.650.656 Bytes. Geprüft: Host-Renderer. **Nicht getestet:** auf dem
   Gerät (Mundbewegung, Haarphysik, Weste).
+
+### Skin: Dante v4, Kleidung neu gebaut (10.12.2026)
+
+- Wunsch von DevJunior: „lo único que busco desde 0 es la camisa, la chaqueta y los accesorios … quiero que quede lo
+  más igual al de las imágenes“, „usando partes del cuerpo original de Leon original del juego“ (Disc-`pl00`/`pl08`/
+  `pl09`). Kopf (Dantes Gesicht, Haar) aus v3.
+- Neu: `port/tools/skin_tailor.py`:
+  - `jacket`: kurze Lederjacke aus Leons eigenem Körper (Strahlen vom Körperinneren auf Hemd, Arme, Holster):
+    unten waagrechte Reihen, oben Strahlen von einem Punkt über Brust und Schultern bis zum Halsausschnitt
+    (`--neck-r`), Spalten von Vorderkante zu Vorderkante; Ärmel um die Armachse bis `--sleeve` mit Umschlag,
+    Bund unten, Revers, Stehkragen hinten, Futter nur an den Kanten, Kanten mit Dicke. Textur 1024 nach Position
+    gemalt (Leder, Nähte, Schulterklappen, Prägung, Reißverschlüsse, Schnalle) und mit `skin_face.add_remaster`
+    beleuchtet. Gewichte von den nächsten vier Körperpunkten. 6.924 Dreiecke.
+  - `shirt`: schwarzes T-Shirt mit V-Ausschnitt auf Leons Hemd (Stehkragen über `--neck` weg, Textur neu 1024×512:
+    Falten des alten als Schatten, Haut im V); `--drop` entfernt Körperteile (Schulterholster für die Weste).
+  - `bullets`: Patronen in Schlaufen auf dem Brustgurt des Holsters; `--neck-tube` ein Hals unter Dantes Kopf (der
+    vorn am Kinn endet), Gewichte vom Kopf.
+  - `armor`: Weste wie Bild 3: Hosenträger-Gurte über die Schultern mit roten Schlaufen, zwei Quergurte mit Schnallen,
+    Schulterpolster aus Carbon mit rotem Band, Holster und Magazintasche (Boxen); `--clear` leert Einträge mit
+    Teilen einer fremden Palette.
+  - `skin_xps.py --push … @DY`: Amulett auch höher (über den Patronen).
+- Aufbau: pl08 = Disc-pl08 + Kopf v3 + `shirt` + Holster rotbraun/Hose braun + `bullets --neck-tube` (Eintrag 12) +
+  Amulett (12). pl00 = Disc-pl00 mit Einträgen 0–5, 9, 13–21 des pl08 (`skin_slim --take`) + `jacket` (6) +
+  `bullets --into 6` + Amulett (6). pl09 = Disc-pl09 mit denselben Einträgen (Rundhals, ohne Holster) + Hals (12,
+  `--replace`) + `armor --clear 6` + Amulett (12). Daten 3,96 / 3,06 / 3,20 MB.
+- Geprüft: Host-Renderer (vorn, nah, hinten). **Nicht getestet:** auf dem Gerät (Ärmel beim Armbeugen, Jacke beim
+  Laufen, Kragen in Zwischensequenzen).

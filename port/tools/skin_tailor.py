@@ -1,0 +1,1124 @@
+#!/usr/bin/env python3
+"""Clothes made anew on Leon's own body (wish of DevJunior, 10.12.2026, three pictures of Dante over Leon: "lo único
+que busco desde 0 es la camisa, la chaqueta y los accesorios que no concuerdan con el modelo original de Leon,
+quiero que quede lo más igual al de las imágenes"):
+
+    skin_tailor.py jacket SKIN.drs OUT.drs [--into 6] [--colour 92,20,22] [--size 1024]
+
+jacket: a short red leather biker jacket: the body's shirt and arms (entry 0, textures --mats) taken as the form,
+pushed out along their normals (--gap) where the jacket goes (above the hem --hem, sleeves to |x| --sleeve, the
+front open by --open), with a thick edge all round, a lining inside, wide lapels and a standing collar, rolled
+cuffs and a band at the hem. One new texture (palette 1), painted by where each texel lies on the jacket: leather
+(grain, creases), seams with stitches, epaulettes, embossed flames on the chest and the sleeves, zips along the
+front, the lining dark; the jacket's own form lit in (skin_face.add_remaster). Every position takes the weights of
+the body's nearest four (skin_hair_fbx.skin_weights). The model --into (Leon: 6, drawn in every costume) is
+replaced; its old parts go.
+
+Skins never go into the repository; this tool only reads and writes the paths given.
+"""
+import argparse
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import skin_face as F  # noqa: E402
+import skin_graft as G  # noqa: E402
+import skin_hair_fbx as H  # noqa: E402
+import skin_head_fbx as HF  # noqa: E402
+import uhd_skin_convert as U  # noqa: E402
+
+BODY, BODY_TPL = 0, 1
+
+
+# ---- meshes -----------------------------------------------------------------------------------------------------------
+
+
+class Mesh:
+    """Positions V (n x 3), faces Fc (m x 3, the game's winding: cross product along the outside), per-face uv
+    corners UV (m x 3 x 2) and the region tag of each face."""
+
+    def __init__(self):
+        self.V = np.zeros((0, 3))
+        self.Fc = np.zeros((0, 3), int)
+        self.UV = np.zeros((0, 3, 2))
+        self.tag = np.zeros(0, int)
+
+    def add(self, V, Fc, UV, tag):
+        base = len(self.V)
+        self.V = np.concatenate([self.V, V])
+        self.Fc = np.concatenate([self.Fc, np.asarray(Fc, int) + base])
+        self.UV = np.concatenate([self.UV, UV])
+        self.tag = np.concatenate([self.tag, np.full(len(Fc), tag)])
+        return base
+
+
+def weld(P, tol=0.6):
+    """Corner positions (m x 3 x 3) -> (vertices, faces) welded within tol."""
+    flat = P.reshape(-1, 3)
+    key = np.round(flat / tol).astype(np.int64)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    return flat[first], inv.reshape(-1, 3)
+
+
+def vertex_normals(V, Fc):
+    fn = np.cross(V[Fc[:, 1]] - V[Fc[:, 0]], V[Fc[:, 2]] - V[Fc[:, 0]])
+    N = np.zeros_like(V)
+    for k in range(3):
+        np.add.at(N, Fc[:, k], fn)
+    return N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-12)
+
+
+def boundary_edges(Fc):
+    """Directed edges used by one face only (in the face's order)."""
+    e = np.concatenate([Fc[:, [0, 1]], Fc[:, [1, 2]], Fc[:, [2, 0]]])
+    key = np.sort(e, 1)
+    _, inv, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True)
+    return e[cnt[inv.reshape(-1)] == 1]
+
+
+def loops(edges):
+    nxt = {}
+    for a, b in edges:
+        nxt.setdefault(a, []).append(b)
+    seen, out = set(), []
+    for a, _ in edges:
+        if a in seen:
+            continue
+        loop, v = [], a
+        while v not in seen and v in nxt:
+            seen.add(v)
+            loop.append(v)
+            v = nxt[v][0]
+        if len(loop) > 2:
+            out.append(loop)
+    return out
+
+
+def smooth_offsets(V, Fc, D, iters=3, lam=0.4, fixed=None):
+    """The offsets D (n x 3) smoothed over the mesh's neighbours (the jacket less faceted than the body)."""
+    nb = [set() for _ in range(len(V))]
+    for a, b, c in Fc:
+        nb[a] |= {b, c}
+        nb[b] |= {a, c}
+        nb[c] |= {a, b}
+    for _ in range(iters):
+        avg = np.array([D[list(n)].mean(0) if n else D[i] for i, n in enumerate(nb)])
+        upd = D + lam * (avg - D)
+        if fixed is not None:
+            upd[fixed] = D[fixed]
+        D = upd
+    return D
+
+
+# ---- the jacket's form ------------------------------------------------------------------------------------------------
+
+
+def body_tris(entries, mats, keep=None):
+    """The body's triangles (corner positions, m x 3 x 3) with these textures, one copy each."""
+    b = entries[BODY]
+    P = np.concatenate([U.gc_triangles(b, m)[0] for m in mats])
+    key = np.round(np.sort(P.reshape(len(P), -1), 1), 1)
+    _, first = np.unique(key, axis=0, return_index=True)
+    P = P[np.sort(first)]
+    if keep is not None:
+        P = P[keep(P.mean(1))]
+    return P
+
+
+def raycast(T, O, D, nearest=False):
+    """Per ray (origins O, unit directions D) the farthest hit on the triangles T (outermost surface; nearest: the
+    first), nan if none."""
+    v0, e1, e2 = T[:, 0], T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]
+    out = np.full(len(O), np.nan)
+    for s in range(0, len(O), 128):
+        o, d = O[s:s + 128, None, :], D[s:s + 128, None, :]
+        p = np.cross(d, e2[None])
+        det = (e1[None] * p).sum(-1)
+        ok = np.abs(det) > 1e-9
+        inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+        tv = o - v0[None]
+        u = (tv * p).sum(-1) * inv
+        q = np.cross(tv, e1[None])
+        v = (d * q).sum(-1) * inv
+        t = (e2[None] * q).sum(-1) * inv
+        hit = ok & (u >= -1e-4) & (v >= -1e-4) & (u + v <= 1 + 1e-4) & (t > 0)
+        if nearest:
+            best = -np.where(hit, t, np.inf).min(1)
+            best = np.where(np.isfinite(best), -best, np.nan)
+            out[s:s + 128] = best
+            continue
+        tt = np.where(hit, t, -np.inf)
+        best = tt.max(1)
+        out[s:s + 128] = np.where(np.isfinite(best), best, np.nan)
+    return out
+
+
+def fill_nan(R, axis_wrap=True):
+    """Holes (no hit) in a radius grid (rows x cols) filled from their row's neighbours, then their column's."""
+    R = R.copy()
+    for _ in range(40):
+        bad = np.isnan(R)
+        if not bad.any():
+            break
+        acc = np.zeros_like(R)
+        cnt = np.zeros_like(R)
+        for sh, ax in ((1, 1), (-1, 1), (1, 0), (-1, 0)):
+            if ax == 1 and axis_wrap:
+                nb = np.roll(R, sh, 1)
+            else:
+                nb = np.roll(R, sh, ax)
+                if ax == 0:
+                    (nb[0] if sh == 1 else nb[-1])[:] = np.nan
+                else:
+                    (nb[:, 0] if sh == 1 else nb[:, -1])[:] = np.nan
+            g = np.isfinite(nb)
+            acc += np.where(g, nb, 0)
+            cnt += g
+        R = np.where(bad & (cnt > 0), acc / np.maximum(cnt, 1), R)
+    return np.nan_to_num(R, nan=np.nanmean(R))
+
+
+def smooth_grid(R, sigma, wrap_cols):
+    from scipy.ndimage import gaussian_filter
+    return gaussian_filter(R, sigma, mode=("nearest", "wrap" if wrap_cols else "nearest"))
+
+
+def grid_faces(rows, cols, wrap=False):
+    f = []
+    for r in range(rows - 1):
+        for c in range(cols - (0 if wrap else 1)):
+            c2 = (c + 1) % cols
+            a, b, d, e = r * cols + c, r * cols + c2, (r + 1) * cols + c, (r + 1) * cols + c2
+            f += [(a, b, d), (b, e, d)]
+    return np.array(f, int)
+
+
+def jacket(entries, a):
+    mesh = Mesh()
+    zc = -18.0
+    torso_t = body_tris(entries, a.mats + [6], keep=lambda c: np.abs(c[:, 0]) < 235)
+    arm_t = body_tris(entries, a.mats + [6], keep=lambda c: np.abs(c[:, 0]) > 150)
+    # ---- the torso: below a.waist rows by height (level rays), above it rays from a point on the axis climbing
+    # over the chest and the shoulders to the neck; columns round the body from one front edge to the other
+    ncol = a.cols
+    half_open = lambda y: a.open + (y - a.hem) * a.open_flare
+    low = np.linspace(a.hem, a.waist, int((a.waist - a.hem) / a.row) + 1)
+    nup = a.up_rows
+    C = np.array([0.0, a.waist, zc])
+    th0s = np.arcsin(np.clip(half_open(low) / 125.0, 0, 0.9))
+    th0_top = th0s[-1]
+    TH = np.zeros((len(low) + nup, ncol))
+    PTS = np.zeros((len(low) + nup, ncol, 3))
+    for i, y in enumerate(low):
+        th = np.linspace(th0s[i], 2 * np.pi - th0s[i], ncol)
+        TH[i] = th
+        O = np.tile([0.0, y, zc], (ncol, 1))
+        D = np.stack([np.sin(th), np.zeros(ncol), np.cos(th)], 1)
+        r = raycast(torso_t, O, D)
+        PTS[i] = O + D * r[:, None]
+    # the upper rows: per column the elevation where the hit reaches the neckline (bisection on a fine sweep)
+    th = np.linspace(th0_top, 2 * np.pi - th0_top, ncol)
+    els = np.radians(np.linspace(0, 82, 60))
+    hits = np.zeros((len(els), ncol, 3))
+    for k, e in enumerate(els):
+        D = np.stack([np.sin(th) * np.cos(e), np.full(ncol, np.sin(e)), np.cos(th) * np.cos(e)], 1)
+        r = raycast(torso_t, np.tile(C, (ncol, 1)), D)
+        hits[k] = C + D * r[:, None]
+    hits = np.where(np.isfinite(hits), hits, np.nan)
+    for c in range(ncol):
+        col = hits[:, c]
+        # the neckline: where the hits come within --neck-r of the neck's axis (or reach --neck)
+        good = np.isfinite(col[:, 1])
+        last = 0
+        for k in range(len(els)):
+            if not good[k]:
+                continue
+            if col[k, 1] > a.neck or (col[k, 1] > 1520 and np.hypot(col[k, 0], col[k, 2] + 22.0) < a.neck_r):
+                break
+            last = k
+        ks = np.linspace(0, last, nup + 1)[1:]
+        for j, kk in enumerate(ks):
+            k0 = int(np.floor(kk))
+            k1 = min(k0 + 1, last)
+            f = kk - k0
+            p0, p1 = col[k0], col[k1]
+            if not np.isfinite(p0).all():
+                p0 = p1
+            if not np.isfinite(p1).all():
+                p1 = p0
+            PTS[len(low) + j, c] = p0 * (1 - f) + p1 * f
+        TH[len(low):, c] = th[c]
+    # holes: from the neighbours
+    for d in range(3):
+        G_ = PTS[..., d]
+        PTS[..., d] = fill_nan(np.where(np.isfinite(G_), G_, np.nan), axis_wrap=False)
+    # outwards: the surface's own normals (from the grid), smoothed; pushed out by the gap
+    nr = len(PTS)
+    from scipy.ndimage import gaussian_filter
+    S = np.stack([gaussian_filter(PTS[..., d], (0.8, 1.0), mode="nearest") for d in range(3)], -1)
+    S = np.where(np.linalg.norm(S - C, axis=-1, keepdims=True) > np.linalg.norm(PTS - C, axis=-1, keepdims=True) - 3,
+                 S, PTS)
+    du = np.gradient(S, axis=1)
+    dv = np.gradient(S, axis=0)
+    Nn = np.cross(dv, du)
+    radial = S - np.array([0.0, 0.0, zc])
+    radial[..., 1] = np.where(np.arange(nr)[:, None] >= len(low), S[..., 1] - a.waist, 0.0) * 0.5
+    Nn *= np.sign((Nn * radial).sum(-1, keepdims=True) + 1e-9)
+    Nn /= np.linalg.norm(Nn, axis=-1, keepdims=True) + 1e-9
+    bandadd = np.zeros(nr)
+    bandadd[:4] = (2.5, 4.0, 4.0, 2.5)
+    Vg = S + Nn * (a.gap + bandadd)[:, None, None]
+    Vin = Vg - Nn * 2.5
+    Fg = grid_faces(nr, ncol)
+    uv = np.stack([np.tile(np.linspace(0, 1, ncol), nr), np.repeat(np.linspace(0, 1, nr), ncol)], 1)
+    UVt = uv[Fg] * np.array([1.0, 0.55])
+    mesh.add(Vg.reshape(-1, 3), Fg, UVt, 0)
+    orient(mesh, len(Fg), np.repeat(Nn.reshape(-1, 3)[Fg[:, 0]][:, None], 1, 1)[:, 0])
+    # the lining only along the front edges (the rest is never seen)
+    cidx = Fg % ncol
+    near = (cidx.min(1) < a.lining_cols) | (cidx.max(1) > ncol - 1 - a.lining_cols) | (Fg.max(1) < 3 * ncol)
+    Fl = Fg[near][:, ::-1]
+    mesh.add(Vin.reshape(-1, 3), Fl, np.full((len(Fl), 3, 2), 0.985), 1)
+    orient(mesh, len(Fl), -Nn.reshape(-1, 3)[Fl[:, 0]])
+    edge_strip(mesh, Vg[0], Vin[0], 2)
+    for c in (0, ncol - 1):
+        edge_strip(mesh, Vg[:, c], Vin[:, c], 2)
+    a._torso = (Vg, Nn, TH)
+    # ---- the sleeves: rows along the arm, columns round it
+    for side in (-1.0, 1.0):
+        xs = np.linspace(a.sleeve_from, a.sleeve, int((a.sleeve - a.sleeve_from) / 20.0) + 1)
+        nphi = 26
+        phi = np.linspace(0, 2 * np.pi, nphi, endpoint=False)
+        RS = np.zeros((len(xs), nphi))
+        for i, x in enumerate(xs):
+            O = np.tile([side * x, 1508.0, -30.0], (nphi, 1))
+            D = np.stack([np.zeros(nphi), np.cos(phi), np.sin(phi)], 1)
+            RS[i] = raycast(arm_t, O, D)
+        RS[RS > 125] = np.nan
+        RS = fill_nan(RS)
+        RSs = np.maximum(smooth_grid(RS, (1.0, 1.2), True), RS - 3.0) + a.gap + 2.0
+        n = len(xs)
+        for k, add in enumerate((3.0, 8.0, 10.0, 8.0, 3.0)):  # the rolled cuff
+            if n - 5 + k >= 0:
+                RSs[n - 5 + k] += add
+        def sleeve_pts(Rg, dr=0.0):
+            Y = 1508.0 + np.cos(phi)[None] * (Rg + dr)
+            Z = -30.0 + np.sin(phi)[None] * (Rg + dr)
+            X = np.repeat(side * xs[:, None], nphi, 1)
+            return np.stack([X, Y, Z], -1).reshape(-1, 3)
+        Fs = grid_faces(n, nphi, wrap=True)
+        Vs = sleeve_pts(RSs)
+        cu = np.tile(np.linspace(0, 1, nphi + 1)[:nphi], n)
+        cv = np.repeat(np.linspace(0, 1, n), nphi)
+        uvS = np.stack([cu, cv], 1)[Fs]
+        # the seam where the columns wrap: its last column at u 1
+        wrapf = (Fs % nphi == 0) & (np.roll(Fs, 1, 1) % nphi != 0)
+        uvS = uvS.copy()
+        for f in range(len(Fs)):
+            if (Fs[f] % nphi).max() == nphi - 1 and (Fs[f] % nphi).min() == 0:
+                uvS[f, Fs[f] % nphi == 0, 0] = 1.0
+        u0 = 0.0 if side < 0 else 0.5
+        uvS = np.stack([u0 + uvS[..., 0] * 0.5, 0.55 + uvS[..., 1] * 0.25], -1)
+        mesh.add(Vs, Fs, uvS, 3 if side < 0 else 4)
+        orient_out(mesh, len(Fs), axis="x", centre=np.array([0.0, 1508.0, -30.0]))
+        Fl = Fs[Fs.min(1) >= (n - 3) * nphi][:, ::-1]
+        mesh.add(sleeve_pts(RSs, -2.5), Fl, np.full((len(Fl), 3, 2), 0.985), 1)
+        orient_out(mesh, len(Fl), axis="x", centre=np.array([0.0, 1508.0, -30.0]), inward=True)
+        ring = Vs.reshape(n, nphi, 3)[-1]
+        ring_in = sleeve_pts(RSs, -2.5).reshape(n, nphi, 3)[-1]
+        edge_strip(mesh, np.concatenate([ring, ring[:1]]), np.concatenate([ring_in, ring_in[:1]]), 2)
+    # ---- the lapels and the collar
+    lapels_collar(mesh, a)
+    return mesh
+
+
+def orient_out(mesh, count, axis, centre, inward=False):
+    idx = np.arange(len(mesh.Fc) - count, len(mesh.Fc))
+    Fc = mesh.Fc[idx]
+    V = mesh.V
+    fn = np.cross(V[Fc[:, 1]] - V[Fc[:, 0]], V[Fc[:, 2]] - V[Fc[:, 0]])
+    w = V[Fc].mean(1) - centre
+    if axis == "y":
+        w[:, 1] = 0.0
+    else:
+        w[:, 0] = 0.0
+    if inward:
+        w = -w
+    flip = (fn * w).sum(1) < 0
+    mesh.Fc[idx[flip]] = Fc[flip][:, ::-1]
+
+
+def edge_strip(mesh, outer, inner, tag):
+    """A strip from a run of outside points to their lining twins (a leather edge's thickness); both sides drawn."""
+    k = len(outer)
+    V = np.concatenate([outer, inner])
+    f = []
+    for i in range(k - 1):
+        f += [(i, i + 1, k + i), (i + 1, k + i + 1, k + i)]
+    f = np.array(f, int)
+    f = np.concatenate([f, f[:, ::-1]])
+    mesh.add(V, f, np.full((len(f), 3, 2), 0.955), tag)
+
+
+def orient(mesh, count, want):
+    """The last `count` faces turned where their cross product points against `want` (count x 3)."""
+    idx = np.arange(len(mesh.Fc) - count, len(mesh.Fc))
+    Fc = mesh.Fc[idx]
+    V = mesh.V
+    fn = np.cross(V[Fc[:, 1]] - V[Fc[:, 0]], V[Fc[:, 2]] - V[Fc[:, 0]])
+    flip = (fn * want).sum(1) < 0
+    mesh.Fc[idx[flip]] = Fc[flip][:, ::-1]
+
+
+def lapels_collar(mesh, a):
+    Vg, Nn, TH = a._torso
+    nr, ncol = TH.shape
+    zc = -18.0
+    rows = np.nonzero(Vg[:, 0, 1] >= a.lapel_lo)[0]
+    if len(rows) > 2:
+        yl = Vg[rows, 0, 1]
+        t = (yl - yl[0]) / max(yl[-1] - yl[0], 1.0)
+        width = a.lapel * np.clip(t * 1.3, 0, 1) ** 0.9
+        width = np.where(t > 0.82, width * 0.55, width)  # the notch under the collar
+        for side, col in ((1, 0), (-1, ncol - 1)):
+            nw = 4
+            pts = np.zeros((len(rows), nw, 3))
+            for i, r in enumerate(rows):
+                step = np.linalg.norm(Vg[r, 1] - Vg[r, 0])
+                for j in range(nw):
+                    f = j / (nw - 1)
+                    cc = col + side * f * width[i] / max(step, 1.0)
+                    cc = float(np.clip(cc, 0, ncol - 1))
+                    c0 = int(np.floor(cc))
+                    c1 = min(c0 + 1, ncol - 1)
+                    g = cc - c0
+                    q = Vg[r, c0] * (1 - g) + Vg[r, c1] * g
+                    nq = Nn[r, c0] * (1 - g) + Nn[r, c1] * g
+                    pts[i, j] = q + nq * (5.0 + 3.0 * (1 - f))
+            n = len(rows)
+            Fg = grid_faces(n, nw)
+            uv = np.stack([np.tile(np.linspace(0, 1, nw), n), np.repeat(np.linspace(0, 1, n), nw)], 1)
+            u0 = 0.0 if side > 0 else 0.25
+            UV = np.stack([u0 + uv[Fg][..., 0] * 0.25, 0.8 + uv[Fg][..., 1] * 0.2], -1)
+            mesh.add(pts.reshape(-1, 3), Fg, UV, 6)
+            want = Nn[rows][:, col].repeat(nw, 0)[Fg[:, 0]]
+            orient(mesh, len(Fg), want)
+            print("lapel: %d rows, %d triangles, widest %.0f" % (len(rows), len(Fg), width.max()))
+            edge_strip(mesh, pts[:, -1], pts[:, -1] - Nn[rows, col] * 5.0, 2)
+    # the collar: from the neckline (the top row) up and a little out, at the back and the sides
+    top = nr - 1
+    cols = np.nonzero(np.abs(np.pi - TH[top]) < np.pi - np.radians(a.collar_open))[0]
+    if len(cols) > 2:
+        P = Vg[top, cols] - Nn[top, cols] * 3.0
+        out = P - np.array([0.0, P[:, 1].mean(), zc])
+        out[:, 1] = 0.0
+        out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-9
+        levels = [(0.0, 0.0), (26.0, 3.0), (52.0, 9.0)]
+        rings = [P + np.array([0.0, dy, 0.0]) + out * dr for dy, dr in levels]
+        V = np.concatenate(rings)
+        k = len(cols)
+        Fg = grid_faces(len(levels), k)
+        uv = np.stack([np.tile(np.linspace(0, 1, k), len(levels)), np.repeat(np.linspace(0, 1, len(levels)), k)], 1)
+        UV = np.stack([0.5 + uv[Fg][..., 0] * 0.42, 0.8 + uv[Fg][..., 1] * 0.2], -1)
+        mesh.add(V, Fg, UV, 5)
+        orient(mesh, len(Fg), np.tile(out, (len(levels), 1))[Fg[:, 0]])
+        Vi = np.concatenate([r - out * 3.0 for r in rings])
+        mesh.add(Vi, Fg[:, ::-1], np.full((len(Fg), 3, 2), 0.985), 1)
+        orient(mesh, len(Fg), -np.tile(out, (len(levels), 1))[Fg[:, 0]])
+        edge_strip(mesh, rings[-1], rings[-1] - out * 3.0, 2)
+
+
+# ---- the texture ------------------------------------------------------------------------------------------------------
+
+
+def noise3(P, scale, seed=0):
+    """A smooth value noise at points P (... x 3), period about `scale` units."""
+    rng = np.random.default_rng(seed)
+    g = rng.standard_normal((64, 64, 64))
+    q = P / scale
+    i = np.floor(q).astype(int)
+    f = q - i
+    f = f * f * (3 - 2 * f)
+    out = 0.0
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (f[..., 0] if dx else 1 - f[..., 0]) * (f[..., 1] if dy else 1 - f[..., 1]) * \
+                    (f[..., 2] if dz else 1 - f[..., 2])
+                out = out + w * g[(i[..., 0] + dx) % 64, (i[..., 1] + dy) % 64, (i[..., 2] + dz) % 64]
+    return out
+
+
+def rasterize(mesh, w, h, tags):
+    """Per texel the position on the mesh, its face's tag and uv (nan / -1 where no face of `tags` lies)."""
+    pos = np.full((h, w, 3), np.nan)
+    tagmap = np.full((h, w), -1)
+    V, Fc, UV = mesh.V, mesh.Fc, mesh.UV
+    for k in np.nonzero(np.isin(mesh.tag, tags))[0]:
+        sx, sy = UV[k][:, 0] * w, UV[k][:, 1] * h
+        x0, x1 = int(max(0, np.floor(sx.min()))), int(min(w - 1, np.ceil(sx.max())))
+        y0, y1 = int(max(0, np.floor(sy.min()))), int(min(h - 1, np.ceil(sy.max())))
+        if x0 > x1 or y0 > y1:
+            continue
+        ax_, ay, bx, by, qx, qy = sx[0], sy[0], sx[1], sy[1], sx[2], sy[2]
+        den = (by - qy) * (ax_ - qx) + (qx - bx) * (ay - qy)
+        if abs(den) < 1e-12:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((by - qy) * (gx - qx) + (qx - bx) * (gy - qy)) / den
+        w1 = ((qy - ay) * (gx - qx) + (ax_ - qx) * (gy - qy)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.04) & (w1 >= -0.04) & (w2 >= -0.04)
+        P = V[Fc[k]]
+        for cdim in range(3):
+            v = w0 * P[0, cdim] + w1 * P[1, cdim] + w2 * P[2, cdim]
+            pos[y0:y1 + 1, x0:x1 + 1, cdim][m] = v[m]
+        tagmap[y0:y1 + 1, x0:x1 + 1][m] = mesh.tag[k]
+    return pos, tagmap
+
+
+def paint_jacket(mesh, size, colour, a):
+    w = h = size
+    pos, tagmap = rasterize(mesh, w, h, (0, 3, 4, 5, 6))
+    ok = np.isfinite(pos[..., 0])
+    p = np.nan_to_num(pos)
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    ax_ = np.abs(x)
+    gu, gv = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+    base = np.array(colour, np.float32)
+    rng = np.random.default_rng(3)
+    crease = noise3(p, 60.0, 1) * 0.05 + noise3(p * np.array([1.0, 2.2, 1.0]), 22.0, 2) * 0.035
+    grain = rng.standard_normal((h, w)) * 0.025
+    from scipy.ndimage import gaussian_filter
+    grain = grain + gaussian_filter(rng.standard_normal((h, w)), 1.2) * 0.04
+    col = base[None, None, :] * (1.0 + crease + grain)[..., None]
+    wear = np.clip(noise3(p, 35.0, 4) - 1.4, 0, None) * 0.15
+    col = col * (1 + wear[..., None])
+    torso, sleeve = tagmap == 0, (tagmap == 3) | (tagmap == 4)
+    lapel, collar = tagmap == 6, tagmap == 5
+    shade = np.ones((h, w), np.float32)
+    stitch = np.zeros((h, w), bool)
+
+    def seam(mask, dist, width=1.4, stitches=True):
+        nonlocal shade, stitch
+        d = np.abs(dist)
+        shade *= np.where(mask, 1 - 0.5 * np.clip(1 - d / width, 0, 1), 1.0)
+        if stitches:
+            stitch |= mask & (d > 2.4) & (d < 3.5) & ((np.floor((x + y + z) / 2.8) % 2) == 0)
+    # the torso: the yoke over the shoulders, the front panels, the side panels
+    seam(torso & (ax_ < 205), y - 1548.0)
+    arc = 2 * np.pi * 118.0 * (1 - gu * 0)  # about the front edges' arc
+    edge_mm = np.minimum(gu, 1 - gu) * 640.0
+    seam(torso & (y < 1548), edge_mm - 52.0)
+    seam(torso & (y < 1548), ax_ - 150.0 if False else (np.abs(np.arctan2(x, z + 18.0)) - 1.75) * 115.0)
+    seam(torso, y - (a.hem + 40.0), stitches=True)  # the hem's band
+    # the sleeves: the top seam, the cuff's roll
+    xs = ax_
+    seam(sleeve, (np.arctan2(z + 30.0, y - 1508.0) - 1.57) * 45.0, stitches=False)
+    seam(sleeve, xs - (a.sleeve - 58.0))
+    seam(sleeve, xs - (a.sleeve - 4.0))
+    # lapels and collar: stitched 5 units in from their edges
+    lu = np.where(gu < 0.25, gu / 0.25, (gu - 0.25) / 0.25)
+    seam(lapel, (1 - lu) * 70.0 - 5.0)
+    seam(collar, (1 - (gv - 0.8) / 0.2) * 58.0 - 5.0)
+    col *= shade[..., None]
+    col = np.where(stitch[..., None], col * 0.5 + np.array([50.0, 18.0, 18.0]) * 0.5, col)
+    # embossed flames: the upper chest panels and the sleeves' outside near the shoulder
+    fl = noise3(p * np.array([1.0, 0.5, 1.0]), 13.0, 7)
+    flame = np.abs(np.sin(fl * 4.5)) < 0.16
+    chest = torso & (y > 1450) & (y < 1540) & (edge_mm > 60) & (edge_mm < 130) & (z > 20)
+    arm = sleeve & (xs > 250) & (xs < a.sleeve - 70) & (y > 1500)
+    col = np.where((flame & (chest | arm))[..., None], col * 0.6, col)
+    # epaulettes with a stud
+    ep = torso & (np.abs(z + 15.0) < 15.0) & (y > 1560) & (ax_ > 105) & (ax_ < 200)
+    col = np.where(ep[..., None], col * 0.8, col)
+    edge_ep = torso & (np.abs(np.abs(z + 15.0) - 15.0) < 1.5) & (y > 1560) & (ax_ > 105) & (ax_ < 200)
+    col = np.where(edge_ep[..., None], col * 0.55, col)
+    stud = torso & (np.hypot(ax_ - 118.0, z + 15.0) < 4.5) & (y > 1555)
+    col = np.where(stud[..., None], np.array([180.0, 180.0, 186.0]), col)
+    # zips along both front edges below the lapels, the pull at the hem
+    zp = torso & (edge_mm < 7.0) & (y < a.lapel_lo + 15)
+    teeth = (np.floor(y / 2.6) % 2) == 0
+    col = np.where((zp & teeth)[..., None], np.array([165.0, 162.0, 155.0]), col)
+    col = np.where((zp & ~teeth)[..., None], np.array([55.0, 50.0, 46.0]), col)
+    pull = torso & (edge_mm < 9.0) & (y < a.hem + 30) & (y > a.hem + 2) & (x > 0)
+    col = np.where(pull[..., None], np.array([175.0, 175.0, 180.0]), col)
+    # the hem's band: a buckle on the left front
+    bk = torso & (np.abs(edge_mm - 70.0) < 15.0) & (y < a.hem + 38) & (x > 0)
+    frame = bk & ((np.abs(edge_mm - 70.0) > 11.0) | (np.abs(y - (a.hem + 19.0)) > 13.0))
+    col = np.where(frame[..., None], np.array([170.0, 170.0, 176.0]), col)
+    # the cuffs a little lighter (the roll's inside out)
+    cuff = sleeve & (xs > a.sleeve - 58.0)
+    col = np.where(cuff[..., None], col * 1.1, col)
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., :3] = np.clip(col, 0, 255)
+    out[..., 3] = 255
+    lit = F.add_remaster(out, np.where((torso | sleeve)[..., None], pos, np.nan), a.relief)
+    lit[~ok, :3] = np.clip(base * 0.9, 0, 255).astype(np.uint8)
+    # the patches: the lining (0.985) and the edges (0.955)
+    def patch(c, colr):
+        x0, x1 = int((c - 0.012) * w), int((c + 0.012) * w)
+        lit[x0:x1, x0:x1, :3] = colr
+    patch(0.985, (30, 20, 20))
+    patch(0.955, np.clip(base * 0.6, 0, 255).astype(np.uint8))
+    return lit
+
+
+# ---- the model --------------------------------------------------------------------------------------------------------
+
+
+def body_weights(body, Q, k=4):
+    """Per point Q its weights (dict bone -> share) from the body's nearest k positions."""
+    from scipy.spatial import cKDTree
+    P = G.positions(body)
+    W = G.model_weights(body)
+    vo = struct.unpack_from(">I", body, 0x30)[0]
+    pw = [W[struct.unpack_from(">H", body, vo + i * 8 + 6)[0]] for i in range(len(P))]
+    d, j = cKDTree(P).query(Q, k=k)
+    out = []
+    for dd, jj in zip(d, j):
+        acc = {}
+        for dist, q in zip(dd, jj):
+            f = 1.0 / (dist * dist + 1.0)
+            for bb, r in pw[q]:
+                acc[bb] = acc.get(bb, 0.0) + f * r
+        tot = sum(acc.values()) or 1.0
+        out.append({bb: v / tot for bb, v in acc.items()} or {2: 1.0})
+    return out
+
+
+def build(template, news, body, keep_old=False, head=None):
+    """A model with the template's header and bones: its own parts (keep_old) and per (mesh, texture index) of
+    `news` one part of the mesh's triangles; weights: the old corners keep theirs, the new positions take the body's
+    nearest four."""
+    import skin_body_fbx as B
+    Ps, Ns, Ts, Ws, groups = [], [], [], [], []
+    po = to = 0
+    p0 = next(p for p in G.parts(template) if not G.is_empty(template, p))
+    if keep_old:
+        for p, Pc, Nc, UVc, wc in B.model_corners(template):
+            n = len(Pc)
+            idx = np.arange(n * 3).reshape(-1, 3)
+            Ps.append(Pc.reshape(-1, 3)), Ns.append(Nc.reshape(-1, 3)), Ts.append(UVc.reshape(-1, 2))
+            Ws.extend(wc)
+            groups.append((template[p:p + 0x18], np.stack([idx + po, idx + po, idx + to], 2)))
+            po += n * 3
+            to += n * 3
+    for mesh, tex_index in news:
+        Nv = vertex_normals(mesh.V, mesh.Fc)
+        nF = len(mesh.Fc)
+        T = mesh.UV.reshape(-1, 2).copy()
+        T[:, 1] = 1.0 - T[:, 1]  # build_model takes v up
+        corner = np.arange(nF * 3).reshape(-1, 3)
+        Ps.append(mesh.V), Ns.append(Nv), Ts.append(T)
+        wv = body_weights(body, mesh.V)
+        if head is not None and (mesh.tag == 9).any():
+            neck = np.unique(mesh.Fc[mesh.tag == 9])
+            hw = body_weights(head, mesh.V[neck])
+            for i, w in zip(neck, hw):
+                wv[i] = w
+        Ws.extend(wv)
+        hdr = bytearray(template[p0:p0 + 0x18])
+        hdr[0xC] = tex_index
+        hdr[0xD] = 0xFF
+        hdr[0xE] = 0xFF
+        hdr[0xB] &= ~4 & 0xFF
+        groups.append((bytes(hdr), np.stack([mesh.Fc + po, mesh.Fc + po, corner + to], 2)))
+        po += len(mesh.V)
+        to += len(T)
+    P, N, T = np.concatenate(Ps), np.concatenate(Ns), np.concatenate(Ts)
+    model = bytearray(HF.build_model(template, P, N, T, groups))
+    per = []
+    for wd in Ws:
+        top = sorted(wd.items(), key=lambda x: -x[1])[:3]
+        tot = sum(v for _, v in top) or 1.0
+        per.append(tuple((bb, 100.0 * v / tot) for bb, v in top))
+    order = B.model_positions_order(P, model)
+    ne, step, bones = H.write_weights(model, [per[i] for i in order])
+    return bytes(model), ne, bones
+
+
+def add_texture(entries, img, tpl=BODY_TPL):
+    imgs = G.tpl_images(entries[tpl])
+    hdr = bytearray(next(h for h, d in imgs if struct.unpack_from(">HHI", h)[2] == 0xE))
+    struct.pack_into(">IIII", hdr, 0xC, 0, 0, 5, 1)  # clamp, trilinear
+    hdr[0x21], hdr[0x22] = 0, int(np.log2(max(img.size)))
+    imgs.append(G.encode_image(img, bytes(hdr)))
+    entries[tpl] = G.build_tpl(imgs)
+    return len(imgs) - 1
+
+
+# ---- bullets on the chest strap ---------------------------------------------------------------------------------------
+
+
+def bullets(entries, a):
+    """A row of cartridges standing in loops on the harness's chest strap: brass casings with copper points."""
+    st = body_tris(entries, [a.strap_mat]) if a.count else None
+    mesh = Mesh()
+    n = a.count
+    xs = (np.arange(n) - (n - 1) / 2.0) * a.spacing if n else []
+    sides = 10
+    ang = np.linspace(0, 2 * np.pi, sides, endpoint=False)
+    ang2 = np.linspace(0, 2 * np.pi, 20, endpoint=False)
+    if not a.count:
+        xs = []
+    for x in xs:
+        O = np.array([[x, a.strap_y, -300.0]])
+        zf = -300.0 + raycast(st, O, np.array([[0.0, 0.0, 1.0]]))[0]
+        if not np.isfinite(zf):
+            continue
+        c = np.array([x, a.strap_y, zf + a.radius * 0.7])
+        prof = [(-a.height / 2, a.radius, 0.02), (a.height / 2 - 2, a.radius, 0.48),
+                (a.height / 2, a.radius * 0.85, 0.52), (a.height / 2 + 4, a.radius * 0.8, 0.6),
+                (a.height / 2 + 10, a.radius * 0.45, 0.72), (a.height / 2 + 13, 0.6, 0.74)]
+        V, UVr = [], []
+        for dy, r, v in prof:
+            for k, t in enumerate(ang):
+                V.append(c + np.array([np.sin(t) * r, dy, np.cos(t) * r]))
+                UVr.append((k / sides, v))
+        V = np.array(V)
+        Fg = grid_faces(len(prof), sides, wrap=True)
+        UV = np.array(UVr)[Fg]
+        UV[..., 0] = np.where((Fg % sides == 0) & ((Fg % sides).max(1, keepdims=True) == sides - 1), 1.0, UV[..., 0])
+        UV[..., 0] *= 0.5
+        mesh.add(V, Fg, UV, 7)
+        orient(mesh, len(Fg), (V[Fg].mean(1) - c) * np.array([1.0, 0.0, 1.0]))
+        # the loop of leather round its middle
+        lp = [(-6.0, a.radius + 1.6, 0.8), (6.0, a.radius + 1.6, 0.98)]
+        V2 = np.array([c + np.array([np.sin(t) * r, dy, np.cos(t) * r]) for dy, r, v in lp for t in ang])
+        F2 = grid_faces(2, sides, wrap=True)
+        UV2 = np.array([(k / sides * 0.24 + 0.51, v) for dy, r, v in lp for k in range(sides)])[F2]
+        mesh.add(V2, F2, UV2, 8)
+        orient(mesh, len(F2), (V2[F2].mean(1) - c) * np.array([1.0, 0.0, 1.0]))
+    if a.neck_tube:
+        # a throat under a head without one in front (its chin is its lowest edge): skin from the collar up
+        ys = [1540.0, 1570.0, 1600.0, 1630.0, 1650.0]
+        V = np.array([[np.sin(t) * 52.0, yy, np.cos(t) * 48.0 - 20.0] for yy in ys for t in ang2])
+        Fg = grid_faces(len(ys), len(ang2), wrap=True)
+        UV = np.array([(0.77 + 0.2 * k / len(ang2), 0.05 + 0.9 * j / (len(ys) - 1)) for j in range(len(ys))
+                       for k in range(len(ang2))])[Fg]
+        mesh.add(V, Fg, UV, 9)
+        orient(mesh, len(Fg), (V[Fg].mean(1) - np.array([0.0, 0.0, -20.0])) * np.array([1.0, 0.0, 1.0]))
+    # the texture: brass, the copper point, the leather loop; lit from the front left
+    w = h = 128
+    u, v = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+    t = (u % 0.5) * 2 * 2 * np.pi
+    light = 0.55 + 0.45 * np.clip(np.cos(t - 0.5), 0, 1) + 0.35 * np.clip(np.cos(t - 0.5), 0, 1) ** 12
+    brass = np.array([176.0, 138.0, 70.0])
+    copper = np.array([150.0, 82.0, 52.0])
+    leather = np.array([68.0, 26.0, 21.0])
+    col = np.where((v < 0.5)[..., None], brass, copper)
+    col = np.where(((v > 0.46) & (v < 0.5))[..., None], brass * 0.6, col)
+    col = col * light[..., None]
+    col = np.where((u >= 0.5)[..., None], leather * (0.7 + 0.3 * light)[..., None], col)
+    skin = np.array([float(c) for c in a.skin_colour.split(",")])
+    throat = 1.0 - 0.25 * np.clip((v - 0.6) / 0.4, 0, 1)  # the shade under the chin
+    col = np.where((u >= 0.76)[..., None], skin * throat[..., None], col)
+    img = np.zeros((h, w, 4), np.uint8)
+    img[..., :3] = np.clip(col, 0, 255)
+    img[..., 3] = 255
+    return mesh, Image.fromarray(img, "RGBA")
+
+
+# ---- the tactical harness of the vest costume ---------------------------------------------------------------------------
+
+
+def surface_point(T, p, d):
+    """Where the ray from p along d first meets the surface's outermost side seen from p's side: the farthest hit
+    of the reversed ray from far beyond (the outside), as a point; nan if none."""
+    far = p + d * 400.0
+    t = raycast(T, far[None], -d[None], nearest=True)[0]
+    return far - d * t if np.isfinite(t) else np.full(3, np.nan)
+
+
+def ribbon(mesh, path, normals, width, tag, v_scale, side_dir=None):
+    """A strap along a polyline (points, outward normals), `width` wide across (side_dir, else the path's side),
+    uv u across 0..1, v along (mm / v_scale); both faces drawn (the back darker by its tag + 10)."""
+    path, normals = np.asarray(path), np.asarray(normals)
+    k = len(path)
+    t = np.gradient(path, axis=0)
+    t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9
+    if side_dir is None:
+        sd = np.cross(t, normals)
+    else:
+        sd = np.tile(side_dir, (k, 1))
+    sd /= np.linalg.norm(sd, axis=1, keepdims=True) + 1e-9
+    L = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    V = np.concatenate([path - sd * width / 2, path + sd * width / 2])
+    f = []
+    for i in range(k - 1):
+        f += [(i, i + 1, k + i), (i + 1, k + i + 1, k + i)]
+    Fc = np.array(f, int)
+    uv = np.concatenate([np.stack([np.zeros(k), L / v_scale], 1), np.stack([np.ones(k), L / v_scale], 1)])
+    mesh.add(V, Fc, uv[Fc], tag)
+    want = np.concatenate([normals, normals])[Fc[:, 0]]
+    orient(mesh, len(Fc), want)
+    return L[-1]
+
+
+def box(mesh, centre, size, up, out, tag):
+    """A box (pouch) of size (across, along up, out) at centre, its back on the body."""
+    up = up / np.linalg.norm(up)
+    out = out / np.linalg.norm(out)
+    side = np.cross(up, out)
+    hx, hy, hz = np.array(size) / 2.0
+    corners = np.array([centre + sx * hx * side + sy * hy * up + sz * hz * out
+                        for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)])
+    quads = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    V, Fc, UV = [], [], []
+    for qi, q in enumerate(quads):
+        b = len(V)
+        V += [corners[j] for j in q]
+        UV += [(0, 0), (1, 0), (1, 1), (0, 1)]
+        Fc += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
+    V, Fc = np.array(V), np.array(Fc, int)
+    mesh.add(V, Fc, np.array(UV, float)[Fc], tag)
+    orient(mesh, len(Fc), V[Fc].mean(1) - centre)
+
+
+def armor(entries, a):
+    """Picture 3: suspender straps over both shoulders (black webbing, red loops), two straps across the chest with
+    buckles, shoulder pads of carbon with a red band, a holster on the left of the chest and a magazine pouch on the
+    right."""
+    torso_t = body_tris(entries, [a.mat], keep=lambda c: np.abs(c[:, 0]) < 240)
+    arm_t = body_tris(entries, [a.mat, 0], keep=lambda c: np.abs(c[:, 0]) > 150)
+    mesh = Mesh()
+    gap = 4.0
+    for sx in (-1.0, 1.0):
+        x = sx * a.strap_x
+        # front: up from the belt to the shoulder; over the top; down the back
+        path, nrm = [], []
+        for y in np.arange(1160.0, 1561.0, 20.0):
+            q = surface_point(torso_t, np.array([x, y, 0.0]), np.array([0.0, 0.0, 1.0]))
+            if np.isfinite(q).all():
+                path.append(q + np.array([0, 0, gap]))
+                nrm.append((0.0, 0.0, 1.0))
+        for ang in np.radians(np.arange(20.0, 161.0, 14.0)):
+            d = np.array([0.0, np.sin(ang), np.cos(ang)])
+            q = surface_point(torso_t, np.array([x, 1530.0, -20.0]), d)
+            if np.isfinite(q).all() and q[1] > 1555:
+                path.append(q + d * gap)
+                nrm.append(d)
+        for y in np.arange(1560.0, 1159.0, -20.0):
+            q = surface_point(torso_t, np.array([x, y, 0.0]), np.array([0.0, 0.0, -1.0]))
+            if np.isfinite(q).all():
+                path.append(q + np.array([0, 0, -gap]))
+                nrm.append((0.0, 0.0, -1.0))
+        ribbon(mesh, path, nrm, a.strap_w, 10, 400.0, side_dir=np.array([1.0, 0.0, 0.0]))
+        for yl in a.loops:  # red leather loops round the strap on the chest
+            q = surface_point(torso_t, np.array([x, yl, 0.0]), np.array([0.0, 0.0, 1.0]))
+            if np.isfinite(q).all():
+                box(mesh, q + np.array([0, 0, gap + 1.0]), (a.strap_w + 6.0, 16.0, 7.0), np.array([0, 1.0, 0]),
+                    np.array([0, 0, 1.0]), 17)
+    # the straps across the chest
+    for yy in a.cross_y:
+        path, nrm = [], []
+        for x in np.arange(-a.strap_x - 25, a.strap_x + 26, 12.0):
+            q = surface_point(torso_t, np.array([x, yy, 0.0]), np.array([0.0, 0.0, 1.0]))
+            if np.isfinite(q).all():
+                path.append(q + np.array([0, 0, gap + 2.5]))
+                nrm.append((0.0, 0.0, 1.0))
+        ribbon(mesh, path, nrm, 26.0, 11, 400.0, side_dir=np.array([0.0, 1.0, 0.0]))
+        # the buckle in the middle
+        q = surface_point(torso_t, np.array([0.0, yy, 0.0]), np.array([0.0, 0.0, 1.0]))
+        box(mesh, q + np.array([0, 0, gap + 5.0]), (30.0, 30.0, 5.0), np.array([0, 1.0, 0]),
+            np.array([0, 0, 1.0]), 12)
+    # shoulder pads
+    for sx in (-1.0, 1.0):
+        xs = np.linspace(a.pad_from, a.pad_to, 8)
+        phis = np.radians(np.linspace(-80, 95, 14))  # round the arm from front-down over the top to the back
+        G_ = np.zeros((len(xs), len(phis), 3))
+        Nn = np.zeros_like(G_)
+        for i, x in enumerate(xs):
+            for j, ph in enumerate(phis):
+                d = np.array([0.0, np.sin(ph + np.pi / 2), np.cos(ph + np.pi / 2)])
+                d = np.array([0.0, np.cos(ph), np.sin(ph)])  # 0 up, + to the back
+                d = np.array([0.0, np.cos(ph), -np.sin(ph)])  # 0 up, - to the front
+                c = np.array([sx * x, 1508.0, -30.0])
+                t = raycast(arm_t if x > 200 else np.concatenate([arm_t, torso_t]), c[None], d[None])[0]
+                r = (t if np.isfinite(t) else 80.0)
+                # a dome: higher over the middle of the pad
+                dome = 10.0 + 6.0 * np.sin(np.pi * i / (len(xs) - 1)) * np.cos(ph * 0.9)
+                G_[i, j] = c + d * (r + dome)
+                Nn[i, j] = d
+        Fg = grid_faces(len(xs), len(phis))
+        uv = np.stack([np.tile(np.linspace(0, 1, len(phis)), len(xs)), np.repeat(np.linspace(0, 1, len(xs)), len(phis))], 1)
+        mesh.add(G_.reshape(-1, 3), Fg, uv[Fg], 13)
+        orient(mesh, len(Fg), Nn.reshape(-1, 3)[Fg[:, 0]])
+        mesh.add(G_.reshape(-1, 3) - Nn.reshape(-1, 3) * 3.0, Fg[:, ::-1], np.full((len(Fg), 3, 2), 0.5), 14)
+        orient(mesh, len(Fg), -Nn.reshape(-1, 3)[Fg[:, 0]])
+    # holster (left of the chest: +x is Leon's left) and magazine pouch (right)
+    for sx, size, tag in ((1.0, (52.0, 150.0, 38.0), 15), (-1.0, (58.0, 95.0, 32.0), 16)):
+        y = 1330.0 if tag == 15 else 1350.0
+        q = surface_point(torso_t, np.array([sx * (a.strap_x + 10), y, 0.0]), np.array([0.0, 0.0, 1.0]))
+        box(mesh, q + np.array([0, 0, gap + size[2] / 2]), size, np.array([0, 1.0, 0]), np.array([0, 0, 1.0]), tag)
+    # the texture: per tag, by uv
+    w = h = a.size
+    img = np.zeros((h, w, 3), np.float32)
+    # regions: each tag's uv squeezed into a cell of a 4 x 4 grid
+    cells = {10: 0, 11: 1, 12: 2, 13: 3, 14: 4, 15: 5, 16: 6, 17: 7}
+    UV = mesh.UV.copy()
+    for tg, cid in cells.items():
+        sel = mesh.tag == tg
+        cu, cv = cid % 4, cid // 4
+        uu = UV[sel][..., 0]
+        vv = np.full_like(UV[sel][..., 1], 0.5) if tg in (10, 11) else UV[sel][..., 1]
+        UV[sel, :, 0] = (cu + 0.03 + np.clip(uu, 0, 1) * 0.94) / 4.0
+        UV[sel, :, 1] = (cv + 0.03 + np.clip(vv, 0, 1) * 0.94) / 4.0
+    mesh.UV = UV
+    gu, gv = np.meshgrid((np.arange(w) + 0.5) / w * 4, (np.arange(h) + 0.5) / h * 4)
+    cu, cv = np.floor(gu).astype(int), np.floor(gv).astype(int)
+    fu, fv = (gu - cu - 0.03) / 0.94, (gv - cv - 0.03) / 0.94
+    cid = cv * 4 + cu
+    rng = np.random.default_rng(5)
+    weave = 1.0 + 0.08 * np.sign(np.sin(fv * 400.0 * np.pi / 3.0)) * np.sign(np.sin(fu * 40)) + \
+        rng.standard_normal((h, w)) * 0.03
+    black = np.array([30.0, 30.0, 32.0])
+    red = np.array([105.0, 18.0, 22.0])
+    col = black[None, None] * weave[..., None]
+    # straps: stitched edges, red loops every 90 units
+    strap = (cid == 0) | (cid == 1)
+    edge = strap & ((fu < 0.1) | (fu > 0.9))
+    col = np.where(edge[..., None], col * 0.7, col)
+    along = fv * 400.0
+    col = np.where((cid == 7)[..., None], red * weave[..., None], col)
+    col = np.where(((cid == 7) & ((fv < 0.1) | (fv > 0.9)))[..., None], red * 0.6, col)
+    # buckles: silver frames
+    bk = cid == 2
+    frame = bk & ((np.abs(fu - 0.5) > 0.32) | (np.abs(fv - 0.5) > 0.32))
+    col = np.where(bk[..., None], black * 0.8, col)
+    col = np.where(frame[..., None], np.array([160.0, 160.0, 165.0]), col)
+    # pads: carbon (a diagonal weave) and a red band near the lower edge, studs
+    pad = cid == 3
+    tw = ((np.floor((fu * 60 + fv * 60)) + np.floor((fu * 60 - fv * 60))) % 2)
+    carbon = np.array([46.0, 46.0, 50.0]) * (0.8 + 0.35 * tw)[..., None]
+    col = np.where(pad[..., None], carbon, col)
+    band = pad & (fv > 0.12) & (fv < 0.24)
+    col = np.where(band[..., None], red, col)
+    rim = pad & ((fv < 0.05) | (fv > 0.95) | (fu < 0.04) | (fu > 0.96))
+    col = np.where(rim[..., None], np.array([22.0, 22.0, 24.0]), col)
+    stud = pad & (((fu * 7) % 1 - 0.5) ** 2 + ((fv - 0.9) * 7) ** 2 < 0.06)
+    col = np.where(stud[..., None], np.array([150.0, 150.0, 155.0]), col)
+    col = np.where((cid == 4)[..., None], black * 0.5, col)
+    # holster and pouch: a flap line, a snap
+    for c in (5, 6):
+        m = cid == c
+        col = np.where((m & (np.abs(fv - 0.72) < 0.02))[..., None], black * 0.5, col)
+        snap = m & ((fu - 0.5) ** 2 + (fv - 0.82) ** 2 < 0.004)
+        col = np.where(snap[..., None], np.array([150.0, 150.0, 155.0]), col)
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., :3] = np.clip(col, 0, 255)
+    out[..., 3] = 255
+    return mesh, Image.fromarray(out, "RGBA")
+
+
+def shirt(entries, a):
+    """A plain black tee with a V neck on the body's shirt (texture --mat of entry 0): the high collar's triangles
+    (above --neck) go (the head's neck shows), the texture anew at --size: the old shirt's large folds as shade
+    (its seams and panels blurred away), a fine cotton grain, the V's skin and its ribbed edge."""
+    import skin_slim as S
+    from scipy.ndimage import gaussian_filter
+    b = entries[BODY]
+    P = G.positions(b)
+    kept, gone = [], 0
+    for p, tris in S.part_lists(b):
+        keep = []
+        if b[p + 0xC] in a.drop:
+            gone += len(tris)
+            kept.append([])
+            continue
+        for t in tris:
+            if b[p + 0xC] == a.mat:
+                c = P[[r[0] for r in t]].mean(0)
+                if c[1] > a.neck:
+                    gone += 1
+                    continue
+            keep.append(t)
+        kept.append(keep)
+    entries[BODY] = S.rebuild(b, kept)
+    if a.neck_reach:
+        import skin_body_fbx as B
+        entries[2], nn = B.extend_neck(entries[2], a.neck_reach, band=14.0)
+        print("head: %d positions of the neck's lower edge down by up to %.0f" % (nn, a.neck_reach))
+    imgs = G.tpl_images(entries[BODY_TPL])
+    hdr, dat = imgs[a.mat]
+    old = U.decode_gx(*struct.unpack_from(">HHI", hdr), dat).convert("RGB")
+    w, h = (int(v) for v in a.size.split("x"))
+    old = np.asarray(old.resize((w, h), Image.BICUBIC)).astype(np.float32)
+    pos = F.uv_positions([entries[BODY]], a.mat, w, h)
+    ok = np.isfinite(pos[..., 0])
+    p = np.nan_to_num(pos)
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    lum = old.mean(-1)
+    big = gaussian_filter(lum, max(w, h) / 90.0)
+    shade = big / max(float(big[ok].mean()), 1.0)
+    shade = 1.0 + (shade - 1.0) * 0.8
+    rng = np.random.default_rng(11)
+    knit = 1.0 + gaussian_filter(rng.standard_normal((h, w)), 0.6) * 0.06
+    shade = np.clip(shade * knit, 0.4, 1.6)
+    cloth = np.array([float(v) for v in a.colour.split(",")])
+    col = cloth[None, None, :] * shade[..., None]
+    # the V: from the neck's sides down to its point
+    ax_ = np.abs(x)
+    yv = a.v_low + (a.neck - a.v_low) * np.clip(ax_ / a.v_width, 0, 1) ** 1.15
+    front = z > 10
+    skin = ok & front & (y > yv) & (y <= a.neck + 2)
+    rib = ok & front & (y > yv - 6.0) & ~skin & (y > a.v_low - 8)
+    sk = np.array([float(v) for v in a.skin_colour.split(",")])
+    # the chest under the V: the collarbones' shade
+    clav = np.exp(-((y - (1560.0 - ax_ * 0.15)) / 7.0) ** 2) * (ax_ > 15)
+    skin_col = sk[None, None, :] * (1.0 - 0.18 * clav - 0.10 * np.clip((1585 - y) / 90.0, 0, 1))[..., None]
+    col = np.where(skin[..., None], skin_col, col)
+    col = np.where(rib[..., None], cloth * 0.75 * (1 + 0.15 * (np.floor(np.hypot(x, y) / 2.0) % 2))[..., None]
+                   if False else cloth * 0.7, col)
+    # the hems of the short sleeves
+    hemsl = ok & (np.abs(ax_ - a.sleeve_hem) < 6.0)
+    col = np.where(hemsl[..., None], col * 0.75, col)
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., :3] = np.clip(np.where(ok[..., None], col, old), 0, 255)
+    out[..., 3] = 255
+    hdr = bytearray(hdr)
+    struct.pack_into(">I", hdr, 0x14, 5)
+    hdr[0x21], hdr[0x22] = 0, int(np.log2(max(w, h)))
+    imgs[a.mat] = G.encode_image(Image.fromarray(out, "RGBA"), bytes(hdr))
+    entries[BODY_TPL] = G.build_tpl(imgs)
+    print("shirt: %d collar triangles gone; texture %d anew %dx%d, %d texels of skin in the V" % (
+        gone, a.mat, w, h, int(skin.sum())))
+    if a.preview:
+        Image.fromarray(out).save(a.preview)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="what", required=True)
+    j = sub.add_parser("jacket")
+    j.add_argument("skin")
+    j.add_argument("out")
+    j.add_argument("--into", type=int, default=6)
+    j.add_argument("--mats", default="5,0", help="the body's shirt and arms textures (Leon pl08: 5, 0)")
+    j.add_argument("--colour", default="62,17,18")
+    j.add_argument("--size", type=int, default=1024)
+    j.add_argument("--gap", type=float, default=13.0)
+    j.add_argument("--hem", type=float, default=1150.0)
+    j.add_argument("--sleeve", type=float, default=395.0)
+    j.add_argument("--open", type=float, default=58.0)
+    j.add_argument("--open-flare", type=float, default=0.06)
+    j.add_argument("--neck", type=float, default=1665.0, help="no row above this")
+    j.add_argument("--lapel", type=float, default=75.0)
+    j.add_argument("--lapel-lo", type=float, default=1400.0)
+    j.add_argument("--sleeve-from", type=float, default=175.0)
+    j.add_argument("--waist", type=float, default=1430.0, help="above this the rows climb over the shoulders")
+    j.add_argument("--row", type=float, default=22.0, help="the rows' spacing below --waist")
+    j.add_argument("--up-rows", type=int, default=10)
+    j.add_argument("--neck-r", type=float, default=78.0, help="the neckline's distance from the neck's axis")
+    j.add_argument("--cols", type=int, default=64)
+    j.add_argument("--lining-cols", type=int, default=12)
+    j.add_argument("--collar-open", type=float, default=38.0, help="the collar leaves this angle each side of the "
+                   "front free (degrees)")
+    j.add_argument("--relief", type=float, default=1.0)
+    j.add_argument("--preview", help="the texture as a PNG")
+    t = sub.add_parser("shirt")
+    t.add_argument("skin")
+    t.add_argument("out")
+    t.add_argument("--mat", type=int, default=5)
+    t.add_argument("--neck", type=float, default=1574.0)
+    t.add_argument("--v-low", type=float, default=1485.0)
+    t.add_argument("--v-width", type=float, default=70.0)
+    t.add_argument("--colour", default="30,29,30")
+    t.add_argument("--skin-colour", dest="skin_colour", default="174,128,98")
+    t.add_argument("--sleeve-hem", type=float, default=325.0)
+    t.add_argument("--drop", type=lambda v: [int(x) for x in v.split(",") if x], default=[],
+                   help="the body's parts with these textures go (Leon pl08's shoulder holster: 6)")
+    t.add_argument("--neck-reach", type=float, default=0.0, help="the head's neck longer at its lower edge")
+    t.add_argument("--size", default="1024x512")
+    t.add_argument("--preview")
+    bl = sub.add_parser("bullets")
+    bl.add_argument("skin")
+    bl.add_argument("out")
+    bl.add_argument("--into", type=int, default=12)
+    bl.add_argument("--strap-mat", type=int, default=6, help="the harness's texture (its chest strap carries them)")
+    bl.add_argument("--strap-y", type=float, default=1408.0)
+    bl.add_argument("--count", type=int, default=8)
+    bl.add_argument("--spacing", type=float, default=14.0)
+    bl.add_argument("--radius", type=float, default=5.2)
+    bl.add_argument("--height", type=float, default=30.0)
+    bl.add_argument("--replace", action="store_true", help="the model's own parts go")
+    bl.add_argument("--neck-tube", action="store_true", help="also a throat of skin under a head that has none in front")
+    bl.add_argument("--skin-colour", default="166,122,93")
+    ar = sub.add_parser("armor")
+    ar.add_argument("skin")
+    ar.add_argument("out")
+    ar.add_argument("--into", type=int, default=12)
+    ar.add_argument("--mat", type=int, default=5, help="the body's shirt")
+    ar.add_argument("--strap-x", type=float, default=82.0)
+    ar.add_argument("--strap-w", type=float, default=40.0)
+    ar.add_argument("--cross-y", type=lambda v: [float(x) for x in v.split(",")], default=[1300.0, 1250.0])
+    ar.add_argument("--loops", type=lambda v: [float(x) for x in v.split(",")], default=[1520.0, 1455.0])
+    ar.add_argument("--clear", type=lambda v: [int(x) for x in v.split(",") if x], default=[],
+                    help="entries whose parts go first (a costume part whose textures were another palette's)")
+    ar.add_argument("--pad-from", type=float, default=150.0)
+    ar.add_argument("--pad-to", type=float, default=300.0)
+    ar.add_argument("--size", type=int, default=512)
+    ar.add_argument("--preview")
+    a = ap.parse_args(argv)
+    arc = U.Archive(Path(a.skin).read_bytes(), ">")
+    entries = [arc.entry(i) for i in range(len(arc.offsets))]
+    if a.what == "bullets":
+        mesh, img = bullets(entries, a)
+        k = add_texture(entries, img)
+        tpl = entries[a.into]
+        model, ne, bones = build(tpl, [(mesh, k)], entries[BODY], keep_old=not a.replace, head=entries[2])
+        entries[a.into] = model
+        print("bullets: %d positions, %d triangles into entry %d (its own parts kept), texture %d" % (
+            len(mesh.V), len(mesh.Fc), a.into, k))
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "armor":
+        for e in a.clear:
+            blob = bytearray(entries[e])
+            G.empty_parts(blob, lambda m: True)
+            entries[e] = bytes(blob)
+            print("entry %d: its parts emptied" % e)
+        mesh, img = armor(entries, a)
+        k = add_texture(entries, img)
+        model, ne, bones = build(entries[a.into], [(mesh, k)], entries[BODY], keep_old=True)
+        entries[a.into] = model
+        print("armor: %d positions, %d triangles into entry %d, texture %d; bones %s" % (
+            len(mesh.V), len(mesh.Fc), a.into, k, bones))
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        if a.preview:
+            img.save(a.preview)
+        return
+    if a.what == "shirt":
+        shirt(entries, a)
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    a.mats = [int(v) for v in a.mats.split(",")]
+    mesh = jacket(entries, a)
+    tex = paint_jacket(mesh, a.size, [float(v) for v in a.colour.split(",")], a)
+    if a.preview:
+        Image.fromarray(tex).save(a.preview)
+    k = add_texture(entries, Image.fromarray(tex, "RGBA"))
+    template = entries[a.into] if entries[a.into] and any(not G.is_empty(entries[a.into], p)
+                                                          for p in G.parts(entries[a.into])) else entries[BODY]
+    model, ne, bones = build(template, [(mesh, k)], entries[BODY])
+    entries[a.into] = model
+    print("jacket: %d positions, %d triangles, texture %d (%dx%d); %d weight entries, bones %s" % (
+        len(mesh.V), len(mesh.Fc), k, a.size, a.size, ne, bones))
+    body = U.build_body(entries, arc.types)
+    Path(a.out).write_bytes(U.build_archive(arc, body))
+    print("%s: data part %d bytes (the player's places hold %d)" % (a.out, len(body), 0x800000))
+
+
+if __name__ == "__main__":
+    main()
