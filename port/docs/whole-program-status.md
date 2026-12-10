@@ -24121,3 +24121,9 @@ aturdidos“).
   die Reaktionen des Remakes), sobald die Aufforderung kommen kann (Be_flg 0x40000000): die Zeit für den Finisher mit
   der Pistole auf dem Knie. Dazu im Protokoll die Längen der getragenen Waffen (TMP, Gewehre) gegen die Bewegungen
   („move:   carried …“). Geprüft: i686/x86_64, Laufzeittests (v70) 0 Fehler. **Nicht getestet:** im Spiel.
+- **Chicago Typewriter wie die Schrotflinte getragen (10.12.2026):** DevJunior („la Thompson chicago … quisiera que tenga
+  las animaciones al estilo de la escopeta pero que la animación de disparo y de recargas sean del original“, ein Video:
+  stehend mit einer Hand an der Hüfte, beim Gehen die Arme vor dem Gesicht). `locomotion.cpp heavyUpper`: Waffe 0x21
+  nimmt die Arm-Schicht der Schrotflinte des Remakes (`gCarry`) beim Stehen, Gehen, Joggen und Rückwärtsgehen; Zielen,
+  Schießen und Nachladen bleiben die eigenen. Geprüft: i686/x86_64, Laufzeittests (v70) 0 Fehler. **Nicht getestet:**
+  im Spiel (ob die linke Hand am Vordergriff der Chicago sitzt).

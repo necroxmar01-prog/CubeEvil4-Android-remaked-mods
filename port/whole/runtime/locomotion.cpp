@@ -1302,7 +1302,10 @@ int heavyUpper(cPlayer* pl)
     // the shotgun: the remake's own carrying (its arm layer over the remake's movement, the same frames: in step)
     const int lset = pG->weapon_no == 0xB ? 0 : pG->weapon_no == 9 ? 1 : pG->weapon_no == 0xA ? 2 : -1;
     const Move& cm = lset >= 0 ? gLongCarry[lset][gHeavyK] : gCarry[gHeavyK];
-    if ((pG->weapon_no == 7 || lset >= 0) && cm.mot && cm.last == mv.last) {
+    // (DevJunior, 10.12.2026: "la Thompson chicago ... quisiera que tenga las animaciones al estilo de la escopeta pero
+    // que la animación de disparo y de recargas sean del original") the Chicago Typewriter (weapon 0x21) carried as the
+    // shotgun on the move and standing (its arms in both hands); aiming, firing and reloading stay its own
+    if ((pG->weapon_no == 7 || pG->weapon_no == 0x21 || lset >= 0) && cm.mot && cm.last == mv.last) {
         const f32 cat = (const void*) pl->Motion.pMot == (const void*) mv.mot ? (f32) pl->Motion.Seq.Frame / 64.0f : -1.0f;
         static int saidCarry;
         if (!(saidCarry & (1 << (lset + 1)))) {
