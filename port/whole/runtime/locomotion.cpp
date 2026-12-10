@@ -1743,7 +1743,9 @@ void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe)
 
 void* re4_move_long_reload(int machine, int weapon, int level, void* mot)
 {
-    const int set = machine ? 0 : weapon == 9 ? 1 : weapon == 0xA ? 2 : -1;
+    // the Chicago Typewriter (0xC) runs pl_machine.cpp too, but keeps the game's reload (DevJunior, 10.12.2026: "que la
+    // animación de disparo y de recargas sean del original"): the TMP's set only for the TMP (0xB)
+    const int set = machine ? (weapon == 0xB ? 0 : -1) : weapon == 9 ? 1 : weapon == 0xA ? 2 : -1;
     if (set < 0 || level < 0 || level > 2 || !gLongReload[set][level] || !on() || !mot) {
         return mot;
     }

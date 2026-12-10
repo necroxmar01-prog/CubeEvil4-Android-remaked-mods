@@ -1,0 +1,16 @@
+# Patch 0979 (mods; DevJunior, 10.12.2026, a video and the report of 07:07: "a veces los aldeanos ... no pueden
+# desaparecer algunos"; "necesito que sea optimizado lo de los ganados puesto que esos cuerpos gastan memoria"). Not a
+# bug of the prototype. em10.cpp em10_R1_Die_Cramp: the game keeps the dead Ganados of stage 1, room 0 (r100, the first
+# forest) lying there for good; now they dissolve as everywhere else (Die_Lost after 15..25 frames). The other cases that
+# keep a body (the event's Ganados, flag 0x10000000, the special types and sets) stay the game's.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -15940,7 +15940,7 @@
+             w->Timer--;
+         } else if (!Ctrl12Ck(w->pCtrlGroup, CTRL12_ID_EM10_LOST)) {
+             f = 0;
+-            if (pG->stage_no == 1 && pG->room_no == 0) {
++            if (0 && pG->stage_no == 1 && pG->room_no == 0) { /* port (patch 0979, mods): r100's dead dissolve too */
+                 f = 1;
+             }
+             if (em->flag & 0x10000000) {

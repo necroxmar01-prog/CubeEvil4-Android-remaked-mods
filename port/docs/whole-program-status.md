@@ -24450,3 +24450,25 @@ correctamente“.
   Raum 0 bleiben die Toten liegen, sonst lösen sie sich nach 15..25 Bildern auf). Die „Zeitlupe“: der Schlag des Remakes
   `5804_0001_strike_near_large` (87 Bilder, Treffer im Bild 47, Tempo 100 %, `ATTACK_STEP` 2 = Echtzeit), der schwere
   Schlag mit 1,6 s Ausholen. Rückfrage an DevJunior offen.
+
+### Ganados: Knie-Betäubung ohne Zeitlupe, Leichen in r100 lösen sich auf, Chicago-Nachladen (10.12.2026)
+
+- DevJunior (10.12.2026, 07:23): „Necesito que sea optimizado lo de los ganados puesto que esos cuerpos gastan memoria y
+  realmente lo de la lentitud no debería pasar, nada más pedí una extensión de tiempo cuando les disparaba en una
+  rodilla … todo lo demás debería ser igual“.
+- **Ursache der Zeitlupe:** `re4_knee_stun` (Patch 0978) setzte `Motion.Seq_speed` auf 0,3 und nur in Dm_Small zurück.
+  Ein Ganado, der während der 45 Bilder getreten, in eine andere Routine geschossen oder getötet wurde, behielt 0,3 für
+  jede folgende Bewegung (der Schlag des Remakes in Zeitlupe, das Sterben in Zeitlupe; Video 124662). `MotionSetCore`
+  setzt `Seq_speed` nicht zurück. Jetzt bleibt `Seq_speed` unberührt: ab dem Schlüssel „vorgebeugt“ schwankt er
+  32 Bilder im Spieltempo (8 vor, 8 zurück, zweimal; zurück: das Bild der Sequenz vor `MotionMove` um zwei Schritte
+  verringert), netto etwa eine Sekunde länger auf dem Knie wie gewünscht. Alles andere (Reaktionen, Schläge des
+  Remakes) unverändert.
+- **Patch 0979** (`em10.cpp` `em10_R1_Die_Cramp`): die Toten in Stufe 1, Raum 0 (r100) bleiben nicht mehr liegen,
+  sie lösen sich wie überall nach 15..25 Bildern auf (Die_Lost). Die übrigen Fälle (Ereignis-Ganados, Flag 0x10000000,
+  Sondertypen) bleiben wie im Spiel. Kein Fehler des Prototyps.
+- **Chicago (Bericht 07:17):** das Gerät lief noch ohne `5011065` (die Meldung „the game's upper body (its stand)“
+  ohne „carry …“ ist die alte); der Rifle-Weg war schon vorher richtig. Zusätzlich: `re4_move_long_reload` gibt das
+  Nachladen des TMP-Satzes nur noch der TMP (0xB), die Chicago (0xC, auch `pl_machine.cpp`) behält immer ihr eigenes.
+- Tests: `whole_build.sh` i686 und armhf 0 Baufehler, Laufzeit- und Kerntests 0 Fehler. Der armhf-Filmtest unter qemu
+  ist in dieser Cloud-Sitzung rot („no sound“), auch ohne diese Änderungen (Stand vorher, gleich gebaut): Umgebung.
+  **Nicht getestet:** auf dem Gerät.

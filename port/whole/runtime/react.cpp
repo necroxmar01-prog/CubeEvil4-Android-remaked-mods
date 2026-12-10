@@ -452,15 +452,20 @@ void re4_react_motion(void* p, int type, void** m0, void** m1, int* flag)
 
 // Patch 0978 (em10.cpp Dm_Small, each frame before the flinch's motion moves; DevJunior, 09.12.2026: "que los zombies
 // aturdidos de la rodilla duren un poco más aturdidos"): the knee's stun (motion 0x51, `knee`, or the flinch of a leg
-// hit: he holds his knee) once it is bent over (its sequence's "bent over" key set Be_flg 0x40000000: the kick's / the finisher's prompt may come) plays
-// kKneeHold frames at kKneeSlow (about a second more down there, still swaying), then at its own pace again
+// hit: he holds his knee) once it is bent over (its sequence's "bent over" key set Be_flg 0x40000000: the kick's / the
+// finisher's prompt may come) stays there kKneeHold frames longer: he sways on his knee at the game's pace (kKneeSwing
+// frames on, as many back, twice), then the flinch goes on. Until 10.12.2026 the stun played at 30 % (Seq_speed 0.3)
+// and the speed was set back only here: a Ganado kicked, shot into another routine or killed during it kept 30 % for
+// every motion after (DevJunior, the video of 10.12.2026: "a veces los aldeanos se ponen en cámara lenta o se bugean así
+// y no pueden desaparecer"; "nada más pedí una extensión de tiempo ... todo lo demás debería ser igual"). Now his
+// Seq_speed is never touched: the sway moves his sequence's frame back before MotionMove adds its own step
 namespace {
-const int kKneeHold = 45;
-const f32 kKneeSlow = 0.3f;
+const int kKneeSwing = 8;
+const int kKneeHold = 4 * kKneeSwing;  // net 0 frames of the flinch: about a second longer at 30 fps
 struct KneeStun {
     void* em;
     int left;
-    f32 last;  // his sequence's frame last time (lower now: a new stun)
+    f32 last;  // his sequence's frame last time (lower than the sway can take it: a new stun)
 };
 KneeStun gKnee[16];
 unsigned gKneeSaid;
@@ -483,9 +488,6 @@ void re4_knee_stun(void* p, int knee)
     const bool down = (knee || legHit(em)) && (EM10_WK(em)->Be_flg & 0x40000000);
     if (!down) {
         if (k) {
-            if (k->left > 0 && em->Motion.Seq_speed == kKneeSlow) {
-                em->Motion.Seq_speed = 1.0f;
-            }
             k->em = 0;
         }
         return;
@@ -498,25 +500,31 @@ void re4_knee_stun(void* p, int knee)
             }
         }
         if (!k) {
-            return;
+            // all taken (Ganados that left the flinch elsewhere): the oldest place is free again, nothing of his changed
+            k = &gKnee[0];
         }
         k->em = em;
         k->left = kKneeHold;
         k->last = em->Motion.Seq_frame;
         if (gKneeSaid < 4) {
             gKneeSaid++;
-            re4_log("react: a Ganado holding his knee: stunned %d frames longer at %.0f %%", kKneeHold,
-                    (double) (kKneeSlow * 100.0f));
+            re4_log("react: a Ganado holding his knee: %d frames longer, swaying at the game's pace", kKneeHold);
         }
     }
-    if (em->Motion.Seq_frame + 1.0f < k->last) {
-        k->left = kKneeHold;  // the same Ganado on his knee again
+    const f32 step = pG->Speed > 0.0f ? pG->Speed : 1.0f;
+    if (em->Motion.Seq_frame + 2.0f * step + 1.0f < k->last) {
+        k->left = kKneeHold;  // the same Ganado on his knee again (a new flinch from its start)
+    }
+    if (k->left > 0) {
+        const int at = kKneeHold - k->left;
+        k->left--;
+        if ((at / kKneeSwing) & 1) {
+            // back: MotionMove adds one step, two taken off here
+            const f32 f = em->Motion.Seq_frame - 2.0f * step;
+            em->Motion.Seq_frame = f < 0.0f ? 0.0f : f;
+        }
     }
     k->last = em->Motion.Seq_frame;
-    if (k->left > 0) {
-        k->left--;
-        em->Motion.Seq_speed = k->left > 0 ? kKneeSlow : 1.0f;
-    }
 }
 
 // Patch 0966 (em10.cpp Dm_Head, after the game set its head stagger; `front`: the shot came from his front): the
