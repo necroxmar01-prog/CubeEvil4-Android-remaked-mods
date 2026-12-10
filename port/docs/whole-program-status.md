@@ -24613,3 +24613,13 @@ correctamente“.
 - Nebenbei: die Handecken für „Leons Hände“ zählten die Knochen 40..69 (64..69 sind Kopf und Haar, 34..39 fehlten),
   jetzt 10, 16 und 34..63.
 - **Nicht getestet:** im Spiel und auf dem Gerät (Host-Renderer ohne Griffbewegung geprüft).
+
+### Studio: Teile umgeschaltet = neu konvertieren; Bericht 14:29 (10.12.2026)
+
+- DevJunior: „el skin no pierde piezas a pesar de que le quito la espada“ (Bild: pl08 „converted ✓ (… rebellion
+  unawaken …)“, der Schalter des Schwerts aus). Ein Tippen zeigte die alte Konvertierung; neu konvertierte nur
+  langes Drücken. Jetzt: weichen die eingeschalteten Teile von denen ab, mit denen das Kostüm konvertiert wurde, steht
+  „converted with other items (…) · tap to convert with …“ und ein Tippen konvertiert neu.
+- Bericht 14:29 / Video 124772: kein „coat:“ im Protokoll, der Mantel fliegt beim Laufen waagrecht. Das Modell hat
+  schon die verlegten Stränge (Studio neu), das Spiel aber nicht `fa8afdf5` (sonst schwingt der Stoff und setzt die
+  Knochen jedes Bild): die Bewegungen drehen die Jackenknochen, auf den langen Strängen fliegt der Mantel.

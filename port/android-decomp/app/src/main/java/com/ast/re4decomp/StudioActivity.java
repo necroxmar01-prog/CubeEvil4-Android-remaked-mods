@@ -742,9 +742,15 @@ public final class StudioActivity extends Activity {
           : "Larger textures look sharper but need more of the game's memory."));
       for (String[] k : skins) {
         String done = results.get(resultKey(k));
+        // (DevJunior, 10.12.2026: "el skin no pierde piezas a pesar de que le quito la espada") an XNALara outfit
+        // converted with other items than the ones lit now: the tap converts it again
+        final boolean itemsChanged = done != null && k[0].endsWith(".mesh") && resultItems.containsKey(resultKey(k))
+            && !resultItems.get(resultKey(k)).equals(xpsSummary(k[1]));
         String detail = k[2].isEmpty()
             ? (files.lastError.isEmpty() ? k[4] + " is not on your discs: import them in CubeEvil4 first"
                 : "the discs cannot be read: " + files.lastError)
+            : itemsChanged ? "converted with other items (" + resultItems.get(resultKey(k)) + ") · tap to convert with "
+                + xpsSummary(k[1])
             : done != null ? "converted ✓" + (resultItems.containsKey(resultKey(k)) ? " (" + resultItems.get(resultKey(k)) + ")" : "")
                 + " · tap to view" + (k[0].endsWith(".mesh") ? " · long-press to convert again" : "")
             : "tap to convert into " + k[3];
@@ -760,7 +766,11 @@ public final class StudioActivity extends Activity {
         b.setEnabled(!busy && !k[2].isEmpty());
         b.setOnClickListener(v -> {
           if (results.containsKey(resultKey(k)) && k[0].endsWith(REMAKE_WEAPON)) toast(k[3] + " is converted; the view shows characters only");
-          else if (results.containsKey(resultKey(k))) preview(resultKey(k), k[3]);
+          else if (itemsChanged) {
+            List<String[]> one = new ArrayList<>();
+            one.add(k);
+            convert(one, resultKey(k));
+          } else if (results.containsKey(resultKey(k))) preview(resultKey(k), k[3]);
           else {
             // Ashley (DevJunior, 25.11.2026: "Ashley stops using the skin in the campaign"): the player's Ashley (pl01,
             // pl05) and the partner at Leon's side in the story (pl11) are three archives; one tap converts the model
