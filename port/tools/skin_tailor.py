@@ -117,9 +117,9 @@ def smooth_offsets(V, Fc, D, iters=3, lam=0.4, fixed=None):
 # ---- the jacket's form ------------------------------------------------------------------------------------------------
 
 
-def body_tris(entries, mats, keep=None):
+def body_tris(entries, mats, keep=None, entry=BODY):
     """The body's triangles (corner positions, m x 3 x 3) with these textures, one copy each."""
-    b = entries[BODY]
+    b = entries[entry]
     P = np.concatenate([U.gc_triangles(b, m)[0] for m in mats])
     key = np.round(np.sort(P.reshape(len(P), -1), 1), 1)
     _, first = np.unique(key, axis=0, return_index=True)
@@ -591,7 +591,7 @@ def body_weights(body, Q, k=4):
     return out
 
 
-def build(template, news, body, keep_old=False, head=None):
+def build(template, news, body, keep_old=False, head=None, extra=()):
     """A model with the template's header and bones: its own parts (keep_old) and per (mesh, texture index) of
     `news` one part of the mesh's triangles; weights: the old corners keep theirs, the new positions take the body's
     nearest four."""
@@ -608,6 +608,14 @@ def build(template, news, body, keep_old=False, head=None):
             groups.append((template[p:p + 0x18], np.stack([idx + po, idx + po, idx + to], 2)))
             po += n * 3
             to += n * 3
+    for hdr, Pc, Nc, UVc, wc in extra:  # corners from other models (their header, positions, ..., weights)
+        n = len(Pc)
+        idx = np.arange(n * 3).reshape(-1, 3)
+        Ps.append(Pc.reshape(-1, 3)), Ns.append(Nc.reshape(-1, 3)), Ts.append(UVc.reshape(-1, 2))
+        Ws.extend(wc)
+        groups.append((bytes(hdr), np.stack([idx + po, idx + po, idx + to], 2)))
+        po += n * 3
+        to += n * 3
     for mesh, tex_index in news:
         Nv = vertex_normals(mesh.V, mesh.Fc)
         nF = len(mesh.Fc)
@@ -657,7 +665,7 @@ def add_texture(entries, img, tpl=BODY_TPL):
 
 def bullets(entries, a):
     """A row of cartridges standing in loops on the harness's chest strap: brass casings with copper points."""
-    st = body_tris(entries, [a.strap_mat]) if a.count else None
+    st = body_tris(entries, [a.strap_mat], entry=a.strap_entry) if a.count else None
     mesh = Mesh()
     n = a.count
     xs = (np.arange(n) - (n - 1) / 2.0) * a.spacing if n else []
@@ -992,6 +1000,227 @@ def shirt(entries, a):
         Image.fromarray(out).save(a.preview)
 
 
+# ---- the classic jacket, retextured --------------------------------------------------------------------------------
+
+
+def raster_tris(Pc, UV, w, h):
+    """Per texel the position on these triangles (corner positions m x 3 x 3, uv m x 3 x 2 with v down)."""
+    pos = np.full((h, w, 3), np.nan)
+    for k in range(len(Pc)):
+        sx, sy = UV[k][:, 0] * w, UV[k][:, 1] * h
+        x0, x1 = int(max(0, np.floor(sx.min()))), int(min(w - 1, np.ceil(sx.max())))
+        y0, y1 = int(max(0, np.floor(sy.min()))), int(min(h - 1, np.ceil(sy.max())))
+        if x0 > x1 or y0 > y1:
+            continue
+        ax_, ay, bx, by, qx, qy = sx[0], sy[0], sx[1], sy[1], sx[2], sy[2]
+        den = (by - qy) * (ax_ - qx) + (qx - bx) * (ay - qy)
+        if abs(den) < 1e-12:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((by - qy) * (gx - qx) + (qx - bx) * (gy - qy)) / den
+        w1 = ((qy - ay) * (gx - qx) + (ax_ - qx) * (gy - qy)) / den
+        w2 = 1 - w0 - w1
+        m = (w0 >= -0.03) & (w1 >= -0.03) & (w2 >= -0.03)
+        for cdim in range(3):
+            v = w0 * Pc[k, 0, cdim] + w1 * Pc[k, 1, cdim] + w2 * Pc[k, 2, cdim]
+            pos[y0:y1 + 1, x0:x1 + 1, cdim][m] = v[m]
+    return pos
+
+
+def leather_from(old, pos, colour, a):
+    """The classic jacket's texture as red leather: its own detail (seams, pockets, creases: its brightness against
+    its blurred self) and large shading kept, the fur of the collar made leather, metal (zips, pulls) kept grey;
+    embossed flames on the chest and the sleeves, a stud on each epaulette."""
+    from scipy.ndimage import gaussian_filter
+    h, w = old.shape[:2]
+    ok = np.isfinite(pos[..., 0])
+    p = np.nan_to_num(pos)
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    lum = old.mean(-1) + 1.0
+    r_, g_, b_ = old[..., 0], old[..., 1], old[..., 2]
+    sat = old.max(-1) - old.min(-1)
+    fur = (lum > 1.45 * np.median(lum[ok])) & (r_ > b_ * 1.25) & (sat > 18)
+    fur = gaussian_filter(fur.astype(float), 2.0) > 0.3
+    metal = (sat < 10) & (lum > 1.9 * np.median(lum[ok])) & ~fur
+    blur = gaussian_filter(lum, w / 40.0)
+    detail = np.clip(lum / np.maximum(blur, 1.0), 0.4, 1.8)
+    big = blur / np.median(blur[ok])
+    shade = np.clip(big, 0.5, 1.6) ** 0.6
+    rng = np.random.default_rng(9)
+    grain = 1.0 + gaussian_filter(rng.standard_normal((h, w)), 0.8) * 0.06
+    det = np.where(fur, grain, detail ** a.detail * grain)
+    base = np.array(colour, np.float32)
+    col = base[None, None] * (det * shade)[..., None]
+    ax_ = np.abs(x)
+    fl = noise3(p * np.array([1.0, 0.5, 1.0]), 13.0, 7)
+    flame = np.abs(np.sin(fl * 4.5)) < 0.16
+    chest = ok & (z > 40) & (y > 1440) & (y < 1560) & (ax_ > 70) & (ax_ < 170)
+    arm = ok & (ax_ > 250) & (ax_ < a.cut - 70) & (y > 1500)
+    col = np.where((flame & (chest | arm) & ~fur)[..., None], col * 0.6, col)
+    stud = ok & (np.abs(ax_ - 140.0) < 5.0) & (np.abs(z + 10.0) < 5.0) & (y > 1585)
+    col = np.where(stud[..., None], np.array([185.0, 185.0, 190.0]), col)
+    mcol = np.array([150.0, 148.0, 145.0]) * (lum / max(float(lum[metal].mean()) if metal.any() else 1.0, 1.0))[..., None]
+    col = np.where(metal[..., None], mcol, col)
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., :3] = np.clip(np.where(ok[..., None], col, base * 0.8), 0, 255)
+    out[..., 3] = 255
+    return out, int(fur.sum()), int(metal.sum())
+
+
+def push_out(Pc, Nc, T, gap):
+    """Corner positions (m x 3 x 3) lying inside the surface T moved out along their normals to `gap` over it
+    (within 45 units), the push shared with the neighbours within 15."""
+    from scipy.spatial import cKDTree
+    P = Pc.reshape(-1, 3)
+    N = Nc.reshape(-1, 3)
+    N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
+    t = raycast(T, P - N * 2.0, N)
+    push = np.where(np.isfinite(t) & (t < 45.0), t - 2.0 + gap, 0.0)
+    push = np.clip(push, 0, None)
+    tree = cKDTree(P)
+    sm = np.array([push[tree.query_ball_point(P[i], 15.0)].max() for i in range(len(P))])
+    return (P + N * sm[:, None]).reshape(Pc.shape), int((sm > 0.1).sum()), float(sm.max())
+
+
+def borrow(entries, spec):
+    """FILE:ENTRY:MATS: those parts of another skin's model as corners (header, positions, normals, uv, weights),
+    their textures copied into this skin's palette 1."""
+    import skin_body_fbx as B
+    f, e, mats = spec.split(":")
+    other = U.Archive(Path(f).read_bytes(), ">")
+    blob = other.entry(int(e))
+    mats = {int(m) for m in mats.split(",")}
+    oimgs = G.tpl_images(other.entry(BODY_TPL))
+    imgs = G.tpl_images(entries[BODY_TPL])
+    remap = {}
+    out = []
+    for p, Pc, Nc, UVc, wc in B.model_corners(blob):
+        t = blob[p + 0xC]
+        if t not in mats:
+            continue
+        if t not in remap:
+            imgs.append(oimgs[t])
+            remap[t] = len(imgs) - 1
+        hdr = bytearray(blob[p:p + 0x18])
+        hdr[0xC] = remap[t]
+        out.append((hdr, Pc, Nc, UVc, wc))
+    entries[BODY_TPL] = G.build_tpl(imgs)
+    print("borrowed from %s entry %s: %d parts, textures %s" % (f, e, len(out), remap))
+    return out
+
+
+def classic(entries, src, a):
+    import skin_body_fbx as B
+    import skin_slim as S
+    sE = [src.entry(i) for i in range(len(src.offsets))]
+    jacket_e, body_e = sE[6], sE[0]
+    if a.drop_body:  # the long sleeves on the skin's own body (the jacket takes them, cut)
+        b = entries[BODY]
+        entries[BODY] = S.rebuild(b, [[] if b[p + 0xC] in a.drop_body else tris for p, tris in S.part_lists(b)])
+        print("body: parts with textures %s gone" % a.drop_body)
+    if a.arms_from:
+        arms = borrow(entries, a.arms_from)
+        model, ne, bones = build(entries[BODY], [], entries[BODY], keep_old=True, extra=arms)
+        entries[BODY] = model
+        print("body: bare arms added (%d triangles)" % sum(len(q[1]) for q in arms))
+    simgs = G.tpl_images(sE[BODY_TPL])
+    olds = [(jacket_e, q) for q in B.model_corners(jacket_e)]
+    olds += [(body_e, q) for q in B.model_corners(body_e) if body_e[q[0] + 0xC] in a.sleeve_mats]
+    keep = []
+    for blob, (p, Pc, Nc, UVc, wc) in olds:
+        cen = Pc.mean(1)
+        m = np.abs(cen[:, 0]) < a.cut
+        if not m.any():
+            continue
+        w3 = [wc[i * 3 + k] for i in np.nonzero(m)[0] for k in range(3)]
+        keep.append((bytearray(blob[p:p + 0x18]), Pc[m], Nc[m], UVc[m], w3))
+    # the textures anew: the jacket's colour texture(s) as red leather, at --size
+    imgs_tex = {}
+    for t in sorted({hdr[0xC] for hdr, *_ in keep}):
+        hd, dat = simgs[t]
+        old = U.decode_gx(*struct.unpack_from(">HHI", hd), dat).convert("RGB")
+        w = h = a.size if t == a.main else a.size // 2
+        old = np.asarray(old.resize((w, h), Image.BICUBIC)).astype(np.float32)
+        Pcs = np.concatenate([q[1] for q in keep if q[0][0xC] == t])
+        UVs = np.concatenate([q[3] for q in keep if q[0][0xC] == t]).copy()
+        UVs[..., 1] = 1.0 - UVs[..., 1]
+        pos = raster_tris(Pcs, UVs, w, h)
+        colour = [float(v) for v in a.colour.split(",")]
+        img, nf, nm = leather_from(old, pos, colour, a)
+        if t == a.main:
+            img = F.add_remaster(img, pos, a.relief)
+        k = add_texture(entries, Image.fromarray(img, "RGBA"))
+        imgs_tex[t] = k
+        print("jacket texture %d -> palette image %d (%dx%d): %d texels of fur made leather, %d of metal kept" % (
+            t, k, w, h, nf, nm))
+    for hdr, *_ in keep:
+        hdr[0xC] = imgs_tex[hdr[0xC]]
+    # the sleeves' rolled cuffs at the cut
+    sleeve_t = np.concatenate([q[1] for q in keep])
+    mesh = Mesh()
+    for side in (-1.0, 1.0):
+        xs = np.linspace(a.cut - 48.0, a.cut - 2.0, 5)
+        nphi = 24
+        phi = np.linspace(0, 2 * np.pi, nphi, endpoint=False)
+        RS = np.zeros((len(xs), nphi))
+        for i, x in enumerate(xs):
+            O = np.tile([side * x, 1508.0, -30.0], (nphi, 1))
+            D = np.stack([np.zeros(nphi), np.cos(phi), np.sin(phi)], 1)
+            RS[i] = raycast(sleeve_t, O, D)
+        RS[~np.isfinite(RS) | (RS > 140)] = np.nan
+        RS = fill_nan(RS)
+        RS = np.maximum.accumulate(RS[::-1], 0)[::-1] * 0 + RS.max(0)[None]
+        for i, add in enumerate((2.0, 8.0, 10.0, 8.0, 2.0)):
+            RS[i] += add
+        Vv = np.array([[side * x, 1508.0 + np.cos(f) * r, -30.0 + np.sin(f) * r] for x, rr in zip(xs, RS)
+                       for f, r in zip(phi, rr)])
+        Fg = grid_faces(len(xs), nphi, wrap=True)
+        uv = np.stack([np.tile(np.linspace(0.05, 0.95, nphi), len(xs)), np.repeat(np.linspace(0.1, 0.9, len(xs)), nphi)], 1)
+        mesh.add(Vv, Fg, uv[Fg], 3)
+        orient(mesh, len(Fg), (Vv[Fg].mean(1) - np.array([0.0, 1508.0, -30.0])) * np.array([0.0, 1.0, 1.0]))
+        # its inside
+        Vi = np.array([[side * x, 1508.0 + np.cos(f) * (r - 3.0), -30.0 + np.sin(f) * (r - 3.0)]
+                       for x, rr in zip(xs, RS) for f, r in zip(phi, rr)])
+        mesh.add(Vi, Fg[:, ::-1], uv[Fg], 3)
+        orient(mesh, len(Fg), -(Vi[Fg].mean(1) - np.array([0.0, 1508.0, -30.0])) * np.array([0.0, 1.0, 1.0]))
+    cw = 128
+    cuff = np.zeros((cw, cw, 4), np.uint8)
+    rng = np.random.default_rng(4)
+    v = (np.arange(cw) + 0.5)[:, None] / cw
+    shade = 0.85 + 0.3 * np.sin(np.clip((v - 0.1) / 0.8, 0, 1) * np.pi)
+    cc = np.array([float(c) for c in a.colour.split(",")]) * 1.1
+    cuff[..., :3] = np.clip(cc[None, None] * shade[..., None] * (1 + rng.standard_normal((cw, cw, 1)) * 0.04), 0, 255)
+    cuff[..., 3] = 255
+    for edge in (0.12, 0.88):
+        cuff[int(edge * cw) - 1:int(edge * cw) + 1, :, :3] = (cuff[int(edge * cw), :, :3] * 0.55).astype(np.uint8)
+    kc = add_texture(entries, Image.fromarray(cuff, "RGBA"))
+    # the shoulder holster: out of the body (entry 0) or borrowed from another skin, onto the jacket
+    body = entries[BODY]
+    moved = []
+    if a.harness_from:
+        harness = borrow(entries, a.harness_from)
+    else:
+        harness = [(bytearray(body[q[0]:q[0] + 0x18]),) + tuple(q[1:]) for q in B.model_corners(body)
+                   if body[q[0] + 0xC] in a.harness_mats]
+        if harness:
+            kept_parts = []
+            for p, tris in S.part_lists(body):
+                kept_parts.append([] if body[p + 0xC] in a.harness_mats else tris)
+            entries[BODY] = S.rebuild(body, kept_parts)
+    jt = np.concatenate([q[1] for q in keep])
+    for hdr, Pc, Nc, UVc, wc in harness:
+        P2, n, most = push_out(Pc, Nc, jt, a.harness_gap)
+        moved.append((hdr, P2, Nc, UVc, wc))
+        print("holster part (texture %d): %d corners pushed over the jacket, at most %.0f" % (hdr[0xC], n, most))
+    # the jacket's sleeves were part of the body's model on the disc; the skin's body (pl08's) has bare arms
+    model, ne, bones = build(jacket_e, [(mesh, kc)], entries[BODY], keep_old=False, extra=keep + moved)
+    entries[a.into] = model
+    entries[BODY], n_in = S.inside(entries[BODY], model, near=a.inside_near, inset=5.0, low=1100.0)
+    print("body: %d positions poking through the jacket pushed under it" % n_in)
+    print("classic jacket: %d of its triangles (sleeves cut at |x| %.0f), cuffs %d, holster %d; bones %s" % (
+        sum(len(q[1]) for q in keep), a.cut, len(mesh.Fc), sum(len(q[1]) for q in moved), bones))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
@@ -1042,6 +1271,7 @@ def main(argv=None):
     bl.add_argument("--into", type=int, default=12)
     bl.add_argument("--strap-mat", type=int, default=6, help="the harness's texture (its chest strap carries them)")
     bl.add_argument("--strap-y", type=float, default=1408.0)
+    bl.add_argument("--strap-entry", type=int, default=0, help="the model the strap is in (the body: 0)")
     bl.add_argument("--count", type=int, default=8)
     bl.add_argument("--spacing", type=float, default=14.0)
     bl.add_argument("--radius", type=float, default=5.2)
@@ -1064,6 +1294,26 @@ def main(argv=None):
     ar.add_argument("--pad-to", type=float, default=300.0)
     ar.add_argument("--size", type=int, default=512)
     ar.add_argument("--preview")
+    cl = sub.add_parser("classic")
+    cl.add_argument("skin")
+    cl.add_argument("out")
+    cl.add_argument("--src", required=True, help="the disc's pl00.drs (Leon's jacket: entry 6 and the sleeves in 0)")
+    cl.add_argument("--into", type=int, default=6)
+    cl.add_argument("--sleeve-mats", type=lambda v: [int(x) for x in v.split(",")], default=[3])
+    cl.add_argument("--main", type=int, default=3, help="the jacket's colour texture (the lining's: the other)")
+    cl.add_argument("--cut", type=float, default=400.0, help="the sleeves end at this |x| (rolled up)")
+    cl.add_argument("--colour", default="58,15,16")
+    cl.add_argument("--detail", type=float, default=1.0)
+    cl.add_argument("--relief", type=float, default=0.8)
+    cl.add_argument("--size", type=int, default=1024)
+    cl.add_argument("--harness-mats", type=lambda v: [int(x) for x in v.split(",") if x], default=[6],
+                    help="the body's shoulder holster (pl08: 6): moved into the jacket's model, over it")
+    cl.add_argument("--harness-gap", type=float, default=3.0)
+    cl.add_argument("--harness-from", help="FILE:ENTRY:MATS the holster from another skin (pl08.drs:0:6)")
+    cl.add_argument("--arms-from", help="FILE:ENTRY:MATS bare arms from another skin into the body (pl08.drs:0:0)")
+    cl.add_argument("--drop-body", type=lambda v: [int(x) for x in v.split(",") if x], default=[],
+                    help="the body's parts with these textures go first (the disc pl00's long sleeves: 3)")
+    cl.add_argument("--inside-near", type=float, default=45.0, help="the body's positions within this of the jacket and poking through go under it")
     a = ap.parse_args(argv)
     arc = U.Archive(Path(a.skin).read_bytes(), ">")
     entries = [arc.entry(i) for i in range(len(arc.offsets))]
@@ -1075,6 +1325,13 @@ def main(argv=None):
         entries[a.into] = model
         print("bullets: %d positions, %d triangles into entry %d (its own parts kept), texture %d" % (
             len(mesh.V), len(mesh.Fc), a.into, k))
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "classic":
+        src = U.Archive(Path(a.src).read_bytes(), ">")
+        classic(entries, src, a)
         body = U.build_body(entries, arc.types)
         Path(a.out).write_bytes(U.build_archive(arc, body))
         print("%s: data part %d bytes" % (a.out, len(body)))

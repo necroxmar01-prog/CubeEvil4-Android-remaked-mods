@@ -24218,3 +24218,21 @@ aturdidos“).
   `--replace`) + `armor --clear 6` + Amulett (12). Daten 3,96 / 3,06 / 3,20 MB.
 - Geprüft: Host-Renderer (vorn, nah, hinten). **Nicht getestet:** auf dem Gerät (Ärmel beim Armbeugen, Jacke beim
   Laufen, Kragen in Zwischensequenzen).
+
+### Skin: Dante v5, Leons klassische Jacke neu eingefärbt (10.12.2026)
+
+- Hinweis von DevJunior: „Me sorprende que no tomarás la chaqueta del clásico que te di y nada más la re texturizabas
+  bien, y pues obviamente le añadirías el accesorio del arnés de pistoleras“.
+- Neu: `skin_tailor.py classic`: Leons Jacke der Disc (`pl00` Eintrag 6 mit ihren Stoffknochen 86..110, die Ärmel aus
+  Eintrag 0) in Eintrag 6, Ärmel bei |x| `--cut` 400 abgeschnitten, aufgerollte Umschläge (aus dem Ärmel selbst
+  vermessen); Textur neu (1024 bzw. 512): eigene Details (Nähte, Taschen, Falten: Helligkeit gegen die eigene
+  Unschärfe) und große Schatten bleiben, das Fell des Kragens wird Leder, Metall (Reißverschlüsse) bleibt grau,
+  Prägung und Nieten nach Position, beleuchtet (`add_remaster`). `--arms-from FILE:ENTRY:MATS` holt nackte Arme in den
+  Körper (pl08 Haut), `--harness-from` das Schulterholster (pl08 Textur 6), außen über die Jacke geschoben
+  (`push_out`); `--drop-body 3` nimmt die langen Ärmel aus dem Körper; Körperpunkte, die durch die Jacke stechen,
+  darunter (`skin_slim.inside`, `--inside-near`). `borrow()` kopiert die Texturen in Palette 1.
+- pl00 v5 = Disc-pl00 + Kopf v3 + `shirt --mat 2` (V auf Leons eigenem Rollkragen) + `classic` + Hose braun +
+  `bullets --into 6 --strap-entry 6 --strap-mat 12 --neck-tube` + Amulett (6). Daten 3,84 MB. pl08/pl09 wie v4.
+- Mit pl08s Hemd stachen dessen breitere Teile vorn durch die klassische Jacke: darum Leons eigenes Hemd.
+- Geprüft: Host-Renderer. **Nicht getestet:** auf dem Gerät (Stoffknochen der Jacke mit kurzen Ärmeln, Holster beim
+  Bewegen; kleine Splitter des Holsters an der rechten Achsel).
