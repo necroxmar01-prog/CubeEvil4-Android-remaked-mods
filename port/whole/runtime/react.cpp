@@ -352,6 +352,40 @@ int pick(int z)
     return gUse[z][(gSeed >> 16) % (u32) gNum[z]];
 }
 
+// (DevJunior, 09.12.2026: "yo me refería a la rodilla donde se toman la rodilla para así darle tiempo a la gente para
+// realizar la ejecución de la pistola") the Ganados last hit in a leg (zones 5..8: they hold the knee, the kneeling
+// finisher's prompt), for re4_knee_stun
+struct LegHit {
+    void* em;
+    bool leg;
+};
+LegHit gLegHit[16];
+unsigned gLegNext;
+
+void noteLegHit(cEm* em, int zone)
+{
+    const bool leg = zone >= 5 && zone <= 8;
+    for (LegHit& h : gLegHit) {
+        if (h.em == em) {
+            h.leg = leg;
+            return;
+        }
+    }
+    if (leg) {
+        gLegHit[gLegNext++ % 16] = {em, true};
+    }
+}
+
+bool legHit(cEm* em)
+{
+    for (const LegHit& h : gLegHit) {
+        if (h.em == em) {
+            return h.leg;
+        }
+    }
+    return false;
+}
+
 bool skips(cEm* em)
 {
     FREE_EM10* w = EM10_WK(em);
@@ -374,6 +408,9 @@ void re4_react_set(int v)
 void re4_react_motion(void* p, int type, void** m0, void** m1, int* flag)
 {
     cEm* em = (cEm*) p;
+    if (em) {
+        noteLegHit(em, classOf(em, type, *m0));  // the knee's stun (re4_knee_stun), with or without the remake's
+    }
     if (!em || !on()) {
         return;
     }
@@ -414,8 +451,8 @@ void re4_react_motion(void* p, int type, void** m0, void** m1, int* flag)
 }
 
 // Patch 0978 (em10.cpp Dm_Small, each frame before the flinch's motion moves; DevJunior, 09.12.2026: "que los zombies
-// aturdidos de la rodilla duren un poco más aturdidos"): the knee's stun (motion 0x51, `knee`) once it is down on the
-// knee (its sequence's "bent over" key set Be_flg 0x40000000: the kick's / the finisher's prompt may come) plays
+// aturdidos de la rodilla duren un poco más aturdidos"): the knee's stun (motion 0x51, `knee`, or the flinch of a leg
+// hit: he holds his knee) once it is bent over (its sequence's "bent over" key set Be_flg 0x40000000: the kick's / the finisher's prompt may come) plays
 // kKneeHold frames at kKneeSlow (about a second more down there, still swaying), then at its own pace again
 namespace {
 const int kKneeHold = 45;
@@ -441,7 +478,9 @@ void re4_knee_stun(void* p, int knee)
             k = &s;
         }
     }
-    const bool down = knee && (EM10_WK(em)->Be_flg & 0x40000000);
+    // the knee: the game's kneel (0x51) or any flinch of a leg hit (the remake's hold of the knee, the game's), once
+    // its prompt may come
+    const bool down = (knee || legHit(em)) && (EM10_WK(em)->Be_flg & 0x40000000);
     if (!down) {
         if (k) {
             if (k->left > 0 && em->Motion.Seq_speed == kKneeSlow) {
@@ -466,7 +505,7 @@ void re4_knee_stun(void* p, int knee)
         k->last = em->Motion.Seq_frame;
         if (gKneeSaid < 4) {
             gKneeSaid++;
-            re4_log("react: a Ganado down on his knee: stunned %d frames longer at %.0f %%", kKneeHold,
+            re4_log("react: a Ganado holding his knee: stunned %d frames longer at %.0f %%", kKneeHold,
                     (double) (kKneeSlow * 100.0f));
         }
     }

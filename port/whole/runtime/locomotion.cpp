@@ -653,6 +653,12 @@ void load()
     }
     if (nLongCarry) {
         re4_log("move: %s: the remake's TMP and rifles carried on the move, %d movements", path, nLongCarry);
+        for (int g = 0; g < 3; g++) {
+            re4_log("move:   carried %s: %u / %u / %u / %u frames (the movements' %u / %u / %u / %u)",
+                    g == 0 ? "TMP" : g == 1 ? "bolt rifle" : "semi-auto rifle", gLongCarry[g][0].last,
+                    gLongCarry[g][1].last, gLongCarry[g][2].last, gLongCarry[g][3].last, gMove[0].last, gMove[1].last,
+                    gMove[2].last, gMove[3].last);
+        }
     }
     int nPistol = 0;
     for (int i = 0; i < kMoves; i++) {

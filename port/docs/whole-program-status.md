@@ -24115,3 +24115,9 @@ aturdidos“).
   getestet:** im Spiel; ob die Säge im Spiel genau am Messer sitzt (die Bewegung ist berechnet, nicht gesehen).
   Die Bewegungen von Dr. Salvador außerhalb des Ringens sind die des Spiels (Schwung, Reaktionen ausgenommen, Gehen
   nie ersetzt).
+- **Nachtrag (23:53, „yo me refería a la rodilla donde se toman la rodilla para así darle tiempo a la gente para
+  realizar la ejecución de la pistola“):** `re4_knee_stun` gilt jetzt auch für jedes Zucken nach einem Treffer ins Bein
+  (Zonen 5..8, auch das Halten des Knies aus react.dat; `re4_react_motion` merkt sich die Zone je Ganado, mit oder ohne
+  die Reaktionen des Remakes), sobald die Aufforderung kommen kann (Be_flg 0x40000000): die Zeit für den Finisher mit
+  der Pistole auf dem Knie. Dazu im Protokoll die Längen der getragenen Waffen (TMP, Gewehre) gegen die Bewegungen
+  („move:   carried …“). Geprüft: i686/x86_64, Laufzeittests (v70) 0 Fehler. **Nicht getestet:** im Spiel.
