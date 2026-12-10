@@ -24014,3 +24014,18 @@ Schüsse gehen trotzdem vorbei; „Reparar la puntería para los medallones azul
 - **Symbol des Studio:** `app/src/studio/res/drawable-nodpi/icon_cubeevil4.png` (Bild „CE4 STUDIO“ von DevJunior,
   wie das Spielsymbol zugeschnitten) überdeckt im Flavour `studio` das Symbol der App.
 - Geprüft: i686-Build, Laufzeittests 0 Fehler. **Nicht getestet:** Medaillons im Spiel, Symbol im Launcher.
+
+### Mit Fadenkreuz geht der Schuss dorthin, wo es zeigt (Medaillons, 09.12.2026, nachts)
+
+Bericht von DevJunior (09.12.2026, 21:12, ein Video und ein Fehlerbericht: das Remake-Fadenkreuz genau auf einem blauen
+Medaillon, 15 Schüsse, keiner trifft). Das Protokoll: „the laser's end 50007 mm ahead … target none“: der Laser selbst
+trifft das Medaillon nicht. Ursache: das Fadenkreuz (Zielhilfe 2, 4, 5) sitzt am Laserende; trifft der Laser nichts,
+liegt es 50 m entfernt und deckt aus der Kamera hinter Leons Schulter das 8 m entfernte Medaillon, während der Laser
+vom Lauf aus daran vorbeigeht (Parallaxe). Kein Fehler des Prototyps (dort gibt es kein Fadenkreuz).
+
+- **`runtime/shot_laser.cpp`:** mit einem Fadenkreuz nimmt die Kugel das Ziel unter dem Fadenkreuz: der Strahl der
+  Kamera (`pG->Camera.param.Campos`) durch das Laserende, ab Leons Tiefe bis 60 m, `GetWepTargetPos` (Szenerie oder
+  das erste Wesen darauf); die Kugel läuft vom Lauf zu diesem Punkt. Auf einem Medaillon ohne Streuung. Ohne
+  Fadenkreuz (Laserstrahl, Laserpunkt) wie bisher aufs Laserende. Neu `re4_aim_sight_mode` in `laser_colour.cpp`.
+  Protokoll „shot: … (under the crosshair) … target …“ 24-mal.
+- Geprüft: i686-Build, Laufzeittests 0 Fehler. **Nicht getestet:** im Spiel.

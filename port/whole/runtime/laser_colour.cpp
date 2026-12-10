@@ -240,6 +240,12 @@ extern "C" unsigned re4_laser_aim_frame(void)
     return gLaserFrame;
 }
 
+// (Mods, 09.12.2026) the aim sight (runtime/shot_laser.cpp: with a crosshair the shot goes where it shows)
+extern "C" int re4_aim_sight_mode(void)
+{
+    return mode();
+}
+
 int re4_laser_beam(const Vec* aim)
 {
     gLaserFrame = re4_pad_frame();
