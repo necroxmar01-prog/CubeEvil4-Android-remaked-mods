@@ -1,0 +1,55 @@
+# Patch 0980 (mods; DevJunior, 10.12.2026, Dante's coat from CubeEvil4 Studio went through his legs: "habrá que agregar
+# un sistema de físicas?" / "si puedes reutilizar el sistema del suéter bien"). Not a bug of the prototype: a port
+# feature of the mods. game/pl_cloth.cpp PlClothSetLeon / PlClothMoveLeon: with the player's file a Studio skin whose
+# body is marked 0xC0 (its coat on the jacket's bones 86..109), runtime/coat_cloth.cpp sets and moves the coat (the
+# jacket's strands, longer swing, volumes down both legs) in place of the jacket; include/player.h cPlLeon::initCloth /
+# moveCloth run it in costume 2 too (the game has no cloth there). Anything else: the game's jacket, holster and hair.
+--- a/src/game/pl_cloth.cpp
++++ b/src/game/pl_cloth.cpp
+@@ -285,9 +285,12 @@
+     {0x0000, 0x0C, 0x0C, 1.0f, 130.0f, {0.0f, 0.0f, 30.0f}, {0.0f, 0.0f, 30.0f}},
+ };
+ 
++extern "C" int re4_coat_cloth_set(void* m, void* info);  /* port (patch 0980): runtime/coat_cloth.cpp */
++extern "C" int re4_coat_cloth_move(void* m, void* info);
+ // The callers pass (&leonHair, &leonJacket, &leonHolster); the works are used as jacket, holster, hair.
+ void PlClothSetLeon(cModel* pl, CLOTH_INFO* pCloth1, CLOTH_INFO* pCloth2, CLOTH_INFO* pCloth3)
+ {
++    if (!re4_coat_cloth_set(pl, pCloth1)) /* port (patch 0980): a skin's coat on the jacket's bones */
+     testJacketSetLeon(pl, pCloth1);
+     testHolsterSetLeon(pl, pCloth2);
+     testHairSetLeon(pl, pCloth3);
+@@ -297,6 +300,7 @@
+ // warp / no-cloth flags (be_flag 0x00E00000) that reset the chains this frame.
+ void PlClothMoveLeon(cModel* pl, CLOTH_INFO* pCloth1, CLOTH_INFO* pCloth2, CLOTH_INFO* pCloth3)
+ {
++    if (!re4_coat_cloth_move(pl, pCloth1)) /* port (patch 0980) */
+     testJacketMoveLeon(pl, pCloth1);
+     testHolsterMoveLeon(pl, pCloth2);
+     testHairMoveLeon(pl, pCloth3);
+--- a/include/player.h
++++ b/include/player.h
+@@ -302,6 +302,7 @@
+ };
+ 
+ // Leon (game/pl_leon.cpp): the player model set for the main character.
++extern "C" int re4_coat_cloth(void* pl); /* port (patch 0980): runtime/coat_cloth.cpp */
+ class cPlLeon : public cPlayer {
+ public:
+     cPlLeon();
+@@ -320,13 +321,13 @@
+     // (in-class inline members of the class whose vtable the unit owns), not in source order.
+     virtual void initCloth()
+     {
+-        if (pG->pl_costume != 2) {
++        if (pG->pl_costume != 2 || re4_coat_cloth(this)) { /* port (patch 0980): a skin's coat in every costume */
+             PlClothSetLeon(this, &leonHair, &leonJacket, &leonHolster);
+         }
+     }
+     virtual void moveCloth()
+     {
+-        if (pG->pl_costume != 2) {
++        if (pG->pl_costume != 2 || re4_coat_cloth(this)) { /* port (patch 0980) */
+             PlClothMoveLeon(this, &leonHair, &leonJacket, &leonHolster);
+         }
+     }

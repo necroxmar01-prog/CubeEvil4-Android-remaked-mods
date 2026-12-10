@@ -24558,3 +24558,29 @@ correctamente“.
   Nahaufnahmen, Ruhe, Hocke, Gehen, Arm oben, T-Pose), `re4studio_link_check`. Offen: ein kleiner Hautfleck neben dem
   linken Revers in der Ruhepose (Arme unten; in der T-Pose bedeckt), Stoffphysik für den Mantel. **Nicht getestet:**
   Gesichtsbewegungen (keine Zwischensequenzen in der Cloud) und alles auf dem Gerät.
+
+### Mantel mit Stoffphysik: Leons Jackenstoff für lange Mäntel (Patch 0980, 10.12.2026)
+
+- DevJunior: „la gabardina en las animaciones lo atraviesa, habrá que agregar un sistema de físicas?“ / „Pues con las
+  físicas se le quitarían los huecos no?, y si puedes reutilizar el sistema del suéter bien“.
+- Kein neues Physiksystem: das Spiel schwingt Leons Jackensaum (pl00, Kostüm 0) mit seinem Stoff (pl_cloth.cpp
+  `testJacketSetLeon`, pendulum.cpp `PenClothSet`/`PenClothMove3`, dasselbe System wie Ashleys Pullover und Rock):
+  11 Stränge aus den Knochen 86..109 am Rücken (2), in jedem Leon-Skelett vorhanden.
+- Studio (`Options::coatCloth`, für .fbx/XNALara an): Teile namens coat/jacket/cape/trench/robe/cloak/duster/tail
+  (bei XNALara der eigene Teilname nach dem Punkt); unter der Hüfte + 80 mm bis zum Saum werden die Stränge in die
+  Richtung des jeweiligen Strangs auf den Mantelabstand (Median × 0,95) gelegt, die Glieder gleichmäßig nach unten;
+  die Mantelecken nehmen die Gewichte der zwei umliegenden Stränge (vorn nicht über die Öffnung zwischen 86 und 107)
+  und der Glieder nach Höhe, über 150 mm eingeblendet. Das Skelett aller Modelle des Archivs bekommt die neuen
+  Stränge (vor `buildModel`, sonst stimmten die Ecken nicht), der Körper (Eintrag 0) Byte 0x29 = 0xC0.
+  Dante: 347 Ecken, Saum 36..1220 mm.
+- Laufzeit `runtime/coat_cloth.cpp` + Patch 0980 (`pl_cloth.cpp` PlClothSetLeon/MoveLeon, `include/player.h`
+  initCloth/moveCloth auch in Kostüm 2): mit der Datei des Spielers eine Mod und dem Körper 0xC0 schwingt der Mantel
+  statt der Jacke, in jedem Kostüm, auch Leon der Zwischensequenzen (obj18; die Bewegungen drehen die Jackenknochen,
+  der Stoff setzt sie jedes Bild): Stränge der Jacke, Ausschlag oben 0,35, unten 0,6, Schwerkraft 25, 7 Körper
+  (Rücken, Hüfte, Oberschenkel bis Knie und Knie bis Knöchel als Zylinder). Sonst Jacke, Holster, Haar wie im Spiel.
+- Studio-Ansicht: bei 0xC0 hängen die Stränge ab ihrem Ansatz am Rücken gerade nach unten (nur die Drehung der
+  Wurzel), statt der Jackendrehungen der Bewegungen.
+- Die Physik beseitigt nicht den Hautfleck am linken Revers (Oberkörper, oberhalb der Stränge).
+- Geprüft: `whole_build.sh i686` 0 Fehler, Laufzeit- und Kerntests 0 Fehler, `studio_xps_check` Dante, Host-Renderer
+  (vorn, seitlich, Gehen, Hocke), `re4studio_link_check`. **Nicht getestet:** die Stoffphysik im Spiel (keine
+  Disc-Daten in der Cloud) und alles auf dem Gerät.

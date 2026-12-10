@@ -289,6 +289,10 @@ bool Viewer::loadModel(const Archive &archive, unsigned bin, int tpl, std::strin
     return false;
   }
   model_ = piece.model.get();
+  {
+    const auto raw = archive.entry(bin);
+    coatCloth_ = raw.size() > 0x29 && raw[0x29] == 0xC0;
+  }
   pieces_.push_back(std::move(piece));
   pieceKeys_.push_back({archive.path(), bin});
   pieceNames_.push_back("#" + std::to_string(bin));
@@ -500,6 +504,24 @@ void Viewer::pose(float frame) {
 void Viewer::skin(const std::vector<Matrix34> &input) {
   if (!model_) return;
   std::vector<Matrix34> bones = input;
+  if (coatCloth_ && rig_ && bones.size() > 109 && parents_.size() > 109) {
+    const auto &bind = rig_->bindCenters();
+    // as the cloth leaves them at rest: each strand fixed where it hangs from the back (its first link as the back
+    // carries it) and hanging straight down from there, turned only as the whole body is (the root's turn)
+    for (std::size_t b = 86; b <= 109 && b < bind.size(); ++b) {
+      const std::size_t p = parents_[b];
+      if (p >= bones.size() || p >= bind.size()) continue;
+      const Matrix34 &from = (p >= 86 && p <= 109) ? bones[p] : bones[p];
+      const Matrix34 &turn = bones[0];
+      const float d[3] = {bind[b][0] - bind[p][0], bind[b][1] - bind[p][1], bind[b][2] - bind[p][2]};
+      Matrix34 m = turn;
+      const Matrix34 &rot = (p >= 86 && p <= 109) ? turn : from;  // the first link rides on the back
+      for (int r = 0; r < 3; ++r)
+        m[std::size_t(r * 4 + 3)] = from[std::size_t(r * 4 + 3)] + rot[std::size_t(r * 4)] * d[0] +
+                                    rot[std::size_t(r * 4 + 1)] * d[1] + rot[std::size_t(r * 4 + 2)] * d[2];
+      bones[b] = m;
+    }
+  }
   if (inPlace_ && !bones.empty() && clip_ >= 0) {
     // the root's travel on the floor taken off every part (the model stays over the grid's centre)
     const float dx = bones[0][3] - rig_->bindCenters()[0][0], dz = bones[0][11] - rig_->bindCenters()[0][2];

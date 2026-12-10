@@ -2760,6 +2760,112 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       log += fmt("the face's motions: %zu corners of its head on the character's face (jaw %zu, brows %zu, eyes %zu)\n",
                  moved, jaw, brow, eyes);
     }
+    // A long coat that swings (DevJunior, 10.12.2026: "la gabardina en las animaciones lo atraviesa, habrá que agregar
+    // un sistema de físicas?" / "si puedes reutilizar el sistema del suéter bien"): the game swings Leon's jacket hem
+    // with its cloth (pl_cloth.cpp: 11 strands of bones 86..109 from the spine, every Leon skeleton has them). The
+    // strands are moved down the coat: each from the waist (the hips' joint + kTop) to the hem, at the coat's own
+    // distance from the body in its direction; the coat's corners below the waist take the strands' weights (the two
+    // strands round them, the links by height), fading in over kFade; the body is marked 0xC0 (byte 0x29) for the
+    // runtime, which then swings them and keeps them off the legs.
+    std::map<int, V3> coatBone;
+    if (o.coatCloth && leonSkel && skel.count(86) && skel.count(109) && skel.count(2) && m.vertPart.size() == nv &&
+        (stem == "pl00" || stem == "pl08" || stem == "pl09" || stem == "pl10")) {
+      const double kTop = 80, kFade = 150;
+      std::vector<char> coat(nv, 0);
+      for (std::size_t v = 0; v < nv; ++v) {
+        std::string n = m.vertPart[v] < m.partName.size() ? lower(m.partName[m.vertPart[v]]) : "";
+        // XNALara's "+Clothes|Coat.holster": the part's own name (the holster is not the coat)
+        if (auto bar = n.find('|'); bar != std::string::npos)
+          if (auto dot = n.find('.', bar); dot != std::string::npos) n = n.substr(dot + 1);
+        for (const char *w : {"coat", "jacket", "cape", "trench", "robe", "cloak", "duster", "tail"})
+          if (n.find(w) != std::string::npos) coat[v] = 1;
+      }
+      const double yTop = skel.at(17).at.y + kTop;
+      double hem = 1e30;
+      std::size_t below = 0;
+      for (std::size_t v = 0; v < nv; ++v)
+        if (coat[v] && P[v].y < yTop) hem = std::min(hem, P[v].y), ++below;
+      const double span = yTop - hem;
+      if (below >= 60 && span >= 250) {
+        // the strands: first bone, number of links (pl_cloth.cpp leonJacketP / Dp)
+        const std::vector<std::pair<int, int>> strands = {{86, 3}, {89, 2}, {91, 2}, {93, 2}, {95, 2}, {97, 2},
+                                                          {99, 2}, {101, 2}, {103, 2}, {105, 2}, {107, 3}};
+        double cx = 0, cz = 0;
+        for (const auto &[b, n] : strands) cx += skel.at(b).at.x, cz += skel.at(b).at.z;
+        cx /= double(strands.size()), cz /= double(strands.size());
+        auto angleOf = [&](const V3 &p) { return std::atan2(p.x - cx, p.z - cz); };
+        std::vector<double> ang;
+        for (const auto &[b, n] : strands) ang.push_back(angleOf(skel.at(b).at));
+        auto gapTo = [](double a, double b) {
+          double d = std::fabs(a - b);
+          return d > M_PI ? 2 * M_PI - d : d;
+        };
+        // the links' heights and places
+        std::vector<std::vector<std::pair<int, double>>> links(strands.size());  // per strand: bone, height
+        for (std::size_t s2 = 0; s2 < strands.size(); ++s2) {
+          const auto [first, n] = strands[s2];
+          for (int k = 0; k < n; ++k) {
+            const double y = yTop - span * double(k) / double(n);
+            std::vector<double> rs;
+            for (std::size_t v = 0; v < nv; ++v)
+              if (coat[v] && std::fabs(P[v].y - y) < 90 && gapTo(angleOf(P[v]), ang[s2]) < 0.35)
+                rs.push_back(std::hypot(P[v].x - cx, P[v].z - cz));
+            double r = std::hypot(skel.at(first).at.x - cx, skel.at(first).at.z - cz);
+            if (rs.size() >= 3) {
+              std::nth_element(rs.begin(), rs.begin() + long(rs.size() / 2), rs.end());
+              r = rs[rs.size() / 2] * 0.95;
+            }
+            coatBone[first + k] = V3{cx + r * std::sin(ang[s2]), y, cz + r * std::cos(ang[s2])};
+            links[s2].push_back({first + k, y});
+          }
+        }
+        // the front's opening (the strands 86 and 107 face each other across it): no corner takes both sides
+        const std::size_t frontL = 0, frontR = strands.size() - 1;
+        std::size_t moved = 0;
+        for (std::size_t v = 0; v < nv; ++v) {
+          if (!coat[v] || P[v].y >= yTop) continue;
+          const double a = angleOf(P[v]);
+          // the two strands round it
+          std::size_t s0 = 0, s1 = 0;
+          double d0 = 1e9, d1 = 1e9;
+          for (std::size_t k = 0; k < strands.size(); ++k) {
+            const double d = gapTo(a, ang[k]);
+            if (d < d0) d1 = d0, s1 = s0, d0 = d, s0 = k;
+            else if (d < d1) d1 = d, s1 = k;
+          }
+          if ((s0 == frontL && s1 == frontR) || (s0 == frontR && s1 == frontL)) d1 = 1e9;
+          std::map<int, double> cloth;
+          auto onStrand = [&](std::size_t k, double share) {
+            const auto &L = links[k];
+            for (std::size_t i = 0; i < L.size(); ++i) {
+              const double y0 = L[i].second, y1 = i + 1 < L.size() ? L[i + 1].second : -1e30;
+              if (P[v].y <= y0 && P[v].y > y1) {
+                if (i + 1 < L.size()) {
+                  const double t = (y0 - P[v].y) / (y0 - y1);
+                  cloth[L[i].first] += share * (1 - t), cloth[L[i + 1].first] += share * t;
+                } else {
+                  cloth[L[i].first] += share;
+                }
+                return;
+              }
+            }
+            cloth[L.front().first] += share;
+          };
+          if (d1 > 1e8) onStrand(s0, 1.0);
+          else onStrand(s0, d1 / (d0 + d1)), onStrand(s1, d0 / (d0 + d1));
+          const double c = std::min(1.0, (yTop - P[v].y) / kFade);
+          std::map<int, double> mix;
+          for (const auto &[b, r] : W[v]) mix[b] += (1 - c) * r / 100.0;
+          for (const auto &[b, x] : cloth) mix[b] += c * x;
+          W[v] = toWeight(mix), ++moved;
+        }
+        log += fmt("the coat swings (the game's jacket cloth): %zu corners below the waist on 11 strands, %.0f..%.0f mm\n",
+                   moved, hem, yTop);
+      } else {
+        log += fmt("no long coat to swing (%zu corners of a coat below the waist, %.0f mm long)\n", below,
+                   below ? span : 0.0);
+      }
+    }
     const std::vector<Weight> Wsoft = W;  // before the plates: the inner layer bends smoothly
     std::vector<char> plated(nv, 0);
     // The armour round the hips (DevJunior, 19.11.2026): a separate small piece of the mesh there (its triangles joined
@@ -3246,12 +3352,38 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
     if (n0 + add.size() > 0xF7) fail("too many textures for one model");
 
     // the model in the PC release's layout, then the disc's (convertModel, Leon's skeleton kept)
-    const Converted conv = buildModel(body, byMat, P, N, m.uv, W, matSlot, n0 + add.size(), std::size_t(o.palette));
+    // the coat's strands where the coat hangs (the skeleton the model is built on; the body marked below for the
+    // runtime, patch 0980)
+    auto placeCoat = [&](Bytes &blob) {
+      if (coatBone.empty() || blob.size() < 0x60) return;
+      const unsigned n = blob[0x19];
+      std::map<int, V3> world;
+      for (const auto &[id, b] : skel) world[id] = b.at;
+      for (const auto &[id, p] : coatBone) world[id] = p;
+      for (unsigned i = 0; i < n; ++i) {
+        const std::size_t r = 0x60 + std::size_t(i) * 16;
+        if (r + 16 > blob.size()) break;
+        const int id = blob[r], parent = blob[r + 1];
+        if (!coatBone.count(id) || !world.count(parent)) continue;
+        const V3 local = world.at(id) - world.at(parent);
+        for (int c = 0; c < 3; ++c) {
+          const float f = float(c == 0 ? local.x : c == 1 ? local.y : local.z);
+          std::uint32_t u;
+          std::memcpy(&u, &f, 4);
+          set32(blob, r + 4 + std::size_t(c) * 4, u);
+        }
+      }
+    };
+    Bytes bodyCoat = body;
+    placeCoat(bodyCoat);
+    const Converted conv = buildModel(bodyCoat, byMat, P, N, m.uv, W, matSlot, n0 + add.size(), std::size_t(o.palette));
     log += "entry   0 BIN: " + conv.stats + "\n";
+    Converted convCoat = conv;
+    if (!coatBone.empty() && convCoat.blob.size() > 0x29) convCoat.blob[0x29] = 0xC0;
     std::map<std::size_t, Converted> lentModel;
     for (std::size_t k = 0; k < extra.size(); ++k) {
       if (lent[k].empty()) continue;
-      lentModel[extra[k]] = buildModel(body, lent[k], P, N, m.uv, W, matSlot, n0 + add.size(), std::size_t(o.palette));
+      lentModel[extra[k]] = buildModel(bodyCoat, lent[k], P, N, m.uv, W, matSlot, n0 + add.size(), std::size_t(o.palette));
       log += fmt("entry %3zu BIN: ", extra[k]) + lentModel[extra[k]].stats + "\n";
     }
 
@@ -3298,7 +3430,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
     std::vector<Bytes> entries;
     std::string folded;
     for (std::size_t i = 0; i < gc.count(); ++i) {
-      if (i == 0) entries.push_back(conv.blob);
+      if (i == 0) entries.push_back(convCoat.blob);
       else if (i == 1) entries.push_back(appendTpl(tpl, add));
       else if (lentModel.count(i)) entries.push_back(lentModel.at(i).blob);
       else if (handsIn.count(i)) entries.push_back(handsIn.at(i));
@@ -3312,6 +3444,11 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         entries.push_back(gc.entry(i));
       }
     }
+    // every other model of the character carries the skeleton too (the game takes it from whichever it sets first):
+    // the coat's strands the same in all of them
+    if (!coatBone.empty())
+      for (std::size_t i = 1; i < entries.size() && i < gc.count(); ++i)
+        if (gc.kind(i) == "BIN" && entries[i].size() >= 0x60 && entries[i][0x19] == bodyCoat[0x19]) placeCoat(entries[i]);
     log += "the character's own models folded away: " + folded + (keepHead ? " (the head kept)" : "") + "\n";
     Bytes newBody = buildBody(entries, gc.types);
     // over the mods' place: the pictures only folded models drew made 8x8 (per TPL, by the models that draw it)
@@ -3387,7 +3524,7 @@ bool ConvertXps(const Bytes &gcData, const std::string &gcName, const Bytes &mes
     DffMesh m = readXps(mesh, files, images, notes, log, &o);
     Options own = o;  // its own weights, as an .fbx
     own.transfer = 0;
-    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = own.faceRig = own.weld = true;
+    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = own.faceRig = own.weld = own.coatCloth = true;
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), own, result, log, "XNALara model", true);
     return true;
   } catch (const std::exception &e) {
@@ -3407,7 +3544,7 @@ bool ConvertFbx(const Bytes &gcData, const std::string &gcName, const Bytes &fbx
     // (DevJunior's Ashley: her upper arms took the trunk's weights from the character's skin and stayed at her sides)
     Options own = o;
     own.transfer = 0;
-    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = own.faceRig = own.weld = true;
+    own.crotch = own.gear = own.twoSided = own.layers = own.hidden = own.faceRig = own.weld = own.coatCloth = true;
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), own, result, log, "FBX model", true);
     return true;
   } catch (const std::exception &e) {

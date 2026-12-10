@@ -101,6 +101,9 @@ struct Options {
   // seams: corners in the same place (a part cut along its texture seams, two parts meeting) share one set of weights,
   // so no crack opens between them when the model bends
   bool weld = false;
+  // a long coat on Leon's jacket bones (86..109, moved down the coat), swung by the game's cloth (runtime/coat_cloth.cpp,
+  // patch 0980; the body marked 0xC0)
+  bool coatCloth = false;
   Bytes handsFrom;
   // the PC HUD (ConvertCoreHud): a picture this close to the disc's (mean difference per pixel, 0..255) is not the
   // mod's and stays the disc's

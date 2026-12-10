@@ -150,6 +150,10 @@ private:
   std::vector<std::string> pieceNames_;
   std::vector<std::pair<std::string, unsigned>> pieceKeys_;
   SkinnedModel *model_ = nullptr;  // pieces_[0]'s
+  // (10.12.2026) a skin of the Studio with a coat on Leon's jacket bones (body byte 0x29 0xC0): in the game its cloth
+  // sets those bones every frame (runtime/coat_cloth.cpp); here they hang from their parents as bound, the motions'
+  // turns of the short jacket left out (on the coat's long strands they threw it about)
+  bool coatCloth_ = false;
   std::unique_ptr<AnimationRig> rig_;
   std::vector<AnimationBytes> clips_;
   std::vector<std::string> names_;
