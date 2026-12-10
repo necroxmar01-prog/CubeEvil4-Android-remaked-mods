@@ -90,6 +90,9 @@ def main(argv=None):
     ap.add_argument("--entries", default="0,6,9,12", help="the models drawing with palette --tpl")
     ap.add_argument("--tint", action="append", default=[], metavar="SLOT=R,G,B[@MAXGAIN]")
     ap.add_argument("--pendant", type=int, metavar="SLOT")
+    ap.add_argument("--above", action="append", default=[], metavar="SLOT=R,G,B@Y[@Z]",
+                    help="texels of SLOT above height Y (or, above Y - 60, behind depth Z) painted R,G,B with a "
+                         "little grain (a scalp under a card hair with gaps)")
     ap.add_argument("--pendant-size", type=int, default=512)
     a = ap.parse_args(argv)
     arc = U.Archive(Path(a.skin).read_bytes(), ">")
@@ -110,6 +113,21 @@ def main(argv=None):
         img[..., :3], n = tint(img[..., :3], used, [float(v) for v in colour.split(",")], float(gain or 2.0))
         imgs[slot] = G.encode_image(Image.fromarray(img.astype(np.uint8), "RGBA"), imgs[slot][0])
         print("palette %d texture %d: %d texels to %s" % (a.tpl, slot, n, colour))
+    for spec in a.above:
+        slot, rest = spec.split("=")
+        slot = int(slot)
+        parts = rest.split("@")
+        colour, y0 = np.array([float(v) for v in parts[0].split(",")]), float(parts[1])
+        z0 = float(parts[2]) if len(parts) > 2 else None
+        img = load(slot)
+        pos, used = used_mask(entries, users, slot, img.shape[1], img.shape[0])
+        y, z = np.nan_to_num(pos[..., 1], nan=-1e9), np.nan_to_num(pos[..., 2], nan=1e9)
+        on = used & ((y > y0) | ((z0 is not None) & (y > y0 - 60) & (z < (z0 if z0 is not None else 0))))
+        rng = np.random.default_rng(5)
+        grain = 1 + 0.12 * rng.standard_normal(on.shape)
+        img[..., :3][on] = np.clip(colour[None, :] * grain[on][:, None], 0, 255)
+        imgs[slot] = G.encode_image(Image.fromarray(img.astype(np.uint8), "RGBA"), imgs[slot][0])
+        print("palette %d texture %d: %d texels above %.0f painted %s" % (a.tpl, slot, int(on.sum()), y0, parts[0]))
     if a.pendant is not None:
         img = load(a.pendant)
         if max(img.shape[:2]) < a.pendant_size:

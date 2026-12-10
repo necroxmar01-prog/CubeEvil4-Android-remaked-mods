@@ -24160,3 +24160,19 @@ aturdidos“).
   dunkelrot, Hose 7 braun, Kette auf 2 (auf 512 vergrößert); pl08: Holster 6 rotbraun, Hose 8 braun, Kette auf 5.
 - Ausgeliefert: `Dante_CubeEvil4_v1` (pl00 7.055.712, pl08 7.437.312 Bytes). Geprüft: Host-Renderer, beide
   Dateien laden. **Nicht getestet:** auf dem Gerät. Offen: Patronengurt über der Brust, Dantes eigenes Gesicht.
+
+### Skin: Dante v2 aus dem XPS-Modell (10.12.2026)
+
+- Wunsch von DevJunior: „utiliza el modelo que te pase, aquí haz una mezcla y que quede bien … la versión con
+  chaqueta, la sin chaqueta y con la armadura“ (`Dante.zip`: XPS-Modell „DMC3 Dante“ als `generic_item.mesh.ascii`
+  mit Skelett, Gewichten und TGA-Texturen).
+- Neu: `port/tools/skin_xps.py` liest XPS-Modelle (`.mesh.ascii`) und reicht sie an `skin_hair_fbx.py`,
+  `skin_head_fbx.py` und `skin_body_fbx.py` weiter, wo diese ein FBX lesen (Meter, y oben, +z vorn; v nach unten;
+  Knochennamen auf die RE-Engine-Namen von `skin_body_fbx.BASE` umbenannt; Augen nach Seite getrennt).
+  `skin_outfit.py --above SLOT=R,G,B@Y[@Z]` malt die Kopfhaut unter einem Kartenhaar mit Lücken.
+- Mischung (Basis `Leon_Clasico_Remasterizado_v41`): Dantes Haar (7 Karten-Meshes, beidseitig, Alpha aus der TGA,
+  silberne Rampe, Gewichte und Haarphysik von Leons Haar), Leons Gesicht bleibt (Dantes Kopf mit 703 Dreiecken im
+  Vergleich deutlich gröber, Mundinneres sichtbar: verworfen), Dantes Amulett in 3D (Anhänger 208 Dreiecke, Kette
+  2832 → 1800) in Eintrag 6 dazugelegt (`--merge`), Farben wie v1. pl00 Daten 3.687.552, pl08 4.185.344 Bytes.
+- Geprüft: Host-Renderer vorn/hinten/nah. **Nicht getestet:** auf dem Gerät. Offen: Weste (pl09) fehlt, das
+  `em/pl09.drs` der Disc ist in der Cloud nicht vorhanden; Haarspitzen schneiden hinten den hohen Jackenkragen.
