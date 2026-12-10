@@ -24409,3 +24409,25 @@ correctamente“.
   Haar wurde sichtbar).
 - Geprüft: `re4_format_compare --data` pl08 31 759 Werte gleich, 0 abweichend; Host-Renderer (`STUDIO_CULL=back`) in
   Ruhe, T-Pose, Gehen, Arm oben neben v19 und dem Disc-Leon. **Nicht getestet:** auf dem Gerät.
+
+### Gerätevideos 10.12.2026 06:59/07:02: Tritte des Kombos, Tragehaltung der Chicago und der schweren Waffen
+
+- DevJunior (Video 124629 mit Bild des Cheat-Menüs: Chicago Typewriter; Video 124607: Dante mit einem Sturmgewehr):
+  „las patadas del combo Melee son muy poderosas y mandan a volar a los zombies, no deberían hacerlo como las patadas de
+  eventos, también las animaciones de la Chicago no son las nuevas que te dije, y también sucede algo similar con la
+  sniper y armas especiales pesadas“.
+- **Tritte:** im Video fliegt der Ganado nach dem letzten Tritt und liegt kopfüber (Protokoll 06:50: `wep 0x14`, r 2/4).
+  `fists.cpp strike`: der Tritt des Spiels (0x14, umwerfen) nur noch für den Konter in der Zeitlupe; alle Tritte des
+  Kombos, auch der letzte, und der Stoß gegen die Nachbarn (kKickPush, Wunsch vom 09.12.) mit dem Schaden des Messers
+  (0x10): Zucken, die Reaktionen des Remakes setzen ihn zurück.
+- **Chicago:** `locomotion.cpp heavyUpper` prüfte `weapon_no` 0x21; das ist der Striker (Gegenstand 0x94), die
+  Chicago ist 0xC (Gegenstand 0x34, `item.cpp wep_info`); im Protokoll 03:01 „weapon 12: … the game's upper body“. Jetzt
+  tragen alle Schrotflinten (7, Riot Gun 8, Striker 0x21), die Chicago (0xC) und die schweren Sonderwaffen
+  (Raketenwerfer 0xD, Minenwerfer 0xE) wie die Schrotflinte des Remakes; TMP und Gewehre ihre eigenen Sätze wie bisher.
+  Das Protokoll nennt jetzt jede Waffe einmal mit ihrem Weg (Tragehaltung oder Oberkörper des Spiels, mit Länge der
+  Tragehaltung und der Bewegung), vorher nur die erste der ganzen Sitzung.
+- Gewehr („sniper“): die Tragehaltung ist geladen (Protokoll „carried bolt rifle / semi-auto rifle 88/32/180/33“), ob
+  sie im Spiel greift, zeigt das neue Protokoll; das Sturmgewehr im Video 124607 liegt vermutlich auf dem Platz der
+  Chicago (dann behoben).
+- Geprüft: i686- und x86_64-Build mit allen Prüfungen, Laufzeittests mit seinen Daten (v70) 0 Fehler. **Nicht
+  getestet:** im Spiel.

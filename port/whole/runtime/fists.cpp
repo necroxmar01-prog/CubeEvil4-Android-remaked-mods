@@ -15,7 +15,8 @@
 // shown again at its end (or by the frame hook when something cut it short), the clip's root motion moving him by
 // `step` of its travel, at `speed`. Until the hit he turns to the nearest foe within `magnet` in front (or where the
 // stick points). On the hit frame: a punch hurts as the knife's slash does (PlWepHitCheck2, the knife 0x10) along
-// his arm from the chest past the fist by `reach`; a kick as the kick does (PlWepHitCheck3, 0x14, the foes within
+// his arm from the chest past the fist by `reach`; a kick as the kick does (PlWepHitCheck3, 0x14 only for the counter
+// since 10.12.2026, else 0x10; the foes within
 // `reach` of the foot stagger or fall). From the cancel frame a tap goes on to the next blow, aiming, running or the
 // stick end it. Only Leon (pl_type 0), not while aiming (the knife's quick slash stays).
 //
@@ -591,14 +592,17 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
     u32 n;
     if (sh.kick) {
         // (the ground blow: the knife's hurt, as the knife on one lying; the kick's 0x14 knocks over the standing)
-        const bool finish = gSlot == kCounter || (gSlot < kSlots && nextSlot(gSlot) <= gSlot);
+        // (DevJunior, 10.12.2026, a video: "las patadas del combo Melee son muy poderosas y mandan a volar a los
+        // zombies, no deberían hacerlo como las patadas de eventos") Leon's own kick's hurt (0x14: the foe thrown
+        // off his feet and over) only for the counter in bullet time, as the prompt's kick; the combo's kicks, its
+        // last too, the knife's (0x10): a flinch, the remake's reactions step him back
+        const bool finish = gSlot == kCounter;
         n = PlWepHitCheck3(&a, finish ? 0x14 : 0x10, sh.radius, 0xA);
         // (DevJunior, 09.12.2026: "que las patadas vuelvan a alejar a los enemigos colindantes") every kick also
-        // knocks back the others close by, as Leon's own kick does round him: Leon's kick's hurt (0x14) in a wider
-        // ball (kKickPush more); the one the kick struck is not hurt twice (dmg m_Flag), so the combo's foe only
-        // flinches and the combo goes on. Not the stomp (one lying).
+        // reaches the others close by (kKickPush more): with the knife's hurt since 10.12.2026 (they flinch back, not
+        // fly; the counter's still the kick's); the one the kick struck is not hurt twice (dmg m_Flag). Not the stomp.
         if (gSlot != re4fists::kGround) {
-            const u32 pushed = PlWepHitCheck3(&a, 0x14, sh.radius + kKickPush, 0xA);
+            const u32 pushed = PlWepHitCheck3(&a, finish ? 0x14 : 0x10, sh.radius + kKickPush, 0xA);
             if (pushed > n && gSaid < 24) {
                 re4_log("fists: blow %d knocks back %u close by", gSlot + 1, (unsigned) (pushed - n));
             }

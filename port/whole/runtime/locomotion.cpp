@@ -1303,24 +1303,35 @@ int heavyUpper(cPlayer* pl)
     const int lset = pG->weapon_no == 0xB ? 0 : pG->weapon_no == 9 ? 1 : pG->weapon_no == 0xA ? 2 : -1;
     const Move& cm = lset >= 0 ? gLongCarry[lset][gHeavyK] : gCarry[gHeavyK];
     // (DevJunior, 10.12.2026: "la Thompson chicago ... quisiera que tenga las animaciones al estilo de la escopeta pero
-    // que la animación de disparo y de recargas sean del original") the Chicago Typewriter (weapon 0x21) carried as the
-    // shotgun on the move and standing (its arms in both hands); aiming, firing and reloading stay its own
-    if ((pG->weapon_no == 7 || pG->weapon_no == 0x21 || lset >= 0) && cm.mot && cm.last == mv.last) {
+    // que la animación de disparo y de recargas sean del original") the Chicago Typewriter carried as the shotgun on
+    // the move and standing (its arms in both hands); aiming, firing and reloading stay its own. Its weapon_no is 0xC
+    // (item 0x34, item.cpp wep_info); 0x21 is the Striker's (item 0x94): until the device report of 10.12.2026 06:59
+    // ("las animaciones de la Chicago no son las nuevas ... algo similar con la sniper y armas especiales pesadas") the
+    // Chicago had the game's upper body. Now every shotgun (7 the shotgun, 8 the Riot Gun, 0x21 the Striker), the
+    // Chicago (0xC) and the heavy special weapons (0xD the rocket launcher, 0xE the mine thrower) carry as the shotgun,
+    // the TMP and the rifles their own sets
+    const int w = pG->weapon_no;
+    const bool shotgunLike = w == 7 || w == 8 || w == 0x21 || w == 0xC || w == 0xD || w == 0xE;
+    static u64 saidWeapon;  // per weapon_no: what it got, once (the device's log names every weapon's path)
+    const u64 bit = (u64) 1 << (w & 63);
+    if ((shotgunLike || lset >= 0) && cm.mot && cm.last == mv.last) {
         const f32 cat = (const void*) pl->Motion.pMot == (const void*) mv.mot ? (f32) pl->Motion.Seq.Frame / 64.0f : -1.0f;
-        static int saidCarry;
-        if (!(saidCarry & (1 << (lset + 1)))) {
-            saidCarry |= 1 << (lset + 1);
-            re4_log("move: weapon %d carried as the remake's shotgun (its %s)", (int) pG->weapon_no, kNames[gHeavyK]);
+        if (!(saidWeapon & bit)) {
+            saidWeapon |= bit;
+            re4_log("move: weapon %d carried as the remake's %s (its %s)", w,
+                    lset == 0 ? "TMP carry" : lset == 1 ? "bolt rifle carry" : lset == 2 ? "semi-auto rifle carry"
+                                                                                : "shotgun",
+                    kNames[gHeavyK]);
         }
         // the arms only (2): the torso, neck and head move with the remake's movement that plays (the sprint, the starts,
         // stops and turns too), the arms hold the gun as the remake's layer does
         return re4_legs_overlay(pl, cm.mot, (void*) cm.seq, 0, 1.0f, cat, gHeavyW, 0.0f, 0.0f, 2);
     }
-    static bool said;
-    if (!said) {
-        said = true;
-        re4_log("move: weapon %d: the remake's movements, the game's upper body (its %s)", (int) pG->weapon_no,
-                kNames[gHeavyK]);
+    if (!(saidWeapon & bit)) {
+        saidWeapon |= bit;
+        re4_log("move: weapon %d: the remake's movements, the game's upper body (its %s; carry %s, %u frames, the "
+                "movement's %u)", w, kNames[gHeavyK], cm.mot ? "loaded" : "missing", (unsigned) cm.last,
+                (unsigned) mv.last);
     }
     return re4_legs_overlay(pl, mv.orig, mv.origSeq, 0, 1.0f, at, gHeavyW, 0.0f, 0.0f, 1);
 }
