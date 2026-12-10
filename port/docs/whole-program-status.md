@@ -24651,3 +24651,15 @@ correctamente“.
 - Geprüft: `whole_build.sh` i686 und armhf 0 Fehler, Laufzeit- und Kerntests 0 fehlgeschlagen. Nicht geprüft: im Spiel.
 - Offen: Haltung der Pistole beim Gehen „no se parece a la del original“ (Vergleichsbild erbeten); als Nächstes der
   Modell- und Texturbearbeiter im Studio (vor den Gesichtsausdrücken, Wunsch von DevJunior).
+
+### Studio: Mantel ohne Löcher (Ursache gefunden) (10.12.2026)
+
+- DevJunior (Bericht 16:14, Bilder 124820–124825): „sigue con el error“ — Löcher hinten am Mantel, auch im Stehen.
+- Ursache (Host-Prüfung, Optionen einzeln abgeschaltet: nur ohne coatCloth keine Löcher): der Schritt „Platten an
+  der Hüfte“ (halb steife Teilstücke, für Rüstungen) nahm auch die Stücke des Mantels; Dantes Mantel besteht aus
+  vielen unverschweißten Stücken, jedes bewegte sich als Block auf dem Mittel seiner Stranggewichte, dazwischen
+  rissen Spalten auf (Hose und Haut sichtbar). Jetzt: Stücke mit Ecken auf den Strängen sind Stoff, keine Platten
+  (Dante: 205 → 12 halb steife Stücke). Dazu `toWeight`: über 3 Knochen wird der viertgrößte Anteil von den drei
+  behaltenen abgezogen statt hart abgeschnitten (stetig, wo 3. und 4. tauschen).
+- Geprüft: Dante pl08 mit dem Prüfprogramm konvertiert, Studio-Ansicht von hinten, vorne, seitlich: keine Löcher
+  mehr (vorher Spalten unter dem Holster). Nicht geprüft: im Spiel / auf dem Gerät.

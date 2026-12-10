@@ -2469,7 +2469,12 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       P[v] = p * (1.0 / total), N[v] = unit(n);
       std::vector<std::pair<int, double>> list(by.begin(), by.end());
       std::stable_sort(list.begin(), list.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
-      if (list.size() > 3) list.resize(3);
+      // more than 3: the 4th largest taken off the 3 kept (not simply cut), so the weights change smoothly from one
+      // corner to the next where the 3rd and 4th swap (a hard cut tore the coat apart there, DevJunior 10.12.2026)
+      if (list.size() > 3) {
+        for (int k = 0; k < 3; ++k) list[k].second -= list[3].second;
+        list.resize(3);
+      }
       double sum = 0;
       for (const auto &x : list) sum += x.second;
       Weight e;
@@ -2663,7 +2668,12 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       for (const auto &[b, x] : mix)
         if (x > 1e-9) list.push_back({b, x});
       std::stable_sort(list.begin(), list.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
-      if (list.size() > 3) list.resize(3);
+      // more than 3: the 4th largest taken off the 3 kept (not simply cut), so the weights change smoothly from one
+      // corner to the next where the 3rd and 4th swap (a hard cut tore the coat apart there, DevJunior 10.12.2026)
+      if (list.size() > 3) {
+        for (int k = 0; k < 3; ++k) list[k].second -= list[3].second;
+        list.resize(3);
+      }
       double sum = 0;
       for (const auto &x : list) sum += x.second;
       Weight e;
@@ -2914,6 +2924,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
     // strands round them, the links by height), fading in over kFade; the body is marked 0xC0 (byte 0x29) for the
     // runtime, which then swings them and keeps them off the legs.
     std::map<int, V3> coatBone;
+    std::vector<char> coatSwung(nv, 0);  // the coat's corners on the strands (no armour plates made of them)
     if (o.coatCloth && leonSkel && skel.count(86) && skel.count(109) && skel.count(2) && m.vertPart.size() == nv &&
         (stem == "pl00" || stem == "pl08" || stem == "pl09" || stem == "pl10")) {
       const double kTop = 80, kFade = 150;
@@ -3007,7 +3018,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
           // its share of the body without the legs (the thighs pulled the coat's top into the trousers): on the hips
           for (const auto &[b, r] : W[v]) mix[b >= 18 && b <= 25 ? 17 : b] += (1 - c) * r / 100.0;
           for (const auto &[b, x] : cloth) mix[b] += c * x;
-          W[v] = toWeight(mix), ++moved;
+          W[v] = toWeight(mix), coatSwung[v] = 1, ++moved;
         }
         log += fmt("the coat swings (the game's jacket cloth): %zu corners below the waist on 11 strands, %.0f..%.0f mm\n",
                    moved, hem, yTop);
@@ -3043,6 +3054,9 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       std::size_t plates = 0, stiffened = 0, plateVerts = 0;
       for (const auto &[r, vs] : parts2) {
         if (vs.size() < 3) continue;
+        // a piece of a coat on the strands is cloth (Dante's coat is 838 pieces: half stiff, each moved as a block
+        // and the coat's back opened between them, DevJunior 10.12.2026, "aún sigue teniendo huecos")
+        if (std::any_of(vs.begin(), vs.end(), [&](std::size_t v) { return coatSwung[v] != 0; })) continue;
         V3 lo{1e30, 1e30, 1e30}, hi{-1e30, -1e30, -1e30};
         for (auto v : vs)
           lo = {std::min(lo.x, P[v].x), std::min(lo.y, P[v].y), std::min(lo.z, P[v].z)},
