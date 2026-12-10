@@ -90,6 +90,9 @@ def main(argv=None):
     ap.add_argument("--entries", default="0,6,9,12", help="the models drawing with palette --tpl")
     ap.add_argument("--tint", action="append", default=[], metavar="SLOT=R,G,B[@MAXGAIN]")
     ap.add_argument("--pendant", type=int, metavar="SLOT")
+    ap.add_argument("--below", action="append", default=[], metavar="SLOT@Y[@BAND]",
+                    help="texels of SLOT below height Y take the mean colour of those in the BAND (default 25) above "
+                         "it, their own light and shade kept (a neck's hidden lower end that a lower collar shows)")
     ap.add_argument("--above", action="append", default=[], metavar="SLOT=R,G,B@Y[@Z]",
                     help="texels of SLOT above height Y (or, above Y - 60, behind depth Z) painted R,G,B with a "
                          "little grain (a scalp under a card hair with gaps)")
@@ -113,6 +116,23 @@ def main(argv=None):
         img[..., :3], n = tint(img[..., :3], used, [float(v) for v in colour.split(",")], float(gain or 2.0))
         imgs[slot] = G.encode_image(Image.fromarray(img.astype(np.uint8), "RGBA"), imgs[slot][0])
         print("palette %d texture %d: %d texels to %s" % (a.tpl, slot, n, colour))
+    for spec in a.below:
+        parts = spec.split("@")
+        slot, y0 = int(parts[0]), float(parts[1])
+        band = float(parts[2]) if len(parts) > 2 else 25.0
+        img = load(slot)
+        pos, used = used_mask(entries, users, slot, img.shape[1], img.shape[0])
+        y = np.nan_to_num(pos[..., 1], nan=1e9)
+        src = used & (y >= y0) & (y < y0 + band)
+        dst = used & (y < y0)
+        if src.any() and dst.any():
+            mean = img[..., :3][src].mean(0)
+            lum = img[..., :3].mean(-1, keepdims=True)
+            rel = np.clip(lum / max(float(lum[dst].mean()), 1.0), 0.75, 1.25)
+            img[..., :3] = np.where(dst[..., None], mean[None, None] * rel, img[..., :3])
+            imgs[slot] = G.encode_image(Image.fromarray(img.astype(np.uint8), "RGBA"), imgs[slot][0])
+        print("palette %d texture %d: %d texels below %.0f in the colour %s" % (a.tpl, slot, int(dst.sum()), y0,
+                                                                              np.round(mean).tolist() if src.any() else None))
     for spec in a.above:
         slot, rest = spec.split("=")
         slot = int(slot)

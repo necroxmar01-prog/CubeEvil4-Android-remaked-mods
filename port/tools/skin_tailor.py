@@ -931,7 +931,8 @@ def shirt(entries, a):
     (its seams and panels blurred away), a fine cotton grain, the V's skin and its ribbed edge."""
     import skin_slim as S
     from scipy.ndimage import gaussian_filter
-    b = entries[BODY]
+    E = a.entry
+    b = entries[E]
     P = G.positions(b)
     kept, gone = [], 0
     for p, tris in S.part_lists(b):
@@ -949,7 +950,7 @@ def shirt(entries, a):
                     continue
             keep.append(t)
         kept.append(keep)
-    entries[BODY] = S.rebuild(b, kept)
+    entries[E] = S.rebuild(b, kept)
     if a.neck_reach:
         import skin_body_fbx as B
         entries[2], nn = B.extend_neck(entries[2], a.neck_reach, band=14.0)
@@ -959,10 +960,12 @@ def shirt(entries, a):
     old = U.decode_gx(*struct.unpack_from(">HHI", hdr), dat).convert("RGB")
     w, h = (int(v) for v in a.size.split("x"))
     old = np.asarray(old.resize((w, h), Image.BICUBIC)).astype(np.float32)
-    pos = F.uv_positions([entries[BODY]], a.mat, w, h)
+    pos = F.uv_positions([entries[E]], a.mat, w, h)
     ok = np.isfinite(pos[..., 0])
     p = np.nan_to_num(pos)
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    if a.cloth_colour:
+        old = np.where(ok[..., None], np.array([float(v) for v in a.cloth_colour.split(",")]), old)
     lum = old.mean(-1)
     big = gaussian_filter(lum, max(w, h) / a.blur)
     shade = big / max(float(big[ok].mean()), 1.0)
@@ -988,9 +991,20 @@ def shirt(entries, a):
     # the hems of the short sleeves
     hemsl = ok & (np.abs(ax_ - a.sleeve_hem) < 6.0)
     col = np.where(hemsl[..., None], col * 0.75, col)
+    if a.wrinkles:  # soft creases across the waist, the armpits and the elbows' insides
+        wr = noise3(p * np.array([0.5, 1.8, 0.5]), 22.0, 12)
+        crease = np.clip(1 - np.abs(np.sin(wr * 3.0)) / 0.35, 0, 1)
+        zone = np.clip(1 - np.abs(y - 1200.0) / 70.0, 0, 1) + np.clip(1 - np.hypot(np.abs(x) - 200.0, y - 1470.0) / 60.0, 0, 1) \
+            + np.clip(1 - np.abs(np.abs(x) - 440.0) / 40.0, 0, 1) * (y < 1500)
+        col = col * (1 - a.wrinkles * 0.25 * crease * np.clip(zone, 0, 1))[..., None]
     out = np.zeros((h, w, 4), np.uint8)
     out[..., :3] = np.clip(np.where(ok[..., None], col, old), 0, 255)
     out[..., 3] = 255
+    if a.bake:  # the shirt's own form lit in; |x| so a texture shared by both halves is lit alike
+        sym = np.stack([np.abs(pos[..., 0]), pos[..., 1], pos[..., 2]], -1)
+        keep = out.copy()
+        out = F.add_remaster(out, np.where((ok & ~skin)[..., None], sym, np.nan), a.bake)
+        out[skin] = keep[skin]
     hdr = bytearray(hdr)
     struct.pack_into(">I", hdr, 0x14, 5)
     hdr[0x21], hdr[0x22] = 0, int(np.log2(max(w, h)))
@@ -1313,9 +1327,41 @@ def retex(entries, a):
     print("retex: texture %d anew %dx%d as %s leather, %d texels of metal kept" % (a.slot, w, h, a.colour, nm))
 
 
+def relax(entries, a):
+    """The positions of model --entry (its parts with --mats) above --y within --r of the neck's axis smoothed
+    towards their neighbours' middle (--iters times, --lam): a collar of jagged flaps made calm. The same position
+    in several parts moves once; normals stay."""
+    import skin_slim as S
+    b = bytearray(entries[a.entry])
+    P = G.positions(bytes(b)).astype(np.float64)
+    nb = [set() for _ in range(len(P))]
+    for p, tris in S.part_lists(bytes(b)):
+        if a.mats and b[p + 0xC] not in a.mats:
+            continue
+        for t in tris:
+            ids = [r[0] for r in t]
+            for i in ids:
+                nb[i].update(j for j in ids if j != i)
+    r = np.hypot(P[:, 0], P[:, 2] + 22.0)
+    sel = np.nonzero((P[:, 1] > a.y) & (r < a.r) & np.array([len(n) > 0 for n in nb]))[0]
+    Q = P.copy()
+    for _ in range(a.iters):
+        avg = Q.copy()
+        for i in sel:
+            avg[i] = Q[list(nb[i])].mean(0)
+        f = np.clip((Q[sel, 1] - a.y) / 20.0, 0, 1)[:, None]  # fading in above --y
+        Q[sel] = Q[sel] + a.lam * f * (avg[sel] - Q[sel])
+    for i in sel:
+        G.set_position(b, int(i), Q[i])
+    entries[a.entry] = bytes(b)
+    print("relax: entry %d, %d positions smoothed, at most %.1f moved" % (
+        a.entry, len(sel), float(np.abs(Q - P).max()) if len(sel) else 0.0))
+
+
 def trim(entries, a):
     """The triangles of model --entry with textures --mats whose middle lies below --below or above --above go
-    (Leon's trousers and shoes under other ones)."""
+    (Leon's trousers and shoes under other ones); with --behind Z those further back than Z and with --wider X those
+    further out than |X| go, below --keep-above only (a shirt under a coat: its front and collar are all one sees)."""
     import skin_slim as S
     b = entries[a.entry]
     P = G.positions(b)
@@ -1327,8 +1373,11 @@ def trim(entries, a):
         keep = []
         for t in tris:
             c = P[[r[0] for r in t]].mean(0)
+            low = a.keep_above is None or c[1] < a.keep_above
             if (a.below is not None and c[1] < a.below) or (a.above is not None and c[1] > a.above) or \
-                    (a.below is None and a.above is None):
+                    (a.behind is not None and low and c[2] < a.behind) or \
+                    (a.wider is not None and low and abs(c[0]) > a.wider) or \
+                    (a.below is None and a.above is None and a.behind is None and a.wider is None):
                 gone += 1
                 continue
             keep.append(t)
@@ -1377,6 +1426,10 @@ def main(argv=None):
     t.add_argument("--colour", default="30,29,30")
     t.add_argument("--skin-colour", dest="skin_colour", default="174,128,98")
     t.add_argument("--sleeve-hem", type=float, default=325.0)
+    t.add_argument("--entry", type=int, default=0, help="the model with the shirt (Leon pl08: 0; the RE9 shirt: 12)")
+    t.add_argument("--cloth-colour", help="R,G,B: the shirt in this colour first (a texture of one flat colour)")
+    t.add_argument("--wrinkles", type=float, default=0.0, help="soft creases at the waist, armpits, elbows (0..1)")
+    t.add_argument("--bake", type=float, default=0.0, help="the shirt's form lit into the texture (0..1)")
     t.add_argument("--blur", type=float, default=90.0, help="the old shirt's shade blurred by size / this (smaller: "
                    "plainer)")
     t.add_argument("--folds", type=float, default=0.8, help="how much of that shade stays (0 flat .. 1)")
@@ -1445,6 +1498,15 @@ def main(argv=None):
     i4.add_argument("out")
     i4.add_argument("--tpl", type=int, default=3)
     i4.add_argument("--min-texels", type=int, default=65536)
+    rl = sub.add_parser("relax")
+    rl.add_argument("skin")
+    rl.add_argument("out")
+    rl.add_argument("--entry", type=int, default=12)
+    rl.add_argument("--mats", type=lambda v: [int(x) for x in v.split(",") if x], default=[])
+    rl.add_argument("--y", type=float, default=1540.0)
+    rl.add_argument("--r", type=float, default=110.0)
+    rl.add_argument("--iters", type=int, default=4)
+    rl.add_argument("--lam", type=float, default=0.5)
     tr = sub.add_parser("trim")
     tr.add_argument("skin")
     tr.add_argument("out")
@@ -1452,6 +1514,9 @@ def main(argv=None):
     tr.add_argument("--mats", type=lambda v: [int(x) for x in v.split(",")], required=True)
     tr.add_argument("--below", type=float)
     tr.add_argument("--above", type=float)
+    tr.add_argument("--behind", type=float)
+    tr.add_argument("--wider", type=float)
+    tr.add_argument("--keep-above", type=float)
     cl = sub.add_parser("classic")
     cl.add_argument("skin")
     cl.add_argument("out")
@@ -1517,6 +1582,12 @@ def main(argv=None):
                                       lambda im: H.enc_i4(im))
             print("palette %d image %d: I8 -> I4 %dx%d, %d -> %d bytes" % (a.tpl, k, w, h, len(dat), len(imgs[k][1])))
         entries[a.tpl] = G.build_tpl(imgs)
+        body = U.build_body(entries, arc.types)
+        Path(a.out).write_bytes(U.build_archive(arc, body))
+        print("%s: data part %d bytes" % (a.out, len(body)))
+        return
+    if a.what == "relax":
+        relax(entries, a)
         body = U.build_body(entries, arc.types)
         Path(a.out).write_bytes(U.build_archive(arc, body))
         print("%s: data part %d bytes" % (a.out, len(body)))

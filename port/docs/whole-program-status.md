@@ -24294,3 +24294,21 @@ aturdidos“).
   699 → 350 KB), `skin_face.py --remaster 0.8` (Form der RE9-Gesichts eingebacken). Daten pl08 5.438.688 (−24 %),
   pl00 5.539.392 (−18 %). Kopf (26.264 Dreiecke mit Formen und Blinzeln) unverändert.
 - Geprüft: Host-Renderer vorher/nachher (Haar deckt). **Nicht getestet:** auf dem Gerät (I4-Alpha, Physik).
+
+### Skin: Leon Requiem Lite RE9 Head, Hemd und Hals (v17, 10.12.2026)
+
+- DevJunior: „Y mejorar su cuello y la camisa, así como con la versión sin chaqueta?“, dazu noch einmal
+  `LeonNoJacket.zip.001–004` (gleiche Prüfsumme wie für Dante v6): „creo que te podría servir el torso, el arnés y los
+  brazos, así como la camisa y pantalon“.
+- Neu: `skin_tailor.py relax` (Kragenpunkte zur Mitte ihrer Nachbarn glätten; probiert, für v17 nicht gebraucht),
+  `skin_tailor.py trim --behind/--wider/--keep-above` (Hemd unter einem Mantel: nur Vorderseite und Kragen bleiben),
+  `skin_outfit.py --below` (Hals unten in der Farbe darüber; vorbereitet).
+- pl08 v17 = v16, das alte RE9-Hemd (Eintrag 12, Textur 8, flaches Navy, gezackter V-Kragen) ersetzt durch das echte
+  Hemd aus „Leon No Jacket.blend“ (Inner_Cloth1/2/3, 26.582 → 6.648 Dreiecke, Shirt ALBD/ACOT/NRMR als 1024×1024 mit
+  Falten, Reißverschluss und Stehkragen; `skin_body_fbx.py --merge --cover 4`: Arme 9, Holster 10, 11 bleiben).
+  Daten 5.761.888 Bytes.
+- pl00 v17 = v16, Hemd unter dem Mantel (Eintrag 6, Textur 12) ebenso ersetzt, dann `trim --behind 0 --wider 190
+  --keep-above 1560` (2.582 Dreiecke weg, sonst stach der Rücken durch den Mantel; `--inside 6:0` verbog den Kragen,
+  verworfen). Daten 5.963.520 Bytes.
+- Arme aus dem Modell nicht übernommen (Textur „Arm_Virus01“ = infizierte Haut); Holster und Hose der v16 bleiben.
+- Geprüft: Host-Renderer vorn/nah/seitlich/hinten. **Nicht getestet:** auf dem Gerät.
