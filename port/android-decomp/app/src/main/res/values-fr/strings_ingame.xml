@@ -86,6 +86,8 @@
     <string name="ingame_skip_intro_help">Passer l’intro : au démarrage, le jeu va directement à son menu titre, sans les logos ni l’avertissement de santé (au prochain démarrage).</string>
     <string name="ingame_photo_mode">Mode photo</string>
     <string name="ingame_photo_mode_help">Mode photo : L3 (appuyer sur le stick gauche) à la manette, P au clavier ou le bouton « Mode photo » en haut de ce menu fige le jeu et libère la caméra ; elle parcourt toute la salle et s’arrête aux murs. Le HUD, Leon, Ashley et les ennemis peuvent être masqués un par un, L et R changent les effets de caméra. En mode photo, SELECT ouvre ce menu pour les filtres et effets. Avec cette option, L3 et P servent au mode photo. Pas pendant les cinématiques, les films, les menus ni la sauvegarde. Prends la photo avec la capture d’écran de ton appareil.</string>
+    <string name="ingame_recording_mode">Mode enregistrement</string>
+    <string name="ingame_recording_mode_help">Mode enregistrement : masque le HUD pour des enregistrements propres pendant que tu continues à jouer : la jauge de vie avec les munitions, les indications d\'action (ouvrir, parler, grimper …), le HUD d\'informations, l\'affichage du changement d\'arme rapide, la mini-carte, les barres de vie des ennemis et les messages courts. Les commandes tactiles deviennent invisibles mais fonctionnent toujours à leur place. Le réticule, le laser, les indications de QTE, les sous-titres et tous les menus restent. Aucun réglage ne change. Désactivé à chaque démarrage ; la configuration des touches propose « Activer/désactiver le mode enregistrement » pour une touche. Enregistre avec l\'enregistrement d\'écran de ton appareil.</string>
     <string name="ingame_photo_title">Mode photo</string>
     <string name="ingame_photo_hud">HUD</string>
     <string name="ingame_photo_leon">Leon</string>
@@ -554,6 +556,8 @@
     <string name="ingame_map_no_code">Android ne donne aucun code de touche à ce bouton\u00A0: il ne peut pas être attribué.</string>
     <string name="ingame_map_fixed_keyboard">Fixe : les flèches sont la croix, Entrée valide, Retour arrière revient.</string>
     <string name="ingame_map_fixed_controller">Fixe : le stick gauche déplace, le droit regarde, la croix reste la croix.</string>
+    <string name="ingame_map_controller_menus">Dans les menus et messages du jeu, A confirme toujours et B revient en arrière. Pendant les QTE, les boutons affichés fonctionnent, et les tiens aussi.</string>
+    <string name="ingame_map_fixed_dpad">La croix reste fixe.</string>
     <string name="ingame_map_default">Par défaut : %1$s</string>
     <string name="ingame_map_second">%1$s + la seconde touche …</string>
     <string name="ingame_map_hold">Maintenez la première touche …</string>
@@ -821,13 +825,21 @@
     <string name="ingame_lang_bad_zip">Le fichier ZIP est illisible (endommagé, chiffré ou compressé autrement). Décompresse-le sur un PC et importe le dossier.</string>
     <string name="ingame_lang_read_failed">Le pack n’a pas pu être lu : %1$s</string>
     <string name="ingame_quick_weapon">Changement d\'arme rapide</string>
-    <string name="ingame_quick_weapon_grenades">Grenades dans le cycle</string>
     <string name="ingame_quick_dpad">Croix seulement</string>
     <string name="ingame_quick_swipe">Glisser seulement</string>
     <string name="ingame_quick_both">Croix et glisser</string>
-    <string name="ingame_quick_weapon_help">Changement d\'arme rapide : changer d\'arme sans ouvrir la mallette, dans l\'ordre de la mallette (d\'en haut à gauche à en bas à droite) ; le couteau garde son propre bouton. Manette : croix gauche et droite (pas en visant ; le stick continue de marcher et de tourner) ou les touches attribuées à « Arme suivante » et « Arme précédente ». Clavier : 1 à 9 choisissent une arme, la molette de la souris les fait défiler (hors de la lunette). Tactile : toucher la jauge de vie ronde choisit l\'arme suivante ; glisser dessus vers la gauche la suivante, vers la droite la précédente. Croix seulement, Glisser seulement, Croix et glisser : lequel des deux change d\'arme (glisser : toucher et glisser sur la jauge de vie) ; les touches attribuées, le clavier et la molette de la souris changent toujours, sauf sur Désactivé. Grenades dans le cycle : les grenades aussi.</string>
+    <string name="ingame_quick_weapon_help">Changement d\'arme rapide : changer d\'arme sans ouvrir la mallette, dans l\'ordre de la mallette (d\'en haut à gauche à en bas à droite) ; le couteau garde son propre bouton. Manette : croix gauche et droite (pas en visant ; le stick continue de marcher et de tourner) ou les touches attribuées à « Arme suivante » et « Arme précédente ». Clavier : 1 à 9 choisissent une arme, la molette de la souris les fait défiler (hors de la lunette). Tactile : toucher la jauge de vie ronde choisit l\'arme suivante ; glisser dessus vers la gauche la suivante, vers la droite la précédente. Croix seulement, Glisser seulement, Croix et glisser : lequel des deux change d\'arme (glisser : toucher et glisser sur la jauge de vie) ; les touches attribuées, le clavier et la molette de la souris changent toujours, sauf sur Désactivé. Grenades : Désactivé les laisse de côté ; Dans le cycle les place entre les armes ; Croix haut/bas : haut et bas parcourent la grenade, la grenade incendiaire et la grenade aveuglante (chaque type une fois, seulement ce qui est dans la mallette), gauche et droite toutes les armes, le lance-mines aussi. Les touches attribuées à \"Grenade suivante\" et \"Grenade précédente\" parcourent cette liste quel que soit le réglage.</string>
     <string name="ingame_act_next_weapon">Arme suivante</string>
     <string name="ingame_act_prev_weapon">Arme précédente</string>
     <string name="ingame_credits_text">Crédits à Andiweli pour le portage, et à DevParalax pour les mods.</string>
     <string name="ingame_credits_ok">Accepter</string>
+    <string name="ingame_act_minimap">Afficher/masquer la mini-carte</string>
+    <string name="ingame_act_next_grenade">Grenade suivante</string>
+    <string name="ingame_act_prev_grenade">Grenade précédente</string>
+    <string name="ingame_act_recording_mode">Activer/désactiver le mode enregistrement</string>
+    <string name="ingame_minimap_on">Mini-carte affichée</string>
+    <string name="ingame_minimap_off">Mini-carte masquée</string>
+    <string name="ingame_quick_grenades">Grenades</string>
+    <string name="ingame_grenades_cycle">Dans le cycle</string>
+    <string name="ingame_grenades_up_down">Croix haut/bas</string>
 </resources>

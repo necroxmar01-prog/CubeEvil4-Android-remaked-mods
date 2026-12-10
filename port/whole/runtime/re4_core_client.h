@@ -58,6 +58,7 @@ int re4ipc_state(void);
 const char* re4ipc_message(void);
 void re4ipc_pad(const Re4CorePad* pad);
 unsigned re4ipc_rumble(void);
+unsigned re4ipc_qte_buttons(void);  // (1.2.5)
 int re4ipc_audio(int16_t* out, int frames);
 int re4ipc_audio4(int16_t* out, int frames);
 int re4ipc_audio_surround(void);
@@ -80,6 +81,7 @@ void re4ipc_body_turn(float yaw);
 void re4ipc_move_aim(float x, float y);  // 1.1.5
 void re4ipc_set_leon_jacket(int on);
 void re4ipc_set_neck_break(int on);  // 1.2.2
+void re4ipc_set_recording_mode(int on);  // 1.2.9
 void re4ipc_zoom(int notches);
 void re4ipc_set_enemy_random(int seed);
 void re4ipc_set_more_enemies(int seed);  // 1.1.0

@@ -92,9 +92,16 @@ struct PictureCadence {
 // 1.0.0 (16.11.2026, a user's Samsung SM-A175F at 30 FPS on its 90 Hz screen, no 60 Hz mode there: the pictures 1, 2,
 // 3 and 4 vsyncs apart, 50-65 % more than 2 ms off): on a screen of 85..95 Hz a game picture is three vsyncs, and a
 // new one ready one or two vsyncs after the last waits one vsync as well (Target: 2 at 54..66 Hz, 3 at 85..95 Hz).
+//
+// 1.2.6 (the S10e user's second report: "Even frame pacing" on, Frame skip off, scale 2.5-3, the GPU 24-30 ms a
+// picture: the game waited 9.9 ms a picture for the renderer with only this hold on, and was slower than with the
+// switch off): a picture is held only while the renderer keeps up, never when the game's next picture is there already
+// (core_mode.cpp drawGx asks Due first, then the core; `behind` counts those not held). A renderer behind cannot make
+// up a vsync it gave away: at two vsyncs a picture it stays behind, and the game waits for it.
 struct PictureHold {
-  long long last = 0;  // the vsync of the last new picture
-  unsigned held = 0;   // pictures held back one vsync so far (the log)
+  long long last = 0;   // the vsync of the last new picture
+  unsigned held = 0;    // pictures held back one vsync so far (the log)
+  unsigned behind = 0;  // pictures not held because the renderer was behind (the game's next picture there already)
 
   void Shown(long long vsync) { last = vsync; }
 
@@ -107,12 +114,17 @@ struct PictureHold {
     return 0;
   }
 
-  bool Wait(long long vsync, long long period) {
+  // Would the picture ready at the vsync `vsync` wait one (nothing counted)?
+  bool Due(long long vsync, long long period) const {
     const int target = Target(period);
     if (!target || last <= 0 || vsync <= last)
       return false;
     const long long n = (vsync - last + period / 2) / period;
-    if (n < 1 || n >= target)
+    return n >= 1 && n < target;
+  }
+
+  bool Wait(long long vsync, long long period) {
+    if (!Due(vsync, period))
       return false;
     held++;
     return true;
@@ -251,6 +263,18 @@ struct PresentPacer {
     return frame >= 16529000LL && frame <= 16695000LL;
   }
 
+  // (1.2.6, the steady 30: a user's Galaxy S10e, 30 FPS on its 60 Hz screen, "feels like 15-25 FPS", 30-43 % of the
+  // pictures one or three vsyncs long) a screen of a 60th of a second, where the game's 30 pictures a second are two
+  // vsyncs each: within 1 % of the NTSC field (59.35 .. 60.54 Hz), where the game's retraces follow the screen
+  // (runtime/vi.cpp re4_vi_locked_field, the same rule). 1.2.6 as first built took 59.9 .. 60.5 Hz (Fits); the S10e's
+  // screen measures 16.70-16.72 ms (59.8-59.9 Hz), on that edge: the steady 30 went on and off many times a second, or
+  // stayed off (the user's second report).
+  static bool FitsThirty(long long period) {
+    const long long field = 1000000000LL * 1001 / 60000;
+    const long long off = period > field ? period - field : field - period;
+    return period > 0 && off * 100 <= field;
+  }
+
   void Reset() {
     latency = every = 0;
     period = lastBase = lastTarget = 0;
@@ -261,8 +285,10 @@ struct PresentPacer {
 
   // The time to ask for (ns, the clock of the vsyncs) for the picture drawn now: `vsync` the latest vsync when its
   // drawing began; 0: none (the screen does not fit, or a gap: the grid starts anew at the next picture).
-  long long Target(long long vsync, long long periodNs, int everyNow) {
-    if (!Fits(periodNs, everyNow) || vsync <= 0) {
+  // `thirty` (1.2.6): a new game picture of 30 a second on a ~60 Hz screen, its grid two vsyncs (`everyNow` 2, the
+  // render loop draws at any vsync; core_mode.cpp present::kThirtyNew), the latency from 3 vsyncs, 2 to 4 as below.
+  long long Target(long long vsync, long long periodNs, int everyNow, bool thirty = false) {
+    if (!(thirty ? everyNow == 2 && FitsThirty(periodNs) : Fits(periodNs, everyNow)) || vsync <= 0) {
       if (latency)
         Reset();
       return 0;
@@ -338,6 +364,103 @@ struct PresentPacer {
     }
     frames = late = 0;
     minSpare = -1;
+  }
+};
+
+// (1.2.8, a user's Galaxy S10e with 1.2.7, Vulkan: "Even frame pacing" off and 60 FPS on smooth; "Even frame pacing" on
+// and 60 FPS off a steady 30; then "Even frame pacing" off and 60 FPS on again: 60 FPS stutters badly until the app is
+// started anew, four times in a row) Android keeps a window's present time: the time asked for one picture
+// (VK_GOOGLE_display_timing's desiredPresentTime, EGL_ANDROID_presentation_time) stays the window's time for every later
+// picture until another one is set (libgui Surface's mTimestamp); Vulkan's desiredPresentTime 0 ("no time") leaves it
+// as it is (the platform's swapchain sets a time only when it is not 0). So after the steady 30's timed pictures every
+// picture still carried the last of those times, long past: such a picture is "timed" for the screen's compositor
+// (BLASTBufferQueue hands it on as the desired present time), which lets a newer picture replace a waiting one in the
+// same vsync instead of holding the app back one picture a vsync as for untimed ones. The render thread was no longer
+// held to the screen's rate: his log shows 68 to 103 drawings a second (60 before), some pictures never on the screen,
+// the others one or two vsyncs long. Now the first picture without a time after timed ones asks for "no time" itself:
+// NATIVE_WINDOW_TIMESTAMP_AUTO (INT64_MIN), which the window takes as "the time it is queued", as before the first
+// timed picture (Vulkan passes it through as desiredPresentTime 0x8000000000000000, the swapchain casts it back to
+// int64; a platform that took it literally would see a time far in the future, which the compositor ignores).
+// tools/test_gx_gl.cpp TestPresentStamp plays the user's switches through it with a window as Android keeps it.
+struct PresentStamp {
+  static constexpr long long kAuto = -9223372036854775807LL - 1;  // NATIVE_WINDOW_TIMESTAMP_AUTO
+  bool timed = false;  // the window's time is one asked for (not "auto")
+  unsigned resets = 0;
+
+  // The time to give the picture presented now for `want` (> 0 a time, else none): `want`, kAuto for the first picture
+  // without a time after timed ones, else 0 (nothing to set).
+  long long Next(long long want) {
+    if (want > 0) {
+      timed = true;
+      return want;
+    }
+    if (!timed)
+      return 0;
+    timed = false;
+    resets++;
+    return kAuto;
+  }
+};
+
+// (1.2.6, second round: the same Galaxy S10e user with "Even frame pacing" on and Frame skip off: "the game slows down
+// and shows between 22 and 26 fps", without it the speed was right) The steady 30 (core_mode.cpp thirtyMode) shows a
+// new picture at most every two vsyncs, so a render loop that falls behind the game can never catch up there: the
+// chunks it has not taken stay in the core's four slots, and once they are full the game waits for the renderer and
+// runs slower. On the S10e at scale 3 the GPU took 27-30 ms a picture and a present 14-17 ms (his second report; the
+// PC loop model, tools/test_gx_gl.cpp TestSteadyThirtyGuard, gives his numbers when a present with a time asked holds
+// the render thread until its own picture is on the screen), and nothing noticed it: PresentPacer only steps
+// aside when pictures come late against their times (these came on time, only too far apart) or when the renderer
+// drops chunks (Frame skip), and its Reset at the next picture shown the usual way (a 60 Hz screen does not fit
+// Target's `every` 1) cleared that step aside at once. This guard is the steady 30's own: behind the game (the next
+// chunk there already when a new picture is drawn) or PresentPacer stepped aside while it ran, it rests, and each
+// picture comes as soon as possible again (as until 1.2.5: the render loop draws at every free vsync and catches up),
+// first for 30 s, then 60, 120 and at most 240 s after each further time; after 5 minutes of the steady 30 without one,
+// 30 s again. Times in ns of the steady clock. (Third round, his second report: the screen's range FitsThirty, the
+// steady 30 on only after its conditions held kSettleNs (no more on and off many times a second), PictureHold only
+// while the renderer keeps up.)
+struct SteadyThirtyGuard {
+  static constexpr long long kAsideNs = 30000000000LL;    // the first rest
+  static constexpr long long kCleanNs = 300000000000LL;   // running this long without a rest: the next one short again
+  static constexpr unsigned kMaxDoublings = 3;            // 30 s, 60, 120, 240 at most
+  static constexpr long long kSettleNs = 500000000LL;     // its conditions held this long before it comes on
+  long long until = 0;     // resting until (0: never rested)
+  long long onSince = 0;   // the steady 30 ran since (0: not since the last rest)
+  long long metSince = 0;  // its conditions met since (0: not met)
+  unsigned streak = 0;     // rests in a row (each one doubles the next)
+  unsigned asides = 0, behind = 0, late = 0;
+
+  bool Aside(long long now) const { return until > 0 && now < until; }
+
+  // The steady 30's conditions `met` at `now` (core_mode.cpp thirtyMode; `wasOn`: it was on at the drawing before):
+  // on once they held kSettleNs, and on while they hold; off at once when one fails.
+  bool Settled(bool met, bool wasOn, long long now) {
+    if (!met) {
+      metSince = 0;
+      return false;
+    }
+    if (!metSince)
+      metSince = now;
+    return wasOn || now - metSince >= kSettleNs;
+  }
+
+  // The steady 30 ran at `now` (a new picture asked for its vsync on the grid).
+  void Running(long long now) {
+    if (!onSince)
+      onSince = now;
+    else if (streak && now - onSince >= kCleanNs)
+      streak = 0;
+  }
+
+  // Rest from `now` on; `lateToo`: PresentPacer stepped aside (pictures late against their times), else the renderer was
+  // behind the game. Returns the rest in ns.
+  long long StepAside(long long now, bool lateToo) {
+    const long long rest = kAsideNs << std::min(streak, kMaxDoublings);
+    until = now + rest;
+    streak++;
+    asides++;
+    (lateToo ? late : behind)++;
+    onSince = 0;
+    return rest;
   }
 };
 

@@ -84,6 +84,8 @@
     <string name="ingame_skip_intro_help">Intro überspringen: Beim Start geht das Spiel sofort ins Titelmenü, ohne Logos und Gesundheitshinweis (ab dem nächsten Start).</string>
     <string name="ingame_photo_mode">Fotomodus</string>
     <string name="ingame_photo_mode_help">Fotomodus: L3 (linken Stick drücken) am Controller, P auf der Tastatur oder der Knopf „Fotomodus“ oben in diesem Menü friert das Spiel ein und gibt die Kamera frei; sie fährt durch den ganzen Raum und hält an Wänden. HUD, Leon, Ashley und die Gegner lassen sich einzeln ausblenden, L und R schalten Kameraeffekte um. Im Fotomodus öffnet SELECT dieses Menü für Filter und Effekte. Ist dies an, gehören L3 und P dem Fotomodus. Nicht in Zwischensequenzen, Filmen, Menüs oder beim Speichern. Das Bild machst du mit dem Screenshot deines Geräts.</string>
+    <string name="ingame_recording_mode">Aufnahmemodus</string>
+    <string name="ingame_recording_mode_help">Aufnahmemodus: blendet das HUD für saubere Aufnahmen aus, während du weiterspielst: Lebensanzeige mit Munition, Aktions-Hinweise (Öffnen, Reden, Klettern …), Information HUD, die Anzeige des Waffen-Schnellwechsels, Minikarte, Lebensbalken bei Gegnern und kurze Meldungen. Die Touch-Knöpfe werden unsichtbar, funktionieren aber an ihrer Stelle weiter. Fadenkreuz, Laser, QTE-Hinweise, Untertitel und alle Menüs bleiben. Keine Einstellung ändert sich. Bei jedem Start wieder aus; in der Tastenbelegung gibt es „Aufnahmemodus an/aus“ für eine Taste. Aufnehmen kannst du mit der Bildschirmaufnahme deines Geräts.</string>
     <string name="ingame_photo_title">Fotomodus</string>
     <string name="ingame_photo_hud">HUD</string>
     <string name="ingame_photo_leon">Leon</string>
@@ -549,6 +551,8 @@
     <string name="ingame_map_no_code">Android gibt dieser Taste keinen Tastencode: sie kann nicht belegt werden.</string>
     <string name="ingame_map_fixed_keyboard">Fest: die Pfeiltasten sind das Steuerkreuz, Enter bestätigt, Rücktaste geht zurück.</string>
     <string name="ingame_map_fixed_controller">Fest: der linke Stick läuft, der rechte schaut, das Steuerkreuz bleibt das Steuerkreuz.</string>
+    <string name="ingame_map_controller_menus">In den Menüs und Meldungen des Spiels bestätigt A immer und B geht zurück. Bei QTEs wirken die angezeigten Tasten und deine eigenen.</string>
+    <string name="ingame_map_fixed_dpad">Das Steuerkreuz bleibt fest.</string>
     <string name="ingame_map_default">Standard: %1$s</string>
     <string name="ingame_map_second">%1$s + zweite Taste …</string>
     <string name="ingame_map_hold">Erste Taste halten …</string>
@@ -814,13 +818,21 @@
     <string name="ingame_lang_bad_zip">Die ZIP-Datei lässt sich nicht lesen (beschädigt, verschlüsselt oder anders gepackt). Entpacke sie am PC und importiere den Ordner.</string>
     <string name="ingame_lang_read_failed">Das Paket ließ sich nicht lesen: %1$s</string>
     <string name="ingame_quick_weapon">Waffen-Schnellwechsel</string>
-    <string name="ingame_quick_weapon_grenades">Granaten mit durchschalten</string>
     <string name="ingame_quick_dpad">Nur Steuerkreuz</string>
     <string name="ingame_quick_swipe">Nur Wischen</string>
     <string name="ingame_quick_both">Steuerkreuz und Wischen</string>
-    <string name="ingame_quick_weapon_help">Waffen-Schnellwechsel: die Waffe wechseln, ohne den Koffer zu öffnen, in der Reihenfolge des Koffers (von oben links nach unten rechts); das Messer behält seine eigene Taste. Controller: Steuerkreuz links und rechts (nicht beim Zielen; der Stick geht und dreht weiter) oder die Tasten, die du „Nächste Waffe“ und „Vorige Waffe“ zuweist. Tastatur: 1 bis 9 wählen eine Waffe, das Mausrad schaltet durch (außerhalb des Zielfernrohrs). Touch: Tippen auf die runde Lebensanzeige wählt die nächste Waffe, Wischen darauf nach links die nächste, nach rechts die vorige. Nur Steuerkreuz, Nur Wischen, Steuerkreuz und Wischen: was davon wechselt (Wischen: Tippen und Wischen auf der Lebensanzeige); die zugewiesenen Tasten, die Tastatur und das Mausrad wechseln immer, wenn es nicht auf Aus steht. Granaten mit durchschalten: auch die Granaten.</string>
+    <string name="ingame_quick_weapon_help">Waffen-Schnellwechsel: die Waffe wechseln, ohne den Koffer zu öffnen, in der Reihenfolge des Koffers (von oben links nach unten rechts); das Messer behält seine eigene Taste. Controller: Steuerkreuz links und rechts (nicht beim Zielen; der Stick geht und dreht weiter) oder die Tasten, die du „Nächste Waffe“ und „Vorige Waffe“ zuweist. Tastatur: 1 bis 9 wählen eine Waffe, das Mausrad schaltet durch (außerhalb des Zielfernrohrs). Touch: Tippen auf die runde Lebensanzeige wählt die nächste Waffe, Wischen darauf nach links die nächste, nach rechts die vorige. Nur Steuerkreuz, Nur Wischen, Steuerkreuz und Wischen: was davon wechselt (Wischen: Tippen und Wischen auf der Lebensanzeige); die zugewiesenen Tasten, die Tastatur und das Mausrad wechseln immer, wenn es nicht auf Aus steht. Granaten: Aus lässt sie weg; Mit durchschalten nimmt sie zwischen die Waffen; Steuerkreuz hoch/runter: hoch und runter gehen durch Hand-, Brand- und Blendgranate (jede Art einmal, nur was im Koffer ist), links und rechts durch alle Waffen, auch den Minenwerfer. Die Tasten, die du \"Nächste Granate\" und \"Vorige Granate\" gibst, gehen bei jeder Einstellung durch diese Liste.</string>
     <string name="ingame_act_next_weapon">Nächste Waffe</string>
     <string name="ingame_act_prev_weapon">Vorige Waffe</string>
     <string name="ingame_credits_text">Dank an Andiweli für die Portierung und an DevParalax für die Mods.</string>
     <string name="ingame_credits_ok">Akzeptieren</string>
+    <string name="ingame_act_minimap">Minikarte an/aus</string>
+    <string name="ingame_act_next_grenade">Nächste Granate</string>
+    <string name="ingame_act_prev_grenade">Vorige Granate</string>
+    <string name="ingame_act_recording_mode">Aufnahmemodus an/aus</string>
+    <string name="ingame_minimap_on">Minikarte an</string>
+    <string name="ingame_minimap_off">Minikarte aus</string>
+    <string name="ingame_quick_grenades">Granaten</string>
+    <string name="ingame_grenades_cycle">Mit durchschalten</string>
+    <string name="ingame_grenades_up_down">Steuerkreuz hoch/runter</string>
 </resources>

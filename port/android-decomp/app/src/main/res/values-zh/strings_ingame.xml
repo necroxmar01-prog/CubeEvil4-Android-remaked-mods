@@ -85,6 +85,8 @@
     <string name="ingame_skip_intro_help">跳过开场：启动时游戏直接进入标题菜单，不显示标志和健康警告（下次启动起生效）。</string>
     <string name="ingame_photo_mode">拍照模式</string>
     <string name="ingame_photo_mode_help">拍照模式：按下手柄的 L3（按压左摇杆）、键盘的 P 或本菜单顶部的“拍照模式”按钮即可冻结游戏并自由移动镜头；镜头可在整个房间内移动，遇墙停下。HUD、里昂、阿什莉和敌人可分别隐藏，L 和 R 切换镜头效果。拍照模式中按 SELECT 打开本菜单调整滤镜和效果。开启此项后，L3 和 P 归拍照模式使用。过场动画、影片、菜单和存档时不可用。请用设备自带的截图功能拍照。</string>
+    <string name="ingame_recording_mode">录制模式</string>
+    <string name="ingame_recording_mode_help">录制模式：在继续游戏的同时隐藏 HUD，便于干净地录制：带弹药的生命槽、动作提示（开门、对话、攀爬……）、信息 HUD、快速切换武器的提示、小地图、敌人血条和简短消息。触屏按钮会隐藏，但仍在原位置照常使用。准星、激光、QTE 提示、字幕和所有菜单保留。不会更改任何设置。每次启动时重新关闭；按键映射中有“录制模式开/关”可设一个按键。请用设备自带的录屏功能录制。</string>
     <string name="ingame_photo_title">拍照模式</string>
     <string name="ingame_photo_hud">HUD</string>
     <string name="ingame_photo_leon">里昂</string>
@@ -547,6 +549,8 @@
     <string name="ingame_map_no_code">Android 没有为这个按键提供键码：无法分配。</string>
     <string name="ingame_map_fixed_keyboard">固定：方向键为十字键，回车确认，退格返回。</string>
     <string name="ingame_map_fixed_controller">固定：左摇杆移动，右摇杆观察，十字键仍为十字键。</string>
+    <string name="ingame_map_controller_menus">在游戏的菜单和消息中，A 始终确认，B 始终返回。QTE 时，显示的按键和你自己的按键都有效。</string>
+    <string name="ingame_map_fixed_dpad">十字键是固定的。</string>
     <string name="ingame_map_default">默认：%1$s</string>
     <string name="ingame_map_second">%1$s + 第二个键 …</string>
     <string name="ingame_map_hold">按住第一个键 …</string>
@@ -810,13 +814,21 @@
     <string name="ingame_lang_bad_zip">无法读取 ZIP 文件（已损坏、已加密或以其他方式压缩）。请在电脑上解压并导入文件夹。</string>
     <string name="ingame_lang_read_failed">无法读取语言包：%1$s</string>
     <string name="ingame_quick_weapon">快速切换武器</string>
-    <string name="ingame_quick_weapon_grenades">手雷也参与切换</string>
     <string name="ingame_quick_dpad">仅十字键</string>
     <string name="ingame_quick_swipe">仅滑动</string>
     <string name="ingame_quick_both">十字键和滑动</string>
-    <string name="ingame_quick_weapon_help">快速切换武器：无需打开手提箱即可切换武器，按手提箱中的顺序（从左上到右下）；小刀保留自己的按键。手柄：十字键左右（瞄准时除外；摇杆仍可行走和转身），或你为“下一把武器”和“上一把武器”设置的按键。键盘：1 到 9 直接选择武器，鼠标滚轮依次切换（瞄准镜外）。触屏：点击圆形生命值表选择下一把武器，在其上向左滑动为下一把，向右为上一把。仅十字键、仅滑动、十字键和滑动：选择由哪一种切换武器（滑动：在生命值表上点击和滑动）；设置的按键、键盘和鼠标滚轮只要不是“关”就始终可以切换。 手雷也参与切换：手雷也包括在内。</string>
+    <string name="ingame_quick_weapon_help">快速切换武器：无需打开手提箱即可切换武器，按手提箱中的顺序（从左上到右下）；小刀保留自己的按键。手柄：十字键左右（瞄准时除外；摇杆仍可行走和转身），或你为“下一把武器”和“上一把武器”设置的按键。键盘：1 到 9 直接选择武器，鼠标滚轮依次切换（瞄准镜外）。触屏：点击圆形生命值表选择下一把武器，在其上向左滑动为下一把，向右为上一把。仅十字键、仅滑动、十字键和滑动：选择由哪一种切换武器（滑动：在生命值表上点击和滑动）；设置的按键、键盘和鼠标滚轮只要不是“关”就始终可以切换。 手雷：“关”不包括手雷；“参与切换”把手雷放在武器之间；“十字键上/下”：上和下依次切换手雷、燃烧手雷和闪光手雷（每种一次，仅限手提箱中的），左和右切换所有武器，包括地雷发射器。你为“下一个手雷”和“上一个手雷”设置的按键在任何设置下都会切换这个列表。</string>
     <string name="ingame_act_next_weapon">下一把武器</string>
     <string name="ingame_act_prev_weapon">上一把武器</string>
     <string name="ingame_credits_text">致谢：Andiweli 负责移植，DevParalax 负责模组。</string>
     <string name="ingame_credits_ok">接受</string>
+    <string name="ingame_act_minimap">小地图开/关</string>
+    <string name="ingame_act_next_grenade">下一个手雷</string>
+    <string name="ingame_act_prev_grenade">上一个手雷</string>
+    <string name="ingame_act_recording_mode">录制模式开/关</string>
+    <string name="ingame_minimap_on">小地图：开</string>
+    <string name="ingame_minimap_off">小地图：关</string>
+    <string name="ingame_quick_grenades">手雷</string>
+    <string name="ingame_grenades_cycle">参与切换</string>
+    <string name="ingame_grenades_up_down">十字键上/下</string>
 </resources>

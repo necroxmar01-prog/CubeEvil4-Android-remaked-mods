@@ -253,6 +253,19 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     if (p.contains(QUICK_WEAPON_MODE)) return Math.max(0, Math.min(3, p.getInt(QUICK_WEAPON_MODE, 0)));
     return p.getBoolean(QUICK_WEAPON, false) ? QUICK_DPAD | QUICK_SWIPE : 0;
   }
+  /** "Grenades" of the quick weapon switch since 1.2.8 (the project owner, 06.12.2026; until 1.2.7 the switch
+   *  QUICK_WEAPON_GRENADES "Grenades in the cycle"): GRENADES_OFF, GRENADES_CYCLE (with the weapons, as that switch on)
+   *  or GRENADES_UP_DOWN (the grenades on the D-pad's up and down, a list of their own; since 1.2.9 without the Mine
+   *  Thrower, which stays with the weapons on left and right). */
+  static final String QUICK_WEAPON_GRENADE_MODE = "quickWeaponGrenadeMode";
+  static final int GRENADES_OFF = 0, GRENADES_CYCLE = 1, GRENADES_UP_DOWN = 2;
+  /** The saved "Grenades": QUICK_WEAPON_GRENADE_MODE, or the switch of before (on: "In the cycle", off: "Off"). */
+  static int quickWeaponGrenades(android.content.SharedPreferences p) {
+    if (p.contains(QUICK_WEAPON_GRENADE_MODE)) {
+      return Math.max(GRENADES_OFF, Math.min(GRENADES_UP_DOWN, p.getInt(QUICK_WEAPON_GRENADE_MODE, GRENADES_OFF)));
+    }
+    return p.getBoolean(QUICK_WEAPON_GRENADES, false) ? GRENADES_CYCLE : GRENADES_OFF;
+  }
   /** "Turn Leon with mouse / look area" (1.0): the movement sideways turns Leon himself (CoreInput.setBodyTurn); off. */
   static final String BODY_TURN = "bodyTurn";
   // "Reload without aiming" (1.1.0, keyboard; INPUT_PREFS): the reload key alone reloads (CoreBridge.quickReload)
@@ -664,6 +677,9 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     quickLabel = new QuickWeaponLabel(this);
     root.addView(quickLabel.view, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
         FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
+    // (1.2.8) a short note at the top ("Minimap on" after the mapped key of "Minimap on/off")
+    screenNote = new ScreenNote(this);
+    root.addView(screenNote.view, ScreenNote.place(this));
     // kept clear of the screen's rounded corner, a cutout and bars that stay (CornerInset; tester report
     // 05.11.2026: the corner cut the text off); asked again when the window turns or the bars come and go
     fpsView.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -832,6 +848,9 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       // (mods fork, 03.12.2026) upstream's cheat "Neck break (HUNK)" of 1.2.2 stays off: the mods' "Neck break" (Mods,
       // Melee) is Leon's (DevJunior's choice); a test script's RE4_NECK_BREAK still sets it
       if (!settings.contains("RE4_NECK_BREAK=")) CoreBridge.setNeckBreak(false);
+      // "Recording mode" (1.2.9): off at every start, in the core and the app's minimap too (a test script's
+      // RE4_RECORDING_MODE wins)
+      if (!settings.contains("RE4_RECORDING_MODE=")) CoreBridge.setRecordingMode(false);
       int merchant = merchantBits(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
       if (merchant != 0) Log.i(TAG, "cheats: merchant bits " + merchant);
       CoreBridge.setMerchantAll(merchant);
@@ -1072,7 +1091,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         time, time ? InfoHud.time(CoreBridge.cheatAction(InfoHud.PLAY_TIME_COMMAND)) : "", temperature, heat,
         battery, charge);
     fpsView.setText(InfoHud.styled(text, heat, InfoHud.heat(heatStatus, heatHeadroom), charge, b));
-    fpsView.setVisibility(fpsPlace != 0 && menuSupported && !text.isEmpty() ? View.VISIBLE : View.GONE);
+    fpsView.setVisibility(fpsPlace != 0 && menuSupported && !text.isEmpty() && !recording ? View.VISIBLE : View.GONE);
   }
 
   /** (1.2.2) the HUD's temperature and battery read on their thread while it shows them (HudSensors; not in the
@@ -1329,13 +1348,12 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     // SELECT says so and where another version's discs are imported (a user with the European discs held
     // SELECT again and again and took it for the debug or US version not starting, 06.11.2026)
     if (retail) {
-      Toast.makeText(this, R.string.ingame_debug_menu_retail, Toast.LENGTH_LONG).show();
+      gameToast(R.string.ingame_debug_menu_retail, Toast.LENGTH_LONG);
       Log.i(TAG, "SELECT held: no debug menu with the retail discs (said so)");
       return;
     }
     if (!menuSupported) {
-      Toast.makeText(this, R.string.ingame_no_debug_menu,
-          Toast.LENGTH_SHORT).show();
+      gameToast(R.string.ingame_no_debug_menu, Toast.LENGTH_SHORT);
       return;
     }
     CoreBridge.debugMenu();
@@ -1672,10 +1690,12 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
           : mode == QUICK_SWIPE ? "with a swipe on the life gauge only" : "with the D-pad and a swipe on the life gauge"));
     }
 
-    @Override public void quickWeaponGrenadesChanged(boolean on) {
-      getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putBoolean(QUICK_WEAPON_GRENADES, on).apply();
+    @Override public void quickWeaponGrenadesChanged(int mode) {
+      getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putInt(QUICK_WEAPON_GRENADE_MODE, mode)
+          .remove(QUICK_WEAPON_GRENADES).apply();
       quickWeaponSend();
-      Log.i(TAG, "quick weapon switch: grenades " + (on ? "in the cycle" : "left out"));
+      Log.i(TAG, "quick weapon switch: grenades " + (mode == GRENADES_CYCLE ? "in the cycle"
+          : mode == GRENADES_UP_DOWN ? "on the D-pad's up and down" : "left out"));
     }
 
     @Override public void rapidFireChanged(int mode) {
@@ -1684,6 +1704,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       Log.i(TAG, "rapid fire " + (mode == 0 ? "off" : mode == RAPID_GUNS ? "for the guns" : mode == RAPID_KNIFE
           ? "for the knife" : "for the guns and the knife"));
     }
+
+    @Override public boolean recordingMode() { return recording; }
+
+    @Override public void recordingModeChanged(boolean on) { setRecording(on, "the menu"); }
 
     @Override public void knifeParryChanged(boolean on) {
       getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putBoolean(KNIFE_PARRY, on).apply();
@@ -2090,12 +2114,13 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     if (!tools) return;
     File dir = AppStorage.base(this);
     CoreBridge.gxDump(new File(dir, "gx-dumps").getAbsolutePath());
-    Toast.makeText(this, R.string.ingame_capture_saved, Toast.LENGTH_SHORT).show();
+    gameToast(R.string.ingame_capture_saved, Toast.LENGTH_SHORT);
   }
 
   /** RetroTouch's editor (its gear) opened or closed: the game stands while the player arranges the controls. */
   private void touchEditing(boolean on) {
     touchEditing = on;
+    if (touchControls != null) touchControls.view().setAlpha(touchAlpha(recording && !on));  // (1.2.9) the recording mode
     input.clear();
     send();
     updateMouseCapture();
@@ -3339,17 +3364,17 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       String what = function == CoreInput.APP_MENU ? "menu" : function == CoreInput.APP_RELOAD ? "quick reload"
           : function == CoreInput.APP_JOG ? "jog" : function == CoreInput.APP_CROUCH ? "crouch"
           : function == CoreInput.APP_DODGE ? "dodge (held: crouch)"
-          : tools ? "graphics capture" : "nothing (tools off)";
+          : function == CoreInput.APP_NEXT_WEAPON ? "next weapon"
+          : function == CoreInput.APP_PREV_WEAPON ? "previous weapon" : function == CoreInput.APP_NEXT_GRENADE
+          ? "next grenade" : function == CoreInput.APP_PREV_GRENADE ? "previous grenade"
+          : function == CoreInput.APP_MINIMAP ? "minimap on/off" : function == CoreInput.APP_RECORDING_MODE
+          ? "recording mode on/off" : tools ? "graphics capture" : "nothing (tools off)";
       Log.i(TAG, "key " + KeyEvent.keyCodeToString(code) + " (" + code + ") -> app " + what);
     }
+    // the mapped "Next weapon" / "Previous weapon", "Next grenade" / "Previous grenade", "Minimap on/off",
+    // "Recording mode"
+    if (appAction(function, first && down)) return true;
     switch (function) {
-      case CoreInput.APP_NEXT_WEAPON:
-      case CoreInput.APP_PREV_WEAPON:
-        // "Quick weapon switch" (1.1.7): the mapped "Next weapon" / "Previous weapon" (the core refuses when off)
-        if (first && down && menu == null && !input.menu()) {
-          CoreBridge.quickWeapon(function == CoreInput.APP_NEXT_WEAPON ? 1 : -1);
-        }
-        return true;
       case CoreInput.APP_MENU:
         // pressed: the menu when let go; held for a second: the game's debug menu
         if (first) {
@@ -3949,6 +3974,102 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private boolean fistsKeySent;  // CoreBridge.setFistsKey's last value (mods, 04.12.2026)
   private boolean dodgeKeySent;  // CoreBridge.setDodgeKey's last value (mods, 05.12.2026)
 
+  /**
+   * The mapping's actions of the app besides its menu, on a key or a mouse button (`press`: its press, not a repeat):
+   * "Next weapon" / "Previous weapon" (1.1.7) and "Next grenade" / "Previous grenade" (1.2.8: the grenades and the Mine
+   * Thrower, the quick weapon switch's second list; the core refuses while the switch is off), "Minimap on/off" (1.2.8),
+   * "Recording mode" (1.2.9). Nothing over the app's menu or in a game menu. Returns whether `fn` is one of them (the key
+   * is taken).
+   */
+  private boolean appAction(int fn, boolean press) {
+    final int how;
+    switch (fn) {
+      case CoreInput.APP_NEXT_WEAPON: how = 1; break;
+      case CoreInput.APP_PREV_WEAPON: how = -1; break;
+      case CoreInput.APP_NEXT_GRENADE: how = 2; break;
+      case CoreInput.APP_PREV_GRENADE: how = -2; break;
+      case CoreInput.APP_MINIMAP:
+      case CoreInput.APP_RECORDING_MODE: how = 0; break;
+      default: return false;
+    }
+    if (!press || menu != null || input.menu()) return true;
+    if (fn == CoreInput.APP_MINIMAP) {
+      minimapToggle();
+    } else if (fn == CoreInput.APP_RECORDING_MODE) {
+      setRecording(!recording, "its key");
+    } else {
+      CoreBridge.quickWeapon(how);
+    }
+    return true;
+  }
+
+  private ScreenNote screenNote;
+
+  /**
+   * "Minimap on/off" (1.2.8, the project owner's decision 06.12.2026, a player's wish: the map's key for the minimap,
+   * the map from the case): the menu's "Minimap" (GRAPHICS_PREFS "minimap", kept) the other way, and "Minimap on" /
+   * "Minimap off" at the top for a moment.
+   */
+  private void minimapToggle() {
+    SharedPreferences g = getSharedPreferences(GRAPHICS_PREFS, MODE_PRIVATE);
+    final boolean on = !g.getBoolean("minimap", false);
+    g.edit().putBoolean("minimap", on).apply();
+    CoreBridge.setMinimap(on);
+    note(getString(on ? R.string.ingame_minimap_on : R.string.ingame_minimap_off));
+    Log.i(TAG, "minimap " + (on ? "on" : "off") + " (its key)");
+  }
+
+  /**
+   * "Recording mode" (1.2.9, the project owner's decision 07.12.2026, "Wie empfohlen"): the HUD's parts away for clean
+   * recordings while the game goes on. The core leaves out the life gauge with the ammo, the plain action prompts and
+   * the enemies' health bars (patch 0277, runtime/photo_mode.cpp), the app's native side its minimap (core_mode.cpp);
+   * here the Information HUD, the quick weapon label and the short notes go, and the touch controls turn invisible but
+   * work on in their places. The crosshair and the laser, the quick-time prompts, the subtitles, the game's menus, the
+   * films and this app's menu stay. Not kept: off at every start; no setting changes (they are only covered).
+   */
+  private boolean recording;
+
+  /** The recording mode on or off (`how`: the menu or the mapped key, for the log). */
+  private void setRecording(boolean on, String how) {
+    if (recording == on) return;
+    recording = on;
+    CoreBridge.setRecordingMode(on);
+    applyRecording();
+    Log.i(TAG, "recording mode " + (on ? "on" : "off") + " (" + how + ")");
+  }
+
+  /** The app's own parts of the HUD as the recording mode says. */
+  private void applyRecording() {
+    if (touchControls != null) touchControls.view().setAlpha(touchAlpha(recording && !touchEditing));
+    if (recording) {
+      if (quickLabel != null) quickLabel.reset();
+      if (screenNote != null) screenNote.view.setVisibility(View.GONE);
+    }
+    if (fpsView != null) showHud();
+  }
+
+  /** The touch controls' alpha: 0 in the recording mode (invisible; a view of alpha 0 still gets its touches), but
+   *  seen while RetroTouch's editor is open. */
+  static float touchAlpha(boolean recording) { return recording ? 0f : 1f; }
+
+  /** A short note at the top (ScreenNote); none in the recording mode (the log has it). */
+  private void note(String text) {
+    if (recording) {
+      Log.i(TAG, "note left out (recording mode): " + text);
+      return;
+    }
+    if (screenNote != null) screenNote.show(text);
+  }
+
+  /** A short message over the game (a Toast); none in the recording mode while the app's menu is closed. */
+  private void gameToast(int text, int length) {
+    if (recording && menu == null) {
+      Log.i(TAG, "message left out (recording mode): " + getString(text));
+      return;
+    }
+    Toast.makeText(this, text, length).show();
+  }
+
   // "Quick weapon switch" (1.1.7, wish of the project owner, 28.11.2026; runtime/quick_weapon.cpp)
   private boolean quickWeapon;
   private QuickWeaponLabel quickLabel;
@@ -3959,18 +4080,18 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     SharedPreferences p = getSharedPreferences(INPUT_PREFS, MODE_PRIVATE);
     int mode = quickWeaponMode(p);
     quickWeapon = mode != 0;
-    boolean grenades = p.getBoolean(QUICK_WEAPON_GRENADES, false);
-    CoreBridge.quickWeapon(quickWeaponHow(mode, grenades));
+    CoreBridge.quickWeapon(quickWeaponHow(mode, quickWeaponGrenades(p)));
     main.removeCallbacks(quickWatch);
     if (quickLabel != null) quickLabel.reset();
     if (quickWeapon) main.postDelayed(quickWatch, QuickWeaponLabel.POLL_MS);
   }
 
-  /** The core's word for the menu's switches (re4_core_quick_weapon): 0x40000000 | on | grenades << 1, since 1.2.1
-   *  | 4 without the D-pad | 8 without a finger on the life gauge (cores before 1.2.1 read on and grenades only). */
-  static int quickWeaponHow(int mode, boolean grenades) {
-    return 0x40000000 | (mode != 0 ? 1 : 0) | (grenades ? 2 : 0) | ((mode & QUICK_DPAD) == 0 ? 4 : 0)
-        | ((mode & QUICK_SWIPE) == 0 ? 8 : 0);
+  /** The core's word for the menu's switches (re4_core_quick_weapon): 0x40000000 | on | grenades in the cycle << 1,
+   *  since 1.2.1 | 4 without the D-pad | 8 without a finger on the life gauge, since 1.2.8 | 16 the grenades on the
+   *  D-pad's up and down (cores before 1.2.1 read on and grenades only, before 1.2.8 no 16: no grenades then). */
+  static int quickWeaponHow(int mode, int grenades) {
+    return 0x40000000 | (mode != 0 ? 1 : 0) | (grenades == GRENADES_CYCLE ? 2 : 0) | ((mode & QUICK_DPAD) == 0 ? 4 : 0)
+        | ((mode & QUICK_SWIPE) == 0 ? 8 : 0) | (grenades == GRENADES_UP_DOWN ? 16 : 0);
   }
 
   /** Every 100 ms while the switch is on: a new switch shows its weapon next to the life gauge. */
@@ -3978,12 +4099,15 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     @Override public void run() {
       if (!quickWeapon || quickLabel == null) return;
       String name = CoreBridge.quickWeaponState(quickState);
-      if (name != null && surface != null && surface.getWidth() > 0 && surface.getHeight() > 0) {
+      // (1.2.9) the recording mode: read (no label later for a switch made now), not shown
+      if (name != null && !recording && surface != null && surface.getWidth() > 0 && surface.getHeight() > 0) {
         surface.getLocationInWindow(surfaceAt);
         float sx = outputW > 0 ? (float) surface.getWidth() / outputW : 1f;
         float sy = outputH > 0 ? (float) surface.getHeight() / outputH : 1f;
         quickLabel.avoid(touchControls != null ? touchControls.shownControls() : null);
-        quickLabel.update(quickState[0], name, quickState[1], quickState[2], surfaceAt[0] + quickState[3] * sx,
+        // (1.2.8) the count's bit 16: a switch in the grenades' list (re4_core_quick_weapon)
+        quickLabel.update(quickState[0], name, quickState[1], quickState[2] & 0xFFFF, (quickState[2] & 0x10000) != 0,
+            surfaceAt[0] + quickState[3] * sx,
             surfaceAt[1] + quickState[4] * sy, quickState[5] * sx, quickState[6] * sy,
             quickState[7] < 0 ? -1f : surfaceAt[0] + quickState[7] * sx,
             quickState[8] < 0 ? -1f : surfaceAt[1] + quickState[8] * sy);
@@ -4030,6 +4154,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   // over the game's picture (0..1), moved by the captured mouse while the game shows a menu, from the middle each time
   private float menuPointerU = .5f, menuPointerV = .5f;
   private boolean menuPointerShown;
+  private int qteLines;  // (1.2.5) the log's quick-time prompt lines
   /** The pointer's way across the picture per count of the captured mouse at sensitivity 1. */
   static final float MENU_POINTER_STEP = 0.0015f;
   private int mouseCaptures;
@@ -4113,11 +4238,9 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         continue;
       }
       // (1.2.2) "Next weapon" / "Previous weapon" on a mouse button (the page takes Mouse M, 4 and 5 for them; until
-      // 1.2.1 only the app menu's button was looked at here and the two did nothing)
-      if (fn == CoreInput.APP_NEXT_WEAPON || fn == CoreInput.APP_PREV_WEAPON) {
-        if (down && menu == null && !input.menu()) CoreBridge.quickWeapon(fn == CoreInput.APP_NEXT_WEAPON ? 1 : -1);
-        continue;
-      }
+      // 1.2.1 only the app menu's button was looked at here and the two did nothing); since 1.2.8 the grenades' and
+      // "Minimap on/off" too
+      if (appAction(fn, down)) continue;
       input.keyboardKey(e.getDeviceId(), code, down);
       // a left click in a game menu (1.1.0): the entry under the pointer (runtime/mouse_menu.cpp; the button alone is
       // nothing there, the menus use the keyboard's default mapping)
@@ -4313,6 +4436,17 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       if (gameMenu != input.menu()) {
         input.setMenu(gameMenu);
         if (!gameMenu) menuPointerShown = false;  // the next menu's pointer starts in the middle (1.1.0)
+        send();
+      }
+      // (1.2.5) a quick-time prompt (bit 5 a prompt of the action button; its buttons from the core, 0 for the plain A
+      // of doors and ladders): with the controller's own mapping the keys that show its buttons press them
+      int qte = (r & 0x20) != 0 ? CoreBridge.qtePrompt() : 0;
+      if (qte != input.qtePrompt()) {
+        input.setQtePrompt(qte);
+        if (qte != 0 && qteLines++ < 40) {
+          Log.i(TAG, "quick-time prompt " + CoreInput.names(qte) + (input.ownControllerMap()
+              ? ": the keys that show it press it, the others keep the mapping" : ""));
+        }
         send();
       }
       // the scope or the binoculars (bit 6, cores since 12.11.2026): the mouse's movement keeps off the C stick

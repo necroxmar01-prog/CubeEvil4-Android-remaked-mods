@@ -18,9 +18,21 @@
 // change), the bullet type, weaponInit, the player's routine back to its start. Only where the game would open the
 // case (SubScreenCall: the player and Ashley alive, the sub screen enabled and no request, cPlayer::subScrCheck), in
 // play (no event, no sub screen; since 1.2.0 also no memory card screen, menu, result table, scene stop, message,
-// ladder, shop, item taken, quick-time prompt or photo mode: allowed), not as Ashley, not while he aims or holds the
-// knife, and one at a time; the D-pad's left and right stay the game's wherever it may not switch. The new
-// weapon's English name and its place in the order for the app's label (re4_core_quick_weapon's reply).
+// ladder, item taken, quick-time prompt or photo mode; since 1.2.6 not in the boat or crouched in a low passage:
+// allowed; the shop is a sub screen), not as Ashley, not while he aims or holds the knife, and one at a time; the D-pad's left and right stay
+// the game's wherever it may not switch. The new weapon's English name and its place in the order for the app's
+// label (re4_core_quick_weapon's reply).
+//
+// (1.2.8, the project owner's decision of 06.12.2026, a player's wish) The menu's "Grenades": Off, In the cycle (with
+// the weapons, as the switch "Grenades in the cycle" until 1.2.7) or On D-pad up/down: the grenades and the Mine
+// Thrower a second list, in their own order (hand, incendiary, flash grenade, Mine Thrower; each kind once, only what
+// lies in the case), on the D-pad's up and down (in play only, as left and right: in the game's menus they stay the
+// game's) and the mapped "Next grenade" / "Previous grenade" (requests +2 / -2, with every setting of "Grenades"); left
+// and right then go through the other weapons, the Rocket Launcher stays with them. The game uses up and down only in
+// its menus (the memory card screens, the options, the title). The label shows such a switch with up and down marks.
+// (1.2.9, the project owner's wish of 07.12.2026) The Mine Thrower left the grenades' list: with "On D-pad up/down" left
+// and right go through all the weapons, the Mine Thrower and the Rocket Launcher too, up and down (and "Next grenade" /
+// "Previous grenade") only through the hand, incendiary and flash grenades. "In the cycle" and "Off" are unchanged.
 #include "types.h"
 #include "global.h"
 #include "item.h"
@@ -45,6 +57,7 @@ extern "C" long re4_trace_free_at(void);                               // runtim
 extern "C" int re4_hud_corner_rows(int* top, int* bottom);             // runtime/picture.cpp (1.1.7)
 extern "C" int re4_hud_gauge_box(int* left_e4, int* bottom_e1);       // runtime/picture.cpp (1.1.7)
 extern "C" void re4_quick_weapon_touch(int phase, float u, float v);   // below
+extern "C" int re4_core_quick_weapon(int how, char* name, int size, int* info);  // below
 extern "C" int re4_picture_still(void);                                 // runtime/picture.cpp (menu screens)
 extern "C" int re4_qte_prompt(void);                                    // runtime/qte_touch.cpp (1.2.0)
 extern "C" int re4_photo_mode_on(void);                                 // runtime/photo_mode.cpp
@@ -54,22 +67,23 @@ namespace {
 struct Weapon {
     u16 id;
     const char* name;
-    bool thrown;  // a grenade: only with the player's "Grenades in the cycle"
+    int grenade;  // (1.2.8) its place in the grenades' list: 1 hand, 2 incendiary, 3 flash grenade (with the weapons
+                  // only "In the cycle"); 0 none, a weapon (since 1.2.9 the Mine Thrower too, 4 until 1.2.8)
 };
 // the game's weapon table (item.cpp wep_info) without the knife (0x38), the empty hands (0x800), the eggs (0x08..0x0A)
 // and 0x52's twin entries; the names as the game's English item names
 const Weapon kWeapons[] = {
-    {0x23, "Handgun", false}, {0x24, "Handgun", false}, {0x25, "Red9", false}, {0x26, "Red9", false},
-    {0x21, "Punisher", false}, {0x22, "Punisher", false}, {0x40, "Handgun", false}, {0x27, "Blacktail", false},
-    {0x28, "Blacktail", false}, {0x03, "Matilda", false}, {0x29, "Broken Butterfly", false},
-    {0x2A, "Killer7", false}, {0x2B, "Killer7", false}, {0x37, "Handcannon", false}, {0x2C, "Shotgun", false},
-    {0x94, "Riot Gun", false}, {0x2D, "Striker", false}, {0x2E, "Rifle", false}, {0x6B, "Rifle", false},
-    {0x99, "Rifle", false}, {0x2F, "Rifle (semi-auto)", false}, {0x6C, "Rifle (semi-auto)", false},
-    {0x51, "Rifle (semi-auto)", false}, {0x30, "TMP", false}, {0x31, "TMP", false}, {0x32, "TMP", false},
-    {0x33, "TMP", false}, {0x3E, "TMP", false}, {0x34, "Chicago Typewriter", false}, {0x36, "Mine Thrower", false},
-    {0xAB, "Mine Thrower", false}, {0x35, "Rocket Launcher", false}, {0x17, "Rocket Launcher", false},
-    {0x6D, "Infinite Launcher", false}, {0x52, "Bow", false}, {0x01, "Hand Grenade", true},
-    {0x02, "Incendiary Grenade", true}, {0x0E, "Flash Grenade", true},
+    {0x23, "Handgun", 0}, {0x24, "Handgun", 0}, {0x25, "Red9", 0}, {0x26, "Red9", 0},
+    {0x21, "Punisher", 0}, {0x22, "Punisher", 0}, {0x40, "Handgun", 0}, {0x27, "Blacktail", 0},
+    {0x28, "Blacktail", 0}, {0x03, "Matilda", 0}, {0x29, "Broken Butterfly", 0},
+    {0x2A, "Killer7", 0}, {0x2B, "Killer7", 0}, {0x37, "Handcannon", 0}, {0x2C, "Shotgun", 0},
+    {0x94, "Riot Gun", 0}, {0x2D, "Striker", 0}, {0x2E, "Rifle", 0}, {0x6B, "Rifle", 0},
+    {0x99, "Rifle", 0}, {0x2F, "Rifle (semi-auto)", 0}, {0x6C, "Rifle (semi-auto)", 0},
+    {0x51, "Rifle (semi-auto)", 0}, {0x30, "TMP", 0}, {0x31, "TMP", 0}, {0x32, "TMP", 0},
+    {0x33, "TMP", 0}, {0x3E, "TMP", 0}, {0x34, "Chicago Typewriter", 0}, {0x36, "Mine Thrower", 0},
+    {0xAB, "Mine Thrower", 0}, {0x35, "Rocket Launcher", 0}, {0x17, "Rocket Launcher", 0},
+    {0x6D, "Infinite Launcher", 0}, {0x52, "Bow", 0}, {0x01, "Hand Grenade", 1},
+    {0x02, "Incendiary Grenade", 2}, {0x0E, "Flash Grenade", 3},
 };
 
 const Weapon* weaponOf(u16 id)
@@ -83,15 +97,16 @@ const Weapon* weaponOf(u16 id)
 }
 
 int gOn, gGrenades;            // the menu's switches (re4_core_quick_weapon 0x40000000 | on | grenades << 1)
+int gUpDown;                   // (1.2.8) "Grenades: On D-pad up/down" (| 16): the grenades' list on up and down
 int gNoDpad, gNoTouch;         // (1.2.1) the menu's "D-pad only" / "Swipe only": | 4 without the D-pad, | 8 without
                                // a finger on the life gauge
-volatile int gWant;            // a request: +1 / -1, 100 + n (the case's n-th), 0 none
+volatile int gWant;            // a request: +1 / -1, 100 + n (the case's n-th), +2 / -2 the grenades' list, 0 none
 volatile int gBusy;            // the switch task runs
 cItem* gTarget;                // its weapon
-int gTargetIndex, gTargetCount;
+int gTargetIndex, gTargetCount, gTargetList;
 pthread_mutex_t gLock = PTHREAD_MUTEX_INITIALIZER;
 char gName[40];                // the last switch's weapon (the app's label)
-int gIndex, gCount;
+int gIndex, gCount, gList;     // the last switch's place, count and list (1: the grenades')
 unsigned gSerial;              // switches done
 bool gHooked;
 unsigned gRefused;             // requests the state refused (the log's first lines)
@@ -139,9 +154,13 @@ bool allowed(const char** why)
         *why = "the game holds the keys or the player";
         return false;
     }
-    if (StaFlagChk(g, STA_DIEDEMO) || StaFlagChk(g, STA_ITEM_GET) || StaFlagChk(g, STA_INTO_SHOP) ||
-        StaFlagChk(g, STA_PL_LADDER) || re4_qte_prompt()) {
-        *why = "dying, an item taken, the shop, a ladder or a quick-time prompt";
+    // (1.2.9) Not STA_INTO_SHOP: the merchant's greeting sets it (ss_shop.cpp getGreetMsg: he greets once per room)
+    // and only the next room clears it (game.cpp, the room's start clears Status_flg), so from 1.2.0 to 1.2.8 nothing
+    // switched after the merchant until a door or a checkpoint (a user's report through the project owner, 07.12.2026:
+    // "weapon switching both grenades and weapons disables after interacting with merchant"). The shop itself is a
+    // sub screen (STA_SUB_SCRN below, and a still picture above).
+    if (StaFlagChk(g, STA_DIEDEMO) || StaFlagChk(g, STA_ITEM_GET) || StaFlagChk(g, STA_PL_LADDER) || re4_qte_prompt()) {
+        *why = "dying, an item taken, a ladder or a quick-time prompt";
         return false;
     }
     if (g->pl_type == 1) {
@@ -165,6 +184,17 @@ bool allowed(const char** why)
         *why = "aiming, the knife or a move of his own";
         return false;
     }
+    // (1.2.6) Not in a boat (the lake's, the jet ski's: STA_PL_BOAT, routine 0xF pl_R1_Boat) and not crouched in a low
+    // passage (routine 0x11 pl_R1_Crouch, PlSetCrouch), where the case opens too (subScrCheck). The switch puts the
+    // routine back to its start (switchTask), which stood him up there: in the lake's boat he walked off over the
+    // water and could not board again (the boat stayed in its ride state 1/1, only its wait state 1/0 offers to board:
+    // pl0fRideActEvtCk), a user's report through the project owner, 04.12.2026. The game's own case does not restart
+    // the routine, and in the boat it puts the weapon away (SubScreenExit: ItemMgr.arm(0)), so a switch would change
+    // nothing there; the D-pad stays the game's.
+    if (StaFlagChk(g, STA_PL_BOAT) || pl->r_no_1 == 0xF || pl->r_no_1 == 0x11) {
+        *why = "in the boat or crouched in a low passage";
+        return false;
+    }
     if (pl->subScrCheck() != 1) {
         *why = "the player is busy";
         return false;
@@ -177,10 +207,28 @@ struct Slot {
     int key;
 };
 
-// The case's weapons in its reading order; returns how many
-int caseWeapons(Slot* out, int max)
+// The weapons in the case's reading order, one stop for each kind; returns how many. (1.2.8) Several cells of one kind
+// (the grenades in two or more stacks, likelier with the cheat "Stack items") were a stop each until 1.2.7, so a switch
+// could go from a stack of hand grenades to the next stack of hand grenades and change nothing (a player's report,
+// 05.12.2026: "it switches by stack instead of by kind"). Now the kind keeps the place of its first cell in the order,
+// with the cell in hand when that is one of them, else its first cell.
+// `grenades` (1.2.8): the grenades' list instead, the grenades in their own order (Weapon::grenade), each kind once
+// (until 1.2.8 with the Mine Thrower, its two ids one kind).
+bool inList(const Weapon* w, bool grenades)
+{
+    if (grenades) {
+        return w->grenade != 0;
+    }
+    if (w->grenade == 0) {
+        return true;
+    }
+    return !gUpDown && gGrenades;  // (thrown ones "In the cycle" only)
+}
+
+int caseWeapons(Slot* out, int max, bool grenades = false)
 {
     const int chr = pG->pl_type == 1;
+    cItem* const cur = ItemMgr.weapon();
     int n = 0;
     for (int i = 0; i < ItemMgr.m_array_num && n < max; i++) {
         cItem* p = ItemMgr.at(i);
@@ -188,11 +236,11 @@ int caseWeapons(Slot* out, int max)
             continue;
         }
         const Weapon* w = weaponOf(p->id);
-        if (!w || (w->thrown && !gGrenades)) {
+        if (!w || !inList(w, grenades)) {
             continue;
         }
         out[n].p = p;
-        out[n].key = (int) p->y * 256 + (int) p->x;
+        out[n].key = (grenades ? w->grenade * 65536 : 0) + (int) p->y * 256 + (int) p->x;
         n++;
     }
     for (int i = 1; i < n; i++) {  // (a handful: insertion sort)
@@ -204,7 +252,19 @@ int caseWeapons(Slot* out, int max)
         }
         out[j + 1] = s;
     }
-    return n;
+    int kinds = 0;
+    for (int i = 0; i < n; i++) {
+        int k = 0;
+        while (k < kinds && (grenades ? out[k].key >> 16 != out[i].key >> 16 : out[k].p->id != out[i].p->id)) {
+            k++;
+        }
+        if (k == kinds) {
+            out[kinds++] = out[i];
+        } else if (out[i].p == cur) {
+            out[k].p = cur;  // (the place stays the kind's first)
+        }
+    }
+    return kinds;
 }
 
 } // namespace
@@ -243,13 +303,15 @@ void switchTask()
         strncpy(gName, w->name, sizeof(gName) - 1);
         gIndex = gTargetIndex;
         gCount = gTargetCount;
+        gList = gTargetList;
         gSerial++;
         pthread_mutex_unlock(&gLock);
         int boxLeft = -1, boxBottom = -1;
         re4_hud_gauge_box(&boxLeft, &boxBottom);
-        re4_log("quick weapon: %s (item 0x%02x, with its parts 0x%02x, weapon %d type %d), %d of %d in the case at "
+        re4_log("quick weapon: %s (item 0x%02x, with its parts 0x%02x, weapon %d type %d), %d of %d in the case%s at "
                 "frame %u (the gauge from %d/10000 across, its lowest row %d/10)", w->name, (unsigned) p->id,
-                (unsigned) id, no, type, gTargetIndex, gTargetCount, (unsigned) pG->Frame_cnt, boxLeft, boxBottom);
+                (unsigned) id, no, type, gTargetIndex, gTargetCount, gTargetList ? " (the grenades' list)" : "",
+                (unsigned) pG->Frame_cnt, boxLeft, boxBottom);
     }
     gTarget = 0;
     gBusy = 0;
@@ -267,7 +329,11 @@ void serve(int want)
         why = "a switch is on its way";
     } else if (allowed(&why)) {
         Slot list[48];
-        const int n = caseWeapons(list, 48);
+        const bool grenades = want == 2 || want == -2;  // (1.2.8) the grenades' list
+        if (grenades) {
+            want /= 2;
+        }
+        const int n = caseWeapons(list, 48, grenades);
         cItem* cur = ItemMgr.weapon();
         int at = -1;
         for (int i = 0; i < n; i++) {
@@ -282,7 +348,7 @@ void serve(int want)
             to = want - 101;
         }
         if (n == 0) {
-            why = "no weapon in the case";
+            why = grenades ? "no grenade in the case" : "no weapon in the case";
         } else if (to < 0) {
             why = "no such place in the order";
         } else if (to == at) {
@@ -291,6 +357,7 @@ void serve(int want)
             gTarget = list[to].p;
             gTargetIndex = to + 1;
             gTargetCount = n;
+            gTargetList = grenades;
             gBusy = 1;
             if (TaskExec(2, (TaskFunc) switchTask, 0)) {
                 return;
@@ -305,9 +372,9 @@ void serve(int want)
     }
 }
 
-// PC tests: RE4_TEST_QUICK_WEAPON="free+N:H[;free+M:H...]" (H +1, -1 or nK for the case's K-th; frames after the
-// player is free), RE4_QUICK_WEAPON="1[,1[,M]]" the switch (and the grenades; M the menu's mode, 1 D-pad only, 2 Swipe
-// only, 3 both) on from the start;
+// PC tests: RE4_TEST_QUICK_WEAPON="free+N:H[;free+M:H...]" (H +1, -1 or nK for the case's K-th, g+1 / g-1 the grenades'
+// list; frames after the player is free), RE4_QUICK_WEAPON="1[,G[,M]]" the switch (and the grenades, G 1 in the cycle,
+// 2 on the D-pad's up and down; M the menu's mode, 1 D-pad only, 2 Swipe only, 3 both) on from the start;
 // RE4_TEST_QUICK_TOUCH="free+N:G[;...]" a finger on the gauge (G tap, left, right), as the app's drag events
 struct Test {
     long at;
@@ -334,7 +401,7 @@ void hook(unsigned frame)
             if (w >= 1000) {
                 touchGesture(w - 1000);
             } else {
-                gWant = w;
+                re4_core_quick_weapon(w, 0, 0, 0);  // (1.2.8) the app's way, as its mapped keys and 1..9 ask
             }
         }
     }
@@ -348,34 +415,50 @@ void ensureHook();
 
 // PADRead's buttons (the game thread): the D-pad's left and right while the switch is on and the player plays (allowed:
 // free, not aiming): taken from the game, a press a request. Anywhere else (menus, the memory card screens, events,
-// aiming: its fine aim) they stay the game's.
+// aiming: its fine aim) they stay the game's. (1.2.8) Up and down alike with "Grenades: On D-pad up/down", the
+// grenades' list (down the next, up the previous), also with "Swipe only" (the menu's choice for up and down).
 unsigned short dpadFilter(unsigned short buttons)
 {
     static unsigned short last;
-    const unsigned short lr = buttons & 3;  // PAD_BUTTON_LEFT 1, RIGHT 2
-    const unsigned short pressed = lr & ~last;
-    last = lr;
+    const unsigned short pad = buttons & 15;  // PAD_BUTTON_LEFT 1, RIGHT 2, DOWN 4, UP 8
+    const unsigned short pressed = pad & ~last;
+    last = pad;
     const char* why = "";
-    const bool take = gOn && !gNoDpad && allowed(&why);
+    const bool play = gOn && (!gNoDpad || gUpDown) && allowed(&why);
+    const bool take = play && !gNoDpad, takeUpDown = play && gUpDown;
     // RE4_TRACE_QUICK_DPAD=1 (PC): a line for each press of left or right, whether the game got it or the switch took it
     static int trace = -1;
     if (trace < 0) {
         const char* v = getenv("RE4_TRACE_QUICK_DPAD");
         trace = v && *v == '1';
     }
-    if (trace && pressed && pG) {
+    if (trace && (pressed & 3) && pG) {
         re4_log("quick weapon: D-pad %s at frame %u: %s (%s)", pressed & 1 ? "left" : "right", (unsigned) pG->Frame_cnt,
                 take ? "taken: switch" : "to the game", take ? "in play" : !gOn ? "the switch is off" : gNoDpad ? "the switch leaves the D-pad (Swipe only)" : why);
     }
-    if (!take) {
-        return buttons;
+    if (trace && (pressed & 12) && pG) {
+        re4_log("quick weapon: D-pad %s at frame %u: %s (%s)", pressed & 8 ? "up" : "down", (unsigned) pG->Frame_cnt,
+                takeUpDown ? "taken: grenades" : "to the game", takeUpDown ? "in play" : !gOn ? "the switch is off"
+                : !gUpDown ? "grenades not on up and down" : why);
     }
-    if (pressed & 1) {
-        gWant = -1;
-    } else if (pressed & 2) {
-        gWant = 1;
+    unsigned short out = buttons;
+    if (take) {
+        if (pressed & 1) {
+            gWant = -1;
+        } else if (pressed & 2) {
+            gWant = 1;
+        }
+        out &= (unsigned short) ~3;
     }
-    return (unsigned short) (buttons & ~3);
+    if (takeUpDown) {
+        if (pressed & 8) {
+            gWant = -2;
+        } else if (pressed & 4) {
+            gWant = 2;
+        }
+        out &= (unsigned short) ~12;
+    }
+    return out;
 }
 
 void ensureHook()
@@ -403,14 +486,16 @@ struct Init {
         if (on && *on) {
             gOn = atoi(on) != 0;
             const char* c = strchr(on, ',');
-            gGrenades = c && atoi(c + 1) != 0;
+            gGrenades = c && atoi(c + 1) == 1;
+            gUpDown = c && atoi(c + 1) == 2;
             // (1.2.1) a third value: the app's mode, 1 the D-pad only, 2 a finger on the life gauge only, 3 both (the default)
             const char* m = c ? strchr(c + 1, ',') : 0;
             const int mode = m ? atoi(m + 1) : 3;
             gNoDpad = !(mode & 1);
             gNoTouch = !(mode & 2);
             ensureHook();
-            re4_log("quick weapon: %s%s%s (RE4_QUICK_WEAPON)", gOn ? "on" : "off", gGrenades ? ", grenades too" : "",
+            re4_log("quick weapon: %s%s%s (RE4_QUICK_WEAPON)", gOn ? "on" : "off", gGrenades ? ", grenades too"
+                    : gUpDown ? ", the grenades on the D-pad's up and down" : "",
                     !gOn ? "" : gNoDpad ? ", Swipe only" : gNoTouch ? ", D-pad only" : "");
         }
         for (int k = 0; k < 2; k++) {
@@ -430,6 +515,8 @@ struct Init {
                     x.want = 1000 + (*e == 'l' ? 1 : *e == 'r' ? 2 : 0);
                 } else if (*e == 'n') {
                     x.want = 100 + (int) strtol(e + 1, &e, 10);
+                } else if (*e == 'g') {
+                    x.want = (int) strtol(e + 1, &e, 10) >= 0 ? 2 : -2;
                 } else {
                     x.want = (int) strtol(e, &e, 10) >= 0 ? 1 : -1;
                 }
@@ -449,32 +536,40 @@ struct Init {
 extern "C" {
 
 // The app: how 0x40000000 | on | grenades << 1 (since 1.2.1 | 4 without the D-pad, | 8 without a finger on the life
-// gauge: the menu's "D-pad only" / "Swipe only"; the mapped keys, 1..9 and the wheel whenever on) the menu's switches; +1 / -1 the next / previous weapon; 100 + n the
-// case's n-th (the keyboard's 1..9); 0 asks only. The reply: the switches done so far (the app's label shows a new
-// one), the last one's weapon name into `name` (`size` bytes) and info[0] its place, info[1] the case's count; info[2]
-// and info[3] where the life gauge lies for the label to its left (its left end across the picture x 10000, its lowest
-// row of the game's 448 x 10; -1 without the app's layout). `info` holds 4. Any thread.
+// gauge: the menu's "D-pad only" / "Swipe only"; the mapped keys, 1..9 and the wheel whenever on; since 1.2.8 | 16 the
+// grenades on the D-pad's up and down) the menu's switches; +1 / -1 the next / previous weapon; 100 + n the case's n-th
+// (the keyboard's 1..9); (1.2.8) +2 / -2 the next / previous of the grenades' list; 0 asks only. The reply: the switches
+// done so far (the app's label shows a new one), the last one's weapon name into `name` (`size` bytes) and info[0] its
+// place, info[1] the count of its list (| 0x10000 for the grenades' list, 1.2.8); info[2] and info[3] where the life
+// gauge lies for the label to its left (its left end across the picture x 10000, its lowest row of the game's 448 x 10;
+// -1 without the app's layout). `info` holds 4. Any thread.
 int re4_core_quick_weapon(int how, char* name, int size, int* info)
 {
-    if (how & 0x40000000) {
+    // (1.2.8) The requests first: -1, the mapped "Previous weapon", has every bit set, bit 30 too, and until 1.2.7 it was
+    // taken for the menu's switches (grenades on, neither the D-pad nor the gauge) and switched nothing (a player's
+    // report, 05.12.2026: "prev weapon won't function no matter which button i map it to"); the switches are positive
+    if (how == 1 || how == -1 || how == 2 || how == -2 || (how >= 101 && how <= 109)) {
+        if (gOn) {
+            ensureHook();
+            gWant = how;
+        }
+    } else if (how > 0 && (how & 0x40000000)) {
         const int on = how & 1, grenades = (how >> 1) & 1, noDpad = (how >> 2) & 1, noTouch = (how >> 3) & 1;
-        if (on != gOn || grenades != gGrenades || noDpad != gNoDpad || noTouch != gNoTouch) {
+        const int upDown = (how >> 4) & 1;
+        if (on != gOn || grenades != gGrenades || noDpad != gNoDpad || noTouch != gNoTouch || upDown != gUpDown) {
             re4_log("quick weapon: %s%s%s (the menu)", on ? "on" : "off",
                     !on ? "" : noDpad && noTouch ? ", neither the D-pad nor the life gauge" : noDpad
                     ? ", a finger on the life gauge (Swipe only)" : noTouch ? ", the D-pad (D-pad only)"
-                    : ", the D-pad and the life gauge", on && grenades ? ", grenades too" : "");
+                    : ", the D-pad and the life gauge", !on ? "" : upDown
+                    ? ", the grenades on the D-pad's up and down" : grenades ? ", grenades too" : "");
         }
         gOn = on;
         gGrenades = grenades;
+        gUpDown = upDown;
         gNoDpad = noDpad;
         gNoTouch = noTouch;
         if (on) {
             ensureHook();
-        }
-    } else if (how == 1 || how == -1 || (how >= 101 && how <= 109)) {
-        if (gOn) {
-            ensureHook();
-            gWant = how;
         }
     }
     pthread_mutex_lock(&gLock);
@@ -485,7 +580,7 @@ int re4_core_quick_weapon(int how, char* name, int size, int* info)
     }
     if (info) {
         info[0] = gIndex;
-        info[1] = gCount;
+        info[1] = gCount | (gList ? 0x10000 : 0);
     }
     pthread_mutex_unlock(&gLock);
     if (info) {

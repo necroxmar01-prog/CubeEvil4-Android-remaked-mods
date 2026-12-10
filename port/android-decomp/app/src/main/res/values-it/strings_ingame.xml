@@ -84,6 +84,8 @@
     <string name="ingame_skip_intro_help">Salta l’intro: all’avvio il gioco va subito al menu del titolo, senza i loghi e l’avviso sulla salute (dal prossimo avvio).</string>
     <string name="ingame_photo_mode">Modalità foto</string>
     <string name="ingame_photo_mode_help">Modalità foto: L3 (premere lo stick sinistro) sul controller, P sulla tastiera o il pulsante «Modalità foto» in alto in questo menu blocca il gioco e libera la telecamera; si muove per tutta la stanza e si ferma ai muri. HUD, Leon, Ashley e i nemici si possono nascondere uno per uno, L e R cambiano gli effetti della telecamera. In modalità foto SELECT apre questo menu per filtri ed effetti. Con questa opzione attiva, L3 e P appartengono alla modalità foto. Non durante scene, filmati, menu o salvataggi. Scatta la foto con lo screenshot del tuo dispositivo.</string>
+    <string name="ingame_recording_mode">Modalità registrazione</string>
+    <string name="ingame_recording_mode_help">Modalità registrazione: nasconde l\'HUD per registrazioni pulite mentre continui a giocare: l\'indicatore della vita con le munizioni, i suggerimenti di azione (apri, parla, arrampicati …), l\'HUD informazioni, l\'indicazione del cambio rapido dell\'arma, la minimappa, le barre della vita dei nemici e i messaggi brevi. I comandi touch diventano invisibili ma continuano a funzionare al loro posto. Il mirino, il laser, i suggerimenti dei QTE, i sottotitoli e tutti i menu restano. Nessuna impostazione cambia. Di nuovo disattivata a ogni avvio; nell\'assegnazione tasti c\'è «Attiva/disattiva modalità registrazione» per un tasto. Registra con la registrazione dello schermo del tuo dispositivo.</string>
     <string name="ingame_photo_title">Modalità foto</string>
     <string name="ingame_photo_hud">HUD</string>
     <string name="ingame_photo_leon">Leon</string>
@@ -552,6 +554,8 @@
     <string name="ingame_map_no_code">Android non assegna a questo tasto alcun codice: non può essere associato.</string>
     <string name="ingame_map_fixed_keyboard">Fissi: le frecce sono la croce, Invio conferma, Backspace torna indietro.</string>
     <string name="ingame_map_fixed_controller">Fissi: lo stick sinistro muove, il destro guarda, la croce resta la croce.</string>
+    <string name="ingame_map_controller_menus">Nei menu e nei messaggi del gioco A conferma sempre e B torna indietro. Nei QTE funzionano i tasti mostrati e anche i tuoi.</string>
+    <string name="ingame_map_fixed_dpad">La croce resta fissa.</string>
     <string name="ingame_map_default">Predefinito: %1$s</string>
     <string name="ingame_map_second">%1$s + il secondo tasto …</string>
     <string name="ingame_map_hold">Tieni il primo tasto …</string>
@@ -819,13 +823,21 @@
     <string name="ingame_lang_bad_zip">Il file ZIP non si può leggere (danneggiato, cifrato o compresso in un altro modo). Estrailo su un PC e importa la cartella.</string>
     <string name="ingame_lang_read_failed">Non è stato possibile leggere il pacchetto: %1$s</string>
     <string name="ingame_quick_weapon">Cambio rapido dell\'arma</string>
-    <string name="ingame_quick_weapon_grenades">Granate nel ciclo</string>
     <string name="ingame_quick_dpad">Solo croce</string>
     <string name="ingame_quick_swipe">Solo scorrimento</string>
     <string name="ingame_quick_both">Croce e scorrimento</string>
-    <string name="ingame_quick_weapon_help">Cambio rapido dell\'arma: cambia arma senza aprire la valigetta, nell\'ordine della valigetta (dall\'alto a sinistra al basso a destra); il coltello mantiene il suo tasto. Controller: croce direzionale sinistra e destra (non mirando; lo stick continua a camminare e girare) o i tasti assegnati ad \"Arma successiva\" e \"Arma precedente\". Tastiera: da 1 a 9 scelgono un\'arma, la rotellina del mouse le scorre (fuori dal mirino). Touch: un tocco sull\'indicatore di vita rotondo sceglie l\'arma successiva, uno scorrimento verso sinistra la successiva, verso destra la precedente. Solo croce, Solo scorrimento, Croce e scorrimento: quale dei due cambia arma (scorrimento: tocco e scorrimento sull\'indicatore di vita); i tasti assegnati, la tastiera e la rotellina del mouse cambiano sempre, tranne su Disattivato. Granate nel ciclo: anche le granate.</string>
+    <string name="ingame_quick_weapon_help">Cambio rapido dell\'arma: cambia arma senza aprire la valigetta, nell\'ordine della valigetta (dall\'alto a sinistra al basso a destra); il coltello mantiene il suo tasto. Controller: croce direzionale sinistra e destra (non mirando; lo stick continua a camminare e girare) o i tasti assegnati ad \"Arma successiva\" e \"Arma precedente\". Tastiera: da 1 a 9 scelgono un\'arma, la rotellina del mouse le scorre (fuori dal mirino). Touch: un tocco sull\'indicatore di vita rotondo sceglie l\'arma successiva, uno scorrimento verso sinistra la successiva, verso destra la precedente. Solo croce, Solo scorrimento, Croce e scorrimento: quale dei due cambia arma (scorrimento: tocco e scorrimento sull\'indicatore di vita); i tasti assegnati, la tastiera e la rotellina del mouse cambiano sempre, tranne su Disattivato. Granate: Disattivato le lascia fuori; Nel ciclo le mette tra le armi; Croce su/giù: su e giù scorrono la granata a mano, quella incendiaria e quella accecante (ogni tipo una volta, solo ciò che è nella valigetta), sinistra e destra tutte le armi, anche il lanciamine. I tasti assegnati a \"Granata successiva\" e \"Granata precedente\" scorrono questa lista con qualsiasi impostazione.</string>
     <string name="ingame_act_next_weapon">Arma successiva</string>
     <string name="ingame_act_prev_weapon">Arma precedente</string>
     <string name="ingame_credits_text">Crediti ad Andiweli per il porting e a DevParalax per le mod.</string>
     <string name="ingame_credits_ok">Accetta</string>
+    <string name="ingame_act_minimap">Mostra/nascondi minimappa</string>
+    <string name="ingame_act_next_grenade">Granata successiva</string>
+    <string name="ingame_act_prev_grenade">Granata precedente</string>
+    <string name="ingame_act_recording_mode">Attiva/disattiva modalità registrazione</string>
+    <string name="ingame_minimap_on">Minimappa attiva</string>
+    <string name="ingame_minimap_off">Minimappa disattivata</string>
+    <string name="ingame_quick_grenades">Granate</string>
+    <string name="ingame_grenades_cycle">Nel ciclo</string>
+    <string name="ingame_grenades_up_down">Croce su/giù</string>
 </resources>

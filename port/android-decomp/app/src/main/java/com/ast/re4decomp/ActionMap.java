@@ -42,20 +42,23 @@ public final class ActionMap {
       CROUCH = 24,
       // the mods' dodge key (DevJunior's choice, 03.12.2026: "B tapped = dodge, held = crouch" in the remake's layout;
       // the app's: tapped CoreBridge.dodge, held 0.3 s CoreBridge.toggleCrouch)
-      DODGE = 25, ACTIONS = 26;
+      DODGE = 25,
+      // (upstream 1.2.8/1.2.9, merged 09.12.2026: after the mods' numbers, which the saved mappings keep) the minimap
+      // on or off, the next / previous of the grenades, the recording mode on or off: the app's, unset
+      MINIMAP = 26, NEXT_GRENADE = 27, PREV_GRENADE = 28, RECORDING_MODE = 29, ACTIONS = 30;
   /** The actions in the order of the page: the C stick after the moves. */
   public static final int[] PAGE = {MOVE_FORWARD, MOVE_BACK, MOVE_LEFT, MOVE_RIGHT, C_UP, C_DOWN, C_LEFT, C_RIGHT,
-      ACTION, RUN, JOG, CROUCH, DODGE, AIM, FIRE, RELOAD, QUICK_RELOAD, KNIFE, SLASH, ASHLEY, INVENTORY, MAP, OPTIONS,
-      APP_MENU, NEXT_WEAPON, PREV_WEAPON};
+      ACTION, RUN, JOG, CROUCH, DODGE, AIM, FIRE, RELOAD, QUICK_RELOAD, KNIFE, SLASH, ASHLEY, INVENTORY, MAP, MINIMAP,
+      RECORDING_MODE, OPTIONS, APP_MENU, NEXT_WEAPON, PREV_WEAPON, NEXT_GRENADE, PREV_GRENADE};
   public static final int KIND_CONTROLLER = 0, KIND_KEYBOARD = 1;
 
   /** The GameCube button of each action (the moves: the stick; the app's menu: none). */
   static final int[] OUT = {0, 0, 0, 0, CoreInput.GC_A, CoreInput.GC_B, CoreInput.GC_R, CoreInput.GC_A,
       CoreInput.GC_B, CoreInput.GC_L, CoreInput.GC_A, CoreInput.GC_X, CoreInput.GC_Y, CoreInput.GC_Z,
-      CoreInput.GC_START, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+      CoreInput.GC_START, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
   /** The action a combination holds with its first key; -1: a single key. */
   static final int[] HOLD = {-1, -1, -1, -1, -1, -1, -1, AIM, AIM, -1, KNIFE, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-      -1, -1, -1, -1, -1};
+      -1, -1, -1, -1, -1, -1, -1, -1, -1};
 
   // android.view.KeyEvent key codes
   static final int KEY_I = 37, KEY_J = 38, KEY_K = 39, KEY_L = 40;
@@ -389,7 +392,8 @@ public final class ActionMap {
 
   static final String[] NAMES = {"forward", "back", "left", "right", "action", "run", "aim", "fire", "reload",
       "knife", "slash", "Ashley", "inventory", "map", "options", "app menu", "C up", "C down", "C left", "C right", "quick reload",
-      "jog", "next weapon", "previous weapon", "crouch", "dodge"};
+      "jog", "next weapon", "previous weapon", "crouch", "dodge", "minimap", "next grenade", "previous grenade",
+      "recording mode"};
 
   /** The actions' names of the log (tests). */
   static final java.util.function.IntFunction<String> NAMES_OF = a -> NAMES[a];

@@ -609,6 +609,13 @@ unsigned re4ipc_rumble(void)
     return c ? c->rumble.load() : 0;
 }
 
+// (1.2.5) re4_core_qte_buttons of the core process (its frame hook writes it with the rumble)
+unsigned re4ipc_qte_buttons(void)
+{
+    Control* c = control();
+    return c ? c->qteButtons.load() : 0;
+}
+
 void re4ipc_vsync(int64_t ns)
 {
     Control* c = control();
@@ -1097,6 +1104,12 @@ void re4ipc_set_leon_jacket(int on)
 void re4ipc_set_neck_break(int on)
 {
     post(kNeckBreak, on ? 1 : 0, 0, 0);
+}
+
+// "Recording mode" (1.2.9): to the core process, no reply
+void re4ipc_set_recording_mode(int on)
+{
+    post(kRecordingMode, on ? 1 : 0, 0, 0);
 }
 
 void re4ipc_set_gentle_qte(int on)

@@ -84,6 +84,8 @@
     <string name="ingame_skip_intro_help">Saltar la intro: al iniciar, el juego va directamente a su menú principal, sin los logotipos ni el aviso de salud (desde el próximo inicio).</string>
     <string name="ingame_photo_mode">Modo foto</string>
     <string name="ingame_photo_mode_help">Modo foto: L3 (pulsar el stick izquierdo) en el mando, P en el teclado o el botón «Modo foto» arriba en este menú congela el juego y libera la cámara; recorre toda la sala y se detiene en las paredes. El HUD, Leon, Ashley y los enemigos se pueden ocultar uno a uno; L y R cambian los efectos de cámara. En el modo foto, SELECT abre este menú para filtros y efectos. Con esto activado, L3 y P son del modo foto. No en escenas, películas, menús ni al guardar. Haz la foto con la captura de pantalla de tu dispositivo.</string>
+    <string name="ingame_recording_mode">Modo grabación</string>
+    <string name="ingame_recording_mode_help">Modo grabación: oculta el HUD para grabaciones limpias mientras sigues jugando: el indicador de vida con la munición, los avisos de acción (abrir, hablar, trepar …), el HUD de información, el indicador del cambio rápido de arma, el minimapa, las barras de vida de enemigos y los avisos breves. Los controles táctiles se vuelven invisibles pero siguen funcionando en su sitio. La mira, el láser, los avisos de QTE, los subtítulos y todos los menús se quedan. No cambia ningún ajuste. Vuelve a estar desactivado en cada inicio; en la asignación de botones está «Activar/desactivar modo grabación» para una tecla. Graba con la grabación de pantalla de tu dispositivo.</string>
     <string name="ingame_photo_title">Modo foto</string>
     <string name="ingame_photo_hud">HUD</string>
     <string name="ingame_photo_leon">Leon</string>
@@ -552,6 +554,8 @@
     <string name="ingame_map_no_code">Android no da a este botón ningún código de tecla: no se puede asignar.</string>
     <string name="ingame_map_fixed_keyboard">Fijo: las flechas son la cruceta, Intro confirma, Retroceso vuelve.</string>
     <string name="ingame_map_fixed_controller">Fijo: el stick izquierdo mueve, el derecho mira, la cruceta sigue siendo la cruceta.</string>
+    <string name="ingame_map_controller_menus">En los menús y mensajes del juego, A siempre confirma y B vuelve atrás. En los QTE funcionan los botones mostrados y también los tuyos.</string>
+    <string name="ingame_map_fixed_dpad">La cruceta es fija.</string>
     <string name="ingame_map_default">Por defecto: %1$s</string>
     <string name="ingame_map_second">%1$s + la segunda tecla …</string>
     <string name="ingame_map_hold">Mantén la primera tecla …</string>
@@ -819,13 +823,21 @@
     <string name="ingame_lang_bad_zip">No se puede leer el archivo ZIP (dañado, cifrado o comprimido de otra forma). Descomprímelo en un PC e importa la carpeta.</string>
     <string name="ingame_lang_read_failed">No se pudo leer el paquete: %1$s</string>
     <string name="ingame_quick_weapon">Cambio rápido de arma</string>
-    <string name="ingame_quick_weapon_grenades">Granadas en el ciclo</string>
     <string name="ingame_quick_dpad">Solo cruceta</string>
     <string name="ingame_quick_swipe">Solo deslizar</string>
     <string name="ingame_quick_both">Cruceta y deslizar</string>
-    <string name="ingame_quick_weapon_help">Cambio rápido de arma: cambia de arma sin abrir el maletín, en el orden del maletín (de arriba a la izquierda a abajo a la derecha); el cuchillo mantiene su propio botón. Mando: cruceta izquierda y derecha (no al apuntar; el stick sigue moviendo y girando) o las teclas que asignes a \"Arma siguiente\" y \"Arma anterior\". Teclado: del 1 al 9 eligen un arma, la rueda del ratón las recorre (fuera de la mira). Táctil: tocar el indicador de vida redondo elige la siguiente arma; deslizar sobre él hacia la izquierda la siguiente, hacia la derecha la anterior. Solo cruceta, Solo deslizar, Cruceta y deslizar: cuál de los dos cambia de arma (deslizar: tocar y deslizar sobre el indicador de vida); las teclas asignadas, el teclado y la rueda del ratón cambian siempre que no esté en Desactivado. Granadas en el ciclo: también las granadas.</string>
+    <string name="ingame_quick_weapon_help">Cambio rápido de arma: cambia de arma sin abrir el maletín, en el orden del maletín (de arriba a la izquierda a abajo a la derecha); el cuchillo mantiene su propio botón. Mando: cruceta izquierda y derecha (no al apuntar; el stick sigue moviendo y girando) o las teclas que asignes a \"Arma siguiente\" y \"Arma anterior\". Teclado: del 1 al 9 eligen un arma, la rueda del ratón las recorre (fuera de la mira). Táctil: tocar el indicador de vida redondo elige la siguiente arma; deslizar sobre él hacia la izquierda la siguiente, hacia la derecha la anterior. Solo cruceta, Solo deslizar, Cruceta y deslizar: cuál de los dos cambia de arma (deslizar: tocar y deslizar sobre el indicador de vida); las teclas asignadas, el teclado y la rueda del ratón cambian siempre que no esté en Desactivado. Granadas: Desactivado las deja fuera; En el ciclo las pone entre las armas; Cruceta arriba/abajo: arriba y abajo recorren la granada de mano, la incendiaria y la cegadora (cada tipo una vez, solo lo que hay en el maletín), izquierda y derecha todas las armas, también el lanzaminas. Las teclas que asignes a \"Granada siguiente\" y \"Granada anterior\" recorren esa lista con cualquier ajuste.</string>
     <string name="ingame_act_next_weapon">Arma siguiente</string>
     <string name="ingame_act_prev_weapon">Arma anterior</string>
     <string name="ingame_credits_text">Créditos para Andiweli por el port, y DevParalax por los mods.</string>
     <string name="ingame_credits_ok">Aceptar</string>
+    <string name="ingame_act_minimap">Mostrar/ocultar minimapa</string>
+    <string name="ingame_act_next_grenade">Granada siguiente</string>
+    <string name="ingame_act_prev_grenade">Granada anterior</string>
+    <string name="ingame_act_recording_mode">Activar/desactivar modo grabación</string>
+    <string name="ingame_minimap_on">Minimapa activado</string>
+    <string name="ingame_minimap_off">Minimapa desactivado</string>
+    <string name="ingame_quick_grenades">Granadas</string>
+    <string name="ingame_grenades_cycle">En el ciclo</string>
+    <string name="ingame_grenades_up_down">Cruceta arriba/abajo</string>
 </resources>

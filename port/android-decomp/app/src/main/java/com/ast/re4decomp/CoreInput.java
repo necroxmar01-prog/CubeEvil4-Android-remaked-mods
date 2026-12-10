@@ -59,7 +59,10 @@ public final class CoreInput {
       // the mods' crouch (03.12.2026): the mapping's key; without a mapping R3 tapped (held: the camera behind Leon)
       APP_CROUCH = 7,
       // the mods' dodge key (03.12.2026): tapped a dodge, held the crouch
-      APP_DODGE = 8;
+      APP_DODGE = 8,
+      // (upstream 1.2.8/1.2.9, merged 09.12.2026 after the mods' numbers) the mapping's "Minimap on/off", "Next
+      // grenade" / "Previous grenade" and "Recording mode"
+      APP_MINIMAP = 9, APP_NEXT_GRENADE = 10, APP_PREV_GRENADE = 11, APP_RECORDING_MODE = 12;
   // android.view.KeyEvent key codes
   static final int KEYCODE_DPAD_UP = 19, KEYCODE_DPAD_DOWN = 20, KEYCODE_DPAD_LEFT = 21,
       KEYCODE_DPAD_RIGHT = 22, KEYCODE_BUTTON_A = 96, KEYCODE_BUTTON_B = 97,
@@ -106,6 +109,8 @@ public final class CoreInput {
     float lt, rt;           // analog triggers 0..1
     // the touch controls' two ways to the C stick (touchLook): the look zone and the C stick control
     float lookX, lookY, cStickX, cStickY;
+    // (1.2.5) the keys held when the quick-time prompt came up: they keep their mapped meaning until let go
+    final java.util.Set<Integer> qteOld = new java.util.HashSet<>();
   }
 
   private final Map<Integer, Device> devices = new HashMap<>();
@@ -141,6 +146,24 @@ public final class CoreInput {
   private static final int HELD_ACTIONS = GC_A | GC_B | GC_R | GC_L;
   private boolean menuChanged;
   private int lastButtons, carried;
+  /**
+   * (1.2.5) The quick-time prompt shown now (setQtePrompt: its GameCube buttons, 0 none). The prompts show the GameCube's
+   * buttons ("A+B", "L+R", a mash of A ...); with the controller's own mapping a key whose default is one of them
+   * presses just that button while the prompt stays, every other key keeps the mapping (so the mapped key of the action
+   * works as well). Not a switch to the default as in the menus: the plain "A" of doors and ladders keeps the mapping
+   * (switching there made the first mapping of 27.10.2026 unusable), and a key gives one button, not its two meanings
+   * at once (some prompts take only the exact buttons: act_btn.cpp ACTCTR_EXACT_KEY).
+   */
+  private int qte;
+  private static final int QTE_BUTTONS = GC_A | GC_B | GC_X | GC_Y | GC_Z | GC_L | GC_R;
+  private static final ActionMap CONTROLLER_DEFAULT = ActionMap.defaults(ActionMap.KIND_CONTROLLER);
+  /**
+   * (1.2.8) The actions that open a game menu (the case, the map, the options): in the menus (the devices' defaults) the
+   * key a player gave one of them gives its button too, where the default has no use for that key (menuOpeners). Until
+   * 1.2.7 the map opened by its mapped key (L3) closed only with the default's R1 (a player's report, 05.12.2026: "when
+   * closing i have to always tap r1 to close the map").
+   */
+  private static final int[] MENU_OPENERS = {ActionMap.INVENTORY, ActionMap.MAP, ActionMap.OPTIONS};
 
   /** The controller's mapping; null or the default: the layout above. */
   public void setControllerMap(ActionMap map) {
@@ -174,6 +197,57 @@ public final class CoreInput {
   }
 
   public boolean menu() { return menu; }
+
+  /**
+   * (1.2.5) The quick-time prompt the game shows now (CoreBridge.qtePrompt: its GameCube buttons, 0 none; see qte). The
+   * keys held as it comes up keep their mapped meaning until let go (a run key held is no press of the prompt).
+   */
+  public void setQtePrompt(int buttons) {
+    buttons &= QTE_BUTTONS;
+    if (buttons == qte) return;
+    for (Device d : devices.values()) {
+      d.qteOld.clear();
+      if (buttons == 0) continue;
+      d.qteOld.addAll(d.held);
+      if (d.trigL || d.l2Key) d.qteOld.add(KEYCODE_BUTTON_L2);
+      if (d.trigR || d.r2Key) d.qteOld.add(KEYCODE_BUTTON_R2);
+    }
+    qte = buttons;
+  }
+
+  public int qtePrompt() { return qte; }
+
+  /** (1.2.5) The GameCube button a controller key (its label) gives in the default layout alone, 0 for none (SELECT, L1, L3, R3, the D-pad). */
+  static int defaultButton(int label) {
+    int a = CONTROLLER_DEFAULT.singleOn(label);
+    return a < 0 ? 0 : ActionMap.OUT[a];
+  }
+
+  /**
+   * The buttons of `d`'s held keys through mapping `m` (aim or the knife latched as given), with the quick-time prompt's
+   * rule (1.2.5, qte): a controller key whose default button the prompt shows gives that button alone, unless it was
+   * held when the prompt came up.
+   */
+  private int mappedButtons(Device d, ActionMap m, boolean aimLatched, boolean knifeLatched) {
+    final ActionMap.Held all = mappedHeld(d);
+    if (qte == 0 || d.keyboard) return m.buttons(all, aimLatched, knifeLatched);
+    // let go: the prompt's rule from its next press on (an iterator: Collection.removeIf needs Android 7)
+    for (java.util.Iterator<Integer> i = d.qteOld.iterator(); i.hasNext(); ) if (!all.held(i.next())) i.remove();
+    int shown = 0;
+    final java.util.Set<Integer> taken = new java.util.HashSet<>();
+    java.util.List<Integer> keys = new java.util.ArrayList<>(d.held);
+    if (all.held(KEYCODE_BUTTON_L2)) keys.add(KEYCODE_BUTTON_L2);
+    if (all.held(KEYCODE_BUTTON_R2)) keys.add(KEYCODE_BUTTON_R2);
+    for (int code : keys) {
+      if (d.qteOld.contains(code)) continue;
+      int b = defaultButton(code) & qte;
+      if (b == 0) continue;
+      shown |= b;
+      taken.add(code);
+    }
+    if (taken.isEmpty()) return m.buttons(all, aimLatched, knifeLatched);
+    return m.buttons(code -> !taken.contains(code) && all.held(code), aimLatched, knifeLatched) | shown;
+  }
 
   /** The mapping a key of `keyboard` (or the controller) goes through now; null: the layout above. */
   private ActionMap mapping(boolean keyboard) {
@@ -499,23 +573,40 @@ public final class CoreInput {
   public int appFunctionOf(int keyCode, boolean keyboard) {
     ActionMap m = mapping(keyboard);
     if (m == null) {
-      if (!keyboard && keyCode == KEYCODE_BUTTON_THUMBL) return APP_JOG;
-      if (!keyboard && keyCode == KEYCODE_BUTTON_L1 && !alternate) return APP_RELOAD;
+      // (1.2.8) a game menu: a menu opener's mapped key (R3 on the map, say) gives its button, not the graphics capture
+      if (!keyboard && menuOpenerKey(false, faceLabel(keyCode)) >= 0) return APP_NONE;
+      // (1.2.5) a game menu with the controller's own mapping: its "App menu" key opens the app's menu there too, unless
+      // the default gives that key a button of the game (A confirms and B goes back there as ever)
+      if (!keyboard && menu && !alternate && controllerMap != null
+          && controllerMap.singleOn(keyCode) == ActionMap.APP_MENU && layoutButton(keyCode) == 0) {
+        return APP_MENU;
+      }
+      // (the mods' jog and quick reload without a mapping; not in a game menu, as upstream's app keys since 1.2.8)
+      if (!keyboard && !menu && keyCode == KEYCODE_BUTTON_THUMBL) return APP_JOG;
+      if (!keyboard && !menu && keyCode == KEYCODE_BUTTON_L1 && !alternate) return APP_RELOAD;
       return appFunction(keyCode);
     }
-    if (m.singleOn(keyCode) == ActionMap.APP_MENU) return APP_MENU;
-    if (m.singleOn(keyCode) == ActionMap.NEXT_WEAPON) return APP_NEXT_WEAPON;
-    if (m.singleOn(keyCode) == ActionMap.PREV_WEAPON) return APP_PREV_WEAPON;
-    if (m.singleOn(keyCode) == ActionMap.DODGE) {
+    // (1.2.5) a quick-time prompt: a key that shows one of its buttons is the game's (never the app's menu or a weapon
+    // switch the mapping gave it)
+    if (!keyboard && qte != 0 && (defaultButton(keyCode) & qte) != 0) return APP_NONE;
+    int single = m.singleOn(keyCode);
+    if (single == ActionMap.APP_MENU) return APP_MENU;
+    if (single == ActionMap.NEXT_WEAPON) return APP_NEXT_WEAPON;
+    if (single == ActionMap.PREV_WEAPON) return APP_PREV_WEAPON;
+    if (single == ActionMap.MINIMAP) return APP_MINIMAP;
+    if (single == ActionMap.NEXT_GRENADE) return APP_NEXT_GRENADE;
+    if (single == ActionMap.PREV_GRENADE) return APP_PREV_GRENADE;
+    if (single == ActionMap.RECORDING_MODE) return APP_RECORDING_MODE;
+    if (single == ActionMap.DODGE) {
       return keyCode == KEYCODE_BUTTON_L2 || keyCode == KEYCODE_BUTTON_R2 ? APP_NONE : APP_DODGE;
     }
-    if (m.singleOn(keyCode) == ActionMap.CROUCH) {
+    if (single == ActionMap.CROUCH) {
       return keyCode == KEYCODE_BUTTON_L2 || keyCode == KEYCODE_BUTTON_R2 ? APP_NONE : APP_CROUCH;
     }
-    if (m.singleOn(keyCode) == ActionMap.JOG) {
+    if (single == ActionMap.JOG) {
       return keyCode == KEYCODE_BUTTON_L2 || keyCode == KEYCODE_BUTTON_R2 ? APP_NONE : APP_JOG;
     }
-    if (m.singleOn(keyCode) == ActionMap.QUICK_RELOAD) {
+    if (single == ActionMap.QUICK_RELOAD) {
       // a trigger: pad() (its axis and its key are one press)
       return keyCode == KEYCODE_BUTTON_L2 || keyCode == KEYCODE_BUTTON_R2 ? APP_NONE : APP_RELOAD;
     }
@@ -556,12 +647,56 @@ public final class CoreInput {
     int label = faceLabel(keyCode);
     if (down) d.held.add(label); else d.held.remove(label);
     ActionMap own = mapping(false);
-    if (own != null && (own.uses(label) || dpad(label) != 0)) {
+    if (own != null && (own.uses(label) || dpad(label) != 0) || menuOpenerKey(false, label) >= 0) {
       // the layout above keeps its own record too (for the game's menus and the alternate controls)
       keyLayout(d, keyCode, down);
       return true;
     }
     return keyLayout(d, keyCode, down);
+  }
+
+  /**
+   * (1.2.8) In a game menu: the menu opener (MENU_OPENERS) whose mapped key `code` is (a controller's label, a key of the
+   * keyboard or a mouse button), where the device's default has no use for that key; -1 otherwise (no menu, no own
+   * mapping, the alternate controls, a key the default uses: its default meaning stays, as in every menu).
+   */
+  private int menuOpenerKey(boolean keyboard, int code) {
+    if (!menu) return -1;
+    ActionMap own = keyboard ? keyboardMap : alternate ? null : controllerMap;
+    ActionMap def = keyboard ? KEYBOARD_DEFAULT : CONTROLLER_DEFAULT;
+    if (own == null || own == def || defaultGameKey(def, code)
+        || (keyboard ? ActionMap.fixedKeyboardButton(code) : dpad(code)) != 0) {
+      return -1;
+    }
+    for (int a : MENU_OPENERS) {
+      int[] k = own.keys(a);
+      if (k.length == 1 && k[0] == code) return a;
+    }
+    return -1;
+  }
+
+  /**
+   * (mods fork, merge of 1.2.9, 09.12.2026) Whether the default `def` gives `code` a button of the game: the mods'
+   * defaults put app functions on keys upstream leaves free (L1 the quick reload, L3 the jog), which do nothing in a
+   * game menu, so they do not keep a menu opener's mapped key from working there.
+   */
+  private static boolean defaultGameKey(ActionMap def, int code) {
+    for (int a = 0; a < ActionMap.ACTIONS; a++) {
+      if (ActionMap.OUT[a] == 0) continue;
+      for (int k : def.keys(a)) if (k == code) return true;
+    }
+    return false;
+  }
+
+  /** (1.2.8) The buttons of the menu openers whose mapped keys `d` holds in a game menu (menuOpenerKey). */
+  private int menuOpeners(Device d) {
+    if (!menu) return 0;
+    int out = 0;
+    for (int code : d.held) {
+      int a = menuOpenerKey(d.keyboard, code);
+      if (a >= 0) out |= ActionMap.OUT[a];
+    }
+    return out;
   }
 
   /**
@@ -814,7 +949,7 @@ public final class CoreInput {
         d.trigL = d.lt >= (d.trigL ? LATCH_RELEASE : LATCH_PRESS);
         d.trigR = d.rt >= (d.trigR ? LATCH_RELEASE : LATCH_PRESS);
         final Device dev = d;
-        int bits = m.buttons(mappedHeld(d));
+        int bits = mappedButtons(d, m, false, false);
         ActionMap.Held keyHeld = mappedHeld(d);
         // the fire key without aim's key: a quick reload (wish of DevJunior, 08.11.2026: the trigger that fires
         // does nothing without aiming); not in the game's menus
@@ -867,8 +1002,9 @@ public final class CoreInput {
     for (Map.Entry<Integer, Device> e : devices.entrySet()) {
       Device d = e.getValue();
       if (e.getKey() == TOUCH || d.mapped < 0) continue;
-      int bits = mapping(d.keyboard).buttons(mappedHeld(d), latchLR && latchedR, latchLR && latchedL);
+      int bits = mappedButtons(d, mapping(d.keyboard), latchLR && latchedR, latchLR && latchedL);
       for (int code : d.held) bits |= d.keyboard ? ActionMap.fixedKeyboardButton(code) : dpad(code);
+      bits |= menuOpeners(d);  // (1.2.8) the keyboard's map, case and options keys in a game menu
       if (!d.keyboard) bits |= d.hats;
       // (DevJunior, 06.12.2026: "no puedo salir fácilmente de los binoculares") the binoculars (the core's zoom bit,
       // without the aim: the scope is held up by the aim key) leave on the game's B; a mapping may have put B on an
@@ -972,6 +1108,7 @@ public final class CoreInput {
       }
       if (!touch && d.keyboard) continue;
       buttons |= (touch ? d.buttons : d.buttons & ~GC_B) | d.hats;
+      if (!touch) buttons |= menuOpeners(d);  // (1.2.8) a mapped controller's map, case and options keys in a game menu
       float mainX = d.lx, mainY = d.ly, cX = d.rx, cY = d.ry;
       if (touch && !weaponReady) {
         float[] walk = touchWalk(mainX, mainY);
