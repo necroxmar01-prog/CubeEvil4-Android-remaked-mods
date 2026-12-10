@@ -24145,3 +24145,18 @@ aturdidos“).
   Pullover). Dateien: v40 pl00 6.973.568 → 6.924.640, pl08 8.085.536 → 7.437.312; v36 pl00 8.545.024 → 7.896.800,
   Pullover 8.261.568 → 7.613.344. Geprüft: Host-Renderer (`studio_gl_check`) Nah- und Spielabstand vorher/nachher,
   alle fünf Dateien laden. **Nicht getestet:** auf dem Gerät.
+
+### Skin: Dante (rote Lederjacke, silbernes Haar, Kette mit rotem Anhänger) (10.12.2026)
+
+- Wunsch von DevJunior (drei Bilder von Dante über Leon, `dante.rar`): „Me ayudas a hacer esta skin por favor“. Das
+  Archiv enthält nur unbewegte OBJ-Modelle aus Devil May Cry 3 (ohne Skelett und Gewichte, Gesicht 128×128); die
+  Bilder zeigen dagegen Leons Körper mit Dantes Look. Deshalb aufgebaut auf `Leon_Clasico_Remasterizado_v41`:
+  pl00 = mit Jacke (Bild 1), pl08 = T-Shirt mit Holster (Bild 2); keine Dreiecke dazu.
+- Haar silbern: `skin_face.py --hair 88,88,95:168,168,176:236,236,242 --hair-size 0 --face-size 1024` (die
+  gemalten Haare am Gesichtsrand mit).
+- Neu: `port/tools/skin_outfit.py`: `--tint SLOT=R,G,B[@MAXGAIN]` färbt eine Textur von Palette 1 (Helligkeit
+  bleibt, Glanz zu Blassrot, kleines graues Metall bleibt); `--pendant SLOT` malt Kette und schildförmigen roten
+  Stein aufs Shirt (nach Modellposition; die Hälften des Shirts teilen Texel, darum symmetrisch). pl00: Jacke 3/5
+  dunkelrot, Hose 7 braun, Kette auf 2 (auf 512 vergrößert); pl08: Holster 6 rotbraun, Hose 8 braun, Kette auf 5.
+- Ausgeliefert: `Dante_CubeEvil4_v1` (pl00 7.055.712, pl08 7.437.312 Bytes). Geprüft: Host-Renderer, beide
+  Dateien laden. **Nicht getestet:** auf dem Gerät. Offen: Patronengurt über der Brust, Dantes eigenes Gesicht.
