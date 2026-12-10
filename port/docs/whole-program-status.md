@@ -24127,3 +24127,21 @@ aturdidos“).
   nimmt die Arm-Schicht der Schrotflinte des Remakes (`gCarry`) beim Stehen, Gehen, Joggen und Rückwärtsgehen; Zielen,
   Schießen und Nachladen bleiben die eigenen. Geprüft: i686/x86_64, Laufzeittests (v70) 0 Fehler. **Nicht getestet:**
   im Spiel (ob die linke Hand am Vordergriff der Chicago sitzt).
+
+### Skin: Gesicht in Remaster-Qualität ohne Mehrkosten, ungenutzte Texturen verkleinert (10.12.2026)
+
+- Wunsch von DevJunior (drei Bilder eines remasterten Leon, `Leon_Clasico_Remasterizado_v40` und
+  `Leon_Remasterizado_Remake_v36`): „Me ayudas a hacer que la cara se vea con esa calidad pero que no consuma mucho
+  peso gráfico?“. Der GameCube beleuchtet nur Eckpunkte und kennt keine Normal-Maps; die Tiefe kommt deshalb in die
+  Farbtextur selbst (gleiche Größe, gleicher Speicher, keine Dreiecke mehr).
+- `skin_face.py --remaster STÄRKE`: pro Texel die Normale aus den Modellpunkten (geglättet), weiches Hauptlicht von
+  oben/vorn/links und etwas Gegenlicht von unten eingebacken; Mulden (Augenhöhlen, Nasenlöcher, Mundwinkel, unter
+  Brauen und Kinn) dunkler, Kanten (Nasenrücken, Wangenknochen, Brauenbogen) heller; feine Schärfung und etwas
+  lokaler Kontrast auf der Helligkeit, Farbe bleibt; weiche Schulter statt hartem Abschneiden der Lichter. Mipmaps
+  werden neu erzeugt.
+- `skin_face.py --slim-palette`: Texturen von Palette 3, die weder Kopf, Gesicht noch Haar nutzen (Felder 0xC, 0xD,
+  0xE, 0x17), werden 8×8 (Plätze bleiben): pl08 −648 KB, pl00 (Clásico) −49 KB.
+- Ausgeliefert: `Leon_Clasico_Remasterizado_v41` (Stärke 1,3) und `Leon_Remasterizado_Remake_v37` (inkl. optionalem
+  Pullover). Dateien: v40 pl00 6.973.568 → 6.924.640, pl08 8.085.536 → 7.437.312; v36 pl00 8.545.024 → 7.896.800,
+  Pullover 8.261.568 → 7.613.344. Geprüft: Host-Renderer (`studio_gl_check`) Nah- und Spielabstand vorher/nachher,
+  alle fünf Dateien laden. **Nicht getestet:** auf dem Gerät.

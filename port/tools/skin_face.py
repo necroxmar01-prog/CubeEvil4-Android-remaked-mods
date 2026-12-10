@@ -581,6 +581,80 @@ def add_skin(rgba, pos, pale=0.0, sockets=0.0, pores=0.0, profile="re4"):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
+def _nan_blur(a, sigma):
+    """Gaussian blur of a (h, w[, c]) array over its finite texels only (normalised; nan stays nan)."""
+    from scipy.ndimage import gaussian_filter
+    ok = np.isfinite(a if a.ndim == 2 else a[..., 0])
+    w = gaussian_filter(ok.astype(np.float64), sigma)
+    if a.ndim == 2:
+        v = gaussian_filter(np.where(ok, a, 0.0), sigma)
+        out = v / np.maximum(w, 1e-6)
+    else:
+        out = np.stack([gaussian_filter(np.where(ok, a[..., c], 0.0), sigma) / np.maximum(w, 1e-6)
+                        for c in range(a.shape[-1])], -1)
+    out[~ok] = np.nan
+    return out
+
+
+def add_remaster(rgba, pos, amount=1.0, centre=(0.0, 1715.0, -15.0)):
+    """(DevJunior, 10.12.2026, pictures of the remastered Leon: "que la cara se vea con esa calidad pero que no consuma
+    mucho peso gráfico") the look of a detailed face at no cost in the game: the GameCube lights each vertex and has
+    no normal maps, so the depth goes into the colour texture itself (the same size, the same memory):
+    - the head's own shape baked in: per texel its normal from the model (the positions on the texture, smoothed),
+      a soft key light from above, the front and Leon's left (the references' studio light) and a little rim from
+      below; cavities (the eye sockets, the nostrils, the lips' corners, under the brows and the chin: the texel's
+      depth below its surroundings) darkened, crests (the nose's bridge, the cheekbones, the brows' ridge) lightened;
+    - the painted detail sharpened (small radius: the pores, the brows, the lips' edges) and its local contrast raised
+      (large radius: the features read at a distance), the skin's colour kept.
+    amount 0 nothing .. 1 the full look."""
+    if amount <= 0:
+        return rgba
+    from scipy.ndimage import gaussian_filter
+    a = rgba.astype(np.float32)
+    ok = np.isfinite(pos[..., 0])
+    if ok.sum() < 64:
+        return rgba
+    P = _nan_blur(pos, 2.0)
+    # the normal per texel from the positions' change across the texture, facing away from the skull's centre
+    du = np.gradient(np.nan_to_num(P), axis=1)
+    dv = np.gradient(np.nan_to_num(P), axis=0)
+    N = np.cross(du, dv)
+    out_dir = np.nan_to_num(P) - np.array(centre)
+    flip = (N * out_dir).sum(-1) < 0
+    N[flip] *= -1
+    N = _nan_blur(np.where(ok[..., None], N, np.nan), 3.0)
+    N /= np.linalg.norm(np.nan_to_num(N), axis=-1, keepdims=True) + 1e-9
+    N = np.nan_to_num(N)
+    key = np.array((0.35, 0.55, 0.76))
+    key /= np.linalg.norm(key)
+    rim = np.array((0.0, -0.6, 0.8))
+    rim /= np.linalg.norm(rim)
+    lam = np.clip((N * key).sum(-1), 0, 1)
+    under = np.clip((N * rim).sum(-1), 0, 1)
+    lit = 0.88 + 0.16 * lam + 0.04 * under
+    lit = lit / np.mean(lit[ok])  # the texture's brightness kept on average
+    # cavities and crests: the depth along the normal against the surroundings (model units)
+    Pb = _nan_blur(np.where(ok[..., None], P, np.nan), 9.0)
+    depth = np.nan_to_num(((np.nan_to_num(P) - np.nan_to_num(Pb)) * N).sum(-1))
+    cav = 1.0 + 0.03 * np.clip(depth, -8.0, 2.0)
+    shade = 1.0 + amount * (lit * cav - 1.0)
+    shade = np.where(ok, shade, 1.0)
+    rgb = a[..., :3] * shade[..., None]
+    # the painted detail: a fine unsharp mask and a broad local contrast on the brightness, the colour kept
+    lum = rgb.mean(-1)
+    fine = lum - gaussian_filter(lum, 1.2)
+    broad = lum - gaussian_filter(lum, 22.0)
+    boost = (0.55 * fine + 0.08 * broad) * amount
+    gain = (lum + boost) / np.maximum(lum, 1.0)
+    rgb = rgb * np.where(ok, gain, 1.0)[..., None]
+    # a soft shoulder instead of a hard clip (no bleached highlights on the nose and the brow)
+    knee = 215.0
+    over = np.maximum(rgb.max(-1, keepdims=True) - knee, 0.0)
+    rgb = rgb * np.where(over > 0, (knee + 40.0 * (1 - np.exp(-over / 40.0))) / (knee + over), 1.0)
+    a[..., :3] = rgb
+    return np.clip(a, 0, 255).astype(np.uint8)
+
+
 def fill_folds(rgba, pos, amount=1.0, profile="re4"):
     """The folds from the nose to the mouth painted into the texture itself (the Remake's face has them) filled: in a
     band along each fold the darker texels are lifted to the skin's local brightness (a wide blur), their colour and
@@ -694,6 +768,12 @@ def main(argv=None):
     ap.add_argument("--pale", type=float, default=0.0, help="the skin paler and cooler (0 as it is .. 1)")
     ap.add_argument("--sockets", type=float, default=0.0, help="deeper eye sockets (0 none .. 1)")
     ap.add_argument("--pores", type=float, default=0.0, help="a fine grain of pores over the face (0 none .. 1)")
+    ap.add_argument("--slim-palette", action="store_true",
+                    help="the palette's textures none of its models (head, face, hair) draws with, as any field: 8x8 "
+                         "(their slots kept, the memory freed)")
+    ap.add_argument("--remaster", type=float, default=0.0,
+                    help="the remastered look baked into the face's texture (its shape's light and cavities, sharper "
+                         "detail; the same size and memory): 0 none .. 1 full")
     ap.add_argument("--stubble-grey", type=float, default=0.0,
                     help="the share of grey hairs in the stubble (0 none .. 1 all; salt and pepper)")
     a = ap.parse_args(argv)
@@ -744,7 +824,7 @@ def main(argv=None):
         print("hair shaped: %d positions, at most %.1f" % (int((np.abs(P2 - P).max(1) > 0.05).sum()),
                                                           float(np.abs(P2 - P).max())))
     face_work = bool(stops) or a.pale > 0 or a.sockets > 0 or a.pores > 0 or a.nose_lines < 1 or a.age > 0 or \
-        a.stubble > 0
+        a.stubble > 0 or a.remaster > 0
     if face_work:  # (only the hair's textures: the face's stays as it is, not compressed once more)
         img = decode(face)
         if a.face_size and a.face_size != img.shape[1]:
@@ -774,7 +854,33 @@ def main(argv=None):
                               cheeks=a.stubble_cheeks, patchy=a.stubble_patchy,
                               under_lip=a.stubble_under_lip, lip_margin=a.stubble_lip_margin)
             print("face texture %d: stubble %.2f" % (face, a.stubble))
+        if a.remaster > 0:
+            img = add_remaster(img, pos, a.remaster)
+            print("face texture %d: remastered look %.2f (%dx%d)" % (face, a.remaster, img.shape[1], img.shape[0]))
         imgs[face] = G.encode_image(Image.fromarray(img, "RGBA"), imgs[face][0])
+    if a.slim_palette:
+        used = set()
+        for e in (HEAD, 4, HAIR):
+            b = entries[e]
+            for p in G.parts(b):
+                if G.is_empty(b, p):
+                    continue
+                used |= {x for x in (b[p + 0xC], b[p + 0xD], b[p + 0xE]) if x != 0xFF}
+                if b[p + 0xB] & 0x10:
+                    used.add(b[p + 0x17])
+        freed = 0
+        for k in range(len(imgs)):
+            hdr, dat = imgs[k]
+            h, w, _ = struct.unpack_from(">HHI", hdr)
+            if k in used or (w <= 8 and h <= 8):
+                continue
+            hdr = bytearray(hdr)
+            hdr[0x21] = hdr[0x22] = 0  # no mipmap chain
+            new = G.encode_image(Image.new("RGBA", (8, 8), (128, 128, 128, 255)), bytes(hdr))
+            freed += len(dat) - len(new[1])
+            imgs[k] = new
+        print("palette %d: %d unused textures slimmed to 8x8, %d bytes freed (used: %s)" % (
+            HEAD_TPL, len(imgs) - len(used), freed, sorted(used)))
     entries[HEAD_TPL] = G.build_tpl(imgs)
     data = U.build_archive(arc, U.build_body(entries, arc.types))
     Path(a.out).write_bytes(data)
