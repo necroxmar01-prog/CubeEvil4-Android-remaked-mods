@@ -325,7 +325,13 @@ std::string fbxBoneKind(const std::string &raw, char &side, bool loose = false) 
       if (starts(helper)) return "";
   for (const char *other : {"hair", "eye", "jaw", "brow", "lip", "cheek", "ear", "tongue", "teeth", "breast", "cloth",
                             "pendant", "boots", "pants", "skirt", "knit", "chin", "nose", "mouth", "forehead", "glabella",
-                            "unused", "grp", "trapezius"})
+                            "unused", "grp", "trapezius",
+                            // (10.12.2026, DMC3 Dante's XNALara rig) clothes and gear: "coat back middle 6" stood for
+                            // the chest ("back"), "leg left butt" for the left knee ("leg"), "spine back weapon" for
+                            // the chest
+                            "coat", "cape", "tail", "strap", "belt", "holster", "weapon", "sword", "gun", "sheath",
+                            "necklace", "amulet", "chain", "scarf", "bag", "pouch", "butt", "glute", "pectoral",
+                            "armpit", "jacket"})
     if (starts(other)) return "";
   if (starts("finger") || starts("thumb") || starts("index") || starts("pinky") ||
       (side && (starts("middle") || starts("ring"))))
@@ -1031,8 +1037,24 @@ DffMesh rigToDff(const std::vector<RigBone> &bones, const std::vector<RigPart> &
   return m;
 }
 
+// XNALara's part name "renderGroup_name_param1_param2_param3": the optional item its name carries ("+Clothes|Coat.coat":
+// "clothes|coat", shown by default; "-Body|Arms Base.arms": "body|arms base", hidden), "" none
+std::string xpsOption(const std::string &raw, bool &shown) {
+  std::string n = raw;
+  if (auto u = n.find('_'); u != std::string::npos && u > 0 && std::isdigit(static_cast<unsigned char>(n[0]))) n = n.substr(u + 1);
+  shown = true;
+  if (n.empty() || (n[0] != '+' && n[0] != '-')) return "";
+  shown = n[0] == '+';
+  n = n.substr(1);
+  const auto dot = n.find('.');
+  const auto bar = n.find('|');
+  if (bar == std::string::npos || (dot != std::string::npos && dot < bar)) return "";
+  return lower(n.substr(0, dot));
+}
+
 DffMesh readXps(const Bytes &b, const std::map<std::string, Bytes> &files, std::map<std::string, Rgba> &images,
-                std::vector<std::string> &notes, std::string &log) {
+                std::vector<std::string> &notes, std::string &log, const Options *opt = nullptr,
+                std::vector<std::string> *optionsOut = nullptr) {
   std::size_t o = 0;
   auto need = [&](std::size_t n) {
     if (o + n > b.size()) fail("the XNALara model is cut short");
@@ -1114,5 +1136,25 @@ DffMesh readXps(const Bytes &b, const std::map<std::string, Bytes> &files, std::
       pt.tris.push_back({a, c, d});
     }
   }
-  return rigToDff(bones, parts, files, images, notes, log, "XNALara model");
+  // the optional items: as XNALara shows them, or as the options say
+  std::vector<RigPart> shownParts;
+  std::set<std::string> listed;
+  std::string hidden;
+  for (auto &pt : parts) {
+    bool shown = true;
+    const std::string key = xpsOption(pt.name, shown);
+    if (!key.empty() && optionsOut && listed.insert(key).second) optionsOut->push_back((shown ? "+" : "-") + key);
+    if (!key.empty() && opt) {
+      if (opt->xpsShow.count(key)) shown = true;
+      if (opt->xpsHide.count(key)) shown = false;
+    }
+    if (!shown) {
+      if (hidden.find(key) == std::string::npos) hidden += (hidden.empty() ? "" : ", ") + key;
+      continue;
+    }
+    shownParts.push_back(std::move(pt));
+  }
+  if (optionsOut) return DffMesh{};
+  if (!hidden.empty()) log += "the XNALara model's hidden items left out: " + hidden + "\n";
+  return rigToDff(bones, shownParts, files, images, notes, log, "XNALara model");
 }

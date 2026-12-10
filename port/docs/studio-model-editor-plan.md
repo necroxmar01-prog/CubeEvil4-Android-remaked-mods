@@ -29,7 +29,7 @@ Studio's converter (host `studio_xps_check`, 10.12.2026) on it:
 
 ## Steps
 
-1. **Import and variants.** Read the `+`/`-` groups as options: a variant = a choice per group (Dante: coat / no coat;
+1. ✅ (10.12.2026) **Import and variants.** Read the `+`/`-` groups as options: a variant = a choice per group (Dante: coat / no coat;
    weapons left out by default). Per variant the outfit it goes to. Cloth bones (coat, skirt, hair, strap) never stand
    for the spine. The texture size chosen by the room left, not failing.
 2. **Skeleton fit** (C++ of `skin_body_fbx.py --fit-body`): the body's heights mapped piece by piece onto Leon's joints

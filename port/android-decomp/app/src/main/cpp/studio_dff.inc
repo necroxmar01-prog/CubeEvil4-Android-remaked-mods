@@ -591,6 +591,85 @@ Bytes appendTpl(const Bytes &tpl, const std::vector<std::tuple<unsigned, unsigne
   return out;
 }
 
+// ---- room in the player's archive (DevJunior, 10.12.2026, Dante: "too large for the mods' place" even with 64-pixel
+// textures): the pictures only folded models drew, made 8x8 (their numbers kept, so nothing else changes)
+
+// bytes of one GX texture level (whole tiles) and of a TPL image with its mipmaps (as skin_graft.py image_bytes)
+std::size_t gxLevelBytes(unsigned w, unsigned h, unsigned f) {
+  unsigned tw = 4, th = 4, bits = 16;
+  switch (f) {
+    case 0x0: tw = 8, th = 8, bits = 4; break;   // I4
+    case 0x1: tw = 8, th = 4, bits = 8; break;   // I8
+    case 0x2: tw = 8, th = 4, bits = 8; break;   // IA4
+    case 0x6: bits = 32; break;                  // RGBA8
+    case 0x8: tw = 8, th = 8, bits = 4; break;   // C4
+    case 0x9: tw = 8, th = 4, bits = 8; break;   // C8
+    case 0xE: tw = 8, th = 8, bits = 4; break;   // CMPR
+    default: break;                              // IA8, RGB565, RGB5A3, C14X2: 4x4, 16 bits
+  }
+  return std::size_t((w + tw - 1) / tw * tw) * ((h + th - 1) / th * th) * bits / 8;
+}
+
+std::size_t gxImageBytes(const Bytes &tpl, std::size_t hd) {
+  unsigned h = be16(tpl, hd), w = be16(tpl, hd + 2);
+  const unsigned f = be32(tpl, hd + 4);
+  const unsigned levels = tpl[hd + 0x22] > tpl[hd + 0x21] ? tpl[hd + 0x22] + 1u : 1u;
+  std::size_t n = 0;
+  for (unsigned l = 0; l < levels; ++l) n += gxLevelBytes(w, h, f), w = std::max(1u, w / 2), h = std::max(1u, h / 2);
+  return n;
+}
+
+// the texture slots a disc model's parts draw (colour, the second and third maps, the fourth with flag 0x10)
+std::set<unsigned> modelTexSlots(const Bytes &m) {
+  std::set<unsigned> out;
+  if (m.size() < 0x60) return out;
+  std::size_t p = be32(m, 0x1C);
+  const unsigned n = be16(m, 0x1A);
+  for (unsigned i = 0; i < n && p + 0x20 <= m.size(); ++i) {
+    std::vector<std::size_t> fields{0xC, 0xD, 0xE};
+    if (m[p + 0xB] & 0x10) fields.push_back(0x17);
+    for (auto f : fields)
+      if (m[p + f] != 0xFF) out.insert(m[p + f]);
+    p += 0x20 + be32(m, p + 0x18);
+  }
+  return out;
+}
+
+// The TPL with its images `drop` as 8x8 grey CMPR (the numbers of all images kept); images with a palette stay
+Bytes thinTpl(const Bytes &tpl, const std::set<unsigned> &drop, std::size_t &freed) {
+  freed = 0;
+  if (tpl.size() < 12 || be32(tpl, 0) != 0x0020AF30 || be32(tpl, 8) != 12) return tpl;
+  const std::uint32_t n = be32(tpl, 4);
+  const std::size_t head = 12 + std::size_t(n) * 8;
+  Bytes out(align(head + std::size_t(n) * 0x24, 32), 0);
+  set32(out, 0, 0x0020AF30), set32(out, 4, n), set32(out, 8, 12);
+  // a grey 8x8 CMPR block set: colour 0 = colour 1 = 0x8410, every texel index 0
+  Bytes grey(32, 0);
+  for (std::size_t q = 0; q < 32; q += 8) grey[q] = 0x84, grey[q + 1] = 0x10, grey[q + 2] = 0x84, grey[q + 3] = 0x10;
+  for (std::uint32_t i = 0; i < n; ++i) {
+    const std::uint32_t ih = be32(tpl, 12 + i * 8), ph = be32(tpl, 16 + i * 8);
+    if (!ih || ph) return tpl;  // a palette image: left as the disc has it (none in the players' archives)
+    const std::size_t hd = head + std::size_t(i) * 0x24;
+    std::copy(tpl.begin() + long(ih), tpl.begin() + long(ih) + 0x24, out.begin() + long(hd));
+    set32(out, 12 + i * 8, std::uint32_t(hd)), set32(out, 16 + i * 8, 0);
+    pad(out);
+    set32(out, hd + 8, std::uint32_t(out.size()));
+    if (drop.count(i)) {
+      freed += gxImageBytes(tpl, ih);
+      out[hd] = 0, out[hd + 1] = 8, out[hd + 2] = 0, out[hd + 3] = 8, set32(out, hd + 4, 0xE);
+      out[hd + 0x21] = 0, out[hd + 0x22] = 0;  // no mipmaps
+      out.insert(out.end(), grey.begin(), grey.end());
+    } else {
+      const std::size_t at = be32(tpl, ih + 8), len = gxImageBytes(tpl, ih);
+      if (at + len > tpl.size()) return tpl;
+      out.insert(out.end(), tpl.begin() + long(at), tpl.begin() + long(at + len));
+    }
+  }
+  pad(out);
+  freed = freed > 32 * drop.size() ? freed - 32 * drop.size() : 0;
+  return out;
+}
+
 // little-endian writers for the PC-layout model handed to convertModel
 void le16w(Bytes &o, unsigned v) { o.push_back(std::uint8_t(v)), o.push_back(std::uint8_t(v >> 8)); }
 void le32w(Bytes &o, std::uint32_t v) { le16w(o, v & 0xFFFF), le16w(o, v >> 16); }

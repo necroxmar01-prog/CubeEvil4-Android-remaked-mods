@@ -362,7 +362,7 @@ static std::map<std::string, convert::Bytes> picturesBeside(const std::string &p
 // character's archive of the disc (`gc`, its name `gcName`) as a GTA skin, written to `out`: "ok\n" + the report, or
 // "error\n" + why
 static jstring convertRig(JNIEnv *env, jstring gc, jstring gcName, jstring model, jint tex, jboolean keepHead, jstring out,
-                          bool xps) {
+                          bool xps, jobjectArray show = nullptr, jobjectArray hide = nullptr) {
   convert::Bytes g, f, result;
   if (!readAll(text(env, gc), g)) return env->NewStringUTF("error\nthe disc's archive cannot be read");
   const std::string path = text(env, model);
@@ -371,6 +371,12 @@ static jstring convertRig(JNIEnv *env, jstring gc, jstring gcName, jstring model
   convert::Options o;
   if (tex >= 8) o.tex = tex;
   o.keepHead = keepHead;
+  for (auto [list, into] : {std::pair<jobjectArray, std::set<std::string> *>{show, &o.xpsShow}, {hide, &o.xpsHide}})
+    for (jsize i = 0; list && i < env->GetArrayLength(list); ++i) {
+      auto *s = static_cast<jstring>(env->GetObjectArrayElement(list, i));
+      into->insert(text(env, s));
+      env->DeleteLocalRef(s);
+    }
   std::string log, why;
   const bool ok = xps ? convert::ConvertXps(g, text(env, gcName), f, files, o, result, log, &why)
                       : convert::ConvertFbx(g, text(env, gcName), f, files, o, result, log, &why);
@@ -385,8 +391,16 @@ JNIEXPORT jstring JNICALL STUDIO(convertFbx)(JNIEnv *env, jclass, jstring gc, js
 }
 
 JNIEXPORT jstring JNICALL STUDIO(convertXps)(JNIEnv *env, jclass, jstring gc, jstring gcName, jstring mesh, jint tex,
-                                            jboolean keepHead, jstring out) {
-  return convertRig(env, gc, gcName, mesh, tex, keepHead, out, true);
+                                            jboolean keepHead, jobjectArray show, jobjectArray hide, jstring out) {
+  return convertRig(env, gc, gcName, mesh, tex, keepHead, out, true, show, hide);
+}
+
+// (DevJunior, 10.12.2026, Dante with and without his coat) an XNALara model's optional items: "+group|option" shown by
+// default, "-group|option" hidden
+JNIEXPORT jobjectArray JNICALL STUDIO(xpsOptions)(JNIEnv *env, jclass, jstring mesh) {
+  convert::Bytes b;
+  if (!readAll(text(env, mesh), b)) return strings(env, {});
+  return strings(env, convert::XpsOptions(b));
 }
 
 // the RE4 Remake mod's files below `dir` (natives/STM/... inside): their path after "natives/stm/" in lower case;

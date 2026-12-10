@@ -549,6 +549,43 @@ public final class StudioActivity extends Activity {
   private final java.util.Map<String, String> remakeColours = new java.util.concurrent.ConcurrentHashMap<>();
   private final java.util.Map<String, String> remakeWho = new java.util.HashMap<>();  // mod folder -> its character
   private volatile boolean busy;
+  // (DevJunior, 10.12.2026: "el modelo de dante tiene 2 variantes"; each variant to the outfit he picks) an XNALara
+  // model's optional items (its path -> "+group|option" shown by XNALara, "-..." hidden), the ones he has on now, and
+  // per converted outfit the items it was made with (so one model goes with its coat on one outfit, without on another)
+  private final java.util.Map<String, String[]> xpsItems = new java.util.concurrent.ConcurrentHashMap<>();
+  private final java.util.Map<String, java.util.Set<String>> xpsOn = new java.util.concurrent.ConcurrentHashMap<>();
+  private final java.util.Map<String, String> resultItems = new java.util.HashMap<>();
+
+  // the XNALara model's items now: those shown and those hidden against XNALara's own choice
+  private String[][] xpsChoice(String path) {
+    String[] all = xpsItems.get(path);
+    java.util.Set<String> on = xpsOn.get(path);
+    List<String> show = new ArrayList<>(), hide = new ArrayList<>();
+    if (all != null && on != null) {
+      for (String it : all) {
+        String key = it.substring(1);
+        boolean def = it.startsWith("+");
+        if (on.contains(key) && !def) show.add(key);
+        if (!on.contains(key) && def) hide.add(key);
+      }
+    }
+    return new String[][] {show.toArray(new String[0]), hide.toArray(new String[0])};
+  }
+
+  private String xpsSummary(String path) {
+    String[] all = xpsItems.get(path);
+    java.util.Set<String> on = xpsOn.get(path);
+    if (all == null || on == null) return "";
+    StringBuilder b = new StringBuilder();
+    for (String it : all) {
+      String key = it.substring(1);
+      if (!on.contains(key)) continue;
+      String opt = key.substring(key.indexOf('|') + 1);
+      if (b.length() > 0) b.append(", ");
+      b.append(opt);
+    }
+    return b.length() == 0 ? "no extra items" : b.toString();
+  }
 
   private void showConvert() {
     if (busy) {  // the worker thread fills the lists; they are shown once it is done
@@ -603,6 +640,26 @@ public final class StudioActivity extends Activity {
         content.addView(head);
         content.addView(note("Hidden for a skin with its own head or helmet; shown for one without a head."));
       }
+      for (String[] u : udasFiles) {
+        String[] items = u[0].endsWith(".mesh") ? xpsItems.get(u[1]) : null;
+        if (items == null || items.length == 0) continue;
+        java.util.Set<String> on = xpsOn.get(u[1]);
+        content.addView(text(u[0].replace(".mesh", "") + ": its items", 13, DIM, true));
+        LinearLayout pills = row();
+        for (String it : items) {
+          String key = it.substring(1);
+          Button b = pill(key.replace("|", " · "), on.contains(key));
+          b.setOnClickListener(v -> {
+            if (!on.remove(key)) on.add(key);
+            showTab(2);  // the outfits converted keep what they were made with
+          });
+          pills.addView(b, chip());
+        }
+        content.addView(wrap(pills));
+        content.addView(note("The model's parts that come and go (a coat, an arm, weapons): lit ones go in. Pick them, "
+            + "then tap an outfit: each outfit keeps the items it was converted with, so one model can go with its coat "
+            + "into one outfit and without it into another. Weapons in the hands are best left out (the game has its own)."));
+      }
       boolean remakeOutfit = false;
       for (String[] k : skins) remakeOutfit |= k[0].endsWith(REMAKE);
       if (remakeOutfit) {
@@ -644,7 +701,9 @@ public final class StudioActivity extends Activity {
         String detail = k[2].isEmpty()
             ? (files.lastError.isEmpty() ? k[4] + " is not on your discs: import them in CubeEvil4 first"
                 : "the discs cannot be read: " + files.lastError)
-            : done != null ? "converted ✓ · tap to view" : "tap to convert into " + k[3];
+            : done != null ? "converted ✓" + (resultItems.containsKey(resultKey(k)) ? " (" + resultItems.get(resultKey(k)) + ")" : "")
+                + " · tap to view" + (k[0].endsWith(".mesh") ? " · long-press to convert again" : "")
+            : "tap to convert into " + k[3];
         String head = (k[0].equals(k[4]) ? k[0] : k[0] + " → " + k[4]) + " · " + character(k[4]);
         Button b = card(head, detail);
         if (k[0].endsWith(REMAKE)) {
@@ -672,6 +731,15 @@ public final class StudioActivity extends Activity {
             convert(rows, resultKey(k));
           }
         });
+        if (k[0].endsWith(".mesh")) {
+          b.setOnLongClickListener(v -> {
+            if (busy || k[2].isEmpty()) return false;
+            List<String[]> one = new ArrayList<>();
+            one.add(k);
+            convert(one, resultKey(k));
+            return true;
+          });
+        }
         content.addView(b, item());
       }
       Button all = pill("Convert all", false);
@@ -810,6 +878,9 @@ public final class StudioActivity extends Activity {
       udasFiles.clear();
       remakeWho.clear();
       results.clear();
+      xpsItems.clear();
+      xpsOn.clear();
+      main.post(resultItems::clear);
       convertLog.setLength(0);
       modName = "";
       for (android.net.Uri u : picked) {
@@ -974,6 +1045,16 @@ public final class StudioActivity extends Activity {
         }
       }
       listSkins();
+      // an XNALara model's optional items (Dante: his coat, his bare arms, weapons), as XNALara shows them at first
+      for (String[] u : udasFiles) {
+        if (!u[0].endsWith(".mesh") || xpsItems.containsKey(u[1])) continue;
+        String[] items = StudioBridge.xpsOptions(u[1]);
+        xpsItems.put(u[1], items);
+        java.util.Set<String> on = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+        for (String it : items) if (it.startsWith("+")) on.add(it.substring(1));
+        xpsOn.put(u[1], on);
+        if (items.length > 0) log(u[0] + ": " + items.length + " items that come and go (see the list)");
+      }
       // each outfit's colours (its colour maps sampled), so the variants are told apart before converting
       remakeColours.clear();
       for (String[] u : udasFiles) {
@@ -1197,7 +1278,7 @@ public final class StudioActivity extends Activity {
         ? StudioBridge.convertReMod(disc.getAbsolutePath(), k[3], k[1].split("\n"), convertTex, keepHead, fitLeon,
             dest.getAbsolutePath())
         : k[0].endsWith(".mesh")
-        ? StudioBridge.convertXps(disc.getAbsolutePath(), k[3], k[1], convertTex, keepHead, dest.getAbsolutePath())
+        ? convertXps(k, disc, dest, convertTex)
         : k[0].endsWith(".fbx")
         ? StudioBridge.convertFbx(disc.getAbsolutePath(), k[3], k[1], convertTex, keepHead, dest.getAbsolutePath())
         : k[0].endsWith(".dff")
@@ -1205,6 +1286,16 @@ public final class StudioActivity extends Activity {
             dest.getAbsolutePath())
         : StudioBridge.convertSkin(disc.getAbsolutePath(), k[3], k[1], packs.toArray(new String[0]), convertTex,
             dest.getAbsolutePath());
+  }
+
+  private String convertXps(String[] k, java.io.File disc, java.io.File dest, int tex) {
+    String[][] c = xpsChoice(k[1]);
+    String r = StudioBridge.convertXps(disc.getAbsolutePath(), k[3], k[1], tex, keepHead, c[0], c[1], dest.getAbsolutePath());
+    if (r.startsWith("ok\n") && xpsItems.containsKey(k[1])) {
+      final String sum = xpsSummary(k[1]);
+      main.post(() -> resultItems.put(resultKey(k), sum));
+    }
+    return r;
   }
 
   // the converted archive on the view, as the game will put it together

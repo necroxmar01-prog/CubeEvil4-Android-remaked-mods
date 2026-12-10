@@ -1,5 +1,6 @@
 // CubeEvil4 Studio's XNALara converter on the host (cpp/studio_fbx.inc):
-//   studio_xps_check GC_ARCHIVE MODEL.mesh OUT [--tex N] [--head 0|1]   (its pictures: the files beside the .fbx)
+//   studio_xps_check GC_ARCHIVE MODEL.mesh OUT [--tex N] [--head 0|1] [--show ITEM] [--hide ITEM]
+//   studio_xps_check --list MODEL.mesh   (its optional items: +shown / -hidden by XNALara)   (its pictures: the files beside the .fbx)
 #include "studio_convert.h"
 #include <cctype>
 #include <cstdio>
@@ -13,6 +14,10 @@ static Bytes slurp(const std::string &p) {
   return Bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 int main(int argc, char **argv) {
+  if (argc == 3 && !std::strcmp(argv[1], "--list")) {
+    for (const auto &item : XpsOptions(slurp(argv[2]))) std::printf("%s\n", item.c_str());
+    return 0;
+  }
   if (argc < 4) {
     std::fprintf(stderr, "usage: studio_xps_check GC MODEL.mesh OUT [--tex N] [--head 0|1]\n");
     return 2;
@@ -22,6 +27,8 @@ int main(int argc, char **argv) {
     if (!std::strcmp(argv[i], "--tex")) o.tex = std::atoi(argv[i + 1]);
     else if (!std::strcmp(argv[i], "--head")) o.keepHead = std::atoi(argv[i + 1]) != 0;
     else if (!std::strcmp(argv[i], "--transfer")) o.transfer = std::atof(argv[i + 1]);
+    else if (!std::strcmp(argv[i], "--show")) o.xpsShow.insert(argv[i + 1]);
+    else if (!std::strcmp(argv[i], "--hide")) o.xpsHide.insert(argv[i + 1]);
   const std::string fbx = argv[2];
   const std::string dir = fbx.find('/') == std::string::npos ? "." : fbx.substr(0, fbx.find_last_of('/'));
   std::map<std::string, Bytes> files;

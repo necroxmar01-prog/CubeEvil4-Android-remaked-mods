@@ -71,6 +71,10 @@ struct Options {
   // RE4 Remake mods: the trunk sized by the thighs to the head joint (as the GTA skins by the hips to the head) instead
   // of the thighs to the shoulders
   bool trunkToHead = false;
+  // XNALara models: the optional items of its parts ("+Group|Option.part" shown, "-Group|Option.part" hidden by
+  // XNALara; key "group|option" in small letters) to show or hide instead (DevJunior, 10.12.2026: Dante with or
+  // without his coat, each to its own outfit)
+  std::set<std::string> xpsShow, xpsHide;
   // the PC HUD (ConvertCoreHud): a picture this close to the disc's (mean difference per pixel, 0..255) is not the
   // mod's and stays the disc's
   double hudSame = 14.0;
@@ -91,6 +95,10 @@ bool ConvertDff(const Bytes &gc, const std::string &gcName, const Bytes &dff, co
 // `files` its pictures by their lower-case file name.
 bool ConvertXps(const Bytes &gc, const std::string &gcName, const Bytes &mesh, const std::map<std::string, Bytes> &files,
                 const Options &o, Bytes &out, std::string &log, std::string *why);
+
+// An XNALara model's optional items, one per line: "+group|option" (shown by default) or "-group|option" (hidden),
+// in the model's order; empty when it has none or cannot be read
+std::vector<std::string> XpsOptions(const Bytes &mesh);
 
 // A rigged model as a binary .fbx (7.x; studio_fbx.inc) put on the character's archive as a GTA skin: its bones by
 // their names (Blender, Mixamo, Biped, Unreal), `files` its pictures (.png, .tga) by their lower-case file name.

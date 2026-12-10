@@ -2767,7 +2767,33 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       }
     }
     log += "the character's own models folded away: " + folded + (keepHead ? " (the head kept)" : "") + "\n";
-    const Bytes newBody = buildBody(entries, gc.types);
+    Bytes newBody = buildBody(entries, gc.types);
+    // over the mods' place: the pictures only folded models drew made 8x8 (per TPL, by the models that draw it)
+    if (newBody.size() > 0x600000) {
+      const auto ch = CharacterTplUsers().find(stem);
+      const TplUsers &users = ch == CharacterTplUsers().end() ? PlayerTplUsers() : ch->second;
+      std::size_t freedAll = 0;
+      for (const auto &[t, who] : users) {
+        if (std::size_t(t) >= entries.size() || gc.kind(std::size_t(t)) != "TPL" || entries[std::size_t(t)].size() < 12) continue;
+        std::set<unsigned> used;
+        for (int u : who)
+          if (std::size_t(u) < entries.size() && !fold.count(std::size_t(u)) && gc.kind(std::size_t(u)) == "BIN") {
+            const auto sl = modelTexSlots(entries[std::size_t(u)]);
+            used.insert(sl.begin(), sl.end());
+          }
+        const std::uint32_t nImg = be32(entries[std::size_t(t)], 4);
+        std::set<unsigned> drop;
+        for (unsigned i = 0; i < nImg; ++i)
+          if (!used.count(i)) drop.insert(i);
+        if (drop.empty()) continue;
+        std::size_t freed = 0;
+        entries[std::size_t(t)] = thinTpl(entries[std::size_t(t)], drop, freed);
+        freedAll += freed;
+        log += fmt("TPL %d: %zu of %u pictures only folded models drew, made 8x8 (%zu bytes freed)\n", t, drop.size(),
+                   nImg, freed);
+      }
+      if (freedAll) newBody = buildBody(entries, gc.types);
+    }
     result = buildArchive(gc, newBody);
     // a larger player file goes to the mods' place (patch 0901: up to 6 MB)
     log += fmt("%s: %zu bytes, data part %zu bytes (disc %zu; the mods' place for the player holds %d)\n", gcName.c_str(),
@@ -2793,13 +2819,26 @@ bool ConvertDff(const Bytes &gcData, const std::string &gcName, const Bytes &dff
   }
 }
 
+std::vector<std::string> XpsOptions(const Bytes &mesh) {
+  std::vector<std::string> out;
+  try {
+    std::map<std::string, Rgba> images;
+    std::vector<std::string> notes;
+    std::string log;
+    readXps(mesh, {}, images, notes, log, nullptr, &out);
+  } catch (const std::exception &) {
+    out.clear();
+  }
+  return out;
+}
+
 bool ConvertXps(const Bytes &gcData, const std::string &gcName, const Bytes &mesh,
                 const std::map<std::string, Bytes> &files, const Options &o, Bytes &result, std::string &log,
                 std::string *why) {
   try {
     std::vector<std::string> notes;
     std::map<std::string, Rgba> images;
-    DffMesh m = readXps(mesh, files, images, notes, log);
+    DffMesh m = readXps(mesh, files, images, notes, log, &o);
     Options own = o;  // its own weights, as an .fbx
     own.transfer = 0;
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), own, result, log, "XNALara model", true);

@@ -24492,3 +24492,22 @@ correctamente“.
   (0xC9, 33 Bilder) und Traben (0xCA, 181 Bilder) in das move.dat von v70; alles andere unverändert (71 Zeilen,
   1 440 288 Bytes). Laufzeittest mit `RE4_TEST_MOVE_DAT`: „the handguns' classic stance, 2 movements“, finishers ok;
   Host-Renderer: Pistole mit beiden Händen vor der Brust. **Nicht getestet:** im Spiel.
+
+### Studio: Modell-Editor Schritt 1 – XNALara-Varianten, Knochen, Platz (10.12.2026)
+
+- Plan und Entscheidungen von DevJunior: `port/docs/studio-model-editor-plan.md`. Testmodell Dante (DMC3, XNALara,
+  224 Knochen). Vorher brach der Konverter ab („too large for the mods' place“ auch mit 64-Pixel-Texturen), nahm alle
+  Teile (Schwerter und Pistolen in beiden Händen) und ordnete „coat back middle 6“ als Brust, „leg left butt“ als linkes
+  Knie zu (Glieder 0,60..1,60 gestreckt).
+- `fbxBoneKind`: Kleidung und Ausrüstung (coat, belt, holster, weapon, necklace, butt, pectoral …) stehen für keinen
+  Körperknochen mehr. Dante: linkes Knie = „leg left knee“, Brust = „spine upper“, Glieder 0,67..1,01.
+- XNALara-Varianten: Teilnamen „+Gruppe|Option.teil“ (sichtbar) / „-…“ (versteckt) werden gelesen (`xpsOption`);
+  `Options::xpsShow/xpsHide`, `XpsOptions()`; JNI `xpsOptions`, `convertXps(…, show, hide, …)`. Studio (Convert):
+  pro Modell eine Reihe Schalter seiner Teile; jedes Kostüm behält die Teile, mit denen es konvertiert wurde (Dante mit
+  Mantel in pl00, ohne in pl08); langes Drücken konvertiert ein Kostüm neu. Host: `studio_xps_check --list`,
+  `--show/--hide`.
+- Platz: über 6 MB werden die Bilder, die nur weggefaltete Modelle zeichneten, 8×8 (`thinTpl`, `modelTexSlots`; die
+  Nummern bleiben). Dante pl08: TPL 1 8 von 19, TPL 3 41 von 41 Bildern; 6,63 → 3,73 MB mit 256er-Texturen.
+- Geprüft: `studio_xps_check` Dante in pl08 mit und ohne Mantel, Host-Renderer (`STUDIO_CULL=back`) vorn, hinten, seitlich,
+  T-Pose, Hocke, Gehen, Arm oben; `re4studio_link_check` und `studio_gl_check` gebaut; Java nur auf Syntax geprüft
+  (kein Android-SDK in der Cloud). **Nicht getestet:** die Studio-APK auf dem Gerät (CI baut sie).

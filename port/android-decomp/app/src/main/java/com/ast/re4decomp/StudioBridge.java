@@ -91,8 +91,12 @@ final class StudioBridge {
   /** A rigged model as a binary .fbx (its pictures, .png / .tga, in the same folder) on the character's disc archive as
    *  a GTA skin: "ok\n" + report or "error\n" + why. */
   static native String convertFbx(String gc, String gcName, String fbx, int tex, boolean keepHead, String out);
-  /** An XNALara model (the classic binary generic_item.mesh, its pictures in the same folder), as convertFbx. */
-  static native String convertXps(String gc, String gcName, String mesh, int tex, boolean keepHead, String out);
+  /** An XNALara model (the classic binary generic_item.mesh, its pictures in the same folder), as convertFbx; its
+   *  optional items ("group|option", see xpsOptions) in `show` shown, in `hide` hidden, the rest as XNALara has them. */
+  static native String convertXps(String gc, String gcName, String mesh, int tex, boolean keepHead, String[] show,
+      String[] hide, String out);
+  /** An XNALara model's optional items: "+group|option" shown by default, "-group|option" hidden (none: empty). */
+  static native String[] xpsOptions(String mesh);
   /**
    * An RE4 Remake (PC) character mod on Leon's disc archive: `dirs` its folders (natives/STM/... inside; the base,
    * then a colour variant laid over it): "ok\n" + report or "error\n" + why.
