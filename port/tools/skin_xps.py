@@ -5,6 +5,7 @@ te pase": Dante, an XPS model of Devil May Cry 3, mixed onto Leon's skin):
     skin_xps.py hair SKIN.drs OUT.drs --fbx MODEL.mesh.ascii ...   (skin_hair_fbx.py's options)
     skin_xps.py head SKIN.drs OUT.drs --fbx MODEL.mesh.ascii ...   (skin_head_fbx.py's options)
     skin_xps.py body SKIN.drs OUT.drs --fbx MODEL.mesh.ascii ...   (skin_body_fbx.py's options)
+                    [--push MESH,...=DZ@TOP@FULL]                   (e.g. a pendant moved over a vest)
     skin_xps.py list MODEL.mesh.ascii                              (its meshes and bones)
 
 The XPS model stands in for the FBX: its meshes by their names ("24_head_0.4_0_0" -> "head_Mat"; the eyes' mesh
@@ -116,11 +117,29 @@ def as_fbx(model, face="head"):
     return out, (skins, parent, bind)
 
 
-def install(path, face="head"):
+def push(fbx, spec):
+    """--push MESH[,MESH...]=DZ@TOP@FULL (the model's millimetres): those meshes forward by DZ below height FULL, by
+    nothing above TOP, smoothly between (a pendant over a vest, its chain still round the neck)."""
+    names, _, rest = spec.partition("=")
+    dz, top, full = (float(v) for v in rest.split("@"))
+    for n in names.split(","):
+        key = n if n in fbx else n + "_Mat"
+        P, tris, N, T = fbx[key]
+        k = np.clip((top - P[:, 1]) / max(top - full, 1e-6), 0, 1)
+        k = k * k * (3 - 2 * k)
+        P = P.copy()
+        P[:, 2] += dz * k
+        fbx[key] = (P, tris, N, T)
+        print("push: %s up to %.0f forward" % (key, dz))
+
+
+def install(path, face="head", pushes=()):
     """The FBX tools read the XPS model where they read an FBX."""
     import skin_hair_fbx as H
     import skin_body_fbx as B
     fbx, rig = as_fbx(Model(path), face)
+    for spec in pushes:
+        push(fbx, spec)
     H.load_fbx = lambda p: ("xps", p)
     H.meshes = lambda root: dict(fbx)
     B.rig = lambda root: rig
@@ -144,8 +163,13 @@ def main(argv):
         k = rest.index("--face")
         face = rest[k + 1]
         rest = rest[:k] + rest[k + 2:]
+    pushes = []
+    while "--push" in rest:
+        k = rest.index("--push")
+        pushes.append(rest[k + 1])
+        rest = rest[:k] + rest[k + 2:]
     path = rest[rest.index("--fbx") + 1]
-    install(path, face)
+    install(path, face, pushes)
     if tool == "hair":
         import skin_hair_fbx as H
         H.main(rest)

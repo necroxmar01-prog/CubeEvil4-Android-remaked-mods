@@ -24176,3 +24176,18 @@ aturdidos“).
   2832 → 1800) in Eintrag 6 dazugelegt (`--merge`), Farben wie v1. pl00 Daten 3.687.552, pl08 4.185.344 Bytes.
 - Geprüft: Host-Renderer vorn/hinten/nah. **Nicht getestet:** auf dem Gerät. Offen: Weste (pl09) fehlt, das
   `em/pl09.drs` der Disc ist in der Cloud nicht vorhanden; Haarspitzen schneiden hinten den hohen Jackenkragen.
+
+### Skin: Dante v3 mit Dantes Gesicht und Weste (10.12.2026)
+
+- Wunsch von DevJunior: „si quiero que utilices la cara del Dante original y el cuerpo del Leon clásico“, dazu das
+  `em/pl09.drs` seiner Disc (Weste, Kostüm 2).
+- Kopf: `skin_xps.py head` (Dantes Gesicht aus dem XPS-Modell, 703 Dreiecke, Textur 256 → 1024; Leons Augäpfel
+  behalten, Mundinneres 39/40 weggelassen, Form eingemalt: Okklusion 0,5, Licht 0,3), danach `skin_shapes.py` mit
+  `r100s03.evd` (Mund, Blinzeln, Brauen für Zwischensequenzen und Funk) und `skin_face.py --face-mat 23 --pale 0.3`.
+  Neu: `skin_face.py --face-mat` (ein grober Kopf hat weniger Dreiecke als die Augäpfel). `--remaster` passt nicht
+  zu gespiegelten UVs (Naht auf der Stirn): weggelassen.
+- Kopf (Einträge 2..5) für pl00 und pl09 per `skin_face.py --head-from` vom fertigen pl08. Körper: pl00/pl08 aus
+  `Leon_Clasico_Remasterizado_v41`, pl09 der Disc-Körper (Weste dunkel weinrot, Hose braun). Amulett wie v2; bei
+  pl09 mit neuem `skin_xps.py --push chain,amulet1,amulet2=44@2015@1920` vor die Weste.
+- Daten pl00 3.496.960, pl08 3.982.880, pl09 2.650.656 Bytes. Geprüft: Host-Renderer. **Nicht getestet:** auf dem
+  Gerät (Mundbewegung, Haarphysik, Weste).

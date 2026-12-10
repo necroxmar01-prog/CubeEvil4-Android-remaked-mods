@@ -768,6 +768,8 @@ def main(argv=None):
     ap.add_argument("--pale", type=float, default=0.0, help="the skin paler and cooler (0 as it is .. 1)")
     ap.add_argument("--sockets", type=float, default=0.0, help="deeper eye sockets (0 none .. 1)")
     ap.add_argument("--pores", type=float, default=0.0, help="a fine grain of pores over the face (0 none .. 1)")
+    ap.add_argument("--face-mat", type=int, help="the face's texture (default: the head's texture with the most "
+                    "triangles; a head made of few triangles beside fine eyeballs needs it given)")
     ap.add_argument("--slim-palette", action="store_true",
                     help="the palette's textures none of its models (head, face, hair) draws with, as any field: 8x8 "
                          "(their slots kept, the memory freed)")
@@ -790,7 +792,8 @@ def main(argv=None):
     # the head's colour textures: the face (the one with most texels, not the eyes'), the hair's
     mats = {head[p + 0xC] for p in G.parts(head) if not G.is_empty(head, p)}
     mats |= {entries[4][p + 0xC] for p in G.parts(entries[4]) if not G.is_empty(entries[4], p)}
-    face = max(mats, key=lambda m: len(U.gc_triangles(head, m)[0]) + len(U.gc_triangles(entries[4], m)[0]))
+    face = a.face_mat if a.face_mat is not None else max(
+        mats, key=lambda m: len(U.gc_triangles(head, m)[0]) + len(U.gc_triangles(entries[4], m)[0]))
     hair_mats = sorted({entries[HAIR][p + 0xC] for p in G.parts(entries[HAIR]) if not G.is_empty(entries[HAIR], p)})
     stops = [[float(v) for v in c.split(",")] for c in a.hair.split(":")] if a.hair else None
     if a.hair_pc:
