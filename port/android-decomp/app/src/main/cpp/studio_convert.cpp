@@ -6,6 +6,7 @@
 #include "third_party/meshoptimizer/meshoptimizer.h"  // the simplifier (Arseny Kapoulkine, MIT): too dense skins
 #include <cctype>
 #include "studio_convert.h"
+#include "model_skin.h"  // the disc models read back (the pieces added together)
 #include "texture.h"  // DecodeTpl: the disc's pictures (the PC HUD: only the changed ones)
 
 #include <algorithm>
@@ -4966,8 +4967,12 @@ bool PieceTake(const Bytes &target, const Bytes &source, unsigned srcEntry, unsi
     Bytes model = src.entry(srcEntry);
     const Bytes old = tgt.entry(into);
     if (model.size() < 0x60) fail("the piece taken is empty");
-    if (old.size() >= 0x60 && old[0x19] != model[0x19])
-      fail(fmt("the piece has %u bones, the outfit %u: another skeleton", unsigned(model[0x19]), unsigned(old[0x19])));
+    if (old.size() >= 0x60) {  // Leon's models: 117 to 119 bones, alike as far as the shorter goes
+      const auto a = gcBoneRecords(old), b = gcBoneRecords(model);
+      for (std::size_t i = 0; i < std::min(a.size(), b.size()); ++i)
+        if (a[i][0] != b[i][0] || a[i][1] != b[i][1])
+          fail(fmt("the piece's bone %zu is not the outfit's (another skeleton)", i));
+    }
     // the parts kept (the others emptied, as skin_graft.py --only-mats)
     if (!only.empty())
       for (auto p : modelParts(model))
@@ -5006,6 +5011,173 @@ bool PieceTake(const Bytes &target, const Bytes &source, unsigned srcEntry, unsi
     out = rebuilt(tgt, entries);
     log += fmt("model %u of the source (%zu parts, %zu pictures) as entry %u, its pictures %zu..%zu of palette %u\n",
                srcEntry, parts, used.size(), into, first, images.size() - 1, intoTpl);
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
+namespace {
+// a disc model read back as triangles by colour picture (its own numbers, `remap` applied), with per corner the
+// position, normal, uv and weights; the parts' header bytes per colour (flags and the other textures)
+struct ReadBack {
+  std::map<unsigned, std::vector<std::array<unsigned, 3>>> byMat;
+  std::vector<V3> P, N;
+  std::vector<std::array<double, 2>> uv;
+  std::vector<Weight> W;
+  std::map<unsigned, std::array<std::uint8_t, 32>> header;
+};
+void readBack(const Bytes &model, const std::map<unsigned, unsigned> *remap, bool keepEmpty, ReadBack &rb) {
+  const re4::SkinnedModel sm(model);
+  const auto &m = sm.mesh;
+  std::vector<Weight> wOf(sm.weights.size());
+  for (std::size_t i = 0; i < sm.weights.size(); ++i) {
+    const auto &w = sm.weights[i];
+    int given = 0;
+    for (unsigned j = 0; j < w.count; ++j) {
+      const int r = j + 1 == w.count ? 100 - given : int(std::lround(w.rates[j] * 100.0));
+      if (r <= 0) continue;
+      wOf[i].push_back({int(w.joints[j]), r});
+      given += r;
+    }
+  }
+  for (const auto &pr : m.primitives) {
+    if (pr.displayList >= m.materialHeaders.size()) continue;
+    auto head = m.materialHeaders[pr.displayList];
+    unsigned colour = head[12];
+    if (remap) {
+      auto it = remap->find(colour);
+      if (it == remap->end()) continue;  // a part not taken
+      colour = it->second;
+      for (std::size_t f : {std::size_t(0xD), std::size_t(0xE), std::size_t(0x17)}) {
+        if (f == 0x17 && !(head[0xB] & 0x10)) continue;
+        if (head[f] == 0xFF) continue;
+        auto jt = remap->find(head[f]);
+        head[f] = jt == remap->end() ? 0xFF : std::uint8_t(jt->second);
+      }
+      head[12] = std::uint8_t(colour);
+    }
+    (void) keepEmpty;
+    rb.header.emplace(colour, head);
+    auto &list = rb.byMat[colour];
+    for (const auto &t : pr.triangles) {
+      std::array<unsigned, 3> tri{};
+      for (int k = 0; k < 3; ++k) {
+        const auto &ref = pr.vertices.at(t[std::size_t(k)]);
+        const auto &p = m.positions.at(ref.position);
+        V3 n{0, 1, 0};
+        if (ref.normal < m.normals.size()) n = {m.normals[ref.normal][0], m.normals[ref.normal][1], m.normals[ref.normal][2]};
+        std::array<double, 2> u{0, 0};
+        if (ref.texcoord < m.texcoords.size()) u = {m.texcoords[ref.texcoord][0], m.texcoords[ref.texcoord][1]};
+        tri[std::size_t(k)] = unsigned(rb.P.size());
+        rb.P.push_back({p[0], p[1], p[2]}), rb.N.push_back(n), rb.uv.push_back(u);
+        rb.W.push_back(ref.position < sm.positionWeights.size() ? wOf[sm.positionWeights[ref.position]] : Weight{{0, 100}});
+      }
+      list.push_back(tri);
+    }
+  }
+}
+}  // namespace
+
+bool PieceAdd(const Bytes &target, const Bytes &source, unsigned srcEntry, unsigned srcTpl, const std::set<unsigned> &only,
+              unsigned into, unsigned intoTpl, Bytes &out, std::string &log, std::string *why) {
+  try {
+    const Archive tgt(target, true), src(source, true);
+    auto isTpl = [](const Bytes &b) { return b.size() >= 12 && be32(b, 0) == 0x0020AF30; };
+    if (srcEntry >= src.count() || src.entry(srcEntry).size() < 0x60) fail("the piece taken is not a model");
+    if (srcTpl >= src.count() || !isTpl(src.entry(srcTpl))) fail("the piece's palette is not a TPL");
+    if (into >= tgt.count() || tgt.entry(into).size() < 0x60) fail("the place it goes to is not a model");
+    if (intoTpl >= tgt.count() || !isTpl(tgt.entry(intoTpl))) fail("the place's palette is not a TPL");
+    const Bytes old = tgt.entry(into), piece = src.entry(srcEntry);
+    // Leon's models have 117 to 119 bones, the same ones as far as the shorter goes (his jacket 117, his body 119):
+    // the model is built on the longer skeleton
+    const bool pieceLonger = piece[0x19] > old[0x19];
+    {
+      const auto a = gcBoneRecords(old), b = gcBoneRecords(piece);
+      for (std::size_t i = 0; i < std::min(a.size(), b.size()); ++i)
+        if (a[i][0] != b[i][0] || a[i][1] != b[i][1])
+          fail(fmt("the piece's bone %zu is not the outfit's (another skeleton)", i));
+    }
+    // the source's pictures its parts use, appended to the place's palette
+    const auto srcImages = tplImages(src.entry(srcTpl));
+    auto images = tplImages(tgt.entry(intoTpl));
+    const std::size_t first = images.size();
+    std::map<unsigned, unsigned> used;
+    for (auto p : modelParts(piece)) {
+      if (partEmpty(piece, p)) continue;
+      if (!only.empty() && !only.count(piece[p + 0xC])) continue;
+      std::vector<std::size_t> fields{0xC, 0xD, 0xE};
+      if (piece[p + 0xB] & 0x10) fields.push_back(0x17);
+      for (auto f : fields) {
+        const unsigned t = piece[p + f];
+        if (t == 0xFF || used.count(t)) continue;
+        if (t >= srcImages.size()) fail(fmt("a part draws picture %u, its palette has %zu", t, srcImages.size()));
+        used.emplace(t, unsigned(first + used.size()));
+      }
+    }
+    if (used.empty()) fail("no part of the piece was picked");
+    if (first + used.size() > 0xFF) fail("the palette would hold more than 254 pictures");
+    std::vector<std::pair<unsigned, unsigned>> bySlot;
+    for (const auto &[t, slot] : used) bySlot.push_back({slot, t});
+    std::sort(bySlot.begin(), bySlot.end());
+    for (const auto &[slot, t] : bySlot) images.push_back(srcImages[t]);
+    // only the colour pictures picked are drawn: the map of the source's parts to keep
+    std::map<unsigned, unsigned> remap;
+    for (const auto &[t, slot] : used) remap[t] = slot;
+    std::map<unsigned, unsigned> keepColours;
+    for (auto p : modelParts(piece))
+      if (!partEmpty(piece, p) && (only.empty() || only.count(piece[p + 0xC]))) keepColours[piece[p + 0xC]] = used.at(piece[p + 0xC]);
+    // both read back: what the place draws (a folded model: nothing) and the piece's parts
+    ReadBack rb;
+    const bool folded = old.size() > 0x29 && old[0x29] == 0xF0;
+    if (!folded) readBack(old, nullptr, false, rb);
+    const std::size_t had = rb.P.size();
+    {
+      // the piece with the other textures of its parts renumbered too
+      std::map<unsigned, unsigned> all = remap;
+      ReadBack pr;
+      readBack(piece, &all, false, pr);
+      for (auto &[c, list] : pr.byMat) {
+        if (!std::any_of(keepColours.begin(), keepColours.end(), [&](const auto &kv) { return kv.second == c; })) continue;
+        auto &dst = rb.byMat[c];
+        const unsigned base = unsigned(rb.P.size());
+        for (auto t : list) dst.push_back({t[0] + base, t[1] + base, t[2] + base});
+        // the corners of this colour only (the others' are left behind unused: the model is built from the lists)
+        if (!rb.header.count(c)) rb.header[c] = pr.header[c];
+        rb.P.insert(rb.P.end(), pr.P.begin(), pr.P.end());
+        rb.N.insert(rb.N.end(), pr.N.begin(), pr.N.end());
+        rb.uv.insert(rb.uv.end(), pr.uv.begin(), pr.uv.end());
+        rb.W.insert(rb.W.end(), pr.W.begin(), pr.W.end());
+      }
+    }
+    std::size_t corners = 0;
+    for (const auto &[c, list] : rb.byMat) corners += list.size() * 3;
+    if (corners > 65535)
+      fail(fmt("together %zu corners, one model holds 65535: take parts off first (or put the piece in another place)",
+               corners));
+    std::map<unsigned, unsigned> matSlot;
+    for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
+    Bytes body = pieceLonger ? piece : old;
+    if (pieceLonger) body[0x29] = old[0x29];
+    if (body[0x29] == 0xF0) body[0x29] = 0;
+    Converted conv = buildModel(body, rb.byMat, rb.P, rb.N, rb.uv, rb.W, matSlot, images.size(), 2048);
+    Bytes &model = conv.blob;
+    // the parts' own flags and other textures again (the build gives every part the plain header)
+    for (auto p : modelParts(model)) {
+      auto it = rb.header.find(model[p + 0xC]);
+      if (it == rb.header.end()) continue;
+      const auto &h = it->second;
+      model[p + 0xB] = h[0xB], model[p + 0xD] = h[0xD], model[p + 0xE] = h[0xE], model[p + 0xF] = h[0xF];
+      for (std::size_t k = 0x10; k <= 0x17; ++k) model[p + k] = h[k];
+    }
+    std::vector<Bytes> entries;
+    for (std::size_t i = 0; i < tgt.count(); ++i) entries.push_back(tgt.entry(i));
+    entries[into] = model;
+    entries[intoTpl] = buildTplFrom(images);
+    out = rebuilt(tgt, entries);
+    log += fmt("model %u of the source (%zu pictures) added to entry %u (it had %zu corners%s): %s\n", srcEntry,
+               used.size(), into, had, folded ? ", folded: replaced" : "", conv.stats.c_str());
     return true;
   } catch (const std::exception &x) {
     if (why) *why = x.what();

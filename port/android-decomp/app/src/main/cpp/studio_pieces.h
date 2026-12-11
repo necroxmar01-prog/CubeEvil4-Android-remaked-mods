@@ -18,4 +18,15 @@ bool PushUnder(const Bytes &archive, unsigned inner, const std::set<unsigned> &i
                const std::set<unsigned> &coverColours, double depth, double reach, Bytes &out, std::string &log,
                std::string *why);
 
+// The shape (DevJunior, 10.12.2026: "editar los brazos" — their shape; "Ajustar la forma: brazos, hombros, pecho y
+// cintura con deslizadores"): the models `models` (the outfit's body, outfit, costume) changed round Leon's bones in
+// the bind pose, each position by the bones it hangs on (so the joints between stay smooth): the upper arms and the
+// forearms thicker or thinner (factors round their bones), the shoulders higher (mm) and wider (mm each side), the
+// chest and the waist (factors round the spine), the legs (factor round thighs and shins).
+struct Shape {
+  double arms = 1, forearms = 1, shoulders = 0, width = 0, chest = 1, waist = 1, legs = 1;
+};
+bool ShapeAdjust(const Bytes &archive, const std::vector<unsigned> &models, const Shape &shape, Bytes &out,
+                 std::string &log, std::string *why);
+
 }  // namespace re4::studio::pieces

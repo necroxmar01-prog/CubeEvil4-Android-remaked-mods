@@ -58,7 +58,10 @@ final class StudioBridge {
   /** The outfit's model without those parts, written to `out`: "ok\n" + report, or why. */
   static native String pieceHide(int entry, int[] colours, String out);
   /** The other outfit's model (those parts; all when empty) as the outfit's entry `into`, written to `out`. */
-  static native String pieceTake(int srcEntry, int srcTpl, int[] colours, int into, int intoTpl, String out);
+  static native String pieceTake(int srcEntry, int srcTpl, int[] colours, int into, int intoTpl, boolean add,
+      String out);
+  /** The outfit's models reshaped: values [arms, forearms, shoulders mm, width mm, chest, waist, legs]. */
+  static native String pieceShape(int[] models, float[] values, String out);
   /** The outfit's model `inner` kept under model `cover` (depth and reach in mm), written to `out`. */
   static native String pieceUnder(int inner, int cover, float depth, float reach, String out);
   static native String[] motionNames();

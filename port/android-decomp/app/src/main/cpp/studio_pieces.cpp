@@ -179,4 +179,93 @@ bool PushUnder(const Bytes &archive, unsigned inner, const std::set<unsigned> &i
   }
 }
 
+bool ShapeAdjust(const Bytes &archive, const std::vector<unsigned> &models, const Shape &shape, Bytes &out,
+                 std::string &log, std::string *why) {
+  try {
+    const Entries e = entriesOf(archive);
+    out = archive;
+    std::size_t total = 0;
+    for (unsigned entry : models) {
+      const Bytes mb = entryBytes(archive, e, entry);
+      const SkinnedModel sm(mb);
+      const auto &joints = sm.mesh.joints;
+      if (joints.size() < 25) continue;  // not on Leon's whole skeleton
+      // the joints in the bind pose (their records hold the offset from the parent)
+      std::vector<V> J(joints.size(), V{0, 0, 0});
+      for (std::size_t b = 0; b < joints.size(); ++b) {
+        V at{joints[b].center[0], joints[b].center[1], joints[b].center[2]};
+        if (joints[b].parent < b) at = add(at, J[joints[b].parent]);
+        J[b] = at;
+      }
+      auto bone = [&](int b) { return std::size_t(b) < J.size() ? J[std::size_t(b)] : V{0, 0, 0}; };
+      // the closest point of segment ab to p and how far along (0 at a)
+      auto onSeg = [](V p, V a, V b, double &t) {
+        const V ab = sub(b, a);
+        const double l2 = dot(ab, ab);
+        t = l2 > 1e-9 ? std::max(0.0, std::min(1.0, dot(sub(p, a), ab) / l2)) : 0.0;
+        return add(a, mul(ab, t));
+      };
+      // one bone's change of a position
+      auto change = [&](int b, V p) -> V {
+        V d{0, 0, 0};
+        double t = 0;
+        const bool right = b == 5 || b == 6 || b == 7 || b == 8 || b == 9;
+        const int clav = right ? 5 : 11, up = right ? 7 : 13, el = right ? 8 : 14, wr = right ? 10 : 16;
+        const double side = right ? -1.0 : 1.0;  // Leon's right arm lies at -x
+        if (b == 5 || b == 11) {
+          d = add(d, V{side * shape.width, shape.shoulders, 0});
+        } else if (b == 6 || b == 7 || b == 12 || b == 13) {
+          const V c = onSeg(p, bone(up), bone(el), t);
+          d = add(d, mul(sub(p, c), shape.arms - 1));
+          d = add(d, V{side * shape.width * (1 - t), shape.shoulders * (1 - t), 0});
+        } else if (b == 8 || b == 9 || b == 14 || b == 15) {
+          const V c = onSeg(p, bone(el), bone(wr), t);
+          d = add(d, mul(sub(p, c), shape.forearms - 1));
+        } else if (b == 2) {  // the chest (not the neck, 3: the head sits on it)
+          const V ax = bone(2);
+          d = add(d, V{(p[0] - ax[0]) * (shape.chest - 1), 0, (p[2] - ax[2]) * (shape.chest - 1)});
+        } else if (b == 0 || b == 1 || b == 17) {
+          const V ax = bone(1);
+          d = add(d, V{(p[0] - ax[0]) * (shape.waist - 1), 0, (p[2] - ax[2]) * (shape.waist - 1)});
+        } else if (b == 18 || b == 22) {
+          const V c = onSeg(p, bone(b), bone(b + 1), t);
+          d = add(d, mul(sub(p, c), shape.legs - 1));
+        } else if (b == 19 || b == 23) {
+          const V c = onSeg(p, bone(b), bone(b + 1), t);
+          d = add(d, mul(sub(p, c), shape.legs - 1));
+        }
+        (void) clav;
+        return d;
+      };
+      const std::size_t vtx = e.start[entry] + be32(mb, 0x30);
+      const double s = std::ldexp(1.0, int(mb.at(0x28)));
+      std::size_t moved = 0;
+      for (std::size_t i = 0; i < sm.mesh.positions.size() && i < sm.positionWeights.size(); ++i) {
+        const auto &w = sm.weights[sm.positionWeights[i]];
+        const auto &pp = sm.mesh.positions[i];
+        const V p{pp[0], pp[1], pp[2]};
+        V d{0, 0, 0};
+        for (unsigned j = 0; j < w.count; ++j) d = add(d, mul(change(int(w.joints[j]), p), w.rates[j]));
+        if (len(d) < 0.01) continue;
+        const V np = add(p, d);
+        for (int k = 0; k < 3; ++k) {
+          const long q = std::max(-32768L, std::min(32767L, std::lround(np[std::size_t(k)] * s)));
+          const unsigned u = unsigned(q) & 0xFFFF;
+          out.at(vtx + i * 8 + std::size_t(k) * 2) = std::uint8_t(u >> 8), out.at(vtx + i * 8 + std::size_t(k) * 2 + 1) = std::uint8_t(u);
+        }
+        ++moved;
+      }
+      total += moved;
+      char line[120];
+      std::snprintf(line, sizeof line, "model %u: %zu positions reshaped\n", entry, moved);
+      log += line;
+    }
+    if (!total) throw std::runtime_error("nothing to change (the sliders as they were, or no model on Leon's skeleton)");
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
 }  // namespace re4::studio::pieces

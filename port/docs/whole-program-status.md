@@ -24709,3 +24709,12 @@ correctamente“.
 - Frage „otra variante de Dante sin la gabardina y con torso descubierto“: ja, in Convert (Coat und Ärmel aus, Arms
   Base und Right Arm an, Holster-Waffen aus); auf dem Host konvertiert und gerendert.
 - Geprüft: Host-Werkzeuge, `re4studio_link_check`, Java auf Syntax. Nicht geprüft: Gerät.
+
+### Studio: Pieces — zusammenfügen, Form-Schieberegler (10.12.2026)
+
+- DevJunior: „no puedo añadir más de dos cosas“ (pl00 zeichnet nur Körper und Outfit) und „de una vez implementa los
+  deslizadores“. `PieceAdd` baut Platzmodell und Stück als ein Modell neu (Lesen über `re4::SkinnedModel`, Bau über
+  `buildModel`, Flags und Zweittexturen der Teile zurück; Leon-Modelle mit 117–119 Knochen passen zusammen).
+  `ShapeAdjust` (Oberarme, Unterarme, Schultern hoch/breiter, Brust, Taille, Beine) nach den Knochen jeder Position.
+- Geprüft: Host (Dante + Leons pl08-Körper + pl00-Jacke in Platz 6 gerendert; Form-Regler an Dante mit freiem
+  Oberkörper gerendert), `re4studio_link_check`, Java auf Syntax. Nicht geprüft: Gerät.

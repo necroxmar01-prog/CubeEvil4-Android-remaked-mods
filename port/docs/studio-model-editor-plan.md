@@ -112,3 +112,18 @@ the list showed; the error now names the entry, its kind and size).
 DevJunior asked: Dante without the coat and bare-chested — Convert's items: Clothes|Coat, Right Sleeve Base, Right
 Sleeve Rip off, Body|Arms Base and Body|Right Arm on (host: converted, his torso and arms whole; the guns' holster is
 part of the coat: Weapon Holster|Ebony / Ivory off too, or they float).
+
+## Step 5, fourth part (10.12.2026): pieces added together, shape sliders
+
+- DevJunior: "Al parecer no puedo añadir más de dos cosas" (on pl00 the game draws Body and Outfit: a second piece in
+  Outfit replaced the first). `PieceAdd`: the place's model and the piece read back (`re4::SkinnedModel`: triangles by
+  colour, positions, normals, uv, weights) and built as one model (`buildModel`), the parts' flags and other textures
+  put back; Leon's models of 117 to 119 bones go together (the same bones as far as the shorter goes); a folded model
+  in the place is replaced; at most 65535 corners. Pieces › "Add to what is there" (default) / "Replace it". Host:
+  Dante with Leon's pl08 body in place 6, Leon's pl00 jacket added there: both drawn (8046 polygons, 5.70 MB).
+- "de una vez implementa los deslizadores": `ShapeAdjust` (studio_pieces.cpp): each position moved by the bones it
+  hangs on (the joints in the bind pose from the bone records): upper arms and forearms round their bones (factor),
+  shoulders up and wider (mm, fading along the upper arm), chest round the spine (bone 2; not the neck), waist (0, 1,
+  17), legs round thighs and shins. Pieces › "Shape" (sliders, "Apply shape", Undo). Host
+  `tools/test_studio_shape.cpp`: bare-chested Dante with arms 135 %, forearms 125 %, shoulders +25 / +15 mm, chest
+  115 %, waist 90 %, legs 110 %: rendered, the joints smooth.

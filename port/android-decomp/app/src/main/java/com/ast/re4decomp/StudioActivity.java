@@ -3285,6 +3285,8 @@ public final class StudioActivity extends Activity {
   private String[] sourceParts = new String[0];
   private final java.util.Set<String> sourcePicked = new java.util.LinkedHashSet<>();
   private int slotInto = -1;
+  private boolean pieceAdd = true;
+  private float shArms = 1, shForearms = 1, shShoulders = 0, shWidth = 0, shChest = 1, shWaist = 1, shLegs = 1;
   private int underInner = -1, underCover = -1;
   private float underDepth = 6, underReach = 40;
   private final List<java.io.File> pieceUndo = new ArrayList<>();
@@ -3707,6 +3709,48 @@ public final class StudioActivity extends Activity {
       content.addView(r, item());
     }
 
+    // (DevJunior, 10.12.2026: "de una vez implementa los deslizadores") the shape round Leon's bones
+    TextView shapeH = text("Shape", 14, TEXT, true);
+    shapeH.setPadding(0, dp(12), 0, 0);
+    content.addView(shapeH);
+    content.addView(note("Thicker or thinner arms, higher and wider shoulders, chest, waist and legs: the outfit's body, "
+        + "outfit and costume change together round Leon's bones (the head and hands stay). Set the sliders, then "
+        + "\"Apply shape\"; Undo takes it back."));
+    content.addView(slider("Upper arms", " %", 70, 160, 1, shArms * 100, x -> shArms = x / 100f));
+    content.addView(slider("Forearms", " %", 70, 160, 1, shForearms * 100, x -> shForearms = x / 100f));
+    content.addView(slider("Shoulders up", " mm", -30, 40, 1, shShoulders, x -> shShoulders = x));
+    content.addView(slider("Shoulders wider", " mm", -30, 40, 1, shWidth, x -> shWidth = x));
+    content.addView(slider("Chest", " %", 80, 140, 1, shChest * 100, x -> shChest = x / 100f));
+    content.addView(slider("Waist", " %", 70, 130, 1, shWaist * 100, x -> shWaist = x / 100f));
+    content.addView(slider("Legs", " %", 80, 140, 1, shLegs * 100, x -> shLegs = x / 100f));
+    LinearLayout shRow = row();
+    Button shApply = pill("Apply shape", true);
+    shApply.setOnClickListener(v -> {
+      java.util.List<Integer> ms = new ArrayList<>();
+      java.util.Set<String> bodyNames = new java.util.HashSet<>(java.util.Arrays.asList("body", "outfit", "costume"));
+      for (String line : StudioBridge.pieceParts()) {
+        String[] f = line.split("\t", -1);
+        if (f.length >= 2 && bodyNames.contains(f[1].toLowerCase(Locale.ROOT)) && !ms.contains(Integer.parseInt(f[0])))
+          ms.add(Integer.parseInt(f[0]));
+      }
+      if (ms.isEmpty()) { toast("No body, outfit or costume model on the view"); return; }
+      int[] arr = new int[ms.size()];
+      for (int k = 0; k < arr.length; k++) arr[k] = ms.get(k);
+      float[] vals = {shArms, shForearms, shShoulders, shWidth, shChest, shWaist, shLegs};
+      pieceChange(out -> StudioBridge.pieceShape(arr, vals, out), "shape applied");
+      shArms = shForearms = shChest = shWaist = shLegs = 1;
+      shShoulders = shWidth = 0;
+    });
+    Button shReset = pill("Sliders back", false);
+    shReset.setOnClickListener(v -> {
+      shArms = shForearms = shChest = shWaist = shLegs = 1;
+      shShoulders = shWidth = 0;
+      showTab(3);
+    });
+    shRow.addView(shApply, chip());
+    shRow.addView(shReset, chip());
+    content.addView(shRow);
+
     // (DevJunior, 10.12.2026: "que no se atraviesen") what lies under a piece stays under it
     TextView under = text("Keep one under another", 14, TEXT, true);
     under.setPadding(0, dp(12), 0, 0);
@@ -3836,6 +3880,16 @@ public final class StudioActivity extends Activity {
     content.addView(sl);
     content.addView(note("Body is the outfit's own body; Outfit and Costume are free places on most converted skins "
         + "(a jacket or a shirt goes there without taking the body off)."));
+    // (DevJunior, 10.12.2026: "no puedo añadir más de dos cosas": the game draws only so many models)
+    LinearLayout how = row();
+    Button addB = pill("Add to what is there", pieceAdd), repl = pill("Replace it", !pieceAdd);
+    addB.setOnClickListener(v -> { pieceAdd = true; showTab(3); });
+    repl.setOnClickListener(v -> { pieceAdd = false; showTab(3); });
+    how.addView(addB, chip());
+    how.addView(repl, chip());
+    content.addView(how);
+    content.addView(note("Add: the piece joins what that place already draws (a shirt and a jacket in one place); the "
+        + "model is built anew, up to 65535 corners."));
     Button go = card("Put on", sourcePicked.size() + " parts of model " + pickedEntry + " from " + sourceName);
     go.setOnClickListener(v -> {
       if (slotInto < 0) { toast("Pick where it goes"); return; }
@@ -3855,8 +3909,9 @@ public final class StudioActivity extends Activity {
         colours[k++] = Integer.parseInt(p[2]);
       }
       final int se = srcEntry, st = srcTpl, into = slotInto, it = intoTpl;
-      pieceChange(out -> StudioBridge.pieceTake(se, st, colours, into, it, out),
-          "model " + se + " of " + sourceName + " put on as model " + into);
+      final boolean add = pieceAdd;
+      pieceChange(out -> StudioBridge.pieceTake(se, st, colours, into, it, add, out),
+          "model " + se + " of " + sourceName + (add ? " added to model " : " put on as model ") + into);
       sourcePicked.clear();
     });
     content.addView(go, item());

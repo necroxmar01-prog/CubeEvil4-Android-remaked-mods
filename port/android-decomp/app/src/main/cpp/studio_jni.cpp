@@ -1152,9 +1152,9 @@ JNIEXPORT jstring JNICALL STUDIO(pieceHide)(JNIEnv *env, jclass, jint entry, jin
 }
 
 // the source's model `srcEntry` (palette `srcTpl`; its parts of these colours, all when empty) as the shown outfit's
-// entry `into` (palette `intoTpl`), written to `out`: "ok\n" + report, or why
+// entry `into` (palette `intoTpl`) — added to what it draws when `add` — written to `out`: "ok\n" + report, or why
 JNIEXPORT jstring JNICALL STUDIO(pieceTake)(JNIEnv *env, jclass, jint srcEntry, jint srcTpl, jintArray colours,
-                                            jint into, jint intoTpl, jstring out) {
+                                            jint into, jint intoTpl, jboolean add, jstring out) {
   std::lock_guard<std::mutex> lock(gLock);
   std::set<unsigned> cs;
   if (colours) {
@@ -1166,8 +1166,10 @@ JNIEXPORT jstring JNICALL STUDIO(pieceTake)(JNIEnv *env, jclass, jint srcEntry, 
   std::string report, why;
   bool ok = currentBytes(in, report, why);
   if (ok && !ReadWhole(gSource.path(), src, 64u * 1024 * 1024)) ok = false, why = "the other outfit cannot be read";
-  ok = ok && convert::PieceTake(in, src, unsigned(srcEntry), unsigned(srcTpl), cs, unsigned(into), unsigned(intoTpl),
-                                data, report, &why);
+  ok = ok && (add ? convert::PieceAdd(in, src, unsigned(srcEntry), unsigned(srcTpl), cs, unsigned(into),
+                                     unsigned(intoTpl), data, report, &why)
+                 : convert::PieceTake(in, src, unsigned(srcEntry), unsigned(srcTpl), cs, unsigned(into),
+                                      unsigned(intoTpl), data, report, &why));
   return writeResult(env, out, ok, data, report, why);
 }
 
@@ -1179,6 +1181,27 @@ JNIEXPORT jstring JNICALL STUDIO(pieceUnder)(JNIEnv *env, jclass, jint inner, ji
   std::string report, why;
   bool ok = currentBytes(in, report, why) &&
             pieces::PushUnder(in, unsigned(inner), {}, unsigned(cover), {}, depth, reach, data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
+// the shown outfit's models `models` reshaped (studio_pieces.h Shape), written to `out`
+JNIEXPORT jstring JNICALL STUDIO(pieceShape)(JNIEnv *env, jclass, jintArray models, jfloatArray values, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::vector<unsigned> ms;
+  if (models) {
+    std::vector<jint> v(std::size_t(env->GetArrayLength(models)));
+    env->GetIntArrayRegion(models, 0, jsize(v.size()), v.data());
+    for (jint m : v) ms.push_back(unsigned(m));
+  }
+  pieces::Shape sh;
+  if (values && env->GetArrayLength(values) >= 7) {
+    float v[7];
+    env->GetFloatArrayRegion(values, 0, 7, v);
+    sh.arms = v[0], sh.forearms = v[1], sh.shoulders = v[2], sh.width = v[3], sh.chest = v[4], sh.waist = v[5], sh.legs = v[6];
+  }
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) && pieces::ShapeAdjust(in, ms, sh, data, report, &why);
   return writeResult(env, out, ok, data, report, why);
 }
 
