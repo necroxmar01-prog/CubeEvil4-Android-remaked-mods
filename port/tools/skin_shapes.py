@@ -36,18 +36,19 @@ EVENT_HEAD = b"event/model/ev0000/ev0001.bin\x00"
 VERSIONS = (0x20030818, 0x20030817, 0x20010801)
 
 
-def event_head(path):
+def event_head(path, name=None):
     """Positions (n x 3, model units) and shapes (list of {vertex: (dx, dy, dz)} in model units) of the event's head
     ev0001, from an event archive (.evd, or .evd.lfs of the PC release)."""
     data = Path(path).read_bytes()
     if path.lower().endswith(".lfs"):
         import re4lfs
         data = re4lfs.unpack(data)
+    head = (name.encode() + b"\x00") if name else EVENT_HEAD
     at = 0
     while True:
-        at = data.find(EVENT_HEAD, at)
+        at = data.find(head, at)
         if at < 0:
-            raise ValueError("%s: no %s in its file table" % (path, EVENT_HEAD[:-1].decode()))
+            raise ValueError("%s: no %s in its file table" % (path, head[:-1].decode()))
         for e in "<>":
             off, size = struct.unpack_from(e + "II", data, at + 0x30)
             if 0 < off and off + size <= len(data) and size > 0x50 and \
@@ -100,13 +101,16 @@ def front_profile(P, lo, hi, half=3.0):
     return ys, z
 
 
-def landmarks(P, mouth=None, opening=None):
+NOSE_RANGE = {"skin": (1640.0, 1740.0), "event": (1640.0, 1740.0)}  # heights the nose tip is looked for in (Leon's)
+
+
+def landmarks(P, mouth=None, opening=None, nose_range=(1640.0, 1740.0)):
     """Chin, mouth (the lips' parting), nose tip, eyes, brow and the forehead, as heights; the front profile for the
     depths. The mouth: given, or where the jaw-opening shape `opening` ({vertex: delta}) stops moving the front of
     the lips (between the highest moving lower lip point and the lowest still upper lip point), else 36 under the
     nose tip (the Remake's head 1652, the disc's 1653)."""
     mid = np.abs(P[:, 0]) < 4
-    cand = mid & (P[:, 1] > 1640) & (P[:, 1] < 1740)
+    cand = mid & (P[:, 1] > nose_range[0]) & (P[:, 1] < nose_range[1])
     nose = P[cand][P[cand][:, 2].argmax()]
     ny, nz = float(nose[1]), float(nose[2])
     ys, z = front_profile(P, ny - 110, ny + 110)
@@ -212,8 +216,8 @@ def carry_shapes(S, E, shapes, k=4, near=5.0, far=12.0, lip_x=20.0, lip_band=14.
     """The event's shapes (on positions E) carried onto the skin's positions S. Returns a list of
     {skin vertex: (dx, dy, dz)} in model units, one per shape slot."""
     from scipy.spatial import cKDTree
-    ls, (sys_, sz) = landmarks(S, skin_mouth)
-    le, (eys, ez) = landmarks(E, opening=shapes[1] if len(shapes) > 1 else None)
+    ls, (sys_, sz) = landmarks(S, skin_mouth, nose_range=NOSE_RANGE["skin"])
+    le, (eys, ez) = landmarks(E, opening=shapes[1] if len(shapes) > 1 else None, nose_range=NOSE_RANGE["event"])
     keys = ("chin", "mouth", "nose", "eyes", "brow", "top")
     xe = [le[q] for q in keys]
     xs = [ls[q] for q in keys]
@@ -564,6 +568,9 @@ def main(argv=None):
     ap.add_argument("out")
     ap.add_argument("--event", required=True, help="an event file with Leon's head ev0001 (.evd, PC .evd.lfs)")
     ap.add_argument("--entry", type=int, default=2, help="the skin's head (Leon: 2, archive part 6)")
+    ap.add_argument("--event-head", default=None, help="the event's head model (default Leon's "
+                    "event/model/ev0000/ev0001.bin; Ashley's event/model/ev0100/ev0101.bin, 11.12.2026: DevJunior's "
+                    "FBX Ashley \"no mueve la boca\", her head in entry 4)")
     ap.add_argument("--mouth", type=float, help="the height of the skin's lips' parting (default: 36 under its nose tip)")
     ap.add_argument("--mouth-gain", type=float, default=1.0, help="the mouth shapes (1..8) times this")
     ap.add_argument("--eye-gain", type=float, default=1.0, help="the eyes' shapes (10..13) times this (on top of --face-gain)")
@@ -577,8 +584,15 @@ def main(argv=None):
                     "(see mouth_inside; run the tool on a head without them turned, else they turn once more)")
     ap.add_argument("--threshold", type=float, default=0.2, help="smaller movements are left out (model units)")
     ap.add_argument("--preview", metavar="DIR", help="also write one archive per shape at full weight (for renders)")
+    ap.add_argument("--nose", metavar="LO:HI", help="heights the skin's nose tip is looked for in (default Leon's "
+                    "1640:1740; the FBX Ashley's face: 1570:1600)")
+    ap.add_argument("--event-nose", metavar="LO:HI", help="the same for the event's head (Ashley's ev0101: 1550:1580)")
     a = ap.parse_args(argv)
-    E, ev_shapes, endian = event_head(a.event)
+    for key, val in (("skin", a.nose), ("event", a.event_nose)):
+        if val:
+            lo, hi = val.split(":")
+            NOSE_RANGE[key] = (float(lo), float(hi))
+    E, ev_shapes, endian = event_head(a.event, a.event_head)
     print("event head: %d positions, %d shape slots (%s)" % (len(E), len(ev_shapes),
                                                               "PC, little-endian" if endian == "<" else "disc"))
     arc = U.Archive(Path(a.inp).read_bytes(), ">")

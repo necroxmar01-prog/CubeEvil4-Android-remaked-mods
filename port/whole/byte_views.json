@@ -245,7 +245,7 @@
  },
  {
   "file": "src/game/event.cpp",
-  "line": 1939,
+  "line": 1953,
   "text": "(u32*) &col.start",
   "use": "deref",
   "type": "u32",
@@ -259,7 +259,7 @@
  },
  {
   "file": "src/game/event.cpp",
-  "line": 1941,
+  "line": 1955,
   "text": "(u32*) &col.end",
   "use": "deref",
   "type": "u32",
@@ -273,7 +273,7 @@
  },
  {
   "file": "src/game/event.cpp",
-  "line": 1943,
+  "line": 1957,
   "text": "(u32*) &col.start",
   "use": "deref",
   "type": "u32",
@@ -287,7 +287,7 @@
  },
  {
   "file": "src/game/event.cpp",
-  "line": 1944,
+  "line": 1958,
   "text": "(u32*) &col.end",
   "use": "deref",
   "type": "u32",
@@ -301,7 +301,7 @@
  },
  {
   "file": "src/game/event.cpp",
-  "line": 2676,
+  "line": 2690,
   "text": "(u32*) hdr->tag",
   "use": "deref",
   "type": "u32",
@@ -315,7 +315,7 @@
  },
  {
   "file": "src/game/event.cpp",
-  "line": 2856,
+  "line": 2870,
   "text": "(u32*) hdr->tag",
   "use": "deref",
   "type": "u32",

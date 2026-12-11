@@ -1,0 +1,30 @@
+# Patch 0982 (mods; DevJunior, 11.12.2026: Ashley "no mueve la boca", the Studio's FBX Ashley). Not a bug of the
+# prototype: a port feature of the mods. Patch 0946's whole figure of a skin (an event's own body, or since 11.12.2026
+# a body that is the skin's with a head of its own without shapes) played no face animation: the event's head
+# (ev0X01, its shapes) went to scale 0 and nothing took its expressions. Now, for an event part with face shapes, the
+# hung model of the skin's that carries at least as many shapes (port/tools/skin_shapes.py --event-head
+# event/model/ev0100/ev0101.bin) is paired with it as patch 0907 pairs Leon's skin head (runtime/dvd.cpp
+# re4_mod_shape_pair): it plays each face animation the event sets on its head.
+--- a/src/game/event.cpp
++++ b/src/game/event.cpp
+@@ -1162,6 +1162,20 @@
+                     }
+                 }
+             }
++            /* port (patch 0982): the event's head with face shapes (ev0X01) plays them on the hung model of the
++               skin's that carries as many (port/tools/skin_shapes.py --event-head; the FBX Ashley: her face in
++               the model of entry 6) */
++            if (info->model_addr->shapeOfs != 0) {
++                for (p = base; p != 0; p = p->pList) {
++                    for (k = 0; k < n; k++) {
++                        if ((void*) p->model_addr == sb[k] && p != info && p->model_addr->shapeOfs != 0
++                            && *(u32*) ((u8*) p->model_addr + p->model_addr->shapeOfs)
++                                   >= *(u32*) ((u8*) info->model_addr + info->model_addr->shapeOfs)) {
++                            re4_mod_shape_pair(info, info->model_addr, p, p->model_addr);
++                        }
++                    }
++                }
++            }
+         }
+     }
+     return 1;

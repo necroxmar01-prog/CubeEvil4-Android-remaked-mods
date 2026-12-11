@@ -24981,3 +24981,22 @@ correctamente“.
   `RE4_TEST_MOVE_DAT` (v72): „holds the dive roll (68 frames, cut short from 49, unhurt to 16)“, 8 Ausweichen,
   4 Schritte; Bilder der Hechtrolle im Studio-Renderer (Bild 6–12 in der Luft, 18 Rolle, ab 48 auf).
   **Nicht getestet:** im Spiel (Weg und Höhe auf ebenem Boden, Kamera, die Falle an einem Ganado).
+
+### SG-09 als Punisher; Ashleys Mund in Zwischensequenzen (11.12.2026)
+
+- DevJunior lieferte `em/wep02.drs` und `r117s00.evd`.
+- SG-09 (PC-Mod, `wep0200/0201.pmd`): `pmd_weapon_convert.py … --pmd 2=wep0200.pmd --pmd 3=wep0201.pmd --tris 2300
+  --size 128`: 2296/2297 Dreiecke (PMD 18 854/19 146), Texturen 128 (drei), Datenteil 452 800 von 454 656;
+  `re4_format_compare` OK. (Mit 256er-Texturen passten nur 1500 Dreiecke: der Schlitten zackig.) Das Modell im Koffer
+  bleibt das des Spiels. Paket `SG-09/em/wep02.drs` (nicht im Repo).
+- Ashleys Mund: die FBX-Ashley hat ihr Gesicht im Modell von Eintrag 6 (nicht 4: dort Haare und Hinterkopf; Eintrag 6
+  auch Rumpf und Arme). `skin_shapes.py`: neu `--event-head` (Ashleys Ereigniskopf `event/model/ev0100/ev0101.bin`,
+  33 Formen), `--nose`/`--event-nose` (Höhenbereich der Nasenspitze; Leons 1640..1740 trafen bei Ashley Stirn und
+  Haare): `--entry 6 --slots all --blink event --nose 1570:1600 --event-nose 1550:1580` → Kinn/Mund/Nase/Augen
+  1505/1539/1564/1598 → 1519/1547/1583/1617; pl01, pl05, pl11. Bilder vorn: Mund auf (1), Lächeln (2), Lippen (5).
+- Patch **0982** (`event.cpp`, Weg 0x100 von 0946): ein Ereignisteil mit Gesichtsformen (ev0X01) wird mit dem
+  angehängten Modell der Skin gepaart, das mindestens so viele Formen hat (`re4_mod_shape_pair`, wie 0907 für Leon).
+  `byte_views.json` (6 Stellen) und `lp64_int_casts.json` (1 Stelle) in `event.cpp` um 14 Zeilen verschoben.
+- r117s00: Ashley mit eigenem Körper ev0100 (141 Teile wie die Skin): die ganze Figur der Skin (0x100).
+- Geprüft: i686-Build 0 Fehler, `runtime-test`/`core-test` 0 Fehler. **Nicht getestet:** im Spiel (Waffe in der Hand,
+  Ashleys Mund und Augen in der Zwischensequenz).
