@@ -4947,26 +4947,21 @@ bool PieceHide(const Bytes &archive, unsigned entry, const std::set<unsigned> &c
   }
 }
 
-bool PieceTake(const Bytes &target, const Bytes &source, unsigned srcEntry, unsigned srcTpl,
-               const std::set<unsigned> &only, unsigned into, unsigned intoTpl, Bytes &out, std::string &log,
-               std::string *why) {
+bool PieceTake(const Bytes &target, const Bytes &srcModel, const Bytes &srcPalette, const std::set<unsigned> &only,
+               unsigned into, unsigned intoTpl, Bytes &out, std::string &log, std::string *why) {
   try {
-    const Archive tgt(target, true), src(source, true);
-    // (device, 10.12.2026: "the piece taken is not a model" for a model the list showed) by what the entry holds,
-    // with what it is when it is not
+    const Archive tgt(target, true);
     auto isTpl = [](const Bytes &b) { return b.size() >= 12 && be32(b, 0) == 0x0020AF30; };
     auto what = [](const Archive &a, unsigned i) {
       return i < a.count() ? fmt("entry %u (\"%s\", %zu bytes, of %zu)", i, a.kind(i).c_str(), a.entry(i).size(), a.count())
                            : fmt("entry %u (the archive has %zu)", i, a.count());
     };
-    if (srcEntry >= src.count() || src.entry(srcEntry).size() < 0x60)
-      fail("the piece taken is not a model: " + what(src, srcEntry));
-    if (srcTpl >= src.count() || !isTpl(src.entry(srcTpl))) fail("the piece's palette is not a TPL: " + what(src, srcTpl));
+    if (srcModel.size() < 0x60) fail(fmt("the piece taken is not a model (%zu bytes)", srcModel.size()));
+    if (!isTpl(srcPalette)) fail(fmt("the piece's palette is not a TPL (%zu bytes)", srcPalette.size()));
     if (into >= tgt.count() || tgt.entry(into).size() < 0x60) fail("the place it goes to is not a model: " + what(tgt, into));
     if (intoTpl >= tgt.count() || !isTpl(tgt.entry(intoTpl))) fail("the place's palette is not a TPL: " + what(tgt, intoTpl));
-    Bytes model = src.entry(srcEntry);
+    Bytes model = srcModel;
     const Bytes old = tgt.entry(into);
-    if (model.size() < 0x60) fail("the piece taken is empty");
     if (old.size() >= 0x60) {  // Leon's models: 117 to 119 bones, alike as far as the shorter goes
       const auto a = gcBoneRecords(old), b = gcBoneRecords(model);
       for (std::size_t i = 0; i < std::min(a.size(), b.size()); ++i)
@@ -4978,7 +4973,7 @@ bool PieceTake(const Bytes &target, const Bytes &source, unsigned srcEntry, unsi
       for (auto p : modelParts(model))
         if (!only.count(model[p + 0xC]))
           std::fill(model.begin() + long(p + 0x20), model.begin() + long(p + 0x20 + be32(model, p + 0x18)), 0);
-    const auto srcImages = tplImages(src.entry(srcTpl));
+    const auto srcImages = tplImages(srcPalette);
     auto images = tplImages(tgt.entry(intoTpl));
     const std::size_t first = images.size();
     std::map<unsigned, unsigned> used;
@@ -5009,8 +5004,8 @@ bool PieceTake(const Bytes &target, const Bytes &source, unsigned srcEntry, unsi
     entries[into] = model;
     entries[intoTpl] = buildTplFrom(images);
     out = rebuilt(tgt, entries);
-    log += fmt("model %u of the source (%zu parts, %zu pictures) as entry %u, its pictures %zu..%zu of palette %u\n",
-               srcEntry, parts, used.size(), into, first, images.size() - 1, intoTpl);
+    log += fmt("the piece (%zu parts, %zu pictures) as entry %u, its pictures %zu..%zu of palette %u\n", parts,
+               used.size(), into, first, images.size() - 1, intoTpl);
     return true;
   } catch (const std::exception &x) {
     if (why) *why = x.what();
@@ -5117,16 +5112,16 @@ void readBack(const Bytes &model, const std::map<unsigned, unsigned> *remap, boo
 }
 }  // namespace
 
-bool PieceAdd(const Bytes &target, const Bytes &source, unsigned srcEntry, unsigned srcTpl, const std::set<unsigned> &only,
+bool PieceAdd(const Bytes &target, const Bytes &srcModel, const Bytes &srcPalette, const std::set<unsigned> &only,
               unsigned into, unsigned intoTpl, Bytes &out, std::string &log, std::string *why, bool armsOnly) {
   try {
-    const Archive tgt(target, true), src(source, true);
+    const Archive tgt(target, true);
     auto isTpl = [](const Bytes &b) { return b.size() >= 12 && be32(b, 0) == 0x0020AF30; };
-    if (srcEntry >= src.count() || src.entry(srcEntry).size() < 0x60) fail("the piece taken is not a model");
-    if (srcTpl >= src.count() || !isTpl(src.entry(srcTpl))) fail("the piece's palette is not a TPL");
+    if (srcModel.size() < 0x60) fail(fmt("the piece taken is not a model (%zu bytes)", srcModel.size()));
+    if (!isTpl(srcPalette)) fail(fmt("the piece's palette is not a TPL (%zu bytes)", srcPalette.size()));
     if (into >= tgt.count() || tgt.entry(into).size() < 0x60) fail("the place it goes to is not a model");
     if (intoTpl >= tgt.count() || !isTpl(tgt.entry(intoTpl))) fail("the place's palette is not a TPL");
-    const Bytes old = tgt.entry(into), piece = src.entry(srcEntry);
+    const Bytes old = tgt.entry(into), piece = srcModel;
     // Leon's models have 117 to 119 bones, the same ones as far as the shorter goes (his jacket 117, his body 119):
     // the model is built on the longer skeleton
     const bool pieceLonger = piece[0x19] > old[0x19];
@@ -5137,7 +5132,7 @@ bool PieceAdd(const Bytes &target, const Bytes &source, unsigned srcEntry, unsig
           fail(fmt("the piece's bone %zu is not the outfit's (another skeleton)", i));
     }
     // the source's pictures its parts use, appended to the place's palette
-    const auto srcImages = tplImages(src.entry(srcTpl));
+    const auto srcImages = tplImages(srcPalette);
     auto images = tplImages(tgt.entry(intoTpl));
     const std::size_t first = images.size();
     std::map<unsigned, unsigned> used;
@@ -5219,8 +5214,8 @@ bool PieceAdd(const Bytes &target, const Bytes &source, unsigned srcEntry, unsig
     entries[into] = model;
     entries[intoTpl] = buildTplFrom(images);
     out = rebuilt(tgt, entries);
-    log += fmt("model %u of the source (%zu pictures) added to entry %u (it had %zu corners%s): %s\n", srcEntry,
-               used.size(), into, had, folded ? ", folded: replaced" : "", conv.stats.c_str());
+    log += fmt("the piece (%zu pictures) added to entry %u (it had %zu corners%s): %s\n", used.size(), into, had,
+               folded ? ", folded: replaced" : "", conv.stats.c_str());
     return true;
   } catch (const std::exception &x) {
     if (why) *why = x.what();

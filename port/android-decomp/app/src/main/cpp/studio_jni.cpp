@@ -1162,14 +1162,14 @@ JNIEXPORT jstring JNICALL STUDIO(pieceTake)(JNIEnv *env, jclass, jint srcEntry, 
     env->GetIntArrayRegion(colours, 0, jsize(v.size()), v.data());
     for (jint c : v) cs.insert(unsigned(c));
   }
-  convert::Bytes in, src, data;
+  convert::Bytes in, data;
   std::string report, why;
   bool ok = currentBytes(in, report, why);
-  if (ok && !ReadWhole(gSource.path(), src, 64u * 1024 * 1024)) ok = false, why = "the other outfit cannot be read";
-  ok = ok && (add || arms ? convert::PieceAdd(in, src, unsigned(srcEntry), unsigned(srcTpl), cs, unsigned(into),
-                                             unsigned(intoTpl), data, report, &why, arms)
-                 : convert::PieceTake(in, src, unsigned(srcEntry), unsigned(srcTpl), cs, unsigned(into),
-                                      unsigned(intoTpl), data, report, &why));
+  // the piece and its palette as the list of its parts read them
+  const convert::Bytes model = gSource.entry(unsigned(srcEntry)), palette = gSource.entry(unsigned(srcTpl));
+  ok = ok && (add || arms ? convert::PieceAdd(in, model, palette, cs, unsigned(into), unsigned(intoTpl), data, report,
+                                             &why, arms)
+                 : convert::PieceTake(in, model, palette, cs, unsigned(into), unsigned(intoTpl), data, report, &why));
   return writeResult(env, out, ok, data, report, why);
 }
 

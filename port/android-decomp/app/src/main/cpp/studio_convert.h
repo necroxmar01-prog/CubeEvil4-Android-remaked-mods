@@ -209,14 +209,15 @@ bool PieceHide(const Bytes &archive, unsigned entry, const std::set<unsigned> &c
 // Model `srcEntry` of `source` (its parts with colour textures `only`, all when empty) put in `target` as its entry
 // `into`, drawn with palette `intoTpl`: the textures its parts use appended to that palette, the parts renumbered.
 // Both on the same skeleton (as many bones).
-bool PieceTake(const Bytes &target, const Bytes &source, unsigned srcEntry, unsigned srcTpl,
-               const std::set<unsigned> &only, unsigned into, unsigned intoTpl, Bytes &out, std::string &log,
-               std::string *why);
+// (The source's model and palette as the viewer's archive reader gives them: the device's discs read so where a second
+// reading of the whole source said "not a model", 10.12.2026.)
+bool PieceTake(const Bytes &target, const Bytes &srcModel, const Bytes &srcPalette, const std::set<unsigned> &only,
+               unsigned into, unsigned intoTpl, Bytes &out, std::string &log, std::string *why);
 // As PieceTake, but the source's parts added to what entry `into` already draws (both in one model, rebuilt: the
 // game draws only so many models of an outfit; DevJunior, 10.12.2026, "no puedo añadir más de dos cosas"). A folded
 // model in that place is replaced. The parts keep their flags (shine, alpha); the vertices' colours are not kept.
 // With `armsOnly` only the piece's arms (its triangles on the arm bones: "ponerle otros brazos").
-bool PieceAdd(const Bytes &target, const Bytes &source, unsigned srcEntry, unsigned srcTpl, const std::set<unsigned> &only,
+bool PieceAdd(const Bytes &target, const Bytes &srcModel, const Bytes &srcPalette, const std::set<unsigned> &only,
               unsigned into, unsigned intoTpl, Bytes &out, std::string &log, std::string *why, bool armsOnly = false);
 // Sleeves cut (DevJunior, 10.12.2026: "Recortar mangas"): model `entry`'s parts with these colour pictures (all when
 // empty) without their triangles on the arms beyond `from` (0 the shoulder, 1 the elbow, 2 the wrist); the model

@@ -19,6 +19,16 @@ static Bytes slurp(const std::string &p) {
 static std::uint32_t be32(const Bytes &b, std::size_t p) {
   return std::uint32_t(b[p]) << 24 | std::uint32_t(b[p + 1]) << 16 | std::uint32_t(b[p + 2]) << 8 | b[p + 3];
 }
+// an entry of a disc archive as the viewer reads it
+static Bytes entryOf(const Bytes &a, unsigned i) {
+  const std::size_t body = be32(a, 0x2C);
+  const std::uint32_t n = be32(a, body);
+  std::size_t rel = be32(a, body + 4), len = be32(a, 0x24);
+  if (rel < 16 + std::size_t(n) * 8 || rel >= len || rel % 32) rel = len;
+  const std::size_t s = be32(a, body + 16 + i * 4), t = i + 1 < n ? be32(a, body + 16 + (i + 1) * 4) : rel;
+  if (!s || t <= s) return {};
+  return Bytes(a.begin() + long(body + s), a.begin() + long(body + t));
+}
 static std::set<unsigned> list(const char *s) {
   std::set<unsigned> out;
   std::stringstream ss(s);
@@ -55,21 +65,30 @@ int main(int argc, char **argv) {
   if (argc >= 6 && !std::strcmp(argv[1], "hide"))
     return save(argv[3], PieceHide(slurp(argv[2]), unsigned(std::atoi(argv[4])), list(argv[5]), out, log, &why), out,
                 log, why);
-  if (argc >= 9 && !std::strcmp(argv[1], "take"))
-    return save(argv[4], PieceTake(slurp(argv[2]), slurp(argv[3]), unsigned(std::atoi(argv[5])),
-                                   unsigned(std::atoi(argv[6])), argc > 9 ? list(argv[9]) : std::set<unsigned>{},
-                                   unsigned(std::atoi(argv[7])), unsigned(std::atoi(argv[8])), out, log, &why),
+  if (argc >= 9 && !std::strcmp(argv[1], "take")) {
+    const Bytes src = slurp(argv[3]);
+    return save(argv[4], PieceTake(slurp(argv[2]), entryOf(src, unsigned(std::atoi(argv[5]))),
+                                   entryOf(src, unsigned(std::atoi(argv[6]))),
+                                   argc > 9 ? list(argv[9]) : std::set<unsigned>{}, unsigned(std::atoi(argv[7])),
+                                   unsigned(std::atoi(argv[8])), out, log, &why),
                 out, log, why);
-  if (argc >= 9 && !std::strcmp(argv[1], "add"))
-    return save(argv[4], PieceAdd(slurp(argv[2]), slurp(argv[3]), unsigned(std::atoi(argv[5])),
-                                  unsigned(std::atoi(argv[6])), argc > 9 ? list(argv[9]) : std::set<unsigned>{},
-                                  unsigned(std::atoi(argv[7])), unsigned(std::atoi(argv[8])), out, log, &why),
+  }
+  if (argc >= 9 && !std::strcmp(argv[1], "add")) {
+    const Bytes src = slurp(argv[3]);
+    return save(argv[4], PieceAdd(slurp(argv[2]), entryOf(src, unsigned(std::atoi(argv[5]))),
+                                  entryOf(src, unsigned(std::atoi(argv[6]))),
+                                  argc > 9 ? list(argv[9]) : std::set<unsigned>{}, unsigned(std::atoi(argv[7])),
+                                  unsigned(std::atoi(argv[8])), out, log, &why),
                 out, log, why);
-  if (argc >= 9 && !std::strcmp(argv[1], "arms"))
-    return save(argv[4], PieceAdd(slurp(argv[2]), slurp(argv[3]), unsigned(std::atoi(argv[5])),
-                                  unsigned(std::atoi(argv[6])), argc > 9 ? list(argv[9]) : std::set<unsigned>{},
-                                  unsigned(std::atoi(argv[7])), unsigned(std::atoi(argv[8])), out, log, &why, true),
+  }
+  if (argc >= 9 && !std::strcmp(argv[1], "arms")) {
+    const Bytes src = slurp(argv[3]);
+    return save(argv[4], PieceAdd(slurp(argv[2]), entryOf(src, unsigned(std::atoi(argv[5]))),
+                                  entryOf(src, unsigned(std::atoi(argv[6]))),
+                                  argc > 9 ? list(argv[9]) : std::set<unsigned>{}, unsigned(std::atoi(argv[7])),
+                                  unsigned(std::atoi(argv[8])), out, log, &why, true),
                 out, log, why);
+  }
   if (argc >= 6 && !std::strcmp(argv[1], "cut"))
     return save(argv[3], PieceCut(slurp(argv[2]), unsigned(std::atoi(argv[4])), argc > 6 ? list(argv[6]) : std::set<unsigned>{},
                                   std::atof(argv[5]), out, log, &why),

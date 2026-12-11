@@ -24726,3 +24726,12 @@ correctamente“.
   `PieceAdd(…, armsOnly)` nimmt nur die Arme eines Stücks; neue Modelle über Convert, danach „Back to …“.
 - Geprüft: Host (Dantes Mantel bei 85 % gekürzt, Arme der Variante mit freiem Oberkörper hinzugefügt, gerendert),
   `re4studio_link_check`, Java auf Syntax. Nicht geprüft: Gerät.
+
+### Studio: Stück und Palette wie die Teileliste sie liest; Sprache des Studios (10.12.2026)
+
+- Gerät (Bilder 125194–125197): „Not done: the piece taken is not a model“ beim Hinzufügen von Modell 0 aus pl00.drs
+  (auf dem Host geht dasselbe). `PieceTake` / `PieceAdd` bekommen jetzt Modell und Palette so, wie der Archivleser
+  der Ansicht sie liefert (die Teileliste nutzt denselben), nicht mehr über ein zweites Lesen des ganzen Quellarchivs.
+- Entscheidung des Projektinhabers (10.12.2026): das Studio folgt der Handy-Sprache, Englisch als Rückfall (CLAUDE.md
+  ergänzt). Umsetzung folgt.
+- CI: erneut 429 von Maven Central (kein Codefehler).

@@ -9,7 +9,8 @@
   17.10.2026). Ausnahme: Das App-Menü im Spiel folgt der Handy-Sprache
   (Englisch als Rückfall, Entscheidung des Projektinhabers, 21.10.2026; Texte in
   `port/android-decomp/app/src/main/res/values*/strings_ingame.xml`, Prüfung mit
-  `port/android-decomp/tools/check_translations.py`). Alle anderen Texte,
+  `port/android-decomp/tools/check_translations.py`). Ebenso das CubeEvil4 Studio (Handy-Sprache, Englisch
+  als Rückfall; Entscheidung des Projektinhabers, 10.12.2026). Alle anderen Texte,
   Fehlerbericht und Dateinamen bleiben Englisch. Antworten im Chat bleiben deutsch.
 - Am Ende jeder Aufgabe in wenigen Sätzen sagen: was erreicht wurde, was getestet
   wurde (mit Ergebnis), was als Nächstes kommt.
