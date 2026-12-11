@@ -24817,3 +24817,11 @@ correctamente“.
   Start oben im Panel gezeigt (Kopieren, Schließen). Abstürze im nativen Teil erfasst er nicht.
 - Host `studio_gl_check` mit `STUDIO_PREVIEW_ALL` (Vorschau, Färbung, Ausblenden je Teil).
 - Nicht geprüft: Gerät.
+
+### Studio: Hände verschieben (11.12.2026)
+
+- DevJunior (Bilder 125255–125258): „no puedo mover las manos de lugar“ — der Gizmo wanderte, die Hand nicht.
+  `ShapePositions` gab für Modelle mit weniger als 25 Knochen (Hände: zwei) nichts zurück. Jetzt gilt die Körperform
+  nur für Modelle auf Leons Skelett; Dicke und Platzierung (bewegen, drehen, Größe) gehen auf jedem Modell.
+- Host: Leons rechte Hand aus pl08 (Modell 14) um 60 mm gesenkt, 40 mm vor, 30° gedreht, 130 % — gerendert, die Hand
+  sitzt anders; Live-Ansicht = Datei unverändert. Nicht geprüft: Gerät.

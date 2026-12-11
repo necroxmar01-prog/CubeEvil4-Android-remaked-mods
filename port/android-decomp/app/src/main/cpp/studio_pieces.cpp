@@ -414,7 +414,10 @@ SkinnedModelView ViewOf(const Bytes &model) {
 std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, const Shape &shape,
                                                  const std::set<unsigned> &only) {
   const std::size_t nj = m.jointCenter.size();
-  if (nj < 25 || m.positionWeight.size() < m.positions.size()) return {};
+  // the body's shape follows Leon's bones; a model on fewer of them (a hand: two) is only thickened and placed
+  // (DevJunior, 11.12.2026: "no puedo mover las manos de lugar")
+  const bool body = nj >= 25 && m.positionWeight.size() >= m.positions.size();
+  if (!body && shape.thick == 0 && !shape.placed()) return {};
   std::vector<V> J(nj, V{0, 0, 0});
   for (std::size_t b = 0; b < nj; ++b) {
     V at{m.jointCenter[b][0], m.jointCenter[b][1], m.jointCenter[b][2]};
@@ -496,12 +499,12 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
   std::vector<std::array<float, 3>> out = m.positions;
   for (std::size_t i = 0; i < m.positions.size(); ++i) {
     if (!take[i]) continue;
-    const unsigned wi = m.positionWeight[i];
-    if (wi >= m.weightCount.size()) continue;
     const auto &pp = m.positions[i];
     const V p{pp[0], pp[1], pp[2]};
     V d{0, 0, 0};
-    for (unsigned j = 0; j < m.weightCount[wi] && j < 3; ++j) d = add(d, mul(change(m.weightJoint[wi][j], p), m.weightRate[wi][j]));
+    const unsigned wi = i < m.positionWeight.size() ? m.positionWeight[i] : ~0u;
+    if (body && wi < m.weightCount.size())
+      for (unsigned j = 0; j < m.weightCount[wi] && j < 3; ++j) d = add(d, mul(change(m.weightJoint[wi][j], p), m.weightRate[wi][j]));
     if (!pn.empty()) d = add(d, mul(pn[i], shape.thick));
     V q = add(p, d);
     if (placed) {
