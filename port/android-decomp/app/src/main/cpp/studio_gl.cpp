@@ -355,6 +355,7 @@ void GlView::draw(const Viewer &viewer, int width, int height, const Camera &cam
                 alphaAt = glGetUniformLocation(meshProgram_, "alphaTest"),
                 highlightAt = glGetUniformLocation(meshProgram_, "highlight");
     for (const auto &d : v.draws()) {
+      if (v.isHidden(d)) continue;
       const bool t = options.textured && d.texture >= 0 && std::size_t(d.texture) < tex.size() &&
                      tex[std::size_t(d.texture)];
       glUniform1i(texturedAt, t ? 1 : 0);

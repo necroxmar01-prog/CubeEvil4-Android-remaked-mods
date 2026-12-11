@@ -69,6 +69,8 @@ final class StudioBridge {
   static native void shapePreview(int[] models, float[] whole, int pieceModel, int pieceColour, float[] piece);
   // the model editor's part under a touch on the view: "model:colour", "" none
   static native String pickPart(float x, float y);
+  // parts not drawn on the view ("model:colour" each; null: all drawn)
+  static native void partsHidden(String[] parts);
   // one part drawn tinted; model -1 none
   static native void highlightPart(int model, int colour);
   // layers, "level:model:colour" each (level 1 the lowest): grow, each level fitted over those below; otherwise each

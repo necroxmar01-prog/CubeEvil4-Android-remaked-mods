@@ -2,6 +2,8 @@
 <!-- CubeEvil4 Studio's texts: the phone's language, English when there is no file for it (decision of the
      project owner, 10.12.2026); tools/check_studio_translations.py checks them -->
 <resources>
+    <string name="studio_layer_count">%1$d pieces</string>
+    <string name="studio_view_tap">Tap a piece on the model to pick it</string>
     <string name="studio_subtitle">Models and animations of your discs and mods</string>
     <string name="studio_tab_models">Models</string>
     <string name="studio_tab_animations">Animations</string>
@@ -74,7 +76,7 @@
     <string name="studio_undone">Undone</string>
     <string name="studio_cannot_undo">Cannot be undone</string>
     <string name="studio_layers">Layers</string>
-    <string name="studio_layers_note">Each layer is one garment; a higher one goes over a lower one. Tap a piece to pick it. “Fit the layers” makes each one fit over what is under it.</string>
+    <string name="studio_layers_note">Like a picture editor\'s layers: the top one goes over the ones below. Drag ≡ to put a layer higher or lower, the eye hides it on the view (nothing is written), tap a layer to see its pieces and a piece to pick it. “Fit the layers” makes each one fit over what is under it.</string>
     <string name="studio_layer_item">%1$s · picture %2$d</string>
     <string name="studio_layer_parts_one">%1$d part</string>
     <string name="studio_layer_parts">%1$d parts</string>

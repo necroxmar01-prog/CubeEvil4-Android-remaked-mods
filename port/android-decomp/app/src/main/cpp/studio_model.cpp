@@ -369,7 +369,8 @@ bool Viewer::pickPart(const std::array<float, 3> &from, const std::array<float, 
   int hit = -1;
   for (std::size_t di = 0; di < draws_.size(); ++di) {
     const auto &d = draws_[di];
-    if (d.piece < 0 || std::size_t(d.piece) >= pieces_.size() || pieces_[std::size_t(d.piece)].attach >= 0) continue;
+    if (d.piece < 0 || std::size_t(d.piece) >= pieces_.size() || pieces_[std::size_t(d.piece)].attach >= 0 || isHidden(d))
+      continue;
     for (std::size_t t = d.first; t < d.first + d.count && (t + 1) * 9 <= positions_.size(); ++t) {
       // Möller–Trumbore
       const float *a = &positions_[t * 9], *b = a + 3, *c = a + 6;

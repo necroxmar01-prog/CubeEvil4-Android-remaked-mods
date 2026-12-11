@@ -96,6 +96,9 @@ public:
                 int &colour) const;
   // the piece index of an archive's entry (-1 none)
   int pieceOf(const std::string &path, unsigned bin) const;
+  // parts not drawn (the model editor's layers, an eye shut): (piece index, colour picture); nothing is written
+  void setHidden(std::set<std::pair<int, int>> parts) { hidden_ = std::move(parts); }
+  bool isHidden(const Draw &d) const { return !hidden_.empty() && hidden_.count({d.piece, d.colour}) > 0; }
   // the entries shown: the first model's, then the pieces'
   std::vector<std::string> pieces() const { return pieceNames_; }
   // the animations: FCV entries of an archive (the model's own or a pack's); returns how many were added
@@ -195,6 +198,7 @@ private:
   float originX_ = 0.f, originZ_ = 0.f, originYaw_ = 0.f;
   Matrix34 rootNow_{};
   int highlight_ = -1, highlightColour_ = -1;
+  std::set<std::pair<int, int>> hidden_;
   std::vector<float> positions_, normals_, uvs_;
   std::vector<Draw> draws_;
   std::vector<Texture> textures_;

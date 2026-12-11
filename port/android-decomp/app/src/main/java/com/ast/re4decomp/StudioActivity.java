@@ -137,8 +137,10 @@ public final class StudioActivity extends Activity {
     top.setPadding(dp(14), dp(10), dp(14), dp(10));
     title = text("Choose a model on the left", 15, TEXT, true);
     info = text("", 12, DIM, false);
+    pickLabel = text("", 15, ACCENT, true);
     top.addView(title);
     top.addView(info);
+    top.addView(pickLabel);
     stage.addView(top, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
@@ -298,6 +300,8 @@ public final class StudioActivity extends Activity {
     StudioBridge.shapePreview(null, null, -1, -1, null);  // the live view: shown again by its own panel
     StudioBridge.pieceGizmo(0);
     StudioBridge.highlightPart(-1, -1);
+    StudioBridge.partsHidden(null);
+    if (pickLabel != null) pickLabel.setText("");
     updateOverlay();
     for (int i = 0; i < tabs.size(); i++) style(tabs.get(i), i == index);
     content.removeAllViews();
@@ -3298,6 +3302,9 @@ public final class StudioActivity extends Activity {
   private float shArms = 1, shForearms = 1, shShoulders = 0, shWidth = 0, shChest = 1, shWaist = 1, shLegs = 1;
   private float shThick = 0;  // mm along the surface
   private float pThick = 0;   // the picked part's thickness (mm)
+  private final java.util.Set<String> partHidden = new java.util.HashSet<>();  // "model:colour" not drawn (an eye shut)
+  private final java.util.Set<Integer> layerOpen = new java.util.HashSet<>();  // the layers whose parts are shown
+  private TextView pickLabel;  // on the view: the piece picked (DevJunior: "no sé qué parte estoy moviendo")
   private ScrollView panelScroll;
   private boolean shapeWhole = true;  // the sliders on the whole outfit, or only on the picked layer
   // the layers: "model:colour" → level (1 the lowest; 0 left out of the layers: the head, the hands at first)
@@ -3724,6 +3731,12 @@ public final class StudioActivity extends Activity {
     final String[] picked = byKey.get(layerPick);
     StudioBridge.highlightPart(picked == null ? -1 : Integer.parseInt(picked[0]),
         picked == null ? -1 : Integer.parseInt(picked[3]));
+    if (pickLabel != null) {
+      int[] modeNames = {0, R.string.studio_gizmo_move, R.string.studio_gizmo_turn, R.string.studio_gizmo_size};
+      pickLabel.setText(picked == null ? t(R.string.studio_view_tap)
+          : "▶ " + t(R.string.studio_layer_item, slotName(picked[1]), Integer.parseInt(picked[3]))
+              + (pieceGizmoMode > 0 ? " · " + t(modeNames[pieceGizmoMode]) : ""));
+    }
 
     // ---- the picked part (DevJunior, 11.12.2026: "es difícil de usar": a part picked by a tap on the model, all its
     // actions in one place)
@@ -3735,6 +3748,7 @@ public final class StudioActivity extends Activity {
       final int colour = Integer.parseInt(picked[3]);
       final String name = t(R.string.studio_layer_item, slotName(picked[1]), colour);
       final int level = layerLevel.containsKey(layerPick) ? layerLevel.get(layerPick) : 0;
+      layerOpen.add(level);  // its layer shows its parts
       pieceSection(t(R.string.studio_pick_title));
       LinearLayout head = row();
       android.widget.ImageView thumb = new android.widget.ImageView(this);
@@ -3835,36 +3849,96 @@ public final class StudioActivity extends Activity {
       content.addView(note(t(R.string.studio_cut_note)));
     }
 
-    // ---- the layers: one garment each, tap a part to pick it
+    // ---- the layers (DevJunior, 11.12.2026: "las capas … como capas deslizantes", a picture editor's layers): one row
+    // a garment, top over bottom; drag ≡ to put it higher or lower, the eye hides it on the view, a tap opens its parts
     pieceSection(t(R.string.studio_layers));
     content.addView(note(t(R.string.studio_layers_note)));
     if (byKey.isEmpty()) content.addView(note(t(R.string.studio_no_parts)));
     final int topLevel = layerTop();
+    final List<View> groupRows = new ArrayList<>();
+    final List<Integer> groupLevels = new ArrayList<>();
     for (int level = topLevel; level >= 0; level--) {
       final List<String> keys = layerKeys(level);
       if (keys.isEmpty()) continue;
-      TextView lh = text(level == 0 ? t(R.string.studio_layer_out)
-          : t(R.string.studio_layer_level, level) + (level == topLevel && topLevel > 1 ? t(R.string.studio_layer_top)
-              : level == 1 && topLevel > 1 ? t(R.string.studio_layer_bottom) : ""), 13, ACCENT, true);
-      lh.setPadding(0, dp(6), 0, 0);
-      content.addView(lh);
+      final int lv = level;
+      // the layer's name: its places (Body, Outfit …) as the pieces call them
+      java.util.LinkedHashSet<String> places = new java.util.LinkedHashSet<>();
+      for (String k : keys) places.add(slotName(byKey.get(k)[1]));
+      boolean allHidden = true, hasPick = false;
+      for (String k : keys) {
+        allHidden &= partHidden.contains(k);
+        hasPick |= k.equals(layerPick);
+      }
+      final boolean shut = allHidden;
+      LinearLayout r = row();
+      r.setGravity(Gravity.CENTER_VERTICAL);
+      r.setPadding(dp(4), dp(4), dp(4), dp(4));
+      GradientDrawable bg = new GradientDrawable();
+      bg.setColor(hasPick ? 0xFF3A3326 : 0xFF23272E);
+      bg.setCornerRadius(dp(8));
+      r.setBackground(bg);
+      TextView handle = text(lv > 0 ? "≡" : " ", 22, lv > 0 ? TEXT : DIM, true);
+      handle.setPadding(dp(6), 0, dp(10), 0);
+      r.addView(handle);
+      Button eye = pill(shut ? "–" : "👁", !shut);
+      eye.setOnClickListener(v -> {
+        for (String k : keys) {
+          if (shut) partHidden.remove(k);
+          else partHidden.add(k);
+        }
+        showTab(3);
+      });
+      r.addView(eye, chip());
+      android.widget.ImageView thumb = new android.widget.ImageView(this);
+      String[] first = byKey.get(keys.get(0));
+      thumb.setImageBitmap(paintBitmap(Integer.parseInt(first[2]), Integer.parseInt(first[3]), 96));
+      LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(dp(40), dp(40));
+      tl.setMargins(dp(6), 0, dp(8), 0);
+      r.addView(thumb, tl);
+      final boolean open = layerOpen.contains(lv);
+      TextView name = text((lv == 0 ? t(R.string.studio_layer_out) : t(R.string.studio_layer_level, lv)
+          + (lv == topLevel && topLevel > 1 ? t(R.string.studio_layer_top) : lv == 1 && topLevel > 1
+              ? t(R.string.studio_layer_bottom) : "") + " · " + android.text.TextUtils.join(", ", places)) + "\n" + t(R.string.studio_layer_count, keys.size())
+          + (open ? "  ▾" : "  ▸"), 13, shut ? DIM : TEXT, lv > 0);
+      r.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+      r.setOnClickListener(v -> {
+        if (!layerOpen.remove(lv)) layerOpen.add(lv);
+        showTab(3);
+      });
+      content.addView(r, item());
+      if (lv > 0) {
+        groupRows.add(r);
+        groupLevels.add(lv);
+        layerDrag(handle, r, groupRows, groupLevels);
+      }
+      if (!open) continue;
       for (final String key : keys) {
         final String[] f = byKey.get(key);
         final int n = Integer.parseInt(f[4]);
-        LinearLayout r = row();
-        android.widget.ImageView thumb = new android.widget.ImageView(this);
-        thumb.setImageBitmap(paintBitmap(Integer.parseInt(f[2]), Integer.parseInt(f[3]), 96));
-        r.addView(thumb, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        final boolean hid = partHidden.contains(key);
+        LinearLayout pr = row();
+        pr.setGravity(Gravity.CENTER_VERTICAL);
+        pr.setPadding(dp(34), 0, 0, 0);
+        Button pe = pill(hid ? "–" : "👁", !hid);
+        pe.setOnClickListener(v -> {
+          if (!partHidden.remove(key)) partHidden.add(key);
+          showTab(3);
+        });
+        pr.addView(pe, chip());
+        android.widget.ImageView pt = new android.widget.ImageView(this);
+        pt.setImageBitmap(paintBitmap(Integer.parseInt(f[2]), Integer.parseInt(f[3]), 96));
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(32), dp(32));
+        pl.setMargins(dp(6), 0, dp(6), 0);
+        pr.addView(pt, pl);
         Button b = pill(t(R.string.studio_layer_item, slotName(f[1]), Integer.parseInt(f[3])) + " · "
             + t(n == 1 ? R.string.studio_layer_parts_one : R.string.studio_layer_parts, n), key.equals(layerPick));
         b.setAllCaps(false);
         b.setOnClickListener(v -> selectPart(key.equals(layerPick) ? "" : key));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMargins(dp(6), 0, 0, 0);
-        r.addView(b, lp);
-        content.addView(r, item());
+        pr.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        content.addView(pr, item());
       }
     }
+    StudioBridge.partsHidden(partHidden.toArray(new String[0]));
     if (topLevel >= 2) {
       // (DevJunior, 11.12.2026: "que las partes se pudieran autoajustar a los tamaños de las partes que están por debajo")
       LinearLayout how = row();
@@ -4131,6 +4205,8 @@ public final class StudioActivity extends Activity {
   private void layersSync(String path, java.util.Map<String, String[]> byKey) {
     if (!path.equals(layerOrderOf)) {
       layerLevel.clear();
+      partHidden.clear();
+      layerOpen.clear();
       layerOrderOf = path;
       layerPick = "";
       pieceGizmoMode = 0;
@@ -4138,6 +4214,7 @@ public final class StudioActivity extends Activity {
     }
     boolean first = layerLevel.isEmpty();
     layerLevel.keySet().retainAll(byKey.keySet());
+    partHidden.retainAll(byKey.keySet());
     int top = layerTop();
     for (java.util.Map.Entry<String, String[]> e : byKey.entrySet()) {
       if (layerLevel.containsKey(e.getKey())) continue;
@@ -4346,6 +4423,64 @@ public final class StudioActivity extends Activity {
     for (int i = 0; i < 3; i++)
       for (int j = 0; j < 3; j++) o[i * 3 + j] = m[i * 3] * r[j] + m[i * 3 + 1] * r[3 + j] + m[i * 3 + 2] * r[6 + j];
     return o;
+  }
+
+  // a layer row dragged by its handle ≡: it follows the finger; let go, it takes the place among the rows where the
+  // finger is, and the layers are numbered again from the bottom
+  @SuppressLint("ClickableViewAccessibility")
+  private void layerDrag(View handle, View rowView, List<View> rows, List<Integer> levels) {
+    final float[] start = {0};
+    handle.setOnTouchListener((hv, ev) -> {
+      switch (ev.getActionMasked()) {
+        case MotionEvent.ACTION_DOWN:
+          hv.getParent().requestDisallowInterceptTouchEvent(true);
+          if (panelScroll != null) panelScroll.requestDisallowInterceptTouchEvent(true);
+          start[0] = ev.getRawY();
+          rowView.setAlpha(0.85f);
+          rowView.setScaleX(1.03f);
+          rowView.setScaleY(1.03f);
+          rowView.setElevation(dp(8));
+          return true;
+        case MotionEvent.ACTION_MOVE:
+          rowView.setTranslationY(ev.getRawY() - start[0]);
+          return true;
+        case MotionEvent.ACTION_UP:
+        case MotionEvent.ACTION_CANCEL: {
+          final float fingerY = ev.getRawY();
+          rowView.setTranslationY(0);
+          rowView.setAlpha(1);
+          rowView.setScaleX(1);
+          rowView.setScaleY(1);
+          rowView.setElevation(0);
+          int from = rows.indexOf(rowView), to = 0;
+          int[] at = new int[2];
+          for (int i = 0; i < rows.size(); i++) {
+            if (i == from) continue;
+            rows.get(i).getLocationOnScreen(at);
+            if (fingerY > at[1] + rows.get(i).getHeight() / 2f) to++;
+          }
+          if (from < 0 || to == from) return true;
+          // the rows top first, the dragged one at its new place; the top row the highest level
+          List<Integer> order = new ArrayList<>(levels);
+          int moved = order.remove(from);
+          order.add(to, moved);
+          java.util.Map<Integer, Integer> becomes = new java.util.HashMap<>();
+          for (int i = 0; i < order.size(); i++) becomes.put(order.get(i), order.size() - i);
+          java.util.Set<Integer> wasOpen = new java.util.HashSet<>();
+          for (int l : layerOpen) if (becomes.containsKey(l)) wasOpen.add(becomes.get(l));
+          for (java.util.Map.Entry<String, Integer> e : layerLevel.entrySet())
+            if (e.getValue() > 0) e.setValue(becomes.get(e.getValue()));
+          boolean outOpen = layerOpen.contains(0);
+          layerOpen.clear();
+          if (outOpen) layerOpen.add(0);
+          layerOpen.addAll(wasOpen);
+          showTab(3);
+          return true;
+        }
+        default:
+          return true;
+      }
+    });
   }
 
   private interface PieceOp { String run(String out); }

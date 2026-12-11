@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="studio_layer_count">%1$d piezas</string>
+    <string name="studio_view_tap">Toca una pieza en el modelo para elegirla</string>
     <string name="studio_subtitle">Modelos y animaciones de tus discos y mods</string>
     <string name="studio_tab_models">Modelos</string>
     <string name="studio_tab_animations">Animaciones</string>
@@ -72,7 +74,7 @@
     <string name="studio_undone">Deshecho</string>
     <string name="studio_cannot_undo">No se puede deshacer</string>
     <string name="studio_layers">Capas</string>
-    <string name="studio_layers_note">Cada capa es una prenda; la de más arriba va encima. Toca una pieza para elegirla. «Acomodar capas» hace que cada una quede sobre lo que tiene debajo.</string>
+    <string name="studio_layers_note">Como las capas de un editor de imágenes: la de arriba va sobre las de abajo. Arrastra ≡ para subir o bajar una capa, el ojo la oculta en la vista (no se guarda nada), toca una capa para ver sus piezas y una pieza para elegirla. «Acomodar capas» hace que cada una quede sobre lo que tiene debajo.</string>
     <string name="studio_layer_item">%1$s · textura %2$d</string>
     <string name="studio_layer_parts_one">%1$d parte</string>
     <string name="studio_layer_parts">%1$d partes</string>

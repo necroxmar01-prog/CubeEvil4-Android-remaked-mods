@@ -1321,6 +1321,23 @@ JNIEXPORT jstring JNICALL STUDIO(pickPart)(JNIEnv *env, jclass, jfloat x, jfloat
   return env->NewStringUTF((std::to_string(bin) + ":" + std::to_string(colour)).c_str());
 }
 
+// parts of the open outfit not drawn ("model:colour" each; null or empty: all drawn)
+JNIEXPORT void JNICALL STUDIO(partsHidden)(JNIEnv *env, jclass, jobjectArray parts) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::set<std::pair<int, int>> hide;
+  for (jsize i = 0; parts && i < env->GetArrayLength(parts); ++i) {
+    auto *js = static_cast<jstring>(env->GetObjectArrayElement(parts, i));
+    const std::string s = text(env, js);
+    env->DeleteLocalRef(js);
+    unsigned model = 0;
+    int colour = -1;
+    if (std::sscanf(s.c_str(), "%u:%d", &model, &colour) != 2) continue;
+    const int k = gViewer.pieceOf(gArchive.path(), model);
+    if (k >= 0) hide.insert({k, colour});
+  }
+  gViewer.setHidden(std::move(hide));
+}
+
 // one part of the open outfit drawn tinted (the model editor's pick); model -1: none
 JNIEXPORT void JNICALL STUDIO(highlightPart)(JNIEnv *, jclass, jint model, jint colour) {
   std::lock_guard<std::mutex> lock(gLock);

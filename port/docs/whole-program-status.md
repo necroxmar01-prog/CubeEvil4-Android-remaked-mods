@@ -24794,3 +24794,15 @@ correctamente“.
   wählt), dann die Form des ganzen Körpers, dann „Ponerle una pieza“. Vorschau beider zugleich
   (`shapePreview(models, whole, pieceModel, pieceColour, piece)`).
 - Nicht geprüft: Gerät, Java nur im CI-Build.
+
+### Studio: Ebenen wie in einem Bildprogramm, gewähltes Teil auf der Ansicht (11.12.2026)
+
+- DevJunior (Bild 125231, Ebenen eines Bildprogramms): „las capas las puedes tomar como capas deslizantes“ und „no sé
+  qué parte estoy moviendo“.
+- Eine Zeile je Ebene (Kleidungsstück): Griff ≡ zum Ziehen (die Zeile folgt dem Finger, losgelassen nimmt sie den
+  Platz ein, die Ebenen werden von unten neu nummeriert), Auge (blendet die Ebene in der Ansicht aus, nichts wird
+  geschrieben: `Viewer::setHidden`, auch nicht antippbar), Vorschaubild, Name aus ihren Plätzen; Tipp klappt ihre
+  Teile auf (je Teil Auge und Wahl). Die Ebene des gewählten Teils ist aufgeklappt.
+- Auf der Ansicht unter Titel und Werten: das gewählte Teil und der Gizmo-Modus in Akzentfarbe („▶ Ropa · textura
+  26 · Mover“), ohne Wahl der Hinweis zum Antippen; das Teil selbst ist eingefärbt.
+- Geprüft: `re4studio_link_check`, Texte. Nicht geprüft: Gerät (Ziehen der Zeilen), Java nur im CI-Build.
