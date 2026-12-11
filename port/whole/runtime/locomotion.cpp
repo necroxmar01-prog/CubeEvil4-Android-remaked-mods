@@ -174,7 +174,9 @@ struct Dodge {
 };
 // (03.12.2026) and the remake's light steps (cha0_general 0330..0333; move.dat 0xF8 + k - 8, k 8..11: forward, back,
 // left, right), dodge.cpp's default
-const int kDodges = 12;
+// (11.12.2026) and the dive roll (cha0_general 0372_window_Jumpout, the PC mod "Dodge Roll and Sprint"'s roll; 0xFC,
+// k 12): dodge.cpp plays it in the forward roll's place
+const int kDodges = 13;
 Dodge gDodge[kDodges];
 // (Mods, 26.11.2026, DevJunior: "while the pistol is equipped, the classic stance with the remake's torso, hips and
 // legs") the handguns' high ready (the "Classic Stance" mod's pose: cha0_wp4000M arm_1 held at its frame 60, the gun
@@ -1750,7 +1752,7 @@ void* re4_move_reload(int weapon, int level, void* mot)
 // remake's when move.dat has one for this gun as long as the game's and the remake's movements are on, else `mot`.
 // `machine` 1: pl_machine.cpp (the TMP's set for any of its guns), 0: pl_rifle.cpp (weapon_no 9 the bolt-action
 // set, 0xA the semi-automatic's; Ada's rifles and the rest: the game's).
-// runtime/dodge.cpp: dodge `k` (0..11, move.dat 0xF0 + k; 8..11 the light steps) of the active pack: its motion (0 none) and frames
+// runtime/dodge.cpp: dodge `k` (0..12, move.dat 0xF0 + k; 8..11 the light steps, 12 the dive roll) of the active pack: its motion (0 none) and frames
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe)
 {
     load();

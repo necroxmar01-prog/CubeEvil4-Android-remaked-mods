@@ -98,11 +98,11 @@ const u32 kAct = 0x100u | 0x200u;  // the fire / action keys
 
 enum {
     kBackDuck = 0, kHandspring = 1, kBackflip = 2, kLeft = 3, kRight = 4, kCrouch = 5, kForward = 6, kTurnBack = 7,
-    kStepF = 8, kStepB = 9, kStepL = 10, kStepR = 11,
+    kStepF = 8, kStepB = 9, kStepL = 10, kStepR = 11, kDive = 12,
 };
-const char* const kName[12] = {"back (duck)", "back handspring", "backflip", "left", "right", "down on the spot",
+const char* const kName[13] = {"back (duck)", "back handspring", "backflip", "left", "right", "down on the spot",
                                "forward roll", "forward, turning", "step forward", "step back", "step left",
-                               "step right"};
+                               "step right", "dive roll"};
 
 const f32 kBulletPace = 0.8f;      // Leon's pace in the bullet time (the game's slow mode: 0.6)
 const int kBulletAfterHit = 14;    // game frames of bullet time left after the counter kick lands
@@ -578,12 +578,21 @@ void re4_dodge_input(cPlayer* pl)
         face = way;  // a roll the way he is pushed
     }
     unsigned last = 0, cancel = 0, safe = 0;
+    // (11.12.2026, DevJunior: "necesito cambiar la animación de cuando se rueda … una donde se lanzaba por el aire y
+    // rodaba en el suelo … para un escape rápido") the dive roll (move.dat 0xFC) in the forward roll's place, when the
+    // pack has it
+    if (kind == kForward && re4_move_dodge(kDive, &last, &cancel, &safe)) {
+        kind = kDive;
+    }
     void* mot = re4_move_dodge(kind, &last, &cancel, &safe);
-    if (!mot && kind >= kStepF) {
+    if (!mot && kind >= kStepF && kind != kDive) {
         // a pack without the steps: the rolls of before
         static const int kRoll[4] = {kForward, kBackDuck, kLeft, kRight};
         kind = aiming || still ? kRoll[side] : kForward;
         face = aiming || still ? pl->ang.y : way;
+        if (kind == kForward && re4_move_dodge(kDive, &last, &cancel, &safe)) {
+            kind = kDive;
+        }
         mot = re4_move_dodge(kind, &last, &cancel, &safe);
     }
     if (!mot && kind != kBackDuck) {

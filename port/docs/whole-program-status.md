@@ -24955,3 +24955,29 @@ correctamente“.
 - Geprüft am PC: pl08 → pl00: Einträge 13..21 aus der Quelle, die 124 anderen unverändert; Entfernen leert 15 Teile;
   eine Waffendatei als Quelle wird abgelehnt; `re4_format_compare` beide OK; `check_studio_translations.py` 181/181;
   Host-Linkprüfung ✅. **Nicht getestet:** App auf dem Gerät (Java baut nur die CI), im Spiel (Hände an der Waffe).
+
+### Ausweichen: Hechtrolle, Kamera ohne Verzögerung; Bärenfallen fangen Ganados (11.12.2026)
+
+- DevJunior: „necesito cambiar la animación de cuando se rueda … una donde se lanzaba por el aire y rodaba en el suelo,
+  se vería mejor esa animación para un escape rápido, y aparte que la cámara lo siga al instante y no tenga diley para
+  seguirse moviendo fluido“; dazu „Y que los ganados también puedan caer en las trampas para osos“.
+- Hechtrolle: der PC-Mod „Dodge Roll and Sprint“ spielt als Rolle `general_0372_window_Jumpout` (DodgeRoll.lua
+  `moves.dive_roll`: Leons Hechtsprung durchs Fenster, durch die Luft, Rolle am Boden, auf). `dodge_moves.py --dive`
+  (neu, mit `--no-steps` bleiben die Schritte des Pakets unverändert) macht daraus move.dat 0xFC: aus Leons
+  `cha0_general` (re_chunk_000), Weg 6,0 → 3,2 m (`DIVE_TRAVEL`), 1,15-fach, 68 Bilder, unverwundbar bis 16,
+  abbrechbar ab 49 (Hüfte wieder bei 80 % der Ruhehöhe). `locomotion.cpp kDodges` 13; `dodge.cpp kDive`: an der
+  Stelle der Vorwärtsrolle (Laufen/Sprinten, Ausweichen nach vorn beim Zielen), wenn das Paket sie hat.
+  Paket **v72** = v71 + Zeile 0xFC (72 Zeilen, move.dat 1 482 784 Bytes; alle anderen Zeilen gleich).
+- Kamera (`follow_cam.cpp`): beim Ausweichen in 2 Bildern auf `dodge_follow` (vorher ~3), und danach bleibt das
+  schnelle Folgen, solange Leon weitergeht oder läuft; die Verzögerung des Spiels kommt erst zurück, wenn er steht.
+- Bärenfallen: Patch **0981** (`em2a.cpp`): eine scharfe Falle, in die weder Leon noch Ashley tritt, fragt
+  `runtime/melee.cpp re4_trap_ganado`: ein Ganado (0x10..0x1F außer 0x18, lebend, in den Routinen 0x10..0x17: gehen,
+  rennen, zurück, Ziel, Wache, wenden, drohen, Seitschritt) im Fangbereich des Spielers (300 mm, 500 mm Höhe) → die Falle
+  schnappt zu (Trap1Bite mit r_no_3 0x47: nur Bewegung, Ton, Liste „ausgelöst“; ohne Leons Fang, Kamera, Vibration),
+  der Ganado verliert 150 (nie den letzten Punkt) und geht wie bei einem Beintreffer in die Knie (Dm_Small, Teil 0x14).
+- SG-09 (PC-Mod `wep0200/0201.pmd`, Punisher-Plätze; `pmd_weapon_convert.py` liest sie: Knochen `born2__00..03`):
+  braucht die Disc-Datei `em/wep02.drs`, in der Cloud nicht vorhanden.
+- Geprüft: i686-Build 0 Fehler (Patch 0981 angewandt), `runtime-test` und `core-test` 0 Fehler; mit
+  `RE4_TEST_MOVE_DAT` (v72): „holds the dive roll (68 frames, cut short from 49, unhurt to 16)“, 8 Ausweichen,
+  4 Schritte; Bilder der Hechtrolle im Studio-Renderer (Bild 6–12 in der Luft, 18 Rolle, ab 48 auf).
+  **Nicht getestet:** im Spiel (Weg und Höhe auf ebenem Boden, Kamera, die Falle an einem Ganado).

@@ -3141,6 +3141,15 @@ static void testFinish()
         }
         re4_log("  finishers: %s holds %d light steps (%d with sane frames; expected 0 or 4)", real, stepN, stepOk);
         bad |= (stepN != 0 && stepN != 4) || stepOk != stepN ? 0x80000 : 0;
+        // the dive roll (dodge_moves.py --dive, 11.12.2026): none, or one cut short where he is up, unhurt early on
+        {
+            unsigned last = 0, cancel = 0, safe = 0;
+            const bool dive = re4_move_dodge(12, &last, &cancel, &safe) != 0;
+            const bool sane = !dive || (cancel < last && safe >= 6 && safe < cancel);
+            re4_log("  finishers: %s %s the dive roll (%u frames, cut short from %u, unhurt to %u)", real,
+                    dive ? "holds" : "has not", last, cancel, safe);
+            bad |= sane ? 0 : 0x80000;
+        }
         // camera.cfg [move] (the Studio's movement): its defaults without a file, and a file's parsed and clamped
         {
             re4cam::Tuning t;

@@ -26,6 +26,15 @@ at the remake's own pace (two of its frames a game frame), travel at most STEP_T
 after its first burst.
 Without --clips only the steps are made (the rows of the other dodges stay as they are).
 
+(11.12.2026, DevJunior: "necesito cambiar la animación de cuando se rueda … una donde se lanzaba por el aire y rodaba
+en el suelo, se vería mejor esa animación para un escape rápido") --dive: the dive the PC mod "Dodge Roll and Sprint"
+plays as its dodge roll (its DodgeRoll.lua: moves.dive_roll = general_0372_window_Jumpout, Leon's dive through a
+window: off his feet, through the air, a roll on the floor and up), from --general, as one more:
+
+    0xFC 0372_window_Jumpout   the dive roll (runtime/dodge.cpp: the forward roll's place when the pack has it)
+
+its travel (5.2 m in the remake, a window's) cut to DIVE_TRAVEL mm, at --speed.
+
 Rows of these codes already in the pack are replaced; the others are kept as they are. Disc files and the remake's
 files never go into the repository."""
 import argparse
@@ -48,6 +57,9 @@ STEPS = [(0xF8, "0330_step_F"), (0xF9, "0331_step_B"), (0xFA, "0332_step_L"), (0
 STEP_TRAVEL = 1500.0   # mm at most over the kept part
 STEP_SETTLE = 4        # game frames kept after the step's burst (the clip strides on after it)
 STEP_INVULNERABLE = 9   # game frames (a step is no roll: a short window, the perfect dodge's)
+
+DIVE = (0xFC, "0372_window_Jumpout")
+DIVE_TRAVEL = 3200.0  # mm (the remake's 5.2 m: a window's; the mod's own share is set by the player, 100 % there)
 
 DODGES = [(0xF0, "escape_B_VerB"), (0xF1, "escape_B_VerA"), (0xF2, "escape_B_VerC"), (0xF3, "escape_L_VerA"),
           (0xF4, "escape_R_VerA"), (0xF5, "escape_crouch"), (0xF6, "escape_FF"), (0xF7, "escape_FB")]
@@ -77,6 +89,8 @@ def main():
     ap.add_argument("--clips", help="the mod's cha0_enemy_mod.motlist.663 (the escapes; without it only the steps)")
     ap.add_argument("--general", required=True, help="the remake's cha0_general.motlist.663 (the bones' rest)")
     ap.add_argument("--speed", type=float, default=1.15, help="played this much faster than the remake (snappier)")
+    ap.add_argument("--dive", action="store_true", help="the dive roll (0xFC) from --general")
+    ap.add_argument("--no-steps", action="store_true", help="the pack's light steps kept as they are")
     ap.add_argument("--tolerance", type=float, default=0.004)
     a = ap.parse_args()
     path, _, ent = a.leon.partition(":")
@@ -85,7 +99,7 @@ def main():
     _v, gen = R.read_motlist(Path(a.general))
     mots = R.read_motlist(Path(a.clips))[1] if a.clips else []
     new = []
-    for code, name in STEPS:
+    for code, name in [] if a.no_steps else STEPS:
         m = next((x for x in gen if x.name.endswith(name)), None)
         if m is None:
             print("%s: not in %s" % (name, a.general))
@@ -134,6 +148,34 @@ def main():
         print("dodge 0x%X %-14s %3d game frames, %6d bytes, travels %4.0f mm (ends at %+.0f, %+.0f, turned %+.0f deg); "
               "cancel from %d, invulnerable to %d; check mean/worst %.1f/%.1f deg" % (
                   code, name, last, len(data), whole, end[0], end[2], np.degrees(end[3]), cancel, inv, c[0], c[1]))
+        new.append((code, data, last, cancel, inv))
+    if a.dive:
+        code, name = DIVE
+        m = next((x for x in gen if x.name.endswith(name)), None)
+        if m is None:
+            sys.exit("%s: not in %s" % (name, a.general))
+        P.rest_from(m, gen[0])
+        step = 2.0 * a.speed
+        frames = list(np.arange(0.0, m.frames - 1e-6, step)) + [m.frames - 1.0]
+        fit = P.Fit(m, model, "leon", step, a.tolerance, m.frames, False, frames=frames)
+        p = np.array([[t[0], t[2]] for t in fit.track(fit.scale)])
+        whole = float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum())
+        k = min(1.0, DIVE_TRAVEL / whole) if whole > 1.0 else 1.0
+        data = fcv.serialise(fit.motion(fit.scale * k))
+        c = fit.check(data)
+        track = [(t[0] * k, t[1], t[2] * k, t[3]) for t in fit.track(fit.scale)]
+        cancel, inv, moved = marks(track)
+        last = len(frames) - 1
+        # he may run on once he is up again ("no tenga diley para seguirse moviendo fluido"): the first frame after the
+        # roll's lowest where his hips are back at 80 % of their height at rest (the root still drifts after it)
+        top = float(model.parts[0].pos[1])
+        hips = [float(r[1][1]) for r in fit.rows]
+        low = len(hips) // 4 + int(np.argmin(hips[len(hips) // 4:]))
+        up = next((i for i in range(low, len(hips)) if hips[i] >= 0.8 * top), cancel)
+        cancel = max(inv + 1, min(cancel, up))
+        print("dive 0x%X %-20s %3d game frames, %6d bytes, travels %4.0f mm (the remake's %.0f); cancel from %d, "
+              "invulnerable to %d; check mean/worst %.1f/%.1f deg" % (code, name, last, len(data), moved, whole, cancel,
+                                                                     inv, c[0], c[1]))
         new.append((code, data, last, cancel, inv))
     rows, ents, steps = L.read_move(a.pack)
     codes = {c for c, *_r in new}

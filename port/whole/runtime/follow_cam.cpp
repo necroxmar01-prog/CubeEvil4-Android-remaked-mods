@@ -41,7 +41,10 @@ const f32 kGameSmooth = 0.8f;     // cam_qfps.cpp: CamSmth's ratio of the should
 // (03.12.2026, DevJunior: "debe seguirlo cuando haga los esquives al mismo ritmo para que no haya desface, el movimiento
 // tiene que ser fluido") in over kDodgeEaseIn frames (the lag the camera had when he set off taken up, not jumped), back
 // to the game's over kDodgeEaseBack after it (he runs on out of a dodge: the game's lag comes back slowly)
-const f32 kDodgeEaseIn = 0.34f;   // about 3 frames
+// (11.12.2026, DevJunior: "que la cámara lo siga al instante y no tenga diley para seguirse moviendo fluido") in over 2
+// frames (all at once the lag he had running would jump), and after the dodge the quick follow kept while he walks or
+// runs on out of it; the game's lag comes back only once he stops
+const f32 kDodgeEaseIn = 0.5f;    // 2 frames (0.34, about 3, before)
 const f32 kDodgeEaseBack = 0.05f; // about 20 frames (0.12 before)
 f32 gDodge;                       // 1 dodging, down to 0 after it
 unsigned gDodgeSaid;
@@ -153,8 +156,10 @@ void re4_follow_cam(void* p, int site, int init)
     const bool dodging = !init && re4_dodge_active();
     if (dodging || gDodge > 0.0f) {
         tuning();
+        const bool movingOn = pPL && pPL->r_no_0 == 0 && (pPL->r_no_1 == 1 || pPL->r_no_1 == 3);  // walk / run
         gDodge = dodging ? (gDodge + kDodgeEaseIn < 1.0f ? gDodge + kDodgeEaseIn : 1.0f)
-                         : (gDodge > kDodgeEaseBack ? gDodge - kDodgeEaseBack : 0.0f);
+                 : movingOn && gDodge >= 1.0f ? 1.0f
+                 : (gDodge > kDodgeEaseBack ? gDodge - kDodgeEaseBack : 0.0f);
         const f32 keep = 1.0f - gTune.dodgeFollow;
         CamSmth.setRatio(kGameSmooth + (keep - kGameSmooth) * gDodge);
         if (dodging && gDodgeSaid < 3) {

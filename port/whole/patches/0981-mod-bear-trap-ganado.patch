@@ -1,0 +1,39 @@
+# Patch 0981 (mods; DevJunior, 11.12.2026: "Y que los ganados también puedan caer en las trampas para osos"). Not a bug
+# of the prototype: a port feature of the mods (in the 2023 remake the Ganados step into them too). em2a.cpp
+# em2a_R1_br_Trap1Set: an armed bear trap that neither Leon nor the partner stepped into asks runtime/melee.cpp
+# re4_trap_ganado for a Ganado walking, running, backing or side-stepping into it; that one is set on the trap as
+# Trap1Bite with r_no_3 0x47, whose first step then plays the snap alone (motion 0xB, its sound, the list entry
+# sprung) without Leon's catch, camera and vibration; the shut trap stays as after any bite. The Ganado drops to
+# his knees (runtime/melee.cpp: the game's Dm_Small for a hit on the leg, part 0x14).
+--- a/src/em2a/em2a.cpp
++++ b/src/em2a/em2a.cpp
+@@ -355,10 +355,12 @@
+ 
+ // Branch check of the armed bear trap: the player (em2aTrap1BiteCk -> Trap1Bite 1) or the partner
+ // (em2aTrap1BiteSubCk -> Trap1BiteSub 2) stepping into it.
++extern "C" int re4_trap_ganado(void* trap);  /* port (patch 0981): runtime/melee.cpp */
+ static void em2a_R1_br_Trap1Set(cEm2a* em)
+ {
+     if (em2aTrap1BiteCk(em) == 0) {
+-        em2aTrap1BiteSubCk(em);
++        if (em2aTrap1BiteSubCk(em) == 0) /* port (patch 0981): a Ganado stepping into it */
++            re4_trap_ganado(em);
+     }
+ }
+ 
+@@ -385,6 +387,15 @@
+ 
+     switch (em->r_no_2) {
+     case 0:
++        if (em->r_no_3 == 0x47) { /* port (patch 0981): on a Ganado's leg: the snap alone, no catch of Leon */
++            MotionSetCore(em, &em->Motion, ARC(EM2A_MOT_00B), ARC(EM2A_SEQ_TRAP1_BITE), 5, 1, 0);
++            SndCall(8, 0, &em->pos, em->id, 0, em);
++            w->camTimer = 0;
++            w->biteTimer = 0;
++            l->set = 2;
++            em->r_no_2++;
++            break;
++        }
+         MotionSetCore(em, &em->Motion, ARC(EM2A_MOT_00B), ARC(EM2A_SEQ_TRAP1_BITE), 5, 1, 0);
+         SndCall(8, 0, &em->pos, em->id, 0, em);
+         SndCall(1, 0x39, &pPL->pos, 0, 0, pPL);

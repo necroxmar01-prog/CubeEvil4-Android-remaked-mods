@@ -1473,3 +1473,48 @@ void re4_melee_reset(void)
 }
 
 }  // extern "C"
+
+// Bear traps take Ganados too (patch 0981, em2a.cpp em2a_R1_br_Trap1Set; DevJunior, 11.12.2026: "Y que los ganados
+// también puedan caer en las trampas para osos", as in the 2023 remake). An armed trap Leon and the partner did not
+// step into asks for a Ganado (ids 0x10..0x1F but 0x18, alive, not hurt this frame) that walks, runs, backs, goes to a
+// place, guards on the walk, turns, threatens or side-steps (routines 0x10..0x17) within the player's reach (300 mm,
+// 500 mm in height): the trap snaps on his leg (Trap1Bite with r_no_3 0x47: no catch of Leon), he loses kTrapHurt
+// (never his last point: the trap alone does not kill) and drops to his knees as when shot in the leg (the game's
+// Dm_Small, part 0x14: the knee motion 0x39 or the stagger 0x51), where Leon's melee on a kneeling Ganado waits.
+extern "C" int re4_trap_ganado(void* trap_)
+{
+    const int kGanadoBite = 0x47;  // patch 0981: Trap1Bite on a Ganado
+    const int kTrapHurt = 150;
+    cEm* trap = (cEm*) trap_;
+    if (!trap) {
+        return 0;
+    }
+    for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+        if (m->id < 0x10 || m->id > 0x1F || m->id == 0x18 || m->hp <= 0 || m->r_no_0 != 1 || m->r_no_1 < 0x10 ||
+            m->r_no_1 > 0x17 || m->dmg.isDamage()) {
+            continue;
+        }
+        const f32 dx = m->pos.x - trap->pos.x, dz = m->pos.z - trap->pos.z;
+        if (dx * dx + dz * dz > 90000.0f || fabsf(m->pos.y - trap->pos.y) > 500.0f) {
+            continue;
+        }
+        trap->pos.y = m->pos.y;
+        trap->setRno(1, 1, 0, kGanadoBite);
+        const int before = m->hp;
+        m->hp = m->hp > kTrapHurt ? m->hp - kTrapHurt : 1;
+        static YARARE_INFO leg;  // the game's hit on the leg (Dm_Small reads only its part)
+        leg.parts_no = 0x14;
+        m->dmg.m_pDamageYarare = &leg;
+        m->dmg.m_PosFrom = m->pos;  // in front of him
+        m->setRno(2, 0, 0, 0);
+        static unsigned said;
+        if (said < 8) {
+            said++;
+            re4_log("bear trap: a Ganado (id 0x%02x, routine 0x%02x) caught by the leg at (%.0f, %.0f): hp %d -> %d, down "
+                    "on his knees", (unsigned) m->id, (unsigned) m->r_no_1, (double) trap->pos.x, (double) trap->pos.z,
+                    before, (int) m->hp);
+        }
+        return 1;
+    }
+    return 0;
+}
