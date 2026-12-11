@@ -172,6 +172,38 @@ bool ToScreen(const std::array<float, 16> &m, int width, int height, const std::
   return true;
 }
 
+bool ScreenRay(const std::array<float, 16> &m, int width, int height, float x, float y, std::array<float, 3> &from,
+               std::array<float, 3> &dir) {
+  // Gauss–Jordan on the 4×4 (column-major as GL keeps it)
+  double w[4][8];
+  for (int r = 0; r < 4; ++r)
+    for (int c = 0; c < 8; ++c) w[r][c] = c < 4 ? double(m[std::size_t(c * 4 + r)]) : (c - 4 == r ? 1 : 0);
+  for (int c = 0; c < 4; ++c) {
+    int piv = c;
+    for (int r = c + 1; r < 4; ++r)
+      if (std::fabs(w[r][c]) > std::fabs(w[piv][c])) piv = r;
+    if (std::fabs(w[piv][c]) < 1e-12) return false;
+    for (int k = 0; k < 8; ++k) std::swap(w[c][k], w[piv][k]);
+    const double d = w[c][c];
+    for (int k = 0; k < 8; ++k) w[c][k] /= d;
+    for (int r = 0; r < 4; ++r)
+      if (r != c) {
+        const double f = w[r][c];
+        for (int k = 0; k < 8; ++k) w[r][k] -= f * w[c][k];
+      }
+  }
+  const double nx = 2.0 * x / std::max(1, width) - 1.0, ny = 1.0 - 2.0 * y / std::max(1, height);
+  auto at = [&](double z) {
+    double p[4];
+    for (int r = 0; r < 4; ++r) p[r] = w[r][4] * nx + w[r][5] * ny + w[r][6] * z + w[r][7];
+    return std::array<float, 3>{float(p[0] / p[3]), float(p[1] / p[3]), float(p[2] / p[3])};
+  };
+  from = at(-1);
+  const auto to = at(1);
+  dir = {to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+  return true;
+}
+
 Camera FrameBounds(const std::array<float, 3> &minimum, const std::array<float, 3> &maximum) {
   Camera c;
   c.target = {(minimum[0] + maximum[0]) / 2, (minimum[1] + maximum[1]) / 2, (minimum[2] + maximum[2]) / 2};
@@ -327,7 +359,7 @@ void GlView::draw(const Viewer &viewer, int width, int height, const Camera &cam
                      tex[std::size_t(d.texture)];
       glUniform1i(texturedAt, t ? 1 : 0);
       glUniform1i(alphaAt, d.alphaTest ? 1 : 0);
-      glUniform1i(highlightAt, d.piece == v.highlight() ? 1 : 0);
+      glUniform1i(highlightAt, v.highlighted(d) ? 1 : 0);
       if (t) glBindTexture(GL_TEXTURE_2D, tex[std::size_t(d.texture)]);
       if ((d.first + d.count) * 3 <= v.positions().size() / 3)
         glDrawArrays(GL_TRIANGLES, GLint(d.first * 3), GLsizei(d.count * 3));

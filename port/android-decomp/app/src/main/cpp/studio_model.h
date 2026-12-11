@@ -29,6 +29,7 @@ struct Draw {
   int texture = -1;  // index into textures(), -1 none (untextured)
   bool alphaTest{};
   int piece = 0;     // which piece of the model it belongs to (the highlight)
+  int colour = -1;   // its colour picture in the piece's palette (the model editor's parts)
 };
 
 // A part the game puts on a character: a BIN entry, its palette (TPL entry) and what it is
@@ -83,8 +84,18 @@ public:
   // the BIN entries shown (the main model first) and their names
   std::vector<unsigned> pieceEntries() const;
   // one piece drawn tinted (the one the list points at); -1 none
-  void setHighlight(int piece) { highlight_ = piece; }
+  void setHighlight(int piece, int colour = -1) { highlight_ = piece, highlightColour_ = colour; }
   int highlight() const { return highlight_; }
+  int highlightColour() const { return highlightColour_; }  // -1: the whole piece
+  bool highlighted(const Draw &d) const {
+    return d.piece == highlight_ && (highlightColour_ < 0 || d.colour == highlightColour_);
+  }
+  // the model editor's part under a ray (model space, the pose shown): its piece's archive and entry and its colour
+  // picture; false when the ray hits nothing of the outfit
+  bool pickPart(const std::array<float, 3> &from, const std::array<float, 3> &dir, std::string &path, unsigned &bin,
+                int &colour) const;
+  // the piece index of an archive's entry (-1 none)
+  int pieceOf(const std::string &path, unsigned bin) const;
   // the entries shown: the first model's, then the pieces'
   std::vector<std::string> pieces() const { return pieceNames_; }
   // the animations: FCV entries of an archive (the model's own or a pack's); returns how many were added
@@ -183,7 +194,7 @@ private:
   std::array<float, 2> root0_{};
   float originX_ = 0.f, originZ_ = 0.f, originYaw_ = 0.f;
   Matrix34 rootNow_{};
-  int highlight_ = -1;
+  int highlight_ = -1, highlightColour_ = -1;
   std::vector<float> positions_, normals_, uvs_;
   std::vector<Draw> draws_;
   std::vector<Texture> textures_;

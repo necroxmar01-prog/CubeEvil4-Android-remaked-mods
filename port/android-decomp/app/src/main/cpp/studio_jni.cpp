@@ -1258,48 +1258,77 @@ static pieces::Shape shapeOf(JNIEnv *env, jfloatArray values) {
   return sh;
 }
 
-// the sliders' shape shown at once on the models (nothing written): [arms, forearms, shoulders, width, chest, waist,
-// legs, thick]; all models as loaded again when `models` is null
-JNIEXPORT void JNICALL STUDIO(shapePreview)(JNIEnv *env, jclass, jintArray models, jfloatArray values,
-                                            jintArray colours) {
+// the shapes shown at once on the models (nothing written): `whole` ([arms … thick, placement], studio_pieces Shape) on
+// the models `models`, then `piece` on the parts of colour `pieceColour` of model `pieceModel` (-1 none; the gizmo
+// stands on them); all models as loaded again when `models` is null
+JNIEXPORT void JNICALL STUDIO(shapePreview)(JNIEnv *env, jclass, jintArray models, jfloatArray whole, jint pieceModel,
+                                            jint pieceColour, jfloatArray piece) {
   std::lock_guard<std::mutex> lock(gLock);
   gViewer.previewClear();
+  gPieceHandleOn = false;
   if (!models) {  // the panel opened or closed: the models may have changed since
     gShapeViews.clear();
-    gPieceHandleOn = false;
     return;
   }
   if (gShapeViewsOf != gArchive.path()) gShapeViews.clear(), gShapeViewsOf = gArchive.path();
-  const pieces::Shape sh = shapeOf(env, values);
-  const std::set<unsigned> only = setOf(env, colours);
-  std::vector<jint> v(std::size_t(env->GetArrayLength(models)));
-  env->GetIntArrayRegion(models, 0, jsize(v.size()), v.data());
-  auto viewOf = [&](unsigned m) -> const pieces::SkinnedModelView * {
+  const pieces::Shape all = shapeOf(env, whole), one = shapeOf(env, piece);
+  std::set<unsigned> ms;
+  {
+    std::vector<jint> v(std::size_t(env->GetArrayLength(models)));
+    env->GetIntArrayRegion(models, 0, jsize(v.size()), v.data());
+    for (jint m : v) ms.insert(unsigned(m));
+  }
+  if (all.none()) ms.clear();
+  if (pieceModel >= 0) ms.insert(unsigned(pieceModel));
+  for (unsigned m : ms) {
     auto it = gShapeViews.find(m);
     if (it == gShapeViews.end()) {
       try {
         it = gShapeViews.emplace(m, pieces::ViewOf(gArchive.entry(m))).first;
       } catch (const std::exception &) {
-        return nullptr;
+        continue;
       }
     }
-    return &it->second;
-  };
-  // the gizmo on one layer: at its parts' centre, moved as far as the placement moves them
-  gPieceHandleOn = false;
-  if (v.size() == 1 && !only.empty())
-    if (const auto *view = viewOf(unsigned(v[0]))) {
-      const auto c = pieces::PartsCentre(*view, only);
-      for (std::size_t k = 0; k < 3; ++k) gPieceHandle[k] = c[k] + float(sh.move[k]);
-      gPieceHandleOn = true;
+    pieces::SkinnedModelView view = it->second;
+    bool changed = false;
+    if (!all.none()) {
+      auto pos = pieces::ShapePositions(view, all);
+      if (!pos.empty()) view.positions = std::move(pos), changed = true;
     }
-  if (sh.none()) return;
-  for (jint m : v) {
-    const auto *view = viewOf(unsigned(m));
-    if (!view) continue;
-    const auto pos = pieces::ShapePositions(*view, sh, only);
-    if (!pos.empty()) gViewer.previewPositions(gArchive.path(), unsigned(m), pos);
+    if (int(m) == pieceModel && pieceColour >= 0) {
+      const std::set<unsigned> only{unsigned(pieceColour)};
+      const auto c = pieces::PartsCentre(view, only);
+      for (std::size_t k = 0; k < 3; ++k) gPieceHandle[k] = c[k] + float(one.move[k]);
+      gPieceHandleOn = true;
+      if (!one.none()) {
+        auto pos = pieces::ShapePositions(view, one, only);
+        if (!pos.empty()) view.positions = std::move(pos), changed = true;
+      }
+    }
+    if (changed) gViewer.previewPositions(gArchive.path(), m, view.positions);
   }
+}
+
+// the model editor's part under a touch on the view (pixels): "model:colour", "" none
+JNIEXPORT jstring JNICALL STUDIO(pickPart)(JNIEnv *env, jclass, jfloat x, jfloat y) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::array<float, 3> n, dir;
+  if (!ScreenRay(gView.viewProjection(), gLastWidth, gLastHeight, x, y, n, dir)) return env->NewStringUTF("");
+  std::string path;
+  unsigned bin = 0;
+  int colour = -1;
+  if (!gViewer.pickPart(n, dir, path, bin, colour) || path != gArchive.path() || colour < 0) return env->NewStringUTF("");
+  return env->NewStringUTF((std::to_string(bin) + ":" + std::to_string(colour)).c_str());
+}
+
+// one part of the open outfit drawn tinted (the model editor's pick); model -1: none
+JNIEXPORT void JNICALL STUDIO(highlightPart)(JNIEnv *, jclass, jint model, jint colour) {
+  std::lock_guard<std::mutex> lock(gLock);
+  if (model < 0) {
+    gViewer.setHighlight(-1);
+    return;
+  }
+  gViewer.setHighlight(gViewer.pieceOf(gArchive.path(), unsigned(model)), colour);
 }
 
 // the parts as layers ("level:model:colour" each, level 1 the lowest): grow, each level made to fit over those below;

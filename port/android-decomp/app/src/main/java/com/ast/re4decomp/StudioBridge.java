@@ -64,8 +64,13 @@ final class StudioBridge {
   static native String pieceCut(int entry, int[] colours, float from, String out);
   /** The outfit's models reshaped: values [arms, forearms, shoulders mm, width mm, chest, waist, legs]. */
   static native String pieceShape(int[] models, float[] values, int[] colours, String out);
-  // the sliders' shape shown at once (nothing written); null models: all as loaded
-  static native void shapePreview(int[] models, float[] values, int[] colours);
+  // the shapes shown at once (nothing written): `whole` on `models`, then `piece` on the parts of colour
+  // `pieceColour` of model `pieceModel` (-1 none); null models: all as loaded
+  static native void shapePreview(int[] models, float[] whole, int pieceModel, int pieceColour, float[] piece);
+  // the model editor's part under a touch on the view: "model:colour", "" none
+  static native String pickPart(float x, float y);
+  // one part drawn tinted; model -1 none
+  static native void highlightPart(int model, int colour);
   // layers, "level:model:colour" each (level 1 the lowest): grow, each level fitted over those below; otherwise each
   // kept under those above
   static native String layersApply(String[] parts, boolean grow, float gap, float reach, String out);

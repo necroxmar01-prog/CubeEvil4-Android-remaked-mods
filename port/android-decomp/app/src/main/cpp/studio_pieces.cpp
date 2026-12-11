@@ -140,6 +140,24 @@ struct Grid {
     return bt;
   }
 };
+// each position's normal from the surface's faces round it (zero where none)
+std::vector<V> pointNormals(const Surface &s, std::size_t n) {
+  std::vector<V> out(n, V{0, 0, 0});
+  for (std::size_t t = 0; t < s.tris.size(); ++t)
+    for (auto k : s.corners[t])
+      if (k < n) out[k] = add(out[k], s.normals[t]);
+  for (auto &v : out) {
+    const double l = len(v);
+    if (l > 1e-9) v = mul(v, 1.0 / l);
+  }
+  return out;
+}
+// p lies over the face's inside (its nearest point on the face is the foot of the perpendicular, not on an edge)
+bool overFace(V p, V q, V n) {
+  const V d = sub(p, q);
+  const double along = std::fabs(dot(d, n)), all = len(d);
+  return all < 1e-6 || along >= 0.97 * all;
+}
 void writePosition(Bytes &out, std::size_t vtx, std::size_t i, double s, V np) {
   for (std::size_t k = 0; k < 3; ++k) {
     const long q = std::max(-32768L, std::min(32767L, std::lround(np[k] * s)));
@@ -265,11 +283,17 @@ bool PushOver(const Bytes &archive, const Parts &cover, const std::vector<Parts>
               if (i < np) mine[i] = 0;
             }
         }
+    // the piece's own surface and its points' normals: only what faces the same way is fitted (a sleeve's side is
+    // not a chest; an arm held out beside a vest's opening does not push it)
+    Surface own;
+    addSurface(cm, cover.colours, own);
+    const std::vector<V> ownNormal = pointNormals(own, np);
+    const double most = std::min(reach, 45.0);  // at most this far each round
     // each point that lies under (or less than `gap` over) what is under it moved out along its surface
     std::vector<V> d(np, V{0, 0, 0});
     std::vector<char> fixed(np, 0);
     std::size_t moved = 0;
-    double most = 0;
+    double furthest = 0;
     for (std::size_t i = 0; i < np; ++i) {
       if (!mine[i]) continue;
       const auto &pp = cm.mesh.positions[i];
@@ -278,58 +302,57 @@ bool PushOver(const Bytes &archive, const Parts &cover, const std::vector<Parts>
       const long t = grid.nearest(p, reach, q);
       if (t < 0) continue;
       const V n = surf.normals[std::size_t(t)];
+      if (dot(n, ownNormal[i]) < 0.35 || !overFace(p, q, n)) continue;
       const double over = dot(sub(p, q), n);  // > 0: outside what is under it
       if (over >= gap || over < -reach) continue;
-      d[i] = mul(n, gap - over);
+      d[i] = mul(n, std::min(most, gap - over));
       fixed[i] = 1;
-      most = std::max(most, gap - over);
+      furthest = std::max(furthest, len(d[i]));
       ++moved;
     }
     // what is under it poking through the piece's faces between its points (a big flat face of a shirt over a round
     // chest): the face's corners moved out until it lies `gap` over it
-    {
-      Surface own;
-      addSurface(cm, cover.colours, own);
-      if (!own.tris.empty()) {
-        const Grid faces(own, reach);
-        auto through = [&](const SkinnedModel &um, const std::set<unsigned> &colours, bool sameModel) {
-          std::vector<char> seen(um.mesh.positions.size(), 0);
-          for (const auto &pr : um.mesh.primitives) {
-            if (!colours.empty() && !colours.count(colourOf(um, pr.displayList))) continue;
-            for (const auto &t : pr.triangles)
-              for (auto c : t) {
-                const auto i = pr.vertices.at(c).position;
-                if (i >= seen.size() || seen[i] || (sameModel && i < np && mine[i])) continue;
-                seen[i] = 1;
-                const auto &pp = um.mesh.positions[i];
-                const V p{pp[0], pp[1], pp[2]};
-                V q{};
-                const long f = faces.nearest(p, reach, q);
-                if (f < 0) continue;
-                const V n = own.normals[std::size_t(f)];
-                const double need = std::min(reach, dot(sub(p, q), n) + gap);  // how far the face must go out
-                if (need <= 0) continue;
-                for (auto k : own.corners[std::size_t(f)]) {
-                  if (k >= np || !mine[k]) continue;
-                  const double has = dot(d[k], n);
-                  if (has < need) {
-                    if (!fixed[k]) ++moved;
-                    d[k] = add(d[k], mul(n, need - has)), fixed[k] = 1;
-                    most = std::max(most, len(d[k]));
-                  }
-                }
+    if (!own.tris.empty()) {
+      const Grid faces(own, reach);
+      auto through = [&](const SkinnedModel &um, const std::set<unsigned> &colours, bool sameModel) {
+        Surface us;
+        addSurface(um, colours, us);
+        const std::vector<V> un = pointNormals(us, um.mesh.positions.size());
+        std::vector<char> seen(um.mesh.positions.size(), 0);
+        for (const auto &c3 : us.corners)
+          for (auto i : c3) {
+            if (i >= seen.size() || seen[i] || (sameModel && i < np && mine[i])) continue;
+            seen[i] = 1;
+            const auto &pp = um.mesh.positions[i];
+            const V p{pp[0], pp[1], pp[2]};
+            V q{};
+            const long f = faces.nearest(p, reach, q);
+            if (f < 0) continue;
+            const V n = own.normals[std::size_t(f)];
+            if (dot(n, un[i]) < 0.35 || !overFace(p, q, n)) continue;
+            const double need = std::min(most, dot(sub(p, q), n) + gap);  // how far the face must go out
+            if (need <= 0) continue;
+            for (auto k : own.corners[std::size_t(f)]) {
+              if (k >= np || !mine[k]) continue;
+              const double has = dot(d[k], n);
+              if (has < need) {
+                if (!fixed[k]) ++moved;
+                d[k] = add(d[k], mul(n, need - has)), fixed[k] = 1;
               }
+            }
           }
-        };
-        for (const auto &u : under) {
-          if (u.model == cover.model) {
-            through(cm, u.colours, true);
-            continue;
-          }
-          const SkinnedModel um(entryBytes(archive, e, u.model));
-          through(um, u.colours, false);
+      };
+      for (const auto &u : under) {
+        if (u.model == cover.model) {
+          through(cm, u.colours, true);
+          continue;
         }
+        const SkinnedModel um(entryBytes(archive, e, u.model));
+        through(um, u.colours, false);
       }
+      for (std::size_t i = 0; i < np; ++i)  // no point further than a round allows
+        if (len(d[i]) > most) d[i] = mul(d[i], most / len(d[i]));
+      for (std::size_t i = 0; i < np; ++i) furthest = std::max(furthest, len(d[i]));
     }
     // the change fades over the points around (a few steps along the piece), so no fold where it ends
     for (int pass = 0; pass < 6; ++pass) {
@@ -354,7 +377,7 @@ bool PushOver(const Bytes &archive, const Parts &cover, const std::vector<Parts>
     }
     char line[220];
     std::snprintf(line, sizeof line, "model %u over %zu parts under it: %zu positions moved out, up to %.0f mm, %zu around "
-                  "them eased (%zu triangles under)\n", cover.model, under.size(), moved, most, faded, surf.tris.size());
+                  "them eased (%zu triangles under)\n", cover.model, under.size(), moved, furthest, faded, surf.tris.size());
     log += line;
     return true;
   } catch (const std::exception &x) {

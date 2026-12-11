@@ -38,6 +38,11 @@ float GizmoSize(float distance);
 bool ToScreen(const std::array<float, 16> &viewProjection, int width, int height, const std::array<float, 3> &p,
               float out[2]);
 
+// the ray (model space) through a screen point (pixels, y down) of the last draw: from the near plane, toward the far
+// one; false when the matrix cannot be inverted
+bool ScreenRay(const std::array<float, 16> &viewProjection, int width, int height, float x, float y,
+               std::array<float, 3> &from, std::array<float, 3> &dir);
+
 class GlView {
 public:
   // with a current GLES 3 context (the surface made); false and `why` on a shader error

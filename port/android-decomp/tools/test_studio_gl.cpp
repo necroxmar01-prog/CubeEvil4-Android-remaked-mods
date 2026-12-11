@@ -100,6 +100,25 @@ int main(int argc, char **argv) {
       options.activeAxis = 1;
     }
     view.draw(v, W, H, cam, options);
+    // STUDIO_PICK=x,y: the model editor's part under that pixel (Viewer::pickPart through ScreenRay)
+    if (const char *pk = std::getenv("STUDIO_PICK")) {
+      float px = 0, py = 0;
+      std::sscanf(pk, "%f,%f", &px, &py);
+      std::array<float, 3> from, dir;
+      std::string path;
+      unsigned bin = 0;
+      int colour = -1;
+      if (ScreenRay(view.viewProjection(), W, H, px, py, from, dir) && v.pickPart(from, dir, path, bin, colour))
+        std::printf("pick %.0f,%.0f: model %u colour %d\n", px, py, bin, colour);
+      else
+        std::printf("pick %.0f,%.0f: nothing\n", px, py);
+    }
+    if (const char *h = std::getenv("STUDIO_HIGHLIGHT_PART")) {
+      int b = -1, c = -1;
+      std::sscanf(h, "%d,%d", &b, &c);
+      v.setHighlight(v.pieceOf(arc.path(), unsigned(b)), c);
+      view.draw(v, W, H, cam, options);
+    }
     std::vector<unsigned char> px(W * H * 4);
     glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
     check(glGetError() == GL_NO_ERROR, "GL error");

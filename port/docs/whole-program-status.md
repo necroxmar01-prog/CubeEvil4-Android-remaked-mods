@@ -24777,3 +24777,20 @@ correctamente“.
 - Geprüft (Host): Dante ohne Hemd + Leons pl00-Hemd in Platz 6 — vorher viel Haut durch das Hemd, nach „Anpassen“
   fast keine mehr (gerendert, Gesicht unverändert); Hals behalten an Dantes Oberkörper gerendert; die drei Gizmos
   gerendert; Live-Ansicht = Datei; Texte geprüft. Nicht geprüft: Gerät (Ziehen des Gizmos, Drehsinn der Ringe).
+
+### Studio: Teil antippen, ein Platz für alles; Anpassen ohne Zacken (11.12.2026)
+
+- DevJunior (Bilder 125219–125222): „Es difícil de usar y no puedo editar las cosas fácil, y luego falla“. Auf dem
+  Gerät: nach „Acomodar capas“ mit drei Ebenen große schwarze Zacken um Dante (Weste); in der Ebenenliste wurde der
+  Name zu einem schmalen Balken (zu viele Knöpfe in einer Zeile).
+- **Anpassen ohne Zacken:** `PushOver` passt nur noch an, wo die Flächen in dieselbe Richtung zeigen (Normalen
+  ≥ 0,35) und der Punkt über dem Inneren der Fläche liegt (nicht neben einer Kante: ein ausgestreckter Arm neben der
+  Westenöffnung schob sie vorher hinaus); höchstens 45 mm je Runde. Host: drei Ebenen (Körper, Hemd, Ärmel) ohne
+  Zacken gerendert.
+- **Teil antippen:** ein kurzer Tipp aufs Modell wählt das Teil darunter (`Viewer::pickPart`, Strahl über
+  `ScreenRay`), es wird eingefärbt (`setHighlight(piece, colour)`). Host: vier Tipps auf Hemd, Kragen, Gürtel, leer.
+- **Ein Platz für das gewählte Teil:** oben „Pieza elegida“ mit Ebene hoch/runter, aus den Ebenen, vom Outfit nehmen,
+  Gizmo, Dicke, „Aplicar a la pieza“, Ärmel kürzen, Hals behalten. Darunter die Ebenen als einfache Liste (Tipp
+  wählt), dann die Form des ganzen Körpers, dann „Ponerle una pieza“. Vorschau beider zugleich
+  (`shapePreview(models, whole, pieceModel, pieceColour, piece)`).
+- Nicht geprüft: Gerät, Java nur im CI-Build.

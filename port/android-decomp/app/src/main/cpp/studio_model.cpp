@@ -232,6 +232,7 @@ bool Viewer::buildPiece(const Archive &archive, unsigned bin, int tpl, Piece &pi
       d.texture = image < images && !textures_[std::size_t(textureBase) + image].rgba.empty()
                       ? textureBase + int(image) : -1;
       d.alphaTest = (header[11] & 4) != 0;
+      d.colour = int(image);
       d.piece = int(pieces_.size());
       for (const auto &triangle : primitive.triangles)
         for (auto corner : triangle) {
@@ -360,6 +361,45 @@ std::vector<int> Viewer::texturesOf(const std::string &path, int tpl, unsigned i
     if (i < textures_.size() && !textures_[i].rgba.empty()) out.push_back(int(i));
   }
   return out;
+}
+
+bool Viewer::pickPart(const std::array<float, 3> &from, const std::array<float, 3> &dir, std::string &path,
+                      unsigned &bin, int &colour) const {
+  float best = 1e30f;
+  int hit = -1;
+  for (std::size_t di = 0; di < draws_.size(); ++di) {
+    const auto &d = draws_[di];
+    if (d.piece < 0 || std::size_t(d.piece) >= pieces_.size() || pieces_[std::size_t(d.piece)].attach >= 0) continue;
+    for (std::size_t t = d.first; t < d.first + d.count && (t + 1) * 9 <= positions_.size(); ++t) {
+      // Möller–Trumbore
+      const float *a = &positions_[t * 9], *b = a + 3, *c = a + 6;
+      const float e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+      const float p[3] = {dir[1] * e2[2] - dir[2] * e2[1], dir[2] * e2[0] - dir[0] * e2[2], dir[0] * e2[1] - dir[1] * e2[0]};
+      const float det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
+      if (std::fabs(det) < 1e-9f) continue;
+      const float inv = 1.f / det;
+      const float s[3] = {from[0] - a[0], from[1] - a[1], from[2] - a[2]};
+      const float u = (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) * inv;
+      if (u < 0 || u > 1) continue;
+      const float q[3] = {s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]};
+      const float v = (dir[0] * q[0] + dir[1] * q[1] + dir[2] * q[2]) * inv;
+      if (v < 0 || u + v > 1) continue;
+      const float dist = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) * inv;
+      if (dist > 0 && dist < best) best = dist, hit = int(di);
+    }
+  }
+  if (hit < 0) return false;
+  const auto &d = draws_[std::size_t(hit)];
+  path = pieceKeys_[std::size_t(d.piece)].first;
+  bin = pieceKeys_[std::size_t(d.piece)].second;
+  colour = d.colour;
+  return true;
+}
+
+int Viewer::pieceOf(const std::string &path, unsigned bin) const {
+  for (std::size_t k = 0; k < pieces_.size(); ++k)
+    if (pieces_[k].attach < 0 && pieceKeys_[k].first == path && pieceKeys_[k].second == bin) return int(k);
+  return -1;
 }
 
 bool Viewer::previewPositions(const std::string &path, unsigned bin, const std::vector<std::array<float, 3>> &positions) {
