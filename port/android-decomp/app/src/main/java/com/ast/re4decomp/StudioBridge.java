@@ -48,6 +48,17 @@ final class StudioBridge {
   static native float[] paintGet(int tpl, int image);
   /** The open archive with the edits written to `out`: "ok\n" + report, or why not. */
   static native String paintSave(String out);
+  /** Edit › Model › Pieces: the shown outfit's models and parts, "entry\tpiece\ttpl\tcolour\tparts". */
+  static native String[] pieceParts();
+  /** Its places a piece can go to: "entry\tname\ttpl". */
+  static native String[] pieceSlots();
+  /** Another outfit to take pieces from: its parts as pieceParts, or one line "!why". */
+  static native String[] sourceOpen(String path, String name);
+  static native int[] sourcePixels(int tpl, int image, int side);
+  /** The outfit's model without those parts, written to `out`: "ok\n" + report, or why. */
+  static native String pieceHide(int entry, int[] colours, String out);
+  /** The other outfit's model (those parts; all when empty) as the outfit's entry `into`, written to `out`. */
+  static native String pieceTake(int srcEntry, int srcTpl, int[] colours, int into, int intoTpl, String out);
   static native String[] motionNames();
   // the animation editor (Edit tab; cpp/studio_motion_edit.cpp): a motion archive (move.dat ...) opened, its
   // animations ("entry|last frame|name"), the bones with a rotation (pos false) or a position track, a bone turned

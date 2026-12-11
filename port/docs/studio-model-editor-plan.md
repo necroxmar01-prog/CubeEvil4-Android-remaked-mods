@@ -71,3 +71,28 @@ changed, read back within the format's own loss (mean 1.8..2.5 of 255); Studio v
 
 Next in step 5: painting on the model itself (a touch on the model to the picture's place), and pieces of other
 models (a head, hands, a jacket) put together.
+
+## Step 5, second part (10.12.2026): Edit › Model › Pieces
+
+DevJunior: "falta poder cambiar y editar partes … ponerle la camisa de Leon, editar los brazos, y aparte ponerle la
+chaqueta, tiene que ser muy completo". His answers (10.12.2026): the arms both reshaped (sliders), replaced (another
+model's) and cut (sleeves rolled or off); all of: taking parts off, putting on pieces of other outfits, the shape, no
+part coming through another; pieces from the discs' outfits, outfits converted, and new models straight.
+
+Done now (`PieceHide` / `PieceTake`, the C++ of `skin_graft.py --drop` and its graft):
+
+- the outfit's models and their parts by colour picture, each **Take off** (its draws GX NOPs: no offset moves);
+- **Put on**: an outfit to take from (Leon pl00/pl08/pl09/pl10 of the discs, any outfit converted in the session, a
+  .drs on the phone), its parts picked (one model at a time), the place it goes to (the outfit's models the game
+  draws: Body, Outfit, Costume, …; what is there is replaced; the same bones required); its pictures appended to the
+  place's palette, the parts renumbered;
+- each change written into the outfit's file at once (the pictures' edits first) and shown; **Undo** step by step; the
+  size against the game's place for the player (6.00 MB).
+
+Host check `tools/test_studio_pieces.cpp`: Dante pl08 without the coat (picture 21), Leon's pl08 body of the disc
+(25 parts, 9 pictures) put on as the Outfit model (6): the Studio view shows Dante in Leon's shirt and trousers;
+5.27 MB.
+
+Next: what lies under a piece put on kept under it (Dante's chest through Leon's shirt: `skin_slim.py --inside`,
+`--hide`), the shape sliders (arms, shoulders, chest, waist: `skin_tailor.py bulk`), sleeves cut, another model's
+arms, new models (XNALara, FBX, Remake) as a source straight.

@@ -1026,6 +1026,150 @@ JNIEXPORT jstring JNICALL STUDIO(paintSave)(JNIEnv *env, jclass, jstring out) {
   return env->NewStringUTF(("ok\n" + report).c_str());
 }
 
+// ---- Edit › Model › Pieces: parts taken off, pieces of other outfits put on (studio_convert.cpp PieceHide / PieceTake)
+
+static Archive gSource;  // the outfit pieces are taken from
+
+static jobjectArray piecesOf(JNIEnv *env, const Archive &a, bool shownOnly) {
+  std::vector<std::string> out;
+  auto add = [&](unsigned bin, int tpl, const std::string &label) {
+    const auto m = a.entry(bin);
+    for (const auto &[c, n] : convert::ModelColours(m))
+      out.push_back(std::to_string(bin) + "\t" + label + "\t" + std::to_string(tpl) + "\t" + std::to_string(c) + "\t" +
+                    std::to_string(n));
+  };
+  if (shownOnly) {
+    for (const auto &p : gViewer.pieceTextures())
+      if (p.path == a.path()) add(p.bin, p.tpl, p.label.empty() ? "#" + std::to_string(p.bin) : p.label);
+  } else {
+    auto specs = GameParts(a.name(), a);
+    if (specs.empty())
+      for (unsigned b : a.of("BIN")) specs.push_back({b, -1, "Model #" + std::to_string(b)});
+    for (const auto &sp : specs) add(sp.bin, sp.tpl >= 0 ? sp.tpl : a.paletteFor(sp.bin), sp.label);
+  }
+  return strings(env, out);
+}
+
+// the shown outfit's models and their parts: "entry\tpiece\ttpl\tcolour\tparts"
+JNIEXPORT jobjectArray JNICALL STUDIO(pieceParts)(JNIEnv *env, jclass) {
+  std::lock_guard<std::mutex> lock(gLock);
+  return piecesOf(env, gArchive, true);
+}
+
+// the places of the outfit a piece can go to (its models the game draws): "entry\tname\ttpl"
+JNIEXPORT jobjectArray JNICALL STUDIO(pieceSlots)(JNIEnv *env, jclass) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::vector<std::string> out;
+  for (const auto &p : GameParts(gArchive.name(), gArchive))
+    out.push_back(std::to_string(p.bin) + "\t" + p.label + "\t" +
+                  std::to_string(p.tpl >= 0 ? p.tpl : gArchive.paletteFor(p.bin)));
+  return strings(env, out);
+}
+
+// another outfit to take pieces from: its models and parts as pieceParts, or one line "!why"
+JNIEXPORT jobjectArray JNICALL STUDIO(sourceOpen)(JNIEnv *env, jclass, jstring path, jstring name) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::string why;
+  if (!gSource.open(text(env, path), &why, text(env, name))) return strings(env, {"!" + why});
+  return piecesOf(env, gSource, false);
+}
+
+// a picture of that outfit, as paintPixels
+JNIEXPORT jintArray JNICALL STUDIO(sourcePixels)(JNIEnv *env, jclass, jint tpl, jint image, jint side) {
+  std::lock_guard<std::mutex> lock(gLock);
+  re4::Texture t;
+  try {
+    t = re4::DecodeTpl(gSource.entry(unsigned(tpl)), unsigned(image));
+  } catch (const std::exception &) {
+  }
+  if (t.rgba.empty() || !t.width || !t.height) return env->NewIntArray(0);
+  unsigned w = t.width, h = t.height, ow = w, oh = h;
+  if (side > 0 && std::max(w, h) > unsigned(side)) {
+    const double k = double(side) / double(std::max(w, h));
+    ow = std::max(1u, unsigned(w * k)), oh = std::max(1u, unsigned(h * k));
+  }
+  std::vector<jint> out(2 + std::size_t(ow) * oh);
+  out[0] = jint(ow), out[1] = jint(oh);
+  for (unsigned y = 0; y < oh; ++y)
+    for (unsigned x = 0; x < ow; ++x) {
+      const std::size_t q = (std::size_t(y * h / oh) * w + std::size_t(x * w / ow)) * 4;
+      out[2 + std::size_t(y) * ow + x] = jint(std::uint32_t(t.rgba[q + 3]) << 24 | std::uint32_t(t.rgba[q]) << 16 |
+                                              std::uint32_t(t.rgba[q + 1]) << 8 | t.rgba[q + 2]);
+    }
+  jintArray a = env->NewIntArray(jsize(out.size()));
+  env->SetIntArrayRegion(a, 0, jsize(out.size()), out.data());
+  return a;
+}
+
+// the open archive's bytes with the pictures' edits written in (the pieces' changes start from them)
+static bool currentBytes(convert::Bytes &data, std::string &report, std::string &why) {
+  convert::Bytes in;
+  if (!ReadWhole(gArchive.path(), in, 64u * 1024 * 1024)) {
+    why = "the archive cannot be read again";
+    return false;
+  }
+  std::vector<convert::PaintEdit> edits;
+  std::map<int, std::vector<unsigned>> binsOf;
+  for (const auto &p : gViewer.pieceTextures())
+    if (p.path == gArchive.path()) binsOf[p.tpl].push_back(p.bin);
+  for (const auto &[k, e] : gPaint)
+    if (e.changes()) {
+      convert::PaintEdit x = e;
+      x.bins = binsOf[k.first];
+      edits.push_back(std::move(x));
+    }
+  if (edits.empty()) {
+    data = std::move(in);
+    return true;
+  }
+  return convert::PaintSave(in, edits, data, report, &why);
+}
+
+static jstring writeResult(JNIEnv *env, jstring out, bool ok, const convert::Bytes &data, const std::string &report,
+                           const std::string &why) {
+  if (!ok) return env->NewStringUTF(why.c_str());
+  std::ofstream f(text(env, out), std::ios::binary);
+  f.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
+  if (!f) return env->NewStringUTF("cannot be written");
+  log("model editor: " + report);
+  return env->NewStringUTF(("ok\n" + report + std::to_string(data.size()) + " bytes\n").c_str());
+}
+
+// the shown outfit's model `entry` without its parts of these colours, written to `out`: "ok\n" + report, or why
+JNIEXPORT jstring JNICALL STUDIO(pieceHide)(JNIEnv *env, jclass, jint entry, jintArray colours, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::set<unsigned> cs;
+  if (colours) {
+    std::vector<jint> v(std::size_t(env->GetArrayLength(colours)));
+    env->GetIntArrayRegion(colours, 0, jsize(v.size()), v.data());
+    for (jint c : v) cs.insert(unsigned(c));
+  }
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) && convert::PieceHide(in, unsigned(entry), cs, data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
+// the source's model `srcEntry` (palette `srcTpl`; its parts of these colours, all when empty) as the shown outfit's
+// entry `into` (palette `intoTpl`), written to `out`: "ok\n" + report, or why
+JNIEXPORT jstring JNICALL STUDIO(pieceTake)(JNIEnv *env, jclass, jint srcEntry, jint srcTpl, jintArray colours,
+                                            jint into, jint intoTpl, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::set<unsigned> cs;
+  if (colours) {
+    std::vector<jint> v(std::size_t(env->GetArrayLength(colours)));
+    env->GetIntArrayRegion(colours, 0, jsize(v.size()), v.data());
+    for (jint c : v) cs.insert(unsigned(c));
+  }
+  convert::Bytes in, src, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why);
+  if (ok && !ReadWhole(gSource.path(), src, 64u * 1024 * 1024)) ok = false, why = "the other outfit cannot be read";
+  ok = ok && convert::PieceTake(in, src, unsigned(srcEntry), unsigned(srcTpl), cs, unsigned(into), unsigned(intoTpl),
+                                data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
 JNIEXPORT jstring JNICALL STUDIO(lastError)(JNIEnv *env, jclass) {
   std::lock_guard<std::mutex> lock(gLock);
   return env->NewStringUTF(gError.c_str());

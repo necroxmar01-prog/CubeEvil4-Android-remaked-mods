@@ -24683,3 +24683,17 @@ correctamente“.
   Edit › Model: „Export as PNG…“ speichert das gewählte Bild in voller Größe, so wie es gerade ist (Farben, Pinsel),
   zurück kommt es mit „Picture of yours“.
 - Geprüft: Java auf Syntax; die CI baut die APK. Nicht geprüft: auf dem Gerät.
+
+### Studio: Edit › Model › Pieces (10.12.2026)
+
+- DevJunior: „ahora falta poder cambiar y editar partes … ponerle la camisa de Leon … ponerle la chaqueta, tiene que
+  ser muy completo“; seine Antworten: alles (abnehmen, aus anderen Outfits anziehen, Form, kein Durchstechen; Arme
+  formen, tauschen, Ärmel kürzen; Quellen: Disc-Outfits, konvertierte, neue Modelle direkt). Plan in
+  `port/docs/studio-model-editor-plan.md`.
+- Jetzt: Teile eines Modells nach Farbbild abnehmen (`PieceHide`: Zeichenbefehle zu GX-NOPs, kein Offset verschiebt
+  sich), ein Modell eines anderen Outfits (Leon pl00/08/09/10 der Disc, konvertierte, .drs vom Telefon; Teile wählbar)
+  an einen vom Spiel gezeichneten Platz setzen (`PieceTake`: Bilder an die Palette des Platzes angehängt, Teile
+  umnummeriert, gleiche Knochenzahl verlangt); jede Änderung sofort in die Datei, Undo schrittweise, Größe gegen
+  6,00 MB.
+- Geprüft: Host `test_studio_pieces` (Dante pl08 ohne Mantel, Leons pl08-Körper der Disc als Modell 6: Studio-Ansicht
+  zeigt Dante in Leons Hemd und Hose, 5,27 MB), `re4studio_link_check` gebaut, Java auf Syntax. Nicht geprüft: Gerät.

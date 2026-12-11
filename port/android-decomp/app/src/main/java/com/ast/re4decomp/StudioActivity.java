@@ -856,6 +856,8 @@ public final class StudioActivity extends Activity {
       paintPicked(data.getData());
     } else if (request == SAVE_MODEL_ZIP && data.getData() != null) {
       paintZip(data.getData());
+    } else if (request == PICK_SOURCE && data.getData() != null) {
+      sourceFromPhone(data.getData());
     } else if (request == SAVE_PICTURE && data.getData() != null && paintTpl >= 0) {
       android.graphics.Bitmap b = paintBitmap(paintTpl, paintImage, 0);
       try (java.io.OutputStream os = getContentResolver().openOutputStream(data.getData(), "w")) {
@@ -3278,7 +3280,26 @@ public final class StudioActivity extends Activity {
 
   private String paintKey() { return paintTpl + ":" + paintImage; }
 
+  private boolean editPieces;  // Edit › Model: the pieces (on: taking off, putting on) or the pictures
+  private String sourceName = "";
+  private String[] sourceParts = new String[0];
+  private final java.util.Set<String> sourcePicked = new java.util.LinkedHashSet<>();
+  private int slotInto = -1;
+  private final List<java.io.File> pieceUndo = new ArrayList<>();
+  private static final int PICK_SOURCE = 49;
+
   private void showModelEdit() {
+    LinearLayout sub = row();
+    Button pics = pill("Pictures", !editPieces), pcs = pill("Pieces", editPieces);
+    pics.setOnClickListener(v -> { editPieces = false; showTab(3); });
+    pcs.setOnClickListener(v -> { editPieces = true; showTab(3); });
+    sub.addView(pics, chip());
+    sub.addView(pcs, chip());
+    content.addView(sub);
+    if (editPieces) {
+      showPieceEdit();
+      return;
+    }
     content.addView(note("Pick a picture of the outfit on the view: turn its colours, put a picture of yours in its "
         + "place, paint on it, or take its shine off. The model shows it at once; \"Save\" writes it into the outfit."));
     if (!modelLoaded) {
@@ -3628,6 +3649,250 @@ public final class StudioActivity extends Activity {
     } catch (Exception e) {
       toast("Cannot be read: " + e.getMessage());
     }
+  }
+
+
+  // ---- Edit › Model › Pieces (DevJunior, 10.12.2026: "cambiar y editar partes … ponerle la camisa de Leon … y aparte
+  // ponerle la chaqueta"): the outfit's parts (by their picture) taken off, a piece of another outfit (the discs'
+  // Leon outfits, an outfit converted, a .drs on the phone) put on in one of its places; each change written into
+  // the outfit's file and shown at once, Undo takes it back
+  private void showPieceEdit() {
+    content.addView(note("Take parts off this outfit (a coat, arms under a jacket), or put on a piece of another outfit: "
+        + "Leon's shirt, his jacket, trousers… Each change is written into the outfit at once; Undo takes it back."));
+    if (!modelLoaded) {
+      content.addView(note("Open an outfit first: in Models or one you converted in Convert, then come back here."));
+      return;
+    }
+    final String path = StudioBridge.archivePath();
+    if (!paintWritable(path)) {
+      Button copy = card("Edit a copy of " + viewFile, "the disc's file stays as it is; the copy is saved as a mod pack");
+      copy.setOnClickListener(v -> paintCopy());
+      content.addView(copy, item());
+      return;
+    }
+    if (!pieceUndo.isEmpty()) {
+      Button undo = pill("Undo the last change (" + pieceUndo.size() + ")", false);
+      undo.setOnClickListener(v -> pieceUndoLast());
+      content.addView(undo, item());
+    }
+    long size = new java.io.File(path).length();
+    content.addView(note(viewFile + ": " + String.format(Locale.ROOT, "%.2f", size / 1048576.0) + " MB"
+        + (size > 6291456 + 0x400 ? " — larger than the game's place for the player (6.00 MB): take something off" : "")));
+
+    TextView on = text("On this outfit", 14, TEXT, true);
+    content.addView(on);
+    String last = "";
+    for (String line : StudioBridge.pieceParts()) {
+      final String[] f = line.split("\t", -1);
+      if (f.length < 5) continue;
+      if (!f[0].equals(last)) {
+        last = f[0];
+        TextView h = text(f[1] + " · model " + f[0], 13, ACCENT, true);
+        h.setPadding(0, dp(8), 0, 0);
+        content.addView(h);
+      }
+      final int entry = Integer.parseInt(f[0]), tpl = Integer.parseInt(f[2]), colour = Integer.parseInt(f[3]);
+      LinearLayout r = row();
+      android.widget.ImageView thumb = new android.widget.ImageView(this);
+      thumb.setImageBitmap(paintBitmap(tpl, colour, 96));
+      r.addView(thumb, new LinearLayout.LayoutParams(dp(44), dp(44)));
+      TextView t = text("  picture " + colour + " · " + f[4] + (f[4].equals("1") ? " part" : " parts"), 12, TEXT, false);
+      r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+      Button off = pill("Take off", false);
+      off.setOnClickListener(v -> pieceChange(out -> StudioBridge.pieceHide(entry, new int[] {colour}, out),
+          f[1] + ": picture " + colour + " taken off"));
+      r.addView(off, chip());
+      content.addView(r, item());
+    }
+
+    TextView put = text("Put on a piece of another outfit", 14, TEXT, true);
+    put.setPadding(0, dp(12), 0, 0);
+    content.addView(put);
+    LinearLayout src = row();
+    for (String pl : new String[] {"pl00", "pl08", "pl09", "pl10"}) {
+      final String rel = discFile("em/" + pl + ".drs");
+      if (rel == null) continue;
+      Button b = pill("Leon " + pl, sourceName.equals(pl + ".drs"));
+      b.setOnClickListener(v -> sourceFromRel(rel, pl + ".drs"));
+      src.addView(b, chip());
+    }
+    for (java.util.Map.Entry<String, String> r : results.entrySet()) {
+      final String file = r.getValue();
+      final int nl = r.getKey().indexOf('\n');
+      final String label = (nl > 0 ? r.getKey().substring(0, nl) : r.getKey()).replaceAll("\\.[A-Za-z0-9]+$", "");
+      Button b = pill(label + " · " + new java.io.File(file).getName(), sourceName.equals(file));
+      b.setAllCaps(false);
+      b.setOnClickListener(v -> sourceFromFile(file, new java.io.File(file).getName(), file));
+      src.addView(b, chip());
+    }
+    Button phone = pill("A .drs on the phone…", false);
+    phone.setOnClickListener(v -> {
+      android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+      i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+      i.setType("*/*");
+      try { startActivityForResult(i, PICK_SOURCE); } catch (Exception e) { toast("No file picker: " + e.getMessage()); }
+    });
+    src.addView(phone, chip());
+    HorizontalScrollView ss = new HorizontalScrollView(this);
+    ss.addView(src);
+    content.addView(ss);
+    if (sourceParts.length == 0) {
+      content.addView(note("Pick the outfit to take a piece from: the discs' Leon outfits, an outfit converted here, "
+          + "or an archive (.drs) on the phone."));
+      return;
+    }
+    content.addView(note("Tap the parts to put on (one model at a time), pick where they go, then \"Put on\"."));
+    String lastSrc = "";
+    String pickedEntry = sourcePicked.isEmpty() ? "" : sourcePicked.iterator().next().split(":")[0];
+    for (String line : sourceParts) {
+      final String[] f = line.split("\t", -1);
+      if (f.length < 5) continue;
+      if (!f[0].equals(lastSrc)) {
+        lastSrc = f[0];
+        TextView h = text(f[1] + " · model " + f[0], 13, ACCENT, true);
+        h.setPadding(0, dp(8), 0, 0);
+        content.addView(h);
+      }
+      final String key = f[0] + ":" + f[2] + ":" + f[3];
+      LinearLayout r = row();
+      android.widget.ImageView thumb = new android.widget.ImageView(this);
+      int[] px = StudioBridge.sourcePixels(Integer.parseInt(f[2]), Integer.parseInt(f[3]), 96);
+      if (px.length > 2 && px[0] > 0 && px[1] > 0) {
+        thumb.setImageBitmap(android.graphics.Bitmap.createBitmap(px, 2, px[0], px[0], px[1],
+            android.graphics.Bitmap.Config.ARGB_8888));
+      }
+      r.addView(thumb, new LinearLayout.LayoutParams(dp(44), dp(44)));
+      boolean picked = sourcePicked.contains(key);
+      Button b = pill("picture " + f[3] + " · " + f[4] + (f[4].equals("1") ? " part" : " parts"), picked);
+      b.setAllCaps(false);
+      b.setOnClickListener(v -> {
+        // one model at a time: a part of another model starts a new choice
+        if (!sourcePicked.isEmpty() && !sourcePicked.iterator().next().startsWith(f[0] + ":")) sourcePicked.clear();
+        if (!sourcePicked.remove(key)) sourcePicked.add(key);
+        showTab(3);
+      });
+      r.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+      content.addView(r, item());
+    }
+    if (sourcePicked.isEmpty()) return;
+    TextView where = text("Where it goes (what is there now is replaced)", 13, TEXT, true);
+    where.setPadding(0, dp(8), 0, 0);
+    content.addView(where);
+    LinearLayout slots = row();
+    String[] slotLines = StudioBridge.pieceSlots();
+    for (String line : slotLines) {
+      final String[] f = line.split("\t", -1);
+      if (f.length < 3) continue;
+      final int e = Integer.parseInt(f[0]);
+      if (slotInto < 0 && f[1].equalsIgnoreCase("Outfit")) slotInto = e;
+      Button b = pill(f[1] + " (" + f[0] + ")", slotInto == e);
+      b.setOnClickListener(v -> { slotInto = e; showTab(3); });
+      slots.addView(b, chip());
+    }
+    HorizontalScrollView sl = new HorizontalScrollView(this);
+    sl.addView(slots);
+    content.addView(sl);
+    content.addView(note("Body is the outfit's own body; Outfit and Costume are free places on most converted skins "
+        + "(a jacket or a shirt goes there without taking the body off)."));
+    Button go = card("Put on", sourcePicked.size() + " parts of model " + pickedEntry + " from " + sourceName);
+    go.setOnClickListener(v -> {
+      if (slotInto < 0) { toast("Pick where it goes"); return; }
+      int intoTpl = -1;
+      for (String line : slotLines) {
+        String[] f = line.split("\t", -1);
+        if (f.length >= 3 && Integer.parseInt(f[0]) == slotInto) intoTpl = Integer.parseInt(f[2]);
+      }
+      if (intoTpl < 0) { toast("That place has no palette"); return; }
+      int srcEntry = -1, srcTpl = -1;
+      int[] colours = new int[sourcePicked.size()];
+      int k = 0;
+      for (String key : sourcePicked) {
+        String[] p = key.split(":");
+        srcEntry = Integer.parseInt(p[0]);
+        srcTpl = Integer.parseInt(p[1]);
+        colours[k++] = Integer.parseInt(p[2]);
+      }
+      final int se = srcEntry, st = srcTpl, into = slotInto, it = intoTpl;
+      pieceChange(out -> StudioBridge.pieceTake(se, st, colours, into, it, out),
+          "model " + se + " of " + sourceName + " put on as model " + into);
+      sourcePicked.clear();
+    });
+    content.addView(go, item());
+  }
+
+  private interface PieceOp { String run(String out); }
+
+  // one change: the outfit's file kept for Undo, the change written to a new file, which takes its place and is shown
+  private void pieceChange(PieceOp op, String what) {
+    final String path = StudioBridge.archivePath();
+    java.io.File target = new java.io.File(path);
+    java.io.File tmp = new java.io.File(path + ".change");
+    String r = op.run(tmp.getPath());
+    if (!r.startsWith("ok\n")) {
+      tmp.delete();
+      toast("Not done: " + r);
+      return;
+    }
+    java.io.File keep = new java.io.File(path + ".undo" + pieceUndo.size());
+    if (!target.renameTo(keep) || !tmp.renameTo(target)) {
+      toast("Not done: the outfit's file cannot be replaced");
+      return;
+    }
+    pieceUndo.add(keep);
+    log("model editor: " + what + "\n" + r.substring(3).trim());
+    paintReopen(path);
+    toast(what);
+  }
+
+  private void pieceUndoLast() {
+    if (pieceUndo.isEmpty()) return;
+    final String path = StudioBridge.archivePath();
+    java.io.File keep = pieceUndo.remove(pieceUndo.size() - 1);
+    java.io.File target = new java.io.File(path);
+    if (!target.delete() || !keep.renameTo(target)) {
+      toast("Cannot be undone");
+      return;
+    }
+    paintReopen(path);
+    toast("Undone");
+  }
+
+  private void sourceShow(String path, String name, String key) {
+    String[] parts = StudioBridge.sourceOpen(path, name);
+    if (parts.length == 1 && parts[0].startsWith("!")) {
+      toast(name + ": " + parts[0].substring(1));
+      return;
+    }
+    sourceParts = parts;
+    sourceName = key;
+    sourcePicked.clear();
+    showTab(3);
+  }
+
+  private void sourceFromRel(String rel, String name) {
+    java.io.File dest = new java.io.File(getCacheDir(), "piece_source_" + name);
+    String why = files.copy(rel, dest);
+    if (!why.isEmpty()) {
+      toast(name + ": " + why);
+      return;
+    }
+    sourceShow(dest.getPath(), name, name);
+  }
+
+  private void sourceFromFile(String path, String name, String key) { sourceShow(path, name, key); }
+
+  private void sourceFromPhone(android.net.Uri u) {
+    String name = displayName(u);
+    java.io.File dest = new java.io.File(getCacheDir(), "piece_source_phone.drs");
+    try (java.io.InputStream in = getContentResolver().openInputStream(u);
+         java.io.OutputStream out = new java.io.FileOutputStream(dest)) {
+      byte[] buf = new byte[1 << 16];
+      for (int n; (n = in.read(buf)) > 0;) out.write(buf, 0, n);
+    } catch (Exception e) {
+      toast("Cannot be read: " + e.getMessage());
+      return;
+    }
+    sourceShow(dest.getPath(), name, name);
   }
 
 

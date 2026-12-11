@@ -198,4 +198,19 @@ std::vector<std::uint8_t> PaintPixels(const std::vector<std::uint8_t> &rgba, int
 // (an image with a colour palette, a format the Studio does not write)
 bool PaintSave(const Bytes &archive, const std::vector<PaintEdit> &edits, Bytes &out, std::string &log, std::string *why);
 
+// ---- The model editor's pieces (DevJunior, 10.12.2026: "cambiar y editar partes … ponerle la camisa de Leon, editar
+// los brazos, y aparte ponerle la chaqueta, tiene que ser muy completo"; as port/tools/skin_graft.py --drop / graft).
+// A model's parts by colour texture: (texture, parts) of its non-empty parts (empty: its draws are all GX NOPs)
+std::vector<std::pair<unsigned, unsigned>> ModelColours(const Bytes &model);
+// The archive with model `entry`'s parts of these colour textures emptied (their draws GX NOPs: they draw nothing,
+// no offset moves)
+bool PieceHide(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, Bytes &out, std::string &log,
+               std::string *why);
+// Model `srcEntry` of `source` (its parts with colour textures `only`, all when empty) put in `target` as its entry
+// `into`, drawn with palette `intoTpl`: the textures its parts use appended to that palette, the parts renumbered.
+// Both on the same skeleton (as many bones).
+bool PieceTake(const Bytes &target, const Bytes &source, unsigned srcEntry, unsigned srcTpl,
+               const std::set<unsigned> &only, unsigned into, unsigned intoTpl, Bytes &out, std::string &log,
+               std::string *why);
+
 }  // namespace re4::studio::convert

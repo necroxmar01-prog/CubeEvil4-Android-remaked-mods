@@ -4863,4 +4863,146 @@ bool PaintSave(const Bytes &archive, const std::vector<PaintEdit> &edits, Bytes 
   }
 }
 
+// ---- the model editor's pieces (studio_convert.h PieceHide / PieceTake)
+
+namespace {
+// a model's part headers (offset of each)
+std::vector<std::size_t> modelParts(const Bytes &m) {
+  std::vector<std::size_t> out;
+  if (m.size() < 0x60) return out;
+  std::size_t p = be32(m, 0x1C);
+  const unsigned n = be16(m, 0x1A);
+  for (unsigned i = 0; i < n && p + 0x20 <= m.size(); ++i) {
+    out.push_back(p);
+    p += 0x20 + be32(m, p + 0x18);
+  }
+  return out;
+}
+bool partEmpty(const Bytes &m, std::size_t p) {
+  const std::size_t size = be32(m, p + 0x18);
+  for (std::size_t i = p + 0x20; i < p + 0x20 + size && i < m.size(); ++i)
+    if (m[i]) return false;
+  return true;
+}
+// a TPL's images: (header 0x24 bytes, data with its levels)
+std::vector<std::pair<Bytes, Bytes>> tplImages(const Bytes &tpl) {
+  if (tpl.size() < 12 || be32(tpl, 0) != 0x0020AF30) fail("not a TPL");
+  std::vector<std::pair<Bytes, Bytes>> out;
+  const std::uint32_t n = be32(tpl, 4), table = be32(tpl, 8);
+  for (std::uint32_t i = 0; i < n; ++i) {
+    const std::uint32_t ih = be32(tpl, table + i * 8), ph = be32(tpl, table + i * 8 + 4);
+    if (!ih || ih + 0x24 > tpl.size()) fail("a TPL image without its header");
+    if (ph) fail("a TPL image with a colour palette");
+    const std::size_t at = be32(tpl, ih + 8), len = gxImageBytes(tpl, ih);
+    if (at + len > tpl.size()) fail("a TPL image runs past its file");
+    out.push_back({Bytes(tpl.begin() + long(ih), tpl.begin() + long(ih + 0x24)),
+                   Bytes(tpl.begin() + long(at), tpl.begin() + long(at + len))});
+  }
+  return out;
+}
+Bytes buildTplFrom(const std::vector<std::pair<Bytes, Bytes>> &images) {
+  const std::size_t n = images.size(), head = 12 + n * 8;
+  Bytes out(align(head + n * 0x24, 32), 0);
+  set32(out, 0, 0x0020AF30), set32(out, 4, std::uint32_t(n)), set32(out, 8, 12);
+  for (std::size_t i = 0; i < n; ++i) {
+    pad(out);
+    set32(out, 12 + i * 8, std::uint32_t(head + i * 0x24)), set32(out, 16 + i * 8, 0);
+    std::copy(images[i].first.begin(), images[i].first.end(), out.begin() + long(head + i * 0x24));
+    set32(out, head + i * 0x24 + 8, std::uint32_t(out.size()));
+    out.insert(out.end(), images[i].second.begin(), images[i].second.end());
+  }
+  pad(out);
+  return out;
+}
+Bytes rebuilt(const Archive &a, const std::vector<Bytes> &entries) { return buildArchive(a, buildBody(entries, a.types)); }
+}  // namespace
+
+std::vector<std::pair<unsigned, unsigned>> ModelColours(const Bytes &model) {
+  std::map<unsigned, unsigned> by;
+  for (auto p : modelParts(model))
+    if (!partEmpty(model, p)) ++by[model[p + 0xC]];
+  return {by.begin(), by.end()};
+}
+
+bool PieceHide(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, Bytes &out, std::string &log,
+               std::string *why) {
+  try {
+    const Archive a(archive, true);
+    if (entry >= a.count() || a.kind(entry) != "BIN") fail("entry " + std::to_string(entry) + " is not a model");
+    out = archive;
+    const std::size_t at = a.parts[0].off + a.offsets[entry];
+    const Bytes m = a.entry(entry);
+    std::size_t n = 0;
+    for (auto p : modelParts(m)) {
+      if (!colours.count(m[p + 0xC])) continue;
+      std::fill(out.begin() + long(at + p + 0x20), out.begin() + long(at + p + 0x20 + be32(m, p + 0x18)), 0);
+      ++n;
+    }
+    log += fmt("entry %u: %zu parts emptied\n", entry, n);
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
+bool PieceTake(const Bytes &target, const Bytes &source, unsigned srcEntry, unsigned srcTpl,
+               const std::set<unsigned> &only, unsigned into, unsigned intoTpl, Bytes &out, std::string &log,
+               std::string *why) {
+  try {
+    const Archive tgt(target, true), src(source, true);
+    if (srcEntry >= src.count() || src.kind(srcEntry) != "BIN") fail("the piece taken is not a model");
+    if (srcTpl >= src.count() || src.kind(srcTpl) != "TPL") fail("the piece's palette is not a TPL");
+    if (into >= tgt.count() || tgt.kind(into) != "BIN") fail("the place it goes to is not a model");
+    if (intoTpl >= tgt.count() || tgt.kind(intoTpl) != "TPL") fail("the place's palette is not a TPL");
+    Bytes model = src.entry(srcEntry);
+    const Bytes old = tgt.entry(into);
+    if (model.size() < 0x60) fail("the piece taken is empty");
+    if (old.size() >= 0x60 && old[0x19] != model[0x19])
+      fail(fmt("the piece has %u bones, the outfit %u: another skeleton", unsigned(model[0x19]), unsigned(old[0x19])));
+    // the parts kept (the others emptied, as skin_graft.py --only-mats)
+    if (!only.empty())
+      for (auto p : modelParts(model))
+        if (!only.count(model[p + 0xC]))
+          std::fill(model.begin() + long(p + 0x20), model.begin() + long(p + 0x20 + be32(model, p + 0x18)), 0);
+    const auto srcImages = tplImages(src.entry(srcTpl));
+    auto images = tplImages(tgt.entry(intoTpl));
+    const std::size_t first = images.size();
+    std::map<unsigned, unsigned> used;
+    std::size_t parts = 0;
+    for (auto p : modelParts(model)) {
+      if (partEmpty(model, p)) continue;
+      ++parts;
+      std::vector<std::size_t> fields{0xC, 0xD, 0xE};
+      if (model[p + 0xB] & 0x10) fields.push_back(0x17);
+      for (auto f : fields) {
+        const unsigned t = model[p + f];
+        if (t == 0xFF) continue;
+        if (t >= srcImages.size()) fail(fmt("a part draws picture %u, its palette has %zu", t, srcImages.size()));
+        auto it = used.find(t);
+        if (it == used.end()) it = used.emplace(t, unsigned(first + used.size())).first;
+        model[p + f] = std::uint8_t(it->second);
+      }
+    }
+    if (first + used.size() > 0xFF) fail("the palette would hold more than 254 pictures");
+    // the new pictures in the order of their numbers
+    std::vector<std::pair<unsigned, unsigned>> bySlot;
+    for (const auto &[t, slot] : used) bySlot.push_back({slot, t});
+    std::sort(bySlot.begin(), bySlot.end());
+    for (const auto &[slot, t] : bySlot) images.push_back(srcImages[t]);
+    set32(model, 0x24, std::uint32_t(images.size()));  // nTex: the palette's count
+    std::vector<Bytes> entries;
+    for (std::size_t i = 0; i < tgt.count(); ++i) entries.push_back(tgt.entry(i));
+    entries[into] = model;
+    entries[intoTpl] = buildTplFrom(images);
+    out = rebuilt(tgt, entries);
+    log += fmt("model %u of the source (%zu parts, %zu pictures) as entry %u, its pictures %zu..%zu of palette %u\n",
+               srcEntry, parts, used.size(), into, first, images.size() - 1, intoTpl);
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
 }  // namespace re4::studio::convert
