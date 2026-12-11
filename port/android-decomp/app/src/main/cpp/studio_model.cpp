@@ -362,6 +362,28 @@ std::vector<int> Viewer::texturesOf(const std::string &path, int tpl, unsigned i
   return out;
 }
 
+bool Viewer::previewPositions(const std::string &path, unsigned bin, const std::vector<std::array<float, 3>> &positions) {
+  bool any = false;
+  for (std::size_t k = 0; k < pieces_.size(); ++k) {
+    auto &p = pieces_[k];
+    if (p.attach >= 0 || pieceKeys_[k].first != path || pieceKeys_[k].second != bin || !p.model) continue;
+    auto &mine = p.model->mesh.positions;
+    if (positions.size() != (p.loaded.empty() ? mine.size() : p.loaded.size())) continue;
+    if (p.loaded.empty()) p.loaded = mine;
+    mine = positions;
+    any = true;
+  }
+  if (any && rig_) skin(rig_->bones());
+  return any;
+}
+
+void Viewer::previewClear() {
+  bool any = false;
+  for (auto &p : pieces_)
+    if (!p.loaded.empty() && p.model) p.model->mesh.positions = std::move(p.loaded), p.loaded.clear(), any = true;
+  if (any && rig_) skin(rig_->bones());
+}
+
 void Viewer::setTexturePixels(int index, const std::vector<std::uint8_t> &rgba) {
   if (index < 0 || std::size_t(index) >= textures_.size()) return;
   auto &t = textures_[std::size_t(index)];

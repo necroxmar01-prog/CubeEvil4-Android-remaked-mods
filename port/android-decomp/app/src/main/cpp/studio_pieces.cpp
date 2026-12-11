@@ -130,6 +130,16 @@ bool PushUnder(const Bytes &archive, unsigned inner, const std::set<unsigned> &i
           if (i < mine.size()) mine[i] = 1;
         }
     }
+    if (inner == cover)  // two layers of one model (a shirt and a jacket put on together): the cover's points stay
+      for (const auto &pr : im.mesh.primitives) {
+        const unsigned colour = pr.displayList < im.mesh.materialHeaders.size() ? im.mesh.materialHeaders[pr.displayList][12] : 0xFF;
+        if (!coverColours.empty() && !coverColours.count(colour)) continue;
+        for (const auto &t : pr.triangles)
+          for (auto c : t) {
+            const auto i = pr.vertices.at(c).position;
+            if (i < mine.size()) mine[i] = 0;
+          }
+      }
     out = archive;
     const std::size_t vtx = e.start[inner] + be32(ib, 0x30);
     const unsigned shift = ib.at(0x28);
@@ -179,77 +189,142 @@ bool PushUnder(const Bytes &archive, unsigned inner, const std::set<unsigned> &i
   }
 }
 
+SkinnedModelView ViewOf(const Bytes &model) {
+  const SkinnedModel sm(model);
+  SkinnedModelView v;
+  v.positions = sm.mesh.positions;
+  for (const auto &j : sm.mesh.joints) {
+    v.jointCenter.push_back({j.center[0], j.center[1], j.center[2]});
+    v.jointParent.push_back(j.parent);
+  }
+  for (const auto &w : sm.weights) {
+    std::array<int, 3> jt{0, 0, 0};
+    std::array<float, 3> rt{0, 0, 0};
+    for (unsigned k = 0; k < w.count && k < 3; ++k) jt[k] = int(w.joints[k]), rt[k] = w.rates[k];
+    v.weightJoint.push_back(jt), v.weightRate.push_back(rt), v.weightCount.push_back(w.count);
+  }
+  for (auto pw : sm.positionWeights) v.positionWeight.push_back(pw);
+  for (const auto &pr : sm.mesh.primitives) {
+    const unsigned colour = pr.displayList < sm.mesh.materialHeaders.size() ? sm.mesh.materialHeaders[pr.displayList][12] : 0xFF;
+    for (const auto &t : pr.triangles) {
+      v.triangles.push_back({pr.vertices.at(t[0]).position, pr.vertices.at(t[1]).position, pr.vertices.at(t[2]).position});
+      v.triangleColour.push_back(colour);
+    }
+  }
+  return v;
+}
+
+std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, const Shape &shape,
+                                                 const std::set<unsigned> &only) {
+  const std::size_t nj = m.jointCenter.size();
+  if (nj < 25 || m.positionWeight.size() < m.positions.size()) return {};
+  std::vector<V> J(nj, V{0, 0, 0});
+  for (std::size_t b = 0; b < nj; ++b) {
+    V at{m.jointCenter[b][0], m.jointCenter[b][1], m.jointCenter[b][2]};
+    if (m.jointParent[b] < b) at = add(at, J[m.jointParent[b]]);
+    J[b] = at;
+  }
+  auto bone = [&](int b) { return std::size_t(b) < J.size() ? J[std::size_t(b)] : V{0, 0, 0}; };
+  auto onSeg = [](V p, V a, V b, double &t) {
+    const V ab = sub(b, a);
+    const double l2 = dot(ab, ab);
+    t = l2 > 1e-9 ? std::max(0.0, std::min(1.0, dot(sub(p, a), ab) / l2)) : 0.0;
+    return add(a, mul(ab, t));
+  };
+  auto change = [&](int b, V p) -> V {
+    V d{0, 0, 0};
+    double t = 0;
+    const bool right = b >= 5 && b <= 10;
+    const int up = right ? 7 : 13, el = right ? 8 : 14, wr = right ? 10 : 16;
+    const double side = right ? -1.0 : 1.0;  // Leon's right arm lies at -x
+    if (b == 5 || b == 11) {
+      d = add(d, V{side * shape.width, shape.shoulders, 0});
+    } else if (b == 6 || b == 7 || b == 12 || b == 13) {
+      const V c = onSeg(p, bone(up), bone(el), t);
+      d = add(d, mul(sub(p, c), shape.arms - 1));
+      d = add(d, V{side * shape.width * (1 - t), shape.shoulders * (1 - t), 0});
+    } else if (b == 8 || b == 9 || b == 14 || b == 15) {
+      const V c = onSeg(p, bone(el), bone(wr), t);
+      d = add(d, mul(sub(p, c), shape.forearms - 1));
+    } else if (b == 2) {  // the chest (not the neck, 3: the head sits on it)
+      const V ax = bone(2);
+      d = add(d, V{(p[0] - ax[0]) * (shape.chest - 1), 0, (p[2] - ax[2]) * (shape.chest - 1)});
+    } else if (b == 0 || b == 1 || b == 17) {
+      const V ax = bone(1);
+      d = add(d, V{(p[0] - ax[0]) * (shape.waist - 1), 0, (p[2] - ax[2]) * (shape.waist - 1)});
+    } else if (b == 18 || b == 22 || b == 19 || b == 23) {
+      const V c = onSeg(p, bone(b), bone(b + 1), t);
+      d = add(d, mul(sub(p, c), shape.legs - 1));
+    }
+    return d;
+  };
+  // the surface's normals at the positions (for the thickness)
+  std::vector<V> pn;
+  if (shape.thick != 0) {
+    pn.assign(m.positions.size(), V{0, 0, 0});
+    std::vector<double> area(m.positions.size(), 0.0);
+    for (const auto &t : m.triangles) {
+      if (t[0] >= pn.size() || t[1] >= pn.size() || t[2] >= pn.size()) continue;
+      const auto &a = m.positions[t[0]], &b = m.positions[t[1]], &c = m.positions[t[2]];
+      const V n = cross(sub(V{b[0], b[1], b[2]}, V{a[0], a[1], a[2]}), sub(V{c[0], c[1], c[2]}, V{a[0], a[1], a[2]}));
+      for (auto k : t) pn[k] = add(pn[k], n), area[k] += len(n);
+    }
+    for (std::size_t i = 0; i < pn.size(); ++i) {
+      auto &n = pn[i];
+      const double l = len(n);
+      if (l > 0.3 * area[i] && l > 1e-9) {
+        n = mul(n, 1.0 / l);
+        continue;
+      }
+      // a sheet seen from both sides (a badge, a cape's two faces): its faces' directions cancel; away from its bone
+      const unsigned wi = i < m.positionWeight.size() ? m.positionWeight[i] : ~0u;
+      const V p{m.positions[i][0], m.positions[i][1], m.positions[i][2]};
+      const V d = wi < m.weightCount.size() ? sub(p, bone(m.weightJoint[wi][0])) : V{0, 0, 0};
+      const double dl = len(d);
+      n = dl > 1e-6 ? mul(d, 1.0 / dl) : V{0, 0, 0};
+    }
+  }
+  std::vector<char> take(m.positions.size(), only.empty() ? 1 : 0);
+  if (!only.empty())
+    for (std::size_t t = 0; t < m.triangles.size(); ++t)
+      if (only.count(m.triangleColour[t]))
+        for (auto k : m.triangles[t])
+          if (k < take.size()) take[k] = 1;
+  std::vector<std::array<float, 3>> out = m.positions;
+  for (std::size_t i = 0; i < m.positions.size(); ++i) {
+    if (!take[i]) continue;
+    const unsigned wi = m.positionWeight[i];
+    if (wi >= m.weightCount.size()) continue;
+    const auto &pp = m.positions[i];
+    const V p{pp[0], pp[1], pp[2]};
+    V d{0, 0, 0};
+    for (unsigned j = 0; j < m.weightCount[wi] && j < 3; ++j) d = add(d, mul(change(m.weightJoint[wi][j], p), m.weightRate[wi][j]));
+    if (!pn.empty()) d = add(d, mul(pn[i], shape.thick));
+    out[i] = {float(p[0] + d[0]), float(p[1] + d[1]), float(p[2] + d[2])};
+  }
+  return out;
+}
+
 bool ShapeAdjust(const Bytes &archive, const std::vector<unsigned> &models, const Shape &shape, Bytes &out,
-                 std::string &log, std::string *why) {
+                 std::string &log, std::string *why, const std::set<unsigned> &only) {
   try {
     const Entries e = entriesOf(archive);
     out = archive;
     std::size_t total = 0;
     for (unsigned entry : models) {
       const Bytes mb = entryBytes(archive, e, entry);
-      const SkinnedModel sm(mb);
-      const auto &joints = sm.mesh.joints;
-      if (joints.size() < 25) continue;  // not on Leon's whole skeleton
-      // the joints in the bind pose (their records hold the offset from the parent)
-      std::vector<V> J(joints.size(), V{0, 0, 0});
-      for (std::size_t b = 0; b < joints.size(); ++b) {
-        V at{joints[b].center[0], joints[b].center[1], joints[b].center[2]};
-        if (joints[b].parent < b) at = add(at, J[joints[b].parent]);
-        J[b] = at;
-      }
-      auto bone = [&](int b) { return std::size_t(b) < J.size() ? J[std::size_t(b)] : V{0, 0, 0}; };
-      // the closest point of segment ab to p and how far along (0 at a)
-      auto onSeg = [](V p, V a, V b, double &t) {
-        const V ab = sub(b, a);
-        const double l2 = dot(ab, ab);
-        t = l2 > 1e-9 ? std::max(0.0, std::min(1.0, dot(sub(p, a), ab) / l2)) : 0.0;
-        return add(a, mul(ab, t));
-      };
-      // one bone's change of a position
-      auto change = [&](int b, V p) -> V {
-        V d{0, 0, 0};
-        double t = 0;
-        const bool right = b == 5 || b == 6 || b == 7 || b == 8 || b == 9;
-        const int clav = right ? 5 : 11, up = right ? 7 : 13, el = right ? 8 : 14, wr = right ? 10 : 16;
-        const double side = right ? -1.0 : 1.0;  // Leon's right arm lies at -x
-        if (b == 5 || b == 11) {
-          d = add(d, V{side * shape.width, shape.shoulders, 0});
-        } else if (b == 6 || b == 7 || b == 12 || b == 13) {
-          const V c = onSeg(p, bone(up), bone(el), t);
-          d = add(d, mul(sub(p, c), shape.arms - 1));
-          d = add(d, V{side * shape.width * (1 - t), shape.shoulders * (1 - t), 0});
-        } else if (b == 8 || b == 9 || b == 14 || b == 15) {
-          const V c = onSeg(p, bone(el), bone(wr), t);
-          d = add(d, mul(sub(p, c), shape.forearms - 1));
-        } else if (b == 2) {  // the chest (not the neck, 3: the head sits on it)
-          const V ax = bone(2);
-          d = add(d, V{(p[0] - ax[0]) * (shape.chest - 1), 0, (p[2] - ax[2]) * (shape.chest - 1)});
-        } else if (b == 0 || b == 1 || b == 17) {
-          const V ax = bone(1);
-          d = add(d, V{(p[0] - ax[0]) * (shape.waist - 1), 0, (p[2] - ax[2]) * (shape.waist - 1)});
-        } else if (b == 18 || b == 22) {
-          const V c = onSeg(p, bone(b), bone(b + 1), t);
-          d = add(d, mul(sub(p, c), shape.legs - 1));
-        } else if (b == 19 || b == 23) {
-          const V c = onSeg(p, bone(b), bone(b + 1), t);
-          d = add(d, mul(sub(p, c), shape.legs - 1));
-        }
-        (void) clav;
-        return d;
-      };
+      const SkinnedModelView v = ViewOf(mb);
+      const auto np = ShapePositions(v, shape, only);
+      if (np.empty()) continue;
       const std::size_t vtx = e.start[entry] + be32(mb, 0x30);
       const double s = std::ldexp(1.0, int(mb.at(0x28)));
       std::size_t moved = 0;
-      for (std::size_t i = 0; i < sm.mesh.positions.size() && i < sm.positionWeights.size(); ++i) {
-        const auto &w = sm.weights[sm.positionWeights[i]];
-        const auto &pp = sm.mesh.positions[i];
-        const V p{pp[0], pp[1], pp[2]};
-        V d{0, 0, 0};
-        for (unsigned j = 0; j < w.count; ++j) d = add(d, mul(change(int(w.joints[j]), p), w.rates[j]));
-        if (len(d) < 0.01) continue;
-        const V np = add(p, d);
+      for (std::size_t i = 0; i < np.size(); ++i) {
+        if (std::fabs(np[i][0] - v.positions[i][0]) + std::fabs(np[i][1] - v.positions[i][1]) +
+                std::fabs(np[i][2] - v.positions[i][2]) < 0.01)
+          continue;
         for (int k = 0; k < 3; ++k) {
-          const long q = std::max(-32768L, std::min(32767L, std::lround(np[std::size_t(k)] * s)));
+          const long q = std::max(-32768L, std::min(32767L, std::lround(double(np[i][std::size_t(k)]) * s)));
           const unsigned u = unsigned(q) & 0xFFFF;
           out.at(vtx + i * 8 + std::size_t(k) * 2) = std::uint8_t(u >> 8), out.at(vtx + i * 8 + std::size_t(k) * 2 + 1) = std::uint8_t(u);
         }
@@ -261,6 +336,34 @@ bool ShapeAdjust(const Bytes &archive, const std::vector<unsigned> &models, cons
       log += line;
     }
     if (!total) throw std::runtime_error("nothing to change (the sliders as they were, or no model on Leon's skeleton)");
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
+bool ApplyLayers(const Bytes &archive, const std::vector<Layer> &bottomFirst, double depth, double reach, Bytes &out,
+                 std::string &log, std::string *why) {
+  try {
+    if (bottomFirst.size() < 2) throw std::runtime_error("two layers at least");
+    Bytes now = archive;
+    for (std::size_t i = 0; i + 1 < bottomFirst.size(); ++i) {
+      const auto &low = bottomFirst[i];
+      // the covers: every layer above, gathered per model
+      std::map<unsigned, std::set<unsigned>> covers;
+      for (std::size_t j = i + 1; j < bottomFirst.size(); ++j) covers[bottomFirst[j].model].insert(bottomFirst[j].colour);
+      for (const auto &[model, colours] : covers) {
+        Bytes next;
+        std::string w;
+        if (!PushUnder(now, low.model, {low.colour}, model, colours, depth, reach, next, log, &w)) {
+          if (w.find("no triangles") != std::string::npos) continue;
+          throw std::runtime_error(w);
+        }
+        now = std::move(next);
+      }
+    }
+    out = std::move(now);
     return true;
   } catch (const std::exception &x) {
     if (why) *why = x.what();

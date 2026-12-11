@@ -1200,8 +1200,18 @@ JNIEXPORT jstring JNICALL STUDIO(pieceCut)(JNIEnv *env, jclass, jint entry, jint
   return writeResult(env, out, ok, data, report, why);
 }
 
+static pieces::Shape shapeOf(JNIEnv *env, jfloatArray values);
+static std::set<unsigned> setOf(JNIEnv *env, jintArray a) {
+  std::set<unsigned> r;
+  if (!a) return r;
+  std::vector<jint> v(std::size_t(env->GetArrayLength(a)));
+  env->GetIntArrayRegion(a, 0, jsize(v.size()), v.data());
+  for (jint x : v) r.insert(unsigned(x));
+  return r;
+}
 // the shown outfit's models `models` reshaped (studio_pieces.h Shape), written to `out`
-JNIEXPORT jstring JNICALL STUDIO(pieceShape)(JNIEnv *env, jclass, jintArray models, jfloatArray values, jstring out) {
+JNIEXPORT jstring JNICALL STUDIO(pieceShape)(JNIEnv *env, jclass, jintArray models, jfloatArray values,
+                                             jintArray colours, jstring out) {
   std::lock_guard<std::mutex> lock(gLock);
   std::vector<unsigned> ms;
   if (models) {
@@ -1209,15 +1219,74 @@ JNIEXPORT jstring JNICALL STUDIO(pieceShape)(JNIEnv *env, jclass, jintArray mode
     env->GetIntArrayRegion(models, 0, jsize(v.size()), v.data());
     for (jint m : v) ms.push_back(unsigned(m));
   }
+  gViewer.previewClear();
+  const pieces::Shape sh = shapeOf(env, values);
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) && pieces::ShapeAdjust(in, ms, sh, data, report, &why, setOf(env, colours));
+  return writeResult(env, out, ok, data, report, why);
+}
+
+static std::map<unsigned, pieces::SkinnedModelView> gShapeViews;  // the open archive's models as loaded
+static std::string gShapeViewsOf;
+
+static pieces::Shape shapeOf(JNIEnv *env, jfloatArray values) {
   pieces::Shape sh;
-  if (values && env->GetArrayLength(values) >= 7) {
-    float v[7];
-    env->GetFloatArrayRegion(values, 0, 7, v);
-    sh.arms = v[0], sh.forearms = v[1], sh.shoulders = v[2], sh.width = v[3], sh.chest = v[4], sh.waist = v[5], sh.legs = v[6];
+  if (values && env->GetArrayLength(values) >= 8) {
+    float v[8];
+    env->GetFloatArrayRegion(values, 0, 8, v);
+    sh.arms = v[0], sh.forearms = v[1], sh.shoulders = v[2], sh.width = v[3], sh.chest = v[4], sh.waist = v[5],
+    sh.legs = v[6], sh.thick = v[7];
+  }
+  return sh;
+}
+
+// the sliders' shape shown at once on the models (nothing written): [arms, forearms, shoulders, width, chest, waist,
+// legs, thick]; all models as loaded again when `models` is null
+JNIEXPORT void JNICALL STUDIO(shapePreview)(JNIEnv *env, jclass, jintArray models, jfloatArray values,
+                                            jintArray colours) {
+  std::lock_guard<std::mutex> lock(gLock);
+  gViewer.previewClear();
+  if (!models) {  // the panel opened or closed: the models may have changed since
+    gShapeViews.clear();
+    return;
+  }
+  if (gShapeViewsOf != gArchive.path()) gShapeViews.clear(), gShapeViewsOf = gArchive.path();
+  const pieces::Shape sh = shapeOf(env, values);
+  const std::set<unsigned> only = setOf(env, colours);
+  std::vector<jint> v(std::size_t(env->GetArrayLength(models)));
+  env->GetIntArrayRegion(models, 0, jsize(v.size()), v.data());
+  if (sh.none()) return;
+  for (jint m : v) {
+    auto it = gShapeViews.find(unsigned(m));
+    if (it == gShapeViews.end()) {
+      try {
+        it = gShapeViews.emplace(unsigned(m), pieces::ViewOf(gArchive.entry(unsigned(m)))).first;
+      } catch (const std::exception &) {
+        continue;
+      }
+    }
+    const auto pos = pieces::ShapePositions(it->second, sh, only);
+    if (!pos.empty()) gViewer.previewPositions(gArchive.path(), unsigned(m), pos);
+  }
+}
+
+// the parts as layers, bottom first ("model:colour" each): each kept under the ones above, written to `out`
+JNIEXPORT jstring JNICALL STUDIO(layersApply)(JNIEnv *env, jclass, jobjectArray order, jfloat depth, jfloat reach,
+                                              jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::vector<pieces::Layer> layers;
+  for (jsize i = 0; order && i < env->GetArrayLength(order); ++i) {
+    auto *js = static_cast<jstring>(env->GetObjectArrayElement(order, i));
+    const std::string s = text(env, js);
+    env->DeleteLocalRef(js);
+    const auto colon = s.find(':');
+    if (colon == std::string::npos) continue;
+    layers.push_back({unsigned(std::stoul(s.substr(0, colon))), unsigned(std::stoul(s.substr(colon + 1)))});
   }
   convert::Bytes in, data;
   std::string report, why;
-  bool ok = currentBytes(in, report, why) && pieces::ShapeAdjust(in, ms, sh, data, report, &why);
+  bool ok = currentBytes(in, report, why) && pieces::ApplyLayers(in, layers, depth, reach, data, report, &why);
   return writeResult(env, out, ok, data, report, why);
 }
 

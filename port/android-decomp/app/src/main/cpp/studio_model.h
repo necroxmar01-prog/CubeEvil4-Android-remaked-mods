@@ -133,6 +133,10 @@ public:
   std::vector<PieceTextures> pieceTextures() const;
   std::vector<int> texturesOf(const std::string &path, int tpl, unsigned image) const;
   void setTexturePixels(int index, const std::vector<std::uint8_t> &rgba);
+  // The live view of a change of shape (Edit › Model, the sliders): a piece's bind positions shown instead of its own
+  // (as many as it has); previewClear: every piece as loaded
+  bool previewPositions(const std::string &path, unsigned bin, const std::vector<std::array<float, 3>> &positions);
+  void previewClear();
   // the skeleton: joint positions and parents (255 the root) of the current pose
   const std::vector<std::array<float, 3>> &joints() const { return jointPositions_; }
   const std::vector<std::uint8_t> &parents() const { return parents_; }
@@ -157,6 +161,7 @@ private:
     int tpl = -1;                  // the palette's entry in its archive, its images and those the model draws
     unsigned images = 0;
     std::set<unsigned> used;
+    std::vector<std::array<float, 3>> loaded;  // its own positions while a preview shows others
   };
   bool buildPiece(const Archive &archive, unsigned bin, int tpl, Piece &piece, std::string *why);
   void rebuild();

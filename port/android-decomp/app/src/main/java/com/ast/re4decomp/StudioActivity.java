@@ -88,12 +88,13 @@ public final class StudioActivity extends Activity {
     root.addView(panel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.36f));
     TextView name = text("CubeEvil4 Studio", 20, TEXT, true);
     panel.addView(name);
-    TextView sub = text("Models and animations of your discs and mods", 12, DIM, false);
+    TextView sub = text(t(R.string.studio_subtitle), 12, DIM, false);
     panel.addView(sub);
     LinearLayout tabRow = new LinearLayout(this);
     tabRow.setOrientation(LinearLayout.HORIZONTAL);
     tabRow.setPadding(0, dp(10), 0, dp(8));
-    String[] names = {"Models", "Animations", "Convert", "Edit", "Combat"};
+    String[] names = {t(R.string.studio_tab_models), t(R.string.studio_tab_animations), t(R.string.studio_tab_convert),
+        t(R.string.studio_tab_edit), t(R.string.studio_tab_combat)};
     for (int i = 0; i < names.length; i++) {
       final int index = i;
       Button b = pill(names[i], false);
@@ -293,6 +294,7 @@ public final class StudioActivity extends Activity {
     if (index != 4 && fistsOpen) closeFists();
     if (index != 4 && camOpen) closeCamera();
     tab = index;
+    StudioBridge.shapePreview(null, null, null);  // the size sliders' live view: shown again by its own panel
     updateOverlay();
     for (int i = 0; i < tabs.size(); i++) style(tabs.get(i), i == index);
     content.removeAllViews();
@@ -3290,14 +3292,17 @@ public final class StudioActivity extends Activity {
   private String cutPick = "";
   private float cutFrom = 100;
   private float shArms = 1, shForearms = 1, shShoulders = 0, shWidth = 0, shChest = 1, shWaist = 1, shLegs = 1;
-  private int underInner = -1, underCover = -1;
-  private float underDepth = 6, underReach = 40;
+  private float shThick = 0;  // mm along the surface
+  private boolean shapeWhole = true;  // the sliders on the whole outfit, or only on the picked layer
+  private final List<String> layerOrder = new ArrayList<>();  // "model:colour", top first
+  private String layerOrderOf = "", layerPick = "";
+  private float layerGap = 6;
   private final List<java.io.File> pieceUndo = new ArrayList<>();
   private static final int PICK_SOURCE = 49;
 
   private void showModelEdit() {
     LinearLayout sub = row();
-    Button pics = pill("Pictures", !editPieces), pcs = pill("Pieces", editPieces);
+    Button pics = pill(t(R.string.studio_me_pictures), !editPieces), pcs = pill(t(R.string.studio_me_pieces), editPieces);
     pics.setOnClickListener(v -> { editPieces = false; showTab(3); });
     pcs.setOnClickListener(v -> { editPieces = true; showTab(3); });
     sub.addView(pics, chip());
@@ -3307,27 +3312,25 @@ public final class StudioActivity extends Activity {
       showPieceEdit();
       return;
     }
-    content.addView(note("Pick a picture of the outfit on the view: turn its colours, put a picture of yours in its "
-        + "place, paint on it, or take its shine off. The model shows it at once; \"Save\" writes it into the outfit."));
+    content.addView(note(t(R.string.studio_pic_intro)));
     if (!modelLoaded) {
-      content.addView(note("Open an outfit first: in Models (your discs' or a mod pack's) or one you converted in "
-          + "Convert, then come back here."));
+      content.addView(note(t(R.string.studio_open_first)));
       return;
     }
     final String path = StudioBridge.archivePath();
     if (!paintWritable(path)) {
-      Button copy = card("Edit a copy of " + viewFile, "the disc's file stays as it is; the copy is saved as a mod pack");
+      Button copy = card(t(R.string.studio_copy_title, viewFile), t(R.string.studio_copy_detail));
       copy.setOnClickListener(v -> paintCopy());
       content.addView(copy, item());
       return;
     }
-    TextView head = text(viewFile + ": pictures", 14, TEXT, true);
+    TextView head = text(t(R.string.studio_pic_head, viewFile), 14, TEXT, true);
     content.addView(head);
     String[] list = StudioBridge.paintList();
     boolean selectedThere = false;
     for (String line : list) selectedThere |= line.startsWith(paintTpl + "\t" + paintImage + "\t");
     if (!selectedThere) paintTpl = paintImage = -1;
-    if (list.length == 0) content.addView(note("This outfit draws no pictures the editor can show."));
+    if (list.length == 0) content.addView(note(t(R.string.studio_pic_none)));
     for (String line : list) {
       String[] f = line.split("\t", -1);
       if (f.length < 6) continue;
@@ -3338,7 +3341,7 @@ public final class StudioActivity extends Activity {
       thumb.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
       r.addView(thumb, new LinearLayout.LayoutParams(dp(48), dp(48)));
       boolean sel = tpl == paintTpl && image == paintImage;
-      Button b = pill("Picture " + image + " · " + f[2] + "×" + f[3] + ("1".equals(f[5]) ? " · edited" : "")
+      Button b = pill(t(R.string.studio_pic_item, image, f[2], f[3]) + ("1".equals(f[5]) ? t(R.string.studio_pic_edited) : "")
           + "\n" + f[4], sel);
       b.setAllCaps(false);
       b.setOnClickListener(v -> paintSelect(tpl, image));
@@ -3349,14 +3352,14 @@ public final class StudioActivity extends Activity {
     }
     if (paintTpl >= 0) paintControls();
 
-    TextView save = text("Save", 13, TEXT, true);
+    TextView save = text(t(R.string.studio_save), 13, TEXT, true);
     save.setPadding(0, dp(10), 0, 0);
     content.addView(save);
-    Button into = card("Save into the outfit", "the changes written into " + viewFile
-        + (archivePath == null ? " (Convert's \"Save as .zip\" takes it as it is now)" : ""));
+    Button into = card(t(R.string.studio_save_into), t(R.string.studio_save_into_detail, viewFile)
+        + (archivePath == null ? t(R.string.studio_save_into_zipnote) : ""));
     into.setOnClickListener(v -> paintSaveInto(false));
     content.addView(into, item());
-    Button zip = card("Save as .zip…", "a mod pack with " + viewFile + " for CubeEvil4 (Mods › import)");
+    Button zip = card(t(R.string.studio_save_zip), t(R.string.studio_save_zip_detail, viewFile));
     zip.setOnClickListener(v -> paintSaveInto(true));
     content.addView(zip, item());
   }
@@ -3385,7 +3388,7 @@ public final class StudioActivity extends Activity {
   // the picture's settings, the brush and the picture replaced
   @SuppressLint("ClickableViewAccessibility")
   private void paintControls() {
-    TextView name = text("Picture " + paintImage, 14, ACCENT, true);
+    TextView name = text(t(R.string.studio_picture_n, paintImage), 14, ACCENT, true);
     name.setPadding(0, dp(10), 0, dp(2));
     content.addView(name);
     paintShown = paintBitmap(paintTpl, paintImage, 0);
@@ -3398,14 +3401,14 @@ public final class StudioActivity extends Activity {
     content.addView(paintView, new LinearLayout.LayoutParams(side, side));
     paintView.setOnTouchListener((v, e) -> paintTouch(v, e));
 
-    content.addView(slider("Hue", "°", -180, 180, 1, pHue, x -> { pHue = x; paintApply(); }));
-    content.addView(slider("Saturation", " %", 0, 200, 1, pSat * 100, x -> { pSat = x / 100f; paintApply(); }));
-    content.addView(slider("Brightness", " %", 0, 200, 1, pBright * 100, x -> { pBright = x / 100f; paintApply(); }));
-    content.addView(slider("Contrast", " %", 0, 200, 1, pContrast * 100, x -> { pContrast = x / 100f; paintApply(); }));
+    content.addView(slider(t(R.string.studio_hue), "°", -180, 180, 1, pHue, x -> { pHue = x; paintApply(); }));
+    content.addView(slider(t(R.string.studio_saturation), " %", 0, 200, 1, pSat * 100, x -> { pSat = x / 100f; paintApply(); }));
+    content.addView(slider(t(R.string.studio_brightness), " %", 0, 200, 1, pBright * 100, x -> { pBright = x / 100f; paintApply(); }));
+    content.addView(slider(t(R.string.studio_contrast), " %", 0, 200, 1, pContrast * 100, x -> { pContrast = x / 100f; paintApply(); }));
     LinearLayout r1 = row();
-    Button matte = pill("Shine off", pMatte);
+    Button matte = pill(t(R.string.studio_shine_off), pMatte);
     matte.setOnClickListener(v -> { pMatte = !pMatte; style(matte, pMatte); paintApply(); });
-    Button reset = pill("Reset", false);
+    Button reset = pill(t(R.string.studio_reset), false);
     reset.setOnClickListener(v -> {
       StudioBridge.paintReset(paintTpl, paintImage);
       brushLayers.remove(paintKey());
@@ -3417,27 +3420,27 @@ public final class StudioActivity extends Activity {
     r1.addView(matte, chip());
     r1.addView(reset, chip());
     content.addView(r1);
-    content.addView(note("Shine off shows in the game (the view draws no shine)."));
+    content.addView(note(t(R.string.studio_shine_note)));
 
     LinearLayout r2 = row();
-    Button pick = pill("Picture of yours…", false);
+    Button pick = pill(t(R.string.studio_pic_yours), false);
     pick.setOnClickListener(v -> {
       android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
       i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
       i.setType("image/*");
-      try { startActivityForResult(i, PICK_PICTURE); } catch (Exception e) { toast("No file picker: " + e.getMessage()); }
+      try { startActivityForResult(i, PICK_PICTURE); } catch (Exception e) { toast(t(R.string.studio_no_picker, e.getMessage())); }
     });
-    Button own = pill("Its own picture", false);
+    Button own = pill(t(R.string.studio_pic_own), false);
     own.setOnClickListener(v -> { StudioBridge.paintReplace(paintTpl, paintImage, null, 0, 0); paintRefresh(); });
     // (DevJunior, 10.12.2026: "falta la función que permite extraer una textura para editarla en otro software")
-    Button export = pill("Export as PNG…", false);
+    Button export = pill(t(R.string.studio_export_png), false);
     export.setOnClickListener(v -> {
       android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
       i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
       i.setType("image/png");
       String base = viewFile.replaceAll("\\.[A-Za-z0-9]+$", "");
       i.putExtra(android.content.Intent.EXTRA_TITLE, base + " picture " + paintImage + ".png");
-      try { startActivityForResult(i, SAVE_PICTURE); } catch (Exception e) { toast("No file picker: " + e.getMessage()); }
+      try { startActivityForResult(i, SAVE_PICTURE); } catch (Exception e) { toast(t(R.string.studio_no_picker, e.getMessage())); }
     });
     r2.addView(export, chip());
     r2.addView(pick, chip());
@@ -3445,19 +3448,17 @@ public final class StudioActivity extends Activity {
     HorizontalScrollView s2 = new HorizontalScrollView(this);
     s2.addView(r2);
     content.addView(s2);
-    content.addView(note("Export as PNG: the picture as it is now (its full size, with the colours and the brush), to "
-        + "edit in another app; bring it back with \"Picture of yours\" (its colours above still apply: put them back to "
-        + "100 % if they are in the PNG already)."));
+    content.addView(note(t(R.string.studio_export_note)));
 
-    TextView bh = text("Brush", 13, TEXT, true);
+    TextView bh = text(t(R.string.studio_brush), 13, TEXT, true);
     bh.setPadding(0, dp(8), 0, 0);
     content.addView(bh);
     LinearLayout r3 = row();
-    Button on = pill(brushOn ? "Brush: on (paint on the picture)" : "Brush: off", brushOn);
+    Button on = pill(t(brushOn ? R.string.studio_brush_on : R.string.studio_brush_off), brushOn);
     on.setOnClickListener(v -> { brushOn = !brushOn; showTab(3); });
-    Button erase = pill("Eraser", brushErase);
+    Button erase = pill(t(R.string.studio_eraser), brushErase);
     erase.setOnClickListener(v -> { brushErase = !brushErase; style(erase, brushErase); });
-    Button clear = pill("Clear brush", false);
+    Button clear = pill(t(R.string.studio_brush_clear), false);
     clear.setOnClickListener(v -> {
       brushLayers.remove(paintKey());
       StudioBridge.paintBrush(paintTpl, paintImage, null);
@@ -3485,8 +3486,8 @@ public final class StudioActivity extends Activity {
     HorizontalScrollView ss = new HorizontalScrollView(this);
     ss.addView(sw);
     content.addView(ss);
-    content.addView(slider("Size", " px", 1, 64, 1, brushSize, x -> brushSize = Math.round(x)));
-    content.addView(slider("Strength", " %", 5, 100, 1, brushStrength, x -> brushStrength = Math.round(x)));
+    content.addView(slider(t(R.string.studio_size), " px", 1, 64, 1, brushSize, x -> brushSize = Math.round(x)));
+    content.addView(slider(t(R.string.studio_strength), " %", 5, 100, 1, brushStrength, x -> brushStrength = Math.round(x)));
   }
 
   private void paintApply() {
@@ -3562,7 +3563,7 @@ public final class StudioActivity extends Activity {
     java.io.File dest = new java.io.File(dir, viewFile.isEmpty() ? "outfit.drs" : viewFile);
     String why = archivePath != null ? files.copy(archivePath, dest) : "the outfit's file is not known";
     if (!why.isEmpty()) {
-      toast("Cannot be copied: " + why);
+      toast(t(R.string.studio_cannot_copy, why));
       return;
     }
     paintReopen(dest.getPath());
@@ -3588,25 +3589,25 @@ public final class StudioActivity extends Activity {
     String r = StudioBridge.paintSave(tmp.getPath());
     if (!r.startsWith("ok\n")) {
       tmp.delete();
-      toast("Not saved: " + r);
+      toast(t(R.string.studio_not_saved, r));
       return;
     }
     java.io.File target = new java.io.File(path);
     if (!tmp.renameTo(target)) {
       tmp.delete();
-      toast("Not saved: the outfit's file cannot be replaced");
+      toast(t(R.string.studio_not_saved, t(R.string.studio_file_not_replaced)));
       return;
     }
     log("model editor: " + viewFile + "\n" + r.substring(3).trim());
     paintReopen(path);
-    toast("Saved into " + viewFile);
+    toast(t(R.string.studio_saved_into, viewFile));
     if (asZip) {
       android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
       i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
       i.setType("application/zip");
       String base = viewFile.replaceAll("\\.[A-Za-z0-9]+$", "");
       i.putExtra(android.content.Intent.EXTRA_TITLE, (modName.isEmpty() ? "Edited " + base : modName + " edited") + ".zip");
-      try { startActivityForResult(i, SAVE_MODEL_ZIP); } catch (Exception e) { toast("No file picker: " + e.getMessage()); }
+      try { startActivityForResult(i, SAVE_MODEL_ZIP); } catch (Exception e) { toast(t(R.string.studio_no_picker, e.getMessage())); }
     }
   }
 
@@ -3622,9 +3623,9 @@ public final class StudioActivity extends Activity {
       byte[] buf = new byte[1 << 16];
       for (int n; (n = in.read(buf)) > 0;) zip.write(buf, 0, n);
       zip.closeEntry();
-      toast("Saved: " + folder + ".zip (CubeEvil4: menu › Mods › import)");
+      toast(t(R.string.studio_saved_zip, folder));
     } catch (Exception e) {
-      toast("Not saved: " + e.getMessage());
+      toast(t(R.string.studio_not_saved, e.getMessage()));
     }
   }
 
@@ -3646,7 +3647,7 @@ public final class StudioActivity extends Activity {
         b = android.graphics.BitmapFactory.decodeStream(in, null, o2);
       }
       if (b == null) {
-        toast("Not a picture this phone can read");
+        toast(t(R.string.studio_not_a_picture));
         return;
       }
       int[] px = new int[b.getWidth() * b.getHeight()];
@@ -3654,25 +3655,25 @@ public final class StudioActivity extends Activity {
       StudioBridge.paintReplace(paintTpl, paintImage, px, b.getWidth(), b.getHeight());
       showTab(3);
     } catch (Exception e) {
-      toast("Cannot be read: " + e.getMessage());
+      toast(t(R.string.studio_cannot_read, e.getMessage()));
     }
   }
 
 
-  // ---- Edit › Model › Pieces (DevJunior, 10.12.2026: "cambiar y editar partes … ponerle la camisa de Leon … y aparte
-  // ponerle la chaqueta"): the outfit's parts (by their picture) taken off, a piece of another outfit (the discs'
-  // Leon outfits, an outfit converted, a .drs on the phone) put on in one of its places; each change written into
-  // the outfit's file and shown at once, Undo takes it back
+  // ---- Edit › Model › Pieces and layers (DevJunior, 10.12.2026: "cambiar y editar partes … ponerle la camisa de Leon
+  // … y aparte ponerle la chaqueta"; "un sistema de capas para saber qué va abajo de qué … sliders para modificar los
+  // tamaños … en tiempo real … muy fácil de usar … en español"): the outfit's parts as layers (top over bottom, each
+  // taken off or fitted under the ones above), the size sliders shown live on the model, sleeves cut, a piece of another
+  // outfit put on; each change written into the outfit's file and shown at once, Undo takes it back
   private void showPieceEdit() {
-    content.addView(note("Take parts off this outfit (a coat, arms under a jacket), or put on a piece of another outfit: "
-        + "Leon's shirt, his jacket, trousers… Each change is written into the outfit at once; Undo takes it back."));
+    content.addView(note(t(R.string.studio_pc_intro)));
     if (!modelLoaded) {
-      content.addView(note("Open an outfit first: in Models or one you converted in Convert, then come back here."));
+      content.addView(note(t(R.string.studio_open_first)));
       return;
     }
     final String path = StudioBridge.archivePath();
     if (pieceWorkPath != null && !pieceWorkPath.equals(path) && new java.io.File(pieceWorkPath).exists()) {
-      Button back = card("Back to " + pieceWorkName, "the outfit you were editing");
+      Button back = card(t(R.string.studio_back_to, pieceWorkName), t(R.string.studio_back_detail));
       back.setOnClickListener(v -> {
         viewFile = pieceWorkName;
         paintReopen(pieceWorkPath);
@@ -3680,7 +3681,7 @@ public final class StudioActivity extends Activity {
       content.addView(back, item());
     }
     if (!paintWritable(path)) {
-      Button copy = card("Edit a copy of " + viewFile, "the disc's file stays as it is; the copy is saved as a mod pack");
+      Button copy = card(t(R.string.studio_copy_title, viewFile), t(R.string.studio_copy_detail));
       copy.setOnClickListener(v -> paintCopy());
       content.addView(copy, item());
       return;
@@ -3688,94 +3689,122 @@ public final class StudioActivity extends Activity {
     pieceWorkPath = path;
     pieceWorkName = viewFile;
     if (!pieceUndo.isEmpty()) {
-      Button undo = pill("Undo the last change (" + pieceUndo.size() + ")", false);
+      Button undo = pill(t(R.string.studio_undo, pieceUndo.size()), false);
       undo.setOnClickListener(v -> pieceUndoLast());
       content.addView(undo, item());
     }
     long size = new java.io.File(path).length();
-    content.addView(note(viewFile + ": " + String.format(Locale.ROOT, "%.2f", size / 1048576.0) + " MB"
-        + (size > 6291456 + 0x400 ? " — larger than the game's place for the player (6.00 MB): take something off" : "")));
+    content.addView(note(t(R.string.studio_size_mb, viewFile, String.format(Locale.ROOT, "%.2f", size / 1048576.0))
+        + (size > 6291456 + 0x400 ? t(R.string.studio_too_big) : "")));
 
-    TextView on = text("On this outfit", 14, TEXT, true);
-    content.addView(on);
-    String last = "";
+    // the parts on the view, by "model:colour"
+    final java.util.LinkedHashMap<String, String[]> byKey = new java.util.LinkedHashMap<>();
     for (String line : StudioBridge.pieceParts()) {
-      final String[] f = line.split("\t", -1);
-      if (f.length < 5) continue;
-      if (!f[0].equals(last)) {
-        last = f[0];
-        TextView h = text(f[1] + " · model " + f[0], 13, ACCENT, true);
-        h.setPadding(0, dp(8), 0, 0);
-        content.addView(h);
-      }
+      String[] f = line.split("\t", -1);
+      if (f.length >= 5) byKey.put(f[0] + ":" + f[3], f);
+    }
+    layersSync(path, byKey);
+
+    // 1 · layers, top first
+    section(t(R.string.studio_layers));
+    content.addView(note(t(R.string.studio_layers_note)));
+    if (layerOrder.isEmpty()) content.addView(note(t(R.string.studio_no_parts)));
+    for (int i = 0; i < layerOrder.size(); i++) {
+      final int at = i;
+      final String key = layerOrder.get(i);
+      final String[] f = byKey.get(key);
       final int entry = Integer.parseInt(f[0]), tpl = Integer.parseInt(f[2]), colour = Integer.parseInt(f[3]);
+      final int parts = Integer.parseInt(f[4]);
       LinearLayout r = row();
       android.widget.ImageView thumb = new android.widget.ImageView(this);
       thumb.setImageBitmap(paintBitmap(tpl, colour, 96));
       r.addView(thumb, new LinearLayout.LayoutParams(dp(44), dp(44)));
-      TextView t = text("  picture " + colour + " · " + f[4] + (f[4].equals("1") ? " part" : " parts"), 12, TEXT, false);
-      r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-      Button off = pill("Take off", false);
+      Button name = pill(t(R.string.studio_layer_item, slotName(f[1]), colour) + "\n"
+          + t(parts == 1 ? R.string.studio_layer_parts_one : R.string.studio_layer_parts, parts), key.equals(layerPick));
+      name.setAllCaps(false);
+      name.setOnClickListener(v -> {
+        layerPick = key.equals(layerPick) ? "" : key;
+        shapeWhole = layerPick.isEmpty();
+        showTab(3);
+      });
+      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+      lp.setMargins(dp(6), 0, 0, 0);
+      r.addView(name, lp);
+      Button up = pill("▲", false), down = pill("▼", false);
+      up.setEnabled(at > 0);
+      down.setEnabled(at + 1 < layerOrder.size());
+      up.setOnClickListener(v -> { java.util.Collections.swap(layerOrder, at, at - 1); showTab(3); });
+      down.setOnClickListener(v -> { java.util.Collections.swap(layerOrder, at, at + 1); showTab(3); });
+      r.addView(up, chip());
+      r.addView(down, chip());
+      Button off = pill(t(R.string.studio_take_off), false);
       off.setOnClickListener(v -> pieceChange(out -> StudioBridge.pieceHide(entry, new int[] {colour}, out),
-          f[1] + ": picture " + colour + " taken off"));
+          t(R.string.studio_taken_off, t(R.string.studio_layer_item, slotName(f[1]), colour)), null));
       r.addView(off, chip());
       content.addView(r, item());
     }
+    if (layerOrder.size() >= 2) {
+      content.addView(slider(t(R.string.studio_layer_gap), " mm", 2, 20, 1, layerGap, x -> layerGap = x));
+      Button fit = card(t(R.string.studio_layers_fit), t(R.string.studio_layers_fit_detail, layerOrder.size()));
+      fit.setOnClickListener(v -> {
+        String[] bottomFirst = new String[layerOrder.size()];
+        for (int k = 0; k < bottomFirst.length; k++) bottomFirst[k] = layerOrder.get(layerOrder.size() - 1 - k);
+        final float gap = layerGap;
+        pieceChange(out -> StudioBridge.layersApply(bottomFirst, gap, 40, out), t(R.string.studio_layers_fitted), null);
+      });
+      content.addView(fit, item());
+    }
 
-    // (DevJunior, 10.12.2026: "de una vez implementa los deslizadores") the shape round Leon's bones
-    TextView shapeH = text("Shape", 14, TEXT, true);
-    shapeH.setPadding(0, dp(12), 0, 0);
-    content.addView(shapeH);
-    content.addView(note("Thicker or thinner arms, higher and wider shoulders, chest, waist and legs: the outfit's body, "
-        + "outfit and costume change together round Leon's bones (the head and hands stay). Set the sliders, then "
-        + "\"Apply shape\"; Undo takes it back."));
-    content.addView(slider("Upper arms", " %", 70, 160, 1, shArms * 100, x -> shArms = x / 100f));
-    content.addView(slider("Forearms", " %", 70, 160, 1, shForearms * 100, x -> shForearms = x / 100f));
-    content.addView(slider("Shoulders up", " mm", -30, 40, 1, shShoulders, x -> shShoulders = x));
-    content.addView(slider("Shoulders wider", " mm", -30, 40, 1, shWidth, x -> shWidth = x));
-    content.addView(slider("Chest", " %", 80, 140, 1, shChest * 100, x -> shChest = x / 100f));
-    content.addView(slider("Waist", " %", 70, 130, 1, shWaist * 100, x -> shWaist = x / 100f));
-    content.addView(slider("Legs", " %", 80, 140, 1, shLegs * 100, x -> shLegs = x / 100f));
+    // 2 · size and shape, shown live on the model
+    section(t(R.string.studio_shape));
+    content.addView(note(t(R.string.studio_shape_note)));
+    LinearLayout target = row();
+    Button whole = pill(t(R.string.studio_shape_whole), shapeWhole || layerPick.isEmpty());
+    whole.setOnClickListener(v -> { shapeWhole = true; showTab(3); });
+    String[] picked = byKey.get(layerPick);
+    Button only = pill(picked == null ? t(R.string.studio_shape_pick)
+        : t(R.string.studio_shape_layer, t(R.string.studio_layer_item, slotName(picked[1]), Integer.parseInt(picked[3]))),
+        !shapeWhole && picked != null);
+    only.setAllCaps(false);
+    only.setEnabled(picked != null);
+    only.setOnClickListener(v -> { shapeWhole = false; showTab(3); });
+    target.addView(whole, chip());
+    target.addView(only, chip());
+    HorizontalScrollView ts = new HorizontalScrollView(this);
+    ts.addView(target);
+    content.addView(ts);
+    content.addView(slider(t(R.string.studio_upper_arms), " %", 70, 160, 1, shArms * 100, x -> { shArms = x / 100f; shapeLive(); }));
+    content.addView(slider(t(R.string.studio_forearms), " %", 70, 160, 1, shForearms * 100, x -> { shForearms = x / 100f; shapeLive(); }));
+    content.addView(slider(t(R.string.studio_shoulders_up), " mm", -30, 40, 1, shShoulders, x -> { shShoulders = x; shapeLive(); }));
+    content.addView(slider(t(R.string.studio_shoulders_wide), " mm", -30, 40, 1, shWidth, x -> { shWidth = x; shapeLive(); }));
+    content.addView(slider(t(R.string.studio_chest), " %", 80, 140, 1, shChest * 100, x -> { shChest = x / 100f; shapeLive(); }));
+    content.addView(slider(t(R.string.studio_waist), " %", 70, 130, 1, shWaist * 100, x -> { shWaist = x / 100f; shapeLive(); }));
+    content.addView(slider(t(R.string.studio_legs), " %", 80, 140, 1, shLegs * 100, x -> { shLegs = x / 100f; shapeLive(); }));
+    content.addView(slider(t(R.string.studio_thickness), " mm", -10, 20, 1, shThick, x -> { shThick = x; shapeLive(); }));
     LinearLayout shRow = row();
-    Button shApply = pill("Apply shape", true);
+    Button shApply = pill(t(R.string.studio_apply), true);
     shApply.setOnClickListener(v -> {
-      java.util.List<Integer> ms = new ArrayList<>();
-      java.util.Set<String> bodyNames = new java.util.HashSet<>(java.util.Arrays.asList("body", "outfit", "costume"));
-      for (String line : StudioBridge.pieceParts()) {
-        String[] f = line.split("\t", -1);
-        if (f.length >= 2 && bodyNames.contains(f[1].toLowerCase(Locale.ROOT)) && !ms.contains(Integer.parseInt(f[0])))
-          ms.add(Integer.parseInt(f[0]));
-      }
-      if (ms.isEmpty()) { toast("No body, outfit or costume model on the view"); return; }
-      int[] arr = new int[ms.size()];
-      for (int k = 0; k < arr.length; k++) arr[k] = ms.get(k);
-      float[] vals = {shArms, shForearms, shShoulders, shWidth, shChest, shWaist, shLegs};
-      pieceChange(out -> StudioBridge.pieceShape(arr, vals, out), "shape applied");
-      shArms = shForearms = shChest = shWaist = shLegs = 1;
-      shShoulders = shWidth = 0;
+      final int[] models = shapeModels();
+      if (models.length == 0) { toast(t(R.string.studio_shape_none)); return; }
+      final float[] vals = shapeValues();
+      final int[] colours = shapeColours();
+      pieceChange(out -> StudioBridge.pieceShape(models, vals, colours, out), t(R.string.studio_shape_applied),
+          this::shapeReset);
     });
-    Button shReset = pill("Sliders back", false);
-    shReset.setOnClickListener(v -> {
-      shArms = shForearms = shChest = shWaist = shLegs = 1;
-      shShoulders = shWidth = 0;
-      showTab(3);
-    });
+    Button shReset = pill(t(R.string.studio_sliders_back), false);
+    shReset.setOnClickListener(v -> { shapeReset(); showTab(3); });
     shRow.addView(shApply, chip());
     shRow.addView(shReset, chip());
     content.addView(shRow);
+    shapeLive();
 
-    // (DevJunior, 10.12.2026: "Recortar mangas") a part's arms cut beyond a point
-    TextView cutH = text("Cut sleeves", 14, TEXT, true);
-    cutH.setPadding(0, dp(12), 0, 0);
-    content.addView(cutH);
-    content.addView(note("Pick the sleeve's part, then where it ends: 0 % the shoulder, 100 % the elbow, 200 % the "
-        + "wrist. What lies on the arm beyond is cut; with no arms under it, put on another model's \"Arms only\"."));
+    // 3 · sleeves cut beyond a point (DevJunior, 10.12.2026: "Recortar mangas")
+    section(t(R.string.studio_cut));
+    content.addView(note(t(R.string.studio_cut_note)));
     LinearLayout cutRow = row();
-    for (String line : StudioBridge.pieceParts()) {
-      final String[] f = line.split("\t", -1);
-      if (f.length < 5) continue;
-      final String key = f[0] + ":" + f[3];
-      Button b = pill(f[1] + " · picture " + f[3], cutPick.equals(key));
+    for (String key : layerOrder) {
+      final String[] f = byKey.get(key);
+      Button b = pill(t(R.string.studio_layer_item, slotName(f[1]), Integer.parseInt(f[3])), cutPick.equals(key));
       b.setAllCaps(false);
       b.setOnClickListener(v -> { cutPick = key; showTab(3); });
       cutRow.addView(b, chip());
@@ -3783,71 +3812,29 @@ public final class StudioActivity extends Activity {
     HorizontalScrollView cutS = new HorizontalScrollView(this);
     cutS.addView(cutRow);
     content.addView(cutS);
-    content.addView(slider("Sleeve ends at", " %", 0, 200, 5, cutFrom, x -> cutFrom = x));
-    Button cutGo = pill("Cut", false);
+    content.addView(slider(t(R.string.studio_cut_at), " %", 0, 200, 5, cutFrom, x -> cutFrom = x));
+    Button cutGo = pill(t(R.string.studio_cut_go), false);
     cutGo.setOnClickListener(v -> {
-      if (cutPick.isEmpty()) { toast("Pick the sleeve's part"); return; }
-      final int e = Integer.parseInt(cutPick.split(":")[0]), c = Integer.parseInt(cutPick.split(":")[1]);
+      String[] f = byKey.get(cutPick);
+      if (f == null) { toast(t(R.string.studio_cut_pick)); return; }
+      final int e = Integer.parseInt(f[0]), c = Integer.parseInt(f[3]);
       final float from = cutFrom / 100f;
       pieceChange(out -> StudioBridge.pieceCut(e, new int[] {c}, from, out),
-          "sleeves of picture " + c + " cut at " + Math.round(cutFrom) + " %");
+          t(R.string.studio_cut_done, t(R.string.studio_layer_item, slotName(f[1]), c), Math.round(cutFrom)), null);
     });
     content.addView(cutGo, item());
 
+    // 4 · a piece of another outfit put on
+    section(t(R.string.studio_put));
     // (DevJunior, 10.12.2026: "Modelos nuevos directo") a model file to take pieces from: converted first
-    Button fromFile = card("Take pieces from a new model…", "XNALara, FBX, an RE4 Remake mod or a GTA skin: convert it "
-        + "in Convert onto this character; it then shows here among the outfits to take from");
+    Button fromFile = card(t(R.string.studio_put_from_file), t(R.string.studio_put_from_file_detail));
     fromFile.setOnClickListener(v -> showTab(2));
     content.addView(fromFile, item());
-
-    // (DevJunior, 10.12.2026: "que no se atraviesen") what lies under a piece stays under it
-    TextView under = text("Keep one under another", 14, TEXT, true);
-    under.setPadding(0, dp(12), 0, 0);
-    content.addView(under);
-    content.addView(note("A body under a shirt, a shirt under a jacket: every point of the first within reach of the "
-        + "second and not under it is moved under it."));
-    java.util.LinkedHashMap<Integer, String> models = new java.util.LinkedHashMap<>();
-    for (String line : StudioBridge.pieceParts()) {
-      String[] f = line.split("\t", -1);
-      if (f.length >= 2) models.put(Integer.parseInt(f[0]), f[1]);
-    }
-    LinearLayout ui = row(), uc = row();
-    for (java.util.Map.Entry<Integer, String> m : models.entrySet()) {
-      final int e = m.getKey();
-      Button a = pill(m.getValue() + " (" + e + ")", underInner == e);
-      a.setOnClickListener(v -> { underInner = e; showTab(3); });
-      ui.addView(a, chip());
-      Button b = pill(m.getValue() + " (" + e + ")", underCover == e);
-      b.setOnClickListener(v -> { underCover = e; showTab(3); });
-      uc.addView(b, chip());
-    }
-    content.addView(note("What goes under:"));
-    HorizontalScrollView uis = new HorizontalScrollView(this);
-    uis.addView(ui);
-    content.addView(uis);
-    content.addView(note("Under what:"));
-    HorizontalScrollView ucs = new HorizontalScrollView(this);
-    ucs.addView(uc);
-    content.addView(ucs);
-    content.addView(slider("How deep", " mm", 2, 20, 1, underDepth, x -> underDepth = x));
-    content.addView(slider("Reach", " mm", 10, 80, 1, underReach, x -> underReach = x));
-    Button keep = pill("Keep it under", false);
-    keep.setOnClickListener(v -> {
-      if (underInner < 0 || underCover < 0 || underInner == underCover) { toast("Pick two different models"); return; }
-      final int a = underInner, b = underCover;
-      pieceChange(out -> StudioBridge.pieceUnder(a, b, underDepth, underReach, out),
-          "model " + a + " kept under model " + b);
-    });
-    content.addView(keep, item());
-
-    TextView put = text("Put on a piece of another outfit", 14, TEXT, true);
-    put.setPadding(0, dp(12), 0, 0);
-    content.addView(put);
     LinearLayout src = row();
     for (String pl : new String[] {"pl00", "pl08", "pl09", "pl10"}) {
       final String rel = discFile("em/" + pl + ".drs");
       if (rel == null) continue;
-      Button b = pill("Leon " + pl, sourceName.equals(pl + ".drs"));
+      Button b = pill(t(R.string.studio_put_leon, pl), sourceName.equals(pl + ".drs"));
       b.setOnClickListener(v -> sourceFromRel(rel, pl + ".drs"));
       src.addView(b, chip());
     }
@@ -3860,23 +3847,22 @@ public final class StudioActivity extends Activity {
       b.setOnClickListener(v -> sourceFromFile(file, new java.io.File(file).getName(), file));
       src.addView(b, chip());
     }
-    Button phone = pill("A .drs on the phone…", false);
+    Button phone = pill(t(R.string.studio_put_phone), false);
     phone.setOnClickListener(v -> {
       android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
       i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
       i.setType("*/*");
-      try { startActivityForResult(i, PICK_SOURCE); } catch (Exception e) { toast("No file picker: " + e.getMessage()); }
+      try { startActivityForResult(i, PICK_SOURCE); } catch (Exception e) { toast(t(R.string.studio_no_picker, e.getMessage())); }
     });
     src.addView(phone, chip());
     HorizontalScrollView ss = new HorizontalScrollView(this);
     ss.addView(src);
     content.addView(ss);
     if (sourceParts.length == 0) {
-      content.addView(note("Pick the outfit to take a piece from: the discs' Leon outfits, an outfit converted here, "
-          + "or an archive (.drs) on the phone."));
+      content.addView(note(t(R.string.studio_put_pick_source)));
       return;
     }
-    content.addView(note("Tap the parts to put on (one model at a time), pick where they go, then \"Put on\"."));
+    content.addView(note(t(R.string.studio_put_pick_parts)));
     String lastSrc = "";
     String pickedEntry = sourcePicked.isEmpty() ? "" : sourcePicked.iterator().next().split(":")[0];
     for (String line : sourceParts) {
@@ -3884,7 +3870,7 @@ public final class StudioActivity extends Activity {
       if (f.length < 5) continue;
       if (!f[0].equals(lastSrc)) {
         lastSrc = f[0];
-        TextView h = text(f[1] + " · model " + f[0], 13, ACCENT, true);
+        TextView h = text(t(R.string.studio_put_model_head, slotName(f[1]), f[0]), 13, ACCENT, true);
         h.setPadding(0, dp(8), 0, 0);
         content.addView(h);
       }
@@ -3897,8 +3883,10 @@ public final class StudioActivity extends Activity {
             android.graphics.Bitmap.Config.ARGB_8888));
       }
       r.addView(thumb, new LinearLayout.LayoutParams(dp(44), dp(44)));
-      boolean picked = sourcePicked.contains(key);
-      Button b = pill("picture " + f[3] + " · " + f[4] + (f[4].equals("1") ? " part" : " parts"), picked);
+      boolean isPicked = sourcePicked.contains(key);
+      int n = Integer.parseInt(f[4]);
+      Button b = pill(t(R.string.studio_picture_n, Integer.parseInt(f[3])) + " · "
+          + t(n == 1 ? R.string.studio_layer_parts_one : R.string.studio_layer_parts, n), isPicked);
       b.setAllCaps(false);
       b.setOnClickListener(v -> {
         // one model at a time: a part of another model starts a new choice
@@ -3910,7 +3898,7 @@ public final class StudioActivity extends Activity {
       content.addView(r, item());
     }
     if (sourcePicked.isEmpty()) return;
-    TextView where = text("Where it goes (what is there now is replaced)", 13, TEXT, true);
+    TextView where = text(t(R.string.studio_put_where), 13, TEXT, true);
     where.setPadding(0, dp(8), 0, 0);
     content.addView(where);
     LinearLayout slots = row();
@@ -3920,22 +3908,21 @@ public final class StudioActivity extends Activity {
       if (f.length < 3) continue;
       final int e = Integer.parseInt(f[0]);
       if (slotInto < 0 && f[1].equalsIgnoreCase("Outfit")) slotInto = e;
-      Button b = pill(f[1] + " (" + f[0] + ")", slotInto == e);
+      Button b = pill(slotName(f[1]) + " (" + f[0] + ")", slotInto == e);
       b.setOnClickListener(v -> { slotInto = e; showTab(3); });
       slots.addView(b, chip());
     }
     HorizontalScrollView sl = new HorizontalScrollView(this);
     sl.addView(slots);
     content.addView(sl);
-    content.addView(note("Body is the outfit's own body; Outfit and Costume are free places on most converted skins "
-        + "(a jacket or a shirt goes there without taking the body off)."));
+    content.addView(note(t(R.string.studio_put_where_note)));
     // (DevJunior, 10.12.2026: "no puedo añadir más de dos cosas": the game draws only so many models)
     LinearLayout how = row();
-    Button addB = pill("Add to what is there", pieceAdd), repl = pill("Replace it", !pieceAdd);
+    Button addB = pill(t(R.string.studio_put_add), pieceAdd), repl = pill(t(R.string.studio_put_replace), !pieceAdd);
     addB.setOnClickListener(v -> { pieceAdd = true; showTab(3); });
     repl.setOnClickListener(v -> { pieceAdd = false; showTab(3); });
     // (DevJunior, 10.12.2026: "Ponerle otros brazos") only the piece's arms
-    Button armsB = pill("Arms only", pieceArms);
+    Button armsB = pill(t(R.string.studio_put_arms), pieceArms);
     armsB.setOnClickListener(v -> { pieceArms = !pieceArms; showTab(3); });
     how.addView(addB, chip());
     how.addView(repl, chip());
@@ -3943,18 +3930,16 @@ public final class StudioActivity extends Activity {
     HorizontalScrollView hows = new HorizontalScrollView(this);
     hows.addView(how);
     content.addView(hows);
-    content.addView(note("Add: the piece joins what that place already draws (a shirt and a jacket in one place); the "
-        + "model is built anew, up to 65535 corners. Arms only: only the piece's arms (its skin on the arm bones), "
-        + "added: another model's arms after cutting the sleeves, or under short sleeves."));
-    Button go = card("Put on", sourcePicked.size() + " parts of model " + pickedEntry + " from " + sourceName);
+    content.addView(note(t(R.string.studio_put_how_note)));
+    Button go = card(t(R.string.studio_put_go), t(R.string.studio_put_go_detail, sourcePicked.size(), pickedEntry, sourceName));
     go.setOnClickListener(v -> {
-      if (slotInto < 0) { toast("Pick where it goes"); return; }
+      if (slotInto < 0) { toast(t(R.string.studio_put_pick_where)); return; }
       int intoTpl = -1;
       for (String line : slotLines) {
         String[] f = line.split("\t", -1);
         if (f.length >= 3 && Integer.parseInt(f[0]) == slotInto) intoTpl = Integer.parseInt(f[2]);
       }
-      if (intoTpl < 0) { toast("That place has no palette"); return; }
+      if (intoTpl < 0) { toast(t(R.string.studio_put_no_palette)); return; }
       int srcEntry = -1, srcTpl = -1;
       int[] colours = new int[sourcePicked.size()];
       int k = 0;
@@ -3967,33 +3952,144 @@ public final class StudioActivity extends Activity {
       final int se = srcEntry, st = srcTpl, into = slotInto, it = intoTpl;
       final boolean add = pieceAdd, arms = pieceArms;
       pieceChange(out -> StudioBridge.pieceTake(se, st, colours, into, it, add, arms, out),
-          (arms ? "the arms of model " : "model ") + se + " of " + sourceName
-              + (add || arms ? " added to model " : " put on as model ") + into);
+          t(R.string.studio_put_done, sourceName), null);
       sourcePicked.clear();
     });
     content.addView(go, item());
   }
 
+  private String t(int id, Object... args) { return args.length == 0 ? getString(id) : getString(id, args); }
+
+  private void section(String title) {
+    TextView h = text(title, 14, TEXT, true);
+    h.setPadding(0, dp(14), 0, 0);
+    content.addView(h);
+  }
+
+  // the outfit's places (GameParts' names) in the phone's language
+  private String slotName(String s) {
+    switch (s) {
+      case "Body": return t(R.string.studio_slot_body);
+      case "Outfit": return t(R.string.studio_slot_outfit);
+      case "Outfit 2": return t(R.string.studio_slot_outfit_n, 2);
+      case "Outfit 3": return t(R.string.studio_slot_outfit_n, 3);
+      case "Costume": return t(R.string.studio_slot_costume);
+      case "Face": return t(R.string.studio_slot_face);
+      case "Head": return t(R.string.studio_slot_head);
+      case "Hair": return t(R.string.studio_slot_hair);
+      case "Right hand": return t(R.string.studio_slot_right_hand);
+      case "Left hand": return t(R.string.studio_slot_left_hand);
+      default:
+        if (s.startsWith("Model #")) return t(R.string.studio_slot_model, s.substring(7));
+        if (s.startsWith("#")) return t(R.string.studio_slot_model, s.substring(1));
+        return s;
+    }
+  }
+
+  // the layers' first order (top first): costume, outfits, hair and head, hands, the body at the bottom
+  private static int layerRank(String place) {
+    switch (place) {
+      case "Costume": return 0;
+      case "Outfit 3": return 1;
+      case "Outfit 2": return 2;
+      case "Outfit": return 3;
+      case "Hair": return 4;
+      case "Head": return 5;
+      case "Face": return 6;
+      case "Right hand": case "Left hand": return 7;
+      case "Body": return 9;
+      default: return 8;
+    }
+  }
+
+  // the layers kept in their order while the outfit changes: parts gone are dropped, new ones (a piece put on) on top
+  private void layersSync(String path, java.util.Map<String, String[]> byKey) {
+    if (!path.equals(layerOrderOf)) {
+      layerOrder.clear();
+      layerOrderOf = path;
+      layerPick = "";
+    }
+    layerOrder.retainAll(byKey.keySet());
+    List<String> fresh = new ArrayList<>();
+    for (String k : byKey.keySet()) if (!layerOrder.contains(k)) fresh.add(k);
+    if (layerOrder.isEmpty()) {
+      java.util.Collections.sort(fresh, (a, b) -> layerRank(byKey.get(a)[1]) - layerRank(byKey.get(b)[1]));
+      layerOrder.addAll(fresh);
+    } else {
+      layerOrder.addAll(0, fresh);
+    }
+    if (!byKey.containsKey(layerPick)) layerPick = "";
+    if (!byKey.containsKey(cutPick)) cutPick = "";
+    if (layerPick.isEmpty()) shapeWhole = true;
+  }
+
+  // the models the size sliders change: the picked layer's, or the outfit's body, outfits and costume
+  private int[] shapeModels() {
+    java.util.LinkedHashSet<Integer> ms = new java.util.LinkedHashSet<>();
+    if (!shapeWhole && !layerPick.isEmpty()) {
+      ms.add(Integer.parseInt(layerPick.split(":")[0]));
+    } else {
+      for (String line : StudioBridge.pieceParts()) {
+        String[] f = line.split("\t", -1);
+        if (f.length < 2) continue;
+        String n = f[1].toLowerCase(Locale.ROOT);
+        if (n.equals("body") || n.startsWith("outfit") || n.equals("costume")) ms.add(Integer.parseInt(f[0]));
+      }
+    }
+    int[] out = new int[ms.size()];
+    int k = 0;
+    for (int m : ms) out[k++] = m;
+    return out;
+  }
+
+  private int[] shapeColours() {
+    if (shapeWhole || layerPick.isEmpty()) return null;
+    return new int[] {Integer.parseInt(layerPick.split(":")[1])};
+  }
+
+  private float[] shapeValues() {
+    return new float[] {shArms, shForearms, shShoulders, shWidth, shChest, shWaist, shLegs, shThick};
+  }
+
+  private boolean shapeNeutral() {
+    return shArms == 1 && shForearms == 1 && shShoulders == 0 && shWidth == 0 && shChest == 1 && shWaist == 1
+        && shLegs == 1 && shThick == 0;
+  }
+
+  private void shapeReset() {
+    shArms = shForearms = shChest = shWaist = shLegs = 1;
+    shShoulders = shWidth = shThick = 0;
+  }
+
+  // the sliders' shape on the model at once (the viewer's positions; nothing written until "Apply")
+  private void shapeLive() {
+    if (shapeNeutral()) StudioBridge.shapePreview(new int[0], shapeValues(), null);
+    else StudioBridge.shapePreview(shapeModels(), shapeValues(), shapeColours());
+  }
+
   private interface PieceOp { String run(String out); }
 
   // one change: the outfit's file kept for Undo, the change written to a new file, which takes its place and is shown
-  private void pieceChange(PieceOp op, String what) {
+  // (`done`: run once it is in, before the outfit is shown again)
+  private void pieceChange(PieceOp op, String what, Runnable done) {
     final String path = StudioBridge.archivePath();
     java.io.File target = new java.io.File(path);
     java.io.File tmp = new java.io.File(path + ".change");
     String r = op.run(tmp.getPath());
     if (!r.startsWith("ok\n")) {
       tmp.delete();
-      toast("Not done: " + r);
+      toast(t(R.string.studio_not_done, r));
       return;
     }
     java.io.File keep = new java.io.File(path + ".undo" + pieceUndo.size());
     if (!target.renameTo(keep) || !tmp.renameTo(target)) {
-      toast("Not done: the outfit's file cannot be replaced");
+      toast(t(R.string.studio_not_done, t(R.string.studio_file_not_replaced)));
       return;
     }
     pieceUndo.add(keep);
     log("model editor: " + what + "\n" + r.substring(3).trim());
+    if (done != null) done.run();
+    StudioBridge.shapePreview(null, null, null);
     paintReopen(path);
     toast(what);
   }
@@ -4004,11 +4100,12 @@ public final class StudioActivity extends Activity {
     java.io.File keep = pieceUndo.remove(pieceUndo.size() - 1);
     java.io.File target = new java.io.File(path);
     if (!target.delete() || !keep.renameTo(target)) {
-      toast("Cannot be undone");
+      toast(t(R.string.studio_cannot_undo));
       return;
     }
+    StudioBridge.shapePreview(null, null, null);
     paintReopen(path);
-    toast("Undone");
+    toast(t(R.string.studio_undone));
   }
 
   private void sourceShow(String path, String name, String key) {
@@ -4043,7 +4140,7 @@ public final class StudioActivity extends Activity {
       byte[] buf = new byte[1 << 16];
       for (int n; (n = in.read(buf)) > 0;) out.write(buf, 0, n);
     } catch (Exception e) {
-      toast("Cannot be read: " + e.getMessage());
+      toast(t(R.string.studio_cannot_read, e.getMessage()));
       return;
     }
     sourceShow(dest.getPath(), name, name);
@@ -4207,8 +4304,8 @@ public final class StudioActivity extends Activity {
 
   private void showEdit() {
     LinearLayout modes = row();
-    Button modeAnims = pill("Animations", !editWeapons && !editModel), modeWeps = pill("Weapons", editWeapons),
-        modeModel = pill("Model", editModel);
+    Button modeAnims = pill(t(R.string.studio_mode_animations), !editWeapons && !editModel),
+        modeWeps = pill(t(R.string.studio_mode_weapons), editWeapons), modeModel = pill(t(R.string.studio_mode_model), editModel);
     modeAnims.setOnClickListener(v -> { editWeapons = editModel = false; shownWeapon = ""; updateWeapon(); showTab(3); });
     modeWeps.setOnClickListener(v -> {
       editWeapons = true;

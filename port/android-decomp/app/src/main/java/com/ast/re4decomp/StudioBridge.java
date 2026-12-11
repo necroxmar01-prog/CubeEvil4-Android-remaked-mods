@@ -63,7 +63,11 @@ final class StudioBridge {
   /** The outfit's model without its triangles on the arms beyond `from` (0 shoulder, 1 elbow, 2 wrist). */
   static native String pieceCut(int entry, int[] colours, float from, String out);
   /** The outfit's models reshaped: values [arms, forearms, shoulders mm, width mm, chest, waist, legs]. */
-  static native String pieceShape(int[] models, float[] values, String out);
+  static native String pieceShape(int[] models, float[] values, int[] colours, String out);
+  // the sliders' shape shown at once (nothing written); null models: all as loaded
+  static native void shapePreview(int[] models, float[] values, int[] colours);
+  // layers bottom first, "model:colour" each: each kept under the ones above
+  static native String layersApply(String[] bottomFirst, float depth, float reach, String out);
   /** The outfit's model `inner` kept under model `cover` (depth and reach in mm), written to `out`. */
   static native String pieceUnder(int inner, int cover, float depth, float reach, String out);
   static native String[] motionNames();

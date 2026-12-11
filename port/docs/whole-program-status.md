@@ -24735,3 +24735,24 @@ correctamente“.
 - Entscheidung des Projektinhabers (10.12.2026): das Studio folgt der Handy-Sprache, Englisch als Rückfall (CLAUDE.md
   ergänzt). Umsetzung folgt.
 - CI: erneut 429 von Maven Central (kein Codefehler).
+
+### Studio: Ebenen, Größe live, Studio auf Spanisch (10.12.2026)
+
+- DevJunior: „un sistema de capas para saber qué va abajo de qué … sliders para modificar los tamaños … en tiempo
+  real … que no se trabe … muy fácil de usar … en español“.
+- **Ebenen:** Edit › Model › „Piezas y capas“ zeigt die Teile des Outfits (Modell + Farbbild) als Liste, oben liegt
+  über unten (▲ ▼, „Quitar“; neue Stücke landen oben; erste Ordnung: Costume, Outfits, Kopf, Hände, Body unten).
+  „Acomodar capas“ = `pieces::ApplyLayers`: jede Ebene mit `PushUnder` unter alle darüber (auch zwei Ebenen in einem
+  Modell: die Punkte der Deckebene bleiben, wo sie sind). Ersetzt „Keep one under another“.
+- **Größe live:** `pieces::ShapePositions` rechnet die Form (die bisherigen Regler und neu „Grosor“, mm entlang der
+  Oberfläche; Blätter mit zwei Seiten weg vom Knochen) für alle Positionen oder nur die Teile einer Ebene. Jede
+  Reglerbewegung zeigt sie sofort: JNI `shapePreview` setzt die Bindungspositionen der Ansicht
+  (`Viewer::previewPositions`, Original bleibt in `Piece::loaded`) und skinnt neu; nichts wird geschrieben.
+  „Aplicar“ schreibt dasselbe mit `ShapeAdjust` (gleicher Code). Wahl: „Todo el traje“ oder „Solo“ die gewählte Ebene.
+- **Sprache:** Texte des Studios in `res/values/strings_studio.xml` (Englisch) und `values-es/strings_studio.xml`;
+  diesmal Reiter, Edit-Modi und der ganze Modell-Editor (Texturen, Piezas y capas). Die übrigen Bereiche (Modelos,
+  Convertir, Combate …) und Meldungen aus dem nativen Teil folgen. Prüfung `tools/check_studio_translations.py`.
+- Geprüft (Host): `tools/test_studio_shape.cpp` — Live-Ansicht gleich der geschriebenen Datei (Abweichung ≤ halber
+  Rasterschritt, 8410 Positionen), Grosor auf einer Ebene, Ebenen über zwei Modelle und in einem Modell (gleich dem
+  Ergebnis von `PushUnder`), gerendert ohne Löcher; `re4studio_link_check` und `studio_gl_check` gebaut;
+  `check_studio_translations.py` und `check_translations.py` ohne Fehler. Nicht geprüft: Gerät, Java nur im CI-Build.

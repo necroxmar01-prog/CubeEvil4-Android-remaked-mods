@@ -139,3 +139,20 @@ part of the coat: Weapon Holster|Ebony / Ivory off too, or they float).
   character); the outfit converted shows among the sources; "Back to …" reopens the outfit being edited.
 - Host: Dante's coat cut at 85 % (583 triangles), the bare-chested variant's arms added ("arms" in
   `tools/test_studio_pieces.cpp`): short sleeves with his arms, rendered.
+
+## Step 5, sixth part (10.12.2026): layers, live size, the Studio in Spanish
+
+DevJunior: "un sistema de capas para saber qué va abajo de qué … sliders para modificar los tamaños … en tiempo real
+… que no se trabe … muy fácil de usar … en español"; the Studio follows the phone's language (his answer).
+
+- Edit › Model › Pieces and layers, in four numbered sections: 1 Layers, 2 Size and shape (live), 3 Cut sleeves,
+  4 Put on a piece of another outfit.
+- Layers: the shown parts ("model:colour") top first; ▲ ▼ to order, Take off, tap to pick one. "Fit the layers":
+  `ApplyLayers` keeps each layer under all the layers above it (`PushUnder`, the cover's own points excluded when both
+  are parts of one model). The order is kept in the Studio while the outfit stays open; new pieces go on top.
+- Size: `ShapePositions` (the shape of `ShapeAdjust` plus Thickness along the surface; only a picked layer's parts if
+  asked); `shapePreview` shows it on the viewer at every slider move (bind positions swapped, skinned again, no file
+  written); "Apply" writes it with `ShapeAdjust`.
+- Texts: `res/values*/strings_studio.xml`, checked by `tools/check_studio_translations.py`. Done: tabs, Edit modes,
+  the whole model editor. Next: the other tabs, then the native messages.
+- Host check: `tools/test_studio_shape.cpp` (live view = file; `--layers`).
