@@ -3706,7 +3706,7 @@ public final class StudioActivity extends Activity {
     layersSync(path, byKey);
 
     // 1 · layers, top first
-    section(t(R.string.studio_layers));
+    pieceSection(t(R.string.studio_layers));
     content.addView(note(t(R.string.studio_layers_note)));
     if (layerOrder.isEmpty()) content.addView(note(t(R.string.studio_no_parts)));
     for (int i = 0; i < layerOrder.size(); i++) {
@@ -3756,7 +3756,7 @@ public final class StudioActivity extends Activity {
     }
 
     // 2 · size and shape, shown live on the model
-    section(t(R.string.studio_shape));
+    pieceSection(t(R.string.studio_shape));
     content.addView(note(t(R.string.studio_shape_note)));
     LinearLayout target = row();
     Button whole = pill(t(R.string.studio_shape_whole), shapeWhole || layerPick.isEmpty());
@@ -3799,7 +3799,7 @@ public final class StudioActivity extends Activity {
     shapeLive();
 
     // 3 · sleeves cut beyond a point (DevJunior, 10.12.2026: "Recortar mangas")
-    section(t(R.string.studio_cut));
+    pieceSection(t(R.string.studio_cut));
     content.addView(note(t(R.string.studio_cut_note)));
     LinearLayout cutRow = row();
     for (String key : layerOrder) {
@@ -3825,7 +3825,7 @@ public final class StudioActivity extends Activity {
     content.addView(cutGo, item());
 
     // 4 · a piece of another outfit put on
-    section(t(R.string.studio_put));
+    pieceSection(t(R.string.studio_put));
     // (DevJunior, 10.12.2026: "Modelos nuevos directo") a model file to take pieces from: converted first
     Button fromFile = card(t(R.string.studio_put_from_file), t(R.string.studio_put_from_file_detail));
     fromFile.setOnClickListener(v -> showTab(2));
@@ -3960,7 +3960,7 @@ public final class StudioActivity extends Activity {
 
   private String t(int id, Object... args) { return args.length == 0 ? getString(id) : getString(id, args); }
 
-  private void section(String title) {
+  private void pieceSection(String title) {
     TextView h = text(title, 14, TEXT, true);
     h.setPadding(0, dp(14), 0, 0);
     content.addView(h);
