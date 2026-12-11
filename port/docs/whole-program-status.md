@@ -24718,3 +24718,11 @@ correctamente“.
   `ShapeAdjust` (Oberarme, Unterarme, Schultern hoch/breiter, Brust, Taille, Beine) nach den Knochen jeder Position.
 - Geprüft: Host (Dante + Leons pl08-Körper + pl00-Jacke in Platz 6 gerendert; Form-Regler an Dante mit freiem
   Oberkörper gerendert), `re4studio_link_check`, Java auf Syntax. Nicht geprüft: Gerät.
+
+### Studio: Ärmel kürzen, Arme eines anderen Modells, neue Modelle als Quelle (10.12.2026)
+
+- DevJunior: „Continúa por mientras con ello“ (Ärmel, Arme, neue Modelle direkt). `PieceCut` schneidet die Dreiecke
+  eines Teils jenseits eines Punkts am Arm ab (0 Schulter, 1 Ellbogen, 2 Handgelenk; Modell neu gebaut),
+  `PieceAdd(…, armsOnly)` nimmt nur die Arme eines Stücks; neue Modelle über Convert, danach „Back to …“.
+- Geprüft: Host (Dantes Mantel bei 85 % gekürzt, Arme der Variante mit freiem Oberkörper hinzugefügt, gerendert),
+  `re4studio_link_check`, Java auf Syntax. Nicht geprüft: Gerät.

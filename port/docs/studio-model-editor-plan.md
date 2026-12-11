@@ -127,3 +127,15 @@ part of the coat: Weapon Holster|Ebony / Ivory off too, or they float).
   17), legs round thighs and shins. Pieces › "Shape" (sliders, "Apply shape", Undo). Host
   `tools/test_studio_shape.cpp`: bare-chested Dante with arms 135 %, forearms 125 %, shoulders +25 / +15 mm, chest
   115 %, waist 90 %, legs 110 %: rendered, the joints smooth.
+
+## Step 5, fifth part (10.12.2026): sleeves cut, another model's arms, new models as a source
+
+- `PieceCut` (studio_convert.cpp): a part's triangles on the arms beyond a point cut (`armAt`: a corner with half
+  its weight or more on one arm's bones, 0 at the shoulder joint, 1 the elbow, 2 the wrist, by the closest of the
+  two arm segments), the model rebuilt (`readBack` + `buildModel`, flags kept). Pieces › "Cut sleeves" (part, where
+  the sleeve ends 0..200 %).
+- `PieceAdd(…, armsOnly)`: only the piece's triangles whose corners all lie on an arm. Pieces › "Arms only".
+- New models: Pieces › "Take pieces from a new model…" opens Convert (XNALara, FBX, RE4 Remake, GTA onto this
+  character); the outfit converted shows among the sources; "Back to …" reopens the outfit being edited.
+- Host: Dante's coat cut at 85 % (583 triangles), the bare-chested variant's arms added ("arms" in
+  `tools/test_studio_pieces.cpp`): short sleeves with his arms, rendered.

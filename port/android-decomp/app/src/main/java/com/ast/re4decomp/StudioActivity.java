@@ -3285,7 +3285,10 @@ public final class StudioActivity extends Activity {
   private String[] sourceParts = new String[0];
   private final java.util.Set<String> sourcePicked = new java.util.LinkedHashSet<>();
   private int slotInto = -1;
-  private boolean pieceAdd = true;
+  private boolean pieceAdd = true, pieceArms;
+  private String pieceWorkPath, pieceWorkName;  // the outfit last edited (to come back after converting a source)
+  private String cutPick = "";
+  private float cutFrom = 100;
   private float shArms = 1, shForearms = 1, shShoulders = 0, shWidth = 0, shChest = 1, shWaist = 1, shLegs = 1;
   private int underInner = -1, underCover = -1;
   private float underDepth = 6, underReach = 40;
@@ -3668,12 +3671,22 @@ public final class StudioActivity extends Activity {
       return;
     }
     final String path = StudioBridge.archivePath();
+    if (pieceWorkPath != null && !pieceWorkPath.equals(path) && new java.io.File(pieceWorkPath).exists()) {
+      Button back = card("Back to " + pieceWorkName, "the outfit you were editing");
+      back.setOnClickListener(v -> {
+        viewFile = pieceWorkName;
+        paintReopen(pieceWorkPath);
+      });
+      content.addView(back, item());
+    }
     if (!paintWritable(path)) {
       Button copy = card("Edit a copy of " + viewFile, "the disc's file stays as it is; the copy is saved as a mod pack");
       copy.setOnClickListener(v -> paintCopy());
       content.addView(copy, item());
       return;
     }
+    pieceWorkPath = path;
+    pieceWorkName = viewFile;
     if (!pieceUndo.isEmpty()) {
       Button undo = pill("Undo the last change (" + pieceUndo.size() + ")", false);
       undo.setOnClickListener(v -> pieceUndoLast());
@@ -3750,6 +3763,42 @@ public final class StudioActivity extends Activity {
     shRow.addView(shApply, chip());
     shRow.addView(shReset, chip());
     content.addView(shRow);
+
+    // (DevJunior, 10.12.2026: "Recortar mangas") a part's arms cut beyond a point
+    TextView cutH = text("Cut sleeves", 14, TEXT, true);
+    cutH.setPadding(0, dp(12), 0, 0);
+    content.addView(cutH);
+    content.addView(note("Pick the sleeve's part, then where it ends: 0 % the shoulder, 100 % the elbow, 200 % the "
+        + "wrist. What lies on the arm beyond is cut; with no arms under it, put on another model's \"Arms only\"."));
+    LinearLayout cutRow = row();
+    for (String line : StudioBridge.pieceParts()) {
+      final String[] f = line.split("\t", -1);
+      if (f.length < 5) continue;
+      final String key = f[0] + ":" + f[3];
+      Button b = pill(f[1] + " · picture " + f[3], cutPick.equals(key));
+      b.setAllCaps(false);
+      b.setOnClickListener(v -> { cutPick = key; showTab(3); });
+      cutRow.addView(b, chip());
+    }
+    HorizontalScrollView cutS = new HorizontalScrollView(this);
+    cutS.addView(cutRow);
+    content.addView(cutS);
+    content.addView(slider("Sleeve ends at", " %", 0, 200, 5, cutFrom, x -> cutFrom = x));
+    Button cutGo = pill("Cut", false);
+    cutGo.setOnClickListener(v -> {
+      if (cutPick.isEmpty()) { toast("Pick the sleeve's part"); return; }
+      final int e = Integer.parseInt(cutPick.split(":")[0]), c = Integer.parseInt(cutPick.split(":")[1]);
+      final float from = cutFrom / 100f;
+      pieceChange(out -> StudioBridge.pieceCut(e, new int[] {c}, from, out),
+          "sleeves of picture " + c + " cut at " + Math.round(cutFrom) + " %");
+    });
+    content.addView(cutGo, item());
+
+    // (DevJunior, 10.12.2026: "Modelos nuevos directo") a model file to take pieces from: converted first
+    Button fromFile = card("Take pieces from a new model…", "XNALara, FBX, an RE4 Remake mod or a GTA skin: convert it "
+        + "in Convert onto this character; it then shows here among the outfits to take from");
+    fromFile.setOnClickListener(v -> showTab(2));
+    content.addView(fromFile, item());
 
     // (DevJunior, 10.12.2026: "que no se atraviesen") what lies under a piece stays under it
     TextView under = text("Keep one under another", 14, TEXT, true);
@@ -3885,11 +3934,18 @@ public final class StudioActivity extends Activity {
     Button addB = pill("Add to what is there", pieceAdd), repl = pill("Replace it", !pieceAdd);
     addB.setOnClickListener(v -> { pieceAdd = true; showTab(3); });
     repl.setOnClickListener(v -> { pieceAdd = false; showTab(3); });
+    // (DevJunior, 10.12.2026: "Ponerle otros brazos") only the piece's arms
+    Button armsB = pill("Arms only", pieceArms);
+    armsB.setOnClickListener(v -> { pieceArms = !pieceArms; showTab(3); });
     how.addView(addB, chip());
     how.addView(repl, chip());
-    content.addView(how);
+    how.addView(armsB, chip());
+    HorizontalScrollView hows = new HorizontalScrollView(this);
+    hows.addView(how);
+    content.addView(hows);
     content.addView(note("Add: the piece joins what that place already draws (a shirt and a jacket in one place); the "
-        + "model is built anew, up to 65535 corners."));
+        + "model is built anew, up to 65535 corners. Arms only: only the piece's arms (its skin on the arm bones), "
+        + "added: another model's arms after cutting the sleeves, or under short sleeves."));
     Button go = card("Put on", sourcePicked.size() + " parts of model " + pickedEntry + " from " + sourceName);
     go.setOnClickListener(v -> {
       if (slotInto < 0) { toast("Pick where it goes"); return; }
@@ -3909,9 +3965,10 @@ public final class StudioActivity extends Activity {
         colours[k++] = Integer.parseInt(p[2]);
       }
       final int se = srcEntry, st = srcTpl, into = slotInto, it = intoTpl;
-      final boolean add = pieceAdd;
-      pieceChange(out -> StudioBridge.pieceTake(se, st, colours, into, it, add, out),
-          "model " + se + " of " + sourceName + (add ? " added to model " : " put on as model ") + into);
+      final boolean add = pieceAdd, arms = pieceArms;
+      pieceChange(out -> StudioBridge.pieceTake(se, st, colours, into, it, add, arms, out),
+          (arms ? "the arms of model " : "model ") + se + " of " + sourceName
+              + (add || arms ? " added to model " : " put on as model ") + into);
       sourcePicked.clear();
     });
     content.addView(go, item());

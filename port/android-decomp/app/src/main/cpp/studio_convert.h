@@ -215,7 +215,13 @@ bool PieceTake(const Bytes &target, const Bytes &source, unsigned srcEntry, unsi
 // As PieceTake, but the source's parts added to what entry `into` already draws (both in one model, rebuilt: the
 // game draws only so many models of an outfit; DevJunior, 10.12.2026, "no puedo añadir más de dos cosas"). A folded
 // model in that place is replaced. The parts keep their flags (shine, alpha); the vertices' colours are not kept.
+// With `armsOnly` only the piece's arms (its triangles on the arm bones: "ponerle otros brazos").
 bool PieceAdd(const Bytes &target, const Bytes &source, unsigned srcEntry, unsigned srcTpl, const std::set<unsigned> &only,
-              unsigned into, unsigned intoTpl, Bytes &out, std::string &log, std::string *why);
+              unsigned into, unsigned intoTpl, Bytes &out, std::string &log, std::string *why, bool armsOnly = false);
+// Sleeves cut (DevJunior, 10.12.2026: "Recortar mangas"): model `entry`'s parts with these colour pictures (all when
+// empty) without their triangles on the arms beyond `from` (0 the shoulder, 1 the elbow, 2 the wrist); the model
+// rebuilt.
+bool PieceCut(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, double from, Bytes &out,
+              std::string &log, std::string *why);
 
 }  // namespace re4::studio::convert

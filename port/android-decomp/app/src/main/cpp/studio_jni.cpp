@@ -1154,7 +1154,7 @@ JNIEXPORT jstring JNICALL STUDIO(pieceHide)(JNIEnv *env, jclass, jint entry, jin
 // the source's model `srcEntry` (palette `srcTpl`; its parts of these colours, all when empty) as the shown outfit's
 // entry `into` (palette `intoTpl`) — added to what it draws when `add` — written to `out`: "ok\n" + report, or why
 JNIEXPORT jstring JNICALL STUDIO(pieceTake)(JNIEnv *env, jclass, jint srcEntry, jint srcTpl, jintArray colours,
-                                            jint into, jint intoTpl, jboolean add, jstring out) {
+                                            jint into, jint intoTpl, jboolean add, jboolean arms, jstring out) {
   std::lock_guard<std::mutex> lock(gLock);
   std::set<unsigned> cs;
   if (colours) {
@@ -1166,8 +1166,8 @@ JNIEXPORT jstring JNICALL STUDIO(pieceTake)(JNIEnv *env, jclass, jint srcEntry, 
   std::string report, why;
   bool ok = currentBytes(in, report, why);
   if (ok && !ReadWhole(gSource.path(), src, 64u * 1024 * 1024)) ok = false, why = "the other outfit cannot be read";
-  ok = ok && (add ? convert::PieceAdd(in, src, unsigned(srcEntry), unsigned(srcTpl), cs, unsigned(into),
-                                     unsigned(intoTpl), data, report, &why)
+  ok = ok && (add || arms ? convert::PieceAdd(in, src, unsigned(srcEntry), unsigned(srcTpl), cs, unsigned(into),
+                                             unsigned(intoTpl), data, report, &why, arms)
                  : convert::PieceTake(in, src, unsigned(srcEntry), unsigned(srcTpl), cs, unsigned(into),
                                       unsigned(intoTpl), data, report, &why));
   return writeResult(env, out, ok, data, report, why);
@@ -1181,6 +1181,22 @@ JNIEXPORT jstring JNICALL STUDIO(pieceUnder)(JNIEnv *env, jclass, jint inner, ji
   std::string report, why;
   bool ok = currentBytes(in, report, why) &&
             pieces::PushUnder(in, unsigned(inner), {}, unsigned(cover), {}, depth, reach, data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
+// the shown outfit's model `entry` without its triangles on the arms beyond `from` (0 shoulder, 1 elbow, 2 wrist) in
+// its parts of these colours (all when empty), written to `out`
+JNIEXPORT jstring JNICALL STUDIO(pieceCut)(JNIEnv *env, jclass, jint entry, jintArray colours, jfloat from, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::set<unsigned> cs;
+  if (colours) {
+    std::vector<jint> v(std::size_t(env->GetArrayLength(colours)));
+    env->GetIntArrayRegion(colours, 0, jsize(v.size()), v.data());
+    for (jint c : v) cs.insert(unsigned(c));
+  }
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) && convert::PieceCut(in, unsigned(entry), cs, from, data, report, &why);
   return writeResult(env, out, ok, data, report, why);
 }
 

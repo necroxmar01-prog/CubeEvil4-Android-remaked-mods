@@ -5027,10 +5027,47 @@ struct ReadBack {
   std::vector<std::array<double, 2>> uv;
   std::vector<Weight> W;
   std::map<unsigned, std::array<std::uint8_t, 32>> header;
+  std::vector<V3> J;  // the joints in the bind pose
 };
+
+// how far along an arm a corner lies: -1 not on an arm (its arm bones less than half its weight); 0 the shoulder,
+// 1 the elbow, 2 the wrist, above 2 the hand (Leon: upper arm 6/7 → 8, forearm 8/9 → 10, hand 10 and fingers 34..48;
+// the left 12/13 → 14, 14/15 → 16, 16 and 49..63)
+double armAt(const std::vector<V3> &J, const Weight &w, const V3 &p) {
+  int right = 0, left = 0;
+  for (const auto &[b, r] : w) {
+    if ((b >= 6 && b <= 10) || (b >= 34 && b <= 48)) right += r;
+    if ((b >= 12 && b <= 16) || (b >= 49 && b <= 63)) left += r;
+  }
+  if (std::max(right, left) < 50 || J.size() < 17) return -1;
+  const bool r = right >= left;
+  const V3 sh = J[r ? 7 : 13], el = J[r ? 8 : 14], wr = J[r ? 10 : 16];
+  auto along = [&](V3 a, V3 b, double &d) {
+    const V3 ab{b.x - a.x, b.y - a.y, b.z - a.z}, ap{p.x - a.x, p.y - a.y, p.z - a.z};
+    const double l2 = ab.x * ab.x + ab.y * ab.y + ab.z * ab.z;
+    const double t = l2 > 1e-9 ? (ap.x * ab.x + ap.y * ab.y + ap.z * ab.z) / l2 : 0.0;
+    const double tc = std::max(0.0, std::min(1.0, t));
+    const V3 c{a.x + ab.x * tc - p.x, a.y + ab.y * tc - p.y, a.z + ab.z * tc - p.z};
+    d = c.x * c.x + c.y * c.y + c.z * c.z;
+    return t;
+  };
+  double d1 = 0, d2 = 0;
+  const double t1 = along(sh, el, d1), t2 = along(el, wr, d2);
+  if (d1 <= d2) return std::max(0.0, std::min(1.0, t1));
+  return 1.0 + std::max(0.0, t2);
+}
 void readBack(const Bytes &model, const std::map<unsigned, unsigned> *remap, bool keepEmpty, ReadBack &rb) {
   const re4::SkinnedModel sm(model);
   const auto &m = sm.mesh;
+  if (rb.J.empty()) {
+    rb.J.assign(m.joints.size(), V3{0, 0, 0});
+    for (std::size_t b = 0; b < m.joints.size(); ++b) {
+      V3 at{m.joints[b].center[0], m.joints[b].center[1], m.joints[b].center[2]};
+      if (m.joints[b].parent < b) at = {at.x + rb.J[m.joints[b].parent].x, at.y + rb.J[m.joints[b].parent].y,
+                                        at.z + rb.J[m.joints[b].parent].z};
+      rb.J[b] = at;
+    }
+  }
   std::vector<Weight> wOf(sm.weights.size());
   for (std::size_t i = 0; i < sm.weights.size(); ++i) {
     const auto &w = sm.weights[i];
@@ -5081,7 +5118,7 @@ void readBack(const Bytes &model, const std::map<unsigned, unsigned> *remap, boo
 }  // namespace
 
 bool PieceAdd(const Bytes &target, const Bytes &source, unsigned srcEntry, unsigned srcTpl, const std::set<unsigned> &only,
-              unsigned into, unsigned intoTpl, Bytes &out, std::string &log, std::string *why) {
+              unsigned into, unsigned intoTpl, Bytes &out, std::string &log, std::string *why, bool armsOnly) {
   try {
     const Archive tgt(target, true), src(source, true);
     auto isTpl = [](const Bytes &b) { return b.size() >= 12 && be32(b, 0) == 0x0020AF30; };
@@ -5142,7 +5179,12 @@ bool PieceAdd(const Bytes &target, const Bytes &source, unsigned srcEntry, unsig
         if (!std::any_of(keepColours.begin(), keepColours.end(), [&](const auto &kv) { return kv.second == c; })) continue;
         auto &dst = rb.byMat[c];
         const unsigned base = unsigned(rb.P.size());
-        for (auto t : list) dst.push_back({t[0] + base, t[1] + base, t[2] + base});
+        for (auto t : list) {
+          if (armsOnly && std::any_of(t.begin(), t.end(), [&](unsigned v) { return armAt(pr.J, pr.W[v], pr.P[v]) < 0; }))
+            continue;
+          dst.push_back({t[0] + base, t[1] + base, t[2] + base});
+        }
+        if (dst.empty()) rb.byMat.erase(c);
         // the corners of this colour only (the others' are left behind unused: the model is built from the lists)
         if (!rb.header.count(c)) rb.header[c] = pr.header[c];
         rb.P.insert(rb.P.end(), pr.P.begin(), pr.P.end());
@@ -5151,6 +5193,7 @@ bool PieceAdd(const Bytes &target, const Bytes &source, unsigned srcEntry, unsig
         rb.W.insert(rb.W.end(), pr.W.begin(), pr.W.end());
       }
     }
+    if (armsOnly && rb.P.size() == had) fail("the parts picked have no arms");
     std::size_t corners = 0;
     for (const auto &[c, list] : rb.byMat) corners += list.size() * 3;
     if (corners > 65535)
@@ -5178,6 +5221,58 @@ bool PieceAdd(const Bytes &target, const Bytes &source, unsigned srcEntry, unsig
     out = rebuilt(tgt, entries);
     log += fmt("model %u of the source (%zu pictures) added to entry %u (it had %zu corners%s): %s\n", srcEntry,
                used.size(), into, had, folded ? ", folded: replaced" : "", conv.stats.c_str());
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
+bool PieceCut(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, double from, Bytes &out,
+              std::string &log, std::string *why) {
+  try {
+    const Archive a(archive, true);
+    if (entry >= a.count() || a.entry(entry).size() < 0x60) fail("entry " + std::to_string(entry) + " is not a model");
+    const Bytes old = a.entry(entry);
+    ReadBack rb;
+    readBack(old, nullptr, false, rb);
+    std::size_t cut = 0, kept = 0;
+    for (auto it = rb.byMat.begin(); it != rb.byMat.end();) {
+      if (!colours.empty() && !colours.count(it->first)) {
+        kept += it->second.size(), ++it;
+        continue;
+      }
+      std::vector<std::array<unsigned, 3>> left;
+      for (const auto &t : it->second) {
+        int beyond = 0;
+        for (unsigned v : t) beyond += armAt(rb.J, rb.W[v], rb.P[v]) > from ? 1 : 0;
+        if (beyond >= 2) ++cut;
+        else left.push_back(t);
+      }
+      kept += left.size();
+      if (left.empty()) it = rb.byMat.erase(it);
+      else it->second = std::move(left), ++it;
+    }
+    if (!cut) fail("nothing on the arms beyond that point in those parts");
+    if (rb.byMat.empty()) fail("that would take the whole model: use Take off");
+    std::map<unsigned, unsigned> matSlot;
+    for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
+    Bytes body = old;
+    Converted conv = buildModel(body, rb.byMat, rb.P, rb.N, rb.uv, rb.W, matSlot, be32(old, 0x24), 2048);
+    Bytes &model = conv.blob;
+    for (auto p : modelParts(model)) {
+      auto it = rb.header.find(model[p + 0xC]);
+      if (it == rb.header.end()) continue;
+      const auto &h = it->second;
+      model[p + 0xB] = h[0xB], model[p + 0xD] = h[0xD], model[p + 0xE] = h[0xE], model[p + 0xF] = h[0xF];
+      for (std::size_t k = 0x10; k <= 0x17; ++k) model[p + k] = h[k];
+    }
+    std::vector<Bytes> entries;
+    for (std::size_t i = 0; i < a.count(); ++i) entries.push_back(a.entry(i));
+    entries[entry] = model;
+    out = rebuilt(a, entries);
+    log += fmt("model %u: %zu triangles on the arms beyond %.2f cut, %zu kept: %s\n", entry, cut, from, kept,
+               conv.stats.c_str());
     return true;
   } catch (const std::exception &x) {
     if (why) *why = x.what();
