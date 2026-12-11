@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="studio_crash_title">El Studio se cerró la última vez: esto es lo que pasó (cópialo y mándalo)</string>
+    <string name="studio_crash_copy">Copiar</string>
+    <string name="studio_crash_copied">Copiado</string>
+    <string name="studio_crash_close">Cerrar</string>
     <string name="studio_layer_count">%1$d piezas</string>
     <string name="studio_view_tap">Toca una pieza en el modelo para elegirla</string>
     <string name="studio_subtitle">Modelos y animaciones de tus discos y mods</string>

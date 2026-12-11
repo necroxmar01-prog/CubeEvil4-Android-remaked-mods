@@ -301,7 +301,7 @@ else()
         find_library(RE4_EGL_LIBRARY NAMES EGL libEGL.so.1 REQUIRED)
         find_library(RE4_GLES_LIBRARY NAMES GLESv2 GL libGLESv2.so.2 libGL.so.1 REQUIRED)
         # CubeEvil4 Studio's view (Mods, 19.11.2026): a disc archive's model posed and drawn into a PPM
-        add_executable(studio_gl_check ../../../../tools/test_studio_gl.cpp studio_gl.cpp)
+        add_executable(studio_gl_check ../../../../tools/test_studio_gl.cpp studio_gl.cpp studio_pieces.cpp)
         target_include_directories(studio_gl_check PRIVATE ${RE4_GLES_INCLUDE_DIR})
         target_link_libraries(studio_gl_check PRIVATE re4_platform ${RE4_EGL_LIBRARY} ${RE4_GLES_LIBRARY})
         target_compile_options(studio_gl_check PRIVATE -Wall -Wextra -Werror -UNDEBUG)

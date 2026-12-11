@@ -2,6 +2,8 @@
 // with the grid, written as a PPM. Usage: studio_gl_check ARCHIVE BIN MOTION_ARCHIVE|- MOTION FRAME OUT.ppm
 // STUDIO_CAM=yaw,pitch,distance,targetY (radians, mm) sets the camera (no skeleton drawn): a close look at a joint.
 #include "studio_gl.h"
+#include "studio_pieces.h"
+#include <set>
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <cstdio>
@@ -112,6 +114,39 @@ int main(int argc, char **argv) {
         std::printf("pick %.0f,%.0f: model %u colour %d\n", px, py, bin, colour);
       else
         std::printf("pick %.0f,%.0f: nothing\n", px, py);
+    }
+    // STUDIO_PREVIEW_ALL: the model editor's live view on every part of every model shown (moved, turned, sized,
+    // thicker), drawn each time, then all back as loaded (studio_jni.cpp shapePreview's steps)
+    if (std::getenv("STUDIO_PREVIEW_ALL")) {
+      int n = 0;
+      for (unsigned bin : v.pieceEntries()) {
+        re4::studio::pieces::SkinnedModelView mv;
+        try {
+          mv = re4::studio::pieces::ViewOf(arc.entry(bin));
+        } catch (const std::exception &x) {
+          std::printf("model %u: %s\n", bin, x.what());
+          continue;
+        }
+        std::set<unsigned> colours(mv.triangleColour.begin(), mv.triangleColour.end());
+        for (unsigned c : colours) {
+          re4::studio::pieces::Shape sh;
+          sh.thick = 5, sh.move = {10, 20, 30}, sh.size = {1.2, 0.9, 1.1};
+          sh.turn = {0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, 0.8660254};
+          const std::set<unsigned> only{c};
+          const auto centre = re4::studio::pieces::PartsCentre(mv, only);
+          auto pos = re4::studio::pieces::ShapePositions(mv, sh, only);
+          v.previewClear();
+          if (!pos.empty()) v.previewPositions(arc.path(), bin, pos);
+          v.setHighlight(v.pieceOf(arc.path(), bin), int(c));
+          v.setHidden({{v.pieceOf(arc.path(), bin), int(c)}});
+          (void)centre;
+          view.draw(v, W, H, cam, options);
+          ++n;
+        }
+      }
+      v.previewClear();
+      v.setHidden({});
+      std::printf("preview: %d parts\n", n);
     }
     if (const char *h = std::getenv("STUDIO_HIGHLIGHT_PART")) {
       int b = -1, c = -1;

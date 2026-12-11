@@ -24806,3 +24806,14 @@ correctamente“.
 - Auf der Ansicht unter Titel und Werten: das gewählte Teil und der Gizmo-Modus in Akzentfarbe („▶ Ropa · textura
   26 · Mover“), ohne Wahl der Hinweis zum Antippen; das Teil selbst ist eingefärbt.
 - Geprüft: `re4studio_link_check`, Texte. Nicht geprüft: Gerät (Ziehen der Zeilen), Java nur im CI-Build.
+
+### Studio: Absturz beim Hochziehen einer Ebene; Absturzbericht (11.12.2026)
+
+- DevJunior: „Se cerró al momento de subir capas“. Die Ebenenlogik (Java, als Host-Simulation 20 000 Abläufe) und
+  die nativen Schritte (Vorschau auf jedem Teil, Ebenen anpassen, unter valgrind) ohne Fehler; Ursache sehr
+  wahrscheinlich: beim Loslassen des Griffs ≡ wurde das Panel sofort neu gebaut, während die Zeile noch die
+  Berührung bekam (Android stürzt beim Entfernen einer berührten Ansicht ab). Jetzt erst danach (`post`).
+- Absturzbericht: ein Absturz im Java-Teil des Studios wird in `studio_crash.txt` geschrieben und beim nächsten
+  Start oben im Panel gezeigt (Kopieren, Schließen). Abstürze im nativen Teil erfasst er nicht.
+- Host `studio_gl_check` mit `STUDIO_PREVIEW_ALL` (Vorschau, Färbung, Ausblenden je Teil).
+- Nicht geprüft: Gerät.

@@ -73,6 +73,7 @@ public final class StudioActivity extends Activity {
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
+    crashWatch();
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     StudioBridge.load();
     files = StudioFiles.open(this);
@@ -305,6 +306,7 @@ public final class StudioActivity extends Activity {
     updateOverlay();
     for (int i = 0; i < tabs.size(); i++) style(tabs.get(i), i == index);
     content.removeAllViews();
+    crashShow();
     if (files == null) {
       content.addView(note("CubeEvil4 Studio reads the discs and mod packs of CubeEvil4 Mods (or CubeEvil4). Install it, "
           + "import your discs there, then open the Studio again."));
@@ -841,6 +843,62 @@ public final class StudioActivity extends Activity {
     for (String[] c : CHARACTERS) if (c[0].equals(stem)) return c[1];
     for (String[] w : WEAPONS) if (w[0].equals(stem)) return w[1];
     return stem.startsWith("em") ? "enemy" : "character";
+  }
+
+  // a crash of the Studio's own code (Java) written to a file; shown at the top of the panel at the next start, to
+  // copy and send (DevJunior, 11.12.2026: "se cerró …" with nothing to go by)
+  private String crashReport;
+
+  private void crashWatch() {
+    final java.io.File f = new java.io.File(getFilesDir(), "studio_crash.txt");
+    if (f.exists()) {
+      try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        for (int n; (n = in.read(buf)) > 0;) b.write(buf, 0, n);
+        crashReport = new String(b.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+      } catch (Exception e) {
+        crashReport = null;
+      }
+    }
+    final Thread.UncaughtExceptionHandler before = Thread.getDefaultUncaughtExceptionHandler();
+    Thread.setDefaultUncaughtExceptionHandler((th, ex) -> {
+      try (java.io.PrintWriter w = new java.io.PrintWriter(new java.io.FileWriter(f))) {
+        w.println("CubeEvil4 Studio " + android.os.Build.MODEL + " Android " + android.os.Build.VERSION.RELEASE);
+        w.println("tab " + tab + " model " + editModel + " pieces " + editPieces + " picked " + layerPick + " gizmo "
+            + pieceGizmoMode);
+        ex.printStackTrace(w);
+      } catch (Exception ignored) {
+        // nothing more to do while closing
+      }
+      if (before != null) before.uncaughtException(th, ex);
+    });
+  }
+
+  private void crashShow() {
+    if (crashReport == null) return;
+    TextView h = text(t(R.string.studio_crash_title), 14, ACCENT, true);
+    content.addView(h);
+    String shown = crashReport.length() > 1500 ? crashReport.substring(0, 1500) + "…" : crashReport;
+    TextView body = text(shown, 10, DIM, false);
+    body.setTextIsSelectable(true);
+    content.addView(body);
+    LinearLayout r = row();
+    Button copy = pill(t(R.string.studio_crash_copy), true);
+    copy.setOnClickListener(v -> {
+      android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+      if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("CubeEvil4 Studio", crashReport));
+      toast(t(R.string.studio_crash_copied));
+    });
+    Button close = pill(t(R.string.studio_crash_close), false);
+    close.setOnClickListener(v -> {
+      new java.io.File(getFilesDir(), "studio_crash.txt").delete();
+      crashReport = null;
+      showTab(tab);
+    });
+    r.addView(copy, chip());
+    r.addView(close, chip());
+    content.addView(r, item());
   }
 
   private void log(String s) {
@@ -4460,6 +4518,8 @@ public final class StudioActivity extends Activity {
             if (fingerY > at[1] + rows.get(i).getHeight() / 2f) to++;
           }
           if (from < 0 || to == from) return true;
+          // (crash 11.12.2026, a layer dragged up: the panel rebuilt while its row was still being touched) the panel is
+          // rebuilt after this touch has been handed out
           // the rows top first, the dragged one at its new place; the top row the highest level
           List<Integer> order = new ArrayList<>(levels);
           int moved = order.remove(from);
@@ -4474,7 +4534,7 @@ public final class StudioActivity extends Activity {
           layerOpen.clear();
           if (outOpen) layerOpen.add(0);
           layerOpen.addAll(wasOpen);
-          showTab(3);
+          content.post(() -> showTab(3));
           return true;
         }
         default:

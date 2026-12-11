@@ -2,6 +2,10 @@
 <!-- CubeEvil4 Studio's texts: the phone's language, English when there is no file for it (decision of the
      project owner, 10.12.2026); tools/check_studio_translations.py checks them -->
 <resources>
+    <string name="studio_crash_title">The Studio closed last time: this is why (copy it and send it)</string>
+    <string name="studio_crash_copy">Copy</string>
+    <string name="studio_crash_copied">Copied</string>
+    <string name="studio_crash_close">Close</string>
     <string name="studio_layer_count">%1$d pieces</string>
     <string name="studio_view_tap">Tap a piece on the model to pick it</string>
     <string name="studio_subtitle">Models and animations of your discs and mods</string>
