@@ -71,8 +71,8 @@
     <string name="studio_not_done">No se hizo: %1$s</string>
     <string name="studio_undone">Deshecho</string>
     <string name="studio_cannot_undo">No se puede deshacer</string>
-    <string name="studio_layers">1 · Capas (lo de arriba va encima)</string>
-    <string name="studio_layers_note">Ordena las partes con ▲ ▼: lo que está más arriba va encima de lo de abajo. Toca una capa para elegirla (para su tamaño, abajo). «Acomodar capas» mete cada capa debajo de las de arriba para que nada se atraviese.</string>
+    <string name="studio_layers">1 · Capas</string>
+    <string name="studio_layers_note">Cada capa es una prenda (el cuerpo, una camisa, una chaqueta); la capa de más arriba va encima de la de abajo. Pasa una parte a otra capa con ▲ ▼; la cabeza y las manos quedan fuera de las capas. Toca una parte para elegirla (para su tamaño y el gizmo, abajo).</string>
     <string name="studio_layer_item">%1$s · textura %2$d</string>
     <string name="studio_layer_parts_one">%1$d parte</string>
     <string name="studio_layer_parts">%1$d partes</string>
@@ -80,11 +80,34 @@
     <string name="studio_taken_off">%1$s quitada</string>
     <string name="studio_layer_gap">Separación entre capas</string>
     <string name="studio_layers_fit">Acomodar capas</string>
-    <string name="studio_layers_fit_detail">cada capa debajo de las de arriba (%1$d capas)</string>
     <string name="studio_layers_fitted">Capas acomodadas</string>
     <string name="studio_no_parts">No hay partes en pantalla.</string>
+    <string name="studio_layer_level">Capa %1$d</string>
+    <string name="studio_layer_top"> · arriba</string>
+    <string name="studio_layer_bottom"> · abajo</string>
+    <string name="studio_layer_out">Fuera de las capas (cabeza, manos…)</string>
+    <string name="studio_layer_in">Meter en capas</string>
+    <string name="studio_layer_leave">Sacar</string>
+    <string name="studio_layers_grow">Las de arriba se ajustan (recomendado)</string>
+    <string name="studio_layers_under">Las de abajo se meten</string>
+    <string name="studio_layers_fit_grow">cada capa se agranda donde lo de abajo la atraviesa (%1$d capas)</string>
+    <string name="studio_layers_fit_under">cada capa se mete debajo de las de arriba (%1$d capas)</string>
+    <string name="studio_gizmo">Mover, girar y tamaño sobre el modelo</string>
+    <string name="studio_gizmo_pick">Elige una parte en las capas de arriba para moverla, girarla o cambiar su tamaño sobre el modelo.</string>
+    <string name="studio_gizmo_note">Arrastra sobre el modelo: las flechas mueven la parte, los círculos la giran y los cubos cambian su tamaño en su eje (el cubo del centro: todo a la vez). Fuera de ellos el dedo sigue girando la cámara.</string>
+    <string name="studio_gizmo_off">Ninguno</string>
+    <string name="studio_gizmo_move">Mover</string>
+    <string name="studio_gizmo_turn">Girar</string>
+    <string name="studio_gizmo_size">Tamaño</string>
+    <string name="studio_place_info">Posición %1$d / %2$d / %3$d mm · giro %4$d° / %5$d° / %6$d° · tamaño %7$d / %8$d / %9$d %%</string>
+    <string name="studio_sliders">Deslizadores del cuerpo</string>
+    <string name="studio_neck">Dejar solo el cuello</string>
+    <string name="studio_neck_note" formatted="false">Elige arriba una parte del cuerpo (la lista de las mangas) y dónde empieza el cuello: 0 % el pecho, 100 % la base del cuello, 200 % la cabeza. Todo lo de abajo en esa parte se quita y el cuello se queda, para ponerle una camisa encima.</string>
+    <string name="studio_neck_from">El cuello empieza en</string>
+    <string name="studio_neck_go">Quitar el torso y dejar el cuello</string>
+    <string name="studio_neck_done">Cuello de %1$s conservado</string>
     <string name="studio_shape">2 · Tamaño y forma (en vivo)</string>
-    <string name="studio_shape_note">Mueve los deslizadores: el modelo cambia al instante. «Aplicar» lo guarda en el traje; «Deshacer» lo revierte. «Grosor» empuja una capa hacia fuera (una chaqueta sobre una camisa) o hacia dentro.</string>
+    <string name="studio_shape_note">Mueve el gizmo o los deslizadores: el modelo cambia al instante. «Aplicar» lo guarda en el traje; «Deshacer» lo revierte. «Grosor» empuja una capa hacia fuera (una chaqueta sobre una camisa) o hacia dentro.</string>
     <string name="studio_shape_whole">Todo el traje</string>
     <string name="studio_shape_layer">Solo: %1$s</string>
     <string name="studio_shape_pick">Solo la capa elegida (toca una arriba)</string>
@@ -100,7 +123,7 @@
     <string name="studio_sliders_back">Deslizadores a cero</string>
     <string name="studio_shape_applied">Forma aplicada</string>
     <string name="studio_shape_none">No hay cuerpo, ropa ni traje en pantalla</string>
-    <string name="studio_cut">3 · Recortar mangas</string>
+    <string name="studio_cut">3 · Recortar: mangas y cuello</string>
     <string name="studio_cut_note" formatted="false">Elige la parte de la manga y dónde termina: 0 % el hombro, 100 % el codo, 200 % la muñeca. Lo que quede más allá en el brazo se corta; si no hay brazos debajo, ponle los de otro modelo («Solo brazos», abajo).</string>
     <string name="studio_cut_at">La manga termina en</string>
     <string name="studio_cut_go">Recortar</string>

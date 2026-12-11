@@ -5,6 +5,7 @@
 //   studio_pieces_check add  TARGET SOURCE OUT SRC_ENTRY SRC_TPL INTO INTO_TPL [C,C...]   (added to what is there)
 //   studio_pieces_check arms TARGET SOURCE OUT SRC_ENTRY SRC_TPL INTO INTO_TPL [C,C...]   (only the piece's arms added)
 //   studio_pieces_check cut  ARCHIVE OUT ENTRY FROM [C,C...]   (the arms beyond FROM cut: 0 shoulder, 1 elbow, 2 wrist)
+//   studio_pieces_check neck ARCHIVE OUT ENTRY FROM [C,C...]   (only the neck kept: 0 chest, 1 neck, 2 head)
 #include "studio_convert.h"
 #include <cstdio>
 #include <cstdlib>
@@ -92,6 +93,10 @@ int main(int argc, char **argv) {
   if (argc >= 6 && !std::strcmp(argv[1], "cut"))
     return save(argv[3], PieceCut(slurp(argv[2]), unsigned(std::atoi(argv[4])), argc > 6 ? list(argv[6]) : std::set<unsigned>{},
                                   std::atof(argv[5]), out, log, &why),
+                out, log, why);
+  if (argc >= 6 && !std::strcmp(argv[1], "neck"))
+    return save(argv[3], PieceNeck(slurp(argv[2]), unsigned(std::atoi(argv[4])), argc > 6 ? list(argv[6]) : std::set<unsigned>{},
+                                   std::atof(argv[5]), out, log, &why),
                 out, log, why);
   std::fprintf(stderr, "usage: see the head of tools/test_studio_pieces.cpp\n");
   return 2;

@@ -66,8 +66,15 @@ final class StudioBridge {
   static native String pieceShape(int[] models, float[] values, int[] colours, String out);
   // the sliders' shape shown at once (nothing written); null models: all as loaded
   static native void shapePreview(int[] models, float[] values, int[] colours);
-  // layers bottom first, "model:colour" each: each kept under the ones above
-  static native String layersApply(String[] bottomFirst, float depth, float reach, String out);
+  // layers, "level:model:colour" each (level 1 the lowest): grow, each level fitted over those below; otherwise each
+  // kept under those above
+  static native String layersApply(String[] parts, boolean grow, float gap, float reach, String out);
+  // the gizmo on the picked layer: 0 none, 1 move, 2 turn, 3 size
+  static native void pieceGizmo(int mode);
+  // the gizmo's arrows' length (mm) on the view now
+  static native float gizmoSize();
+  // of those parts only the neck kept (from: 0 the chest, 1 the neck, 2 the head)
+  static native String pieceNeck(int entry, int[] colours, float from, String out);
   /** The outfit's model `inner` kept under model `cover` (depth and reach in mm), written to `out`. */
   static native String pieceUnder(int inner, int cover, float depth, float reach, String out);
   static native String[] motionNames();

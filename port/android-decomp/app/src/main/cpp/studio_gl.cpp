@@ -383,6 +383,19 @@ void GlView::draw(const Viewer &viewer, int width, int height, const Camera &cam
         pushLine(lines, p0, p1, col);
       }
     };
+    // a cube (size: half its side) along the model's axes
+    auto cube = [&](const std::array<float, 3> &m, float h, const std::array<float, 4> &col) {
+      std::array<std::array<float, 3>, 8> v;
+      for (int k = 0; k < 8; ++k)
+        v[std::size_t(k)] = {m[0] + ((k & 1) ? h : -h), m[1] + ((k & 2) ? h : -h), m[2] + ((k & 4) ? h : -h)};
+      static const int f[6][4] = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
+      for (int q = 0; q < 6; ++q) {
+        const float shade = 0.65f + 0.07f * float(q);
+        const std::array<float, 4> c2{col[0] * shade, col[1] * shade, col[2] * shade, 1};
+        pushTriangle(tris, v[std::size_t(f[q][0])], v[std::size_t(f[q][1])], v[std::size_t(f[q][2])], c2);
+        pushTriangle(tris, v[std::size_t(f[q][0])], v[std::size_t(f[q][2])], v[std::size_t(f[q][3])], c2);
+      }
+    };
     const float small = camera.distance * 0.009f;
     for (std::size_t i = 0; i < options.handles.size(); ++i) {
       const bool on = i < options.handleParts.size() && options.handleParts[i] == options.selected;
@@ -425,6 +438,11 @@ void GlView::draw(const Viewer &viewer, int width, int height, const Camera &cam
               pushTriangle(tris, tip, p0, p1, col);
               pushTriangle(tris, neck, p1, p0, {col[0] * 0.6f, col[1] * 0.6f, col[2] * 0.6f, 1});
             }
+          } else if (options.gizmo == 3) {
+            // Unity's scale tool: a shaft and a cube at its tip
+            const std::array<float, 3> tip{c[0] + ax[0] * g, c[1] + ax[1] * g, c[2] + ax[2] * g};
+            pushLine(lines, c, tip, col);
+            cube(tip, g * 0.07f, col);
           } else {
             // Unity's rotate tool: the ring around axis a on a sphere, its half toward the viewer
             const auto &b0 = options.gizmoAxes[std::size_t((a + 1) % 3)], &b1 = options.gizmoAxes[std::size_t((a + 2) % 3)];
@@ -442,6 +460,8 @@ void GlView::draw(const Viewer &viewer, int width, int height, const Camera &cam
             }
           }
         }
+        if (options.gizmo == 3)  // the middle cube: all three axes at once
+          cube(c, g * 0.09f, options.activeAxis == 3 ? yellow : std::array<float, 4>{0.85f, 0.85f, 0.85f, 1});
         if (options.gizmo == 2) {
           ring(c, r, u, g, {0.85f, 0.85f, 0.85f, 1});           // the sphere's outline
           ring(c, r, u, g * 1.15f, {0.55f, 0.55f, 0.55f, 1});  // the outer circle

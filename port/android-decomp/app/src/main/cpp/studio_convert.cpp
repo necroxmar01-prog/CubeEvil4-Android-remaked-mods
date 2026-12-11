@@ -5275,4 +5275,72 @@ bool PieceCut(const Bytes &archive, unsigned entry, const std::set<unsigned> &co
   }
 }
 
+// (DevJunior, 11.12.2026: "conservar el cuello del cuerpo") of some parts only the neck kept: a corner is on the neck
+// when the arms carry less than half of it, it lies above `from` (0 the chest's joint, 1 the neck's, 2 the head's)
+// and within 95 mm of the line from the neck to the head; a triangle stays with two such corners
+bool PieceNeck(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, double from, Bytes &out,
+               std::string &log, std::string *why) {
+  try {
+    const Archive a(archive, true);
+    if (entry >= a.count() || a.entry(entry).size() < 0x60) fail("entry " + std::to_string(entry) + " is not a model");
+    const Bytes old = a.entry(entry);
+    ReadBack rb;
+    readBack(old, nullptr, false, rb);
+    if (rb.J.size() < 5) fail("not on Leon's skeleton");
+    const V3 chest = rb.J[2], neck = rb.J[3], head = rb.J[4];
+    const double y = from <= 1 ? chest.y + (neck.y - chest.y) * from : neck.y + (head.y - neck.y) * (from - 1);
+    auto onNeck = [&](unsigned v) {
+      const V3 &p = rb.P[v];
+      if (p.y < y || armAt(rb.J, rb.W[v], p) >= 0) return false;
+      // the distance from the line neck → head (and up beyond it)
+      const V3 ab{head.x - neck.x, head.y - neck.y, head.z - neck.z}, ap{p.x - neck.x, p.y - neck.y, p.z - neck.z};
+      const double l2 = ab.x * ab.x + ab.y * ab.y + ab.z * ab.z;
+      const double t = l2 > 1e-9 ? std::max(-1.0, (ap.x * ab.x + ap.y * ab.y + ap.z * ab.z) / l2) : 0.0;
+      const V3 c{neck.x + ab.x * t - p.x, neck.y + ab.y * t - p.y, neck.z + ab.z * t - p.z};
+      return c.x * c.x + c.y * c.y + c.z * c.z <= 95.0 * 95.0;
+    };
+    std::size_t cut = 0, kept = 0;
+    for (auto it = rb.byMat.begin(); it != rb.byMat.end();) {
+      if (!colours.empty() && !colours.count(it->first)) {
+        kept += it->second.size(), ++it;
+        continue;
+      }
+      std::vector<std::array<unsigned, 3>> left;
+      for (const auto &t : it->second) {
+        int on = 0;
+        for (unsigned v : t) on += onNeck(v) ? 1 : 0;
+        if (on >= 2) left.push_back(t);
+        else ++cut;
+      }
+      kept += left.size();
+      if (left.empty()) it = rb.byMat.erase(it);
+      else it->second = std::move(left), ++it;
+    }
+    if (!cut) fail("nothing below the neck in those parts");
+    if (rb.byMat.empty()) fail("no neck in those parts at that height: lower it");
+    std::map<unsigned, unsigned> matSlot;
+    for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
+    Bytes body = old;
+    Converted conv = buildModel(body, rb.byMat, rb.P, rb.N, rb.uv, rb.W, matSlot, be32(old, 0x24), 2048);
+    Bytes &model = conv.blob;
+    for (auto p : modelParts(model)) {
+      auto it = rb.header.find(model[p + 0xC]);
+      if (it == rb.header.end()) continue;
+      const auto &h = it->second;
+      model[p + 0xB] = h[0xB], model[p + 0xD] = h[0xD], model[p + 0xE] = h[0xE], model[p + 0xF] = h[0xF];
+      for (std::size_t k = 0x10; k <= 0x17; ++k) model[p + k] = h[k];
+    }
+    std::vector<Bytes> entries;
+    for (std::size_t i = 0; i < a.count(); ++i) entries.push_back(a.entry(i));
+    entries[entry] = model;
+    out = rebuilt(a, entries);
+    log += fmt("model %u: the neck kept from %.2f up, %zu triangles below it taken off, %zu kept: %s\n", entry, from, cut,
+               kept, conv.stats.c_str());
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
 }  // namespace re4::studio::convert

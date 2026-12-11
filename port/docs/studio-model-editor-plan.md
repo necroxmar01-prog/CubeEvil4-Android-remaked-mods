@@ -156,3 +156,13 @@ DevJunior: "un sistema de capas para saber qué va abajo de qué … sliders par
 - Texts: `res/values*/strings_studio.xml`, checked by `tools/check_studio_translations.py`. Done: tabs, Edit modes,
   the whole model editor. Next: the other tabs, then the native messages.
 - Host check: `tools/test_studio_shape.cpp` (live view = file; `--layers`).
+
+## Step 5, seventh part (11.12.2026): layers as garments, fitting, gizmo, the neck kept
+
+- Layers are levels (1 the lowest): a garment's parts share one; ▲ ▼ move a part, "Out" leaves it out (the head and
+  the hands start out: `PartRegions`). "Fit the layers": grow (default, `PushOver`: the upper level pushed out where
+  the lower pokes through, at its points and its faces' corners, eased around, twice) or under (`PushUnder`).
+- The gizmo of the animation editor on the picked part (move / turn / size with a middle cube), live; the placement
+  is part of `Shape` (move, size, turn about the parts' centre).
+- "Keep only the neck": `PieceNeck`.
+- Host: `test_studio_shape --layers L:M:C,... grow gap reach`, `--place`, `--regions`; `test_studio_pieces neck`.

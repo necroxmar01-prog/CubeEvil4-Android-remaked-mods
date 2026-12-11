@@ -24756,3 +24756,24 @@ correctamente“.
   Rasterschritt, 8410 Positionen), Grosor auf einer Ebene, Ebenen über zwei Modelle und in einem Modell (gleich dem
   Ergebnis von `PushUnder`), gerendert ohne Löcher; `re4studio_link_check` und `studio_gl_check` gebaut;
   `check_studio_translations.py` und `check_translations.py` ohne Fehler. Nicht geprüft: Gerät, Java nur im CI-Build.
+
+### Studio: Ebenen als Kleidungsstücke, Ebenen passen sich an, Gizmo auf Teilen, Hals behalten (11.12.2026)
+
+- DevJunior (Bilder 125213–125216, Dantes Brust durch Leons Weste): „No termina de crear del todo bien“; Steuerung wie
+  bei den Animationen („los circulitos … tamaño, rotación y posición“); „conservar el cuello del cuerpo“ (seine Wahl);
+  „que las partes se pudieran autoajustar a los tamaños de las partes que están por debajo“.
+- **Ebenen = Kleidungsstücke:** jedes Teil hat eine Ebene (1 unten); Teile einer Ebene werden nicht gegeneinander
+  angepasst. Kopf und Hände (`pieces::PartRegions`: Gewicht auf Knochen unter 4 bzw. 10/16) bleiben anfangs
+  außerhalb. Auf dem Host lag das Gesicht vorher in der Ebene und wurde unter den Kragen gedrückt.
+- **Anpassen nach oben (Standard):** `pieces::PushOver` schiebt die obere Ebene nach außen, wo die untere durch sie
+  hindurchragt — an ihren Punkten und an den Ecken der Flächen, durch die Punkte darunter stoßen (grobe Hemdflächen
+  über einer runden Brust); auslaufend über die Nachbarpunkte, zwei Runden, Reichweite 90 mm. Weiter wählbar: untere
+  Ebene nach innen (`PushUnder`).
+- **Gizmo auf einer Ebene:** Pfeile (bewegen), Ringe (drehen), Würfel (Größe je Achse, mittlerer Würfel alle) wie im
+  Animationseditor; live über `shapePreview` (Platzierung in `Shape`: move, size, turn um die Mitte der Teile),
+  „Aplicar“ schreibt Form und Platzierung.
+- **Hals behalten:** `convert::PieceNeck` lässt von gewählten Teilen nur den Hals (über einer Höhe zwischen Brust,
+  Hals und Kopf, höchstens 95 mm von der Linie Hals–Kopf, ohne Arme).
+- Geprüft (Host): Dante ohne Hemd + Leons pl00-Hemd in Platz 6 — vorher viel Haut durch das Hemd, nach „Anpassen“
+  fast keine mehr (gerendert, Gesicht unverändert); Hals behalten an Dantes Oberkörper gerendert; die drei Gizmos
+  gerendert; Live-Ansicht = Datei; Texte geprüft. Nicht geprüft: Gerät (Ziehen des Gizmos, Drehsinn der Ringe).

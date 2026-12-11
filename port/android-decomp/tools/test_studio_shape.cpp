@@ -2,7 +2,9 @@
 // ApplyLayers):
 //   studio_shape_check ARCHIVE OUT MODEL,MODEL arms forearms shoulders width chest waist legs [thick [COLOUR,COLOUR]]
 //     also checks that the live view (ShapePositions) is what is written
-//   studio_shape_check --layers ARCHIVE OUT MODEL:COLOUR,MODEL:COLOUR... (bottom first) [depth reach]
+//   studio_shape_check --layers ARCHIVE OUT LEVEL:MODEL:COLOUR,... [grow(0/1) gap reach]
+//   studio_shape_check --regions ARCHIVE MODEL   (each part: 0 body, 1 head, 2 hands)
+//   studio_shape_check --place ARCHIVE OUT MODEL COLOUR mx my mz sx sy sz turnY(degrees)
 #include "studio_pieces.h"
 #include <cmath>
 #include <cstdio>
@@ -34,15 +36,40 @@ int main(int argc, char **argv) {
     std::vector<Layer> ls;
     std::stringstream ss(argv[4]);
     for (std::string x; std::getline(ss, x, ',');) {
-      const auto c = x.find(':');
-      ls.push_back({unsigned(std::atoi(x.substr(0, c).c_str())), unsigned(std::atoi(x.substr(c + 1).c_str()))});
+      unsigned l = 0, m = 0, c = 0;
+      std::sscanf(x.c_str(), "%u:%u:%u", &l, &m, &c);
+      ls.push_back({m, c, int(l)});
     }
-    const double depth = argc > 5 ? std::atof(argv[5]) : 6, reach = argc > 6 ? std::atof(argv[6]) : 40;
-    if (!ApplyLayers(slurp(argv[2]), ls, depth, reach, out, log, &why)) {
+    const bool grow = argc > 5 ? std::atoi(argv[5]) != 0 : true;
+    const double gap = argc > 6 ? std::atof(argv[6]) : 4, reach = argc > 7 ? std::atof(argv[7]) : 40;
+    if (!ApplyLayers(slurp(argv[2]), ls, grow, gap, reach, out, log, &why)) {
       std::printf("failed: %s\n", why.c_str());
       return 1;
     }
     std::printf("%s", log.c_str());
+    std::ofstream(argv[3], std::ios::binary).write(reinterpret_cast<const char *>(out.data()), long(out.size()));
+    return 0;
+  }
+  if (argc >= 4 && !std::strcmp(argv[1], "--regions")) {
+    for (const auto &[c, r] : PartRegions(entry(slurp(argv[2]), unsigned(std::atoi(argv[3])))))
+      std::printf("colour %u: %s\n", c, r == 1 ? "head" : r == 2 ? "hands" : "body");
+    return 0;
+  }
+  if (argc >= 13 && !std::strcmp(argv[1], "--place")) {
+    Shape s;
+    for (int k = 0; k < 3; ++k) s.move[std::size_t(k)] = std::atof(argv[6 + k]), s.size[std::size_t(k)] = std::atof(argv[9 + k]);
+    const double a = std::atof(argv[12]) * 3.14159265358979 / 180;
+    s.turn = {std::cos(a), 0, std::sin(a), 0, 1, 0, -std::sin(a), 0, std::cos(a)};
+    const unsigned m = unsigned(std::atoi(argv[4]));
+    const std::set<unsigned> only{unsigned(std::atoi(argv[5]))};
+    const Bytes in = slurp(argv[2]);
+    if (!ShapeAdjust(in, {m}, s, out, log, &why, only)) {
+      std::printf("failed: %s\n", why.c_str());
+      return 1;
+    }
+    const auto v0 = ViewOf(entry(in, m)), v1 = ViewOf(entry(out, m));
+    const auto c0 = PartsCentre(v0, only), c1 = PartsCentre(v1, only);
+    std::printf("%scentre %.1f %.1f %.1f -> %.1f %.1f %.1f\n", log.c_str(), c0[0], c0[1], c0[2], c1[0], c1[1], c1[2]);
     std::ofstream(argv[3], std::ios::binary).write(reinterpret_cast<const char *>(out.data()), long(out.size()));
     return 0;
   }

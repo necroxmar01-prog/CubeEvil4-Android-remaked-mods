@@ -43,6 +43,10 @@ ViewOptions gLastOptions;
 bool gDragOn = false;
 int gDragAxis = 0;
 float gDragAmount = 0;
+// the model editor's gizmo on a layer (0 none, 1 move, 2 turn, 3 size) and where it stands (shapePreview)
+int gPieceMode = 0;
+bool gPieceHandleOn = false;
+std::array<float, 3> gPieceHandle{0, 0, 0};
 bool gPreviewReady = false;  // the viewer's clips are the edited archive's (editPreview's fast way)
 CombatPreview gCombat;      // the Combat tab (studio_combat.h)
 // the Combat tab's "Camera": the remake's follow camera (whole/runtime/follow_cam_cfg.h, as the game's patch 0967
@@ -739,7 +743,7 @@ JNIEXPORT jint JNICALL STUDIO(editPick)(JNIEnv *, jclass, jfloat x, jfloat y) {
         // points along the arrow (move) or around the ring (turn)
         for (int k = 0; k <= 24; ++k) {
           std::array<float, 3> p;
-          if (o.gizmo == 1) {
+          if (o.gizmo == 1 || o.gizmo == 3) {
             const float t = float(k) / 24.f;
             for (int q = 0; q < 3; ++q) p[std::size_t(q)] = c[std::size_t(q)] + ax[std::size_t(q)] * g * t;
             if (k < 6) continue;  // not at the joint itself (that picks the joint)
@@ -792,7 +796,7 @@ JNIEXPORT jfloat JNICALL STUDIO(editDrag)(JNIEnv *, jclass, jint axis, jfloat x0
   float sc[2], st[2];
   const std::array<float, 3> tip{c[0] + ax[0] * g, c[1] + ax[1] * g, c[2] + ax[2] * g};
   if (!ToScreen(vp, gLastWidth, gLastHeight, c, sc) || !ToScreen(vp, gLastWidth, gLastHeight, tip, st)) return 0;
-  if (o.gizmo == 1) {
+  if (o.gizmo == 1 || o.gizmo == 3) {
     const float sx = st[0] - sc[0], sy = st[1] - sc[1], l2 = sx * sx + sy * sy;
     if (l2 < 4.f) return 0;  // the arrow points at the camera
     return ((x1 - x0) * sx + (y1 - y0) * sy) / l2 * g;
@@ -809,7 +813,7 @@ JNIEXPORT jfloat JNICALL STUDIO(editDrag)(JNIEnv *, jclass, jint axis, jfloat x0
 // a drag on the gizmo shown live (axis, mm or radians) and its end
 JNIEXPORT void JNICALL STUDIO(editDragLive)(JNIEnv *, jclass, jint axis, jfloat amount) {
   std::lock_guard<std::mutex> lock(gLock);
-  gDragOn = axis >= 0 && axis <= 2;
+  gDragOn = axis >= 0 && axis <= 3;  // 3: the size gizmo's middle cube
   gDragAxis = gDragOn ? axis : 0;
   gDragAmount = amount;
 }
@@ -1035,9 +1039,14 @@ static jobjectArray piecesOf(JNIEnv *env, const Archive &a, bool shownOnly) {
   std::vector<std::string> out;
   auto add = [&](unsigned bin, int tpl, const std::string &label) {
     const auto m = a.entry(bin);
+    std::map<unsigned, int> regions;
+    try {
+      regions = pieces::PartRegions(m);
+    } catch (const std::exception &) {
+    }
     for (const auto &[c, n] : convert::ModelColours(m))
       out.push_back(std::to_string(bin) + "\t" + label + "\t" + std::to_string(tpl) + "\t" + std::to_string(c) + "\t" +
-                    std::to_string(n));
+                    std::to_string(n) + "\t" + std::to_string(regions.count(c) ? regions[c] : 0));
   };
   if (shownOnly) {
     for (const auto &p : gViewer.pieceTextures())
@@ -1051,7 +1060,8 @@ static jobjectArray piecesOf(JNIEnv *env, const Archive &a, bool shownOnly) {
   return strings(env, out);
 }
 
-// the shown outfit's models and their parts: "entry\tpiece\ttpl\tcolour\tparts"
+// the shown outfit's models and their parts: "entry\tpiece\ttpl\tcolour\tparts\tregion" (region: 0 the body, 1 the
+// head, 2 the hands; pieces::PartRegions)
 JNIEXPORT jobjectArray JNICALL STUDIO(pieceParts)(JNIEnv *env, jclass) {
   std::lock_guard<std::mutex> lock(gLock);
   return piecesOf(env, gArchive, true);
@@ -1238,6 +1248,13 @@ static pieces::Shape shapeOf(JNIEnv *env, jfloatArray values) {
     sh.arms = v[0], sh.forearms = v[1], sh.shoulders = v[2], sh.width = v[3], sh.chest = v[4], sh.waist = v[5],
     sh.legs = v[6], sh.thick = v[7];
   }
+  // the gizmo's placement: move x y z, size x y z, turn (3×3 row-major)
+  if (values && env->GetArrayLength(values) >= 23) {
+    float v[15];
+    env->GetFloatArrayRegion(values, 8, 15, v);
+    for (int k = 0; k < 3; ++k) sh.move[std::size_t(k)] = v[k], sh.size[std::size_t(k)] = v[3 + k];
+    for (int k = 0; k < 9; ++k) sh.turn[std::size_t(k)] = v[6 + k];
+  }
   return sh;
 }
 
@@ -1249,6 +1266,7 @@ JNIEXPORT void JNICALL STUDIO(shapePreview)(JNIEnv *env, jclass, jintArray model
   gViewer.previewClear();
   if (!models) {  // the panel opened or closed: the models may have changed since
     gShapeViews.clear();
+    gPieceHandleOn = false;
     return;
   }
   if (gShapeViewsOf != gArchive.path()) gShapeViews.clear(), gShapeViewsOf = gArchive.path();
@@ -1256,37 +1274,74 @@ JNIEXPORT void JNICALL STUDIO(shapePreview)(JNIEnv *env, jclass, jintArray model
   const std::set<unsigned> only = setOf(env, colours);
   std::vector<jint> v(std::size_t(env->GetArrayLength(models)));
   env->GetIntArrayRegion(models, 0, jsize(v.size()), v.data());
-  if (sh.none()) return;
-  for (jint m : v) {
-    auto it = gShapeViews.find(unsigned(m));
+  auto viewOf = [&](unsigned m) -> const pieces::SkinnedModelView * {
+    auto it = gShapeViews.find(m);
     if (it == gShapeViews.end()) {
       try {
-        it = gShapeViews.emplace(unsigned(m), pieces::ViewOf(gArchive.entry(unsigned(m)))).first;
+        it = gShapeViews.emplace(m, pieces::ViewOf(gArchive.entry(m))).first;
       } catch (const std::exception &) {
-        continue;
+        return nullptr;
       }
     }
-    const auto pos = pieces::ShapePositions(it->second, sh, only);
+    return &it->second;
+  };
+  // the gizmo on one layer: at its parts' centre, moved as far as the placement moves them
+  gPieceHandleOn = false;
+  if (v.size() == 1 && !only.empty())
+    if (const auto *view = viewOf(unsigned(v[0]))) {
+      const auto c = pieces::PartsCentre(*view, only);
+      for (std::size_t k = 0; k < 3; ++k) gPieceHandle[k] = c[k] + float(sh.move[k]);
+      gPieceHandleOn = true;
+    }
+  if (sh.none()) return;
+  for (jint m : v) {
+    const auto *view = viewOf(unsigned(m));
+    if (!view) continue;
+    const auto pos = pieces::ShapePositions(*view, sh, only);
     if (!pos.empty()) gViewer.previewPositions(gArchive.path(), unsigned(m), pos);
   }
 }
 
-// the parts as layers, bottom first ("model:colour" each): each kept under the ones above, written to `out`
-JNIEXPORT jstring JNICALL STUDIO(layersApply)(JNIEnv *env, jclass, jobjectArray order, jfloat depth, jfloat reach,
-                                              jstring out) {
+// the parts as layers ("level:model:colour" each, level 1 the lowest): grow, each level made to fit over those below;
+// otherwise each kept under those above; written to `out`
+JNIEXPORT jstring JNICALL STUDIO(layersApply)(JNIEnv *env, jclass, jobjectArray parts, jboolean grow, jfloat gap,
+                                              jfloat reach, jstring out) {
   std::lock_guard<std::mutex> lock(gLock);
   std::vector<pieces::Layer> layers;
-  for (jsize i = 0; order && i < env->GetArrayLength(order); ++i) {
-    auto *js = static_cast<jstring>(env->GetObjectArrayElement(order, i));
+  for (jsize i = 0; parts && i < env->GetArrayLength(parts); ++i) {
+    auto *js = static_cast<jstring>(env->GetObjectArrayElement(parts, i));
     const std::string s = text(env, js);
     env->DeleteLocalRef(js);
-    const auto colon = s.find(':');
-    if (colon == std::string::npos) continue;
-    layers.push_back({unsigned(std::stoul(s.substr(0, colon))), unsigned(std::stoul(s.substr(colon + 1)))});
+    unsigned level = 0, model = 0, colour = 0;
+    if (std::sscanf(s.c_str(), "%u:%u:%u", &level, &model, &colour) != 3) continue;
+    layers.push_back({model, colour, int(level)});
   }
+  gViewer.previewClear();
   convert::Bytes in, data;
   std::string report, why;
-  bool ok = currentBytes(in, report, why) && pieces::ApplyLayers(in, layers, depth, reach, data, report, &why);
+  bool ok = currentBytes(in, report, why) && pieces::ApplyLayers(in, layers, grow, gap, reach, data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
+// the gizmo on the picked layer: 0 none, 1 move, 2 turn, 3 size (shown where shapePreview put it)
+JNIEXPORT void JNICALL STUDIO(pieceGizmo)(JNIEnv *, jclass, jint mode) {
+  std::lock_guard<std::mutex> lock(gLock);
+  gPieceMode = mode;
+}
+
+// the gizmo's arrows' length (mm) on the view now
+JNIEXPORT jfloat JNICALL STUDIO(gizmoSize)(JNIEnv *, jclass) {
+  std::lock_guard<std::mutex> lock(gLock);
+  return GizmoSize(gLastCamera.distance);
+}
+
+// of those parts of model `entry` only the neck kept (`from`: 0 the chest, 1 the neck, 2 the head)
+JNIEXPORT jstring JNICALL STUDIO(pieceNeck)(JNIEnv *env, jclass, jint entry, jintArray colours, jfloat from, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) &&
+            convert::PieceNeck(in, unsigned(entry), setOf(env, colours), from, data, report, &why);
   return writeResult(env, out, ok, data, report, why);
 }
 
@@ -1474,6 +1529,12 @@ JNIEXPORT void JNICALL STUDIO(draw)(JNIEnv *, jclass, jint width, jint height, j
   o.textured = flags & 8;
   gOverlayFrame = frame;
   overlayOf(o);
+  if (gPieceMode > 0 && gPieceHandleOn && gOverlayEntry < 0) {
+    o.handles = {gPieceHandle};
+    o.handleParts = {0};
+    o.selected = 0;
+    o.gizmo = gPieceMode;
+  }
   o.activeAxis = gDragOn ? gDragAxis : -1;
   gView.draw(gViewer, width, height, c, o, partner);
   gLastCamera = c;

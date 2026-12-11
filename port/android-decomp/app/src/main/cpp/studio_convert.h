@@ -224,5 +224,8 @@ bool PieceAdd(const Bytes &target, const Bytes &srcModel, const Bytes &srcPalett
 // rebuilt.
 bool PieceCut(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, double from, Bytes &out,
               std::string &log, std::string *why);
+// of those parts (empty: all) only the neck kept (`from`: 0 the chest's joint, 1 the neck's, 2 the head's height)
+bool PieceNeck(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, double from, Bytes &out,
+               std::string &log, std::string *why);
 
 }  // namespace re4::studio::convert

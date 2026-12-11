@@ -69,6 +69,84 @@ Bytes entryBytes(const Bytes &a, const Entries &e, unsigned i) {
     throw std::runtime_error("model " + std::to_string(i) + " is not in the archive");
   return Bytes(a.begin() + long(e.start[i]), a.begin() + long(e.stop[i]));
 }
+
+// a surface: triangles in the bind pose with their outward normals (by the corners' own normals)
+struct Surface {
+  std::vector<std::array<V, 3>> tris;
+  std::vector<V> normals;
+  std::vector<std::array<std::uint32_t, 3>> corners;  // the triangles' positions in their model
+};
+unsigned colourOf(const SkinnedModel &m, unsigned displayList) {
+  return displayList < m.mesh.materialHeaders.size() ? m.mesh.materialHeaders[displayList][12] : 0xFF;
+}
+void addSurface(const SkinnedModel &m, const std::set<unsigned> &colours, Surface &s) {
+  for (const auto &pr : m.mesh.primitives) {
+    if (!colours.empty() && !colours.count(colourOf(m, pr.displayList))) continue;
+    for (const auto &t : pr.triangles) {
+      std::array<V, 3> q;
+      std::array<std::uint32_t, 3> at{};
+      V nsum{0, 0, 0};
+      for (int k = 0; k < 3; ++k) {
+        const auto &ref = pr.vertices.at(t[std::size_t(k)]);
+        const auto &p = m.mesh.positions.at(ref.position);
+        q[std::size_t(k)] = {p[0], p[1], p[2]};
+        at[std::size_t(k)] = ref.position;
+        if (ref.normal < m.mesh.normals.size()) {
+          const auto &n = m.mesh.normals[ref.normal];
+          nsum = add(nsum, V{n[0], n[1], n[2]});
+        }
+      }
+      V n = cross(sub(q[1], q[0]), sub(q[2], q[0]));
+      const double l = len(n);
+      if (l < 1e-9) continue;
+      n = mul(n, 1.0 / l);
+      if (len(nsum) > 1e-9 && dot(n, nsum) < 0) n = mul(n, -1.0);
+      s.tris.push_back(q), s.normals.push_back(n), s.corners.push_back(at);
+    }
+  }
+}
+// the triangles in cells of `reach`, for the nearest one to a point
+struct Grid {
+  const Surface &s;
+  double cell;
+  std::unordered_map<long, std::vector<std::uint32_t>> cells;
+  static long key(long x, long y, long z) { return (x * 73856093L) ^ (y * 19349663L) ^ (z * 83492791L); }
+  Grid(const Surface &surface, double reach) : s(surface), cell(std::max(10.0, reach)) {
+    for (std::uint32_t t = 0; t < s.tris.size(); ++t) {
+      V lo = s.tris[t][0], hi = s.tris[t][0];
+      for (const auto &p : s.tris[t])
+        for (std::size_t k = 0; k < 3; ++k) lo[k] = std::min(lo[k], p[k]), hi[k] = std::max(hi[k], p[k]);
+      for (long x = long(std::floor(lo[0] / cell)); x <= long(std::floor(hi[0] / cell)); ++x)
+        for (long y = long(std::floor(lo[1] / cell)); y <= long(std::floor(hi[1] / cell)); ++y)
+          for (long z = long(std::floor(lo[2] / cell)); z <= long(std::floor(hi[2] / cell)); ++z) cells[key(x, y, z)].push_back(t);
+    }
+  }
+  // the nearest triangle within `reach` (-1 none) and its closest point
+  long nearest(V p, double reach, V &at) const {
+    double best = reach;
+    long bt = -1;
+    const long cx = long(std::floor(p[0] / cell)), cy = long(std::floor(p[1] / cell)), cz = long(std::floor(p[2] / cell));
+    for (long x = cx - 1; x <= cx + 1; ++x)
+      for (long y = cy - 1; y <= cy + 1; ++y)
+        for (long z = cz - 1; z <= cz + 1; ++z) {
+          auto it = cells.find(key(x, y, z));
+          if (it == cells.end()) continue;
+          for (auto t : it->second) {
+            const V q = closest(p, s.tris[t][0], s.tris[t][1], s.tris[t][2]);
+            const double d = len(sub(p, q));
+            if (d < best) best = d, bt = long(t), at = q;
+          }
+        }
+    return bt;
+  }
+};
+void writePosition(Bytes &out, std::size_t vtx, std::size_t i, double s, V np) {
+  for (std::size_t k = 0; k < 3; ++k) {
+    const long q = std::max(-32768L, std::min(32767L, std::lround(np[k] * s)));
+    const unsigned u = unsigned(q) & 0xFFFF;
+    out.at(vtx + i * 8 + k * 2) = std::uint8_t(u >> 8), out.at(vtx + i * 8 + k * 2 + 1) = std::uint8_t(u);
+  }
+}
 }  // namespace
 
 bool PushUnder(const Bytes &archive, unsigned inner, const std::set<unsigned> &innerColours, unsigned cover,
@@ -79,46 +157,12 @@ bool PushUnder(const Bytes &archive, unsigned inner, const std::set<unsigned> &i
     const Bytes ib = entryBytes(archive, e, inner), cb = entryBytes(archive, e, cover);
     const SkinnedModel im(ib), cm(cb);
     if (im.mesh.parts != cm.mesh.parts) throw std::runtime_error("the two models are on other skeletons");
-    // the cover's triangles (bind pose) with their outward normals (by the corners' own normals)
-    std::vector<std::array<V, 3>> tris;
-    std::vector<V> normals;
-    for (const auto &pr : cm.mesh.primitives) {
-      const unsigned colour = pr.displayList < cm.mesh.materialHeaders.size() ? cm.mesh.materialHeaders[pr.displayList][12] : 0xFF;
-      if (!coverColours.empty() && !coverColours.count(colour)) continue;
-      for (const auto &t : pr.triangles) {
-        std::array<V, 3> q;
-        V nsum{0, 0, 0};
-        for (int k = 0; k < 3; ++k) {
-          const auto &ref = pr.vertices.at(t[std::size_t(k)]);
-          const auto &p = cm.mesh.positions.at(ref.position);
-          q[std::size_t(k)] = {p[0], p[1], p[2]};
-          if (ref.normal < cm.mesh.normals.size()) {
-            const auto &n = cm.mesh.normals[ref.normal];
-            nsum = add(nsum, V{n[0], n[1], n[2]});
-          }
-        }
-        V n = cross(sub(q[1], q[0]), sub(q[2], q[0]));
-        const double l = len(n);
-        if (l < 1e-9) continue;
-        n = mul(n, 1.0 / l);
-        if (len(nsum) > 1e-9 && dot(n, nsum) < 0) n = mul(n, -1.0);
-        tris.push_back(q), normals.push_back(n);
-      }
-    }
-    if (tris.empty()) throw std::runtime_error("the cover has no triangles");
-    // a grid of the triangles (cells of `reach`)
-    const double cell = std::max(10.0, reach);
-    auto key = [&](long x, long y, long z) { return (x * 73856093L) ^ (y * 19349663L) ^ (z * 83492791L); };
-    std::unordered_map<long, std::vector<std::uint32_t>> grid;
-    for (std::uint32_t t = 0; t < tris.size(); ++t) {
-      V lo = tris[t][0], hi = tris[t][0];
-      for (const auto &p : tris[t])
-        for (int k = 0; k < 3; ++k) lo[std::size_t(k)] = std::min(lo[std::size_t(k)], p[std::size_t(k)]),
-                                    hi[std::size_t(k)] = std::max(hi[std::size_t(k)], p[std::size_t(k)]);
-      for (long x = long(std::floor(lo[0] / cell)); x <= long(std::floor(hi[0] / cell)); ++x)
-        for (long y = long(std::floor(lo[1] / cell)); y <= long(std::floor(hi[1] / cell)); ++y)
-          for (long z = long(std::floor(lo[2] / cell)); z <= long(std::floor(hi[2] / cell)); ++z) grid[key(x, y, z)].push_back(t);
-    }
+    Surface surf;
+    addSurface(cm, coverColours, surf);
+    if (surf.tris.empty()) throw std::runtime_error("the cover has no triangles");
+    const Grid grid(surf, reach);
+    const auto &tris = surf.tris;
+    const auto &normals = surf.normals;
     // the inner parts' positions
     std::vector<char> mine(im.mesh.positions.size(), 0);
     for (const auto &pr : im.mesh.primitives) {
@@ -150,21 +194,8 @@ bool PushUnder(const Bytes &archive, unsigned inner, const std::set<unsigned> &i
       if (!mine[i]) continue;
       const auto &pp = im.mesh.positions[i];
       const V p{pp[0], pp[1], pp[2]};
-      double best = reach;
-      long bt = -1;
       V bq{};
-      const long cx = long(std::floor(p[0] / cell)), cy = long(std::floor(p[1] / cell)), cz = long(std::floor(p[2] / cell));
-      for (long x = cx - 1; x <= cx + 1; ++x)
-        for (long y = cy - 1; y <= cy + 1; ++y)
-          for (long z = cz - 1; z <= cz + 1; ++z) {
-            auto it = grid.find(key(x, y, z));
-            if (it == grid.end()) continue;
-            for (auto t : it->second) {
-              const V q = closest(p, tris[t][0], tris[t][1], tris[t][2]);
-              const double d = len(sub(p, q));
-              if (d < best) best = d, bt = long(t), bq = q;
-            }
-          }
+      const long bt = grid.nearest(p, reach, bq);
       if (bt < 0) continue;
       const V n = normals[std::size_t(bt)];
       const double above = dot(sub(p, bq), n);  // > 0: outside the cover
@@ -181,6 +212,149 @@ bool PushUnder(const Bytes &archive, unsigned inner, const std::set<unsigned> &i
     char line[200];
     std::snprintf(line, sizeof line, "model %u under model %u: %zu positions moved, up to %.0f mm (%zu triangles over them)\n",
                   inner, cover, moved, most, tris.size());
+    log += line;
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
+bool PushOver(const Bytes &archive, const Parts &cover, const std::vector<Parts> &under, double gap, double reach,
+              Bytes &out, std::string &log, std::string *why) {
+  try {
+    const Entries e = entriesOf(archive);
+    const Bytes cb = entryBytes(archive, e, cover.model);
+    const SkinnedModel cm(cb);
+    // what lies under: the surfaces of the other parts
+    Surface surf;
+    for (const auto &u : under) {
+      if (u.model == cover.model) {
+        addSurface(cm, u.colours, surf);
+        continue;
+      }
+      const SkinnedModel um(entryBytes(archive, e, u.model));
+      if (um.mesh.parts != cm.mesh.parts) throw std::runtime_error("the models are on other skeletons");
+      addSurface(um, u.colours, surf);
+    }
+    if (surf.tris.empty()) throw std::runtime_error("nothing under it");
+    const Grid grid(surf, reach);
+    // the cover's points (not those the parts under share with it, in one model) and their neighbours
+    const std::size_t np = cm.mesh.positions.size();
+    std::vector<char> mine(np, 0);
+    std::vector<std::vector<std::uint32_t>> next(np);
+    for (const auto &pr : cm.mesh.primitives) {
+      if (!cover.colours.empty() && !cover.colours.count(colourOf(cm, pr.displayList))) continue;
+      for (const auto &t : pr.triangles) {
+        std::array<std::uint32_t, 3> q{pr.vertices.at(t[0]).position, pr.vertices.at(t[1]).position, pr.vertices.at(t[2]).position};
+        for (int a = 0; a < 3; ++a) {
+          if (q[std::size_t(a)] >= np) continue;
+          mine[q[std::size_t(a)]] = 1;
+          for (int b = 0; b < 3; ++b)
+            if (a != b && q[std::size_t(b)] < np) next[q[std::size_t(a)]].push_back(q[std::size_t(b)]);
+        }
+      }
+    }
+    for (const auto &u : under)
+      if (u.model == cover.model)
+        for (const auto &pr : cm.mesh.primitives) {
+          if (!u.colours.empty() && !u.colours.count(colourOf(cm, pr.displayList))) continue;
+          for (const auto &t : pr.triangles)
+            for (auto c : t) {
+              const auto i = pr.vertices.at(c).position;
+              if (i < np) mine[i] = 0;
+            }
+        }
+    // each point that lies under (or less than `gap` over) what is under it moved out along its surface
+    std::vector<V> d(np, V{0, 0, 0});
+    std::vector<char> fixed(np, 0);
+    std::size_t moved = 0;
+    double most = 0;
+    for (std::size_t i = 0; i < np; ++i) {
+      if (!mine[i]) continue;
+      const auto &pp = cm.mesh.positions[i];
+      const V p{pp[0], pp[1], pp[2]};
+      V q{};
+      const long t = grid.nearest(p, reach, q);
+      if (t < 0) continue;
+      const V n = surf.normals[std::size_t(t)];
+      const double over = dot(sub(p, q), n);  // > 0: outside what is under it
+      if (over >= gap || over < -reach) continue;
+      d[i] = mul(n, gap - over);
+      fixed[i] = 1;
+      most = std::max(most, gap - over);
+      ++moved;
+    }
+    // what is under it poking through the piece's faces between its points (a big flat face of a shirt over a round
+    // chest): the face's corners moved out until it lies `gap` over it
+    {
+      Surface own;
+      addSurface(cm, cover.colours, own);
+      if (!own.tris.empty()) {
+        const Grid faces(own, reach);
+        auto through = [&](const SkinnedModel &um, const std::set<unsigned> &colours, bool sameModel) {
+          std::vector<char> seen(um.mesh.positions.size(), 0);
+          for (const auto &pr : um.mesh.primitives) {
+            if (!colours.empty() && !colours.count(colourOf(um, pr.displayList))) continue;
+            for (const auto &t : pr.triangles)
+              for (auto c : t) {
+                const auto i = pr.vertices.at(c).position;
+                if (i >= seen.size() || seen[i] || (sameModel && i < np && mine[i])) continue;
+                seen[i] = 1;
+                const auto &pp = um.mesh.positions[i];
+                const V p{pp[0], pp[1], pp[2]};
+                V q{};
+                const long f = faces.nearest(p, reach, q);
+                if (f < 0) continue;
+                const V n = own.normals[std::size_t(f)];
+                const double need = std::min(reach, dot(sub(p, q), n) + gap);  // how far the face must go out
+                if (need <= 0) continue;
+                for (auto k : own.corners[std::size_t(f)]) {
+                  if (k >= np || !mine[k]) continue;
+                  const double has = dot(d[k], n);
+                  if (has < need) {
+                    if (!fixed[k]) ++moved;
+                    d[k] = add(d[k], mul(n, need - has)), fixed[k] = 1;
+                    most = std::max(most, len(d[k]));
+                  }
+                }
+              }
+          }
+        };
+        for (const auto &u : under) {
+          if (u.model == cover.model) {
+            through(cm, u.colours, true);
+            continue;
+          }
+          const SkinnedModel um(entryBytes(archive, e, u.model));
+          through(um, u.colours, false);
+        }
+      }
+    }
+    // the change fades over the points around (a few steps along the piece), so no fold where it ends
+    for (int pass = 0; pass < 6; ++pass) {
+      std::vector<V> nd = d;
+      for (std::size_t i = 0; i < np; ++i) {
+        if (!mine[i] || fixed[i] || next[i].empty()) continue;
+        V sum{0, 0, 0};
+        for (auto j : next[i]) sum = add(sum, d[j]);
+        nd[i] = mul(sum, 0.85 / double(next[i].size()));
+      }
+      d.swap(nd);
+    }
+    out = archive;
+    const std::size_t vtx = e.start[cover.model] + be32(cb, 0x30);
+    const double s = std::ldexp(1.0, int(cb.at(0x28)));
+    std::size_t faded = 0;
+    for (std::size_t i = 0; i < np; ++i) {
+      if (!mine[i] || len(d[i]) < 0.05) continue;
+      const auto &pp = cm.mesh.positions[i];
+      writePosition(out, vtx, i, s, add(V{pp[0], pp[1], pp[2]}, d[i]));
+      if (!fixed[i]) ++faded;
+    }
+    char line[220];
+    std::snprintf(line, sizeof line, "model %u over %zu parts under it: %zu positions moved out, up to %.0f mm, %zu around "
+                  "them eased (%zu triangles under)\n", cover.model, under.size(), moved, most, faded, surf.tris.size());
     log += line;
     return true;
   } catch (const std::exception &x) {
@@ -290,6 +464,12 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
       if (only.count(m.triangleColour[t]))
         for (auto k : m.triangles[t])
           if (k < take.size()) take[k] = 1;
+  const bool placed = shape.placed();
+  V centre{0, 0, 0};
+  if (placed) {
+    const auto c = PartsCentre(m, only);
+    centre = {c[0], c[1], c[2]};
+  }
   std::vector<std::array<float, 3>> out = m.positions;
   for (std::size_t i = 0; i < m.positions.size(); ++i) {
     if (!take[i]) continue;
@@ -300,7 +480,15 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
     V d{0, 0, 0};
     for (unsigned j = 0; j < m.weightCount[wi] && j < 3; ++j) d = add(d, mul(change(m.weightJoint[wi][j], p), m.weightRate[wi][j]));
     if (!pn.empty()) d = add(d, mul(pn[i], shape.thick));
-    out[i] = {float(p[0] + d[0]), float(p[1] + d[1]), float(p[2] + d[2])};
+    V q = add(p, d);
+    if (placed) {
+      const V r{(q[0] - centre[0]) * shape.size[0], (q[1] - centre[1]) * shape.size[1], (q[2] - centre[2]) * shape.size[2]};
+      const auto &R = shape.turn;
+      q = {centre[0] + shape.move[0] + R[0] * r[0] + R[1] * r[1] + R[2] * r[2],
+           centre[1] + shape.move[1] + R[3] * r[0] + R[4] * r[1] + R[5] * r[2],
+           centre[2] + shape.move[2] + R[6] * r[0] + R[7] * r[1] + R[8] * r[2]};
+    }
+    out[i] = {float(q[0]), float(q[1]), float(q[2])};
   }
   return out;
 }
@@ -343,24 +531,50 @@ bool ShapeAdjust(const Bytes &archive, const std::vector<unsigned> &models, cons
   }
 }
 
-bool ApplyLayers(const Bytes &archive, const std::vector<Layer> &bottomFirst, double depth, double reach, Bytes &out,
-                 std::string &log, std::string *why) {
+bool ApplyLayers(const Bytes &archive, const std::vector<Layer> &layers, bool grow, double gap, double reach,
+                 Bytes &out, std::string &log, std::string *why) {
   try {
-    if (bottomFirst.size() < 2) throw std::runtime_error("two layers at least");
+    std::set<int> levels;
+    for (const auto &l : layers) levels.insert(l.level);
+    if (levels.size() < 2) throw std::runtime_error("two layers at least");
+    // the parts of a level (or of the levels below / above it), per model
+    auto partsOf = [&](auto keep) {
+      std::map<unsigned, std::set<unsigned>> by;
+      for (const auto &l : layers)
+        if (keep(l.level)) by[l.model].insert(l.colour);
+      std::vector<Parts> r;
+      for (auto &[m, cs] : by) r.push_back({m, cs});
+      return r;
+    };
     Bytes now = archive;
-    for (std::size_t i = 0; i + 1 < bottomFirst.size(); ++i) {
-      const auto &low = bottomFirst[i];
-      // the covers: every layer above, gathered per model
-      std::map<unsigned, std::set<unsigned>> covers;
-      for (std::size_t j = i + 1; j < bottomFirst.size(); ++j) covers[bottomFirst[j].model].insert(bottomFirst[j].colour);
-      for (const auto &[model, colours] : covers) {
-        Bytes next;
-        std::string w;
-        if (!PushUnder(now, low.model, {low.colour}, model, colours, depth, reach, next, log, &w)) {
-          if (w.find("no triangles") != std::string::npos) continue;
-          throw std::runtime_error(w);
-        }
-        now = std::move(next);
+    if (grow) {
+      for (int level : levels) {
+        if (level == *levels.begin()) continue;
+        const auto below = partsOf([&](int l) { return l < level; });
+        // twice: the first round's eased points can still lie under a bulge
+        for (int round = 0; round < 2; ++round)
+          for (const auto &cover : partsOf([&](int l) { return l == level; })) {
+            Bytes next;
+            std::string w;
+            if (!PushOver(now, cover, below, gap, reach, next, log, &w)) throw std::runtime_error(w);
+            now = std::move(next);
+          }
+      }
+    } else {
+      for (auto it = levels.rbegin(); it != levels.rend(); ++it) {
+        const int level = *it;
+        if (level == *levels.rbegin()) continue;
+        const auto above = partsOf([&](int l) { return l > level; });
+        for (const auto &inner : partsOf([&](int l) { return l == level; }))
+          for (const auto &cover : above) {
+            Bytes next;
+            std::string w;
+            if (!PushUnder(now, inner.model, inner.colours, cover.model, cover.colours, gap, reach, next, log, &w)) {
+              if (w.find("no triangles") != std::string::npos) continue;
+              throw std::runtime_error(w);
+            }
+            now = std::move(next);
+          }
       }
     }
     out = std::move(now);
@@ -369,6 +583,55 @@ bool ApplyLayers(const Bytes &archive, const std::vector<Layer> &bottomFirst, do
     if (why) *why = x.what();
     return false;
   }
+}
+
+std::map<unsigned, int> PartRegions(const Bytes &model) {
+  const SkinnedModel sm(model);
+  const auto &js = sm.mesh.joints;
+  // each bone's region by its chain up to the head (4) or a hand (10, 16)
+  std::vector<int> region(js.size(), 0);
+  for (std::size_t b = 0; b < js.size(); ++b) {
+    std::size_t at = b;
+    for (int guard = 0; guard < 64 && at < js.size(); ++guard) {
+      if (at == 4) { region[b] = 1; break; }
+      if (at == 10 || at == 16) { region[b] = 2; break; }
+      if (js[at].parent >= at) break;
+      at = js[at].parent;
+    }
+  }
+  std::map<unsigned, std::array<double, 3>> share;
+  for (const auto &pr : sm.mesh.primitives) {
+    auto &sh = share[colourOf(sm, pr.displayList)];
+    for (const auto &t : pr.triangles)
+      for (auto c : t) {
+        const auto i = pr.vertices.at(c).position;
+        if (i >= sm.positionWeights.size() || sm.positionWeights[i] >= sm.weights.size()) continue;
+        const auto &w = sm.weights[sm.positionWeights[i]];
+        for (unsigned k = 0; k < w.count && k < 3; ++k)
+          if (w.joints[k] < region.size()) sh[std::size_t(region[w.joints[k]])] += w.rates[k];
+      }
+  }
+  std::map<unsigned, int> out;
+  for (const auto &[c, sh] : share) {
+    const double all = sh[0] + sh[1] + sh[2];
+    out[c] = all <= 0 ? 0 : sh[1] >= 0.6 * all ? 1 : sh[2] >= 0.6 * all ? 2 : 0;
+  }
+  return out;
+}
+
+std::array<float, 3> PartsCentre(const SkinnedModelView &m, const std::set<unsigned> &only) {
+  std::array<float, 3> lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+  bool any = false;
+  for (std::size_t t = 0; t < m.triangles.size(); ++t) {
+    if (!only.empty() && !only.count(m.triangleColour[t])) continue;
+    for (auto k : m.triangles[t]) {
+      if (k >= m.positions.size()) continue;
+      for (std::size_t a = 0; a < 3; ++a) lo[a] = std::min(lo[a], m.positions[k][a]), hi[a] = std::max(hi[a], m.positions[k][a]);
+      any = true;
+    }
+  }
+  if (!any) return {0, 0, 0};
+  return {(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2};
 }
 
 }  // namespace re4::studio::pieces

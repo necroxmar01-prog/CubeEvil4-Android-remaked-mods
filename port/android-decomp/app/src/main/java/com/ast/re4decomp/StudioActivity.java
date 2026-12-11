@@ -295,6 +295,7 @@ public final class StudioActivity extends Activity {
     if (index != 4 && camOpen) closeCamera();
     tab = index;
     StudioBridge.shapePreview(null, null, null);  // the size sliders' live view: shown again by its own panel
+    StudioBridge.pieceGizmo(0);
     updateOverlay();
     for (int i = 0; i < tabs.size(); i++) style(tabs.get(i), i == index);
     content.removeAllViews();
@@ -1537,14 +1538,15 @@ public final class StudioActivity extends Activity {
   }
 
   private void updateOverlay() {
-    if (tab == 3 && editClip >= 0 && modelLoaded) StudioBridge.editOverlay(clipEntry(), overlayPart(), editGizmo);
+    if (tab == 3 && editClip >= 0 && modelLoaded && !editModel) StudioBridge.editOverlay(clipEntry(), overlayPart(), editGizmo);
     else StudioBridge.editOverlay(-1, -1, 0);
   }
 
   // a touch in the view while editing: a circle chooses its bone, a gizmo axis dragged changes the pose at this frame
   // (the frames around adapt over "Adapt"); anything else turns the camera as before
   private boolean editTouch(MotionEvent e) {
-    if (tab != 3 || editClip < 0 || !modelLoaded) return false;
+    if (pieceTouchOn() || pieceAxis >= 0) return pieceTouch(e);
+    if (tab != 3 || editClip < 0 || !modelLoaded || editModel) return false;
     final float x = e.getX(), y = e.getY();
     switch (e.getActionMasked()) {
       case MotionEvent.ACTION_DOWN: {
@@ -3294,9 +3296,17 @@ public final class StudioActivity extends Activity {
   private float shArms = 1, shForearms = 1, shShoulders = 0, shWidth = 0, shChest = 1, shWaist = 1, shLegs = 1;
   private float shThick = 0;  // mm along the surface
   private boolean shapeWhole = true;  // the sliders on the whole outfit, or only on the picked layer
-  private final List<String> layerOrder = new ArrayList<>();  // "model:colour", top first
+  // the layers: "model:colour" → level (1 the lowest; 0 left out of the layers: the head, the hands at first)
+  private final java.util.LinkedHashMap<String, Integer> layerLevel = new java.util.LinkedHashMap<>();
   private String layerOrderOf = "", layerPick = "";
-  private float layerGap = 6;
+  private float layerGap = 4;
+  private boolean layerGrow = true;  // the upper layers grow over the lower (else the lower go under)
+  private float neckFrom = 90;       // % from the chest's joint (0) to the neck's (100) and the head's (200)
+  // the gizmo on the picked layer (0 none, 1 move, 2 turn, 3 size) and the placement it gives
+  private int pieceGizmoMode = 0;
+  private float[] pMove = {0, 0, 0}, pSize = {1, 1, 1}, pTurn = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+  private float[] dragMove, dragSize, dragTurn;
+  private TextView placeInfo;
   private final List<java.io.File> pieceUndo = new ArrayList<>();
   private static final int PICK_SOURCE = 49;
 
@@ -3705,52 +3715,85 @@ public final class StudioActivity extends Activity {
     }
     layersSync(path, byKey);
 
-    // 1 · layers, top first
+    // 1 · layers by level: the parts of one level are one garment (a body, a shirt, a jacket); top over bottom
     pieceSection(t(R.string.studio_layers));
     content.addView(note(t(R.string.studio_layers_note)));
-    if (layerOrder.isEmpty()) content.addView(note(t(R.string.studio_no_parts)));
-    for (int i = 0; i < layerOrder.size(); i++) {
-      final int at = i;
-      final String key = layerOrder.get(i);
-      final String[] f = byKey.get(key);
-      final int entry = Integer.parseInt(f[0]), tpl = Integer.parseInt(f[2]), colour = Integer.parseInt(f[3]);
-      final int parts = Integer.parseInt(f[4]);
-      LinearLayout r = row();
-      android.widget.ImageView thumb = new android.widget.ImageView(this);
-      thumb.setImageBitmap(paintBitmap(tpl, colour, 96));
-      r.addView(thumb, new LinearLayout.LayoutParams(dp(44), dp(44)));
-      Button name = pill(t(R.string.studio_layer_item, slotName(f[1]), colour) + "\n"
-          + t(parts == 1 ? R.string.studio_layer_parts_one : R.string.studio_layer_parts, parts), key.equals(layerPick));
-      name.setAllCaps(false);
-      name.setOnClickListener(v -> {
-        layerPick = key.equals(layerPick) ? "" : key;
-        shapeWhole = layerPick.isEmpty();
-        showTab(3);
-      });
-      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-      lp.setMargins(dp(6), 0, 0, 0);
-      r.addView(name, lp);
-      Button up = pill("▲", false), down = pill("▼", false);
-      up.setEnabled(at > 0);
-      down.setEnabled(at + 1 < layerOrder.size());
-      up.setOnClickListener(v -> { java.util.Collections.swap(layerOrder, at, at - 1); showTab(3); });
-      down.setOnClickListener(v -> { java.util.Collections.swap(layerOrder, at, at + 1); showTab(3); });
-      r.addView(up, chip());
-      r.addView(down, chip());
-      Button off = pill(t(R.string.studio_take_off), false);
-      off.setOnClickListener(v -> pieceChange(out -> StudioBridge.pieceHide(entry, new int[] {colour}, out),
-          t(R.string.studio_taken_off, t(R.string.studio_layer_item, slotName(f[1]), colour)), null));
-      r.addView(off, chip());
-      content.addView(r, item());
+    if (byKey.isEmpty()) content.addView(note(t(R.string.studio_no_parts)));
+    final int top = layerTop();
+    for (int level = top; level >= 0; level--) {
+      final List<String> keys = layerKeys(level);
+      if (keys.isEmpty()) continue;
+      TextView lh = text(level == 0 ? t(R.string.studio_layer_out)
+          : t(R.string.studio_layer_level, level) + (level == top && top > 1 ? t(R.string.studio_layer_top)
+              : level == 1 && top > 1 ? t(R.string.studio_layer_bottom) : ""), 13, ACCENT, true);
+      lh.setPadding(0, dp(8), 0, 0);
+      content.addView(lh);
+      for (final String key : keys) {
+        final String[] f = byKey.get(key);
+        final int entry = Integer.parseInt(f[0]), tpl = Integer.parseInt(f[2]), colour = Integer.parseInt(f[3]);
+        final int parts = Integer.parseInt(f[4]);
+        final int lv = level;
+        LinearLayout r = row();
+        android.widget.ImageView thumb = new android.widget.ImageView(this);
+        thumb.setImageBitmap(paintBitmap(tpl, colour, 96));
+        r.addView(thumb, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        Button name = pill(t(R.string.studio_layer_item, slotName(f[1]), colour) + "\n"
+            + t(parts == 1 ? R.string.studio_layer_parts_one : R.string.studio_layer_parts, parts), key.equals(layerPick));
+        name.setAllCaps(false);
+        name.setOnClickListener(v -> {
+          layerPick = key.equals(layerPick) ? "" : key;
+          shapeWhole = layerPick.isEmpty();
+          showTab(3);
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(dp(6), 0, 0, 0);
+        r.addView(name, lp);
+        if (lv == 0) {
+          Button in = pill(t(R.string.studio_layer_in), false);
+          in.setOnClickListener(v -> { layerLevel.put(key, 1); layersNormalize(); showTab(3); });
+          r.addView(in, chip());
+        } else {
+          final boolean alone = keys.size() == 1;
+          Button up = pill("▲", false), down = pill("▼", false);
+          up.setEnabled(!(lv == top && alone));
+          down.setEnabled(!(lv == 1 && alone));
+          up.setOnClickListener(v -> { layerMove(key, true); showTab(3); });
+          down.setOnClickListener(v -> { layerMove(key, false); showTab(3); });
+          r.addView(up, chip());
+          r.addView(down, chip());
+          Button out = pill(t(R.string.studio_layer_leave), false);
+          out.setOnClickListener(v -> { layerLevel.put(key, 0); layersNormalize(); showTab(3); });
+          r.addView(out, chip());
+        }
+        Button off = pill(t(R.string.studio_take_off), false);
+        off.setOnClickListener(v -> pieceChange(o -> StudioBridge.pieceHide(entry, new int[] {colour}, o),
+            t(R.string.studio_taken_off, t(R.string.studio_layer_item, slotName(f[1]), colour)), null));
+        r.addView(off, chip());
+        content.addView(r, item());
+      }
     }
-    if (layerOrder.size() >= 2) {
-      content.addView(slider(t(R.string.studio_layer_gap), " mm", 2, 20, 1, layerGap, x -> layerGap = x));
-      Button fit = card(t(R.string.studio_layers_fit), t(R.string.studio_layers_fit_detail, layerOrder.size()));
+    if (layerTop() >= 2) {
+      // (DevJunior, 11.12.2026: "que las partes se pudieran autoajustar a los tamaños de las partes que están por debajo")
+      LinearLayout how = row();
+      Button grow = pill(t(R.string.studio_layers_grow), layerGrow), under = pill(t(R.string.studio_layers_under), !layerGrow);
+      grow.setOnClickListener(v -> { layerGrow = true; showTab(3); });
+      under.setOnClickListener(v -> { layerGrow = false; showTab(3); });
+      how.addView(grow, chip());
+      how.addView(under, chip());
+      HorizontalScrollView hs = new HorizontalScrollView(this);
+      hs.addView(how);
+      content.addView(hs);
+      content.addView(slider(t(R.string.studio_layer_gap), " mm", 1, 20, 1, layerGap, x -> layerGap = x));
+      Button fit = card(t(R.string.studio_layers_fit), t(layerGrow ? R.string.studio_layers_fit_grow
+          : R.string.studio_layers_fit_under, layerTop()));
       fit.setOnClickListener(v -> {
-        String[] bottomFirst = new String[layerOrder.size()];
-        for (int k = 0; k < bottomFirst.length; k++) bottomFirst[k] = layerOrder.get(layerOrder.size() - 1 - k);
+        List<String> send = new ArrayList<>();
+        for (java.util.Map.Entry<String, Integer> en : layerLevel.entrySet())
+          if (en.getValue() > 0) send.add(en.getValue() + ":" + en.getKey());
+        final String[] arr = send.toArray(new String[0]);
+        final boolean g = layerGrow;
         final float gap = layerGap;
-        pieceChange(out -> StudioBridge.layersApply(bottomFirst, gap, 40, out), t(R.string.studio_layers_fitted), null);
+        pieceChange(o -> StudioBridge.layersApply(arr, g, gap, 90, o), t(R.string.studio_layers_fitted), null);
       });
       content.addView(fit, item());
     }
@@ -3760,7 +3803,7 @@ public final class StudioActivity extends Activity {
     content.addView(note(t(R.string.studio_shape_note)));
     LinearLayout target = row();
     Button whole = pill(t(R.string.studio_shape_whole), shapeWhole || layerPick.isEmpty());
-    whole.setOnClickListener(v -> { shapeWhole = true; showTab(3); });
+    whole.setOnClickListener(v -> { shapeWhole = true; pieceGizmoMode = 0; showTab(3); });
     String[] picked = byKey.get(layerPick);
     Button only = pill(picked == null ? t(R.string.studio_shape_pick)
         : t(R.string.studio_shape_layer, t(R.string.studio_layer_item, slotName(picked[1]), Integer.parseInt(picked[3]))),
@@ -3773,6 +3816,35 @@ public final class StudioActivity extends Activity {
     HorizontalScrollView ts = new HorizontalScrollView(this);
     ts.addView(target);
     content.addView(ts);
+    // (DevJunior, 11.12.2026: "como si estuviera moviendo las partes de las animaciones … los circulitos … tamaño,
+    // rotación y posición") the gizmo on the picked layer, dragged on the model
+    TextView gh = text(t(R.string.studio_gizmo), 13, TEXT, true);
+    gh.setPadding(0, dp(6), 0, 0);
+    content.addView(gh);
+    content.addView(note(t(picked == null ? R.string.studio_gizmo_pick : R.string.studio_gizmo_note)));
+    LinearLayout gz = row();
+    int[] gizmoNames = {R.string.studio_gizmo_off, R.string.studio_gizmo_move, R.string.studio_gizmo_turn,
+        R.string.studio_gizmo_size};
+    for (int m = 0; m < 4; m++) {
+      final int mode = m;
+      Button b = pill(t(gizmoNames[m]), pieceGizmoMode == m && (m == 0 || picked != null));
+      b.setEnabled(m == 0 || picked != null);
+      b.setOnClickListener(v -> {
+        pieceGizmoMode = mode;
+        if (mode > 0) shapeWhole = false;
+        showTab(3);
+      });
+      gz.addView(b, chip());
+    }
+    HorizontalScrollView gs = new HorizontalScrollView(this);
+    gs.addView(gz);
+    content.addView(gs);
+    placeInfo = note("");
+    content.addView(placeInfo);
+    placeShow();
+    TextView sh = text(t(R.string.studio_sliders), 13, TEXT, true);
+    sh.setPadding(0, dp(6), 0, 0);
+    content.addView(sh);
     content.addView(slider(t(R.string.studio_upper_arms), " %", 70, 160, 1, shArms * 100, x -> { shArms = x / 100f; shapeLive(); }));
     content.addView(slider(t(R.string.studio_forearms), " %", 70, 160, 1, shForearms * 100, x -> { shForearms = x / 100f; shapeLive(); }));
     content.addView(slider(t(R.string.studio_shoulders_up), " mm", -30, 40, 1, shShoulders, x -> { shShoulders = x; shapeLive(); }));
@@ -3802,7 +3874,7 @@ public final class StudioActivity extends Activity {
     pieceSection(t(R.string.studio_cut));
     content.addView(note(t(R.string.studio_cut_note)));
     LinearLayout cutRow = row();
-    for (String key : layerOrder) {
+    for (final String key : byKey.keySet()) {
       final String[] f = byKey.get(key);
       Button b = pill(t(R.string.studio_layer_item, slotName(f[1]), Integer.parseInt(f[3])), cutPick.equals(key));
       b.setAllCaps(false);
@@ -3823,6 +3895,22 @@ public final class StudioActivity extends Activity {
           t(R.string.studio_cut_done, t(R.string.studio_layer_item, slotName(f[1]), c), Math.round(cutFrom)), null);
     });
     content.addView(cutGo, item());
+    // (DevJunior, 11.12.2026: "conservar el cuello del cuerpo") of a body part only its neck kept, for a shirt over it
+    TextView nh = text(t(R.string.studio_neck), 13, TEXT, true);
+    nh.setPadding(0, dp(8), 0, 0);
+    content.addView(nh);
+    content.addView(note(t(R.string.studio_neck_note)));
+    content.addView(slider(t(R.string.studio_neck_from), " %", 0, 200, 5, neckFrom, x -> neckFrom = x));
+    Button neckGo = pill(t(R.string.studio_neck_go), false);
+    neckGo.setOnClickListener(v -> {
+      String[] f = byKey.get(cutPick);
+      if (f == null) { toast(t(R.string.studio_cut_pick)); return; }
+      final int e = Integer.parseInt(f[0]), c = Integer.parseInt(f[3]);
+      final float from = neckFrom / 100f;
+      pieceChange(o -> StudioBridge.pieceNeck(e, new int[] {c}, from, o),
+          t(R.string.studio_neck_done, t(R.string.studio_layer_item, slotName(f[1]), c)), null);
+    });
+    content.addView(neckGo, item());
 
     // 4 · a piece of another outfit put on
     pieceSection(t(R.string.studio_put));
@@ -3986,41 +4074,81 @@ public final class StudioActivity extends Activity {
     }
   }
 
-  // the layers' first order (top first): costume, outfits, hair and head, hands, the body at the bottom
-  private static int layerRank(String place) {
+  // the first level of a part: the body at the bottom, the outfits over it, the costume on top; the head and the
+  // hands (by their bones) left out of the layers
+  private static int layerFirst(String place, String region) {
+    if ("1".equals(region) || "2".equals(region)) return 0;
     switch (place) {
-      case "Costume": return 0;
-      case "Outfit 3": return 1;
-      case "Outfit 2": return 2;
-      case "Outfit": return 3;
-      case "Hair": return 4;
-      case "Head": return 5;
-      case "Face": return 6;
-      case "Right hand": case "Left hand": return 7;
-      case "Body": return 9;
-      default: return 8;
+      case "Body": return 1;
+      case "Outfit": case "Outfit 2": case "Outfit 3": return 2;
+      case "Costume": return 3;
+      default: return 0;
     }
   }
 
-  // the layers kept in their order while the outfit changes: parts gone are dropped, new ones (a piece put on) on top
+  private int layerTop() {
+    int top = 0;
+    for (int l : layerLevel.values()) top = Math.max(top, l);
+    return top;
+  }
+
+  private List<String> layerKeys(int level) {
+    List<String> out = new ArrayList<>();
+    for (java.util.Map.Entry<String, Integer> e : layerLevel.entrySet()) if (e.getValue() == level) out.add(e.getKey());
+    return out;
+  }
+
+  // the levels in use numbered 1, 2, 3 … from the bottom (0 stays: left out)
+  private void layersNormalize() {
+    java.util.TreeSet<Integer> used = new java.util.TreeSet<>();
+    for (int l : layerLevel.values()) if (l > 0) used.add(l);
+    java.util.Map<Integer, Integer> to = new java.util.HashMap<>();
+    int n = 0;
+    for (int l : used) to.put(l, ++n);
+    for (java.util.Map.Entry<String, Integer> e : layerLevel.entrySet()) if (e.getValue() > 0) e.setValue(to.get(e.getValue()));
+  }
+
+  // a part one level up or down; past the top or the bottom it gets a level of its own
+  private void layerMove(String key, boolean up) {
+    int l = layerLevel.get(key);
+    if (up) {
+      layerLevel.put(key, l + 1);
+    } else if (l > 1) {
+      layerLevel.put(key, l - 1);
+    } else {  // under the lowest: everything else one up
+      for (java.util.Map.Entry<String, Integer> e : layerLevel.entrySet())
+        if (e.getValue() > 0 && !e.getKey().equals(key)) e.setValue(e.getValue() + 1);
+    }
+    layersNormalize();
+  }
+
+  // the layers kept while the outfit changes: parts gone are dropped, a piece put on goes on top
   private void layersSync(String path, java.util.Map<String, String[]> byKey) {
     if (!path.equals(layerOrderOf)) {
-      layerOrder.clear();
+      layerLevel.clear();
       layerOrderOf = path;
       layerPick = "";
+      pieceGizmoMode = 0;
+      placeReset();
     }
-    layerOrder.retainAll(byKey.keySet());
-    List<String> fresh = new ArrayList<>();
-    for (String k : byKey.keySet()) if (!layerOrder.contains(k)) fresh.add(k);
-    if (layerOrder.isEmpty()) {
-      java.util.Collections.sort(fresh, (a, b) -> layerRank(byKey.get(a)[1]) - layerRank(byKey.get(b)[1]));
-      layerOrder.addAll(fresh);
-    } else {
-      layerOrder.addAll(0, fresh);
+    boolean first = layerLevel.isEmpty();
+    layerLevel.keySet().retainAll(byKey.keySet());
+    int top = layerTop();
+    for (java.util.Map.Entry<String, String[]> e : byKey.entrySet()) {
+      if (layerLevel.containsKey(e.getKey())) continue;
+      String[] f = e.getValue();
+      String region = f.length > 5 ? f[5] : "0";
+      int level = layerFirst(f[1], region);
+      if (!first && level > 0) level = top + 1;
+      layerLevel.put(e.getKey(), level);
     }
+    layersNormalize();
     if (!byKey.containsKey(layerPick)) layerPick = "";
     if (!byKey.containsKey(cutPick)) cutPick = "";
-    if (layerPick.isEmpty()) shapeWhole = true;
+    if (layerPick.isEmpty()) {
+      shapeWhole = true;
+      pieceGizmoMode = 0;
+    }
   }
 
   // the models the size sliders change: the picked layer's, or the outfit's body, outfits and costume
@@ -4048,23 +4176,129 @@ public final class StudioActivity extends Activity {
   }
 
   private float[] shapeValues() {
-    return new float[] {shArms, shForearms, shShoulders, shWidth, shChest, shWaist, shLegs, shThick};
+    float[] v = new float[23];
+    float[] s = {shArms, shForearms, shShoulders, shWidth, shChest, shWaist, shLegs, shThick};
+    System.arraycopy(s, 0, v, 0, 8);
+    System.arraycopy(pMove, 0, v, 8, 3);
+    System.arraycopy(pSize, 0, v, 11, 3);
+    System.arraycopy(pTurn, 0, v, 14, 9);
+    return v;
+  }
+
+  private boolean placed() {
+    return pMove[0] != 0 || pMove[1] != 0 || pMove[2] != 0 || pSize[0] != 1 || pSize[1] != 1 || pSize[2] != 1
+        || !java.util.Arrays.equals(pTurn, new float[] {1, 0, 0, 0, 1, 0, 0, 0, 1});
   }
 
   private boolean shapeNeutral() {
     return shArms == 1 && shForearms == 1 && shShoulders == 0 && shWidth == 0 && shChest == 1 && shWaist == 1
-        && shLegs == 1 && shThick == 0;
+        && shLegs == 1 && shThick == 0 && !placed();
+  }
+
+  private void placeReset() {
+    pMove = new float[] {0, 0, 0};
+    pSize = new float[] {1, 1, 1};
+    pTurn = new float[] {1, 0, 0, 0, 1, 0, 0, 0, 1};
   }
 
   private void shapeReset() {
     shArms = shForearms = shChest = shWaist = shLegs = 1;
     shShoulders = shWidth = shThick = 0;
+    placeReset();
   }
 
-  // the sliders' shape on the model at once (the viewer's positions; nothing written until "Apply")
+  // the placement in words under the gizmo's buttons
+  private void placeShow() {
+    if (placeInfo == null) return;
+    // the turn as angles about x, y, z (the matrix's own, for reading only)
+    double ry = Math.asin(Math.max(-1, Math.min(1, pTurn[2])));
+    double rx = Math.atan2(-pTurn[5], pTurn[8]), rz = Math.atan2(-pTurn[1], pTurn[0]);
+    placeInfo.setText(t(R.string.studio_place_info, Math.round(pMove[0]), Math.round(pMove[1]), Math.round(pMove[2]),
+        Math.round(Math.toDegrees(rx)), Math.round(Math.toDegrees(ry)), Math.round(Math.toDegrees(rz)),
+        Math.round(pSize[0] * 100), Math.round(pSize[1] * 100), Math.round(pSize[2] * 100)));
+  }
+
+  // the sliders' shape and the gizmo's placement on the model at once (the viewer's positions; nothing written until
+  // "Apply"); the gizmo stands on the picked layer
   private void shapeLive() {
-    if (shapeNeutral()) StudioBridge.shapePreview(new int[0], shapeValues(), null);
-    else StudioBridge.shapePreview(shapeModels(), shapeValues(), shapeColours());
+    StudioBridge.pieceGizmo(pieceGizmoMode > 0 && !layerPick.isEmpty() && tab == 3 && editModel && editPieces
+        ? pieceGizmoMode : 0);
+    if (shapeNeutral() && (pieceGizmoMode == 0 || layerPick.isEmpty())) {
+      StudioBridge.shapePreview(new int[0], shapeValues(), null);
+    } else {
+      StudioBridge.shapePreview(shapeModels(), shapeValues(), shapeColours());
+    }
+  }
+
+  private boolean pieceTouchOn() {
+    return tab == 3 && editModel && editPieces && modelLoaded && pieceGizmoMode > 0 && !layerPick.isEmpty();
+  }
+
+  private int pieceAxis = -1;
+  private float pieceX0, pieceY0;
+
+  // a drag on the layer's gizmo: an arrow moves it, a ring turns it, a cube sizes it along its axis (the middle cube:
+  // all three); shown live, kept when the finger lifts (written by "Apply")
+  private boolean pieceTouch(MotionEvent e) {
+    final float x = e.getX(), y = e.getY();
+    switch (e.getActionMasked()) {
+      case MotionEvent.ACTION_DOWN: {
+        int hit = StudioBridge.editPick(x, y);
+        if (hit >= 100) pieceAxis = hit - 100;
+        else if (hit == 0 && pieceGizmoMode == 3) pieceAxis = 3;
+        else return false;
+        pieceX0 = x;
+        pieceY0 = y;
+        dragMove = pMove.clone();
+        dragSize = pSize.clone();
+        dragTurn = pTurn.clone();
+        playing = false;
+        play.setText("Play");
+        return true;
+      }
+      case MotionEvent.ACTION_MOVE: {
+        if (pieceAxis < 0) return false;
+        float amount = pieceAxis < 3 ? StudioBridge.editDrag(pieceAxis, pieceX0, pieceY0, x, y) : 0;
+        if (pieceGizmoMode == 1) {
+          pMove = dragMove.clone();
+          pMove[pieceAxis] += amount;
+        } else if (pieceGizmoMode == 2) {
+          pTurn = turnAbout(pieceAxis, -amount, dragTurn);
+        } else {
+          pSize = dragSize.clone();
+          if (pieceAxis == 3) {
+            float k = Math.max(0.2f, 1 + (pieceY0 - y) / Math.max(1, view.getHeight() * 0.4f));
+            for (int a = 0; a < 3; a++) pSize[a] = dragSize[a] * k;
+          } else {
+            float g = Math.max(1, StudioBridge.gizmoSize());
+            pSize[pieceAxis] = dragSize[pieceAxis] * Math.max(0.2f, 1 + amount / g);
+          }
+        }
+        StudioBridge.editDragLive(pieceAxis, amount);
+        shapeLive();
+        placeShow();
+        return true;
+      }
+      case MotionEvent.ACTION_UP:
+      case MotionEvent.ACTION_CANCEL:
+        if (pieceAxis < 0) return false;
+        pieceAxis = -1;
+        StudioBridge.editDragLive(-1, 0);
+        return true;
+      default:
+        return pieceAxis >= 0;
+    }
+  }
+
+  // a turn by `a` radians about the model's axis (0 x, 1 y, 2 z), after the turn `r` (3×3 row-major)
+  private static float[] turnAbout(int axis, float a, float[] r) {
+    float c = (float) Math.cos(a), s = (float) Math.sin(a);
+    float[] m = axis == 0 ? new float[] {1, 0, 0, 0, c, -s, 0, s, c}
+        : axis == 1 ? new float[] {c, 0, s, 0, 1, 0, -s, 0, c} : new float[] {c, -s, 0, s, c, 0, 0, 0, 1};
+    float[] o = new float[9];
+    for (int i = 0; i < 3; i++)
+      for (int j = 0; j < 3; j++) o[i * 3 + j] = m[i * 3] * r[j] + m[i * 3 + 1] * r[3 + j] + m[i * 3 + 2] * r[6 + j];
+    return o;
   }
 
   private interface PieceOp { String run(String out); }

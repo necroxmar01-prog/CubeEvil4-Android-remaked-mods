@@ -73,8 +73,8 @@
     <string name="studio_not_done">Not done: %1$s</string>
     <string name="studio_undone">Undone</string>
     <string name="studio_cannot_undo">Cannot be undone</string>
-    <string name="studio_layers">1 · Layers (top goes over bottom)</string>
-    <string name="studio_layers_note">Order the parts with ▲ ▼: what is higher goes over what is lower. Tap a layer to pick it (for its size below). “Fit the layers” moves each layer under the ones above it, so nothing pokes through.</string>
+    <string name="studio_layers">1 · Layers</string>
+    <string name="studio_layers_note">Each layer is one garment (the body, a shirt, a jacket); a higher layer goes over a lower one. Move a part to another layer with ▲ ▼; the head and the hands stay out of the layers. Tap a part to pick it (for its size and the gizmo below).</string>
     <string name="studio_layer_item">%1$s · picture %2$d</string>
     <string name="studio_layer_parts_one">%1$d part</string>
     <string name="studio_layer_parts">%1$d parts</string>
@@ -82,11 +82,34 @@
     <string name="studio_taken_off">%1$s taken off</string>
     <string name="studio_layer_gap">Gap between layers</string>
     <string name="studio_layers_fit">Fit the layers</string>
-    <string name="studio_layers_fit_detail">each layer under the ones above it (%1$d layers)</string>
     <string name="studio_layers_fitted">Layers fitted</string>
     <string name="studio_no_parts">No parts on the view.</string>
+    <string name="studio_layer_level">Layer %1$d</string>
+    <string name="studio_layer_top"> · on top</string>
+    <string name="studio_layer_bottom"> · at the bottom</string>
+    <string name="studio_layer_out">Out of the layers (head, hands …)</string>
+    <string name="studio_layer_in">Into the layers</string>
+    <string name="studio_layer_leave">Out</string>
+    <string name="studio_layers_grow">The upper ones fit over (recommended)</string>
+    <string name="studio_layers_under">The lower ones go under</string>
+    <string name="studio_layers_fit_grow">each layer grows where what is under it pokes through (%1$d layers)</string>
+    <string name="studio_layers_fit_under">each layer goes in under the ones above it (%1$d layers)</string>
+    <string name="studio_gizmo">Move, turn and size on the model</string>
+    <string name="studio_gizmo_pick">Pick a part in the layers above to move, turn or size it on the model.</string>
+    <string name="studio_gizmo_note">Drag on the model: the arrows move the part, the rings turn it, the cubes size it along their axis (the middle cube: all at once). Elsewhere the finger still turns the camera.</string>
+    <string name="studio_gizmo_off">None</string>
+    <string name="studio_gizmo_move">Move</string>
+    <string name="studio_gizmo_turn">Turn</string>
+    <string name="studio_gizmo_size">Size</string>
+    <string name="studio_place_info">Position %1$d / %2$d / %3$d mm · turn %4$d° / %5$d° / %6$d° · size %7$d / %8$d / %9$d %%</string>
+    <string name="studio_sliders">Body sliders</string>
+    <string name="studio_neck">Keep only the neck</string>
+    <string name="studio_neck_note" formatted="false">Pick a body part above (the sleeves\' list), then where the neck starts: 0 % the chest, 100 % the base of the neck, 200 % the head. Everything below it in that part is taken off and the neck stays, for a shirt over it.</string>
+    <string name="studio_neck_from">The neck starts at</string>
+    <string name="studio_neck_go">Take off the torso, keep the neck</string>
+    <string name="studio_neck_done">Neck of %1$s kept</string>
     <string name="studio_shape">2 · Size and shape (live)</string>
-    <string name="studio_shape_note">Move the sliders: the model changes at once. “Apply” writes it into the outfit; Undo takes it back. Thickness pushes a layer outward (a jacket over a shirt) or inward.</string>
+    <string name="studio_shape_note">Move the gizmo or the sliders: the model changes at once. “Apply” writes it into the outfit; Undo takes it back. Thickness pushes a layer outward (a jacket over a shirt) or inward.</string>
     <string name="studio_shape_whole">Whole outfit</string>
     <string name="studio_shape_layer">Only: %1$s</string>
     <string name="studio_shape_pick">Only the picked layer (tap one above)</string>
@@ -102,7 +125,7 @@
     <string name="studio_sliders_back">Sliders back</string>
     <string name="studio_shape_applied">Shape applied</string>
     <string name="studio_shape_none">No body, outfit or costume on the view</string>
-    <string name="studio_cut">3 · Cut sleeves</string>
+    <string name="studio_cut">3 · Cut: sleeves and neck</string>
     <string name="studio_cut_note" formatted="false">Pick the sleeve\'s part, then where it ends: 0 % the shoulder, 100 % the elbow, 200 % the wrist. What lies on the arm beyond is cut; with no arms under it, put on another model\'s arms (“Arms only” below).</string>
     <string name="studio_cut_at">Sleeve ends at</string>
     <string name="studio_cut_go">Cut</string>
