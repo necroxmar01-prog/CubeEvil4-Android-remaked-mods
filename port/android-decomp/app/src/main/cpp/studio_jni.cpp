@@ -4,6 +4,7 @@
 #include "studio_gl.h"
 #include "studio_motion_edit.h"
 #include "studio_combat.h"
+#include "studio_pieces.h"
 #include "../../../../../whole/runtime/fists_cfg.h"
 #include "../../../../../whole/runtime/follow_cam_cfg.h"
 #include <algorithm>
@@ -1167,6 +1168,17 @@ JNIEXPORT jstring JNICALL STUDIO(pieceTake)(JNIEnv *env, jclass, jint srcEntry, 
   if (ok && !ReadWhole(gSource.path(), src, 64u * 1024 * 1024)) ok = false, why = "the other outfit cannot be read";
   ok = ok && convert::PieceTake(in, src, unsigned(srcEntry), unsigned(srcTpl), cs, unsigned(into), unsigned(intoTpl),
                                 data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
+// the shown outfit's model `inner` kept under model `cover` (every part of each), written to `out`
+JNIEXPORT jstring JNICALL STUDIO(pieceUnder)(JNIEnv *env, jclass, jint inner, jint cover, jfloat depth, jfloat reach,
+                                             jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) &&
+            pieces::PushUnder(in, unsigned(inner), {}, unsigned(cover), {}, depth, reach, data, report, &why);
   return writeResult(env, out, ok, data, report, why);
 }
 

@@ -4928,7 +4928,7 @@ bool PieceHide(const Bytes &archive, unsigned entry, const std::set<unsigned> &c
                std::string *why) {
   try {
     const Archive a(archive, true);
-    if (entry >= a.count() || a.kind(entry) != "BIN") fail("entry " + std::to_string(entry) + " is not a model");
+    if (entry >= a.count() || a.entry(entry).size() < 0x60) fail("entry " + std::to_string(entry) + " is not a model");
     out = archive;
     const std::size_t at = a.parts[0].off + a.offsets[entry];
     const Bytes m = a.entry(entry);
@@ -4951,10 +4951,18 @@ bool PieceTake(const Bytes &target, const Bytes &source, unsigned srcEntry, unsi
                std::string *why) {
   try {
     const Archive tgt(target, true), src(source, true);
-    if (srcEntry >= src.count() || src.kind(srcEntry) != "BIN") fail("the piece taken is not a model");
-    if (srcTpl >= src.count() || src.kind(srcTpl) != "TPL") fail("the piece's palette is not a TPL");
-    if (into >= tgt.count() || tgt.kind(into) != "BIN") fail("the place it goes to is not a model");
-    if (intoTpl >= tgt.count() || tgt.kind(intoTpl) != "TPL") fail("the place's palette is not a TPL");
+    // (device, 10.12.2026: "the piece taken is not a model" for a model the list showed) by what the entry holds,
+    // with what it is when it is not
+    auto isTpl = [](const Bytes &b) { return b.size() >= 12 && be32(b, 0) == 0x0020AF30; };
+    auto what = [](const Archive &a, unsigned i) {
+      return i < a.count() ? fmt("entry %u (\"%s\", %zu bytes, of %zu)", i, a.kind(i).c_str(), a.entry(i).size(), a.count())
+                           : fmt("entry %u (the archive has %zu)", i, a.count());
+    };
+    if (srcEntry >= src.count() || src.entry(srcEntry).size() < 0x60)
+      fail("the piece taken is not a model: " + what(src, srcEntry));
+    if (srcTpl >= src.count() || !isTpl(src.entry(srcTpl))) fail("the piece's palette is not a TPL: " + what(src, srcTpl));
+    if (into >= tgt.count() || tgt.entry(into).size() < 0x60) fail("the place it goes to is not a model: " + what(tgt, into));
+    if (intoTpl >= tgt.count() || !isTpl(tgt.entry(intoTpl))) fail("the place's palette is not a TPL: " + what(tgt, intoTpl));
     Bytes model = src.entry(srcEntry);
     const Bytes old = tgt.entry(into);
     if (model.size() < 0x60) fail("the piece taken is empty");

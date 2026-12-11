@@ -24697,3 +24697,15 @@ correctamente“.
   6,00 MB.
 - Geprüft: Host `test_studio_pieces` (Dante pl08 ohne Mantel, Leons pl08-Körper der Disc als Modell 6: Studio-Ansicht
   zeigt Dante in Leons Hemd und Hose, 5,27 MB), `re4studio_link_check` gebaut, Java auf Syntax. Nicht geprüft: Gerät.
+
+### Studio: Pieces — eines unter dem anderen; Fehlermeldung beim Anziehen (10.12.2026)
+
+- DevJunior (Bilder 125072–125075): „funciona pero falta lo demás“; ein Gerätefehler „the piece taken is not a
+  model“ für Modell 12 aus pl08 (auf dem Host geht dasselbe): geprüft wird jetzt, was der Eintrag enthält (≥ 0x60
+  Bytes, TPL-Kennung), nicht seine Art; die Meldung nennt Eintrag, Art und Größe.
+- Neu `cpp/studio_pieces.cpp` `PushUnder` (wie `skin_slim.py --inside`) und in Pieces „Keep one under another“.
+  Host `tools/test_studio_under.cpp`: Dante ohne Mantel unter Leons pl08-Körper (Modell 6): 2799 Positionen, Brust
+  und Rücken unter dem Hemd.
+- Frage „otra variante de Dante sin la gabardina y con torso descubierto“: ja, in Convert (Coat und Ärmel aus, Arms
+  Base und Right Arm an, Holster-Waffen aus); auf dem Host konvertiert und gerendert.
+- Geprüft: Host-Werkzeuge, `re4studio_link_check`, Java auf Syntax. Nicht geprüft: Gerät.

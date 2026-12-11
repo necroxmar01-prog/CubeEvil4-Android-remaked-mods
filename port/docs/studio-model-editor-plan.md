@@ -96,3 +96,19 @@ Host check `tools/test_studio_pieces.cpp`: Dante pl08 without the coat (picture 
 Next: what lies under a piece put on kept under it (Dante's chest through Leon's shirt: `skin_slim.py --inside`,
 `--hide`), the shape sliders (arms, shoulders, chest, waist: `skin_tailor.py bulk`), sleeves cut, another model's
 arms, new models (XNALara, FBX, Remake) as a source straight.
+
+## Step 5, third part (10.12.2026): keep one under another
+
+`cpp/studio_pieces.cpp` PushUnder (as `skin_slim.py --inside`): every position of a model within reach of another
+model's surface (its triangles in the bind pose, a grid of cells) and not `depth` under it is moved there along the
+cover's outward normal (the corners' normals decide outward). In place: only positions change. Edit › Model › Pieces:
+"Keep one under another" (what goes under, under what, depth 6 mm, reach 40 mm). Host check
+`tools/test_studio_under.cpp`: Dante (coat off) under Leon's pl08 body put on as model 6: 2799 positions moved, the
+chest and the back under the shirt (reach 70 also took the back of the hair: 40 kept).
+
+Also: a model to take is told by what it holds, not by its kind (device: "the piece taken is not a model" for a model
+the list showed; the error now names the entry, its kind and size).
+
+DevJunior asked: Dante without the coat and bare-chested — Convert's items: Clothes|Coat, Right Sleeve Base, Right
+Sleeve Rip off, Body|Arms Base and Body|Right Arm on (host: converted, his torso and arms whole; the guns' holster is
+part of the coat: Weapon Holster|Ebony / Ivory off too, or they float).

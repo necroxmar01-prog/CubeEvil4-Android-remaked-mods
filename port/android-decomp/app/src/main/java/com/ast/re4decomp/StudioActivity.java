@@ -3285,6 +3285,8 @@ public final class StudioActivity extends Activity {
   private String[] sourceParts = new String[0];
   private final java.util.Set<String> sourcePicked = new java.util.LinkedHashSet<>();
   private int slotInto = -1;
+  private int underInner = -1, underCover = -1;
+  private float underDepth = 6, underReach = 40;
   private final List<java.io.File> pieceUndo = new ArrayList<>();
   private static final int PICK_SOURCE = 49;
 
@@ -3704,6 +3706,46 @@ public final class StudioActivity extends Activity {
       r.addView(off, chip());
       content.addView(r, item());
     }
+
+    // (DevJunior, 10.12.2026: "que no se atraviesen") what lies under a piece stays under it
+    TextView under = text("Keep one under another", 14, TEXT, true);
+    under.setPadding(0, dp(12), 0, 0);
+    content.addView(under);
+    content.addView(note("A body under a shirt, a shirt under a jacket: every point of the first within reach of the "
+        + "second and not under it is moved under it."));
+    java.util.LinkedHashMap<Integer, String> models = new java.util.LinkedHashMap<>();
+    for (String line : StudioBridge.pieceParts()) {
+      String[] f = line.split("\t", -1);
+      if (f.length >= 2) models.put(Integer.parseInt(f[0]), f[1]);
+    }
+    LinearLayout ui = row(), uc = row();
+    for (java.util.Map.Entry<Integer, String> m : models.entrySet()) {
+      final int e = m.getKey();
+      Button a = pill(m.getValue() + " (" + e + ")", underInner == e);
+      a.setOnClickListener(v -> { underInner = e; showTab(3); });
+      ui.addView(a, chip());
+      Button b = pill(m.getValue() + " (" + e + ")", underCover == e);
+      b.setOnClickListener(v -> { underCover = e; showTab(3); });
+      uc.addView(b, chip());
+    }
+    content.addView(note("What goes under:"));
+    HorizontalScrollView uis = new HorizontalScrollView(this);
+    uis.addView(ui);
+    content.addView(uis);
+    content.addView(note("Under what:"));
+    HorizontalScrollView ucs = new HorizontalScrollView(this);
+    ucs.addView(uc);
+    content.addView(ucs);
+    content.addView(slider("How deep", " mm", 2, 20, 1, underDepth, x -> underDepth = x));
+    content.addView(slider("Reach", " mm", 10, 80, 1, underReach, x -> underReach = x));
+    Button keep = pill("Keep it under", false);
+    keep.setOnClickListener(v -> {
+      if (underInner < 0 || underCover < 0 || underInner == underCover) { toast("Pick two different models"); return; }
+      final int a = underInner, b = underCover;
+      pieceChange(out -> StudioBridge.pieceUnder(a, b, underDepth, underReach, out),
+          "model " + a + " kept under model " + b);
+    });
+    content.addView(keep, item());
 
     TextView put = text("Put on a piece of another outfit", 14, TEXT, true);
     put.setPadding(0, dp(12), 0, 0);

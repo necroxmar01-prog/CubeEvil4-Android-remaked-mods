@@ -59,6 +59,8 @@ final class StudioBridge {
   static native String pieceHide(int entry, int[] colours, String out);
   /** The other outfit's model (those parts; all when empty) as the outfit's entry `into`, written to `out`. */
   static native String pieceTake(int srcEntry, int srcTpl, int[] colours, int into, int intoTpl, String out);
+  /** The outfit's model `inner` kept under model `cover` (depth and reach in mm), written to `out`. */
+  static native String pieceUnder(int inner, int cover, float depth, float reach, String out);
   static native String[] motionNames();
   // the animation editor (Edit tab; cpp/studio_motion_edit.cpp): a motion archive (move.dat ...) opened, its
   // animations ("entry|last frame|name"), the bones with a rotation (pos false) or a position track, a bone turned
