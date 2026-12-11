@@ -57,6 +57,9 @@ final class StudioBridge {
   static native int[] sourcePixels(int tpl, int image, int side);
   /** The outfit's model without those parts, written to `out`: "ok\n" + report, or why. */
   static native String pieceHide(int entry, int[] colours, String out);
+  // Leon's eight hand models and their palette from the piece source / emptied (DevJunior, 11.12.2026)
+  static native String handsTake(String out);
+  static native String handsHide(String out);
   /** The other outfit's model (those parts; all when empty) as the outfit's entry `into`, written to `out`. */
   static native String pieceTake(int srcEntry, int srcTpl, int[] colours, int into, int intoTpl, boolean add,
       boolean arms, String out);

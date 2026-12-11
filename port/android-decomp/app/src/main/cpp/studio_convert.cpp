@@ -5034,6 +5034,67 @@ bool PieceHide(const Bytes &archive, unsigned entry, const std::set<unsigned> &c
   }
 }
 
+namespace {
+constexpr unsigned kHandTpl = 13, kHandFirst = 14, kHandLast = 21;  // PL_ARC 0x11, 0x12..0x19
+void leonHands(const Archive &a, const char *which) {
+  auto isTpl = [](const Bytes &b) { return b.size() >= 12 && be32(b, 0) == 0x0020AF30; };
+  if (a.count() <= kHandLast || !isTpl(a.entry(kHandTpl)))
+    fail(fmt("%s is not one of Leon's outfits (no hand palette at entry %u)", which, kHandTpl));
+  bool any = false;
+  for (unsigned e = kHandFirst; e <= kHandLast; ++e) any = any || a.entry(e).size() >= 0x60;
+  if (!any) fail(fmt("%s has no hands (entries %u..%u)", which, kHandFirst, kHandLast));
+}
+}  // namespace
+
+bool HandsTake(const Bytes &target, const Bytes &source, Bytes &out, std::string &log, std::string *why) {
+  try {
+    const Archive tgt(target, true), src(source, true);
+    leonHands(tgt, "the outfit");
+    leonHands(src, "the source");
+    std::vector<Bytes> entries;
+    std::size_t n = 0;
+    for (std::size_t e = 0; e < tgt.count(); ++e) {
+      if (e == kHandTpl || (e >= kHandFirst && e <= kHandLast)) {
+        entries.push_back(src.entry(e));
+        if (e != kHandTpl && src.entry(e).size() >= 0x60) ++n;
+      } else {
+        entries.push_back(tgt.entry(e));
+      }
+    }
+    out = rebuilt(tgt, entries);
+    log += fmt("the hands: %zu models (entries %u..%u) and their palette (entry %u) from the source\n", n, kHandFirst,
+               kHandLast, kHandTpl);
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
+bool HandsHide(const Bytes &target, Bytes &out, std::string &log, std::string *why) {
+  try {
+    const Archive a(target, true);
+    leonHands(a, "the outfit");
+    out = target;
+    std::size_t n = 0;
+    for (unsigned e = kHandFirst; e <= kHandLast; ++e) {
+      const Bytes m = a.entry(e);
+      if (m.size() < 0x60) continue;
+      const std::size_t at = a.parts[0].off + a.offsets[e];
+      for (auto p : modelParts(m)) {
+        std::fill(out.begin() + long(at + p + 0x20), out.begin() + long(at + p + 0x20 + be32(m, p + 0x18)), 0);
+        ++n;
+      }
+    }
+    log += fmt("the hands: %zu parts of entries %u..%u emptied (the body's own hands stay)\n", n, kHandFirst,
+               kHandLast);
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
 bool PieceTake(const Bytes &target, const Bytes &srcModel, const Bytes &srcPalette, const std::set<unsigned> &only,
                unsigned into, unsigned intoTpl, Bytes &out, std::string &log, std::string *why) {
   try {

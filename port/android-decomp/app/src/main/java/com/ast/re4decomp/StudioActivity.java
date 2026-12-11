@@ -4156,6 +4156,26 @@ public final class StudioActivity extends Activity {
     HorizontalScrollView ss = new HorizontalScrollView(this);
     ss.addView(src);
     content.addView(ss);
+    // (DevJunior, 11.12.2026: "no me deja quitar las manos que traen y modificarlas por otras") Leon's eight hands apart
+    // from the body (open, fist, on the weapon ...): all of them at once, from the source or away
+    if (isLeonOutfit()) {
+      pieceSection(t(R.string.studio_hands_title));
+      content.addView(note(t(R.string.studio_hands_note)));
+      LinearLayout hr = row();
+      if (sourceParts.length > 0) {
+        Button take = pill(t(R.string.studio_hands_take, sourceName), false);
+        take.setAllCaps(false);
+        take.setOnClickListener(v -> pieceChange(StudioBridge::handsTake, t(R.string.studio_hands_taken, sourceName), null));
+        hr.addView(take, chip());
+      }
+      Button away = pill(t(R.string.studio_hands_hide), false);
+      away.setAllCaps(false);
+      away.setOnClickListener(v -> pieceChange(StudioBridge::handsHide, t(R.string.studio_hands_hidden), null));
+      hr.addView(away, chip());
+      HorizontalScrollView hs = new HorizontalScrollView(this);
+      hs.addView(hr);
+      content.addView(hs);
+    }
     if (sourceParts.length == 0) {
       content.addView(note(t(R.string.studio_put_pick_source)));
       return;
@@ -4254,6 +4274,13 @@ public final class StudioActivity extends Activity {
       sourcePicked.clear();
     });
     content.addView(go, item());
+  }
+
+  // the shown archive is one of Leon's (pl00, pl08, pl09, pl10: eight hands at entries 14..21)
+  private boolean isLeonOutfit() {
+    String n = new java.io.File(StudioBridge.archivePath()).getName().toLowerCase(java.util.Locale.ROOT);
+    for (String pl : GTA_ON) if (n.startsWith(pl) || n.contains(pl + ".")) return true;
+    return false;
   }
 
   private String t(int id, Object... args) { return args.length == 0 ? getString(id) : getString(id, args); }
@@ -4629,7 +4656,7 @@ public final class StudioActivity extends Activity {
     String r = op.run(tmp.getPath());
     if (!r.startsWith("ok\n")) {
       tmp.delete();
-      toast(t(R.string.studio_not_done, r));
+      toast(t(R.string.studio_not_done, r.contains("another skeleton") ? t(R.string.studio_put_other_skeleton) : r));
       return;
     }
     java.io.File keep = new java.io.File(path + ".undo" + pieceUndo.size());

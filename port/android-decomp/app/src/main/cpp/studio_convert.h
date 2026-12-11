@@ -206,6 +206,13 @@ std::vector<std::pair<unsigned, unsigned>> ModelColours(const Bytes &model);
 // no offset moves)
 bool PieceHide(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, Bytes &out, std::string &log,
                std::string *why);
+// Leon's hands (DevJunior, 11.12.2026: "no me deja quitar las manos que traen y modificarlas por otras"): the game
+// draws eight hand models apart from the body (pl_leon.cpp setRightHand/setLeftHand: PL_ARC 0x12..0x19 = entries
+// 14..21: open, fist, on the weapon ...) with their palette PL_ARC 0x11 (entry 13), in every Leon archive (pl00, pl08,
+// pl09, pl10). HandsTake: all of them and their palette from `source` into `target`; HandsHide: all of them emptied
+// (for a skin whose body has its own hands).
+bool HandsTake(const Bytes &target, const Bytes &source, Bytes &out, std::string &log, std::string *why);
+bool HandsHide(const Bytes &target, Bytes &out, std::string &log, std::string *why);
 // Model `srcEntry` of `source` (its parts with colour textures `only`, all when empty) put in `target` as its entry
 // `into`, drawn with palette `intoTpl`: the textures its parts use appended to that palette, the parts renumbered.
 // Both on the same skeleton (as many bones).

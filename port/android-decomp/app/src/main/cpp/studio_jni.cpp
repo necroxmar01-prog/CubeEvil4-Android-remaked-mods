@@ -1183,6 +1183,27 @@ JNIEXPORT jstring JNICALL STUDIO(pieceTake)(JNIEnv *env, jclass, jint srcEntry, 
   return writeResult(env, out, ok, data, report, why);
 }
 
+// Leon's eight hands and their palette from the source (gSource) into the shown outfit, written to `out`
+JNIEXPORT jstring JNICALL STUDIO(handsTake)(JNIEnv *env, jclass, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in, data;
+  std::string report, why;
+  convert::Bytes src;
+  bool ok = currentBytes(in, report, why);
+  if (ok && !ReadWhole(gSource.path(), src, 64u * 1024 * 1024)) ok = false, why = "the source cannot be read again";
+  ok = ok && convert::HandsTake(in, src, data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
+// the shown outfit without Leon's eight hand models (the body's own hands stay), written to `out`
+JNIEXPORT jstring JNICALL STUDIO(handsHide)(JNIEnv *env, jclass, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) && convert::HandsHide(in, data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
 // the shown outfit's model `inner` kept under model `cover` (every part of each), written to `out`
 JNIEXPORT jstring JNICALL STUDIO(pieceUnder)(JNIEnv *env, jclass, jint inner, jint cover, jfloat depth, jfloat reach,
                                              jstring out) {

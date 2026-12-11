@@ -24938,3 +24938,20 @@ correctamente“.
   `skin_shapes.py` für Leon) und im Weg 0x100 das Abspielen der Formen. Kein Ereignis mit Ashley in der Cloud.
   **Nicht getestet:** auf dem Gerät (Zwischensequenzen mit Ashley und Ada), ob die Ereignisse dort 0915-Kopien oder
   eigene Körper (ev0100) nutzen; im zweiten Fall entscheidet die Gelenkzahl (Logzeile „another skeleton“).
+
+### Studio: Leons Hände tauschen oder entfernen (11.12.2026)
+
+- DevJunior (Bild: ODST-Skin mit der Schrotflinte, nackte Hände der Disc; Studio meldete beim Aufsetzen einer Hand aus
+  pl08 „another skeleton“): „no me deja quitar las manos que traen y modificarlas por otras“.
+- Ursache: Leon zeichnet acht Hände getrennt vom Körper (PL_ARC 0x12..0x19 = Einträge 14..21: offen, Faust, an der
+  Waffe …, Palette 0x11 = Eintrag 13). „Ponérsela“ setzt ein Modell in einen Platz (Vorgabe „Ropa“, ein Modell mit
+  Leons ganzem Skelett): eine Hand (2–3 Knochen) passt dort nicht → „another skeleton“; der Platz „Mano derecha“
+  hätte nur eine der acht getauscht.
+- `studio_convert.cpp`: `HandsTake` (alle acht Hände und ihre Palette aus der Quelle, die übrigen Einträge
+  unverändert) und `HandsHide` (die Teile der acht Hände geleert, für Skins mit eigenen Händen am Körper); beide nur
+  für Leon-Archive (Palette an Eintrag 13, Hände 14..21). JNI `handsTake`/`handsHide`; Studio › Editar unter der
+  Quellenwahl: Bereich „Manos“ mit „Tomar las manos de …“ und „Quitar las manos del juego“ (Rückgängig wie jede
+  Änderung). Die Meldung „another skeleton“ zeigt jetzt einen Hinweis auf „Manos“. Texte en/es.
+- Geprüft am PC: pl08 → pl00: Einträge 13..21 aus der Quelle, die 124 anderen unverändert; Entfernen leert 15 Teile;
+  eine Waffendatei als Quelle wird abgelehnt; `re4_format_compare` beide OK; `check_studio_translations.py` 181/181;
+  Host-Linkprüfung ✅. **Nicht getestet:** App auf dem Gerät (Java baut nur die CI), im Spiel (Hände an der Waffe).
