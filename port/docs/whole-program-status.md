@@ -24850,3 +24850,47 @@ correctamente“.
   ihrem Bild hin (12 mm über die Schnittkante, damit nichts durchscheint). In der App: im „Ponerle una pieza“-Bereich
   das Rumpfteil antippen, dann bei der Playera „Cuello: de …“. Host: mit Dantes Rumpf (bare.drs, Bild 21) gerendert,
   echter Hals mit Schlüsselbeinen; an den Schultern schaut etwas Haut über das Shirt (dafür „Acomodar capas“).
+
+### Mods: Waffen einzeln an- und ausschalten (11.12.2026)
+
+- DevJunior: „hacer que sea posible crear packs de armas o instalar armas de forma individual y que pueda tener varias
+  activadas“; gewählt: „Interruptor por arma“. Jedes Mod-Pack (Ordner in `mods/`) kann jetzt neben `.off` (ganzes Pack
+  aus) eine Datei `.off-files` haben: eine Zeile je ausgeschaltete Datei (relativer Pfad, klein geschrieben).
+- Kern (`runtime/dvd.cpp`): `applyMods` liest vor jedem Pack seine `.off-files` (`readModOff`), `modFolder` überspringt
+  diese Dateien (Log „is switched off on its own“), danach wird die Liste geleert. `runtime_tests`: „dvd mods“ prüft,
+  dass eine ausgeschaltete Datei aus dem nächsten Pack kommt.
+- App (`ModSwitch.java`): Waffen sind Dateien `wepNN.*`; `setFile` schaltet eine Waffe ein oder aus. Eine eingeschaltete
+  Waffe schaltet dieselbe Waffe in allen anderen aktiven Packs aus (nicht das ganze Pack); auch beim Einschalten eines
+  Packs werden nur die gemeinsamen Waffen der anderen Packs ausgeschaltet, wenn sonst nichts überlappt (sonst wie bisher
+  das ganze andere Pack). So können Waffen aus mehreren Packs gleichzeitig aktiv sein.
+- Ingame-Menü (`CoreMenu.java`): unter jedem Pack eine Zeile je Waffe („↳ Shotgun“ …, Namen aus den vorhandenen
+  Übersetzungen), Neustart-Hinweis wie beim Pack; keine neuen Texte.
+- Geprüft: `ModSwitchTests` 19 Prüfungen, 0 Fehler; Build i686, `runtime-test` 0 Fehler (`dvd mods: ok`),
+  `core-test` 0 Fehler. **Nicht getestet:** Java-Menü (baut nur die CI), auf dem Gerät.
+
+### Studio: Remake-Schrotflinten, die Halo-M90 (11.12.2026)
+
+- DevJunior schickt den Mod „Halo Campaign Evolved Shotgun“ (RE4 Remake, wp4101 = Riot Gun, nicht im Repo).
+  `ReWeaponTarget`: wp4100 W-870 → wep07, wp4101 Riot Gun → wep33, wp4102 Striker → wep08. Unter „Into“ kann man die
+  M90 auch in die normale Schrotflinte (wep07) setzen.
+- Befund 1: das Material „Decal“ ist die ganze Waffe ein zweites Mal (im Spiel nur die Aufdrucke darüber); deckend
+  hätte es die Waffe verdeckt → `ConvertReWeapon` lässt Decal-Materialien weg (wie die lose Patrone).
+- Befund 2: 217 266 Dreiecke auf 376 013 Vertices, aber nur 108 399 Orte (jede Ecke im Mittel 3,5-mal, je Fläche oder
+  UV-Insel). meshoptimizer hält solche Nähte fest, nichts wurde kleiner, `reduceSkin` behielt einfach die ersten
+  4000 Dreiecke: ein paar Krümel der Waffe. Neu in `reduceSkin` (nur wenn die bisherigen Wege das Ziel nicht
+  erreichen): die benutzten Vertices je Ort und Material zu einem Ort zusammengefasst und gepackt (ein unbenutzter
+  Zwilling am Ort sperrt ihn sonst auch), vereinfacht, den Rest per `meshopt_simplifySloppy` vom Zwischenstand aus;
+  dann bekommt jede Ecke eines Dreiecks den Vertex an ihrem Ort, dessen UV den anderen Ecken am nächsten liegt (die
+  Textur bleibt auf ihrer Insel). Normale Skins erreichen das Ziel schon vorher, für sie ändert sich nichts.
+- Befund 3: Lage. Nach Höhe (die M90 ist doppelt so dick wie die W-870) und tiefstem Teil (Kolben der Disc gegen
+  Pistolengriff der M90) kam sie mit 0,87-fach und 13 cm zu weit hinten (rechte Hand auf dem Schaft). Lange Waffen
+  (Disc-Modell über 500 mm) jetzt in echter Größe (Meter → mm, Faktor 1000) und Mündung auf Mündung; ohne Angleichen
+  und Griff-Schritt. Ergebnis: Ursprung (Griff der Remake-Waffe) 4 cm vor dem Kolbenhals der Disc, Pumpe (`_01`) liegt
+  auf dem Pumpen-Knochen 1 der Disc und bewegt sich mit. Pistolen unverändert (Halo-Magnum → wep01 gleich wie vorher).
+- Texturen nach Fläche statt nach der längeren Seite verkleinert (höchstens 1024 je Seite): das Bild der M90 ist
+  6144×1024 und wurde 128×16, jetzt 256×64. Waffen starten mit 6000 statt 4000 Dreiecken (die Runden verkleinern, wenn
+  es nicht passt). Studio: Waffennamen der ganzen Liste (Riot gun statt „character“).
+- Geprüft: Host `studio_weapon_check` M90 → wep07 (Disc-Datei vom Nutzer): 5991 Dreiecke, Datenteil 452 544 von
+  454 656 Byte, Seitenansicht und Überlagerung mit der W-870 (Mündung, Pumpe, Griff passen), `re4_format_compare`
+  wep07/wep01 OK; Halo-Magnum → wep01 unverändert; Host-Linkprüfung ✅. **Nicht getestet:** wep33 (keine Disc-Datei
+  hier), im Spiel (Hände, Nachladen, Mündungsfeuer), Studio auf dem Gerät.

@@ -1650,9 +1650,71 @@ void reduceSkin(DffMesh &m, std::size_t target, std::string &log) {
     n = meshopt_simplifyWithAttributes(out.data(), in.data(), in.size(), P.data(), nv, sizeof(float) * 3, A.data(),
                                        sizeof(float) * 5, weights, 5, nullptr, target * 3, 1.0f, 0, &err);
   }
-  if (n > target * 3) {  // still too many (many small separate pieces): the plain simplifier, then dropping
+  if (n > target * 3) {  // still too many (many small separate pieces): the plain simplifier
     n = meshopt_simplify(out.data(), in.data(), in.size(), P.data(), nv, sizeof(float) * 3, target * 3, 1.0f, 0, &err);
+  }
+  if (n > target * 3) {
+    // (DevJunior, 11.12.2026, the "Halo Campaign Evolved Shotgun" mod: 217 266 triangles on 376 013 vertices, but only
+    // 108 399 places: every place 3.5 times, one per face or UV island; the simplifier holds such seams in place, so
+    // nothing collapsed and the first 4000 triangles were kept: a few specks of the gun) the vertices at one place (of
+    // one material) taken as one for the simplifier; then each corner of a kept triangle gets back the copy at its place
+    // whose picture coordinates lie nearest the triangle's others (its UV island), so the texture stays on
+    // (the simplifier takes vertices at one place as a seam: the places alone, packed, or it locks them all)
+    std::map<std::tuple<float, float, float, unsigned>, unsigned> repOf;  // -> its place
+    std::vector<unsigned> place(nv, 0);
+    std::vector<std::vector<unsigned>> copies;  // a place's vertices
+    std::vector<float> PP;
+    std::vector<char> usedV(nv, 0);  // only the vertices the triangles use (an unused twin at a place locks it too)
+    for (unsigned v : in) usedV[v] = 1;
+    for (std::size_t v = 0; v < nv; ++v) {
+      if (!usedV[v]) continue;
+      const auto key = std::make_tuple(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], vmat[v]);
+      const auto it = repOf.emplace(key, unsigned(copies.size()));
+      if (it.second) copies.emplace_back(), PP.insert(PP.end(), {P[v * 3], P[v * 3 + 1], P[v * 3 + 2]});
+      place[v] = it.first->second;
+      copies[place[v]].push_back(unsigned(v));
+    }
+    std::vector<unsigned> shadow(in.size());
+    for (std::size_t i = 0; i < in.size(); ++i) shadow[i] = place[in[i]];
+    const std::size_t np = copies.size();
+    n = meshopt_simplify(out.data(), shadow.data(), shadow.size(), PP.data(), np, sizeof(float) * 3, target * 3, 1.0f, 0,
+                         &err);
+    if (n > target * 3) {  // the rest (its odd edges stay): by grid cells, from what it reached
+      const std::vector<unsigned> mid(out.begin(), out.begin() + long(n));
+      n = meshopt_simplifySloppy(out.data(), mid.data(), mid.size(), PP.data(), np, sizeof(float) * 3, target * 3, 1.0f,
+                                 &err);
+    }
     if (n > target * 3) n = target * 3;
+    auto uvd = [&](unsigned a, unsigned b) {
+      const double du = m.uv[a][0] - m.uv[b][0], dv = m.uv[a][1] - m.uv[b][1];
+      return du * du + dv * dv;
+    };
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i + 2 < n; i += 3) {
+      const unsigned a = out[i], b = out[i + 1], c = out[i + 2];
+      if (a == b || b == c || a == c) continue;
+      // the first corner's copy nearest the other two's nearest copies, then theirs nearest it
+      unsigned ca = copies[a][0];
+      double best = 1e300;
+      for (unsigned x : copies[a]) {
+        double db = 1e300, dc = 1e300;
+        for (unsigned y : copies[b]) db = std::min(db, uvd(x, y));
+        for (unsigned y : copies[c]) dc = std::min(dc, uvd(x, y));
+        if (db + dc < best) best = db + dc, ca = x;
+      }
+      auto nearest = [&](unsigned p) {
+        unsigned w = copies[p][0];
+        double bd = 1e300;
+        for (unsigned y : copies[p])
+          if (uvd(ca, y) < bd) bd = uvd(ca, y), w = y;
+        return w;
+      };
+      out[kept] = ca, out[kept + 1] = nearest(b), out[kept + 2] = nearest(c);
+      kept += 3;
+    }
+    n = kept;
+    log += fmt("the skin's faces are separate at their corners (%zu places for %zu vertices): reduced by places\n",
+               np, nv);
   }
   // the vertices still used, renumbered
   std::vector<unsigned> remap(nv, ~0u);
@@ -3826,6 +3888,11 @@ const char *ReWeaponTarget(const std::string &wp) {
       {"wp4500", "wep05"},  // Broken Butterfly
       {"wp4501", "wep06"},  // Killer7
       {"wp4502", "wep15"},  // Handcannon
+      // the shotguns (DevJunior, 11.12.2026, the "Halo Campaign Evolved Shotgun" mod, wp4101): the Remake's W-870,
+      // Riot Gun and Striker (its wp41 folder); on the disc the shotgun wep07, the Striker wep08, the Riot Gun wep33
+      {"wp4100", "wep07"},  // W-870 -> the shotgun
+      {"wp4101", "wep33"},  // Riot Gun
+      {"wp4102", "wep08"},  // Striker
   };
   auto it = kMap.find(wp);
   return it == kMap.end() ? "" : it->second;
@@ -3941,17 +4008,21 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
     std::string picked;
     DffMesh m = readReMod(files, images, notes, log, true, wp, &picked);
 
-    // the weapon's own pieces: not the loose round its reload shows (material "Bullet")
+    // the weapon's own pieces: not the loose round its reload shows (material "Bullet"), nor a decal layer (DevJunior,
+    // 11.12.2026, the "Halo Campaign Evolved Shotgun" mod: its "Decal" material is the whole gun a second time, the
+    // game draws only its painted marks over the gun; here, opaque, it would cover the gun and halve its triangles)
     {
       std::vector<std::array<unsigned, 4>> keep;
-      std::size_t dropped = 0;
+      std::size_t dropped = 0, decals = 0;
       for (const auto &t : m.tris) {
         const std::string name = t[3] < m.matName.size() ? lower(m.matName[t[3]]) : "";
         if (name.find("bullet") != std::string::npos) ++dropped;
+        else if (name.find("decal") != std::string::npos) ++decals;
         else keep.push_back(t);
       }
-      if (keep.empty()) fail("the weapon's meshes hold only rounds");
+      if (keep.empty()) fail("the weapon's meshes hold only rounds or decals");
       if (dropped) log += fmt("the loose round left out (%zu triangles)\n", dropped);
+      if (decals) log += fmt("the decal layer left out (%zu triangles)\n", decals);
       m.tris = std::move(keep);
     }
 
@@ -4021,7 +4092,18 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
       if (used[v]) ryLo = std::min(ryLo, m.pos[v].y), ryHi = std::max(ryHi, m.pos[v].y);
     double scale = (gzHi - gzLo) / std::max(1e-6, ryHi - ryLo);
     V3 shift = gcMuzzle - R(reMuzzle) * scale;
-    {
+    // a long weapon (a shotgun, a rifle: the disc's over 500 mm) at its real size (the Remake's metres -> the disc's
+    // mm) with the muzzles on each other (DevJunior, 11.12.2026, the Halo M90 into the shotgun: by the height (the M90
+    // is twice as thick as the W-870) and the lowest part (the disc's butt, the M90's pistol grip) it went in at 0.87 and
+    // 13 cm back, the right hand on the stock; so the right hand sits 4 cm from the disc's wrist, the left on the pump)
+    const bool longGun = ref.hi - ref.lo > 500;
+    if (longGun) {
+      scale = 1000.0;
+      shift = gcMuzzle - R(reMuzzle) * scale;
+      log += fmt("a long weapon: at its real size, the muzzles on each other (the disc's at %.0f %.0f %.0f)\n", gcMuzzle.x,
+                 gcMuzzle.y, gcMuzzle.z);
+    }
+    if (!longGun) {
       std::vector<V3> a, b;
       for (std::size_t v = 0; v < m.pos.size(); v += 1 + m.pos.size() / 3000)
         if (used[v]) a.push_back(R(m.pos[v]));
@@ -4080,8 +4162,9 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
     auto Gdir = [&](V3 n) { return unit(R(n)); };
     {
       const V3 mz = G(reMuzzle);
-      log += fmt("into %s (entry %zu, %.0f mm long): scale %.1f, its muzzle %.0f mm from the disc's%s\n", gcName.c_str(),
-                 ref.entry, ref.hi - ref.lo, scale, len(mz - gcMuzzle), muzzle ? "" : " (no muzzle bone: the front's middle)");
+      log += fmt("into %s (entry %zu, %.0f mm long): scale %.1f, its muzzle %.0f mm from the disc's%s, its origin at "
+                 "(%.0f %.0f %.0f)\n", gcName.c_str(), ref.entry, ref.hi - ref.lo, scale, len(mz - gcMuzzle),
+                 muzzle ? "" : " (no muzzle bone: the front's middle)", shift.x, shift.y, shift.z);
     }
 
     // the texture palette the weapon's models draw with: the TPL entry nearest the plain model (the one before on a tie)
@@ -4097,7 +4180,8 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
 
     // sizes down until the data part fits the weapon's place (ReadWepData, read.cpp: WEAPON_DATA_MAX 0x70000)
     const std::size_t kBudget = 0x70000 - 0x1000;
-    std::size_t tris = std::min<std::size_t>(m.tris.size(), 4000);
+    // (11.12.2026: 6000 at first, the M90 at 4000 lost its shape; the rounds below make it smaller if it does not fit)
+    std::size_t tris = std::min<std::size_t>(m.tris.size(), 6000);
     int tex = std::max(32, o.tex);
     for (int round = 0;; ++round) {
       std::string rlog;
@@ -4160,7 +4244,10 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
             img.px.assign(8 * 8 * 4, 160);
             for (std::size_t q = 3; q < img.px.size(); q += 4) img.px[q] = 255;
           }
-          const double sc = std::min(1.0, double(tex) / double(std::max(img.w, img.h)));
+          // by its area, not its longer side (the M90's picture is 6144x1024, six squares in a row: by the side it
+          // went to 128x16, a smear), at most 1024 a side (the GameCube's largest)
+          const double sc = std::min({1.0, double(tex) / std::sqrt(double(img.w) * double(img.h)),
+                                      1024.0 / double(std::max(img.w, img.h))});
           const int tw = std::max(8, 1 << int(pyround(std::log2(std::max(1.0, img.w * sc)))));
           const int th = std::max(8, 1 << int(pyround(std::log2(std::max(1.0, img.h * sc)))));
           add.push_back({unsigned(tw), unsigned(th), 0xEu, encCmpr(resize(img, tw, th))});

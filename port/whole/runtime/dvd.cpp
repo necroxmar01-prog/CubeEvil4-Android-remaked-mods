@@ -777,6 +777,56 @@ char gFistsPath[1600];
 // A mod's follow camera (mods/<pack>/melee/camera.cfg; runtime/follow_cam.cpp, patch 0967)
 char gCameraPath[1600];
 
+// the files of the pack being read that were switched off one by one (ModSwitch.java OFF_FILES, DevJunior,
+// 11.12.2026: weapons of several packs at once): lower-case paths below the pack (or its files/)
+char** gModOff;
+int gModOffCount;
+
+void readModOff(const char* packDir)
+{
+    for (int i = 0; i < gModOffCount; i++) {
+        free(gModOff[i]);
+    }
+    free(gModOff);
+    gModOff = 0;
+    gModOffCount = 0;
+    if (!packDir) {
+        return;
+    }
+    char path[1600];
+    snprintf(path, sizeof(path), "%s/.off-files", packDir);
+    u32 size = 0;
+    unsigned char* text = readWhole(path, &size);
+    if (!text) {
+        return;
+    }
+    for (u32 i = 0, start = 0; i <= size; i++) {
+        if (i == size || text[i] == '\n' || text[i] == '\r') {
+            if (i > start) {
+                char* line = (char*) malloc(i - start + 1);
+                for (u32 k = start; k < i; k++) {
+                    line[k - start] = (char) tolower(text[k]);
+                }
+                line[i - start] = 0;
+                gModOff = (char**) realloc(gModOff, sizeof(char*) * (gModOffCount + 1));
+                gModOff[gModOffCount++] = line;
+            }
+            start = i + 1;
+        }
+    }
+    free(text);
+}
+
+bool modOff(const char* name)
+{
+    for (int i = 0; i < gModOffCount; i++) {
+        if (strcasecmp(gModOff[i], name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int depth, int no)
 {
     int count = 0;
@@ -896,6 +946,11 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             free(names[k]);
             continue;
         }
+        if (modOff(name)) {
+            re4_log("DVD: mod %s: %s is switched off on its own", pack, name);
+            free(names[k]);
+            continue;
+        }
         s32 entry = lookup(d, name);
         // (03.12.2026, DevJunior's report: a pack zipped with its own folder, "Requiem Handcannon/em/wep15.drs") a
         // path that is no file of the disc but is one below its first folder: that file; of several such folders
@@ -980,7 +1035,9 @@ void applyMods(Disc& d, int no)
             if (!d.mod) {
                 d.mod = (char**) calloc(d.count, sizeof(char*));
             }
+            readModOff(full);
             modFolder(d, packs[k], isDirectory(files) ? files : full, "", 0, no);
+            readModOff(nullptr);
         }
         free(packs[k]);
     }

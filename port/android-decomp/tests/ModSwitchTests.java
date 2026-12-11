@@ -60,6 +60,31 @@ public final class ModSwitchTests {
       off = ModSwitch.set(mods, "Ashley", true);
       check(off.isEmpty() && ModSwitch.isOn(new File(mods, "Ashley")), "on without others");
 
+      // weapons one by one (11.12.2026): two weapon packs share wep04; a skin pack has a weapon too
+      file(new File(mods, "PC Weapons/em/wep04.drs"));
+      file(new File(mods, "PC Weapons/em/wep07.drs"));
+      file(new File(mods, "Halo/Halo Magnum/em/wep04.drs"));   // its own folder inside the pack
+      check(ModSwitch.isWeapon("em/wep04.drs") && ModSwitch.isWeapon("halo magnum/em/wep04.drs")
+          && !ModSwitch.isWeapon("em/pl08.das") && !ModSwitch.isWeapon("em/wep.drs"), "weapon files");
+      check(ModSwitch.weapons(new File(mods, "PC Weapons")).equals(Arrays.asList("em/wep04.drs", "em/wep07.drs")),
+          "a pack's weapons");
+      off = ModSwitch.set(mods, "Halo", true);
+      check(off.equals(Arrays.asList("PC Weapons · wep04.drs")), "a pack sharing only a weapon takes just it: " + off);
+      check(ModSwitch.isOn(new File(mods, "PC Weapons")) && !ModSwitch.fileOn(new File(mods, "PC Weapons"), "em/wep04.drs")
+          && ModSwitch.fileOn(new File(mods, "PC Weapons"), "em/wep07.drs"), "the other pack keeps its other weapons");
+      check(!ModSwitch.files(new File(mods, "PC Weapons")).contains(".off-files"), "the list is a hidden file");
+      off = ModSwitch.setFile(mods, "PC Weapons", "em/wep04.drs", true);
+      check(off.equals(Arrays.asList("Halo · wep04.drs")), "a weapon on takes it from the others: " + off);
+      check(ModSwitch.fileOn(new File(mods, "PC Weapons"), "em/wep04.drs")
+          && !ModSwitch.fileOn(new File(mods, "Halo"), "halo magnum/em/wep04.drs") && ModSwitch.isOn(new File(mods, "Halo")),
+          "only the weapon switched");
+      off = ModSwitch.setFile(mods, "PC Weapons", "em/wep07.drs", false);
+      check(off.isEmpty() && !ModSwitch.fileOn(new File(mods, "PC Weapons"), "em/wep07.drs"), "a weapon off");
+      ModSwitch.set(mods, "PC Weapons", false);
+      off = ModSwitch.setFile(mods, "PC Weapons", "em/wep07.drs", true);
+      check(ModSwitch.isOn(new File(mods, "PC Weapons")) && ModSwitch.fileOn(new File(mods, "PC Weapons"), "em/wep07.drs"),
+          "a weapon on switches its pack on: " + off);
+
       boolean threw = false;
       try {
         ModSwitch.set(mods, "missing", true);

@@ -841,7 +841,7 @@ public final class StudioActivity extends Activity {
 
   private static String character(String stem) {
     for (String[] c : CHARACTERS) if (c[0].equals(stem)) return c[1];
-    for (String[] w : WEAPONS) if (w[0].equals(stem)) return w[1];
+    for (String[] w : LEON_WEAPONS) if (w[0].equals(stem)) return w[1];
     return stem.startsWith("em") ? "enemy" : "character";
   }
 

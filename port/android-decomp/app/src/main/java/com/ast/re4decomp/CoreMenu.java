@@ -221,6 +221,10 @@ final class CoreMenu extends Dialog {
     String[] modPacks();
     /** Switches a pack on or off (ModSwitch.set); the packs that went off with it, null when it failed. */
     String[] setModOn(String name, boolean on);
+    /** A pack's weapons (DevJunior, 11.12.2026): "path\ton(1/0)" each (ModSwitch.weapons). */
+    String[] modWeapons(String name);
+    /** One weapon of a pack on or off (ModSwitch.setFile): what was switched off, null on a failure. */
+    String[] setModWeaponOn(String name, String rel, boolean on);
     /** The game restarts so a changed pack counts. */
     void restartForMods();
     /** Every mod pack goes (the menu asked first); the game restarts so the disc's files count again. */
@@ -3381,6 +3385,19 @@ final class CoreMenu extends Dialog {
       binLp.gravity = Gravity.CENTER_VERTICAL;
       line.addView(bin, binLp);
       modsBox.addButton(line);
+      // (DevJunior, 11.12.2026: "instalar armas de forma individual y que pueda tener varias activadas") a pack's
+      // weapons, each with its own switch, under it
+      String[] weapons = host.modWeapons(name);
+      for (String w : weapons == null ? new String[0] : weapons) {
+        String[] f = w.split("\t", 2);
+        final String rel = f[0];
+        final boolean wOn = on && f.length > 1 && "1".equals(f[1]);
+        Button wb = button("", v -> switchModWeapon(name, rel, !v.isSelected()));
+        wb.setSelected(wOn);
+        wb.setText(getContext().getString(R.string.ingame_toggle_value, "   ↳ " + weaponOfFile(rel),
+            s(wOn ? R.string.ingame_on : R.string.ingame_off)));
+        modsBox.addButton(wb);
+      }
       b.setSelected(on);
       b.setText(getContext().getString(R.string.ingame_toggle_value, label, s(on ? R.string.ingame_on : R.string.ingame_off)));
       b.setAccessibilityDelegate(new View.AccessibilityDelegate() {
@@ -3397,6 +3414,36 @@ final class CoreMenu extends Dialog {
   /** A pack on or off (one pack per file: switching one on may switch others off); counts after a restart. */
   private void switchMod(String name, boolean on) {
     String[] off = host.setModOn(name, on);
+    refreshMods();
+    if (off == null) return;
+    String text = s(R.string.ingame_mods_changed);
+    if (off.length > 0) text = getContext().getString(R.string.ingame_mods_others_off, TextUtils.join(", ", off)) + "\n\n" + text;
+    AlertDialog dialog = new AlertDialog.Builder(getContext())
+        .setMessage(text)
+        .setNegativeButton(R.string.ingame_later, null)
+        .setPositiveButton(R.string.ingame_restart, (d, w) -> { close(); host.restartForMods(); }).create();
+    dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus());
+    dialog.show();
+  }
+  /** A weapon file's name in the game's words ("Handgun · wep04.drs"); other files as they are. */
+  private String weaponOfFile(String rel) {
+    String base = rel.substring(rel.lastIndexOf('/') + 1);
+    int[][] known = {{0x01, R.string.ingame_wep_blacktail}, {0x02, R.string.ingame_wep_punisher},
+        {0x03, R.string.ingame_wep_red9}, {0x04, R.string.ingame_wep_handgun}, {0x06, R.string.ingame_cheat_killer7},
+        {0x07, R.string.ingame_wep_shotgun}, {0x08, R.string.ingame_wep_striker}, {0x09, R.string.ingame_wep_rifle},
+        {0x10, R.string.ingame_wep_rifle_semi}, {0x11, R.string.ingame_wep_tmp}, {0x12, R.string.ingame_cheat_chicago},
+        {0x15, R.string.ingame_wep_butterfly}, {0x17, R.string.ingame_cheat_matilda}, {0x33, R.string.ingame_wep_riot}};
+    try {
+      int n = Integer.parseInt(base.substring(3, 5), 16);
+      for (int[] k : known) if (k[0] == n) return s(k[1]) + " · " + base;
+    } catch (RuntimeException ignored) {
+      // not a number: the file's name alone
+    }
+    return base;
+  }
+  /** One weapon of a pack on or off; the others using that weapon go off; counts after a restart. */
+  private void switchModWeapon(String name, String rel, boolean on) {
+    String[] off = host.setModWeaponOn(name, rel, on);
     refreshMods();
     if (off == null) return;
     String text = s(R.string.ingame_mods_changed);

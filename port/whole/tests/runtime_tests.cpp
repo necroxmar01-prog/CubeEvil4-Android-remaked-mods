@@ -568,6 +568,13 @@ static void testDvdMods()
     re4_set_data_dir(root);
     CHECK(DVDOpen("em/pl09.das", &fi) == 1 && fi.length == 3);
     CHECK(DVDReadAsyncPrio(&fi, buf, 32, 0, onRead, 2) == 1 && gReadResult == 32 && memcmp(buf, "A09", 3) == 0);
+    // (11.12.2026) one file of pack a switched off on its own (.off-files, ModSwitch.java): the next pack's (z, its own
+    // folder) or the disc's; the rest of pack a stays
+    CHECK(writeFile(base + "/mods/a/.off-files", "em/pl09.das\n", 12));
+    re4_set_data_dir(root);
+    CHECK(DVDOpen("em/pl09.das", &fi) == 1 && fi.length == 11);
+    CHECK(DVDReadAsyncPrio(&fi, buf, 32, 0, onRead, 2) == 1 && gReadResult == 32 && memcmp(buf, "Z-nested-09", 11) == 0);
+    CHECK(writeFile(base + "/mods/a/.off-files", "", 0));
 
     // without mods/ the disc's own files again
     CHECK(system(("rm -rf '" + base + "/mods'").c_str()) == 0);

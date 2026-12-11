@@ -1833,6 +1833,27 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       return packs;
     }
 
+    @Override public String[] modWeapons(String name) {
+      File pack = new File(ModStore.dir(gameRoot()), name);
+      List<String> ws = ModSwitch.weapons(pack);
+      java.util.Set<String> off = ModSwitch.offFiles(pack);
+      String[] out = new String[ws.size()];
+      for (int i = 0; i < out.length; i++) out[i] = ws.get(i) + "\t" + (off.contains(ws.get(i)) ? 0 : 1);
+      return out;
+    }
+
+    @Override public String[] setModWeaponOn(String name, String rel, boolean on) {
+      try {
+        List<String> off = ModSwitch.setFile(ModStore.dir(gameRoot()), name, rel, on);
+        Log.i(TAG, "menu: mod " + name + " weapon " + rel + (on ? " on" : " off") + (off.isEmpty() ? "" : ", switched off " + off));
+        return off.toArray(new String[0]);
+      } catch (IOException e) {
+        Log.w(TAG, "menu: mod " + name + " weapon " + rel + ": " + e);
+        message(getString(R.string.ingame_failed, e.getMessage()));
+        return null;
+      }
+    }
+
     @Override public void restartForMods() {
       restartIntoGame("menu: mods switched");
     }
