@@ -2957,6 +2957,15 @@ std::uint32_t GxCore::BlendDraw(const Re4GxDraw &d, const ShaderKey &k, const Re
   // 2 the room and other 3D, 3 2D
   const int kind = flat ? 3 : rows == 30 ? 1 : rows == 3 && d.vertexCount <= 16 ? 0 : 2;
   stats.interpKind[kind]++;
+  // the screen's tiled sheets of esp04.cpp (effect 0x04: rain sheets, dust, static) scroll by whole tiles and jump by
+  // a random few pixels each picture; blended, a sheet that wrapped by a tile (or jumped up) went up in the in-between
+  // picture: the rain rose (DevJunior, 11.12.2026: after the boat in the rain, and running back to the village after
+  // saving Ashley, at 60 FPS). Drawn as the game draws them, in the next picture (as on the GameCube, 30 a second)
+  if (flat && curOwner && curLife != ~0u && (curLife >> 16) == 0x04) {
+    stats.interpScreenSheets++;
+    stats.interpKindUnmatched[kind]++;
+    return 0;
+  }
   // the object's draw of the picture before (S2): the same object, the same shape; a particle's
   // slot used anew (another effect, fewer life frames) is a new one, drawn as in the next picture
   const DrawRec *a = nullptr;

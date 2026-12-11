@@ -3815,11 +3815,12 @@ bool drawGx() {
         // (60fps-plan.md S0) without a counterpart, by kind; found by their object, slots used anew;
         // texture matrices blended / left out at their edge, TEV and light colours blended
         LOG("60 FPS draws without a counterpart: particles %u of %u, figures %u of %u, room %u of %u, 2D %u of %u "
-            "(%u moved with the camera); by their object %u (%u new in an old slot, %u particles jumped); texture "
-            "matrices %u (%u over the edge), TEV colours %u, light colours %u",
+            "(%u moved with the camera); by their object %u (%u new in an old slot, %u particles jumped, %u screen "
+            "sheets as drawn); texture matrices %u (%u over the edge), TEV colours %u, light colours %u",
             s.interpKindUnmatched[0], s.interpKind[0], s.interpKindUnmatched[1], s.interpKind[1],
             s.interpKindUnmatched[2], s.interpKind[2], s.interpKindUnmatched[3], s.interpKind[3], s.interpCameraMoved,
-            s.interpOwned, s.interpOwnedNew, s.interpOwnedJumps, s.interpTexBlends, s.interpTexWraps,
+            s.interpOwned, s.interpOwnedNew, s.interpOwnedJumps, s.interpScreenSheets, s.interpTexBlends,
+            s.interpTexWraps,
             s.interpTevBlends, s.interpLightBlends);
         if (behind > 2.5 && !benchForcing()) {
           smoothTooSlow = true;

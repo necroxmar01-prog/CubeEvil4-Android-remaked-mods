@@ -5013,6 +5013,70 @@ void TestInterpolationWrap() {
   r.Release();
 }
 
+// A screen sheet of esp04.cpp (effect 0x04: rain sheets; DevJunior 11.12.2026, the rain rose at 60 FPS): a tile that
+// wrapped up by two of its heights between the pictures (A at y 300..340, B at y 220..260; the game's own tiles scroll down and
+// jump back a tile; the step under kFlatMove) stands where it is in B, not halfway (260..300) where in neither picture
+// was rain. The counter-check: the same draw of another effect (0x05) goes halfway.
+void SheetScene(Builder &b, std::uint32_t sequence, bool second, std::uint32_t effect, Re4GxChunk *out) {
+  Baseline(b);
+  b.flags = sequence == 1 ? RE4_GX_CHUNK_RESET | RE4_GX_CHUNK_XFB : RE4_GX_CHUNK_XFB;
+  DisplayCopy(b, true, kBlack);
+  // the room behind (a 3D part of its own that stays: an in-between picture needs the scene)
+  const float n = 100.0f, f = 1000000.0f;
+  b.XfF(0x1020, {1.0f, 0.0f, 1.0f, 0.0f, -n / (f - n), -f * n / (f - n)});
+  b.Xf(0x1026, {0});
+  b.Owner(0x80200000u, 0x81234570u, 0x10);
+  b.XfF(0, {1, 0, 0, 6000.0f, 0, 1, 0, 0, 0, 0, 1, -20000.0f});
+  {
+    std::vector<std::uint8_t> v;
+    V(v, -250.0f, -250.0f, 0.0f, kRed);
+    V(v, 250.0f, -250.0f, 0.0f, kRed);
+    V(v, 250.0f, 250.0f, 0.0f, kRed);
+    V(v, -250.0f, 250.0f, 0.0f, kRed);
+    b.Draw(RE4_GX_V_COLOR0, 16, v, 4, 0x80);
+  }
+  b.XfF(0, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0});
+  b.XfF(0x1020, {1.0f / 320.0f, -1.0f, -2.0f / 528.0f, 1.0f, -1.0f, -1.0f});
+  b.Xf(0x1026, {1});
+  b.Bp(0x40, 0);
+  b.Owner(0x80100000u, 0x81234560u, 0x14, effect << 16 | (second ? 0x31u : 0x30u));
+  Quad(b, 200, second ? 220 : 300, 240, second ? 260 : 340, 0, kGreen);
+  b.Owner(0, 0, 0xFF);
+  DisplayCopy(b, false, kBlack);
+  *out = b.Chunk();
+  out->sequence = sequence;
+}
+
+void TestInterpolationScreenSheet() {
+  for (std::uint32_t effect : {0x04u, 0x05u}) {
+    std::string error;
+    re4gx::GxRenderer r;
+    Require(r.Init(1, &error), error.c_str());
+    r.SetRecording(true);
+    Builder ba, bb;
+    Re4GxChunk a, b;
+    SheetScene(ba, 1, false, effect, &a);
+    SheetScene(bb, 2, true, effect, &b);
+    r.Run(a);
+    Check(r.Interpolate(a, b, 0.5f), "screen sheet: the in-between picture is shown");
+    const GLuint xfb = r.Xfb(nullptr, nullptr);
+    const auto asInB = TexPixel(xfb, 220, 230), halfway = TexPixel(xfb, 220, 290);
+    if (effect == 0x04) {
+      Check(Near(asInB, 0, 255, 0) && Near(halfway, 0, 0, 0) && r.Stats().interpScreenSheets == 1,
+            "screen sheet: a rain sheet (esp 0x04) stands where it is in B, not halfway");
+    } else {
+      Check(Near(halfway, 0, 255, 0) && Near(asInB, 0, 0, 0) && r.Stats().interpScreenSheets == 0,
+            "screen sheet: another effect's 2D draw still goes halfway (counter-check)");
+    }
+    if (!Near(asInB, 0, 255, 0) && effect == 0x04)
+      Print("asInB", asInB), Print("halfway", halfway);
+    if (!Near(halfway, 0, 255, 0) && effect != 0x04)
+      Print("asInB", asInB), Print("halfway", halfway);
+    Check(glGetError() == GL_NO_ERROR, "screen sheet: no GL error");
+    r.Release();
+  }
+}
+
 // A room part of 24 vertices (not a particle) whose texture matrix index changes from A (identity) to B
 // (row 36), as a house door in r101 did (Retroid series 01.11.2026), moved 2000 to the right by the camera:
 // by its object it goes halfway (-1000), not where it is in B (0). With `tags` false the counter-check: its
@@ -7101,6 +7165,7 @@ int main() {
   TestInterpolationForget();
   TestInterpolationOwners();
   TestInterpolationWrap();
+  TestInterpolationScreenSheet();
   TestInterpolationRoomPart();
   TestInterpolationSparkle();
   TestInterpolationOneFrame();

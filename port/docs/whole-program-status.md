@@ -24894,3 +24894,22 @@ correctamente“.
   454 656 Byte, Seitenansicht und Überlagerung mit der W-870 (Mündung, Pumpe, Griff passen), `re4_format_compare`
   wep07/wep01 OK; Halo-Magnum → wep01 unverändert; Host-Linkprüfung ✅. **Nicht getestet:** wep33 (keine Disc-Datei
   hier), im Spiel (Hände, Nachladen, Mündungsfeuer), Studio auf dem Gerät.
+
+### 60 FPS: Regen steigt nach oben (11.12.2026)
+
+- DevJunior: „después del barco donde ya está lloviendo la lluvia se va para arribita y también después de salvar a
+  Ashley cuando voy corriendo para el pueblo la lluvia está cayendo hacia arriba“ (60 FPS an: „31 FPS (juego) · 60 FPS
+  (pantalla)“).
+- Ursache (aus dem Code, ohne Disc-Daten nicht nachgestellt): die Regenschleier sind Effekt 0x04 (`esp04.cpp`): ein
+  Gitter gleicher Kacheln über dem Bild, das jedes Bild nach unten wandert, um ganze Kacheln zurückspringt und mit
+  `rand_x/rand_y` zufällig zuckt. Das Zwischenbild mischte jede Kachel zwischen ihren zwei Lagen (2D, unter
+  `kFlatMove` 128): nach einem Rücksprung oder einem Zucken nach oben stand der Schleier in der Mitte darüber, der
+  Regen lief sichtbar nach oben. Die Wetterteilchen 0x15 (`Jumped`, 08.11.2026) und die Linien von `filter06.cpp`
+  (Sprung 5000 > 1500) waren schon ausgenommen.
+- `gx_core.cpp BlendDraw`: 2D-Zeichnungen eines Effekts 0x04 (Etikett aus Patch 0137: Effekt-Id im oberen Halbwort der
+  Lebensdauer) werden nicht gemischt, sondern wie im nächsten Bild gezeichnet (wie auf dem GameCube, 30 je Sekunde).
+  Neuer Zähler `interpScreenSheets`, im 60-FPS-Protokoll „screen sheets as drawn“.
+- Test `TestInterpolationScreenSheet` (`test_gx_gl.cpp`): eine Kachel springt von y 300 auf 220; als Effekt 0x04 steht
+  sie im Zwischenbild wie in B, als 0x05 (Gegenprobe) auf halbem Weg. `gx_gl_check` 0 Fehler (GL; lokal ohne Vulkan
+  gebaut, dafür die GL-Zeile von `TestMaxAnisotropy` vorübergehend ausgelassen, die nur mit Vulkan definiert ist).
+  **Nicht getestet:** auf dem Gerät in den beiden Gegenden.
