@@ -24913,3 +24913,28 @@ correctamente“.
   sie im Zwischenbild wie in B, als 0x05 (Gegenprobe) auf halbem Weg. `gx_gl_check` 0 Fehler (GL; lokal ohne Vulkan
   gebaut, dafür die GL-Zeile von `TestMaxAnisotropy` vorübergehend ausgelassen, die nur mit Vulkan definiert ist).
   **Nicht getestet:** auf dem Gerät in den beiden Gegenden.
+
+### Mods: Ashley und Ada in Zwischensequenzen mit eigener Figur der Skin (11.12.2026)
+
+- DevJunior: „ayúdame con Ashley, no aparece en las cinemáticas y no mueve la boca“ (Mod `ashleyRemakeSkin`, vom
+  Studio aus der FBX-Ashley umgewandelt: pl01/pl05/pl11) und ein Bild von Ada („Ada Remake Suit“) in einer
+  Zwischensequenz mit einem rosa Stoffteil über dem Remake-Anzug.
+- Befund an den Dateien: die FBX-Ashley liegt in drei Modellen mit Ashleys ganzem Skelett (141 Teile): pl01 Einträge
+  0 (Beine/Unterkörper), 4 (Kopf), 6 (Rumpf und Arme); Kopf 2, Gesicht 3 und Hände 13/16 sind auf einen Punkt
+  geschrumpft. Kommt der Körper eines Ereignisses von der Skin (Patch 0915), zeichnete 0946 nur Eintrag 0 und für
+  ev0101/ev0102 Kopf und Gesicht der Skin (die Punkte): ein Drittel von ihr; die übrigen Teile der Figur aus dem
+  Ereignis (ev0X03 …) blieben die des Ereignisses und lagen über der Skin (vermutlich Adas rosa Stoff).
+- `runtime/dvd.cpp re4_mod_event_skin_part`: ist der Körper der Skin und hat die Skin einen eigenen Kopf ohne
+  Gesichtsformen (nicht die Bytes der Disc, `shapeOfs` 0), gibt jedes Ereignisteil der Figur die ganze Feldfigur der
+  Skin (Gesicht/Kopf zuerst, dann Kleidung, Hände, der Körper zuletzt) über den Weg 0x100 von Patch 0946 (einmal
+  angehängt, der Körper des Ereignisses und alle Ereignisteile der Figur mit Maßstab 0). Mit Gesichtsformen auf dem
+  Kopf der Skin bleibt der Kopftausch (1), mit dem Kopf der Disc der des Ereignisses (0), wie bisher. Kein neuer Patch.
+  Logzeile „Event: em/pl01.drs's whole figure on pl0100 (its body the skin's; 7 models) …“.
+- Test `runtime-test event skin figure` (Disc und Skin mit je 17 Einträgen): FBX-Lage → 0x100|7 in der Reihenfolge
+  3, 2, 4, 6, 13, 16, 0 mit den Paletten 5, 7, 1 …; Kopf mit Formen → 1; Kopf der Disc → 0. i686 Build, `runtime-test`
+  und `core-test` 0 Fehler.
+- Offen: der Mund. Der Kopf der FBX-Ashley (Eintrag 4) hat keine Gesichtsformen; die Mundbewegung braucht die Formen
+  von Ashleys Ereigniskopf (event/model/ev0100/ev0101.bin, z. B. aus r117s00.evd) auf diesem Kopf (wie
+  `skin_shapes.py` für Leon) und im Weg 0x100 das Abspielen der Formen. Kein Ereignis mit Ashley in der Cloud.
+  **Nicht getestet:** auf dem Gerät (Zwischensequenzen mit Ashley und Ada), ob die Ereignisse dort 0915-Kopien oder
+  eigene Körper (ev0100) nutzen; im zweiten Fall entscheidet die Gelenkzahl (Logzeile „another skeleton“).

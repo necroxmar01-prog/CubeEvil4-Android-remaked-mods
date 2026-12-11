@@ -2323,6 +2323,47 @@ int re4_mod_event_skin_part(const char* name, const char* oya, const void* body,
             const int count = ada ? 6 : 7;
             const unsigned char* b = (const unsigned char*) body;
             if (f.skin && b && b >= f.skin && b < f.skin + f.skinSize) {
+                // (11.12.2026, DevJunior: "Ashley no aparece en las cinemáticas", the Ashley of the Studio's FBX
+                // converter; Ada in a cutscene with a pink cloth over the Remake suit) a skin with a head of its own
+                // and no face shapes on it: the field's whole figure of the skin (head and face first, then outfits,
+                // hands, the body last) for every event part of the character, as for an event's own body. The
+                // converters put a big figure into the body AND the outfits (the FBX Ashley: 0, 4, 6; head and face
+                // shrunk to a point): the body alone was a third of her, and the event's own clothes of the
+                // character were drawn over the skin. The skin's body is the oya's: the same skeleton
+                {
+                    const Piece hp = ada ? set[1] : set[2];
+                    void* hm = skinEntry(*d, f, hp.model);
+                    bool discHead = false;
+                    if (hm && hp.model < f.entries.size() && hp.model < f.skinLen.size()) {
+                        const SkinEntry& disc = f.entries[hp.model];
+                        discHead = disc.len == f.skinLen[hp.model] &&
+                                   fnv((const unsigned char*) hm, disc.len) == disc.full;
+                    }
+                    u32 shapes = 0;
+                    if (hm && hp.model < f.skinLen.size() && f.skinLen[hp.model] >= 0x30) {
+                        memcpy(&shapes, (const unsigned char*) hm + 0x2C, 4);  // cModelData::shapeOfs (converted)
+                    }
+                    if (hm && !discHead && shapes == 0) {
+                        int n = 0;
+                        for (int i = 1; i <= count && n < max; i++) {
+                            const Piece& pc = set[i % count];  // 1 .. count - 1, then the body (0)
+                            void* m = skinEntry(*d, f, pc.model);
+                            void* t = skinEntry(*d, f, pc.tpl);
+                            if (m && t) {
+                                bins[n] = m;
+                                tpls[n] = t;
+                                n++;
+                            }
+                        }
+                        static const void* toldBody;
+                        if (toldBody != body) {
+                            toldBody = body;
+                            re4_log("Event: %s's whole figure on %s (its body the skin's; %d models) for the event's "
+                                    "own parts of the character", f.name, oya, n);
+                        }
+                        return n ? 0x100 | n : 0;
+                    }
+                }
                 // the body is the skin's: its head and face for the event's
                 if (part == 0) {
                     return 0;

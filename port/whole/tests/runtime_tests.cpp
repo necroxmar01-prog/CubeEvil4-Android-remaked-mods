@@ -665,6 +665,109 @@ static void testEventSkins()
     report("event skins", ok);
 }
 
+// (11.12.2026) Ashley in a cutscene whose body is the skin's (patch 0915) and whose head is the skin's own without face
+// shapes (the Studio's FBX Ashley: her figure in entries 0, 4 and 6, head 2 and face 3 shrunk to a point): every event
+// part of her gives way to the skin's whole field figure, head and face first and the body last (patch 0946's
+// 0x100 path); a skin head with face shapes keeps the head swap (1), a skin with the disc's head the event's own (0).
+extern "C" int re4_mod_event_skin_part(const char* name, const char* oya, const void* body, int oyaParts, void** bins,
+                                       void** tpls, int max);
+static std::vector<unsigned char> testArchiveN(const std::vector<std::vector<unsigned char>>& e)
+{
+    const unsigned n = (unsigned) e.size(), head = (16 + n * 8 + 31) & ~31u;
+    std::vector<unsigned char> f(0x440 + head + n * 0x30, 0);
+    auto put = [&](size_t at, unsigned v) { f[at] = v >> 24; f[at + 1] = v >> 16; f[at + 2] = v >> 8; f[at + 3] = v; };
+    put(0x20, 0);
+    put(0x24, head + n * 0x30);
+    put(0x2C, 0x440);
+    put(0x40, 0xFFFFFFFFu);
+    put(0x440, n);
+    for (unsigned i = 0; i < n; i++) {
+        put(0x440 + 16 + i * 4, head + i * 0x30);
+        memcpy(&f[0x440 + 16 + n * 4 + i * 4], "DUM", 4);
+        memcpy(&f[0x440 + head + i * 0x30], e[i].data(), 0x30);
+    }
+    return f;
+}
+
+static void testEventSkinFigure()
+{
+    bool ok = true;
+    char tmpl[] = "/tmp/re4-evfig-test-XXXXXX";
+    const char* root = mkdtemp(tmpl);
+    CHECK(root != 0);
+    if (!root) {
+        report("event skin figure", false);
+        return;
+    }
+    std::string base = root;
+    const unsigned kN = 17;
+    std::vector<std::vector<unsigned char>> disc(kN, std::vector<unsigned char>(0x30)), skin = disc;
+    for (unsigned i = 0; i < kN; i++)
+        for (unsigned j = 0; j < 0x30; j++) {
+            disc[i][j] = (unsigned char) (i * 11 + j * 7 + 1);
+            skin[i][j] = j >= 0x2C ? 0 : (unsigned char) (0x80 + i * 5 + j);  // shapeOfs 0: no face shapes
+        }
+    std::vector<unsigned char> discArc = testArchiveN(disc);
+    std::vector<FstEntry> fst0 = {
+        {true, "em", 0, 3},
+        {false, "pl01.drs", 0x1000, (unsigned) discArc.size()},
+    };
+    std::vector<unsigned char> f0 = buildFst(fst0);
+    unsigned char boot0[0x40] = "G4BE08";
+    CHECK(makeDirs(base + "/disc1/sys") && makeDirs(base + "/disc1/files/em"));
+    CHECK(writeFile(base + "/disc1/sys/fst.bin", f0.data(), f0.size()));
+    CHECK(writeFile(base + "/disc1/sys/boot.bin", boot0, sizeof(boot0)));
+    CHECK(writeFile(base + "/disc1/files/em/pl01.drs", discArc.data(), discArc.size()));
+    char saved[1024];
+    snprintf(saved, sizeof(saved), "%s", re4_data_dir());
+    // an event with a copy of the disc's body (entry 0)
+    std::vector<unsigned char> ev(0x200, 0);
+    auto w = [&](size_t at, unsigned v) { memcpy(&ev[at], &v, 4); };
+    w(0x48, 1);
+    w(0x4C, 0x60);
+    snprintf((char*) &ev[0x60], 0x30, "em/pl01/pl0100.bin"), w(0x60 + 0x30, 0x140);
+    memcpy(&ev[0x140], disc[0].data(), 0x30);
+    auto run = [&](const std::vector<std::vector<unsigned char>>& sk, int* result, void** sb, void** st) {
+        std::vector<unsigned char> arc = testArchiveN(sk);
+        CHECK(system(("rm -rf '" + base + "/mods'").c_str()) == 0);
+        CHECK(makeDirs(base + "/mods/x/em") && writeFile(base + "/mods/x/em/pl01.drs", arc.data(), arc.size()));
+        re4_set_data_dir(root);
+        unsigned char* body = (unsigned char*) re4_mod_event_bin(ev.data(), 0, "em/pl01/pl0100.bin", &ev[0x140]);
+        CHECK(body && body != &ev[0x140] && memcmp(body, sk[0].data(), 0x30) == 0);
+        *result = re4_mod_event_skin_part("ev0101", "pl0100", body, 141, sb, st, 8);
+        return body;
+    };
+    void* sb[8] = {};
+    void* st[8] = {};
+    int got = 0;
+    // the FBX Ashley: the whole figure, face (3) first, then head 2, outfits 4 and 6, hands 13 and 16, the body last
+    void* body = run(skin, &got, sb, st);
+    CHECK(got == (0x100 | 7));
+    static const unsigned kOrder[7] = {3, 2, 4, 6, 13, 16, 0};
+    static const unsigned kTpl[7] = {5, 7, 1, 1, 1, 1, 1};
+    for (int k = 0; k < 7 && got == (0x100 | 7); k++) {
+        CHECK(sb[k] && memcmp(sb[k], skin[kOrder[k]].data(), 0x30) == 0);
+        CHECK(st[k] && memcmp(st[k], skin[kTpl[k]].data(), 0x30) == 0);
+    }
+    CHECK(got != (0x100 | 7) || sb[6] == body);
+    // the eyes and any other part of hers the same (patch 0946 hangs once, hides each)
+    CHECK(re4_mod_event_skin_part("ev0105", "pl0100", body, 141, sb, st, 8) == (0x100 | 7));
+    // a skin head with face shapes: the head swap as before
+    std::vector<std::vector<unsigned char>> shaped = skin;
+    shaped[2][0x2F] = 0x40;
+    body = run(shaped, &got, sb, st);
+    CHECK(got == 1 && sb[0] && memcmp(sb[0], shaped[2].data(), 0x30) == 0);
+    CHECK(re4_mod_event_skin_part("ev0103", "pl0100", body, 141, sb, st, 8) == 0);
+    // the disc's head kept: the event's own head
+    std::vector<std::vector<unsigned char>> discHead = skin;
+    discHead[2] = disc[2];
+    body = run(discHead, &got, sb, st);
+    CHECK(got == 0);
+    re4_set_data_dir(saved);
+    CHECK(system(("rm -rf '" + base + "'").c_str()) == 0);
+    report("event skin figure", ok);
+}
+
 // CubeEvil4 Studio S1 (runtime/studio_host.cpp, patch 0930): the SN file server on the device. Off without the folder;
 // with it the viewer's table made from the disc's em/ archives, entries and motions of an archive, real files read and
 // written below the folder (any case), the PC's path forms.
@@ -4094,6 +4197,7 @@ int re4_runtime_tests()
     testGrenadeArc();
     testCaseSort();
     testEventSkins();
+    testEventSkinFigure();
     testStudio();
     testPotato();
     testHandcannon();
