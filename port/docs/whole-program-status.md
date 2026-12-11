@@ -24844,3 +24844,9 @@ correctamente“.
 - Geprüft (Host, seine Datei): Playera + Patronen gerendert (wie die Vorlage), unter valgrind ohne Fehler; Glätten und
   Verlängern: Live-Ansicht = Datei. Die Spitze an der linken Brust ließ sich in der Ruhepose nicht finden (nicht
   geprüft, ob „Suavizar“ sie behebt). Nicht geprüft: Gerät.
+- Nachtrag: DevJunior schickte Dantes Originaldateien („te paso el cuello original“, dasselbe XNALara-Paket wie das
+  Testmodell). `TShirtFrom` nimmt jetzt wahlweise ein Hautstück eines anderen Outfits (z. B. Dante mit freiem
+  Oberkörper aus Convert, sein Rumpf): Hals und V werden aus dem Shirt geschnitten und dort kommt seine eigene Haut mit
+  ihrem Bild hin (12 mm über die Schnittkante, damit nichts durchscheint). In der App: im „Ponerle una pieza“-Bereich
+  das Rumpfteil antippen, dann bei der Playera „Cuello: de …“. Host: mit Dantes Rumpf (bare.drs, Bild 21) gerendert,
+  echter Hals mit Schlüsselbeinen; an den Schultern schaut etwas Haut über das Shirt (dafür „Acomodar capas“).

@@ -3362,6 +3362,7 @@ public final class StudioActivity extends Activity {
   private float pThick = 0;   // the picked part's thickness (mm)
   private float pSmooth = 0, pLength = 0;  // its smoothing (rounds) and its lower edge drawn down (mm)
   private float vDepth = 90;  // the T-shirt's V (mm)
+  private boolean teeOwnSkin = true;  // its neck and V from the body's own skin (a part picked in the outfit to take from)
   private float bulletCount = 9, bulletSpacing = 13, bulletHeight = 45, bulletSize = 125;
   private final java.util.Set<String> partHidden = new java.util.HashSet<>();  // "model:colour" not drawn (an eye shut)
   private final java.util.Set<Integer> layerOpen = new java.util.HashSet<>();  // the layers whose parts are shown
@@ -3918,11 +3919,35 @@ public final class StudioActivity extends Activity {
       content.addView(th);
       content.addView(note(t(R.string.studio_tshirt_note)));
       content.addView(slider(t(R.string.studio_tshirt_v), " mm", 0, 160, 5, vDepth, x -> vDepth = x));
+      // (DevJunior, 11.12.2026: "te paso el cuello original") the neck and the V: plain skin colour, or the body's own
+      // skin from the outfit opened below to take pieces from (one part of it picked there)
+      final String skinKey = sourcePicked.size() == 1 ? sourcePicked.iterator().next() : "";
+      LinearLayout sk = row();
+      Button plain = pill(t(R.string.studio_tshirt_skin_plain), !teeOwnSkin || skinKey.isEmpty());
+      plain.setOnClickListener(v -> { teeOwnSkin = false; showTab(3); });
+      Button own = pill(skinKey.isEmpty() ? t(R.string.studio_tshirt_skin_pick)
+          : t(R.string.studio_tshirt_skin_own, sourceName, skinKey.split(":")[2]), teeOwnSkin && !skinKey.isEmpty());
+      own.setAllCaps(false);
+      own.setEnabled(!skinKey.isEmpty());
+      own.setOnClickListener(v -> { teeOwnSkin = true; showTab(3); });
+      sk.addView(plain, chip());
+      sk.addView(own, chip());
+      HorizontalScrollView sks = new HorizontalScrollView(this);
+      sks.addView(sk);
+      content.addView(sks);
       Button tee = pill(t(R.string.studio_tshirt_go), false);
       tee.setOnClickListener(v -> {
         final float depth = vDepth;
-        pieceChange(o -> StudioBridge.tshirtMake(entry, colour, tpl, entry, tpl, depth, o),
-            t(R.string.studio_tshirt_done), null));
+        int se = -1, st = -1, sc = -1;
+        if (teeOwnSkin && !skinKey.isEmpty()) {
+          String[] k = skinKey.split(":");
+          se = Integer.parseInt(k[0]);
+          st = Integer.parseInt(k[1]);
+          sc = Integer.parseInt(k[2]);
+        }
+        final int fse = se, fst = st, fsc = sc;
+        pieceChange(o -> StudioBridge.tshirtMake(entry, colour, tpl, entry, tpl, depth, fse, fst, fsc, o),
+            t(R.string.studio_tshirt_done), null);
       });
       content.addView(tee, item());
     }

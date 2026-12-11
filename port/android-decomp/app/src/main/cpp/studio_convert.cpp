@@ -5373,7 +5373,13 @@ Bytes rgbaHeader(const Bytes &like, int w, int h) {
 
 // parts made here added to model `into` (each a picture of its own at the end of the palette `intoTpl`); `drop`: its
 // colour pictures taken off first
-bool addParts(const Bytes &archive, unsigned into, unsigned intoTpl, const std::vector<std::pair<Gen, Rgba>> &parts,
+// a part made here: its corners and its picture (made here, or one taken as it is: `ready`, header and data)
+struct NewPart {
+  Gen g;
+  Rgba img;
+  std::pair<Bytes, Bytes> ready;
+};
+bool addParts(const Bytes &archive, unsigned into, unsigned intoTpl, const std::vector<NewPart> &parts,
               const std::set<unsigned> &drop, Bytes &out, std::string &log, std::string *why, const std::string &what) {
   try {
     const Archive tgt(archive, true);
@@ -5393,9 +5399,11 @@ bool addParts(const Bytes &archive, unsigned into, unsigned intoTpl, const std::
     }
     auto images = tplImages(tgt.entry(intoTpl));
     if (images.size() + parts.size() > 0xFF) fail("the palette would hold more than 254 pictures");
-    for (const auto &[g, img] : parts) {
+    for (const auto &np : parts) {
+      const Gen &g = np.g;
       const unsigned c = unsigned(images.size());
-      images.push_back({rgbaHeader(images.empty() ? Bytes() : images[0].first, img.w, img.h), encRgba8(img)});
+      if (!np.ready.first.empty()) images.push_back(np.ready);
+      else images.push_back({rgbaHeader(images.empty() ? Bytes() : images[0].first, np.img.w, np.img.h), encRgba8(np.img)});
       auto h = base;
       h[0xB] = std::uint8_t(h[0xB] & ~0x13), h[0xC] = std::uint8_t(c), h[0xD] = 0xFF, h[0xE] = 0xFF;
       rb.header[c] = h;
@@ -5534,7 +5542,7 @@ bool AccessoryBullets(const Bytes &archive, unsigned into, unsigned intoTpl, int
     img.px.assign(32 * 32 * 4, 255);
     shade(img, 0, 16, {214, 168, 82}, 0.38);   // brass
     shade(img, 16, 32, {186, 104, 62}, 0.34);  // copper
-    return addParts(archive, into, intoTpl, {{g, img}}, {}, out, log, why,
+    return addParts(archive, into, intoTpl, {NewPart{g, img, {}}}, {}, out, log, why,
                     fmt("a belt of %d bullets at %.0f mm on the chest", count, y0));
   } catch (const std::exception &x) {
     if (why) *why = x.what();
@@ -5543,7 +5551,8 @@ bool AccessoryBullets(const Bytes &archive, unsigned into, unsigned intoTpl, int
 }
 
 bool TShirtFrom(const Bytes &archive, unsigned srcModel, unsigned srcColour, int srcTpl, unsigned into,
-                unsigned intoTpl, double vDepth, Bytes &out, std::string &log, std::string *why) {
+                unsigned intoTpl, double vDepth, Bytes &out, std::string &log, std::string *why, const Bytes &skinModel,
+                const Bytes &skinPalette, int skinColour) {
   try {
     const Archive a(archive, true);
     if (srcModel >= a.count() || a.entry(srcModel).size() < 0x60) fail("the piece is not a model");
@@ -5592,7 +5601,6 @@ bool TShirtFrom(const Bytes &archive, unsigned srcModel, unsigned srcColour, int
       }
       return std::max(collar, v);
     };
-    Gen tee, bare;
     struct Cn { V3 p, n; std::array<double, 2> uv; Weight w; double f; };
     auto put = [&](Gen &g, const Cn &a0, const Cn &b0, const Cn &c0) {
       g.tri(a0.p, b0.p, c0.p, a0.n, b0.n, c0.n, a0.uv, b0.uv, c0.uv, a0.w);
@@ -5608,25 +5616,44 @@ bool TShirtFrom(const Bytes &archive, unsigned srcModel, unsigned srcColour, int
       m.f = 0;
       return m;
     };
-    for (const auto &t : it->second) {
-      std::array<Cn, 3> c;
-      for (int k = 0; k < 3; ++k) {
-        const unsigned v = t[std::size_t(k)];
-        c[std::size_t(k)] = {rs.P[v], rs.N[v], rs.uv[v], rs.W[v], f(rs.P[v])};
+    // a piece's triangles parted by `g(p) > 0` (`inside`) or not (`outside`, null: dropped), cut along the edge
+    auto part = [&](const ReadBack &r, const std::vector<std::array<unsigned, 3>> &list, const std::function<double(const V3 &)> &g,
+                    Gen *inside, Gen *outside) {
+      for (const auto &t : list) {
+        std::array<Cn, 3> c;
+        for (int k = 0; k < 3; ++k) {
+          const unsigned v = t[std::size_t(k)];
+          c[std::size_t(k)] = {r.P[v], r.N[v], r.uv[v], r.W[v], g(r.P[v])};
+        }
+        const int in = (c[0].f > 0) + (c[1].f > 0) + (c[2].f > 0);
+        if (in == 0) { if (outside) put(*outside, c[0], c[1], c[2]); continue; }
+        if (in == 3) { if (inside) put(*inside, c[0], c[1], c[2]); continue; }
+        int odd = 0;
+        for (int k = 0; k < 3; ++k)
+          if ((c[std::size_t(k)].f > 0) == (in == 1)) odd = k;
+        const Cn &o = c[std::size_t(odd)], &p1 = c[std::size_t((odd + 1) % 3)], &p2 = c[std::size_t((odd + 2) % 3)];
+        const Cn m1 = mix(o, p1), m2 = mix(o, p2);
+        Gen *lone = in == 1 ? inside : outside, *pair = in == 1 ? outside : inside;
+        if (lone) put(*lone, o, m1, m2);
+        if (pair) put(*pair, m1, p1, p2), put(*pair, m1, p2, m2);
       }
-      const int in = (c[0].f > 0) + (c[1].f > 0) + (c[2].f > 0);
-      if (in == 0) { put(tee, c[0], c[1], c[2]); continue; }
-      if (in == 3) { put(bare, c[0], c[1], c[2]); continue; }
-      // the odd corner out first (keeping the winding)
-      int odd = 0;
-      for (int k = 0; k < 3; ++k)
-        if ((c[std::size_t(k)].f > 0) == (in == 1)) odd = k;
-      const Cn &o = c[std::size_t(odd)], &p1 = c[std::size_t((odd + 1) % 3)], &p2 = c[std::size_t((odd + 2) % 3)];
-      const Cn m1 = mix(o, p1), m2 = mix(o, p2);
-      Gen &lone = in == 1 ? bare : tee, &pair = in == 1 ? tee : bare;
-      put(lone, o, m1, m2);
-      put(pair, m1, p1, p2);
-      put(pair, m1, p2, m2);
+    };
+    Gen tee, bare;
+    const bool ownSkin = skinModel.size() >= 0x60 && skinColour >= 0;
+    // the shirt: the neck and the V its skin (or cut out, when the body's own skin goes under it)
+    part(rs, it->second, f, ownSkin ? nullptr : &bare, &tee);
+    std::pair<Bytes, Bytes> skinPicture;
+    if (ownSkin) {
+      // (DevJunior, 11.12.2026: "te paso el cuello original") the body's own skin there, a little wider than the opening
+      // so nothing shows past the shirt's cut edge
+      ReadBack rk;
+      readBack(skinModel, nullptr, false, rk);
+      auto kt = rk.byMat.find(unsigned(skinColour));
+      if (kt == rk.byMat.end() || kt->second.empty()) fail("the skin piece has no triangles");
+      part(rk, kt->second, [&](const V3 &p) { return f(p) + 12.0; }, &bare, nullptr);
+      const auto pics = tplImages(skinPalette);
+      if (std::size_t(skinColour) >= pics.size()) fail("the skin piece's picture is not in its palette");
+      skinPicture = pics[std::size_t(skinColour)];
     }
     // the shirt's picture: charcoal cotton with a fine weave; the skin plain with a little grain
     Rgba cloth, skinImg;
@@ -5648,8 +5675,8 @@ bool TShirtFrom(const Bytes &archive, unsigned srcModel, unsigned srcColour, int
         skinImg.px[std::size_t(i) * 4 + std::size_t(c)] = std::uint8_t(std::min(255.0, skin[std::size_t(c)] * k));
       skinImg.px[std::size_t(i) * 4 + 3] = 255;
     }
-    std::vector<std::pair<Gen, Rgba>> parts{{tee, cloth}};
-    if (!bare.tris.empty()) parts.push_back({bare, skinImg});
+    std::vector<NewPart> parts{NewPart{tee, cloth, {}}};
+    if (!bare.tris.empty()) parts.push_back(NewPart{bare, skinImg, skinPicture});
     Bytes mid;
     if (!addParts(archive, into, intoTpl, parts, into == srcModel ? std::set<unsigned>{srcColour} : std::set<unsigned>{},
                   into == srcModel ? out : mid, log, why,

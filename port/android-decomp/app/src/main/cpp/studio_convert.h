@@ -235,7 +235,10 @@ bool AccessoryBullets(const Bytes &archive, unsigned into, unsigned intoTpl, int
 // (DevJunior: "voy a ocupar la playera", a new piece) a T-shirt made from a torso piece (model `srcModel`, colour
 // picture `srcColour`, its palette `srcTpl`): its shape, a plain dark cotton picture, the neck and a V of `vDepth` mm in
 // front in the skin's colour (the arms' picture); added to model `into`, the piece it was made from taken off
+// With a skin piece (a model and its palette of another outfit, e.g. Dante as converted with his chest bare, and its
+// colour picture) the neck and the V are cut out of the shirt and that skin goes there with its own picture.
 bool TShirtFrom(const Bytes &archive, unsigned srcModel, unsigned srcColour, int srcTpl, unsigned into,
-                unsigned intoTpl, double vDepth, Bytes &out, std::string &log, std::string *why);
+                unsigned intoTpl, double vDepth, Bytes &out, std::string &log, std::string *why,
+                const Bytes &skinModel = {}, const Bytes &skinPalette = {}, int skinColour = -1);
 
 }  // namespace re4::studio::convert

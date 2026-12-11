@@ -73,7 +73,9 @@ final class StudioBridge {
   static native String accessoryBullets(int into, int intoTpl, int count, float spacing, float height, float size,
       String out);
   // a T-shirt with a V neck made from a torso piece (model, colour, palette), added to model `into`
-  static native String tshirtMake(int model, int colour, int tpl, int into, int intoTpl, float vDepth, String out);
+  // skinEntry >= 0: the neck and V from that part of the outfit opened to take from (its palette, colour)
+  static native String tshirtMake(int model, int colour, int tpl, int into, int intoTpl, float vDepth, int skinEntry,
+      int skinTpl, int skinColour, String out);
   // parts not drawn on the view ("model:colour" each; null: all drawn)
   static native void partsHidden(String[] parts);
   // one part drawn tinted; model -1 none

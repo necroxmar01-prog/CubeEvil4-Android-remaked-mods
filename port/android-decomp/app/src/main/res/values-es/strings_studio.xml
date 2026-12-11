@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="studio_tshirt_skin_plain">Cuello: color de piel liso</string>
+    <string name="studio_tshirt_skin_pick">Cuello: el original (elige su torso abajo en «Ponerle una pieza»)</string>
+    <string name="studio_tshirt_skin_own">Cuello: de %1$s, textura %2$s</string>
     <string name="studio_smooth">Suavizar</string>
     <string name="studio_length">Alargar abajo</string>
     <string name="studio_tshirt">Playera con cuello en V</string>

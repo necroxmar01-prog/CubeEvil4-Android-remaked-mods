@@ -2,6 +2,9 @@
 <!-- CubeEvil4 Studio's texts: the phone's language, English when there is no file for it (decision of the
      project owner, 10.12.2026); tools/check_studio_translations.py checks them -->
 <resources>
+    <string name="studio_tshirt_skin_plain">Neck: plain skin colour</string>
+    <string name="studio_tshirt_skin_pick">Neck: the body\'s own (pick its torso below in “Put on a piece”)</string>
+    <string name="studio_tshirt_skin_own">Neck: from %1$s, picture %2$s</string>
     <string name="studio_smooth">Smooth</string>
     <string name="studio_length">Longer at the bottom</string>
     <string name="studio_tshirt">T-shirt with a V neck</string>

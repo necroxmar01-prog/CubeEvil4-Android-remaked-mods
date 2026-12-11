@@ -8,6 +8,7 @@
 //   studio_pieces_check neck ARCHIVE OUT ENTRY FROM [C,C...]   (only the neck kept: 0 chest, 1 neck, 2 head)
 //   studio_pieces_check bullets ARCHIVE OUT INTO INTO_TPL COUNT SPACING HEIGHT SIZE
 //   studio_pieces_check tshirt ARCHIVE OUT SRC_ENTRY SRC_COLOUR SRC_TPL INTO INTO_TPL VDEPTH
+//                       [SKIN_ARCHIVE SKIN_ENTRY SKIN_TPL SKIN_COLOUR]   (the neck and V from that skin)
 #include "studio_convert.h"
 #include <cstdio>
 #include <cstdlib>
@@ -106,10 +107,19 @@ int main(int argc, char **argv) {
                                           out, log, &why),
                 out, log, why);
   if (argc >= 10 && !std::strcmp(argv[1], "tshirt"))
+  {
+    Bytes skin, skinPal;
+    int skinColour = -1;
+    if (argc >= 14) {
+      const Bytes k = slurp(argv[10]);
+      skin = entryOf(k, unsigned(std::atoi(argv[11]))), skinPal = entryOf(k, unsigned(std::atoi(argv[12])));
+      skinColour = std::atoi(argv[13]);
+    }
     return save(argv[3], TShirtFrom(slurp(argv[2]), unsigned(std::atoi(argv[4])), unsigned(std::atoi(argv[5])),
                                     std::atoi(argv[6]), unsigned(std::atoi(argv[7])), unsigned(std::atoi(argv[8])),
-                                    std::atof(argv[9]), out, log, &why),
+                                    std::atof(argv[9]), out, log, &why, skin, skinPal, skinColour),
                 out, log, why);
+  }
   std::fprintf(stderr, "usage: see the head of tools/test_studio_pieces.cpp\n");
   return 2;
 }

@@ -1339,15 +1339,26 @@ JNIEXPORT jstring JNICALL STUDIO(accessoryBullets)(JNIEnv *env, jclass, jint int
 }
 
 // a T-shirt with a V neck made from a torso piece (model, colour, its palette), added to model `into`
+// skinEntry >= 0: the neck and V from that part (entry, its palette, colour) of the outfit opened to take from
 JNIEXPORT jstring JNICALL STUDIO(tshirtMake)(JNIEnv *env, jclass, jint model, jint colour, jint tpl, jint into,
-                                            jint intoTpl, jfloat vDepth, jstring out) {
+                                            jint intoTpl, jfloat vDepth, jint skinEntry, jint skinTpl,
+                                            jint skinColour, jstring out) {
   std::lock_guard<std::mutex> lock(gLock);
   gViewer.previewClear();
-  convert::Bytes in, data;
+  convert::Bytes in, data, skin, skinPal;
   std::string report, why;
-  bool ok = currentBytes(in, report, why) && convert::TShirtFrom(in, unsigned(model), unsigned(colour), tpl,
-                                                                 unsigned(into), unsigned(intoTpl), vDepth, data,
-                                                                 report, &why);
+  if (skinEntry >= 0) {
+    try {
+      skin = gSource.entry(unsigned(skinEntry));
+      skinPal = gSource.entry(unsigned(skinTpl));
+    } catch (const std::exception &x) {
+      why = std::string("the skin's outfit: ") + x.what();
+      return writeResult(env, out, false, data, report, why);
+    }
+  }
+  bool ok = currentBytes(in, report, why) &&
+            convert::TShirtFrom(in, unsigned(model), unsigned(colour), tpl, unsigned(into), unsigned(intoTpl), vDepth,
+                                data, report, &why, skin, skinPal, skinEntry >= 0 ? skinColour : -1);
   return writeResult(env, out, ok, data, report, why);
 }
 
