@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="studio_smooth">Suavizar</string>
+    <string name="studio_length">Alargar abajo</string>
+    <string name="studio_tshirt">Playera con cuello en V</string>
+    <string name="studio_tshirt_note">Una playera nueva hecha con esta pieza (elige la camisa): su forma, una textura lisa de algodón oscuro, y el cuello y una V al frente del color de la piel. La pieza original se quita; puedes pintarla en Texturas.</string>
+    <string name="studio_tshirt_v">Profundidad de la V</string>
+    <string name="studio_tshirt_go">Hacer la playera</string>
+    <string name="studio_tshirt_done">Playera hecha</string>
+    <string name="studio_bullets">Accesorio: cinta de balas</string>
+    <string name="studio_bullets_note">Una fila de balas de pie sobre el pecho, delante de lo que haya ahí (la correa del pecho). Va al lugar «Ropa» del traje; luego tócala en el modelo para moverla, girarla o cambiar su tamaño.</string>
+    <string name="studio_bullets_count">Balas</string>
+    <string name="studio_bullets_spacing">Separación</string>
+    <string name="studio_bullets_height">Altura en el pecho</string>
+    <string name="studio_bullets_size">Tamaño</string>
+    <string name="studio_bullets_go">Ponérsela</string>
+    <string name="studio_bullets_done">%1$d balas puestas</string>
     <string name="studio_crash_title">El Studio se cerró la última vez: esto es lo que pasó (cópialo y mándalo)</string>
     <string name="studio_crash_copy">Copiar</string>
     <string name="studio_crash_copied">Copiado</string>

@@ -1255,6 +1255,11 @@ static pieces::Shape shapeOf(JNIEnv *env, jfloatArray values) {
     for (int k = 0; k < 3; ++k) sh.move[std::size_t(k)] = v[k], sh.size[std::size_t(k)] = v[3 + k];
     for (int k = 0; k < 9; ++k) sh.turn[std::size_t(k)] = v[6 + k];
   }
+  if (values && env->GetArrayLength(values) >= 25) {  // smooth (rounds), length (mm)
+    float v[2];
+    env->GetFloatArrayRegion(values, 23, 2, v);
+    sh.smooth = int(std::lround(v[0])), sh.length = v[1];
+  }
   return sh;
 }
 
@@ -1319,6 +1324,31 @@ JNIEXPORT jstring JNICALL STUDIO(pickPart)(JNIEnv *env, jclass, jfloat x, jfloat
   int colour = -1;
   if (!gViewer.pickPart(n, dir, path, bin, colour) || path != gArchive.path() || colour < 0) return env->NewStringUTF("");
   return env->NewStringUTF((std::to_string(bin) + ":" + std::to_string(colour)).c_str());
+}
+
+// (DevJunior, 11.12.2026) a row of bullets on the chest added to model `into` (palette `intoTpl`)
+JNIEXPORT jstring JNICALL STUDIO(accessoryBullets)(JNIEnv *env, jclass, jint into, jint intoTpl, jint count,
+                                                  jfloat spacing, jfloat height, jfloat size, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  gViewer.previewClear();
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) && convert::AccessoryBullets(in, unsigned(into), unsigned(intoTpl), count,
+                                                                       spacing, height, size, data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
+// a T-shirt with a V neck made from a torso piece (model, colour, its palette), added to model `into`
+JNIEXPORT jstring JNICALL STUDIO(tshirtMake)(JNIEnv *env, jclass, jint model, jint colour, jint tpl, jint into,
+                                            jint intoTpl, jfloat vDepth, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  gViewer.previewClear();
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) && convert::TShirtFrom(in, unsigned(model), unsigned(colour), tpl,
+                                                                 unsigned(into), unsigned(intoTpl), vDepth, data,
+                                                                 report, &why);
+  return writeResult(env, out, ok, data, report, why);
 }
 
 // parts of the open outfit not drawn ("model:colour" each; null or empty: all drawn)

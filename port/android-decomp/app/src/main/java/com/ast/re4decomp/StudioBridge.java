@@ -69,6 +69,11 @@ final class StudioBridge {
   static native void shapePreview(int[] models, float[] whole, int pieceModel, int pieceColour, float[] piece);
   // the model editor's part under a touch on the view: "model:colour", "" none
   static native String pickPart(float x, float y);
+  // a row of bullets on the chest added to model `into` (palette `intoTpl`)
+  static native String accessoryBullets(int into, int intoTpl, int count, float spacing, float height, float size,
+      String out);
+  // a T-shirt with a V neck made from a torso piece (model, colour, palette), added to model `into`
+  static native String tshirtMake(int model, int colour, int tpl, int into, int intoTpl, float vDepth, String out);
   // parts not drawn on the view ("model:colour" each; null: all drawn)
   static native void partsHidden(String[] parts);
   // one part drawn tinted; model -1 none

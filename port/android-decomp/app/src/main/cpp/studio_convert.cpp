@@ -5343,4 +5343,325 @@ bool PieceNeck(const Bytes &archive, unsigned entry, const std::set<unsigned> &c
   }
 }
 
+namespace {
+// generated geometry for a new part: corners in the bind pose on Leon's bones (one corner per triangle corner)
+struct Gen {
+  std::vector<V3> P, N;
+  std::vector<std::array<double, 2>> uv;
+  std::vector<Weight> W;
+  std::vector<std::array<unsigned, 3>> tris;
+  void tri(V3 a, V3 b, V3 c, V3 na, V3 nb, V3 nc, std::array<double, 2> ua, std::array<double, 2> ub,
+           std::array<double, 2> uc, const Weight &w) {
+    const unsigned base = unsigned(P.size());
+    P.push_back(a), P.push_back(b), P.push_back(c);
+    N.push_back(na), N.push_back(nb), N.push_back(nc);
+    uv.push_back(ua), uv.push_back(ub), uv.push_back(uc);
+    W.push_back(w), W.push_back(w), W.push_back(w);
+    tris.push_back({base, base + 1, base + 2});
+  }
+};
+
+// the header of an RGBA8 picture (its sampling as a picture of the palette has it)
+Bytes rgbaHeader(const Bytes &like, int w, int h) {
+  Bytes hd = like.size() >= 0x24 ? Bytes(like.begin(), like.begin() + 0x24) : Bytes(0x24, 0);
+  hd[0] = std::uint8_t(h >> 8), hd[1] = std::uint8_t(h), hd[2] = std::uint8_t(w >> 8), hd[3] = std::uint8_t(w);
+  set32(hd, 4, 6), set32(hd, 8, 0);
+  hd[0x21] = 0, hd[0x22] = 0;
+  if (be32(hd, 0x10) > 1) set32(hd, 0x10, 1);
+  return hd;
+}
+
+// parts made here added to model `into` (each a picture of its own at the end of the palette `intoTpl`); `drop`: its
+// colour pictures taken off first
+bool addParts(const Bytes &archive, unsigned into, unsigned intoTpl, const std::vector<std::pair<Gen, Rgba>> &parts,
+              const std::set<unsigned> &drop, Bytes &out, std::string &log, std::string *why, const std::string &what) {
+  try {
+    const Archive tgt(archive, true);
+    auto isTpl = [](const Bytes &b) { return b.size() >= 12 && be32(b, 0) == 0x0020AF30; };
+    if (into >= tgt.count() || tgt.entry(into).size() < 0x60) fail("the place it goes to is not a model");
+    if (intoTpl >= tgt.count() || !isTpl(tgt.entry(intoTpl))) fail("the place's palette is not a TPL");
+    const Bytes old = tgt.entry(into);
+    ReadBack rb;
+    const bool folded = old.size() > 0x29 && old[0x29] == 0xF0;
+    if (!folded) readBack(old, nullptr, false, rb);
+    for (unsigned c : drop) rb.byMat.erase(c), rb.header.erase(c);
+    std::array<std::uint8_t, 32> base{};
+    {
+      const auto ps = modelParts(old);
+      if (ps.empty()) fail("the place has no part to copy a header from");
+      std::copy(old.begin() + long(ps[0]), old.begin() + long(ps[0] + 32), base.begin());
+    }
+    auto images = tplImages(tgt.entry(intoTpl));
+    if (images.size() + parts.size() > 0xFF) fail("the palette would hold more than 254 pictures");
+    for (const auto &[g, img] : parts) {
+      const unsigned c = unsigned(images.size());
+      images.push_back({rgbaHeader(images.empty() ? Bytes() : images[0].first, img.w, img.h), encRgba8(img)});
+      auto h = base;
+      h[0xB] = std::uint8_t(h[0xB] & ~0x13), h[0xC] = std::uint8_t(c), h[0xD] = 0xFF, h[0xE] = 0xFF;
+      rb.header[c] = h;
+      const unsigned at = unsigned(rb.P.size());
+      rb.P.insert(rb.P.end(), g.P.begin(), g.P.end());
+      rb.N.insert(rb.N.end(), g.N.begin(), g.N.end());
+      rb.uv.insert(rb.uv.end(), g.uv.begin(), g.uv.end());
+      rb.W.insert(rb.W.end(), g.W.begin(), g.W.end());
+      auto &list = rb.byMat[c];
+      for (const auto &t : g.tris) list.push_back({t[0] + at, t[1] + at, t[2] + at});
+    }
+    std::size_t corners = 0;
+    for (const auto &[c, list] : rb.byMat) corners += list.size() * 3;
+    if (corners > 65535) fail(fmt("together %zu corners, one model holds 65535: take parts off first", corners));
+    std::map<unsigned, unsigned> matSlot;
+    for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
+    Bytes body = old;
+    if (body[0x29] == 0xF0) body[0x29] = 0;
+    Converted conv = buildModel(body, rb.byMat, rb.P, rb.N, rb.uv, rb.W, matSlot, images.size(), 2048);
+    Bytes &model = conv.blob;
+    for (auto p : modelParts(model)) {
+      auto it = rb.header.find(model[p + 0xC]);
+      if (it == rb.header.end()) continue;
+      const auto &h = it->second;
+      model[p + 0xB] = h[0xB], model[p + 0xD] = h[0xD], model[p + 0xE] = h[0xE], model[p + 0xF] = h[0xF];
+      for (std::size_t k = 0x10; k <= 0x17; ++k) model[p + k] = h[k];
+    }
+    std::vector<Bytes> entries;
+    for (std::size_t i = 0; i < tgt.count(); ++i) entries.push_back(tgt.entry(i));
+    entries[into] = model;
+    entries[intoTpl] = buildTplFrom(images);
+    out = rebuilt(tgt, entries);
+    log += fmt("%s added to entry %u as %zu new pictures: %s\n", what.c_str(), into, parts.size(), conv.stats.c_str());
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
+// the outfit's surfaces in the bind pose (every model on Leon's skeleton) and its joints
+void outfitSurface(const Archive &a, std::vector<std::array<V3, 3>> &tris, std::vector<V3> &joints) {
+  for (std::size_t i = 0; i < a.count(); ++i) {
+    const Bytes e = a.entry(i);
+    if (e.size() < 0x60 || e[0x19] < 100) continue;
+    ReadBack r;
+    try {
+      readBack(e, nullptr, false, r);
+    } catch (const std::exception &) {
+      continue;
+    }
+    if (r.J.size() < 25) continue;
+    if (joints.empty()) joints = r.J;
+    for (const auto &[c, list] : r.byMat)
+      for (const auto &t : list) tris.push_back({r.P[t[0]], r.P[t[1]], r.P[t[2]]});
+  }
+}
+
+// the front of the outfit at (x, y): the largest z of a surface facing forward there (none: `fallback`)
+double frontAt(const std::vector<std::array<V3, 3>> &tris, double x, double y, double fallback) {
+  double best = -1e30;
+  for (const auto &t : tris) {
+    const V3 n = cross(t[1] - t[0], t[2] - t[0]);
+    const double d = (t[1].y - t[2].y) * (t[0].x - t[2].x) + (t[2].x - t[1].x) * (t[0].y - t[2].y);
+    if (std::fabs(d) < 1e-9) continue;
+    const double a = ((t[1].y - t[2].y) * (x - t[2].x) + (t[2].x - t[1].x) * (y - t[2].y)) / d;
+    const double b = ((t[2].y - t[0].y) * (x - t[2].x) + (t[0].x - t[2].x) * (y - t[2].y)) / d;
+    const double c = 1 - a - b;
+    if (a < 0 || b < 0 || c < 0) continue;
+    (void)n;
+    best = std::max(best, a * t[0].z + b * t[1].z + c * t[2].z);
+  }
+  return best > -1e29 ? best : fallback;
+}
+
+void shade(Rgba &img, int x0, int x1, std::array<int, 3> rgb, double gloss) {
+  for (int y = 0; y < img.h; ++y)
+    for (int x = x0; x < x1; ++x) {
+      const double t = double(x - x0) / std::max(1, x1 - x0 - 1);
+      const double k = 0.62 + gloss * std::sin(3.14159265 * t) + 0.08 * std::sin(6.2831853 * y / img.h);
+      auto *p = &img.px[(std::size_t(y) * std::size_t(img.w) + std::size_t(x)) * 4];
+      for (int c = 0; c < 3; ++c) p[c] = std::uint8_t(std::max(0.0, std::min(255.0, rgb[std::size_t(c)] * k)));
+      p[3] = 255;
+    }
+}
+}  // namespace
+
+bool AccessoryBullets(const Bytes &archive, unsigned into, unsigned intoTpl, int count, double spacing, double height,
+                      double size, Bytes &out, std::string &log, std::string *why) {
+  try {
+    const Archive a(archive, true);
+    std::vector<std::array<V3, 3>> surface;
+    std::vector<V3> J;
+    outfitSurface(a, surface, J);
+    if (J.size() < 25) fail("no model on Leon's skeleton to put it on");
+    count = std::max(1, std::min(40, count));
+    size = std::max(0.3, std::min(3.0, size));
+    const double r = 4.5 * size, caseLen = 22 * size, tipLen = 10 * size;
+    const V3 chest = J[2];
+    const double y0 = chest.y + height;
+    const Weight w{{2, 100}};  // on the chest
+    Gen g;
+    const int seg = 10;
+    for (int i = 0; i < count; ++i) {
+      const double x = chest.x + (i - (count - 1) / 2.0) * spacing;
+      // in front of whatever lies behind any of it (a strap across the chest)
+      double z = -1e30;
+      for (int sy = -2; sy <= 2; ++sy)
+        for (int sx = -1; sx <= 1; ++sx)
+          z = std::max(z, frontAt(surface, x + sx * r, y0 + sy * (caseLen + tipLen) / 4, -1e30));
+      if (z < -1e29) z = chest.z + 110;
+      z += r + 1.5;
+      const double yb = y0 - (caseLen + tipLen) / 2, ym = yb + caseLen, yt = ym + tipLen;
+      for (int k = 0; k < seg; ++k) {
+        const double a0 = 6.2831853 * k / seg, a1 = 6.2831853 * (k + 1) / seg;
+        const V3 d0{std::cos(a0), 0, std::sin(a0)}, d1{std::cos(a1), 0, std::sin(a1)};
+        const V3 c0{x, yb, z}, c1{x, ym, z};
+        const V3 p00 = c0 + d0 * r, p01 = c0 + d1 * r, p10 = c1 + d0 * r, p11 = c1 + d1 * r;
+        const double u0 = 0.05 + 0.4 * k / seg, u1 = 0.05 + 0.4 * (k + 1) / seg;
+        // the case
+        g.tri(p00, p10, p11, d0, d0, d1, {u0, 0.95}, {u0, 0.1}, {u1, 0.1}, w);
+        g.tri(p00, p11, p01, d0, d1, d1, {u0, 0.95}, {u1, 0.1}, {u1, 0.95}, w);
+        // the bullet: a cone from a ring a little narrower than the case
+        const V3 q0 = c1 + d0 * (r * 0.82), q1 = c1 + d1 * (r * 0.82), apex{x, yt, z};
+        const V3 n0 = unit(d0 + V3{0, 0.45, 0}), n1 = unit(d1 + V3{0, 0.45, 0});
+        const double v0 = 0.55 + 0.4 * k / seg, v1 = 0.55 + 0.4 * (k + 1) / seg;
+        g.tri(q0, apex, q1, n0, unit(n0 + n1), n1, {v0, 0.9}, {(v0 + v1) / 2, 0.1}, {v1, 0.9}, w);
+        // the shoulder between them and the bottom
+        g.tri(p10, q0, q1, V3{0, 1, 0}, V3{0, 1, 0}, V3{0, 1, 0}, {u0, 0.1}, {u0, 0.05}, {u1, 0.05}, w);
+        g.tri(p10, q1, p11, V3{0, 1, 0}, V3{0, 1, 0}, V3{0, 1, 0}, {u0, 0.1}, {u1, 0.05}, {u1, 0.1}, w);
+        g.tri(c0, p01, p00, V3{0, -1, 0}, V3{0, -1, 0}, V3{0, -1, 0}, {0.25, 0.97}, {u1, 0.97}, {u0, 0.97}, w);
+      }
+    }
+    Rgba img;
+    img.w = img.h = 32;
+    img.px.assign(32 * 32 * 4, 255);
+    shade(img, 0, 16, {214, 168, 82}, 0.38);   // brass
+    shade(img, 16, 32, {186, 104, 62}, 0.34);  // copper
+    return addParts(archive, into, intoTpl, {{g, img}}, {}, out, log, why,
+                    fmt("a belt of %d bullets at %.0f mm on the chest", count, y0));
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
+bool TShirtFrom(const Bytes &archive, unsigned srcModel, unsigned srcColour, int srcTpl, unsigned into,
+                unsigned intoTpl, double vDepth, Bytes &out, std::string &log, std::string *why) {
+  try {
+    const Archive a(archive, true);
+    if (srcModel >= a.count() || a.entry(srcModel).size() < 0x60) fail("the piece is not a model");
+    ReadBack rs;
+    readBack(a.entry(srcModel), nullptr, false, rs);
+    if (rs.J.size() < 25) fail("not on Leon's skeleton");
+    auto it = rs.byMat.find(srcColour);
+    if (it == rs.byMat.end() || it->second.empty()) fail("that piece has no triangles");
+    // the skin's colour: the picture of the part that lies most on the arms (the arms left bare), else a tan
+    std::array<int, 3> skin{206, 160, 128};
+    if (srcTpl >= 0 && std::size_t(srcTpl) < a.count()) {
+      unsigned best = 0xFFFF;
+      double most = 0.3;
+      for (const auto &[c, list] : rs.byMat) {
+        if (c == srcColour || list.empty()) continue;
+        std::size_t on = 0, all = 0;
+        for (const auto &t : list)
+          for (unsigned v : t) ++all, on += armAt(rs.J, rs.W[v], rs.P[v]) >= 0 ? 1 : 0;
+        if (all && double(on) / all > most) most = double(on) / all, best = c;
+      }
+      if (best != 0xFFFF) {
+        try {
+          const Bytes tb = a.entry(unsigned(srcTpl));
+          const re4::Texture tex = re4::DecodeTpl(std::vector<std::uint8_t>(tb.begin(), tb.end()), best);
+          double s[3] = {0, 0, 0}, n = 0;
+          for (std::size_t i = 0; i + 3 < tex.rgba.size(); i += 4)
+            if (tex.rgba[i + 3] > 128) s[0] += tex.rgba[i], s[1] += tex.rgba[i + 1], s[2] += tex.rgba[i + 2], ++n;
+          if (n > 0) skin = {int(s[0] / n), int(s[1] / n), int(s[2] / n)};
+        } catch (const std::exception &) {
+        }
+      }
+    }
+    // the neck and a V in front: skin; the rest the shirt. f > 0 is skin; triangles across its edge are cut along it
+    // (a low shirt's big triangles would make a ragged V)
+    const V3 neck = rs.J[3], head = rs.J[4];
+    const double base = neck.y - 10, vLow = base - std::max(0.0, vDepth);
+    auto f = [&](const V3 &p) {
+      const V3 ab = head - neck, ap = p - neck;
+      const double tt = std::max(-0.5, std::min(1.5, dot(ap, ab) / std::max(1e-9, dot(ab, ab))));
+      const V3 off = p - (neck + ab * tt);
+      const double collar = std::min(p.y - base, 78.0 - std::sqrt(off.x * off.x + off.z * off.z));
+      double v = -1e9;
+      if (vDepth > 0) {
+        const double half = 62.0 * (p.y - vLow) / std::max(1.0, vDepth);
+        v = std::min({half - std::fabs(p.x - neck.x), p.y - vLow, base + 60 - p.y, p.z - (neck.z + 10)});
+      }
+      return std::max(collar, v);
+    };
+    Gen tee, bare;
+    struct Cn { V3 p, n; std::array<double, 2> uv; Weight w; double f; };
+    auto put = [&](Gen &g, const Cn &a0, const Cn &b0, const Cn &c0) {
+      g.tri(a0.p, b0.p, c0.p, a0.n, b0.n, c0.n, a0.uv, b0.uv, c0.uv, a0.w);
+      g.W[g.W.size() - 2] = b0.w, g.W.back() = c0.w;
+    };
+    auto mix = [](const Cn &a0, const Cn &b0) {
+      const double t = a0.f / (a0.f - b0.f);
+      Cn m;
+      m.p = a0.p + (b0.p - a0.p) * t;
+      m.n = unit(a0.n + (b0.n - a0.n) * t);
+      m.uv = {a0.uv[0] + (b0.uv[0] - a0.uv[0]) * t, a0.uv[1] + (b0.uv[1] - a0.uv[1]) * t};
+      m.w = t < 0.5 ? a0.w : b0.w;
+      m.f = 0;
+      return m;
+    };
+    for (const auto &t : it->second) {
+      std::array<Cn, 3> c;
+      for (int k = 0; k < 3; ++k) {
+        const unsigned v = t[std::size_t(k)];
+        c[std::size_t(k)] = {rs.P[v], rs.N[v], rs.uv[v], rs.W[v], f(rs.P[v])};
+      }
+      const int in = (c[0].f > 0) + (c[1].f > 0) + (c[2].f > 0);
+      if (in == 0) { put(tee, c[0], c[1], c[2]); continue; }
+      if (in == 3) { put(bare, c[0], c[1], c[2]); continue; }
+      // the odd corner out first (keeping the winding)
+      int odd = 0;
+      for (int k = 0; k < 3; ++k)
+        if ((c[std::size_t(k)].f > 0) == (in == 1)) odd = k;
+      const Cn &o = c[std::size_t(odd)], &p1 = c[std::size_t((odd + 1) % 3)], &p2 = c[std::size_t((odd + 2) % 3)];
+      const Cn m1 = mix(o, p1), m2 = mix(o, p2);
+      Gen &lone = in == 1 ? bare : tee, &pair = in == 1 ? tee : bare;
+      put(lone, o, m1, m2);
+      put(pair, m1, p1, p2);
+      put(pair, m1, p2, m2);
+    }
+    // the shirt's picture: charcoal cotton with a fine weave; the skin plain with a little grain
+    Rgba cloth, skinImg;
+    cloth.w = cloth.h = 64;
+    cloth.px.resize(64 * 64 * 4);
+    std::uint32_t seed = 12345;
+    auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return double((seed >> 8) & 0xFFFF) / 65535.0; };
+    for (int y = 0; y < 64; ++y)
+      for (int x = 0; x < 64; ++x) {
+        const double k = 30 + 7 * rnd() + ((x + y) % 2 ? 2.5 : 0) + ((y % 4) == 0 ? -2 : 0);
+        auto *p = &cloth.px[(std::size_t(y) * 64 + std::size_t(x)) * 4];
+        p[0] = std::uint8_t(k), p[1] = std::uint8_t(k), p[2] = std::uint8_t(k + 2), p[3] = 255;
+      }
+    skinImg.w = skinImg.h = 16;
+    skinImg.px.resize(16 * 16 * 4);
+    for (int i = 0; i < 16 * 16; ++i) {
+      const double k = 0.94 + 0.1 * rnd();
+      for (int c = 0; c < 3; ++c)
+        skinImg.px[std::size_t(i) * 4 + std::size_t(c)] = std::uint8_t(std::min(255.0, skin[std::size_t(c)] * k));
+      skinImg.px[std::size_t(i) * 4 + 3] = 255;
+    }
+    std::vector<std::pair<Gen, Rgba>> parts{{tee, cloth}};
+    if (!bare.tris.empty()) parts.push_back({bare, skinImg});
+    Bytes mid;
+    if (!addParts(archive, into, intoTpl, parts, into == srcModel ? std::set<unsigned>{srcColour} : std::set<unsigned>{},
+                  into == srcModel ? out : mid, log, why,
+                  fmt("a T-shirt (%zu triangles, %zu of them skin, V %.0f mm)", tee.tris.size() + bare.tris.size(),
+                      bare.tris.size(), vDepth)))
+      return false;
+    if (into != srcModel) return PieceHide(mid, srcModel, {srcColour}, out, log, why);
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
 }  // namespace re4::studio::convert

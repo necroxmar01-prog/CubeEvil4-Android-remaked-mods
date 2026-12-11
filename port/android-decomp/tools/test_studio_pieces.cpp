@@ -6,6 +6,8 @@
 //   studio_pieces_check arms TARGET SOURCE OUT SRC_ENTRY SRC_TPL INTO INTO_TPL [C,C...]   (only the piece's arms added)
 //   studio_pieces_check cut  ARCHIVE OUT ENTRY FROM [C,C...]   (the arms beyond FROM cut: 0 shoulder, 1 elbow, 2 wrist)
 //   studio_pieces_check neck ARCHIVE OUT ENTRY FROM [C,C...]   (only the neck kept: 0 chest, 1 neck, 2 head)
+//   studio_pieces_check bullets ARCHIVE OUT INTO INTO_TPL COUNT SPACING HEIGHT SIZE
+//   studio_pieces_check tshirt ARCHIVE OUT SRC_ENTRY SRC_COLOUR SRC_TPL INTO INTO_TPL VDEPTH
 #include "studio_convert.h"
 #include <cstdio>
 #include <cstdlib>
@@ -97,6 +99,16 @@ int main(int argc, char **argv) {
   if (argc >= 6 && !std::strcmp(argv[1], "neck"))
     return save(argv[3], PieceNeck(slurp(argv[2]), unsigned(std::atoi(argv[4])), argc > 6 ? list(argv[6]) : std::set<unsigned>{},
                                    std::atof(argv[5]), out, log, &why),
+                out, log, why);
+  if (argc >= 10 && !std::strcmp(argv[1], "bullets"))
+    return save(argv[3], AccessoryBullets(slurp(argv[2]), unsigned(std::atoi(argv[4])), unsigned(std::atoi(argv[5])),
+                                          std::atoi(argv[6]), std::atof(argv[7]), std::atof(argv[8]), std::atof(argv[9]),
+                                          out, log, &why),
+                out, log, why);
+  if (argc >= 10 && !std::strcmp(argv[1], "tshirt"))
+    return save(argv[3], TShirtFrom(slurp(argv[2]), unsigned(std::atoi(argv[4])), unsigned(std::atoi(argv[5])),
+                                    std::atoi(argv[6]), unsigned(std::atoi(argv[7])), unsigned(std::atoi(argv[8])),
+                                    std::atof(argv[9]), out, log, &why),
                 out, log, why);
   std::fprintf(stderr, "usage: see the head of tools/test_studio_pieces.cpp\n");
   return 2;

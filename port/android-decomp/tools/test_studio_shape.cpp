@@ -1,7 +1,7 @@
 // CubeEvil4 Studio's shape sliders and layers on the host (cpp/studio_pieces.cpp ShapeAdjust, ShapePositions,
 // ApplyLayers):
 //   studio_shape_check ARCHIVE OUT MODEL,MODEL arms forearms shoulders width chest waist legs [thick [COLOUR,COLOUR]]
-//     also checks that the live view (ShapePositions) is what is written
+//     [smooth [length]]; also checks that the live view (ShapePositions) is what is written
 //   studio_shape_check --layers ARCHIVE OUT LEVEL:MODEL:COLOUR,... [grow(0/1) gap reach]
 //   studio_shape_check --regions ARCHIVE MODEL   (each part: 0 body, 1 head, 2 hands)
 //   studio_shape_check --place ARCHIVE OUT MODEL COLOUR mx my mz sx sy sz turnY(degrees)
@@ -85,6 +85,8 @@ int main(int argc, char **argv) {
   s.arms = std::atof(argv[4]), s.forearms = std::atof(argv[5]), s.shoulders = std::atof(argv[6]),
   s.width = std::atof(argv[7]), s.chest = std::atof(argv[8]), s.waist = std::atof(argv[9]), s.legs = std::atof(argv[10]);
   if (argc > 11) s.thick = std::atof(argv[11]);
+  if (argc > 13) s.smooth = std::atoi(argv[13]);
+  if (argc > 14) s.length = std::atof(argv[14]);
   std::set<unsigned> only;
   if (argc > 12) {
     std::stringstream cs(argv[12]);

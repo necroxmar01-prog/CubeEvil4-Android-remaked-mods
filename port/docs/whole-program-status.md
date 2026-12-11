@@ -24825,3 +24825,22 @@ correctamente“.
   nur für Modelle auf Leons Skelett; Dicke und Platzierung (bewegen, drehen, Größe) gehen auf jedem Modell.
 - Host: Leons rechte Hand aus pl08 (Modell 14) um 60 mm gesenkt, 40 mm vor, 30° gedreht, 130 % — gerendert, die Hand
   sitzt anders; Live-Ansicht = Datei unverändert. Nicht geprüft: Gerät.
+
+### Studio: Playera mit V-Ausschnitt, Patronengurt, Glätten, Verlängern (11.12.2026)
+
+- DevJunior (Bild 125264 im Spiel, Vorlage 124391 „Tony Redgrave“, Video 125268, sein pl08.drs): Kette durch den
+  Kragen, „me falta el accesorio de las balas“, „una puntita en el pecho izquierdo … puntiaguda“, „el pantalón se hacía
+  arriba“ (hinten über dem Gürtel, beim Laufen), „voy a ocupar la playera“ (als neues Stück).
+- Auf dem Host mit seiner Datei: das Band über dem Gürtel ist Leons Hosenbund (Teil des Gürtel-Bilds 1, nicht Dantes
+  Hose); die Kette läuft in den Rollkragen.
+- `convert::TShirtFrom`: aus einem Rumpfstück ein neues T-Shirt (gleiche Form, schlichtes dunkles Baumwollbild), Hals
+  und ein V vorn als Haut (Farbe aus dem Bild der Arme); Dreiecke am Rand des V werden entlang geschnitten; das
+  Ausgangsstück wird abgenommen. Die Kette liegt danach auf der Haut.
+- `convert::AccessoryBullets`: eine Reihe Patronen (Messing/Kupfer, eigenes Bild) auf der Brust (Knochen 2), vor dem,
+  was dort liegt (Brustgurt), Anzahl/Abstand/Höhe/Größe; kommt in den Platz „Outfit“.
+- `Shape::smooth` (Taubin, offene Ränder bleiben) und `Shape::length` (untere Hälfte nach unten gezogen) live als
+  Regler „Suavizar“ und „Alargar abajo“ am gewählten Stück. Allgemein: `addParts` fügt selbst gemachte Teile mit eigenem
+  Bild in ein Modell ein.
+- Geprüft (Host, seine Datei): Playera + Patronen gerendert (wie die Vorlage), unter valgrind ohne Fehler; Glätten und
+  Verlängern: Live-Ansicht = Datei. Die Spitze an der linken Brust ließ sich in der Ruhepose nicht finden (nicht
+  geprüft, ob „Suavizar“ sie behebt). Nicht geprüft: Gerät.

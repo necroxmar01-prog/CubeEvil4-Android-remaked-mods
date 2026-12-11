@@ -36,9 +36,13 @@ struct Shape {
     return move != std::array<double, 3>{0, 0, 0} || size != std::array<double, 3>{1, 1, 1} ||
            turn != std::array<double, 9>{1, 0, 0, 0, 1, 0, 0, 0, 1};
   }
+  // (DevJunior, 11.12.2026: "una puntita en el pecho … puntiaguda", "el pantalón se hacía arriba") the parts' surface
+  // smoothed (`smooth` rounds, its open edges kept) and their lower half drawn down (`length` mm at the bottom edge)
+  int smooth = 0;
+  double length = 0;
   bool none() const {
     return arms == 1 && forearms == 1 && shoulders == 0 && width == 0 && chest == 1 && waist == 1 && legs == 1 &&
-           thick == 0 && !placed();
+           thick == 0 && smooth == 0 && length == 0 && !placed();
   }
 };
 bool ShapeAdjust(const Bytes &archive, const std::vector<unsigned> &models, const Shape &shape, Bytes &out,

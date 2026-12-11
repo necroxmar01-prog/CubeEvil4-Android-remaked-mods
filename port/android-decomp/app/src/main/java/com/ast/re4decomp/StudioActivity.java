@@ -3360,6 +3360,9 @@ public final class StudioActivity extends Activity {
   private float shArms = 1, shForearms = 1, shShoulders = 0, shWidth = 0, shChest = 1, shWaist = 1, shLegs = 1;
   private float shThick = 0;  // mm along the surface
   private float pThick = 0;   // the picked part's thickness (mm)
+  private float pSmooth = 0, pLength = 0;  // its smoothing (rounds) and its lower edge drawn down (mm)
+  private float vDepth = 90;  // the T-shirt's V (mm)
+  private float bulletCount = 9, bulletSpacing = 13, bulletHeight = 45, bulletSize = 125;
   private final java.util.Set<String> partHidden = new java.util.HashSet<>();  // "model:colour" not drawn (an eye shut)
   private final java.util.Set<Integer> layerOpen = new java.util.HashSet<>();  // the layers whose parts are shown
   private TextView pickLabel;  // on the view: the piece picked (DevJunior: "no sé qué parte estoy moviendo")
@@ -3870,6 +3873,9 @@ public final class StudioActivity extends Activity {
       content.addView(placeInfo);
       placeShow();
       content.addView(slider(t(R.string.studio_thickness), " mm", -10, 30, 1, pThick, x -> { pThick = x; shapeLive(); }));
+      // (DevJunior, 11.12.2026: "una puntita en el pecho … puntiaguda"; "el pantalón se hacía arriba")
+      content.addView(slider(t(R.string.studio_smooth), "", 0, 10, 1, pSmooth, x -> { pSmooth = x; shapeLive(); }));
+      content.addView(slider(t(R.string.studio_length), " mm", -40, 100, 1, pLength, x -> { pLength = x; shapeLive(); }));
       LinearLayout pr = row();
       Button apply = pill(t(R.string.studio_apply_piece), piecePending());
       apply.setOnClickListener(v -> {
@@ -3905,6 +3911,20 @@ public final class StudioActivity extends Activity {
       });
       content.addView(neckGo, item());
       content.addView(note(t(R.string.studio_cut_note)));
+
+      // (DevJunior, 11.12.2026: "voy a ocupar la playera", a new piece) a T-shirt with a V neck made from this piece
+      TextView th = text(t(R.string.studio_tshirt), 13, TEXT, true);
+      th.setPadding(0, dp(8), 0, 0);
+      content.addView(th);
+      content.addView(note(t(R.string.studio_tshirt_note)));
+      content.addView(slider(t(R.string.studio_tshirt_v), " mm", 0, 160, 5, vDepth, x -> vDepth = x));
+      Button tee = pill(t(R.string.studio_tshirt_go), false);
+      tee.setOnClickListener(v -> {
+        final float depth = vDepth;
+        pieceChange(o -> StudioBridge.tshirtMake(entry, colour, tpl, entry, tpl, depth, o),
+            t(R.string.studio_tshirt_done), null));
+      });
+      content.addView(tee, item());
     }
 
     // ---- the layers (DevJunior, 11.12.2026: "las capas … como capas deslizantes", a picture editor's layers): one row
@@ -4055,6 +4075,34 @@ public final class StudioActivity extends Activity {
     Button fromFile = card(t(R.string.studio_put_from_file), t(R.string.studio_put_from_file_detail));
     fromFile.setOnClickListener(v -> showTab(2));
     content.addView(fromFile, item());
+    // (DevJunior, 11.12.2026: "me falta el accesorio de las balas") pieces the Studio makes
+    TextView acc = text(t(R.string.studio_bullets), 13, TEXT, true);
+    acc.setPadding(0, dp(8), 0, 0);
+    content.addView(acc);
+    content.addView(note(t(R.string.studio_bullets_note)));
+    content.addView(slider(t(R.string.studio_bullets_count), "", 3, 20, 1, bulletCount, x -> bulletCount = x));
+    content.addView(slider(t(R.string.studio_bullets_spacing), " mm", 8, 24, 1, bulletSpacing, x -> bulletSpacing = x));
+    content.addView(slider(t(R.string.studio_bullets_height), " mm", -80, 120, 1, bulletHeight, x -> bulletHeight = x));
+    content.addView(slider(t(R.string.studio_bullets_size), " %", 60, 200, 5, bulletSize, x -> bulletSize = x));
+    Button bulletsGo = pill(t(R.string.studio_bullets_go), false);
+    bulletsGo.setOnClickListener(v -> {
+      int into = -1, intoTpl = -1;
+      for (String line : StudioBridge.pieceSlots()) {
+        String[] f = line.split("\t", -1);
+        if (f.length < 3) continue;
+        boolean outfit = f[1].equalsIgnoreCase("Outfit");
+        if (into < 0 || outfit) {
+          into = Integer.parseInt(f[0]);
+          intoTpl = Integer.parseInt(f[2]);
+        }
+        if (outfit) break;
+      }
+      if (into < 0 || intoTpl < 0) { toast(t(R.string.studio_put_no_palette)); return; }
+      final int e = into, et = intoTpl, n = Math.round(bulletCount);
+      final float sp = bulletSpacing, h = bulletHeight, sz = bulletSize / 100f;
+      pieceChange(o -> StudioBridge.accessoryBullets(e, et, n, sp, h, sz, o), t(R.string.studio_bullets_done, n), null);
+    });
+    content.addView(bulletsGo, item());
     LinearLayout src = row();
     for (String pl : new String[] {"pl00", "pl08", "pl09", "pl10"}) {
       final String rel = discFile("em/" + pl + ".drs");
@@ -4309,12 +4357,12 @@ public final class StudioActivity extends Activity {
   // the body's sliders (studio_pieces Shape: 8 values, then the placement: none)
   private float[] shapeValues() {
     return new float[] {shArms, shForearms, shShoulders, shWidth, shChest, shWaist, shLegs, 0,
-        0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1};
+        0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0};
   }
 
   // the picked part's change: its thickness and the gizmo's placement
   private float[] pieceValues() {
-    float[] v = {1, 1, 0, 0, 1, 1, 1, pThick, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1};
+    float[] v = {1, 1, 0, 0, 1, 1, 1, pThick, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, pSmooth, pLength};
     System.arraycopy(pMove, 0, v, 8, 3);
     System.arraycopy(pSize, 0, v, 11, 3);
     System.arraycopy(pTurn, 0, v, 14, 9);
@@ -4322,12 +4370,14 @@ public final class StudioActivity extends Activity {
   }
 
   private boolean piecePending() {
-    return pThick != 0 || pMove[0] != 0 || pMove[1] != 0 || pMove[2] != 0 || pSize[0] != 1 || pSize[1] != 1
+    return pThick != 0 || pSmooth != 0 || pLength != 0 || pMove[0] != 0 || pMove[1] != 0 || pMove[2] != 0 || pSize[0] != 1 || pSize[1] != 1
         || pSize[2] != 1 || !java.util.Arrays.equals(pTurn, new float[] {1, 0, 0, 0, 1, 0, 0, 0, 1});
   }
 
   private void pieceReset() {
     pThick = 0;
+    pSmooth = 0;
+    pLength = 0;
     pMove = new float[] {0, 0, 0};
     pSize = new float[] {1, 1, 1};
     pTurn = new float[] {1, 0, 0, 0, 1, 0, 0, 0, 1};

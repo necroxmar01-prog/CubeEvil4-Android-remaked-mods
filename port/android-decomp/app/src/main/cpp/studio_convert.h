@@ -227,5 +227,15 @@ bool PieceCut(const Bytes &archive, unsigned entry, const std::set<unsigned> &co
 // of those parts (empty: all) only the neck kept (`from`: 0 the chest's joint, 1 the neck's, 2 the head's height)
 bool PieceNeck(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, double from, Bytes &out,
                std::string &log, std::string *why);
+// (DevJunior, 11.12.2026: "me falta el accesorio de las balas") a row of `count` bullets standing on the chest (bone 2),
+// `spacing` mm apart, `height` mm from the chest's joint, on the outfit's front; added to model `into` (palette
+// `intoTpl`) with a picture of its own (brass and copper)
+bool AccessoryBullets(const Bytes &archive, unsigned into, unsigned intoTpl, int count, double spacing, double height,
+                      double size, Bytes &out, std::string &log, std::string *why);
+// (DevJunior: "voy a ocupar la playera", a new piece) a T-shirt made from a torso piece (model `srcModel`, colour
+// picture `srcColour`, its palette `srcTpl`): its shape, a plain dark cotton picture, the neck and a V of `vDepth` mm in
+// front in the skin's colour (the arms' picture); added to model `into`, the piece it was made from taken off
+bool TShirtFrom(const Bytes &archive, unsigned srcModel, unsigned srcColour, int srcTpl, unsigned into,
+                unsigned intoTpl, double vDepth, Bytes &out, std::string &log, std::string *why);
 
 }  // namespace re4::studio::convert

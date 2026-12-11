@@ -417,7 +417,7 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
   // the body's shape follows Leon's bones; a model on fewer of them (a hand: two) is only thickened and placed
   // (DevJunior, 11.12.2026: "no puedo mover las manos de lugar")
   const bool body = nj >= 25 && m.positionWeight.size() >= m.positions.size();
-  if (!body && shape.thick == 0 && !shape.placed()) return {};
+  if (!body && shape.thick == 0 && !shape.placed() && shape.smooth == 0 && shape.length == 0) return {};
   std::vector<V> J(nj, V{0, 0, 0});
   for (std::size_t b = 0; b < nj; ++b) {
     V at{m.jointCenter[b][0], m.jointCenter[b][1], m.jointCenter[b][2]};
@@ -490,6 +490,46 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
       if (only.count(m.triangleColour[t]))
         for (auto k : m.triangles[t])
           if (k < take.size()) take[k] = 1;
+  // the positions the rest starts from: smoothed (Taubin: no shrinking) and lengthened
+  std::vector<V> start(m.positions.size());
+  for (std::size_t i = 0; i < start.size(); ++i) start[i] = {m.positions[i][0], m.positions[i][1], m.positions[i][2]};
+  if (shape.smooth > 0) {
+    std::vector<std::vector<unsigned>> next(start.size());
+    std::map<std::pair<unsigned, unsigned>, int> edges;
+    for (const auto &t : m.triangles) {
+      if (t[0] >= take.size() || t[1] >= take.size() || t[2] >= take.size()) continue;
+      if (!take[t[0]] || !take[t[1]] || !take[t[2]]) continue;
+      for (int a = 0; a < 3; ++a) {
+        const unsigned p = t[std::size_t(a)], q = t[std::size_t((a + 1) % 3)];
+        next[p].push_back(q), next[q].push_back(p);
+        ++edges[{std::min(p, q), std::max(p, q)}];
+      }
+    }
+    std::vector<char> edge(start.size(), 0);
+    for (const auto &[e, n] : edges)
+      if (n == 1) edge[e.first] = edge[e.second] = 1;
+    for (int round = 0; round < std::min(shape.smooth, 30); ++round)
+      for (double k : {0.5, -0.53}) {
+        std::vector<V> now = start;
+        for (std::size_t i = 0; i < start.size(); ++i) {
+          if (!take[i] || edge[i] || next[i].empty()) continue;
+          V avg{0, 0, 0};
+          for (auto j : next[i]) avg = add(avg, start[j]);
+          avg = mul(avg, 1.0 / double(next[i].size()));
+          now[i] = add(start[i], mul(sub(avg, start[i]), k));
+        }
+        start.swap(now);
+      }
+  }
+  if (shape.length != 0) {
+    double lo = 1e30, hi = -1e30;
+    for (std::size_t i = 0; i < start.size(); ++i)
+      if (take[i]) lo = std::min(lo, start[i][1]), hi = std::max(hi, start[i][1]);
+    const double mid = (lo + hi) / 2;
+    if (hi > lo)
+      for (std::size_t i = 0; i < start.size(); ++i)
+        if (take[i] && start[i][1] < mid) start[i][1] -= shape.length * (mid - start[i][1]) / (mid - lo);
+  }
   const bool placed = shape.placed();
   V centre{0, 0, 0};
   if (placed) {
@@ -499,8 +539,7 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
   std::vector<std::array<float, 3>> out = m.positions;
   for (std::size_t i = 0; i < m.positions.size(); ++i) {
     if (!take[i]) continue;
-    const auto &pp = m.positions[i];
-    const V p{pp[0], pp[1], pp[2]};
+    const V p = start[i];
     V d{0, 0, 0};
     const unsigned wi = i < m.positionWeight.size() ? m.positionWeight[i] : ~0u;
     if (body && wi < m.weightCount.size())
