@@ -183,4 +183,11 @@
     <string name="studio_put_other_skeleton">esa pieza es de otro esqueleto (una mano en el lugar del cuerpo, o un modelo de otro personaje). Para las manos usa «Manos» arriba.</string>
     <string name="studio_hands_cut">Quitar las manos propias de la skin</string>
     <string name="studio_hands_cut_done">Manos propias quitadas: ahora se mueven las del juego</string>
+    <string name="studio_pack_head">En un pack de mods</string>
+    <string name="studio_pack_pick">Elige el pack en el que se guarda cada cambio (sin .zip).</string>
+    <string name="studio_pack_detail">Cada cambio se guarda en mods/%1$s/em/%2$s. Enciende el pack en CubeEvil4 › Mods; si el pack no tenía ese archivo, vuelve a abrir CubeEvil4.</string>
+    <string name="studio_pack_none">Solo en el Studio</string>
+    <string name="studio_pack_empty">Aún no hay packs en CubeEvil4 Mods: importa uno allí primero.</string>
+    <string name="studio_pack_saved">Guardado en %1$s</string>
+    <string name="studio_pack_not_saved">No se guardó en el pack: %1$s</string>
 </resources>

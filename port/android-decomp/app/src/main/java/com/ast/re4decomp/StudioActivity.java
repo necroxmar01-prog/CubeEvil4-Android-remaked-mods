@@ -3445,6 +3445,7 @@ public final class StudioActivity extends Activity {
     Button zip = card(t(R.string.studio_save_zip), t(R.string.studio_save_zip_detail, viewFile));
     zip.setOnClickListener(v -> paintSaveInto(true));
     content.addView(zip, item());
+    packRow(path);
   }
 
   private void paintSelect(int tpl, int image) {
@@ -3649,6 +3650,9 @@ public final class StudioActivity extends Activity {
       toast(t(R.string.studio_cannot_copy, why));
       return;
     }
+    // a pack's outfit: its changes go back into that pack (a disc's: into the pack picked under the parts)
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^mods/([^/]+)/em/[^/]+$").matcher(archivePath);
+    setEditPack(dest.getPath(), m.matches() ? m.group(1) : "");
     paintReopen(dest.getPath());
   }
 
@@ -3684,6 +3688,7 @@ public final class StudioActivity extends Activity {
     log("model editor: " + viewFile + "\n" + r.substring(3).trim());
     paintReopen(path);
     toast(t(R.string.studio_saved_into, viewFile));
+    packSave(false);
     if (asZip) {
       android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
       i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
@@ -3710,6 +3715,91 @@ public final class StudioActivity extends Activity {
     } catch (Exception e) {
       toast(t(R.string.studio_not_saved, e.getMessage()));
     }
+  }
+
+  // ---- the edited outfit saved into a mod pack (DevJunior, 12.12.2026: "los modelos modificados no se guardan en los
+  // archivos, a fuerzas tengo que hacerlo un .zip aparte"): the Studio edits its own copy; the pack it came from (or
+  // the one picked) gets the file after each change, mods/PACK/em/<file>. The pack is kept beside the copy (<copy>.pack).
+  private final java.util.concurrent.ExecutorService packWriter = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+  private String editPack(String path) {
+    if (path == null) return "";
+    java.io.File f = new java.io.File(path + ".pack");
+    if (!f.isFile()) return "";
+    try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+      byte[] b = new byte[256];
+      int n = in.read(b);
+      return n <= 0 ? "" : new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8).trim();
+    } catch (Exception e) {
+      return "";
+    }
+  }
+
+  private void setEditPack(String path, String pack) {
+    if (path == null) return;
+    java.io.File f = new java.io.File(path + ".pack");
+    if (pack == null || pack.isEmpty()) {
+      f.delete();
+      return;
+    }
+    try (java.io.OutputStream out = new java.io.FileOutputStream(f)) {
+      out.write(pack.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (Exception e) {
+      android.util.Log.w("RE4Studio", "pack note " + f + ": " + e);
+    }
+  }
+
+  // the outfit's file as it is now written into its pack (one after another: quick changes do not overlap)
+  private void packSave(boolean quiet) {
+    final String path = StudioBridge.archivePath();
+    final String pack = editPack(path);
+    if (pack.isEmpty() || !paintWritable(path) || viewFile.isEmpty()) return;
+    final String rel = "mods/" + pack + "/em/" + viewFile;
+    packWriter.execute(() -> {
+      String why;
+      try (java.io.InputStream in = new java.io.FileInputStream(path)) {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[1 << 16];
+        for (int n; (n = in.read(buf)) > 0;) b.write(buf, 0, n);
+        why = files.writeBytes(rel, b.toByteArray());
+      } catch (Exception e) {
+        why = String.valueOf(e.getMessage());
+      }
+      final String w = why;
+      main.post(() -> {
+        if (!w.isEmpty()) toast(t(R.string.studio_pack_not_saved, w));
+        else if (!quiet) toast(t(R.string.studio_pack_saved, rel));
+      });
+    });
+  }
+
+  // the packs to pick from, the one the changes go into marked
+  private void packRow(String path) {
+    final String now = editPack(path);
+    TextView head = text(t(R.string.studio_pack_head), 13, TEXT, true);
+    head.setPadding(0, dp(10), 0, 0);
+    content.addView(head);
+    java.util.List<String> packs = new java.util.ArrayList<>();
+    for (StudioFiles.Item p : files.list("mods")) if (p.dir) packs.add(p.name);
+    if (packs.isEmpty()) {
+      content.addView(note(t(R.string.studio_pack_empty)));
+      return;
+    }
+    content.addView(note(now.isEmpty() ? t(R.string.studio_pack_pick) : t(R.string.studio_pack_detail, now, viewFile)));
+    LinearLayout ps = row();
+    Button off = pill(t(R.string.studio_pack_none), now.isEmpty());
+    off.setOnClickListener(v -> { setEditPack(path, ""); showTab(3); });
+    ps.addView(off, chip());
+    for (String p : packs) {
+      Button b = pill(p, p.equals(now));
+      b.setOnClickListener(v -> {
+        setEditPack(path, p);
+        packSave(false);
+        showTab(3);
+      });
+      ps.addView(b, chip());
+    }
+    content.addView(wrap(ps));
   }
 
   // a picture of the phone in the chosen picture's place (at most 1024 on its longer side)
@@ -3782,6 +3872,7 @@ public final class StudioActivity extends Activity {
         + (size > 6291456 + 0x400 ? t(R.string.studio_too_big) : ""), 12, size > 6291456 + 0x400 ? ACCENT : DIM, false);
     topRow.addView(mb);
     content.addView(topRow);
+    packRow(path);
 
     // the parts on the view, by "model:colour"
     final java.util.LinkedHashMap<String, String[]> byKey = new java.util.LinkedHashMap<>();
@@ -4674,6 +4765,7 @@ public final class StudioActivity extends Activity {
     StudioBridge.shapePreview(null, null, -1, -1, null);
     paintReopen(path);
     toast(what);
+    packSave(true);
   }
 
   private void pieceUndoLast() {
@@ -4688,6 +4780,7 @@ public final class StudioActivity extends Activity {
     StudioBridge.shapePreview(null, null, -1, -1, null);
     paintReopen(path);
     toast(t(R.string.studio_undone));
+    packSave(true);
   }
 
   private void sourceShow(String path, String name, String key) {

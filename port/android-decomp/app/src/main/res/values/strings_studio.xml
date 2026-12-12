@@ -185,4 +185,11 @@
     <string name="studio_put_other_skeleton">that piece belongs to another skeleton (a hand in the place of the body, or a model of another character). For hands use “Hands” above.</string>
     <string name="studio_hands_cut">Cut the skin\'s own hands off</string>
     <string name="studio_hands_cut_done">The skin\'s own hands cut off: the game\'s hands move now</string>
+    <string name="studio_pack_head">Into a mod pack</string>
+    <string name="studio_pack_pick">Pick the pack each change is saved into (no .zip needed).</string>
+    <string name="studio_pack_detail">Each change is saved into mods/%1$s/em/%2$s. Switch the pack on in CubeEvil4 › Mods; a file the pack did not have before needs CubeEvil4 started again.</string>
+    <string name="studio_pack_none">Only in the Studio</string>
+    <string name="studio_pack_empty">No mod pack in CubeEvil4 Mods yet: import one there first.</string>
+    <string name="studio_pack_saved">Saved into %1$s</string>
+    <string name="studio_pack_not_saved">Not saved into the pack: %1$s</string>
 </resources>

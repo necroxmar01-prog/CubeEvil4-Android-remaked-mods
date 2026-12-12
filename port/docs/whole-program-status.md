@@ -25035,3 +25035,18 @@ correctamente“.
 - `studio_jni.cpp` `sourceOpen`: öffnet in ein eigenes `Archive` und übernimmt es nur bei Erfolg. `pieceTake`: ist das
   gelesene Modell leer, Meldung „the source is no longer open (pick the outfit to take from again)“.
 - Geprüft: Host-Linkprüfung des Studios ✅. **Nicht getestet:** auf dem Gerät.
+
+### Studio: bearbeitete Modelle direkt in den Mod-Pack speichern (12.12.2026)
+
+- DevJunior: „los modelos modificados no se guardan en los archivos, a fuerzas tengo que hacerlo un .zip aparte“. Das
+  Studio bearbeitet eine eigene Kopie (`files/edited/<Datei>`, „Editar una copia“); in den Pack kam sie bisher nur über
+  „Guardar como .zip…“ und den Import.
+- `StudioDataProvider`: schreibt jetzt auch die Trachten eines vorhandenen Packs, `mods/PACK/em/NAME.drs|.das` (Name
+  aus Buchstaben, Ziffern, `_`, höchstens 24 Zeichen; wie bei `wepNN.drs` wird `em/` im Pack angelegt; Disc-Dateien
+  bleiben schreibgeschützt).
+- `StudioActivity`: neben der Kopie steht ihr Pack (`<Kopie>.pack`). Kommt die Tracht aus einem Pack, ist es dieser;
+  sonst unter „En un pack de mods“ (Bilder und Piezas) einen Pack wählen oder „Solo en el Studio“. Jede Änderung, jedes
+  Rückgängig und „Guardar en el traje“ schreiben die Datei danach in den Pack (nacheinander, ein Schreib-Thread).
+  Eine Datei, die der Pack vorher nicht hatte, sieht das Spiel erst nach einem Neustart (`applyMods` beim Laden der
+  Disc). Texte englisch/spanisch, `check_studio_translations.py` 190/190.
+- **Nicht getestet:** auf dem Gerät; Java nur über die CI gebaut.

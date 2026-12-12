@@ -24,7 +24,8 @@ import java.util.List;
  *
  * content://AUTHORITY/list/REL  a folder: rows name, dir (0/1), size
  * content://AUTHORITY/file/REL  a file, opened read only; some kinds written too (a pack's weapons, mods/PACK/em/wepNN.drs, the Studio's Edit tab): a mod pack's combat tuning,
- *                               mods/PACK/melee/combat.cfg, its Ganados' tuning, mods/PACK/melee/ganado.cfg, its fists', fists.cfg, and its follow camera, camera.cfg
+ *                               a pack's outfits, mods/PACK/em/NAME.drs or .das (the Studio's Edit › Model, DevJunior 12.12.2026:
+ *                               the edited models saved into the pack itself), mods/PACK/melee/combat.cfg, its Ganados' tuning, mods/PACK/melee/ganado.cfg, its fists', fists.cfg, and its follow camera, camera.cfg
  *                               (mode "w" / "wt": the Studio's Combat tab saves them)
  * REL is a path below game/ ("disc1/files/em/pl00.drs"); "..", hidden names and anything outside are refused.
  */
@@ -97,7 +98,10 @@ public final class StudioDataProvider extends ContentProvider {
       // a weapon of a pack, mods/PACK/em/wepNN.drs (the Studio's Edit tab, Weapons: its place in the hand; the em
       // folder made in an existing pack)
       boolean weapon = (mode.equals("w") || mode.equals("wt")) && s.size() == 5 && s.get(1).equals("mods")
-          && s.get(3).equals("em") && s.get(4).matches("wep[0-9][0-9]\\.drs");
+          && s.get(3).equals("em") && (s.get(4).matches("wep[0-9][0-9]\\.drs")
+              // an outfit of a pack (the Studio's Edit › Model: the edited model saved into the pack, DevJunior,
+              // 12.12.2026: "los modelos modificados no se guardan en los archivos")
+              || s.get(4).matches("[A-Za-z0-9_]{1,24}\\.(drs|das|DRS|DAS)"));
       if (weapon) {
         File pack = resolve(Uri.parse("content://x/file/mods/" + s.get(2)), "file");
         if (pack != null && pack.isDirectory()) new File(pack, "em").mkdir();
