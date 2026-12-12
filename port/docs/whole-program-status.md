@@ -25050,3 +25050,15 @@ correctamente“.
   Eine Datei, die der Pack vorher nicht hatte, sieht das Spiel erst nach einem Neustart (`applyMods` beim Laden der
   Disc). Texte englisch/spanisch, `check_studio_translations.py` 190/190.
 - **Nicht getestet:** auf dem Gerät; Java nur über die CI gebaut.
+
+### Remake-Waffen: das Programm der Waffe im Platz mitzählen; zu große Waffen-Mods weglassen (12.12.2026)
+
+- DevJunior (Fehlerbericht, Xiaomi onyx): „Se cierra al usar la tmp“. Log: `em/wep11.drs` Teil 0 0x716e0, „WEAPON_DATA IS
+  TOO LARGE (DATA)“ (read.cpp 1560, `WEP_DATA_MAX` 0x70000), danach Absturz in `OSAllocFromHeap` (Heap überschrieben).
+- Ursache: `ConvertReWeapon` prüfte nur die Modelle gegen 0x70000 − 0x1000; `buildArchive` hängt das REL-Programm der
+  Waffe dahinter, das das Spiel mitzählt. Jetzt Budget 0x70000 − 0x1000 − REL − 0x20. Ebenfalls zu groß war die einzeln
+  gelieferte Halo-Schrotflinte (wep07 0x72b00); die SG-09 (0x6e8c0) passt.
+- `dvd.cpp` (Mods): ein `wepNN.drs` eines Packs, dessen Teil 0 (Größe bei 0x24) größer als 0x70000 ist, wird mit
+  Logzeile weggelassen, die Waffe der Disc bleibt (statt Absturz). Laufzeittest „dvd mods“ um wep11/wep12 erweitert.
+- Geprüft: i686 und armhf `whole_build` 0 Fehler, runtime-test/core-test 0 failed; Host `studio_weapon_check`: SMG →
+  wep11 1500 Dreiecke, Teil 0 0x6c660; M90 → wep07 5012 Dreiecke, 0x68f00. **Nicht getestet:** auf dem Gerät.

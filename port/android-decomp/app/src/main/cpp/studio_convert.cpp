@@ -4203,8 +4203,11 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
     const Bytes tpl = gc.entry(tplEntry);
     const std::uint32_t n0 = be32(tpl, 4);
 
-    // sizes down until the data part fits the weapon's place (ReadWepData, read.cpp: WEAPON_DATA_MAX 0x70000)
-    const std::size_t kBudget = 0x70000 - 0x1000;
+    // sizes down until the data part fits the weapon's place (ReadWepData, read.cpp: WEAPON_DATA_MAX 0x70000). The game
+    // counts the weapon's program (the REL buildArchive puts behind the models) in it too (DevJunior, 12.12.2026: "se
+    // cierra al usar la tmp": wep11 0x716e0, "WEAPON_DATA IS TOO LARGE", the heap overrun after it)
+    const std::size_t relSize = gc.rel && gc.rel < gc.body.size() ? gc.body.size() - gc.rel : 0;
+    const std::size_t kBudget = 0x70000 - 0x1000 - relSize - 0x20;
     // (11.12.2026: 6000 at first, the M90 at 4000 lost its shape; the rounds below make it smaller if it does not fit)
     std::size_t tris = std::min<std::size_t>(m.tris.size(), 6000);
     int tex = std::max(32, o.tex);

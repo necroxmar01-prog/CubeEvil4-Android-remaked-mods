@@ -986,10 +986,26 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
         if (f && fseek(f, 0, SEEK_END) == 0) {
             size = ftell(f);
         }
+        // a weapon's archive (em/wepNN.drs): the part the game reads into the weapon's place (its models and program,
+        // the first part's size at 0x24) must fit WEP_DATA_MAX 0x70000 of read.cpp, else ReadWepData writes past it
+        // (DevJunior, 12.12.2026: "se cierra al usar la tmp", wep11 0x716e0, OSAllocFromHeap afterwards)
+        u32 wepPart = 0;
+        const char* wepBase = strrchr(name, '/');
+        wepBase = wepBase ? wepBase + 1 : name;
+        if (f && strlen(wepBase) == 9 && strncasecmp(wepBase, "wep", 3) == 0 && strcasecmp(wepBase + 5, ".drs") == 0
+            && fseek(f, 0x24, SEEK_SET) == 0) {
+            unsigned char b[4];
+            if (fread(b, 1, 4, f) == 4) {
+                wepPart = (u32) b[0] << 24 | (u32) b[1] << 16 | (u32) b[2] << 8 | b[3];
+            }
+        }
         if (f) {
             fclose(f);
         }
-        if (entry <= 0 || isDir(d, (u32) entry)) {
+        if (wepPart > 0x70000) {
+            re4_log("DVD: mod %s: %s is too large for the weapon's place (0x%x of 0x70000), left out: the disc's weapon "
+                    "is used (convert it again in CubeEvil4 Studio)", pack, name, (unsigned) wepPart);
+        } else if (entry <= 0 || isDir(d, (u32) entry)) {
             re4_log("DVD: mod %s: %s is not a file of disc %d, left out", pack, name, no + 1);
         } else if (size < 0 || size > 0x7FFFFFFFL) {
             // a file another app put into the app's folder may not be the app's to read (08.11.2026: a file

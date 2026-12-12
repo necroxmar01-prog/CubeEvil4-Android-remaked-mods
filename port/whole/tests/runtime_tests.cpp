@@ -449,6 +449,8 @@ static void testDvdMods()
         {false, "pl09.das", 0x2000, 4},
         {false, "pl10.drs", 0x4000, 0x440},
         {false, "etc.dat", 0x3000, 3},
+        {false, "wep11.drs", 0x5000, 0x40},
+        {false, "wep12.drs", 0x6000, 0x40},
     };
     std::vector<unsigned char> f0 = buildFst(fst0);
     unsigned char boot0[0x40] = "G4BE08";
@@ -468,6 +470,16 @@ static void testDvdMods()
     CHECK(makeDirs(base + "/mods/z/Leon Asia/em") &&
           writeFile(base + "/mods/z/Leon Asia/em/pl09.das", "Z-nested-09", 11));
     CHECK(writeFile(base + "/mods/.hidden/etc.dat", "NO", 2));         // hidden: not a pack
+    // (12.12.2026) a weapon archive whose first part does not fit the weapon's place (0x70000) is left out
+    {
+        std::vector<unsigned char> wep(0x80), fits(0x80);
+        wep[0x25] = 0x07, wep[0x26] = 0x16, wep[0x27] = 0xE0;   // 0x716e0
+        fits[0x25] = 0x06, fits[0x26] = 0xC6, fits[0x27] = 0x60;  // 0x6c660
+        CHECK(writeFile(base + "/disc1/files/wep11.drs", wep.data(), 0x40) &&
+              writeFile(base + "/disc1/files/wep12.drs", fits.data(), 0x40));
+        CHECK(writeFile(base + "/mods/a/WEP11.DRS", wep.data(), wep.size()) &&
+              writeFile(base + "/mods/a/wep12.drs", fits.data(), fits.size()));
+    }
     CHECK(makeDirs(base + "/mods/b/files/sound") &&
           writeFile(base + "/mods/b/files/sound/quickslot.wav", "RIFF", 4));  // the quick slots' sound, no disc file
     // a player archive: the disc's with a body of 0x1000 bytes, the mod's of 0x200000 (patch 0901)
@@ -493,6 +505,8 @@ static void testDvdMods()
     CHECK(strcmp(re4_mod_sound_path(), (base + "/mods/b/files/sound/quickslot.wav").c_str()) == 0);
     CHECK(DVDOpen("etc.dat", &fi) == 1 && fi.length == 3);
     CHECK(DVDReadAsyncPrio(&fi, buf, 32, 0, onRead, 2) == 1 && gReadResult == 32 && memcmp(buf, "ETC", 3) == 0);
+    CHECK(DVDOpen("wep11.drs", &fi) == 1 && fi.length == 0x40);  // too large: the disc's
+    CHECK(DVDOpen("wep12.drs", &fi) == 1 && fi.length == 0x80);  // fits: the mod's
     // the FST in MEM1 carries the new size too
     const unsigned char* fst = (const unsigned char*) DVDGetFSTLocation();
     CHECK(fst[2 * 12 + 11] == sizeof(skin) - 1 && fst[3 * 12 + 11] == 5 && fst[5 * 12 + 11] == 3);
