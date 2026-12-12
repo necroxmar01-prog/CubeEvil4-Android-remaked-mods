@@ -4168,6 +4168,10 @@ public final class StudioActivity extends Activity {
         take.setOnClickListener(v -> pieceChange(StudioBridge::handsTake, t(R.string.studio_hands_taken, sourceName), null));
         hr.addView(take, chip());
       }
+      Button cut = pill(t(R.string.studio_hands_cut), false);
+      cut.setAllCaps(false);
+      cut.setOnClickListener(v -> pieceChange(StudioBridge::handsCut, t(R.string.studio_hands_cut_done), null));
+      hr.addView(cut, chip());
       Button away = pill(t(R.string.studio_hands_hide), false);
       away.setAllCaps(false);
       away.setOnClickListener(v -> pieceChange(StudioBridge::handsHide, t(R.string.studio_hands_hidden), null));

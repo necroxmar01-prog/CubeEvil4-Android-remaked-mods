@@ -60,6 +60,8 @@ final class StudioBridge {
   // Leon's eight hand models and their palette from the piece source / emptied (DevJunior, 11.12.2026)
   static native String handsTake(String out);
   static native String handsHide(String out);
+  // the hands of the skin's own body cut off at the wrists: the game's (which move) are the only ones (12.12.2026)
+  static native String handsCut(String out);
   /** The other outfit's model (those parts; all when empty) as the outfit's entry `into`, written to `out`. */
   static native String pieceTake(int srcEntry, int srcTpl, int[] colours, int into, int intoTpl, boolean add,
       boolean arms, String out);

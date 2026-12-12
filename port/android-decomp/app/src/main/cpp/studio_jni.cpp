@@ -1195,6 +1195,15 @@ JNIEXPORT jstring JNICALL STUDIO(handsTake)(JNIEnv *env, jclass, jstring out) {
   return writeResult(env, out, ok, data, report, why);
 }
 
+// the shown outfit with the hands of its own body cut off at the wrists (the game's eight hands stay), to `out`
+JNIEXPORT jstring JNICALL STUDIO(handsCut)(JNIEnv *env, jclass, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) && convert::HandsCut(in, data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
 // the shown outfit without Leon's eight hand models (the body's own hands stay), written to `out`
 JNIEXPORT jstring JNICALL STUDIO(handsHide)(JNIEnv *env, jclass, jstring out) {
   std::lock_guard<std::mutex> lock(gLock);

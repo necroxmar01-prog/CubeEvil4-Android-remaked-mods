@@ -1679,12 +1679,33 @@ void reduceSkin(DffMesh &m, std::size_t target, std::string &log) {
     const std::size_t np = copies.size();
     n = meshopt_simplify(out.data(), shadow.data(), shadow.size(), PP.data(), np, sizeof(float) * 3, target * 3, 1.0f, 0,
                          &err);
-    if (n > target * 3) {  // the rest (its odd edges stay): by grid cells, from what it reached
+    if (n > target * 3 * 115 / 100) {  // the rest (its odd edges stay): by grid cells, from what it reached
+      // (12.12.2026: grid cells undershoot: asked for 4800 the M90 came out with 2948, a melted shape; the count asked
+      // for raised step by step to the most that stays at the target)
       const std::vector<unsigned> mid(out.begin(), out.begin() + long(n));
-      n = meshopt_simplifySloppy(out.data(), mid.data(), mid.size(), PP.data(), np, sizeof(float) * 3, target * 3, 1.0f,
-                                 &err);
+      std::vector<unsigned> best;
+      std::size_t lo = target * 3, hi = mid.size();
+      for (int step = 0; step < 8 && lo < hi; ++step) {
+        const std::size_t ask = (lo + hi) / 2;
+        std::vector<unsigned> tryOut(mid.size());
+        const std::size_t got = meshopt_simplifySloppy(tryOut.data(), mid.data(), mid.size(), PP.data(), np,
+                                                       sizeof(float) * 3, ask, 1.0f, &err);
+        if (got <= target * 3) {
+          if (got > best.size()) best.assign(tryOut.begin(), tryOut.begin() + long(got));
+          lo = ask + 1;
+        } else {
+          hi = ask;
+        }
+      }
+      if (best.empty())
+        best.resize(meshopt_simplifySloppy(out.data(), mid.data(), mid.size(), PP.data(), np, sizeof(float) * 3,
+                                           target * 3, 1.0f, &err)),
+            std::copy(out.begin(), out.begin() + long(best.size()), best.begin());
+      std::copy(best.begin(), best.end(), out.begin());
+      n = best.size();
     }
-    if (n > target * 3) n = target * 3;
+    // (a little over the target from the simplifier stays: the rounds outside make it smaller if it does not fit)
+    if (n > target * 3 * 115 / 100) n = target * 3;
     auto uvd = [&](unsigned a, unsigned b) {
       const double du = m.uv[a][0] - m.uv[b][0], dv = m.uv[a][1] - m.uv[b][1];
       return du * du + dv * dv;
@@ -3893,6 +3914,8 @@ const char *ReWeaponTarget(const std::string &wp) {
       {"wp4100", "wep07"},  // W-870 -> the shotgun
       {"wp4101", "wep33"},  // Riot Gun
       {"wp4102", "wep08"},  // Striker
+      // (12.12.2026, the "Halo 3 - SMG (TMP)" mod) the Remake's TMP (its wp42 folder): the disc's wep11
+      {"wp4200", "wep11"},  // TMP
   };
   auto it = kMap.find(wp);
   return it == kMap.end() ? "" : it->second;
@@ -4104,6 +4127,12 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
                  gcMuzzle.y, gcMuzzle.z);
     }
     if (!longGun) {
+      // (DevJunior, 12.12.2026, the Halo SMG into the TMP: "mal hecha": by the height 1.14 times its size, and the
+      // lowest 40 % of the TMP is its grip and its front grip together: the hand 9 cm off the grip) at its real size
+      // too; the fit moves it only, then its origin (the Remake's right hand: the trigger 5 cm before it on every
+      // weapon of theirs) onto the middle of the disc's lowest 15 % along the barrel (the grip's foot)
+      scale = 1000.0;
+      shift = gcMuzzle - R(reMuzzle) * scale;
       std::vector<V3> a, b;
       for (std::size_t v = 0; v < m.pos.size(); v += 1 + m.pos.size() / 3000)
         if (used[v]) a.push_back(R(m.pos[v]));
@@ -4136,26 +4165,22 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
         V3 ma{}, mb{};
         for (const auto &[p, g] : pairs) ma = ma + p, mb = mb + g;
         ma = ma * (1.0 / double(pairs.size())), mb = mb * (1.0 / double(pairs.size()));
-        double num = 0, den = 0;
-        for (const auto &[p, g] : pairs) num += dot(p - ma, g - mb), den += dot(p - ma, p - ma);
-        if (den > 0) scale = std::min(s0 * 1.25, std::max(s0 * 0.8, num / den));
+        (void) s0;
         shift = mb - ma * scale;
       }
-      // then the grips on each other along the barrel (the hand holds the disc's): the middle of the lowest 40 % of each
+      // then its origin (the hand) onto the disc's grip along the barrel: the middle of the disc's lowest 15 %
       auto gripX = [](const std::vector<V3> &pts) {
         double lo = 1e30, hi = -1e30, sum = 0;
         std::size_t n = 0;
         for (const auto &p : pts) lo = std::min(lo, p.z), hi = std::max(hi, p.z);
         for (const auto &p : pts)
-          if (p.z < lo + 0.4 * (hi - lo)) sum += p.x, ++n;
+          if (p.z < lo + 0.15 * (hi - lo)) sum += p.x, ++n;
         return n ? sum / double(n) : 0.0;
       };
-      std::vector<V3> placed;
-      for (const auto &p : a) placed.push_back(p * scale + shift);
-      if (!a.empty() && !b.empty()) {
-        const double dx = gripX(b) - gripX(placed);
+      if (!b.empty()) {
+        const double dx = gripX(b) - shift.x;
         shift.x += dx;
-        log += fmt("the grip moved %.0f mm along the barrel onto the disc's\n", dx);
+        log += fmt("its origin (the hand) moved %.0f mm along the barrel onto the disc's grip\n", dx);
       }
     }
     auto G = [&](V3 p) { return R(p) * scale + shift; };
@@ -4288,8 +4313,13 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
                    gcName.c_str(), result.size(), body.size(), kBudget, round, r.tris.size(), tex);
         return true;
       }
-      // smaller: the triangles first, the textures once the models are under 1500
-      if (tris > 1500) tris = std::max<std::size_t>(1500, tris * 4 / 5);
+      // smaller: the textures down to 256, the triangles down to 4000, the textures down to 128, the triangles down to
+      // 1500, then the rest (DevJunior, 12.12.2026: "la escopeta de Halo sale muy fea": with the sharpest textures (512) the M90 went
+      // down to 1500 triangles for its picture first)
+      if (tex > 256) tex /= 2;
+      else if (tris > 4000) tris = std::max<std::size_t>(4000, tris * 4 / 5);
+      else if (tex > 128) tex /= 2;
+      else if (tris > 1500) tris = std::max<std::size_t>(1500, tris * 4 / 5);
       else if (tex > 32) tex /= 2;
       else tris = std::max<std::size_t>(300, tris * 4 / 5);
     }
@@ -5416,6 +5446,64 @@ bool PieceCut(const Bytes &archive, unsigned entry, const std::set<unsigned> &co
     out = rebuilt(a, entries);
     log += fmt("model %u: %zu triangles on the arms beyond %.2f cut, %zu kept: %s\n", entry, cut, from, kept,
                conv.stats.c_str());
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
+bool HandsCut(const Bytes &target, Bytes &out, std::string &log, std::string *why) {
+  try {
+    const Archive a(target, true);
+    leonHands(a, "the outfit");
+    std::vector<Bytes> entries;
+    for (std::size_t i = 0; i < a.count(); ++i) entries.push_back(a.entry(i));
+    std::size_t cutAll = 0, models = 0;
+    for (std::size_t e = 0; e < a.count(); ++e) {
+      if (e == kHandTpl || (e >= kHandFirst && e <= kHandLast) || a.kind(e) != "BIN" || a.entry(e).size() < 0x60) continue;
+      const Bytes old = a.entry(e);
+      if (old.size() > 0x29 && old[0x29] == 0xF0) continue;  // folded away
+      ReadBack rb;
+      try {
+        readBack(old, nullptr, false, rb);
+      } catch (const std::exception &) {
+        continue;
+      }
+      if (rb.J.size() < 17) continue;  // not on Leon's skeleton (a head, a weapon in a slot)
+      std::size_t cut = 0;
+      for (auto it = rb.byMat.begin(); it != rb.byMat.end();) {
+        std::vector<std::array<unsigned, 3>> left;
+        for (const auto &t : it->second) {
+          int beyond = 0;
+          for (unsigned v : t) beyond += armAt(rb.J, rb.W[v], rb.P[v]) > 2.0 ? 1 : 0;
+          if (beyond >= 2) ++cut;
+          else left.push_back(t);
+        }
+        if (left.empty()) it = rb.byMat.erase(it);
+        else it->second = std::move(left), ++it;
+      }
+      if (!cut || rb.byMat.empty()) continue;
+      std::map<unsigned, unsigned> matSlot;
+      for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
+      Bytes body = old;
+      Converted conv = buildModel(body, rb.byMat, rb.P, rb.N, rb.uv, rb.W, matSlot, be32(old, 0x24), 2048);
+      Bytes &model = conv.blob;
+      for (auto p : modelParts(model)) {
+        auto it = rb.header.find(model[p + 0xC]);
+        if (it == rb.header.end()) continue;
+        const auto &h = it->second;
+        model[p + 0xB] = h[0xB], model[p + 0xD] = h[0xD], model[p + 0xE] = h[0xE], model[p + 0xF] = h[0xF];
+        for (std::size_t k = 0x10; k <= 0x17; ++k) model[p + k] = h[k];
+      }
+      entries[e] = model;
+      cutAll += cut, ++models;
+      log += fmt("model %zu: %zu triangles of its own hands cut\n", e, cut);
+    }
+    if (!cutAll) fail("no hands of its own on the body (beyond the wrists): the game's hands are the only ones");
+    out = rebuilt(a, entries);
+    log += fmt("the body's own hands: %zu triangles off %zu models; the game's eight hands stay (Take the hands of "
+               "... puts others in)\n", cutAll, models);
     return true;
   } catch (const std::exception &x) {
     if (why) *why = x.what();

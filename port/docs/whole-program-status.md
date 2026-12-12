@@ -25000,3 +25000,28 @@ correctamente“.
 - r117s00: Ashley mit eigenem Körper ev0100 (141 Teile wie die Skin): die ganze Figur der Skin (0x100).
 - Geprüft: i686-Build 0 Fehler, `runtime-test`/`core-test` 0 Fehler. **Nicht getestet:** im Spiel (Waffe in der Hand,
   Ashleys Mund und Augen in der Zwischensequenz).
+
+### Studio: eigene Hände der Skin abschneiden; Remake-Waffen in echter Größe; TMP; Paletten der Waffen (12.12.2026)
+
+- DevJunior (Bilder: Master Chief mit steifer offener Handschuh-Hand; die Halo-Schrotflinte im Studio mit 2948
+  Dreiecken; Mod „Halo 3 - SMG (TMP)“, wp4200): „editar las skins que ya tengan manos para quitárselas y ponerle las de
+  Leon para que puedan moverlas … la escopeta de Halo sale muy fea, y esta arma sale sin textura y mal hecha“.
+- `HandsCut` (`studio_convert.cpp`, JNI `handsCut`, Studio › Editar › Manos: „Quitar las manos propias de la skin“):
+  in jedem Modell mit Leons Skelett (nicht den acht Händen) die Dreiecke jenseits der Handgelenke (`armAt` > 2, wie
+  „Recortar mangas“) entfernt; die acht Hände des Spiels (die sich schließen) bleiben, „Tomar las manos de …“ setzt
+  andere ein. Geprüft an einer früheren Umwandlung (pl08: 296 Dreiecke der Hände ab, Bild vorher/nachher).
+- „Sin textura“: der Betrachter des Studios nahm für ein Modell die erste TPL danach (wep11: Eintrag 7, die des
+  Koffers; ebenso die Pistolen) → weiß. `Archive::paletteFor`: bei `wepNN` die nächste TPL, bei Gleichstand die davor
+  (wie die Umwandlung). Im Spiel war die Palette richtig.
+- `ConvertReWeapon`: kurze Waffen (Disc unter 500 mm) jetzt auch in echter Größe (1000), das Angleichen verschiebt nur,
+  dann der Ursprung der Remake-Waffe (die rechte Hand; der Abzug `_03` 5 cm davor bei allen Remake-Waffen) auf die
+  Mitte der untersten 15 % der Disc-Waffe (der Griff). TMP: vorher 1,14-fach, die Hand 9 cm vom Griff (die untersten
+  40 % der TMP sind Griff und Vordergriff zusammen); jetzt Ursprung (-95 -20 4). Halo-Magnum → wep01: Ursprung -61
+  statt -47.
+- Reihenfolge beim Verkleinern: Texturen bis 256, Dreiecke bis 4000, Texturen bis 128, Dreiecke bis 1500, Rest
+  (mit „Best“, 512, ging die M90 zuerst auf 1500/2948 Dreiecke). `reduceSkin`: die Gitter-Vereinfachung trifft die
+  Zielzahl jetzt per Suche (sie unterschritt stark: 4800 → 2948); bis 15 % über dem Ziel bleibt das Ergebnis des
+  Vereinfachers. M90 mit „Best“: 5012 Dreiecke, Bild 512×128. `ReWeaponTarget`: wp4200 TMP → wep11.
+- Geprüft am PC: `studio_weapon_check` SMG → wep11 (1670 Dreiecke, das Mod hat 2088), M90 → wep07,
+  Magnum → wep01; `re4_format_compare` OK; Bilder im Studio-Renderer (TMP der Disc und SMG jetzt mit Textur);
+  `check_studio_translations.py` 183/183; Host-Linkprüfung ✅. **Nicht getestet:** auf dem Gerät und im Spiel.

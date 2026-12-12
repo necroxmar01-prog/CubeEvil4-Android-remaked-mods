@@ -177,10 +177,12 @@
     <string name="studio_put_no_palette">That place has no palette</string>
     <string name="studio_put_done">%1$s put on</string>
     <string name="studio_hands_title">Hands</string>
-    <string name="studio_hands_note">Leon has eight hands apart from the body (open, fist, holding the weapon…). These buttons change all of them at once. Take: the hands of the outfit chosen above as the source. Remove: no hands of the game, for a skin whose body already has its own (gloves).</string>
+    <string name="studio_hands_note">Leon has eight hands apart from the body (open, fist, holding the weapon…) that move with him. Cut: a skin whose body brings its own stiff hands loses them at the wrists, so the game\'s show. Take: the eight hands of the outfit chosen above as the source (Leon\'s, or another skin\'s). Remove: no hands of the game, for a body that keeps its own.</string>
     <string name="studio_hands_take">Take the hands of %1$s</string>
     <string name="studio_hands_hide">Remove the game\'s hands</string>
     <string name="studio_hands_taken">Hands taken from %1$s</string>
     <string name="studio_hands_hidden">The game\'s hands removed</string>
     <string name="studio_put_other_skeleton">that piece belongs to another skeleton (a hand in the place of the body, or a model of another character). For hands use “Hands” above.</string>
+    <string name="studio_hands_cut">Cut the skin\'s own hands off</string>
+    <string name="studio_hands_cut_done">The skin\'s own hands cut off: the game\'s hands move now</string>
 </resources>

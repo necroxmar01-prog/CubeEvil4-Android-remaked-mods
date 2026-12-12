@@ -175,10 +175,12 @@
     <string name="studio_put_no_palette">Ese lugar no tiene paleta</string>
     <string name="studio_put_done">%1$s puesta</string>
     <string name="studio_hands_title">Manos</string>
-    <string name="studio_hands_note">Leon tiene ocho manos aparte del cuerpo (abierta, puño, sujetando el arma…). Estos botones las cambian todas juntas. Tomar: las manos del traje elegido arriba como fuente. Quitar: sin las manos del juego, para una skin cuyo cuerpo ya trae las suyas (guantes).</string>
+    <string name="studio_hands_note">Leon tiene ocho manos aparte del cuerpo (abierta, puño, sujetando el arma…) que se mueven con él. Quitar las propias: una skin cuyo cuerpo trae manos rígidas las pierde en las muñecas y se ven las del juego. Tomar: las ocho manos del traje elegido arriba como fuente (las de Leon u otra skin). Quitar las del juego: sin ellas, para un cuerpo que conserva las suyas.</string>
     <string name="studio_hands_take">Tomar las manos de %1$s</string>
     <string name="studio_hands_hide">Quitar las manos del juego</string>
     <string name="studio_hands_taken">Manos tomadas de %1$s</string>
     <string name="studio_hands_hidden">Manos del juego quitadas</string>
     <string name="studio_put_other_skeleton">esa pieza es de otro esqueleto (una mano en el lugar del cuerpo, o un modelo de otro personaje). Para las manos usa «Manos» arriba.</string>
+    <string name="studio_hands_cut">Quitar las manos propias de la skin</string>
+    <string name="studio_hands_cut_done">Manos propias quitadas: ahora se mueven las del juego</string>
 </resources>

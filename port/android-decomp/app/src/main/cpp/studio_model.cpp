@@ -125,6 +125,26 @@ std::vector<unsigned> Archive::of(const char *kind) const {
 }
 
 int Archive::paletteFor(unsigned bin) const {
+  // a weapon (wepNN): the nearest TPL, the one before on a tie, as the converters place them (DevJunior, 12.12.2026:
+  // the TMP "sale sin textura": wep11's models 2..5 draw with TPL 1, the first after them, 7, is the case's; the
+  // pistols' likewise)
+  {
+    std::string stem = name();
+    if (auto slash = stem.find_last_of("/\\"); slash != std::string::npos) stem = stem.substr(slash + 1);
+    for (auto &c : stem) c = char(std::tolower(static_cast<unsigned char>(c)));
+    const auto at = stem.rfind("wep");
+    if (at != std::string::npos && at + 5 <= stem.size() && std::isdigit(static_cast<unsigned char>(stem[at + 3])) &&
+        std::isdigit(static_cast<unsigned char>(stem[at + 4]))) {
+      int best = -1;
+      unsigned bestDist = ~0u;
+      for (unsigned i = 0; i < entries_.size(); ++i) {
+        if (!entries_[i].bytes || entries_[i].kind.compare(0, 3, "TPL") != 0) continue;
+        const unsigned d = i > bin ? 2 * (i - bin) : 2 * (bin - i) - 1;
+        if (d < bestDist) bestDist = d, best = int(i);
+      }
+      if (best >= 0) return best;
+    }
+  }
   for (unsigned i = bin + 1; i < entries_.size(); ++i)
     if (entries_[i].bytes && entries_[i].kind.compare(0, 3, "TPL") == 0) return int(i);
   for (unsigned i = bin; i-- > 0;)
