@@ -1081,7 +1081,11 @@ JNIEXPORT jobjectArray JNICALL STUDIO(pieceSlots)(JNIEnv *env, jclass) {
 JNIEXPORT jobjectArray JNICALL STUDIO(sourceOpen)(JNIEnv *env, jclass, jstring path, jstring name) {
   std::lock_guard<std::mutex> lock(gLock);
   std::string why;
-  if (!gSource.open(text(env, path), &why, text(env, name))) return strings(env, {"!" + why});
+  // opened aside first (DevJunior, 12.12.2026: "the piece taken is not a model (0 bytes)": a source that could not be
+  // read emptied the one open while the panel still listed its parts; the next Put on read nothing)
+  Archive next;
+  if (!next.open(text(env, path), &why, text(env, name))) return strings(env, {"!" + why});
+  gSource = std::move(next);
   return piecesOf(env, gSource, false);
 }
 
@@ -1177,6 +1181,7 @@ JNIEXPORT jstring JNICALL STUDIO(pieceTake)(JNIEnv *env, jclass, jint srcEntry, 
   bool ok = currentBytes(in, report, why);
   // the piece and its palette as the list of its parts read them
   const convert::Bytes model = gSource.entry(unsigned(srcEntry)), palette = gSource.entry(unsigned(srcTpl));
+  if (ok && model.empty()) ok = false, why = "the source is no longer open (pick the outfit to take from again)";
   ok = ok && (add || arms ? convert::PieceAdd(in, model, palette, cs, unsigned(into), unsigned(intoTpl), data, report,
                                              &why, arms)
                  : convert::PieceTake(in, model, palette, cs, unsigned(into), unsigned(intoTpl), data, report, &why));

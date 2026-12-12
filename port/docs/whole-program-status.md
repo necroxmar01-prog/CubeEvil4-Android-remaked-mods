@@ -25025,3 +25025,13 @@ correctamente“.
 - Geprüft am PC: `studio_weapon_check` SMG → wep11 (1670 Dreiecke, das Mod hat 2088), M90 → wep07,
   Magnum → wep01; `re4_format_compare` OK; Bilder im Studio-Renderer (TMP der Disc und SMG jetzt mit Textur);
   `check_studio_translations.py` 183/183; Host-Linkprüfung ✅. **Nicht getestet:** auf dem Gerät und im Spiel.
+
+### Studio: Quelle für Teile beiseite öffnen; leere Quelle melden (12.12.2026)
+
+- DevJunior (Bilder: Ghost-Skin pl08, „1 partes del modelo 14 de pl08.drs“ auf „Mano derecha (14)“): „No se hizo: the
+  piece taken is not a model (0 bytes)“ – „No deja ponerle unas bien“. Alle vorhandenen pl08-Skins haben in Eintrag 14
+  rund 11,6 KB; Ursache: eine Quelle, die sich nicht öffnen ließ, leerte die offene (`Archive::open` leert zuerst),
+  während das Panel ihre Teile weiter zeigte; „Poner“ las danach nichts.
+- `studio_jni.cpp` `sourceOpen`: öffnet in ein eigenes `Archive` und übernimmt es nur bei Erfolg. `pieceTake`: ist das
+  gelesene Modell leer, Meldung „the source is no longer open (pick the outfit to take from again)“.
+- Geprüft: Host-Linkprüfung des Studios ✅. **Nicht getestet:** auf dem Gerät.
