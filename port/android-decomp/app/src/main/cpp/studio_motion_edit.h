@@ -75,7 +75,9 @@ class Editor {
   std::vector<int> parts(unsigned entry, bool pos) const;
   // adds d (radians for a rotation, millimetres for a position) on X, Y, Z from frame f0 to f1, easing in and out
   // over `fade` frames on either side
-  bool adjust(unsigned entry, int part, bool pos, const float d[3], int f0, int f1, int fade, std::string *why);
+  // fadeOut >= 0: the frames after f1 ease out over that many instead (a key pose, DevJunior 13.12.2026)
+  bool adjust(unsigned entry, int part, bool pos, const float d[3], int f0, int f1, int fade, std::string *why,
+              int fadeOut = -1);
   // plays the clip `speed` times as fast (its frames, its MOV1 rows' length and foot frames)
   bool retime(unsigned entry, float speed, std::string *why);
   // keeps frames f0..f1 of the clip (frame f0 becomes 0): every curve cut exactly (the Hermite pieces split with their
@@ -103,7 +105,8 @@ class Editor {
   // IK (DevJunior, 25.11.2026: "IK bones to edit the animations"): the hand or foot (end) moved by d (mm, model
   // space: X side, Y up, Z forward) from frame f0 to f1, easing over `fade` frames; its two bones above (upper arm and
   // forearm, thigh and calf) turn to reach it, the end keeps its turn in the world
-  bool reach(unsigned entry, const Skeleton &s, int end, const float d[3], int f0, int f1, int fade, std::string *why);
+  bool reach(unsigned entry, const Skeleton &s, int end, const float d[3], int f0, int f1, int fade, std::string *why,
+             int fadeOut = -1);
   bool undo();
   int undoCount() const { return int(undo_.size()); }
   bool edited() const { return edited_; }

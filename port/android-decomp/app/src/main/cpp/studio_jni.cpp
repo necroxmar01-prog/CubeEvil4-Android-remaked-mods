@@ -611,25 +611,27 @@ JNIEXPORT jintArray JNICALL STUDIO(editParts)(JNIEnv *env, jclass, jint entry, j
   return out;
 }
 
-// turns a bone (radians) or moves it (mm) from frame f0 to f1, easing over `fade` frames: "" or why not
+// turns a bone (radians) or moves it (mm) from frame f0 to f1, easing over `fade` frames (after f1 over `fadeOut`
+// when >= 0: a key pose): "" or why not
 JNIEXPORT jstring JNICALL STUDIO(editAdjust)(JNIEnv *env, jclass, jint entry, jint part, jboolean pos, jfloat x,
-                                             jfloat y, jfloat z, jint f0, jint f1, jint fade) {
+                                             jfloat y, jfloat z, jint f0, jint f1, jint fade, jint fadeOut) {
   std::lock_guard<std::mutex> lock(gLock);
   const float d[3] = {x, y, z};
   std::string why;
-  return env->NewStringUTF(gEdit.adjust(unsigned(entry), part, pos, d, f0, f1, fade, &why) ? "" : why.c_str());
+  const bool ok = gEdit.adjust(unsigned(entry), part, pos, d, f0, f1, fade, &why, fadeOut);
+  return env->NewStringUTF(ok ? "" : why.c_str());
 }
 
 // IK: the hand or foot `end` (0 right hand, 1 left hand, 2 right foot, 3 left foot) moved by x, y, z mm (model space)
 // over frames f0..f1 on the model's skeleton: "" done, "!..." done but out of reach, else why not
 JNIEXPORT jstring JNICALL STUDIO(editReach)(JNIEnv *env, jclass, jint entry, jint end, jfloat x, jfloat y, jfloat z,
-                                            jint f0, jint f1, jint fade) {
+                                            jint f0, jint f1, jint fade, jint fadeOut) {
   std::lock_guard<std::mutex> lock(gLock);
   if (!gViewer.bindJoints()) return env->NewStringUTF("load a model first (Models tab)");
   const motionedit::Skeleton s = skeletonOf(gViewer);
   const float d[3] = {x, y, z};
   std::string why;
-  if (!gEdit.reach(unsigned(entry), s, end, d, f0, f1, fade, &why)) return env->NewStringUTF(why.c_str());
+  if (!gEdit.reach(unsigned(entry), s, end, d, f0, f1, fade, &why, fadeOut)) return env->NewStringUTF(why.c_str());
   if (gEdit.lastReachMiss() > 5.0f) {
     char line[96];
     std::snprintf(line, sizeof(line), "!out of reach: up to %.0f mm short", double(gEdit.lastReachMiss()));

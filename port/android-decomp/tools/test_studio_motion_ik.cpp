@@ -94,6 +94,33 @@ int main(int argc, char **argv) {
   std::printf("left foot at frame 40: %.1f mm forward (want 80); miss %.2f mm\n", double(after[24][11] - before[24][11]),
               double(e.lastReachMiss()));
   if (std::fabs(after[24][11] - before[24][11] - 80) > 2) ++bad;
+  // (13.12.2026) a key pose: the right hand of the run 60 mm forward at frame 20, eased in from frame 0 and out to the
+  // clip's end (the Studio's "Key pose" without other keys): whole at 20, nothing at the ends, part of it between
+  {
+    const unsigned run = clips[std::min<std::size_t>(2, clips.size() - 1)].entry;
+    const int lastF = clips[std::min<std::size_t>(2, clips.size() - 1)].frames;
+    Editor k;
+    k.open(body, nullptr);
+    std::vector<Matrix> b0, b10, b20, bl, a0, a10, a20, al;
+    k.pose(run, 0, s, b0);
+    k.pose(run, 10, s, b10);
+    k.pose(run, 20, s, b20);
+    k.pose(run, float(lastF), s, bl);
+    const float key[3] = {0, 0, 60};
+    if (!k.reach(run, s, 0, key, 20, 20, 19, &why, lastF - 21)) {
+      std::fprintf(stderr, "key reach: %s\n", why.c_str());
+      return 1;
+    }
+    k.pose(run, 0, s, a0);
+    k.pose(run, 10, s, a10);
+    k.pose(run, 20, s, a20);
+    k.pose(run, float(lastF), s, al);
+    const float at0 = a0[10][11] - b0[10][11], at10 = a10[10][11] - b10[10][11], at20 = a20[10][11] - b20[10][11],
+                atl = al[10][11] - bl[10][11];
+    std::printf("key pose at 20: frame 0 %+.1f, 10 %+.1f, 20 %+.1f (want 60), last %+.1f mm forward\n", double(at0),
+                double(at10), double(at20), double(atl));
+    if (std::fabs(at20 - 60) > 2 || std::fabs(at0) > 0.5f || std::fabs(atl) > 0.5f || at10 < 10 || at10 > 50) ++bad;
+  }
   if (argc > 3) {
     std::ofstream out(argv[3], std::ios::binary);
     const auto b = e.save();

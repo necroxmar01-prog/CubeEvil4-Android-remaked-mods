@@ -104,8 +104,9 @@ final class StudioBridge {
   static native String editOpen(String path);
   static native String[] editClips();
   static native int[] editParts(int entry, boolean pos);
+  // fadeOut >= 0: the frames after f1 ease out over that many (a key pose), -1 over `fade` as before f0
   static native String editAdjust(int entry, int part, boolean pos, float x, float y, float z, int f0, int f1,
-      int fade);
+      int fade, int fadeOut);
   static native String editSpeed(int entry, float speed);
   // cut: keeps frames f0..f1 of the animation (f0 becomes frame 0)
   static native String editTrim(int entry, int f0, int f1);
@@ -113,7 +114,8 @@ final class StudioBridge {
   // smoothed over `fade` frames
   static native String editSplice(int entry, int op, int f0, int f1, int fade);
   // IK: end 0 right hand, 1 left hand, 2 right foot, 3 left foot moved by x, y, z mm; "" done, "!..." out of reach
-  static native String editReach(int entry, int end, float x, float y, float z, int f0, int f1, int fade);
+  static native String editReach(int entry, int end, float x, float y, float z, int f0, int f1, int fade,
+      int fadeOut);
   static native int editUndo();
   static native String editSave(String path);
   // the handles in the view (DevJunior, 26.11.2026: circles on the skeleton and a gizmo): the clip (-1 off), the chosen

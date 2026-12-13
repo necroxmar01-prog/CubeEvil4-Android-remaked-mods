@@ -25077,3 +25077,16 @@ correctamente“.
   Das Spiel liest nichts davon; Disc-Dateien: keine Zeilen.
 - Geprüft: i686 und armhf `whole_build` 0 Fehler, runtime-test/core-test 0 failed. **Nicht getestet:** auf dem Gerät
   (nächster Bericht aus r10bs20 nötig).
+
+### Studio: Schlüsselpose im Animationseditor (13.12.2026)
+
+- DevJunior: „muevo las manos con las flechas y círculos para ajustar una posición y las manos se mueven mucho en lugar
+  de ser una animación progresiva“. Vorgabe war „Whole animation“ (dieselbe Änderung in jedem Bild).
+- Neu „Key pose“ (jetzt die Vorgabe): eine Änderung im angehaltenen Bild ist dort ganz und blendet weich (smoothstep)
+  vom vorigen Schlüssel desselben Knochens bzw. IK-Endes (sonst vom ersten Bild) her und zum nächsten (sonst zum
+  letzten Bild) hin; mehrere Schlüssel folgen so Schritt für Schritt aufeinander. `Editor::adjust`/`reach` und
+  `weight` mit eigenem Ausblenden nach f1 (`fadeOut`, −1 wie bisher); JNI `editAdjust`/`editReach` mit `fadeOut`.
+  Schlüssel je Clip und Knochen in der Activity; Schneiden, Löschen/Wiederholen/Umkehren und Tempo verwerfen sie.
+- Geprüft am Host (`test_studio_motion_ik`, pl00 + move.dat RE9 v70): Schlüssel bei Bild 20 (60 mm vor): Bild 0
+  +0,0, Bild 10 +30,0, Bild 20 +60,0, letztes +0,0 mm; die bisherigen Prüfungen unverändert ok; Studio-Linkprüfung ok.
+  **Nicht getestet:** auf dem Gerät (Java nur über die CI).

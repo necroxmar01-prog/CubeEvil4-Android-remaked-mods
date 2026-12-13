@@ -120,8 +120,11 @@ Axis cutAxis(const Axis &a, int f0, int f1) {
 }
 
 // how much of an edit applies at frame f: 1 from f0 to f1, easing to 0 over `fade` frames outside
-float weight(int f, int f0, int f1, int fade) {
+// (DevJunior, 13.12.2026: "las manos se mueven mucho en lugar de ser una animación progresiva") fadeOut >= 0: the
+// frames after f1 ease out over their own count (a key pose blends into the keys before and after it)
+float weight(int f, int f0, int f1, int fade, int fadeOut = -1) {
   if (f >= f0 && f <= f1) return 1.0f;
+  if (f > f1 && fadeOut >= 0) fade = fadeOut;
   const int away = f < f0 ? f0 - f : f - f1;
   if (fade <= 0 || away > fade) return 0.0f;
   const float x = 1.0f - float(away) / float(fade + 1);
@@ -477,7 +480,8 @@ bool Editor::undo() {
   return true;
 }
 
-bool Editor::adjust(unsigned entry, int part, bool pos, const float d[3], int f0, int f1, int fade, std::string *why) {
+bool Editor::adjust(unsigned entry, int part, bool pos, const float d[3], int f0, int f1, int fade, std::string *why,
+                    int fadeOut) {
   Motion *m = motion(entry);
   if (!m) {
     if (why) *why = "no such animation";
@@ -503,7 +507,7 @@ bool Editor::adjust(unsigned entry, int part, bool pos, const float d[3], int f0
     if (!d[a]) continue;
     std::vector<float> v(std::size_t(last) + 1);
     for (int f = 0; f <= last; ++f)
-      v[std::size_t(f)] = Evaluate(j->axes[std::size_t(a)], float(f), last) + d[a] * weight(f, f0, f1, fade);
+      v[std::size_t(f)] = Evaluate(j->axes[std::size_t(a)], float(f), last) + d[a] * weight(f, f0, f1, fade, fadeOut);
     j->axes[std::size_t(a)] = dense(v);
   }
   j->edited = true;
@@ -1174,7 +1178,7 @@ bool Editor::turnAxes(unsigned entry, float frame, const Skeleton &s, int part,
 }
 
 bool Editor::reach(unsigned entry, const Skeleton &s, int end, const float d[3], int f0, int f1, int fade,
-                   std::string *why) {
+                   std::string *why, int fadeOut) {
   auto fail = [&](const std::string &w) {
     if (why) *why = w;
     return false;
@@ -1205,7 +1209,7 @@ bool Editor::reach(unsigned entry, const Skeleton &s, int end, const float d[3],
   float worst = 0;
   for (int f = 0; f <= last; ++f) {
     Frame fr = frameOf(*m, s, float(f));
-    const float w = weight(f, f0, f1, fade);
+    const float w = weight(f, f0, f1, fade, fadeOut);
     if (w > 0) {
       std::vector<Matrix> world;
       worldOf(fr, s, world);

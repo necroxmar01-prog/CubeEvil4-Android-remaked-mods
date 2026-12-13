@@ -1547,8 +1547,35 @@ public final class StudioActivity extends Activity {
   private int editFrom = 0, editTo = -1, editFade = 8, editSpeedPct = 100;
   private int editGizmo = 2;          // the gizmo: 1 move (hands, feet, the root: IK), 2 turn
   // what a gizmo drag changes (DevJunior, 26.11.2026: "I fix the twisted hands but the other frames bring them back"):
-  // 0 this frame (the frames around adapt), 1 From..To, 2 the whole animation
-  private int editScope = 2;
+  // 0 this frame (the frames around adapt), 1 From..To, 2 the whole animation, 3 a key pose (DevJunior, 13.12.2026:
+  // "muevo las manos con las flechas y círculos para ajustar una posición y las manos se mueven mucho en lugar de ser
+  // una animación progresiva"): the change is whole at this frame and eases from the bone's key before it (or the
+  // clip's start) and into its key after it (or the clip's end), so the poses set follow each other step by step
+  private int editScope = 3;
+  // the key poses set per clip and bone ("entry:part")
+  private final Map<String, java.util.TreeSet<Integer>> editKeys = new java.util.HashMap<>();
+
+  // the clip's frames changed (cut, delete, repeat, reverse, speed): its keys no longer stand where they were
+  private void dropKeys() {
+    final String clip = clipEntry() + ":";
+    editKeys.keySet().removeIf(k -> k.startsWith(clip));
+  }
+
+  // f0, f1, fade, fadeOut for a change of `part` at frame f: as the scope says; a key pose remembered
+  private int[] editRange(int part, int f) {
+    final int last = clipLast();
+    if (editScope == 3) {
+      java.util.TreeSet<Integer> keys = editKeys.computeIfAbsent(clipEntry() + ":" + part, k -> new java.util.TreeSet<>());
+      Integer before = keys.lower(f), after = keys.higher(f);
+      int from = before == null ? 0 : before, to = after == null ? last : after;
+      keys.add(f);
+      // the weight reaches 0 on the key before and the key after (on the clip's first and last frame without one)
+      return new int[] {f, f, Math.max(0, f - from - 1), Math.max(0, to - f - 1)};
+    }
+    int f0 = editScope == 2 ? 0 : editScope == 1 ? editFrom : f;
+    int f1 = editScope == 2 ? last : editScope == 1 ? (editTo < 0 ? last : editTo) : f;
+    return new int[] {f0, f1, editFade, -1};
+  }
   private int dragAxis = -1;          // the gizmo axis being dragged
   private float dragX0, dragY0, dragAmount;
 
@@ -1656,18 +1683,22 @@ public final class StudioActivity extends Activity {
 
   private void applyGizmo(int axis, float amount) {
     int part = overlayPart(), f = Math.round(frame);
-    int f0 = editScope == 2 ? 0 : editScope == 1 ? editFrom : f;
-    int f1 = editScope == 2 ? clipLast() : editScope == 1 ? (editTo < 0 ? clipLast() : editTo) : f;
     float[] d = new float[3];
     d[axis] = amount;
     String why;
     if (editGizmo == 1) {
       int end = part == 10 ? 0 : part == 16 ? 1 : part == 20 ? 2 : part == 24 ? 3 : -1;
-      if (part == 0) why = StudioBridge.editAdjust(clipEntry(), 0, true, d[0], d[1], d[2], f0, f1, editFade);
-      else if (end >= 0) why = StudioBridge.editReach(clipEntry(), end, d[0], d[1], d[2], f0, f1, editFade);
-      else why = "Move works on the hands, the feet and the root: use Turn";
+      if (part != 0 && end < 0) {
+        toast("Move works on the hands, the feet and the root: use Turn");
+        return;
+      }
+      // the hand's or foot's IK keys apart from the turns of its bones
+      int[] r = editRange(end >= 0 ? -10 - end : 0, f);
+      if (part == 0) why = StudioBridge.editAdjust(clipEntry(), 0, true, d[0], d[1], d[2], r[0], r[1], r[2], r[3]);
+      else why = StudioBridge.editReach(clipEntry(), end, d[0], d[1], d[2], r[0], r[1], r[2], r[3]);
     } else {
-      why = StudioBridge.editAdjust(clipEntry(), part, false, d[0], d[1], d[2], f0, f1, editFade);
+      int[] r = editRange(part, f);
+      why = StudioBridge.editAdjust(clipEntry(), part, false, d[0], d[1], d[2], r[0], r[1], r[2], r[3]);
     }
     if (why.startsWith("!")) toast(why.substring(1));
     else if (!why.isEmpty()) { toast(why); return; }
@@ -5044,8 +5075,10 @@ public final class StudioActivity extends Activity {
     bone.setOnClickListener(v -> chooseBone());
     content.addView(bone, item());
     content.addView(note("Or tap a circle on the model. Drag the gizmo's arrows (Move: hands, feet, root) or rings "
-        + "(Turn). \"Whole animation\" changes every frame alike; \"This frame\" only the paused one, the frames "
-        + "around adapt over \"Adapt\"."));
+        + "(Turn). \"Key pose\": pause on a frame and set the pose there; the animation moves to it step by step from "
+        + "the key before (or the start) and on to the key after (or the end). Set a few keys along the animation. "
+        + "\"Whole animation\" changes every frame alike; \"This frame\" only the paused one, the frames around adapt "
+        + "over \"Adapt\"."));
     LinearLayout giz = row();
     Button move = pill("Move", editGizmo == 1), turn = pill("Turn", editGizmo == 2);
     move.setOnClickListener(v -> { editGizmo = 1; showTab(3); });
@@ -5055,8 +5088,8 @@ public final class StudioActivity extends Activity {
     content.addView(giz);
     // what a drag changes: the whole animation by default (a twisted hand stays fixed in every frame)
     LinearLayout scope = row();
-    String[] scopes = {"Whole animation", "From–To", "This frame"};
-    int[] scopeOf = {2, 1, 0};
+    String[] scopes = {"Key pose", "Whole animation", "From–To", "This frame"};
+    int[] scopeOf = {3, 2, 1, 0};
     for (int k = 0; k < scopes.length; k++) {
       final int sc = scopeOf[k];
       Button b = pill(scopes[k], editScope == sc);
@@ -5104,6 +5137,7 @@ public final class StudioActivity extends Activity {
     content.addView(fr);
     Button cut = pill("Cut: keep " + editFrom + "–" + editTo, false);
     cut.setOnClickListener(v -> {
+      dropKeys();
       String why = StudioBridge.editTrim(clipEntry(), editFrom, editTo);
       if (!why.isEmpty()) { toast(why); return; }
       editClips = StudioBridge.editClips();
@@ -5123,6 +5157,7 @@ public final class StudioActivity extends Activity {
       final int op = k;
       Button b = pill(opNames[k], false);
       b.setOnClickListener(v -> {
+        dropKeys();
         String why = StudioBridge.editSplice(clipEntry(), op, editFrom, editTo, editFade);
         if (!why.isEmpty()) { toast(why); return; }
         editClips = StudioBridge.editClips();
@@ -5148,9 +5183,9 @@ public final class StudioActivity extends Activity {
       float k = body ? 1f : (float) (Math.PI / 180.0);
       String why = ik
           ? StudioBridge.editReach(clipEntry(), -10 - editPart, editDelta[0], editDelta[1], editDelta[2], editFrom,
-              editTo, editFade)
+              editTo, editFade, -1)
           : StudioBridge.editAdjust(clipEntry(), body ? 0 : editPart, body, editDelta[0] * k, editDelta[1] * k,
-              editDelta[2] * k, editFrom, editTo, editFade);
+              editDelta[2] * k, editFrom, editTo, editFade, -1);
       if (why.startsWith("!")) toast(why.substring(1));
       else if (!why.isEmpty()) { toast(why); return; }
       editDelta[0] = editDelta[1] = editDelta[2] = 0;
@@ -5177,6 +5212,7 @@ public final class StudioActivity extends Activity {
     Button speedApply = pill("Apply speed", false);
     speedApply.setOnClickListener(v -> {
       if (editSpeedPct == 100) { toast("The speed is 100 %"); return; }
+      dropKeys();
       String why = StudioBridge.editSpeed(clipEntry(), editSpeedPct / 100f);
       if (!why.isEmpty()) { toast(why); return; }
       editSpeedPct = 100;
@@ -5261,6 +5297,7 @@ public final class StudioActivity extends Activity {
     editFrom = 0;
     editTo = -1;
     editDelta[0] = editDelta[1] = editDelta[2] = 0;
+    editKeys.clear();
     toast(name + ": " + editClips.length + " animations");
     preview();
     showTab(3);
