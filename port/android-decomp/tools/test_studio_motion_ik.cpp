@@ -121,6 +121,46 @@ int main(int argc, char **argv) {
                 double(at10), double(at20), double(atl));
     if (std::fabs(at20 - 60) > 2 || std::fabs(at0) > 0.5f || std::fabs(atl) > 0.5f || at10 < 10 || at10 > 50) ++bad;
   }
+  // (13.12.2026) hold: the right hand of the run kept from frame 20 over the whole clip against its shoulder (6)
+  {
+    const unsigned run = clips[std::min<std::size_t>(2, clips.size() - 1)].entry;
+    const int lastF = clips[std::min<std::size_t>(2, clips.size() - 1)].frames;
+    Editor k;
+    k.open(body, nullptr);
+    std::vector<Matrix> kp;
+    k.pose(run, 20, s, kp);
+    const int sh = s.parent[7];
+    auto relOf = [&](const std::vector<Matrix> &w, float out[6]) {
+      const Matrix &a = w[std::size_t(sh)], &e = w[10];
+      const float d[3] = {e[3] - a[3], e[7] - a[7], e[11] - a[11]};
+      for (int r = 0; r < 3; ++r) out[r] = a[std::size_t(r)] * d[0] + a[std::size_t(4 + r)] * d[1] + a[std::size_t(8 + r)] * d[2];
+      // the end's x axis in the anchor's frame
+      for (int r = 0; r < 3; ++r)
+        out[3 + r] = a[std::size_t(r)] * e[0] + a[std::size_t(4 + r)] * e[4] + a[std::size_t(8 + r)] * e[8];
+    };
+    float want[6], before[6];
+    relOf(kp, want);
+    std::vector<Matrix> b40;
+    k.pose(run, 40, s, b40);
+    relOf(b40, before);
+    if (!k.hold(run, s, 10, 20, 0, lastF, 0, &why)) {
+      std::fprintf(stderr, "hold: %s\n", why.c_str());
+      return 1;
+    }
+    float worstP = 0, worstR = 0;
+    for (int f = 0; f <= lastF; f += 5) {
+      std::vector<Matrix> w;
+      k.pose(run, float(f), s, w);
+      float got[6];
+      relOf(w, got);
+      worstP = std::max(worstP, std::hypot(got[0] - want[0], got[1] - want[1], got[2] - want[2]));
+      worstR = std::max(worstR, std::hypot(got[3] - want[3], got[4] - want[4], got[5] - want[5]));
+    }
+    std::printf("hold right hand (from frame 20): at frame 40 it was %.1f mm off, now at worst %.2f mm, turn %.4f; miss "
+                "%.2f mm\n", double(std::hypot(before[0] - want[0], before[1] - want[1], before[2] - want[2])),
+                double(worstP), double(worstR), double(k.lastReachMiss()));
+    if (worstP > 3 || worstR > 0.02f) ++bad;
+  }
   if (argc > 3) {
     std::ofstream out(argv[3], std::ios::binary);
     const auto b = e.save();

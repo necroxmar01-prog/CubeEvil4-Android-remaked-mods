@@ -25093,3 +25093,22 @@ correctamente“.
 - Nachtrag (13.12.2026, Bericht 20261213-064943): jede Sondenzeile „info 0: a bad pointer“ – `re4_valid_port_ptr`
   kennt nur die Spielbibliotheken. Die Sonde prüft jetzt wie `core_bridge.cpp` (MEM1, Mod-Platz, Bibliotheken; auf 4
   Bytes ausgerichtet). i686/armhf gebaut, Tests 0 failed; auf dem Gerät nicht getestet.
+- Nachtrag 2 (13.12.2026, Bericht 20261213-071958): die Sonde las das Spielermodell `pPL`; in r10bs20 hängen daran
+  nur seine Feldteile (Körper 4, Jacke 0xA, Messer 0xD mit Skalierung 0, Gesicht 8, Kopf 6 mit 7322 Ecken und
+  be_flag 0xb, Haare 9, 0x10, Hände 0x18/0x13), alle mit Farbe ff, Alpha 1, ohne Formanimation; ihre Boxen sind in
+  Bild 30 und 120 gleich (das Modell steht still). Die Zwischensequenz zeichnet Leon als ihren eigenen Körper
+  (`ExePacket_SetOm` „pl0000“, obj18, mit ev0001/ev0002 → Kopf/Gesicht der Skin). Die Sonde schreibt jetzt zuerst
+  diesen Körper (`EvtMgr.IsAliveEvt` + `Event::GetMod`), dann das Spielermodell, mit Adresse der Positionen und
+  `ot_type`. i686/armhf gebaut, Tests 0 failed; auf dem Gerät nicht getestet.
+
+### Studio: Pose halten (13.12.2026)
+
+- DevJunior (Bilder Handgun jog, Bild 5/12/18, „la herramienta sigue agitando la mano“): die Hand schwingt in der
+  Animation selbst; Schlüsselposen addieren nur Versätze darauf.
+- `Editor::hold` (JNI `editHold`, Knopf „Hold this pose“): die Pose des gewählten Knochens im angehaltenen Bild über
+  die ganze Animation (mit „From–To“ über diesen Bereich), Ränder über „Adapt“. Hand oder Fuß: Lage und Drehung
+  gegen die Schulter bzw. Hüfte, an der Arm oder Bein hängt (Ober-/Unterarm per IK, die Brust bewegt sich weiter);
+  jeder andere Knochen behält seine eigene Drehung.
+- Geprüft am Host (`test_studio_motion_ik`, Jog): rechte Hand aus Bild 20 gehalten – in Bild 40 vorher 66,2 mm
+  daneben, danach überall höchstens 0,07 mm, Drehung 0,0000, Verfehlung 0,10 mm; übrige Prüfungen ok;
+  Studio-Linkprüfung ok. **Nicht getestet:** auf dem Gerät (Java nur über die CI).

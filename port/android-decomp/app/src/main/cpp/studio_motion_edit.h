@@ -107,6 +107,11 @@ class Editor {
   // forearm, thigh and calf) turn to reach it, the end keeps its turn in the world
   bool reach(unsigned entry, const Skeleton &s, int end, const float d[3], int f0, int f1, int fade, std::string *why,
              int fadeOut = -1);
+  // (DevJunior, 13.12.2026: the hand kept waving in the handgun jog) the pose of `part` at frame `key` held over frames
+  // f0..f1 in place of the animation's own movement, easing over `fade` (after f1 over `fadeOut` when >= 0): a hand or
+  // foot keeps its place and turn against the shoulder or hip it hangs from (IK), any other bone its own turn
+  bool hold(unsigned entry, const Skeleton &s, int part, int key, int f0, int f1, int fade, std::string *why,
+            int fadeOut = -1);
   bool undo();
   int undoCount() const { return int(undo_.size()); }
   bool edited() const { return edited_; }

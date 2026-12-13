@@ -5192,6 +5192,21 @@ public final class StudioActivity extends Activity {
       preview();
       showTab(3);
     });
+    // (DevJunior, 13.12.2026: "sigue agitando la mano") the picked bone, hand or foot keeps this frame's pose over the
+    // whole animation (From–To with that choice), its own swinging taken out; the edges ease over "Adapt"
+    Button hold = pill("Hold this pose", false);
+    hold.setOnClickListener(v -> {
+      if (body && !ik) { toast("Pick a bone, a hand or a foot (the body's position cannot be held)"); return; }
+      int part = overlayPart(), f = Math.round(frame), last2 = clipLast();
+      int h0 = editScope == 1 ? editFrom : 0, h1 = editScope == 1 ? (editTo < 0 ? last2 : editTo) : last2;
+      String why = StudioBridge.editHold(clipEntry(), part, f, h0, h1, editFade, -1);
+      if (why.startsWith("!")) toast(why.substring(1));
+      else if (!why.isEmpty()) { toast(why); return; }
+      else toast("Held from frame " + f + " over " + h0 + "–" + h1);
+      preview();
+      frame = f;
+      showTab(3);
+    });
     Button undo = pill("Undo", false);
     undo.setOnClickListener(v -> {
       if (StudioBridge.editUndo() < 0) { toast("Nothing to undo"); return; }
@@ -5201,6 +5216,7 @@ public final class StudioActivity extends Activity {
     Button zero = pill("Reset sliders", false);
     zero.setOnClickListener(v -> { editDelta[0] = editDelta[1] = editDelta[2] = 0; showTab(3); });
     act.addView(apply, chip());
+    act.addView(hold, chip());
     act.addView(undo, chip());
     act.addView(zero, chip());
     content.addView(act);

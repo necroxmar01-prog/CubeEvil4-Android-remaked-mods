@@ -622,6 +622,23 @@ JNIEXPORT jstring JNICALL STUDIO(editAdjust)(JNIEnv *env, jclass, jint entry, ji
   return env->NewStringUTF(ok ? "" : why.c_str());
 }
 
+// (DevJunior, 13.12.2026: the hand kept waving) the pose of `part` at frame `key` held over f0..f1 (a hand or foot
+// against its shoulder or hip, by IK): "" done, "!..." done but out of reach, else why not
+JNIEXPORT jstring JNICALL STUDIO(editHold)(JNIEnv *env, jclass, jint entry, jint part, jint key, jint f0, jint f1,
+                                           jint fade, jint fadeOut) {
+  std::lock_guard<std::mutex> lock(gLock);
+  if (!gViewer.bindJoints()) return env->NewStringUTF("load a model first (Models tab)");
+  const motionedit::Skeleton s = skeletonOf(gViewer);
+  std::string why;
+  if (!gEdit.hold(unsigned(entry), s, part, key, f0, f1, fade, &why, fadeOut)) return env->NewStringUTF(why.c_str());
+  if (gEdit.lastReachMiss() > 5.0f) {
+    char line[96];
+    std::snprintf(line, sizeof(line), "!out of reach: up to %.0f mm short", double(gEdit.lastReachMiss()));
+    return env->NewStringUTF(line);
+  }
+  return env->NewStringUTF("");
+}
+
 // IK: the hand or foot `end` (0 right hand, 1 left hand, 2 right foot, 3 left foot) moved by x, y, z mm (model space)
 // over frames f0..f1 on the model's skeleton: "" done, "!..." done but out of reach, else why not
 JNIEXPORT jstring JNICALL STUDIO(editReach)(JNIEnv *env, jclass, jint entry, jint end, jfloat x, jfloat y, jfloat z,

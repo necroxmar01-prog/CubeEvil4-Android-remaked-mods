@@ -116,6 +116,8 @@ final class StudioBridge {
   // IK: end 0 right hand, 1 left hand, 2 right foot, 3 left foot moved by x, y, z mm; "" done, "!..." out of reach
   static native String editReach(int entry, int end, float x, float y, float z, int f0, int f1, int fade,
       int fadeOut);
+  // the pose of `part` at frame `key` held over f0..f1 (a hand or foot by IK against its shoulder or hip)
+  static native String editHold(int entry, int part, int key, int f0, int f1, int fade, int fadeOut);
   static native int editUndo();
   static native String editSave(String path);
   // the handles in the view (DevJunior, 26.11.2026: circles on the skeleton and a gizmo): the clip (-1 off), the chosen

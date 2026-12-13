@@ -3,7 +3,7 @@
 // there). Compiled with the game's flags into libre4_main.
 //
 // While an event runs and the player's file is a mod's, a few times per event (frames 30, 120, 210 and 300 of it) it
-// logs every model info hung on Leon as this frame drew it, after the figures' ordering table (trans.cpp Render,
+// logs every model info hung on Leon (the event's body pl0000 and the player's model) as this frame drew it, after the figures' ordering table (trans.cpp Render,
 // patch 0240's mark): which part of the player archive it draws (or "event"), its flags, the diagonal of its own
 // matrix, its colour, alpha factor and blend mode, whether a shape animation runs, and the box of the positions the
 // frame skinned (pPosBuf, model units). A part whose box collapsed to a point, a flag 8 (translucent pass only) or a
@@ -49,13 +49,12 @@ int archivePart(const void* model)
     return -1;
 }
 
-void dump(const char* event, unsigned frame)
+void dump(const char* event, unsigned frame, cModel* m, const char* who)
 {
-    cModel* m = (cModel*) pPL;
     int no = 0;
     for (cModelInfo* info = m->pModelInfo; info != 0 && no < 48; info = info->pList, no++) {
         if (!live(info, sizeof(cModelInfo))) {
-            re4_log("event probe %s @%u: info %d: a bad pointer, stop", event, frame, no);
+            re4_log("event probe %s @%u %s: info %d: a bad pointer, stop", event, frame, who, no);
             return;
         }
         cModelData* d = info->model_addr;
@@ -86,15 +85,16 @@ void dump(const char* event, unsigned frame)
         } else {
             snprintf(what, sizeof(what), "event");
         }
-        re4_log("event probe %s @%u: info %d %s: %u vertices, flags 0x%x, scale %.2f %.2f %.2f, colour %02x%02x%02x%02x, "
-                "alpha %.2f, blend %u, shape %s, skinned box %s(%.0f %.0f %.0f .. %.0f %.0f %.0f)",
-                event, frame, no, what, nVtx, (unsigned) info->be_flag, info->mat[0][0], info->mat[1][1],
+        re4_log("event probe %s @%u %s: info %d %s: %u vertices, flags 0x%x, scale %.2f %.2f %.2f, colour "
+                "%02x%02x%02x%02x, alpha %.2f, blend %u, shape %s, positions at %p, skinned box %s(%.0f %.0f %.0f .. %.0f "
+                "%.0f %.0f)",
+                event, frame, who, no, what, nVtx, (unsigned) info->be_flag, info->mat[0][0], info->mat[1][1],
                 info->mat[2][2], info->color[0], info->color[1], info->color[2], info->color[3],
-                info->invisible_factor, (unsigned) info->blend_mode, info->pShape ? "running" : "none",
+                info->invisible_factor, (unsigned) info->blend_mode, info->pShape ? "running" : "none", (const void*) pos,
                 skinned ? "" : "not skinned ", lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]);
     }
-    re4_log("event probe %s @%u: Leon's model alpha %.2f, alpha_omit %u, flags 0x%x", event, frame,
-            m->invisible_factor, (unsigned) m->alpha_omit, (unsigned) m->be_flag);
+    re4_log("event probe %s @%u %s: model alpha %.2f, alpha_omit %u, flags 0x%x, ot %d", event, frame, who,
+            m->invisible_factor, (unsigned) m->alpha_omit, (unsigned) m->be_flag, (int) m->ot_type);
 }
 
 }  // namespace
@@ -117,6 +117,18 @@ extern "C" void re4_event_probe(void)
     }
     frame++;
     if (frame == 30 || frame == 120 || frame == 210 || frame == 300) {
-        dump(last, frame);
+        // (13.12.2026, the second report: the player's own model hung still in r10bs20, its boxes the same at frames
+        // 30 and 120) a cutscene draws Leon as its own body (event.cpp ExePacket_SetOm: "pl0000", an obj18 with the
+        // event's parts on it); the player's model stays behind
+        Event* evt = 0;
+        void* body = 0;
+        u8 type = 0;
+        if (EvtMgr.IsAliveEvt(name, &evt, 0) && evt != 0 && live(evt, 4) &&
+            evt->GetMod(&body, (char*) "pl0000", &type, 0) == 1 && body != 0 && live(body, sizeof(cModel))) {
+            dump(last, frame, (cModel*) body, "event pl0000");
+        } else {
+            re4_log("event probe %s @%u: no event body pl0000", last, frame);
+        }
+        dump(last, frame, (cModel*) pPL, "player");
     }
 }

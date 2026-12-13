@@ -1234,4 +1234,101 @@ bool Editor::reach(unsigned entry, const Skeleton &s, int end, const float d[3],
   return true;
 }
 
+// (DevJunior, 13.12.2026, pictures of the handgun jog: "la herramienta sigue agitando la mano") the pose of `part` at
+// frame `key` kept over frames f0..f1 instead of the animation's own movement there, easing in and out over `fade`
+// (after f1 over `fadeOut` when >= 0). A hand or foot keeps its place and turn against the shoulder or hip it hangs
+// from (its arm or leg turned by IK to reach it, the chest and hips go on moving), any other bone its own turn.
+bool Editor::hold(unsigned entry, const Skeleton &s, int part, int key, int f0, int f1, int fade, std::string *why,
+                  int fadeOut) {
+  auto fail = [&](const std::string &w) {
+    if (why) *why = w;
+    return false;
+  };
+  Motion *m = motion(entry);
+  if (!m) return fail("no such animation");
+  const std::size_t n = s.parent.size();
+  if (part <= 0 || std::size_t(part) >= n) return fail("pick a bone (the body's position cannot be held)");
+  int end = -1;
+  for (int k = 0; k < 4; ++k)
+    if (kChains[k][2] == part) end = k;
+  std::vector<int> bones;
+  if (end >= 0) bones.assign(kChains[end], kChains[end] + 3);
+  else bones.push_back(part);
+  for (int b : bones) {
+    if (std::size_t(b) >= n) return fail("this model has no such bone (" + std::to_string(b) + ")");
+    if (!track(*m, b, 1)) return fail("bone " + std::to_string(b) + " does not turn in this animation");
+  }
+  const int last = m->maxFrame();
+  key = std::clamp(key, 0, last);
+  f0 = std::clamp(f0, 0, last);
+  f1 = std::clamp(f1, 0, last);
+  if (f1 < f0) std::swap(f0, f1);
+  const Frame keyFrame = frameOf(*m, s, float(key));
+  // a hand or foot: its place and turn against what its arm or leg hangs from, at the key
+  int anchor = -1;
+  Matrix rel{};
+  if (end >= 0) {
+    anchor = s.parent[std::size_t(bones[0])];
+    if (anchor < 0 || std::size_t(anchor) >= n) return fail("the arm or leg hangs from nothing on this model");
+    std::vector<Matrix> world;
+    worldOf(keyFrame, s, world);
+    // rel = a^-1 e: the end's turn and place in the anchor's frame
+    const Matrix &a = world[std::size_t(anchor)], &e = world[std::size_t(part)];
+    const Matrix at = inverseRotation(a);
+    Matrix er = e;
+    er[3] = er[7] = er[11] = 0;
+    rel = multiply(at, er);
+    const float d[3] = {e[3] - a[3], e[7] - a[7], e[11] - a[11]};
+    for (int r = 0; r < 3; ++r) {
+      const std::size_t i = std::size_t(r * 4);
+      rel[i + 3] = at[i] * d[0] + at[i + 1] * d[1] + at[i + 2] * d[2];
+    }
+  }
+  std::vector<std::array<std::vector<float>, 3>> values(bones.size());
+  float worst = 0;
+  for (int f = 0; f <= last; ++f) {
+    Frame fr = frameOf(*m, s, float(f));
+    const float w = weight(f, f0, f1, fade, fadeOut);
+    if (w > 0) {
+      if (end < 0) {
+        for (int a = 0; a < 3; ++a) {
+          float &v = fr.angle[std::size_t(part)][std::size_t(a)];
+          v += w * (unwrap(keyFrame.angle[std::size_t(part)][std::size_t(a)], v) - v);
+        }
+      } else {
+        std::vector<Matrix> world;
+        worldOf(fr, s, world);
+        const Matrix want = multiply(world[std::size_t(anchor)], rel);
+        const Matrix &e = world[std::size_t(part)];
+        const float target[3] = {e[3] + w * (want[3] - e[3]), e[7] + w * (want[7] - e[7]),
+                                 e[11] + w * (want[11] - e[11])};
+        worst = std::max(worst, solveChain(fr, s, bones.data(), target));
+        // the end's turn: from the animation's towards the held one
+        std::vector<Matrix> after;
+        worldOf(fr, s, after);
+        const int up = s.parent[std::size_t(part)];
+        const auto held = anglesOf(multiply(inverseRotation(after[std::size_t(up)]), want));
+        for (int a = 0; a < 3; ++a) {
+          float &v = fr.angle[std::size_t(part)][std::size_t(a)];
+          v += w * (unwrap(held[std::size_t(a)], v) - v);
+        }
+      }
+    }
+    for (std::size_t k = 0; k < bones.size(); ++k)
+      for (int a = 0; a < 3; ++a) values[k][std::size_t(a)].push_back(fr.angle[std::size_t(bones[k])][std::size_t(a)]);
+  }
+  remember({entry});
+  for (std::size_t k = 0; k < bones.size(); ++k) {
+    Joint *j = nullptr;
+    for (auto &jj : m->joints)
+      if (jj.part == bones[k] && jj.target() == 1 && jj.type() != 15) j = &jj;
+    for (int a = 0; a < 3; ++a) j->axes[std::size_t(a)] = dense(values[k][std::size_t(a)]);
+    j->edited = true;
+  }
+  changed_[entry] = true;
+  edited_ = true;
+  lastReachMiss_ = worst;
+  return true;
+}
+
 }  // namespace re4::studio::motionedit
