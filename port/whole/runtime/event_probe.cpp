@@ -19,8 +19,21 @@
 extern "C" int re4_player_modded(void);  // runtime/dvd.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_valid_port_ptr(const void* p);
+extern "C" int re4_mod_place_holds(const void* p, unsigned long size);  // runtime/mod_place.cpp
 
 namespace {
+
+// (13.12.2026, the first report: "info 0: a bad pointer" for every info) re4_valid_port_ptr knows the game libraries
+// only; the model infos, their data and the frame's positions lie in MEM1 or in the mods' place (as core_bridge.cpp)
+bool live(const void* p, unsigned long size = 4)
+{
+    const unsigned long a = (unsigned long) p;
+    if ((a & 3) != 0) {
+        return false;
+    }
+    return (a >= 0x80000000ul && a + size <= 0x83000000ul) || re4_mod_place_holds(p, size) ||
+           (re4_valid_port_ptr(p) && re4_valid_port_ptr((const char*) p + size - 1));
+}
 
 // the player archive's part the info draws, -1 none of them
 int archivePart(const void* model)
@@ -41,7 +54,7 @@ void dump(const char* event, unsigned frame)
     cModel* m = (cModel*) pPL;
     int no = 0;
     for (cModelInfo* info = m->pModelInfo; info != 0 && no < 48; info = info->pList, no++) {
-        if (!re4_valid_port_ptr(info)) {
+        if (!live(info, sizeof(cModelInfo))) {
             re4_log("event probe %s @%u: info %d: a bad pointer, stop", event, frame, no);
             return;
         }
@@ -49,8 +62,8 @@ void dump(const char* event, unsigned frame)
         const int part = archivePart(d);
         float lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
         const s16* pos = (const s16*) info->pPosBuf[pG->DblBufIdx & 1];
-        unsigned nVtx = re4_valid_port_ptr(d) ? d->nVtx : 0;
-        const bool skinned = nVtx != 0 && pos != 0 && re4_valid_port_ptr(pos) &&
+        unsigned nVtx = live(d, sizeof(cModelData)) ? d->nVtx : 0;
+        const bool skinned = nVtx != 0 && pos != 0 && live(pos, nVtx * 6ul) &&
                              !(d->weight_palette_num <= 1 && d->weight_ext_num <= 0xFF && !(info->be_flag & 2) &&
                                d->nParts == 1);
         if (skinned) {

@@ -25090,3 +25090,6 @@ correctamente“.
 - Geprüft am Host (`test_studio_motion_ik`, pl00 + move.dat RE9 v70): Schlüssel bei Bild 20 (60 mm vor): Bild 0
   +0,0, Bild 10 +30,0, Bild 20 +60,0, letztes +0,0 mm; die bisherigen Prüfungen unverändert ok; Studio-Linkprüfung ok.
   **Nicht getestet:** auf dem Gerät (Java nur über die CI).
+- Nachtrag (13.12.2026, Bericht 20261213-064943): jede Sondenzeile „info 0: a bad pointer“ – `re4_valid_port_ptr`
+  kennt nur die Spielbibliotheken. Die Sonde prüft jetzt wie `core_bridge.cpp` (MEM1, Mod-Platz, Bibliotheken; auf 4
+  Bytes ausgerichtet). i686/armhf gebaut, Tests 0 failed; auf dem Gerät nicht getestet.
