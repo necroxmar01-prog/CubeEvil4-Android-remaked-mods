@@ -672,8 +672,11 @@ int re4_rt_shadow_blobs_off(void)
 }
 
 // Patch 0240, Render after the ordering table 14: the shadows go on the scene here.
+extern "C" void re4_event_probe(void);  // runtime/event_probe.cpp (a skin's figure in the cutscenes, logged)
+
 void re4_rt_shadow_mark(void)
 {
+    re4_event_probe();
     if (!gActive || gCasts <= 0) {
         return;
     }

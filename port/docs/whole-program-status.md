@@ -25062,3 +25062,18 @@ correctamente“.
   Logzeile weggelassen, die Waffe der Disc bleibt (statt Absturz). Laufzeittest „dvd mods“ um wep11/wep12 erweitert.
 - Geprüft: i686 und armhf `whole_build` 0 Fehler, runtime-test/core-test 0 failed; Host `studio_weapon_check`: SMG →
   wep11 1500 Dreiecke, Teil 0 0x6c660; M90 → wep07 5012 Dreiecke, 0x68f00. **Nicht getestet:** auf dem Gerät.
+
+### Mods: Sonde für die Figur der Skin in Zwischensequenzen (13.12.2026)
+
+- DevJunior (Bericht 20261213-054239, Video): mit „Leon Remake Lite (optimized)“ ist in r10bs20/r10bs21 (Seil, Boot)
+  das Gesicht unsichtbar, man sieht durch den Kopf, nur Augen und Haare; im Spiel ist es da. Log: 0906 tauscht wie
+  vorgesehen (ev0001 → Archivteil 6, ev0002 → 8, Formen gepaart, Augengelenke versetzt), keine Spielmeldung
+  (kein OVERFLOW). Am Host geprüft und ausgeschlossen: Formtabelle des Kopfs (29 Slots, Indizes < 7206, höchstens
+  25 mm), Alpha der Texturen (Gesicht Textur 0x17, 255), Gewichte (Gesicht an Gelenk 4 wie ev0001), die
+  `ModelInfoSetTrans`-Aufrufe von r10b (Infos 2 und 6: Messer und rechte Hand, nicht der Kopf).
+- Neu `runtime/event_probe.cpp` (aus `re4_rt_shadow_mark`, Patch 0240, nach den Figuren jedes Bildes): während eines
+  Ereignisses mit Mod-Spielerdatei viermal je Ereignis (Bild 30, 120, 210, 300) jede Modell-Info an Leon ins Log
+  („event probe …“: Archivteil, Flags, Skalierung, Farbe, Alpha, Blend, Formanimation, Box der gehäuteten Positionen).
+  Das Spiel liest nichts davon; Disc-Dateien: keine Zeilen.
+- Geprüft: i686 und armhf `whole_build` 0 Fehler, runtime-test/core-test 0 failed. **Nicht getestet:** auf dem Gerät
+  (nächster Bericht aus r10bs20 nötig).
