@@ -25112,3 +25112,19 @@ correctamente“.
 - Geprüft am Host (`test_studio_motion_ik`, Jog): rechte Hand aus Bild 20 gehalten – in Bild 40 vorher 66,2 mm
   daneben, danach überall höchstens 0,07 mm, Drehung 0,0000, Verfehlung 0,10 mm; übrige Prüfungen ok;
   Studio-Linkprüfung ok. **Nicht getestet:** auf dem Gerät (Java nur über die CI).
+
+### Mods: TMP vor der Brust zielen, aus dem Bewegungspaket (13.12.2026, Patch 0983)
+
+- DevJunior (Bild: ODST mit SMG vor der Brust): „que cuando tenga la tmp siempre apunte como en la imagen y no desde la
+  cadera“, dann: „eso es dentro del paquete de animaciones porque yo voy a meter más modelos de tmp“. Die Ziel- und
+  Schussposen der TMP stehen im Waffenarchiv (wep11 WEP 0x1B/0x1F/0x21, Schuss 0x1C/0x20/0x22); ein erster Versuch
+  tauschte sie in der Halo-SMG (nicht weiterverfolgt: hinge am Modell).
+- Patch 0983 (`wep/pl_machine.cpp` wep11_r3_set00/fire00): Leon (pl_type 0) nimmt für die TMP (weapon_no 0xB) die drei
+  Posen unten/Mitte/oben aus move.dat 0xDC..0xDE (`locomotion.cpp` `re4_move_tmp_aim`, alle drei oder keine), auch
+  beim Feuern (gehaltene Pose, kein Rückstoß aus der Hüfte). Ohne Zeilen, andere Waffe/Figur oder Bewegungen aus:
+  wie das Spiel.
+- Neues Werkzeug `port/tools/tmp_aim_rows.py`: schreibt die Zeilen aus dem beidhändigen Zielen der Pistole (WEP
+  0x26/0x27/0x28 der Disc-`wep02.drs`, 21/21/55 Bilder). Paket des Nutzers: 75 Bewegungen, 1 552 736 Bytes.
+- Geprüft: i686/armhf `whole_build` 0 Fehler, runtime-test/core-test 0 failed; neue Prüfung „finishers … TMP's aim“
+  mit dem neuen move.dat 3 von 3, mit dem alten 0 von 3, andere Waffen und Bewegungen aus: wie das Spiel.
+  **Nicht getestet:** auf dem Gerät.

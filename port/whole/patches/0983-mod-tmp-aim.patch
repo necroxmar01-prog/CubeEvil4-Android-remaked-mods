@@ -1,0 +1,41 @@
+# Patch 0983 (wish of DevJunior, 13.12.2026: "que cuando tenga la tmp siempre apunte como en la imagen y no desde la
+# cadera ... dentro del paquete de animaciones porque yo voy a meter más modelos de tmp"). Not a bug of the prototype:
+# a port feature of the mods.
+# wep/pl_machine.cpp wep11_r3_set00 / wep11_r3_fire00: Leon's TMP (pl_type 0, weapon_no 0xB) aims and fires with the
+# three poses down / level / up the mods' move.dat holds as codes 0xDC..0xDE (runtime/locomotion.cpp re4_move_tmp_aim;
+# made with port/tools/tmp_aim_rows.py from the handgun's two-handed aim), so any TMP model of a pack gets them. No such
+# rows, any other weapon or character, or the movements off: the game's hip aim and recoil.
+--- a/src/wep/pl_machine.cpp
++++ b/src/wep/pl_machine.cpp
+@@ -19,6 +19,7 @@
+ /* PORT (patch 0230): the reload motion's level (runtime/cheats.cpp) */
+ extern "C" int re4_story_char_reload_level(int lv);
+ extern "C" void* re4_move_long_reload(int machine, int weapon, int level, void* mot); /* port (patch 0961): runtime/locomotion.cpp */
++extern "C" void* re4_move_tmp_aim(int weapon, int k, void* mot); /* port (patch 0983): runtime/locomotion.cpp */
+ 
+ 
+ 
+@@ -250,6 +251,11 @@
+         hokan = 3;
+     }
+     arc = pG->pWep;
++    /* port (patch 0983, mods): Leon's TMP aimed before the chest from the mods' move.dat (0xDC..0xDE) */
++    if (pG->pl_type == 0) {
++        mot3.set(pl, re4_move_tmp_aim(pG->weapon_no, 0, PL_ARC_PTR(arc, 0x1B)), re4_move_tmp_aim(pG->weapon_no, 1, PL_ARC_PTR(arc, 0x1F)),
++                 re4_move_tmp_aim(pG->weapon_no, 2, PL_ARC_PTR(arc, 0x21)), 0, hokan, 0, 4, 0);
++    } else
+     mot3.set(pl, PL_ARC_PTR(arc, 0x1B), PL_ARC_PTR(arc, 0x1F), PL_ARC_PTR(arc, 0x21), 0, hokan, 0, 4, 0);
+     mot3.move(m3r);
+     pl->motionMove();
+@@ -306,6 +312,11 @@
+ 
+     pl->Wep->m_pWep->trigger();
+     arc = pG->pWep;
++    /* port (patch 0983, mods): and fired from there (the aim held, no hip recoil) */
++    if (pG->pl_type == 0) {
++        mot3.set(pl, re4_move_tmp_aim(pG->weapon_no, 0, PL_ARC_PTR(arc, 0x1C)), re4_move_tmp_aim(pG->weapon_no, 1, PL_ARC_PTR(arc, 0x20)),
++                 re4_move_tmp_aim(pG->weapon_no, 2, PL_ARC_PTR(arc, 0x22)), 0, 0, 0, 4, 0);
++    } else
+     mot3.set(pl, PL_ARC_PTR(arc, 0x1C), PL_ARC_PTR(arc, 0x20), PL_ARC_PTR(arc, 0x22), 0, 0, 0, 4, 0);
+     mot3.move(m3r);
+     MotionMove(pl, 0);

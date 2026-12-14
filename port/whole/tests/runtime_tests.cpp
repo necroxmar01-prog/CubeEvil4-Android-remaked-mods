@@ -1775,6 +1775,8 @@ void re4_mod_fists_path_set(const char* path);
 void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);
+void* re4_move_tmp_aim(int weapon, int k, void* mot);
+void re4_move_set(int on);
 int re4_move_crouch_clips(void);
 int re4_move_grenade_clips(void);
 void re4_mod_melee_path_set(const char* path);
@@ -3163,6 +3165,22 @@ static void testFinish()
             re4_log("  finishers: %s %s the dive roll (%u frames, cut short from %u, unhurt to %u)", real,
                     dive ? "holds" : "has not", last, cancel, safe);
             bad |= sane ? 0 : 0x80000;
+        }
+        // the TMP's aim before the chest (tmp_aim_rows.py, patch 0983, 13.12.2026): all three poses or none, for the
+        // TMP alone
+        {
+            static unsigned char game[4] = {0, 21, 1, 0};
+            int held = 0;
+            re4_move_set(1);  // the options' tests before leave the movements off
+            for (int k = 0; k < 3; k++) {
+                held += re4_move_tmp_aim(0xB, k, game) != game ? 1 : 0;
+            }
+            const bool other = re4_move_tmp_aim(0xC, 1, game) == game && re4_move_tmp_aim(2, 1, game) == game;
+            re4_move_set(0);
+            const bool off = re4_move_tmp_aim(0xB, 1, game) == game;
+            re4_log("  finishers: %s %s the TMP's aim before the chest (%d of 3), other guns and the movements off the "
+                    "game's: %s", real, held ? "holds" : "has not", held, other && off ? "yes" : "no");
+            bad |= (held == 0 || held == 3) && other && off ? 0 : 0x100000;
         }
         // camera.cfg [move] (the Studio's movement): its defaults without a file, and a file's parsed and clamped
         {

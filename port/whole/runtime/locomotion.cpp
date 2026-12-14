@@ -152,6 +152,11 @@ u16 gLongReloadLast[3][3];
 // patch 0956
 u8* gHgPose[2][2][3];      // set, 0 aim / 1 fire, k
 u16 gHgPoseLast[2][2][3];
+// (Mods, 13.12.2026, DevJunior: "que cuando tenga la tmp siempre apunte como en la imagen y no desde la cadera ... dentro
+// del paquete de animaciones") the TMP's aim down / level / up (pl_machine.cpp mot3: WEP 0x1B / 0x1F / 0x21, fired from
+// 0x1C / 0x20 / 0x22) before the chest with both hands: move.dat 0xDC + k (port/tools/tmp_aim_rows.py); re4_move_tmp_aim,
+// patch 0983
+u8* gTmpAim[3];
 // (Mods, 23.11.2026) the shotgun's three aim poses (move.dat codes 0x94..0x96 for the game's WEP entries 0x16, 0x1C,
 // 0x1E: PL_ARC 0x1A, 0x20, 0x22 of wep07_r3_set00 / fire00), the remake's hold loop with the gun on the game's line;
 // re4_move_aim, patch 0950
@@ -398,6 +403,7 @@ void load()
     u8* lcarry[3][kMoves] = {};
     u16 lcarryLast[3][kMoves] = {};
     u8* hgPose[2][2][3] = {};
+    u8* tmpAim[3] = {};
     u16 hgPoseLast[2][2][3] = {};
     u8* aim[3] = {0, 0, 0};
     u8* carry[kMoves] = {};
@@ -461,6 +467,9 @@ void load()
         if (r[0] >= 0x90 && r[0] < 0x93) {
             reload[r[0] - 0x90] = base + at[entry];
             reloadLast[r[0] - 0x90] = last;
+        }
+        if (r[0] >= 0xDC && r[0] < 0xDF) {
+            tmpAim[r[0] - 0xDC] = base + at[entry];
         }
         if (r[0] >= 0xB8 && r[0] < 0xC7 && (r[0] & 3) != 3) {
             const int c = r[0] - 0xB8, set = c / 8, fire = (c / 4) & 1, k = c & 3;
@@ -607,6 +616,10 @@ void load()
     }
     memcpy(gHgPose, hgPose, sizeof gHgPose);
     memcpy(gHgPoseLast, hgPoseLast, sizeof gHgPoseLast);
+    memcpy(gTmpAim, tmpAim, sizeof gTmpAim);
+    if (gTmpAim[0] && gTmpAim[1] && gTmpAim[2]) {
+        re4_log("move: %s: the TMP aimed before the chest (0xDC..0xDE)", path);
+    }
     int nAim = 0;
     for (int i = 0; i < 3; i++) {
         gAim[i] = aim[i];
@@ -1636,6 +1649,21 @@ int re4_move_strafe(void* p, float sx, float sy, float want, const void* cur, fl
 // Patch 0956 (pl_handgun.cpp wep02_r3_set00, the return from the reload, wep02_r3_fire00): the handgun's aim idle
 // (PL_ARC 0x26..0x28) and fire (0x29..0x2B) of the remake for Leon, the set of the weapon (wep05/06 set 1, wep01..04
 // and 38 set 0), when the game's motion is as long as the one made for it; else the game's
+// (patch 0983) Leon's TMP: its aim pose k (0 down, 1 level, 2 up) of the mods' move.dat, all three or none (a mot3 of
+// two kinds would blend a hip and a chest pose)
+void* re4_move_tmp_aim(int weapon, int k, void* mot)
+{
+    if (weapon != 0xB || k < 0 || k > 2 || !mot || !on() || !gTmpAim[0] || !gTmpAim[1] || !gTmpAim[2]) {
+        return mot;
+    }
+    static bool told;
+    if (!told) {
+        told = true;
+        re4_log("move: the TMP aims before the chest (move.dat 0xDC..0xDE)");
+    }
+    return gTmpAim[k];
+}
+
 void* re4_move_hg_pose(int weapon, int index, void* mot)
 {
     const int fire = index >= 0x29 ? 1 : 0, k = index - (fire ? 0x29 : 0x26);
