@@ -1,0 +1,28 @@
+# Patch 0985 (mods, 14.12.2026): the TMP at the shoulder aims with the shotgun's camera.
+#
+# DevJunior (pictures 125865..125873, video 125869): "la cámara debería ser similar al apuntar de la escopeta".
+# CameraQuasiFPS::checkCameraType gives Leon's TMP (weapon_type 0/1) the ready camera 1 (the Striker's, held at the
+# hip), the shotgun the ready camera 0. While the mods' move.dat holds the TMP at the shoulder (patch 0983,
+# re4_move_tmp_shouldered in runtime/locomotion.cpp) the TMP takes camera 0.
+--- a/src/game/cam_qfps.cpp
++++ b/src/game/cam_qfps.cpp
+@@ -508,6 +508,8 @@
+     m_floor_ratio = ratio;
+ }
+ 
++extern "C" int re4_move_tmp_shouldered(void); /* port (patch 0985): runtime/locomotion.cpp */
++
+ // Picks this frame's offset tables from the player character, the weapon in hand and special
+ // states. A type change starts a blend from the previous table (setBlendData) unless blending is
+ // frozen.
+@@ -554,6 +556,10 @@
+             case 0:
+             case 1:
+                 m_ready_type = 1;
++                /* port (patch 0985, mods): the TMP at the shoulder aims with the shotgun's camera */
++                if (PlGetWeaponNo() == 0xB && re4_move_tmp_shouldered()) {
++                    m_ready_type = 0;
++                }
+                 break;
+             default:
+                 m_ready_type = 0;

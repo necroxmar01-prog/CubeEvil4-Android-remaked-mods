@@ -118,6 +118,42 @@ def locals_of(model, data, frame, ik):
     return loc, np.array(fr.world[0], dtype=np.float64)
 
 
+DOWN = 0x1D  # the game's lowering (WEP index): wep11_r2_down, from the hip
+
+
+def blend_row(model, tol, game, aim, order, weight):
+    """The game's motion `game` turned towards the first frame of `aim` by weight(frame, last frame) (0 the game's)."""
+    g = fcv.parse(game)
+    n = g.max_frame
+    a_loc, a_hip = locals_of(model, aim, 0, False)
+    rows = []
+    for f in range(n + 1):
+        d_loc, d_hip = locals_of(model, game, f, True)
+        w = weight(f, n)
+        loc = {}
+        for part in order:
+            axis, ang = P.axis_angle(d_loc[part].T @ a_loc[part])
+            loc[part] = d_loc[part] @ (P.rot_axis(axis, ang * w) if ang > 1e-6 else np.eye(3))
+        rows.append((loc, d_hip + (a_hip - d_hip) * w))
+    fixed = {q: model.parts[q].pos for q in (10, 16, 20, 24) if q in order}
+    mot = RT.build_motion(rows, order, tol, root=None, fixed_pos=fixed)
+    mot.joints = [j for j in mot.joints if j.parts_no not in L.HELD] + [j for j in g.joints if j.parts_no in L.HELD]
+    mot.layout = list(range(len(mot.joints)))
+    return fcv.serialise(mot)
+
+
+def smooth(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def down_row(model, tol, game_down, aim, order):
+    """(14.12.2026, video 125869: "al dejar de apuntar sigue usando la cadera") the game's lowering starts at the hip:
+    turned into one that starts at the shouldered aim and joins the game's by frame 8. move.dat code 0xDB (patch 0983
+    in wep11_r2_down)."""
+    return blend_row(model, tol, game_down, aim, order, lambda f, n: 1.0 - smooth(f / 8.0))
+
+
 def draw_row(model, tol, game_draw, aim, order):
     """(14.12.2026, video 125844: "tiene un leve corte antes de apuntar") the game's draw brings the TMP to the hip, then
     the aim jumps to the shoulder in 3 frames: the draw turned into one that ends in the shouldered aim (the first
@@ -205,6 +241,9 @@ def aims(model, tol, weapons, ref, wep11):
             draw = draw_row(model, tol, warc.entry(DRAW - 4), data, fit.order)
             print("draw: %d frames into the shouldered aim, %d bytes" % (fcv.parse(draw).max_frame, len(draw)))
             out.append((0xDF, draw, fnv(warc.entry(DRAW - 4))))
+            down = down_row(model, tol, warc.entry(DOWN - 4), data, fit.order)
+            print("lowering: %d frames from the shouldered aim, %d bytes" % (fcv.parse(down).max_frame, len(down)))
+            out.append((0xDB, down))
     return out
 
 
@@ -217,6 +256,9 @@ def main():
     ap.add_argument("--general", required=True, help="the remake's cha0_general.motlist.663 (the bones' rest)")
     ap.add_argument("--wep11", required=True, help="the disc's em/wep11.drs")
     ap.add_argument("--tolerance", type=float, default=0.004)
+    ap.add_argument("--classic-reload", action="store_true",
+                    help="drop the remake's TMP reload (0xD0..0xD2, long_weapon_reloads.py): the game's own (DevJunior, "
+                         "14.12.2026: \"la animación de recarga que sea la clásica de la tmp\")")
     a = ap.parse_args()
     path, _, ent = a.leon.partition(":")
     model = modelbin.parse(U.Archive(Path(path).read_bytes(), ">").entry(int(ent) if ent else 0))
@@ -224,7 +266,7 @@ def main():
     _v, gen = R.read_motlist(Path(a.general))
     new = aims(model, a.tolerance, a.weapons, gen[0], a.wep11)
     rows, ents, steps = L.read_move(a.pack)
-    codes = {c[0] for c in new}
+    codes = {c[0] for c in new} | ({0xD0, 0xD1, 0xD2} if a.classic_reload else set())
     sums = {c[2] for c in new if c[0] == 0xDF}  # v2's row 0x70 for the draw goes
     keep = [i for i, r in enumerate(rows) if r[0] not in codes and not
             (r[0] == 0x70 and (struct.unpack_from(">H", r, 6)[0] << 16 | struct.unpack_from(">H", r, 8)[0]) in sums)]

@@ -1776,6 +1776,7 @@ void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);
 void* re4_move_tmp_aim(int weapon, int k, void* mot);
+int re4_move_tmp_shouldered(void);
 void re4_move_set(int on);
 int re4_move_crouch_clips(void);
 int re4_move_grenade_clips(void);
@@ -3178,12 +3179,16 @@ static void testFinish()
             const bool other = re4_move_tmp_aim(0xC, 1, game) == game && re4_move_tmp_aim(2, 1, game) == game;
             // (14.12.2026) the draw into it, 0xDF, when the pack has it
             const bool drawn = re4_move_tmp_aim(0xB, 3, game) != game;
+            const bool lowered = re4_move_tmp_aim(0xB, 4, game) != game;  // 0xDB, the lowering
+            const bool shouldered = re4_move_tmp_shouldered() != 0;         // patch 0985, the shotgun's camera
             re4_move_set(0);
             const bool off = re4_move_tmp_aim(0xB, 1, game) == game;
-            re4_log("  finishers: %s %s the TMP's aim before the chest (%d of 3, drawn into it: %s), other guns and the "
-                    "movements off the game's: %s", real, held ? "holds" : "has not", held, drawn ? "yes" : "no",
+            re4_log("  finishers: %s %s the TMP's aim before the chest (%d of 3, drawn into it: %s, lowered from "
+                    "it: %s, the shotgun's camera: %s), other guns and the movements off the game's: %s", real,
+                    held ? "holds" : "has not", held, drawn ? "yes" : "no", lowered ? "yes" : "no",
+                    shouldered ? "yes" : "no",
                     other && off ? "yes" : "no");
-            bad |= (held == 0 || held == 3) && (held == 3 || !drawn) && other && off ? 0 : 0x100000;
+            bad |= (held == 0 || held == 3) && (held == 3 || (!drawn && !lowered)) && shouldered == (held == 3) && other && off ? 0 : 0x100000;
         }
         // camera.cfg [move] (the Studio's movement): its defaults without a file, and a file's parsed and clamped
         {

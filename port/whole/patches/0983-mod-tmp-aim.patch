@@ -8,6 +8,8 @@
 # (14.12.2026, DevJunior, video 125851: "sigue haciendo el paso de la animación, no pasa directo a apuntado")
 # wep11_r3_ready00: the draw (WEP 0x1A, to the hip) taken from code 0xDF when the pack has it, so Leon brings the TMP
 # straight up into that aim.
+# (14.12.2026, DevJunior, video 125869: "al dejar de apuntar sigue usando la cadera") wep11_r2_down: the lowering
+# (WEP 0x1D, from the hip) taken from code 0xDB when the pack has it.
 --- a/src/wep/pl_machine.cpp
 +++ b/src/wep/pl_machine.cpp
 @@ -19,6 +19,7 @@
@@ -53,3 +55,17 @@
      mot3.set(pl, PL_ARC_PTR(arc, 0x1C), PL_ARC_PTR(arc, 0x20), PL_ARC_PTR(arc, 0x22), 0, 0, 0, 4, 0);
      mot3.move(m3r);
      MotionMove(pl, 0);
+@@ -383,7 +398,12 @@
+ static void wep11_r2_down(cPlayer* pl)
+ {
+     if (dmMotCk()) {
+-        MotionSetCore(pl, &pl->Motion, WEP_ARC_PTR(0x1D), 0, 3, 5, 0);
++        void* down = WEP_ARC_PTR(0x1D);
++        /* port (patch 0983, mods): lowered from that aim (0xDB), not from the hip */
++        if (pG->pl_type == 0) {
++            down = re4_move_tmp_aim(pG->weapon_no, 4, down);
++        }
++        MotionSetCore(pl, &pl->Motion, down, 0, 3, 5, 0);
+         pl->setRno(0, 0, 2, 0);
+     } else {
+         pl->r_no_3 = 1;

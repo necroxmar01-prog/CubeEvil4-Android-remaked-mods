@@ -25208,3 +25208,23 @@ correctamente“.
   bei Bild 5 fertig (dort übergibt `ready10`).
 - Geprüft: i686 `whole_build` 0 Fehler, runtime-test/core-test 0 failed; mit `RE4_TEST_MOVE_DAT`: „drawn into it
   (0xDF)“, „3 of 3, drawn into it: yes“. **Nicht getestet:** auf dem Gerät.
+
+### TMP: Absenken von der Schulter, Kamera der Schrotflinte, klassisches Nachladen; Studio-Waffenposen nach Platz (14.12.2026)
+
+- DevJunior (Video 125869, Bilder 125865..125873): „al dejar de apuntar sigue usando la cadera“, „la cámara debería ser
+  similar al apuntar de la escopeta“, „la animación de recarga que sea la clásica de la tmp“; und „Si por favor“ zur
+  Rückfrage nach den Studio-Waffenposen.
+- Patch 0983 erweitert um `wep11_r2_down`: das Absenken (WEP 0x1D) aus move.dat-Code 0xDB (`re4_move_tmp_aim(…, 4, …)`,
+  `gTmpAim[5]`). `tmp_aim_rows.py` schreibt 0xDB: erstes Bild der Anschlag, bis Bild 8 in das Absenken des Spiels.
+- Neuer Patch 0985 (`cam_qfps.cpp CameraQuasiFPS::checkCameraType`): solange move.dat die TMP an der Schulter hält
+  (`re4_move_tmp_shouldered`), nimmt die TMP die Zielkamera 0 der Schrotflinte statt 1.
+- `tmp_aim_rows.py --classic-reload`: entfernt das Nachladen des Remakes für die TMP (0xD0..0xD2), das des Spiels gilt.
+- Studio-Waffenposen (Patch 0984): die Zeile 0x70 nennt die Motion jetzt über WEP-Index k (+6 `0xFF00 | k`) und die
+  untere Hälfte ihres Platzes im Archiv (+8, PlArc `ofs[k]`); `studioPose` vergleicht mit `pG->pWep`. Zeilen mit der
+  alten Prüfsumme bleiben ungenutzt (neu hinzufügen).
+- Geprüft: i686 `whole_build` 0 Fehler, runtime-test/core-test 0 failed; mit `RE4_TEST_MOVE_DAT`: „drawn into it
+  (0xDF), lowered from it (0xDB)“, „the shotgun's camera: yes“; Strichfiguren des Absenkens; `studio_motion_edit.cpp`
+  übersetzt. **Nicht getestet:** auf dem Gerät; die Studio-Waffenposen nach Platz ohne Test mit echtem Archiv im
+  Speicher (keine Disc-Daten in der Cloud).
+- Offen: Anschlag der TMP wie der der Schrotflinte (DevJunior: „la animación de apuntado debería ser similar a la de
+  escopeta“): braucht `em/wep07.drs` der Disc.

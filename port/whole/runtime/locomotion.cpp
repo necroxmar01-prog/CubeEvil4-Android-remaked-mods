@@ -157,8 +157,9 @@ u16 gHgPoseLast[2][2][3];
 // 0x1C / 0x20 / 0x22) before the chest with both hands: move.dat 0xDC + k (port/tools/tmp_aim_rows.py); re4_move_tmp_aim,
 // patch 0983. (14.12.2026, video 125851: "sigue haciendo el paso de la animación, no pasa directo a apuntado") 0xDF:
 // the draw (WEP 0x1A, wep11_r3_ready00) into that aim, k = 3 (a row 0x70 of the Studio did not take: its checksum
-// missed the archive the game reads)
-u8* gTmpAim[4];
+// missed the archive the game reads); (video 125869: "al dejar de apuntar sigue usando la cadera") 0xDB: the lowering
+// (WEP 0x1D, wep11_r2_down) from it, k = 4
+u8* gTmpAim[5];
 // (Mods, 13.12.2026, DevJunior: "no puedo editar las animaciones de las demás armas … y falta las poses idle de las
 // armas") any weapon's draw / aim / fire pose as the Studio edited it: move.dat rows 0x70 (+6 / +8 the FNV-1a checksum
 // of the weapon archive's motion's first 256 bytes it stands for, +1 the pose, +10 the archive's number); cMot3::set
@@ -417,7 +418,7 @@ void load()
     u8* lcarry[3][kMoves] = {};
     u16 lcarryLast[3][kMoves] = {};
     u8* hgPose[2][2][3] = {};
-    u8* tmpAim[4] = {};
+    u8* tmpAim[5] = {};
     WepPose wepPose[kWepPoses];
     int nWepPose = 0;
     u16 hgPoseLast[2][2][3] = {};
@@ -490,6 +491,9 @@ void load()
         }
         if (r[0] >= 0xDC && r[0] < 0xE0) {
             tmpAim[r[0] - 0xDC] = base + at[entry];
+        }
+        if (r[0] == 0xDB) {
+            tmpAim[4] = base + at[entry];
         }
         if (r[0] >= 0xB8 && r[0] < 0xC7 && (r[0] & 3) != 3) {
             const int c = r[0] - 0xB8, set = c / 8, fire = (c / 4) & 1, k = c & 3;
@@ -643,7 +647,8 @@ void load()
         re4_log("move: %s: %d weapon poses of the Studio", path, nWepPose);
     }
     if (gTmpAim[0] && gTmpAim[1] && gTmpAim[2]) {
-        re4_log("move: %s: the TMP aimed before the chest (0xDC..0xDE)%s", path, gTmpAim[3] ? ", drawn into it (0xDF)" : "");
+        re4_log("move: %s: the TMP aimed before the chest (0xDC..0xDE)%s%s", path, gTmpAim[3] ? ", drawn into it (0xDF)" : "",
+                gTmpAim[4] ? ", lowered from it (0xDB)" : "");
     }
     int nAim = 0;
     for (int i = 0; i < 3; i++) {
@@ -1667,19 +1672,25 @@ int re4_move_strafe(void* p, float sx, float sy, float want, const void* cur, fl
     return 1;
 }
 
-// (patch 0984) the row 0x70 the Studio made from motion `mot`, 0 none
+// (patch 0984) the row 0x70 the Studio made from motion `mot`, 0 none. (14.12.2026) The row names the weapon's motion
+// by its WEP index k (+6 0xFF00 | k) and the low half of its place in the archive (+8, PlArc ofs[k]): the motion of the
+// weapon in hand at that index and place. The checksum of the disc's bytes the Studio wrote until then never met the
+// motion in memory (formats_model.cpp turns it into the host's byte order, MotionSetCore its offsets into pointers;
+// DevJunior's report 20261214-011905); such rows stay unused.
 u8* studioPose(const void* mot)
 {
-    if (!mot || gWepPoses == 0) {
+    if (!mot || gWepPoses == 0 || !pG || !pG->pWep) {
         return 0;
     }
-    u32 h = 2166136261u;
-    const u8* p = (const u8*) mot;
-    for (int i = 0; i < 256; i++) {
-        h = (h ^ p[i]) * 16777619u;
-    }
+    const PlArc* arc = pG->pWep;
     for (int i = 0; i < gWepPoses; i++) {
-        if (gWepPose[i].sum == h) {
+        const u32 sum = gWepPose[i].sum;
+        if ((sum >> 24) != 0xFF) {
+            continue;
+        }
+        const u32 k = (sum >> 16) & 0xFF;
+        const u32 at = arc->ofs[k];
+        if ((at & 0xFFFF) == (sum & 0xFFFF) && at != 0 && (const u8*) arc + at == (const u8*) mot) {
             return gWepPose[i].mot;
         }
     }
@@ -1712,11 +1723,17 @@ void* re4_move_wep_pose(void* model, void* mot)
     return own;
 }
 
-// (patch 0983) Leon's TMP: its aim pose k (0 down, 1 level, 2 up; 3 the draw, when there) of the mods' move.dat, all
+// (patch 0985, cam_qfps.cpp checkCameraType) the mods' move.dat holds Leon's TMP at the shoulder: the shotgun's camera
+int re4_move_tmp_shouldered(void)
+{
+    return pG && pG->pl_type == 0 && gTmpAim[0] && gTmpAim[1] && gTmpAim[2] && on() ? 1 : 0;
+}
+
+// (patch 0983) Leon's TMP: its aim pose k (0 down, 1 level, 2 up; 3 the draw, 4 the lowering, when there) of the mods' move.dat, all
 // three or none (a mot3 of two kinds would blend a hip and a chest pose)
 void* re4_move_tmp_aim(int weapon, int k, void* mot)
 {
-    if (weapon != 0xB || k < 0 || k > 3 || (k == 3 && !gTmpAim[3]) || !mot || !on() || !gTmpAim[0] || !gTmpAim[1] || !gTmpAim[2]) {
+    if (weapon != 0xB || k < 0 || k > 4 || (k >= 3 && !gTmpAim[k]) || !mot || !on() || !gTmpAim[0] || !gTmpAim[1] || !gTmpAim[2]) {
         return mot;
     }
     if (studioPose(mot)) {

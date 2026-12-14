@@ -483,13 +483,6 @@ static std::string weaponPoseName(int file, int slot) {
   return name;
 }
 
-// the game's checksum of a pose (runtime/locomotion.cpp re4_move_wep_pose): FNV-1a of its first 256 bytes
-static std::uint32_t PoseSum(const std::uint8_t *p) {
-  std::uint32_t h = 2166136261u;
-  for (int i = 0; i < 256; ++i) h = (h ^ p[i]) * 16777619u;
-  return h;
-}
-
 int Editor::addWeaponPoses(int weapon, const Bytes &archive, std::string *why) {
   auto fail = [&](const std::string &w) {
     if (why) *why = w;
@@ -530,8 +523,13 @@ int Editor::addWeaponPoses(int weapon, const Bytes &archive, std::string *why) {
   for (int slot = 0; slot < 7; ++slot) {
     Bytes fcv;
     // the routines' WEP index k is the archive's entry k - 4 (14.12.2026: taken as k until then, other motions)
-    if (!entryOf(w->poses->entries[slot] - 4, fcv)) continue;
-    const std::uint32_t sum = PoseSum(fcv.data());
+    const int wep = w->poses->entries[slot];
+    if (!entryOf(wep - 4, fcv)) continue;
+    // (14.12.2026) the pose by its WEP index and its place in the archive (PlArc ofs[k], low half), not by a checksum
+    // of its bytes: the core turns the motions into the host's byte order and their offsets into pointers when it
+    // loads and plays them, so a checksum of the disc's bytes never met the motion in memory (DevJunior's report
+    // 20261214-011905). Row +6 0xFF00 | k, +8 the place's low half (runtime/locomotion.cpp re4_move_wep_pose)
+    const std::uint32_t sum = (0xFF00u | unsigned(wep)) << 16 | (u32(body + 4 * std::size_t(wep)) & 0xFFFF);
     if (std::find(have.begin(), have.end(), sum) != have.end()) continue;
     // the TMP with the aim before the chest of this file (rows 0xDC..0xDE, aim and fire alike, patch 0983): those to
     // start from, as the game shows them now (the edited pose takes their place in the game)
