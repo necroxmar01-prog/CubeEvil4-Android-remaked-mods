@@ -1,0 +1,29 @@
+# Patch 0984 (wish of DevJunior, 13.12.2026: "no puedo editar las animaciones de las demás armas, nomás de la escopeta y
+# la pistola, y falta las poses idle de las armas también para editar"). Not a bug of the prototype: a port feature of
+# the mods.
+# game/pl_class.cpp cMot3::set (every weapon's aim and fire poses: the three motions it blends by the aim's pitch):
+# each motion of Leon (pl_type 0) asks runtime/locomotion.cpp re4_move_wep_pose for the mods' move.dat row 0x70 made
+# from it (the Studio's "weapon poses": the row keeps a checksum of the weapon archive's motion it stands for), any
+# weapon. No such row, another character or the movements off: the game's motion.
+--- a/src/game/pl_class.cpp
++++ b/src/game/pl_class.cpp
+@@ -1703,6 +1703,7 @@
+ 
+ // Attaches the blend to model `m`: m0 becomes its own motion (MotionSetCore frame a, hokan b,
+ // flags d / e), m1 the first blended motion (rate < 0), m2 the second (rate > 0); c = m_Mode.
++extern "C" void* re4_move_wep_pose(void* model, void* mot); /* port (patch 0984): runtime/locomotion.cpp */
+ void cMot3::set(cModel* m, void* m0, void* m1, void* m2, void* seq, u8 b, int c, u16 d, u16 e)
+ {
+     // COMPILER-DIFF: 2 (narrow-argument extension at entry). The original zero-extends the u8
+@@ -1715,6 +1716,11 @@
+        port drops pins, `rb` was unset and the weapons' aim blends got any interpolation length */
+     int mode = b;
+ 
++    /* port (patch 0984, mods): a weapon's aim and fire poses Leon holds as the mods' move.dat has them edited (rows
++       0x70: the Studio's Edit › Animations › weapon poses), any weapon */
++    m0 = re4_move_wep_pose(m, m0);
++    m1 = re4_move_wep_pose(m, m1);
++    m2 = re4_move_wep_pose(m, m2);
+     m_pEm = m;
+     m_Rate = 0.0f;
+     mot0 = m0;

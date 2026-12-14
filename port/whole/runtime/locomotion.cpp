@@ -157,6 +157,17 @@ u16 gHgPoseLast[2][2][3];
 // 0x1C / 0x20 / 0x22) before the chest with both hands: move.dat 0xDC + k (port/tools/tmp_aim_rows.py); re4_move_tmp_aim,
 // patch 0983
 u8* gTmpAim[3];
+// (Mods, 13.12.2026, DevJunior: "no puedo editar las animaciones de las demás armas … y falta las poses idle de las
+// armas") any weapon's draw / aim / fire pose as the Studio edited it: move.dat rows 0x70 (+6 / +8 the FNV-1a checksum
+// of the weapon archive's motion's first 256 bytes it stands for, +1 the pose, +10 the archive's number); cMot3::set
+// asks re4_move_wep_pose for each motion it blends (patch 0984)
+struct WepPose {
+    u32 sum;
+    u8* mot;
+};
+const int kWepPoses = 96;
+WepPose gWepPose[kWepPoses];
+int gWepPoses;
 // (Mods, 23.11.2026) the shotgun's three aim poses (move.dat codes 0x94..0x96 for the game's WEP entries 0x16, 0x1C,
 // 0x1E: PL_ARC 0x1A, 0x20, 0x22 of wep07_r3_set00 / fire00), the remake's hold loop with the gun on the game's line;
 // re4_move_aim, patch 0950
@@ -390,7 +401,8 @@ void load()
     }
     const u8* tab = ok ? base + at[0] : 0;
     const u32 n = ok && at[1] - at[0] >= 8 && memcmp(tab, "MOV1", 4) == 0 ? be32At(tab + 4) : 0;
-    ok = ok && n >= 1 && n <= 95 && 8 + n * 12 <= at[1] - at[0];  // (23.11.2026: 33 rows with the shotgun carried; 32 before)
+    // (13.12.2026: 160, the weapons' poses of the Studio, rows 0x70)
+    ok = ok && n >= 1 && n <= 160 && 8 + n * 12 <= at[1] - at[0];  // (23.11.2026: 33 rows with the shotgun carried; 32 before)
     Move found[kMoves];
     memset(found, 0, sizeof(found));
     static Move clips[kClips];
@@ -404,6 +416,8 @@ void load()
     u16 lcarryLast[3][kMoves] = {};
     u8* hgPose[2][2][3] = {};
     u8* tmpAim[3] = {};
+    WepPose wepPose[kWepPoses];
+    int nWepPose = 0;
     u16 hgPoseLast[2][2][3] = {};
     u8* aim[3] = {0, 0, 0};
     u8* carry[kMoves] = {};
@@ -467,6 +481,10 @@ void load()
         if (r[0] >= 0x90 && r[0] < 0x93) {
             reload[r[0] - 0x90] = base + at[entry];
             reloadLast[r[0] - 0x90] = last;
+        }
+        if (r[0] == 0x70 && nWepPose < kWepPoses) {
+            wepPose[nWepPose].sum = (u32) be16At(r + 6) << 16 | be16At(r + 8);
+            wepPose[nWepPose++].mot = base + at[entry];
         }
         if (r[0] >= 0xDC && r[0] < 0xDF) {
             tmpAim[r[0] - 0xDC] = base + at[entry];
@@ -617,6 +635,11 @@ void load()
     memcpy(gHgPose, hgPose, sizeof gHgPose);
     memcpy(gHgPoseLast, hgPoseLast, sizeof gHgPoseLast);
     memcpy(gTmpAim, tmpAim, sizeof gTmpAim);
+    memcpy(gWepPose, wepPose, sizeof(WepPose) * nWepPose);
+    gWepPoses = nWepPose;
+    if (nWepPose) {
+        re4_log("move: %s: %d weapon poses of the Studio", path, nWepPose);
+    }
     if (gTmpAim[0] && gTmpAim[1] && gTmpAim[2]) {
         re4_log("move: %s: the TMP aimed before the chest (0xDC..0xDE)", path);
     }
@@ -1642,19 +1665,60 @@ int re4_move_strafe(void* p, float sx, float sy, float want, const void* cur, fl
     return 1;
 }
 
-// Patch 0944 (pl_shotgun.cpp wep07_r2_reload, the game thread): the motion of the shotgun's reload at `level`: the
-// remake's (Leon's own, the game's length) for the shotgun (weapon_no 7) when move.dat has it and the remake's movements
-// are on, else the game's `mot`. Only when the game's motion is as long as the one it was made for (another disc or
-// another pack: the game's).
-// Patch 0956 (pl_handgun.cpp wep02_r3_set00, the return from the reload, wep02_r3_fire00): the handgun's aim idle
-// (PL_ARC 0x26..0x28) and fire (0x29..0x2B) of the remake for Leon, the set of the weapon (wep05/06 set 1, wep01..04
-// and 38 set 0), when the game's motion is as long as the one made for it; else the game's
+// (patch 0984) the row 0x70 the Studio made from motion `mot`, 0 none
+u8* studioPose(const void* mot)
+{
+    if (!mot || gWepPoses == 0) {
+        return 0;
+    }
+    u32 h = 2166136261u;
+    const u8* p = (const u8*) mot;
+    for (int i = 0; i < 256; i++) {
+        h = (h ^ p[i]) * 16777619u;
+    }
+    for (int i = 0; i < gWepPoses; i++) {
+        if (gWepPose[i].sum == h) {
+            return gWepPose[i].mot;
+        }
+    }
+    return 0;
+}
+
+// (patch 0984) cMot3::set's motion `mot` for `model`: Leon's as the mods' move.dat has it edited (a row 0x70 whose
+// checksum is this motion's), else itself
+void* re4_move_wep_pose(void* model, void* mot)
+{
+    if (!mot || gWepPoses == 0 || !pG || pG->pl_type != 0 || model != (void*) pPL || !on()) {
+        return mot;
+    }
+    u8* own = studioPose(mot);
+    if (!own) {
+        return mot;
+    }
+    static const void* told[8];
+    bool said = false;
+    for (const void* t : told) said |= t == own;
+    if (!said) {
+        for (const void*& t : told) {
+            if (t == 0) {
+                t = own;
+                break;
+            }
+        }
+        re4_log("move: a weapon pose edited in the Studio");
+    }
+    return own;
+}
+
 // (patch 0983) Leon's TMP: its aim pose k (0 down, 1 level, 2 up) of the mods' move.dat, all three or none (a mot3 of
 // two kinds would blend a hip and a chest pose)
 void* re4_move_tmp_aim(int weapon, int k, void* mot)
 {
     if (weapon != 0xB || k < 0 || k > 2 || !mot || !on() || !gTmpAim[0] || !gTmpAim[1] || !gTmpAim[2]) {
         return mot;
+    }
+    if (studioPose(mot)) {
+        return mot;  // (13.12.2026) the TMP's own pose edited in the Studio (patch 0984) wins
     }
     static bool told;
     if (!told) {
@@ -1664,6 +1728,13 @@ void* re4_move_tmp_aim(int weapon, int k, void* mot)
     return gTmpAim[k];
 }
 
+// Patch 0944 (pl_shotgun.cpp wep07_r2_reload, the game thread): the motion of the shotgun's reload at `level`: the
+// remake's (Leon's own, the game's length) for the shotgun (weapon_no 7) when move.dat has it and the remake's movements
+// are on, else the game's `mot`. Only when the game's motion is as long as the one it was made for (another disc or
+// another pack: the game's).
+// Patch 0956 (pl_handgun.cpp wep02_r3_set00, the return from the reload, wep02_r3_fire00): the handgun's aim idle
+// (PL_ARC 0x26..0x28) and fire (0x29..0x2B) of the remake for Leon, the set of the weapon (wep05/06 set 1, wep01..04
+// and 38 set 0), when the game's motion is as long as the one made for it; else the game's
 void* re4_move_hg_pose(int weapon, int index, void* mot)
 {
     const int fire = index >= 0x29 ? 1 : 0, k = index - (fire ? 0x29 : 0x26);

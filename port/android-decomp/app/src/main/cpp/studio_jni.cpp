@@ -593,6 +593,17 @@ JNIEXPORT jstring JNICALL STUDIO(editOpen)(JNIEnv *env, jclass, jstring path) {
   return env->NewStringUTF(gEdit.open(data, &why) ? "" : why.c_str());
 }
 
+// (DevJunior, 13.12.2026) a weapon's draw, aim and fire poses (its archive at `path`, wepNN = `weapon`) added to the open
+// move.dat: "n" how many, "!why" not
+JNIEXPORT jstring JNICALL STUDIO(editAddWeaponPoses)(JNIEnv *env, jclass, jstring path, jint weapon) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes data;
+  std::string why;
+  if (!ReadWhole(text(env, path), data, 16u * 1024 * 1024)) return env->NewStringUTF("!the weapon's file cannot be read");
+  const int n = gEdit.addWeaponPoses(weapon, data, &why);
+  return env->NewStringUTF(n < 0 ? ("!" + why).c_str() : std::to_string(n).c_str());
+}
+
 // its animations: "entry|last frame|move.dat code (-1 none)|name"
 JNIEXPORT jobjectArray JNICALL STUDIO(editClips)(JNIEnv *env, jclass) {
   std::lock_guard<std::mutex> lock(gLock);

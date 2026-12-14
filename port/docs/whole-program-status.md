@@ -25134,3 +25134,23 @@ correctamente“.
   0x26/0x27/0x28 das eine Ende / das andere Ende / waagrecht (beide Waffen liegen in der Hand entlang −X, Griff entlang
   Z). `tmp_aim_rows.py` nimmt jetzt 0x26/0x28/0x27 für 0xDC/0xDD/0xDE. Spiel und Patch unverändert. Laufzeitprüfung 3
   von 3; auf dem Gerät nicht getestet.
+
+### Studio + Mods: Posen aller Waffen bearbeiten (13.12.2026, Patch 0984)
+
+- DevJunior: „no puedo editar las animaciones de las demás armas, nomás de la escopeta y la pistola, y falta las poses
+  idle de las armas también para editar“. Die Zeilen der TMP und Gewehre hießen im Editor nur „Code 0xD0“ usw.; die
+  Ziel- und Schussposen aller Waffen stehen im Waffenarchiv, nicht in move.dat.
+- Editor: Namen für 0xD0..0xDA (Nachladen TMP/Gewehre), 0xDC..0xDE (TMP vor der Brust), 0xE0..0xEB (Tragen),
+  0xA4..0xA7 (Ducken), 0xA8..0xAC (Granate), 0xF0..0xFC (Ausweichen). Neu `Editor::addWeaponPoses` (JNI
+  `editAddWeaponPoses`, Karte „Add a weapon's poses“ bei geöffnetem move.dat): Ziehen, Zielen ×3, Feuern ×3 einer der
+  15 Waffen Leons (Disc-`em/wepNN.drs`; Einträge je Routine: Pistolen 0x22/0x26–0x2B, Schrotflinten 0x18/0x1A/0x20/0x22/
+  0x1E/0x21/0x23, TMP/Chicago 0x1A/0x1B/0x1F/0x21/0x1C/0x20/0x22, Gewehre 0x14/0x16/0x19/0x1A/0x15/0x1C) als Zeilen 0x70
+  (+1 Pose, +6/+8 FNV-1a der ersten 256 Bytes der Originalbewegung, +10 Archivnummer); schon vorhandene werden
+  übersprungen; die TMP beginnt mit den Brustposen 0xDC..0xDE der Datei. `retable` lässt +6/+8 dieser Zeilen in Ruhe.
+- Patch 0984 (`game/pl_class.cpp` `cMot3::set`): jede der drei Bewegungen für Leon über `re4_move_wep_pose`
+  (`locomotion.cpp`): Zeile 0x70 mit gleicher Prüfsumme → deren Bewegung; `re4_move_tmp_aim` überlässt einer
+  bearbeiteten TMP-Pose den Platz. Zeilengrenze von move.dat 95 → 160 (Laufzeit und `long_weapon_reloads.py`).
+- Geprüft: Host-Test (TMP, Punisher, Schrotflinte je 7 Posen, zweites Hinzufügen 0, Neuöffnen ok, Retime behält die
+  Prüfsumme; ASan nach Fix eines Verweises in `entries_`), i686/armhf `whole_build` 0 Fehler, Tests 0 failed,
+  `RE4_TEST_MOVE_DAT` mit 14 Posen: „14 weapon poses of the Studio“; Studio-Linkprüfung ok. **Nicht getestet:** auf
+  dem Gerät (Java nur über die CI).

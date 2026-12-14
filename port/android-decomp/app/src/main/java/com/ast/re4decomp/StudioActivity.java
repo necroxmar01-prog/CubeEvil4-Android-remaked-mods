@@ -5067,6 +5067,14 @@ public final class StudioActivity extends Activity {
     Button clip = card("Animation", editClip < 0 ? "tap to choose" : clipLabel(editClip));
     clip.setOnClickListener(v -> chooseClip());
     content.addView(clip, item());
+    // (DevJunior, 13.12.2026: "no puedo editar las animaciones de las demás armas … y falta las poses idle de las
+    // armas") any weapon's draw, aim and fire poses into this move.dat, then listed under Animation ("TMP: aim 2" …);
+    // the game holds them in place of the weapon's own (patch 0984)
+    if (editName.equals("move.dat")) {
+      Button poses = card("Add a weapon's poses", "draw, aim and fire of any weapon, to edit here (save the file after)");
+      poses.setOnClickListener(v -> chooseWeaponPoses());
+      content.addView(poses, item());
+    }
     if (editClip < 0) return;
     final int last = clipLast();
     if (editTo < 0 || editTo > last) editTo = last;
@@ -5300,6 +5308,24 @@ public final class StudioActivity extends Activity {
     new android.app.AlertDialog.Builder(this).setTitle("Bone").setItems(names, (d, i) -> {
       editPart = list.get(i);
       editDelta[0] = editDelta[1] = editDelta[2] = 0;
+      showTab(3);
+    }).show();
+  }
+
+  private void chooseWeaponPoses() {
+    String[] names = new String[LEON_WEAPONS.length];
+    for (int i = 0; i < names.length; i++) names[i] = LEON_WEAPONS[i][1];
+    new android.app.AlertDialog.Builder(this).setTitle("Weapon").setItems(names, (d, i) -> {
+      String stem = LEON_WEAPONS[i][0];
+      // the disc's archive: the poses the game reads (a pack's model mod keeps the weapon's own motions)
+      String rel = discFile("em/" + stem + ".drs");
+      String path = rel == null ? null : files.path(rel);
+      if (path == null) { toast(stem + ".drs is not on your discs"); return; }
+      String r = StudioBridge.editAddWeaponPoses(path, Integer.parseInt(stem.substring(3)));
+      if (r.startsWith("!")) { toast(r.substring(1)); return; }
+      editClips = StudioBridge.editClips();
+      toast(r.equals("0") ? LEON_WEAPONS[i][1] + ": its poses are in already"
+          : LEON_WEAPONS[i][1] + ": " + r + " poses added under Animation; save the file to keep them");
       showTab(3);
     }).show();
   }

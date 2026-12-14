@@ -112,6 +112,11 @@ class Editor {
   // foot keeps its place and turn against the shoulder or hip it hangs from (IK), any other bone its own turn
   bool hold(unsigned entry, const Skeleton &s, int part, int key, int f0, int f1, int fade, std::string *why,
             int fadeOut = -1);
+  // (DevJunior, 13.12.2026: "no puedo editar las animaciones de las demás armas … y falta las poses idle de las armas")
+  // a weapon's draw, aim and fire poses (the motions its routine blends, cMot3) added as rows 0x70 of move.dat, to edit
+  // here: the game holds them in place of the weapon archive's own (patch 0984, by a checksum of the first 256 bytes).
+  // `weapon` the archive's number (wepNN), `archive` its bytes; the poses it already has are left. How many were added.
+  int addWeaponPoses(int weapon, const Bytes &archive, std::string *why);
   bool undo();
   int undoCount() const { return int(undo_.size()); }
   bool edited() const { return edited_; }

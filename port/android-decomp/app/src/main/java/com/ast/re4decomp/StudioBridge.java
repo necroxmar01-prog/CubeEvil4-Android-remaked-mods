@@ -118,6 +118,8 @@ final class StudioBridge {
       int fadeOut);
   // the pose of `part` at frame `key` held over f0..f1 (a hand or foot by IK against its shoulder or hip)
   static native String editHold(int entry, int part, int key, int f0, int f1, int fade, int fadeOut);
+  // a weapon's draw, aim and fire poses (its archive, wepNN) added to the open move.dat: "n" added or "!why"
+  static native String editAddWeaponPoses(String path, int weapon);
   static native int editUndo();
   static native String editSave(String path);
   // the handles in the view (DevJunior, 26.11.2026: circles on the skeleton and a gizmo): the clip (-1 off), the chosen

@@ -164,6 +164,28 @@ std::string clipName(int code) {
   if (code >= 0x94 && code <= 0x96) return "Shotgun aim " + std::to_string(code - 0x93);
   if (code >= 0x98 && code <= 0x9B) return std::string("Shotgun carry: ") + kMoves[code - 0x98];
   if (code >= 0xC8 && code <= 0xCB) return std::string("Handgun classic stance: ") + kMoves[code - 0xC8];
+  // (13.12.2026) the other weapons' rows of the game (runtime/locomotion.cpp)
+  {
+    static const char *const kLong[3] = {"TMP", "Rifle", "Semi-auto rifle"};
+    if (code >= 0xD0 && code <= 0xDA && (code & 3) != 3)
+      return std::string(kLong[(code - 0xD0) / 4]) + " reload, level " + levels[code & 3];
+    if (code >= 0xDC && code <= 0xDE) return "TMP aim before the chest " + std::to_string(code - 0xDB);
+    if (code >= 0xE0 && code < 0xEC) return std::string(kLong[(code - 0xE0) / 4]) + " carry: " + kMoves[(code - 0xE0) % 4];
+    if (code >= 0xA4 && code <= 0xA7) {
+      static const char *const kCrouch[4] = {"stand", "walk", "going down", "getting up"};
+      return std::string("Crouch: ") + kCrouch[code - 0xA4];
+    }
+    if (code >= 0xA8 && code <= 0xAC) {
+      static const char *const kGren[5] = {"draw", "aim down", "aim level", "aim up", "throw"};
+      return std::string("Grenade: ") + kGren[code - 0xA8];
+    }
+    if (code >= 0xF0 && code <= 0xFC) {
+      static const char *const kDodge[13] = {"back (duck)", "back handspring", "backflip", "left", "right",
+                                             "down on the spot", "forward roll", "forward, turning", "step forward",
+                                             "step back", "step left", "step right", "dive roll"};
+      return std::string("Dodge: ") + kDodge[code - 0xF0];
+    }
+  }
   if (code == 0xA0) return "Pick up (on the move)";
   if (code == 0xA1) return "Pick up (low)";
   if (code == 0xA2) return "Pick up (table)";
@@ -418,12 +440,147 @@ std::vector<std::string> Editor::names() const {
   return out;
 }
 
+namespace {
+
+// the weapons' routines (wep/pl_*.cpp) and the archive entries their cMot3 blends: draw, aim x3, fire x3 (-1 none)
+struct PoseSet {
+  int entries[7];
+};
+const PoseSet kHandgun = {{0x22, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B}};
+const PoseSet kShotgun = {{0x18, 0x1A, 0x20, 0x22, 0x1E, 0x21, 0x23}};
+const PoseSet kMachine = {{0x1A, 0x1B, 0x1F, 0x21, 0x1C, 0x20, 0x22}};
+const PoseSet kRifle = {{0x14, 0x16, 0x19, 0x1A, 0x15, 0x1C, -1}};
+
+struct WeaponOf {
+  int file;
+  const char *name;
+  const PoseSet *poses;
+};
+const WeaponOf kWeapons[] = {
+    {4, "Handgun", &kHandgun},  {1, "Blacktail", &kHandgun},  {2, "Punisher", &kHandgun},   {3, "Red9", &kHandgun},
+    {17, "Matilda", &kHandgun}, {6, "Killer7", &kHandgun},    {5, "Broken Butterfly", &kHandgun},
+    {15, "Handcannon", &kHandgun}, {7, "Shotgun", &kShotgun}, {33, "Riot gun", &kShotgun}, {8, "Striker", &kShotgun},
+    {9, "Rifle", &kRifle},      {10, "Semi-auto rifle", &kRifle}, {11, "TMP", &kMachine},
+    {12, "Chicago Typewriter", &kMachine},
+};
+const char *const kSlots[7] = {"draw", "aim 1", "aim 2", "aim 3", "fire 1", "fire 2", "fire 3"};
+
+const WeaponOf *weaponOf(int file) {
+  for (const auto &w : kWeapons)
+    if (w.file == file) return &w;
+  return nullptr;
+}
+
+}  // namespace
+
+// a row 0x70's name: the weapon (its archive's number) and the pose
+static std::string weaponPoseName(int file, int slot) {
+  const WeaponOf *w = weaponOf(file);
+  char name[96];
+  std::snprintf(name, sizeof(name), "%s: %s", w ? w->name : ("wep" + std::to_string(file)).c_str(),
+                slot >= 0 && slot < 7 ? kSlots[slot] : "pose");
+  return name;
+}
+
+// the game's checksum of a pose (runtime/locomotion.cpp re4_move_wep_pose): FNV-1a of its first 256 bytes
+static std::uint32_t PoseSum(const std::uint8_t *p) {
+  std::uint32_t h = 2166136261u;
+  for (int i = 0; i < 256; ++i) h = (h ^ p[i]) * 16777619u;
+  return h;
+}
+
+int Editor::addWeaponPoses(int weapon, const Bytes &archive, std::string *why) {
+  auto fail = [&](const std::string &w) {
+    if (why) *why = w;
+    return -1;
+  };
+  const WeaponOf *w = weaponOf(weapon);
+  if (!w) return fail("not one of Leon's weapons");
+  if (entries_.empty() || entries_[0].size() < 8 || std::memcmp(entries_[0].data(), "MOV1", 4) != 0)
+    return fail("open the pack's melee/move.dat first (the weapon poses go into it)");
+  // the weapon archive: part 0 at its table (0x20: type, size, 0, offset), a DAT body there
+  if (archive.size() < 0x40) return fail("not a weapon archive");
+  const std::size_t off = u32(archive.data() + 0x2C), size = u32(archive.data() + 0x24);
+  if (u32(archive.data() + 0x20) != 0 || off + size > archive.size() || size < 16) return fail("not a weapon archive");
+  const std::uint8_t *body = archive.data() + off;
+  const std::uint32_t n = u32(body);
+  if (n == 0 || n > 512 || 16 + std::size_t(n) * 8 > size) return fail("not a weapon archive");
+  const std::uint32_t relAt = u32(body + 4);
+  auto entryOf = [&](int k, Bytes &out) {
+    if (k < 0 || std::uint32_t(k) >= n || std::memcmp(body + 16 + n * 4 + 4 * k, "FCV", 3) != 0) return false;
+    const std::size_t a = u32(body + 16 + 4 * k);
+    std::size_t b = relAt && relAt > a && relAt <= size ? relAt : size;
+    for (std::uint32_t j = 0; j < n; ++j) {
+      const std::size_t o = u32(body + 16 + 4 * j);
+      if (o > a && o < b) b = o;
+    }
+    if (a == 0 || b <= a + 256) return false;
+    out.assign(body + a, body + b);
+    return true;
+  };
+  // the sums already in the file (a copy: entries_ grows below)
+  const Bytes table = entries_[0];
+  const std::uint32_t rows = u32(table.data() + 4);
+  std::vector<std::uint32_t> have;
+  for (auto r : movRows(table))
+    if (table[r] == 0x70) have.push_back(std::uint32_t(u16(table.data() + r + 6)) << 16 | u16(table.data() + r + 8));
+  Bytes newRows;
+  int added = 0;
+  for (int slot = 0; slot < 7; ++slot) {
+    Bytes fcv;
+    if (!entryOf(w->poses->entries[slot], fcv)) continue;
+    const std::uint32_t sum = PoseSum(fcv.data());
+    if (std::find(have.begin(), have.end(), sum) != have.end()) continue;
+    // the TMP with the aim before the chest of this file (rows 0xDC..0xDE, aim and fire alike, patch 0983): those to
+    // start from, as the game shows them now (the edited pose takes their place in the game)
+    if (weapon == 11 && slot >= 1) {
+      const int code = 0xDC + (slot - 1) % 3;
+      for (auto r : movRows(table)) {
+        const unsigned e = u16(table.data() + r + 2);
+        if (table[r] == code && e < entries_.size() && isMotion_[e]) {
+          fcv = changed_[e] ? WriteMotion(motions_[e]) : entries_[e];
+          break;
+        }
+      }
+    }
+    Motion m;
+    if (!ParseMotion(fcv, m, nullptr)) continue;
+    have.push_back(sum);
+    const std::size_t e = entries_.size();
+    entries_.push_back(fcv);
+    types_.push_back({'F', 'C', 'V', 0});
+    motions_.push_back(m);
+    isMotion_.push_back(true);
+    changed_.push_back(false);
+    put16(newRows, 0x70 << 8 | unsigned(slot));
+    put16(newRows, unsigned(e));
+    put16(newRows, u16(fcv.data()));
+    put16(newRows, sum >> 16);
+    put16(newRows, sum & 0xFFFF);
+    put16(newRows, unsigned(weapon));
+    ++added;
+  }
+  if (!added) return 0;
+  // the table: the rows, the new ones, the footsteps after them ("STK1": one more empty count each)
+  const std::size_t end = 8 + std::size_t(rows) * 12;
+  Bytes t(table.begin(), table.begin() + std::ptrdiff_t(end));
+  set32(t, 4, rows + std::uint32_t(added));
+  t.insert(t.end(), newRows.begin(), newRows.end());
+  t.insert(t.end(), table.begin() + std::ptrdiff_t(end), table.end());
+  if (table.size() >= end + 4 && std::memcmp(table.data() + end, "STK1", 4) == 0) t.insert(t.end(), std::size_t(added), 0);
+  entries_[0] = t;
+  undo_.clear();  // the entries grew: the steps before cannot be taken back
+  edited_ = true;
+  return added;
+}
+
 std::vector<Editor::Clip> Editor::clips() const {
   std::vector<int> codes(entries_.size(), -1);
+  std::vector<std::size_t> rowOf(entries_.size(), 0);
   if (!entries_.empty())
     for (auto r : movRows(entries_[0])) {
       const unsigned e = u16(entries_[0].data() + r + 2);
-      if (e < codes.size() && codes[e] < 0) codes[e] = entries_[0][r];
+      if (e < codes.size() && codes[e] < 0) codes[e] = entries_[0][r], rowOf[e] = r;
     }
   const std::vector<std::string> named = names();
   std::vector<Clip> out;
@@ -434,6 +591,10 @@ std::vector<Editor::Clip> Editor::clips() const {
     c.code = codes[i];
     c.frames = motions_[i].maxFrame();
     c.name = c.code >= 0 ? clipName(c.code) : !named[i].empty() ? named[i] : "Animation #" + std::to_string(i);
+    if (c.code == 0x70) {
+      const std::uint8_t *r = entries_[0].data() + rowOf[i];
+      c.name = weaponPoseName(u16(r + 10), r[1]);
+    }
     out.push_back(c);
   }
   return out;
@@ -562,6 +723,7 @@ void Editor::retable(unsigned entry, const std::function<int(int)> &map, int now
   for (auto r : movRows(t)) {
     if (u16(t.data() + r + 2) != entry) continue;
     set16(t, r + 4, unsigned(now));
+    if (t[r] == 0x70) continue;  // a weapon pose: +6 / +8 hold the checksum of the motion it stands for, not frames
     fix(r + 6, true);
     fix(r + 8, true);
   }
