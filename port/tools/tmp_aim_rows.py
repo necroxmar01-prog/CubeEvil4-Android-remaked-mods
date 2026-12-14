@@ -1,58 +1,186 @@
 #!/usr/bin/env python3
-"""Puts the TMP's aim before the chest into a mods pack's move.dat (DevJunior, 13.12.2026: "que cuando tenga la tmp
-siempre apunte como en la imagen y no desde la cadera ... dentro del paquete de animaciones porque yo voy a meter más
-modelos de tmp").
+"""The TMP aimed as the 2023 game aims it, two-handed before the chest, in a mods pack's move.dat (DevJunior,
+13./14.12.2026: "que cuando tenga la tmp siempre apunte como en la imagen y no desde la cadera ... dentro del paquete de
+animaciones porque yo voy a meter más modelos de tmp"; then, with the remake's motlists: "usa las que son a dos manos a
+la altura del pecho").
 
-The game aims the TMP from the hip (wep11.drs WEP entries 0x1B / 0x1F / 0x21 down / level / up, fired from 0x1C / 0x20 /
-0x22; wep/pl_machine.cpp). With patch 0983, Leon takes move.dat codes 0xDC + k in their place for aiming and firing
-(runtime/locomotion.cpp re4_move_tmp_aim), whatever TMP model the packs hold. This tool writes those three rows from a
-handgun archive's two-handed aim (WEP 0x26 / 0x28 / 0x27 of the disc's wep02.drs, the game's own motions of Leon, matched to
-the TMP's slots by where they point the gun), the gun raised before the face with both hands; rows 0xDC..0xDE already
-there are replaced.
+The game aims the TMP from the hip: pl_machine.cpp blends the weapon archive's WEP 0x1B (level), 0x1F (up, the barrel 68
+degrees up) and 0x21 (down, 60 degrees) by the aim's pitch, and fires with 0x1C / 0x20 / 0x22. With patch 0983 Leon
+takes move.dat codes 0xDC / 0xDD / 0xDE in their place for aiming and firing (runtime/locomotion.cpp re4_move_tmp_aim),
+whatever TMP model the packs hold. This tool makes them from the remake's TMP with the stock, cha0_wp4210H 0160_hold_loop
+(both hands on the gun before the chest): one cycle as long as the game's aim (40 frames), the game's gun laid in the remake's
+right hand as the remake holds its own (the grip from the game's level aim), the upper body turned from the waist so
+that the barrel points where each of the game's three poses points it. Rows 0xDC..0xDE already there are replaced.
 
-    python3 port/tools/tmp_aim_rows.py --pack "RE9 Finishers/melee/move.dat" --handgun wep02.drs --out move.dat
+(14.12.2026) The weapon archive's WEP index k is its entry k - 4 (as re9_finisher_pack.py reads them); the first two
+versions of this tool took the entries themselves and so other motions: the TMP held up above the head on the device.
 
-The disc's file is read, never put into the repository.
+    python3 port/tools/tmp_aim_rows.py PACK/melee/move.dat OUT/melee/move.dat --leon pl00.drs \\
+        --weapons MOTLIST_DIR --general cha0_general.motlist.663 --wep11 wep11.drs
+
+Disc files and the remake's files are read, never put into the repository.
 """
 import argparse
+import math
 import struct
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import long_weapon_reloads as L  # noqa: E402
-import uhd_skin_convert as U  # noqa: E402
+import numpy as np
 
-# the TMP's mot3 slots (pl_machine.cpp: base 0x1B, blend 0x1F, blend 0x21) and the handgun's pose that points the gun the
-# same way. (13.12.2026, device video 125755: "así quedó mal e injugable", the TMP held straight up) the two weapons
-# order their three poses differently: with the Studio's pose the TMP's 0x1B / 0x1F / 0x21 hold the gun one end of the
-# sweep / level / the other end, the handgun's 0x26 / 0x27 / 0x28 one end / the other end / level (both guns lie along
-# -X in the hand, the grip along Z); the first version put the handgun's 0x27 in the TMP's level slot
-CODES = (0xDC, 0xDD, 0xDE)
-HANDGUN_AIM = (0x26, 0x28, 0x27)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+import long_weapon_reloads as L  # noqa: E402
+import re9_finisher_pack as P  # noqa: E402
+import re_motion_retarget as RT  # noqa: E402
+import re_motlist as R  # noqa: E402
+import uhd_skin_convert as U  # noqa: E402
+from tools.motion import fcv, modelbin  # noqa: E402
+
+AIMS = [(0xDC, 0x1B), (0xDD, 0x1F), (0xDE, 0x21)]  # move.dat code, the game's pose it stands for (WEP index)
+# the TMP with its stock (cha0_wp4210H): the gun up before the chest, the hands 22 cm apart; the bare TMP's (wp4200H)
+# holds it low at the hip (its right hand 18 cm above the hips, the stock's 46 cm)
+HOLD = ("cha0_wp4210H.motlist.663", "0160_hold_loop")
+BARREL = np.array([-1.0, 0.0, 0.0])  # the game's guns lie along the right hand's -x
+
+
+# (14.12.2026, the remake's picture: the stock at the shoulder, the cheek on it, the sights before the eye) the remake's
+# hold laid on the game's Leon kept the hands out before the chest (the right one 30 cm ahead of the shoulder, below it):
+# the right hand pulled in before the right breast and up under the chin, the left one kept where it is on the gun
+# (the gun's line unchanged), the head bowed onto the gun. In the chest's frame (part 2: x Leon's left, y up, z ahead,
+# mm); the elbows bent towards POLES (the right one out and down, the left one down)
+SHOULDER_HAND = np.array([-85.0, 265.0, 170.0])
+POLES = {10: np.array([-0.7, -1.0, -0.2]), 16: np.array([0.3, -1.0, 0.0])}
+CHAIN = {10: (7, 8, 6), 16: (13, 14, 12)}
+HEAD_BOW = (math.radians(14.0), math.radians(-8.0))  # the neck bowed forward, the head leant onto the stock (right)
+
+
+def bend(model, local, row, hand, want, pole):
+    """One arm (CHAIN[hand]) bent so that the hand lies at `want` (model space), its elbow towards `pole`; the hand's
+    turn in the world kept."""
+    sh, el, twist = CHAIN[hand]
+    par = [p.parent for p in model.parts]
+    rot, pos = P.fk(model, (local,) + row)
+    keep = rot[hand]
+    s0, e0, w0 = pos[sh], pos[el], pos[hand]
+    a, b = np.linalg.norm(e0 - s0), np.linalg.norm(w0 - e0)
+    t = want - s0
+    d = min(np.linalg.norm(t), a + b - 1.0)
+    t = t / np.linalg.norm(t)
+    perp = pole - np.dot(pole, t) * t
+    perp /= np.linalg.norm(perp)
+    ca = max(-1.0, min(1.0, (a * a + d * d - b * b) / (2.0 * a * d)))
+    elbow = s0 + t * a * ca + perp * a * math.sqrt(1.0 - ca * ca)
+    w = rot[par[sh]]
+    q = w.T @ P.rotation_between(e0 - s0, elbow - s0) @ w
+    local[sh] = q @ local.get(sh, np.eye(3))
+    local[twist] = q @ local.get(twist, np.eye(3))
+    rot, pos = P.fk(model, (local,) + row)
+    w = rot[par[el]]
+    local[el] = w.T @ P.rotation_between(pos[hand] - pos[el], want - pos[el]) @ w @ local.get(el, np.eye(3))
+    rot, _pos = P.fk(model, (local,) + row)
+    local[hand] = rot[par[hand]].T @ keep
+
+
+def shouldered(model, rows):
+    """`rows` with the gun at the shoulder (SHOULDER_HAND)."""
+    out = []
+    for r in rows:
+        local, rest = dict(r[0]), tuple(r[1:])
+        rot, pos = P.fk(model, (local,) + rest)
+        c = rot[2]
+        right = pos[2] + c @ SHOULDER_HAND
+        left = right + (pos[16] - pos[10])
+        for hand, want in ((10, right), (16, left)):
+            bend(model, local, rest, hand, want, c @ POLES[hand])
+        w = rot[2]
+        local[3] = w.T @ P.rot_axis(c @ np.array([1.0, 0.0, 0.0]), HEAD_BOW[0]) @ w @ local.get(3, np.eye(3))
+        rot, _pos = P.fk(model, (local,) + rest)
+        w = rot[3]
+        local[4] = w.T @ P.rot_axis(c @ np.array([0.0, 0.0, 1.0]), HEAD_BOW[1]) @ w @ local.get(4, np.eye(3))
+        out.append((local,) + rest)
+    return out
+
+
+def barrel(model, row):
+    return P.fk(model, row)[0][10] @ BARREL
+
+
+def game_barrel(model, data, frames):
+    from tools.motion import evalhost
+    pl = evalhost.Player(model, fcv.parse(data), ik=False)
+    d = np.zeros(3)
+    for f in frames:
+        h = np.array(pl.frame(f).mat[10]).reshape(3, 4)[:, :3]
+        d += (h / np.linalg.norm(h, axis=0)) @ BARREL
+    return d / np.linalg.norm(d)
+
+
+def aims(model, tol, weapons, ref, wep11):
+    warc = U.Archive(Path(wep11).read_bytes(), ">")
+    level = warc.entry(0x1B - 4)
+    hold = L.clip_of(weapons, HOLD[0], HOLD[1], ref)
+    off = L.grip_offset(model, tol, hold, level)
+    print("the game's TMP in the remake's right hand turned %.0f deg" % math.degrees(P.axis_angle(off)[1]))
+    out = []
+    for code, wep in AIMS:
+        gdata = warc.entry(wep - 4)
+        game = fcv.parse(gdata)
+        n = game.max_frame
+        first, length = P.find_loop(hold, (2 * n, 2 * n))
+        fit = P.Fit(hold, model, "leon", 2.0, tol, hold.frames, True,
+                    frames=list(np.arange(first, first + length + 1e-6, 2.0)), loop=True)
+        rows = [({**r[0], 10: r[0].get(10, np.eye(3)) @ off},) + tuple(r[1:]) for r in fit.rows]
+        rows = shouldered(model, rows)
+        want = game_barrel(model, gdata, range(0, n + 1, 4))
+        # the upper body turned from the waist until the mean barrel lies on the game's
+        for _i in range(5):
+            have = np.mean([barrel(model, r) for r in rows], axis=0)
+            have /= np.linalg.norm(have)
+            axis, ang = P.axis_angle(P.rotation_between(have, want))
+            if ang < 1e-4:
+                break
+            rows = [(P.spread_aim(r[0], axis, ang),) + tuple(r[1:]) for r in rows]
+        fixed = {q: model.parts[q].pos for q in (10, 16, 20, 24) if q in fit.order}
+        mot = RT.build_motion(rows, fit.order, tol, root=None, fixed_pos=fixed)
+        mot.joints = [j for j in mot.joints if j.parts_no not in L.HELD] + \
+                     [j for j in game.joints if j.parts_no in L.HELD]
+        mot.layout = list(range(len(mot.joints)))
+        data = fcv.serialise(mot)
+        got = game_barrel(model, data, range(0, n + 1, 4))
+        gap = L.left_hand_gap(model, data, range(0, n + 1, 5))
+        print("0x%02x (the game's 0x%02x): %d frames, %d bytes, the barrel %.1f deg off the game's, hands %.0f..%.0f mm "
+              "apart" % (code, wep, n, len(data), math.degrees(math.acos(max(-1.0, min(1.0, float(got @ want))))),
+                         gap[1], gap[2]))
+        out.append((code, data))
+    return out
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--pack", required=True, help="the pack's melee/move.dat")
-    ap.add_argument("--handgun", required=True, help="the disc's em/wep02.drs (or another handgun's archive)")
-    ap.add_argument("--out", required=True, help="the move.dat to write")
+    ap.add_argument("pack", help="the pack's melee/move.dat")
+    ap.add_argument("out")
+    ap.add_argument("--leon", required=True, help="Leon's archive (.drs[:entry], the body)")
+    ap.add_argument("--weapons", required=True, help="the folder of Leon's weapon motlists (cha0_wp4200H …)")
+    ap.add_argument("--general", required=True, help="the remake's cha0_general.motlist.663 (the bones' rest)")
+    ap.add_argument("--wep11", required=True, help="the disc's em/wep11.drs")
+    ap.add_argument("--tolerance", type=float, default=0.004)
     a = ap.parse_args()
-    arc = U.Archive(Path(a.handgun).read_bytes(), ">")
+    path, _, ent = a.leon.partition(":")
+    model = modelbin.parse(U.Archive(Path(path).read_bytes(), ">").entry(int(ent) if ent else 0))
+    model.check_tree()
+    _v, gen = R.read_motlist(Path(a.general))
+    new = aims(model, a.tolerance, a.weapons, gen[0], a.wep11)
     rows, ents, steps = L.read_move(a.pack)
-    keep = [i for i, r in enumerate(rows) if r[0] not in CODES]
+    codes = {c for c, _d in new}
+    keep = [i for i, r in enumerate(rows) if r[0] not in codes]
     rows, steps = [rows[i] for i in keep], [steps[i] for i in keep]
-    for code, src in zip(CODES, HANDGUN_AIM):
-        if arc.kind(src) != "FCV":
-            sys.exit("%s: entry 0x%x is %s, not a motion: not a handgun's archive" % (a.handgun, src, arc.kind(src)))
-        data = arc.entry(src)
-        last = struct.unpack_from(">H", data, 0)[0]
+    for code, data in new:
         ents.append(data)
-        rows.append(struct.pack(">BBHHHHH", code, 0, len(ents) - 1, last, 0, 0, 0))
+        rows.append(struct.pack(">BBHHHHH", code, 0, len(ents) - 1, struct.unpack_from(">H", data, 0)[0], 0, 0, 0))
         steps.append(b"\x00")
-        print("0x%02x: the handgun's aim 0x%x, %d frames" % (code, src, last & 0x3FFF))
     L.write_move(a.out, rows, ents, steps)
-    print("written:", a.out)
 
 
 if __name__ == "__main__":

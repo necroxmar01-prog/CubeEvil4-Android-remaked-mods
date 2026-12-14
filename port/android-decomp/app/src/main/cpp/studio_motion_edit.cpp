@@ -442,7 +442,8 @@ std::vector<std::string> Editor::names() const {
 
 namespace {
 
-// the weapons' routines (wep/pl_*.cpp) and the archive entries their cMot3 blends: draw, aim x3, fire x3 (-1 none)
+// the weapons' routines (wep/pl_*.cpp) and the motions (WEP index, the archive's entry + 4) their cMot3 blends: draw,
+// aim x3, fire x3 (-1 none)
 struct PoseSet {
   int entries[7];
 };
@@ -528,7 +529,8 @@ int Editor::addWeaponPoses(int weapon, const Bytes &archive, std::string *why) {
   int added = 0;
   for (int slot = 0; slot < 7; ++slot) {
     Bytes fcv;
-    if (!entryOf(w->poses->entries[slot], fcv)) continue;
+    // the routines' WEP index k is the archive's entry k - 4 (14.12.2026: taken as k until then, other motions)
+    if (!entryOf(w->poses->entries[slot] - 4, fcv)) continue;
     const std::uint32_t sum = PoseSum(fcv.data());
     if (std::find(have.begin(), have.end(), sum) != have.end()) continue;
     // the TMP with the aim before the chest of this file (rows 0xDC..0xDE, aim and fire alike, patch 0983): those to

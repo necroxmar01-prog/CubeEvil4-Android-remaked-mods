@@ -25167,3 +25167,18 @@ correctamente“.
   Leon den Arm über den Kopf bzw. zeigt nach unten. Beide Routinen mischen gleich (`cMot3`, Basis = waagrecht, m3r aus
   der Neigung), die Pistolenposen passen also nicht zur TMP (Ursache offen). Dem Nutzer das Paket ohne die Zeilen
   0xDC..0xDE zurückgegeben; Patch 0983 bleibt (ohne Zeilen wie das Spiel). Nicht auf dem Gerät getestet.
+
+### TMP-Anschlag aus dem Remake an der Schulter; Waffenposen WEP k = Eintrag k−4 (14.12.2026)
+
+- Ursache der beiden misslungenen TMP-Versuche: der WEP-Index k des Waffenarchivs ist dessen Eintrag k−4 (so liest
+  ihn schon `re9_finisher_pack.py`); `tmp_aim_rows.py` und das Studio (`addWeaponPoses`) nahmen den Eintrag k selbst
+  und damit andere Bewegungen. Beide korrigiert; Host: die Prüfsummen der TMP-Zeilen treffen WEP 0x1A/0x1B/0x1F/0x21/
+  0x1C/0x20/0x22 (7/7), zweites Hinzufügen 0.
+- `tmp_aim_rows.py` nimmt jetzt die TMP mit Schaft des Remakes (`cha0_wp4210H` 0160_hold_loop, DevJunior: „usa las que
+  son a dos manos a la altura del pecho“) und nach seinem Bild 125838 („tiene que verse así“) die Waffe an die Schulter:
+  rechte Hand vor die rechte Brust unters Kinn (`SHOULDER_HAND`, Brustrahmen), linke Hand auf der Waffenlinie
+  mitgeführt, Ellbogen über `POLES`, Kopf auf den Schaft geneigt (`HEAD_BOW`); danach wie bisher der Oberkörper auf
+  die Laufrichtung der Spielposen gedreht.
+- Geprüft: Lauf 0,0° von dem des Spiels, Hände 164 mm auseinander, Seiten-/Frontansicht (Strichfigur) der drei Posen;
+  i686 `--runtime-test` mit `RE4_TEST_MOVE_DAT`: „holds the TMP's aim before the chest (3 of 3)“, 0 failed.
+  **Nicht getestet:** auf dem Gerät.
