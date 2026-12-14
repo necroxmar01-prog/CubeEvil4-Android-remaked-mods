@@ -50,10 +50,10 @@ BARREL = np.array([-1.0, 0.0, 0.0])  # the game's guns lie along the right hand'
 # the right hand pulled in before the right breast and up under the chin, the left one kept where it is on the gun
 # (the gun's line unchanged), the head bowed onto the gun. In the chest's frame (part 2: x Leon's left, y up, z ahead,
 # mm); the elbows bent towards POLES (the right one out and down, the left one down)
-SHOULDER_HAND = np.array([-85.0, 265.0, 170.0])
-POLES = {10: np.array([-0.7, -1.0, -0.2]), 16: np.array([0.3, -1.0, 0.0])}
+SHOULDER_HAND = np.array([-115.0, 220.0, 200.0])
+POLES = {10: np.array([-0.4, -1.0, -0.15]), 16: np.array([0.3, -1.0, 0.0])}
 CHAIN = {10: (7, 8, 6), 16: (13, 14, 12)}
-HEAD_BOW = (math.radians(14.0), math.radians(-8.0))  # the neck bowed forward, the head leant onto the stock (right)
+HEAD_BOW = (math.radians(12.0), math.radians(-4.0))  # the neck bowed forward, the head leant onto the stock (right)
 
 
 def bend(model, local, row, hand, want, pole):
@@ -101,6 +101,53 @@ def shouldered(model, rows):
         local[4] = w.T @ P.rot_axis(c @ np.array([0.0, 0.0, 1.0]), HEAD_BOW[1]) @ w @ local.get(4, np.eye(3))
         out.append((local,) + rest)
     return out
+
+
+DRAW = 0x1A  # the game's draw (WEP index): wep11_r3_ready00 plays it through cMot3, then set00 blends 3 frames to the aim
+
+
+def locals_of(model, data, frame, ik):
+    """The local turns of every part and the hips' position at `frame` of the game's motion `data`."""
+    from tools.motion import evalhost
+    fr = evalhost.Player(model, fcv.parse(data), ik=ik).frame(frame)
+    rot = []
+    for i in range(model.n_parts):
+        h = np.array(fr.mat[i]).reshape(3, 4)[:, :3]
+        rot.append(h / np.linalg.norm(h, axis=0))
+    loc = {i: (rot[i] if p.parent < 0 else rot[p.parent].T @ rot[i]) for i, p in enumerate(model.parts)}
+    return loc, np.array(fr.world[0], dtype=np.float64)
+
+
+def draw_row(model, tol, game_draw, aim, order):
+    """(14.12.2026, video 125844: "tiene un leve corte antes de apuntar") the game's draw brings the TMP to the hip, then
+    the aim jumps to the shoulder in 3 frames: the draw turned into one that ends in the shouldered aim (the first
+    frame the game's, smoothly into the aim's first frame by 3/4 of it). For a move.dat row 0x70 (patch 0984: cMot3
+    takes it for the game's draw by the checksum)."""
+    g = fcv.parse(game_draw)
+    n = g.max_frame
+    a_loc, a_hip = locals_of(model, aim, 0, False)
+    rows = []
+    for f in range(n + 1):
+        d_loc, d_hip = locals_of(model, game_draw, f, True)
+        t = min(1.0, f / (0.75 * n))
+        w = t * t * (3.0 - 2.0 * t)
+        loc = {}
+        for part in order:
+            axis, ang = P.axis_angle(d_loc[part].T @ a_loc[part])
+            loc[part] = d_loc[part] @ (P.rot_axis(axis, ang * w) if ang > 1e-6 else np.eye(3))
+        rows.append((loc, d_hip + (a_hip - d_hip) * w))
+    fixed = {q: model.parts[q].pos for q in (10, 16, 20, 24) if q in order}
+    mot = RT.build_motion(rows, order, tol, root=None, fixed_pos=fixed)
+    mot.joints = [j for j in mot.joints if j.parts_no not in L.HELD] + [j for j in g.joints if j.parts_no in L.HELD]
+    mot.layout = list(range(len(mot.joints)))
+    return fcv.serialise(mot)
+
+
+def fnv(data):
+    h = 2166136261
+    for b in data[:256]:
+        h = ((h ^ b) * 16777619) & 0xFFFFFFFF
+    return h
 
 
 def barrel(model, row):
@@ -154,6 +201,10 @@ def aims(model, tol, weapons, ref, wep11):
               "apart" % (code, wep, n, len(data), math.degrees(math.acos(max(-1.0, min(1.0, float(got @ want))))),
                          gap[1], gap[2]))
         out.append((code, data))
+        if code == 0xDC:
+            draw = draw_row(model, tol, warc.entry(DRAW - 4), data, fit.order)
+            print("draw: %d frames into the shouldered aim, %d bytes" % (fcv.parse(draw).max_frame, len(draw)))
+            out.append((0x70, draw, fnv(warc.entry(DRAW - 4))))
     return out
 
 
@@ -173,12 +224,19 @@ def main():
     _v, gen = R.read_motlist(Path(a.general))
     new = aims(model, a.tolerance, a.weapons, gen[0], a.wep11)
     rows, ents, steps = L.read_move(a.pack)
-    codes = {c for c, _d in new}
-    keep = [i for i, r in enumerate(rows) if r[0] not in codes]
+    codes = {c[0] for c in new if c[0] != 0x70}
+    sums = {c[2] for c in new if c[0] == 0x70}
+    keep = [i for i, r in enumerate(rows) if r[0] not in codes and not
+            (r[0] == 0x70 and (struct.unpack_from(">H", r, 6)[0] << 16 | struct.unpack_from(">H", r, 8)[0]) in sums)]
     rows, steps = [rows[i] for i in keep], [steps[i] for i in keep]
-    for code, data in new:
+    for c in new:
+        code, data = c[0], c[1]
         ents.append(data)
-        rows.append(struct.pack(">BBHHHHH", code, 0, len(ents) - 1, struct.unpack_from(">H", data, 0)[0], 0, 0, 0))
+        last = struct.unpack_from(">H", data, 0)[0]
+        if code == 0x70:  # the Studio's weapon pose row: slot 0 (draw), the checksum, wep11
+            rows.append(struct.pack(">BBHHHHH", code, 0, len(ents) - 1, last, c[2] >> 16, c[2] & 0xFFFF, 11))
+        else:
+            rows.append(struct.pack(">BBHHHHH", code, 0, len(ents) - 1, last, 0, 0, 0))
         steps.append(b"\x00")
     L.write_move(a.out, rows, ents, steps)
 

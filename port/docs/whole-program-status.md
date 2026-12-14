@@ -25182,3 +25182,14 @@ correctamente“.
 - Geprüft: Lauf 0,0° von dem des Spiels, Hände 164 mm auseinander, Seiten-/Frontansicht (Strichfigur) der drei Posen;
   i686 `--runtime-test` mit `RE4_TEST_MOVE_DAT`: „holds the TMP's aim before the chest (3 of 3)“, 0 failed.
   **Nicht getestet:** auf dem Gerät.
+
+### TMP: Ziehen in den Schulteranschlag, Haltung gelockert (14.12.2026)
+
+- DevJunior (Video 125844): „tiene un leve corte antes de apuntar … se ve anti natural“. Das Ziehen des Spiels (WEP
+  0x1A, `wep11_r3_ready00` über `cMot3`) endet an der Hüfte, danach springt `set00` in 3 Bildern an die Schulter.
+  `tmp_aim_rows.py` schreibt jetzt zusätzlich eine Zeile 0x70 (Platz 0, Prüfsumme von WEP 0x1A, wep11; Patch 0984
+  nimmt sie für das Ziehen): erstes Bild das des Spiels, weich (Smoothstep bis 3/4 der 12 Bilder) in das erste Bild
+  des Anschlags. Haltung gelockert: rechte Hand tiefer und weiter vor (`SHOULDER_HAND` −115/220/200), Ellbogen mehr
+  nach unten, Kopf weniger seitlich geneigt.
+- Geprüft: Strichfiguren der Bilder 0/3/6/9/12, i686 `--runtime-test` mit `RE4_TEST_MOVE_DAT`: „1 weapon poses of the
+  Studio“, „3 of 3“, 0 failed. **Nicht getestet:** auf dem Gerät (braucht Patch 0984, ab d7ced1c).
