@@ -25154,3 +25154,16 @@ correctamente“.
   Prüfsumme; ASan nach Fix eines Verweises in `entries_`), i686/armhf `whole_build` 0 Fehler, Tests 0 failed,
   `RE4_TEST_MOVE_DAT` mit 14 Posen: „14 weapon poses of the Studio“; Studio-Linkprüfung ok. **Nicht getestet:** auf
   dem Gerät (Java nur über die CI).
+
+### Studio: gehaltene Hand ohne Zittern; TMP-Brustposen zurückgezogen (14.12.2026)
+
+- DevJunior (Video 125829): „la mano sigue temblando, y ahora el brazo también, el codo“. `solveChain` löste jedes Bild
+  vom Arm der Animation aus und blieb gedämpft um einen je Bild anderen Betrag vor dem Ziel. Jetzt: optional
+  Startwinkel/Bezug (`ref`), zweiter Durchgang fast ohne Rückzug (Hand genau am Ziel); `Editor::hold` gibt jedem Bild
+  den Arm des vorigen als Start und Bezug (der Ellbogen bleibt stehen), an den Rändern (Gewicht < 1) den der Animation.
+  Host (`Handgun classic stance: jog`, pl00): vorher Ellbogen 11,7 / Hand 15,5 mm Wackeln von Bild zu Bild, gehalten
+  0,0 / 0,0 mm (alte Fassung 0,7 / 0,0); `test_studio_motion_ik` unverändert ok.
+- TMP (Video 125831, Bericht 20261213-235736: „sigue fallando las animaciones de la tmp“): auch mit 0x26/0x28/0x27 hebt
+  Leon den Arm über den Kopf bzw. zeigt nach unten. Beide Routinen mischen gleich (`cMot3`, Basis = waagrecht, m3r aus
+  der Neigung), die Pistolenposen passen also nicht zur TMP (Ursache offen). Dem Nutzer das Paket ohne die Zeilen
+  0xDC..0xDE zurückgegeben; Patch 0983 bleibt (ohne Zeilen wie das Spiel). Nicht auf dem Gerät getestet.

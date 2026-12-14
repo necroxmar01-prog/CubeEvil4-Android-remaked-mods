@@ -1200,13 +1200,17 @@ void worldOf(const Frame &f, const Skeleton &s, std::vector<Matrix> &out) {
 
 // the chain c (upper, lower, end) turned so that the end reaches `target` (model space), the end keeping its turn in
 // the world; returns how far it stays from it (mm)
-float solveChain(Frame &fr, const Skeleton &s, const int *c, const float target[3]) {
+// `ref` (6 angles, upper then lower) the turns to start from and stay near, else the animation's own (DevJunior,
+// 13.12.2026: "la mano sigue temblando, y ahora el brazo también, el codo": a held hand solved frame by frame from
+// the swinging animation's arm, its elbow swung with it and the damped end stopped short by a different amount)
+float solveChain(Frame &fr, const Skeleton &s, const int *c, const float target[3], const float *ref = nullptr) {
   std::vector<Matrix> world;
   worldOf(fr, s, world);
   const Matrix endWorld = world[std::size_t(c[2])];
   float theta[6], theta0[6];
   for (int k = 0; k < 2; ++k)
-    for (int a = 0; a < 3; ++a) theta[k * 3 + a] = theta0[k * 3 + a] = fr.angle[std::size_t(c[k])][std::size_t(a)];
+    for (int a = 0; a < 3; ++a)
+      theta[k * 3 + a] = theta0[k * 3 + a] = ref ? ref[k * 3 + a] : fr.angle[std::size_t(c[k])][std::size_t(a)];
   auto endAt = [&](const float *t, float out[3]) {
     Frame g = fr;
     for (int k = 0; k < 2; ++k)
@@ -1216,8 +1220,11 @@ float solveChain(Frame &fr, const Skeleton &s, const int *c, const float target[
     const Matrix &e = wd[std::size_t(c[2])];
     out[0] = e[3], out[1] = e[7], out[2] = e[11];
   };
-  // damped least squares: the end on the target, the bones as little away from the animation as it takes
-  const float keep = 40.0f;  // mm^2 a radian^2 away from the animation's angles
+  // damped least squares: the end on the target, the bones as little away from the animation as it takes; then
+  // the end brought onto the target (nearly no pull back: no shortfall that changes from frame to frame)
+  for (int pass = 0; pass < 2; ++pass) {
+  const float keep = pass == 0 ? 40.0f : 0.05f;  // mm^2 a radian^2 away from the angles to stay near
+  if (pass == 1) std::copy(theta, theta + 6, theta0);
   for (int it = 0; it < 40; ++it) {
     float p[3];
     endAt(theta, p);
@@ -1258,6 +1265,7 @@ float solveChain(Frame &fr, const Skeleton &s, const int *c, const float target[
       step = std::max(step, std::fabs(dx));
     }
     if (step < 1e-5f) break;
+  }
   }
   float p[3];
   endAt(theta, p);
@@ -1448,9 +1456,12 @@ bool Editor::hold(unsigned entry, const Skeleton &s, int part, int key, int f0, 
   }
   std::vector<std::array<std::vector<float>, 3>> values(bones.size());
   float worst = 0;
+  float prev[6] = {};
+  bool havePrev = false;
   for (int f = 0; f <= last; ++f) {
     Frame fr = frameOf(*m, s, float(f));
     const float w = weight(f, f0, f1, fade, fadeOut);
+    if (w < 1) havePrev = false;  // easing in or out: from the animation's own arm
     if (w > 0) {
       if (end < 0) {
         for (int a = 0; a < 3; ++a) {
@@ -1464,7 +1475,11 @@ bool Editor::hold(unsigned entry, const Skeleton &s, int part, int key, int f0, 
         const Matrix &e = world[std::size_t(part)];
         const float target[3] = {e[3] + w * (want[3] - e[3]), e[7] + w * (want[7] - e[7]),
                                  e[11] + w * (want[11] - e[11])};
-        worst = std::max(worst, solveChain(fr, s, bones.data(), target));
+        // the arm from the frame before (its elbow stays put while the hand is held), the animation's at the start
+        worst = std::max(worst, solveChain(fr, s, bones.data(), target, havePrev ? prev : nullptr));
+        for (int k = 0; k < 2; ++k)
+          for (int a = 0; a < 3; ++a) prev[k * 3 + a] = fr.angle[std::size_t(bones[std::size_t(k)])][std::size_t(a)];
+        havePrev = true;
         // the end's turn: from the animation's towards the held one
         std::vector<Matrix> after;
         worldOf(fr, s, after);
