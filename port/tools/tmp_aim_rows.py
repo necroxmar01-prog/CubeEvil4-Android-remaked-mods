@@ -6,8 +6,9 @@ modelos de tmp").
 The game aims the TMP from the hip (wep11.drs WEP entries 0x1B / 0x1F / 0x21 down / level / up, fired from 0x1C / 0x20 /
 0x22; wep/pl_machine.cpp). With patch 0983, Leon takes move.dat codes 0xDC + k in their place for aiming and firing
 (runtime/locomotion.cpp re4_move_tmp_aim), whatever TMP model the packs hold. This tool writes those three rows from a
-handgun archive's two-handed aim (WEP 0x26 / 0x27 / 0x28 of the disc's wep02.drs, the game's own motions of Leon), the
-gun raised before the chest with both hands; rows 0xDC..0xDE already there are replaced.
+handgun archive's two-handed aim (WEP 0x26 / 0x28 / 0x27 of the disc's wep02.drs, the game's own motions of Leon, matched to
+the TMP's slots by where they point the gun), the gun raised before the face with both hands; rows 0xDC..0xDE already
+there are replaced.
 
     python3 port/tools/tmp_aim_rows.py --pack "RE9 Finishers/melee/move.dat" --handgun wep02.drs --out move.dat
 
@@ -22,8 +23,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import long_weapon_reloads as L  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
 
-CODES = (0xDC, 0xDD, 0xDE)      # down, level, up
-HANDGUN_AIM = (0x26, 0x27, 0x28)  # pl_handgun.cpp mot3 of the aim, down / level / up
+# the TMP's mot3 slots (pl_machine.cpp: base 0x1B, blend 0x1F, blend 0x21) and the handgun's pose that points the gun the
+# same way. (13.12.2026, device video 125755: "así quedó mal e injugable", the TMP held straight up) the two weapons
+# order their three poses differently: with the Studio's pose the TMP's 0x1B / 0x1F / 0x21 hold the gun one end of the
+# sweep / level / the other end, the handgun's 0x26 / 0x27 / 0x28 one end / the other end / level (both guns lie along
+# -X in the hand, the grip along Z); the first version put the handgun's 0x27 in the TMP's level slot
+CODES = (0xDC, 0xDD, 0xDE)
+HANDGUN_AIM = (0x26, 0x28, 0x27)
 
 
 def main():

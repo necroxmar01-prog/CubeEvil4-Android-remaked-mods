@@ -25128,3 +25128,9 @@ correctamente“.
 - Geprüft: i686/armhf `whole_build` 0 Fehler, runtime-test/core-test 0 failed; neue Prüfung „finishers … TMP's aim“
   mit dem neuen move.dat 3 von 3, mit dem alten 0 von 3, andere Waffen und Bewegungen aus: wie das Spiel.
   **Nicht getestet:** auf dem Gerät.
+- Nachtrag (13.12.2026, Gerätevideo 125755, Bericht 20261213-191637: „así quedó mal e injugable“): die TMP zeigte beim
+  Zielen nach oben, der rechte Arm über dem Kopf. Ursache: die drei mot3-Posen sind je Waffe anders geordnet – nach
+  der Studio-Pose hält die TMP mit 0x1B/0x1F/0x21 das eine Ende / waagrecht / das andere Ende, die Pistole mit
+  0x26/0x27/0x28 das eine Ende / das andere Ende / waagrecht (beide Waffen liegen in der Hand entlang −X, Griff entlang
+  Z). `tmp_aim_rows.py` nimmt jetzt 0x26/0x28/0x27 für 0xDC/0xDD/0xDE. Spiel und Patch unverändert. Laufzeitprüfung 3
+  von 3; auf dem Gerät nicht getestet.
