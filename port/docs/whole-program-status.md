@@ -25256,3 +25256,13 @@ correctamente“.
   ihn verbirgt (`setTrans(0)`, etwa beim Blick in einen geöffneten Schrank); die Waffe blieb an seiner Stelle stehen.
   Jetzt nur, solange er gezeigt wird (`be_flag & 2`, wie schon in Ereignissen).
 - Geprüft: i686 `whole_build` 0 Fehler, runtime-test 0 failed. **Nicht getestet:** auf dem Gerät.
+
+### Patch 0986: geduckt unter Stolperdrähten durch (14.12.2026)
+
+- DevJunior (Video 125912, Bericht 20261214-043426, r106): „el agachado no me permite pasar ciertas trampas“. Der
+  Kasten der Stolperdraht-Bombe (`em2a.cpp em2aTrap2HitCkPL`) reicht 2000 unter den Draht; das Spiel kennt kein Ducken.
+  Neuer Patch 0986: `re4_trap_ducked` (runtime/locomotion.cpp) lässt Leon geduckt passieren, wenn der Draht mindestens
+  1150 über seinen Füßen liegt (Kopf des geduckten Gehens des Remakes etwa 1100); geloggt: „crouched at a tripwire N
+  above his feet“. Ganados lösen weiter aus.
+- Geprüft: i686 `whole_build` 0 Fehler, 0 offene Importe, runtime-test/core-test 0 failed. **Nicht getestet:** auf dem
+  Gerät; die Höhe des Drahts in r106 ist unbekannt (das Log nennt sie).

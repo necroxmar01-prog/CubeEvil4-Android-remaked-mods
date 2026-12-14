@@ -2025,6 +2025,22 @@ int re4_move_crouched(void)
     return gCrouched ? 1 : 0;
 }
 
+// Patch 0986 (em2a.cpp em2aTrap2HitCkPL, the game thread): Leon inside a tripwire's box, the wire `above` his feet:
+// 1 when he crouches and the wire clears his crouched head (the remake's crouched walk: its top about 1100 above the
+// feet; DevJunior, video 125912: "el agachado no me permite pasar ciertas trampas")
+int re4_trap_ducked(float above)
+{
+    const float kClear = 1150.0f;
+    const bool ducked = gCrouched && above >= kClear;
+    static int told;
+    if (gCrouched && told < 6) {
+        told++;
+        re4_log("move: crouched at a tripwire %.0f above his feet: %s", (double) above,
+                ducked ? "he passes under it" : "too low, it goes off");
+    }
+    return ducked ? 1 : 0;
+}
+
 // For the tests: whether the active archive has the crouched stand and walk
 int re4_move_crouch_clips(void)
 {

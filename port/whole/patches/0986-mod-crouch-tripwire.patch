@@ -1,0 +1,28 @@
+# Patch 0986 (mods, 14.12.2026): crouched, Leon passes under a tripwire high enough.
+#
+# DevJunior (video 125912, report 20261214-043426, r106): "el agachado no me permite pasar ciertas trampas". The
+# tripwire bomb's box (em2aTrap2HitCkPL) reaches 2000 below the wire: the game knows no crouch, any Leon sets it off.
+# With the mods' crouch (runtime/locomotion.cpp, the remake's crouched stand and walk: the head's top at about 950 /
+# 1100 above the feet) re4_trap_ducked lets him pass when the wire lies at least 1150 above his feet.
+--- a/src/em2a/em2a.cpp
++++ b/src/em2a/em2a.cpp
+@@ -801,6 +801,8 @@
+     return 0;
+ }
+ 
++extern "C" int re4_trap_ducked(float above); /* port (patch 0986): runtime/locomotion.cpp */
++
+ // The player inside the wire box (the wire's length + 100, 800 wide, 500 high, in the trap's frame):
+ // sets hp 0 and returns 1.
+ int em2aTrap2HitCkPL(cEm2a* em)
+@@ -818,6 +820,10 @@
+     PSMTXInverse(em->mat, inv);
+     PSMTXMultVec(inv, &pPL->pos, &v);
+     if (!(v.z < 0.0f) && !(v.z > len) && !(v.x > 400.0f) && !(v.x < -400.0f) && !(v.y > 250.0f) && !(v.y < -2000.0f)) {
++        /* port (patch 0986, mods): crouched under a wire high enough, Leon passes */
++        if (re4_trap_ducked(-v.y)) {
++            return 0;
++        }
+         em->hp = 0;
+         return 1;
+     }
