@@ -168,7 +168,10 @@ cModel* backCarrier(const Adjust& a)
         // r100, no event body "pl0000" then)
         return (pPL->be_flag & 2) ? (cModel*) pPL : 0;
     }
-    return (cModel*) pPL;
+    // (DevJunior, picture 125906, 14.12.2026: "a veces al interactuar con algunas cosas el arma de la espalda queda
+    // suspendida") the game hides Leon (setTrans 0) while the camera looks at a cupboard he opens: the weapon on his
+    // back hidden with him
+    return (pPL->be_flag & 2) ? (cModel*) pPL : 0;
 }
 
 bool longWeapon(int no)

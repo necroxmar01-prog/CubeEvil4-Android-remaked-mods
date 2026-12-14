@@ -25248,3 +25248,11 @@ correctamente“.
   12 Bildern vom Anschlag in das erste Bild dieses Stands (Teile, die 0xE0 nicht führt, wie 0x1D).
 - Geprüft: Strichfiguren (Bild 12 = Stand 0xE0), i686 runtime-test mit `RE4_TEST_MOVE_DAT` 0 failed.
   **Nicht getestet:** auf dem Gerät.
+
+### Waffe auf dem Rücken: mit Leon verborgen (14.12.2026)
+
+- DevJunior (Bild 125906, Bericht 20261214-043316): „a veces al interactuar con algunas cosas el arma de la espalda
+  queda suspendida“. Außerhalb von Ereignissen nahm `wardrobe.cpp backCarrier` Leon als Träger, auch wenn das Spiel
+  ihn verbirgt (`setTrans(0)`, etwa beim Blick in einen geöffneten Schrank); die Waffe blieb an seiner Stelle stehen.
+  Jetzt nur, solange er gezeigt wird (`be_flag & 2`, wie schon in Ereignissen).
+- Geprüft: i686 `whole_build` 0 Fehler, runtime-test 0 failed. **Nicht getestet:** auf dem Gerät.
