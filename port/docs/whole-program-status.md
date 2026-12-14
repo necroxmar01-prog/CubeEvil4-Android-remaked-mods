@@ -25228,3 +25228,14 @@ correctamente“.
   Speicher (keine Disc-Daten in der Cloud).
 - Offen: Anschlag der TMP wie der der Schrotflinte (DevJunior: „la animación de apuntado debería ser similar a la de
   escopeta“): braucht `em/wep07.drs` der Disc.
+
+### TMP: Anschlag der Schrotflinte (14.12.2026)
+
+- DevJunior schickte `em/wep07.drs` („la animación de apuntado debería ser similar a la de escopeta“). Die Zielposen
+  der Schrotflinte (WEP 0x1A/0x20/0x22) liegen wie die der TMP auf −x der rechten Hand (Lauf 0,4/0,7/3,3° von denen der
+  TMP). `tmp_aim_rows.py --like-shotgun wep07.drs` übernimmt sie ganz, setzt die linke Hand vom Vorderschaft auf den
+  Vordergriff der TMP (wo ihn die TMP-Pose 0x1B des Spiels hält, im Rahmen der rechten Hand: −146/−85/−27 mm, mit
+  ihrer Drehung) und richtet wie bisher den Lauf auf den der TMP; Ziehen (0xDF) und Absenken (0xDB) daraus.
+- Geprüft: Lauf 0,1–0,2° von dem des Spiels, Hände 170–172 mm auseinander, Strichfiguren; i686 runtime-test mit
+  `RE4_TEST_MOVE_DAT`: „3 of 3, drawn into it: yes, lowered from it: yes, the shotgun's camera: yes“, 0 failed.
+  **Nicht getestet:** auf dem Gerät.

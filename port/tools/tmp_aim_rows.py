@@ -56,13 +56,13 @@ CHAIN = {10: (7, 8, 6), 16: (13, 14, 12)}
 HEAD_BOW = (math.radians(12.0), math.radians(-4.0))  # the neck bowed forward, the head leant onto the stock (right)
 
 
-def bend(model, local, row, hand, want, pole):
+def bend(model, local, row, hand, want, pole, turn=None):
     """One arm (CHAIN[hand]) bent so that the hand lies at `want` (model space), its elbow towards `pole`; the hand's
-    turn in the world kept."""
+    turn in the world kept (or made `turn`)."""
     sh, el, twist = CHAIN[hand]
     par = [p.parent for p in model.parts]
     rot, pos = P.fk(model, (local,) + row)
-    keep = rot[hand]
+    keep = rot[hand] if turn is None else turn
     s0, e0, w0 = pos[sh], pos[el], pos[hand]
     a, b = np.linalg.norm(e0 - s0), np.linalg.norm(w0 - e0)
     t = want - s0
@@ -200,6 +200,77 @@ def game_barrel(model, data, frames):
     return d / np.linalg.norm(d)
 
 
+def finish(model, tol, warc, code, wep, rows, order, out):
+    """`rows` (the TMP's aim pose `code`, the game's WEP `wep`) with the upper body turned until the mean barrel lies on
+    the game's, built into a motion; after the level one the draw into it and the lowering from it."""
+    gdata = warc.entry(wep - 4)
+    game = fcv.parse(gdata)
+    n = game.max_frame
+    want = game_barrel(model, gdata, range(0, n + 1, 4))
+    # the upper body turned from the waist until the mean barrel lies on the game's
+    for _i in range(5):
+        have = np.mean([barrel(model, r) for r in rows], axis=0)
+        have /= np.linalg.norm(have)
+        axis, ang = P.axis_angle(P.rotation_between(have, want))
+        if ang < 1e-4:
+            break
+        rows = [(P.spread_aim(r[0], axis, ang),) + tuple(r[1:]) for r in rows]
+    fixed = {q: model.parts[q].pos for q in (10, 16, 20, 24) if q in order}
+    mot = RT.build_motion(rows, order, tol, root=None, fixed_pos=fixed)
+    mot.joints = [j for j in mot.joints if j.parts_no not in L.HELD] + \
+                 [j for j in game.joints if j.parts_no in L.HELD]
+    mot.layout = list(range(len(mot.joints)))
+    data = fcv.serialise(mot)
+    got = game_barrel(model, data, range(0, n + 1, 4))
+    gap = L.left_hand_gap(model, data, range(0, n + 1, 5))
+    print("0x%02x (the game's 0x%02x): %d frames, %d bytes, the barrel %.1f deg off the game's, hands %.0f..%.0f mm "
+          "apart" % (code, wep, n, len(data), math.degrees(math.acos(max(-1.0, min(1.0, float(got @ want))))),
+                     gap[1], gap[2]))
+    out.append((code, data))
+    if code == 0xDC:
+        draw = draw_row(model, tol, warc.entry(DRAW - 4), data, order)
+        print("draw: %d frames into the shouldered aim, %d bytes" % (fcv.parse(draw).max_frame, len(draw)))
+        out.append((0xDF, draw, fnv(warc.entry(DRAW - 4))))
+        down = down_row(model, tol, warc.entry(DOWN - 4), data, order)
+        print("lowering: %d frames from the shouldered aim, %d bytes" % (fcv.parse(down).max_frame, len(down)))
+        out.append((0xDB, down))
+
+
+# (14.12.2026, DevJunior, pictures 125865..125873: "la animación de apuntado debería ser similar a la de escopeta") the
+# game's own shotgun aim (wep07_r3_set00: WEP 0x1A level, 0x20 up, 0x22 down; its barrel on the right hand's -x like the
+# TMP's, 0.4 / 0.7 / 3.3 deg from the TMP's) taken whole, the left hand moved from the pump onto the TMP's fore grip
+# (where the game's TMP aim 0x1B holds it, in the right hand's frame)
+SHOTGUN = {0xDC: 0x1A, 0xDD: 0x20, 0xDE: 0x22}
+
+
+def shotgun_aims(model, tol, wep07, wep11):
+    from tools.motion import evalhost
+    sarc = U.Archive(Path(wep07).read_bytes(), ">")
+    warc = U.Archive(Path(wep11).read_bytes(), ">")
+    fr = evalhost.Player(model, fcv.parse(warc.entry(0x1B - 4)), ik=False).frame(0)
+    turn = {}
+    for i in (10, 16):
+        h = np.array(fr.mat[i]).reshape(3, 4)[:, :3]
+        turn[i] = h / np.linalg.norm(h, axis=0)
+    grip = turn[10].T @ (np.array(fr.world[16]) - np.array(fr.world[10]))
+    hold = turn[10].T @ turn[16]
+    print("the TMP's fore grip in the right hand's frame: %s mm" % np.round(grip).tolist())
+    out = []
+    for code, wep in AIMS:
+        sdata = sarc.entry(SHOTGUN[code] - 4)
+        sg = fcv.parse(sdata)
+        order = sorted({j.parts_no for j in sg.joints if j.parts_no not in L.HELD} | {12, 13, 14, 15, 16})
+        rows = []
+        for f in range(sg.max_frame + 1):
+            loc, hip = locals_of(model, sdata, f, False)
+            rot, pos = P.fk(model, (loc, hip))
+            chest = rot[2]
+            bend(model, loc, (hip,), 16, pos[10] + rot[10] @ grip, chest @ POLES[16], rot[10] @ hold)
+            rows.append((loc, hip))
+        finish(model, tol, warc, code, wep, rows, order, out)
+    return out
+
+
 def aims(model, tol, weapons, ref, wep11):
     warc = U.Archive(Path(wep11).read_bytes(), ">")
     level = warc.entry(0x1B - 4)
@@ -216,34 +287,7 @@ def aims(model, tol, weapons, ref, wep11):
                     frames=list(np.arange(first, first + length + 1e-6, 2.0)), loop=True)
         rows = [({**r[0], 10: r[0].get(10, np.eye(3)) @ off},) + tuple(r[1:]) for r in fit.rows]
         rows = shouldered(model, rows)
-        want = game_barrel(model, gdata, range(0, n + 1, 4))
-        # the upper body turned from the waist until the mean barrel lies on the game's
-        for _i in range(5):
-            have = np.mean([barrel(model, r) for r in rows], axis=0)
-            have /= np.linalg.norm(have)
-            axis, ang = P.axis_angle(P.rotation_between(have, want))
-            if ang < 1e-4:
-                break
-            rows = [(P.spread_aim(r[0], axis, ang),) + tuple(r[1:]) for r in rows]
-        fixed = {q: model.parts[q].pos for q in (10, 16, 20, 24) if q in fit.order}
-        mot = RT.build_motion(rows, fit.order, tol, root=None, fixed_pos=fixed)
-        mot.joints = [j for j in mot.joints if j.parts_no not in L.HELD] + \
-                     [j for j in game.joints if j.parts_no in L.HELD]
-        mot.layout = list(range(len(mot.joints)))
-        data = fcv.serialise(mot)
-        got = game_barrel(model, data, range(0, n + 1, 4))
-        gap = L.left_hand_gap(model, data, range(0, n + 1, 5))
-        print("0x%02x (the game's 0x%02x): %d frames, %d bytes, the barrel %.1f deg off the game's, hands %.0f..%.0f mm "
-              "apart" % (code, wep, n, len(data), math.degrees(math.acos(max(-1.0, min(1.0, float(got @ want))))),
-                         gap[1], gap[2]))
-        out.append((code, data))
-        if code == 0xDC:
-            draw = draw_row(model, tol, warc.entry(DRAW - 4), data, fit.order)
-            print("draw: %d frames into the shouldered aim, %d bytes" % (fcv.parse(draw).max_frame, len(draw)))
-            out.append((0xDF, draw, fnv(warc.entry(DRAW - 4))))
-            down = down_row(model, tol, warc.entry(DOWN - 4), data, fit.order)
-            print("lowering: %d frames from the shouldered aim, %d bytes" % (fcv.parse(down).max_frame, len(down)))
-            out.append((0xDB, down))
+        finish(model, tol, warc, code, wep, rows, fit.order, out)
     return out
 
 
@@ -252,10 +296,12 @@ def main():
     ap.add_argument("pack", help="the pack's melee/move.dat")
     ap.add_argument("out")
     ap.add_argument("--leon", required=True, help="Leon's archive (.drs[:entry], the body)")
-    ap.add_argument("--weapons", required=True, help="the folder of Leon's weapon motlists (cha0_wp4200H …)")
-    ap.add_argument("--general", required=True, help="the remake's cha0_general.motlist.663 (the bones' rest)")
+    ap.add_argument("--weapons", help="the folder of Leon's weapon motlists (cha0_wp4200H …)")
+    ap.add_argument("--general", help="the remake's cha0_general.motlist.663 (the bones' rest)")
     ap.add_argument("--wep11", required=True, help="the disc's em/wep11.drs")
     ap.add_argument("--tolerance", type=float, default=0.004)
+    ap.add_argument("--like-shotgun", metavar="WEP07",
+                    help="the disc's em/wep07.drs: the game's shotgun aim for the TMP (in place of the remake's hold)")
     ap.add_argument("--classic-reload", action="store_true",
                     help="drop the remake's TMP reload (0xD0..0xD2, long_weapon_reloads.py): the game's own (DevJunior, "
                          "14.12.2026: \"la animación de recarga que sea la clásica de la tmp\")")
@@ -263,8 +309,13 @@ def main():
     path, _, ent = a.leon.partition(":")
     model = modelbin.parse(U.Archive(Path(path).read_bytes(), ">").entry(int(ent) if ent else 0))
     model.check_tree()
-    _v, gen = R.read_motlist(Path(a.general))
-    new = aims(model, a.tolerance, a.weapons, gen[0], a.wep11)
+    if a.like_shotgun:
+        new = shotgun_aims(model, a.tolerance, a.like_shotgun, a.wep11)
+    else:
+        if not a.weapons or not a.general:
+            ap.error("--weapons and --general (or --like-shotgun)")
+        _v, gen = R.read_motlist(Path(a.general))
+        new = aims(model, a.tolerance, a.weapons, gen[0], a.wep11)
     rows, ents, steps = L.read_move(a.pack)
     codes = {c[0] for c in new} | ({0xD0, 0xD1, 0xD2} if a.classic_reload else set())
     sums = {c[2] for c in new if c[0] == 0xDF}  # v2's row 0x70 for the draw goes
