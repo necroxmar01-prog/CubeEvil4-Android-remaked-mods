@@ -25193,3 +25193,18 @@ correctamente“.
   nach unten, Kopf weniger seitlich geneigt.
 - Geprüft: Strichfiguren der Bilder 0/3/6/9/12, i686 `--runtime-test` mit `RE4_TEST_MOVE_DAT`: „1 weapon poses of the
   Studio“, „3 of 3“, 0 failed. **Nicht getestet:** auf dem Gerät (braucht Patch 0984, ab d7ced1c).
+
+### TMP: Ziehen über Code 0xDF (Patch 0983 erweitert); Befund Patch 0984 (14.12.2026)
+
+- DevJunior (Video 125851, Bericht 20261214-011905: „sigue haciendo el paso de la animación“): die Zeile 0x70 für das
+  Ziehen wurde geladen („1 weapon poses of the Studio“), aber nie genommen (kein „a weapon pose edited in the Studio“).
+  Ursache: `formats_model.cpp convertMotionAt` dreht die Motionen des Waffenarchivs beim Laden in die Byte-Ordnung des
+  Hosts, und `MotionSetCore` setzt ihre Offsettabelle in Zeiger um; die FNV-Prüfsumme über die ersten 256 Bytes der
+  Disc-Fassung trifft die Motion im Speicher also nie. **Damit greifen auch die Waffenposen des Studios (Patch 0984,
+  Zeilen 0x70) auf dem Gerät nicht**; der Host-Test verglich nur Disc-Bytes mit Disc-Bytes. Offen (Rückfrage an
+  DevJunior): Erkennung über Waffe + WEP-Index statt Prüfsumme.
+- Patch 0983 um `wep11_r3_ready00` erweitert: das Ziehen (WEP 0x1A) kommt aus move.dat-Code 0xDF, wenn vorhanden
+  (`re4_move_tmp_aim(weapon, 3, …)`, `gTmpAim[4]`). `tmp_aim_rows.py` schreibt 0xDF statt 0x70, die Überblendung ist
+  bei Bild 5 fertig (dort übergibt `ready10`).
+- Geprüft: i686 `whole_build` 0 Fehler, runtime-test/core-test 0 failed; mit `RE4_TEST_MOVE_DAT`: „drawn into it
+  (0xDF)“, „3 of 3, drawn into it: yes“. **Nicht getestet:** auf dem Gerät.

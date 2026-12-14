@@ -121,15 +121,15 @@ def locals_of(model, data, frame, ik):
 def draw_row(model, tol, game_draw, aim, order):
     """(14.12.2026, video 125844: "tiene un leve corte antes de apuntar") the game's draw brings the TMP to the hip, then
     the aim jumps to the shoulder in 3 frames: the draw turned into one that ends in the shouldered aim (the first
-    frame the game's, smoothly into the aim's first frame by 3/4 of it). For a move.dat row 0x70 (patch 0984: cMot3
-    takes it for the game's draw by the checksum)."""
+    frame the game's, smoothly into the aim's first frame by frame 5, where ready10 hands over). move.dat code 0xDF (patch 0983 in
+    wep11_r3_ready00; v2 wrote a row 0x70 of the Studio, whose checksum missed the archive the game reads: video 125851)."""
     g = fcv.parse(game_draw)
     n = g.max_frame
     a_loc, a_hip = locals_of(model, aim, 0, False)
     rows = []
     for f in range(n + 1):
         d_loc, d_hip = locals_of(model, game_draw, f, True)
-        t = min(1.0, f / (0.75 * n))
+        t = min(1.0, f / 5.0)  # wep11_r3_ready10 leaves the draw at frame 5 (set40 cuts it on a key)
         w = t * t * (3.0 - 2.0 * t)
         loc = {}
         for part in order:
@@ -204,7 +204,7 @@ def aims(model, tol, weapons, ref, wep11):
         if code == 0xDC:
             draw = draw_row(model, tol, warc.entry(DRAW - 4), data, fit.order)
             print("draw: %d frames into the shouldered aim, %d bytes" % (fcv.parse(draw).max_frame, len(draw)))
-            out.append((0x70, draw, fnv(warc.entry(DRAW - 4))))
+            out.append((0xDF, draw, fnv(warc.entry(DRAW - 4))))
     return out
 
 
@@ -224,8 +224,8 @@ def main():
     _v, gen = R.read_motlist(Path(a.general))
     new = aims(model, a.tolerance, a.weapons, gen[0], a.wep11)
     rows, ents, steps = L.read_move(a.pack)
-    codes = {c[0] for c in new if c[0] != 0x70}
-    sums = {c[2] for c in new if c[0] == 0x70}
+    codes = {c[0] for c in new}
+    sums = {c[2] for c in new if c[0] == 0xDF}  # v2's row 0x70 for the draw goes
     keep = [i for i, r in enumerate(rows) if r[0] not in codes and not
             (r[0] == 0x70 and (struct.unpack_from(">H", r, 6)[0] << 16 | struct.unpack_from(">H", r, 8)[0]) in sums)]
     rows, steps = [rows[i] for i in keep], [steps[i] for i in keep]
@@ -233,10 +233,7 @@ def main():
         code, data = c[0], c[1]
         ents.append(data)
         last = struct.unpack_from(">H", data, 0)[0]
-        if code == 0x70:  # the Studio's weapon pose row: slot 0 (draw), the checksum, wep11
-            rows.append(struct.pack(">BBHHHHH", code, 0, len(ents) - 1, last, c[2] >> 16, c[2] & 0xFFFF, 11))
-        else:
-            rows.append(struct.pack(">BBHHHHH", code, 0, len(ents) - 1, last, 0, 0, 0))
+        rows.append(struct.pack(">BBHHHHH", code, 0, len(ents) - 1, last, 0, 0, 0))
         steps.append(b"\x00")
     L.write_move(a.out, rows, ents, steps)
 

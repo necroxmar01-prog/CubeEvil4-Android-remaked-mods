@@ -3176,11 +3176,14 @@ static void testFinish()
                 held += re4_move_tmp_aim(0xB, k, game) != game ? 1 : 0;
             }
             const bool other = re4_move_tmp_aim(0xC, 1, game) == game && re4_move_tmp_aim(2, 1, game) == game;
+            // (14.12.2026) the draw into it, 0xDF, when the pack has it
+            const bool drawn = re4_move_tmp_aim(0xB, 3, game) != game;
             re4_move_set(0);
             const bool off = re4_move_tmp_aim(0xB, 1, game) == game;
-            re4_log("  finishers: %s %s the TMP's aim before the chest (%d of 3), other guns and the movements off the "
-                    "game's: %s", real, held ? "holds" : "has not", held, other && off ? "yes" : "no");
-            bad |= (held == 0 || held == 3) && other && off ? 0 : 0x100000;
+            re4_log("  finishers: %s %s the TMP's aim before the chest (%d of 3, drawn into it: %s), other guns and the "
+                    "movements off the game's: %s", real, held ? "holds" : "has not", held, drawn ? "yes" : "no",
+                    other && off ? "yes" : "no");
+            bad |= (held == 0 || held == 3) && (held == 3 || !drawn) && other && off ? 0 : 0x100000;
         }
         // camera.cfg [move] (the Studio's movement): its defaults without a file, and a file's parsed and clamped
         {

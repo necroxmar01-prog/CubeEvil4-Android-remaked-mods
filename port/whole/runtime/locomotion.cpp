@@ -155,8 +155,10 @@ u16 gHgPoseLast[2][2][3];
 // (Mods, 13.12.2026, DevJunior: "que cuando tenga la tmp siempre apunte como en la imagen y no desde la cadera ... dentro
 // del paquete de animaciones") the TMP's aim down / level / up (pl_machine.cpp mot3: WEP 0x1B / 0x1F / 0x21, fired from
 // 0x1C / 0x20 / 0x22) before the chest with both hands: move.dat 0xDC + k (port/tools/tmp_aim_rows.py); re4_move_tmp_aim,
-// patch 0983
-u8* gTmpAim[3];
+// patch 0983. (14.12.2026, video 125851: "sigue haciendo el paso de la animación, no pasa directo a apuntado") 0xDF:
+// the draw (WEP 0x1A, wep11_r3_ready00) into that aim, k = 3 (a row 0x70 of the Studio did not take: its checksum
+// missed the archive the game reads)
+u8* gTmpAim[4];
 // (Mods, 13.12.2026, DevJunior: "no puedo editar las animaciones de las demás armas … y falta las poses idle de las
 // armas") any weapon's draw / aim / fire pose as the Studio edited it: move.dat rows 0x70 (+6 / +8 the FNV-1a checksum
 // of the weapon archive's motion's first 256 bytes it stands for, +1 the pose, +10 the archive's number); cMot3::set
@@ -415,7 +417,7 @@ void load()
     u8* lcarry[3][kMoves] = {};
     u16 lcarryLast[3][kMoves] = {};
     u8* hgPose[2][2][3] = {};
-    u8* tmpAim[3] = {};
+    u8* tmpAim[4] = {};
     WepPose wepPose[kWepPoses];
     int nWepPose = 0;
     u16 hgPoseLast[2][2][3] = {};
@@ -486,7 +488,7 @@ void load()
             wepPose[nWepPose].sum = (u32) be16At(r + 6) << 16 | be16At(r + 8);
             wepPose[nWepPose++].mot = base + at[entry];
         }
-        if (r[0] >= 0xDC && r[0] < 0xDF) {
+        if (r[0] >= 0xDC && r[0] < 0xE0) {
             tmpAim[r[0] - 0xDC] = base + at[entry];
         }
         if (r[0] >= 0xB8 && r[0] < 0xC7 && (r[0] & 3) != 3) {
@@ -641,7 +643,7 @@ void load()
         re4_log("move: %s: %d weapon poses of the Studio", path, nWepPose);
     }
     if (gTmpAim[0] && gTmpAim[1] && gTmpAim[2]) {
-        re4_log("move: %s: the TMP aimed before the chest (0xDC..0xDE)", path);
+        re4_log("move: %s: the TMP aimed before the chest (0xDC..0xDE)%s", path, gTmpAim[3] ? ", drawn into it (0xDF)" : "");
     }
     int nAim = 0;
     for (int i = 0; i < 3; i++) {
@@ -1710,11 +1712,11 @@ void* re4_move_wep_pose(void* model, void* mot)
     return own;
 }
 
-// (patch 0983) Leon's TMP: its aim pose k (0 down, 1 level, 2 up) of the mods' move.dat, all three or none (a mot3 of
-// two kinds would blend a hip and a chest pose)
+// (patch 0983) Leon's TMP: its aim pose k (0 down, 1 level, 2 up; 3 the draw, when there) of the mods' move.dat, all
+// three or none (a mot3 of two kinds would blend a hip and a chest pose)
 void* re4_move_tmp_aim(int weapon, int k, void* mot)
 {
-    if (weapon != 0xB || k < 0 || k > 2 || !mot || !on() || !gTmpAim[0] || !gTmpAim[1] || !gTmpAim[2]) {
+    if (weapon != 0xB || k < 0 || k > 3 || (k == 3 && !gTmpAim[3]) || !mot || !on() || !gTmpAim[0] || !gTmpAim[1] || !gTmpAim[2]) {
         return mot;
     }
     if (studioPose(mot)) {

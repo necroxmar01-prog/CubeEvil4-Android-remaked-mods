@@ -5,6 +5,9 @@
 # three poses down / level / up the mods' move.dat holds as codes 0xDC..0xDE (runtime/locomotion.cpp re4_move_tmp_aim;
 # made with port/tools/tmp_aim_rows.py from the handgun's two-handed aim), so any TMP model of a pack gets them. No such
 # rows, any other weapon or character, or the movements off: the game's hip aim and recoil.
+# (14.12.2026, DevJunior, video 125851: "sigue haciendo el paso de la animación, no pasa directo a apuntado")
+# wep11_r3_ready00: the draw (WEP 0x1A, to the hip) taken from code 0xDF when the pack has it, so Leon brings the TMP
+# straight up into that aim.
 --- a/src/wep/pl_machine.cpp
 +++ b/src/wep/pl_machine.cpp
 @@ -19,6 +19,7 @@
@@ -15,7 +18,18 @@
  
  
  
-@@ -250,6 +251,11 @@
+@@ -133,6 +134,10 @@
+         PlSetLockPitch(pl);
+     }
+     mot = WEP_ARC_PTR(0x1A);
++    /* port (patch 0983, mods): drawn into that aim (0xDF), not to the hip and then up in 3 frames */
++    if (pG->pl_type == 0) {
++        mot = re4_move_tmp_aim(pG->weapon_no, 3, mot);
++    }
+     mot3.set(pl, mot, mot, mot, 0, 3, 0, 4, 0);
+     mot3.move(m3r);
+     lockCtr = 0;
+@@ -250,6 +255,11 @@
          hokan = 3;
      }
      arc = pG->pWep;
@@ -27,7 +41,7 @@
      mot3.set(pl, PL_ARC_PTR(arc, 0x1B), PL_ARC_PTR(arc, 0x1F), PL_ARC_PTR(arc, 0x21), 0, hokan, 0, 4, 0);
      mot3.move(m3r);
      pl->motionMove();
-@@ -306,6 +312,11 @@
+@@ -306,6 +316,11 @@
  
      pl->Wep->m_pWep->trigger();
      arc = pG->pWep;
