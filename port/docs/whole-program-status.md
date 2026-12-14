@@ -25239,3 +25239,12 @@ correctamente“.
 - Geprüft: Lauf 0,1–0,2° von dem des Spiels, Hände 170–172 mm auseinander, Strichfiguren; i686 runtime-test mit
   `RE4_TEST_MOVE_DAT`: „3 of 3, drawn into it: yes, lowered from it: yes, the shotgun's camera: yes“, 0 failed.
   **Nicht getestet:** auf dem Gerät.
+
+### TMP: Absenken endet im Stand des Remake-Tragens (14.12.2026)
+
+- DevJunior (Video 125883, Bericht 20261214-034701): „cuando está parado y deja de apuntar aún vuelve un momento a la
+  animación de la cadera clásica y luego a la nueva“. 0xDB ging ab Bild 8 in das Absenken des Spiels (0x1D, zur
+  Hüfte) über, danach setzte das Tragen des Remakes (0xE0) ein. `tmp_aim_rows.py`: hat das Paket 0xE0, führt 0xDB in
+  12 Bildern vom Anschlag in das erste Bild dieses Stands (Teile, die 0xE0 nicht führt, wie 0x1D).
+- Geprüft: Strichfiguren (Bild 12 = Stand 0xE0), i686 runtime-test mit `RE4_TEST_MOVE_DAT` 0 failed.
+  **Nicht getestet:** auf dem Gerät.

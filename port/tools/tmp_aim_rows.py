@@ -147,11 +147,37 @@ def smooth(t):
     return t * t * (3.0 - 2.0 * t)
 
 
+CARRY_STAND = None  # the pack's carried TMP's stand (move.dat 0xE0, long_weapon_reloads.py), set by main()
+
+
 def down_row(model, tol, game_down, aim, order):
     """(14.12.2026, video 125869: "al dejar de apuntar sigue usando la cadera") the game's lowering starts at the hip:
-    turned into one that starts at the shouldered aim and joins the game's by frame 8. move.dat code 0xDB (patch 0983
-    in wep11_r2_down)."""
-    return blend_row(model, tol, game_down, aim, order, lambda f, n: 1.0 - smooth(f / 8.0))
+    turned into one that starts at the shouldered aim. (Video 125883: "cuando está parado y deja de apuntar aún vuelve un
+    momento a la animación de la cadera clásica y luego a la nueva") it ends, when the pack carries the TMP the
+    remake's way (0xE0), in that carry's stand, not in the game's lowering to the hip: 12 frames from the aim into the
+    stand's first frame. move.dat code 0xDB (patch 0983 in wep11_r2_down)."""
+    if CARRY_STAND is None:
+        return blend_row(model, tol, game_down, aim, order, lambda f, n: 1.0 - smooth(f / 8.0))
+    g = fcv.parse(game_down)
+    n = 12
+    a_loc, a_hip = locals_of(model, aim, 0, False)
+    c_loc, c_hip = locals_of(model, CARRY_STAND, 0, False)
+    keyed = {j.parts_no for j in fcv.parse(CARRY_STAND).joints}
+    rows = []
+    for f in range(n + 1):
+        d_loc, _d_hip = locals_of(model, game_down, min(f, g.max_frame), True)
+        w = smooth(f / float(n))
+        loc = {}
+        for part in order:
+            end = c_loc[part] if part in keyed else d_loc[part]
+            axis, ang = P.axis_angle(a_loc[part].T @ end)
+            loc[part] = a_loc[part] @ (P.rot_axis(axis, ang * w) if ang > 1e-6 else np.eye(3))
+        rows.append((loc, a_hip + (c_hip - a_hip) * w))
+    fixed = {q: model.parts[q].pos for q in (10, 16, 20, 24) if q in order}
+    mot = RT.build_motion(rows, order, tol, root=None, fixed_pos=fixed)
+    mot.joints = [j for j in mot.joints if j.parts_no not in L.HELD] + [j for j in g.joints if j.parts_no in L.HELD]
+    mot.layout = list(range(len(mot.joints)))
+    return fcv.serialise(mot)
 
 
 def draw_row(model, tol, game_draw, aim, order):
@@ -309,6 +335,12 @@ def main():
     path, _, ent = a.leon.partition(":")
     model = modelbin.parse(U.Archive(Path(path).read_bytes(), ">").entry(int(ent) if ent else 0))
     model.check_tree()
+    global CARRY_STAND
+    prow, pents, _ps = L.read_move(a.pack)
+    for r in prow:
+        if r[0] == 0xE0:
+            CARRY_STAND = pents[struct.unpack_from(">BBH", r)[2]]
+            print("the lowering ends in the pack's TMP carry stand (0xE0)")
     if a.like_shotgun:
         new = shotgun_aims(model, a.tolerance, a.like_shotgun, a.wep11)
     else:
