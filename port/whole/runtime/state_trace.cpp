@@ -1045,7 +1045,30 @@ struct EnemySeen {
     u8 fuses;           // fuses it lit (lines for the first 5)
     unsigned stayFrom;  // a Ganado holding back (R1 0x1B Stay): the frame it began, and of its last line
     unsigned stayLine;
+    const void* mot;    // (14.12.2026) its motion and frame, the frame they last changed, its last "near" line
+    float motFrame;
+    unsigned motSince;
+    unsigned nearLine;
+    bool stillTold;
 };
+
+// (DevJunior, videos 125935/125938, 14.12.2026: "los ganados y el doctor salvador a veces presentan bugs de
+// animaciones": a Ganado near Leon stood upright with its pitchfork held out, not moving its body) the enemies within
+// kNearMm of Leon: a line every kNearEvery frames with their routine and motion (at most kNearLines a room), and one
+// when a motion stands still (neither the motion nor its frame changing) for kStillFrames
+constexpr double kNearMm = 5000.0;
+constexpr unsigned kNearEvery = 90, kNearLines = 120, kStillFrames = 45;
+unsigned g_nearLines;
+
+void nearLine(unsigned i, const cEm* e, const char* why)
+{
+    const MOTION_INFO& m = e->Motion;
+    re4_log("em: s%u 0x%02x/%u %s: %.1f m from Leon, hp %d r %u/%u/%u/%u, motion %p frame %.1f of %.1f attr 0x%04x "
+            "state %u flag 0x%08x", i, (unsigned) e->id, (unsigned) e->type, why, sqrt((double) e->l_pl) / 1000.0,
+            (int) e->hp, (unsigned) e->r_no_0, (unsigned) e->r_no_1, (unsigned) e->r_no_2, (unsigned) e->r_no_3,
+            (const void*) m.pMot, (double) m.Mot_frame, (double) m.Mot_frame_max, (unsigned) m.Mot_attr,
+            (unsigned) m.Mot_state, (unsigned) m.Mot_flag);
+}
 
 EnemySeen g_seen[kSlots];
 const cEm* g_seenArray;
@@ -1171,6 +1194,7 @@ void enemyLog(unsigned n, GLOBAL_WK* g)
     // a new room (or a new array): the works start over without a line each
     if (arr != g_seenArray || count != g_seenCount || g->room_id != g_seenRoom) {
         memset(g_seen, 0, sizeof g_seen);
+        g_nearLines = 0;
         g_seenArray = arr;
         g_seenCount = count;
         g_seenRoom = g->room_id;
@@ -1218,6 +1242,24 @@ void enemyLog(unsigned n, GLOBAL_WK* g)
                                     e->r_no_3 != s.r[3]) && enemyLine()) {
                 re4_log("em: s%u r %u/%u/%u/%u", (unsigned) i, (unsigned) e->r_no_0, (unsigned) e->r_no_1,
                         (unsigned) e->r_no_2, (unsigned) e->r_no_3);
+            }
+            if (e->Motion.pMot != s.mot || e->Motion.Mot_frame != s.motFrame) {
+                s.mot = e->Motion.pMot;
+                s.motFrame = e->Motion.Mot_frame;
+                s.motSince = n;
+                s.stillTold = false;
+            }
+            const bool near = e->hp > 0 && shown && sqrt((double) e->l_pl) < kNearMm;
+            if (near && g_nearLines < kNearLines) {
+                if (!s.stillTold && n - s.motSince >= kStillFrames) {
+                    s.stillTold = true;
+                    g_nearLines++;
+                    nearLine(i, e, "its motion stands still 45 frames");
+                } else if (n - s.nearLine >= kNearEvery) {
+                    s.nearLine = n;
+                    g_nearLines++;
+                    nearLine(i, e, "near");
+                }
             }
             if (headLost && !s.headLost && enemyLine()) {
                 re4_log("em: s%u head lost", (unsigned) i);

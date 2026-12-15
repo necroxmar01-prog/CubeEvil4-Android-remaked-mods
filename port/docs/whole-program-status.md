@@ -25266,3 +25266,12 @@ correctamente“.
   above his feet“. Ganados lösen weiter aus.
 - Geprüft: i686 `whole_build` 0 Fehler, 0 offene Importe, runtime-test/core-test 0 failed. **Nicht getestet:** auf dem
   Gerät; die Höhe des Drahts in r106 ist unbekannt (das Log nennt sie).
+
+### Sonde: Gegner nahe Leon, stehende Animationen (15.12.2026)
+
+- DevJunior (Videos 125935/125938, r105): „los ganados y el doctor salvador a veces presentan bugs de animaciones“; im
+  Video steht ein Ganado aufrecht, die Mistgabel waagrecht vorgestreckt, sein Körper bewegt sich nicht. Das Log zeigt
+  dazu nichts. `state_trace.cpp enemyLog`: Gegner unter 5 m von Leon alle 90 Bilder mit Routine (r0..r3) und Motion
+  (Zeiger, Bild, `Mot_attr`, `Mot_state`, `Mot_flag`), dazu eine Zeile, wenn Motion und Bild 45 Bilder stillstehen
+  („its motion stands still 45 frames“); höchstens 120 Zeilen je Raum.
+- Geprüft: i686 `whole_build` 0 Fehler, runtime-test/core-test 0 failed. Ursache noch offen (wartet auf einen Bericht).
