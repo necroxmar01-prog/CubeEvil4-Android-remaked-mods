@@ -25376,3 +25376,7 @@ correctamente“.
   `Leon_Remasterizado_Remake_v39_{2005Face,HybridCasual}` (alle Dateien, Größen wie v42/v38); Probebilder mit
   RaspTea-Haar (v41-Basis). Geprüft: `studio_gl_check`. Bekannt: am Mundwinkel eine kleine dunkle Kerbe (UV-Naht).
   **Nicht getestet:** auf dem Gerät, Mund und Lidschlag in Filmen (Formen von vorher).
+- Nachtrag (DevJunior, mit den Vorschaubildern der rohen Mod-Köpfe: „Yo quiero estas caras para mis versiones“):
+  `skin_face_swap.py` mit `RAW=1` übernimmt das Gesicht in den Farben des Mods (ohne die Bearbeitung der Skin; die
+  gemalte Kopfhaut bleibt). Pakete `Leon_Clasico_Remasterizado_v44_{2005Face,HybridCasual}`,
+  `Leon_Remasterizado_Remake_v40_{2005Face,HybridCasual}` (Hybrid Casual: Textur der Hybrid face 1.9, wie im Bild).

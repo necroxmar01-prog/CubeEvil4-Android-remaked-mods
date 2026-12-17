@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Usage: skin_face_swap.py SKIN.drs OUT.drs SOURCE_FACE.png NEW_FACE.png [TEXTURE_INDEX]. Skins and mod files never go into the repository.
+# Usage: skin_face_swap.py SKIN.drs OUT.drs SOURCE_FACE.png NEW_FACE.png [TEXTURE_INDEX]; RAW=1: the new face as its mod paints it. Skins and mod files never go into the repository.
 # the face texture of a skin (entry 3 image 5, the Remake face's UV layout) from another Remake face albedo: the skin's
 # own retouching (lighting, tone) carried over as a smooth ratio to the face it was made from; its hair/scalp kept
 import sys,struct; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
@@ -14,7 +14,8 @@ def load(p): return np.asarray(Image.open(p).convert('RGB').resize((w,h),Image.L
 s0,s1=load(src),load(new)
 def blur(a,r=24): return np.asarray(Image.fromarray(np.clip(a,0,255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))).astype(np.float64)
 ratio=np.clip((blur(cur)+4)/(blur(s0)+4),0.4,2.5)
-face=np.clip(s1*ratio,0,255)
+import os
+face=np.clip(s1 if os.environ.get('RAW') else s1*ratio,0,255)  # RAW: the new face's own colours, as its mod shows them
 # the skin's hair and painted scalp: where the skin's texture is far from what its source face gives there (painted)
 d=np.abs(cur-np.clip(s0*ratio,0,255)).mean(2)
 mask=np.clip((d-18)/20,0,1)
