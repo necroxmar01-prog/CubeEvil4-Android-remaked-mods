@@ -25358,3 +25358,21 @@ correctamente“.
 - `Leon_Clasico_Remasterizado_v42` (pl00 5 876 448, pl08 6 392 448) und `Leon_Remasterizado_Remake_v38` (pl00
   6 848 608, pl08 6 392 448, Pullover 6 568 480); je etwa 14 700 Haardreiecke. Geprüft: `studio_gl_check` (vorn, ¾,
   hinten, alle fünf Dateien laden). **Nicht getestet:** auf dem Gerät (Physik, Haarschnitt in Bewegung).
+
+### Skins: Gesichter „2005 Leon's Face“ (CrazyPotato) und „Hybrid face Casual Leon (RE2R)“ (16.12.2026)
+
+- DevJunior: „Hazme versiones con la cara de 2005 Leon's Face (CrazyPotato) y Hybrid face Casual Leon (RE2R) … y
+  muéstrame pruebas con este cabello también“ (RaspTeas „Classic Style Leon Hair (OG Face Fix)“, die Frisur von v41).
+  `skin_head_fbx.py --re-mesh` auf dem fertigen Kopf von v42 zerriss das Gesicht (Augenschnitt, Teile vertauscht);
+  stattdessen zwei neue Werkzeuge, die den fertigen Kopf behalten:
+  - `port/tools/skin_face_swap.py`: die Gesichtstextur (Remake-UV-Layout) aus einem anderen Albedo; die eigene
+    Bearbeitung der Skin (Licht, Ton) als weiches Verhältnis zum Ausgangsgesicht (Hybrid 1.9) übernommen, gemalte
+    Kopfhaut/Haare (stark abweichend) behalten.
+  - `port/tools/skin_head_morph.py`: jeder Gesichtspunkt an den Punkt des neuen Kopfs mit derselben UV
+    (Ähnlichkeits-Passung, Kopfhaut unter dem Haar und Hals im Kragen bleiben, >30 mm = UV-Naht: bleibt); Augen,
+    Mundinneres, Wimpern folgen dem Gesicht in ihrer Nähe. Mittlere Bewegung 4–5 mm (höchstens 20).
+- 2005 Leon's Face: Textur + Form; Hybrid Casual: nur Form (seine Texturen kommen aus „Casual Leon (RE2R)“, nicht
+  geliefert; die Textur der Skin bleibt). Pakete `Leon_Clasico_Remasterizado_v43_{2005Face,HybridCasual}` und
+  `Leon_Remasterizado_Remake_v39_{2005Face,HybridCasual}` (alle Dateien, Größen wie v42/v38); Probebilder mit
+  RaspTea-Haar (v41-Basis). Geprüft: `studio_gl_check`. Bekannt: am Mundwinkel eine kleine dunkle Kerbe (UV-Naht).
+  **Nicht getestet:** auf dem Gerät, Mund und Lidschlag in Filmen (Formen von vorher).
