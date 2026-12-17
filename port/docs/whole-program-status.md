@@ -25340,3 +25340,7 @@ correctamente“.
   `convertReMod`, die Teileliste folgt dem Kostüm. Texte en/es (203/203).
 - Geprüft am PC (Host-Programm): Ghost-Mod → `cha000|7|b=c=d=e=f=g=`, `cha001|1|…`, `cha002|3|`; cha001 + Variante b
   umgewandelt, sieben Teile vom cha000; `studio_jni.cpp` übersetzt. **Nicht getestet:** App auf dem Gerät.
+- Nachtrag: Köpfe ohne Materialdatei (Mod „Classic Style Leon - Hybrid face“ 1.9): die Farbvarianten sind dort
+  Gesichtsbilder `cha000_10b_face_albd` … g; `ReModCostumes` zählt sie (JNI liest dafür ihre Namen), `readReMod` nimmt
+  mit `reVariant` das Gesichtsbild der Variante. Am PC: `cha000|1|bcdefg`, `cha005|1|d`, `cha006|1|`. Ein Kopf allein
+  wird weiter nicht als Outfit umgewandelt (kein Körper: „no bone pelvis“), wie bisher.

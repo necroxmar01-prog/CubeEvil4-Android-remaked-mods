@@ -3894,6 +3894,15 @@ std::vector<std::string> ReModCostumes(const std::map<std::string, Bytes> &files
       if (reMeshFile(path)) ++out[chr].first;
       continue;
     }
+    // (16.12.2026, the Hybrid face mod) a head without materials: its face pictures' variants, <mesh>b_face_albd ...
+    const auto fa = path.find("_face_albd.tex.");
+    if (fa != std::string::npos && fa > 0) {
+      const std::string name = path.substr(path.find_last_of('/') + 1, fa - path.find_last_of('/') - 1);
+      const char last = name.empty() ? 0 : name.back();
+      if (last >= 'b' && last <= 'z' && name.size() >= 2 && std::isdigit(static_cast<unsigned char>(name[name.size() - 2])))
+        out[chr].second.insert(std::string(1, last));
+      continue;
+    }
     const auto m = path.find(".mdf2.");
     if (m == std::string::npos) continue;
     // <stem><letter>.mdf2: a letter after the mesh's own name (cha000_00b)

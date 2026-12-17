@@ -465,6 +465,13 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
       std::string face;
       for (const auto &[fp, fd] : files)
         if (fp.compare(0, stem.size() + 15, stem + "_face_albd.tex.") == 0) face = stem + "_face_albd";
+      // (16.12.2026, the Hybrid face mod: cha000_10b_face_albd .. g) the face's colour variant picked
+      if (!variant.empty())
+        for (const auto &[fp, fd] : files)
+          if (fp.compare(0, stem.size() + variant.size() + 15, stem + variant + "_face_albd.tex.") == 0) {
+            face = stem + variant + "_face_albd";
+            log += "  " + path.substr(path.find_last_of('/') + 1) + ": face variant " + variant + "\n";
+          }
       if (face.empty()) {
         log += "  " + path.substr(path.find_last_of('/') + 1) + ": no materials in the mod (the game's own), left out\n";
         continue;

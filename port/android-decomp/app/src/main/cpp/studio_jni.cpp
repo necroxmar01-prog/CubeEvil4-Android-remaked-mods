@@ -485,6 +485,10 @@ static void readReFolder(const std::string &dir, const std::string &rel, std::ma
     }
     const auto at = low.find("natives/stm/");
     if (at == std::string::npos) continue;
+    if (meshesOnly && low.find("_face_albd.tex.") != std::string::npos) {
+      files[low.substr(at + 12)];  // its name only: the face's colour variants for the lists (ReModCostumes)
+      continue;
+    }
     if (low.find(".mesh.") == std::string::npos && low.find(".mdf2.") == std::string::npos &&
         (meshesOnly || low.find(".tex.") == std::string::npos))
       continue;
