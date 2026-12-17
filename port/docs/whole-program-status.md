@@ -25287,3 +25287,12 @@ correctamente“.
 - Sonde 160f43e (Gegner nahe Leon): im Bericht 20261216-021916 keine ihrer Zeilen, die App lief noch mit einem
   älteren Build. Im Log ein Ganado (s44), dem die Schrotflinte im Hechtsprung-Griff (R1 0x39) den Kopf nahm: hp 0,
   beendet den Sprung, geht dann (R1 0x10) und fällt am Ende des Gehens (Originalverhalten, `em10DmSetWep03`).
+
+### Hechtrolle: flacher, weiter (16.12.2026)
+
+- DevJunior: „la mecánica de Dodge al rodar trotando y presionando 2 veces el botón … bajar la altura y darle un poco
+  más de distancia de recorrido“. `dodge_moves.py` neu `--dive-travel` (mm) und `--dive-lift` (Anteil der Höhe der
+  Hüfte über ihrer Ruhehöhe). Paket: 0xFC mit 4200 mm (vorher 3200, +31 %) und halber Höhe (höchster Punkt der Hüfte
+  714 → 357 mm über Ruhe); Bilder, Unverwundbarkeit (bis 16) und Abbruch (ab 49) wie bisher.
+- Geprüft: Strichfiguren (Bild 8 im Flug etwa 25 cm tiefer, die Rolle am Boden gleich, tiefster Punkt −68 mm wie
+  vorher). **Nicht getestet:** auf dem Gerät.

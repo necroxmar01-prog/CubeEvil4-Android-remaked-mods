@@ -90,6 +90,9 @@ def main():
     ap.add_argument("--general", required=True, help="the remake's cha0_general.motlist.663 (the bones' rest)")
     ap.add_argument("--speed", type=float, default=1.15, help="played this much faster than the remake (snappier)")
     ap.add_argument("--dive", action="store_true", help="the dive roll (0xFC) from --general")
+    ap.add_argument("--dive-travel", type=float, default=DIVE_TRAVEL, help="the dive's travel, mm")
+    ap.add_argument("--dive-lift", type=float, default=1.0,
+                    help="the dive's height over the hips at rest, this share of the remake's (16.12.2026: 0.5)")
     ap.add_argument("--no-steps", action="store_true", help="the pack's light steps kept as they are")
     ap.add_argument("--tolerance", type=float, default=0.004)
     a = ap.parse_args()
@@ -158,9 +161,16 @@ def main():
         step = 2.0 * a.speed
         frames = list(np.arange(0.0, m.frames - 1e-6, step)) + [m.frames - 1.0]
         fit = P.Fit(m, model, "leon", step, a.tolerance, m.frames, False, frames=frames)
+        # (DevJunior, 16.12.2026: "bajar la altura y darle un poco más de distancia de recorrido") the hips above their
+        # height at rest raised only --dive-lift of the remake's (a window's leap), the travel --dive-travel
+        rest = float(model.parts[0].pos[1])
+        peak = max(float(r[1][1]) for r in fit.rows)
+        fit.rows = [(r[0], np.array([r[1][0], rest + (r[1][1] - rest) * a.dive_lift if r[1][1] > rest else r[1][1],
+                                     r[1][2]])) + tuple(r[2:]) for r in fit.rows]
+        print("dive: the hips' highest %.0f mm over their rest, now %.0f" % (peak - rest, (peak - rest) * a.dive_lift))
         p = np.array([[t[0], t[2]] for t in fit.track(fit.scale)])
         whole = float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum())
-        k = min(1.0, DIVE_TRAVEL / whole) if whole > 1.0 else 1.0
+        k = min(1.0, a.dive_travel / whole) if whole > 1.0 else 1.0
         data = fcv.serialise(fit.motion(fit.scale * k))
         c = fit.check(data)
         track = [(t[0] * k, t[1], t[2] * k, t[3]) for t in fit.track(fit.scale)]
