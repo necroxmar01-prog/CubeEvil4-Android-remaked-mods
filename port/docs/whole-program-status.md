@@ -25344,3 +25344,17 @@ correctamente“.
   Gesichtsbilder `cha000_10b_face_albd` … g; `ReModCostumes` zählt sie (JNI liest dafür ihre Namen), `readReMod` nimmt
   mit `reVariant` das Gesichtsbild der Variante. Am PC: `cha000|1|bcdefg`, `cha005|1|d`, `cha006|1|`. Ein Kopf allein
   wird weiter nicht als Outfit umgewandelt (kein Körper: „no bone pelvis“), wie bisher.
+
+### Skins: Frisur „Leon-like re4r hair classic style“ (Rqqp) auf Clásico v42 / Remake v38 (16.12.2026)
+
+- DevJunior: Kopf „Classic Style Leon - Hybrid face“ 1.9 und zwei Frisuren von Rqqp (classic style, a little longer;
+  dazu „og color“: nur ein mdf2 mit dunklerem Grundton); Wahl: „clasic style y el color normal“. Die Rqqp-Meshes nutzen
+  die Haartexturen des Spiels (`cha000_20_Hair_ALBD/ATOC`, nicht im Mod). Befund: ihre UV-Aufteilung ist die der
+  Remake-Haare, auf der auch die Haartexturen der Skins (aus RaspTeas ALBD, v3) liegen (UV-Inseln über der Alpha
+  geprüft). Daher: `skin_hair_fbx.py --re-mesh` (Dump von `re_mesh_dump`) `--re-head` (Hybrid-face-Kopf) `--layers
+  Hair00:0.6,Hair01:0.4 --no-scalp --alpha-ref` wie die Skin (40), Alpha/Farbe aus der Skin gelesen; danach Eintrag 3
+  (Kopf-TPL) der Skin unverändert zurück (Haarfarbe und Strähnen in ihrer Größe, Gesicht wie vorher). Gewichte und
+  Haarphysik von der Skin-Frisur (Knochen 4, 65–83).
+- `Leon_Clasico_Remasterizado_v42` (pl00 5 876 448, pl08 6 392 448) und `Leon_Remasterizado_Remake_v38` (pl00
+  6 848 608, pl08 6 392 448, Pullover 6 568 480); je etwa 14 700 Haardreiecke. Geprüft: `studio_gl_check` (vorn, ¾,
+  hinten, alle fünf Dateien laden). **Nicht getestet:** auf dem Gerät (Physik, Haarschnitt in Bewegung).
