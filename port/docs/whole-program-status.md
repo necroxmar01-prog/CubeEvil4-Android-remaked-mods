@@ -25468,3 +25468,10 @@ correctamente“.
   per `skin_graft.py --entry 0 --tpl 1` als Körper in pl00, dann `skin_slim.py --hide 0:6:front=140` (unter der
   Jacke verdeckte Dreiecke weg, vorn offen bleibt). Datenteil 7,72 MB von 8 MB. Außerdem aus den v45/v49-Zips die
   versehentlich mitgepackten Arbeitsordner `*.work` entfernt. Geprüft: `studio_gl_cull`. **Nicht getestet:** Gerät.
+- Nachtrag 17.12.2026 (DevJunior, Gerätebilder und Protokoll 04:35–04:40): (1) Absturz wie zuvor (wep02 und Rücken an
+  0x9b03a000); das Protokoll zeigt den Rücken-Block neu an derselben Stelle, also lief noch eine App ohne b588670 (oder
+  der Block wurde anders frei). `re4_mod_place_keep` schreibt jetzt „mods: the block at … kept …“ ins Protokoll, damit
+  der nächste Bericht es zeigt. (2) Haar zitterte: `--physics 0` (Strähnen fest am Kopf). Von hinten wie helle Wolle:
+  Rampe kontrastärmer und dunkler (48,40,34 : 88,76,66 : 124,111,98), 2900 Bänder à 5,5 mm. (3) Hemd stach durch die
+  Jacke: zusätzlich `skin_slim.py --inside 0:6` (1359 Positionen unter die Jacke). Clásico v50, Remake v46.
+  i686 `runtime-test` 0 failed. Geprüft: `studio_gl_cull`. **Nicht getestet:** auf dem Gerät.

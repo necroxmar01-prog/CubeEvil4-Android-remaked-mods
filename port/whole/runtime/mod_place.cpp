@@ -233,6 +233,7 @@ void re4_mod_place_keep(const void* p)
         }
     }
     pthread_mutex_unlock(&gLock);
+    re4_log("mods: the block at %p kept when the game frees its module", p);
 }
 
 // 1 when `size` bytes from p lie in the place (taken).
