@@ -25451,3 +25451,11 @@ correctamente“.
   („meshes … empty“, Materialdatei mit anderem Namen). Ergebnis: pl08 (Kleidung 2) beider Skins mit dem Hemd-Mod,
   `--head 1 --hands 1 --max-tris 30000`, Datenteil 5,94 MB von 6 MB; Clásico v48, Remake v44 „Camiseta“.
   Geprüft: `studio_gl_cull`. **Nicht getestet:** auf dem Gerät.
+- Nachtrag 17.12.2026 (DevJunior: romeros „RE4 Classic Hair Strands“, „falta el cabello en ambas versiones“): neues
+  `port/tools/strands_to_cards.py` liest das Strähnenhaar des Remakes (`.strands.20`, „STRD“; aus den Bytes: Kopf bis
+  0xBC, je Punkt 16 Bytes float x/y/z in Metern + u32 mit Strähnennummer, Platz 0..255 und Breite; Länge der Liste
+  u32 bei 0x1C; 23 743 Strähnen, 245 121 Punkte) und macht daraus Haarkarten: 2600 Strähnen (längere bevorzugt), je
+  6 Punkte, Band 5 mm breit entlang der Kopfhaut, zur Spitze schmaler, auf einem erzeugten Strähnenbild (aschbraune
+  Rampe). Als Dump für `skin_hair_fbx.py --re-mesh … --re-head /tmp/dump/head --layers Hair00:1 --no-scalp
+  --double-sided`; die übrigen Kopftexturen der Skin bleiben. Clásico v49, Remake v45 „Hebras“ (beide Gesichter,
+  pl08 mit Hemd): Datenteil 5,5–6,7 MB von 8 MB. Geprüft: `studio_gl_cull`. **Nicht getestet:** auf dem Gerät.
