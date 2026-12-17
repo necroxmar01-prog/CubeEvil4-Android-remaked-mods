@@ -25502,3 +25502,11 @@ correctamente“.
   Remake pl08 (Hemd-Mod): Rumpf, Schultern und Oberarme (Einträge 0 und 6) bekommen die Gewichte des klassischen
   GameCube-Körpers (nächste Punkte, Hals aus dem Kopf), vorher hingen Kragen und Brust am Kopf (Knochen 4) und das
   Messer am Schlüsselbein. Geprüft: Bilder in mehreren Bewegungen. **Nicht getestet:** im Spiel auf dem Gerät.
+- Nachtrag 17.12.2026 (DevJunior, Video 125936: Kettensägen-Ringen mit Dr. Salvador „no sigue correctamente las
+  animaciones remake“): im Video stand Salvador steif, beide Arme über dem Kopf gestreckt, die Säge kippte zwischen
+  flach und senkrecht und traf das Messer selten. `parry.cpp re4_csaw_clash_pose` (Patch 0978): der hintere Griff bleibt
+  auf Schulterhöhe (60 mm darunter), das Blatt steigt von dort zum Messer (höchstens 60°, `kGrip` 520 mm), die Brust
+  (Knochen 3) neigt sich 15° zu Leon, und die rechte Hand dreht sich so, dass die Säge (Waffe +z, im Modell von
+  −390 bis +750 mm; +y oben) auf das Messer zeigt und aufrecht bleibt (die Achsen der Säge im Handrahmen werden im
+  ersten Bild aus den Matrizen von Hand 10 und `pWeapon` gemessen). Protokoll „parry: the clash's saw onto the knife: …“.
+  Geprüft: i686 `whole_build` 0 Fehler, runtime-test 0 failed. **Nicht getestet:** im Spiel (Bild und Ausrichtung).

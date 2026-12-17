@@ -33,6 +33,7 @@
 #include "game.h"
 #include "em_sub.h"
 #include "em10.h"
+#include "emwep.h"
 #include "camera.h"
 #include "cam_ctrl.h"
 #include "atari.h"
@@ -813,7 +814,15 @@ namespace {
 // the saw onto the knife: a two-bone turn of each arm (7 upper arm, 8 forearm, 10 hand; 13, 14, 16 the left), the
 // right hand (the saw's rear grip, where the game hangs the weapon) kGrip short of Leon's knife hand on the line
 // between them, the left a little further on and higher (the front handle), the elbows out and down
-const f32 kGrip = 430.0f;     // mm from the saw's rear grip to where its blade meets the knife
+const f32 kGrip = 520.0f;     // mm from the saw's rear grip to where its blade meets the knife
+// (DevJunior, 17.12.2026, a video: Salvador stood stiff with both arms stretched over his head, the saw turning from
+// flat to upright, rarely on the knife) the grip now stays at his shoulders, the blade rising from it onto the knife
+// (at most kRise), his chest leans toward Leon (kLean), and his right hand turns so that the saw (the weapon's +z,
+// its +y up: the chainsaw model runs from -390 to +750 mm along z) points at the knife, upright
+const f32 kRise = 0.87f;      // sin of the blade's steepest rise (60 degrees)
+const f32 kLean = 0.26f;      // sin of the chest's lean toward Leon (15 degrees)
+Vec gSawZ, gSawY;             // the saw's axes in the right hand's frame (the weapon hangs rigidly on hand 10)
+bool gSawKnown;
 const int kPoseIn = 6;        // frames in and out
 f32 gPoseW;
 
@@ -864,6 +873,34 @@ void turnPart(cParts* p, const Quaternion& q, f32 w)
     PSMTXQuat(p->l_mat, &r);
     TransMatrix(p->l_mat, &t);
     ScaleMatrix(p->l_mat, &p->scale);
+}
+
+// `p` (of `m`) turned so that the world direction `from` becomes `to` (in its parent's frame), by `w`
+void turnWorld(cModel* m, cParts* p, const Vec& from, const Vec& to, f32 w)
+{
+    if (!p || !p->pParent) {
+        return;
+    }
+    Quaternion d, r, q;
+    m->partsWorldCalc();
+    fromTo(punit(intoFrame(p->pParent, from)), punit(intoFrame(p->pParent, to)), &d);
+    C_QUATMtx(&r, p->l_mat);
+    q.w = d.w * r.w - d.x * r.x - d.y * r.y - d.z * r.z;  // d * r
+    q.x = d.w * r.x + d.x * r.w + d.y * r.z - d.z * r.y;
+    q.y = d.w * r.y - d.x * r.z + d.y * r.w + d.z * r.x;
+    q.z = d.w * r.z + d.x * r.y - d.y * r.x + d.z * r.w;
+    turnPart(p, q, w);
+    m->partsWorldCalc();
+}
+// a direction of `c`'s frame in the world
+Vec outOfFrame(const cCoord* c, const Vec& v)
+{
+    Vec out = pv(0.0f, 0.0f, 0.0f);
+    const f32 k[3] = {v.x, v.y, v.z};
+    for (int i = 0; i < 3; i++) {
+        out = padd(out, pmul(punit(pv(c->mat[0][i], c->mat[1][i], c->mat[2][i])), k[i]));
+    }
+    return out;
 }
 
 // the arm (upper arm `ui`, forearm `fi`, hand `hi`) of `m` with its hand on `g`, the elbow toward `pole`; m's parts
@@ -920,8 +957,23 @@ void re4_csaw_clash_pose(void* p)
         return;
     }
     const cParts* knifeHand = pPL->getPartsPtr(10);
-    if (!knifeHand) {
+    cParts* hand = em->getPartsPtr(10);
+    cParts* shoulder = em->getPartsPtr(7);
+    if (!knifeHand || !hand || !shoulder) {
         return;
+    }
+    FREE_EM10* wk = EM10_WK(em);
+    if (gPoseW <= 1.0f / kPoseIn + 1e-4f) {
+        // the clash's first frame: the saw's axes in the hand's frame, both matrices of the last frame
+        gSawKnown = false;
+        if (wk->pWeapon) {
+            const cEm* wep = (const cEm*) wk->pWeapon;
+            const Vec wz = punit(pv(wep->mat[0][2], wep->mat[1][2], wep->mat[2][2]));
+            const Vec wy = punit(pv(wep->mat[0][1], wep->mat[1][1], wep->mat[2][1]));
+            gSawZ = intoFrame(hand, wz);
+            gSawY = intoFrame(hand, wy);
+            gSawKnown = true;
+        }
     }
     const Vec knife = knifeHand->world;
     Vec toLeon = psub(pPL->pos, em->pos);
@@ -929,17 +981,34 @@ void re4_csaw_clash_pose(void* p)
     toLeon = punit(toLeon);
     const Vec up = pv(0.0f, 1.0f, 0.0f);
     const Vec right = pv(-toLeon.z, 0.0f, toLeon.x);  // his right (forward (sin, cos), right (-cos, sin))
-    // the blade a little downward onto the knife from the grip
-    const Vec grip = padd(psub(knife, pmul(toLeon, kGrip)), pmul(up, 60.0f));
-    const Vec front = padd(padd(grip, pmul(toLeon, 170.0f)), pmul(up, 110.0f));
+    // his chest toward Leon, then the arms from where his shoulders are now
+    turnWorld(em, em->getPartsPtr(3), up, punit(padd(up, pmul(toLeon, kLean))), gPoseW);
+    // the blade from the grip at his shoulders up onto the knife
+    f32 rise = (knife.y - (shoulder->world.y - 60.0f)) / kGrip;
+    rise = rise < 0.0f ? 0.0f : rise > kRise ? kRise : rise;
+    const Vec dir = punit(padd(pmul(toLeon, sqrtf(1.0f - rise * rise)), pmul(up, rise)));
+    const Vec grip = psub(knife, pmul(dir, kGrip));
+    const Vec sawUp = punit(psub(up, pmul(dir, pdot(up, dir))));
+    const Vec front = padd(padd(grip, pmul(dir, 170.0f)), pmul(sawUp, 110.0f));
     static bool said;
     if (!said) {
         said = true;
-        re4_log("parry: the clash's saw onto the knife (the Ganado's hands %.0f mm up to the knife's height)",
-                (double) (knife.y - em->getPartsPtr(10)->world.y));
+        re4_log("parry: the clash's saw onto the knife: the grip %.0f mm below the knife, the blade rising %.0f degrees, "
+                "the chest leaning 15, %s", (double) (kGrip * rise), (double) (asinf(rise) * 57.29578f),
+                gSawKnown ? "the saw turned onto the knife" : "no weapon in his hand");
     }
     armOnto(em, 7, 8, 10, grip, padd(right, pmul(up, -0.6f)), gPoseW);
     armOnto(em, 13, 14, 16, front, padd(pmul(right, -1.0f), pmul(up, -0.6f)), gPoseW);
+    if (gSawKnown) {
+        em->partsWorldCalc();
+        turnWorld(em, hand, outOfFrame(hand, gSawZ), dir, gPoseW);
+        // upright about the blade: its +y toward the world's up
+        Vec y = outOfFrame(hand, gSawY);
+        y = psub(y, pmul(dir, pdot(y, dir)));
+        if (plen(y) > 1e-3f) {
+            turnWorld(em, hand, punit(y), sawUp, gPoseW);
+        }
+    }
 }
 
 // Patch 0924 (em10_R1_C_SawHit R2 2, Leon broke free): the Ganado's motion as he is thrown back: the remake's push
