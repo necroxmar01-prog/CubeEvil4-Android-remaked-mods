@@ -518,6 +518,11 @@ static void testDvdMods()
         void* wp = re4_wep_data_place("wep11.drs");
         CHECK(re4_wep_data_place("wep12.drs") == 0 && wp != 0 && re4_wep_data_place("wep11.drs") == wp &&
               re4_mod_place_holds(wp, RE4_MOD_WEP_MAX) && re4_wep_data_place("wep13.drs") == 0);
+        // (17.12.2026) the game freeing the weapon's module leaves the block: no other taker gets it
+        CHECK(re4_mod_em_release(wp) == 0);
+        void* other = re4_mod_place_alloc(0x1000, "a test block beside the weapon's");
+        CHECK(other != 0 && other != wp && re4_wep_data_place("wep11.drs") == wp);
+        CHECK(re4_mod_em_release(other) == 1);
     }
     // the FST in MEM1 carries the new size too
     const unsigned char* fst = (const unsigned char*) DVDGetFSTLocation();

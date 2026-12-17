@@ -1664,6 +1664,7 @@ void* re4_wep_data_place(const char* name)
     }
     if (!place) {
         place = re4_mod_place_alloc(RE4_MOD_WEP_MAX, "a mod's weapon larger than its place");
+        re4_mod_place_keep(place);  // InitModule frees the weapon's module with this as its data: kept for the next
     }
     if (!place) {
         re4_log("DVD: %s: weapon data of %u bytes, no room in the mods' place", name, size);

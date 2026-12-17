@@ -44,6 +44,7 @@ const int kBlocks = 32;
 struct Block {
     unsigned long at;    // 0: free entry
     unsigned long size;
+    bool kept;           // (17.12.2026) re4_mod_place_keep: the game's freeing of a module leaves it
 };
 
 pthread_mutex_t gLock = PTHREAD_MUTEX_INITIALIZER;
@@ -205,6 +206,9 @@ int re4_mod_em_release(const void* p)
     int found = 0;
     for (Block& b : gBlock) {
         if (b.at == (unsigned long) p) {
+            if (b.kept) {
+                break;  // a place the port keeps (a mod's weapon, patch 0987): it is used again
+            }
             madvise((void*) b.at, b.size, MADV_DONTNEED);  // its pages back to the system
             b.at = 0;
             b.size = 0;
@@ -214,6 +218,21 @@ int re4_mod_em_release(const void* p)
     }
     pthread_mutex_unlock(&gLock);
     return found;
+}
+
+// (17.12.2026) The block at p stays when the game frees the module whose data it held (re4_mod_em_release): the place
+// of a mod's weapon (patch 0987) is the weapon module's data; freed with the weapon it went to the next taker (the
+// weapon on the back) while the next weapon was read to it again (DevJunior's crash after the shotgun, ARM64:
+// commonModelTrans, wep02 and wep07 both at 0x9b03a000).
+void re4_mod_place_keep(const void* p)
+{
+    pthread_mutex_lock(&gLock);
+    for (Block& b : gBlock) {
+        if (b.at && b.at == (unsigned long) p) {
+            b.kept = true;
+        }
+    }
+    pthread_mutex_unlock(&gLock);
 }
 
 // 1 when `size` bytes from p lie in the place (taken).

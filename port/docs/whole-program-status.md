@@ -25426,3 +25426,10 @@ correctamente“.
   0x1F1000; `re4_format_compare --data` 10 583 Werte gleich, keine Abweichung; texturiertes Seitenbild (Rasterung
   je Pixel) entspricht der Vorlage. i686: `runtime-test` und `core-test` 0 failed. Paket `SG-09_2MB_CubeEvil4.zip`.
   **Nicht getestet:** auf dem Gerät.
+- Nachtrag 17.12.2026 (DevJunior, Absturz nach der Schrotflinte, ARM64, `commonModelTrans`): Das Protokoll zeigt
+  wep02 (Mod, 2 MB) und die Waffe auf dem Rücken (wep07) an derselben Adresse 0x9b03a000. Ursache: der Block von
+  `re4_wep_data_place` ist die Daten-Adresse des Waffenmoduls; `InitModule` (Patch 0914) gab ihn beim Entladen der
+  Waffe mit `re4_mod_em_release` frei, der Rücken bekam ihn, die nächste große Waffe wurde wieder dorthin gelesen.
+  Neu `re4_mod_place_keep`: so markierte Blöcke gibt `re4_mod_em_release` nicht frei; der Waffenblock ist markiert.
+  Test „dvd mods“ ergänzt (Freigabe gibt 0, ein anderer Block liegt woanders, die Waffe bekommt denselben Block).
+  i686 `runtime-test` 0 failed. **Nicht getestet:** auf dem Gerät.

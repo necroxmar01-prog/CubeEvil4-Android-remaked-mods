@@ -225,6 +225,7 @@ void* re4_mod_shape_twin(void* info, void* model, void** skin_model);
  * (16.12.2026, the SG-09 "still pixelated": 2 MB, room for a 1024 texture atlas beside the models) */
 #define RE4_MOD_WEP_MAX 0x00200000u
 void* re4_wep_data_place(const char* name);
+void re4_mod_place_keep(const void* p);  /* runtime/mod_place.cpp: not given back by re4_mod_em_release */
 void* re4_mod_player_place(unsigned int size);
 void* re4_mod_em_place(const char* name, unsigned int need);
 void* re4_mod_place_alloc(unsigned long size, const char* what);
