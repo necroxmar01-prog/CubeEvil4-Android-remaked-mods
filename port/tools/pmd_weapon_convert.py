@@ -13,7 +13,8 @@ table):
 
 - Geometry: every triangle of the PMD, its positions x 100; each position rigidly on the part its vertex names
   (the PC weapons have one bone per vertex; "Scene_Root" is part 0). Where the archive would not fit the weapon's
-  place (ReadWepData, read.cpp: WEAPON_DATA_MAX 0x70000 bytes for the whole data part), each piece (part x texture)
+  place (ReadWepData, read.cpp: WEAPON_DATA_MAX 0x70000 bytes for the whole data part; a mod's weapon up to 1 MB
+  since patch 0987), each piece (part x texture)
   is reduced (skin_body_fbx.reduce, MeshLab's quadric collapse with texture coordinates) in proportion; the normals
   stay the PMD's (each new corner takes the normal of the nearest original corner facing the same way: hard edges
   stay hard). The winding follows the disc model's (the side its normals face).
@@ -21,10 +22,10 @@ table):
   environment settings) and that texture's index.
 - Textures: the disc's palette stays as it is (the weapon's other models, the muzzle flash, the second texture an
   environment-mapped part names); the PMD's textures are added behind it, CMPR with mipmaps down to 8 pixels, at most
-  --size a side (default 256), opaque. The model's texture count (header 0x24, a u32) is set to the palette's.
+  --size a side (default 512), opaque. The model's texture count (header 0x24, a u32) is set to the palette's.
 
-The sizes go down until the data part fits --budget (default 0x70000 - 0x1000): first the triangles (--tris, default
-4000 per model, then 20 % less per round), the textures halved from the largest once a model is under 1500.
+The sizes go down until the data part fits --budget (default 0x100000 - 0x1000): first the triangles (--tris, default
+12000 per model, then 20 % less per round), the textures halved from the largest once a model is under 1500.
 
 Everything else in the archive (the motions, the effects, the module, the sound) stays. Weapon packs and disc files
 never go into the repository; this tool only reads and writes the paths given. --preview DIR draws each new model
@@ -51,7 +52,7 @@ import skin_head_fbx as HF  # noqa: E402
 import skin_slim as S  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
 
-LIMIT = 0x70000
+LIMIT = 0x100000  # patch 0987 (16.12.2026): a mod's weapon over 0x70000 gets a block of 1 MB (re4_wep_data_place)
 SCALE = 100.0
 
 
@@ -489,8 +490,8 @@ def main(argv=None):
                     help='ENTRY[:TPL]=FILE.pmd (entries in hex or decimal; TPL: the palette entry the module draws the '
                          'model with, default the nearest TPL entry, the one before on a tie)')
     ap.add_argument('--tex', required=True)
-    ap.add_argument('--tris', type=int, default=4000)
-    ap.add_argument('--size', type=int, default=256)
+    ap.add_argument('--tris', type=int, default=12000)
+    ap.add_argument('--size', type=int, default=512)
     ap.add_argument('--budget', type=lambda s: int(s, 0), default=LIMIT - 0x1000)
     ap.add_argument('--preview')
     a = ap.parse_args(argv)

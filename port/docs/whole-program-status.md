@@ -25412,3 +25412,8 @@ correctamente“.
   (die Gesichtstextur bleibt 1024, Vorgabe wäre 512) färbt Haartextur und gemalten Haaransatz.
   Pakete `Leon_Clasico_Remasterizado_v46_{2005Face,HybridCasual}`, `Leon_Remasterizado_Remake_v42_{…}`.
   Geprüft: `studio_gl_cull` (pl00, pl08, Pullover). **Nicht getestet:** auf dem Gerät.
+- Nachtrag 16.12.2026 (DevJunior: „También para esta arma“, SG-09-Mod der PC-Version, `.pmd`): `pmd_weapon_convert.py`
+  rechnet mit dem Platz von Patch 0987 (Budget 1 MB − 0x1000, Vorgabe 12 000 Dreiecke und Texturen bis 512).
+  SG-09 in wep02 (Einträge 2 und 3, mit Schalldämpfer): 4521/4522 Dreiecke statt rund 2400, drei Texturen 512
+  (vorher 256 und kleiner), Datenteil 0xFE300; `re4_format_compare --data` 10 583 Werte gleich, keine Abweichung.
+  Paket `SG-09_1MB_CubeEvil4.zip`. **Nicht getestet:** auf dem Gerät (braucht eine App mit Patch 0987).
