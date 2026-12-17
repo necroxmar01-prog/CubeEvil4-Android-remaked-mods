@@ -78,6 +78,9 @@ struct Options {
   // RE4 Remake mods: its pieces left out before converting (DevJunior, 16.12.2026: "trae partes que no puedo
   // desactivar desde ese momento"): "<mesh file>" or "<mesh file>|<material>" in small letters (ReModPieces)
   std::set<std::string> reHide;
+  // RE4 Remake mods: the costume's folder (cha001: its body, the main costume's other parts; "" the character's
+  // main one) and the colour variant ("b": <mesh>b.mdf2 ...; "" the base materials)
+  std::string reCostume, reVariant;
   // (DevJunior, 10.12.2026, the model editor: "no deberían pasar cosas como en el réquiem que tiene 2 picos en el
   // pantalón ... tampoco su arnés ... debe de deformarse y los hombros un poco más arriba y las manos si se van a
   // reemplazar quitar las manos y poner unas por defecto") rigged models (.fbx, XNALara):
@@ -143,7 +146,11 @@ bool ConvertFbx(const Bytes &gc, const std::string &gcName, const Bytes &fbx, co
 // An RE4 Remake (PC, RE Engine) character mod put on Leon's archive the same way (studio_remesh.inc): `files` are its
 // files by their path below natives/STM (lower case, '/'), a colour variant's laid over the base folder's.
 // An RE4 Remake outfit's pieces for the character of `gcName`: "<mesh file>|<material>|<triangles>" each
-std::vector<std::string> ReModPieces(const std::string &gcName, const std::map<std::string, Bytes> &files);
+std::vector<std::string> ReModPieces(const std::string &gcName, const std::map<std::string, Bytes> &files,
+                                     const std::string &costume = "");
+// An RE4 Remake mod's costumes and colour variants: "<chaNNN>|<meshes>|<letters>" each (the letters of its mdf2
+// variants, b..z, each followed by '=' when its materials are the base ones byte for byte)
+std::vector<std::string> ReModCostumes(const std::map<std::string, Bytes> &files);
 bool ConvertReMod(const Bytes &gc, const std::string &gcName, const std::map<std::string, Bytes> &files,
                   const Options &o, Bytes &out, std::string &log, std::string *why);
 

@@ -339,15 +339,27 @@ std::string rePieceKey(const std::string &path, const std::string &mat = "") {
   return k;
 }
 
+// <name>.mesh.<version digits> and nothing after (16.12.2026)
+bool reMeshFile(const std::string &path) {
+  const auto dot = path.find(".mesh.");
+  if (dot == std::string::npos || dot + 6 >= path.size()) return false;
+  for (std::size_t i = dot + 6; i < path.size(); ++i)
+    if (!std::isdigit(static_cast<unsigned char>(path[i]))) return false;
+  return true;
+}
+
 DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::string, Rgba> &images,
                   std::vector<std::string> &notes, std::string &log, bool weapon = false, const std::string &want = "",
                   std::string *picked = nullptr, const std::set<std::string> *hide = nullptr,
-                  std::vector<std::string> *pieces = nullptr) {
+                  std::vector<std::string> *pieces = nullptr, const std::string &variant = "") {
   // the meshes, by their character (weapon) folder
   std::map<std::string, std::vector<std::string>> byChar;
   for (const auto &[path, data] : files) {
     const auto dot = path.find(".mesh.");
     if (dot == std::string::npos) continue;
+    // (16.12.2026, the Classic Ghost mod) only <name>.mesh.<version>: a mod's copies beside (.mesh.221108797.1, .2)
+    // and its sources (.mesh.fbx) are no meshes of the game; read as well they drew the head twice over itself
+    if (!reMeshFile(path)) continue;
     if (!weapon) {
       // character/ch/chaN/chaNNN: Leon 0, Ashley 1, Ada 2
       const auto ch = path.find("character/ch/cha");
@@ -377,11 +389,32 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
     chr = byChar.count("cha000") ? "cha000" : byChar.begin()->first;
   }
   if (picked) *picked = chr;
+  // (DevJunior, 16.12.2026, the Classic Ghost mod: cha000 the outfit, cha001 its jacket body, cha002 another body) a
+  // costume asked by its folder (cha001) that has not all of the character's parts: the main costume's (chaN00) of
+  // the parts it lacks (the head 10, the hair 20/21, the arms 50: the folder under it) come with it, as the Remake
+  // puts its costumes together
+  std::vector<std::string> meshes = byChar.at(chr);
+  if (!weapon && chr.size() == 6 && chr.compare(4, 2, "00") != 0) {
+    const std::string main = chr.substr(0, 4) + "00";
+    auto partOf = [](const std::string &path) {  // character/ch/chaN/chaNNN/<part>/...
+      const auto at = path.find("character/ch/cha");
+      return at == std::string::npos || path.size() < at + 27 ? std::string() : path.substr(at + 25, 2);
+    };
+    std::set<std::string> own;
+    for (const auto &path : meshes) own.insert(partOf(path));
+    if (byChar.count(main))
+      for (const auto &path : byChar.at(main))
+        if (!own.count(partOf(path))) {
+          meshes.push_back(path);
+          log += "  " + path.substr(path.find_last_of('/') + 1) + ": " + main + "'s, " + chr + " has no part " +
+                 partOf(path) + "\n";
+        }
+  }
   DffMesh m;
   std::map<std::string, unsigned> boneOf;  // by the Remake's name
   std::map<std::string, unsigned> matOf;   // by the colour map's path, or the material's name without one
   std::vector<std::string> used;
-  for (const auto &path : byChar.at(chr)) {
+  for (const auto &path : meshes) {
     if (hide && hide->count(rePieceKey(path))) {
       log += "  " + path.substr(path.find_last_of('/') + 1) + ": left out (Convert: its piece off)\n";
       continue;
@@ -409,6 +442,14 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
     bool hasMdf2 = false;
     for (const auto &[fp, fd] : files)
       if (fp.compare(0, stem.size() + 6, stem + ".mdf2.") == 0) colourOf = readMdf2(fd), hasMdf2 = true;
+    // (16.12.2026) a colour variant the user picked: the Remake's other material sets of a mesh, <stem>b.mdf2 ...
+    // (the game's costume colours), over the base one where the mod has it
+    if (!variant.empty())
+      for (const auto &[fp, fd] : files)
+        if (fp.compare(0, stem.size() + variant.size() + 6, stem + variant + ".mdf2.") == 0) {
+          colourOf = readMdf2(fd), hasMdf2 = true;
+          log += "  " + path.substr(path.find_last_of('/') + 1) + ": colour variant " + variant + "\n";
+        }
     // a mesh the mod ships without its materials draws with the game's own textures (the Claire outfit's head is
     // Ashley's): left out, the character's own part stays
     // (Mods, 26.11.2026, DevJunior's "Hybrid face" head: cha000_10.mesh with its face pictures, no .mdf2) a head

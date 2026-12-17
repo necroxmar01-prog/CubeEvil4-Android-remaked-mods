@@ -572,6 +572,11 @@ public final class StudioActivity extends Activity {
   private final java.util.Map<String, String[]> reParts = new java.util.concurrent.ConcurrentHashMap<>();
   private final java.util.Map<String, java.util.Set<String>> reOff = new java.util.concurrent.ConcurrentHashMap<>();
   private String rePartsOpen = null;
+  // (DevJunior, 16.12.2026: "no puedo seleccionar los colores o derivados de los modelos") an RE4 Remake mod's costumes
+  // (chaNNN folders) and colour variants (<mesh>b.mdf2 ...) by its folders; the ones picked by outfit and character
+  private final java.util.Map<String, String[]> reCostumeList = new java.util.concurrent.ConcurrentHashMap<>();
+  private final java.util.Map<String, String> reCostume = new java.util.concurrent.ConcurrentHashMap<>();
+  private final java.util.Map<String, String> reVariant = new java.util.concurrent.ConcurrentHashMap<>();
 
   private static String rePartsKey(String[] k) {
     // by the character the outfit is taken for (studio_convert.cpp reWho): Ashley's three archives share one list
@@ -580,18 +585,91 @@ public final class StudioActivity extends Activity {
     return k[1] + "\n" + who;
   }
 
-  // the pieces off, as the converter takes them ("<mesh file>|<material>"), sorted
+  // the pieces off, as the converter takes them ("<mesh file>|<material>"), sorted; then the costume and the colour
+  // variant picked ("@costume=cha001", "@variant=b")
   private String[] reHide(String[] k) {
     java.util.Set<String> off = reOff.get(rePartsKey(k));
-    if (off == null) return new String[0];
-    String[] h = off.toArray(new String[0]);
-    java.util.Arrays.sort(h);
-    return h;
+    List<String> h = new ArrayList<>();
+    if (off != null) h.addAll(off);
+    java.util.Collections.sort(h);
+    String c = reCostume.get(rePartsKey(k)), v = reVariant.get(rePartsKey(k));
+    if (c != null && !c.isEmpty()) h.add("@costume=" + c);
+    if (v != null && !v.isEmpty()) h.add("@variant=" + v);
+    return h.toArray(new String[0]);
   }
 
   private String reSummary(String[] k) {
-    String[] h = reHide(k);
-    return h.length == 0 ? "" : getString(R.string.studio_re_parts_off_count, h.length);
+    int n = 0;
+    StringBuilder b = new StringBuilder();
+    for (String h : reHide(k)) {
+      if (h.startsWith("@")) {
+        if (b.length() > 0) b.append(" · ");
+        b.append(h.substring(h.indexOf('=') + 1));
+      } else {
+        n++;
+      }
+    }
+    if (n > 0) {
+      if (b.length() > 0) b.append(" · ");
+      b.append(getString(R.string.studio_re_parts_off_count, n));
+    }
+    return b.toString();
+  }
+
+  // the costume and colour pills of an RE4 Remake outfit (only when the mod has more than one of either)
+  private void addReCostumes(String[] k) {
+    String[] list = reCostumeList.get(k[1]);
+    if (list == null || list.length == 0) return;
+    final String key = rePartsKey(k);
+    final String now = reCostume.containsKey(key) ? reCostume.get(key) : "";
+    if (list.length > 1) {
+      LinearLayout r = row();
+      r.addView(text(getString(R.string.studio_re_costume) + " ", 12, DIM, false));
+      Button auto = pill(getString(R.string.studio_re_auto), now.isEmpty());
+      auto.setEnabled(!busy);
+      auto.setOnClickListener(v -> { reCostume.remove(key); reVariant.remove(key); reParts.remove(key); reOff.remove(key); showTab(2); });
+      r.addView(auto, chip());
+      for (String c : list) {
+        String[] f = c.split("\\|", -1);
+        Button b = pill(f[0] + " · " + getString(R.string.studio_re_meshes, Integer.parseInt(f[1])), f[0].equals(now));
+        b.setEnabled(!busy);
+        b.setOnClickListener(v -> { reCostume.put(key, f[0]); reVariant.remove(key); reParts.remove(key); reOff.remove(key); showTab(2); });
+        r.addView(b, chip());
+      }
+      content.addView(wrap(r));
+    }
+    // the colour variants of the costume picked (or the character's main one, chaN00)
+    String folder = now;
+    if (folder.isEmpty()) {
+      String who = rePartsKey(k).substring(rePartsKey(k).lastIndexOf('\n') + 1);
+      folder = who + "00";
+    }
+    String letters = "";
+    for (String c : list) {
+      String[] f = c.split("\\|", -1);
+      if (f[0].equals(folder) && f.length > 2) letters = f[2];
+    }
+    if (letters.isEmpty()) return;
+    final String vNow = reVariant.containsKey(key) ? reVariant.get(key) : "";
+    LinearLayout r = row();
+    r.addView(text(getString(R.string.studio_re_colours) + " ", 12, DIM, false));
+    Button base = pill(getString(R.string.studio_re_base), vNow.isEmpty());
+    base.setEnabled(!busy);
+    base.setOnClickListener(v -> { reVariant.remove(key); showTab(2); });
+    r.addView(base, chip());
+    boolean same = false;
+    for (int i = 0; i < letters.length(); i++) {
+      final String l = String.valueOf(letters.charAt(i));
+      final boolean eq = i + 1 < letters.length() && letters.charAt(i + 1) == '=';
+      if (eq) i++;
+      same |= eq;
+      Button b = pill(l + (eq ? " =" : ""), l.equals(vNow));
+      b.setEnabled(!busy);
+      b.setOnClickListener(v -> { reVariant.put(key, l); showTab(2); });
+      r.addView(b, chip());
+    }
+    content.addView(wrap(r));
+    if (same) content.addView(note(getString(R.string.studio_re_colours_same)));
   }
   // (DevJunior, 10.12.2026: "los hombros un poco más arriba y las manos si se van a reemplazar quitar las manos y poner
   // unas por defecto"; the hands from a list) rigged models: the shoulders higher (mm) and whose hands
@@ -836,7 +914,10 @@ public final class StudioActivity extends Activity {
           });
         }
         content.addView(b, item());
-        if (k[0].endsWith(REMAKE) && !k[2].isEmpty()) addReParts(k);
+        if (k[0].endsWith(REMAKE) && !k[2].isEmpty()) {
+          addReCostumes(k);
+          addReParts(k);
+        }
       }
       Button all = pill("Convert all", false);
       all.setEnabled(!busy);
@@ -1225,6 +1306,8 @@ public final class StudioActivity extends Activity {
       remakeColours.clear();
       for (String[] u : udasFiles) {
         if (!u[0].endsWith(REMAKE)) continue;
+        String[] costumes = StudioBridge.reCostumes(u[1].split("\n"));
+        if (costumes != null) reCostumeList.put(u[1], costumes);
         String c = StudioBridge.reColours(u[1].split("\n"), 3);
         if (!c.isEmpty()) {
           remakeColours.put(u[1], c);
@@ -1475,7 +1558,8 @@ public final class StudioActivity extends Activity {
       rePartsOpen = open ? null : key;
       if (!open && !reParts.containsKey(key)) {
         work(getString(R.string.studio_re_parts_reading), () -> {
-          String[] list = StudioBridge.reParts(k[1].split("\n"), k[3]);
+          String c = reCostume.containsKey(key) ? reCostume.get(key) : "";
+          String[] list = StudioBridge.reParts(k[1].split("\n"), k[3], c);
           reParts.put(key, list == null ? new String[0] : list);
           main.post(() -> showTab(2));
         });

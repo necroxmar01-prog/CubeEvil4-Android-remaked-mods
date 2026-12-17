@@ -199,4 +199,10 @@
     <string name="studio_re_parts_changed">converted with other pieces · tap to convert again</string>
     <string name="studio_re_parts_note">Lit pieces go into the outfit; tap one to leave it out of the conversion (it is not written at all, unlike the eye of the layers in Edit). Each piece: its material and its triangles. Then tap the outfit to convert.</string>
     <string name="studio_re_parts_off_count">%1$d pieces left out</string>
+    <string name="studio_re_costume">Costume</string>
+    <string name="studio_re_auto">Auto</string>
+    <string name="studio_re_meshes">%1$d parts</string>
+    <string name="studio_re_colours">Colours</string>
+    <string name="studio_re_base">Base</string>
+    <string name="studio_re_colours_same">“=”: that colour set has the same materials as the base in this mod (the author copied them), so it looks the same.</string>
 </resources>

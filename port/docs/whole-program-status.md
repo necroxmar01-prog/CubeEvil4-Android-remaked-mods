@@ -25323,3 +25323,20 @@ correctamente“.
 - Geprüft am PC (Host-Programm mit `studio_convert.cpp`): Master-Chief-Mod → 8 Teile; Umwandeln ohne und mit zwei
   abgewählten Teilen: 2 310 976 → 2 307 392 Bytes, Logzeile „left out (Convert: its piece off)“;
   `studio_jni.cpp` übersetzt; `check_studio_translations.py` 197/197. **Nicht getestet:** App auf dem Gerät.
+
+### Studio › Convertir: Trajes, Farbvarianten, keine Kopien von Meshes (16.12.2026)
+
+- DevJunior schickte den Mod „Classic Ghost (Default Leon)“ (unverändert lassen: „no le muevas nada al mod, sólo a la
+  herramienta“). Befund: drei Kostüme (cha000 der Anzug mit Kopf, Haaren, Armen; cha001 nur ein Körper mit Jacke;
+  cha002 drei Teile), zu jedem Mesh Materialvarianten `<mesh>b..g.mdf2` (die Farbsätze des Remakes; hier Kopien der
+  Basis), dazu Kopien `cha000_00.mesh.221108797.1`, `cha000_10…1/.2` und Quellen `.mesh.fbx`.
+- Kopien: `reMeshFile` nimmt nur `<name>.mesh.<Ziffern>`; vorher las der Konverter die Kopien mit, der Kopf lag
+  doppelt übereinander (Teileliste: 34 → 20).
+- Trajes: `readReMod` mit einem Kostüm-Ordner (cha001) nimmt die Teile, die ihm fehlen (Kopf 10, 11, 12, Haare 20/21,
+  Arme 50), vom Hauptkostüm chaN00 (Logzeile „cha000's, cha001 has no part 10“). Farben: `Options::reVariant`
+  („b“: `<mesh>b.mdf2` statt der Basis, wo vorhanden). `ReModCostumes`/JNI `reCostumes` (Kostüme mit Teilezahl und
+  Buchstaben; „=“ gleiche Materialien wie die Basis). Studio unter jedem Remake-Outfit: „Traje: Auto / cha000 … “ und
+  „Colores: Base / b … “ (mit Hinweis bei „=“); die Wahl geht als `@costume=`/`@variant=` mit den Teilen an
+  `convertReMod`, die Teileliste folgt dem Kostüm. Texte en/es (203/203).
+- Geprüft am PC (Host-Programm): Ghost-Mod → `cha000|7|b=c=d=e=f=g=`, `cha001|1|…`, `cha002|3|`; cha001 + Variante b
+  umgewandelt, sieben Teile vom cha000; `studio_jni.cpp` übersetzt. **Nicht getestet:** App auf dem Gerät.

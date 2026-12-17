@@ -3884,12 +3884,50 @@ static const char *reWho(const std::string &gcName) {
                                                                : "cha0";
 }
 
-std::vector<std::string> ReModPieces(const std::string &gcName, const std::map<std::string, Bytes> &files) {
+std::vector<std::string> ReModCostumes(const std::map<std::string, Bytes> &files) {
+  std::map<std::string, std::pair<int, std::set<std::string>>> out;  // folder: meshes, variant letters (+ '=')
+  for (const auto &[path, data] : files) {
+    const auto at = path.find("character/ch/cha");
+    if (at == std::string::npos || path.size() < at + 30 || path[at + 17] != '/') continue;
+    const std::string chr = path.substr(at + 18, 6);
+    if (path.find(".mesh.") != std::string::npos) {
+      if (reMeshFile(path)) ++out[chr].first;
+      continue;
+    }
+    const auto m = path.find(".mdf2.");
+    if (m == std::string::npos) continue;
+    // <stem><letter>.mdf2: a letter after the mesh's own name (cha000_00b)
+    const std::string name = path.substr(path.find_last_of('/') + 1, m - path.find_last_of('/') - 1);
+    const char last = name.empty() ? 0 : name.back();
+    if (last < 'b' || last > 'z' || name.size() < 2 || !std::isdigit(static_cast<unsigned char>(name[name.size() - 2])))
+      continue;
+    const std::string base = path.substr(0, path.find_last_of('/') + 1) + name.substr(0, name.size() - 1) + ".mdf2.";
+    bool same = false;
+    for (const auto &[fp, fd] : files)
+      if (fp.compare(0, base.size(), base) == 0) same = fd == data;
+    auto &letters = out[chr].second;
+    const std::string l(1, last);
+    // a letter whose every mesh has the base's materials is marked '='
+    if (!letters.count(l) && !letters.count(l + "=")) letters.insert(same ? l + "=" : l);
+    else if (!same && letters.count(l + "=")) letters.erase(l + "="), letters.insert(l);
+  }
+  std::vector<std::string> list;
+  for (const auto &[chr, v] : out) {
+    if (!v.first) continue;
+    std::string l;
+    for (const auto &x : v.second) l += x;
+    list.push_back(chr + "|" + std::to_string(v.first) + "|" + l);
+  }
+  return list;
+}
+
+std::vector<std::string> ReModPieces(const std::string &gcName, const std::map<std::string, Bytes> &files,
+                                     const std::string &costume) {
   std::vector<std::string> pieces, notes;
   std::map<std::string, Rgba> images;
   std::string log;
   try {
-    readReMod(files, images, notes, log, false, reWho(gcName), nullptr, nullptr, &pieces);
+    readReMod(files, images, notes, log, false, costume.empty() ? reWho(gcName) : costume, nullptr, nullptr, &pieces);
   } catch (const std::exception &) {
     // the list is made before the model is put together: what follows may fail on an empty model
   }
@@ -3901,7 +3939,8 @@ bool ConvertReMod(const Bytes &gcData, const std::string &gcName, const std::map
   try {
     std::vector<std::string> notes;
     std::map<std::string, Rgba> images;
-    DffMesh m = readReMod(files, images, notes, log, false, reWho(gcName), nullptr, o.reHide.empty() ? nullptr : &o.reHide);
+    DffMesh m = readReMod(files, images, notes, log, false, o.reCostume.empty() ? reWho(gcName) : o.reCostume, nullptr,
+                          o.reHide.empty() ? nullptr : &o.reHide, nullptr, o.reVariant);
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), o, result, log, "RE4 Remake mod", true);
     return true;
   } catch (const std::exception &e) {

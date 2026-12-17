@@ -513,9 +513,13 @@ JNIEXPORT jstring JNICALL STUDIO(convertReMod)(JNIEnv *env, jclass, jstring gc, 
   o.fitBody = fitLeon ? 0.6 : 0.0;
   o.trunkToHead = fitLeon;  // with the slimmer build: the GTA skins' smaller trunk and head
   // (16.12.2026) the pieces left out ("<mesh file>[|<material>]", reParts)
+  // and the costume ("@costume=cha001") and colour variant ("@variant=b") picked
   for (jsize i = 0; hide && i < env->GetArrayLength(hide); ++i) {
     auto *s = static_cast<jstring>(env->GetObjectArrayElement(hide, i));
-    o.reHide.insert(text(env, s));
+    const std::string h = text(env, s);
+    if (h.rfind("@costume=", 0) == 0) o.reCostume = h.substr(9);
+    else if (h.rfind("@variant=", 0) == 0) o.reVariant = h.substr(9);
+    else o.reHide.insert(h);
     env->DeleteLocalRef(s);
   }
   std::string log, why;
@@ -527,14 +531,26 @@ JNIEXPORT jstring JNICALL STUDIO(convertReMod)(JNIEnv *env, jclass, jstring gc, 
 
 // (DevJunior, 16.12.2026: "trae partes que no puedo desactivar desde ese momento para evitar errores") an RE4 Remake
 // outfit's pieces for the archive `gcName` (pl00 Leon, pl01 Ashley ...): "<mesh file>|<material>|<triangles>" each
-JNIEXPORT jobjectArray JNICALL STUDIO(reParts)(JNIEnv *env, jclass, jobjectArray dirs, jstring gcName) {
+JNIEXPORT jobjectArray JNICALL STUDIO(reParts)(JNIEnv *env, jclass, jobjectArray dirs, jstring gcName,
+                                              jstring costume) {
   std::map<std::string, convert::Bytes> files;
   for (jsize i = 0; i < env->GetArrayLength(dirs); ++i) {
     auto *s = static_cast<jstring>(env->GetObjectArrayElement(dirs, i));
     readReFolder(text(env, s), "", files, true);  // the pictures are not needed for the list
     env->DeleteLocalRef(s);
   }
-  return strings(env, convert::ReModPieces(text(env, gcName), files));
+  return strings(env, convert::ReModPieces(text(env, gcName), files, text(env, costume)));
+}
+
+// (16.12.2026) an RE4 Remake mod's costumes and colour variants: "<chaNNN>|<meshes>|<letters>" (ReModCostumes)
+JNIEXPORT jobjectArray JNICALL STUDIO(reCostumes)(JNIEnv *env, jclass, jobjectArray dirs) {
+  std::map<std::string, convert::Bytes> files;
+  for (jsize i = 0; i < env->GetArrayLength(dirs); ++i) {
+    auto *s = static_cast<jstring>(env->GetObjectArrayElement(dirs, i));
+    readReFolder(text(env, s), "", files, true);
+    env->DeleteLocalRef(s);
+  }
+  return strings(env, convert::ReModCostumes(files));
 }
 
 // (Mods, 09.12.2026) the main colours of an RE4 Remake outfit (its folders `dirs`: the base, then a variant): up to

@@ -197,4 +197,10 @@
     <string name="studio_re_parts_changed">convertido con otras piezas · toca para convertir de nuevo</string>
     <string name="studio_re_parts_note">Las piezas encendidas entran en el traje; toca una para dejarla fuera de la conversión (no se escribe, a diferencia del ojo de las capas en Editar). Cada pieza: su material y sus triángulos. Luego toca el traje para convertir.</string>
     <string name="studio_re_parts_off_count">%1$d piezas fuera</string>
+    <string name="studio_re_costume">Traje</string>
+    <string name="studio_re_auto">Auto</string>
+    <string name="studio_re_meshes">%1$d partes</string>
+    <string name="studio_re_colours">Colores</string>
+    <string name="studio_re_base">Base</string>
+    <string name="studio_re_colours_same">“=”: ese juego de colores tiene los mismos materiales que la base en este mod (el autor los copió), así que se ve igual.</string>
 </resources>
