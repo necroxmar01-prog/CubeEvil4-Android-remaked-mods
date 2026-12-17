@@ -3,7 +3,7 @@
 # read.cpp ReadWepData: the weapon goes to the fixed 0x80904000 with room for WEP_DATA_MAX 0x70000 bytes (models,
 # textures and the weapon's program); a weapon converted from the Remake at full detail is larger.
 # re4_wep_data_place (runtime/dvd.cpp) names a block of the mods' place for a larger mod weapon (up to
-# RE4_MOD_WEP_MAX, 1 MB, as the weapon on the back and Ashley's pistol), 0 keeps the fixed one (every file of the
+# RE4_MOD_WEP_MAX, 2 MB, as the weapon on the back and Ashley's pistol), 0 keeps the fixed one (every file of the
 # discs). Krauser's own buffer (Game.omake_wep_addr) stays as it is.
 --- a/src/game/read.cpp
 +++ b/src/game/read.cpp
@@ -12,7 +12,7 @@
  extern "C" void* re4_story_char_wep_place(void);
  
 +extern "C" void* re4_wep_data_place(const char* name); /* port: runtime/dvd.cpp */
-+#define RE4_MOD_WEP_MAX 0x100000 /* port: re4_runtime.h */
++#define RE4_MOD_WEP_MAX 0x200000 /* port: re4_runtime.h */
 +
  void ReadWepData(u32 no, u32 type)
  {

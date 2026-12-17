@@ -472,12 +472,12 @@ static void testDvdMods()
           writeFile(base + "/mods/z/Leon Asia/em/pl09.das", "Z-nested-09", 11));
     CHECK(writeFile(base + "/mods/.hidden/etc.dat", "NO", 2));         // hidden: not a pack
     // (12.12.2026) a weapon archive whose first part does not fit the weapon's place is left out; since patch 0987
-    // (16.12.2026) the place of a mod's weapon holds RE4_MOD_WEP_MAX (1 MB): 0x716e0 fits, 0x100100 does not
+    // (16.12.2026) the place of a mod's weapon holds RE4_MOD_WEP_MAX (2 MB): 0x716e0 fits, 0x200100 does not
     {
         std::vector<unsigned char> wep(0x440), fits(0x440), over(0x440);
         wep[0x25] = 0x07, wep[0x26] = 0x16, wep[0x27] = 0xE0;   // 0x716e0
         fits[0x25] = 0x06, fits[0x26] = 0xC6, fits[0x27] = 0x60;  // 0x6c660
-        over[0x25] = 0x10, over[0x26] = 0x01;                     // 0x100100
+        over[0x25] = 0x20, over[0x26] = 0x01;                     // 0x200100
         CHECK(writeFile(base + "/disc1/files/wep11.drs", wep.data(), 0x40) &&
               writeFile(base + "/disc1/files/wep12.drs", fits.data(), 0x40) &&
               writeFile(base + "/disc1/files/wep13.drs", over.data(), 0x40));
@@ -512,7 +512,7 @@ static void testDvdMods()
     CHECK(DVDReadAsyncPrio(&fi, buf, 32, 0, onRead, 2) == 1 && gReadResult == 32 && memcmp(buf, "ETC", 3) == 0);
     CHECK(DVDOpen("wep11.drs", &fi) == 1 && fi.length == 0x440);  // larger than 0x70000: the mod's (patch 0987)
     CHECK(DVDOpen("wep12.drs", &fi) == 1 && fi.length == 0x440);  // fits: the mod's
-    CHECK(DVDOpen("wep13.drs", &fi) == 1 && fi.length == 0x40);   // larger than 1 MB: the disc's
+    CHECK(DVDOpen("wep13.drs", &fi) == 1 && fi.length == 0x40);   // larger than 2 MB: the disc's
     // the weapon's place (patch 0987): the fixed one up to 0x70000, then one block of the mods' place, kept
     {
         void* wp = re4_wep_data_place("wep11.drs");

@@ -93,7 +93,7 @@ extern "C" void re4_formats_part_loaded(const char* name, int nest, int index, c
 
 namespace {
 
-const u32 kGunMax = 0x100000u;
+const u32 kGunMax = 0x200000u;  // (16.12.2026) RE4_MOD_WEP_MAX (re4_runtime.h): as a mod's weapon in Leon's hands (patch 0987)
 u32 gGunAt;
 // (Mods, 22.11.2026) a block of the mods' place (runtime/mod_place.cpp), taken once and kept: the fixed address of
 // MEM1 used before lies in the game's heaps since upstream's 1.1.0 (re4_mem1_map.h, room heap 4 to 0x826F4000), where

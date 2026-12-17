@@ -221,8 +221,9 @@ void* re4_mod_shape_twin(void* info, void* model, void** skin_model);
 #define RE4_MOD_PLAYER_MAX 0x00800000u
 #define RE4_MOD_PLACE_PHYSICAL 0x04000000u
 /* A mod's weapon larger than the weapon's place (read.cpp WEP_DATA_MAX 0x70000; patch 0987, DevJunior 16.12.2026):
- * read to a block of the mods' place of this size, as the weapon on the back and Ashley's pistol. */
-#define RE4_MOD_WEP_MAX 0x00100000u
+ * read to a block of the mods' place of this size; the weapon on the back and Ashley's pistol take the same.
+ * (16.12.2026, the SG-09 "still pixelated": 2 MB, room for a 1024 texture atlas beside the models) */
+#define RE4_MOD_WEP_MAX 0x00200000u
 void* re4_wep_data_place(const char* name);
 void* re4_mod_player_place(unsigned int size);
 void* re4_mod_em_place(const char* name, unsigned int need);

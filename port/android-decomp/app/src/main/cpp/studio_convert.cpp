@@ -4271,8 +4271,8 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
     // cierra al usar la tmp": wep11 0x716e0, "WEAPON_DATA IS TOO LARGE", the heap overrun after it)
     const std::size_t relSize = gc.rel && gc.rel < gc.body.size() ? gc.body.size() - gc.rel : 0;
     // (16.12.2026, patch 0987, DevJunior: "quita el límite de las armas") the core reads a mod's weapon larger than
-    // 0x70000 to a block of 1 MB (RE4_MOD_WEP_MAX, runtime/dvd.cpp re4_wep_data_place): that is the budget now
-    const std::size_t kBudget = 0x100000 - 0x1000 - relSize - 0x20;
+    // 0x70000 to a block of 2 MB (RE4_MOD_WEP_MAX, runtime/dvd.cpp re4_wep_data_place): that is the budget now
+    const std::size_t kBudget = 0x200000 - 0x1000 - relSize - 0x20;
     // (11.12.2026: 6000 at first, the M90 at 4000 lost its shape; 16000 with the larger place; the rounds below make
     // it smaller if it does not fit)
     std::size_t tris = std::min<std::size_t>(m.tris.size(), 16000);

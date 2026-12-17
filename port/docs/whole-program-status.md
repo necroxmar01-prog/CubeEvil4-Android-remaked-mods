@@ -25417,3 +25417,12 @@ correctamente“.
   SG-09 in wep02 (Einträge 2 und 3, mit Schalldämpfer): 4521/4522 Dreiecke statt rund 2400, drei Texturen 512
   (vorher 256 und kleiner), Datenteil 0xFE300; `re4_format_compare --data` 10 583 Werte gleich, keine Abweichung.
   Paket `SG-09_1MB_CubeEvil4.zip`. **Nicht getestet:** auf dem Gerät (braucht eine App mit Patch 0987).
+- Nachtrag 16.12.2026 (DevJunior mit Bild der Mod-Vorlage: die SG-09 „aún se ve muy pixelada“): mit 1 MB fehlte der
+  Platz für eine scharfe Textur, und die starke Vereinfachung (18 854 → 4521 Dreiecke) verzog die UVs. `RE4_MOD_WEP_MAX`
+  jetzt 2 MB (Patch 0987, Waffe auf dem Rücken `kBackMax` und Ashleys Pistole `kGunMax` gleich, Ashley trägt wep02),
+  Studio-Budget und `pmd_weapon_convert.py` (Vorgabe) ebenso. `pmd_weapon_convert.py`: jede Textur in derselben
+  Dichte wie die größte (`--size` = Seite der größten Quelle; vorher alle auf `--size`, drei 1024er kosteten 1,7 MB).
+  SG-09 mit `--size 1024 --tris 20000`: Atlas 1024, die anderen 512 und 512 × 256, 11 574/11 752 Dreiecke, Datenteil
+  0x1F1000; `re4_format_compare --data` 10 583 Werte gleich, keine Abweichung; texturiertes Seitenbild (Rasterung
+  je Pixel) entspricht der Vorlage. i686: `runtime-test` und `core-test` 0 failed. Paket `SG-09_2MB_CubeEvil4.zip`.
+  **Nicht getestet:** auf dem Gerät.

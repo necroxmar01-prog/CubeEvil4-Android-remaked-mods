@@ -13,7 +13,7 @@ table):
 
 - Geometry: every triangle of the PMD, its positions x 100; each position rigidly on the part its vertex names
   (the PC weapons have one bone per vertex; "Scene_Root" is part 0). Where the archive would not fit the weapon's
-  place (ReadWepData, read.cpp: WEAPON_DATA_MAX 0x70000 bytes for the whole data part; a mod's weapon up to 1 MB
+  place (ReadWepData, read.cpp: WEAPON_DATA_MAX 0x70000 bytes for the whole data part; a mod's weapon up to 2 MB
   since patch 0987), each piece (part x texture)
   is reduced (skin_body_fbx.reduce, MeshLab's quadric collapse with texture coordinates) in proportion; the normals
   stay the PMD's (each new corner takes the normal of the nearest original corner facing the same way: hard edges
@@ -22,9 +22,9 @@ table):
   environment settings) and that texture's index.
 - Textures: the disc's palette stays as it is (the weapon's other models, the muzzle flash, the second texture an
   environment-mapped part names); the PMD's textures are added behind it, CMPR with mipmaps down to 8 pixels, at most
-  --size a side (default 512), opaque. The model's texture count (header 0x24, a u32) is set to the palette's.
+  --size a side for the largest source (default 512), the others at the same density, opaque. The model's texture count (header 0x24, a u32) is set to the palette's.
 
-The sizes go down until the data part fits --budget (default 0x100000 - 0x1000): first the triangles (--tris, default
+The sizes go down until the data part fits --budget (default 0x200000 - 0x1000): first the triangles (--tris, default
 12000 per model, then 20 % less per round), the textures halved from the largest once a model is under 1500.
 
 Everything else in the archive (the motions, the effects, the module, the sound) stays. Weapon packs and disc files
@@ -52,7 +52,7 @@ import skin_head_fbx as HF  # noqa: E402
 import skin_slim as S  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
 
-LIMIT = 0x100000  # patch 0987 (16.12.2026): a mod's weapon over 0x70000 gets a block of 1 MB (re4_wep_data_place)
+LIMIT = 0x200000  # patch 0987 (16.12.2026): a mod's weapon over 0x70000 gets a block of 2 MB (re4_wep_data_place)
 SCALE = 100.0
 
 
@@ -373,10 +373,17 @@ def convert(disc, maps, tex_dir, tris, side, budget, notes, palettes=None):
     for e in maps:
         users.setdefault(palette_of(e), []).append(e)
     caps = {e: min(tris, sum(len(v[0]) for v in raw[e].values())) for e in maps}
-    sides = {}
+    # (16.12.2026, DevJunior: the SG-09 "still pixelated") each texture at the same density as the largest: --size is
+    # the largest source's side, the others in proportion to theirs (SG-09: the 2048 atlas at 1024, the 1024 one at
+    # 512), not all at --size (three 1024 textures took 1.7 MB and left 1500 triangles)
+    src = {}
     for e in maps:
         for (_part, name) in raw[e]:
-            sides[name] = side
+            if name not in src:
+                im = texture_image(tex_dir, name, notes, entries[palette_of(e)])
+                src[name] = max(im.size) if hasattr(im, 'size') and not isinstance(im.size, int) else max(im.shape[:2])
+    biggest = max(src.values()) if src else 1
+    sides = {name: max(8, int(side * n / float(biggest))) for name, n in src.items()}
     for _round in range(80):
         new = list(entries)
         report = []
