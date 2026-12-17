@@ -451,6 +451,7 @@ static void testDvdMods()
         {false, "etc.dat", 0x3000, 3},
         {false, "wep11.drs", 0x5000, 0x40},
         {false, "wep12.drs", 0x6000, 0x40},
+        {false, "wep13.drs", 0x7000, 0x40},
     };
     std::vector<unsigned char> f0 = buildFst(fst0);
     unsigned char boot0[0x40] = "G4BE08";
@@ -470,15 +471,19 @@ static void testDvdMods()
     CHECK(makeDirs(base + "/mods/z/Leon Asia/em") &&
           writeFile(base + "/mods/z/Leon Asia/em/pl09.das", "Z-nested-09", 11));
     CHECK(writeFile(base + "/mods/.hidden/etc.dat", "NO", 2));         // hidden: not a pack
-    // (12.12.2026) a weapon archive whose first part does not fit the weapon's place (0x70000) is left out
+    // (12.12.2026) a weapon archive whose first part does not fit the weapon's place is left out; since patch 0987
+    // (16.12.2026) the place of a mod's weapon holds RE4_MOD_WEP_MAX (1 MB): 0x716e0 fits, 0x100100 does not
     {
-        std::vector<unsigned char> wep(0x80), fits(0x80);
+        std::vector<unsigned char> wep(0x440), fits(0x440), over(0x440);
         wep[0x25] = 0x07, wep[0x26] = 0x16, wep[0x27] = 0xE0;   // 0x716e0
         fits[0x25] = 0x06, fits[0x26] = 0xC6, fits[0x27] = 0x60;  // 0x6c660
+        over[0x25] = 0x10, over[0x26] = 0x01;                     // 0x100100
         CHECK(writeFile(base + "/disc1/files/wep11.drs", wep.data(), 0x40) &&
-              writeFile(base + "/disc1/files/wep12.drs", fits.data(), 0x40));
+              writeFile(base + "/disc1/files/wep12.drs", fits.data(), 0x40) &&
+              writeFile(base + "/disc1/files/wep13.drs", over.data(), 0x40));
         CHECK(writeFile(base + "/mods/a/WEP11.DRS", wep.data(), wep.size()) &&
-              writeFile(base + "/mods/a/wep12.drs", fits.data(), fits.size()));
+              writeFile(base + "/mods/a/wep12.drs", fits.data(), fits.size()) &&
+              writeFile(base + "/mods/a/wep13.drs", over.data(), over.size()));
     }
     CHECK(makeDirs(base + "/mods/b/files/sound") &&
           writeFile(base + "/mods/b/files/sound/quickslot.wav", "RIFF", 4));  // the quick slots' sound, no disc file
@@ -505,8 +510,15 @@ static void testDvdMods()
     CHECK(strcmp(re4_mod_sound_path(), (base + "/mods/b/files/sound/quickslot.wav").c_str()) == 0);
     CHECK(DVDOpen("etc.dat", &fi) == 1 && fi.length == 3);
     CHECK(DVDReadAsyncPrio(&fi, buf, 32, 0, onRead, 2) == 1 && gReadResult == 32 && memcmp(buf, "ETC", 3) == 0);
-    CHECK(DVDOpen("wep11.drs", &fi) == 1 && fi.length == 0x40);  // too large: the disc's
-    CHECK(DVDOpen("wep12.drs", &fi) == 1 && fi.length == 0x80);  // fits: the mod's
+    CHECK(DVDOpen("wep11.drs", &fi) == 1 && fi.length == 0x440);  // larger than 0x70000: the mod's (patch 0987)
+    CHECK(DVDOpen("wep12.drs", &fi) == 1 && fi.length == 0x440);  // fits: the mod's
+    CHECK(DVDOpen("wep13.drs", &fi) == 1 && fi.length == 0x40);   // larger than 1 MB: the disc's
+    // the weapon's place (patch 0987): the fixed one up to 0x70000, then one block of the mods' place, kept
+    {
+        void* wp = re4_wep_data_place("wep11.drs");
+        CHECK(re4_wep_data_place("wep12.drs") == 0 && wp != 0 && re4_wep_data_place("wep11.drs") == wp &&
+              re4_mod_place_holds(wp, RE4_MOD_WEP_MAX) && re4_wep_data_place("wep13.drs") == 0);
+    }
     // the FST in MEM1 carries the new size too
     const unsigned char* fst = (const unsigned char*) DVDGetFSTLocation();
     CHECK(fst[2 * 12 + 11] == sizeof(skin) - 1 && fst[3 * 12 + 11] == 5 && fst[5 * 12 + 11] == 3);

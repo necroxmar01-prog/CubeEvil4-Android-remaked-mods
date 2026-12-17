@@ -1,0 +1,44 @@
+# Mods (wish of DevJunior, 16.12.2026: "quita el límite de las armas", for the Halo shotgun from the RE4 Remake).
+# Not a bug of the prototype: room for data the discs never had.
+# read.cpp ReadWepData: the weapon goes to the fixed 0x80904000 with room for WEP_DATA_MAX 0x70000 bytes (models,
+# textures and the weapon's program); a weapon converted from the Remake at full detail is larger.
+# re4_wep_data_place (runtime/dvd.cpp) names a block of the mods' place for a larger mod weapon (up to
+# RE4_MOD_WEP_MAX, 1 MB, as the weapon on the back and Ashley's pistol), 0 keeps the fixed one (every file of the
+# discs). Krauser's own buffer (Game.omake_wep_addr) stays as it is.
+--- a/src/game/read.cpp
++++ b/src/game/read.cpp
+@@ -848,6 +848,9 @@
+ extern "C" int re4_story_char_leon_weapon(int no);
+ extern "C" void* re4_story_char_wep_place(void);
+ 
++extern "C" void* re4_wep_data_place(const char* name); /* port: runtime/dvd.cpp */
++#define RE4_MOD_WEP_MAX 0x100000 /* port: re4_runtime.h */
++
+ void ReadWepData(u32 no, u32 type)
+ {
+     DVD_READINFO info;
+@@ -981,6 +984,15 @@
+         name = (char*) FileTbl[e->file].name;
+         SET_DRS_NAME(name);
+     }
++    /* port (patch 0987, mods): a mod's weapon larger than this fixed place is read to another one
++       (re4_wep_data_place), 0 keeps it (every file of the discs, and Krauser's own buffer) */
++    if (data == (u8*) WEP_DATA_ADDR) {
++        void* place = re4_wep_data_place(FileTbl[e->file].name);
++
++        if (place != 0) {
++            data = (u8*) place;
++        }
++    }
+ #line 1538 "D:/Bio4/Prog/read.cpp"
+     req = DVD_READ_N(FileTbl[e->file].name, data, 0, 0, 0, 0x8001);
+     while ((ret = Dvd.ReadCheck(req, &info)) != 1) {
+@@ -992,7 +1004,7 @@
+         TaskSleep(1);
+     }
+     total = info.read_size[0][0] + info.read_size[0][1];
+-    if (total > WEP_DATA_MAX) {
++    if (total > (data == (u8*) WEP_DATA_ADDR ? WEP_DATA_MAX : RE4_MOD_WEP_MAX)) {
+         pLog->err(0, 0, "WEAPON_DATA IS TOO LARGE (DATA)");
+ #line 1560 "D:/Bio4/Prog/read.cpp"
+         HALT();

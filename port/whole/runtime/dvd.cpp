@@ -987,8 +987,9 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             size = ftell(f);
         }
         // a weapon's archive (em/wepNN.drs): the part the game reads into the weapon's place (its models and program,
-        // the first part's size at 0x24) must fit WEP_DATA_MAX 0x70000 of read.cpp, else ReadWepData writes past it
-        // (DevJunior, 12.12.2026: "se cierra al usar la tmp", wep11 0x716e0, OSAllocFromHeap afterwards)
+        // the first part's size at 0x24) must fit, else ReadWepData writes past it (DevJunior, 12.12.2026: "se cierra
+        // al usar la tmp", wep11 0x716e0, OSAllocFromHeap afterwards). Since patch 0987 (16.12.2026) a larger one
+        // goes to a block of the mods' place (re4_wep_data_place) of RE4_MOD_WEP_MAX bytes
         u32 wepPart = 0;
         const char* wepBase = strrchr(name, '/');
         wepBase = wepBase ? wepBase + 1 : name;
@@ -1002,9 +1003,9 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
         if (f) {
             fclose(f);
         }
-        if (wepPart > 0x70000) {
-            re4_log("DVD: mod %s: %s is too large for the weapon's place (0x%x of 0x70000), left out: the disc's weapon "
-                    "is used (convert it again in CubeEvil4 Studio)", pack, name, (unsigned) wepPart);
+        if (wepPart > RE4_MOD_WEP_MAX) {
+            re4_log("DVD: mod %s: %s is too large for the weapon's place (0x%x of 0x%x), left out: the disc's weapon "
+                    "is used (convert it again in CubeEvil4 Studio)", pack, name, (unsigned) wepPart, RE4_MOD_WEP_MAX);
         } else if (entry <= 0 || isDir(d, (u32) entry)) {
             re4_log("DVD: mod %s: %s is not a file of disc %d, left out", pack, name, no + 1);
         } else if (size < 0 || size > 0x7FFFFFFFL) {
@@ -1643,6 +1644,33 @@ void* re4_player_data_place(const char* name, unsigned fixedMax)
     re4_log("DVD: %s: player data of %u bytes, larger than the %u bytes of every place: the fixed one, "
             "it runs over the weapon data", name, size, RE4_MOD_PLAYER_MAX);
     return 0;
+}
+
+// The place of a weapon (patch 0987, read.cpp ReadWepData; DevJunior, 16.12.2026: "quita el límite de las armas"): the
+// game reads a weapon to the fixed 0x80904000 with room for 0x70000 bytes. A mod's weapon larger than that goes to a
+// block of the mods' place, taken the first time and kept (RE4_MOD_WEP_MAX, the mods check it when they are added);
+// 0 keeps the fixed place, as for every file of the discs.
+void* re4_wep_data_place(const char* name)
+{
+    static void* place;
+    const u32 size = bodySize(name);
+    if (size <= 0x70000) {
+        return 0;
+    }
+    if (size > RE4_MOD_WEP_MAX) {
+        re4_log("DVD: %s: weapon data of %u bytes, larger than the %u of the mods' weapon place", name, size,
+                RE4_MOD_WEP_MAX);
+        return 0;
+    }
+    if (!place) {
+        place = re4_mod_place_alloc(RE4_MOD_WEP_MAX, "a mod's weapon larger than its place");
+    }
+    if (!place) {
+        re4_log("DVD: %s: weapon data of %u bytes, no room in the mods' place", name, size);
+        return 0;
+    }
+    re4_log("DVD: %s: weapon data of %u bytes (fixed place 458752), read to %p (the mods' place)", name, size, place);
+    return place;
 }
 
 // The place of the option menu's data (patch 0121, read.cpp OptionDataRead): the debug build reads

@@ -4270,9 +4270,12 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
     // counts the weapon's program (the REL buildArchive puts behind the models) in it too (DevJunior, 12.12.2026: "se
     // cierra al usar la tmp": wep11 0x716e0, "WEAPON_DATA IS TOO LARGE", the heap overrun after it)
     const std::size_t relSize = gc.rel && gc.rel < gc.body.size() ? gc.body.size() - gc.rel : 0;
-    const std::size_t kBudget = 0x70000 - 0x1000 - relSize - 0x20;
-    // (11.12.2026: 6000 at first, the M90 at 4000 lost its shape; the rounds below make it smaller if it does not fit)
-    std::size_t tris = std::min<std::size_t>(m.tris.size(), 6000);
+    // (16.12.2026, patch 0987, DevJunior: "quita el límite de las armas") the core reads a mod's weapon larger than
+    // 0x70000 to a block of 1 MB (RE4_MOD_WEP_MAX, runtime/dvd.cpp re4_wep_data_place): that is the budget now
+    const std::size_t kBudget = 0x100000 - 0x1000 - relSize - 0x20;
+    // (11.12.2026: 6000 at first, the M90 at 4000 lost its shape; 16000 with the larger place; the rounds below make
+    // it smaller if it does not fit)
+    std::size_t tris = std::min<std::size_t>(m.tris.size(), 16000);
     int tex = std::max(32, o.tex);
     for (int round = 0;; ++round) {
       std::string rlog;
@@ -4382,7 +4385,9 @@ bool ConvertReWeapon(const Bytes &gcData, const std::string &gcName, const std::
       // smaller: the textures down to 256, the triangles down to 4000, the textures down to 128, the triangles down to
       // 1500, then the rest (DevJunior, 12.12.2026: "la escopeta de Halo sale muy fea": with the sharpest textures (512) the M90 went
       // down to 1500 triangles for its picture first)
-      if (tex > 256) tex /= 2;
+      if (tex > 512) tex /= 2;
+      else if (tris > 8000) tris = std::max<std::size_t>(8000, tris * 4 / 5);
+      else if (tex > 256) tex /= 2;
       else if (tris > 4000) tris = std::max<std::size_t>(4000, tris * 4 / 5);
       else if (tex > 128) tex /= 2;
       else if (tris > 1500) tris = std::max<std::size_t>(1500, tris * 4 / 5);

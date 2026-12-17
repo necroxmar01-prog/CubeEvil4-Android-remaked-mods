@@ -25388,3 +25388,27 @@ correctamente“.
   Pakete `Leon_Clasico_Remasterizado_v45_{2005Face,HybridCasual}`, `Leon_Remasterizado_Remake_v41_{2005Face,HybridCasual}`.
   Geprüft: `studio_gl_cull` Nahaufnahmen Augen/Mund vorher–nachher (Splitter und Kerbe weg), alle Archive < 8 MB.
   **Nicht getestet:** auf dem Gerät.
+
+### Patch 0987: größerer Platz für Mod-Waffen (16.12.2026)
+- Wunsch von DevJunior: „quita el límite de las armas“ (für die Halo-Schrotflinte aus dem RE4-Remake). Kein Fehler des
+  Prototyps: Platz für Daten, die die Discs nie hatten.
+- `read.cpp ReadWepData` las jede Waffe nach 0x80904000 mit Platz für `WEP_DATA_MAX` 0x70000 Bytes. Neuer Patch 0987:
+  `re4_wep_data_place` (runtime/dvd.cpp) gibt einer Mod-Waffe über 0x70000 einen Block des Mod-Platzes
+  (`RE4_MOD_WEP_MAX` 1 MB, wie die Waffe auf dem Rücken und Ashleys Pistole), einmal genommen und behalten; Disc-Dateien
+  und Krausers eigener Puffer bleiben, wo sie waren. Die Prüfung beim Einlesen der Mods (`wepNN.drs`, Teilgröße bei
+  0x24) lässt jetzt bis 1 MB zu.
+- CubeEvil4 Studio (`ConvertReWeapon`): Budget 1 MB statt 0x70000, Start mit bis zu 16 000 Dreiecken (vorher 6000),
+  Texturen erst ab 512 verkleinert, dann Dreiecke bis 8000. Halo M90 (wp4101) in wep07: 15 969 Dreiecke, Textur bis
+  512 (Bild 1024 × 128, Glas 512), Datenteil 942 048 von 1 027 232 Bytes, gleich in Runde 0;
+  `re4_format_compare --data` 9262 Werte gleich, keine Abweichung.
+- Geprüft: i686 `whole_build` (alles grün bis auf den alten Test „dvd mods“, der 0x716e0 noch als zu groß erwartete;
+  angepasst: 0x716e0 kommt aus dem Mod an den neuen Platz, 0x100100 bleibt die Disc-Datei; danach `runtime-test`
+  0 failed). **Nicht getestet:** auf dem Gerät (Ausrüsten, Schießen, Nachladen, Waffe auf dem Rücken).
+
+### Skins: Haarton „color normal“ (16.12.2026)
+- DevJunior (Bild der Haar-Vorschau „Clásico (classic style)“): dieser hellere aschbraune Ton für den neuen Leon. Der Ton
+  der Vorschau war die Farbrampe des Vorschau-Renderers (48,36,27 : 118,93,68 : 186,160,124); in die Skins kam bisher
+  die dunklere Haartextur der Skin. `skin_face.py --hair 48,36,27:118,93,68:186,160,124 --hair-size 0 --face-size 1024`
+  (die Gesichtstextur bleibt 1024, Vorgabe wäre 512) färbt Haartextur und gemalten Haaransatz.
+  Pakete `Leon_Clasico_Remasterizado_v46_{2005Face,HybridCasual}`, `Leon_Remasterizado_Remake_v42_{…}`.
+  Geprüft: `studio_gl_cull` (pl00, pl08, Pullover). **Nicht getestet:** auf dem Gerät.
