@@ -329,9 +329,20 @@ const char *reBoneAsGta(const std::string &n) {
 // The meshes of an RE4 Remake mod in one piece: a character's (`weapon` false: natives/.../character/ch/cha0/chaNNN,
 // Leon's cha000 first) or a weapon's (true: .../character/wp/wpNN/wpNNNN; `want` that one, "" the first). A weapon
 // keeps its muzzle bones (vfx_muzzle*, no vertex on them) for the placing.
+// (DevJunior, 16.12.2026: "trae partes que no puedo desactivar desde ese momento para evitar errores") an outfit's
+// pieces the user leaves out before converting: "<mesh file>" (all of it) or "<mesh file>|<material>", in small
+// letters, the mesh file's name without its folders (cha000_20.mesh.221108797)
+std::string rePieceKey(const std::string &path, const std::string &mat = "") {
+  std::string k = path.substr(path.find_last_of('/') + 1);
+  if (!mat.empty()) k += "|" + mat;
+  for (auto &c : k) c = char(std::tolower(static_cast<unsigned char>(c)));
+  return k;
+}
+
 DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::string, Rgba> &images,
                   std::vector<std::string> &notes, std::string &log, bool weapon = false, const std::string &want = "",
-                  std::string *picked = nullptr) {
+                  std::string *picked = nullptr, const std::set<std::string> *hide = nullptr,
+                  std::vector<std::string> *pieces = nullptr) {
   // the meshes, by their character (weapon) folder
   std::map<std::string, std::vector<std::string>> byChar;
   for (const auto &[path, data] : files) {
@@ -371,6 +382,10 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
   std::map<std::string, unsigned> matOf;   // by the colour map's path, or the material's name without one
   std::vector<std::string> used;
   for (const auto &path : byChar.at(chr)) {
+    if (hide && hide->count(rePieceKey(path))) {
+      log += "  " + path.substr(path.find_last_of('/') + 1) + ": left out (Convert: its piece off)\n";
+      continue;
+    }
     ReMeshPart p;
     try {
       p = readReMesh(files.at(path));
@@ -379,6 +394,15 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
       continue;
     }
     if (p.pos.size() < 16) continue;  // an emptied piece (hair, jacket)
+    // the pieces to pick from: each material with its triangles ("mesh|material|triangles")
+    if (pieces) {
+      std::vector<std::size_t> tri(p.mats.size(), 0);
+      for (const auto &t : p.tris)
+        if (t[3] < tri.size()) ++tri[t[3]];
+      for (std::size_t i = 0; i < p.mats.size(); ++i)
+        if (tri[i]) pieces->push_back(rePieceKey(path) + "|" + p.mats[i] + "|" + std::to_string(tri[i]));
+      continue;
+    }
     // its materials' colour maps: the .mdf2 beside it (the same name)
     std::map<std::string, std::string> colourOf;
     const std::string stem = path.substr(0, path.find(".mesh."));
@@ -392,6 +416,9 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
     // the eyes dark (their pictures are the game's), the brows' and lashes' cards and the eyes' wet and shade layers
     // left out (the face picture has the brows painted)
     std::set<std::string> dropMat;
+    if (hide)
+      for (const auto &name : p.mats)
+        if (hide->count(rePieceKey(path, name))) dropMat.insert(name);
     std::map<std::string, std::array<std::uint8_t, 4>> flatMat;
     if (!hasMdf2) {
       std::string face;

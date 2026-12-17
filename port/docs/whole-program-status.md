@@ -25309,3 +25309,17 @@ correctamente“.
   (alle 30 Schläge vermessen); mehr braucht `pl0000AcA.lmt` und das Skelett von RE6.
 - Geprüft: i686 `whole_build` 0 Fehler, runtime-test mit der fists.dat des Pakets („place 6 re6_AcA_047: kick, hit
   on 47, cancel from 100“) 0 failed. **Nicht getestet:** auf dem Gerät.
+
+### Studio › Convertir: Teile eines Remake-Outfits vor dem Umwandeln abwählen (16.12.2026)
+
+- DevJunior (Bilder 126698/126699, Ghost-Outfit → pl00/pl08/pl09): „trae partes que no puedo desactivar desde ese
+  momento para evitar errores“ (dazu „no puedo seleccionar los colores o derivados de los modelos“: offen, braucht den
+  Mod; Varianten sind bisher eigene Ordner mit `natives`).
+- `studio_remesh.inc readReMod`: Liste der Teile (`rePieceKey`: Mesh-Datei|Material, Dreiecke) und Weglassen ganzer
+  Mesh-Dateien oder einzelner Materialien (`Options::reHide`). `ReModPieces` (nur Meshes und mdf2 gelesen), JNI
+  `reParts`, `convertReMod` mit `hide`. Studio: unter jedem Remake-Outfit „Piezas…“: je Mesh die Materialien als
+  Schalter (an = kommt hinein); geändert → „convertido con otras piezas · toca para convertir de nuevo“. Die Liste gilt
+  je Figur (Ashleys drei Archive teilen sie). Texte en/es (197/197).
+- Geprüft am PC (Host-Programm mit `studio_convert.cpp`): Master-Chief-Mod → 8 Teile; Umwandeln ohne und mit zwei
+  abgewählten Teilen: 2 310 976 → 2 307 392 Bytes, Logzeile „left out (Convert: its piece off)“;
+  `studio_jni.cpp` übersetzt; `check_studio_translations.py` 197/197. **Nicht getestet:** App auf dem Gerät.

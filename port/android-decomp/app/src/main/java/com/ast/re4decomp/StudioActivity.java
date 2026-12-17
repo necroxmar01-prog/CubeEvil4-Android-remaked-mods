@@ -566,6 +566,33 @@ public final class StudioActivity extends Activity {
   private final java.util.Map<String, String[]> xpsItems = new java.util.concurrent.ConcurrentHashMap<>();
   private final java.util.Map<String, java.util.Set<String>> xpsOn = new java.util.concurrent.ConcurrentHashMap<>();
   private final java.util.Map<String, String> resultItems = new java.util.HashMap<>();
+  // (DevJunior, 16.12.2026: "trae partes que no puedo desactivar desde ese momento para evitar errores") an RE4 Remake
+  // outfit's pieces by outfit and character ("<folders>\n<chaN>"): "<mesh file>|<material>|<triangles>"; those off; the
+  // outfit whose list is open
+  private final java.util.Map<String, String[]> reParts = new java.util.concurrent.ConcurrentHashMap<>();
+  private final java.util.Map<String, java.util.Set<String>> reOff = new java.util.concurrent.ConcurrentHashMap<>();
+  private String rePartsOpen = null;
+
+  private static String rePartsKey(String[] k) {
+    // by the character the outfit is taken for (studio_convert.cpp reWho): Ashley's three archives share one list
+    String who = k[4].equals("pl01") || k[4].equals("pl05") || k[4].equals("pl11") ? "cha1"
+        : k[4].equals("pl0b") || k[4].equals("pl0c") ? "cha2" : "cha0";
+    return k[1] + "\n" + who;
+  }
+
+  // the pieces off, as the converter takes them ("<mesh file>|<material>"), sorted
+  private String[] reHide(String[] k) {
+    java.util.Set<String> off = reOff.get(rePartsKey(k));
+    if (off == null) return new String[0];
+    String[] h = off.toArray(new String[0]);
+    java.util.Arrays.sort(h);
+    return h;
+  }
+
+  private String reSummary(String[] k) {
+    String[] h = reHide(k);
+    return h.length == 0 ? "" : getString(R.string.studio_re_parts_off_count, h.length);
+  }
   // (DevJunior, 10.12.2026: "los hombros un poco más arriba y las manos si se van a reemplazar quitar las manos y poner
   // unas por defecto"; the hands from a list) rigged models: the shoulders higher (mm) and whose hands
   private int shoulderLift = 0;
@@ -755,11 +782,14 @@ public final class StudioActivity extends Activity {
         String done = results.get(resultKey(k));
         // (DevJunior, 10.12.2026: "el skin no pierde piezas a pesar de que le quito la espada") an XNALara outfit
         // converted with other items than the ones lit now: the tap converts it again
-        final boolean itemsChanged = done != null && k[0].endsWith(".mesh") && resultItems.containsKey(resultKey(k))
-            && !resultItems.get(resultKey(k)).equals(xpsSummary(k[1]));
+        final boolean itemsChanged = done != null && (k[0].endsWith(".mesh") ? resultItems.containsKey(resultKey(k))
+            && !resultItems.get(resultKey(k)).equals(xpsSummary(k[1]))
+            : k[0].endsWith(REMAKE) && !(resultItems.containsKey(resultKey(k)) ? resultItems.get(resultKey(k)) : "")
+            .equals(reSummary(k)));
         String detail = k[2].isEmpty()
             ? (files.lastError.isEmpty() ? k[4] + " is not on your discs: import them in CubeEvil4 first"
                 : "the discs cannot be read: " + files.lastError)
+            : itemsChanged && k[0].endsWith(REMAKE) ? getString(R.string.studio_re_parts_changed)
             : itemsChanged ? "converted with other items (" + resultItems.get(resultKey(k)) + ") · tap to convert with "
                 + xpsSummary(k[1])
             : done != null ? "converted ✓" + (resultItems.containsKey(resultKey(k)) ? " (" + resultItems.get(resultKey(k)) + ")" : "")
@@ -806,6 +836,7 @@ public final class StudioActivity extends Activity {
           });
         }
         content.addView(b, item());
+        if (k[0].endsWith(REMAKE) && !k[2].isEmpty()) addReParts(k);
       }
       Button all = pill("Convert all", false);
       all.setEnabled(!busy);
@@ -1410,8 +1441,7 @@ public final class StudioActivity extends Activity {
         ? StudioBridge.convertReWeapon(disc.getAbsolutePath(), k[3], k[1].split("\n"), k[5], convertTex,
             dest.getAbsolutePath())
         : k[0].endsWith(REMAKE)
-        ? StudioBridge.convertReMod(disc.getAbsolutePath(), k[3], k[1].split("\n"), convertTex, keepHead, fitLeon,
-            dest.getAbsolutePath())
+        ? convertRe(k, disc, dest, convertTex)
         : k[0].endsWith(".mesh")
         ? convertXps(k, disc, dest, convertTex)
         : k[0].endsWith(".fbx")
@@ -1422,6 +1452,70 @@ public final class StudioActivity extends Activity {
             dest.getAbsolutePath())
         : StudioBridge.convertSkin(disc.getAbsolutePath(), k[3], k[1], packs.toArray(new String[0]), convertTex,
             dest.getAbsolutePath());
+  }
+
+  // an RE4 Remake outfit with the pieces left out that are off in its list
+  private String convertRe(String[] k, java.io.File disc, java.io.File dest, int tex) {
+    final String sum = reSummary(k);
+    String r = StudioBridge.convertReMod(disc.getAbsolutePath(), k[3], k[1].split("\n"), tex, keepHead, fitLeon,
+        reHide(k), dest.getAbsolutePath());
+    if (r.startsWith("ok\n")) main.post(() -> resultItems.put(resultKey(k), sum));
+    return r;
+  }
+
+  // (DevJunior, 16.12.2026) under an RE4 Remake outfit: its pieces, each to leave out before converting (the eye of
+  // the layers in Edit only hides a piece on the view). The list is read once, from the meshes alone.
+  private void addReParts(String[] k) {
+    final String key = rePartsKey(k);
+    final boolean open = key.equals(rePartsOpen);
+    Button toggle = pill(getString(open ? R.string.studio_re_parts_hide_list : R.string.studio_re_parts_show_list)
+        + (reHide(k).length > 0 ? " · " + reSummary(k) : ""), open);
+    toggle.setEnabled(!busy);
+    toggle.setOnClickListener(v -> {
+      rePartsOpen = open ? null : key;
+      if (!open && !reParts.containsKey(key)) {
+        work(getString(R.string.studio_re_parts_reading), () -> {
+          String[] list = StudioBridge.reParts(k[1].split("\n"), k[3]);
+          reParts.put(key, list == null ? new String[0] : list);
+          main.post(() -> showTab(2));
+        });
+      } else {
+        showTab(2);
+      }
+    });
+    LinearLayout r = row();
+    r.addView(toggle, chip());
+    content.addView(r);
+    if (!open || !reParts.containsKey(key)) return;
+    String[] parts = reParts.get(key);
+    if (parts.length == 0) {
+      content.addView(note(getString(R.string.studio_re_parts_none)));
+      return;
+    }
+    java.util.Set<String> off = reOff.computeIfAbsent(key,
+        x -> java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>()));
+    String mesh = null;
+    LinearLayout pills = null;
+    for (String p : parts) {
+      String[] f = p.split("\\|");
+      if (f.length < 3) continue;
+      if (!f[0].equals(mesh)) {
+        if (pills != null) content.addView(wrap(pills));
+        mesh = f[0];
+        content.addView(text(f[0].replaceAll("\\.mesh\\..*$", ""), 12, DIM, true));
+        pills = row();
+      }
+      final String piece = f[0] + "|" + f[1].toLowerCase(java.util.Locale.ROOT);
+      Button b = pill(f[1] + " · " + f[2], !off.contains(piece));
+      b.setEnabled(!busy);
+      b.setOnClickListener(v -> {
+        if (!off.remove(piece)) off.add(piece);
+        showTab(2);
+      });
+      pills.addView(b, chip());
+    }
+    if (pills != null) content.addView(wrap(pills));
+    content.addView(note(getString(R.string.studio_re_parts_note)));
   }
 
   private String convertXps(String[] k, java.io.File disc, java.io.File dest, int tex) {

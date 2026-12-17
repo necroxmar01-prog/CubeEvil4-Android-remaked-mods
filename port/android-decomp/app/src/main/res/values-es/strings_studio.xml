@@ -190,4 +190,11 @@
     <string name="studio_pack_empty">Aún no hay packs en CubeEvil4 Mods: importa uno allí primero.</string>
     <string name="studio_pack_saved">Guardado en %1$s</string>
     <string name="studio_pack_not_saved">No se guardó en el pack: %1$s</string>
+    <string name="studio_re_parts_show_list">Piezas…</string>
+    <string name="studio_re_parts_hide_list">Piezas ▾</string>
+    <string name="studio_re_parts_reading">Leyendo las piezas…</string>
+    <string name="studio_re_parts_none">No se encontraron piezas para este personaje.</string>
+    <string name="studio_re_parts_changed">convertido con otras piezas · toca para convertir de nuevo</string>
+    <string name="studio_re_parts_note">Las piezas encendidas entran en el traje; toca una para dejarla fuera de la conversión (no se escribe, a diferencia del ojo de las capas en Editar). Cada pieza: su material y sus triángulos. Luego toca el traje para convertir.</string>
+    <string name="studio_re_parts_off_count">%1$d piezas fuera</string>
 </resources>

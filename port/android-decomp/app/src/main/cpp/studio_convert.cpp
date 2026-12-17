@@ -3874,19 +3874,34 @@ bool ConvertFbx(const Bytes &gcData, const std::string &gcName, const Bytes &fbx
   }
 }
 
+// the outfit of the character an archive is: Leon cha0.., Ashley cha1.., Ada cha2..
+static const char *reWho(const std::string &gcName) {
+  std::string stem = gcName;
+  if (auto slash = stem.find_last_of("/\\"); slash != std::string::npos) stem = stem.substr(slash + 1);
+  stem = lower(stem.substr(0, stem.find('.')));
+  return (stem == "pl01" || stem == "pl05" || stem == "pl11") ? "cha1"
+         : (stem == "pl0b" || stem == "pl0c")                ? "cha2"
+                                                               : "cha0";
+}
+
+std::vector<std::string> ReModPieces(const std::string &gcName, const std::map<std::string, Bytes> &files) {
+  std::vector<std::string> pieces, notes;
+  std::map<std::string, Rgba> images;
+  std::string log;
+  try {
+    readReMod(files, images, notes, log, false, reWho(gcName), nullptr, nullptr, &pieces);
+  } catch (const std::exception &) {
+    // the list is made before the model is put together: what follows may fail on an empty model
+  }
+  return pieces;
+}
+
 bool ConvertReMod(const Bytes &gcData, const std::string &gcName, const std::map<std::string, Bytes> &files,
                   const Options &o, Bytes &result, std::string &log, std::string *why) {
   try {
     std::vector<std::string> notes;
     std::map<std::string, Rgba> images;
-    // the outfit of the character this archive is: Leon cha0.., Ashley cha1.., Ada cha2..
-    std::string stem = gcName;
-    if (auto slash = stem.find_last_of("/\\"); slash != std::string::npos) stem = stem.substr(slash + 1);
-    stem = lower(stem.substr(0, stem.find('.')));
-    const char *who = (stem == "pl01" || stem == "pl05" || stem == "pl11") ? "cha1"
-                      : (stem == "pl0b" || stem == "pl0c")                ? "cha2"
-                                                                            : "cha0";
-    DffMesh m = readReMod(files, images, notes, log, false, who);
+    DffMesh m = readReMod(files, images, notes, log, false, reWho(gcName), nullptr, o.reHide.empty() ? nullptr : &o.reHide);
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), o, result, log, "RE4 Remake mod", true);
     return true;
   } catch (const std::exception &e) {

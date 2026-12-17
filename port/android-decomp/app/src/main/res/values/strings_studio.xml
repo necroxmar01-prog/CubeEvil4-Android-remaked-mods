@@ -192,4 +192,11 @@
     <string name="studio_pack_empty">No mod pack in CubeEvil4 Mods yet: import one there first.</string>
     <string name="studio_pack_saved">Saved into %1$s</string>
     <string name="studio_pack_not_saved">Not saved into the pack: %1$s</string>
+    <string name="studio_re_parts_show_list">Pieces…</string>
+    <string name="studio_re_parts_hide_list">Pieces ▾</string>
+    <string name="studio_re_parts_reading">Reading the pieces…</string>
+    <string name="studio_re_parts_none">No pieces found for this character.</string>
+    <string name="studio_re_parts_changed">converted with other pieces · tap to convert again</string>
+    <string name="studio_re_parts_note">Lit pieces go into the outfit; tap one to leave it out of the conversion (it is not written at all, unlike the eye of the layers in Edit). Each piece: its material and its triangles. Then tap the outfit to convert.</string>
+    <string name="studio_re_parts_off_count">%1$d pieces left out</string>
 </resources>

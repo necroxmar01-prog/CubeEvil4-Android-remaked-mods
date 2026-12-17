@@ -175,7 +175,9 @@ final class StudioBridge {
    * then a colour variant laid over it): "ok\n" + report or "error\n" + why.
    */
   static native String convertReMod(String gc, String gcName, String[] dirs, int tex, boolean keepHead,
-      boolean fitLeon, String out);
+      boolean fitLeon, String[] hide, String out);
+  // (16.12.2026) an RE4 Remake outfit's pieces for an archive (pl00 ...): "<mesh file>|<material>|<triangles>" each
+  static native String[] reParts(String[] dirs, String gcName);
   /** (Mods, 09.12.2026) An RE4 Remake outfit's main colours (its folders: the base, then a variant): "#RRGGBB,..." */
   static native String reColours(String[] dirs, int n);
   /**

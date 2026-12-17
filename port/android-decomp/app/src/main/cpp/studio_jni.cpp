@@ -467,7 +467,8 @@ JNIEXPORT jobjectArray JNICALL STUDIO(xpsOptions)(JNIEnv *env, jclass, jstring m
 
 // the RE4 Remake mod's files below `dir` (natives/STM/... inside): their path after "natives/stm/" in lower case;
 // only meshes, materials and textures
-static void readReFolder(const std::string &dir, const std::string &rel, std::map<std::string, convert::Bytes> &files) {
+static void readReFolder(const std::string &dir, const std::string &rel, std::map<std::string, convert::Bytes> &files,
+                         bool meshesOnly = false) {
   DIR *d = opendir(dir.c_str());
   if (!d) return;
   while (dirent *e = readdir(d)) {
@@ -479,13 +480,13 @@ static void readReFolder(const std::string &dir, const std::string &rel, std::ma
     struct stat st {};
     if (stat(path.c_str(), &st) != 0) continue;
     if (S_ISDIR(st.st_mode)) {
-      readReFolder(path, low, files);
+      readReFolder(path, low, files, meshesOnly);
       continue;
     }
     const auto at = low.find("natives/stm/");
     if (at == std::string::npos) continue;
     if (low.find(".mesh.") == std::string::npos && low.find(".mdf2.") == std::string::npos &&
-        low.find(".tex.") == std::string::npos)
+        (meshesOnly || low.find(".tex.") == std::string::npos))
       continue;
     convert::Bytes b;
     if (readAll(path, b)) files[low.substr(at + 12)] = std::move(b);
@@ -496,7 +497,8 @@ static void readReFolder(const std::string &dir, const std::string &rel, std::ma
 // An RE4 Remake mod (its folders `dirs`: the base, then a variant laid over it) on Leon's archive of the disc
 // (`gc`, its name `gcName`), written to `out`: "ok\n" + the report, or "error\n" + why (+ the report so far)
 JNIEXPORT jstring JNICALL STUDIO(convertReMod)(JNIEnv *env, jclass, jstring gc, jstring gcName, jobjectArray dirs,
-                                              jint tex, jboolean keepHead, jboolean fitLeon, jstring out) {
+                                              jint tex, jboolean keepHead, jboolean fitLeon, jobjectArray hide,
+                                              jstring out) {
   convert::Bytes g, result;
   if (!readAll(text(env, gc), g)) return env->NewStringUTF("error\nthe disc's archive cannot be read");
   std::map<std::string, convert::Bytes> files;
@@ -510,11 +512,29 @@ JNIEXPORT jstring JNICALL STUDIO(convertReMod)(JNIEnv *env, jclass, jstring gc, 
   o.keepHead = keepHead;
   o.fitBody = fitLeon ? 0.6 : 0.0;
   o.trunkToHead = fitLeon;  // with the slimmer build: the GTA skins' smaller trunk and head
+  // (16.12.2026) the pieces left out ("<mesh file>[|<material>]", reParts)
+  for (jsize i = 0; hide && i < env->GetArrayLength(hide); ++i) {
+    auto *s = static_cast<jstring>(env->GetObjectArrayElement(hide, i));
+    o.reHide.insert(text(env, s));
+    env->DeleteLocalRef(s);
+  }
   std::string log, why;
   if (!convert::ConvertReMod(g, text(env, gcName), files, o, result, log, &why))
     return env->NewStringUTF(("error\n" + why + "\n" + log).c_str());
   if (!writeAll(text(env, out), result)) return env->NewStringUTF("error\nthe result cannot be written");
   return env->NewStringUTF(("ok\n" + log).c_str());
+}
+
+// (DevJunior, 16.12.2026: "trae partes que no puedo desactivar desde ese momento para evitar errores") an RE4 Remake
+// outfit's pieces for the archive `gcName` (pl00 Leon, pl01 Ashley ...): "<mesh file>|<material>|<triangles>" each
+JNIEXPORT jobjectArray JNICALL STUDIO(reParts)(JNIEnv *env, jclass, jobjectArray dirs, jstring gcName) {
+  std::map<std::string, convert::Bytes> files;
+  for (jsize i = 0; i < env->GetArrayLength(dirs); ++i) {
+    auto *s = static_cast<jstring>(env->GetObjectArrayElement(dirs, i));
+    readReFolder(text(env, s), "", files, true);  // the pictures are not needed for the list
+    env->DeleteLocalRef(s);
+  }
+  return strings(env, convert::ReModPieces(text(env, gcName), files));
 }
 
 // (Mods, 09.12.2026) the main colours of an RE4 Remake outfit (its folders `dirs`: the base, then a variant): up to

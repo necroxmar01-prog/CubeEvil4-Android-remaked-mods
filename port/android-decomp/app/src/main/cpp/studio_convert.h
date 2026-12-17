@@ -75,6 +75,9 @@ struct Options {
   // XNALara; key "group|option" in small letters) to show or hide instead (DevJunior, 10.12.2026: Dante with or
   // without his coat, each to its own outfit)
   std::set<std::string> xpsShow, xpsHide;
+  // RE4 Remake mods: its pieces left out before converting (DevJunior, 16.12.2026: "trae partes que no puedo
+  // desactivar desde ese momento"): "<mesh file>" or "<mesh file>|<material>" in small letters (ReModPieces)
+  std::set<std::string> reHide;
   // (DevJunior, 10.12.2026, the model editor: "no deberían pasar cosas como en el réquiem que tiene 2 picos en el
   // pantalón ... tampoco su arnés ... debe de deformarse y los hombros un poco más arriba y las manos si se van a
   // reemplazar quitar las manos y poner unas por defecto") rigged models (.fbx, XNALara):
@@ -139,6 +142,8 @@ bool ConvertFbx(const Bytes &gc, const std::string &gcName, const Bytes &fbx, co
 
 // An RE4 Remake (PC, RE Engine) character mod put on Leon's archive the same way (studio_remesh.inc): `files` are its
 // files by their path below natives/STM (lower case, '/'), a colour variant's laid over the base folder's.
+// An RE4 Remake outfit's pieces for the character of `gcName`: "<mesh file>|<material>|<triangles>" each
+std::vector<std::string> ReModPieces(const std::string &gcName, const std::map<std::string, Bytes> &files);
 bool ConvertReMod(const Bytes &gc, const std::string &gcName, const std::map<std::string, Bytes> &files,
                   const Options &o, Bytes &out, std::string &log, std::string *why);
 
