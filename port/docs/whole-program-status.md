@@ -25380,3 +25380,11 @@ correctamente“.
   `skin_face_swap.py` mit `RAW=1` übernimmt das Gesicht in den Farben des Mods (ohne die Bearbeitung der Skin; die
   gemalte Kopfhaut bleibt). Pakete `Leon_Clasico_Remasterizado_v44_{2005Face,HybridCasual}`,
   `Leon_Remasterizado_Remake_v40_{2005Face,HybridCasual}` (Hybrid Casual: Textur der Hybrid face 1.9, wie im Bild).
+- Nachtrag 16.12.2026 (DevJunior, Bilder: Lider verbuggt; dazu „Leon-like re4r hair classic style“ 1.4 von Rqqp):
+  Das Haar-Mesh ist Punkt für Punkt dasselbe wie in v42/v38–v44/v40 (`re_mesh_dump` verglichen), also unverändert.
+  Fehler der Lider: die Lider des neuen Kopfs schlossen sich über dem alten Augapfel (hautfarbene Splitter im Auge),
+  am Mundwinkel ebenso die Kerbe. `skin_head_morph.py`: Gesichtspunkte nahe Augen, Wimpern und Mundinnerem behalten
+  ihre Form (Bewegung blendet 6–20 mm entfernt ein; 1246–1259 Punkte), Rest wie vorher (mittlere Bewegung 3–3,5 mm).
+  Pakete `Leon_Clasico_Remasterizado_v45_{2005Face,HybridCasual}`, `Leon_Remasterizado_Remake_v41_{2005Face,HybridCasual}`.
+  Geprüft: `studio_gl_cull` Nahaufnahmen Augen/Mund vorher–nachher (Splitter und Kerbe weg), alle Archive < 8 MB.
+  **Nicht getestet:** auf dem Gerät.

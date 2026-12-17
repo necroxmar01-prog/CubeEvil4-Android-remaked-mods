@@ -2,7 +2,8 @@
 # Usage: skin_head_morph.py SKIN.drs OUT.drs DUMP_DIR [FACE_TEXTURE_INDEX] (DUMP_DIR: re_mesh_dump of the new head). Skins and mod files never go into the repository.
 # The skin's head (entry 2) reshaped into another Remake head (a re_mesh_dump of its Face_mat, the same UV layout):
 # each face vertex to the new head's point at its texture coordinate (similarity-fitted into the skin's space); the
-# crown under the hair and the neck in the collar stay; the eyes and mouth parts follow the face around them.
+# crown under the hair and the neck in the collar stay; the eyes and mouth parts follow the face around them,
+# the lids and lips next to them keep their shape.
 import sys,struct; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import numpy as np, uhd_skin_convert as U, skin_graft as G, skin_face as F
 from pathlib import Path
@@ -53,9 +54,14 @@ print('fit: scale %.3f, mean error %.1f mm'%(s,np.linalg.norm(((s*(R@A.T)).T+t)-
 y=P[fi,1]; w=np.clip((1785-y)/30,0,1)*np.clip((y-1615)/25,0,1)*ok   # the crown and the neck stay
 far=np.linalg.norm(new-P[fi],axis=1); w=w*np.clip((30-far)/10,0,1)   # a seam or overlap of the UVs: no move
 print('vertices too far (UV seams) left: %d'%(far>30).sum())
+others=np.setdiff1d(np.arange(len(P)),fi)
+# the eyelids around the eyeballs and lashes, and the lips around the mouth's inside, keep their shape: a lid of the new
+# head closes over the old eyeball (it showed through the eye as skin-coloured shards); the move fades in 6..20 mm away
+near,_=cKDTree(P[others]).query(P[fi]); w=w*np.clip((near-6)/14,0,1)
+print('kept by the eyes and mouth: %d'%(near<20).sum())
 Pn=P.copy(); Pn[fi]=P[fi]+(new-P[fi])*w[:,None]
 # the other parts (eyes, mouth inside, lashes) moved with the face around them
-others=np.setdiff1d(np.arange(len(P)),fi); d=(Pn[fi]-P[fi]); kt=cKDTree(P[fi])
+d=(Pn[fi]-P[fi]); kt=cKDTree(P[fi])
 dist,nb=kt.query(P[others],k=8); ww=1/(dist+1.0); Pn[others]=P[others]+(d[nb]*ww[:,:,None]).sum(1)/ww.sum(1)[:,None]
 print('moved: face %.1f mm mean (max %.1f), the others %.1f mm mean'%(np.linalg.norm(Pn[fi]-P[fi],axis=1).mean(),np.linalg.norm(Pn[fi]-P[fi],axis=1).max(),np.linalg.norm(Pn[others]-P[others],axis=1).mean()))
 ents[2]=F.set_positions(blob,Pn)
