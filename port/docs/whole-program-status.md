@@ -25497,3 +25497,8 @@ correctamente“.
   als em20 (Eintrag 476/TPL 477): 17 905 Dreiecke, Texturen 512, Datei 7,2 MB → `Salvador_Sadist_CubeEvil4.zip`.
   i686 `runtime-test` 0 failed. Geprüft: Seitenbild des neuen Körpers. **Nicht getestet:** auf dem Gerät (Falle,
   Bodenschlag, Rolle, Salvador im Spiel).
+- Nachtrag 17.12.2026 (DevJunior: Skins Clásico v52 / Remake v48, nur Pakete, kein Code):
+  Clásico pl08 wieder der alte klassische Körper (v47) mit neuem Haar (Eintrag 5 und dessen Texturen aus v51);
+  Remake pl08 (Hemd-Mod): Rumpf, Schultern und Oberarme (Einträge 0 und 6) bekommen die Gewichte des klassischen
+  GameCube-Körpers (nächste Punkte, Hals aus dem Kopf), vorher hingen Kragen und Brust am Kopf (Knochen 4) und das
+  Messer am Schlüsselbein. Geprüft: Bilder in mehreren Bewegungen. **Nicht getestet:** im Spiel auf dem Gerät.
