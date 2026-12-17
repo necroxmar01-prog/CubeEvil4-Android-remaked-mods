@@ -25433,3 +25433,10 @@ correctamente“.
   Neu `re4_mod_place_keep`: so markierte Blöcke gibt `re4_mod_em_release` nicht frei; der Waffenblock ist markiert.
   Test „dvd mods“ ergänzt (Freigabe gibt 0, ein anderer Block liegt woanders, die Waffe bekommt denselben Block).
   i686 `runtime-test` 0 failed. **Nicht getestet:** auf dem Gerät.
+- Nachtrag 17.12.2026 (DevJunior, Gerätebilder: heller Haarton sieht im Spiel wie Pinselstriche aus, „Leon parece sucio“,
+  Bild des sauberen Remake-Leon): neues `port/tools/skin_face_clean.py` für die Gesichtstextur: dünne dunkle Spuren
+  (Rinnsale, Kratzer, Bartpunkte) per Schließung 9 Texel gefüllt, dunkle Flecken zum Hautton der Umgebung angehoben
+  (Frequenztrennung, 85 %), feines Korn auf 40 %, etwas Wärme; nur auf Haut (nahe dem Median-Farbton), Brauen,
+  Augen, Lippen und gemalter Haaransatz bleiben. Haar kühler aschbraun wie im Remake
+  (`skin_face.py --hair 42,34,29:102,88,76:172,158,142`). Basis v44/v40 → Clásico v47, Remake v43 (beide Gesichter).
+  Geprüft: `studio_gl_cull` vorher–nachher. **Nicht getestet:** auf dem Gerät.
