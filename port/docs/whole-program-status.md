@@ -25463,3 +25463,8 @@ correctamente“.
   `skin_slim.py --tuck HEAD:BODY:back` drückt nur hinter der Halsachse bis y 1690 um 12 hinein (rundum schnitt der
   Kragen Kinn und Kiefer ab). pl08 der v49/v45 damit neu (113–122 Positionen). Geprüft: `studio_gl_cull` vorn und
   hinten. **Nicht getestet:** auf dem Gerät.
+- Nachtrag 17.12.2026 (DevJunior: „es el traje del suéter, tienes que poner la nueva camisa“): Remake v45 pl00
+  (Jacke) trug darunter noch den grauen Pullover. Hemd-Mod auf pl08 mit `--max-tris 21000` (alles in Eintrag 0),
+  per `skin_graft.py --entry 0 --tpl 1` als Körper in pl00, dann `skin_slim.py --hide 0:6:front=140` (unter der
+  Jacke verdeckte Dreiecke weg, vorn offen bleibt). Datenteil 7,72 MB von 8 MB. Außerdem aus den v45/v49-Zips die
+  versehentlich mitgepackten Arbeitsordner `*.work` entfernt. Geprüft: `studio_gl_cull`. **Nicht getestet:** Gerät.
