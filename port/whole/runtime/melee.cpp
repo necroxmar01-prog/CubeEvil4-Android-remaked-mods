@@ -1508,6 +1508,65 @@ static bool trapDown(const cEm* m)
     return m->r_no_0 == 2 || (m->r_no_0 == 1 && (m->r_no_1 == 0x1E || m->r_no_1 == 0x1F));
 }
 
+// (17.12.2026, DevJunior: "cuando los zombies caen en la trampa no puedo atacarlos") the trap holds the Ganado it bit by
+// the leg, as in the 2023 remake: for kHold frames he stays where it shut, and each time his own routine takes him up
+// again (routine 1) he drops back to his knees (the knee motion, where Leon's melee on a kneeling one waits); his
+// damage and Leon's melee on him play as they come (routine 2 and up are left alone)
+namespace {
+const int kHold = 150;  // 5 s
+struct Held {
+    cEm* em;
+    int left;
+    f32 x, z;
+};
+Held gTrapsHeld[6];
+
+void kneelAgain(cEm* m)
+{
+    static YARARE_INFO leg;
+    leg.parts_no = 0x14;
+    m->dmg.m_pDamageYarare = &leg;
+    m->dmg.m_PosFrom = m->pos;
+    m->setRno(2, 0, 0, 0);
+}
+
+void holdFrame(unsigned)
+{
+    for (Held& h : gTrapsHeld) {
+        if (!h.em) {
+            continue;
+        }
+        if (h.em->hp <= 0 || !(h.em->be_flag & 1) || --h.left <= 0) {
+            h.em = 0;
+            continue;
+        }
+        h.em->pos.x = h.x, h.em->pos.z = h.z;
+        if (h.em->r_no_0 == 1 && h.em->r_no_1 != 0x1E && h.em->r_no_1 != 0x1F) {
+            kneelAgain(h.em);
+        }
+    }
+}
+
+void hold(cEm* m)
+{
+    static bool hooked;
+    if (!hooked) {
+        hooked = true;
+        re4_add_frame_hook(holdFrame);
+    }
+    Held* slot = 0;
+    for (Held& h : gTrapsHeld) {
+        if (h.em == m || (!slot && !h.em)) {
+            slot = &h;
+        }
+    }
+    if (!slot) {
+        slot = &gTrapsHeld[0];
+    }
+    *slot = Held{m, kHold, m->pos.x, m->pos.z};
+}
+}  // namespace
+
 extern "C" int re4_trap_ganado(void* trap_)
 {
     const int kGanadoBite = 0x47;  // patch 0981: Trap1Bite on a Ganado
@@ -1551,11 +1610,12 @@ extern "C" int re4_trap_ganado(void* trap_)
         m->dmg.m_pDamageYarare = &leg;
         m->dmg.m_PosFrom = m->pos;  // in front of him
         m->setRno(2, 0, 0, 0);
+        hold(m);
         static unsigned said;
         if (said < 8) {
             said++;
             re4_log("bear trap: a Ganado (id 0x%02x, routine 0x%02x) caught by the leg at (%.0f, %.0f): hp %d -> %d, down "
-                    "on his knees", (unsigned) m->id, (unsigned) m->r_no_1, (double) trap->pos.x, (double) trap->pos.z,
+                    "on his knees, held there 5 s", (unsigned) m->id, (unsigned) m->r_no_1, (double) trap->pos.x, (double) trap->pos.z,
                     before, (int) m->hp);
         }
         return 1;

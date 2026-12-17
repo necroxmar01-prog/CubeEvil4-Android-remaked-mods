@@ -442,6 +442,11 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
     bool hasMdf2 = false;
     for (const auto &[fp, fd] : files)
       if (fp.compare(0, stem.size() + 6, stem + ".mdf2.") == 0) colourOf = readMdf2(fd), hasMdf2 = true;
+    // (17.12.2026, DevJunior's "Sadist" for Dr. Salvador: chc000_10_72.mesh beside chc000_10_72_00.mdf2, the Remake's
+    // first material set of a body named with _00) <stem>_00.mdf2 when there is no <stem>.mdf2
+    if (!hasMdf2)
+      for (const auto &[fp, fd] : files)
+        if (fp.compare(0, stem.size() + 9, stem + "_00.mdf2.") == 0) colourOf = readMdf2(fd), hasMdf2 = true;
     // (16.12.2026) a colour variant the user picked: the Remake's other material sets of a mesh, <stem>b.mdf2 ...
     // (the game's costume colours), over the base one where the mod has it
     if (!variant.empty())

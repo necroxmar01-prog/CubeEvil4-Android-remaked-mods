@@ -711,6 +711,17 @@ void plFist(cPlayer* pl)
             // the ground blow ends at its cancel (Leon up again); a press meanwhile strikes again on one lying, else
             // the combo
             cEm* again = gQueued > 0 ? groundTarget(pl) : 0;
+            // (17.12.2026, DevJunior: "la animación de golpe cuando están tirados a veces nomás pasa una vez") the one
+            // just struck is no longer noted as lying while his hurt plays (DownWakeWait asks about him again after
+            // it): still flat and near, he takes the next blow
+            if (!again && gQueued > 0 && gGroundFoe && gGroundFoe->hp > 0 && (gGroundFoe->be_flag & 1)) {
+                const cParts* hip = gGroundFoe->getPartsPtr(0);
+                const f32 dx = hip ? hip->world.x - pl->pos.x : 0.0f, dz = hip ? hip->world.z - pl->pos.z : 0.0f;
+                if (hip && hip->world.y - gGroundFoe->pos.y <= kGroundFlat && dx * dx + dz * dz < kGroundReach * kGroundReach &&
+                    fabsf(gGroundFoe->pos.y - pl->pos.y) <= 600.0f) {
+                    again = gGroundFoe;
+                }
+            }
             const int next = gQueued > 0 && !again ? nextSlot(-1) : -1;
             gQueued = 0;
             if (again || next >= 0) {

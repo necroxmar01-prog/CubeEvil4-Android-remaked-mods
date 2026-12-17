@@ -91,11 +91,11 @@ inline void defaults(Tuning* t)
     // library's part (the left hand) on 47, and the blow ends once he is up
     g.kind = kKick;     // the ball round the fist (the knife's hurt: runtime/fists.cpp strike)
     g.reach = 550.0f;
-    g.start = 20;       // the arms already up
+    g.start = 24;       // the arms already up (17.12.2026: 20, "algo lento")
     g.hit = 47;
-    g.cancel = 100;     // and the blow ends there, Leon up again (runtime/fists.cpp)
+    g.cancel = 90;      // and the blow ends there, Leon nearly up (runtime/fists.cpp; 100 until 17.12.2026)
     g.step = 0.3f;      // its 0.5 m forward mostly left to the approach
-    g.speed = 1.4f;
+    g.speed = 1.9f;     // (17.12.2026: 1.4, "algo lento": now about 1.1 s a blow)
     t->magnet = 1800.0f;
     t->cameras = 0;
 }

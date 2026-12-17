@@ -25484,3 +25484,16 @@ correctamente“.
   --fingers 1 --shoulder 25 --weld 1 --layers 1`. Haarbild (`strands_to_cards.py`): 1800 feinere Strähnen fast ohne
   Lücken, an der Wurzel dunkler. Clásico pl00: sein Körper (Eintrag 0) trägt die Jacke, daher dort kein Hemd (nur Haar).
   Remake v47, Clásico v51. Geprüft: `studio_gl_cull`. **Nicht getestet:** auf dem Gerät.
+- Nachtrag 17.12.2026 (DevJunior: Fallen, Bodenschlag, Hechtrolle, Sadist):
+  (1) Bärenfalle (`melee.cpp`): ein am Bein gefangener Ganado wird 150 Bilder (5 s) an der Falle gehalten; nimmt ihn
+  seine eigene Routine wieder hoch (Routine 1, nicht Liegen/Aufstehen), fällt er erneut auf die Knie (Knie-Bewegung,
+  wo Leons Nahkampf auf Knienden wartet). Schaden und Nahkampf (Routine 2 und höher) bleiben unberührt.
+  (2) Bodenschlag (`fists.cpp`, `fists_cfg.h`): der eben Getroffene gilt während seines Schadens nicht als „liegend“
+  (DownWakeWait meldet ihn erst danach): flach und nah bekommt er den nächsten Schlag; Standard start 24, Ende 90,
+  Tempo 1,9 (≈1,1 s statt ≈2 s je Schlag).
+  (3) Hechtrolle: `dodge_moves.py --dive --dive-travel 5600 --dive-lift 0.5` auf das Paket Rodada v2 →
+  `RE9_Finishers_Rodada_v3_CubeEvil4.zip`.
+  (4) Studio: `<stem>_00.mdf2` wenn kein `<stem>.mdf2` (Sadist: chc000_10_72_00.mdf2). Mod „Sadist Replace Salvador“
+  als em20 (Eintrag 476/TPL 477): 17 905 Dreiecke, Texturen 512, Datei 7,2 MB → `Salvador_Sadist_CubeEvil4.zip`.
+  i686 `runtime-test` 0 failed. Geprüft: Seitenbild des neuen Körpers. **Nicht getestet:** auf dem Gerät (Falle,
+  Bodenschlag, Rolle, Salvador im Spiel).
