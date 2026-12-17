@@ -25275,3 +25275,15 @@ correctamente“.
   (Zeiger, Bild, `Mot_attr`, `Mot_state`, `Mot_flag`), dazu eine Zeile, wenn Motion und Bild 45 Bilder stillstehen
   („its motion stands still 45 frames“); höchstens 120 Zeilen je Raum.
 - Geprüft: i686 `whole_build` 0 Fehler, runtime-test/core-test 0 failed. Ursache noch offen (wartet auf einen Bericht).
+
+### Bärenfallen: auch stehende, liegende und fliegende Ganados (16.12.2026)
+
+- DevJunior (Bericht 20261216-014926): „casi no funcionan las trampas … mandé a volar a uno con la patada, cayó en una
+  trampa y luego cuando se levantó la trampa no reaccionó“. `melee.cpp re4_trap_ganado` nahm nur gehende, laufende,
+  ausweichende Ganados (R1 0x10..0x17). Jetzt auch stehende (Wait 0x00, Stay 0x1B, Guard 0x1D, StayWalk 0x4E,
+  AttackWait 0x4F; auf die Knie wie bisher) und liegende, aufstehende oder getroffene/fliegende (R0 2, R1 0x1E/0x1F;
+  500 mm Reichweite, verlieren 150 LP, ihr eigener Sturz bleibt). Nie einer, der Leon oder die Begleiterin hält.
+- Geprüft: i686 `whole_build` 0 Fehler, runtime-test/core-test 0 failed. **Nicht getestet:** auf dem Gerät.
+- Sonde 160f43e (Gegner nahe Leon): im Bericht 20261216-021916 keine ihrer Zeilen, die App lief noch mit einem
+  älteren Build. Im Log ein Ganado (s44), dem die Schrotflinte im Hechtsprung-Griff (R1 0x39) den Kopf nahm: hp 0,
+  beendet den Sprung, geht dann (R1 0x10) und fällt am Ende des Gehens (Originalverhalten, `em10DmSetWep03`).

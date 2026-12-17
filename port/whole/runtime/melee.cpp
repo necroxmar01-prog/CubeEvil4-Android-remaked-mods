@@ -1481,6 +1481,33 @@ void re4_melee_reset(void)
 // 500 mm in height): the trap snaps on his leg (Trap1Bite with r_no_3 0x47: no catch of Leon), he loses kTrapHurt
 // (never his last point: the trap alone does not kill) and drops to his knees as when shot in the leg (the game's
 // Dm_Small, part 0x14: the knee motion 0x39 or the stagger 0x51), where Leon's melee on a kneeling Ganado waits.
+// (DevJunior, 16.12.2026: "una vez mandé a volar a uno con la patada, cayó en una trampa y luego cuando se levantó la
+// trampa no reaccionó") also a Ganado standing about (Wait 0x00, Stay 0x1B, Guard 0x1D, StayWalk 0x4E, AttackWait
+// 0x4F), one lying or getting up (DownWakeWait 0x1E, DownWake 0x1F) and one knocked down or flying (routine 2, 500 mm
+// for the body lying beside the trap): the lying and flying ones lose kTrapHurt and keep their own fall, the trap shuts
+// on them all the same. Never one holding Leon or the partner (0x33..0x38), nor a dead one.
+static bool trapStanding(const cEm* m)
+{
+    if (m->r_no_0 != 1) {
+        return false;
+    }
+    switch (m->r_no_1) {
+    case 0x00:
+    case 0x1B:
+    case 0x1D:
+    case 0x4E:
+    case 0x4F:
+        return true;
+    default:
+        return m->r_no_1 >= 0x10 && m->r_no_1 <= 0x17;
+    }
+}
+
+static bool trapDown(const cEm* m)
+{
+    return m->r_no_0 == 2 || (m->r_no_0 == 1 && (m->r_no_1 == 0x1E || m->r_no_1 == 0x1F));
+}
+
 extern "C" int re4_trap_ganado(void* trap_)
 {
     const int kGanadoBite = 0x47;  // patch 0981: Trap1Bite on a Ganado
@@ -1490,13 +1517,30 @@ extern "C" int re4_trap_ganado(void* trap_)
         return 0;
     }
     for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
-        if (m->id < 0x10 || m->id > 0x1F || m->id == 0x18 || m->hp <= 0 || m->r_no_0 != 1 || m->r_no_1 < 0x10 ||
-            m->r_no_1 > 0x17 || m->dmg.isDamage()) {
+        if (m->id < 0x10 || m->id > 0x1F || m->id == 0x18 || m->hp <= 0) {
             continue;
         }
-        const f32 dx = m->pos.x - trap->pos.x, dz = m->pos.z - trap->pos.z;
-        if (dx * dx + dz * dz > 90000.0f || fabsf(m->pos.y - trap->pos.y) > 500.0f) {
+        const bool down = trapDown(m);
+        if (!down && (!trapStanding(m) || m->dmg.isDamage())) {
             continue;
+        }
+        const f32 reach = down ? 500.0f : 300.0f;
+        const f32 dx = m->pos.x - trap->pos.x, dz = m->pos.z - trap->pos.z;
+        if (dx * dx + dz * dz > reach * reach || fabsf(m->pos.y - trap->pos.y) > 500.0f) {
+            continue;
+        }
+        if (down) {
+            trap->setRno(1, 1, 0, kGanadoBite);
+            const int before = m->hp;
+            m->hp = m->hp > kTrapHurt ? m->hp - kTrapHurt : 1;
+            static unsigned saidDown;
+            if (saidDown < 8) {
+                saidDown++;
+                re4_log("bear trap: a Ganado down (id 0x%02x, routine %u/0x%02x) caught at (%.0f, %.0f): hp %d -> %d, "
+                        "his own fall kept", (unsigned) m->id, (unsigned) m->r_no_0, (unsigned) m->r_no_1,
+                        (double) trap->pos.x, (double) trap->pos.z, before, (int) m->hp);
+            }
+            return 1;
         }
         trap->pos.y = m->pos.y;
         trap->setRno(1, 1, 0, kGanadoBite);
