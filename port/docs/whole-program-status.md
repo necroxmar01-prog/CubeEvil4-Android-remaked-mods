@@ -25296,3 +25296,16 @@ correctamente“.
   714 → 357 mm über Ruhe); Bilder, Unverwundbarkeit (bis 16) und Abbruch (ab 49) wie bisher.
 - Geprüft: Strichfiguren (Bild 8 im Flug etwa 25 cm tiefer, die Rolle am Boden gleich, tiefster Punkt −68 mm wie
   vorher). **Nicht getestet:** auf dem Gerät.
+
+### Schlag auf Liegende (RE6 047): richtig abgespielt (16.12.2026)
+
+- DevJunior: „los golpes de re6 al enemigo en el suelo no cambian mucho y no se reproducen correctamente como el combo
+  melee“; dann „haz que al menos las animaciones de ataque a enemigos al suelo de leon que tiene el paquete funcionen
+  bien“. Vermessen (Paket-fists.dat): 047 ist kein Stampfer: Leon hebt beide Arme (Bild 12..32), fällt aufs rechte
+  Knie und schlägt die linke Faust auf den Körper (tiefster Punkt Bild 48: 400 mm über dem Boden, 505 mm vor ihm),
+  kniet und steht auf (Hüfte bei 104 wieder in Ruhe). Bisher traf der rechte Fuß (Teil 20) auf Bild 37 und der Schlag
+  endete auf 41, beide Arme in der Luft. Jetzt (`fists_cfg.h` Vorgaben, `fists.cpp strike`): Teil der Bibliothek
+  (linke Hand), Treffer 47, Ende 100. Ein Druck währenddessen schlägt erneut. Andere Bodenangriffe hat das Paket nicht
+  (alle 30 Schläge vermessen); mehr braucht `pl0000AcA.lmt` und das Skelett von RE6.
+- Geprüft: i686 `whole_build` 0 Fehler, runtime-test mit der fists.dat des Pakets („place 6 re6_AcA_047: kick, hit
+  on 47, cancel from 100“) 0 failed. **Nicht getestet:** auf dem Gerät.

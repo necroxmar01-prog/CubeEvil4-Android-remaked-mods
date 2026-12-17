@@ -576,8 +576,9 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
 {
     // the shape of the blow from fists_cfg.h, as CubeEvil4 Studio marks it on its hit frame
     // the parts' places as the knife takes them (their matrices' origins, pl_knife.cpp hitCheck)
-    // (the stomp strikes with the right foot, part 20; the library takes the hand that reaches farthest forward)
-    const int part = gSlot == re4fists::kGround ? 20 : r.part;
+    // (the library takes the hand or foot that reaches farthest forward; the ground blow 047's: the left fist, since
+    // 16.12.2026: until then the right foot, part 20, which never came down on the body)
+    const int part = r.part;
     const cParts* lp = pl->getPartsPtr(part);
     const cParts* cp = pl->getPartsPtr(2);
     const float l[3] = {lp->mat[0][3], lp->mat[1][3], lp->mat[2][3]};
@@ -707,8 +708,8 @@ void plFist(cPlayer* pl)
         // (a tap anywhere in the blow waits for its cancel frame; until 04.12.2026 only kQueue frames, so a tap
         // before the hit was lost: DevJunior, "no hay movimiento coherente")
         if (pl->Motion.Seq_frame >= (f32) cancel && gSlot == re4fists::kGround) {
-            // the stomp ends at its cancel (the kneel after it left out); a press meanwhile stomps again on one lying,
-            // else the combo
+            // the ground blow ends at its cancel (Leon up again); a press meanwhile strikes again on one lying, else
+            // the combo
             cEm* again = gQueued > 0 ? groundTarget(pl) : 0;
             const int next = gQueued > 0 && !again ? nextSlot(-1) : -1;
             gQueued = 0;

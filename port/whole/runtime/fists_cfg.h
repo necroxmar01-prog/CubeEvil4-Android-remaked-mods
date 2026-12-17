@@ -84,11 +84,16 @@ inline void defaults(Tuning* t)
     c.reach = 900.0f;
     c.step = 0.8f;
     Strike& g = t->strikes[kGround];
-    g.kind = kKick;     // the ball round the foot (the knife's hurt: runtime/fists.cpp strike)
+    // (16.12.2026, DevJunior: "los golpes de re6 al enemigo en el suelo … no se reproducen correctamente") 047 is no
+    // stomp: Leon rises with both arms up (frames 12..32), drops onto his right knee and drives the left fist down on
+    // the body (its lowest, 400 mm over the floor and 505 ahead, on frame 48), kneels and gets up (hips back at rest
+    // by 104). Until then the right foot struck on frame 37 and the blow ended on 41, both arms in the air: now the
+    // library's part (the left hand) on 47, and the blow ends once he is up
+    g.kind = kKick;     // the ball round the fist (the knife's hurt: runtime/fists.cpp strike)
     g.reach = 550.0f;
-    g.start = 20;       // the foot already rising
-    g.hit = 37;
-    g.cancel = 41;      // and the blow ends there (runtime/fists.cpp: no kneel after the stomp)
+    g.start = 20;       // the arms already up
+    g.hit = 47;
+    g.cancel = 100;     // and the blow ends there, Leon up again (runtime/fists.cpp)
     g.step = 0.3f;      // its 0.5 m forward mostly left to the approach
     g.speed = 1.4f;
     t->magnet = 1800.0f;
