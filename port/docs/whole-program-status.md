@@ -25440,3 +25440,14 @@ correctamente“.
   Augen, Lippen und gemalter Haaransatz bleiben. Haar kühler aschbraun wie im Remake
   (`skin_face.py --hair 42,34,29:102,88,76:172,158,142`). Basis v44/v40 → Clásico v47, Remake v43 (beide Gesichter).
   Geprüft: `studio_gl_cull` vorher–nachher. **Nicht getestet:** auf dem Gerät.
+- Nachtrag 17.12.2026 (DevJunior: Mod „Leon Classic Shirt“ als Körper der Skins, Kopf und Haar unsere): Studio-Umwandler
+  (`studio_remesh.inc`, `studio_convert.cpp`): (1) eine Haut-Materialschicht ohne ihr Bild im Mod (Skin_Mat zeichnet mit
+  dem Spielbild `cha000_00_upperbody_albd`, das der Mod nicht hat) bekommt Hautton statt Grau, ihre Dreiecke auf dem
+  Rumpf (das Schulterholster im selben Bild) dunkles Leder; (2) Nahtschichten ohne Farbbild (HolsterStitch_Mat) fallen
+  weg (liefen als weiße Paspeln an allen Nähten); (3) Fehler behoben: beim Verkleinern über dem Mod-Platz galten
+  Bilder, die nur das geliehene Modell 6 zeichnet, als ungenutzt (Taschenlampe, Linse, Holster wurden grau 8x8);
+  (4) Testwerkzeug `test_studio_remod --hands 1` (Leons Hände). Vorbereitet, noch nicht fertig: Gegner als Ziel
+  (`em20` Dr. Salvador: Körper Eintrag 476/TPL 477 als Charakter, Remake-Ordner `chcN`); Mod „Sadist“ scheitert noch
+  („meshes … empty“, Materialdatei mit anderem Namen). Ergebnis: pl08 (Kleidung 2) beider Skins mit dem Hemd-Mod,
+  `--head 1 --hands 1 --max-tris 30000`, Datenteil 5,94 MB von 6 MB; Clásico v48, Remake v44 „Camiseta“.
+  Geprüft: `studio_gl_cull`. **Nicht getestet:** auf dem Gerät.

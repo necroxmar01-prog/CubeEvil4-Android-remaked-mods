@@ -361,8 +361,8 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
     // and its sources (.mesh.fbx) are no meshes of the game; read as well they drew the head twice over itself
     if (!reMeshFile(path)) continue;
     if (!weapon) {
-      // character/ch/chaN/chaNNN: Leon 0, Ashley 1, Ada 2
-      const auto ch = path.find("character/ch/cha");
+      // character/ch/chaN/chaNNN: Leon 0, Ashley 1, Ada 2; (17.12.2026) chcN/chcNNN the enemies (chc000 Dr. Salvador)
+      const auto ch = path.find("character/ch/ch");
       if (ch != std::string::npos && path.size() > ch + 24 && path[ch + 17] == '/')
         byChar[path.substr(ch + 18, 6)].push_back(path);
     } else {
@@ -397,7 +397,7 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
   if (!weapon && chr.size() == 6 && chr.compare(4, 2, "00") != 0) {
     const std::string main = chr.substr(0, 4) + "00";
     auto partOf = [](const std::string &path) {  // character/ch/chaN/chaNNN/<part>/...
-      const auto at = path.find("character/ch/cha");
+      const auto at = path.find("character/ch/ch");
       return at == std::string::npos || path.size() < at + 27 ? std::string() : path.substr(at + 25, 2);
     };
     std::set<std::string> own;
@@ -494,6 +494,13 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
     std::vector<unsigned> matMap;
     for (const auto &name : p.mats) {
       const std::string tex = colourOf.count(name) ? colourOf.at(name) : "";
+      // (17.12.2026, the "Leon Classic Shirt" mod) a stitching layer without a colour map (HolsterStitch_Mat: the
+      // Remake draws its thread from the normal map alone): in a flat colour it ran as white piping along the seams
+      if (tex.empty()) {
+        std::string ln = name;
+        for (auto &ch : ln) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+        if (ln.find("stitch") != std::string::npos) dropMat.insert(name);
+      }
       const std::string key = tex.empty() ? "material " + name : tex;
       auto it = matOf.find(key);
       if (it == matOf.end()) {
@@ -518,7 +525,16 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
               }
               break;
             }
-          if (!found) notes.push_back("  " + name + ": its texture " + tex + " is not in the mod (grey)");
+          if (!found) {
+            // (17.12.2026, DevJunior: the "Leon Classic Shirt" mod, whose bare arms draw with the game's own
+            // cha000_00_upperbody_albd) a skin material without its picture: a skin tone, not grey
+            std::string ln = name;
+            for (auto &ch : ln) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            const bool skinMat = ln.find("skin") != std::string::npos;
+            if (skinMat) m.matColour.back() = {188, 148, 124, 255};
+            notes.push_back("  " + name + ": its texture " + tex + " is not in the mod (" + (skinMat ? "skin tone" : "grey") +
+                            ")");
+          }
         }
       }
       matMap.push_back(it->second);
@@ -613,6 +629,40 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
                        p.tris.size()));
   }
   if (m.pos.empty()) fail("the mod's meshes of " + chr + " are empty");
+  // (17.12.2026, the "Leon Classic Shirt" mod) a skin material drawn with the game's own picture the mod lacks
+  // (Skin_Mat, cha000_00_upperbody_albd: the bare arms and the shoulder harness in one picture): the arms keep the skin
+  // tone, its triangles on the trunk (the harness's leather) a dark brown
+  if (!weapon) {
+    auto low = [](std::string x) {
+      for (auto &ch : x) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+      return x;
+    };
+    auto limb = [&](unsigned b) {
+      if (b >= m.boneName.size()) return false;
+      const std::string n = low(m.boneName[b]);
+      for (const char *k : {"arm", "hand", "palm", "wrist", "elbow", "thumb", "index", "middle", "ring", "pinky"})
+        if (n.find(k) != std::string::npos) return true;
+      return false;
+    };
+    const std::size_t mats = m.matTex.size();
+    long leather = -1;
+    std::size_t moved = 0;
+    for (auto &t : m.tris) {
+      const unsigned mi = t[3];
+      if (mi >= mats || images.count(m.matTex[mi]) || low(m.matName[mi]).find("skin") == std::string::npos) continue;
+      int onLimb = 0;
+      for (int c = 0; c < 3; ++c) onLimb += limb(m.bone[t[std::size_t(c)]][0]) ? 1 : 0;
+      if (onLimb >= 2) continue;
+      if (leather < 0) {
+        leather = long(m.matTex.size());
+        m.matTex.push_back("material " + m.matName[mi] + " (trunk)");
+        m.matColour.push_back({74, 50, 36, 255});
+        m.matName.push_back(m.matName[mi] + " (trunk)");
+      }
+      t[3] = unsigned(leather), ++moved;
+    }
+    if (moved) log += fmt("  %zu triangles of a skin material without its picture on the trunk: leather brown\n", moved);
+  }
   std::string list;
   for (const auto &u : used) list += (list.empty() ? "" : ", ") + u;
   log += std::string("RE4 Remake mod, ") + (weapon ? "weapon " : "character ") + chr + ": " + list + "\n";

@@ -1997,15 +1997,18 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
     std::string stem = gcName;
     if (auto slash = stem.find_last_of("/\\"); slash != std::string::npos) stem = stem.substr(slash + 1);
     stem = lower(stem.substr(0, stem.find('.')));
-    static const std::set<std::string> kOn = {"pl00", "pl08", "pl09", "pl10", "pl01", "pl05", "pl11", "pl0b", "pl0c"};
+    static const std::set<std::string> kOn = {"pl00", "pl08", "pl09", "pl10", "pl01", "pl05", "pl11", "pl0b", "pl0c",
+                                              "em20"};  // em20: Dr. Salvador's body seen as a character (ConvertReMod)
     if (!kOn.count(stem))
       fail(std::string(what) + "s go on Leon (pl00, pl08..pl10), Ashley (pl01, pl05, pl11) or Ada (pl0b, pl0c), not on " +
            stem);
     if (gc.count() < 22 || gc.kind(0) != "BIN" || gc.kind(1) != "TPL") fail("not Leon's archive");
     const Bytes body = gc.entry(0);
     const auto skel = discSkeleton(body);
+    // (17.12.2026) the fingers 40 / 55 only on the characters: an enemy's hand is one bone (em20)
     for (int need : {0, 2, 3, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 40, 55})
-      if (!skel.count(need)) fail(fmt("the disc's skeleton has no bone %d", need));
+      if (!skel.count(need) && !(stem.compare(0, 2, "em") == 0 && (need == 40 || need == 55)))
+        fail(fmt("the disc's skeleton has no bone %d", need));
 
     log += fmt("%s: %zu vertices, %zu triangles, %zu materials, %zu bones, %zu textures\n", what, m.pos.size(),
                m.tris.size(), m.matTex.size(), m.boneAt.size(), images.size());
@@ -2375,7 +2378,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         int da = -1, db = -1;
         for (const auto &e : kLeon)
           if (std::string(e.gta) == lb.first) da = e.disc, db = e.discTo;
-        if (da < 0 || db < 0 || !byName.count(lb.first) || !byName.count(lb.second)) continue;
+        if (da < 0 || db < 0 || !skel.count(da) || !skel.count(db) || !byName.count(lb.first) || !byName.count(lb.second)) continue;
         const double sk = len(at(lb.second) - at(lb.first)) * scale, dk = len(skel.at(db).at - skel.at(da).at);
         if (sk > 1e-6) ks.push_back(dk / sk);
       }
@@ -2428,7 +2431,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       if (!bm) unknown.push_back(m.boneName[b]);
       const int parent = m.boneParent[b];
       const bool clavicle = key.find("clavicle") != std::string::npos;
-      if (bm && bm->discTo >= 0 && byName.count(bm->gtaTo) && (isLimb(key) || clavicle)) {
+      if (bm && bm->discTo >= 0 && skel.count(bm->discTo) && byName.count(bm->gtaTo) && (isLimb(key) || clavicle)) {
         const V3 g = gj[std::size_t(byName.at(bm->gtaTo))] - gj[b];
         // a limb from Leon's joint along his bone; a clavicle from where the trunk puts it to his shoulder joint
         V3 start = skel.at(bm->disc).at;
@@ -3781,7 +3784,10 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         if (std::size_t(t) >= entries.size() || gc.kind(std::size_t(t)) != "TPL" || entries[std::size_t(t)].size() < 12) continue;
         std::set<unsigned> used;
         for (int u : who)
-          if (std::size_t(u) < entries.size() && !fold.count(std::size_t(u)) && gc.kind(std::size_t(u)) == "BIN") {
+          // (17.12.2026) a folded entry the skin was lent (Leon's outfit 6) draws the skin's pictures: used too
+          // (the "Leon Classic Shirt" mod: its flashlight, lens and harness in entry 6 came out grey)
+          if (std::size_t(u) < entries.size() && (!fold.count(std::size_t(u)) || lentModel.count(std::size_t(u))) &&
+              gc.kind(std::size_t(u)) == "BIN") {
             const auto sl = modelTexSlots(entries[std::size_t(u)]);
             used.insert(sl.begin(), sl.end());
           }
@@ -3881,6 +3887,7 @@ static const char *reWho(const std::string &gcName) {
   stem = lower(stem.substr(0, stem.find('.')));
   return (stem == "pl01" || stem == "pl05" || stem == "pl11") ? "cha1"
          : (stem == "pl0b" || stem == "pl0c")                ? "cha2"
+         : (stem == "em20")                                  ? "chc0"  // Dr. Salvador (chc000 in the Remake)
                                                                : "cha0";
 }
 
@@ -3950,6 +3957,32 @@ bool ConvertReMod(const Bytes &gcData, const std::string &gcName, const std::map
     std::map<std::string, Rgba> images;
     DffMesh m = readReMod(files, images, notes, log, false, o.reCostume.empty() ? reWho(gcName) : o.reCostume, nullptr,
                           o.reHide.empty() ? nullptr : &o.reHide, nullptr, o.reVariant);
+    // (17.12.2026, DevJunior: the "Sadist" mod for Dr. Salvador) an enemy: its body model and palette seen as a
+    // character's archive (entry 0 the body, 1 its TPL), dressed as one, then put back in their places; the chainsaw
+    // (256) and every other entry stay the disc's
+    std::string stem = gcName;
+    if (auto slash = stem.find_last_of("/\\"); slash != std::string::npos) stem = stem.substr(slash + 1);
+    stem = lower(stem.substr(0, stem.find('.')));
+    static const std::map<std::string, std::pair<std::size_t, std::size_t>> kEnemy = {{"em20", {476, 477}}};
+    if (const auto en = kEnemy.find(stem); en != kEnemy.end()) {
+      const Archive gc(gcData, true);
+      const auto [eb, et] = en->second;
+      if (gc.count() <= et || gc.kind(eb) != "BIN" || gc.kind(et) != "TPL") fail("not " + stem + "'s archive");
+      std::vector<Bytes> pe(22);
+      std::vector<std::array<std::uint8_t, 4>> pt(22, std::array<std::uint8_t, 4>{});
+      pe[0] = gc.entry(eb), pe[1] = gc.entry(et);
+      pt[0] = gc.types[eb], pt[1] = gc.types[et];
+      Bytes as;
+      skinOnLeon(buildArchive(gc, buildBody(pe, pt)), stem + ".drs", std::move(m), images, std::move(notes), o, as, log,
+                 "RE4 Remake mod", true);
+      const Archive got(as, true);
+      std::vector<Bytes> all;
+      for (std::size_t i = 0; i < gc.count(); ++i) all.push_back(gc.entry(i));
+      all[eb] = got.entry(0), all[et] = got.entry(1);
+      result = buildArchive(gc, buildBody(all, gc.types));
+      log += fmt("%s: body (entry %zu) and its palette (%zu) replaced, %zu bytes\n", stem.c_str(), eb, et, result.size());
+      return true;
+    }
     skinOnLeon(gcData, gcName, std::move(m), images, std::move(notes), o, result, log, "RE4 Remake mod", true);
     return true;
   } catch (const std::exception &e) {
