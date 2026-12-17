@@ -25459,3 +25459,7 @@ correctamente“.
   Rampe). Als Dump für `skin_hair_fbx.py --re-mesh … --re-head /tmp/dump/head --layers Hair00:1 --no-scalp
   --double-sided`; die übrigen Kopftexturen der Skin bleiben. Clásico v49, Remake v45 „Hebras“ (beide Gesichter,
   pl08 mit Hemd): Datenteil 5,5–6,7 MB von 8 MB. Geprüft: `studio_gl_cull`. **Nicht getestet:** auf dem Gerät.
+- Nachtrag 17.12.2026 (DevJunior, Bild: am Nacken der Hemd-Version das abgeschnittene Halsende sichtbar):
+  `skin_slim.py --tuck HEAD:BODY:back` drückt nur hinter der Halsachse bis y 1690 um 12 hinein (rundum schnitt der
+  Kragen Kinn und Kiefer ab). pl08 der v49/v45 damit neu (113–122 Positionen). Geprüft: `studio_gl_cull` vorn und
+  hinten. **Nicht getestet:** auf dem Gerät.

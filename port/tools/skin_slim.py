@@ -21,7 +21,7 @@ Both archives are written by uhd_skin_convert.py (or the disc's) for the same sk
                      (DevJunior, 09.11.2026: "the neck": a turtleneck made for another head stands off the new
                      neck): each position to the nearest point of E around the neck, in full from y 1580, fading out
                      below; the shoulders stay.
---tuck HEAD:BODY     keeps the base of head HEAD's neck under the collar of model BODY (after --fit and --collar):
+--tuck HEAD:BODY[:back]  keeps the base of head HEAD's neck under the collar of model BODY (after --fit and --collar):
                      a head position below y 1660 further from the neck's axis than the body's inner side around it
                      goes 4 inside it (skin made for a lower neckline showed through at the trapezius).
 --hide ENTRY[@MATS]:COVER  drops ENTRY's triangles that model COVER hides (a body under a jacket): a position is
@@ -526,10 +526,14 @@ def collar(target, ref, low=1545.0, full=1580.0, most=60.0, smooth=20.0):
     return bytes(out), P, sm
 
 
-def tuck(head, body, top=1660.0, inset=4.0, axis=(0.0, -30.0)):
+def tuck(head, body, top=1660.0, inset=4.0, axis=(0.0, -30.0), back=False):
     """Keeps the base of a head's neck under the body's collar: below `top`, a head position that lies further from the
     neck's axis (x, z = `axis`) than the body around it (the same height and direction) goes `inset` inside it.
+    `back` (17.12.2026, DevJunior: the Remake shirt's lower collar at the nape showed the neck's cut end): only behind
+    the axis, up to 1690 and 12 inside (the chin and the jaw in front stay; all round they were cut by the collar).
     Returns (model, how many moved)."""
+    if back:
+        top, inset = 1690.0, 12.0
     P = G.positions(head)
     B = G.positions(body)
     B = B[(B[:, 1] > 1450) & (np.hypot(B[:, 0] - axis[0], B[:, 2] - axis[1]) < 220)]
@@ -542,6 +546,8 @@ def tuck(head, body, top=1660.0, inset=4.0, axis=(0.0, -30.0)):
         if p[1] >= top:
             continue
         d = np.array([p[0] - axis[0], p[2] - axis[1]])
+        if back and d[1] > 0:
+            continue
         r = np.linalg.norm(d)
         if r < 1e-3:
             continue
@@ -921,8 +927,9 @@ def main(argv=None):
               (e, src, re_, (n > 0.05).sum(), n.max()))
         # the straps keep to the body's --fit only: the collar's move would pull their ends near the neck out of it
     for spec in a.tuck:
-        h, b = (int(x) for x in spec.split(":"))
-        entries[h], n = tuck(entries[h], entries[b])
+        f = spec.split(":")
+        h, b = int(f[0]), int(f[1])
+        entries[h], n = tuck(entries[h], entries[b], back=len(f) > 2 and f[2] == "back")
         print("entry %d: the neck's base kept under entry %d's collar, %d positions moved" % (h, b, n))
     for spec in a.carry:
         e, which = spec.split(":")
