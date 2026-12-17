@@ -103,16 +103,20 @@ def main():
     col = np.zeros((H, W, 3))
     alpha = np.zeros((H, W))
     y = np.linspace(0, 1, H)[:, None]
-    for _ in range(900):
+    # (17.12.2026, DevJunior: "una mejor textura para el cabello"; from behind it looked like light wool) 1800 finer
+    # strands that leave hardly a gap, darker at the root (the hair's own shadow) and lighter to the tip
+    shade = (0.62 + 0.38 * np.linspace(0, 1, H) ** 0.8)[:, None, None]
+    for _ in range(1800):
         x = rng.uniform(0, W)
         g = rng.beta(2.2, 2.2)
         c = ramp[0] + (ramp[1] - ramp[0]) * min(1, g * 2) if g < 0.5 else ramp[1] + (ramp[2] - ramp[1]) * (g * 2 - 1)
-        end = rng.uniform(0.75, 1.0)  # where this strand stops
+        end = rng.uniform(0.82, 1.0)  # where this strand stops
         xs = np.arange(W)[None, :]
-        prof = np.clip(1.2 - np.abs(xs - x) / 0.9, 0, 1) * (y <= end)
+        prof = np.clip(1.3 - np.abs(xs - x) / 0.8, 0, 1) * (y <= end)
         col = col * (1 - prof[:, :, None]) + c * prof[:, :, None]
         alpha = np.maximum(alpha, prof)
-    col[alpha == 0] = ramp[1]
+    col[alpha == 0] = ramp[0]
+    col = col * shade
     Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).save(out / "albedo.png")
     Image.fromarray((np.clip(alpha, 0, 1) * 255).astype(np.uint8)).save(out / "alpha.png")
     print("%d strands in the file; %d ribbons, %d positions, %d triangles; picture %dx%d" %

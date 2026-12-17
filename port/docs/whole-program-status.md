@@ -25475,3 +25475,12 @@ correctamente“.
   Rampe kontrastärmer und dunkler (48,40,34 : 88,76,66 : 124,111,98), 2900 Bänder à 5,5 mm. (3) Hemd stach durch die
   Jacke: zusätzlich `skin_slim.py --inside 0:6` (1359 Positionen unter die Jacke). Clásico v50, Remake v46.
   i686 `runtime-test` 0 failed. Geprüft: `studio_gl_cull`. **Nicht getestet:** auf dem Gerät.
+- Nachtrag 17.12.2026 (DevJunior, Gerätebilder: Arnés schlecht, Haar besser texturieren, hängende Schultern, Löcher und
+  Gelbstich an den Armen): Studio-Umwandler: Leder-Bild (128², Wert-Rauschen mit Falten und Abrieb) statt flachem Braun
+  für den Rumpfteil der Hautschicht ohne Bild; ihre Dreiecke auf den Händen (Knochen hand/palm/Finger) werden schwarze
+  Lederhandschuhe des Modells selbst (mit Leons kurzen Handschuhen blieb am Handgelenk ein zerrissener Spalt, weil die
+  Remake-Arme bis zur Mitte des Unterarms unter dessen Handschuhen enden); Hautton 172,124,104 (188,148,124 wurde im
+  Spiel gelb). Testwerkzeug: `--shoulder MM --weld 1 --layers 1 --gear 1 --fingers 1`. Hemd jetzt mit `--hands 0
+  --fingers 1 --shoulder 25 --weld 1 --layers 1`. Haarbild (`strands_to_cards.py`): 1800 feinere Strähnen fast ohne
+  Lücken, an der Wurzel dunkler. Clásico pl00: sein Körper (Eintrag 0) trägt die Jacke, daher dort kein Hemd (nur Haar).
+  Remake v47, Clásico v51. Geprüft: `studio_gl_cull`. **Nicht getestet:** auf dem Gerät.

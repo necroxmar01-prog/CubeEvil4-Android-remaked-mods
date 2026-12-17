@@ -531,7 +531,7 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
             std::string ln = name;
             for (auto &ch : ln) ch = char(std::tolower(static_cast<unsigned char>(ch)));
             const bool skinMat = ln.find("skin") != std::string::npos;
-            if (skinMat) m.matColour.back() = {188, 148, 124, 255};
+            if (skinMat) m.matColour.back() = {172, 124, 104, 255};  // (17.12.2026: 188,148,124 came out yellow in the game's light)
             notes.push_back("  " + name + ": its texture " + tex + " is not in the mod (" + (skinMat ? "skin tone" : "grey") +
                             ")");
           }
@@ -644,24 +644,78 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
         if (n.find(k) != std::string::npos) return true;
       return false;
     };
+    // a leather picture (17.12.2026): the colour r, g, b with a fine grain, darker creases and worn lighter patches,
+    // the same however the UVs lie (tiles over 128)
+    auto leatherPicture = [](double r, double g, double b) {
+        Rgba img;
+        img.w = img.h = 128;
+        img.px.assign(128 * 128 * 4, 255);
+        auto hash = [](int x, int y, int s) {
+          unsigned h = unsigned(x) * 374761393u + unsigned(y) * 668265263u + unsigned(s) * 2246822519u;
+          h = (h ^ (h >> 13)) * 1274126177u;
+          return double((h ^ (h >> 16)) & 0xFFFF) / 65535.0;
+        };
+        auto noise = [&](double x, double y, int cell, int s) {  // value noise, wrapping over 128
+          const int n = 128 / cell;
+          const int x0 = int(x / cell), y0 = int(y / cell);
+          const double fx = x / cell - x0, fy = y / cell - y0;
+          const double sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+          auto v = [&](int a, int b) { return hash(((a % n) + n) % n, ((b % n) + n) % n, s); };
+          return (v(x0, y0) * (1 - sx) + v(x0 + 1, y0) * sx) * (1 - sy) + (v(x0, y0 + 1) * (1 - sx) + v(x0 + 1, y0 + 1) * sx) * sy;
+        };
+        for (int y = 0; y < 128; ++y)
+          for (int x = 0; x < 128; ++x) {
+            const double wear = noise(x, y, 32, 1), grain = noise(x, y, 4, 2), fine = hash(x, y, 3);
+            const double crease = std::abs(noise(x, y, 16, 4) - 0.5) < 0.04 ? 0.7 : 1.0;
+            const double k = (0.72 + 0.4 * wear + 0.16 * grain + 0.08 * fine) * crease;
+            std::uint8_t *o = &img.px[std::size_t(y * 128 + x) * 4];
+            o[0] = std::uint8_t(std::min(255.0, r * k)), o[1] = std::uint8_t(std::min(255.0, g * k)),
+            o[2] = std::uint8_t(std::min(255.0, b * k));
+          }
+        return img;
+    };
+    auto handBone = [&](unsigned b) {
+      if (b >= m.boneName.size()) return false;
+      const std::string n = low(m.boneName[b]);
+      for (const char *k : {"hand", "palm", "thumb", "index", "middle", "ring", "pinky"})
+        if (n.find(k) != std::string::npos) return true;
+      return false;
+    };
     const std::size_t mats = m.matTex.size();
-    long leather = -1;
-    std::size_t moved = 0;
+    long leather = -1, glove = -1;
+    std::size_t moved = 0, gloved = 0;
     for (auto &t : m.tris) {
       const unsigned mi = t[3];
       if (mi >= mats || images.count(m.matTex[mi]) || low(m.matName[mi]).find("skin") == std::string::npos) continue;
-      int onLimb = 0;
-      for (int c = 0; c < 3; ++c) onLimb += limb(m.bone[t[std::size_t(c)]][0]) ? 1 : 0;
+      int onLimb = 0, onHand = 0;
+      for (int c = 0; c < 3; ++c)
+        onLimb += limb(m.bone[t[std::size_t(c)]][0]) ? 1 : 0, onHand += handBone(m.bone[t[std::size_t(c)]][0]) ? 1 : 0;
+      // (17.12.2026, DevJunior: "los brazos tienen huecos": Leon's short gloves on the Remake's arms left a torn gap at
+      // the wrist) the hands of a skin material without its picture: black leather gloves of the model itself
+      if (onHand >= 2) {
+        if (glove < 0) {
+          glove = long(m.matTex.size());
+          m.matTex.push_back("material " + m.matName[mi] + " (gloves)");
+          m.matColour.push_back({30, 30, 32, 255});
+          m.matName.push_back(m.matName[mi] + " (gloves)");
+          images[m.matTex.back()] = leatherPicture(34, 33, 36);
+        }
+        t[3] = unsigned(glove), ++gloved;
+        continue;
+      }
       if (onLimb >= 2) continue;
       if (leather < 0) {
         leather = long(m.matTex.size());
         m.matTex.push_back("material " + m.matName[mi] + " (trunk)");
         m.matColour.push_back({74, 50, 36, 255});
         m.matName.push_back(m.matName[mi] + " (trunk)");
+        // (17.12.2026, DevJunior: "el arnés no se ve bien", flat brown) a leather picture instead of the flat colour
+        images[m.matTex.back()] = leatherPicture(92, 58, 38);
       }
       t[3] = unsigned(leather), ++moved;
     }
     if (moved) log += fmt("  %zu triangles of a skin material without its picture on the trunk: leather brown\n", moved);
+    if (gloved) log += fmt("  %zu triangles of it on the hands: black leather gloves\n", gloved);
   }
   std::string list;
   for (const auto &u : used) list += (list.empty() ? "" : ", ") + u;
