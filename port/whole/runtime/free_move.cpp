@@ -584,6 +584,11 @@ void reloadMove(cPlayer* pl)
     }
     // his own speed: running while the run key stays held (or "Always run"), else walking
     gLegRun = re4_run_held((Key.on & 0x40000000) != 0) != 0;
+    // (DevJunior, 18.12.2026: "a veces al recargar algunas armas se detiene de trotar") a reload started while he jogged
+    // (the run routine without the run key, the remake's movements) goes on at that pace while the stick stays pushed
+    if (!gLegRun && gReloadFromRun && directReload(pl) && mag > 0.6f) {
+        gLegRun = true;
+    }
     const f32 speed = (gLegRun ? gRunSpeed : gWalkSpeed) * mag;
     pl->pos.x += sinf(dir) * speed;
     pl->pos.z += cosf(dir) * speed;

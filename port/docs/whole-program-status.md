@@ -25561,3 +25561,7 @@ correctamente“.
   **v58**: beim Hinausschieben der Jacke zählen die Körperpunkte bis 90 entfernt, aber nur die „unter“ dem Jackenpunkt
   (seitlich < 25 von seiner Richtung nach außen), Schub bis 75 (vorher nur Punkte in 40, Schub bis 40: lag der Bauch
   weiter als 40 außerhalb, blieb die Jacke darunter). `re4_format_compare` OK. Nicht getestet auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior, Vorschläge): (1) geduckt gehen schneller: `kCrouchPace` 0,55 → 0,8 des Gehens
+  (`locomotion.cpp`); (2) „a veces al recargar algunas armas se detiene de trotar“: ein Nachladen, das im Laufen
+  (Lauf-Routine ohne Lauftaste, die Bewegungen des Remakes) begann, läuft weiter, solange der Stick über 0,6 gedrückt
+  bleibt (`free_move.cpp`, gLegRun). i686 runtime-test 0 failed. Nicht getestet auf dem Gerät.

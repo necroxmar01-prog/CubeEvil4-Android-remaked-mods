@@ -241,7 +241,7 @@ Move gCrouchMv[2];
 Move gCrouchClip[2];
 const char* const kCrouchNames[2] = {"crouched stand", "crouched walk"};
 const char* const kCrouchClipNames[2] = {"going down", "getting up"};
-const f32 kCrouchPace = 0.55f;   // the crouched walk's speed against the game's walk
+const f32 kCrouchPace = 0.8f;    // the crouched walk's speed against the game's walk (0.55 until 18.12.2026: "va algo lento")
 const int kCrouchHokan = 8;      // frames the crouched loops blend in and out on the move
 bool gCrouched;
 int gCrouchClipNow = -1;         // the switch playing (-1 none)
