@@ -25571,3 +25571,9 @@ correctamente“.
   passen alle, liegt er danach im Koffer (`pzlPlayer::putPiece`, Cursor darauf, Ton 0xC), sonst bleibt alles wie es war
   (Ton 0xD). `case_arrange.cpp re4_case_arrange_hand`, Protokoll „case: … the item in hand put in“ / „no room …“.
   i686 runtime-test 0 failed (casesort ok). **Nicht getestet** auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior, Video 129425 „ganado doblado“: ein liegender Ganado, vom Bodenschlag getroffen, lag
+  gefaltet mit den Beinen in der Luft): `react.cpp re4_react_motion`: liegt der Ganado schon (Hüfte < 450 über seinem
+  Boden, wie `kGroundFlat` der Fäuste), bleibt der Treffer der des Spiels (die Zuckungen des Remakes sind stehende).
+  Protokoll „react: a hit on a Ganado lying on the ground: the game's own“. Clásico **v59**: von vorn gesehen bleibt ein
+  Körperpunkt (vorn, y 1060..1420) mit Jackenstoff innerhalb 22 in x/y 6 hinter diesem Stoff (der Bauch lag vor dem
+  unteren Jackenteil). i686 runtime-test 0 failed, `re4_format_compare` OK. Nicht getestet auf dem Gerät.

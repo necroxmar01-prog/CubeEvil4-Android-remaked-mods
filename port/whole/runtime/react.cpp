@@ -426,6 +426,17 @@ void re4_react_motion(void* p, int type, void** m0, void** m1, int* flag)
     // the fall on, and Dm_Small then puts him into DownWakeWait (lying, IK off). With the remake's flinch in its place
     // he stood while the game took him for lying (DevJunior's report: hands gone wrong on a hit, bodies left on the
     // floor with the legs up after a blow on the ground, not fading)
+    // (DevJunior, 18.12.2026, video 129425: a Ganado on the ground, hit by the ground blow, lay folded with his legs in
+    // the air) a hit on a Ganado already lying (his hips low) stays the game's: the remake's flinches are standing ones
+    if (const cParts* hip = em->getPartsPtr(0)) {
+        if (hip->world.y - em->pos.y < 450.0f) {
+            if (!(gSaid & (1u << 30))) {
+                gSaid |= 1u << 30;
+                re4_log("react: a hit on a Ganado lying on the ground: the game's own");
+            }
+            return;
+        }
+    }
     if (fallsDown((const u16*) *m1)) {
         if (!(gSaid & (1u << (16 + c)))) {
             gSaid |= 1u << (16 + c);
