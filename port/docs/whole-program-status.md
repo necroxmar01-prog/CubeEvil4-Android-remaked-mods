@@ -25538,3 +25538,11 @@ correctamente“.
   Kragen). pl00: der Körper von pl08 (Shirt, Harnisch, schwarze Hose) unter der klassischen Jacke (Eintrag 6) und ihren
   Ärmeln (Eintrag 0, Textur 3); wo er durch Jacke oder Ärmel stößt, 6 unter sie geschoben (wie `skin_slim.inside`).
   `re4_format_compare`: beide OK. Nicht getestet auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior, Berichte nointeriormusic / nomusicinterior2: in den Häusern von r104/r107 keine
+  Musik): `music.cpp`: spielt das Spiel in einem Raum 60 Bilder lang keine eigene Musik, kommt die Spur „interior“ des
+  Musik-Mods, sonst seine Erkundungsspur (Protokoll „music: room … without the game's music: …“); sobald das Spiel
+  wieder eigene Musik spielt (Händler, Schreibmaschine), schweigt der Mod wie bisher. Clásico **v56**: pl00 wie v55,
+  aber die Jacke (Eintrag 6 und Ärmel) über den Körper geschoben (jeder Punkt ≥ 5 außerhalb der Körperpunkte in 40,
+  geglättet) und der Rücken des Körpers unter der geschlossenen Jacke nicht gezeichnet (Harnisch und Taschen stachen
+  durch; DevJunior: „la chaqueta se hunde o atraviesa el cuerpo“). i686 runtime-test 0 failed, `re4_format_compare` OK.
+  Nicht getestet auf dem Gerät.

@@ -59,6 +59,10 @@ int gRoom = -1;
 bool gHostile;
 bool gBattle;
 int gNearFrames, gCalmFrames;
+// (DevJunior, 18.12.2026, reports nointeriormusic / nomusicinterior2: the houses of the village were silent) frames the
+// game has played no music of its own in this room: after kQuiet the mod's "interior" track, else its exploration one
+int gQuietFrames;
+const int kQuiet = 60;
 int gTrack = -1;
 int gBlocked;
 
@@ -172,7 +176,7 @@ void frame(unsigned)
             gRoom = pG->room_id;
             gHostile = false;
             gBattle = false;
-            gNearFrames = gCalmFrames = 0;
+            gNearFrames = gCalmFrames = gQuietFrames = 0;
         }
         bool near = false, far = false;
         int nearId = 0;
@@ -208,8 +212,20 @@ void frame(unsigned)
         if (gBattle) {
             want = track("battle");
         }
-        if (want < 0 && gHostile && gameMusic()) {
+        const bool game = gameMusic();
+        gQuietFrames = game ? 0 : gQuietFrames + 1;
+        if (want < 0 && gHostile && game) {
             want = track("explore");
+        }
+        if (want < 0 && (gQuietFrames >= kQuiet || (gTrack >= 0 && !game))) {
+            const int in = track("interior");
+            want = in >= 0 ? in : track("explore");
+            static unsigned saidRoom = 0xFFFFu;
+            if (want >= 0 && saidRoom != pG->room_id) {
+                saidRoom = pG->room_id;
+                re4_log("music: room %03x without the game's music: the mod's %s track", (unsigned) pG->room_id,
+                        in >= 0 ? "interior" : "exploration");
+            }
         }
     }
     if (want != gTrack) {
