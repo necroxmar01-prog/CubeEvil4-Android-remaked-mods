@@ -25526,3 +25526,7 @@ correctamente“.
   (ein geleertes Modell wandelten App und Kern verschieden um); pl00 Eintrag 0 ← pl0000 (Jacke, 9577), 6 ← pl000e
   (Holster). Kopf und Haare bleiben die von v52. Texturen 512. `re4_format_compare --data`: pl00 und pl08 OK.
   Geprüft: Bilder in Ruhe und in zwei Bewegungen. **Nicht getestet** auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior zu v53: „aumentar levemente el grosor y poner la chaqueta clásica“): Clásico **v54**:
+  pl08 = v53 + `skin_graft.py --inflate 0:8 --physique athletic`; pl00 = wieder die klassische Jacke von v52
+  (Einträge 0 und 6 je `--inflate 8` athletic, damit die Lage Jacke/Kragen bleibt). `re4_format_compare`: beide OK.
+  Nicht getestet auf dem Gerät.
