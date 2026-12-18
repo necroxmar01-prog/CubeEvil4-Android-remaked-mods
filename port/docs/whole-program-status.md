@@ -25546,3 +25546,10 @@ correctamente“.
   geglättet) und der Rücken des Körpers unter der geschlossenen Jacke nicht gezeichnet (Harnisch und Taschen stachen
   durch; DevJunior: „la chaqueta se hunde o atraviesa el cuerpo“). i686 runtime-test 0 failed, `re4_format_compare` OK.
   Nicht getestet auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior, Bericht salirbinoculares-nobotonB: in r101 lässt B das Fernglas nicht sinken): mit
+  der Remake-Belegung ist B die Ausweichtaste der App, das B des Spiels (Abbruch, `Key` 0x40000000) liegt auf R1; außerdem
+  konnte ein B des Spiels als Ausweichen gelten und `Key.trg` B löschen. `dodge.cpp`: bei Fernglas oder Zielfernrohr
+  (STA_BINOCULAR, STA_SCOPE_CAMERA, F_BINOCULAR) kein Ausweichen, und die Ausweichtaste wird ein Druck auf B des Pads
+  (`re4_pad_press`, neu in `pad.cpp`, wie ein Druck des Controllers beim nächsten PADRead). Protokoll „dodge: the dodge key
+  as B …“. Clásico **v57**: Bauch unter dem unteren Jackenteil (Körper zwischen y 1080 und 1380 bis 60 statt 30 unter die
+  Jacke geschoben). i686 runtime-test 0 failed. Nicht getestet auf dem Gerät.

@@ -71,6 +71,7 @@ extern GLOBAL_WK* pG;
 extern cPlayer* pPL;
 
 extern "C" void re4_log(const char* fmt, ...);
+extern "C" void re4_pad_press(unsigned bit);  // runtime/pad.cpp
 extern "C" void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);  // runtime/locomotion.cpp
 extern "C" int re4_free_cam_yaw(float* yaw);  // runtime/free_move.cpp: the free camera's yaw, 0 when it has none
 extern "C" int re4_fists_yield(int end);      // runtime/fists.cpp: a blow past its cancel frame (ends for the dodge)
@@ -492,6 +493,11 @@ void re4_dodge_input(cPlayer* pl)
     if (!pl) {
         return;
     }
+    // the binoculars and the scope: B is theirs (lowers them), never a dodge that would eat it
+    if (pG && (StaFlagChk(pG, STA_BINOCULAR) || StaFlagChk(pG, STA_SCOPE_CAMERA) || pl->stat.check(cPlayer::F_BINOCULAR))) {
+        gPress.store(false);
+        return;
+    }
     if (gKind >= 0 && (pl->r_no_0 != 4 || Pl_func_tbl[4] != plDodge)) {
         if (gSaid < 12) {
             gSaid++;
@@ -657,6 +663,18 @@ void re4_dodge_key(int on)
 
 void re4_dodge_press(void)
 {
+    // (DevJunior, 18.12.2026, report salirbinoculares-nobotonB: with the remake's layout B is the dodge key, the game's
+    // B (its cancel) the run key R1, so B did not lower the binoculars of r101) in the binoculars and the scope the
+    // key is the game's B
+    if (pG && (StaFlagChk(pG, STA_BINOCULAR) || StaFlagChk(pG, STA_SCOPE_CAMERA) ||
+               (pPL && pPL->stat.check(cPlayer::F_BINOCULAR)))) {
+        re4_pad_press(0x0200);
+        static int said;
+        if (said++ < 3) {
+            re4_log("dodge: the dodge key as B (the binoculars or the scope up)");
+        }
+        return;
+    }
     gPress.store(true);
 }
 

@@ -436,6 +436,18 @@ void re4_pad_live(const Re4CorePad* pad)
     }
 }
 
+// One press of a pad button for the game (mods, 18.12.2026: the app's dodge key as B in the binoculars and the scope,
+// runtime/dodge.cpp re4_dodge_press): taken by the next PADRead as if the controller had pressed it.
+extern "C" void re4_pad_press(unsigned bit)
+{
+    std::lock_guard<std::mutex> lock(g_liveLock);
+    for (int i = 0; i < 16; i++) {
+        if ((bit >> i & 1) && g_presses[i] < 4) {
+            g_presses[i]++;
+        }
+    }
+}
+
 // Ends the test script (state_trace.cpp: RE4_PAD_UNTIL_ROOM).
 void re4_pad_script_stop(void)
 {
