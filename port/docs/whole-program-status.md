@@ -25565,3 +25565,9 @@ correctamente“.
   (`locomotion.cpp`); (2) „a veces al recargar algunas armas se detiene de trotar“: ein Nachladen, das im Laufen
   (Lauf-Routine ohne Lauftaste, die Bewegungen des Remakes) begann, läuft weiter, solange der Stick über 0,6 gedrückt
   bleibt (`free_move.cpp`, gLegRun). i686 runtime-test 0 failed. Nicht getestet auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior: „el inventario no puede reacomodarse para permitir otra arma si el espacio es
+  posible“): **Patch 0989** (`ss_pzzl.cpp PzzlThinking::move`): mit einem Gegenstand in der Hand (z. B. eine
+  aufgehobene Waffe ohne Platz) ordnet Z (die Taste von 0953, R1) den Koffer samt diesem Gegenstand, die größten zuerst;
+  passen alle, liegt er danach im Koffer (`pzlPlayer::putPiece`, Cursor darauf, Ton 0xC), sonst bleibt alles wie es war
+  (Ton 0xD). `case_arrange.cpp re4_case_arrange_hand`, Protokoll „case: … the item in hand put in“ / „no room …“.
+  i686 runtime-test 0 failed (casesort ok). **Nicht getestet** auf dem Gerät.

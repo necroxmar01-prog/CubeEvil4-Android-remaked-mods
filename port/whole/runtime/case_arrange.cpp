@@ -188,6 +188,87 @@ int re4_case_arrange(pzlPlayer* pl)
     return 1;
 }
 
+// Patch 0989 (PzzlThinking::move, Z with an item in hand; DevJunior, 18.12.2026: "el inventario no puede reacomodarse
+// para permitir otra arma si el espacio es posible"): the case's items and the one in hand put in order together, the
+// largest first, each at the first place that takes it; when all fit, the item in hand is put down there
+// (pzlPlayer::putPiece: the hand empty, the cursor on it). Else every item goes back to its old place and the item stays
+// in hand. 1 = the item was put in.
+int re4_case_arrange_hand(pzlPlayer* pl)
+{
+    pzlPiece* hand = pl ? pl->pieceInHand() : 0;
+    if (!hand) {
+        return 0;
+    }
+    pzlBoard* b = pl->boardPtr();
+    Was was[65];
+    int n = 0;
+    for (int i = 0; i < pl->pieceMax() && n < 64; i++) {
+        pzlPiece* p = pl->pieceAt(i);
+        if (p == hand || p->isEmpty() || !p->isAlive() || !b->search(p)) {
+            continue;
+        }
+        Was& w = was[n++];
+        w.p = p;
+        w.x = p->m_pos_x;
+        w.y = p->m_pos_y;
+        w.orient = p->m_orientation;
+        w.area = areaOf(p);
+    }
+    const f32 hx = hand->m_pos_x, hy = hand->m_pos_y;
+    const s8 ho = hand->m_orientation;
+    was[n].p = hand;
+    was[n].x = hx;
+    was[n].y = hy;
+    was[n].orient = ho;
+    was[n].area = areaOf(hand);
+    const int all = n + 1;
+    for (int i = 1; i < all; i++) {
+        Was w = was[i];
+        int j = i - 1;
+        while (j >= 0 && was[j].area < w.area) {
+            was[j + 1] = was[j];
+            j--;
+        }
+        was[j + 1] = w;
+    }
+    for (int i = 0; i < all; i++) {
+        if (was[i].p != hand) {
+            b->rmPiece(was[i].p);
+        }
+    }
+    int put = 0;
+    while (put < all && putFirst(b, was[put].p)) {
+        put++;
+    }
+    if (put < all) {
+        for (int i = 0; i < put; i++) {
+            b->rmPiece(was[i].p);
+        }
+        for (int i = 0; i < all; i++) {
+            if (was[i].p == hand) {
+                continue;
+            }
+            was[i].p->orientation(was[i].orient);
+            was[i].p->m_pos_x = was[i].x;
+            was[i].p->m_pos_y = was[i].y;
+            b->putPiece(was[i].p);
+        }
+        hand->orientation(ho);
+        hand->m_pos_x = hx;
+        hand->m_pos_y = hy;
+        re4_log("case: no room for the item in hand even in order (%d items): left as it was", n);
+        return 0;
+    }
+    // the item in hand lies on the board now: put down through the player (its hand empty, the cursor there)
+    b->rmPiece(hand);
+    if (!pl->putPiece(b)) {
+        b->putPiece(hand);  // cannot happen: the place was free a moment ago
+    }
+    pl->rehash();
+    re4_log("case: %d items put in order and the item in hand put in", n);
+    return 1;
+}
+
 // The hint on the case screen (DevJunior, 26.11.2026: "the auto-arrange option is missing from the inventory's HUD, so
 // that the user knows which button to press"): "<button>: Auto-arrange" at the bottom right while the cursor is free
 // (patch 0953, SsPzzlMain::move with cur the PieceSelect), in the game's message font (MesFont[0], Font/common_p.fnt:

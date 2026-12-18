@@ -1,0 +1,30 @@
+# Patch 0989 (wish of DevJunior, 18.12.2026: "el inventario no puede reacomodarse para permitir otra arma si el espacio
+# es posible"). Not a bug of the prototype: a port feature of the mods with runtime/case_arrange.cpp.
+# Sscrn/ss_pzzl.cpp PzzlThinking::move (an item in hand, e.g. a picked-up weapon with no room): Z (the auto-arrange
+# button of patch 0953, R1) puts the case in order with the item in hand among its items, largest first; when all fit
+# the item lands in the case (pzlPlayer::putPiece, back to the cursor), else nothing moves (the blocked sound).
+--- a/src/Sscrn/ss_pzzl.cpp
++++ b/src/Sscrn/ss_pzzl.cpp
+@@ -1739,6 +1739,7 @@
+ // Piece in hand: A/X put it down (pzlPlayer::putPiece; on the space board the sound depends on the
+ // item type), B puts it back where it came from, otherwise movePiece (d-pad / rotate) with the move
+ // and blocked sounds. Back to PieceSelect once the hand is empty.
++extern int re4_case_arrange_hand(pzlPlayer* pl); /* port (patch 0989): runtime/case_arrange.cpp */
+ void PzzlThinking::move(SUB_SCREEN* wk)
+ {
+     pzlPlayer* pl;
+@@ -1787,6 +1788,14 @@
+             transit(0, wk);
+             SndCall(0, 0xC, 0, 0, 0, 0);
+         }
++    } else if (Key.trg & 0x00200000) {
++        /* port (patch 0989, mods): Z with an item in hand: the case put in order with room made for it */
++        if (re4_case_arrange_hand(wk->puzzlePlayer)) {
++            transit(0, wk);
++            SndCall(0, 0xC, 0, 0, 0, 0);
++        } else {
++            SndCall(0, 0xD, 0, 0, 0, 0);
++        }
+     } else {
+         switch (wk->puzzlePlayer->movePiece()) {
+         case 1:
