@@ -25557,3 +25557,7 @@ correctamente“.
   der Hüfte und nach dem Nachladen über der Schulter): `locomotion.cpp`: für weapon_no 9 weder das Tragen noch das
   Nachladen des Remakes (die Sätze 1 bleiben in move.dat, werden nicht genommen); das halbautomatische Gewehr (0xA) und
   die TMP bleiben. i686 runtime-test 0 failed. Nicht getestet auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior, Bilder zu v57: der Bauch schneidet noch in den unteren Rand der Jacke): Clásico
+  **v58**: beim Hinausschieben der Jacke zählen die Körperpunkte bis 90 entfernt, aber nur die „unter“ dem Jackenpunkt
+  (seitlich < 25 von seiner Richtung nach außen), Schub bis 75 (vorher nur Punkte in 40, Schub bis 40: lag der Bauch
+  weiter als 40 außerhalb, blieb die Jacke darunter). `re4_format_compare` OK. Nicht getestet auf dem Gerät.
