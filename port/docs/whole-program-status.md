@@ -25553,3 +25553,7 @@ correctamente“.
   (`re4_pad_press`, neu in `pad.cpp`, wie ein Druck des Controllers beim nächsten PADRead). Protokoll „dodge: the dodge key
   as B …“. Clásico **v57**: Bauch unter dem unteren Jackenteil (Körper zwischen y 1080 und 1380 bis 60 statt 30 unter die
   Jacke geschoben). i686 runtime-test 0 failed. Nicht getestet auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior, Bericht buganimsniper, Video 129404: das Repetiergewehr schwebte beim Laufen quer vor
+  der Hüfte und nach dem Nachladen über der Schulter): `locomotion.cpp`: für weapon_no 9 weder das Tragen noch das
+  Nachladen des Remakes (die Sätze 1 bleiben in move.dat, werden nicht genommen); das halbautomatische Gewehr (0xA) und
+  die TMP bleiben. i686 runtime-test 0 failed. Nicht getestet auf dem Gerät.

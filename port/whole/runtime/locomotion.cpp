@@ -1364,7 +1364,9 @@ int heavyUpper(cPlayer* pl)
         at = share * (f32) gkeys;
     }
     // the shotgun: the remake's own carrying (its arm layer over the remake's movement, the same frames: in step)
-    const int lset = pG->weapon_no == 0xB ? 0 : pG->weapon_no == 9 ? 1 : pG->weapon_no == 0xA ? 2 : -1;
+    // (DevJunior, 18.12.2026, report buganimsniper and video 129404: the bolt-action rifle (9) floated across the hips
+    // and over the shoulder with the remake's carry and reload) the bolt-action rifle: the game's upper body and reload
+    const int lset = pG->weapon_no == 0xB ? 0 : pG->weapon_no == 0xA ? 2 : -1;
     const Move& cm = lset >= 0 ? gLongCarry[lset][gHeavyK] : gCarry[gHeavyK];
     // (DevJunior, 10.12.2026: "la Thompson chicago ... quisiera que tenga las animaciones al estilo de la escopeta pero
     // que la animación de disparo y de recargas sean del original") the Chicago Typewriter carried as the shotgun on
@@ -1887,7 +1889,7 @@ void* re4_move_long_reload(int machine, int weapon, int level, void* mot)
 {
     // the Chicago Typewriter (0xC) runs pl_machine.cpp too, but keeps the game's reload (DevJunior, 10.12.2026: "que la
     // animación de disparo y de recargas sean del original"): the TMP's set only for the TMP (0xB)
-    const int set = machine ? (weapon == 0xB ? 0 : -1) : weapon == 9 ? 1 : weapon == 0xA ? 2 : -1;
+    const int set = machine ? (weapon == 0xB ? 0 : -1) : weapon == 0xA ? 2 : -1;  // 9: the game's (18.12.2026)
     if (set < 0 || level < 0 || level > 2 || !gLongReload[set][level] || !on() || !mot) {
         return mot;
     }
