@@ -1,0 +1,31 @@
+# Mods (DevJunior, 18.12.2026, a crash in PlCornerCheck right after Leon Remake v48 was loaded): the skinning matrices
+# of a model with more than 0xFF weight entries go to the locked cache (MakeWeightPaletteExt, 0x30 bytes each); the
+# port's has room for 2048 (RE4_LOCKED_CACHE_SIZE 0x18000, re4_ppc.h), the GameCube's 341. A mod model with more wrote
+# past it into the platform library's other data. Not a bug of the prototype: the discs' models stay far below.
+# More than 2048: the first 2048 are made and runtime/mem1.cpp re4_lc_overflow logs it once.
+--- a/src/game/trans.cpp
++++ b/src/game/trans.cpp
+@@ -307,6 +307,8 @@
+ void CalcSk1_x(void* dst, void* src, u32 n);
+ void CalcSk1_x2(void* dst, void* src, u32 n);
+ int MakeWeightPaletteExt(cWeightExt* w, int n);
++extern "C" void re4_lc_overflow(int n); /* port: runtime/mem1.cpp */
++#define RE4_LC_MATRICES (0x18000 / 0x30) /* port: RE4_LOCKED_CACHE_SIZE (re4_ppc.h) */
+ int MakeWeightPalette(cWeight* w, int n);
+ void updateMatrices(Mtx m, Mtx dst, cModel* model);
+ void RefractShaderSetup(cModel* m, cModelInfo* info, cPolyHeader* part, Mtx mv);
+@@ -743,7 +745,13 @@
+         }
+         info->pNrmBuf[pG->DblBufIdx] = buf;
+         if (d->weight_ext_num > 0xFF) {
+-            MakeWeightPaletteExt((cWeightExt*) d->pWeight, d->weight_ext_num);
++            /* port: no more matrices than the locked cache holds (a mod model with more wrote past it) */
++            int n = d->weight_ext_num;
++            if (n > RE4_LC_MATRICES) {
++                re4_lc_overflow(n);
++                n = RE4_LC_MATRICES;
++            }
++            MakeWeightPaletteExt((cWeightExt*) d->pWeight, n);
+         } else {
+             MakeWeightPalette((cWeight*) d->pWeight, d->weight_palette_num);
+         }

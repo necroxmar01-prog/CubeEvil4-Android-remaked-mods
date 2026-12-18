@@ -141,3 +141,14 @@ extern "C" void re4_prim_extra_reset(int half)
 {
     gPrimExtraUsed[half & 1] = 0;
 }
+
+// patch 0988: a model with more skinning matrices than the locked cache holds (once per count)
+extern "C" void re4_lc_overflow(int n)
+{
+    static int said;
+    if (said != n) {
+        said = n;
+        re4_log("mods: a model with %d weight entries, more than the %d skinning matrices there is room for: the first "
+                "%d made, its other points drawn wrong (its file needs fewer)", n, 0x18000 / 0x30, 0x18000 / 0x30);
+    }
+}

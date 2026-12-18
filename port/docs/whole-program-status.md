@@ -25510,3 +25510,11 @@ correctamente“.
   −390 bis +750 mm; +y oben) auf das Messer zeigt und aufrecht bleibt (die Achsen der Säge im Handrahmen werden im
   ersten Bild aus den Matrizen von Hand 10 und `pWeapon` gemessen). Protokoll „parry: the clash's saw onto the knife: …“.
   Geprüft: i686 `whole_build` 0 Fehler, runtime-test 0 failed. **Nicht getestet:** im Spiel (Bild und Ausrichtung).
+- Nachtrag 18.12.2026 (DevJunior, Absturz in `PlCornerCheck` → `C_VECAdd`, Adresse 0x80, gleich nach Neues Spiel /
+  Film übersprungen in r120, mit Leon Remake v48): v48 pl08 Eintrag 0 hatte 2140 Gewichtseinträge (die alten blieben
+  in der Tabelle, die neuen kamen dazu); `MakeWeightPaletteExt` schreibt je Eintrag eine Matrix in den Locked Cache,
+  im Port Platz für 2048 (`RE4_LOCKED_CACHE_SIZE` 0x18000) → über das Ende hinaus in andere Daten der Plattform.
+  **Patch 0988** (`trans.cpp`): höchstens 2048 Matrizen, `re4_lc_overflow` (mem1.cpp) protokolliert einmal
+  „mods: a model with N weight entries, more than the 2048 …“. Paket **Remake v49**: nur benutzte Einträge (pl08:
+  1210 und 535; pl00 1934), Byte 0x18 = Anzahl & 0xFF wie beim Konverter. i686 0 Fehler, runtime-test 0 failed.
+  **Nicht getestet** auf dem Gerät.
