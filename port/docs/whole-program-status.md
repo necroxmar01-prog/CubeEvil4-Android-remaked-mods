@@ -25530,3 +25530,11 @@ correctamente“.
   pl08 = v53 + `skin_graft.py --inflate 0:8 --physique athletic`; pl00 = wieder die klassische Jacke von v52
   (Einträge 0 und 6 je `--inflate 8` athletic, damit die Lage Jacke/Kragen bleibt). `re4_format_compare`: beide OK.
   Nicht getestet auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior, Gerätebilder zu v54: Haare matt, etwas durchsichtig, vom Filter gelb gefärbt; Vorbild
+  ein Bild von DevParalax; dazu „con chaqueta y sin chaqueta no concuerdan“): Clásico **v55** (nur Pakete, Skripte in
+  /tmp): Haarfarbe neu 1024×512 (warmes Goldbraun, 5-stufige Rampe 38,29,21 … 184,156,118, feine Strähnen, sanfter
+  Glanzstreifen, Wurzel dunkler), Alphamaske dichter (Max-Filter 3, ×1,25 + 10), Kopfhaut darunter in Haarfarbe
+  (`skin_hair_fbx.scalp`, depth 0.8, reach 12); Hals 35 nach unten (`skin_body_fbx.extend_neck`, Nackenlücke zum
+  Kragen). pl00: der Körper von pl08 (Shirt, Harnisch, schwarze Hose) unter der klassischen Jacke (Eintrag 6) und ihren
+  Ärmeln (Eintrag 0, Textur 3); wo er durch Jacke oder Ärmel stößt, 6 unter sie geschoben (wie `skin_slim.inside`).
+  `re4_format_compare`: beide OK. Nicht getestet auf dem Gerät.
