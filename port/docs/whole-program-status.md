@@ -25518,3 +25518,11 @@ correctamente“.
   „mods: a model with N weight entries, more than the 2048 …“. Paket **Remake v49**: nur benutzte Einträge (pl08:
   1210 und 535; pl00 1934), Byte 0x18 = Anzahl & 0xFF wie beim Konverter. i686 0 Fehler, runtime-test 0 failed.
   **Nicht getestet** auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior: „Leon musculoso“, PC-Mod 2007 mit .pmd, als Körper für Leon Clásico mit und ohne
+  Jacke): neues Werkzeug `port/tools/pmd_body_convert.py` (PMD-Körper → Archiveintrag mit Gewichten; die PC-Modelle
+  stehen auf dem Skelett der Disc, Knochen „born__NN“ = Teil NN; Hilfsknochen „_Dxx_yy_pp“ außer 6/12 auf xx/yy
+  verteilt (born__36 ließ den Kragen wegfliegen); pl080a.pmd hat keine Gewichte → von den 4 nächsten Punkten aus
+  pl080a-normal.pmd). Clásico **v53**: pl08 Eintrag 0 ← pl080a (9109 Dreiecke), 6 und 12 auf einen Punkt in der Brust
+  (ein geleertes Modell wandelten App und Kern verschieden um); pl00 Eintrag 0 ← pl0000 (Jacke, 9577), 6 ← pl000e
+  (Holster). Kopf und Haare bleiben die von v52. Texturen 512. `re4_format_compare --data`: pl00 und pl08 OK.
+  Geprüft: Bilder in Ruhe und in zwei Bewegungen. **Nicht getestet** auf dem Gerät.
