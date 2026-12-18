@@ -25583,3 +25583,10 @@ correctamente“.
   Clásico **v60**: Körperpunkte vorn (y 1060..1420) unter Jackenstoff (Strahl in z auf die Dreiecke von Eintrag 6)
   nehmen die Gewichte des nächsten Jackenpunkts und bleiben 6 hinter ihm. `re4_format_compare` OK. Nicht getestet auf
   dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior, Bericht zombisincolumna und Bilder: ein ins Bein geschossener Ganado ging gefaltet
+  weiter, im Protokoll DownWakeWait 1/0x1E, während er stand): `react.cpp`: Treffer in einem Bein (Zonen 5..8) bleiben
+  die des Spiels (sein Knien und Halten des Knies, auf das die Logik des Spiels und die Abschlussaufforderung achten);
+  Protokoll „react: hit in a leg: the game's own …“. (Video 129426, „los 8 cuadros de la tpm“: nach dem Nachladen hielt
+  Leon die TMP 8 Bilder an der Hüfte) **Patch 0990** (`pl_machine.cpp wep11_r2_reload`, Schritt 1, Zielen gehalten):
+  `locomotion.cpp re4_move_reload_tail` beendet das Nachladen des Remakes (Satz 0) 9 Bilder vor seinem Ende, gleich ins
+  Zielen. i686 runtime-test 0 failed. Nicht getestet auf dem Gerät.

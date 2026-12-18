@@ -1885,6 +1885,31 @@ void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe)
     return gDodge[k].mot;
 }
 
+// Patch 0990 (pl_machine.cpp wep11_r2_reload step 1, the aim held): the TMP's reload of the remake (set 0) ends kTail
+// frames before its last (DevJunior, 18.12.2026, video 129426: the remake's reload lowers the TMP to the hip for its last
+// 8 frames before he raises it into the aim again: "los 8 cuadros de la tpm"); 1 = end it now (into the aim)
+extern "C" int re4_move_reload_tail(void* p)
+{
+    const cPlayer* pl = (const cPlayer*) p;
+    const f32 kTail = 9.0f;
+    if (!pl || !pG || pG->weapon_no != 0xB) {
+        return 0;
+    }
+    for (int lv = 0; lv < 3; lv++) {
+        if (gLongReload[0][lv] && (const void*) pl->Motion.pMot == (const void*) gLongReload[0][lv]) {
+            if (pl->Motion.Seq_frame >= (f32) gLongReloadLast[0][lv] - kTail) {
+                static int said;
+                if (said++ < 2) {
+                    re4_log("move: the TMP's reload ends %.0f frames early, into the aim", (double) kTail);
+                }
+                return 1;
+            }
+            return 0;
+        }
+    }
+    return 0;
+}
+
 void* re4_move_long_reload(int machine, int weapon, int level, void* mot)
 {
     // the Chicago Typewriter (0xC) runs pl_machine.cpp too, but keeps the game's reload (DevJunior, 10.12.2026: "que la

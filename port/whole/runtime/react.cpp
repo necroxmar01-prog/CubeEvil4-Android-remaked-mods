@@ -422,6 +422,16 @@ void re4_react_motion(void* p, int type, void** m0, void** m1, int* flag)
     if (c < 0 || !gNum[c]) {
         return;
     }
+    // (DevJunior, 18.12.2026, report zombisincolumna and pictures: a Ganado shot in the leg walked on folded at the
+    // waist, the game taking him for down: DownWakeWait 1/0x1E while he stood) a leg hit stays the game's (its kneel and
+    // knee hold, which the game's logic and the kneeling finisher's prompt follow)
+    if (c >= 5 && c <= 8) {
+        if (!(gSaid & (1u << 29))) {
+            gSaid |= 1u << 29;
+            re4_log("react: hit in a leg: the game's own (the remake's flinches left him folded over)");
+        }
+        return;
+    }
     // (Mods, 19.11.2026) a hit that knocks the Ganado down stays the game's: its sequence says "down" (Free 0x80) from
     // the fall on, and Dm_Small then puts him into DownWakeWait (lying, IK off). With the remake's flinch in its place
     // he stood while the game took him for lying (DevJunior's report: hands gone wrong on a hit, bodies left on the

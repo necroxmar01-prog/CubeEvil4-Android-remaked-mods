@@ -1,0 +1,27 @@
+# Patch 0990 (DevJunior, 18.12.2026, video 129426: after the reload the TMP hung at the hip for 8 frames before the aim).
+# Not a bug of the prototype: the remake's TMP reload (patch 0961) ends with the gun lowered. wep11_r2_reload step 1,
+# the aim held: runtime/locomotion.cpp re4_move_reload_tail ends that reload 9 frames before its last, straight into
+# the aim (setRno 0/6/1 as at the motion's end); the game's own reload and the other weapons as before.
+--- a/src/wep/pl_machine.cpp
++++ b/src/wep/pl_machine.cpp
+@@ -421,6 +421,7 @@
+ // Step 1: aim released past PlReloadEndTbl's frame -> step 3 (or crouch 0x11); the motion's end
+ // -> set state step 0. Step 3 finishes the motion and leaves to footwork idle.
+ extern "C" int re4_reload_quick_end(void); /* port (patch 0909): runtime/free_move.cpp */
++extern "C" int re4_move_reload_tail(void* pl); /* port (patch 0990): runtime/locomotion.cpp */
+ static void wep11_r2_reload(cPlayer* pl)
+ {
+     switch (pl->r_no_3) {
+@@ -454,6 +455,12 @@
+         break;
+     }
+     case 1:
++        if (joyKamae() != 0 && re4_move_reload_tail(pl)) {
++            /* port (patch 0990, mods): the aim held, the remake's TMP reload ends before its lowered tail */
++            pl->setRno(0, 6, 1, 0);
++            pl->m_Work0 = 0;
++            break;
++        }
+         if ((MotionCheckCrossFrame(&pl->Motion, PlReloadEndTbl[pG->weapon_no][pG->weapon_lv_reload])
+              || re4_reload_quick_end() /* port (patch 0909): the magazine is in */) && joyKamae() == 0) {
+             if (pl->stat.check(cPlayer::F_CROUCH)) {
