@@ -25577,3 +25577,9 @@ correctamente“.
   Protokoll „react: a hit on a Ganado lying on the ground: the game's own“. Clásico **v59**: von vorn gesehen bleibt ein
   Körperpunkt (vorn, y 1060..1420) mit Jackenstoff innerhalb 22 in x/y 6 hinter diesem Stoff (der Bauch lag vor dem
   unteren Jackenteil). i686 runtime-test 0 failed, `re4_format_compare` OK. Nicht getestet auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior, Bild zu v59: Bauch und Taille liegen noch über dem unteren Jackenteil): die Ursache
+  war nicht die Ruhelage (dort liegt der Körper hinter der Jacke), sondern die Pose: der Bauch hing an den Knochen des
+  PC-Körpers, das untere Jackenteil an denen der GameCube-Jacke, und in der Stand-Pose wanderte der Bauch nach vorn.
+  Clásico **v60**: Körperpunkte vorn (y 1060..1420) unter Jackenstoff (Strahl in z auf die Dreiecke von Eintrag 6)
+  nehmen die Gewichte des nächsten Jackenpunkts und bleiben 6 hinter ihm. `re4_format_compare` OK. Nicht getestet auf
+  dem Gerät.
