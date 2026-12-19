@@ -25590,3 +25590,11 @@ correctamente“.
   Leon die TMP 8 Bilder an der Hüfte) **Patch 0990** (`pl_machine.cpp wep11_r2_reload`, Schritt 1, Zielen gehalten):
   `locomotion.cpp re4_move_reload_tail` beendet das Nachladen des Remakes (Satz 0) 9 Bilder vor seinem Ende, gleich ins
   Zielen. i686 runtime-test 0 failed. Nicht getestet auf dem Gerät.
+- Nachtrag 18.12.2026 (DevJunior: „falta que las pistolas modificadas aparezcan en el inventario“; seine Wahl A: das
+  Spiel zeigt die Waffe des Mods selbst, ohne Zusatzdateien). Stufe 1, **Patch 0991** (`ss_model.cpp playerModelInit`,
+  Leon): nach `leonModelInit` setzt `case_arrange.cpp re4_ss_mod_weapon` das Modell der im Spiel geladenen Waffe
+  (bin und Palette aus dem em/wepNN.drs des Mods, `WEP_OBJ(pPL)->pModelInfo`) in Leons Hand im Menü, wenn ein Mod
+  em/wepNN.drs ersetzt und dieses Modul geladen ist (`oldWepId`); Hand wie SS_WEP_HAND, Licht wie ssModelLight. Protokoll
+  „case: Leon's weapon in the menu is the mod's …“. Offen (Stufe 2): die Teile im Koffergitter (Modelle aus ss_pzzl,
+  flach gelegt; brauchen eine Ausrichtung je Waffe und das Lesen der nicht geladenen Mod-Waffen). i686 und x86_64 0
+  Fehler, runtime-test 0 failed. **Nicht getestet** auf dem Gerät.

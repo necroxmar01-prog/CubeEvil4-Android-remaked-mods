@@ -1,0 +1,24 @@
+# Patch 0991 (DevJunior, 18.12.2026: "falta que las pistolas modificadas aparezcan en el inventario"; his choice A:
+# the game shows a mod's weapon itself). Not a bug of the prototype. Sscrn/ss_model.cpp playerModelInit, Leon: after
+# leonModelInit (weapon model from SS/cmn/ss_wepNN.dat) runtime/case_arrange.cpp re4_ss_mod_weapon puts the model of the
+# weapon loaded in the game in his hand instead, when a mod replaces em/wepNN.drs and that module is the one loaded
+# (oldWepId): the same skeleton and hand space as the disc's, the menu's poses fit.
+--- a/src/Sscrn/ss_model.cpp
++++ b/src/Sscrn/ss_model.cpp
+@@ -249,6 +249,8 @@
+ // Builds the sub screen's character (MapMgr work 0) and weapon (work 1) models for the equipped
+ // weapon (ItemMgr.weaponId() -> number / type) by pl_type; called at screen entry and by
+ // weaponChangeTask after a re-equip.
++/* port (patch 0991): runtime/case_arrange.cpp, the equipped weapon of a mod in Leon's hand */
++void re4_ss_mod_weapon(cModel* pl, cModel* wep, int no);
+ void playerModelInit()
+ {
+     cItemMgr* im = &ItemMgr;
+@@ -260,6 +262,7 @@
+     switch (pG->pl_type) {
+     case 0:
+         leonModelInit(no, type);
++        re4_ss_mod_weapon(ssPlModel, ssWepModel, no); /* port (patch 0991, mods) */
+         break;
+     case 1:
+         ashleyModelInit();

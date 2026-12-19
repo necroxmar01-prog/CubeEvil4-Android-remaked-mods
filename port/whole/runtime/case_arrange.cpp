@@ -12,6 +12,10 @@
 #include <string.h>
 
 #include "puzzle.h"
+#include "model.h"
+#include "obj.h"
+#include "pl_wep.h"
+#include "player.h"
 #include "item.h"
 #include "mes.h"
 #include "trans_ot.h"
@@ -372,5 +376,39 @@ void re4_case_arrange_hint()
         m.m_p_font = &f;
         AddOtDirect(slot.m_ot_type, &m, (void (*)()) messageTrans, slot.m_ot_no, 0x1000, NULL, 0.0f);
         x += w;
+    }
+}
+
+// Patch 0991 (Sscrn/ss_model.cpp playerModelInit, Leon; DevJunior, 18.12.2026: "falta que las pistolas modificadas
+// aparezcan en el inventario", his choice: the game shows the mod's weapon itself): the weapon of the sub screen's Leon
+// is the model of the weapon loaded in the game (its bin and palette, data of em/wepNN.drs of the mod) when a mod
+// replaces em/wepNN.drs and module `no` is the one loaded (oldWepId: after an equip in the menu the new one loads only
+// when the menu closes). Mod weapons are built on the disc's model (same skeleton, hand space): the menu's poses fit.
+extern u8 oldWepId;  // game/read.cpp: the weapon module loaded
+extern "C" int re4_mod_file_bytes(const char* name);  // runtime/dvd.cpp
+void re4_ss_mod_weapon(cModel* pl, cModel* wep, int no)
+{
+    if (!pl || !wep || !pPL || no <= 0 || no != oldWepId || !pPL->Wep) {
+        return;
+    }
+    char name[24];
+    snprintf(name, sizeof name, "em/wep%02d.drs", no);
+    if (re4_mod_file_bytes(name) <= 0) {
+        return;
+    }
+    cObjWep* o = WEP_OBJ(pPL);
+    cModelInfo* mi = o ? o->pModelInfo : 0;
+    if (!mi || !mi->model_addr || !mi->tpl_addr) {
+        return;
+    }
+    wep->modelInit(mi->model_addr, mi->tpl_addr);
+    wep->pList->pParent = pl->getPartsPtr(10);  // as SS_WEP_HAND
+    wep->scale.x = wep->scale.y = wep->scale.z = 1.0f;
+    static const Vec ofs = {0.0f, 0.0f, 0.0f};
+    static const Vec size = {1000.0f, 1000.0f, 0.0f};
+    wep->LightInfo.init2(0, 1, &ofs, &size, 1);  // as ssModelLight
+    static int said;
+    if (said++ < 4) {
+        re4_log("case: Leon's weapon in the menu is the mod's (%s)", name);
     }
 }
