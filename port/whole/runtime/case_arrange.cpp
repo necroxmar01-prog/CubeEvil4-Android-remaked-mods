@@ -21,6 +21,10 @@
 #include "trans_ot.h"
 #include "global.h"
 #include "main.h"
+#include "dvd.h"
+#include <dolphin/dvd.h>
+#include <math.h>
+#include <stdint.h>
 
 #include <atomic>
 #include <stdio.h>
@@ -376,6 +380,323 @@ void re4_case_arrange_hint()
         m.m_p_font = &f;
         AddOtDirect(slot.m_ot_type, &m, (void (*)()) messageTrans, slot.m_ot_no, 0x1000, NULL, 0.0f);
         x += w;
+    }
+}
+
+// The mods' weapons in the sub screen (DevJunior, 18.12.2026: "falta que las pistolas modificadas aparezcan en el
+// inventario"; his choice: the game shows the mod's weapon itself, without files of its own).
+extern u8 oldWepId;  // game/read.cpp: the weapon module loaded (its slot of wep_data_leon)
+struct Re4ReadFile {  // game/read.cpp ReadFile
+    u16 file;
+    u16 dll;
+    u32 flag;
+};
+extern Re4ReadFile wep_data_leon[46];  // game/read.cpp: Leon's weapon files by slot
+extern "C" int re4_mod_file_bytes(const char* name);  // runtime/dvd.cpp
+extern "C" int re4_mod_em_release(const void* p);    // runtime/mod_place.cpp
+extern "C" void re4_formats_part_loaded(const char* name, int nest, int index, const void* part, unsigned addr);
+
+namespace {
+
+// Leon's weapon item: its slot of wep_data_leon (read.cpp ReadWepData, pl_type 0: the types with a file of their own)
+// and that file's name (".drs"); false for other items and for files a mod does not replace. `remapped`: the type
+// has a file of its own (its model is that file's first).
+bool modWeaponFile(int item, int& slot, char* name, size_t cap, bool& remapped, int& type)
+{
+    ITEM_INFO info;
+    itemInfo((ITEM_ID) item, &info);
+    if (info.type != 1 && info.type != 3) {
+        return false;
+    }
+    int no = WeaponId2WeaponNo((ITEM_ID) item);
+    type = WeaponId2WeaponType((ITEM_ID) item);
+    if (no <= 0 || no >= 46 || no == 0xD) {  // knife, rocket launcher (Leon's archive)
+        return false;
+    }
+    const int was = no;
+    if (no == 0x19 || no == 0x1F || no == 0x20 || no == 0x16 || no == 0x17) {
+        no = 0x13;
+    } else if (no == 3 && type == 2) {
+        no = 0x12;
+    } else if (no == 0xB && type > 1) {
+        no = 0x14;
+    } else if (no == 9 && (type == 1 || type == 2)) {
+        no = type == 1 ? 0x15 : 0x18;
+    } else if (no == 0xA && (type == 1 || type == 2)) {
+        no = type == 1 ? 0x1F : 0x20;
+    } else if (no == 0xE && type == 1) {
+        no = 0x19;
+    } else if (no == 0xD && type == 2) {
+        no = 0x1E;
+    }
+    remapped = no != was && was != 0xB;
+    const u16 file = wep_data_leon[no].file;
+    if (file == 0 || !FileTbl[file].name) {
+        return false;
+    }
+    snprintf(name, cap, "%s", FileTbl[file].name);
+    char* dot = strrchr(name, '.');
+    if (!dot || strlen(dot) != 4) {
+        return false;
+    }
+    strcpy(dot, ".drs");
+    slot = no;
+    return re4_mod_file_bytes(name) > 0;
+}
+
+u32 rd32(const u8* p) { return *(const u32*) p; }  // converted archives: host order
+
+bool isBin(const u8* p, u32 size)
+{
+    if (size < 0x48) {
+        return false;
+    }
+    const u32 v = rd32(p + 0x3C);
+    return v == 0x20010801u || v == 0x20030817u || v == 0x20030818u;
+}
+
+bool isTpl(const u8* p, u32 size) { return size >= 0x20 && rd32(p) == 0x0020AF30u; }
+
+// One model of a mod's weapon made a case piece: its own copy (bin and palette) in a block of the mods' place, kept.
+struct ModPiece {
+    char name[24];
+    int index;     // the model's place in its file's leading models
+    u8* bin;
+    u8* tpl;
+    float w, h;    // the model's size as the piece lies (length, height)
+    bool bad;
+};
+ModPiece gPieces[12];
+int gPieceCount;
+
+// The weapon's archive (the file's first part) to a block of the mods' place, converted as a read archive is
+// (runtime/wardrobe.cpp loadArchive); the model `index` of its leading models and its palette copied out.
+ModPiece* loadPiece(const char* name, int index)
+{
+    for (int i = 0; i < gPieceCount; i++) {
+        if (gPieces[i].index == index && strcmp(gPieces[i].name, name) == 0) {
+            return gPieces[i].bad ? 0 : &gPieces[i];
+        }
+    }
+    if (gPieceCount >= (int) (sizeof gPieces / sizeof gPieces[0])) {
+        return 0;
+    }
+    ModPiece* mp = &gPieces[gPieceCount++];
+    memset(mp, 0, sizeof *mp);
+    snprintf(mp->name, sizeof mp->name, "%s", name);
+    mp->index = index;
+    mp->bad = true;
+    DVDFileInfo fi;
+    if (!DVDOpen((char*) name, &fi)) {
+        re4_log("case: %s not readable: the disc's piece stays", name);
+        return 0;
+    }
+    u8* const base = (u8*) re4_mod_place_alloc(RE4_MOD_WEP_MAX, "a mod's weapon for the case");
+    if (!base) {
+        DVDClose(&fi);
+        return 0;
+    }
+    u32 partOfs = 0, partSize = 0;
+    if (DVDReadPrio(&fi, base, 0x400, 0, 2) == 0x400) {
+        for (u32 at = 0x20; at + 0x20 <= 0x400; at += 0x20) {
+            const u8* q = base + at;
+            const u32 kind = (u32) q[0] << 24 | (u32) q[1] << 16 | (u32) q[2] << 8 | q[3];
+            if (kind == 0xFFFFFFFFu) {
+                break;
+            }
+            if (kind == TRANS_MRAM) {
+                partSize = (u32) q[4] << 24 | (u32) q[5] << 16 | (u32) q[6] << 8 | q[7];
+                partOfs = (u32) q[12] << 24 | (u32) q[13] << 16 | (u32) q[14] << 8 | q[15];
+                break;
+            }
+        }
+    }
+    const u32 len = (partSize + 0x1F) & ~0x1Fu;
+    const bool ok = partSize >= 0x20 && len <= RE4_MOD_WEP_MAX && DVDReadPrio(&fi, base, (s32) len, (s32) partOfs, 2) == (s32) len;
+    DVDClose(&fi);
+    u8* bin = 0;
+    u8* tpl = 0;
+    u32 binSize = 0, tplSize = 0;
+    if (ok) {
+        DvdHeader h;
+        memset(&h, 0, sizeof(h));
+        h.type = TRANS_MRAM;
+        h.size = partSize;
+        h.dest = (u32) (uintptr_t) base;
+        re4_formats_part_loaded(name, 0, 0, &h, (u32) (uintptr_t) base);
+        // entries: count, three words, offsets (read.cpp DataExtHeader); each runs to the next one or the part's end
+        const u32 count = rd32(base);
+        auto entry = [&](u32 e, u32& size) -> u8* {
+            const u32 o = rd32(base + 0x10 + e * 4);
+            if (!o || o >= partSize) {
+                return 0;
+            }
+            u32 end = partSize;
+            for (u32 k = 0; k < count; k++) {
+                const u32 n = rd32(base + 0x10 + k * 4);
+                if (n > o && n < end) {
+                    end = n;
+                }
+            }
+            size = end - o;
+            return base + o;
+        };
+        // the palette: the first one; the models: the run of models next to it (before it, else after it), the
+        // small ones (the cartridge case, under 2 KB) left out (wep02: 1 palette, 2 plain, 3 the silencer's; wep07:
+        // 1 the shotgun, 2 palette; wep11: 1 palette, 2..5 by type; runtime/wardrobe.cpp backModel)
+        int first = -1;
+        for (u32 e = 0; e < count && e < 0x100 && first < 0; e++) {
+            u32 sz = 0;
+            u8* p = entry(e, sz);
+            if (p && isTpl(p, sz)) {
+                first = (int) e;
+                tpl = p;
+                tplSize = sz;
+            }
+        }
+        int run[8];
+        int n = 0;
+        if (first >= 0) {
+            for (int dir = -1; dir <= 1 && n == 0; dir += 2) {
+                for (int e = first + dir; e >= 0 && e < (int) count && n < 8; e += dir) {
+                    u32 sz = 0;
+                    u8* p = entry((u32) e, sz);
+                    if (!p || !isBin(p, sz)) {
+                        break;
+                    }
+                    if (sz >= 0x800) {
+                        run[n++] = e;
+                    }
+                }
+            }
+        }
+        if (n > 0) {
+            int e = run[index < n ? index : n - 1];
+            bin = entry((u32) e, binSize);
+        }
+    }
+    if (bin && tpl) {
+        // a copy of its own: the case's model is changed (laid flat), the archive's block goes back
+        u8* own = (u8*) re4_mod_place_alloc(((binSize + 31) & ~31u) + tplSize, "a mod's weapon as a case piece");
+        if (own) {
+            memcpy(own, bin, binSize);
+            memcpy(own + ((binSize + 31) & ~31u), tpl, tplSize);
+            mp->bin = own;
+            mp->tpl = own + ((binSize + 31) & ~31u);
+        }
+    }
+    re4_mod_em_release(base);
+    if (!mp->bin) {
+        re4_log("case: %s: no model of the weapon found (%s): the disc's piece stays", name, ok ? "archive" : "read");
+        return 0;
+    }
+    // laid as the disc's pieces lie (ss_pzzl.dat, measured 19.12.2026): the muzzle to +x, the top to +y, the left
+    // side to the camera; the weapons' own axes (in Leon's hand): the muzzle to -x, the top to +z.
+    // piece = (-x, z, y) (a turn: the triangles keep their side), centred, then scaled at the first use
+    u8* b = mp->bin;
+    const u32 nV = *(u16*) (b + 0x38), nN = *(u16*) (b + 0x3A);
+    s16* v = (s16*) (b + rd32(b + 0x30));
+    const float sc = (float) (1 << b[0x28]);
+    float lo[3] = {1e9f, 1e9f, 1e9f}, hi[3] = {-1e9f, -1e9f, -1e9f};
+    for (u32 i = 0; i < nV; i++) {
+        const float q[3] = {-v[i * 4] / sc, v[i * 4 + 2] / sc, v[i * 4 + 1] / sc};
+        for (int k = 0; k < 3; k++) {
+            lo[k] = q[k] < lo[k] ? q[k] : lo[k];
+            hi[k] = q[k] > hi[k] ? q[k] : hi[k];
+        }
+    }
+    mp->w = hi[0] - lo[0];
+    mp->h = hi[1] - lo[1];
+    if (nV == 0 || mp->w < 1.0f || mp->h < 1.0f) {
+        return 0;
+    }
+    // centred, the shift for at most 512 units (the largest piece is 9 cells of 100: 450)
+    const float c[3] = {(lo[0] + hi[0]) * 0.5f, (lo[1] + hi[1]) * 0.5f, (lo[2] + hi[2]) * 0.5f};
+    float ext = 0.0f;
+    for (int k = 0; k < 3; k++) {
+        ext = hi[k] - c[k] > ext ? hi[k] - c[k] : ext;
+    }
+    const float fit = 500.0f / ext;  // as large as fits the s16 positions; re4_case_mod_piece scales to the cell
+    b[0x28] = 6;
+    for (u32 i = 0; i < nV; i++) {
+        const float q[3] = {-v[i * 4] / sc, v[i * 4 + 2] / sc, v[i * 4 + 1] / sc};
+        for (int k = 0; k < 3; k++) {
+            float t = (q[k] - c[k]) * fit * 64.0f;
+            t = t > 32767.0f ? 32767.0f : t < -32767.0f ? -32767.0f : t;
+            v[i * 4 + k] = (s16) lrintf(t);
+        }
+    }
+    mp->w *= fit;
+    mp->h *= fit;
+    if (*(u32*) (b + 0x20) & 0x20000000u) {
+        s8* nr = (s8*) (b + rd32(b + 0x34));
+        for (u32 i = 0; i < nN; i++) {
+            const s8 x = nr[i * 4], y = nr[i * 4 + 1], z = nr[i * 4 + 2];
+            nr[i * 4] = (s8) (x == -128 ? 127 : -x);
+            nr[i * 4 + 1] = z;
+            nr[i * 4 + 2] = y;
+        }
+    } else {
+        s16* nr = (s16*) (b + rd32(b + 0x34));
+        for (u32 i = 0; i < nN; i++) {
+            const s16 x = nr[i * 4], y = nr[i * 4 + 1], z = nr[i * 4 + 2];
+            nr[i * 4] = (s16) (x == -32768 ? 32767 : -x);
+            nr[i * 4 + 1] = z;
+            nr[i * 4 + 2] = y;
+        }
+    }
+    mp->bad = false;
+    re4_log("case: %s model %d as a case piece (%.0f x %.0f)", name, index, mp->w, mp->h);
+    return mp;
+}
+
+}  // namespace
+
+// Patch 0992 (Sscrn/ss_pzzl.cpp pieceModelSet): the case's piece of a weapon whose file a mod replaces shows the
+// mod's model (laid flat, scaled into the disc piece's cells) instead of the disc's piece from ss_pzzl.dat. `m` was
+// just made from the disc's piece: its box (the piece's cells) is the place.
+void re4_case_mod_piece(cModel* m, int item, void* discBin, void* discTpl)
+{
+    if (!m || !m->pModelInfo) {
+        return;
+    }
+    m->scale.x = m->scale.y = m->scale.z = 1.0f;  // the piece models are used again for other items
+    if (pG->pl_type != 0) {
+        return;
+    }
+    int slot = 0, type = 0;
+    bool remapped = false;
+    char name[24];
+    if (!modWeaponFile(item, slot, name, sizeof name, remapped, type)) {
+        return;
+    }
+    ModPiece* mp = loadPiece(name, remapped ? 0 : type);
+    if (!mp) {
+        return;
+    }
+    const cBoundingBox box = m->pModelInfo->bound;  // the disc piece: its cells (a plate under the weapon)
+    const float bw = box.size.x * 2.0f, bh = box.size.y * 2.0f;
+    if (bw < 1.0f || bh < 1.0f) {
+        return;
+    }
+    const float r = mp->w / mp->h, rb = bw / bh;
+    if (r > rb * 2.5f || r * 2.5f < rb) {  // not the weapon's shape: the wrong model of the file
+        static int said;
+        if (said++ < 8) {
+            re4_log("case: %s: its model (%.0f x %.0f) does not fit the piece (%.0f x %.0f): the disc's piece stays",
+                    name, mp->w, mp->h, bw, bh);
+        }
+        return;
+    }
+    if (!m->modelInit(mp->bin, mp->tpl)) {  // (no parts left: modelInit logs it) the disc's piece again
+        m->modelInit(discBin, discTpl);
+        return;
+    }
+    const float s = 0.92f * (bw / mp->w < bh / mp->h ? bw / mp->w : bh / mp->h);
+    m->scale.x = m->scale.y = m->scale.z = s;
+    static int said;
+    if (said++ < 12) {
+        re4_log("case: the piece of item 0x%02x is the mod's %s (scale %.2f)", item, name, s);
     }
 }
 

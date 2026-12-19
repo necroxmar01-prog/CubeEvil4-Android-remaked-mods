@@ -1,0 +1,24 @@
+# Patch 0992 (DevJunior, 18.12.2026: "falta que las pistolas modificadas aparezcan en el inventario"; his choice A: the
+# game shows the mod's weapon itself). Not a bug of the prototype. Sscrn/ss_pzzl.cpp pieceModelSet: after the disc's
+# piece model (ss_pzzl.dat) runtime/case_arrange.cpp re4_case_mod_piece puts the mod's weapon model in its place when
+# a mod replaces the weapon's file: read from the file once, laid flat as the disc's pieces lie, scaled into the
+# piece's cells; the scale back to 1 for every other piece.
+--- a/src/Sscrn/ss_pzzl.cpp
++++ b/src/Sscrn/ss_pzzl.cpp
+@@ -1124,6 +1124,8 @@
+     m->be_flag |= 2;
+ }
+ 
++/* port (patch 0992): runtime/case_arrange.cpp, a mod's weapon as its case piece */
++void re4_case_mod_piece(cModel* m, int item, void* discBin, void* discTpl);
+ // Builds the model of piece `p` from the piece_info entry of its item id (bin/tpl pair).
+ void pieceModelSet(pzlPiece* p)
+ {
+@@ -1135,6 +1137,7 @@
+     }
+     m = p->model;
+     m->modelInit((void*) (unsigned long) data[0], (void*) (unsigned long) data[1]);
++    re4_case_mod_piece(m, p->item->id, (void*) (unsigned long) data[0], (void*) (unsigned long) data[1]); /* port (patch 0992, mods) */
+     pzzlModelLight(m);
+     m->CullMode = 2;
+     if (m->pModelInfo->be_flag & 2) {

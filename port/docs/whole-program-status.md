@@ -25598,3 +25598,14 @@ correctamente“.
   „case: Leon's weapon in the menu is the mod's …“. Offen (Stufe 2): die Teile im Koffergitter (Modelle aus ss_pzzl,
   flach gelegt; brauchen eine Ausrichtung je Waffe und das Lesen der nicht geladenen Mod-Waffen). i686 und x86_64 0
   Fehler, runtime-test 0 failed. **Nicht getestet** auf dem Gerät.
+- Nachtrag 19.12.2026, Stufe 2 der Mod-Waffen im Inventar, **Patch 0992** (`ss_pzzl.cpp pieceModelSet`): nach dem
+  Teil-Modell der Disc (ss_pzzl.dat) setzt `case_arrange.cpp re4_case_mod_piece` das Modell der Mod-Waffe ein, wenn ein
+  Mod die Datei der Waffe ersetzt (Datei wie ReadWepData, Leons Tabelle mit den Typ-Dateien). Die Datei wird einmal
+  gelesen (erster Teil, umgewandelt wie wardrobe.cpp), Modell und Palette in einen eigenen Block der Mods kopiert, der
+  Lesepuffer zurückgegeben. Modell: Palette = erste TPL, Modelle = die Reihe daneben (unter 2 KB ausgelassen), nach Typ
+  gewählt. Hingelegt wie die Teile der Disc (ss_pzzl.dat vom Projektinhaber gemessen: Mündung +x, oben +y; Waffe in der
+  Hand: Mündung -x, oben +z; also (-x, z, y), eine Drehung), zentriert, auf 92 % der Felder skaliert (Box des Disc-
+  Teils); passt die Form nicht (Seitenverhältnis über 2,5fach daneben), bleibt das Teil der Disc. Die Skalierung geht für
+  jedes andere Teil auf 1 zurück. Ohne die flache Unterlage des Disc-Teils. Protokoll „case: the piece of item … is the
+  mod's …“. Offline mit dem SG-09 (wep02) gegen das Disc-Teil 0x23 gezeichnet: gleiche Lage. i686 und x86_64 0 Fehler,
+  runtime-test 0 failed. **Nicht getestet** auf dem Gerät.
