@@ -178,6 +178,8 @@ struct GxStats {
   unsigned interpOwnedJumps = 0;
   // the screen's tiled sheets of esp04.cpp (rain, dust, static) drawn as in the next picture, not blended
   unsigned interpScreenSheets = 0;
+  // axes of turned matrices given their blended length back (GxCore::BlendDraw, 1.3.6)
+  unsigned interpAxisKept = 0;
   // (interpOwnedRecount: draws of objects that drew another number of quads than in the picture before:
   // matched the old way, not by "n-th draw")
 };
