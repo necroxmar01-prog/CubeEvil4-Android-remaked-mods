@@ -96,6 +96,9 @@ def aim_to(rows, model, order, tol, fixed, want, frames, steps=6):
     return rows
 
 
+RELOAD_BASE = {"wep01": 0xB0, "wep06": 0xB4}  # move.dat codes of the handguns' reloads (runtime/locomotion.cpp)
+
+
 def hands_as_game(rows, model, gdata):
     """`rows` with the right hand turned each frame as the game's pose (IK) turns it, so the gun in it points where the
     game's does (DevJunior's test 20.12.2026: with the remake's wrist the pistol stood upright before the face and the
@@ -172,8 +175,9 @@ def poses(weapons, ref, model, tol, archives):
             fdata = ours(fire, order, tol, fixed)
             print("handgun fire %d (%s, PL_ARC 0x%x): %d game frames, %d bytes" % (k, name, 0x29 + k, nf, len(fdata)))
             out.append((fire_base + k, fdata))
-            if k == 1:
-                level = data
+            if k == 0:
+                level = data  # PL_ARC 0x26 aims level (0x27 up, 0x28 down; DevJunior 20.12.2026: the draw into 0x27 raised
+                # the gun over his head)
         # (20.12.2026, video 129641: "sigue habiendo un reacomodo en el cuerpo y en los brazos") the game's draw (WEP 0x22)
         # ended in the game's body, the remake's aim took over in 3 frames; and the lowering (WEP 0x24) left it in 3: the
         # draw turned into one that ends in the level aim by frame 4 (wep02_r3_ready10 hands over there), the lowering
@@ -184,6 +188,16 @@ def poses(weapons, ref, model, tol, archives):
             name, fcv.parse(draw).max_frame, fcv.parse(down).max_frame))
         out.append((aim_base + 3, draw))
         out.append((fire_base + 3, down))
+        # (video 129647: "sigue habiendo ese acomodo incluso al recargar la pistola") the game's reloads (PL_ARC 0x2D..0x2F
+        # by weapon_lv_reload) start from the remake's aim and end in it: in from it by frame 6, back into it over the
+        # last 8 frames (move.dat 0xB0 + level, 0xB4 + level for wep05/06; patch 0955 takes them by the game's length)
+        for lv in range(3):
+            g = warc.entry(0x2D + lv - 4)
+            n = fcv.parse(g).max_frame
+            rel = T.blend_row(model, tol, g, level, order,
+                              lambda f, n: max(1.0 - T.smooth(f / 6.0), T.smooth((f - (n - 8)) / 8.0)))
+            print("handgun reload level %d (%s): %d frames" % (lv, name, n))
+            out.append((RELOAD_BASE[name] + lv, rel))
     return out
 
 

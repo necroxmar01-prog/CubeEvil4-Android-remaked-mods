@@ -25739,3 +25739,12 @@ correctamente“.
   das Senken ab ihr und bis Bild 8 wieder das des Spiels (`tmp_aim_rows.blend_row`). Host-Bilder: Anfang bzw. Ende wie
   das Spiel, der andere Rand gleich der Zielpose. Paket „Rodada v6“. i686-Build und runtime-test: 0 Fehler.
   **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026, **Pistolen: Ziehen waagrecht, Nachladen in die Zielpose, Kamera bei der Rolle** (Video 129647
+  von DevJunior: „sigue habiendo ese acomodo incluso al recargar“, „cuando apunta normal mira hacia arriba“, „cuando da
+  la voltereta la cámara no lo sigue en tiempo real“). (1) Fehler in Rodada v6: PL_ARC 0x26 zielt waagrecht, 0x27 nach
+  oben, 0x28 nach unten (Host-Messung Armrichtung); das Ziehen war in 0x27 geblendet und hob die Pistole über den
+  Kopf. Jetzt in 0x26. (2) Die Nachladebewegungen des Spiels (PL_ARC 0x2D..0x2F) als move.dat 0xB0 + Stufe
+  (Patch 0955): bis Bild 6 aus der Remake-Zielpose heraus, die letzten 8 Bilder wieder in sie hinein. (3) Patch 0995
+  (`cam_qfps.cpp`): CameraQuasiFPS::move setzte für die Spielerzustände 2/4/8 nach `re4_follow_cam` wieder seine
+  Glättung 0,8; `re4_follow_cam_after` (runtime/follow_cam.cpp) setzt die des Ausweichens zurück. Paket „Rodada v7“.
+  i686-Build und runtime-test: 0 Fehler. **Nicht getestet** im Spiel.

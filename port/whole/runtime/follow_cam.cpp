@@ -47,6 +47,7 @@ const f32 kGameSmooth = 0.8f;     // cam_qfps.cpp: CamSmth's ratio of the should
 const f32 kDodgeEaseIn = 0.5f;    // 2 frames (0.34, about 3, before)
 const f32 kDodgeEaseBack = 0.05f; // about 20 frames (0.12 before)
 f32 gDodge;                       // 1 dodging, down to 0 after it
+f32 gDodgeRatio;                  // the smoothing set for the dodge this frame (re4_follow_cam_after puts it back)
 unsigned gDodgeSaid;
 
 bool switchedOn()
@@ -161,7 +162,8 @@ void re4_follow_cam(void* p, int site, int init)
                  : movingOn && gDodge >= 1.0f ? 1.0f
                  : (gDodge > kDodgeEaseBack ? gDodge - kDodgeEaseBack : 0.0f);
         const f32 keep = 1.0f - gTune.dodgeFollow;
-        CamSmth.setRatio(kGameSmooth + (keep - kGameSmooth) * gDodge);
+        gDodgeRatio = kGameSmooth + (keep - kGameSmooth) * gDodge;
+        CamSmth.setRatio(gDodgeRatio);
         if (dodging && gDodgeSaid < 3) {
             gDodgeSaid++;
             re4_log("camera: following the dodge, %.0f %% a frame (the game's 20 %%)", (double) (gTune.dodgeFollow * 100.0f));
@@ -210,3 +212,14 @@ void re4_follow_cam(void* p, int site, int init)
 }
 
 }  // extern "C"
+
+// Patch 0995 (cam_qfps.cpp CameraQuasiFPS::move, after its own CamSmth.setRatio(m_walk_ratio) for the player statuses 2 /
+// 4 / 8): the dodge's smoothing put back (video 129647 of DevJunior, 20.12.2026: "cuando da la voltereta la cámara no lo
+// sigue en tiempo real, se queda atrás un momento": the game set its 0.8 again after re4_follow_cam, so the camera kept 80
+// % of its last place a frame and the dive roll left the picture)
+void re4_follow_cam_after(void)
+{
+    if (gDodge > 0.0f) {
+        CamSmth.setRatio(gDodgeRatio);
+    }
+}

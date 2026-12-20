@@ -1,0 +1,16 @@
+# Patch 0995 (device video 129647 of DevJunior, 20.12.2026: "cuando da la voltereta la camara no lo sigue en tiempo real,
+# se queda atras un momento"). Not a bug of the prototype: the dodges of the mods (runtime/dodge.cpp, follow_cam.cpp).
+# CameraQuasiFPS::move set CamSmth's ratio to m_walk_ratio (0.8) for the player statuses 2 / 4 / 8 after patch 0967's
+# re4_follow_cam had loosened it for the dodge; re4_follow_cam_after (runtime/follow_cam.cpp) puts the dodge's back.
+# Declared in re4_whole_prelude.h.
+
+--- a/src/game/cam_qfps.cpp
++++ b/src/game/cam_qfps.cpp
+@@ -1424,6 +1424,7 @@
+         CamSmth.setRatio(m_walk_ratio);
+         break;
+     }
++    re4_follow_cam_after(); /* port: patch 0995 */
+     if (m_init_flag) {
+         CamSmth.setFlag();
+     }
