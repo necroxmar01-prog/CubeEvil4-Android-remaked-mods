@@ -25695,3 +25695,9 @@ correctamente“.
   keine Übernahme von Leons Gewichten); das Skelett bleibt Byte für Byte das der Disc. Das verschobene Skelett bleibt
   als `Options::rigMove` (Host `--rig 2`) für später. Geprüft: Skelettdatensätze gleich der Disc, Host-Bilder in drei
   GC-Bewegungen sauber, `re4_format_compare --data` OK. **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026 (DevJuniors Test mit dem festen Skelett, Videos 129632/129633: „pequeña mejoría, pero las manos
+  quedaban mal, y ni se diga de las cinemáticas“): die eigenen Hände der Haut haben steife Finger (Gewichte auf der
+  Hand) und greifen weder Waffen noch posieren sie in Sequenzen; das Spiel posiert Hände über seine Handmodelle
+  (setRightHand/LeftHand, Ereignis-Hände). Paket jetzt mit `leonHands` (Host `--hands 1`): die Hände des Mods
+  weggelassen (1184 Dreiecke), Leons Disc-Hände (fingerlose Handschuhe, passen zum OG-Look) mit allen Griffposen.
+  Kein Codeänderung. **Nicht getestet** im Spiel.
