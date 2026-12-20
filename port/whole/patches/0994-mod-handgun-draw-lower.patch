@@ -1,0 +1,28 @@
+# Patch 0994 (device video 129641 of DevJunior, 20.12.2026: "sigue habiendo un reacomodo en el cuerpo y en los brazos
+# como tambien un poco en las manos"). Not a bug of the prototype: a port feature of the mods (after patch 0956).
+# wep/pl_handgun.cpp wep02_r3_ready00 (the draw, WEP 0x22) and wepDown (the lowering, WEP 0x24) through
+# runtime/locomotion.cpp re4_move_hg_pose as the aim and the fire: the pack's draw that ends in the remake's aim (move.dat
+# 0xBB / 0xC3) and its lowering that starts there (0xBF / 0xC7; port/tools/pistol_full_body.py), when the game's motion
+# is as long as the one made for it; else the game's. Without them the game's draw ended in the game's body and the
+# remake's aim took it over in 3 frames, the lowering back in 3.
+
+--- a/src/wep/pl_handgun.cpp
++++ b/src/wep/pl_handgun.cpp
+@@ -148,7 +148,7 @@
+         WEP_ATARI(pl)->onOba();
+     }
+     pl->Wep->m_CamAdjY = CamCtrl.getCameraDirection();
+-    mot0 = WEP_ARC_PTR(0x22);
++    mot0 = HG_POSE(pG->pWep, 0x22); /* port: patch 0994 */
+     mot1 = WEP_ARC_PTR(0x23);
+     mot3.set(pl, mot0, mot0, mot0, mot1, 3, 0, 4, 0);
+     mot3.move(m3r);
+@@ -438,7 +438,7 @@
+             hokan = 5;
+             frame = 3;
+         }
+-        MotionSetCore(pl, &pl->Motion, WEP_ARC_PTR(0x24), WEP_ARC_PTR(0x25), hokan, 5, frame);
++        MotionSetCore(pl, &pl->Motion, HG_POSE(pG->pWep, 0x24), WEP_ARC_PTR(0x25), hokan, 5, frame); /* port: patch 0994 */
+         pl->r_no_0 = 0;
+         pl->r_no_1 = 0;
+         pl->r_no_2 = 2;

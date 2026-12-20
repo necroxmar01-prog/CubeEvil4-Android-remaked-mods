@@ -150,8 +150,11 @@ u16 gLongReloadLast[3][3];
 // (pl_handgun.cpp mot3: PL_ARC 0x26..0x28, 0x29..0x2B), the remake's body with the game's arms: set 0 (move.dat 0xB8 +
 // k aim, 0xBC + k fire; wep01..04, 38: fire 21 frames), set 1 (0xC0 + k, 0xC4 + k; wep05, 06: fire 23); re4_move_hg_pose,
 // patch 0956
-u8* gHgPose[2][2][3];      // set, 0 aim / 1 fire, k
-u16 gHgPoseLast[2][2][3];
+// (20.12.2026, video 129641 of DevJunior: "sigue habiendo un reacomodo en el cuerpo y en los brazos") k = 3: the draw
+// (aim half: WEP 0x22, wep02_r3_ready00; move.dat 0xBB / 0xC3) that ends in the remake's aim, and the lowering (fire
+// half: WEP 0x24, wepDown; 0xBF / 0xC7) that starts in it, so neither jumps between the game's body and the remake's
+u8* gHgPose[2][2][4];      // set, 0 aim / 1 fire, k (3: the draw / the lowering)
+u16 gHgPoseLast[2][2][4];
 // (Mods, 13.12.2026, DevJunior: "que cuando tenga la tmp siempre apunte como en la imagen y no desde la cadera ... dentro
 // del paquete de animaciones") the TMP's aim down / level / up (pl_machine.cpp mot3: WEP 0x1B / 0x1F / 0x21, fired from
 // 0x1C / 0x20 / 0x22) before the chest with both hands: move.dat 0xDC + k (port/tools/tmp_aim_rows.py); re4_move_tmp_aim,
@@ -417,11 +420,11 @@ void load()
     u16 lgLast[3][3] = {};
     u8* lcarry[3][kMoves] = {};
     u16 lcarryLast[3][kMoves] = {};
-    u8* hgPose[2][2][3] = {};
+    u8* hgPose[2][2][4] = {};
     u8* tmpAim[5] = {};
     WepPose wepPose[kWepPoses];
     int nWepPose = 0;
-    u16 hgPoseLast[2][2][3] = {};
+    u16 hgPoseLast[2][2][4] = {};
     u8* aim[3] = {0, 0, 0};
     u8* carry[kMoves] = {};
     u16 carryLast[kMoves] = {};
@@ -495,7 +498,7 @@ void load()
         if (r[0] == 0xDB) {
             tmpAim[4] = base + at[entry];
         }
-        if (r[0] >= 0xB8 && r[0] < 0xC7 && (r[0] & 3) != 3) {
+        if (r[0] >= 0xB8 && r[0] <= 0xC7) {
             const int c = r[0] - 0xB8, set = c / 8, fire = (c / 4) & 1, k = c & 3;
             hgPose[set][fire][k] = base + at[entry];
             hgPoseLast[set][fire][k] = last;
@@ -1758,25 +1761,29 @@ void* re4_move_tmp_aim(int weapon, int k, void* mot)
 // and 38 set 0), when the game's motion is as long as the one made for it; else the game's
 void* re4_move_hg_pose(int weapon, int index, void* mot)
 {
-    const int fire = index >= 0x29 ? 1 : 0, k = index - (fire ? 0x29 : 0x26);
+    // 0x22 the draw, 0x24 the lowering (k 3 of the aim / fire half), 0x26..0x28 the aim, 0x29..0x2B the fire
+    const bool ends = index == 0x22 || index == 0x24;
+    const int fire = ends ? (index == 0x24 ? 1 : 0) : index >= 0x29 ? 1 : 0;
+    const int k = ends ? 3 : index - (fire ? 0x29 : 0x26);
     const int set = weapon == 5 || weapon == 6 ? 1 : (weapon >= 1 && weapon <= 4) || weapon == 0x38 ? 0 : -1;
-    if (set < 0 || k < 0 || k > 2 || !mot || !on() || !gHgPose[set][fire][k]) {
+    if (set < 0 || k < 0 || k > 3 || !mot || !on() || !gHgPose[set][fire][k]) {
         return mot;
     }
+    const char* what = k == 3 ? (fire ? "lowering" : "draw") : fire ? "fire" : "aim";
     const unsigned own = get16((const u8*) mot) & 0x3FFF;
-    static int told;
-    const int bit = 1 << (set * 6 + fire * 3 + k);
+    static unsigned told;
+    const unsigned bit = 1u << (set * 8 + fire * 4 + k);
     if (own != gHgPoseLast[set][fire][k]) {
-        if (!(told & (bit << 12))) {
-            told |= bit << 12;
-            re4_log("move: the handgun's %s 0x%x (weapon %d) is %u frames, the remake's %u: the game's",
-                    fire ? "fire" : "aim", index, weapon, own, (unsigned) gHgPoseLast[set][fire][k]);
+        if (!(told & (bit << 16))) {
+            told |= bit << 16;
+            re4_log("move: the handgun's %s 0x%x (weapon %d) is %u frames, the remake's %u: the game's", what, index,
+                    weapon, own, (unsigned) gHgPoseLast[set][fire][k]);
         }
         return mot;
     }
     if (!(told & bit)) {
         told |= bit;
-        re4_log("move: the remake's handgun %s 0x%x (weapon %d, %u frames)", fire ? "fire" : "aim", index, weapon, own);
+        re4_log("move: the remake's handgun %s 0x%x (weapon %d, %u frames)", what, index, weapon, own);
     }
     return gHgPose[set][fire][k];
 }

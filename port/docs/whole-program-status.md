@@ -25730,3 +25730,12 @@ correctamente“.
   (`re4_lock_aim_turn`, runtime/lock_on.cpp). Nach der Rolle hing die Kamera noch in der alten Richtung, und die
   Lock-Drehung (3° pro Bild, 20 Bilder) erreichte ein seitliches Ziel nicht. i686-Build und runtime-test: 0 Fehler.
   **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026, **Pistolen: Ziehen und Senken in die Remake-Zielpose** (Video 129641 von DevJunior: „sigue
+  habiendo un reacomodo en el cuerpo y en los brazos“). Das Ziehen des Spiels (WEP 0x22) endete im Körper des Spiels,
+  danach übernahm die Remake-Zielpose in 3 Bildern; beim Senken (WEP 0x24) dasselbe rückwärts. Patch 0994
+  (`pl_handgun.cpp` wep02_r3_ready00 und wepDown) holt beide über `re4_move_hg_pose` (runtime/locomotion.cpp, k = 3 der
+  Ziel- bzw. Schusshälfte; move.dat 0xBB/0xBF für wep01..04 und 38, 0xC3/0xC7 für wep05/06), nur wenn die Länge zur
+  Spielbewegung passt. `pistol_full_body.py`: das Ziehen des Spiels bis Bild 4 in die waagrechte Zielpose geblendet,
+  das Senken ab ihr und bis Bild 8 wieder das des Spiels (`tmp_aim_rows.blend_row`). Host-Bilder: Anfang bzw. Ende wie
+  das Spiel, der andere Rand gleich der Zielpose. Paket „Rodada v6“. i686-Build und runtime-test: 0 Fehler.
+  **Nicht getestet** im Spiel.

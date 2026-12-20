@@ -172,6 +172,18 @@ def poses(weapons, ref, model, tol, archives):
             fdata = ours(fire, order, tol, fixed)
             print("handgun fire %d (%s, PL_ARC 0x%x): %d game frames, %d bytes" % (k, name, 0x29 + k, nf, len(fdata)))
             out.append((fire_base + k, fdata))
+            if k == 1:
+                level = data
+        # (20.12.2026, video 129641: "sigue habiendo un reacomodo en el cuerpo y en los brazos") the game's draw (WEP 0x22)
+        # ended in the game's body, the remake's aim took over in 3 frames; and the lowering (WEP 0x24) left it in 3: the
+        # draw turned into one that ends in the level aim by frame 4 (wep02_r3_ready10 hands over there), the lowering
+        # into one that starts in it and is the game's again by frame 8 (patch 0994)
+        draw = T.blend_row(model, tol, warc.entry(0x22 - 4), level, order, lambda f, n: T.smooth(f / 4.0))
+        down = T.blend_row(model, tol, warc.entry(0x24 - 4), level, order, lambda f, n: 1.0 - T.smooth(f / 8.0))
+        print("handgun draw / lowering (%s): %d / %d frames" % (
+            name, fcv.parse(draw).max_frame, fcv.parse(down).max_frame))
+        out.append((aim_base + 3, draw))
+        out.append((fire_base + 3, down))
     return out
 
 
