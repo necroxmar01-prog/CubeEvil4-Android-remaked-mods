@@ -770,6 +770,8 @@ char gMeleePath[1600];
 char gFinishPath[1600];
 // A mod's movements for Leon (mods/<pack>/melee/move.dat; patch 0923, runtime/locomotion.cpp)
 char gMovePath[1600];
+// A mod's Leon of the remake branch (mods/<pack>/leon/remake.dat; patch 0996, runtime/remake_leon.cpp)
+char gRemakeLeonPath[1600];
 // A mod's reactions for the Ganados (mods/<pack>/melee/react.dat; patch 0925, runtime/react.cpp)
 char gReactPath[1600];
 // A mod's strikes for Leon's fists (mods/<pack>/melee/fists.dat; runtime/fists.cpp)
@@ -877,6 +879,14 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             if (strcmp(gReactPath, path) != 0) {
                 snprintf(gReactPath, sizeof(gReactPath), "%s", path);
                 re4_log("DVD: mod %s: %s holds the Ganados' reactions", pack, name);
+            }
+            free(names[k]);
+            continue;
+        }
+        if (strcmp(name, "leon/remake.dat") == 0) {
+            if (strcmp(gRemakeLeonPath, path) != 0) {
+                snprintf(gRemakeLeonPath, sizeof(gRemakeLeonPath), "%s", path);
+                re4_log("DVD: mod %s: %s holds the remake's Leon (his own skeleton)", pack, name);
             }
             free(names[k]);
             continue;
@@ -1461,6 +1471,17 @@ const char* re4_mod_react_path(void)
 void re4_mod_react_path_set(const char* path)
 {
     snprintf(gReactPath, sizeof(gReactPath), "%s", path);
+}
+
+// The active mods' Leon of the remake branch (see gRemakeLeonPath), "" without one; the second for the runtime test.
+const char* re4_mod_remake_leon_path(void)
+{
+    return gRemakeLeonPath;
+}
+
+void re4_mod_remake_leon_path_set(const char* path)
+{
+    snprintf(gRemakeLeonPath, sizeof(gRemakeLeonPath), "%s", path);
 }
 
 // The active mods' movements for Leon (see gMovePath), "" without them; the second for the runtime test.

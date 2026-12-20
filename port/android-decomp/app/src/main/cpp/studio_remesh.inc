@@ -279,6 +279,7 @@ struct ReMeshPart {
   std::vector<std::string> boneName;
   std::vector<int> boneParent;
   std::vector<V3> boneAt;
+  std::vector<std::array<float, 12>> boneWorld;  // the bind pose in the world: 3 x 4 rows
 };
 
 ReMeshPart readReMesh(const Bytes &b) {
@@ -325,6 +326,11 @@ ReMeshPart readReMesh(const Bytes &b) {
       m.boneParent.push_back(les16(b, heads + i * 16 + 2));
       const std::size_t w = world + std::size_t(i) * 64;
       m.boneAt.push_back({lef32(b, w + 48), lef32(b, w + 52), lef32(b, w + 56)});
+      // column-major 4 x 4 (the RE Engine's): column c at w + 16 c; ours rows r = (m[0][r], m[1][r], m[2][r], m[3][r])
+      std::array<float, 12> wm{};
+      for (int r = 0; r < 3; ++r)
+        for (int c = 0; c < 4; ++c) wm[std::size_t(r * 4 + c)] = lef32(b, w + std::size_t(c * 16 + r * 4));
+      m.boneWorld.push_back(wm);
     }
   }
   // every vertex the first LOD's groups use
@@ -747,6 +753,8 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
         m.boneName.push_back(gta ? gta : n);
         m.boneAt.push_back(p.boneAt[i]);
         m.boneParent.push_back(-1);
+        m.boneRe.push_back(n);
+        m.boneWorld.push_back(i < p.boneWorld.size() ? p.boneWorld[i] : std::array<float, 12>{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0});
       }
       boneMap[i] = it->second;
     }

@@ -1780,6 +1780,7 @@ void* re4_csaw_motion(int i);
 int re4_move_count(void);
 int re4_move_clips(void);
 int re4_react_count(void);
+int re4_remake_leon_test(const char* path, int* bones, int* verts, int* tris, int* tex, float* height);
 int re4_react_zone_count(int zone);
 void re4_ganado_attack(void* em, int kind, void** m0, void** m1, int* flag, int* frame);
 void re4_react_set(int v);
@@ -3367,6 +3368,16 @@ static void testFinish()
         }
         re4_mod_react_path_set("");
         bad |= re4_react_count() != 0 ? 0x80000 : 0;
+    }
+    // the remake branch's Leon (studio_remod_check remake ...; RE4_TEST_REMAKE_LEON=path): read, textures placed, the
+    // bind pose skinned back onto itself (his height in metres)
+    if (const char* real = getenv("RE4_TEST_REMAKE_LEON")) {
+        int nb = 0, nv = 0, nt = 0, ntx = 0;
+        float h = 0;
+        const int ok = re4_remake_leon_test(real, &nb, &nv, &nt, &ntx, &h);
+        re4_log("  finishers: %s: remake Leon %s, %d bones, %d vertices, %d triangles, %d textures, %.3f m tall", real,
+                ok ? "read" : "NOT read", nb, nv, nt, ntx, h);
+        bad |= !ok || nb < 50 || nv < 1000 || h < 1.5f || h > 2.1f ? 0x1000000 : 0;
     }
     report("finishers", bad == 0);
 }

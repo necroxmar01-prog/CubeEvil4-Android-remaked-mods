@@ -108,6 +108,8 @@ struct DffMesh {
   std::vector<std::string> boneName;  // per skin bone
   std::vector<V3> boneAt;             // per skin bone: its joint in the bind pose
   std::vector<int> boneParent;        // per skin bone: its parent skin bone, -1 none
+  std::vector<std::string> boneRe;    // per skin bone: its own name in the RE4 Remake mod (before reBoneAsGta; else "")
+  std::vector<std::array<float, 12>> boneWorld;  // per skin bone: its bind pose in the world, 3 x 4 rows (RE4 Remake)
   std::vector<float> cloth;           // per vertex: its share on a skirt's bones (.fbx; empty: none)
   std::vector<std::string> partName;  // the model's parts (rigged models; empty: none known)
   std::vector<unsigned> vertPart;     // per vertex: its part

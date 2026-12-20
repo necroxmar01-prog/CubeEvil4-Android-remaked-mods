@@ -1589,6 +1589,7 @@ Bytes readFile(const std::string &path, std::uint64_t at, std::uint64_t len) {
 #include "studio_dff.inc"
 #include "studio_remesh.inc"
 #include "studio_fbx.inc"
+#include "studio_remake_leon.inc"
 
 // A model takes at most 65535 corners (the header's count is 16-bit): 21845 triangles. A skin with more (the RE4
 // Remake's Leons have 40 000 to 80 000; DevJunior, 20.11.2026: "the Remake's models do not always work") is reduced
@@ -4218,6 +4219,23 @@ std::vector<std::string> ReModPieces(const std::string &gcName, const std::map<s
     // the list is made before the model is put together: what follows may fail on an empty model
   }
   return pieces;
+}
+
+// The remake branch (studio_remake_leon.inc): the mod's Leon on his own skeleton, only made lighter, as leon/remake.dat.
+bool ConvertReModRemake(const std::map<std::string, Bytes> &files, const Options &o, Bytes &result, std::string &log,
+                        std::string *why) {
+  try {
+    std::vector<std::string> notes;
+    std::map<std::string, Rgba> images;
+    DffMesh m = readReMod(files, images, notes, log, false, o.reCostume.empty() ? std::string("cha000") : o.reCostume,
+                          nullptr, o.reHide.empty() ? nullptr : &o.reHide, nullptr, o.reVariant);
+    for (const auto &n : notes) log += n + "\n";
+    result = buildRemakeLeon(m, images, o.tex, log);
+    return true;
+  } catch (const std::exception &e) {
+    if (why) *why = e.what();
+    return false;
+  }
 }
 
 bool ConvertReMod(const Bytes &gcData, const std::string &gcName, const std::map<std::string, Bytes> &files,

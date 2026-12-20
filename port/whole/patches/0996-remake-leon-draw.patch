@@ -1,0 +1,21 @@
+# Patch 0996 (DevJunior, 20.12.2026: "quiero que quede idéntico el remake"; port/docs/remake-leon-plan.md, step RL2).
+# Not a bug of the prototype: the mods' remake branch. commonModelTrans hands the player's model to
+# re4_remake_leon_draw (runtime/remake_leon.cpp) first: with a pack's leon/remake.dat (and outside the cutscenes) the
+# remake's Leon is drawn there on his own skeleton and the game's parts are not; the texture cache is cleared after.
+# Declared in re4_whole_prelude.h.
+
+--- a/src/game/trans.cpp
++++ b/src/game/trans.cpp
+@@ -1088,6 +1088,12 @@
+     int efbDone;
+     int matSet;
+ 
++    /* port: patch 0996 (the remake branch's Leon on his own skeleton, runtime/remake_leon.cpp) */
++    if (re4_remake_leon_draw(m, viewMat, flag)) {
++        g_prev_tpl_addr = (void*) -1; /* his textures are in the texture map now */
++        g_prev_add_tpl_addr = (void*) -1;
++        return;
++    }
+     g_pShdMng = 0;
+     if (StaFlagChk(pG, STA_USE_SHADOW_LIGHT) && (m->be_flag & 0x02000000) && !DpfFlagChk(pG, DPF_CAST_SHADOW) &&
+         (StaFlagChk(pG, STA_USE_CAST_SHADOW))) {

@@ -25786,3 +25786,14 @@ correctamente“.
 - Nachtrag 20.12.2026, **zwei Zweige von Mods** (Projektinhaber): Remake-Modelle aus dem Studio ohne Knochen-Umwandlung,
   nur optimiert, in `leon/remake.dat` (Remake-Zweig); daneben der GC-Zweig wie bisher. Das Studio legt beim Remake-Zweig
   zusätzlich die GC-Fassung für die Zwischensequenzen an. Eingetragen in `port/docs/remake-leon-plan.md`.
+- Nachtrag 20.12.2026, **RL1/RL2 „Leon visual del Remake“ begonnen** (`port/docs/remake-leon-plan.md`). RL1: Studio-
+  Konverter `studio_remake_leon.inc` / `ConvertReModRemake` (Host: `studio_remod_check remake MOD OUT --variant ...
+  --tex 1024`) schreibt `leon/remake.dat` (Format im Dateikopf): Remake-Skelett unverändert (72 Knochen mit
+  Bind-Pose aus der .mesh, Spalten der RE-Matrix), nur benutzte Ecken (OG Leon: 9 980 statt 39 382), 4 Gewichte als
+  Bytes, Dreiecke nach Material, Texturen CMPR bis 1024. RL2: `runtime/remake_leon.cpp` liest die Datei (Pfad über
+  `dvd.cpp`, `leon/remake.dat` eines Pakets), Texturen in einem Block des Mod-Platzes, CPU-Häutung (4 Gewichte),
+  Zeichnen über GX (direkte Ecken, Textur × Licht des Spiels, Maßstab 1000, Matrix des Spieler-Modells); Patch 0996
+  (`trans.cpp commonModelTrans`) übergibt das Spieler-Modell zuerst dorthin, außer in Zwischensequenzen (STA_EVENT).
+  Noch Bind-Pose (RL3 bringt die Clips). Getestet: i686-Build, runtime-test 0 Fehler, mit
+  `RE4_TEST_REMAKE_LEON` die echte Datei gelesen (72 Knochen, 9 980 Ecken, 13 699 Dreiecke, 11 Texturen, 1,813 m).
+  **Nicht getestet** auf dem Gerät.

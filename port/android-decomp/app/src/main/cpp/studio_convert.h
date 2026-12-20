@@ -160,6 +160,10 @@ std::vector<std::string> ReModPieces(const std::string &gcName, const std::map<s
 // An RE4 Remake mod's costumes and colour variants: "<chaNNN>|<meshes>|<letters>" each (the letters of its mdf2
 // variants, b..z, each followed by '=' when its materials are the base ones byte for byte)
 std::vector<std::string> ReModCostumes(const std::map<std::string, Bytes> &files);
+// The remake branch of the mods (DevJunior, 20.12.2026): the RE4 Remake mod's Leon kept on his own skeleton, only made
+// lighter, as the bytes of leon/remake.dat (runtime/remake_leon.cpp). o: tex (largest side), reCostume, reHide, reVariant.
+bool ConvertReModRemake(const std::map<std::string, Bytes> &files, const Options &o, Bytes &result, std::string &log,
+                        std::string *why = nullptr);
 bool ConvertReMod(const Bytes &gc, const std::string &gcName, const std::map<std::string, Bytes> &files,
                   const Options &o, Bytes &out, std::string &log, std::string *why);
 

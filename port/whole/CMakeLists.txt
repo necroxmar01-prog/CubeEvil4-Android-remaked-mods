@@ -327,7 +327,9 @@ add_library(re4_gamehooks_obj OBJECT runtime/state_trace.cpp runtime/core_bridge
     # the grenade's throw arc (Mods, 04.12.2026)
     runtime/grenade_arc.cpp runtime/case_sort.cpp runtime/merchant_ammo.cpp runtime/shot_laser.cpp
     # a skin's figure in the cutscenes, logged (13.12.2026)
-    runtime/event_probe.cpp)
+    runtime/event_probe.cpp
+    # the remake branch's Leon on his own skeleton (20.12.2026, port/docs/remake-leon-plan.md)
+    runtime/remake_leon.cpp)
 target_link_libraries(re4_gamehooks_obj PRIVATE re4_game_flags)
 target_include_directories(re4_gamehooks_obj PRIVATE runtime)
 string(APPEND RE4_LINK_OBJECTS "main=$<TARGET_OBJECTS:re4_gamehooks_obj>\n")

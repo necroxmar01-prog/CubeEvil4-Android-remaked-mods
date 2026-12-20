@@ -25,7 +25,7 @@ static void addFolder(const std::string &dir, std::map<std::string, Bytes> &file
 }
 int main(int argc, char **argv) {
   if (argc < 4) {
-    std::fprintf(stderr, "usage: studio_remod_check GC_ARCHIVE MOD_FOLDER OUT [--variant FOLDER] [--tex N] [--head 0|1] [--hands 0|1] [--shoulder MM] [--weld 0|1] [--layers 0|1] [--gear 0|1] [--fingers 0|1] [--max-tris N] [--fit 0..1] [--ref CONVERTED.drs] [--to-head 0|1] [--rig 0|1|2 (2: the skeleton moved)]\n");
+    std::fprintf(stderr, "usage: studio_remod_check GC_ARCHIVE|remake MOD_FOLDER OUT [--variant FOLDER] [--tex N] [--head 0|1] [--hands 0|1] [--shoulder MM] [--weld 0|1] [--layers 0|1] [--gear 0|1] [--fingers 0|1] [--max-tris N] [--fit 0..1] [--ref CONVERTED.drs] [--to-head 0|1] [--rig 0|1|2 (2: the skeleton moved)]\n");
     return 2;
   }
   Options o;
@@ -49,7 +49,9 @@ int main(int argc, char **argv) {
   }
   Bytes out;
   std::string log, why;
-  const bool ok = ConvertReMod(slurp(argv[1]), argv[1], files, o, out, log, &why);
+  // GC_ARCHIVE "remake": the remake branch, leon/remake.dat (no GameCube archive needed)
+  const bool remake = !std::strcmp(argv[1], "remake");
+  const bool ok = remake ? ConvertReModRemake(files, o, out, log, &why) : ConvertReMod(slurp(argv[1]), argv[1], files, o, out, log, &why);
   std::fputs(log.c_str(), stdout);
   if (!ok) {
     std::fprintf(stderr, "failed: %s\n", why.c_str());

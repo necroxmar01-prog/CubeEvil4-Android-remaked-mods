@@ -195,6 +195,9 @@ int re4_lock_alive(void* player);
 float re4_lock_aim_turn(float camera);
 /* Patch 0995 (cam_qfps.cpp CameraQuasiFPS::move; runtime/follow_cam.cpp): the dodge's camera smoothing put back. */
 void re4_follow_cam_after(void);
+/* Patch 0996 (trans.cpp commonModelTrans; runtime/remake_leon.cpp): 1 = the player drawn as the remake's Leon on his
+ * own skeleton (a pack's leon/remake.dat), the game's parts not drawn. */
+int re4_remake_leon_draw(void* model, void* view, int flag);
 /* Patch 0919 (pl_class.cpp cPlayer::moveEyeNormal; runtime/blink.cpp): the eyelid part's angle, scaled by a skin's
  * head (its model byte 0x29, tenths) while the player's file is a mod's. */
 float re4_blink_angle(float set);
