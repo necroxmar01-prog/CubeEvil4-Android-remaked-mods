@@ -25701,3 +25701,9 @@ correctamente“.
   (setRightHand/LeftHand, Ereignis-Hände). Paket jetzt mit `leonHands` (Host `--hands 1`): die Hände des Mods
   weggelassen (1184 Dreiecke), Leons Disc-Hände (fingerlose Handschuhe, passen zum OG-Look) mit allen Griffposen.
   Kein Codeänderung. **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026, Plan des Rahmenwerks ergänzt (DevJunior: „agrega la parte de moverse apuntando para ya no usar
+  nuestro sistema anterior y usar el del remake“): neue Stufe „Bewegen beim Zielen wie im Remake“ ersetzt
+  `move_aim_legs.cpp` (Oberkörper des Spiels + Beine des Remake): oben die Zielhaltung des Remake je Waffe mit Neigung,
+  Beine aus den Ziel-Gehclips jeder Waffe (`cha0_wpXXXXh`) in 8 Richtungen nach der Stickrichtung relativ zur
+  Blickrichtung gemischt, mit Start, Stopp und Drehen auf der Stelle. Clips aus Stufe 2 (Remake-Animationen auf dem
+  festen Skelett), Mischung mit dem Mischer aus Stufe 3. Plan im Projekt (`cubeevil4-framework-remake.md`).
