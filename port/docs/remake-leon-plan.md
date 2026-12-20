@@ -8,6 +8,18 @@ Grund: Mit dem festen GC-Skelett muss jede Remake-Skin und jede Remake-Animation
 Proportionen), und 1:1 wird es nie. Das hybride Rig (Skelett auf die Skin gezogen) brach Zielen, Hände und
 Zwischensequenzen, weil die Spiellogik die GC-Proportionen erwartet.
 
+## Zwei Zweige von Mods (Entscheidung des Projektinhabers, 20.12.2026)
+
+„con los modelos del remake que vengan de la herramienta no se haga conversor de huesos pero si su respectiva
+optimización y así habrá 2 ramas de mods“:
+
+- **GC-Zweig:** wie bisher `em/pl00.drs` usw., auf das GC-Skelett umgewandelt (klassische Mods, PC-Mods des Originals).
+- **Remake-Zweig:** Remake-Modelle aus dem CubeEvil4 Studio **ohne Knochen-Umwandlung**, nur optimiert (nicht
+  sichtbare Schichten weg, höchstens 4 Gewichte je Ecke, unbenutzte Knochen weg, Dreiecks- und Texturbudget) in
+  `leon/remake.dat`; das Spiel zeichnet ihn mit „Leon visual del Remake“.
+- Für Zwischensequenzen legt das Studio beim Remake-Zweig **zusätzlich die GC-Fassung** an (ein Knopf, beide Fassungen);
+  die GC-Fassung wird nur in Zwischensequenzen gezeigt.
+
 ## Grundidee
 
 Zwei Leons, die sich denselben Platz teilen:

@@ -25783,3 +25783,6 @@ correctamente“.
   läuft unsichtbar weiter, gezeichnet wird das Remake-Modell mit eigenem Skelett und unveränderten Remake-Clips, über
   GX vom Spiel selbst; in Zwischensequenzen der umgewandelte GC-Leon. Plan und Schritte RL1–RL7:
   `port/docs/remake-leon-plan.md`. Die Arbeit am festen Skelett (Pistolen-Paket, Skin v3) bleibt als Übergang.
+- Nachtrag 20.12.2026, **zwei Zweige von Mods** (Projektinhaber): Remake-Modelle aus dem Studio ohne Knochen-Umwandlung,
+  nur optimiert, in `leon/remake.dat` (Remake-Zweig); daneben der GC-Zweig wie bisher. Das Studio legt beim Remake-Zweig
+  zusätzlich die GC-Fassung für die Zwischensequenzen an. Eingetragen in `port/docs/remake-leon-plan.md`.
