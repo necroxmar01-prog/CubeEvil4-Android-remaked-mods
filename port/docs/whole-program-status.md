@@ -25763,3 +25763,12 @@ correctamente“.
   Posen oben/unten dreht sich der Kopf mit (75 % der Armdrehung gegenüber der waagrechten Pose, davon 40 % im Hals).
   Paket „Rodada v9“. Nur Werkzeug/Studio-Konverter; der Konverter kommt mit dem nächsten APK in die App.
   **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026, **Remake-Skins: Haare ohne dunkle Treppen, Kopf schärfer** (DevJunior: „respeta la cabeza del mod
+  porque se ve que pegaste la original“; Wahl: dieselbe Kopf-Variante des Mods, bessere Qualität). Ursache der dunklen
+  Treppen im Haar: die innere Haarschicht des Remake (`Hair2`, eigene 64×128-Karte, dort durchscheinend unter den
+  Strähnen) lag undurchsichtig an derselben Stelle wie die äußeren Strähnen (Host-Bild mit einfarbigem Haar: die
+  Treppen blieben; ohne `Hair2` weg). `studio_remesh.inc`: eine Haarschicht mit ATOC-Karte, deren Farbkarte im Mittel
+  unter 60 % der Helligkeit des Haupthaars liegt, wird weggelassen (`darkerLayer`); im Haupthaar bekommen die
+  durchsichtigen Stellen die Farbe der Nachbarsträhnen und die dunklen Ansätze werden 60 % zum Mittel aufgehellt
+  (`bleedHair`). Paket mit `--tex 512` gebaut (Gesicht 512×512, Haar 256×512; Datenteil 2,1 von 6,3 MB). Skin v3.
+  **Nicht getestet** im Spiel.

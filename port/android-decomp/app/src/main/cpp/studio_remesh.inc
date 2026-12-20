@@ -106,6 +106,84 @@ Rgba readReTex(const Bytes &b) {
   return img;
 }
 
+// whether the hair layer `img` is far darker than the mod's main hair `main` (its mean brightness under 60 %)
+bool darkerLayer(const Rgba &img, const Rgba &main) {
+  auto lumOf = [](const Rgba &r) {
+    double s = 0;
+    std::size_t n = 0;
+    for (std::size_t q = 0; q + 3 < r.px.size(); q += 4) s += 0.299 * r.px[q] + 0.587 * r.px[q + 1] + 0.114 * r.px[q + 2], ++n;
+    return n ? s / double(n) : 0.0;
+  };
+  const double la = lumOf(img), lb = lumOf(main);
+  return lb > 0.0 && la < 0.6 * lb;
+}
+
+// the colour of `img` where `atoc` (its red: the opacity, any size) says see-through: grown outwards from the opaque
+// texels, pass by pass (an untouched rest: their mean). Whether any texel changed.
+bool bleedHair(Rgba &img, const Rgba &atoc) {
+  if (img.w <= 0 || img.h <= 0 || atoc.w <= 0 || atoc.h <= 0) return false;
+  const int w = img.w, h = img.h;
+  std::vector<std::uint8_t> have(std::size_t(w) * std::size_t(h));
+  std::size_t holes = 0;
+  double sum[3] = {0, 0, 0};
+  std::size_t full = 0;
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const int ax = int(std::int64_t(x) * atoc.w / w), ay = int(std::int64_t(y) * atoc.h / h);
+      const bool on = atoc.px[(std::size_t(ay) * std::size_t(atoc.w) + std::size_t(ax)) * 4] >= 128;
+      have[std::size_t(y) * std::size_t(w) + std::size_t(x)] = on ? 1 : 0;
+      if (!on) {
+        ++holes;
+      } else {
+        const std::uint8_t *c = &img.px[(std::size_t(y) * std::size_t(w) + std::size_t(x)) * 4];
+        sum[0] += c[0], sum[1] += c[1], sum[2] += c[2], ++full;
+      }
+    }
+  if (!holes || !full) return false;
+  for (int pass = 0; pass < 64 && holes; ++pass) {
+    std::vector<std::uint8_t> next = have;
+    for (int y = 0; y < h; ++y)
+      for (int x = 0; x < w; ++x) {
+        const std::size_t i = std::size_t(y) * std::size_t(w) + std::size_t(x);
+        if (have[i]) continue;
+        int acc[3] = {0, 0, 0}, n = 0;
+        for (int dy = -1; dy <= 1; ++dy)
+          for (int dx = -1; dx <= 1; ++dx) {
+            const int nx = x + dx, ny = y + dy;
+            if ((dx || dy) && nx >= 0 && ny >= 0 && nx < w && ny < h && have[std::size_t(ny) * std::size_t(w) + std::size_t(nx)]) {
+              const std::uint8_t *c = &img.px[(std::size_t(ny) * std::size_t(w) + std::size_t(nx)) * 4];
+              acc[0] += c[0], acc[1] += c[1], acc[2] += c[2], ++n;
+            }
+          }
+        if (n) {
+          for (int k = 0; k < 3; ++k) img.px[i * 4 + std::size_t(k)] = std::uint8_t(acc[k] / n);
+          next[i] = 1;
+          --holes;
+        }
+      }
+    have.swap(next);
+  }
+  for (std::size_t i = 0; i < have.size(); ++i)
+    if (!have[i])
+      for (int k = 0; k < 3; ++k) img.px[i * 4 + std::size_t(k)] = std::uint8_t(sum[k] / double(full));
+  // the dark roots: the Remake lays its cards over each other half see-through and lights them its own way; drawn
+  // opaque in the game's light the root ends of the top cards stood out as dark blocks. The brightness drawn 60 % of
+  // the way to the hair's mean, the colour and the strands' fine contrast kept
+  const double mean = (0.299 * sum[0] + 0.587 * sum[1] + 0.114 * sum[2]) / double(full);
+  for (std::size_t i = 0; i < have.size(); ++i) {
+    std::uint8_t *c = &img.px[i * 4];
+    const double l = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+    if (l < 1.0) {
+      for (int k = 0; k < 3; ++k) c[k] = std::uint8_t(sum[k] / double(full));
+      continue;
+    }
+    const double f = std::min(4.0, (l + (mean - l) * 0.6) / l);
+    for (int k = 0; k < 3; ++k) c[k] = std::uint8_t(std::min(255.0, c[k] * f));
+  }
+  return true;
+}
+
+
 // (DevJunior, 09.12.2026: "que permita visualizar el color y escoger cuál es el que quieres para los trajes") about
 // `most` pixels of a .tex's first level, spread over the picture (a block in every so many): the outfits' colours for
 // the Studio's list without decoding a 4K picture whole
@@ -515,6 +593,28 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
             break;
           }
         }
+      // (DevJunior, 20.12.2026: dark steps in the "OG Leon S. Kennedy" hair) a hair layer (with an ATOC map) far darker
+      // than the mod's main hair: the Remake's inner shell (Hair2, a 64 x 128 dark map), drawn see-through under the
+      // cards there; opaque in the game it lay in the same place as the outer cards and came through in dark steps
+      if (!tex.empty() && colourOf.count(name + "|atoc"))
+        for (const auto &[on, ot] : colourOf) {
+          if (on == name || ot == tex || !colourOf.count(on + "|atoc")) continue;
+          const Bytes *mine = nullptr, *other = nullptr;
+          for (const auto &[fp, fd] : files) {
+            if (fp.compare(0, tex.size() + 5, tex + ".tex.") == 0) mine = &fd;
+            if (fp.compare(0, ot.size() + 5, ot + ".tex.") == 0) other = &fd;
+          }
+          if (!mine || !other) continue;
+          try {
+            if (darkerLayer(readReTex(*mine), readReTex(*other))) {
+              dropMat.insert(name);
+              const std::string note = "  " + name + ": a hair layer far darker than " + on + " (its inner shell): left out";
+              if (std::find(notes.begin(), notes.end(), note) == notes.end()) notes.push_back(note);
+            }
+          } catch (const std::exception &) {
+          }
+          break;
+        }
       // (17.12.2026, the "Leon Classic Shirt" mod) a stitching layer without a colour map (HolsterStitch_Mat: the
       // Remake draws its thread from the normal map alone): in a flat colour it ran as white piping along the seams
       if (tex.empty()) {
@@ -558,6 +658,20 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
                 // map): opaque, or the blending of the downscale and the game would eat the armour (seen in the
                 // Studio's view: a camouflage)
                 for (std::size_t q = 3; q < img.px.size(); q += 4) img.px[q] = 255;
+                // (DevJunior, 20.12.2026: black blocks in the "OG Leon S. Kennedy" hair) a hair card's see-through part
+                // (its ATOC map's red under half) carries black in the colour map: drawn opaque it showed as black
+                // patches. Those texels take the colour of the nearest hair (grown outwards from it), still opaque
+                if (auto at = colourOf.find(name + "|atoc"); at != colourOf.end())
+                  for (const auto &[ap, ad] : files)
+                    if (ap.compare(0, at->second.size() + 5, at->second + ".tex.") == 0) {
+                      try {
+                        const Rgba a = readReTex(ad);
+                        if (bleedHair(img, a)) notes.push_back("  " + name + ": the hair's see-through parts coloured as the hair, its dark roots lightened");
+                      } catch (const std::exception &e) {
+                        notes.push_back("  " + ap + ": " + e.what());
+                      }
+                      break;
+                    }
                 images[key] = std::move(img);
                 found = true;
               } catch (const std::exception &e) {
