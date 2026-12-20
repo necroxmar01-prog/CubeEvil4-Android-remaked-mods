@@ -2600,11 +2600,15 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         for (std::size_t b = 0; b < nb; ++b) pose(b, 0);
       // each bone's piece: from the mesh's pose into the rest pose (no stretch); its part by the Remake's names
       std::map<std::string, int> rigDisc = {
-          {"hip", 17}, {"spine_0", 1}, {"spine_1", 1}, {"spine_2", 2}, {"neck_0", 3}, {"neck_1", 110}, {"head", 4},
+          {"hip", 17}, {"spine_0", 1}, {"spine_1", 1}, {"spine_2", 2}, {"neck_0", 110}, {"neck_1", 3}, {"head", 4},
           {"r_shoulder", 5}, {"r_upperarm", 7}, {"r_forearm", 8}, {"r_hand", 10}, {"r_palm", 10}, {"r_wep", 10},
           {"l_shoulder", 11}, {"l_upperarm", 13}, {"l_forearm", 14}, {"l_hand", 16}, {"l_palm", 16}, {"l_wep", 16},
           {"r_thigh", 18}, {"r_shin", 19}, {"r_foot", 20}, {"r_toe", 21},
           {"l_thigh", 22}, {"l_shin", 23}, {"l_foot", 24}, {"l_toe", 25}};
+      // (DevJunior, 20.12.2026, video 129652 / 129653: "el cuello se rompe al momento de apuntar", the neck torn in the
+      // cutscenes) the neck from the chest up as the game turns it: its base on the blend 110 (half way from the chest 2
+      // to the head 4), its upper part on the neck 3, then the head; until then the base was on 3 and the upper part on
+      // 110, a neck turning more at its base than above it
       const char *fingers[] = {"thumb", "indexf", "middlef", "ringf", "pinkyf"};
       for (int side = 0; side < 2; ++side)
         for (int f = 0; f < 5; ++f)

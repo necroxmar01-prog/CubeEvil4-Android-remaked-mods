@@ -100,9 +100,26 @@ def aim_to(rows, model, order, tol, fixed, want, frames, steps=6):
 
 
 TRACE = False
+HEAD_SHARE = 0.75  # the share of the aim's turn up / down the head follows (the eyes the rest)
 SPREAD = (0.2, 0.2, 0.6)  # waist, chest, shoulders: the share of the aim's turn (re9_finisher_pack: 0.35, 0.35, 0.3)
 
 RELOAD_BASE = {"wep01": 0xB0, "wep06": 0xB4}  # move.dat codes of the handguns' reloads (runtime/locomotion.cpp)
+
+
+def head_follow(rows, model, head0, turn, neck=0.4):
+    """`rows` with the head (4) turned in the world to `turn` @ `head0`, `neck` of the way by the neck (3)."""
+    out = []
+    for r in rows:
+        local, rest = dict(r[0]), tuple(r[1:])
+        rot, _pos = P.fk(model, (local,) + rest)
+        want = turn @ head0
+        axis, ang = P.axis_angle(want @ rot[4].T)
+        if ang > 1e-6:
+            local[3] = rot[2].T @ P.rot_axis(axis, ang * neck) @ rot[3]
+            rot, _pos = P.fk(model, (local,) + rest)
+            local[4] = rot[3].T @ want
+        out.append((local,) + rest)
+    return out
 
 
 def hands_as_game(rows, model, gdata):
@@ -163,6 +180,14 @@ def poses(weapons, ref, model, tol, archives):
                 rows = aim_to(fit.rows, model, order, tol, fixed, want, gf)
             finally:
                 P.AIM_SPREAD = keep
+            # (DevJunior, 20.12.2026, video 129652: "cuando intento apuntar hacia arriba ya no se mueve la cabeza") the
+            # head follows the aim: its turn in the level pose (k 0), turned as the arm turns from the level pose to this
+            # one (HEAD_SHARE of it), 40 % of that in the neck
+            if k == 0:
+                head_ref = (P.fk(model, rows[0])[0][4], want)
+            else:
+                ax, an = P.axis_angle(P.rotation_between(head_ref[1], want))
+                rows = head_follow(rows, model, head_ref[0], P.rot_axis(ax, an * HEAD_SHARE))
             rows = hands_as_game(rows, model, gaim)
             data = ours(rows, order, tol, fixed)
             off = math.degrees(P.axis_angle(P.rotation_between(point_dir(model, data, gf, False), want))[1])

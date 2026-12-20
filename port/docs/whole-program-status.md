@@ -25754,3 +25754,12 @@ correctamente“.
   mehr in die Schultern (`SPREAD` 0,2/0,2/0,6 statt 0,35/0,35/0,3). Host-Messung Rumpfneigung: waagrecht 4° (Spiel 2°),
   oben 15° (28°), unten 22° (31°); Arm- und Handrichtung unverändert wie im Spiel. Paket „Rodada v8“ (nur Paket, kein
   neues APK nötig). **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026, **Hals der Remake-Skins, Kopf folgt dem Zielen** (Videos 129652/129653 von DevJunior: „el cuello
+  se rompe al momento de apuntar“, Risse am Hals in den Zwischensequenzen; „cuando intento apuntar hacia arriba ya no se
+  mueve la cabeza“). (1) `studio_convert.cpp` (feste Skelett-Variante, `remakeRig`): Neck_0 (Halsansatz) jetzt auf das
+  Mischteil 110 (halb Brust 2, halb Kopf 4), Neck_1 auf den Hals 3; vorher umgekehrt, der Hals drehte sich unten stärker
+  als oben. Host-Bilder mit gedrehtem Kopf (±55°, 35° nach unten): vorher helle Fetzen am Hals, jetzt geschlossen.
+  Skin „Leon OG Remake (esqueleto fijo)“ v2 (nicht im Repository). (2) `pistol_full_body.py` `head_follow`: in den
+  Posen oben/unten dreht sich der Kopf mit (75 % der Armdrehung gegenüber der waagrechten Pose, davon 40 % im Hals).
+  Paket „Rodada v9“. Nur Werkzeug/Studio-Konverter; der Konverter kommt mit dem nächsten APK in die App.
+  **Nicht getestet** im Spiel.
