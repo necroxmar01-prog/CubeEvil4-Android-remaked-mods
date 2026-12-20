@@ -174,6 +174,9 @@ const char* re4_mod_finish_path(void);
 /* The active mods' Leon of the remake branch (mods/<pack>/leon/remake.dat, runtime/remake_leon.cpp), "" without one. */
 const char* re4_mod_remake_leon_path(void);
 void re4_mod_remake_leon_path_set(const char* path);
+/* ... and its clips (mods/<pack>/leon/clips.dat, port/tools/remake_clips.py), "" without them. */
+const char* re4_mod_remake_clips_path(void);
+void re4_mod_remake_clips_path_set(const char* path);
 void re4_mod_finish_path_set(const char* path);
 /* A mod's sound for the D-pad quick slots (mods/<pack>/sound/quickslot.wav, runtime/mod_sound.cpp): its path ("" none),
  * a press (volume: the effects' percent; 1 = it plays) and the mixer of ai.cpp (stereo frames L, R). */

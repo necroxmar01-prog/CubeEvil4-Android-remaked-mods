@@ -25797,3 +25797,13 @@ correctamente“.
   Noch Bind-Pose (RL3 bringt die Clips). Getestet: i686-Build, runtime-test 0 Fehler, mit
   `RE4_TEST_REMAKE_LEON` die echte Datei gelesen (72 Knochen, 9 980 Ecken, 13 699 Dreiecke, 11 Texturen, 1,813 m).
   **Nicht getestet** auf dem Gerät.
+- Nachtrag 20.12.2026, **RL3 begonnen: Remake-Clips ohne Umwandlung** (`port/docs/remake-leon-plan.md`).
+  `port/tools/remake_clips.py` schreibt `leon/clips.dat` (Format im Kopf): Animations-Skelett des Remake (59 Knochen)
+  und die Clips stand (0160), walk (0403), jog (0520 VerA), dash (0720) aus `cha0_general`, auf 30 Bilder abgetastet,
+  Rotation als s16-Quaternion, Translation als f32, Geschwindigkeit der Wurzel. Host-Prüfung in Python: das Remake-
+  Modell aus `leon/remake.dat` mit diesen Clips nach Knochennamen gestellt ergibt stehen/gehen/joggen/rennen.
+  `runtime/remake_leon.cpp`: Clips nach Namen auf das Modell-Skelett (56 der 72 Knochen; die übrigen in ihrer Bind-
+  Lage unter dem Elternknochen), Wurzel = Spielposition (Weg und Drehung des Clips weg), Auswahl nach Leons
+  Geschwindigkeit (stand < 0,25 m/s, walk < 2,6, jog < 4,0, sonst dash), Überblendung 0,25 s mit gleicher Phase,
+  Tempo = Geschwindigkeit / Clip-Geschwindigkeit (0,6–1,6). Pfad `leon/clips.dat` über `dvd.cpp`. i686-Build,
+  runtime-test 0 Fehler, echte Dateien gelesen (4 Clips, 56 Knochen). **Nicht getestet** auf dem Gerät.

@@ -5,8 +5,11 @@
 // the remake's model on its own skeleton through GX in his place, with the matrices, the lights and the fog the game
 // set for him. In the cutscenes (STA_EVENT) the game's Leon (the pack's GC version) is drawn as before.
 //
-// Step RL2: the remake's bind pose (its own skeleton, skinned on the CPU: the pose's bones times their bind pose's
-// inverse). The clips come with RL3.
+// Step RL2: the remake's model on its own skeleton, skinned on the CPU (the pose's bones times their bind pose's inverse).
+// Step RL3: a pack's leon/clips.dat (port/tools/remake_clips.py: the 2023 game's clips as they are) played on that
+// skeleton by name: stand, walk, jog, dash after the game's Leon's speed, cross-faded, the clip's pace after his; the
+// root's travel and turn are the game's (his position and facing), the clip's root is left out. Without clips: the
+// bind pose.
 
 #include "types.h"
 #include "global.h"
@@ -20,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 namespace {
 
@@ -268,6 +272,278 @@ void skin()
     }
 }
 
+// ---- the clips (leon/clips.dat) -------------------------------------------------------------------------------------
+
+struct Clip {
+    char name[44];
+    int frames;
+    int loop;
+    float speed;                // metres a second its root travels
+    const unsigned char* data;  // frames x bones x (s16 q[4], f32 t[3])
+};
+
+struct Clips {
+    Arr<unsigned char> file;
+    int bones = 0;
+    Arr<Clip> clip;
+    Arr<int> map;          // per model bone: its clip bone, -1 none
+    Arr<float> bindLocal;  // per model bone 3 x 4: its bind pose under its parent's
+    char loaded[1600] = "";
+    bool failed = false;
+    void clear() { file.clear(), clip.clear(), map.clear(), bindLocal.clear(), bones = 0; }
+};
+
+Clips gClips;
+
+struct Play {
+    int cur = -1, prev = -1;
+    float t = 0, prevT = 0, fade = 1;
+    double last = 0;
+    float px = 0, pz = 0;
+    bool havePos = false;
+    float speed = 0;  // metres a second, smoothed
+};
+
+Play gPlay;
+
+bool loadClips(const char* path)
+{
+    gClips.clear();
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        re4_log("remake leon: %s does not open", path);
+        return false;
+    }
+    fseek(f, 0, SEEK_END);
+    const long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    Arr<unsigned char>& b = gClips.file;
+    if (size > 0) {
+        b.resize((size_t) size);
+        if (fread(b.data(), 1, b.size(), f) != b.size()) {
+            b.clear();
+        }
+    }
+    fclose(f);
+    if (b.size() < 24 || memcmp(b.data(), "RLC1", 4) != 0 || rd32(&b[4]) != 1) {
+        re4_log("remake leon: %s is no leon/clips.dat of version 1", path);
+        return false;
+    }
+    const unsigned nb = rd32(&b[8]), nc = rd32(&b[12]), ob = rd32(&b[16]), oc = rd32(&b[20]);
+    if (!nb || nb > 255 || (size_t) ob + nb * 92ull > b.size() || (size_t) oc + nc * 64ull > b.size()) {
+        re4_log("remake leon: %s is cut short", path);
+        return false;
+    }
+    gClips.bones = (int) nb;
+    for (unsigned k = 0; k < nc; k++) {
+        const unsigned char* p = &b[oc + k * 64];
+        Clip c;
+        memcpy(c.name, p, 44);
+        c.name[43] = 0;
+        c.frames = (int) rd32(p + 44);
+        c.loop = (int) rd32(p + 48);
+        memcpy(&c.speed, p + 52, 4);
+        const unsigned at = rd32(p + 60);
+        if (c.frames < 1 || (size_t) at + (size_t) c.frames * nb * 20 > b.size()) {
+            re4_log("remake leon: clip %u is cut short", k);
+            return false;
+        }
+        c.data = &b[at];
+        gClips.clip.push_back(c);
+    }
+    // the model's bones by name
+    Model& m = gModel;
+    gClips.map.resize(m.bones.size());
+    gClips.bindLocal.resize(m.bones.size() * 12);
+    int found = 0;
+    for (size_t i = 0; i < m.bones.size(); i++) {
+        gClips.map[i] = -1;
+        for (unsigned j = 0; j < nb; j++) {
+            if (strncmp((const char*) &b[ob + j * 92], m.bones[i].name, 60) == 0) {
+                gClips.map[i] = (int) j;
+                found++;
+                break;
+            }
+        }
+        const int par = m.bones[i].parent;
+        if (par >= 0) {
+            mul34(m.bones[(size_t) par].inv, m.bones[i].bind, &gClips.bindLocal[i * 12]);
+        } else {
+            memcpy(&gClips.bindLocal[i * 12], m.bones[i].bind, 48);
+        }
+    }
+    re4_log("remake leon: %s: %u clips on %u bones, %d of the model's %zu bones played", path, nc, nb, found,
+            m.bones.size());
+    return true;
+}
+
+int clipNamed(const char* n)
+{
+    for (size_t k = 0; k < gClips.clip.size(); k++) {
+        if (strcmp(gClips.clip[k].name, n) == 0) {
+            return (int) k;
+        }
+    }
+    return -1;
+}
+
+// a clip bone at time t (frames of 30): rotation (x, y, z, w) and translation
+void sample(const Clip& c, int bone, float t, float q[4], float tr[3])
+{
+    const int n = c.frames;
+    float ft = c.loop ? fmodf(t, (float) n) : (t < 0 ? 0 : t > n - 1 ? (float) (n - 1) : t);
+    if (ft < 0) {
+        ft += n;
+    }
+    const int f0 = (int) ft;
+    const int f1 = c.loop ? (f0 + 1) % n : (f0 + 1 < n ? f0 + 1 : f0);
+    const float a = ft - (float) f0;
+    const int nb = gClips.bones;
+    const unsigned char* p0 = c.data + ((size_t) f0 * (size_t) nb + (size_t) bone) * 20;
+    const unsigned char* p1 = c.data + ((size_t) f1 * (size_t) nb + (size_t) bone) * 20;
+    short s0[4], s1[4];
+    float t0[3], t1[3];
+    memcpy(s0, p0, 8), memcpy(s1, p1, 8), memcpy(t0, p0 + 8, 12), memcpy(t1, p1 + 8, 12);
+    const float sign = s0[0] * s1[0] + s0[1] * s1[1] + s0[2] * s1[2] + s0[3] * s1[3] < 0 ? -1.0f : 1.0f;
+    float l = 0;
+    for (int k = 0; k < 4; k++) {
+        q[k] = (s0[k] + (sign * s1[k] - s0[k]) * a) * (1.0f / 32767.0f);
+        l += q[k] * q[k];
+    }
+    l = l > 0 ? 1.0f / sqrtf(l) : 1.0f;
+    for (int k = 0; k < 4; k++) {
+        q[k] *= l;
+    }
+    for (int k = 0; k < 3; k++) {
+        tr[k] = t0[k] + (t1[k] - t0[k]) * a;
+    }
+}
+
+void quatTo34(const float q[4], const float t[3], float* m)
+{
+    const float x = q[0], y = q[1], z = q[2], w = q[3];
+    m[0] = 1 - 2 * (y * y + z * z), m[1] = 2 * (x * y - z * w), m[2] = 2 * (x * z + y * w), m[3] = t[0];
+    m[4] = 2 * (x * y + z * w), m[5] = 1 - 2 * (x * x + z * z), m[6] = 2 * (y * z - x * w), m[7] = t[1];
+    m[8] = 2 * (x * z - y * w), m[9] = 2 * (y * z + x * w), m[10] = 1 - 2 * (x * x + y * y), m[11] = t[2];
+}
+
+bool clipsReady()
+{
+    const char* path = re4_mod_remake_clips_path();
+    if (!path || !path[0]) {
+        return false;
+    }
+    if (strcmp(path, gClips.loaded) != 0) {
+        snprintf(gClips.loaded, sizeof gClips.loaded, "%s", path);
+        gClips.failed = !loadClips(path);
+        gPlay = Play();
+    }
+    return !gClips.failed && !gClips.clip.empty() && gClips.map.size() == gModel.bones.size();
+}
+
+// The clip for the game's Leon now, by his speed (metres a second)
+int want(float speed)
+{
+    const char* n = speed < 0.25f ? "stand" : speed < 2.6f ? "walk" : speed < 4.0f ? "jog" : "dash";
+    int k = clipNamed(n);
+    if (k < 0) {
+        k = clipNamed("stand");
+    }
+    return k;
+}
+
+// The pose of the frame (gModel.pose, the model's space in metres) from the clips
+void animate(const cModel* pl)
+{
+    Play& p = gPlay;
+    timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    const double now = (double) ts.tv_sec + (double) ts.tv_nsec * 1e-9;
+    double dt = p.last > 0 ? now - p.last : 0.0;
+    if (dt > 0.004) {  // once a frame (the shadow's pass and the picture's draw him twice)
+        p.last = now;
+        if (dt > 0.1) {
+            dt = 0.1;
+        }
+        const float x = pl->pos.x, z = pl->pos.z;
+        if (p.havePos) {
+            const float v = sqrtf((x - p.px) * (x - p.px) + (z - p.pz) * (z - p.pz)) * 0.001f / (float) dt;
+            p.speed += (v - p.speed) * 0.3f;
+        }
+        p.px = x, p.pz = z, p.havePos = true;
+        const int w = want(p.speed);
+        if (w != p.cur) {
+            if (p.cur >= 0) {
+                p.prev = p.cur, p.prevT = p.t, p.fade = 0;
+                // the new loop in step with the old one (both start with the same foot)
+                const Clip& o = gClips.clip[(size_t) p.cur];
+                const Clip& c = gClips.clip[(size_t) w];
+                p.t = o.loop && c.loop && strcmp(c.name, "stand") != 0 ? fmodf(p.t, (float) o.frames) / o.frames * c.frames : 0;
+            }
+            p.cur = w;
+        }
+        const Clip& c = gClips.clip[(size_t) p.cur];
+        float rate = 1.0f;
+        if (c.speed > 0.1f) {
+            rate = p.speed / c.speed;
+            rate = rate < 0.6f ? 0.6f : rate > 1.6f ? 1.6f : rate;
+        }
+        p.t += (float) dt * 30.0f * rate;
+        if (p.prev >= 0) {
+            p.prevT += (float) dt * 30.0f * rate;
+            p.fade += (float) dt / 0.25f;
+            if (p.fade >= 1) {
+                p.fade = 1, p.prev = -1;
+            }
+        }
+    } else if (p.last <= 0) {
+        p.last = now;
+    }
+    if (p.cur < 0) {
+        p.cur = want(0);
+    }
+    Model& m = gModel;
+    const size_t nb = m.bones.size();
+    float loc[12];
+    for (size_t i = 0; i < nb; i++) {
+        const int cb = gClips.map[i];
+        if (cb >= 0 && m.bones[i].parent >= 0) {
+            float q[4], t[3];
+            sample(gClips.clip[(size_t) p.cur], cb, p.t, q, t);
+            if (p.prev >= 0 && p.fade < 1) {
+                float q0[4], t0[3];
+                sample(gClips.clip[(size_t) p.prev], cb, p.prevT, q0, t0);
+                const float a = p.fade, sign = q0[0] * q[0] + q0[1] * q[1] + q0[2] * q[2] + q0[3] * q[3] < 0 ? -1.0f : 1.0f;
+                float l = 0;
+                for (int k = 0; k < 4; k++) {
+                    q[k] = q0[k] + (sign * q[k] - q0[k]) * a;
+                    l += q[k] * q[k];
+                }
+                l = 1.0f / sqrtf(l);
+                for (int k = 0; k < 4; k++) {
+                    q[k] *= l;
+                }
+                for (int k = 0; k < 3; k++) {
+                    t[k] = t0[k] + (t[k] - t0[k]) * a;
+                }
+            }
+            quatTo34(q, t, loc);
+        } else if (m.bones[i].parent < 0) {
+            // the root: where the game puts him (its travel and turn are his)
+            memset(loc, 0, sizeof loc);
+            loc[0] = loc[5] = loc[10] = 1.0f;
+        } else {
+            memcpy(loc, &gClips.bindLocal[i * 12], 48);
+        }
+        const int par = m.bones[i].parent;
+        if (par >= 0) {
+            mul34(&m.pose[(size_t) par * 12], loc, &m.pose[i * 12]);
+        } else {
+            memcpy(&m.pose[i * 12], loc, 48);
+        }
+    }
+}
+
 bool ready()
 {
     const char* path = re4_mod_remake_leon_path();
@@ -277,6 +553,7 @@ bool ready()
     if (strcmp(path, gLoaded) != 0) {
         snprintf(gLoaded, sizeof gLoaded, "%s", path);
         gFailed = !load(path);
+        gClips.loaded[0] = 0;  // the clips' bones by the new model's names
     }
     return !gFailed && !gModel.verts.empty();
 }
@@ -292,6 +569,9 @@ extern "C" int re4_remake_leon_draw(void* model, void* view, int flag)
         return 0;
     }
     Model& r = gModel;
+    if (clipsReady()) {
+        animate(m);
+    }
     skin();
     // the model's space: the game's Leon's (his root's matrix), the remake's metres in the game's millimetres
     Mtx scale, world, mv, rot, inv, nrm;
@@ -362,7 +642,8 @@ extern "C" int re4_remake_leon_draw(void* model, void* view, int flag)
     }
     if (gLogged < 1) {
         gLogged++;
-        re4_log("remake leon: drawn in Leon's place (%zu triangles, bind pose, shadow pass %d)", nt, flag & 1);
+        re4_log("remake leon: drawn in Leon's place (%zu triangles, %s, shadow pass %d)", nt,
+                clipsReady() ? "the remake's clips" : "bind pose (no leon/clips.dat)", flag & 1);
     }
     return 1;
 }
@@ -373,6 +654,17 @@ extern "C" int re4_remake_leon_test(const char* path, int* bones, int* verts, in
     re4_mod_remake_leon_path_set(path);
     const int ok = ready() ? 1 : 0;
     if (ok) {
+        if (getenv("RE4_TEST_REMAKE_CLIPS")) {
+            re4_mod_remake_clips_path_set(getenv("RE4_TEST_REMAKE_CLIPS"));
+            if (clipsReady() && pPL) {
+                animate((const cModel*) pPL);
+                re4_log("  remake leon: clips read, %zu clips, playing %s", gClips.clip.size(),
+                        gPlay.cur >= 0 ? gClips.clip[(size_t) gPlay.cur].name : "nothing");
+            } else {
+                re4_log("  remake leon: clips %s", clipsReady() ? "read (no player to play them on)" : "NOT read");
+            }
+            re4_mod_remake_clips_path_set("");
+        }
         skin();
         float lo = 1e9f, hi = -1e9f;
         for (size_t v = 0; v < gModel.verts.size(); v++) {
