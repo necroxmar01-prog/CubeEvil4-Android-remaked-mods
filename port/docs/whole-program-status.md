@@ -25686,3 +25686,12 @@ correctamente“.
   Haarschalen zeigten im Spiel Ringe; ohne war der Hinterkopf im Spiel in Ordnung). Bericht: Waffen-Mods aktiv (Halo
   Shotgun wep07, PC Weapons wep01/03/04/06), aber keine „case:“-Zeile – Koffer in dieser Sitzung offenbar nicht
   geöffnet. `re4_format_compare --data` OK. **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026, **Grundsatzentscheidung des Projektinhabers: ein festes Skelett für alle Häute und Mods, die
+  Proportionen der Disc** (DevJunior: „es un framework para todas las skins y mods, no debería estar así“; Zielfehler
+  und versetzte Animationen mit dem hybriden Rig, weil Zielen, Hand-IK, Zwischensequenzen und unser move.dat auf das
+  Disc-Skelett abgestimmt sind). Umsetzung: `Options::remakeRig` heißt jetzt „Remake-Gewichte nach Namen auf dem
+  Disc-Skelett“ – die Haut wird wie bisher auf Leons Gelenke gesetzt (Rumpf in Form, Glieder gedreht und gestreckt),
+  aber mit den eigenen Gewichten des Remake (Rücken/Hals/Finger/Hilfsknochen nach Namen, Unterarmdrehung auf 9/15,
+  keine Übernahme von Leons Gewichten); das Skelett bleibt Byte für Byte das der Disc. Das verschobene Skelett bleibt
+  als `Options::rigMove` (Host `--rig 2`) für später. Geprüft: Skelettdatensätze gleich der Disc, Host-Bilder in drei
+  GC-Bewegungen sauber, `re4_format_compare --data` OK. **Nicht getestet** im Spiel.

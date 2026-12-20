@@ -117,6 +117,10 @@ struct Options {
   // (port/tools/remake_rig.py: same parts and parents, the Remake's rest pose; part 0 stays). Turns off the fitting
   // (fitBody, trunkToHead, transfer, shoulderLift, crotch)
   bool remakeRig = false;
+  // with remakeRig: Leon's skeleton moved onto the mod's joints (the Remake's proportions). Off (DevJunior's choice
+  // 20.12.2026: one fixed skeleton for every skin and mod, the game's aiming, IK and cutscenes stay calibrated): the
+  // skeleton stays the disc's, the skin is fitted onto it and keeps the Remake's own weights by name
+  bool rigMove = false;
   Bytes handsFrom;
   // the PC HUD (ConvertCoreHud): a picture this close to the disc's (mean difference per pixel, 0..255) is not the
   // mod's and stays the disc's

@@ -1994,10 +1994,14 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
                 std::vector<std::string> notes, const Options &oIn, Bytes &result, std::string &log, const char *what,
                 bool shoulderFit = false) {
     Options o = oIn;
-    if (o.remakeRig) {  // the skeleton goes to the skin: nothing of the skin is fitted to Leon's
-      o.fitBody = 0, o.fitRef.clear(), o.trunkToHead = false, o.transfer = 0, o.shoulderLift = 0, o.crotch = false;
+    // remakeRig: the Remake's own weights by its bones' names (no transfer of Leon's); rigMove: also the skeleton moved
+    // onto the mod's joints (nothing of the skin fitted then)
+    const bool rigMove = o.remakeRig && o.rigMove;
+    if (o.remakeRig) {
+      o.transfer = 0, o.crotch = false;
       o.fingers = false;  // the Remake's finger bones by name (rigDisc)
     }
+    if (rigMove) o.fitBody = 0, o.fitRef.clear(), o.trunkToHead = false, o.shoulderLift = 0;
     const Archive gc(gcData, true);
     std::string stem = gcName;
     if (auto slash = stem.find_last_of("/\\"); slash != std::string::npos) stem = stem.substr(slash + 1);
@@ -2398,7 +2402,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         }
       }
     }
-    if (o.remakeRig) {  // the skin where it stands, metres to mm (the Remake's floor and axes are Leon's)
+    if (rigMove) {  // the skin where it stands, metres to mm (the Remake's floor and axes are Leon's)
       hips = V3{}, h = V3{};
       scale = dot(at("head") - feet, up) < 10.0 ? 1000.0 : 1.0;
       log += fmt("hybrid rig: the skin as it is (scale %.0f), Leon's skeleton onto its bones\n", scale);
@@ -2441,7 +2445,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         if (key == e.gta) bm = &e;
       if (!bm) unknown.push_back(m.boneName[b]);
       const int parent = m.boneParent[b];
-      if (o.remakeRig) {  // the skin stays: each bone on the disc's part of its name (rigDisc below), else its parent's
+      if (rigMove) {  // the skin stays: each bone on the disc's part of its name (rigDisc below), else its parent's
         pc.from = pc.to = V3{};
         pc.disc = bm ? bm->disc : parent >= 0 ? make(std::size_t(parent), depth + 1).disc : 0;
         pc.set = true;
@@ -2592,7 +2596,8 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         }
         done[b] = 1;
       };
-      for (std::size_t b = 0; b < nb; ++b) pose(b, 0);
+      if (rigMove)
+        for (std::size_t b = 0; b < nb; ++b) pose(b, 0);
       // each bone's piece: from the mesh's pose into the rest pose (no stretch); its part by the Remake's names
       std::map<std::string, int> rigDisc = {
           {"hip", 17}, {"spine_0", 1}, {"spine_1", 1}, {"spine_2", 2}, {"neck_0", 3}, {"neck_1", 110}, {"head", 4},
@@ -2619,6 +2624,10 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         return parent >= 0 && depth < 64 ? discOf(std::size_t(parent), depth + 1) : 0;
       };
       for (std::size_t b = 0; b < nb; ++b) {
+        if (!rigMove) {  // the skin fitted onto the disc's skeleton as ever, only its weights by the Remake's names
+          piece[b].disc = discOf(b, 0);
+          continue;
+        }
         Piece pc;
         pc.from = gj[b], pc.to = tj[b], pc.r = rot[b], pc.disc = discOf(b, 0), pc.set = true;
         piece[b] = pc;
@@ -2749,8 +2758,9 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       for (const auto &u : unknown) list += (list.empty() ? "" : ", ") + u;
       log += "bones not known here, moved with their parent: " + list + "\n";
     }
-    if (o.remakeRig) placeRig();
+    if (rigMove) placeRig();
     else log += fmt("limbs stretched to Leon's bones by %.2f..%.2f\n", kMin, kMax);
+    if (o.remakeRig && !rigMove) log += "Remake weights by name on the disc's skeleton (fixed skeleton)\n";
     const Bytes &posed = body;
 
     // the vertices on Leon's skeleton, their weights by his bones
