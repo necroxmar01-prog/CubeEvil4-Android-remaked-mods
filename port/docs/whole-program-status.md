@@ -25668,3 +25668,12 @@ correctamente“.
   der Linie. Jetzt im hybriden Rig: Ellbogen und Handgelenk auf Höhe und Tiefe des Oberarms, Knie und Knöchel unter dem
   Hüftgelenk (wenige mm; die Haut folgt ihren Knochen). Host-Bilder mit den Bewegungen von wep07 wie vorher. **Nicht
   getestet** im Spiel.
+- Nachtrag 20.12.2026, E1d nach DevJuniors Test (Video 129604 mit dem Paket „RE9 Finishers Rodada v3“: „sigue
+  rompiéndose con nuestras animaciones“; Bild: Haut reißt an den Ellbogen beim Zielen, Ringe am Hinterkopf). (1) Die
+  Oberarmdrehung des Remake (`*_UpperArm_Twist_s1`) hing an 113/114 (Mischung mit dem Schlüsselbein, an der Schulter):
+  jetzt am Oberarm 7/13. (2) `rigModel` verschiebt jeden Eintrag um den Unterschied seiner Verschiebung zu der des
+  Elternteils, statt die Weltlage neu zu rechnen: Modelle mit eigener Anordnung bleiben richtig (pl00 Eintrag 7 hat
+  Teil 0 im Ursprung – vorher lag sein Teil 1 bei −141 statt 999; Eintrag 4 die Gesichtsteile relativ zum Ursprung).
+  (3) Das Paket nimmt jetzt Leons Disc-Kopf (`--head 1`): die Haarschalen des OG-Mods zeigten mit Alphatest Ringe.
+  Host-Bilder in Ruhe; `re4_format_compare --data` OK. In den Host-Bildern mit dem move.dat des Pakets war der Fehler
+  nicht nachzustellen. **Nicht getestet** im Spiel.

@@ -2605,7 +2605,9 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         for (int f = 0; f < 5; ++f)
           for (int k = 0; k < 3; ++k)
             rigDisc[fmt("%s_%s%d", side ? "l" : "r", fingers[f], k + 1)] = (side ? 49 : 34) + f * 3 + k;
-      const std::map<std::string, int> helper = {{"r_upperarm_twist_s1", 113}, {"l_upperarm_twist_s1", 114},
+      // (DevJunior's test 20.12.2026: the skin tore at the elbows when aiming) the Remake's upper arm twist hangs on the
+      // upper arm itself, not on the shoulder blend 113 / 114 (that turns a quarter with the clavicle)
+      const std::map<std::string, int> helper = {{"r_upperarm_twist_s1", 7}, {"l_upperarm_twist_s1", 13},
                                                  {"r_f_shoulder_s", 6}, {"l_f_shoulder_s", 12}};
       // the skin's fingers on the hand (DevJunior's test 20.12.2026: with them on Leon's finger parts 34..63 the hands
       // were gone in the game; the game poses those parts only for its own hand models), their joints still placed

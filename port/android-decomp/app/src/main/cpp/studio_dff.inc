@@ -546,12 +546,13 @@ Bytes rigModel(const Bytes &model, const std::map<int, DiscBone> &from, const st
     const std::size_t r = head + std::size_t(i) * 16;
     if (r + 16 > m.size()) break;
     const int id = m[r], parent = m[r + 1] == 0xFF ? -1 : int(m[r + 1]);
-    if (!to.count(id) || (parent >= 0 && !to.count(parent))) continue;
-    V3 local = to.at(id).at - (parent >= 0 ? to.at(parent).at : V3{});
-    if (parent < 0 && from.count(id)) {  // a root keeps how far it was from its joint (an attachment's own origin)
-      const V3 was{bef32(m, r + 4), bef32(m, r + 8), bef32(m, r + 12)};
-      local = was + (to.at(id).at - from.at(id).at);
-    }
+    if (!to.count(id) || !from.count(id) || (parent >= 0 && (!to.count(parent) || !from.count(parent)))) continue;
+    // its offset moved by how much more it moved than its parent: the body's records come out as the new joints, and
+    // models laid out otherwise keep their own layout (pl00 entry 7: part 0 at the origin; entry 4: the face's parts
+    // relative to the model's origin)
+    const V3 was{bef32(m, r + 4), bef32(m, r + 8), bef32(m, r + 12)};
+    const V3 local = was + (to.at(id).at - from.at(id).at) -
+                     (parent >= 0 ? to.at(parent).at - from.at(parent).at : V3{});
     for (int c = 0; c < 3; ++c) {
       const float f = float(c == 0 ? local.x : c == 1 ? local.y : local.z);
       std::uint32_t u;
