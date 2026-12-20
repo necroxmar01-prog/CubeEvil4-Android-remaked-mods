@@ -25778,3 +25778,8 @@ correctamente“.
   Hals und Kopf in den Hals, der Kopf zeigt in der Welt wie vorher; `HEAD_SHARE` 0,5 statt 0,75. Host-Bilder mit Skin
   v3: vorher sank der Kopf in den Kragen, jetzt sitzt er auf dem Hals; beim Zielen nach oben nur noch eine kleine Naht.
   Paket „Remake Animations Combat“ (Rodada v2 + Pistolen). **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026, **Entscheidung: Leon 1:1 aus dem Remake** (Projektinhaber: „quiero que quede idéntico el remake y
+  también su sistema de movimiento como de apuntado“). Gewählt „Leon visual del Remake“: der Spiel-Leon (GC-Skelett)
+  läuft unsichtbar weiter, gezeichnet wird das Remake-Modell mit eigenem Skelett und unveränderten Remake-Clips, über
+  GX vom Spiel selbst; in Zwischensequenzen der umgewandelte GC-Leon. Plan und Schritte RL1–RL7:
+  `port/docs/remake-leon-plan.md`. Die Arbeit am festen Skelett (Pistolen-Paket, Skin v3) bleibt als Übergang.
