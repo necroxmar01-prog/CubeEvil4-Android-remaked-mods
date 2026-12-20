@@ -236,3 +236,28 @@ float re4_lock_track_pitch(void* player, void* target, float game)
 }
 
 }  // extern "C"
+
+// Patch 0993 (cam_ctrl.cpp CameraControl::getCameraDirection): the aim's start (every gun's ready step 0 keeps it in
+// cPlWep::m_CamAdjY, and the next four frames turn Leon by it) turns him toward the camera's look. With the auto aim
+// and a lock taken just before (lockInit: the handguns, the shotguns, the rifles, the rocket launcher, wep14) he turns
+// toward the target instead (DevJunior, 20.12.2026: "cuando hace la voltereta y apunto no apunta al enemigo cercano en
+// automatico": out of a dodge the camera still looked the old way, the aim's start turned him there, and the lock's
+// own turn, 3 degrees a frame for its 20 frames, did not reach an enemy to his side).
+float re4_lock_aim_turn(float camera)
+{
+    cPlayer* pl = pPL;
+    if (!pSys || !CfgFlagChk(pSys, CFG_LOCK_ON) || !pl || !pl->Wep || !pl->Wep->m_LockTime || !re4_lock_alive(pl)) {
+        return camera;
+    }
+    cEm* em = pl->m_pEm;
+    Vec v;
+    PSMTXMultVec(em->getPartsPtr(em->lockParts & 7)->mat, &em->lockOfs, &v);
+    const f32 turn = GetXZAngleLocal(&pl->pos, &v, pl->ang.y);
+    static int told = 0;
+    if (told < 6) {
+        told++;
+        re4_log("aim: the aim's start turns %.0f deg toward the lock target (id 0x%x), not %.0f deg to the camera",
+                turn * 180.0f / kPiF, (unsigned) em->id, camera * 180.0f / kPiF);
+    }
+    return turn;
+}

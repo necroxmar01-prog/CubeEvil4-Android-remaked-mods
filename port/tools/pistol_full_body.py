@@ -31,6 +31,7 @@ import long_weapon_reloads as L  # noqa: E402
 import re9_finisher_pack as P  # noqa: E402
 import re_motion_retarget as RT  # noqa: E402
 import re_motlist as R  # noqa: E402
+import tmp_aim_rows as T  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
 from tools.motion import fcv, modelbin  # noqa: E402
 
@@ -95,6 +96,32 @@ def aim_to(rows, model, order, tol, fixed, want, frames, steps=6):
     return rows
 
 
+def hands_as_game(rows, model, gdata):
+    """`rows` with the right hand turned each frame as the game's pose (IK) turns it, so the gun in it points where the
+    game's does (DevJunior's test 20.12.2026: with the remake's wrist the pistol stood upright before the face and the
+    laser swung with the remake's sway), and the left hand bent onto the gun where the game's left hand holds it
+    relative to the right one, turned as the game's."""
+    from tools.motion import evalhost
+    pl = evalhost.Player(model, fcv.parse(gdata), ik=True)
+    last = fcv.parse(gdata).max_frame
+    par = [p.parent for p in model.parts]
+    out = []
+    for i, r in enumerate(rows):
+        g = pl.frame(min(i, last))
+        def grot(q):
+            m = np.array(g.mat[q]).reshape(3, 4)[:, :3]
+            return m / np.linalg.norm(m, axis=0)
+        hr, hl = grot(10), grot(16)
+        rel = hr.T @ (np.array(g.world[16]) - np.array(g.world[10]))
+        local, rest = dict(r[0]), tuple(r[1:])
+        rot, _pos = P.fk(model, (local,) + rest)
+        local[10] = rot[par[10]].T @ hr
+        rot, pos = P.fk(model, (local,) + rest)
+        T.bend(model, local, rest, 16, pos[10] + hr @ rel, rot[2] @ T.POLES[16], turn=hl)
+        out.append((local,) + rest)
+    return out
+
+
 def poses(weapons, ref, model, tol, archives):
     _v, mots = R.read_motlist(P.motlist_in(weapons, P.WEP_PISTOL))
     hold = next(x for x in mots if x.name.endswith("0160_hold_loop"))
@@ -120,6 +147,7 @@ def poses(weapons, ref, model, tol, archives):
             want = point_dir(model, gaim, gf, True)
             rows = aim_to(fit.rows, model, order, tol, fixed, want, gf)
             rows = P.head_as_game(rows, model, gaim)
+            rows = hands_as_game(rows, model, gaim)
             data = ours(rows, order, tol, fixed)
             off = math.degrees(P.axis_angle(P.rotation_between(point_dir(model, data, gf, False), want))[1])
             print("handgun aim %d (%s, PL_ARC 0x%x): %d game frames, %d bytes, the arm %.1f deg off the game's" % (
@@ -140,6 +168,7 @@ def poses(weapons, ref, model, tol, archives):
                     if q in local and q in s0 and q not in P.RELOAD_STILL and q != 0:
                         local[q] = local[q] @ (s0[q].T @ m)
                 fire.append((local,) + tuple(base[1:]))
+            fire = hands_as_game(fire, model, gfire)
             fdata = ours(fire, order, tol, fixed)
             print("handgun fire %d (%s, PL_ARC 0x%x): %d game frames, %d bytes" % (k, name, 0x29 + k, nf, len(fdata)))
             out.append((fire_base + k, fdata))

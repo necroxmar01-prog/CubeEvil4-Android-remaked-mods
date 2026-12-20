@@ -190,6 +190,9 @@ int re4_lock_frames(int game);
 void* re4_lock_aim_origin(void* player);
 float re4_lock_track_pitch(void* player, void* target, float game);
 int re4_lock_alive(void* player);
+/* Patch 0993 (cam_ctrl.cpp CameraControl::getCameraDirection, the aim's start; runtime/lock_on.cpp): the turn the
+ * aim's start gives Leon (the camera's look angle passed in), toward the lock target with the auto aim. */
+float re4_lock_aim_turn(float camera);
 /* Patch 0919 (pl_class.cpp cPlayer::moveEyeNormal; runtime/blink.cpp): the eyelid part's angle, scaled by a skin's
  * head (its model byte 0x29, tenths) while the player's file is a mod's. */
 float re4_blink_angle(float set);

@@ -25719,3 +25719,14 @@ correctamente“.
   (wep05/06 bleiben beim Spiel: kein Disc-wep06 in der Cloud). Host-Bilder: Zielrichtung wie die Spielposen (unten,
   waagrecht, oben), beide Hände an der Waffe. Paket „RE9 Finishers Rodada v4“ (geht nicht ins Repository). **Nicht
   getestet** im Spiel.
+- Nachtrag 20.12.2026, **Pistolen-Zielen ruhig, Auto-Zielen nach der Rolle** (Bericht cb2171e3 und Videos von
+  DevJunior: „se reajusta y mueve mucho la mira“, „cuando hace la voltereta y apunto no apunta al enemigo cercano“).
+  (1) `pistol_full_body.py` `hands_as_game`: die rechte Hand in jedem Bild so gedreht wie in der Pose des Spiels (mit
+  IK), die linke Hand dorthin gebogen, wo sie im Spiel relativ zur rechten an der Waffe liegt (`tmp_aim_rows.bend`);
+  vorher drehte das Handgelenk des Remake die Pistole (Laser im ersten Bild 52,9° daneben). Host-Messung: Handdrehung
+  gegenüber dem Spiel höchstens 0,23° (Zielen) bzw. 0,73° (Schuss). Paket „Rodada v5“ (nicht im Repository).
+  (2) Patch 0993 (`cam_ctrl.cpp CameraControl::getCameraDirection`, nur vom Zielstart der Waffen gerufen):
+  mit Auto-Zielen und frischem Lock dreht der Zielstart Leon zum Ziel statt zur Blickrichtung der Kamera
+  (`re4_lock_aim_turn`, runtime/lock_on.cpp). Nach der Rolle hing die Kamera noch in der alten Richtung, und die
+  Lock-Drehung (3° pro Bild, 20 Bilder) erreichte ein seitliches Ziel nicht. i686-Build und runtime-test: 0 Fehler.
+  **Nicht getestet** im Spiel.

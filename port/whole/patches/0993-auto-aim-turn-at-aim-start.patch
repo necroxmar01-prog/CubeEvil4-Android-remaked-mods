@@ -1,0 +1,18 @@
+# Patch 0993 (device report and video of DevJunior, 20.12.2026: "cuando hace la voltereta y apunto no apunta al
+# enemigo cercano en automatico con esa opcion"). Not a bug of the prototype: the app's "Auto aim" (the game's
+# lock-on, CFG_LOCK_ON, after patches 0174, 0918 and 0932). CameraControl::getCameraDirection is called only by the
+# guns' aim start (ready step 0 keeps it in cPlWep::m_CamAdjY, ready step 1 turns Leon by it over four frames). With
+# the auto aim and a lock just taken (lockInit) re4_lock_aim_turn (runtime/lock_on.cpp) returns the turn toward the
+# lock target instead of the camera's look angle. Declared in re4_whole_prelude.h.
+
+--- a/src/game/cam_ctrl.cpp
++++ b/src/game/cam_ctrl.cpp
+@@ -2029,7 +2029,7 @@
+ {
+     f32 dir = CamCtrl.m_QuasiFPS.m_direction_ratio;
+     CamCtrl.m_QuasiFPS.resetDirectionRatio();
+-    return dir;
++    return re4_lock_aim_turn(dir); /* port: patch 0993 */
+ }
+ 
+ // Fits the cut's keys (pos, at, roll, fov) with a B-spline of degree min(2, num - 1): solves the
