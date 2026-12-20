@@ -25617,3 +25617,12 @@ correctamente“.
   jetzt von der Disc (wie die Tasten 40/42 und die Granate 53). Das gelieferte Paket mit einem Skript neu gebaut (nur
   diese drei TPLs aus der Disc, Rest unverändert, 3 160 384 Byte); Paket geht nicht ins Repository. Syntaxprüfung von
   studio_convert.cpp ohne Fehler. **Nicht getestet** im Spiel.
+- Nachtrag 19.12.2026, **Rahmenwerk „Bewegung wie im Remake“ (Entscheidungen des Projektinhabers):** hybrides Rig, nur
+  Leon, erste Stufe Gehen/Traben/Laufen. Ziel laut ihm: das Vorankommen und Nachladen/Waffenwechsel in Bewegung wirkt
+  steif. Befund: das Animationsskelett des Remake (`cha0_general.motlist.663`, 325 Bewegungen) hat nur 59 Knochen, ohne
+  Drehknochen; fast 1:1 mit Leons 64 GC-Teilen (zusätzlich root, Spine_1, Neck_1, Palm, Wep, Null_Offset; ohne
+  Entsprechung 6/12, 9/15, 17). Das Modell erlaubt bis 255 Teile (`nParts` u8). Stufen: E1 Rig (Ruhelage des Remake
+  in den 64 Plätzen + Spine_1/Neck_1), E2 verlustfreie Clips, E3 Mischer zur Laufzeit (zwei Schichten mit Knochenmaske,
+  Überblendung, Wurzelbewegung), E4 Bewegungsautomat wie im Remake (Start nach Winkel, Schleifen, Kurven, Drehungen,
+  Stopps), E5 Aktionen oben bei laufenden Beinen, E6 GC-Animationen einmal aufs Rig umgerechnet. Plan auch im
+  Projekt (`cubeevil4-framework-remake.md`). Noch nichts gebaut.
