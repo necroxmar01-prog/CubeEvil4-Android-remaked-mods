@@ -25626,3 +25626,13 @@ correctamente“.
   Überblendung, Wurzelbewegung), E4 Bewegungsautomat wie im Remake (Start nach Winkel, Schleifen, Kurven, Drehungen,
   Stopps), E5 Aktionen oben bei laufenden Beinen, E6 GC-Animationen einmal aufs Rig umgerechnet. Plan auch im
   Projekt (`cubeevil4-framework-remake.md`). Noch nichts gebaut.
+- Nachtrag 19.12.2026, Rahmenwerk E1 begonnen: `port/tools/remake_rig.py` (MOTLIST, GC-Archiv) baut das hybride Rig:
+  jedes GC-Teil behält Nummer und Eltern, nur die Ruhelage ändert sich – die 52 Teile mit Remake-Knochen (Rumpf,
+  Arme, Beine, alle Finger, 110 = Neck_1) auf die Bindungslage des Remake (cha0, Meter → mm, gleiche Achsen, beide in
+  T-Pose), Teil 0 bleibt bei y 1140 (die GC-Bewegungen setzen dort die Hüfthöhe; die Remake-Hüfte wird Teil 17),
+  Helfer 6/113/117/9 (und links) auf der Linie zwischen ihren Gelenken, der Rest (Gesicht, Haar- und Mantelketten)
+  mit dem nächsten Vorfahren verschoben. Befund: Remake- und GC-Ruhelage haben fast dieselben Richtungen (Arme waagrecht,
+  Beine senkrecht); größte Verschiebungen: Wirbelsäulenbasis 151 mm, Becken 141 mm, Finger ~95 mm (Handgelenk z +44).
+  Ausgabe JSON (Ruhelagen relativ) und PNG (Vergleich vorne/seitlich), geprüft mit cha0_general und pl00. Für die Haut
+  mit echten Remake-Gewichten fehlt ein Remake-Körpernetz (die vorhandenen Mods bringen nur Kopf und Haar; RE4R_Leon_7z
+  ist unvollständig, 200 von ~2500 MB).
