@@ -558,23 +558,6 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
                 // map): opaque, or the blending of the downscale and the game would eat the armour (seen in the
                 // Studio's view: a camouflage)
                 for (std::size_t q = 3; q < img.px.size(); q += 4) img.px[q] = 255;
-                // (DevJunior, 20.12.2026: dark blocks on the back of the head) hair cards: their opacity from the ATOC
-                // map's red (the strands' gaps clear, as the Remake draws them)
-                std::string lnm = name;
-                for (auto &ch : lnm) ch = char(std::tolower(static_cast<unsigned char>(ch)));
-                if (lnm.find("hair") != std::string::npos && colourOf.count(name + "|atoc")) {
-                  const std::string at = colourOf.at(name + "|atoc");
-                  for (const auto &[ap, ad] : files)
-                    if (ap.compare(0, at.size() + 5, at + ".tex.") == 0) {
-                      try {
-                        const Rgba a = resize(readReTex(ad), img.w, img.h);
-                        for (std::size_t q = 0; q + 3 < img.px.size() && q + 3 < a.px.size(); q += 4) img.px[q + 3] = a.px[q];
-                        notes.push_back("  " + name + ": opacity from " + at);
-                      } catch (const std::exception &) {
-                      }
-                      break;
-                    }
-                }
                 images[key] = std::move(img);
                 found = true;
               } catch (const std::exception &e) {

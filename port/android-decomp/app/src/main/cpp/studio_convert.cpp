@@ -2795,6 +2795,39 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       }
       W[v] = e;
     }
+    // The hybrid rig's forearm twist (DevJunior's test 20.12.2026: the glove's cuff tore at the wrist in the cutscenes
+    // and when aiming): the Remake turns the forearm's skin towards the wrist by itself (no bone in the mesh), the game
+    // has a part for it (9 / 15, between elbow and hand, the hand's parent) that its motions roll. Each vertex on the
+    // forearm (8 / 14) hands a share of that weight to the twist part, none at the elbow, all of it at the wrist.
+    if (o.remakeRig && skel.count(8) && skel.count(9) && skel.count(10) && skel.count(14) && skel.count(15) &&
+        skel.count(16)) {
+      std::size_t twisted = 0;
+      for (std::size_t v = 0; v < nv; ++v) {
+        Weight &e = W[v];
+        for (const auto &arm : {std::array<int, 3>{8, 9, 10}, std::array<int, 3>{14, 15, 16}}) {
+          auto it = std::find_if(e.begin(), e.end(), [&](const auto &x) { return x.first == arm[0]; });
+          if (it == e.end() || it->second <= 0) continue;
+          const V3 a = skel.at(arm[0]).at, b = skel.at(arm[2]).at;
+          const double l2 = dot(b - a, b - a);
+          if (l2 < 1e-6) continue;
+          const double t = std::max(0.0, std::min(1.0, dot(P[v] - a, b - a) / l2));
+          const int give = int(std::lround(it->second * std::max(0.0, std::min(1.0, (t - 0.25) / 0.75))));
+          if (give <= 0) continue;
+          it->second -= give;
+          auto tw = std::find_if(e.begin(), e.end(), [&](const auto &x) { return x.first == arm[1]; });
+          if (tw != e.end()) tw->second += give;
+          else e.push_back({arm[1], give});
+          e.erase(std::remove_if(e.begin(), e.end(), [](const auto &x) { return x.second <= 0; }), e.end());
+          ++twisted;
+        }
+        if (e.size() > 3) {  // at most three: the smallest goes to the largest
+          std::sort(e.begin(), e.end(), [](const auto &x, const auto &y) { return x.second > y.second; });
+          for (std::size_t k = 3; k < e.size(); ++k) e[0].second += e[k].second;
+          e.resize(3);
+        }
+      }
+      log += fmt("hybrid rig: %zu forearm vertices share their weight with the twist parts 9 / 15\n", twisted);
+    }
     // the skin's own head: vertices its own skeleton puts on the head (before Leon's or the character's weights)
     std::size_t ownHead = 0;
     for (std::size_t v = 0; v < nv; ++v) {

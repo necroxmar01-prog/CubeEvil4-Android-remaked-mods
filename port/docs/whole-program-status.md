@@ -25677,3 +25677,12 @@ correctamente“.
   (3) Das Paket nimmt jetzt Leons Disc-Kopf (`--head 1`): die Haarschalen des OG-Mods zeigten mit Alphatest Ringe.
   Host-Bilder in Ruhe; `re4_format_compare --data` OK. In den Host-Bildern mit dem move.dat des Pakets war der Fehler
   nicht nachzustellen. **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026, E1e nach DevJuniors Test und Bericht 01:57 (Bilder: Loch im Gesicht in der Zwischensequenz
+  r120, Handschuh-Stulpe zerrissen; „bugs al apuntar“). (1) Unterarmdrehung: das Remake dreht die Haut zum Handgelenk
+  selbst (kein Knochen im Netz), das Spiel hat dafür Teil 9 / 15 (Elternteil der Hand), den seine Bewegungen rollen –
+  jede Ecke am Unterarm gibt einen Anteil ihres Gewichts an 9 / 15 ab (am Ellbogen nichts, am Handgelenk alles; 403
+  Ecken). (2) Wieder der Kopf des Mods statt Leons Disc-Kopf (mit Disc-Kopf fehlte in der Sequenz das Gesicht, die
+  Ereignis-Logik erwartet bei einer Ganzkörperhaut deren Kopf). (3) Haar wieder ohne Deckkraft aus ATOC (die
+  Haarschalen zeigten im Spiel Ringe; ohne war der Hinterkopf im Spiel in Ordnung). Bericht: Waffen-Mods aktiv (Halo
+  Shotgun wep07, PC Weapons wep01/03/04/06), aber keine „case:“-Zeile – Koffer in dieser Sitzung offenbar nicht
+  geöffnet. `re4_format_compare --data` OK. **Nicht getestet** im Spiel.
