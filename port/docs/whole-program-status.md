@@ -25748,3 +25748,9 @@ correctamente“.
   (`cam_qfps.cpp`): CameraQuasiFPS::move setzte für die Spielerzustände 2/4/8 nach `re4_follow_cam` wieder seine
   Glättung 0,8; `re4_follow_cam_after` (runtime/follow_cam.cpp) setzt die des Ausweichens zurück. Paket „Rodada v7“.
   i686-Build und runtime-test: 0 Fehler. **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026, **Pistolen-Zielen aufrechter** (DevJunior: „se ve muy encorvado“). Die Zielposen des Spiels stehen
+  gebeugt, der Kopf über der Waffe; `pistol_full_body.py` übernahm bisher den Kopf des Spiels (`head_as_game`). Jetzt
+  bleibt der Kopf des Remake (der Hals nimmt die halbe Drehung zurück), und die Drehung zur Armrichtung des Spiels geht
+  mehr in die Schultern (`SPREAD` 0,2/0,2/0,6 statt 0,35/0,35/0,3). Host-Messung Rumpfneigung: waagrecht 4° (Spiel 2°),
+  oben 15° (28°), unten 22° (31°); Arm- und Handrichtung unverändert wie im Spiel. Paket „Rodada v8“ (nur Paket, kein
+  neues APK nötig). **Nicht getestet** im Spiel.

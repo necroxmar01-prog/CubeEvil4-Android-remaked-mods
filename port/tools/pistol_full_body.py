@@ -93,8 +93,14 @@ def aim_to(rows, model, order, tol, fixed, want, frames, steps=6):
         if ang < 1e-3:
             break
         rows = [(P.spread_aim(row[0], axis, ang),) + tuple(row[1:]) for row in rows]
+        total = ang if _i == 0 else total
+    if TRACE:
+        print("  aim_to: first turn %.1f deg" % math.degrees(total))
     return rows
 
+
+TRACE = False
+SPREAD = (0.2, 0.2, 0.6)  # waist, chest, shoulders: the share of the aim's turn (re9_finisher_pack: 0.35, 0.35, 0.3)
 
 RELOAD_BASE = {"wep01": 0xB0, "wep06": 0xB4}  # move.dat codes of the handguns' reloads (runtime/locomotion.cpp)
 
@@ -148,8 +154,15 @@ def poses(weapons, ref, model, tol, archives):
             fixed = {q: model.parts[q].pos for q in (10, 16, 20, 24) if q in order}
             gf = list(range(0, n + 1, 4))
             want = point_dir(model, gaim, gf, True)
-            rows = aim_to(fit.rows, model, order, tol, fixed, want, gf)
-            rows = P.head_as_game(rows, model, gaim)
+            # (DevJunior, 20.12.2026: "se ve muy encorvado") the game's own aim stands bent, the head bowed over the gun:
+            # the remake's head kept (upright at the sights; the neck takes back half the turn, spread_aim), and the
+            # turn to the game's arm direction put more into the shoulders than into the waist and the chest
+            keep = P.AIM_SPREAD
+            P.AIM_SPREAD = SPREAD
+            try:
+                rows = aim_to(fit.rows, model, order, tol, fixed, want, gf)
+            finally:
+                P.AIM_SPREAD = keep
             rows = hands_as_game(rows, model, gaim)
             data = ours(rows, order, tol, fixed)
             off = math.degrees(P.axis_angle(P.rotation_between(point_dir(model, data, gf, False), want))[1])
