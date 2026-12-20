@@ -568,6 +568,12 @@ extern "C" int re4_remake_leon_draw(void* model, void* view, int flag)
     if (!m || m != (cModel*) pPL || !pG || StaFlagChk(pG, STA_EVENT) || !ready()) {
         return 0;
     }
+    // (DevJunior, 20.12.2026, video 129770: "aparece otro modelo" while running) the shadow's pass (flag 1, the
+    // shadow texture's drawing): the game's Leon draws it as before (his shape, the shadow's own colours); drawn here
+    // with the picture's colours he stayed in the picture as a second Leon
+    if ((flag & 1) || StaFlagChk(pG, STA_PROC_SHD_TEX)) {
+        return 0;
+    }
     Model& r = gModel;
     if (clipsReady()) {
         animate(m);

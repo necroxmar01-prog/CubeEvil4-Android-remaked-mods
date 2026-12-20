@@ -24,21 +24,22 @@ import re_motlist as R  # noqa: E402
 
 # (the game's state, the clip, frames of 60 kept (0: all), loop)
 CLIPS = [
-    ("stand", "cha0_general_0160_stand_loop", 600, 1),
+    ("stand", "cha0_general_0160_stand_loop", 0, 1),  # whole (DevJunior 20.12.2026: cut at 600 it jumped)
     ("walk", "cha0_general_0403_walk_F_loop", 0, 1),
     ("jog", "cha0_general_0520_jog_loop_VerA", 0, 1),
     ("dash", "cha0_general_0720_dash_loop", 0, 1),
 ]
 
 
-def clip_frames(m, keep):
+def clip_frames(m, keep, loop):
     names = [b.name for b in m.bones]
     by = {}
     for key, tr in m.tracks.items():
         by[R.bone_name(m, key)] = tr
     last = int(m.frames) if not keep else min(int(m.frames), keep)
     out = []
-    for f in range(0, last + 1, 2):  # 60 -> 30 a second
+    # 60 -> 30 a second; a loop without its last frame (the same as its first: it stood twice at the wrap)
+    for f in range(0, last if loop else last + 1, 2):
         row = []
         for i, b in enumerate(m.bones):
             tr = by.get(b.name, {})
@@ -50,7 +51,7 @@ def clip_frames(m, keep):
     # the root's travel: metres a second
     r0 = out[0][0][1]
     r1 = out[-1][0][1]
-    secs = max(1e-3, (len(out) - 1) / 30.0)
+    secs = max(1e-3, (len(out) - 1) / 30.0)  # the root's travel to the last frame kept
     speed = math.hypot(r1[0] - r0[0], r1[2] - r0[2]) / secs
     return names, out, speed
 
@@ -72,7 +73,7 @@ def main():
             skel = m.bones
         if [b.name for b in m.bones] != [b.name for b in skel]:
             raise SystemExit("%s: another skeleton" % name)
-        names, frames, speed = clip_frames(m, keep)
+        names, frames, speed = clip_frames(m, keep, loop)
         clips.append((state, len(frames), loop, speed, frames))
         print("clip %-6s %-36s %4d frames, %.2f m/s" % (state, name, len(frames), speed))
     out = bytearray(b"RLC1")

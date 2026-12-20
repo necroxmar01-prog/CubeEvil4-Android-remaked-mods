@@ -25807,3 +25807,9 @@ correctamente“.
   Geschwindigkeit (stand < 0,25 m/s, walk < 2,6, jog < 4,0, sonst dash), Überblendung 0,25 s mit gleicher Phase,
   Tempo = Geschwindigkeit / Clip-Geschwindigkeit (0,6–1,6). Pfad `leon/clips.dat` über `dvd.cpp`. i686-Build,
   runtime-test 0 Fehler, echte Dateien gelesen (4 Clips, 56 Knochen). **Nicht getestet** auf dem Gerät.
+- Nachtrag 20.12.2026, **RL3 Korrekturen** (Video 129770 von DevJunior: „hay un corte en la animación de idle y cuando se
+  mueve corriendo trotando aparece otro modelo“). Der Schatten-Durchgang (`flag & 1`, `STA_PROC_SHD_TEX`) zeichnet
+  wieder der Spiel-Leon; mit den Farben des Bildes in die Schattentextur gezeichnet blieb der Remake-Leon als zweiter
+  Leon im Bild. `remake_clips.py`: stand ganz (1 217 Bilder statt 300), Schleifen ohne ihr letztes Bild (gleich dem
+  ersten). Übergang am Schleifenende geprüft (stand 0,8°, walk 7,9°, jog 18°, dash 24° – wie ein gewöhnlicher Schritt).
+  i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
