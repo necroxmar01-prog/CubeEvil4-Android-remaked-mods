@@ -25772,3 +25772,9 @@ correctamente“.
   durchsichtigen Stellen die Farbe der Nachbarsträhnen und die dunklen Ansätze werden 60 % zum Mittel aufgehellt
   (`bleedHair`). Paket mit `--tex 512` gebaut (Gesicht 512×512, Haar 256×512; Datenteil 2,1 von 6,3 MB). Skin v3.
   **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026, **Pistolen-Zielen: Hals trägt die Kopfdrehung** (Video 129668 von DevJunior: „la cabeza se corta al
+  apuntar y se desvía del cuello… costuras en el cuello“). Das Remake dreht den Kopf 30–44° auf dem Hals (Teil 4), das
+  Spiel nur 6–20° und den Hals (Teil 3) um 30°. `pistol_full_body.py` `neck_carries`: 80 % der gemeinsamen Drehung von
+  Hals und Kopf in den Hals, der Kopf zeigt in der Welt wie vorher; `HEAD_SHARE` 0,5 statt 0,75. Host-Bilder mit Skin
+  v3: vorher sank der Kopf in den Kragen, jetzt sitzt er auf dem Hals; beim Zielen nach oben nur noch eine kleine Naht.
+  Paket „Remake Animations Combat“ (Rodada v2 + Pistolen). **Nicht getestet** im Spiel.

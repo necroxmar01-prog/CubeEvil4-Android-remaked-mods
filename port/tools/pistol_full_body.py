@@ -100,10 +100,27 @@ def aim_to(rows, model, order, tol, fixed, want, frames, steps=6):
 
 
 TRACE = False
-HEAD_SHARE = 0.75  # the share of the aim's turn up / down the head follows (the eyes the rest)
+NECK_SHARE = 0.8   # of the neck's and the head's turn together, the neck's (the game's poses: 0.8 and more)
+HEAD_SHARE = 0.5  # the share of the aim's turn up / down the head follows (the eyes the rest)
 SPREAD = (0.2, 0.2, 0.6)  # waist, chest, shoulders: the share of the aim's turn (re9_finisher_pack: 0.35, 0.35, 0.3)
 
 RELOAD_BASE = {"wep01": 0xB0, "wep06": 0xB4}  # move.dat codes of the handguns' reloads (runtime/locomotion.cpp)
+
+
+def neck_carries(rows, share=NECK_SHARE):
+    """`rows` with the head's turn on its neck moved down into the neck (3), `share` of the two together there, the head
+    (4) turned in the world as before (DevJunior, 20.12.2026, video 129668: "la cabeza se corta al apuntar y se desvía
+    del cuello… como si tuviera costuras": the remake turns its head 30-44 degrees on the neck, the game 6-20, its
+    neck 30; a skin's neck stretched open between 3 and 4)."""
+    out = []
+    for r in rows:
+        local = dict(r[0])
+        both = local[3] @ local[4]
+        axis, ang = P.axis_angle(both)
+        local[3] = P.rot_axis(axis, ang * share)
+        local[4] = local[3].T @ both
+        out.append((local,) + tuple(r[1:]))
+    return out
 
 
 def head_follow(rows, model, head0, turn, neck=0.4):
@@ -188,6 +205,7 @@ def poses(weapons, ref, model, tol, archives):
             else:
                 ax, an = P.axis_angle(P.rotation_between(head_ref[1], want))
                 rows = head_follow(rows, model, head_ref[0], P.rot_axis(ax, an * HEAD_SHARE))
+            rows = neck_carries(rows)
             rows = hands_as_game(rows, model, gaim)
             data = ours(rows, order, tol, fixed)
             off = math.degrees(P.axis_angle(P.rotation_between(point_dir(model, data, gf, False), want))[1])
