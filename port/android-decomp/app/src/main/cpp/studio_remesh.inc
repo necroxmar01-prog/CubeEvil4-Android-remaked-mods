@@ -169,6 +169,11 @@ std::map<std::string, std::string> readMdf2(const Bytes &b) {
       const std::size_t h = heads + std::size_t(t) * 32;
       const std::string type = utf16At(b, std::size_t(le64(b, h))), path = utf16At(b, std::size_t(le64(b, h + 16)));
       if (path.empty() || path.find("systems/rendering/") != std::string::npos) continue;
+      if (type == "AlphaTranslucentOcclusionCavityMap") {  // red: the opacity (hair cards)
+        std::string a = lowerSlash(path);
+        if (a.size() > 4 && a.compare(a.size() - 4, 4, ".tex") == 0) a.resize(a.size() - 4);
+        out[name + "|atoc"] = a;
+      }
       int r = 50;
       for (int k = 0; k < 5; ++k)
         if (type == kColour[k]) r = k;
@@ -498,13 +503,42 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
     }
     std::vector<unsigned> matMap;
     for (const auto &name : p.mats) {
-      const std::string tex = colourOf.count(name) ? colourOf.at(name) : "";
+      std::string tex = colourOf.count(name) ? colourOf.at(name) : "";
+      // (DevJunior, 20.12.2026, "OG Leon S. Kennedy": white forearms) a material its own .mdf2 leaves without a colour
+      // map (cha000_50's "Arms") takes that of the same name in another of the mod's .mdf2 (cha000_00's: the skin)
+      if (tex.empty())
+        for (const auto &[fp, fd] : files) {
+          if (fp.find(".mdf2.") == std::string::npos) continue;
+          const auto other = readMdf2(fd);
+          if (auto it = other.find(name); it != other.end()) {
+            tex = it->second;
+            break;
+          }
+        }
       // (17.12.2026, the "Leon Classic Shirt" mod) a stitching layer without a colour map (HolsterStitch_Mat: the
       // Remake draws its thread from the normal map alone): in a flat colour it ran as white piping along the seams
       if (tex.empty()) {
         std::string ln = name;
         for (auto &ch : ln) ch = char(std::tolower(static_cast<unsigned char>(ch)));
         if (ln.find("stitch") != std::string::npos) dropMat.insert(name);
+      }
+      // (DevJunior, 20.12.2026, the "OG Leon S. Kennedy" mod: white arms, a white gun on the thigh) layers whose
+      // picture the mod does not bring and the game draws otherwise: the eyes' wet, shadow and outer shells and the
+      // lashes (grey sheets over the eyes; in that mod 28 000 triangles, so the arms were cut to a few hundred and
+      // the skin's inner layer came through them white), and a weapon's own parts (wpNNNN: the game draws its guns)
+      if (!tex.empty() && !images.count(tex)) {
+        bool inMod = false;
+        for (const auto &[fp, fd] : files)
+          if (fp.compare(0, tex.size() + 5, tex + ".tex.") == 0) inMod = true;
+        std::string ln = name;
+        for (auto &ch : ln) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+        const bool weaponMat = ln.size() > 6 && ln.compare(0, 2, "wp") == 0 && std::isdigit(static_cast<unsigned char>(ln[2]));
+        if (!inMod && (ln.find("eyewet") != std::string::npos || ln.find("eyeao") != std::string::npos ||
+                       ln.find("eyeout") != std::string::npos || ln.find("lash") != std::string::npos || weaponMat)) {
+          dropMat.insert(name);
+          const std::string note = "  " + name + ": its picture " + tex + " is not in the mod: left out (the game draws it otherwise)";
+          if (std::find(notes.begin(), notes.end(), note) == notes.end()) notes.push_back(note);
+        }
       }
       const std::string key = tex.empty() ? "material " + name : tex;
       auto it = matOf.find(key);
@@ -513,6 +547,7 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
         m.matTex.push_back(key);
         m.matColour.push_back(flatMat.count(name) ? flatMat.at(name) : std::array<std::uint8_t, 4>{160, 160, 160, 255});
         m.matName.push_back(name);
+        notes.push_back("  material " + name + ": " + (tex.empty() ? std::string("no colour map") : tex));
         if (!tex.empty() && !images.count(key)) {
           bool found = false;
           for (const auto &[fp, fd] : files)
@@ -523,6 +558,23 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
                 // map): opaque, or the blending of the downscale and the game would eat the armour (seen in the
                 // Studio's view: a camouflage)
                 for (std::size_t q = 3; q < img.px.size(); q += 4) img.px[q] = 255;
+                // (DevJunior, 20.12.2026: dark blocks on the back of the head) hair cards: their opacity from the ATOC
+                // map's red (the strands' gaps clear, as the Remake draws them)
+                std::string lnm = name;
+                for (auto &ch : lnm) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+                if (lnm.find("hair") != std::string::npos && colourOf.count(name + "|atoc")) {
+                  const std::string at = colourOf.at(name + "|atoc");
+                  for (const auto &[ap, ad] : files)
+                    if (ap.compare(0, at.size() + 5, at + ".tex.") == 0) {
+                      try {
+                        const Rgba a = resize(readReTex(ad), img.w, img.h);
+                        for (std::size_t q = 0; q + 3 < img.px.size() && q + 3 < a.px.size(); q += 4) img.px[q + 3] = a.px[q];
+                        notes.push_back("  " + name + ": opacity from " + at);
+                      } catch (const std::exception &) {
+                      }
+                      break;
+                    }
+                }
                 images[key] = std::move(img);
                 found = true;
               } catch (const std::exception &e) {

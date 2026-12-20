@@ -2607,8 +2607,11 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
             rigDisc[fmt("%s_%s%d", side ? "l" : "r", fingers[f], k + 1)] = (side ? 49 : 34) + f * 3 + k;
       const std::map<std::string, int> helper = {{"r_upperarm_twist_s1", 113}, {"l_upperarm_twist_s1", 114},
                                                  {"r_f_shoulder_s", 6}, {"l_f_shoulder_s", 12}};
+      // the skin's fingers on the hand (DevJunior's test 20.12.2026: with them on Leon's finger parts 34..63 the hands
+      // were gone in the game; the game poses those parts only for its own hand models), their joints still placed
+      auto weightDisc = [&](int d) { return d >= 34 && d <= 48 ? 10 : d >= 49 && d <= 63 ? 16 : d; };
       std::function<int(std::size_t, int)> discOf = [&](std::size_t b, int depth) -> int {
-        if (auto it = rigDisc.find(rn[b]); it != rigDisc.end()) return it->second;
+        if (auto it = rigDisc.find(rn[b]); it != rigDisc.end()) return weightDisc(it->second);
         if (auto it = helper.find(rn[b]); it != helper.end()) return it->second;
         const int parent = m.boneParent[b];
         return parent >= 0 && depth < 64 ? discOf(std::size_t(parent), depth + 1) : 0;

@@ -25649,3 +25649,15 @@ correctamente“.
   gleich wie `remake_rig.py`; Bilder in Ruhe und vier GC-Bewegungen (gegen den bisherigen Weg) ohne Risse an Schultern
   und Ellbogen; `re4_format_compare --data` wie die Disc-Datei. pl00 3 670 016 / pl08 5 282 880 Byte (Paket geht nicht
   ins Repository). **Nicht getestet** im Spiel; noch ohne Remake-Clips (E2) und ohne Schalter in der App.
+- Nachtrag 20.12.2026, E1 nach DevJuniors Test (Videos 129591/129592: „carga pero tiene esos temas“: weiße Arme,
+  keine Hände beim Laufen, weiße Pistole am Oberschenkel, Flecken am Hinterkopf). Ursachen und Abhilfe im Studio-
+  Konverter: (1) die Augenschichten und Wimpern ohne Bild im Mod (EyeWet/EyeAO/EyeOut, Wimpern: 28 000 Dreiecke grauer
+  Flächen) fraßen das Dreiecksbudget, die Arme wurden auf ~500 Dreiecke verkleinert und die innere Schicht kam weiß
+  durch – solche Schichten und Waffenteile (`wpNNNN`, Bild nicht im Mod) bleiben jetzt weg (`studio_remesh.inc`); (2)
+  das „Arms“ von `cha000_50` hat in seiner .mdf2 keine Farbkarte – ein Material ohne Farbkarte nimmt die gleichnamige
+  einer anderen .mdf2 des Mods (Haut); (3) Haarkarten nehmen ihre Deckkraft aus dem Rot der ATOC-Karte; (4) im
+  hybriden Rig gehen die Fingergewichte auf die Hand (10/16), weil das Spiel die Fingerteile 34..63 nur für seine
+  eigenen Handmodelle bewegt (Hände fehlten im Spiel; die Gelenke bleiben gesetzt). Log nennt jetzt jedes Material mit
+  seiner Farbkarte. Ergebnis: alles in Eintrag 0 (15 926 Dreiecke, keine Verkleinerung), Arme mit Hautbild; pl00
+  2 901 664 / pl08 4 338 848 Byte; `re4_format_compare --data` wie die Disc-Dateien. Hinterkopf im Host-Renderer noch
+  fleckig (Renderer ohne Alphatest; im Spiel zu prüfen). **Nicht getestet** im Spiel.
