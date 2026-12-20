@@ -25661,3 +25661,10 @@ correctamente“.
   seiner Farbkarte. Ergebnis: alles in Eintrag 0 (15 926 Dreiecke, keine Verkleinerung), Arme mit Hautbild; pl00
   2 901 664 / pl08 4 338 848 Byte; `re4_format_compare --data` wie die Disc-Dateien. Hinterkopf im Host-Renderer noch
   fleckig (Renderer ohne Alphatest; im Spiel zu prüfen). **Nicht getestet** im Spiel.
+- Nachtrag 20.12.2026, E1c nach DevJuniors Test (Videos 129599/129600/129601: „se corrompe el modelo con las
+  animaciones“: Ellbogen nach hinten gebogen, der linke Arm mit der Schrotflinte hinter den Rücken gewickelt). Ursache
+  (vermutet, im Host-Renderer nicht nachstellbar): die Arm-IK des Spiels nimmt die Beugerichtung aus der Ruhelage; auf
+  der Disc liegen Schulter, Ellbogen und Handgelenk genau auf einer Linie, beim Remake liegt der Ellbogen 3–4 mm hinter
+  der Linie. Jetzt im hybriden Rig: Ellbogen und Handgelenk auf Höhe und Tiefe des Oberarms, Knie und Knöchel unter dem
+  Hüftgelenk (wenige mm; die Haut folgt ihren Knochen). Host-Bilder mit den Bewegungen von wep07 wie vorher. **Nicht
+  getestet** im Spiel.

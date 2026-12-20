@@ -2632,6 +2632,18 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         std::set<int> fixed{0};
         for (const auto &[id, at] : rigPlace)
           if (skel.count(id) && id != 0) nw[id] = at, fixed.insert(id);
+        // the arms and legs dead straight at rest, as the disc's (DevJunior's test 20.12.2026: the elbows bent backwards
+        // and the left arm wrapped behind him with the shotgun): the game's arm IK takes the bend from the rest pose,
+        // and the Remake's elbow lies 3-4 mm behind the line from shoulder to wrist. Elbow and wrist on the upper arm's
+        // height and depth, knee and ankle under the hip joint (a few mm; the skin follows its bones)
+        for (const auto &chain : {std::array<int, 3>{7, 8, 10}, std::array<int, 3>{13, 14, 16}})
+          for (int k = 1; k < 3; ++k)
+            if (nw.count(chain[0]) && nw.count(chain[std::size_t(k)]))
+              nw[chain[std::size_t(k)]].y = nw[chain[0]].y, nw[chain[std::size_t(k)]].z = nw[chain[0]].z;
+        for (const auto &chain : {std::array<int, 3>{18, 19, 20}, std::array<int, 3>{22, 23, 24}})
+          for (int k = 1; k < 3; ++k)
+            if (nw.count(chain[0]) && nw.count(chain[std::size_t(k)]))
+              nw[chain[std::size_t(k)]].x = nw[chain[0]].x, nw[chain[std::size_t(k)]].z = nw[chain[0]].z;
         // helpers between two joints: at their old share of the line (the elbow / shoulder blends at the joint)
         const std::pair<int, std::pair<int, int>> between[] = {{6, {5, 7}}, {113, {7, 7}}, {117, {8, 8}}, {9, {8, 10}},
             {12, {11, 13}}, {114, {13, 13}}, {118, {14, 14}}, {15, {14, 16}}};
