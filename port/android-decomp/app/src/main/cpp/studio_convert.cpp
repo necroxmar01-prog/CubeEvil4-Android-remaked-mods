@@ -1991,8 +1991,13 @@ std::vector<std::size_t> ownSkin(const std::string &stem, bool outfit) {
 }
 
 void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const std::map<std::string, Rgba> &images,
-                std::vector<std::string> notes, const Options &o, Bytes &result, std::string &log, const char *what,
+                std::vector<std::string> notes, const Options &oIn, Bytes &result, std::string &log, const char *what,
                 bool shoulderFit = false) {
+    Options o = oIn;
+    if (o.remakeRig) {  // the skeleton goes to the skin: nothing of the skin is fitted to Leon's
+      o.fitBody = 0, o.fitRef.clear(), o.trunkToHead = false, o.transfer = 0, o.shoulderLift = 0, o.crotch = false;
+      o.fingers = false;  // the Remake's finger bones by name (rigDisc)
+    }
     const Archive gc(gcData, true);
     std::string stem = gcName;
     if (auto slash = stem.find_last_of("/\\"); slash != std::string::npos) stem = stem.substr(slash + 1);
@@ -2004,7 +2009,8 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
            stem);
     if (gc.count() < 22 || gc.kind(0) != "BIN" || gc.kind(1) != "TPL") fail("not Leon's archive");
     const Bytes body = gc.entry(0);
-    const auto skel = discSkeleton(body);
+    auto skel = discSkeleton(body);
+    const auto discSkel = skel;  // the disc's rest pose (the hybrid rig moves skel)
     // (17.12.2026) the fingers 40 / 55 only on the characters: an enemy's hand is one bone (em20)
     for (int need : {0, 2, 3, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 40, 55})
       if (!skel.count(need) && !(stem.compare(0, 2, "em") == 0 && (need == 40 || need == 55)))
@@ -2392,6 +2398,11 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         }
       }
     }
+    if (o.remakeRig) {  // the skin where it stands, metres to mm (the Remake's floor and axes are Leon's)
+      hips = V3{}, h = V3{};
+      scale = dot(at("head") - feet, up) < 10.0 ? 1000.0 : 1.0;
+      log += fmt("hybrid rig: the skin as it is (scale %.0f), Leon's skeleton onto its bones\n", scale);
+    }
     auto G = [&](V3 v) {  // the skin's hips on Leon's
       const V3 d = v - hips;
       return V3{h.x + scale * dot(d, left), h.y + scale * dot(d, up), h.z + scale * dot(d, fwd)};
@@ -2430,6 +2441,12 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         if (key == e.gta) bm = &e;
       if (!bm) unknown.push_back(m.boneName[b]);
       const int parent = m.boneParent[b];
+      if (o.remakeRig) {  // the skin stays: each bone on the disc's part of its name (rigDisc below), else its parent's
+        pc.from = pc.to = V3{};
+        pc.disc = bm ? bm->disc : parent >= 0 ? make(std::size_t(parent), depth + 1).disc : 0;
+        pc.set = true;
+        return pc;
+      }
       const bool clavicle = key.find("clavicle") != std::string::npos;
       if (bm && bm->discTo >= 0 && skel.count(bm->discTo) && byName.count(bm->gtaTo) && (isLimb(key) || clavicle)) {
         const V3 g = gj[std::size_t(byName.at(bm->gtaTo))] - gj[b];
@@ -2458,6 +2475,192 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       return pc;
     };
     for (std::size_t b = 0; b < nb; ++b) make(b, 0);
+    // The hybrid rig (Remake movement framework E1, port/tools/remake_rig.py): a Remake mesh is bound in its own pose
+    // (arms down and forward); it is turned bone by bone into the Remake's animation rest pose (the T pose of cha0's
+    // motions, kReRest: the bones' directions, the mod's own lengths), and Leon's skeleton then goes onto those joints.
+    struct ReRest {
+      const char *name, *parent;
+      double x, y, z;
+    };
+    static const ReRest kReRest[] = {
+    {"root", "", 0.0, 0.0, -0.0},
+    {"hip", "root", 0.0, 998.8, -0.0},
+    {"r_thigh", "hip", -88.5, 923.6, 6.7},
+    {"r_shin", "r_thigh", -88.5, 518.5, 6.8},
+    {"r_foot", "r_shin", -88.3, 93.5, 6.8},
+    {"r_toe", "r_foot", -88.3, 25.4, 118.5},
+    {"l_thigh", "hip", 88.5, 923.6, 6.7},
+    {"l_shin", "l_thigh", 88.5, 518.5, 6.8},
+    {"l_foot", "l_shin", 88.3, 93.5, 6.8},
+    {"l_toe", "l_foot", 88.3, 25.4, 118.5},
+    {"spine_0", "hip", 0.0, 998.8, -0.0},
+    {"spine_1", "spine_0", -0.0, 1160.3, -0.0},
+    {"spine_2", "spine_1", -0.0, 1321.6, 0.0},
+    {"neck_0", "spine_2", 0.0, 1483.2, 0.0},
+    {"neck_1", "neck_0", -0.0, 1566.6, 0.0},
+    {"head", "neck_1", -0.0, 1650.5, -0.0},
+    {"r_shoulder", "spine_2", -36.5, 1460.0, 55.0},
+    {"r_upperarm", "r_shoulder", -178.3, 1465.7, 6.3},
+    {"r_forearm", "r_upperarm", -455.2, 1466.4, 3.0},
+    {"r_hand", "r_forearm", -718.8, 1467.2, 9.8},
+    {"r_thumb1", "r_hand", -736.6, 1455.0, 33.0},
+    {"r_thumb2", "r_thumb1", -780.2, 1437.3, 57.7},
+    {"r_thumb3", "r_thumb2", -807.6, 1428.5, 64.1},
+    {"r_indexf1", "r_hand", -805.7, 1469.6, 43.6},
+    {"r_indexf2", "r_indexf1", -850.5, 1465.8, 44.7},
+    {"r_indexf3", "r_indexf2", -869.7, 1454.8, 45.2},
+    {"r_middlef1", "r_hand", -804.3, 1472.0, 18.5},
+    {"r_middlef2", "r_middlef1", -854.1, 1463.4, 19.8},
+    {"r_middlef3", "r_middlef2", -868.3, 1439.0, 20.2},
+    {"r_palm", "r_hand", -744.7, 1466.6, -0.5},
+    {"r_ringf1", "r_palm", -801.2, 1466.8, 0.9},
+    {"r_ringf2", "r_ringf1", -845.7, 1459.0, 2.1},
+    {"r_ringf3", "r_ringf2", -857.6, 1433.7, 2.4},
+    {"r_pinkyf1", "r_palm", -796.4, 1459.4, -19.2},
+    {"r_pinkyf2", "r_pinkyf1", -834.3, 1452.8, -18.3},
+    {"r_pinkyf3", "r_pinkyf2", -843.6, 1432.9, -18.0},
+    {"r_wep", "r_hand", -718.8, 1467.2, 9.8},
+    {"l_shoulder", "spine_2", 36.5, 1460.0, 55.0},
+    {"l_upperarm", "l_shoulder", 178.2, 1465.6, 6.0},
+    {"l_forearm", "l_upperarm", 455.2, 1465.9, 3.9},
+    {"l_hand", "l_forearm", 718.8, 1466.1, 6.8},
+    {"l_thumb1", "l_hand", 736.9, 1453.9, 29.8},
+    {"l_thumb2", "l_thumb1", 780.8, 1436.1, 53.8},
+    {"l_thumb3", "l_thumb2", 808.3, 1427.2, 59.8},
+    {"l_indexf1", "l_hand", 806.1, 1468.3, 39.4},
+    {"l_indexf2", "l_indexf1", 851.0, 1464.5, 39.9},
+    {"l_indexf3", "l_indexf2", 870.2, 1453.4, 40.1},
+    {"l_middlef1", "l_hand", 804.4, 1470.8, 14.3},
+    {"l_middlef2", "l_middlef1", 854.2, 1462.0, 14.9},
+    {"l_middlef3", "l_middlef2", 868.3, 1437.6, 15.0},
+    {"l_palm", "l_hand", 744.6, 1465.5, -3.8},
+    {"l_ringf1", "l_palm", 801.1, 1465.6, -3.2},
+    {"l_ringf2", "l_ringf1", 845.6, 1457.7, -2.7},
+    {"l_ringf3", "l_ringf2", 857.5, 1432.4, -2.5},
+    {"l_pinkyf1", "l_palm", 795.9, 1458.2, -23.3},
+    {"l_pinkyf2", "l_pinkyf1", 833.8, 1451.6, -22.9},
+    {"l_pinkyf3", "l_pinkyf2", 843.2, 1431.6, -22.8},
+    {"l_wep", "l_hand", 718.8, 1466.1, 6.8},
+    {"null_offset", "root", 0.0, 0.0, -0.0}};
+    std::vector<V3> tj(nb);
+    std::map<int, V3> rigPlace;  // Leon's part -> its joint in the rig (mm)
+    std::function<void()> placeRig = [] {};
+    if (o.remakeRig) {
+      std::map<std::string, std::string> reOfGta;  // reBoneAsGta backwards: the Remake's own names
+      for (const char *n : {"Hip", "Spine_1", "Spine_2", "Neck_0", "Head", "L_Shoulder", "L_UpperArm", "L_Forearm", "L_Hand",
+                            "R_Shoulder", "R_UpperArm", "R_Forearm", "R_Hand", "L_Thigh", "L_Shin", "L_Foot", "L_Toe",
+                            "R_Thigh", "R_Shin", "R_Foot", "R_Toe", "root"})
+        if (const char *g = reBoneAsGta(n)) reOfGta[g] = lower(n);
+      std::vector<std::string> rn(nb);
+      std::map<std::string, std::size_t> byRe;
+      for (std::size_t b = 0; b < nb; ++b) {
+        const std::string k = gtaKey(m.boneName[b]);
+        rn[b] = reOfGta.count(k) ? reOfGta.at(k) : lower(m.boneName[b]);
+        byRe[rn[b]] = b;
+      }
+      std::map<std::string, const ReRest *> rest;
+      for (const auto &r : kReRest) rest[r.name] = &r;
+      auto restAt = [&](const std::string &n) { const ReRest *r = rest.at(n); return V3{r->x, r->y, r->z}; };
+      // the bone each turns towards (its direction in both poses)
+      static const std::map<std::string, std::string> kToward = {
+          {"hip", "spine_1"}, {"spine_0", "spine_1"}, {"spine_1", "spine_2"}, {"spine_2", "neck_0"}, {"neck_0", "neck_1"},
+          {"neck_1", "head"}, {"r_shoulder", "r_upperarm"}, {"r_upperarm", "r_forearm"}, {"r_forearm", "r_hand"},
+          {"r_hand", "r_middlef1"}, {"l_shoulder", "l_upperarm"}, {"l_upperarm", "l_forearm"}, {"l_forearm", "l_hand"},
+          {"l_hand", "l_middlef1"}, {"r_thigh", "r_shin"}, {"r_shin", "r_foot"}, {"r_foot", "r_toe"},
+          {"l_thigh", "l_shin"}, {"l_shin", "l_foot"}, {"l_foot", "l_toe"}};
+      std::vector<char> done(nb, 0);
+      std::vector<M3> rot(nb);
+      std::function<void(std::size_t, int)> pose = [&](std::size_t b, int depth) {
+        if (done[b] || depth > 64) return;
+        const int parent = m.boneParent[b];
+        if (parent >= 0) pose(std::size_t(parent), depth + 1);
+        const M3 pr = parent >= 0 ? rot[std::size_t(parent)] : M3{};
+        const V3 pj = parent >= 0 ? tj[std::size_t(parent)] : V3{}, pg = parent >= 0 ? gj[std::size_t(parent)] : V3{};
+        const std::string pn = parent >= 0 ? rn[std::size_t(parent)] : "";
+        if (parent < 0) {
+          tj[b] = gj[b];
+        } else if (rest.count(rn[b]) && rest.count(pn) && len(restAt(rn[b]) - restAt(pn)) > 1e-3) {
+          tj[b] = pj + unit(restAt(rn[b]) - restAt(pn)) * len(gj[b] - pg);  // the rest pose's direction, its length
+        } else {
+          tj[b] = pj + pr * (gj[b] - pg);  // with its parent
+        }
+        rot[b] = pr;
+        if (auto t = kToward.find(rn[b]); t != kToward.end() && byRe.count(t->second) && rest.count(t->second) &&
+            rest.count(rn[b])) {
+          const V3 from = gj[byRe.at(t->second)] - gj[b], to = restAt(t->second) - restAt(rn[b]);
+          if (len(from) > 1e-6 && len(to) > 1e-6) rot[b] = turn(unit(from), unit(to));
+        }
+        done[b] = 1;
+      };
+      for (std::size_t b = 0; b < nb; ++b) pose(b, 0);
+      // each bone's piece: from the mesh's pose into the rest pose (no stretch); its part by the Remake's names
+      std::map<std::string, int> rigDisc = {
+          {"hip", 17}, {"spine_0", 1}, {"spine_1", 1}, {"spine_2", 2}, {"neck_0", 3}, {"neck_1", 110}, {"head", 4},
+          {"r_shoulder", 5}, {"r_upperarm", 7}, {"r_forearm", 8}, {"r_hand", 10}, {"r_palm", 10}, {"r_wep", 10},
+          {"l_shoulder", 11}, {"l_upperarm", 13}, {"l_forearm", 14}, {"l_hand", 16}, {"l_palm", 16}, {"l_wep", 16},
+          {"r_thigh", 18}, {"r_shin", 19}, {"r_foot", 20}, {"r_toe", 21},
+          {"l_thigh", 22}, {"l_shin", 23}, {"l_foot", 24}, {"l_toe", 25}};
+      const char *fingers[] = {"thumb", "indexf", "middlef", "ringf", "pinkyf"};
+      for (int side = 0; side < 2; ++side)
+        for (int f = 0; f < 5; ++f)
+          for (int k = 0; k < 3; ++k)
+            rigDisc[fmt("%s_%s%d", side ? "l" : "r", fingers[f], k + 1)] = (side ? 49 : 34) + f * 3 + k;
+      const std::map<std::string, int> helper = {{"r_upperarm_twist_s1", 113}, {"l_upperarm_twist_s1", 114},
+                                                 {"r_f_shoulder_s", 6}, {"l_f_shoulder_s", 12}};
+      std::function<int(std::size_t, int)> discOf = [&](std::size_t b, int depth) -> int {
+        if (auto it = rigDisc.find(rn[b]); it != rigDisc.end()) return it->second;
+        if (auto it = helper.find(rn[b]); it != helper.end()) return it->second;
+        const int parent = m.boneParent[b];
+        return parent >= 0 && depth < 64 ? discOf(std::size_t(parent), depth + 1) : 0;
+      };
+      for (std::size_t b = 0; b < nb; ++b) {
+        Piece pc;
+        pc.from = gj[b], pc.to = tj[b], pc.r = rot[b], pc.disc = discOf(b, 0), pc.set = true;
+        piece[b] = pc;
+        if (auto it = rigDisc.find(rn[b]); it != rigDisc.end() && rn[b] != "spine_1" && rn[b] != "r_palm" &&
+            rn[b] != "l_palm" && rn[b] != "r_wep" && rn[b] != "l_wep")
+          rigPlace[it->second] = tj[b];
+      }
+      placeRig = [&] {
+        for (int need : {17, 1, 2, 3, 4, 7, 8, 10, 13, 14, 16, 18, 19, 20, 22, 23, 24})
+          if (!rigPlace.count(need)) fail(fmt("hybrid rig: the mod has no bone for Leon's part %d", need));
+        std::map<int, V3> nw;
+        for (const auto &[id, b] : skel) nw[id] = b.at;
+        std::set<int> fixed{0};
+        for (const auto &[id, at] : rigPlace)
+          if (skel.count(id) && id != 0) nw[id] = at, fixed.insert(id);
+        // helpers between two joints: at their old share of the line (the elbow / shoulder blends at the joint)
+        const std::pair<int, std::pair<int, int>> between[] = {{6, {5, 7}}, {113, {7, 7}}, {117, {8, 8}}, {9, {8, 10}},
+            {12, {11, 13}}, {114, {13, 13}}, {118, {14, 14}}, {15, {14, 16}}};
+        for (const auto &[p, ab] : between) {
+          if (!skel.count(p) || !skel.count(ab.first) || !skel.count(ab.second)) continue;
+          const V3 la = discSkel.at(ab.first).at, lb = discSkel.at(ab.second).at;
+          const double l2 = dot(lb - la, lb - la);
+          const double t = ab.first == ab.second || l2 < 1e-9 ? 0.0 : dot(discSkel.at(p).at - la, lb - la) / l2;
+          nw[p] = nw[ab.first] + (nw[ab.second] - nw[ab.first]) * t;
+          fixed.insert(p);
+        }
+        // the rest with their nearest placed ancestor (face, hair and coat strands, pads, holster)
+        for (const auto &[id, b] : skel) {
+          if (fixed.count(id)) continue;
+          int a = b.parent;
+          for (int guard = 0; a >= 0 && !fixed.count(a) && guard < 256; ++guard) a = skel.count(a) ? skel.at(a).parent : -1;
+          if (a >= 0) nw[id] = discSkel.at(id).at + (nw[a] - discSkel.at(a).at);
+        }
+        double most = 0;
+        int mostId = -1;
+        for (auto &[id, b] : skel) {
+          const double d = len(nw[id] - b.at);
+          if (d > most) most = d, mostId = id;
+          b.at = nw[id];
+        }
+        for (int id : {17, 2, 4, 7, 10, 18, 20})
+          log += fmt("  part %3d at %.0f %.0f %.0f (disc %.0f %.0f %.0f)\n", id, nw[id].x, nw[id].y, nw[id].z,
+                     discSkel.at(id).at.x, discSkel.at(id).at.y, discSkel.at(id).at.z);
+        log += fmt("hybrid rig: the mesh turned into the Remake's rest pose; %zu of Leon's parts on its joints, the rest "
+                   "moved with them (most: part %d, %.0f mm)\n", rigPlace.size(), mostId, most);
+      };
+    }
     // The fingers on Leon's (DevJunior, 10.12.2026: "las manos del modelo no se mueven como las originales"): a rigged
     // model's finger bones moved with its hand, so its fingers never closed round a weapon. Each finger chain (bones
     // named finger / thumb, joined parent to child) goes on one of Leon's: per hand (by the side its joints are on)
@@ -2529,7 +2732,8 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       for (const auto &u : unknown) list += (list.empty() ? "" : ", ") + u;
       log += "bones not known here, moved with their parent: " + list + "\n";
     }
-    log += fmt("limbs stretched to Leon's bones by %.2f..%.2f\n", kMin, kMax);
+    if (o.remakeRig) placeRig();
+    else log += fmt("limbs stretched to Leon's bones by %.2f..%.2f\n", kMin, kMax);
     const Bytes &posed = body;
 
     // the vertices on Leon's skeleton, their weights by his bones
@@ -3698,7 +3902,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         }
       }
     };
-    Bytes bodyCoat = body;
+    Bytes bodyCoat = o.remakeRig ? rigModel(body, discSkel, skel, false) : body;
     placeCoat(bodyCoat);
     const Converted conv = buildModel(bodyCoat, byMat, P, N, m.uv, W, matSlot, n0 + add.size(), std::size_t(o.palette));
     log += "entry   0 BIN: " + conv.stats + "\n";
@@ -3757,13 +3961,15 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       if (i == 0) entries.push_back(convCoat.blob);
       else if (i == 1) entries.push_back(appendTpl(tpl, add));
       else if (lentModel.count(i)) entries.push_back(lentModel.at(i).blob);
-      else if (handsIn.count(i)) entries.push_back(handsIn.at(i));
+      else if (handsIn.count(i)) entries.push_back(o.remakeRig ? rigModel(handsIn.at(i), discSkel, skel, true) : handsIn.at(i));
       else if (fold.count(i) && gc.kind(i) == "BIN" && !gc.entry(i).empty()) {
-        entries.push_back(foldModel(gc.entry(i), skel));
+        entries.push_back(foldModel(o.remakeRig ? rigModel(gc.entry(i), discSkel, skel, false) : gc.entry(i), skel));
         folded += (folded.empty() ? "" : ", ") + std::to_string(i);
       } else if (hair.count(i) && gc.kind(i) == "BIN" && !gc.entry(i).empty()) {
-        entries.push_back(foldBelow(gc.entry(i), skel, cut));
+        entries.push_back(foldBelow(o.remakeRig ? rigModel(gc.entry(i), discSkel, skel, true) : gc.entry(i), skel, cut));
         folded += (folded.empty() ? "" : ", ") + std::to_string(i) + fmt(" (below %.0f mm)", cut);
+      } else if (o.remakeRig && gc.kind(i) == "BIN" && !gc.entry(i).empty()) {
+        entries.push_back(rigModel(gc.entry(i), discSkel, skel, true));  // a disc model beside the skin, on the rig
       } else {
         entries.push_back(gc.entry(i));
       }

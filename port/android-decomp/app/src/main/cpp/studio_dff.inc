@@ -534,6 +534,53 @@ Bytes foldModel(const Bytes &model, const std::map<int, DiscBone> &skel) {
   return m;
 }
 
+// The hybrid rig (Remake movement framework E1): a BIN's skeleton records onto the moved rest pose (every part the
+// skeleton knows: a local offset from its parent, a root at its joint), and, `shift`, each vertex moved as the joint of
+// the first bone of its weight entry moved (a model of the disc kept beside the skin: hands, accessories)
+Bytes rigModel(const Bytes &model, const std::map<int, DiscBone> &from, const std::map<int, DiscBone> &to, bool shift) {
+  Bytes m = model;
+  if (m.size() < 0x60) return m;
+  const unsigned n = m[0x19];
+  const std::uint32_t head = be32(m, 0);
+  for (unsigned i = 0; i < n; ++i) {
+    const std::size_t r = head + std::size_t(i) * 16;
+    if (r + 16 > m.size()) break;
+    const int id = m[r], parent = m[r + 1] == 0xFF ? -1 : int(m[r + 1]);
+    if (!to.count(id) || (parent >= 0 && !to.count(parent))) continue;
+    V3 local = to.at(id).at - (parent >= 0 ? to.at(parent).at : V3{});
+    if (parent < 0 && from.count(id)) {  // a root keeps how far it was from its joint (an attachment's own origin)
+      const V3 was{bef32(m, r + 4), bef32(m, r + 8), bef32(m, r + 12)};
+      local = was + (to.at(id).at - from.at(id).at);
+    }
+    for (int c = 0; c < 3; ++c) {
+      const float f = float(c == 0 ? local.x : c == 1 ? local.y : local.z);
+      std::uint32_t u;
+      std::memcpy(&u, &f, 4);
+      set32(m, r + 4 + std::size_t(c) * 4, u);
+    }
+  }
+  if (!shift) return m;
+  const std::uint32_t wgt = be32(m, 0x14), vtx = be32(m, 0x30);
+  const unsigned nv = be16(m, 0x38), sh = m.at(0x28);
+  const bool big = be16(m, 0x2A) > 0xFF;
+  const double s = double(1 << sh);
+  auto q = [&](double v) { return unsigned(std::max(-32768, std::min(32767, int(std::lround(v * s)))) & 0xFFFF); };
+  for (unsigned i = 0; i < nv; ++i) {
+    const std::size_t p = vtx + std::size_t(i) * 8;
+    if (p + 8 > m.size()) break;
+    const unsigned wi = be16(m, p + 6);
+    const std::size_t e = wgt + std::size_t(wi) * (big ? 12 : 8);
+    const int bone = e < m.size() ? (big ? int(be16(m, e)) : int(m.at(e))) : -1;
+    if (!from.count(bone) || !to.count(bone)) continue;
+    const V3 d = to.at(bone).at - from.at(bone).at;
+    const unsigned x = q(double(std::int16_t(be16(m, p))) / s + d.x), y = q(double(std::int16_t(be16(m, p + 2))) / s + d.y),
+                   z = q(double(std::int16_t(be16(m, p + 4))) / s + d.z);
+    m[p] = std::uint8_t(x >> 8), m[p + 1] = std::uint8_t(x), m[p + 2] = std::uint8_t(y >> 8), m[p + 3] = std::uint8_t(y);
+    m[p + 4] = std::uint8_t(z >> 8), m[p + 5] = std::uint8_t(z);
+  }
+  return m;
+}
+
 // A BIN of the disc with only its part below `cut` (rest height, mm) folded away, each vertex there onto the first bone
 // of its weight entry: Ashley's "outfit" model holds her hair and her skirt; a new outfit under her own head keeps the
 // hair (no part spans the cut: the hair ends at her neck, the skirt at her hips)

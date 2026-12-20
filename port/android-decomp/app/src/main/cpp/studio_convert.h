@@ -112,6 +112,11 @@ struct Options {
   bool coatCloth = false;
   // the model's finger bones on Leon's finger joints (34..63), so its fingers close round a weapon
   bool fingers = false;
+  // the hybrid rig of the Remake movement framework (E1, DevJunior 19.12.2026: "quiero el sistema de movimiento del
+  // remake"): RE4 Remake mods keep their own shape and weights; Leon's skeleton is moved onto the mod's bones instead
+  // (port/tools/remake_rig.py: same parts and parents, the Remake's rest pose; part 0 stays). Turns off the fitting
+  // (fitBody, trunkToHead, transfer, shoulderLift, crotch)
+  bool remakeRig = false;
   Bytes handsFrom;
   // the PC HUD (ConvertCoreHud): a picture this close to the disc's (mean difference per pixel, 0..255) is not the
   // mod's and stays the disc's

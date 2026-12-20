@@ -25636,3 +25636,16 @@ correctamente“.
   Ausgabe JSON (Ruhelagen relativ) und PNG (Vergleich vorne/seitlich), geprüft mit cha0_general und pl00. Für die Haut
   mit echten Remake-Gewichten fehlt ein Remake-Körpernetz (die vorhandenen Mods bringen nur Kopf und Haar; RE4R_Leon_7z
   ist unvollständig, 200 von ~2500 MB).
+- Nachtrag 20.12.2026, Rahmenwerk E1, **hybrides Rig im Studio-Konverter** (`Options::remakeRig`, `skinOnLeon`):
+  Mit dem Remake-Mod „OG Leon S. Kennedy“ (DevJunior, 20.12.2026; voller Körper `cha000_00`). Befund: die Remake-Netze
+  sind in ihrer eigenen Haltung gebunden (Arme schräg nach unten vorn, Hand bei y 1156 z 320), die Animationen ruhen
+  in der T-Pose. Daher dreht der Konverter das Netz Knochen für Knochen in die Ruhelage der Remake-Animationen
+  (`kReRest`, 59 Knochen aus `cha0_general`, Richtungen des Remake, Längen des Mods; Haut gemischt nach den Gewichten
+  des Mods) und setzt dann Leons Skelett auf diese Gelenke (wie `remake_rig.py`: 52 Teile, Teil 0 bleibt, Helfer auf
+  der Linie, Rest mit dem Vorfahren). Gewichte nach den Namen des Remake: Spine_0/Spine_1 → 1, Spine_2 → 2, Neck_0 → 3,
+  Neck_1 → 110, Finger 34..63, Armdrehung 113/114, Schultervorderseite 6/12; keine Übernahme von Leons Gewichten, kein
+  Anpassen an seinen Körper. Alle Modelle mit Skelett bekommen die neuen Ruhelagen (`rigModel`), Disc-Modelle neben der
+  Haut (Hände, Zubehör) werden mit ihrem Knochen verschoben. Host-Werkzeug `studio_remod_check --rig 1`. Geprüft: Gelenke
+  gleich wie `remake_rig.py`; Bilder in Ruhe und vier GC-Bewegungen (gegen den bisherigen Weg) ohne Risse an Schultern
+  und Ellbogen; `re4_format_compare --data` wie die Disc-Datei. pl00 3 670 016 / pl08 5 282 880 Byte (Paket geht nicht
+  ins Repository). **Nicht getestet** im Spiel; noch ohne Remake-Clips (E2) und ohne Schalter in der App.
