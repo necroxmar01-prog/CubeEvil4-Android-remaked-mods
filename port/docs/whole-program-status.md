@@ -25707,3 +25707,15 @@ correctamente“.
   Beine aus den Ziel-Gehclips jeder Waffe (`cha0_wpXXXXh`) in 8 Richtungen nach der Stickrichtung relativ zur
   Blickrichtung gemischt, mit Start, Stopp und Drehen auf der Stelle. Clips aus Stufe 2 (Remake-Animationen auf dem
   festen Skelett), Mischung mit dem Mischer aus Stufe 3. Plan im Projekt (`cubeevil4-framework-remake.md`).
+- Nachtrag 20.12.2026, **Rahmenwerk Stufe 2, Pistolen: Zielen und Schießen mit dem ganzen Körper des Remake**
+  (DevJuniors Wahl „rehacer con cuerpo completo“; der Versuch vom 26.11.2026 mit den Armen des Spiels war abgelehnt).
+  Neues Werkzeug `port/tools/pistol_full_body.py`: die Halteschleife des Remake (`cha0_wp4000H 0160_hold_loop`) mit seinen
+  eigenen Armen, eine Schleife so lang wie die Pose des Spiels; Oberkörper (Taille, Brust, Schultern, Hals zurück:
+  `spread_aim`) gedreht, bis der rechte Arm (Schulter 7 → Hand 10) dorthin zeigt, wohin die Pose des Spiels ihn mit
+  ihrer IK zeigt (die Spielposen setzen die Hände über IK-Effektoren; ohne IK stehen die Arme in Ruhe – der erste
+  Versuch verdrehte daran den Körper); Kopf wie im Spiel. Schuss: der Rückstoß des Remake (`0500_shoot`: jede Drehung
+  gegenüber seinem ersten Bild) auf das erste Bild dieser Zielpose, Beine wie beim Zielen, so lang wie der Schuss des
+  Spiels. Zeilen 0xB8+k / 0xBC+k (wep01..04, 38; aus wep01) ins move.dat des Pakets, alle anderen Zeilen unverändert
+  (wep05/06 bleiben beim Spiel: kein Disc-wep06 in der Cloud). Host-Bilder: Zielrichtung wie die Spielposen (unten,
+  waagrecht, oben), beide Hände an der Waffe. Paket „RE9 Finishers Rodada v4“ (geht nicht ins Repository). **Nicht
+  getestet** im Spiel.
