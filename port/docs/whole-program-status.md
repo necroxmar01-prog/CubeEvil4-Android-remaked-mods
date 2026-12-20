@@ -25609,3 +25609,11 @@ correctamente“.
   jedes andere Teil auf 1 zurück. Ohne die flache Unterlage des Disc-Teils. Protokoll „case: the piece of item … is the
   mod's …“. Offline mit dem SG-09 (wep02) gegen das Disc-Teil 0x23 gezeichnet: gleiche Lage. i686 und x86_64 0 Fehler,
   runtime-test 0 failed. **Nicht getestet** auf dem Gerät.
+- Nachtrag 19.12.2026 (DevJunior: „no marca la cantidad de vida correctamente, a veces pienso que tengo más vida“, mit
+  dem Paket „Remake HUD EU“ und dem core.das der EU-Disc). Vergleich der Cockpit-Texturen (Eintrag 25): der Ring
+  arbeitet mit Viertelstücken, die `LifeMeter::move` dreht – 32 (Viertel der Füllung) und 37 (volles Viertel, das den
+  leeren Teil des Rings abdeckt). Die PC-Bilder an diesen Plätzen sind dünne Bögen: 37 deckte nichts mehr ab, der Ring
+  sah voller aus. Außerdem war 23 („EMPTY“) im PC-Bild leer. `ConvertCoreHud` (studio_convert.cpp) behält 23, 32, 37
+  jetzt von der Disc (wie die Tasten 40/42 und die Granate 53). Das gelieferte Paket mit einem Skript neu gebaut (nur
+  diese drei TPLs aus der Disc, Rest unverändert, 3 160 384 Byte); Paket geht nicht ins Repository. Syntaxprüfung von
+  studio_convert.cpp ohne Fehler. **Nicht getestet** im Spiel.

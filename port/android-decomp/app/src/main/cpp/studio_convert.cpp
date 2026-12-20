@@ -4748,6 +4748,13 @@ bool ConvertCoreHud(const Bytes &gcData, const Bytes &pcData, const Packs &packs
         log += fmt("  id %3u: the GameCube's own (a button or the grenade): the disc's\n", t.id);
         continue;
       }
+      // the life ring's working parts stay (DevJunior, 19.12.2026: the ring showed more life than there was): 32 the
+      // quarter of the fill, 37 the solid quarter that covers the ring's empty part (cockpit.cpp LifeMeter::move turns
+      // them; the PC's pictures there are thin arcs that cover nothing), 23 the "EMPTY" sign (the PC's is clear)
+      if (t.id == 23 || t.id == 32 || t.id == 37) {
+        log += fmt("  id %3u: a working part of the life ring or the EMPTY sign: the disc's\n", t.id);
+        continue;
+      }
       auto it = pcById.find(mapped->second);
       if (it == pcById.end()) continue;
       const BankTpl &q = *it->second;
