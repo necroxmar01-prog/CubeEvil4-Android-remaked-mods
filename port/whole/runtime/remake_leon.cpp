@@ -91,9 +91,15 @@ struct Model {
         unsigned mat, first, count;  // its material, its first triangle and how many
         unsigned n;                  // combos loaded
         unsigned combo[10];
+        unsigned dl, dlSize;  // its display list in dlBlock: offset, bytes (32-aligned)
     };
+    // (21.12.2026, video 129807: the sound distorted while standing) the vertices as the game's figures have them: arrays
+    // the graphics processor reads (big-endian, in the mods' place) and a display list per draw, built once; a picture
+    // sends only the matrices and the calls (before: 41 000 vertices of floats through the FIFO, twice a picture)
+    unsigned char* vtxBlock = nullptr;  // pos (12 bytes), nrm (12), uv (8) per vertex
+    unsigned char* dlBlock = nullptr;
     Arr<Batch> batches;
-    void clear() { bones.clear(), verts.clear(), tris.clear(), matTex.clear(), tex.clear(), pose.clear(), skinPos.clear(), skinNrm.clear(), skinK.clear(), comboKey.clear(), vertCombo.clear(), comboMtx.clear(), batches.clear(); }
+    void clear() { bones.clear(), verts.clear(), tris.clear(), matTex.clear(), tex.clear(), pose.clear(), skinPos.clear(), skinNrm.clear(), skinK.clear(), comboKey.clear(), vertCombo.clear(), comboMtx.clear(), batches.clear(), vtxBlock = nullptr, dlBlock = nullptr; }
 };
 
 Model gModel;
@@ -261,6 +267,75 @@ void buildBatches(Model& m)
     re4_log("remake leon: %zu weight combinations (16ths), %zu draws of at most 10 matrices", u, m.batches.size());
 }
 
+void be32(unsigned char* p, const void* f)
+{
+    unsigned v;
+    memcpy(&v, f, 4);
+    p[0] = (unsigned char) (v >> 24), p[1] = (unsigned char) (v >> 16), p[2] = (unsigned char) (v >> 8), p[3] = (unsigned char) v;
+}
+
+bool buildGx(Model& m)
+{
+    const size_t nv = m.verts.size();
+    if (nv > 65535) {
+        re4_log("remake leon: %zu vertices, more than 16-bit indices reach", nv);
+        return false;
+    }
+    m.vtxBlock = (unsigned char*) re4_mod_place_alloc((unsigned long) (nv * 32), "the remake Leon's vertices");
+    if (!m.vtxBlock) {
+        return false;
+    }
+    re4_mod_place_keep(m.vtxBlock);
+    unsigned char* pos = m.vtxBlock;
+    unsigned char* nrm = m.vtxBlock + nv * 12;
+    unsigned char* uv = m.vtxBlock + nv * 24;
+    for (size_t v = 0; v < nv; v++) {
+        for (int k = 0; k < 3; k++) {
+            be32(pos + v * 12 + (size_t) k * 4, &m.verts[v].pos[k]);
+            be32(nrm + v * 12 + (size_t) k * 4, &m.verts[v].nrm[k]);
+        }
+        be32(uv + v * 8, &m.verts[v].uv[0]);
+        be32(uv + v * 8 + 4, &m.verts[v].uv[1]);
+    }
+    size_t total = 0;
+    for (size_t b = 0; b < m.batches.size(); b++) {
+        const size_t bytes = 3 + (size_t) m.batches[b].count * 3 * 7;
+        m.batches[b].dl = (unsigned) total;
+        m.batches[b].dlSize = (unsigned) ((bytes + 31) & ~(size_t) 31);
+        total += m.batches[b].dlSize;
+    }
+    m.dlBlock = (unsigned char*) re4_mod_place_alloc((unsigned long) total, "the remake Leon's display lists");
+    if (!m.dlBlock) {
+        return false;
+    }
+    re4_mod_place_keep(m.dlBlock);
+    memset(m.dlBlock, 0, total);  // the padding: GX_NOP
+    for (size_t bi = 0; bi < m.batches.size(); bi++) {
+        const Model::Batch& b = m.batches[bi];
+        unsigned char* d = m.dlBlock + b.dl;
+        const unsigned n = b.count * 3;
+        *d++ = 0x90;  // GX_TRIANGLES, vertex format 0
+        *d++ = (unsigned char) (n >> 8), *d++ = (unsigned char) n;
+        for (unsigned q = b.first; q < b.first + b.count; q++) {
+            for (int c = 0; c < 3; c++) {
+                const unsigned v = m.tris[(size_t) q * 4 + (size_t) c];
+                const unsigned k = m.vertCombo[v];
+                unsigned slot = 0;
+                while (slot + 1 < b.n && b.combo[slot] != k) {
+                    slot++;
+                }
+                *d++ = (unsigned char) (slot * 3);
+                for (int a = 0; a < 3; a++) {  // the position, the normal and the texture coordinate: the same index
+                    *d++ = (unsigned char) (v >> 8), *d++ = (unsigned char) v;
+                }
+            }
+        }
+    }
+    re4_log("remake leon: %zu vertices and %zu draws' display lists (%zu bytes) for the graphics processor", nv,
+            m.batches.size(), total);
+    return true;
+}
+
 bool load(const char* path)
 {
     FILE* f = fopen(path, "rb");
@@ -378,6 +453,10 @@ bool load(const char* path)
     m.skinNrm.resize(nv * 3);
     m.skinK.resize(nb * 12);
     buildBatches(m);
+    if (!buildGx(m)) {
+        gModel.clear();
+        return false;
+    }
     re4_log("remake leon: %s: %u bones, %u vertices, %u triangles, %u textures", path, nb, nv, nt, ntx);
     return true;
 }
@@ -469,13 +548,13 @@ Clips gClips;
 struct Play {
     int cur = -1, prev = -1;
     float t = 0, prevT = 0, fade = 1;
-    double last = 0;
     float px = 0, pz = 0;
     bool havePos = false;
     float speed = 0;  // metres a second, smoothed
     float stride = 0, lastFeet = 0;  // the game's Leon's feet: their largest gap lately (mm), the last share
     int locked = 0;                  // frames the clip has been in step with his feet
     unsigned frameNo = ~0u;          // Render's frame the clip last moved in
+    int wantIs = -1, wantFor = 0;    // the clip the speed asks for lately, for how many pictures
 };
 
 Play gPlay;
@@ -640,35 +719,48 @@ int want(float speed)
 void animate(const cModel* pl)
 {
     Play& p = gPlay;
-    timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    const double now = (double) ts.tv_sec + (double) ts.tv_nsec * 1e-9;
-    double dt = p.last > 0 ? now - p.last : 0.0;
     // once a game picture (Render's frame number; DevJunior 20.12.2026, picture 129783: "aparecen otros Leons al
-    // moverse": a second draw in the same picture a few ms later moved the clip on again)
+    // moverse": the game draws him twice a picture). Speed and the clip's pace in game pictures (30 a second), not the
+    // clock (21.12.2026, video 129807: "camina da movimientos erráticos", a dash at the start: a load's pause and the
+    // room's first position made speeds of 180-600 m/s)
     const unsigned frameNo = re4_rt_shadow_frame_no();
-    if (frameNo != p.frameNo && dt > 0.0) {
+    if (frameNo != p.frameNo) {
+        unsigned df = p.frameNo == ~0u ? 1u : frameNo - p.frameNo;
         p.frameNo = frameNo;
-        p.last = now;
-        if (dt > 0.1) {
-            dt = 0.1;
-        }
+        df = df < 1 ? 1 : df > 3 ? 3 : df;
+        const float dt = (float) df / 30.0f;
         const float x = pl->pos.x, z = pl->pos.z;
-        if (p.havePos) {
-            const float v = sqrtf((x - p.px) * (x - p.px) + (z - p.pz) * (z - p.pz)) * 0.001f / (float) dt;
-            p.speed += (v - p.speed) * 0.3f;
+        const float moved = p.havePos ? sqrtf((x - p.px) * (x - p.px) + (z - p.pz) * (z - p.pz)) : 0.0f;
+        if (p.havePos && moved < 400.0f * (float) df) {  // more than 12 m/s: placed anew (a room, a load), no run
+            const float v = moved * 0.001f / dt;
+            p.speed += (v - p.speed) * 0.25f;
+        } else {
+            p.speed = 0;
         }
         p.px = x, p.pz = z, p.havePos = true;
-        const int w = want(p.speed);
+        int w = want(p.speed);
+        // a little hold before a change (the speed wavers around a bound): 6 pictures the same wish
+        if (w != p.cur && p.cur >= 0) {
+            p.wantFor = w == p.wantIs ? p.wantFor + (int) df : 0;
+            p.wantIs = w;
+            if (p.wantFor < 6) {
+                w = p.cur;
+            }
+        }
         if (w != p.cur) {
             if (p.cur >= 0) {
                 p.prev = p.cur, p.prevT = p.t, p.fade = 0;
-                // the new loop in step with the old one (both start with the same foot)
+                // the new loop at the same point of its stride as the old one
                 const Clip& o = gClips.clip[(size_t) p.cur];
                 const Clip& c = gClips.clip[(size_t) w];
-                p.t = o.loop && c.loop && strcmp(c.name, "stand") != 0 ? fmodf(p.t, (float) o.frames) / o.frames * c.frames : 0;
+                if (o.period > 4 && c.period > 4) {
+                    p.t = fmodf(p.t, o.period) / o.period * c.period;
+                } else {
+                    p.t = 0;
+                }
             }
             p.cur = w;
+            p.wantFor = 0;
         }
         const Clip& c = gClips.clip[(size_t) p.cur];
         float rate = 1.0f;
@@ -676,7 +768,7 @@ void animate(const cModel* pl)
             rate = p.speed / c.speed;
             rate = rate < 0.6f ? 0.6f : rate > 1.6f ? 1.6f : rate;
         }
-        p.t += (float) dt * 30.0f * rate;
+        p.t += (float) df * rate;
         // (DevJunior, 20.12.2026: "los sonidos de los pasos no van al ritmo de los pies") in step with the game's Leon's
         // feet: his footsteps' sounds come from his own motion's keys. His left foot ahead of his right (parts 20 and 24,
         // the feet the game's footsteps name), as a share of his stride lately; the clip's frame near the one it
@@ -729,14 +821,12 @@ void animate(const cModel* pl)
             p.lastFeet = p.stride > 1.0f ? ahead / p.stride : 0;
         }
         if (p.prev >= 0) {
-            p.prevT += (float) dt * 30.0f * rate;
-            p.fade += (float) dt / 0.25f;
+            p.prevT += (float) df * rate;
+            p.fade += dt / 0.25f;
             if (p.fade >= 1) {
                 p.fade = 1, p.prev = -1;
             }
         }
-    } else if (p.last <= 0) {
-        p.last = now;
     }
     if (p.cur < 0) {
         p.cur = want(0);
@@ -820,6 +910,13 @@ extern "C" int re4_remake_leon_draw(void* model, void* view, int flag)
         return 0;
     }
     Model& r = gModel;
+    // the game draws him twice a picture (the log of 21.12.2026: two calls, the same view): the second draws nothing
+    static unsigned drawnIn = ~0u;
+    const unsigned picture = re4_rt_shadow_frame_no();
+    if (picture == drawnIn) {
+        return 1;
+    }
+    drawnIn = picture;
     if (clipsReady()) {
         animate(m);
     }
@@ -859,9 +956,13 @@ extern "C" int re4_remake_leon_draw(void* model, void* view, int flag)
     GXSetCullMode(0);
     GXClearVtxDesc();
     GXSetVtxDesc(0, 1);   // GX_VA_PNMTXIDX, GX_DIRECT: each vertex's matrix of the palette
-    GXSetVtxDesc(9, 1);   // GX_VA_POS
-    GXSetVtxDesc(10, 1);  // GX_VA_NRM
-    GXSetVtxDesc(13, 1);  // GX_VA_TEX0
+    GXSetVtxDesc(9, 3);   // GX_VA_POS, GX_INDEX16
+    GXSetVtxDesc(10, 3);  // GX_VA_NRM
+    GXSetVtxDesc(13, 3);  // GX_VA_TEX0
+    const size_t nvx = r.verts.size();
+    GXSetArray(9, r.vtxBlock, 12);
+    GXSetArray(10, r.vtxBlock + nvx * 12, 12);
+    GXSetArray(13, r.vtxBlock + nvx * 24, 8);
     GXSetVtxAttrFmt(0, 9, 1, 4, 0);   // GX_POS_XYZ, GX_F32
     GXSetVtxAttrFmt(0, 10, 0, 4, 0);  // GX_NRM_XYZ, GX_F32
     GXSetVtxAttrFmt(0, 13, 1, 4, 0);  // GX_TEX_ST, GX_F32
@@ -890,22 +991,7 @@ extern "C" int re4_remake_leon_draw(void* model, void* view, int flag)
             GXLoadPosMtxImm(mv, j * 3);
             GXLoadNrmMtxImm(nm, j * 3);
         }
-        GXBegin(0x90, 0, (u16) (b.count * 3));  // GX_TRIANGLES
-        for (unsigned q = b.first; q < b.first + b.count; q++) {
-            for (int c = 0; c < 3; c++) {
-                const unsigned v = r.tris[(size_t) q * 4 + (size_t) c];
-                const unsigned k = r.vertCombo[v];
-                unsigned slot = 0;
-                while (slot + 1 < b.n && b.combo[slot] != k) {
-                    slot++;
-                }
-                const Vtx& x = r.verts[v];
-                GXMatrixIndex1u8((u8) (slot * 3));
-                GXPosition3f32(x.pos[0], x.pos[1], x.pos[2]);
-                GXNormal3f32(x.nrm[0], x.nrm[1], x.nrm[2]);
-                GXTexCoord2f32(x.uv[0], x.uv[1]);
-            }
-        }
+        GXCallDisplayList(r.dlBlock + b.dl, b.dlSize);
     }
     GXSetCurrentMtx(0);
     const size_t nt = r.tris.size() / 4;

@@ -25834,3 +25834,12 @@ correctamente“.
   Bildnummer `re4_rt_shadow_frame_no`), nicht mehr nach Zeit (> 4 ms); ein zweiter Aufruf im selben Bild ließ ihn weiter-
   laufen. Für die Ursache meldet das Protokoll in den ersten bewegten Bildern jeden Aufruf (Bild, Nummer im Bild,
   Ansicht, Position, Clip). i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 20./21.12.2026, **RL3: einmal je Bild, Anzeigelisten, Tempo in Spielbildern** (Bericht und Video 129807 von
+  DevJunior, 21.12.2026: die zweiten Leons weg; „el sonido al principio… se distorsiona“, „camina da movimientos
+  erráticos“, „al iniciar el juego hace una animación rara“). Das Protokoll zeigte zwei Aufrufe je Bild mit derselben
+  Ansicht und nach Raumwechseln Geschwindigkeiten von 180–600 m/s. (1) Der zweite Aufruf im Bild zeichnet nichts.
+  (2) Ecken als Arrays des Grafikprozessors (big-endian im Mod-Platz) und eine Anzeigeliste je Zeichnung, einmal beim
+  Laden gebaut (290 KB); je Bild nur Matrizen und Aufrufe (vorher 41 000 Ecken als Gleitkommazahlen im FIFO, zweimal).
+  (3) Geschwindigkeit und Clip-Tempo in Spielbildern (Render-Bildnummer), Sprünge über 12 m/s = neu gesetzt
+  (Geschwindigkeit 0); Clipwechsel erst nach 6 Bildern gleichen Wunsches; beim Wechsel dieselbe Stelle des
+  Doppelschritts. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
