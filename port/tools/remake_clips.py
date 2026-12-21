@@ -97,6 +97,29 @@ def feet(m, frames):
     return [x / top for x in out], top
 
 
+def close_loop(frames):
+    """As re_motion_retarget.close_loop does for move.dat's loops (DevJunior, video 129842, 21.12.2026: "al caminar
+    tiene como un mini corte"): over the last third every bone's turn and place ease into the first frame's, so the
+    clip's last frame is its first, as the game's Leon's"""
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+    n = len(frames)
+    window = max(2, n // 3)
+    first, last = frames[0], frames[-1]
+    diff = [(Rotation.from_quat(a[0]) * Rotation.from_quat(b[0]).inv()).as_rotvec() for a, b in zip(first, last)]
+    dpos = [np.array(a[1]) - np.array(b[1]) for a, b in zip(first, last)]
+    out = []
+    for i, row in enumerate(frames):
+        t = (i - (n - 1 - window)) / float(window)
+        if t <= 0.0:
+            out.append(row)
+            continue
+        w = t * t * (3.0 - 2.0 * t)
+        out.append([(tuple((Rotation.from_rotvec(diff[k] * w) * Rotation.from_quat(q)).as_quat()),
+                     tuple(np.array(tr) + dpos[k] * w)) for k, (q, tr) in enumerate(row)])
+    return out
+
+
 def mirror_clips(by):
     """The game's Leon's own movements of move.dat (re9_finisher_pack.py --move: MOVES and CLIPS), the same frames,
     named "mv" + their code in hex ("mv02" the walk, "mv80" its start): the Remake's Leon plays the one the game's Leon
@@ -107,10 +130,10 @@ def mirror_clips(by):
     for slot, name, lengths, _flags in P.MOVES:
         m = next(x for x in by.values() if x.name.endswith(name))
         first, length = P.find_loop(m, lengths)
-        out.append(("mv%02x" % slot, m, list(np.arange(first, first + length + 1e-6, 2.0))))
+        out.append(("mv%02x" % slot, m, list(np.arange(first, first + length + 1e-6, 2.0)), True))
     for code, name in P.CLIPS:
         m = next(x for x in by.values() if x.name.endswith(name))
-        out.append(("mv%02x" % code, m, list(np.arange(0.0, m.frames + 1e-6, 2.0))))
+        out.append(("mv%02x" % code, m, list(np.arange(0.0, m.frames + 1e-6, 2.0)), code in P.CLIP_LOOPS))
     return out
 
 
@@ -135,8 +158,10 @@ def main():
         sep, top = feet(m, frames)
         clips.append((state, len(frames), loop, speed, frames, sep))
         print("clip %-6s %-36s %4d frames, %.2f m/s, stride %.2f m" % (state, name, len(frames), speed, top))
-    for state, m, at in mirror_clips(by):
+    for state, m, at, closed in mirror_clips(by):
         names, frames, speed = clip_frames(m, 0, 0, at)
+        if closed:
+            frames = close_loop(frames)
         sep, top = feet(m, frames)
         clips.append((state, len(frames), 0, speed, frames, sep))
         print("clip %-6s %-36s %4d frames from %.0f (the game's Leon's own)" % (state, m.name, len(frames), at[0]))

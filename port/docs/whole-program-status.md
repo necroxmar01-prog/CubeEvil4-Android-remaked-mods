@@ -25866,3 +25866,9 @@ correctamente“.
   denselben Bildern wie `re9_finisher_pack.py --move` (MOVES über find_loop, CLIPS alle 2 Quellbilder), zusammen
   20 Clips, 3,07 MB. i686-Build, runtime-test 0 Fehler, Host-Test liest die neue clips.dat (20 Clips). **Nicht
   getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Remake-Leon: Gehschleife ohne Ruck** (Video 129842 von DevJunior: „al caminar tiene como un
+  mini corte“; Joggen und Sprint gut). Die Schleifen in move.dat sind über `re_motion_retarget.close_loop`
+  geschlossen (letztes Bild = erstes), die gespiegelten Clips nicht: beim Umbruch sprang das Gehen um 6,4°, der Stand
+  um 3,3°. `remake_clips.py` schließt jetzt die Schleifen (mv00/02/06/08/88) genauso (letztes Drittel, Smoothstep).
+  Geprüft: Umbruch 0,00° bei allen fünf. Nur die Daten (leon/clips.dat), die App bleibt. **Nicht getestet** auf dem
+  Gerät.
