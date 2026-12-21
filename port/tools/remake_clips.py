@@ -120,6 +120,38 @@ def close_loop(frames):
     return out
 
 
+# the game's Leon goes on from these transitions into that movement at its frame 0 (runtime/locomotion.cpp: the run
+# turns 0x84/0x85 start from the run and go back to it; reports
+# of 21.12.2026: "0x80 -> 0x02 at its frame 0.0")
+NEXT = {0x80: 0x02, 0x81: 0x00, 0x82: 0x06, 0x83: 0x00, 0x84: 0x06, 0x85: 0x06, 0x86: 0x00, 0x87: 0x00,
+        0x89: 0x88, 0x8A: 0x00, 0x8B: 0x88}
+
+
+def ease_into(frames, target, share=0.4):
+    """A transition's last share eased into the movement after it (DevJunior, 21.12.2026: "el corte se ve en un brazo y
+    la cabeza, como si se ajustaran al poco tiempo de caminar": the walk start ends with the left upper arm 13-18
+    degrees off the walk's at every frame): every bone's turn and place (the root's left alone) blend over the last
+    share into the next movement's first frame, smoothstep"""
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+    n = len(frames)
+    window = max(2, int(n * share))
+    last = frames[-1]
+    diff = [None] + [(Rotation.from_quat(a[0]) * Rotation.from_quat(b[0]).inv()).as_rotvec()
+                     for a, b in zip(target[1:], last[1:])]
+    dpos = [None] + [np.array(a[1]) - np.array(b[1]) for a, b in zip(target[1:], last[1:])]
+    out = []
+    for i, row in enumerate(frames):
+        t = (i - (n - 1 - window)) / float(window)
+        if t <= 0.0:
+            out.append(row)
+            continue
+        w = t * t * (3.0 - 2.0 * t)
+        out.append([row[0]] + [(tuple((Rotation.from_rotvec(diff[k] * w) * Rotation.from_quat(q)).as_quat()),
+                                tuple(np.array(tr) + dpos[k] * w)) for k, (q, tr) in enumerate(row) if k > 0])
+    return out
+
+
 def mirror_clips(by):
     """The game's Leon's own movements of move.dat (re9_finisher_pack.py --move: MOVES and CLIPS), the same frames,
     named "mv" + their code in hex ("mv02" the walk, "mv80" its start): the Remake's Leon plays the one the game's Leon
@@ -158,10 +190,17 @@ def main():
         sep, top = feet(m, frames)
         clips.append((state, len(frames), loop, speed, frames, sep))
         print("clip %-6s %-36s %4d frames, %.2f m/s, stride %.2f m" % (state, name, len(frames), speed, top))
+    mirrored = []
     for state, m, at, closed in mirror_clips(by):
         names, frames, speed = clip_frames(m, 0, 0, at)
         if closed:
             frames = close_loop(frames)
+        mirrored.append((state, m, at, frames, speed))
+    first = {int(st[2:], 16): fr[0] for st, _m, _at, fr, _sp in mirrored}
+    for state, m, at, frames, speed in mirrored:
+        nxt = NEXT.get(int(state[2:], 16))
+        if nxt is not None and nxt in first:
+            frames = ease_into(frames, first[nxt])
         sep, top = feet(m, frames)
         clips.append((state, len(frames), 0, speed, frames, sep))
         print("clip %-6s %-36s %4d frames from %.0f (the game's Leon's own)" % (state, m.name, len(frames), at[0]))

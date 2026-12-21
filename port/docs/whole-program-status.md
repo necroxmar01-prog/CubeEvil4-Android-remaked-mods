@@ -25899,3 +25899,10 @@ correctamente“.
   als Ruck. Jetzt beim Wechsel der gespiegelten Bewegung: neuer Clip sofort, der Unterschied zur zuletzt gezeigten
   Pose (je Knochen Drehung und Lage) darübergelegt und per Smoothstep ausgeblendet, 0,4 s aus dem/in den Stand,
   sonst 0,3 s. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Remake-Leon: Übergänge enden in der nächsten Bewegung** (DevJunior: „el corte se ve en un
+  brazo y la cabeza, como si se ajustaran al poco tiempo de empezar a caminar“). Der Anlauf 0x80 endet 18° (linker
+  Oberarm), Hand 12°, Bein 11° neben dem ersten Bild des Gehens, in das der Spiel-Leon bei Bild 0 übergeht; die
+  Inertialisierung zeigte das als Nachjustieren. `remake_clips.py ease_into`: die letzten 40 % jedes Übergangs laufen
+  per Smoothstep in das erste Bild der folgenden Bewegung aus (0x80→02, 0x82/84/85→06, 0x89/8B→88, Halte und
+  Stand-Wenden →00; die Wurzel bleibt). Geprüft: Ende gegen Folgebild 0,00° bei allen, größter Schritt je Bild nicht
+  größer als vorher. Nur Daten (leon/clips.dat). **Nicht getestet** auf dem Gerät.
