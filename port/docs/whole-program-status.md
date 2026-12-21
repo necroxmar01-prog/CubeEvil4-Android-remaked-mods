@@ -25813,3 +25813,12 @@ correctamente“.
   Leon im Bild. `remake_clips.py`: stand ganz (1 217 Bilder statt 300), Schleifen ohne ihr letztes Bild (gleich dem
   ersten). Übergang am Schleifenende geprüft (stand 0,8°, walk 7,9°, jog 18°, dash 24° – wie ein gewöhnlicher Schritt).
   i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 20.12.2026, **RL3: zweiter Leon beim Laufen, Schritte im Takt** (Video 129774 von DevJunior: „se está dibujando
+  un segundo Leon al trotar y al correr“, „los sonidos de los pasos no van al ritmo de los pies“). (1) Patch 0997
+  (`shadow.cpp shadowModelTrans` / `shadowModelTrans2`): das Spiel zeichnet ein Modell ein zweites Mal mit den
+  empfangenen Schatten; für den Spieler war das der Spiel-Leon, sichtbar durch den Remake-Leon. Ausgelassen, solange
+  `re4_remake_leon_shown`. (2) Die Schrittgeräusche kommen aus der Bewegung des Spiel-Leon. `remake_clips.py` speichert
+  je Clip und Bild, wie weit der linke Fuß vor dem rechten steht (Anteil −1..1; walk 12 Doppelschritte, jog 8, dash 1);
+  `remake_leon.cpp` misst dasselbe an den Füßen des Spiel-Leon (Teile 20/24, die der Schrittgeräusche) und zieht den
+  Clip innerhalb eines halben Doppelschritts auf das Bild mit gleichem Anteil und gleicher Richtung (je Bild höchstens
+  3 Bilder). i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.

@@ -280,6 +280,8 @@ struct Clip {
     int loop;
     float speed;                // metres a second its root travels
     const unsigned char* data;  // frames x bones x (s16 q[4], f32 t[3])
+    const float* feet;          // per frame: the left foot ahead of the right, -1..1 (nullptr none)
+    float period;               // frames of one stride pair (two steps), 0 none
 };
 
 struct Clips {
@@ -302,6 +304,8 @@ struct Play {
     float px = 0, pz = 0;
     bool havePos = false;
     float speed = 0;  // metres a second, smoothed
+    float stride = 0, lastFeet = 0;  // the game's Leon's feet: their largest gap lately (mm), the last share
+    int locked = 0;                  // frames the clip has been in step with his feet
 };
 
 Play gPlay;
@@ -349,6 +353,16 @@ bool loadClips(const char* path)
             return false;
         }
         c.data = &b[at];
+        const unsigned fat = rd32(p + 56);
+        c.feet = nullptr, c.period = 0;
+        if (fat && (fat & 3) == 0 && (size_t) fat + (size_t) c.frames * 4 <= b.size()) {
+            c.feet = (const float*) &b[fat];
+            int cross = 0;
+            for (int f = 0; f + 1 < c.frames; f++) {
+                cross += (c.feet[f] < 0) != (c.feet[f + 1] < 0) ? 1 : 0;
+            }
+            c.period = cross >= 2 ? 2.0f * (float) c.frames / (float) cross : 0;
+        }
         gClips.clip.push_back(c);
     }
     // the model's bones by name
@@ -489,6 +503,56 @@ void animate(const cModel* pl)
             rate = rate < 0.6f ? 0.6f : rate > 1.6f ? 1.6f : rate;
         }
         p.t += (float) dt * 30.0f * rate;
+        // (DevJunior, 20.12.2026: "los sonidos de los pasos no van al ritmo de los pies") in step with the game's Leon's
+        // feet: his footsteps' sounds come from his own motion's keys. His left foot ahead of his right (parts 20 and 24,
+        // the feet the game's footsteps name), as a share of his stride lately; the clip's frame near the one it
+        // plays now with the same share, moving the same way, and the clip drawn towards it
+        cModel* g = (cModel*) pl;
+        cParts* fa = c.feet && c.period > 4 ? g->getPartsPtr(20) : nullptr;
+        cParts* fb = fa ? g->getPartsPtr(24) : nullptr;
+        if (fa && fb) {
+            const Vec& a = fa->world;
+            const Vec& b = fb->world;
+            const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+            const float side = dx * pl->mat[0][0] + dy * pl->mat[1][0] + dz * pl->mat[2][0];
+            float ahead = dx * pl->mat[0][2] + dy * pl->mat[1][2] + dz * pl->mat[2][2];
+            if (side < 0) {
+                ahead = -ahead;  // 20 is the right foot: the left (24) ahead is the other way
+            }
+            const float mag = ahead < 0 ? -ahead : ahead;
+            p.stride = p.stride * 0.97f > mag ? p.stride * 0.97f : mag;
+            if (p.stride > 80.0f) {
+                const float share = ahead / p.stride, moving = share - p.lastFeet;
+                float best = 1e9f;
+                int at = -1;
+                const int n = c.frames, half = (int) (c.period * 0.5f);
+                for (int k = -half; k <= half; k++) {
+                    int f = ((int) p.t + k) % n;
+                    f = f < 0 ? f + n : f;
+                    const float d = c.feet[(f + 1) % n] - c.feet[f];
+                    float e = c.feet[f] - share;
+                    e = e < 0 ? -e : e;
+                    e += (d < 0) != (moving < 0) ? 0.5f : 0.0f;
+                    e += 0.01f * (float) (k < 0 ? -k : k) / (float) (half + 1);
+                    if (e < best) {
+                        best = e, at = k;
+                    }
+                }
+                if (at != 0 && best < 0.6f) {
+                    const float step = (float) at * 0.35f;
+                    p.t += step > 3.0f ? 3.0f : step < -3.0f ? -3.0f : step;
+                    p.locked = 0;
+                } else if (++p.locked == 30) {
+                    static int told = 0;
+                    if (told < 4) {
+                        told++;
+                        re4_log("remake leon: %s in step with the game's Leon's feet (stride %.0f mm, every %.0f frames)",
+                                c.name, p.stride, c.period);
+                    }
+                }
+            }
+            p.lastFeet = p.stride > 1.0f ? ahead / p.stride : 0;
+        }
         if (p.prev >= 0) {
             p.prevT += (float) dt * 30.0f * rate;
             p.fade += (float) dt / 0.25f;
@@ -559,6 +623,12 @@ bool ready()
 }
 
 }  // namespace
+
+// Patch 0997 (shadow.cpp shadowModelTrans / shadowModelTrans2): the player drawn as the remake's Leon now
+extern "C" int re4_remake_leon_shown(void* model)
+{
+    return model && model == (void*) pPL && pG && !StaFlagChk(pG, STA_EVENT) && ready() ? 1 : 0;
+}
 
 // Patch 0996 (trans.cpp commonModelTrans, at its start): 1 = Leon drawn here (the game's parts are not drawn), 0 = the
 // game draws the model as before. viewMat: the view the game draws with (the camera's, or the shadow's).

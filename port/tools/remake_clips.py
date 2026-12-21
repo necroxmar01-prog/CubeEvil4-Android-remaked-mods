@@ -8,7 +8,10 @@ leon/clips.dat, little-endian:
     0   "RLC1", u32 version 1, u32 bones, u32 clips, u32 offset of the bones, u32 offset of the clips (32-aligned)
     bones (92 bytes each): char name[60], s32 parent, f32 rest translation[3], f32 rest rotation[4] (x, y, z, w)
     clips (64 bytes each): char name[44], u32 frames (30 a second), u32 loop (1), f32 speed (metres a second the root
-        travels), u32 flags (0), u32 offset of its frames
+        travels), u32 offset of its feet (0 none), u32 offset of its frames
+    a clip's feet (DevJunior 20.12.2026: "los sonidos de los pasos no van al ritmo de los pies"): per frame f32, the left
+        foot ahead of the right along the clip's forward, as a share of its largest (-1..1); runtime/remake_leon.cpp
+        keeps the clip in step with the game's Leon's feet (his footsteps' sounds come from his own motion)
     a clip's frames: per frame per bone s16 rotation[4] (x, y, z, w times 32767), f32 translation[3] (metres, the
         bone's local, the root's as the clip has it: the runtime takes the travel out)
 """
@@ -56,6 +59,44 @@ def clip_frames(m, keep, loop):
     return names, out, speed
 
 
+def feet(m, frames):
+    """per frame: (L_Foot - R_Foot).z in the clip's root space, divided by its largest"""
+    names = [b.name for b in m.bones]
+    par = [b.parent for b in m.bones]
+    li, ri = names.index("L_Foot"), names.index("R_Foot")
+
+    def rot(q, v):
+        x, y, z, w = q
+        # v + 2 w (q x v) + 2 q x (q x v)
+        cx = y * v[2] - z * v[1]
+        cy = z * v[0] - x * v[2]
+        cz = x * v[1] - y * v[0]
+        cx2 = y * cz - z * cy
+        cy2 = z * cx - x * cz
+        cz2 = x * cy - y * cx
+        return (v[0] + 2 * (w * cx + cx2), v[1] + 2 * (w * cy + cy2), v[2] + 2 * (w * cz + cz2))
+
+    def qmul(a, b):
+        ax, ay, az, aw = a
+        bx, by, bz, bw = b
+        return (aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+                aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz)
+
+    out = []
+    for row in frames:
+        wq, wp = [None] * len(row), [None] * len(row)
+        for i, (q, t) in enumerate(row):
+            if par[i] < 0 or i == 0:
+                wq[i], wp[i] = (0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 0.0)  # the root left out, as the runtime does
+            else:
+                pq, pp = wq[par[i]], wp[par[i]]
+                r = rot(pq, t)
+                wq[i], wp[i] = qmul(pq, q), (pp[0] + r[0], pp[1] + r[1], pp[2] + r[2])
+        out.append(wp[li][2] - wp[ri][2])
+    top = max(abs(x) for x in out) or 1.0
+    return [x / top for x in out], top
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out")
@@ -74,8 +115,9 @@ def main():
         if [b.name for b in m.bones] != [b.name for b in skel]:
             raise SystemExit("%s: another skeleton" % name)
         names, frames, speed = clip_frames(m, keep, loop)
-        clips.append((state, len(frames), loop, speed, frames))
-        print("clip %-6s %-36s %4d frames, %.2f m/s" % (state, name, len(frames), speed))
+        sep, top = feet(m, frames)
+        clips.append((state, len(frames), loop, speed, frames, sep))
+        print("clip %-6s %-36s %4d frames, %.2f m/s, stride %.2f m" % (state, name, len(frames), speed, top))
     out = bytearray(b"RLC1")
     out += struct.pack("<5I", 1, len(skel), len(clips), 0, 0)
 
@@ -92,13 +134,16 @@ def main():
     struct.pack_into("<I", out, 20, len(out))
     table = len(out)
     out += bytes(64 * len(clips))
-    for k, (state, n, loop, speed, frames) in enumerate(clips):
+    for k, (state, n, loop, speed, frames, sep) in enumerate(clips):
         align()
         at = len(out)
         for row in frames:
             for q, t in row:
                 out += struct.pack("<4h3f", *[max(-32767, min(32767, int(round(c * 32767)))) for c in q], *t)
-        struct.pack_into("<44sIIfII", out, table + 64 * k, state.encode(), n, loop, speed, 0, at)
+        align()
+        fat = len(out)
+        out += struct.pack("<%df" % n, *sep)
+        struct.pack_into("<44sIIfII", out, table + 64 * k, state.encode(), n, loop, speed, fat, at)
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_bytes(bytes(out))
     print("%s: %d bones, %d clips, %d bytes" % (a.out, len(skel), len(clips), len(out)))

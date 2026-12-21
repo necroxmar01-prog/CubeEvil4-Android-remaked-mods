@@ -1,0 +1,30 @@
+# Patch 0997 (device video 129774 of DevJunior, 20.12.2026: "se está dibujando un segundo Leon al trotar y al correr").
+# Not a bug of the prototype: the mods' remake branch (patch 0996, runtime/remake_leon.cpp). shadowModelTrans and
+# shadowModelTrans2 draw a model a second time over itself with the shadows it receives; for the player while the
+# remake's Leon is drawn in his place (re4_remake_leon_shown) that second draw was the game's Leon, seen through. Left
+# out for him (he takes no received shadow until the remake's model draws its own). Declared in re4_whole_prelude.h.
+
+--- a/src/game/shadow.cpp
++++ b/src/game/shadow.cpp
+@@ -1533,6 +1533,10 @@
+     Mtx nrm;
+     u32 i;
+ 
++    if (re4_remake_leon_shown(m)) { /* port: patch 0997 */
++        return;
++    }
++
+     if (use_shd_cammove) {
+         Vec look;
+         Mtx tr;
+@@ -1617,6 +1621,10 @@
+     Mtx nrm;
+     u32 i;
+ 
++    if (re4_remake_leon_shown(m)) { /* port: patch 0997 */
++        return;
++    }
++
+     PSMTXConcat(viewMat, m->pList->mat, mv);
+     PSMTXInverse(mv, inv);
+     PSMTXTranspose(inv, nrm);
