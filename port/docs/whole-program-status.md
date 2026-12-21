@@ -25948,3 +25948,10 @@ correctamente“.
   nach 10 ruhigen Bildern und bis 60; `remake_clips.py --grip`: Finger am Pistolengriff (Clip „grip“ aus
   cha0_wp4000h 0160_hold_loop). Geprüft: i686-Build, runtime-test 0 Fehler, bendArm-Test mit echten Dateien 0,00 mm.
   **Nicht getestet** auf dem Gerät (Fingerhaltung, Gehen mit Pistole, Übergang).
+- Nachtrag 21.12.2026, **zurück zum klassischen Leon** (Entscheidung von DevJunior: „esto no termina de quedar, por
+  favor regresa al sistema clásico que teníamos y solo vamos moviendo poco a poco el sistema de movimiento suave“).
+  Der Remake-Leon mit eigenem Skelett ist abgeschaltet (`remake_leon.cpp kRemakeLeonOn = false`; Patches 0996/0997
+  geben sofort ab, der Test läuft weiter): gezeichnet wird der Spiel-Leon mit em/-Skin und move.dat, auch wenn ein
+  Paket leon/remake.dat enthält. `locomotion.cpp transitions` wieder genau wie vor RL1 (Stand 69a52ff9), also auch ohne
+  „Anlauf fortsetzen“ (b4a86adb) und „Schleife ab Bild 1“ (257156cf); diese kommen einzeln zurück, eine Änderung je
+  APK. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
