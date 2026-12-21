@@ -554,6 +554,8 @@ struct Play {
     int stillFor = 0;                // pictures he has not moved
     float fadeTime = 0.25f;          // the blend's length (s)
     int mirror = -1;                 // the game's Leon's movement mirrored (move.dat code), -1 none
+    int lastCode = -1, lostFor = 0;  // the last one mirrored, pictures since the game's Leon left it
+    bool lastLoop = false;
 };
 
 Play gPlay;
@@ -755,7 +757,40 @@ void animate(const cModel* pl)
         // movements (move.dat: loops, starts, stops, turns, at the game's pace and footsteps): the same clip at his
         // frame, when leon/clips.dat holds it ("mv" + its code)
         float gf = 0;
-        const int code = re4_move_now(&gf);
+        int code = re4_move_now(&gf);
+        if (code >= 0x100) {
+            // mirrored (the other foot first): not drawn mirrored yet; told, then as another motion
+            static int toldFlip;
+            if (toldFlip < 8 && p.mirror != code) {
+                toldFlip++;
+                re4_log("remake leon: the game's Leon's movement 0x%02x mirrored the other way round (not yet)",
+                        code & 0xFF);
+            }
+            p.mirror = code;
+            code = -1;
+        }
+        // (DevJunior, video 129843: "al caminar el personaje se hacía atrás y adelante") a picture or two of another
+        // motion between two of the remake's (the game's blends, a routine's first frame): the last one goes on at
+        // the game's pace for up to 6 pictures, not the loops by speed and back
+        if (code < 0 && p.lastCode >= 0 && p.lostFor < 6) {
+            p.lostFor += (int) df;
+            const Clip& lc = gClips.clip[(size_t) p.cur];
+            gf = p.t + (float) df;
+            if (gf > (float) (lc.frames - 1)) {
+                gf = p.lastLoop ? fmodf(gf, (float) (lc.frames - 1)) : (float) (lc.frames - 1);
+            }
+            code = p.lastCode;
+        } else if (code >= 0) {
+            if (p.lostFor > 0) {
+                static int toldLost;
+                if (toldLost < 12) {
+                    toldLost++;
+                    re4_log("remake leon: %d pictures without the game's Leon's movement, 0x%02x held", p.lostFor,
+                            p.lastCode);
+                }
+            }
+            p.lostFor = 0;
+        }
         int mc = -1;
         if (code >= 0) {
             char nm[8];
@@ -779,6 +814,8 @@ void animate(const cModel* pl)
                 }
             }
             p.mirror = code;
+            p.lastCode = code;
+            p.lastLoop = code < 0x80 || code == 0x88;
             p.t = gf;
             p.moving = p.speed > 0.1f;
             p.stillFor = 0;
@@ -792,6 +829,7 @@ void animate(const cModel* pl)
             goto posed;
         }
         p.mirror = -1;
+        p.lastCode = -1;
         if (p.cur >= 0 && gClips.clip[(size_t) p.cur].name[0] == 'm' && gClips.clip[(size_t) p.cur].name[1] == 'v') {
             // out of a mirrored movement (the game's own motion now): its loop by speed from here
             p.prev = p.cur, p.prevT = p.t, p.fade = 0, p.fadeTime = 0.2f;

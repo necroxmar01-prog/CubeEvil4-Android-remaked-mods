@@ -25872,3 +25872,10 @@ correctamente“.
   um 3,3°. `remake_clips.py` schließt jetzt die Schleifen (mv00/02/06/08/88) genauso (letztes Drittel, Smoothstep).
   Geprüft: Umbruch 0,00° bei allen fünf. Nur die Daten (leon/clips.dat), die App bleibt. **Nicht getestet** auf dem
   Gerät.
+- Nachtrag 21.12.2026, **Remake-Leon: Lücken der gespiegelten Bewegung überbrückt** (Video 129843 von DevJunior:
+  „al caminar el personaje se hacía atrás y adelante“). Vermutung (aus dem Bericht nicht sicher): zwischen zwei
+  Remake-Bewegungen spielt der Spiel-Leon kurz eine andere oder gespiegelte (Mot_attr 0x40), der Remake-Leon fiel
+  dann auf die Schleifen nach Geschwindigkeit zurück und gleich wieder zurück. Jetzt läuft die letzte gespiegelte
+  Bewegung bis zu 6 Bilder im Takt weiter; `re4_move_now` meldet Gespiegeltes mit 0x100 (noch nicht gespiegelt
+  gezeichnet, nur protokolliert), Lücken werden protokolliert („pictures without the game's Leon's movement“).
+  i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.

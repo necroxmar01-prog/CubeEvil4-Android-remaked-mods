@@ -2059,26 +2059,27 @@ int re4_move_gait(void)
 
 // runtime/remake_leon.cpp: the remake's movement the game's Leon plays now (move.dat code: 0 / 2 / 6 / 8 the stand,
 // walk, run, back step, 0x80 + i the transitions) and its frame (MOTION_INFO Mot_frame, game frames of the clip);
-// -1 another motion or a mirrored one
+// 0x100 added when mirrored; -1 another motion
 int re4_move_now(float* frame)
 {
     if (!pPL || gApplied != 1 || !on()) {
         return -1;
     }
     const void* cur = (const void*) pPL->Motion.pMot;
-    if (!cur || (pPL->Motion.Mot_attr & 0x40)) {
+    if (!cur) {
         return -1;
     }
+    const int flip = pPL->Motion.Mot_attr & 0x40 ? 0x100 : 0;  // mirrored: 0x100 added
     for (int k = 0; k < kMoves; k++) {
         if (gMove[k].mot && cur == (const void*) gMove[k].mot) {
             *frame = pPL->Motion.Mot_frame;
-            return kSlots[k];
+            return kSlots[k] | flip;
         }
     }
     for (int k = 0; k < kClips; k++) {
         if (gClip[k].mot && cur == (const void*) gClip[k].mot) {
             *frame = pPL->Motion.Mot_frame;
-            return 0x80 + k;
+            return (0x80 + k) | flip;
         }
     }
     return -1;
