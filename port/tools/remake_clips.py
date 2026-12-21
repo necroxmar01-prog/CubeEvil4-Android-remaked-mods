@@ -34,7 +34,7 @@ CLIPS = [
 ]
 
 
-def clip_frames(m, keep, loop):
+def clip_frames(m, keep, loop, at=None):
     names = [b.name for b in m.bones]
     by = {}
     for key, tr in m.tracks.items():
@@ -42,7 +42,7 @@ def clip_frames(m, keep, loop):
     last = int(m.frames) if not keep else min(int(m.frames), keep)
     out = []
     # 60 -> 30 a second; a loop without its last frame (the same as its first: it stood twice at the wrap)
-    for f in range(0, last if loop else last + 1, 2):
+    for f in (at if at is not None else range(0, last if loop else last + 1, 2)):
         row = []
         for i, b in enumerate(m.bones):
             tr = by.get(b.name, {})
@@ -97,6 +97,23 @@ def feet(m, frames):
     return [x / top for x in out], top
 
 
+def mirror_clips(by):
+    """The game's Leon's own movements of move.dat (re9_finisher_pack.py --move: MOVES and CLIPS), the same frames,
+    named "mv" + their code in hex ("mv02" the walk, "mv80" its start): the Remake's Leon plays the one the game's Leon
+    plays, at his frame (runtime/locomotion.cpp re4_move_now). Not loops: the game's frame wraps."""
+    import numpy as np
+    import re9_finisher_pack as P
+    out = []
+    for slot, name, lengths, _flags in P.MOVES:
+        m = next(x for x in by.values() if x.name.endswith(name))
+        first, length = P.find_loop(m, lengths)
+        out.append(("mv%02x" % slot, m, list(np.arange(first, first + length + 1e-6, 2.0))))
+    for code, name in P.CLIPS:
+        m = next(x for x in by.values() if x.name.endswith(name))
+        out.append(("mv%02x" % code, m, list(np.arange(0.0, m.frames + 1e-6, 2.0))))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out")
@@ -118,6 +135,11 @@ def main():
         sep, top = feet(m, frames)
         clips.append((state, len(frames), loop, speed, frames, sep))
         print("clip %-6s %-36s %4d frames, %.2f m/s, stride %.2f m" % (state, name, len(frames), speed, top))
+    for state, m, at in mirror_clips(by):
+        names, frames, speed = clip_frames(m, 0, 0, at)
+        sep, top = feet(m, frames)
+        clips.append((state, len(frames), 0, speed, frames, sep))
+        print("clip %-6s %-36s %4d frames from %.0f (the game's Leon's own)" % (state, m.name, len(frames), at[0]))
     out = bytearray(b"RLC1")
     out += struct.pack("<5I", 1, len(skel), len(clips), 0, 0)
 

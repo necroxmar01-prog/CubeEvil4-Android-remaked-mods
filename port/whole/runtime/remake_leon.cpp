@@ -26,7 +26,8 @@
 #include <time.h>
 
 extern "C" unsigned re4_rt_shadow_frame_no(void);  // rt_shadow.cpp: Render's frames
-extern "C" int re4_move_gait(void);                // locomotion.cpp: walk 1, jog 2, sprint 3, -1 unknown
+extern "C" int re4_move_gait(void);
+extern "C" int re4_move_now(float* frame);         // locomotion.cpp: the game's Leon's remake movement, its frame                // locomotion.cpp: walk 1, jog 2, sprint 3, -1 unknown
 
 namespace {
 
@@ -552,6 +553,7 @@ struct Play {
     bool moving = false;             // he moves (with a margin: enters above 0.2 m/s, leaves below 0.1)
     int stillFor = 0;                // pictures he has not moved
     float fadeTime = 0.25f;          // the blend's length (s)
+    int mirror = -1;                 // the game's Leon's movement mirrored (move.dat code), -1 none
 };
 
 Play gPlay;
@@ -748,6 +750,53 @@ void animate(const cModel* pl)
             p.speed = 0;
         }
         p.px = x, p.pz = z, p.havePos = true;
+        // (DevJunior, video 129837, 21.12.2026: "se siente artificial", "arrancones al trotar y correr", "la caminata
+        // no lleva peso", "el correr más rápido que el ritmo al que va") the game's Leon plays the remake's own
+        // movements (move.dat: loops, starts, stops, turns, at the game's pace and footsteps): the same clip at his
+        // frame, when leon/clips.dat holds it ("mv" + its code)
+        float gf = 0;
+        const int code = re4_move_now(&gf);
+        int mc = -1;
+        if (code >= 0) {
+            char nm[8];
+            snprintf(nm, sizeof nm, "mv%02x", code);
+            mc = clipNamed(nm);
+        }
+        if (mc >= 0) {
+            if (mc != p.cur) {
+                if (p.cur >= 0) {
+                    p.prev = p.cur, p.prevT = p.t, p.fade = 0;
+                }
+                p.fadeTime = 0.2f;
+                p.cur = mc;
+                if (p.mirror != code) {
+                    static int told;
+                    if (told < 24) {
+                        told++;
+                        re4_log("remake leon: the game's Leon's movement 0x%02x mirrored at its frame %.1f", code,
+                                (double) gf);
+                    }
+                }
+            }
+            p.mirror = code;
+            p.t = gf;
+            p.moving = p.speed > 0.1f;
+            p.stillFor = 0;
+            if (p.prev >= 0) {
+                p.prevT += (float) df;
+                p.fade += dt / p.fadeTime;
+                if (p.fade >= 1) {
+                    p.fade = 1, p.prev = -1;
+                }
+            }
+            goto posed;
+        }
+        p.mirror = -1;
+        if (p.cur >= 0 && gClips.clip[(size_t) p.cur].name[0] == 'm' && gClips.clip[(size_t) p.cur].name[1] == 'v') {
+            // out of a mirrored movement (the game's own motion now): its loop by speed from here
+            p.prev = p.cur, p.prevT = p.t, p.fade = 0, p.fadeTime = 0.2f;
+            p.cur = -1;
+        }
         // (DevJunior, video 129827: "empieza a moverse antes de hacer la animación") off at his first steps: no hold
         // out of standing; back to standing after 4 still pictures
         if (!p.moving && p.speed > 0.2f) {
@@ -855,6 +904,7 @@ void animate(const cModel* pl)
             }
         }
     }
+posed:
     if (p.cur < 0) {
         p.cur = want(0, false, -1, -1);
     }

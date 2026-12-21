@@ -25856,3 +25856,13 @@ correctamente“.
   Aus dem Stehen sofort los (über 0,2 m/s, Glättung 0,5 statt 0,25, keine Wartezeit), zurück nach 4 ruhigen Bildern,
   Überblendung 0,15 s statt 0,25 s. Fußabgleich sanfter: erst ab 2 Bildern Abstand, höchstens 0,35 Bild pro Bild
   (vorher 1). i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Remake-Leon spiegelt die Bewegung des Spiel-Leon** (Video 129837 von DevJunior: „se siente
+  artificial“, „arrancones al trotar y correr“, „la caminata no lleva peso“, „el correr más rápido que el ritmo“).
+  Der versteckte Spiel-Leon spielt schon die Bewegungen des Remakes aus move.dat (Schleifen, Anlauf, Anhalten,
+  Wenden, im Takt des Spiels und seiner Schritte). Neu `re4_move_now(&frame)` (`locomotion.cpp`): welcher move.dat-Code
+  (0/2/6/8, 0x80+i) gerade läuft und `Motion.Mot_frame`; gespiegelte Bewegungen (Mot_attr 0x40) nicht.
+  `remake_leon.cpp` spielt dann denselben Clip („mv“ + Code in Hex) bei genau diesem Bild, Überblendung 0,2 s beim
+  Wechsel; sonst wie bisher nach Gangart/Geschwindigkeit. `port/tools/remake_clips.py` schreibt die 16 Clips mit
+  denselben Bildern wie `re9_finisher_pack.py --move` (MOVES über find_loop, CLIPS alle 2 Quellbilder), zusammen
+  20 Clips, 3,07 MB. i686-Build, runtime-test 0 Fehler, Host-Test liest die neue clips.dat (20 Clips). **Nicht
+  getestet** auf dem Gerät.

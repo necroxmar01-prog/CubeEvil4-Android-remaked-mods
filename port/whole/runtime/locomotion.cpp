@@ -2057,6 +2057,33 @@ int re4_move_gait(void)
     return gSprintKey ? 3 : gJog ? 2 : 1;
 }
 
+// runtime/remake_leon.cpp: the remake's movement the game's Leon plays now (move.dat code: 0 / 2 / 6 / 8 the stand,
+// walk, run, back step, 0x80 + i the transitions) and its frame (MOTION_INFO Mot_frame, game frames of the clip);
+// -1 another motion or a mirrored one
+int re4_move_now(float* frame)
+{
+    if (!pPL || gApplied != 1 || !on()) {
+        return -1;
+    }
+    const void* cur = (const void*) pPL->Motion.pMot;
+    if (!cur || (pPL->Motion.Mot_attr & 0x40)) {
+        return -1;
+    }
+    for (int k = 0; k < kMoves; k++) {
+        if (gMove[k].mot && cur == (const void*) gMove[k].mot) {
+            *frame = pPL->Motion.Mot_frame;
+            return kSlots[k];
+        }
+    }
+    for (int k = 0; k < kClips; k++) {
+        if (gClip[k].mot && cur == (const void*) gClip[k].mot) {
+            *frame = pPL->Motion.Mot_frame;
+            return 0x80 + k;
+        }
+    }
+    return -1;
+}
+
 // The app's crouch key (CoreBridge.toggleCrouch; any thread): down / up (see the head)
 void re4_move_crouch_press(void)
 {
