@@ -2059,7 +2059,7 @@ int re4_move_gait(void)
 
 // runtime/remake_leon.cpp: the remake's movement the game's Leon plays now (move.dat code: 0 / 2 / 6 / 8 the stand,
 // walk, run, back step, 0x80 + i the transitions) and its frame (MOTION_INFO Mot_frame, game frames of the clip);
-// 0x100 added when mirrored; -1 another motion
+// 0x100 added when mirrored; -2 the game's own motion in a movement routine, -1 another motion
 int re4_move_now(float* frame)
 {
     if (!pPL || gApplied != 1 || !on()) {
@@ -2081,6 +2081,11 @@ int re4_move_now(float* frame)
             *frame = pPL->Motion.Mot_frame;
             return (0x80 + k) | flip;
         }
+    }
+    // the game's own motion in one of his movement routines (its turn on the spot, m_MotTbl 4, the movements the
+    // remake has none for; DevJunior's report e9631468: 6 pictures and more): -2
+    if (pPL->r_no_0 == 0 && pPL->r_no_1 <= 4) {
+        return -2;
     }
     return -1;
 }

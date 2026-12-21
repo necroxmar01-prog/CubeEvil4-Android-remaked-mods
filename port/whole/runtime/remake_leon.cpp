@@ -772,7 +772,9 @@ void animate(const cModel* pl)
         // (DevJunior, video 129843: "al caminar el personaje se hacía atrás y adelante") a picture or two of another
         // motion between two of the remake's (the game's blends, a routine's first frame): the last one goes on at
         // the game's pace for up to 6 pictures, not the loops by speed and back
-        if (code < 0 && p.lastCode >= 0 && p.lostFor < 6) {
+        // (report e9631468: the game's own turn on the spot while walking, 6 pictures and more) in his movement
+        // routines (-2) without end
+        if (code < 0 && p.lastCode >= 0 && (p.lostFor < 6 || code == -2)) {
             p.lostFor += (int) df;
             const Clip& lc = gClips.clip[(size_t) p.cur];
             gf = p.t + (float) df;
@@ -828,8 +830,17 @@ void animate(const cModel* pl)
             }
             goto posed;
         }
+        if (p.lastCode >= 0) {
+            static int toldOut;
+            if (toldOut < 12) {
+                toldOut++;
+                re4_log("remake leon: out of the game's Leon's movement 0x%02x after %d pictures (another motion)",
+                        p.lastCode, p.lostFor);
+            }
+        }
         p.mirror = -1;
         p.lastCode = -1;
+        p.lostFor = 0;
         if (p.cur >= 0 && gClips.clip[(size_t) p.cur].name[0] == 'm' && gClips.clip[(size_t) p.cur].name[1] == 'v') {
             // out of a mirrored movement (the game's own motion now): its loop by speed from here
             p.prev = p.cur, p.prevT = p.t, p.fade = 0, p.fadeTime = 0.2f;

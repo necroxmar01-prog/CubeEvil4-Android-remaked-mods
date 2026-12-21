@@ -25879,3 +25879,11 @@ correctamente“.
   Bewegung bis zu 6 Bilder im Takt weiter; `re4_move_now` meldet Gespiegeltes mit 0x100 (noch nicht gespiegelt
   gezeichnet, nur protokolliert), Lücken werden protokolliert („pictures without the game's Leon's movement“).
   i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Remake-Leon: eigene Bewegungen des Spiels in den Bewegungsroutinen** (Bericht e9631468 von
+  DevJunior, Nachfrage zu Video 129843). Das Protokoll zeigt Lücken von 6 Bildern und mehr zwischen Gehen/Anlauf und
+  Stand (die gemeldete Lücke stand fälschlich als 0xffffffff, behoben): der Spiel-Leon spielt dort eine eigene Bewegung
+  des Spiels (wahrscheinlich die Drehung auf der Stelle, m_MotTbl 4, für die das Remake keine hat), danach fiel der
+  Remake-Leon auf die Schleifen nach Geschwindigkeit zurück, daher das Vor und Zurück. `re4_move_now` meldet jetzt -2,
+  solange er in seinen Bewegungsroutinen (r_no_0 0, r_no_1 ≤ 4) eine eigene Bewegung spielt; der Remake-Leon behält
+  dann die letzte Remake-Bewegung ohne Grenze im Takt. Protokoll „out of the game's Leon's movement … after N
+  pictures“. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
