@@ -25918,3 +25918,10 @@ correctamente“.
   ab 8 Bildern aktiv („remake leon: the transfer learnt“). Finger, Drehknochen, Waffenknochen bleiben beim Clip.
   Ein- und Ausstieg per Inertialisierung 0,25 s. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem
   Gerät (Zielen, Waffe in der Hand, Messer, Ausweichen).
+- Nachtrag 21.12.2026, **Anlauf nach kurzem Stehen fortsetzen** (Bericht 74ffab72 von DevJunior: „un ligero frame
+  que hace que se mueva hacia atrás y hacia delante al ir caminando“). Im Protokoll: der Anlauf 0x80 bei Bild ~19
+  (Schritt schon 34 mm je Bild) durch ein einziges Bild Stand unterbrochen (0x00), danach von Bild 0 neu: drei Bilder
+  ohne Weg, Körper zurück in die Ausgangshaltung. `locomotion.cpp transitions`: wird ein Anlauf (Gehen 0, Trab 2,
+  Sprint 9) vom Stand unterbrochen und geht es binnen 6 Bildern in dieselbe Gangart weiter, läuft der Anlauf ab dem
+  Bild weiter, an dem er unterbrochen wurde („cut by standing a moment, on from its frame“). Betrifft Spiel- und
+  Remake-Leon. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
