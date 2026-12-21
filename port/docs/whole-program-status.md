@@ -25829,3 +25829,8 @@ correctamente“.
   gemischte Matrix), Zeichnungen mit höchstens 10 Matrizen (`GX_VA_PNMTXIDX`); OG Leon: 217 Kombinationen, 124
   Zeichnungen. Ecken bleiben in der Bind-Pose, nur Matrizen ändern sich. Phasenkopplung an die Füße sanfter (höchstens
   1 Bild je Spielbild). i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 20.12.2026, **RL3: weitere Leons beim Bewegen** (Bild 129783 von DevJunior: „aparecen otros Leons al
+  moverse“, zwei Remake-Leons in verschiedenen Posen). Der Clip läuft jetzt genau einmal je Spielbild weiter (Render-
+  Bildnummer `re4_rt_shadow_frame_no`), nicht mehr nach Zeit (> 4 ms); ein zweiter Aufruf im selben Bild ließ ihn weiter-
+  laufen. Für die Ursache meldet das Protokoll in den ersten bewegten Bildern jeden Aufruf (Bild, Nummer im Bild,
+  Ansicht, Position, Clip). i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.

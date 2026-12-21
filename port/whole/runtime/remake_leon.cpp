@@ -25,6 +25,8 @@
 #include <string.h>
 #include <time.h>
 
+extern "C" unsigned re4_rt_shadow_frame_no(void);  // rt_shadow.cpp: Render's frames
+
 namespace {
 
 // a growable array on malloc (the game modules' runtime takes no standard containers)
@@ -473,6 +475,7 @@ struct Play {
     float speed = 0;  // metres a second, smoothed
     float stride = 0, lastFeet = 0;  // the game's Leon's feet: their largest gap lately (mm), the last share
     int locked = 0;                  // frames the clip has been in step with his feet
+    unsigned frameNo = ~0u;          // Render's frame the clip last moved in
 };
 
 Play gPlay;
@@ -641,7 +644,11 @@ void animate(const cModel* pl)
     clock_gettime(CLOCK_MONOTONIC, &ts);
     const double now = (double) ts.tv_sec + (double) ts.tv_nsec * 1e-9;
     double dt = p.last > 0 ? now - p.last : 0.0;
-    if (dt > 0.004) {  // once a frame (the shadow's pass and the picture's draw him twice)
+    // once a game picture (Render's frame number; DevJunior 20.12.2026, picture 129783: "aparecen otros Leons al
+    // moverse": a second draw in the same picture a few ms later moved the clip on again)
+    const unsigned frameNo = re4_rt_shadow_frame_no();
+    if (frameNo != p.frameNo && dt > 0.0) {
+        p.frameNo = frameNo;
         p.last = now;
         if (dt > 0.1) {
             dt = 0.1;
@@ -817,6 +824,22 @@ extern "C" int re4_remake_leon_draw(void* model, void* view, int flag)
         animate(m);
     }
     comboUpdate();
+    {
+        // which draws of him a picture has (the second Leons: from where?), for the first pictures that move
+        static unsigned seenFrame = ~0u, perFrame = 0, told = 0;
+        const unsigned f = re4_rt_shadow_frame_no();
+        perFrame = f == seenFrame ? perFrame + 1 : 1;
+        seenFrame = f;
+        const Mtx& v = *(Mtx*) view;
+        if (told < 24 && (perFrame > 1 || gPlay.speed > 1.0f)) {
+            told++;
+            re4_log("remake leon: frame %u draw %u: view at %.0f %.0f %.0f, Leon at %.0f %.0f %.0f, clip %s t %.1f, "
+                    "speed %.2f, sta event %d", f, perFrame, (double) v[0][3], (double) v[1][3], (double) v[2][3],
+                    (double) m->pos.x, (double) m->pos.y, (double) m->pos.z,
+                    gPlay.cur >= 0 && gPlay.cur < (int) gClips.clip.size() ? gClips.clip[(size_t) gPlay.cur].name : "-",
+                    (double) gPlay.t, (double) gPlay.speed, StaFlagChk(pG, STA_EVENT) ? 1 : 0);
+        }
+    }
     // the model's space: the game's Leon's (his root's matrix), the remake's metres in the game's millimetres
     Mtx scale, world, view1000, rot;
     PSMTXScale(scale, 1000.0f, 1000.0f, 1000.0f);
