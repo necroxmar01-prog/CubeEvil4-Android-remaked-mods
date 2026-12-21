@@ -25843,3 +25843,8 @@ correctamente“.
   (3) Geschwindigkeit und Clip-Tempo in Spielbildern (Render-Bildnummer), Sprünge über 12 m/s = neu gesetzt
   (Geschwindigkeit 0); Clipwechsel erst nach 6 Bildern gleichen Wunsches; beim Wechsel dieselbe Stelle des
   Doppelschritts. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Fehler in 38851d88 behoben** (Video 129815 von DevJunior: „moviste algo que no debiste mover“,
+  Splitter über das ganze Bild). Die Ecken-Arrays waren big-endian geschrieben; der GX-Decoder liest Array-Elemente in
+  Host-Reihenfolge (`gx_decode.cpp`: „direct data in the stream's byte order, array elements in host order“, wie die
+  Modelle des Spiels nach dem Laden), nur die Bytes der Anzeigeliste big-endian. Jetzt Host-Reihenfolge.
+  i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.

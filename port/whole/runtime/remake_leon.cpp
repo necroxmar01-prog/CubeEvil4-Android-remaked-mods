@@ -267,13 +267,6 @@ void buildBatches(Model& m)
     re4_log("remake leon: %zu weight combinations (16ths), %zu draws of at most 10 matrices", u, m.batches.size());
 }
 
-void be32(unsigned char* p, const void* f)
-{
-    unsigned v;
-    memcpy(&v, f, 4);
-    p[0] = (unsigned char) (v >> 24), p[1] = (unsigned char) (v >> 16), p[2] = (unsigned char) (v >> 8), p[3] = (unsigned char) v;
-}
-
 bool buildGx(Model& m)
 {
     const size_t nv = m.verts.size();
@@ -289,13 +282,13 @@ bool buildGx(Model& m)
     unsigned char* pos = m.vtxBlock;
     unsigned char* nrm = m.vtxBlock + nv * 12;
     unsigned char* uv = m.vtxBlock + nv * 24;
+    // array elements in host order (gx_decode.cpp: "direct data in the stream's byte order, array elements in host
+    // order", as the game's models after their load); the display list's own bytes big-endian (21.12.2026, video
+    // 129815: big-endian floats here drew shards over the whole picture)
     for (size_t v = 0; v < nv; v++) {
-        for (int k = 0; k < 3; k++) {
-            be32(pos + v * 12 + (size_t) k * 4, &m.verts[v].pos[k]);
-            be32(nrm + v * 12 + (size_t) k * 4, &m.verts[v].nrm[k]);
-        }
-        be32(uv + v * 8, &m.verts[v].uv[0]);
-        be32(uv + v * 8 + 4, &m.verts[v].uv[1]);
+        memcpy(pos + v * 12, m.verts[v].pos, 12);
+        memcpy(nrm + v * 12, m.verts[v].nrm, 12);
+        memcpy(uv + v * 8, m.verts[v].uv, 8);
     }
     size_t total = 0;
     for (size_t b = 0; b < m.batches.size(); b++) {
