@@ -25822,3 +25822,10 @@ correctamente“.
   `remake_leon.cpp` misst dasselbe an den Füßen des Spiel-Leon (Teile 20/24, die der Schrittgeräusche) und zieht den
   Clip innerhalb eines halben Doppelschritts auf das Bild mit gleichem Anteil und gleicher Richtung (je Bild höchstens
   3 Bilder). i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 20.12.2026, **RL3: Häutung über die GX-Matrixpalette** (Video 129782 von DevJunior: „se ve muy robotizada…
+  menos fps que el juego“, mehrere Leons). Die 60-FPS-Zwischenbilder der App mischen die Matrizen zweier Spielbilder;
+  auf der CPU gehäutete Ecken wurden nicht gemischt (Pose 30 mal je Sekunde) und fanden keinen Partner (doppelte Leons).
+  Jetzt wie die Figuren des Spiels: jede Ecke auf einer Matrix der Palette (ihre Gewichte in Sechzehnteln als eine
+  gemischte Matrix), Zeichnungen mit höchstens 10 Matrizen (`GX_VA_PNMTXIDX`); OG Leon: 217 Kombinationen, 124
+  Zeichnungen. Ecken bleiben in der Bind-Pose, nur Matrizen ändern sich. Phasenkopplung an die Füße sanfter (höchstens
+  1 Bild je Spielbild). i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.

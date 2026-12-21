@@ -78,7 +78,20 @@ struct Model {
     Arr<Tex> tex;
     Arr<float> pose;     // per bone 3 x 4: the bones now (metres, the model's space)
     Arr<float> skinPos, skinNrm, skinK;
-    void clear() { bones.clear(), verts.clear(), tris.clear(), matTex.clear(), tex.clear(), pose.clear(), skinPos.clear(), skinNrm.clear(), skinK.clear(); }
+    // (DevJunior, 20.12.2026, video 129782: "se ve muy robotizada… menos fps que el juego", several Leons) skinned as the
+    // game skins its figures: each vertex on one matrix of the GX matrix palette (its weights, in 16ths, as one blended
+    // matrix: a "combo"), at most 10 a draw. The app's 60 FPS pictures blend those matrices between two game pictures;
+    // vertices skinned on the CPU were not blended (a pose 30 a second) and found no partner draw (doubled Leons).
+    Arr<unsigned long long> comboKey;  // per combo: 4 x (bone 8 bits, weight 4 bits) as built by comboOf
+    Arr<unsigned> vertCombo;           // per vertex: its combo
+    Arr<float> comboMtx;               // per combo 3 x 4: the blended matrix this frame
+    struct Batch {
+        unsigned mat, first, count;  // its material, its first triangle and how many
+        unsigned n;                  // combos loaded
+        unsigned combo[10];
+    };
+    Arr<Batch> batches;
+    void clear() { bones.clear(), verts.clear(), tris.clear(), matTex.clear(), tex.clear(), pose.clear(), skinPos.clear(), skinNrm.clear(), skinK.clear(), comboKey.clear(), vertCombo.clear(), comboMtx.clear(), batches.clear(); }
 };
 
 Model gModel;
@@ -121,6 +134,131 @@ unsigned rd32(const unsigned char* p)
     return (unsigned) p[0] | (unsigned) p[1] << 8 | (unsigned) p[2] << 16 | (unsigned) p[3] << 24;
 }
 
+// the vertex's weights in 16ths (summing to 16, the largest takes the rounding) with their bones, as one key
+unsigned long long comboOf(const Vtx& x, unsigned nb)
+{
+    int w[4], sum = 0, big = 0;
+    for (int j = 0; j < 4; j++) {
+        w[j] = (x.weight[j] * 16 + 127) / 255;
+        sum += w[j];
+        if (x.weight[j] > x.weight[big]) {
+            big = j;
+        }
+    }
+    w[big] += 16 - sum;
+    // sorted by bone, empty ones out: the same weights in another order are the same matrix
+    unsigned pair[4];
+    int n = 0;
+    for (int j = 0; j < 4; j++) {
+        if (w[j] > 0) {
+            pair[n++] = (unsigned) (x.bone[j] < nb ? x.bone[j] : 0) << 8 | (unsigned) (w[j] > 15 ? 0 : w[j]);
+        }
+    }
+    for (int a = 1; a < n; a++) {
+        for (int b = a; b > 0 && pair[b - 1] > pair[b]; b--) {
+            const unsigned t = pair[b - 1];
+            pair[b - 1] = pair[b], pair[b] = t;
+        }
+    }
+    unsigned long long key = 0;
+    for (int j = 0; j < 4; j++) {
+        key = key << 16 | (j < n ? (unsigned long long) (pair[j] | 0x8000u) : 0ull);
+    }
+    return key;
+}
+
+int cmpKey(const void* a, const void* b)
+{
+    const unsigned long long x = *(const unsigned long long*) a, y = *(const unsigned long long*) b;
+    return x < y ? -1 : x > y ? 1 : 0;
+}
+
+void buildBatches(Model& m)
+{
+    const unsigned nb = (unsigned) m.bones.size();
+    const size_t nv = m.verts.size();
+    Arr<unsigned long long> keys;
+    keys.resize(nv);
+    for (size_t v = 0; v < nv; v++) {
+        keys[v] = comboOf(m.verts[v], nb);
+    }
+    m.comboKey.resize(nv);
+    memcpy(m.comboKey.data(), keys.data(), nv * sizeof(unsigned long long));
+    qsort(m.comboKey.data(), nv, sizeof(unsigned long long), cmpKey);
+    size_t u = 0;
+    for (size_t i = 0; i < nv; i++) {
+        if (i == 0 || m.comboKey[i] != m.comboKey[u - 1]) {
+            m.comboKey[u++] = m.comboKey[i];
+        }
+    }
+    m.comboKey.resize(u);
+    m.comboMtx.resize(u * 12);
+    m.vertCombo.resize(nv);
+    for (size_t v = 0; v < nv; v++) {
+        size_t lo = 0, hi = u;
+        while (lo + 1 < hi) {
+            const size_t mid = (lo + hi) / 2;
+            if (m.comboKey[mid] <= keys[v]) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        m.vertCombo[v] = (unsigned) lo;
+    }
+    keys.clear();
+    // the triangles in order (by material) into draws of at most 10 combos
+    const size_t nt = m.tris.size() / 4;
+    Model::Batch cur;
+    memset(&cur, 0, sizeof cur);
+    bool open = false;
+    for (size_t t = 0; t < nt; t++) {
+        const unsigned mat = m.tris[t * 4 + 3];
+        unsigned need[3];
+        int nn = 0;
+        for (int c = 0; c < 3; c++) {
+            const unsigned k = m.vertCombo[m.tris[t * 4 + (size_t) c]];
+            bool have = false;
+            for (unsigned j = 0; j < cur.n && open; j++) {
+                have |= cur.combo[j] == k;
+            }
+            for (int j = 0; j < nn; j++) {
+                have |= need[j] == k;
+            }
+            if (!have) {
+                need[nn++] = k;
+            }
+        }
+        if (open && (cur.mat != mat || cur.n + (unsigned) nn > 10)) {
+            m.batches.push_back(cur);
+            open = false;
+        }
+        if (!open) {
+            memset(&cur, 0, sizeof cur);
+            cur.mat = mat, cur.first = (unsigned) t, open = true;
+            nn = 0;
+            for (int c = 0; c < 3; c++) {
+                const unsigned k = m.vertCombo[m.tris[t * 4 + (size_t) c]];
+                bool have = false;
+                for (int j = 0; j < nn; j++) {
+                    have |= need[j] == k;
+                }
+                if (!have) {
+                    need[nn++] = k;
+                }
+            }
+        }
+        for (int j = 0; j < nn; j++) {
+            cur.combo[cur.n++] = need[j];
+        }
+        cur.count++;
+    }
+    if (open) {
+        m.batches.push_back(cur);
+    }
+    re4_log("remake leon: %zu weight combinations (16ths), %zu draws of at most 10 matrices", u, m.batches.size());
+}
+
 bool load(const char* path)
 {
     FILE* f = fopen(path, "rb");
@@ -149,7 +287,7 @@ bool load(const char* path)
     }
     const unsigned nb = rd32(&b[8]), nv = rd32(&b[12]), nt = rd32(&b[16]), nm = rd32(&b[20]), ntx = rd32(&b[24]);
     const unsigned ob = rd32(&b[28]), ov = rd32(&b[32]), ot = rd32(&b[36]), om = rd32(&b[40]), otx = rd32(&b[44]);
-    if (nb == 0 || nb > 255 || (size_t) ob + nb * 112ull > b.size() || (size_t) ov + nv * 40ull > b.size() ||
+    if (nb == 0 || nb > 127 || (size_t) ob + nb * 112ull > b.size() || (size_t) ov + nv * 40ull > b.size() ||
         (size_t) ot + nt * 16ull > b.size() || (size_t) om + nm * 4ull > b.size() || otx > b.size()) {
         re4_log("remake leon: %s is cut short", path);
         return false;
@@ -237,11 +375,40 @@ bool load(const char* path)
     m.skinPos.resize(nv * 3);
     m.skinNrm.resize(nv * 3);
     m.skinK.resize(nb * 12);
+    buildBatches(m);
     re4_log("remake leon: %s: %u bones, %u vertices, %u triangles, %u textures", path, nb, nv, nt, ntx);
     return true;
 }
 
-// the vertices in the pose (gModel.pose), linear blend of up to 4 bones
+// the combos' matrices in the pose (gModel.pose)
+void comboUpdate()
+{
+    Model& m = gModel;
+    const size_t nb = m.bones.size();
+    float* k = m.skinK.data();
+    for (size_t i = 0; i < nb; i++) {
+        mul34(&m.pose[i * 12], m.bones[i].inv, &k[i * 12]);
+    }
+    for (size_t c = 0; c < m.comboKey.size(); c++) {
+        float* o = &m.comboMtx[c * 12];
+        memset(o, 0, 48);
+        const unsigned long long key = m.comboKey[c];
+        for (int j = 0; j < 4; j++) {
+            const unsigned pair = (unsigned) (key >> (16 * (3 - j))) & 0xFFFFu;
+            if (!(pair & 0x8000u)) {
+                continue;
+            }
+            const unsigned bone = (pair >> 8) & 0x7Fu, w4 = pair & 0xFu;
+            const float w = (w4 ? (float) w4 : 16.0f) * (1.0f / 16.0f);
+            const float* a = &k[(bone < nb ? bone : 0) * 12];
+            for (int q = 0; q < 12; q++) {
+                o[q] += w * a[q];
+            }
+        }
+    }
+}
+
+// the vertices in the pose (gModel.pose), linear blend of up to 4 bones (the runtime test's)
 void skin()
 {
     Model& m = gModel;
@@ -539,8 +706,9 @@ void animate(const cModel* pl)
                     }
                 }
                 if (at != 0 && best < 0.6f) {
-                    const float step = (float) at * 0.35f;
-                    p.t += step > 3.0f ? 3.0f : step < -3.0f ? -3.0f : step;
+                    // gently (DevJunior, 20.12.2026: "se ve muy robotizada"): at most a frame a picture
+                    const float step = (float) at * 0.15f;
+                    p.t += step > 1.0f ? 1.0f : step < -1.0f ? -1.0f : step;
                     p.locked = 0;
                 } else if (++p.locked == 30) {
                     static int told = 0;
@@ -648,18 +816,13 @@ extern "C" int re4_remake_leon_draw(void* model, void* view, int flag)
     if (clipsReady()) {
         animate(m);
     }
-    skin();
+    comboUpdate();
     // the model's space: the game's Leon's (his root's matrix), the remake's metres in the game's millimetres
-    Mtx scale, world, mv, rot, inv, nrm;
+    Mtx scale, world, view1000, rot;
     PSMTXScale(scale, 1000.0f, 1000.0f, 1000.0f);
     PSMTXConcat(m->mat, scale, world);
-    PSMTXConcat(*(Mtx*) view, world, mv);
+    PSMTXConcat(*(Mtx*) view, world, view1000);
     PSMTXConcat(*(Mtx*) view, m->mat, rot);
-    PSMTXInverse(rot, inv);
-    PSMTXTranspose(inv, nrm);
-    GXLoadPosMtxImm(mv, 0);
-    GXLoadNrmMtxImm(nrm, 0);
-    GXSetCurrentMtx(0);
     // the texture times the lit colour (the lights LightSetModel gave him); no blending, both sides drawn
     const GXColor white = {255, 255, 255, 255};
     GXSetChanMatColor(4, white);
@@ -668,54 +831,61 @@ extern "C" int re4_remake_leon_draw(void* model, void* view, int flag)
     GXSetNumIndStages(0);
     GXSetTevDirect(0);
     GXSetNumTevStages(1);
-    GXSetTevOrder(0, 0, 0, 4);  // GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0
-    GXSetTevOp(0, 0);           // GX_MODULATE
     GXSetBlendMode(0, 4, 5, 0);
     GXSetAlphaCompare(7, 0, 1, 7, 0);
     GXSetCullMode(0);
     GXClearVtxDesc();
-    GXSetVtxDesc(9, 1);   // GX_VA_POS, GX_DIRECT
+    GXSetVtxDesc(0, 1);   // GX_VA_PNMTXIDX, GX_DIRECT: each vertex's matrix of the palette
+    GXSetVtxDesc(9, 1);   // GX_VA_POS
     GXSetVtxDesc(10, 1);  // GX_VA_NRM
     GXSetVtxDesc(13, 1);  // GX_VA_TEX0
     GXSetVtxAttrFmt(0, 9, 1, 4, 0);   // GX_POS_XYZ, GX_F32
     GXSetVtxAttrFmt(0, 10, 0, 4, 0);  // GX_NRM_XYZ, GX_F32
     GXSetVtxAttrFmt(0, 13, 1, 4, 0);  // GX_TEX_ST, GX_F32
-    const size_t nt = r.tris.size() / 4;
-    size_t i = 0;
-    while (i < nt) {
-        const unsigned mat = r.tris[i * 4 + 3];
-        size_t j = i;
-        while (j < nt && r.tris[j * 4 + 3] == mat) {
-            j++;
-        }
-        const int t = mat < r.matTex.size() ? r.matTex[mat] : -1;
-        GXTexObj obj;
-        if (t >= 0) {
-            GXInitTexObj(&obj, r.tex[(size_t) t].data, (u16) r.tex[(size_t) t].w, (u16) r.tex[(size_t) t].h, 14, 1, 1, 0);
-            GXLoadTexObj(&obj, 0);
-            GXSetTevOp(0, 0);  // GX_MODULATE
-        } else {
-            GXSetTevOrder(0, 0xFF, 0xFF, 4);
-            GXSetTevOp(0, 4);  // GX_PASSCLR
-        }
-        for (size_t a = i; a < j;) {
-            const size_t n = j - a > 20000 ? 20000 : j - a;  // GXBegin counts in 16 bits
-            GXBegin(0x90, 0, (u16) (n * 3));                  // GX_TRIANGLES
-            for (size_t q = a; q < a + n; q++) {
-                for (int c = 0; c < 3; c++) {
-                    const unsigned v = r.tris[q * 4 + (size_t) c];
-                    GXPosition3f32(r.skinPos[v * 3], r.skinPos[v * 3 + 1], r.skinPos[v * 3 + 2]);
-                    GXNormal3f32(r.skinNrm[v * 3], r.skinNrm[v * 3 + 1], r.skinNrm[v * 3 + 2]);
-                    GXTexCoord2f32(r.verts[v].uv[0], r.verts[v].uv[1]);
-                }
+    int texNow = -2;
+    for (size_t bi = 0; bi < r.batches.size(); bi++) {
+        const Model::Batch& b = r.batches[bi];
+        const int t = b.mat < r.matTex.size() ? r.matTex[b.mat] : -1;
+        if (t != texNow) {
+            texNow = t;
+            if (t >= 0) {
+                GXTexObj obj;
+                GXInitTexObj(&obj, r.tex[(size_t) t].data, (u16) r.tex[(size_t) t].w, (u16) r.tex[(size_t) t].h, 14, 1, 1, 0);
+                GXLoadTexObj(&obj, 0);
+                GXSetTevOrder(0, 0, 0, 4);  // GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0
+                GXSetTevOp(0, 0);           // GX_MODULATE
+            } else {
+                GXSetTevOrder(0, 0xFF, 0xFF, 4);
+                GXSetTevOp(0, 4);  // GX_PASSCLR
             }
-            a += n;
         }
-        if (t < 0) {
-            GXSetTevOrder(0, 0, 0, 4);
+        for (unsigned j = 0; j < b.n; j++) {
+            Mtx c, mv, nm;
+            memcpy(c, &r.comboMtx[(size_t) b.combo[j] * 12], 48);
+            PSMTXConcat(view1000, c, mv);
+            PSMTXConcat(rot, c, nm);  // the normals: the view's and his turn, the combo's (its scale near 1)
+            GXLoadPosMtxImm(mv, j * 3);
+            GXLoadNrmMtxImm(nm, j * 3);
         }
-        i = j;
+        GXBegin(0x90, 0, (u16) (b.count * 3));  // GX_TRIANGLES
+        for (unsigned q = b.first; q < b.first + b.count; q++) {
+            for (int c = 0; c < 3; c++) {
+                const unsigned v = r.tris[(size_t) q * 4 + (size_t) c];
+                const unsigned k = r.vertCombo[v];
+                unsigned slot = 0;
+                while (slot + 1 < b.n && b.combo[slot] != k) {
+                    slot++;
+                }
+                const Vtx& x = r.verts[v];
+                GXMatrixIndex1u8((u8) (slot * 3));
+                GXPosition3f32(x.pos[0], x.pos[1], x.pos[2]);
+                GXNormal3f32(x.nrm[0], x.nrm[1], x.nrm[2]);
+                GXTexCoord2f32(x.uv[0], x.uv[1]);
+            }
+        }
     }
+    GXSetCurrentMtx(0);
+    const size_t nt = r.tris.size() / 4;
     if (gLogged < 1) {
         gLogged++;
         re4_log("remake leon: drawn in Leon's place (%zu triangles, %s, shadow pass %d)", nt,
