@@ -19,16 +19,19 @@
 #include "gx.h"
 #include "re4_runtime.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <time.h>
 
 extern "C" unsigned re4_rt_shadow_frame_no(void);  // rt_shadow.cpp: Render's frames
 extern "C" int re4_move_gait(void);
 extern "C" int re4_move_now(float* frame);
-extern "C" int re4_move_routine(int which);        // locomotion.cpp: the game's Leon's r_no_0 / r_no_1         // locomotion.cpp: the game's Leon's remake movement, its frame                // locomotion.cpp: walk 1, jog 2, sprint 3, -1 unknown
+extern "C" int re4_move_routine(int which);
+extern "C" int re4_move_arms_layered(void);        // locomotion.cpp: his arms under the stance's / carry's layer        // locomotion.cpp: the game's Leon's r_no_0 / r_no_1         // locomotion.cpp: the game's Leon's remake movement, its frame                // locomotion.cpp: walk 1, jog 2, sprint 3, -1 unknown
 
 namespace {
 
@@ -562,6 +565,15 @@ struct Play {
     bool inertCapture = false;       // a mirrored clip just changed: take the difference this picture
     float inertE = 9, inertDur = 0.3f;  // its time (s) and length
     Arr<float> shownQ, shownT, offQ, offT;  // per model bone: the pose shown, the difference eased out
+    // RL6, the live transfer (DevJunior, 21.12.2026: "avanza a la parte de las armas"): whatever the game's Leon plays
+    // that the clips have not (aiming, shooting, reloading, the knife, dodges, hits), his parts' turns laid on the
+    // remake's bones, so the hands hold his weapons where his hands hold them
+    bool transfer = false, wasTransfer = false;
+    bool calibrate = false;          // this picture both play the same remake movement: learn the offsets
+    Arr<float> calQ;                 // per model bone: its turn in the model against the game's part's (quaternion)
+    Arr<unsigned char> calN;         // per model bone: pictures learnt (0 none)
+    float hipOff[3] = {0, 0, 0};     // the remake's hips against the game's (metres, in the model)
+    int hipN = 0;
 };
 
 Play gPlay;
@@ -697,6 +709,92 @@ void quatTo34(const float q[4], const float t[3], float* m)
     m[8] = 2 * (x * z - y * w), m[9] = 2 * (y * z + x * w), m[10] = 1 - 2 * (x * x + y * y), m[11] = t[2];
 }
 
+// RL6: the game's parts each remake bone follows (studio_convert.cpp rigDisc, the converter's own pairs; spine_0 and
+// the palms / weapon bones left to the clip)
+const struct {
+    const char* re;
+    int part;
+} kTransfer[] = {{"hip", 17},       {"spine_1", 1},     {"spine_2", 2},     {"neck_1", 3},      {"head", 4},
+                 {"r_shoulder", 5}, {"r_upperarm", 7},  {"r_forearm", 8},   {"r_hand", 10},     {"l_shoulder", 11},
+                 {"l_upperarm", 13}, {"l_forearm", 14}, {"l_hand", 16},     {"r_thigh", 18},    {"r_shin", 19},
+                 {"r_foot", 20},    {"r_toe", 21},      {"l_thigh", 22},    {"l_shin", 23},     {"l_foot", 24},
+                 {"l_toe", 25}};
+
+// the part a model bone follows, -1 none (bone names compared without case)
+int transferPart(const char* name)
+{
+    for (const auto& t : kTransfer) {
+        const char* a = name;
+        const char* b = t.re;
+        while (*a && *b && (char) tolower((unsigned char) *a) == *b) {
+            a++, b++;
+        }
+        if (!*a && !*b) {
+            return t.part;
+        }
+    }
+    return -1;
+}
+
+bool armPart(int part)
+{
+    return (part >= 5 && part <= 16);
+}
+
+// 3 x 3 rotation (rows of a 3 x 4) -> quaternion x, y, z, w
+void rotToQuat(const float* m, int stride, float q[4])
+{
+    const float m00 = m[0], m01 = m[1], m02 = m[2];
+    const float m10 = m[stride], m11 = m[stride + 1], m12 = m[stride + 2];
+    const float m20 = m[2 * stride], m21 = m[2 * stride + 1], m22 = m[2 * stride + 2];
+    const float tr = m00 + m11 + m22;
+    if (tr > 0) {
+        const float r = sqrtf(tr + 1.0f) * 2.0f;
+        q[3] = 0.25f * r, q[0] = (m21 - m12) / r, q[1] = (m02 - m20) / r, q[2] = (m10 - m01) / r;
+    } else if (m00 > m11 && m00 > m22) {
+        const float r = sqrtf(1.0f + m00 - m11 - m22) * 2.0f;
+        q[3] = (m21 - m12) / r, q[0] = 0.25f * r, q[1] = (m01 + m10) / r, q[2] = (m02 + m20) / r;
+    } else if (m11 > m22) {
+        const float r = sqrtf(1.0f + m11 - m00 - m22) * 2.0f;
+        q[3] = (m02 - m20) / r, q[0] = (m01 + m10) / r, q[1] = 0.25f * r, q[2] = (m12 + m21) / r;
+    } else {
+        const float r = sqrtf(1.0f + m22 - m00 - m11) * 2.0f;
+        q[3] = (m10 - m01) / r, q[0] = (m02 + m20) / r, q[1] = (m12 + m21) / r, q[2] = 0.25f * r;
+    }
+}
+
+void qmul(const float a[4], const float b[4], float r[4])
+{
+    const float x = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1];
+    const float y = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0];
+    const float z = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3];
+    const float w = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+    r[0] = x, r[1] = y, r[2] = z, r[3] = w;
+}
+
+// the game's part's turn in the model (inverse of his matrix's turn times the part's), as a quaternion; its place in
+// the model in metres
+bool gamePart(int no, float q[4], float pos[3])
+{
+    cModel* g = (cModel*) pPL;
+    cParts* pt = g ? g->getPartsPtr(no) : nullptr;
+    if (!pt) {
+        return false;
+    }
+    float r[9];
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            r[i * 3 + j] = g->mat[0][i] * pt->mat[0][j] + g->mat[1][i] * pt->mat[1][j] + g->mat[2][i] * pt->mat[2][j];
+        }
+    }
+    rotToQuat(r, 3, q);
+    float d[3] = {pt->mat[0][3] - g->mat[0][3], pt->mat[1][3] - g->mat[1][3], pt->mat[2][3] - g->mat[2][3]};
+    for (int i = 0; i < 3; i++) {
+        pos[i] = (g->mat[0][i] * d[0] + g->mat[1][i] * d[1] + g->mat[2][i] * d[2]) * 0.001f;
+    }
+    return true;
+}
+
 bool clipsReady()
 {
     const char* path = re4_mod_remake_clips_path();
@@ -780,7 +878,7 @@ void animate(const cModel* pl)
         // the game's pace for up to 6 pictures, not the loops by speed and back
         // (report e9631468: the game's own turn on the spot while walking, 6 pictures and more) in his movement
         // routines (-2) without end
-        if (code < 0 && p.lastCode >= 0 && (p.lostFor < 6 || code == -2)) {
+        if (code < 0 && p.lastCode >= 0 && (p.lostFor < 6 || (code == -2 && p.hipN < 8))) {
             p.lostFor += (int) df;
             const Clip& lc = gClips.clip[(size_t) p.cur];
             gf = p.t + (float) df;
@@ -830,6 +928,9 @@ void animate(const cModel* pl)
                 }
             }
             p.inertE += dt;
+            p.transfer = false;
+            // learn on the loops played as they are (not held, not the transitions' blends)
+            p.calibrate = p.lostFor == 0 && (code == 0x00 || code == 0x02 || code == 0x06 || code == 0x08);
             p.mirror = code;
             p.lastCode = code;
             p.lastLoop = code < 0x80 || code == 0x88;
@@ -874,9 +975,13 @@ void animate(const cModel* pl)
         p.mirror = -1;
         p.lastCode = -1;
         p.lostFor = 0;
+        p.calibrate = false;
+        p.transfer = p.hipN >= 8;
         if (p.cur >= 0 && gClips.clip[(size_t) p.cur].name[0] == 'm' && gClips.clip[(size_t) p.cur].name[1] == 'v') {
             // out of a mirrored movement (the game's own motion now): its loop by speed from here
-            p.prev = p.cur, p.prevT = p.t, p.fade = 0, p.fadeTime = 0.2f;
+            if (!p.transfer) {
+                p.prev = p.cur, p.prevT = p.t, p.fade = 0, p.fadeTime = 0.2f;
+            }
             p.cur = -1;
         }
         // (DevJunior, video 129827: "empieza a moverse antes de hacer la animación") off at his first steps: no hold
@@ -994,7 +1099,18 @@ posed:
     const size_t nb = m.bones.size();
     if (p.shownQ.n != nb * 4) {
         p.shownQ.resize(nb * 4), p.shownT.resize(nb * 3), p.offQ.resize(nb * 4), p.offT.resize(nb * 3);
+        p.calQ.resize(nb * 4), p.calN.resize(nb);
+        memset(p.calN.p, 0, nb);
+        p.hipN = 0;
         p.haveShown = false, p.inertCapture = false;
+    }
+    if (p.transfer != p.wasTransfer && p.haveShown) {
+        // into or out of the transfer: eased as the clips' changes
+        p.inertCapture = true, p.inertE = 0, p.inertDur = 0.25f;
+    }
+    p.wasTransfer = p.transfer;
+    if (p.transfer) {
+        p.inertE += 1.0f / 30.0f;
     }
     // the difference's weight: 1 at the change, smoothly 0 at its end
     float iw = 0;
@@ -1008,6 +1124,28 @@ posed:
         if (cb >= 0 && m.bones[i].parent >= 0) {
             float q[4], t[3];
             sample(gClips.clip[(size_t) p.cur], cb, p.t, q, t);
+            const int gp = transferPart(m.bones[i].name);
+            if (p.transfer && gp >= 0 && p.calN[i] > 0) {
+                // the bone's turn in the model: the game's part's, less the learnt offset; under its parent's
+                float gq[4], gpos[3];
+                if (gamePart(gp, gq, gpos)) {
+                    const float* c = &p.calQ[i * 4];
+                    const float ci[4] = {-c[0], -c[1], -c[2], c[3]};
+                    float w[4];
+                    qmul(gq, ci, w);
+                    const int par = m.bones[i].parent;
+                    float pq[4];
+                    rotToQuat(&m.pose[(size_t) par * 12], 4, pq);
+                    const float pi[4] = {-pq[0], -pq[1], -pq[2], pq[3]};
+                    qmul(pi, w, q);
+                    if (gp == 17 && m.bones[(size_t) par].parent < 0) {
+                        // the hips' place: the game's, crouching, dodging, falling with him
+                        for (int k = 0; k < 3; k++) {
+                            t[k] = gpos[k] + p.hipOff[k];
+                        }
+                    }
+                }
+            }
             float* oq = &p.offQ[i * 4];
             float* ot = &p.offT[i * 3];
             if (p.inertCapture) {
@@ -1079,6 +1217,56 @@ posed:
     }
     p.haveShown = true;
     p.inertCapture = false;
+    if (p.calibrate && iw <= 0) {
+        // both play the same remake movement: each followed bone's turn against its part's, smoothed
+        const bool arms = !re4_move_arms_layered();
+        for (size_t i = 0; i < nb; i++) {
+            const int gp = transferPart(m.bones[i].name);
+            if (gp < 0 || (armPart(gp) && !arms)) {
+                continue;
+            }
+            float gq[4], gpos[3], rq[4];
+            if (!gamePart(gp, gq, gpos)) {
+                continue;
+            }
+            rotToQuat(&m.pose[i * 12], 4, rq);
+            const float ri[4] = {-rq[0], -rq[1], -rq[2], rq[3]};
+            float c[4];
+            qmul(ri, gq, c);  // the part = the bone times c
+            float* cq = &p.calQ[i * 4];
+            if (p.calN[i] == 0) {
+                memcpy(cq, c, 16);
+            } else {
+                const float sg = cq[0] * c[0] + cq[1] * c[1] + cq[2] * c[2] + cq[3] * c[3] < 0 ? -1.0f : 1.0f;
+                float l = 0;
+                for (int k = 0; k < 4; k++) {
+                    cq[k] += (sg * c[k] - cq[k]) * 0.1f;
+                    l += cq[k] * cq[k];
+                }
+                l = 1.0f / sqrtf(l);
+                for (int k = 0; k < 4; k++) {
+                    cq[k] *= l;
+                }
+            }
+            if (p.calN[i] < 255) {
+                p.calN[i]++;
+            }
+            if (gp == 17) {
+                const float* w = &m.pose[i * 12];
+                const float d[3] = {w[3] - gpos[0], w[7] - gpos[1], w[11] - gpos[2]};
+                for (int k = 0; k < 3; k++) {
+                    p.hipOff[k] = p.hipN ? p.hipOff[k] + (d[k] - p.hipOff[k]) * 0.1f : d[k];
+                }
+                if (p.hipN < 100000) {
+                    p.hipN++;
+                }
+                if (p.hipN == 8) {
+                    re4_log("remake leon: the transfer learnt (hips %.3f %.3f %.3f m off the game's)",
+                            (double) p.hipOff[0], (double) p.hipOff[1], (double) p.hipOff[2]);
+                }
+            }
+        }
+    }
 }
 
 bool ready()

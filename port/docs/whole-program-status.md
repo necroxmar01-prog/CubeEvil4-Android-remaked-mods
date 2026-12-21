@@ -25906,3 +25906,15 @@ correctamente“.
   per Smoothstep in das erste Bild der folgenden Bewegung aus (0x80→02, 0x82/84/85→06, 0x89/8B→88, Halte und
   Stand-Wenden →00; die Wurzel bleibt). Geprüft: Ende gegen Folgebild 0,00° bei allen, größter Schritt je Bild nicht
   größer als vorher. Nur Daten (leon/clips.dat). **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **RL6 (vorgezogen für RL4/RL5): Live-Übertragung vom Spiel-Leon** (DevJunior: „ahora avanza a
+  la parte de las armas“). Die Waffen des Spiels hängen an Leons Teil 10 (rechte Hand, `pList->pParent =
+  getPartsPtr(0xA)`); solange der Remake-Leon beim Zielen, Schießen, Nachladen, Messer usw. seine Schleifen zeigte,
+  schwebte die Waffe neben ihm. Jetzt: spielt der Spiel-Leon keine gespiegelte Remake-Bewegung (länger als 6 Bilder),
+  folgen 21 Knochen des Remake-Leon den Teilen des Spiels (Paare aus `studio_convert.cpp rigDisc`: Hüfte 17, Rücken
+  1/2, Hals 3, Kopf 4, Arme 5/7/8/10 und 11/13/14/16, Beine 18–25): Drehung im Modell = Drehung des Teils mal
+  gelernter Versatz, die Hüfte auch in der Lage (Ducken, Ausweichen). Der Versatz je Knochen wird gelernt, während
+  beide dieselbe Remake-Schleife spielen (Stand, Gehen, Trab, Rückwärts; nicht gehalten, nicht in der Überblendung;
+  Arme nicht unter der Haltung der Pistole / dem Tragen großer Waffen, `re4_move_arms_layered`), geglättet 0,1;
+  ab 8 Bildern aktiv („remake leon: the transfer learnt“). Finger, Drehknochen, Waffenknochen bleiben beim Clip.
+  Ein- und Ausstieg per Inertialisierung 0,25 s. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem
+  Gerät (Zielen, Waffe in der Hand, Messer, Ausweichen).

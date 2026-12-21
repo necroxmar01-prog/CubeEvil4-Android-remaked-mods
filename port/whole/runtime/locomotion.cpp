@@ -2090,6 +2090,13 @@ int re4_move_now(float* frame)
     return -1;
 }
 
+// runtime/remake_leon.cpp: the game's Leon's arms under a layer of their own (the handgun's classic stance, the big
+// weapons carried), not the movement's
+int re4_move_arms_layered(void)
+{
+    return gHeavyW > 0.001f ? 1 : 0;
+}
+
 // runtime/remake_leon.cpp's diagnosis: the game's Leon's routine r_no_0 (0) / r_no_1 (1), -1 none
 int re4_move_routine(int which)
 {
