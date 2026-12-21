@@ -31,7 +31,8 @@ extern "C" unsigned re4_rt_shadow_frame_no(void);  // rt_shadow.cpp: Render's fr
 extern "C" int re4_move_gait(void);
 extern "C" int re4_move_now(float* frame);
 extern "C" int re4_move_routine(int which);
-extern "C" int re4_move_arms_layered(void);        // locomotion.cpp: his arms under the stance's / carry's layer        // locomotion.cpp: the game's Leon's r_no_0 / r_no_1         // locomotion.cpp: the game's Leon's remake movement, its frame                // locomotion.cpp: walk 1, jog 2, sprint 3, -1 unknown
+extern "C" int re4_move_holds(void);              // locomotion.cpp: 0 nothing, 1 a weapon, 2 a handgun
+extern "C" float re4_move_arms_layered(void);      // locomotion.cpp: his arms under the stance's / carry's layer        // locomotion.cpp: the game's Leon's r_no_0 / r_no_1         // locomotion.cpp: the game's Leon's remake movement, its frame                // locomotion.cpp: walk 1, jog 2, sprint 3, -1 unknown
 
 namespace {
 
@@ -572,6 +573,8 @@ struct Play {
     bool calibrate = false;          // this picture both play the same remake movement: learn the offsets
     Arr<float> calQ;                 // per model bone: its turn in the model against the game's part's (quaternion)
     Arr<unsigned char> calN;         // per model bone: pictures learnt (0 none)
+    int steady = 0;                  // pictures the same mirrored loop has played
+    float gunW = 0, offW = 0;        // the right / left hand's weight on the game's hands (IK)
     float hipOff[3] = {0, 0, 0};     // the remake's hips against the game's (metres, in the model)
     int hipN = 0;
 };
@@ -714,7 +717,7 @@ void quatTo34(const float q[4], const float t[3], float* m)
 const struct {
     const char* re;
     int part;
-} kTransfer[] = {{"hip", 17},       {"spine_1", 1},     {"spine_2", 2},     {"neck_1", 3},      {"head", 4},
+} kTransfer[] = {{"hip", 17},       {"spine_0", 1},     {"spine_2", 2},     {"neck_0", 3},      {"head", 4},
                  {"r_shoulder", 5}, {"r_upperarm", 7},  {"r_forearm", 8},   {"r_hand", 10},     {"l_shoulder", 11},
                  {"l_upperarm", 13}, {"l_forearm", 14}, {"l_hand", 16},     {"r_thigh", 18},    {"r_shin", 19},
                  {"r_foot", 20},    {"r_toe", 21},      {"l_thigh", 22},    {"l_shin", 23},     {"l_foot", 24},
@@ -833,6 +836,176 @@ int want(float speed, bool moving, int gait, int cur)
     return k;
 }
 
+bool sameName(const char* name, const char* low)
+{
+    while (*name && *low && (char) tolower((unsigned char) *name) == *low) {
+        name++, low++;
+    }
+    return !*name && !*low;
+}
+
+// 1 a bone of the right hand's fingers or palm, 2 the left's, 0 another
+int fingerOf(const char* name)
+{
+    if ((name[0] != 'R' && name[0] != 'L') || name[1] != '_') {
+        return 0;
+    }
+    static const char* const kF[] = {"Thumb", "IndexF", "MiddleF", "RingF", "PinkyF", "Palm"};
+    for (const char* f : kF) {
+        if (!strncmp(name + 2, f, strlen(f))) {
+            return name[0] == 'R' ? 1 : 2;
+        }
+    }
+    return 0;
+}
+
+// q towards b by w (the short way, normalized)
+void mixQuat(float q[4], const float b[4], float w)
+{
+    const float sg = q[0] * b[0] + q[1] * b[1] + q[2] * b[2] + q[3] * b[3] < 0 ? -1.0f : 1.0f;
+    float l = 0;
+    for (int k = 0; k < 4; k++) {
+        q[k] += (sg * b[k] - q[k]) * w;
+        l += q[k] * q[k];
+    }
+    l = l > 1e-12f ? 1.0f / sqrtf(l) : 1.0f;
+    for (int k = 0; k < 4; k++) {
+        q[k] *= l;
+    }
+}
+
+// bone `j` and all below it turned by `q` (in the model) about j's place
+void turnBelow(Model& m, size_t j, const float q[4])
+{
+    const float none[3] = {0, 0, 0};
+    float r[12];
+    quatTo34(q, none, r);
+    const float c[3] = {m.pose[j * 12 + 3], m.pose[j * 12 + 7], m.pose[j * 12 + 11]};
+    for (int k = 0; k < 3; k++) {
+        r[k * 4 + 3] = c[k] - (r[k * 4] * c[0] + r[k * 4 + 1] * c[1] + r[k * 4 + 2] * c[2]);
+    }
+    for (size_t i = j; i < m.bones.size(); i++) {
+        int a = (int) i;
+        while (a > (int) j) {
+            a = m.bones[(size_t) a].parent;
+        }
+        if (a != (int) j) {
+            continue;
+        }
+        float t[12];
+        mul34(r, &m.pose[i * 12], t);
+        memcpy(&m.pose[i * 12], t, sizeof t);
+    }
+}
+
+// the turn from direction a to b (any lengths)
+void turnBetween(const float a[3], const float b[3], float q[4])
+{
+    const float l = sqrtf((a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) * (b[0] * b[0] + b[1] * b[1] + b[2] * b[2]));
+    q[0] = a[1] * b[2] - a[2] * b[1];
+    q[1] = a[2] * b[0] - a[0] * b[2];
+    q[2] = a[0] * b[1] - a[1] * b[0];
+    q[3] = l + a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const float n = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+    if (n < 1e-9f) {
+        q[0] = q[1] = q[2] = 0, q[3] = 1;
+        return;
+    }
+    for (int k = 0; k < 4; k++) {
+        q[k] /= n;
+    }
+}
+
+// the arm u - f - h bent (two bones, the elbow's side kept) until the wrist h is at `at`, turned as `want` (null: as
+// it is), by `w`
+void bendArm(Model& m, size_t u, size_t f, size_t h, const float at[3], const float* want, float w)
+{
+    float to[3] = {at[0], at[1], at[2]};
+    float s[3], e[3], c[3];
+    for (int k = 0; k < 3; k++) {
+        s[k] = m.pose[u * 12 + (size_t) k * 4 + 3];
+        e[k] = m.pose[f * 12 + (size_t) k * 4 + 3];
+        c[k] = m.pose[h * 12 + (size_t) k * 4 + 3];
+        to[k] = c[k] + (to[k] - c[k]) * w;
+    }
+    float a = 0, b = 0, d = 0, along = 0, dir[3], side[3], sl = 0;
+    for (int k = 0; k < 3; k++) {
+        a += (e[k] - s[k]) * (e[k] - s[k]);
+        b += (c[k] - e[k]) * (c[k] - e[k]);
+        dir[k] = to[k] - s[k];
+        d += dir[k] * dir[k];
+    }
+    a = sqrtf(a), b = sqrtf(b), d = sqrtf(d);
+    if (a < 1e-4f || b < 1e-4f || d < 1e-4f) {
+        return;
+    }
+    for (int k = 0; k < 3; k++) {
+        dir[k] /= d;
+        along += (e[k] - s[k]) * dir[k];
+    }
+    const float most = (a + b) * 0.999f, least = (a > b ? a - b : b - a) * 1.001f + 1e-4f;
+    d = d > most ? most : d < least ? least : d;
+    for (int k = 0; k < 3; k++) {
+        side[k] = e[k] - s[k] - dir[k] * along;
+        sl += side[k] * side[k];
+    }
+    sl = sqrtf(sl);
+    if (sl > 1e-5f) {
+        const float x = (a * a + d * d - b * b) / (2 * d);
+        const float yy = a * a - x * x, y = yy > 0 ? sqrtf(yy) : 0;
+        float v0[3], v1[3], q[4];
+        for (int k = 0; k < 3; k++) {
+            v0[k] = e[k] - s[k];
+            v1[k] = dir[k] * x + side[k] / sl * y;
+        }
+        turnBetween(v0, v1, q);
+        turnBelow(m, u, q);
+        for (int k = 0; k < 3; k++) {
+            v0[k] = m.pose[h * 12 + (size_t) k * 4 + 3] - m.pose[f * 12 + (size_t) k * 4 + 3];
+            v1[k] = s[k] + dir[k] * d - m.pose[f * 12 + (size_t) k * 4 + 3];
+        }
+        turnBetween(v0, v1, q);
+        turnBelow(m, f, q);
+    }
+    if (want) {
+        float cur[4], q[4];
+        rotToQuat(&m.pose[h * 12], 4, cur);
+        float mid[4] = {cur[0], cur[1], cur[2], cur[3]};
+        mixQuat(mid, want, w);
+        const float inv[4] = {-cur[0], -cur[1], -cur[2], cur[3]};
+        qmul(mid, inv, q);
+        turnBelow(m, h, q);
+    }
+}
+
+// (DevJunior, videos 129905 / 129909, 21.12.2026: "parece que flota", "en la pistola tampoco queda bien") the turns
+// alone leave the remake's hand 70 to 100 mm off the game's (its shoulders sit further forward): the arm bent (two
+// bones, its elbow's side kept) until the wrist is the game's part's place, the hand turned as the part, by `w`
+void handTo(Model& m, const Play& p, const char* up, const char* fore, const char* hand, int part, float w)
+{
+    if (w <= 0) {
+        return;
+    }
+    size_t u = 0, f = 0, h = 0;
+    for (size_t i = 1; i < m.bones.size(); i++) {
+        const char* n = m.bones[i].name;
+        u = sameName(n, up) ? i : u;
+        f = sameName(n, fore) ? i : f;
+        h = sameName(n, hand) ? i : h;
+    }
+    float gq[4], to[3];
+    if (!u || !f || !h || f < u || h < f || !gamePart(part, gq, to)) {
+        return;
+    }
+    float want[4];
+    if (p.calN[h] > 0) {
+        const float* cq = &p.calQ[h * 4];
+        const float ci[4] = {-cq[0], -cq[1], -cq[2], cq[3]};
+        qmul(gq, ci, want);
+    }
+    bendArm(m, u, f, h, to, p.calN[h] > 0 ? want : nullptr, w);
+}
+
 // The pose of the frame (gModel.pose, the model's space in metres) from the clips
 void animate(const cModel* pl)
 {
@@ -908,6 +1081,7 @@ void animate(const cModel* pl)
             mc = clipNamed(nm);
         }
         if (mc >= 0) {
+            p.steady = mc != p.cur ? 0 : p.steady + 1;
             if (mc != p.cur) {
                 // (DevJunior, report 4e21c7f2, 21.12.2026: "un cortecito y va y ven al empezar a caminar"; the game's
                 // steps followed the start's own pace, 23..58 mm a picture, as its root) the start begins from
@@ -934,7 +1108,7 @@ void animate(const cModel* pl)
             p.inertE += dt;
             p.transfer = false;
             // learn on the loops played as they are (not held, not the transitions' blends)
-            p.calibrate = p.lostFor == 0 && (code == 0x00 || code == 0x02 || code == 0x06 || code == 0x08);
+            p.calibrate = p.lostFor == 0 && p.steady >= 10 && (code == 0x00 || code == 0x02 || code == 0x06 || code == 0x08);
             p.mirror = code;
             p.lastCode = code;
             p.lastLoop = code < 0x80 || code == 0x88;
@@ -1122,14 +1296,51 @@ posed:
         const float u = p.inertE / p.inertDur;
         iw = 1.0f - u * u * (3.0f - 2.0f * u);
     }
+    const float armsW = re4_move_arms_layered();
+    const int holds = re4_move_holds();
+    const int grip = holds == 2 ? clipNamed("grip") : -1;
+    {
+        const float to = holds ? 1.0f : 0.0f, step = 0.25f;
+        p.gunW += to > p.gunW + step ? step : to < p.gunW - step ? -step : to - p.gunW;
+        const float lt = p.transfer ? 1.0f : armsW;
+        p.offW += lt > p.offW + step ? step : lt < p.offW - step ? -step : lt - p.offW;
+    }
     float loc[12];
     for (size_t i = 0; i < nb; i++) {
         const int cb = gClips.map[i];
         if (cb >= 0 && m.bones[i].parent >= 0) {
             float q[4], t[3];
             sample(gClips.clip[(size_t) p.cur], cb, p.t, q, t);
+            // the clips' own cross-fade first (DevJunior, video 129909, 21.12.2026: "en la pistola tampoco queda bien":
+            // laid over the transferred pose it dropped the aiming arms to the stand's for 0.15 s)
+            if (p.prev >= 0 && p.fade < 1) {
+                float q0[4], t0[3];
+                sample(gClips.clip[(size_t) p.prev], cb, p.prevT, q0, t0);
+                const float a = p.fade, sign = q0[0] * q[0] + q0[1] * q[1] + q0[2] * q[2] + q0[3] * q[3] < 0 ? -1.0f : 1.0f;
+                float l = 0;
+                for (int k = 0; k < 4; k++) {
+                    q[k] = q0[k] + (sign * q[k] - q0[k]) * a;
+                    l += q[k] * q[k];
+                }
+                l = 1.0f / sqrtf(l);
+                for (int k = 0; k < 4; k++) {
+                    q[k] *= l;
+                }
+                for (int k = 0; k < 3; k++) {
+                    t[k] = t0[k] + (t[k] - t0[k]) * a;
+                }
+            }
+            const int fp = fingerOf(m.bones[i].name);
+            if (fp && grip >= 0 && (fp == 1 ? p.gunW : p.offW) > 0) {
+                float g[4], gt[3];
+                sample(gClips.clip[(size_t) grip], cb, 0, g, gt);
+                mixQuat(q, g, fp == 1 ? p.gunW : p.offW);
+            }
             const int gp = transferPart(m.bones[i].name);
-            if (p.transfer && gp >= 0 && p.calN[i] > 0) {
+            // the game's pose: all of him in the transfer; the arms alone, as far as the stance's layer holds them, in a
+            // mirrored movement (the handgun held up on the walk, the big weapons)
+            const float tw = p.transfer ? 1.0f : armPart(gp) ? armsW : 0.0f;
+            if (tw > 0 && gp >= 0 && p.calN[i] > 0) {
                 // the bone's turn in the model: the game's part's, less the learnt offset; under its parent's
                 float gq[4], gpos[3];
                 if (gamePart(gp, gq, gpos)) {
@@ -1141,7 +1352,9 @@ posed:
                     float pq[4];
                     rotToQuat(&m.pose[(size_t) par * 12], 4, pq);
                     const float pi[4] = {-pq[0], -pq[1], -pq[2], pq[3]};
-                    qmul(pi, w, q);
+                    float l[4];
+                    qmul(pi, w, l);
+                    mixQuat(q, l, tw);
                     if (gp == 17 && m.bones[(size_t) par].parent < 0) {
                         // the hips' place: the game's, crouching, dodging, falling with him
                         for (int k = 0; k < 3; k++) {
@@ -1185,23 +1398,6 @@ posed:
                     t[k] += ot[k] * iw;
                 }
             }
-            if (p.prev >= 0 && p.fade < 1) {
-                float q0[4], t0[3];
-                sample(gClips.clip[(size_t) p.prev], cb, p.prevT, q0, t0);
-                const float a = p.fade, sign = q0[0] * q[0] + q0[1] * q[1] + q0[2] * q[2] + q0[3] * q[3] < 0 ? -1.0f : 1.0f;
-                float l = 0;
-                for (int k = 0; k < 4; k++) {
-                    q[k] = q0[k] + (sign * q[k] - q0[k]) * a;
-                    l += q[k] * q[k];
-                }
-                l = 1.0f / sqrtf(l);
-                for (int k = 0; k < 4; k++) {
-                    q[k] *= l;
-                }
-                for (int k = 0; k < 3; k++) {
-                    t[k] = t0[k] + (t[k] - t0[k]) * a;
-                }
-            }
             memcpy(&p.shownQ[i * 4], q, 16);
             memcpy(&p.shownT[i * 3], t, 12);
             quatTo34(q, t, loc);
@@ -1223,11 +1419,11 @@ posed:
     p.inertCapture = false;
     if (p.calibrate && iw <= 0) {
         // both play the same remake movement: each followed bone's turn against its part's, smoothed
-        const bool arms = !re4_move_arms_layered();
+        const bool arms = armsW <= 0;
         for (size_t i = 0; i < nb; i++) {
             const int gp = transferPart(m.bones[i].name);
-            if (gp < 0 || (armPart(gp) && !arms)) {
-                continue;
+            if (gp < 0 || (armPart(gp) && !arms) || p.calN[i] >= 60) {
+                continue;  // (constant by the retarget: enough learnt, later looks and leans do not pull at it)
             }
             float gq[4], gpos[3], rq[4];
             if (!gamePart(gp, gq, gpos)) {
@@ -1244,7 +1440,7 @@ posed:
                 const float sg = cq[0] * c[0] + cq[1] * c[1] + cq[2] * c[2] + cq[3] * c[3] < 0 ? -1.0f : 1.0f;
                 float l = 0;
                 for (int k = 0; k < 4; k++) {
-                    cq[k] += (sg * c[k] - cq[k]) * 0.1f;
+                    cq[k] += (sg * c[k] - cq[k]) / (float) (p.calN[i] + 1);
                     l += cq[k] * cq[k];
                 }
                 l = 1.0f / sqrtf(l);
@@ -1270,6 +1466,11 @@ posed:
                 }
             }
         }
+    }
+    if (p.hipN >= 8) {
+        // his hands where the game's hold the weapon (it hangs on the game's part 10)
+        handTo(m, p, "r_upperarm", "r_forearm", "r_hand", 10, p.gunW > p.offW ? p.gunW : p.offW);
+        handTo(m, p, "l_upperarm", "l_forearm", "l_hand", 16, p.offW);
     }
 }
 
@@ -1408,6 +1609,7 @@ extern "C" int re4_remake_leon_test(const char* path, int* bones, int* verts, in
 {
     re4_mod_remake_leon_path_set(path);
     const int ok = ready() ? 1 : 0;
+    bool armBad = false;
     if (ok) {
         if (getenv("RE4_TEST_REMAKE_CLIPS")) {
             re4_mod_remake_clips_path_set(getenv("RE4_TEST_REMAKE_CLIPS"));
@@ -1420,6 +1622,43 @@ extern "C" int re4_remake_leon_test(const char* path, int* bones, int* verts, in
             }
             re4_mod_remake_clips_path_set("");
         }
+        // the arm onto a place 90 mm off (bendArm): the wrist there, the bones' lengths kept, the fingers with the hand
+        {
+            Model& m = gModel;
+            size_t u = 0, f = 0, h = 0, g = 0;
+            for (size_t i = 1; i < m.bones.size(); i++) {
+                const char* n = m.bones[i].name;
+                u = sameName(n, "r_upperarm") ? i : u, f = sameName(n, "r_forearm") ? i : f;
+                h = sameName(n, "r_hand") ? i : h, g = sameName(n, "r_indexf1") ? i : g;
+            }
+            Arr<float> was;
+            was.resize(m.bones.size() * 12);
+            memcpy(was.p, &m.pose[0], m.bones.size() * 48);
+            auto at = [&](const float* a, size_t i, int k) { return a[i * 12 + (size_t) k * 4 + 3]; };
+            auto dist = [&](const float* a, size_t i, size_t j) {
+                float l = 0;
+                for (int k = 0; k < 3; k++) {
+                    l += (at(a, i, k) - at(a, j, k)) * (at(a, i, k) - at(a, j, k));
+                }
+                return sqrtf(l);
+            };
+            const float to[3] = {at(was.p, h, 0) + 0.04f, at(was.p, h, 1) + 0.07f, at(was.p, h, 2) + 0.04f};
+            const float turn[4] = {0.5f, 0.5f, 0.5f, 0.5f};
+            bendArm(m, u, f, h, to, turn, 1.0f);
+            const float* now = &m.pose[0];
+            float off = 0, got[4];
+            for (int k = 0; k < 3; k++) {
+                off += fabsf(at(now, h, k) - to[k]);
+            }
+            rotToQuat(now + h * 12, 4, got);
+            const float dot = fabsf(got[0] + got[1] + got[2] + got[3]) * 0.5f;
+            const float len = fabsf(dist(now, u, f) - dist(was.p, u, f)) + fabsf(dist(now, f, h) - dist(was.p, f, h)) +
+                              fabsf(dist(now, h, g) - dist(was.p, h, g));
+            armBad = !u || !f || !h || !g || off > 0.002f || len > 0.001f || dot < 0.9999f;
+            re4_log("  remake leon: the arm onto a place: %.2f mm off, lengths %.2f mm off, turn %.5f: %s",
+                    (double) off * 1000, (double) len * 1000, (double) dot, armBad ? "WRONG" : "right");
+            memcpy(&m.pose[0], was.p, m.bones.size() * 48);
+        }
         skin();
         float lo = 1e9f, hi = -1e9f;
         for (size_t v = 0; v < gModel.verts.size(); v++) {
@@ -1430,5 +1669,5 @@ extern "C" int re4_remake_leon_test(const char* path, int* bones, int* verts, in
         *tex = (int) gModel.tex.size(), *height = hi - lo;
     }
     re4_mod_remake_leon_path_set("");
-    return ok;
+    return armBad ? 0 : ok;
 }

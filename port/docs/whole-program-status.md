@@ -25933,3 +25933,18 @@ correctamente“.
   (Drehen auf der Stelle) in die Übertragung und zurück. Jetzt: eigene Bewegungen in den Bewegungsroutinen (-2)
   ohne Ende gehalten, keine Übertragung; alle anderen (-1: Ziehen, Zielen, Schießen, Nachladen …) mit gelerntem
   Versatz sofort übertragen, Überblendung 0,15 s. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Remake-Leon: Hände an der Waffe, Gehen ohne Halt** (Video 129909, Bericht 4830861a von
+  DevJunior: „un ligero cambio en el caminado“, „en la pistola tampoco queda bien“). Vier Befunde:
+  1. Übergang Anlauf → Gehen: `MotionSetCore` nimmt das Bild vor dem Startbild als letzten Ort der Wurzel, bei Bild 0
+     also ein Bild ganz ohne Weg (50, 0, 51 mm). `locomotion.cpp transitions`: Schleife ab Bild 1, Tempo übergeblendet
+     (0x400), der Anlauf bis zum letzten Bild gespielt.
+  2. Beim Gehen mit Pistole hält der Spiel-Leon sie hoch (Haltung als Arm-Schicht), der Remake-Leon ließ die Arme
+     hängen: die Arme folgen jetzt auch dort dem Spiel, so stark wie die Schicht (`re4_move_arms_layered`).
+  3. In der Übertragung überschrieb die Überblendung Stand/Gehen (nach Tempo) die Zielhaltung: die Arme fielen etwa
+     0,15 s herunter. Überblendung jetzt vor der Übertragung.
+  4. Drehungen allein lassen die Hand 33–137 mm neben der des Spiels (Schultern weiter vorn): neu `bendArm`/`handTo`,
+     Zwei-Knochen-IK auf Teil 10 / 16, Hand wie das Teil gedreht. Reichweite höchstens 90 % der Armlänge.
+  Dazu: Rücken/Hals nach den Paaren des Retargetings (spine_0, neck_0; Versatz konstant, Streuung < 0,6°), Lernen erst
+  nach 10 ruhigen Bildern und bis 60; `remake_clips.py --grip`: Finger am Pistolengriff (Clip „grip“ aus
+  cha0_wp4000h 0160_hold_loop). Geprüft: i686-Build, runtime-test 0 Fehler, bendArm-Test mit echten Dateien 0,00 mm.
+  **Nicht getestet** auf dem Gerät (Fingerhaltung, Gehen mit Pistole, Übergang).

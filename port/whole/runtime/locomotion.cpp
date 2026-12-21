@@ -1127,7 +1127,10 @@ void transitions(cPlayer* pl)
                 return;  // the sprint's loop plays round until the key or the run ends (below)
             }
             const bool turning = gPlaying >= 4 && gPlaying < 8 && (r1 == 1 || r1 == 3);
-            if (pl->Motion.Seq_frame >= (turning ? (f32) c.seq[0] * kTurnLeave : (f32) c.seq[0] - 2.0f)) {
+            // the last key played, just before the sequence would wrap
+            const f32 step = pl->Motion.Seq_speed * pG->Speed;
+            const f32 end = (f32) c.seq[0] - (step > 1.0f ? step : 1.0f);
+            if (pl->Motion.Seq_frame >= (turning ? (f32) c.seq[0] * kTurnLeave : end)) {
                 const int k = r1 == 1 ? 1 : r1 == 3 ? 2 : r1 == 2 ? 3 : 0;
                 if (r1 == 3 && gSprintKey && gClip[8].mot) {
                     play(pl, 8);
@@ -1135,7 +1138,12 @@ void transitions(cPlayer* pl)
                     return;
                 }
                 if (gMove[k].mot) {
-                    MotionSetCore(pl, &pl->Motion, gMove[k].mot, gMove[k].seq, kLoopHokan, 5, 0);
+                    // (DevJunior, video 129909, 21.12.2026: "sigue habiendo un momento donde hay un ligero cambio en el
+                    // caminado") from key 1, not 0: MotionSetCore takes the key before as the root's last place, so
+                    // key 0 gave one picture without any way (50, 0, 51 mm) in the middle of the walk; out of a
+                    // start its speed blended in too (0x400)
+                    const bool on = !turning && (r1 == 1 || r1 == 3);
+                    MotionSetCore(pl, &pl->Motion, gMove[k].mot, gMove[k].seq, kLoopHokan, on ? 5 | 0x400 : 5, 1);
                 }
                 gPlaying = -1;
                 gWasMoving = r1 == 1 || r1 == 3 ? r1 : 0;
@@ -2131,9 +2139,15 @@ int re4_move_now(float* frame)
 
 // runtime/remake_leon.cpp: the game's Leon's arms under a layer of their own (the handgun's classic stance, the big
 // weapons carried), not the movement's
-int re4_move_arms_layered(void)
+float re4_move_arms_layered(void)
 {
-    return gHeavyW > 0.001f ? 1 : 0;
+    return pPL && gApplied == 1 ? gHeavyW : 0.0f;
+}
+
+// runtime/remake_leon.cpp: what he holds: 0 nothing, 1 a weapon, 2 a handgun
+int re4_move_holds(void)
+{
+    return !pG || pG->weapon_no == 0 ? 0 : pistolLike(pG->weapon_no) ? 2 : 1;
 }
 
 // runtime/remake_leon.cpp's diagnosis: the game's Leon's routine r_no_0 (0) / r_no_1 (1), -1 none

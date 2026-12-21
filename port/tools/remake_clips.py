@@ -173,6 +173,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out")
     ap.add_argument("--general", required=True)
+    ap.add_argument("--grip", help="cha0_wp4000h.motlist.663: the fingers round a handgun (its 0160_hold_loop, one pose) "
+                                   "as the clip \"grip\", which runtime/remake_leon.cpp lays on the hands at the gun")
     a = ap.parse_args()
     _v, ms = R.read_motlist(Path(a.general))
     by = {m.name: m for m in ms}
@@ -204,6 +206,17 @@ def main():
         sep, top = feet(m, frames)
         clips.append((state, len(frames), 0, speed, frames, sep))
         print("clip %-6s %-36s %4d frames from %.0f (the game's Leon's own)" % (state, m.name, len(frames), at[0]))
+    if a.grip:
+        _v, gs = R.read_motlist(Path(a.grip))
+        m = next(x for x in gs if x.name.endswith("0160_hold_loop"))
+        names, frames, _speed = clip_frames(m, 0, 0, [0.0, 0.0])
+        rows = []
+        for row in frames:
+            of = dict(zip(names, row))
+            rows.append([of.get(b.name, (b.quat, b.trans)) for b in skel])
+        missing = [b.name for b in skel if b.name[2:7] in ("Thumb", "Index", "Middl", "RingF", "Pinky") and b.name not in names]
+        clips.append(("grip", 2, 0, 0.0, rows, [0.0, 0.0]))
+        print("clip grip   %-36s fingers missing: %s" % (m.name, missing or "none"))
     out = bytearray(b"RLC1")
     out += struct.pack("<5I", 1, len(skel), len(clips), 0, 0)
 
