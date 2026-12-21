@@ -26,6 +26,7 @@
 #include <time.h>
 
 extern "C" unsigned re4_rt_shadow_frame_no(void);  // rt_shadow.cpp: Render's frames
+extern "C" int re4_move_gait(void);                // locomotion.cpp: walk 1, jog 2, sprint 3, -1 unknown
 
 namespace {
 
@@ -548,6 +549,9 @@ struct Play {
     int locked = 0;                  // frames the clip has been in step with his feet
     unsigned frameNo = ~0u;          // Render's frame the clip last moved in
     int wantIs = -1, wantFor = 0;    // the clip the speed asks for lately, for how many pictures
+    bool moving = false;             // he moves (with a margin: enters above 0.2 m/s, leaves below 0.1)
+    int stillFor = 0;                // pictures he has not moved
+    float fadeTime = 0.25f;          // the blend's length (s)
 };
 
 Play gPlay;
@@ -698,9 +702,22 @@ bool clipsReady()
 }
 
 // The clip for the game's Leon now, by his speed (metres a second)
-int want(float speed)
+// The clip for his speed (m/s) and gait (re4_move_gait). The bounds with margins against the clip held: the game's
+// jog (about 3.6 m/s) and sprint (about 4.2) close together (DevJunior, video 129827, 21.12.2026: "cuando corre no se
+// encuentra el loop", "movimientos erráticos cuando trota": the speed went back and forth across 4.0)
+int want(float speed, bool moving, int gait, int cur)
 {
-    const char* n = speed < 0.25f ? "stand" : speed < 2.6f ? "walk" : speed < 4.0f ? "jog" : "dash";
+    const char* n = "stand";
+    if (moving) {
+        if (gait >= 1) {
+            n = gait == 3 ? "dash" : gait == 2 ? "jog" : "walk";
+        } else {
+            const char* c = cur >= 0 ? gClips.clip[(size_t) cur].name : "";
+            const float up = 0.3f, down = -0.3f;
+            const float m = !strcmp(c, "jog") || !strcmp(c, "dash") ? down : up;
+            n = speed < 2.6f + m ? "walk" : speed < 4.0f + (!strcmp(c, "dash") ? down : up) ? "jog" : "dash";
+        }
+    }
     int k = clipNamed(n);
     if (k < 0) {
         k = clipNamed("stand");
@@ -726,14 +743,29 @@ void animate(const cModel* pl)
         const float moved = p.havePos ? sqrtf((x - p.px) * (x - p.px) + (z - p.pz) * (z - p.pz)) : 0.0f;
         if (p.havePos && moved < 400.0f * (float) df) {  // more than 12 m/s: placed anew (a room, a load), no run
             const float v = moved * 0.001f / dt;
-            p.speed += (v - p.speed) * 0.25f;
+            p.speed += (v - p.speed) * 0.5f;
         } else {
             p.speed = 0;
         }
         p.px = x, p.pz = z, p.havePos = true;
-        int w = want(p.speed);
-        // a little hold before a change (the speed wavers around a bound): 6 pictures the same wish
-        if (w != p.cur && p.cur >= 0) {
+        // (DevJunior, video 129827: "empieza a moverse antes de hacer la animación") off at his first steps: no hold
+        // out of standing; back to standing after 4 still pictures
+        if (!p.moving && p.speed > 0.2f) {
+            p.moving = true;
+        } else if (p.moving && p.speed < 0.1f) {
+            p.stillFor += (int) df;
+            if (p.stillFor >= 4) {
+                p.moving = false;
+            }
+        }
+        if (p.speed >= 0.1f) {
+            p.stillFor = 0;
+        }
+        const int gait = re4_move_gait();
+        int w = want(p.speed, p.moving, gait, p.cur);
+        const int stand = clipNamed("stand");
+        // a little hold between the moving clips when his speed alone tells (it wavers around a bound)
+        if (w != p.cur && p.cur >= 0 && gait < 1 && w != stand && p.cur != stand) {
             p.wantFor = w == p.wantIs ? p.wantFor + (int) df : 0;
             p.wantIs = w;
             if (p.wantFor < 6) {
@@ -741,6 +773,7 @@ void animate(const cModel* pl)
             }
         }
         if (w != p.cur) {
+            p.fadeTime = p.cur == stand || w == stand ? 0.15f : 0.25f;
             if (p.cur >= 0) {
                 p.prev = p.cur, p.prevT = p.t, p.fade = 0;
                 // the new loop at the same point of its stride as the old one
@@ -797,10 +830,11 @@ void animate(const cModel* pl)
                         best = e, at = k;
                     }
                 }
-                if (at != 0 && best < 0.6f) {
-                    // gently (DevJunior, 20.12.2026: "se ve muy robotizada"): at most a frame a picture
-                    const float step = (float) at * 0.15f;
-                    p.t += step > 1.0f ? 1.0f : step < -1.0f ? -1.0f : step;
+                if ((at >= 2 || at <= -2) && best < 0.6f) {
+                    // gently (DevJunior, 20.12.2026: "se ve muy robotizada"; video 129827: "no se encuentra el loop"):
+                    // two frames off at least, then at most a third of a frame a picture
+                    const float step = (float) at * 0.1f;
+                    p.t += step > 0.35f ? 0.35f : step < -0.35f ? -0.35f : step;
                     p.locked = 0;
                 } else if (++p.locked == 30) {
                     static int told = 0;
@@ -815,14 +849,14 @@ void animate(const cModel* pl)
         }
         if (p.prev >= 0) {
             p.prevT += (float) df * rate;
-            p.fade += dt / 0.25f;
+            p.fade += dt / p.fadeTime;
             if (p.fade >= 1) {
                 p.fade = 1, p.prev = -1;
             }
         }
     }
     if (p.cur < 0) {
-        p.cur = want(0);
+        p.cur = want(0, false, -1, -1);
     }
     Model& m = gModel;
     const size_t nb = m.bones.size();

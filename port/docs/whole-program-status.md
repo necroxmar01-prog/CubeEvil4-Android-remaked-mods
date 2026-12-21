@@ -25848,3 +25848,11 @@ correctamente“.
   Host-Reihenfolge (`gx_decode.cpp`: „direct data in the stream's byte order, array elements in host order“, wie die
   Modelle des Spiels nach dem Laden), nur die Bytes der Anzeigeliste big-endian. Jetzt Host-Reihenfolge.
   i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Remake-Leon: Gangart und Takt** (Video 129827 von DevJunior: „empieza a moverse antes de hacer
+  la animación“, „cuando corre no se encuentra el loop“, „movimientos erráticos cuando trota“). Neu
+  `re4_move_gait()` (`locomotion.cpp`): Gehen 1, Joggen 2 (L3), Sprint 3 (Lauftaste), -1 ohne die Bewegungen des
+  Remakes. `remake_leon.cpp` wählt den Clip danach statt nach der Geschwindigkeit allein (Joggen ~3,6 m/s und Sprint
+  ~4,2 m/s lagen um die Grenze 4,0 und wechselten hin und her); ohne Gangart Grenzen mit Spielraum ±0,3 m/s.
+  Aus dem Stehen sofort los (über 0,2 m/s, Glättung 0,5 statt 0,25, keine Wartezeit), zurück nach 4 ruhigen Bildern,
+  Überblendung 0,15 s statt 0,25 s. Fußabgleich sanfter: erst ab 2 Bildern Abstand, höchstens 0,35 Bild pro Bild
+  (vorher 1). i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.

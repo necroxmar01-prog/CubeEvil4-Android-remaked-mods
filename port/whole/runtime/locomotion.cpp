@@ -2047,6 +2047,16 @@ int re4_move_sprint(int held)
     return held || gJog ? 1 : 0;
 }
 
+// runtime/remake_leon.cpp (the Remake's Leon drawn in his place): how he moves with the remake's movements: 3 the
+// sprint (the run key), 2 the jog (L3), 1 the walk; -1 without them (his speed alone tells)
+int re4_move_gait(void)
+{
+    if (gApplied != 1 || !on() || !gClip[8].mot || !re4_free_move_on()) {
+        return -1;
+    }
+    return gSprintKey ? 3 : gJog ? 2 : 1;
+}
+
 // The app's crouch key (CoreBridge.toggleCrouch; any thread): down / up (see the head)
 void re4_move_crouch_press(void)
 {
