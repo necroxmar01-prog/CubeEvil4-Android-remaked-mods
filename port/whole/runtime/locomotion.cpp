@@ -2090,6 +2090,15 @@ int re4_move_now(float* frame)
     return -1;
 }
 
+// runtime/remake_leon.cpp's diagnosis: the game's Leon's routine r_no_0 (0) / r_no_1 (1), -1 none
+int re4_move_routine(int which)
+{
+    if (!pPL) {
+        return -1;
+    }
+    return which ? pPL->r_no_1 : pPL->r_no_0;
+}
+
 // The app's crouch key (CoreBridge.toggleCrouch; any thread): down / up (see the head)
 void re4_move_crouch_press(void)
 {

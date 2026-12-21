@@ -27,7 +27,8 @@
 
 extern "C" unsigned re4_rt_shadow_frame_no(void);  // rt_shadow.cpp: Render's frames
 extern "C" int re4_move_gait(void);
-extern "C" int re4_move_now(float* frame);         // locomotion.cpp: the game's Leon's remake movement, its frame                // locomotion.cpp: walk 1, jog 2, sprint 3, -1 unknown
+extern "C" int re4_move_now(float* frame);
+extern "C" int re4_move_routine(int which);        // locomotion.cpp: the game's Leon's r_no_0 / r_no_1         // locomotion.cpp: the game's Leon's remake movement, its frame                // locomotion.cpp: walk 1, jog 2, sprint 3, -1 unknown
 
 namespace {
 
@@ -556,6 +557,7 @@ struct Play {
     int mirror = -1;                 // the game's Leon's movement mirrored (move.dat code), -1 none
     int lastCode = -1, lostFor = 0;  // the last one mirrored, pictures since the game's Leon left it
     bool lastLoop = false;
+    int diag = 0, diagCode = -1;     // pictures still told (the walk starts' diagnosis)
 };
 
 Play gPlay;
@@ -826,6 +828,24 @@ void animate(const cModel* pl)
                 p.fade += dt / p.fadeTime;
                 if (p.fade >= 1) {
                     p.fade = 1, p.prev = -1;
+                }
+            }
+            // diagnosis (DevJunior, video 129853, 21.12.2026: "un pequeño cortecito y va y ven cuando comienza a caminar"):
+            // the first 45 pictures of the first 4 walk starts, picture by picture
+            {
+                static int starts;
+                if (code == 0x80 && p.diagCode != 0x80 && starts < 4) {
+                    starts++;
+                    p.diag = 45;
+                }
+                p.diagCode = code;
+                if (p.diag > 0) {
+                    p.diag--;
+                    re4_log("remake leon: start %d: movement 0x%02x frame %.2f, moved %.0f mm (game frames %u), "
+                            "blend %.2f from %s %.2f, routine %d/%d",
+                            45 - p.diag, code, (double) gf, (double) moved, (unsigned) df, (double) p.fade,
+                            p.prev >= 0 ? gClips.clip[(size_t) p.prev].name : "-", (double) p.prevT,
+                            (int) re4_move_routine(0), (int) re4_move_routine(1));
                 }
             }
             goto posed;

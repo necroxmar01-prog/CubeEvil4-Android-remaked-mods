@@ -25887,3 +25887,8 @@ correctamente“.
   solange er in seinen Bewegungsroutinen (r_no_0 0, r_no_1 ≤ 4) eine eigene Bewegung spielt; der Remake-Leon behält
   dann die letzte Remake-Bewegung ohne Grenze im Takt. Protokoll „out of the game's Leon's movement … after N
   pictures“. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Remake-Leon: Diagnose des Anlaufs** (Video 129853 von DevJunior: „un pequeño cortecito y va
+  y ven“ nur beim Losgehen, danach ruhig). Bericht e05d3720 zeigt keine Lücken mehr (0x00 → 0x80 → 0x02 sauber),
+  Ursache offen. Neu: die ersten 45 Bilder der ersten 4 Anläufe Bild für Bild im Protokoll („remake leon: start N:
+  movement, frame, moved mm, blend, routine r_no_0/r_no_1“), dazu `re4_move_routine()` (`locomotion.cpp`).
+  i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
