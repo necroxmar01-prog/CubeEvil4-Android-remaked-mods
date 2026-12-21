@@ -878,7 +878,11 @@ void animate(const cModel* pl)
         // the game's pace for up to 6 pictures, not the loops by speed and back
         // (report e9631468: the game's own turn on the spot while walking, 6 pictures and more) in his movement
         // routines (-2) without end
-        if (code < 0 && p.lastCode >= 0 && (p.lostFor < 6 || (code == -2 && p.hipN < 8))) {
+        // (DevJunior, video 129905, 21.12.2026: "se va y ven", "la animación de las pistolas se hace a destiempo y parece
+        // que flota") the game's own motion in a movement routine (-2): held without end, no transfer; another motion
+        // (-1: aiming, the draw, firing, reloading) with the transfer learnt: at once into it (before: 6 pictures
+        // held and 0.25 s eased, the gun meanwhile in the game's hand beside the remake's)
+        if (code < 0 && p.lastCode >= 0 && (code == -2 || (p.lostFor < 6 && p.hipN < 8))) {
             p.lostFor += (int) df;
             const Clip& lc = gClips.clip[(size_t) p.cur];
             gf = p.t + (float) df;
@@ -1106,7 +1110,7 @@ posed:
     }
     if (p.transfer != p.wasTransfer && p.haveShown) {
         // into or out of the transfer: eased as the clips' changes
-        p.inertCapture = true, p.inertE = 0, p.inertDur = 0.25f;
+        p.inertCapture = true, p.inertE = 0, p.inertDur = 0.15f;
     }
     p.wasTransfer = p.transfer;
     if (p.transfer) {

@@ -25925,3 +25925,11 @@ correctamente“.
   Sprint 9) vom Stand unterbrochen und geht es binnen 6 Bildern in dieselbe Gangart weiter, läuft der Anlauf ab dem
   Bild weiter, an dem er unterbrochen wurde („cut by standing a moment, on from its frame“). Betrifft Spiel- und
   Remake-Leon. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Remake-Leon: Übertragung sofort, eigene Bewegungen gehalten** (Video 129905, Bericht
+  e917b823 von DevJunior: „todavía se va y ven“, „la animación de las pistolas se hace a destiempo y parece que
+  flota“). Protokoll: viermal „out of … after 6 pictures“ beim Gehen/Stehen. Bisher galt für alle anderen Bewegungen:
+  6 Bilder halten, dann 0,25 s in die Übertragung überblenden; beim Ziehen/Zielen hing die Pistole so fast eine halbe
+  Sekunde an der Hand des Spiel-Leon neben der des Remake-Leon, beim Gehen sprang er für eigene Bewegungen des Spiels
+  (Drehen auf der Stelle) in die Übertragung und zurück. Jetzt: eigene Bewegungen in den Bewegungsroutinen (-2)
+  ohne Ende gehalten, keine Übertragung; alle anderen (-1: Ziehen, Zielen, Schießen, Nachladen …) mit gelerntem
+  Versatz sofort übertragen, Überblendung 0,15 s. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
