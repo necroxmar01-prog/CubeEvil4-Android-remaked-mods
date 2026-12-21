@@ -25955,3 +25955,8 @@ correctamente“.
   Paket leon/remake.dat enthält. `locomotion.cpp transitions` wieder genau wie vor RL1 (Stand 69a52ff9), also auch ohne
   „Anlauf fortsetzen“ (b4a86adb) und „Schleife ab Bild 1“ (257156cf); diese kommen einzeln zurück, eine Änderung je
   APK. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Remake-Leon wieder an** (DevJunior: „Regresa todo el sistema remake que teníamos“): er hatte
+  den kleinen Ruck auch mit dem klassischen Leon, er liegt am Anlauf aus move.dat, nicht am Remake-Leon.
+  `remake_leon.cpp` und `locomotion.cpp` wieder genau wie in 257156cf (Remake-Leon mit eigenem Skelett, Hände per IK an
+  der Waffe, Schleife ab Bild 1, unterbrochener Anlauf fortgesetzt). i686-Build, runtime-test 0 Fehler. **Nicht
+  getestet** auf dem Gerät.

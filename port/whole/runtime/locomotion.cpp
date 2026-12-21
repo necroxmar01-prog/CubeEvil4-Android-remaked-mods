@@ -219,6 +219,13 @@ const f32 kPickSpeed = 0.85f;  // its frames per game frame (the remake's at 30 
 const f32 kPickFade = 4.0f;    // frames its share takes in and out
 int gPlaying = -1;     // the clip Leon plays (-1 none)
 int gWasMoving = 0;    // the movement he was in (1 walk, 3 run; 0 none): the stop's clip
+// a start cut by a few frames of standing (DevJunior, report 74ffab72, 21.12.2026: "un ligero frame que hace que se
+// mueva hacia atrás y hacia delante al ir caminando"; the walk start 0x80 cut at its frame ~19 by one frame of the
+// stand, then begun again at frame 0: he stopped for three frames and swung back): the clip, its frame, frames since
+int gCutClip = -1;
+f32 gCutFrame = 0.0f;
+int gCutAge = 99;
+f32 gClipFrame = 0.0f;  // the frame of the clip playing, last seen
 const f32 kTurnStart = 2.4f;   // radians the stick points away from him for a turn about (about 140 degrees)
 // the turns' speed against the remake's own (its 0.9 / 1.5 s too slow beside the game; 1.35 before 03.12.2026,
 // DevJunior: "los giros tardan mucho en reponerse quitando la sensación de movimiento fluido")
@@ -1101,19 +1108,29 @@ void transitions(cPlayer* pl)
             return;
         }
     }
+    if (gCutAge < 99) {
+        gCutAge++;
+    }
     if (gPlaying >= 0) {
         Move& c = gClip[gPlaying];
         if (cur != (const void*) c.mot) {
+            if ((gPlaying == 0 || gPlaying == 2 || gPlaying == 9) && cur == (const void*) gMove[0].mot) {
+                gCutClip = gPlaying, gCutFrame = gClipFrame, gCutAge = 0;
+            }
             gPlaying = -1;  // the game set its own motion: the clip is cut
             if (c.mot == gClip[8].mot) {
                 gWasMoving = 4;  // the sprint's stop when the game stands him
             }
         } else {
+            gClipFrame = pl->Motion.Seq_frame;
             if (gPlaying == 8) {
                 return;  // the sprint's loop plays round until the key or the run ends (below)
             }
             const bool turning = gPlaying >= 4 && gPlaying < 8 && (r1 == 1 || r1 == 3);
-            if (pl->Motion.Seq_frame >= (turning ? (f32) c.seq[0] * kTurnLeave : (f32) c.seq[0] - 2.0f)) {
+            // the last key played, just before the sequence would wrap
+            const f32 step = pl->Motion.Seq_speed * pG->Speed;
+            const f32 end = (f32) c.seq[0] - (step > 1.0f ? step : 1.0f);
+            if (pl->Motion.Seq_frame >= (turning ? (f32) c.seq[0] * kTurnLeave : end)) {
                 const int k = r1 == 1 ? 1 : r1 == 3 ? 2 : r1 == 2 ? 3 : 0;
                 if (r1 == 3 && gSprintKey && gClip[8].mot) {
                     play(pl, 8);
@@ -1121,7 +1138,12 @@ void transitions(cPlayer* pl)
                     return;
                 }
                 if (gMove[k].mot) {
-                    MotionSetCore(pl, &pl->Motion, gMove[k].mot, gMove[k].seq, kLoopHokan, 5, 0);
+                    // (DevJunior, video 129909, 21.12.2026: "sigue habiendo un momento donde hay un ligero cambio en el
+                    // caminado") from key 1, not 0: MotionSetCore takes the key before as the root's last place, so
+                    // key 0 gave one picture without any way (50, 0, 51 mm) in the middle of the walk; out of a
+                    // start its speed blended in too (0x400)
+                    const bool on = !turning && (r1 == 1 || r1 == 3);
+                    MotionSetCore(pl, &pl->Motion, gMove[k].mot, gMove[k].seq, kLoopHokan, on ? 5 | 0x400 : 5, 1);
                 }
                 gPlaying = -1;
                 gWasMoving = r1 == 1 || r1 == 3 ? r1 : 0;
@@ -1130,6 +1152,31 @@ void transitions(cPlayer* pl)
         }
     }
     const bool fresh = pl->Motion.Seq_frame < 3.0f;
+    // the start cut by standing a few frames ago and moving again the same way: on from where it was cut
+    const int resume = gCutAge <= 6 && fresh && gCutClip >= 0 && gClip[gCutClip].mot && gClip[gCutClip].last
+                     ? ((gCutClip == 0 && r1 == 1 && cur == (const void*) gMove[1].mot) ||
+                        (gCutClip != 0 && r1 == 3 && cur == (const void*) gMove[2].mot) ? gCutClip : -1)
+                     : -1;
+    if (resume >= 0) {
+        Move& c = gClip[resume];
+        const int keys = c.seq[0];
+        int k = (int) (gCutFrame * (f32) keys / (f32) c.last + 0.5f);
+        k = k >= keys ? keys - 1 : k;
+        MotionSetCore(pl, &pl->Motion, c.mot, c.seq, kClipHokan, 5, k);
+        if (pl->pMotionB) {
+            pl->pMotionB->Brate = 0.0f;
+        }
+        gPlaying = resume;
+        gWasMoving = resume == 0 ? 1 : resume == 9 ? 4 : 3;
+        gCutClip = -1, gCutAge = 99;
+        static int said;
+        if (said < 4) {
+            said++;
+            re4_log("move: the remake's %s cut by standing a moment, on from its frame %.1f", kClipNames[resume],
+                    (double) gCutFrame);
+        }
+        return;
+    }
     if (cur == (const void*) gMove[1].mot && gMove[1].mot) {
         if (r1 == 1 && fresh && gWasMoving == 0 && gClip[0].mot) {
             play(pl, 0);

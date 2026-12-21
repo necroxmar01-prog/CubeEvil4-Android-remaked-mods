@@ -1490,28 +1490,10 @@ bool ready()
 
 }  // namespace
 
-// Off (DevJunior, 21.12.2026: "esto no termina de quedar, por favor regresa al sistema clásico que teníamos"): the
-// game's own Leon is drawn, with the packs' em/ skin and move.dat, also when a pack holds leon/remake.dat. The code
-// stays for later; the runtime test still runs it.
-const bool kRemakeLeonOn = false;
-
-bool wanted()
-{
-    if (!kRemakeLeonOn) {
-        static bool told;
-        if (!told && re4_mod_remake_leon_path()[0]) {
-            told = true;
-            re4_log("remake leon: switched off, the game's own Leon is drawn (leon/remake.dat not used)");
-        }
-        return false;
-    }
-    return ready();
-}
-
 // Patch 0997 (shadow.cpp shadowModelTrans / shadowModelTrans2): the player drawn as the remake's Leon now
 extern "C" int re4_remake_leon_shown(void* model)
 {
-    return model && model == (void*) pPL && pG && !StaFlagChk(pG, STA_EVENT) && wanted() ? 1 : 0;
+    return model && model == (void*) pPL && pG && !StaFlagChk(pG, STA_EVENT) && ready() ? 1 : 0;
 }
 
 // Patch 0996 (trans.cpp commonModelTrans, at its start): 1 = Leon drawn here (the game's parts are not drawn), 0 = the
@@ -1519,7 +1501,7 @@ extern "C" int re4_remake_leon_shown(void* model)
 extern "C" int re4_remake_leon_draw(void* model, void* view, int flag)
 {
     cModel* m = (cModel*) model;
-    if (!m || m != (cModel*) pPL || !pG || StaFlagChk(pG, STA_EVENT) || !wanted()) {
+    if (!m || m != (cModel*) pPL || !pG || StaFlagChk(pG, STA_EVENT) || !ready()) {
         return 0;
     }
     // (DevJunior, 20.12.2026, video 129770: "aparece otro modelo" while running) the shadow's pass (flag 1, the
