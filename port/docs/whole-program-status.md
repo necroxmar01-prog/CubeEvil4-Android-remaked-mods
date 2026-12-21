@@ -25892,3 +25892,10 @@ correctamente“.
   Ursache offen. Neu: die ersten 45 Bilder der ersten 4 Anläufe Bild für Bild im Protokoll („remake leon: start N:
   movement, frame, moved mm, blend, routine r_no_0/r_no_1“), dazu `re4_move_routine()` (`locomotion.cpp`).
   i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Remake-Leon: Wechsel als Inertialisierung** (Bericht 4e21c7f2 von DevJunior mit der
+  Anlauf-Diagnose). Befund: der Weg des Spiel-Leon folgt beim Anlauf genau der Wurzel des Clips (23, 29, 35 … 58 mm
+  je Bild, im Takt von 0x80), Lücken keine. Der Anlauf beginnt aber aus einer anderen Haltung als der Stand
+  (rechter Oberschenkel 16°, Hüfte 10°, Arme 10°); die Überblendung von 0,2 s, während der Anlauf schon läuft, wirkte
+  als Ruck. Jetzt beim Wechsel der gespiegelten Bewegung: neuer Clip sofort, der Unterschied zur zuletzt gezeigten
+  Pose (je Knochen Drehung und Lage) darübergelegt und per Smoothstep ausgeblendet, 0,4 s aus dem/in den Stand,
+  sonst 0,3 s. i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.

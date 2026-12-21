@@ -558,6 +558,10 @@ struct Play {
     int lastCode = -1, lostFor = 0;  // the last one mirrored, pictures since the game's Leon left it
     bool lastLoop = false;
     int diag = 0, diagCode = -1;     // pictures still told (the walk starts' diagnosis)
+    bool haveShown = false;          // shownQ/shownT hold the last picture's pose
+    bool inertCapture = false;       // a mirrored clip just changed: take the difference this picture
+    float inertE = 9, inertDur = 0.3f;  // its time (s) and length
+    Arr<float> shownQ, shownT, offQ, offT;  // per model bone: the pose shown, the difference eased out
 };
 
 Play gPlay;
@@ -803,9 +807,17 @@ void animate(const cModel* pl)
         }
         if (mc >= 0) {
             if (mc != p.cur) {
-                if (p.cur >= 0) {
-                    p.prev = p.cur, p.prevT = p.t, p.fade = 0;
+                // (DevJunior, report 4e21c7f2, 21.12.2026: "un cortecito y va y ven al empezar a caminar"; the game's
+                // steps followed the start's own pace, 23..58 mm a picture, as its root) the start begins from
+                // another stance than the stand's (right thigh 16 degrees, hips 10, arms 10): a cross-fade of 0.2 s
+                // while the start already moves snapped. Now as inertialization: the new clip at once, the old
+                // pose's difference laid over it and eased out (0.4 s out of standing, 0.3 s otherwise)
+                if (p.cur >= 0 && p.haveShown) {
+                    p.inertCapture = true;
+                    p.inertE = 0;
+                    p.inertDur = code == 0x80 || code == 0x00 || p.mirror == 0x00 || p.mirror == 0x81 ? 0.4f : 0.3f;
                 }
+                p.prev = -1, p.fade = 1;
                 p.fadeTime = 0.2f;
                 p.cur = mc;
                 if (p.mirror != code) {
@@ -817,6 +829,7 @@ void animate(const cModel* pl)
                     }
                 }
             }
+            p.inertE += dt;
             p.mirror = code;
             p.lastCode = code;
             p.lastLoop = code < 0x80 || code == 0x88;
@@ -979,12 +992,57 @@ posed:
     }
     Model& m = gModel;
     const size_t nb = m.bones.size();
+    if (p.shownQ.n != nb * 4) {
+        p.shownQ.resize(nb * 4), p.shownT.resize(nb * 3), p.offQ.resize(nb * 4), p.offT.resize(nb * 3);
+        p.haveShown = false, p.inertCapture = false;
+    }
+    // the difference's weight: 1 at the change, smoothly 0 at its end
+    float iw = 0;
+    if (p.inertE < p.inertDur) {
+        const float u = p.inertE / p.inertDur;
+        iw = 1.0f - u * u * (3.0f - 2.0f * u);
+    }
     float loc[12];
     for (size_t i = 0; i < nb; i++) {
         const int cb = gClips.map[i];
         if (cb >= 0 && m.bones[i].parent >= 0) {
             float q[4], t[3];
             sample(gClips.clip[(size_t) p.cur], cb, p.t, q, t);
+            float* oq = &p.offQ[i * 4];
+            float* ot = &p.offT[i * 3];
+            if (p.inertCapture) {
+                // off = shown * inverse(new)
+                const float* a = &p.shownQ[i * 4];
+                const float b[4] = {-q[0], -q[1], -q[2], q[3]};
+                oq[0] = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1];
+                oq[1] = a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0];
+                oq[2] = a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3];
+                oq[3] = a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2];
+                if (oq[3] < 0) {
+                    for (int k = 0; k < 4; k++) {
+                        oq[k] = -oq[k];
+                    }
+                }
+                for (int k = 0; k < 3; k++) {
+                    ot[k] = p.shownT[i * 3 + k] - t[k];
+                }
+            }
+            if (iw > 0) {
+                // the difference scaled toward none (nlerp from identity), laid over the new pose
+                float d[4] = {oq[0] * iw, oq[1] * iw, oq[2] * iw, 1.0f + (oq[3] - 1.0f) * iw};
+                const float dl = 1.0f / sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + d[3] * d[3]);
+                for (int k = 0; k < 4; k++) {
+                    d[k] *= dl;
+                }
+                const float r[4] = {d[3] * q[0] + d[0] * q[3] + d[1] * q[2] - d[2] * q[1],
+                                    d[3] * q[1] - d[0] * q[2] + d[1] * q[3] + d[2] * q[0],
+                                    d[3] * q[2] + d[0] * q[1] - d[1] * q[0] + d[2] * q[3],
+                                    d[3] * q[3] - d[0] * q[0] - d[1] * q[1] - d[2] * q[2]};
+                memcpy(q, r, sizeof r);
+                for (int k = 0; k < 3; k++) {
+                    t[k] += ot[k] * iw;
+                }
+            }
             if (p.prev >= 0 && p.fade < 1) {
                 float q0[4], t0[3];
                 sample(gClips.clip[(size_t) p.prev], cb, p.prevT, q0, t0);
@@ -1002,6 +1060,8 @@ posed:
                     t[k] = t0[k] + (t[k] - t0[k]) * a;
                 }
             }
+            memcpy(&p.shownQ[i * 4], q, 16);
+            memcpy(&p.shownT[i * 3], t, 12);
             quatTo34(q, t, loc);
         } else if (m.bones[i].parent < 0) {
             // the root: where the game puts him (its travel and turn are his)
@@ -1017,6 +1077,8 @@ posed:
             memcpy(&m.pose[i * 12], loc, 48);
         }
     }
+    p.haveShown = true;
+    p.inertCapture = false;
 }
 
 bool ready()
