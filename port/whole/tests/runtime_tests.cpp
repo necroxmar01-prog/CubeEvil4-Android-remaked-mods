@@ -1784,6 +1784,8 @@ int re4_remake_leon_test(const char* path, int* bones, int* verts, int* tris, in
 int re4_react_zone_count(int zone);
 void re4_ganado_attack(void* em, int kind, void** m0, void** m1, int* flag, int* frame);
 void re4_react_set(int v);
+void re4_mod_salvador_path_set(const char* path);
+int re4_salvador_probe(void);
 int re4_fists_count(void);
 int re4_fists_slot_row(int slot);
 int re4_fists_counter_row(void);
@@ -3259,6 +3261,14 @@ static void testFinish()
         bad |= re4_move_count() != 0 ? 0x40000 : 0;
     }
     // Leon's fists and feet (fists_pack.py; RE4_TEST_FISTS_DAT=path): the library, the combo's defaults, fists.cfg
+    // Dr. Salvador's skin for every room (salvador_skin.py; RE4_TEST_SALVADOR_DAT=path)
+    if (const char* real = getenv("RE4_TEST_SALVADOR_DAT")) {
+        re4_mod_salvador_path_set(real);
+        const int points = re4_salvador_probe();
+        re4_log("  finishers: %s: Dr. Salvador's skin of %d points", real, points);
+        bad |= points < 100 || points > 40000 ? 0x200000 : 0;
+        re4_mod_salvador_path_set("");
+    }
     if (const char* real = getenv("RE4_TEST_FISTS_DAT")) {
         re4_mod_fists_path_set(real);
         const int c = re4_fists_count();

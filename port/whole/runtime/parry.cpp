@@ -542,7 +542,7 @@ const f32 kSway = 4.0f;
 const f32 kSwayRate = 0.28f;
 const f32 kLockFrom = 20.0f / 190.0f, kLockEnd = 130.0f / 190.0f, kPairThrow = 138.0f / 190.0f,
           kPairDone = 175.0f / 190.0f;
-const f32 kLockGap = 1440.0f;
+const f32 kLockGap = 1370.0f;  // (1440 until 22.12.2026: his left hand did not reach the saw's front handle)
 
 f32 clashGap()
 {
@@ -811,18 +811,21 @@ namespace {
 // (DevJunior, 09.12.2026, a video of the clash with Dr. Salvador: "reparar animación … del enfrentamiento en caso de
 // forcejeo") the remake's pair, retargeted to a Ganado's build, holds the saw at his waist while Leon's knife blocks
 // at his head: the blades never meet. While the lock plays (and blending out over the throw) the Ganado's arms bring
-// the saw onto the knife: a two-bone turn of each arm (7 upper arm, 8 forearm, 10 hand; 13, 14, 16 the left), the
-// right hand (the saw's rear grip, where the game hangs the weapon) kGrip short of Leon's knife hand on the line
-// between them, the left a little further on and higher (the front handle), the elbows out and down
-const f32 kGrip = 520.0f;     // mm from the saw's rear grip to where its blade meets the knife
-// (DevJunior, 17.12.2026, a video: Salvador stood stiff with both arms stretched over his head, the saw turning from
-// flat to upright, rarely on the knife) the grip now stays at his shoulders, the blade rising from it onto the knife
-// (at most kRise), his chest leans toward Leon (kLean), and his right hand turns so that the saw (the weapon's +z,
-// its +y up: the chainsaw model runs from -390 to +750 mm along z) points at the knife, upright
-const f32 kRise = 0.87f;      // sin of the blade's steepest rise (60 degrees)
-const f32 kLean = 0.26f;      // sin of the chest's lean toward Leon (15 degrees)
-Vec gSawZ, gSawY;             // the saw's axes in the right hand's frame (the weapon hangs rigidly on hand 10)
-bool gSawKnown;
+// the saw onto the knife.
+// (DevJunior, 22.12.2026, video 130086: "el choque no termina de quedar": the saw pointed at Leon's legs, his left hand
+// in the air) The saw does not lie in the right hand: em10WeaponSet hangs it 310 mm off it, turned; its axes had been
+// measured from two matrices of different frames. Now all of it is worked out from the weapon's own place in the hand
+// (its pos and ang) and the model (em10.drs entries 256 / 258: the blade along +z, its teeth's edge at y -70, x -70, the
+// rear grip at z -285, the front handle over z 40): the saw is placed first, its lower edge kEdge.z along it on the
+// middle of Leon's knife, pointing at him, rising from a grip kBelow under the Ganado's shoulder; then both hands go
+// to its handles
+const Vec kEdge = {-70.0f, -70.0f, 555.0f};    // the saw's point on the knife
+const Vec kFront = {10.0f, 150.0f, 50.0f};     // the front handle, for the left hand
+const f32 kRearZ = 285.0f;                     // the rear grip behind the saw's origin
+const f32 kKnifeMid = 170.0f;                  // mm along the knife (Leon's right hand's +z) to its middle
+const f32 kBelow = 170.0f;                     // the grip under the shoulder
+const f32 kRiseMost = 0.6f, kRiseLeast = -0.35f;
+const f32 kLean = 0.2f;                        // the chest's lean toward Leon (11 degrees)
 const int kPoseIn = 6;        // frames in and out
 f32 gPoseW;
 
@@ -914,11 +917,12 @@ void armOnto(cModel* m, int ui, int fi, int hi, const Vec& g, const Vec& pole, f
         return;
     }
     const Vec restUF = psub(bindOf(f), bindOf(u)), restFH = psub(bindOf(h), bindOf(f));
-    const f32 l1 = plen(restUF), l2 = plen(restFH);
+    m->partsWorldCalc();
+    // (22.12.2026) the lengths as they are drawn: Dr. Salvador is scaled up
+    const f32 l1 = plen(psub(f->world, u->world)), l2 = plen(psub(h->world, f->world));
     if (l1 < 1.0f || l2 < 1.0f) {
         return;
     }
-    m->partsWorldCalc();
     const Vec s = u->world;
     const Vec dv = psub(g, s);
     f32 dist = plen(dv);
@@ -959,55 +963,56 @@ void re4_csaw_clash_pose(void* p)
     const cParts* knifeHand = pPL->getPartsPtr(10);
     cParts* hand = em->getPartsPtr(10);
     cParts* shoulder = em->getPartsPtr(7);
-    if (!knifeHand || !hand || !shoulder) {
+    const cEm* wep = (const cEm*) EM10_WK(em)->pWeapon;
+    if (!knifeHand || !hand || !hand->pParent || !shoulder || !wep) {
         return;
     }
-    FREE_EM10* wk = EM10_WK(em);
-    if (gPoseW <= 1.0f / kPoseIn + 1e-4f) {
-        // the clash's first frame: the saw's axes in the hand's frame, both matrices of the last frame
-        gSawKnown = false;
-        if (wk->pWeapon) {
-            const cEm* wep = (const cEm*) wk->pWeapon;
-            const Vec wz = punit(pv(wep->mat[0][2], wep->mat[1][2], wep->mat[2][2]));
-            const Vec wy = punit(pv(wep->mat[0][1], wep->mat[1][1], wep->mat[2][1]));
-            gSawZ = intoFrame(hand, wz);
-            gSawY = intoFrame(hand, wy);
-            gSawKnown = true;
-        }
-    }
-    const Vec knife = knifeHand->world;
+    const Vec knife = padd(knifeHand->world, pmul(outOfFrame(knifeHand, pv(0.0f, 0.0f, 1.0f)), kKnifeMid));
     Vec toLeon = psub(pPL->pos, em->pos);
     toLeon.y = 0.0f;
     toLeon = punit(toLeon);
     const Vec up = pv(0.0f, 1.0f, 0.0f);
     const Vec right = pv(-toLeon.z, 0.0f, toLeon.x);  // his right (forward (sin, cos), right (-cos, sin))
-    // his chest toward Leon, then the arms from where his shoulders are now
     turnWorld(em, em->getPartsPtr(3), up, punit(padd(up, pmul(toLeon, kLean))), gPoseW);
-    // the blade from the grip at his shoulders up onto the knife
-    f32 rise = (knife.y - (shoulder->world.y - 60.0f)) / kGrip;
-    rise = rise < 0.0f ? 0.0f : rise > kRise ? kRise : rise;
-    const Vec dir = punit(padd(pmul(toLeon, sqrtf(1.0f - rise * rise)), pmul(up, rise)));
-    const Vec grip = psub(knife, pmul(dir, kGrip));
-    const Vec sawUp = punit(psub(up, pmul(dir, pdot(up, dir))));
-    const Vec front = padd(padd(grip, pmul(dir, 170.0f)), pmul(sawUp, 110.0f));
-    static bool said;
-    if (!said) {
-        said = true;
-        re4_log("parry: the clash's saw onto the knife: the grip %.0f mm below the knife, the blade rising %.0f degrees, "
-                "the chest leaning 15, %s", (double) (kGrip * rise), (double) (asinf(rise) * 57.29578f),
-                gSawKnown ? "the saw turned onto the knife" : "no weapon in his hand");
+    // the saw's axes in the world: its blade (+z) at Leon, its top (+y) up
+    f32 rise = (knife.y - (shoulder->world.y - kBelow)) / (kEdge.z + kRearZ);
+    rise = rise < kRiseLeast ? kRiseLeast : rise > kRiseMost ? kRiseMost : rise;
+    const Vec sz = padd(pmul(toLeon, sqrtf(1.0f - rise * rise)), pmul(up, rise));
+    const Vec sy = punit(psub(up, pmul(sz, pdot(up, sz))));
+    const Vec sx = pv(sy.y * sz.z - sy.z * sz.y, sy.z * sz.x - sy.x * sz.z, sy.x * sz.y - sy.y * sz.x);
+    const Vec origin = psub(knife, padd(padd(pmul(sx, kEdge.x), pmul(sy, kEdge.y)), pmul(sz, kEdge.z)));
+    // the right hand that holds it so: its turn = the saw's times the inverse of the weapon's own in the hand
+    Vec ang = wep->ang;
+    Mtx rw;
+    RotMatrix(rw, &ang);
+    Vec h[3];
+    for (int k = 0; k < 3; k++) {
+        h[k] = padd(padd(pmul(sx, rw[k][0]), pmul(sy, rw[k][1])), pmul(sz, rw[k][2]));
     }
-    armOnto(em, 7, 8, 10, grip, padd(right, pmul(up, -0.6f)), gPoseW);
-    armOnto(em, 13, 14, 16, front, padd(pmul(right, -1.0f), pmul(up, -0.6f)), gPoseW);
-    if (gSawKnown) {
+    const Vec grip = psub(origin, padd(padd(pmul(h[0], wep->pos.x), pmul(h[1], wep->pos.y)), pmul(h[2], wep->pos.z)));
+    const Vec front = padd(origin, padd(padd(pmul(sx, kFront.x), pmul(sy, kFront.y)), pmul(sz, kFront.z)));
+    armOnto(em, 7, 8, 10, grip, padd(right, pmul(up, -0.7f)), gPoseW);
+    armOnto(em, 13, 14, 16, front, padd(pmul(right, -1.0f), pmul(up, -0.5f)), gPoseW);
+    em->partsWorldCalc();
+    Mtx local;
+    for (int k = 0; k < 3; k++) {
+        const Vec c = intoFrame(hand->pParent, h[k]);
+        local[0][k] = c.x;
+        local[1][k] = c.y;
+        local[2][k] = c.z;
+        local[k][3] = 0.0f;
+    }
+    Quaternion q;
+    C_QUATMtx(&q, local);
+    turnPart(hand, q, gPoseW);
+    static unsigned said;
+    if (gPoseW >= 1.0f && said < 6) {
+        said++;
         em->partsWorldCalc();
-        turnWorld(em, hand, outOfFrame(hand, gSawZ), dir, gPoseW);
-        // upright about the blade: its +y toward the world's up
-        Vec y = outOfFrame(hand, gSawY);
-        y = psub(y, pmul(dir, pdot(y, dir)));
-        if (plen(y) > 1e-3f) {
-            turnWorld(em, hand, punit(y), sawUp, gPoseW);
-        }
+        re4_log("parry: the clash's saw on the knife: rising %.0f degrees, the grip %.0f mm off the right hand, the front "
+                "handle %.0f mm off the left", (double) (asinf(rise) * 57.29578f),
+                (double) plen(psub(hand->world, grip)),
+                (double) (em->getPartsPtr(16) ? plen(psub(em->getPartsPtr(16)->world, front)) : -1.0f));
     }
 }
 

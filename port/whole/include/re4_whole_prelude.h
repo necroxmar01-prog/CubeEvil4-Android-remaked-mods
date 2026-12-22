@@ -159,6 +159,9 @@ void* re4_csaw_clash_routine(void* em, void* orig);
 void re4_csaw_clash_frame(void* em);
 /* Patch 0978 (em10.cpp C_SawHit, after its catch's motion; runtime/parry.cpp): the clash's arms onto the blades */
 void re4_csaw_clash_pose(void* em);
+/* Patch 1000 (em10.cpp): a mod's Dr. Salvador in every room (runtime/salvador_skin.cpp) */
+void re4_salvador_skin(void* em);
+int re4_salvador_skinned(void* em);
 /* Patch 0978 (em10.cpp Dm_Small, before its motion moves; runtime/react.cpp): the knee's stun held longer */
 void re4_knee_stun(void* em, int knee);
 /* Patch 0973 (Sscrn/ss_pzzl.cpp PieceSelect::move): the case's auto sort, runtime/case_sort.cpp */

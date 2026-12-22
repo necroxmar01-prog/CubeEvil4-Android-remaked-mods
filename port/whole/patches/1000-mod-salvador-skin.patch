@@ -1,0 +1,44 @@
+# Patch 1000 (mods; DevJunior, 22.12.2026: "no cambia su skin por la que me diste"). Not a bug of the prototype: a port
+# feature of the mods. Dr. Salvador is in each room's own Ganado archive (type 4; the island's em20 type 22), so a mod of
+# one archive did not show in the others. em10.cpp em10_R0_Init: after the module's model table is filled,
+# runtime/salvador_skin.cpp puts the body and textures of a pack's em/salvador.dat in it; em10HeadSet, em10HandSet,
+# cEm10::setHand: no head and hands of their own for him then. On the lines as they are (em10.cpp keeps its line numbers).
+# Declared in re4_whole_prelude.h.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -3262,7 +3262,7 @@
+         em->r_no_0 = 0xFF;
+         return;
+     }
+-    Em10SetFunc(em);
++    Em10SetFunc(em); re4_salvador_skin(em); /* port (patch 1000, mods) */
+     EspDataLoad((u32) PL_ARC_PTR(em->subArc, 4), EFF_EM10, 0);
+     if (em10ModelInit(em) == 0) {
+         em->r_no_0 = 0xFF;
+@@ -18735,7 +18735,7 @@
+     void* tpl;
+     cModelInfo* info;
+ 
+-    if (em->type == 10 || em->type == 13 || em->type == 2 || em->type == 22 || em->type == 24) {
++    if (em->type == 10 || em->type == 13 || em->type == 2 || em->type == 22 || em->type == 24 || re4_salvador_skinned(em)) {
+         return;
+     }
+     if (w->pWeapon) {
+@@ -18817,7 +18817,7 @@
+     void* bin;
+     cModelInfo* info;
+ 
+-    if (type == 10 || type == 13 || type == 2 || type == 22 || type == 24) {
++    if (type == 10 || type == 13 || type == 2 || type == 22 || type == 24 || re4_salvador_skinned(this)) {
+         return;
+     }
+     if (w->pRHand && w->pLHand && w->Hand_type == type) {
+@@ -18892,7 +18892,7 @@
+     cModelInfo* info;
+     void* bin;
+ 
+-    if (em->type == 10 || em->type == 13 || em->type == 2 || em->type == 22) {
++    if (em->type == 10 || em->type == 13 || em->type == 2 || em->type == 22 || re4_salvador_skinned(em)) {
+         return;
+     }
+     // Separate case 0 / default arms (cross-jumped after allocation): the extra w reference decides r30 for w.

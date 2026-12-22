@@ -768,6 +768,8 @@ char gMeleePath[1600];
 // A mod's finishers (mods/<pack>/melee/finish.dat, port/tools/re9_finisher_pack.py; patch 0921): read by
 // runtime/finisher.cpp. The last pack's in the folder's order.
 char gFinishPath[1600];
+// A mod's Dr. Salvador for every room (mods/<pack>/em/salvador.dat; patch 1000, runtime/salvador_skin.cpp)
+char gSalvadorPath[1600];
 // A mod's movements for Leon (mods/<pack>/melee/move.dat; patch 0923, runtime/locomotion.cpp)
 char gMovePath[1600];
 // A mod's Leon of the remake branch (mods/<pack>/leon/remake.dat; patch 0996, runtime/remake_leon.cpp)
@@ -924,6 +926,14 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
         if (strcmp(name, "melee/ganado.cfg") == 0) {
             // the Ganados' tuning (runtime/react.cpp, CubeEvil4 Studio's Combat tab, "Ganados"): read next to react.dat
             re4_log("DVD: mod %s: %s holds the Ganados' tuning", pack, name);
+            free(names[k]);
+            continue;
+        }
+        if (strcmp(name, "em/salvador.dat") == 0) {
+            if (strcmp(gSalvadorPath, path) != 0) {
+                snprintf(gSalvadorPath, sizeof(gSalvadorPath), "%s", path);
+                re4_log("DVD: mod %s: %s holds Dr. Salvador's skin for every room", pack, name);
+            }
             free(names[k]);
             continue;
         }
@@ -1520,6 +1530,17 @@ void re4_mod_move_path_set(const char* path)
 const char* re4_mod_finish_path(void)
 {
     return gFinishPath;
+}
+
+// The active mods' Dr. Salvador (see gSalvadorPath), "" without one; the second for the runtime test.
+const char* re4_mod_salvador_path(void)
+{
+    return gSalvadorPath;
+}
+
+void re4_mod_salvador_path_set(const char* path)
+{
+    snprintf(gSalvadorPath, sizeof(gSalvadorPath), "%s", path);
 }
 
 // The runtime test's: the finishers' archive as a mod pack would name it

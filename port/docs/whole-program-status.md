@@ -26081,3 +26081,14 @@ correctamente“.
   an einem freien Platz ergänzt; ein Finger auf einem Knopf dreht beim Ziehen die Kamera, der Knopf bleibt gehalten.
   Geprüft: i686-Build, runtime-test 0 Fehler (auch mit den Paketen v7), CoreTouchTests, Posen als Bilder. **Nicht getestet**
   auf dem Gerät.
+- Nachtrag 22.12.2026 (3), **Dr. Salvador: Skin in jedem Raum, Klingenkreuz** (DevJunior, Video 130086). (1) Der Skin „Sadist“
+  ersetzte nur `em/em20.drs` (Insel); im Dorf kommt Salvador aus `em15.drs` (jeder Raum hat sein eigenes Ganado-Archiv).
+  Neu: `em/salvador.dat` eines Mod-Pakets (`port/tools/salvador_skin.py`: Körper und Texturen aus dem em20-Skin, 0,97 MB),
+  `runtime/salvador_skin.cpp` und **Patch 1000** (`em10.cpp`: Modelltabelle nach `Em10SetFunc`, kein eigener Kopf, keine
+  Hände, kein Sack; Typ 4 der Dörfler und Typ 22 der Insel). Das Skelett ist in allen Archiven gleich (nachgemessen). Die Säge
+  bleibt die des Raums. (2) Klingenkreuz (`parry.cpp re4_csaw_clash_pose` neu): die Säge hängt 310 mm neben der rechten
+  Hand und gedreht (`em10WeaponSet`); ihre Achsen wurden aus Matrizen zweier verschiedener Bilder gemessen, sie zeigte auf
+  Leons Beine. Jetzt wird zuerst die Säge gesetzt (Unterkante auf der Mitte des Messers), dann beide Hände an ihre Griffe;
+  Armlängen wie gezeichnet (Salvador ist größer skaliert), Abstand 1370 statt 1440 mm.
+  Geprüft: i686- und armhf-Build, runtime-test 0 Fehler (auch mit der Skin-Datei: 9903 Punkte), das Klingenkreuz mit den
+  echten Bewegungen und Modellen nachgerechnet und gezeichnet (Bilder 20..130). **Nicht getestet** auf dem Gerät.
