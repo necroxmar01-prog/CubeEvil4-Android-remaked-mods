@@ -5587,6 +5587,9 @@ struct VkRenderer final : GxCore {
     const char *bloom = getenv("RE4_GX_BLOOM");
     if (bloom && (*bloom == '1' || *bloom == '2'))
       bloomLevel = *bloom - '0';
+    const char *figure = getenv("RE4_GX_FIGURE_LIGHT");  // 1, 2: the character light (gx_chunk_render, tests)
+    if (figure && (*figure == '1' || *figure == '2'))
+      figureLight = *figure - '0';
     // "Save bandwidth (Vulkan)" (the PC check: the pictures with it and without)
     const char *bw = getenv("RE4_GX_BANDWIDTH");
     bwSave = bw && (*bw == '1' || !std::strcmp(bw, "log"));

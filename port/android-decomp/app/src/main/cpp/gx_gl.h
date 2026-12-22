@@ -375,6 +375,12 @@ public:
   // picture of one texel per 4 x 4 game pixels, blurred, added into the EFB); not where "Halos + lens flares" draw
   // their halo, not on the game's menu screens. Takes effect with the next chunk.
   void SetBloom(int level);
+  // Character light (DevJunior, 22.12.2026: "que los gráficos respeten colores de este estilo y tonos del cabello"; 0
+  // off, 1 light, 2 strong): the bodies the core marks (RE4_GX_OWNER_BODY) are lit softly. The game adds its lights,
+  // cuts the sum off and doubles the result (TEV scale): skin burnt white, brown hair blond. Here the sum bends off
+  // below the texture's own brightness instead, keeps its hue, takes a little less of the lights' colour, and their
+  // edges are softer (GxVertexShader's Light, GxFragmentShader's last stage). Rooms, fog, effects, HUD as before.
+  void SetFigureLight(int level);
   // Real-time shadows (every build since 16.11.2026, until then debug builds only, decisions of the project owner;
   // port/docs/echtzeit-schatten-studie.md): 0 off (the default), 1 the figures, 2 the figures and the objects (the
   // owner tag's RE4_GX_OWNER_OBJECT: doors, crates, barrels, the windmill's blades, flags, ...). Where the game core

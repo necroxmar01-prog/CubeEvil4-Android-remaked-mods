@@ -721,6 +721,7 @@ struct GxCore {
   // game's own (their Run takes the same way). The CRT, colour, PSone and FXAA passes at the display copy take it with
   // the picture.
   int bloomLevel = 0;  // 0 off, 1 light, 2 strong
+  int figureLight = 0;  // GxRenderer::SetFigureLight
   bool bloomFailed = false, bloomDone = false;
   std::uint32_t bloomAfter = 0;  // the op offset after the scene's last 3D draw (0: no bloom in this chunk)
   struct BloomLook {
@@ -1043,6 +1044,7 @@ struct GxCore {
   void SetLightFx(int level);
   void SetFlareHalos(bool on);
   void SetBloom(int level);
+  void SetFigureLight(int level);
   void SetDofStrong(bool on);
   void SetDofStatic(bool on);
   // the focus of "Static" (game units, mm), 0 with "Dynamic"; `restart`: set when the mode changed since the last

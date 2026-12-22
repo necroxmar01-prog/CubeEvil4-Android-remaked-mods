@@ -908,6 +908,11 @@ final class CoreMenu extends Dialog {
     return Math.max(0, Math.min(2, g.getInt(SHARPEN_LEVEL, 0)));
   }
   /** The filter "CRT" (0.99.9, wish of the project owner, 11.11.2026): 0 off (the default), 1 light, 2 strong. */
+  /** Character light (22.12.2026, DevJunior): 0 off, 1 light (the default), 2 strong (CoreBridge.setFigureLight). */
+  static final String FIGURE_LIGHT = "figureLight";
+  static int figureLight(SharedPreferences g) {
+    return Math.max(0, Math.min(2, g.getInt(FIGURE_LIGHT, 1)));
+  }
   /** Bloom (0.99.13): 0 off (the default), 1 light, 2 strong (CoreBridge.setBloom; off while a Potato mode switch
    *  is on: CoreBridge.bloomSent). */
   static final String BLOOM_LEVEL = "bloomLevel";
@@ -1316,6 +1321,11 @@ final class CoreMenu extends Dialog {
       graphics.edit().putInt(BLOOM_LEVEL, next).apply();
       CoreBridge.setBloom(CoreBridge.bloomSent(graphics));
     });
+    // character light (22.12.2026, DevJunior): skin and hair keep their own colours under the game's strong lamps
+    selector(buttonsRow(effects), R.string.ingame_figure_light, texts(bloomLabels), figureLight(graphics), 1, next -> {
+      graphics.edit().putInt(FIGURE_LIGHT, next).apply();
+      CoreBridge.setFigureLight(next);
+    });
     // "Remake lighting" (27.11.2026) taken out again the same day (DevJunior: stutters and lower fps, little gain);
     // the zones' look lives in "Requiem" now
     // Real-time shadows (RealtimeShadows; until 16.11.2026 debug builds only, since then every build, decisions of the
@@ -1337,6 +1347,7 @@ final class CoreMenu extends Dialog {
     indentedHelp(s(R.string.ingame_dof_help));
     indentedHelp(s(R.string.ingame_flares_help));
     indentedHelp(s(R.string.ingame_bloom_help));
+    indentedHelp(s(R.string.ingame_figure_light_help));
     if (shadowsRow) indentedHelp(s(R.string.ingame_rt_shadows_help));
     if (shadowsRow && shadowsCheck != RealtimeShadows.CAPABLE) {
       indentedHelp(getContext().getString(R.string.ingame_rt_shadows_not_recommended, s(shadowsWhy(shadowsCheck))));

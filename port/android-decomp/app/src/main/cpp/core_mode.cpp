@@ -805,6 +805,7 @@ void dynShadowStep(double ms, bool sixty) {
   }
 }
 
+std::atomic<int> optFigureLight{0};  // the menu's character light (CoreBridge.setFigureLight: 0 off, 1 light, 2 strong; or RE4_GX_FIGURE_LIGHT)
 std::atomic<int> optBloom{0};     // the menu's bloom (CoreBridge.setBloom, 0.99.13: 0 off, 1 light, 2 strong; or RE4_GX_BLOOM)
 std::atomic<int> optColour{0};    // the menu's colour (CoreBridge.setColour: mode * 4 + level; or RE4_GX_COLOUR=M,L)
 std::atomic<int> optPsx{0};       // the menu's PSone demake (CoreBridge.setPsx; or RE4_GX_PSX=1)
@@ -3130,6 +3131,8 @@ bool drawGx() {
   gx->SetCrt(crtEnv > 0 ? crtEnv : optCrt.load());
   static const int bloomEnv = getenv("RE4_GX_BLOOM") ? atoi(getenv("RE4_GX_BLOOM")) : 0;
   gx->SetBloom(bloomEnv > 0 ? bloomEnv : optBloom.load());
+  static const int figureEnv = getenv("RE4_GX_FIGURE_LIGHT") ? atoi(getenv("RE4_GX_FIGURE_LIGHT")) : 0;
+  gx->SetFigureLight(figureEnv > 0 ? figureEnv : optFigureLight.load());
   // real-time shadows (every build since 16.11.2026; Off: 0, nothing of them runs)
   static const int shadowsEnv = getenv("RE4_GX_SHADOWS") ? atoi(getenv("RE4_GX_SHADOWS")) : -1;
   const int shadowsChosen = shadowsEnv >= 0 ? shadowsEnv : optShadows.load();
@@ -5253,6 +5256,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setCrt(JNIEn
   const int want = level < 0 ? 0 : level > 2 ? 2 : level;
   if (optCrt.exchange(want) != want)
     LOG("CRT: %s", want == 2 ? "strong" : want == 1 ? "light" : "off");
+}
+
+// Character light (the menu, 22.12.2026; GxRenderer::SetFigureLight): 0 off, 1 light, 2 strong.
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setFigureLight(JNIEnv *, jclass, jint level) {
+  const int want = level < 0 ? 0 : level > 2 ? 2 : level;
+  if (optFigureLight.exchange(want) != want)
+    LOG("character light: %s", want == 2 ? "strong" : want == 1 ? "light" : "off");
 }
 
 // Bloom (the menu, 0.99.13; GxRenderer::SetBloom): 0 off, 1 light, 2 strong (the app sends 0 while a Potato mode

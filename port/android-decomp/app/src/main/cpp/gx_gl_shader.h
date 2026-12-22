@@ -36,7 +36,8 @@ struct ShaderKey {
   std::uint32_t texMaps;      // maps the stages sample (bit per map)
   // both
   // bit 0: the varyings at a covered sample (MSAA, GxOptions::centroid); bit 1: PSone demake (GxRenderer::SetPsx,
-  // perspective draws only: corners on a 320-wide grid, textures without perspective correction). One field for
+  // perspective draws only: corners on a 320-wide grid, textures without perspective correction); bits 2-3: the soft
+  // character light's level (GxRenderer::SetFigureLight, a body's draws only). One field for
   // both keeps the key's size, and with it the program cache's key files.
   std::uint32_t centroid;
 };

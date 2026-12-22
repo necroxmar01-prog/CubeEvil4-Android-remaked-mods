@@ -111,6 +111,9 @@ enum Re4GxOp {
  * never marked: its light and shadows are pre-lit. */
 #define RE4_GX_OWNER_OBJECT 0x200u
 #define RE4_GX_OWNER_PART 0x400u
+/* RE4_GX_OP_OWNER word 2 (22.12.2026): the object is a body, no particle: a figure of EmMgr or the body of one in a
+ * cutscene (an obj18 of the types Leon .. Luis). The app's "Character light" shades these alone. */
+#define RE4_GX_OWNER_BODY 0x800u
 
 /* Primitive classes (Re4GxDraw.primitive bits 0-7). Quads, strips and fans
  * arrive as triangle lists with GX's winding kept (strips: every second

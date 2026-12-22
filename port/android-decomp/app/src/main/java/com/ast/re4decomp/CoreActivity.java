@@ -783,6 +783,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       CoreBridge.setSharperText(CoreMenu.sharperText(g));
       CoreBridge.setCrt(CoreMenu.crtLevel(g));
       CoreBridge.setBloom(CoreBridge.bloomSent(g));
+      CoreBridge.setFigureLight(CoreMenu.figureLight(g));
       CoreBridge.setColour(CoreMenu.colourMode(g), CoreMenu.colourLevel(g));
       CoreBridge.setTvFilter(g.getBoolean("tvFilter", false));
       CoreBridge.setPsx(g.getBoolean("psx", false));
@@ -3846,6 +3847,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     CoreBridge.setSharperText(CoreMenu.sharperText(g));
     CoreBridge.setCrt(CoreMenu.crtLevel(g));
     CoreBridge.setBloom(CoreBridge.bloomSent(g));
+    CoreBridge.setFigureLight(CoreMenu.figureLight(g));
     CoreBridge.setColour(CoreMenu.colourMode(g), CoreMenu.colourLevel(g));
     CoreBridge.setTvFilter(g.getBoolean("tvFilter", false));
     CoreBridge.setPsx(g.getBoolean("psx", false));

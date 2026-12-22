@@ -67,7 +67,7 @@ extern "C" int re4_move_crouched(void);  // runtime/locomotion.cpp
 namespace {
 
 const unsigned kMaxBytes = 0x300000;  // the archive at most (24 finishers with the stealth kills: 2.3 MB)
-const int kMax = 32;                  // finishers at most
+const int kMax = 48;                  // finishers at most
 const int kCatchFrames = 8;           // frames in which Leon closes the catch's gap (EmCatchMotionMove)
 const f32 kCatchRate = 0.35f;         // the part of what is left he closes in each of them
 const int kHokan = 4;                 // frames Leon's motion blends in

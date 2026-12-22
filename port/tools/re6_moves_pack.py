@@ -131,7 +131,10 @@ PAIRS = [("r6-throw", 0, 0, "finisher_throw", "finisher_throw", 116, 136, 150, 0
          ("r6-hold-b", 11, 0, "grab_rear_held", "grab_rear_held", 60, 9999, 90, 110),
          ("r6-fail-f", 10, 0, "grab_front_fail>get_up", "grab_front_fail", 74, 90, 230, 150)]
 SHARED = ("grab_",)  # both bodies on one root in the mod
-GONE = ("stealth-", "escape-", "grab-")  # the 2023 game's that these take the place of
+# the 2023 game's that these take the place of; stealth-a, its knife from behind, stays (DevJunior, 22.12.2026: only the
+# long ones in which Leon turns round go; b, c and d turn 480 to 560 degrees)
+GONE = ("stealth-b", "stealth-c", "stealth-d", "escape-", "grab-")
+MOST = 48  # runtime/finisher.cpp kMax
 
 
 def under_hips(fit):
@@ -257,8 +260,8 @@ def finish(leon, enemy, lm, gm, wrists, tol, src, dst):
         o = np.array([ox, 0, oz]) + (hand_at(lm, ldata, kill) - hand_at(lm, old[li], f[3])) * [1, 0, 1]
         add(name, kind, 1, ldata, edata, P.sequence(ne, kill, 0), (len(lf.frames) - 1, ne - 1, 0, kill, 0, 58), o, heading,
             (hx, 0, hz), line)
-    if len(rows) > 32:
-        raise SystemExit("%d finishers: runtime/finisher.cpp takes 32" % len(rows))
+    if len(rows) > MOST:
+        raise SystemExit("%d finishers: runtime/finisher.cpp takes %d" % (len(rows), MOST))
     entries[0] = ("FIN", b"FIN2" + struct.pack(">I", len(rows)) + b"".join(rows))
     data = P.dat(entries)
     Path(dst).write_bytes(data)

@@ -17,6 +17,7 @@
 #include "em.h"
 
 #include "obj.h"
+#include "obj18.h"
 #include "cloth.h"
 #include "shadow.h"
 #include "re4_gx_fifo.h"
@@ -28,6 +29,7 @@ namespace {
 const unsigned kFigure = 0x100;  // re4_gx_frame.h RE4_GX_OWNER_FIGURE
 const unsigned kObject = 0x200;  // RE4_GX_OWNER_OBJECT
 const unsigned kPart = 0x400;    // RE4_GX_OWNER_PART
+const unsigned kBody = 0x800;    // RE4_GX_OWNER_BODY
 
 bool isFigure(const void* p)
 {
@@ -47,6 +49,18 @@ bool isFigure(const void* p)
         return em->id < 0x40;
     }
     return false;
+}
+
+// The body of a figure in a cutscene (event.cpp ExePacket_SetOm: an obj18 of the types Leon .. Luis)
+bool eventBody(const void* p)
+{
+    const u8* o = (const u8*) ObjMgr.pArray;
+    if (!p || !o || !ObjMgr.size || (const u8*) p < o || (const u8*) p >= o + (size_t) ObjMgr.nArray * ObjMgr.size ||
+        ((const u8*) p - o) % ObjMgr.size != 0 || ((const cObj*) p)->id != 0x18) {
+        return false;
+    }
+    const int type = OBJ18_WK((cObj18*) p)->obj18_type;
+    return type >= OBJ18_TYPE_LEON && type <= OBJ18_TYPE_LUIS;
 }
 
 // The real-time shadows' class of an object (RE4_GX_OWNER_OBJECT / _PART), asked only in a
@@ -177,6 +191,7 @@ extern "C" void re4_gx_owner(void* data, void* func, int table)
 {
     unsigned life = 0xFFFFFFFFu;
     unsigned figure = isFigure(data) ? kFigure : 0;
+    const unsigned body = figure || eventBody(data) ? kBody : 0;
     const cEspSystem* sys = g_pEspSys;
     if (data && sys && sys->EspArray) {
         const size_t slot = RE4_LP64_SIZE(0x150, 0x1A8);
@@ -203,5 +218,5 @@ extern "C" void re4_gx_owner(void* data, void* func, int table)
         }
     }
     re4_gx_put_owner((unsigned) (size_t) data, (unsigned) (size_t) func,
-                     data ? (unsigned) table | figure | shadow : 0xFFu, life);
+                     data ? (unsigned) table | figure | shadow | body : 0xFFu, life);
 }

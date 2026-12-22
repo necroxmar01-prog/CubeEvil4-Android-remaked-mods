@@ -186,13 +186,16 @@ std::uint64_t GxCore::OwnerKey(const std::uint32_t *p) {
   for (int i = 0; i < 3; i++) {
     // (word 2 without the real-time shadows' classes: they come and go with the shadows, the in-between picture
     // finds its draws either way)
-    h ^= i == 2 ? p[i] & ~(RE4_GX_OWNER_OBJECT | RE4_GX_OWNER_PART) : p[i];
+    h ^= i == 2 ? p[i] & ~(RE4_GX_OWNER_OBJECT | RE4_GX_OWNER_PART | RE4_GX_OWNER_BODY) : p[i];
     h *= 1099511628211ull;
   }
   return h | 1;
 }
 
 void GxCore::SetOwner(const std::uint32_t *p) {
+  const auto body = [](std::uint32_t w) { return w != 0xFF && (w & RE4_GX_OWNER_BODY) != 0; };
+  if (figureLight > 0 && body(p[2]) != body(ownerWords[2]))
+    keyDirty = true;  // the soft character light begins or ends
   ownerBase = OwnerKey(p);
   ownerLife = p[3];
   for (int i = 0; i < 4; i++)
@@ -550,6 +553,10 @@ ShaderKey GxCore::MakeKey(const Re4GxDraw &d) {
   k.centroid = options.centroid && samples > 1 ? 1 : 0;
   if (psxOn && !(xfReg[0x26] & 1))
     k.centroid |= 2;  // PSone demake: the 3D draws only (ShaderKey::centroid bit 1)
+  // the soft character light: a body's lit 3D draws (bits 2 and 3 its level)
+  else if (figureLight > 0 && !(xfReg[0x26] & 1) && ownerWords[2] != 0xFF && (ownerWords[2] & RE4_GX_OWNER_BODY) &&
+           (xfReg[0x0E] & 2))
+    k.centroid |= static_cast<std::uint32_t>(figureLight) << 2;
   k.layout = d.layout;
   k.numChans = xfReg[0x09] & 3;
   k.numTexGens = std::min(8u, xfReg[0x3F] & 15);
@@ -1457,6 +1464,12 @@ void GxCore::SetColour(int mode, int level) {
 void GxCore::SetFlares(bool on) { this->flaresOn = on; }
 void GxCore::SetLightFx(int level) { this->lightFx = level < 0 ? 0 : level > 2 ? 2 : level; }
 void GxCore::SetFlareHalos(bool on) { this->flareHalos = on; }
+void GxCore::SetFigureLight(int level) {
+  level = level < 0 ? 0 : level > 2 ? 2 : level;
+  if (level != figureLight)
+    keyDirty = true;
+  figureLight = level;
+}
 void GxCore::SetBloom(int level) { this->bloomLevel = level < 0 ? 0 : level > 2 ? 2 : level; }
 void GxCore::SetShadows(int level) { this->shadowLevel = level < 0 ? 0 : level > 2 ? 2 : level; }
 

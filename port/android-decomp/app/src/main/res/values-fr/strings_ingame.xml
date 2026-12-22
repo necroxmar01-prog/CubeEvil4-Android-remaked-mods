@@ -66,6 +66,8 @@
     <string name="ingame_flares_lens">Reflets d\'objectif</string>
     <string name="ingame_flares_both">Halos + reflets</string>
     <string name="ingame_flares_help">Reflets d’objectif\u00A0: de légers anneaux colorés venant des lumières les plus vives, comme avec un objectif d’appareil photo. Halos + reflets\u00A0: en plus, une lueur douce autour des bougies, torches et lampes.</string>
+    <string name="ingame_figure_light">Lumière des personnages</string>
+    <string name="ingame_figure_light_help">Lumière des personnages : la peau, les cheveux et les vêtements gardent leurs couleurs sous les lampes fortes au lieu de virer au blanc et au jaune. Les décors, le brouillard et les effets ne changent pas.</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom\u00A0: les parties les plus claires (lampes, feu, soleil) rayonnent doucement\u00A0; l’affichage et les menus restent nets. Désactivé tant qu’un réglage du Mode Potato est actif.</string>
     <string name="ingame_dof">Profondeur de champ</string>

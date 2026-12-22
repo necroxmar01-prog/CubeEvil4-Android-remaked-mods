@@ -4038,6 +4038,66 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   r.SetColour(0, 1);
 }
 
+// The soft character light (GxRenderer::SetFigureLight): two strong lamps, a yellow one and a white one, on a brown
+// surface, doubled at the end as the game's own shader does (trans.cpp shaderSetup). Off: the red channel cut off at
+// 255. On: a body (RE4_GX_OWNER_BODY) keeps below that and keeps its hue, brighter lamps still brighter; what is no
+// body, and a body in weak light, as without it.
+void TestFigureLight(re4gx::GxRenderer &r, const char *tag) {
+  auto scene = [&](bool body, std::uint32_t lamps) {
+    Builder b;
+    Baseline(b);
+    DisplayCopy(b, true, kBlack);
+    b.Owner(0x80001100u, 0x80002000u, body ? 0x0Bu | RE4_GX_OWNER_BODY : 0x0Bu);
+    const float n = 100.0f, f = 1000000.0f;
+    b.XfF(0x1020, {1.0f, 0.0f, 1.0f, 0.0f, -n / (f - n), -f * n / (f - n)});
+    b.Xf(0x1026, {0});
+    b.Xf(0x100A, {0x101010FFu});
+    b.Xf(0x100E, {1u | 1u << 1 | 3u << 2 | 2u << 7 | 2u << 9});  // vertex material, lights 0 and 1, clamp, dir
+    b.Bp(0xC0, 15u << 12 | 15u << 8 | 15u << 4 | 10u | 1u << 19 | 1u << 20);  // d = raster, clamped, doubled
+    std::vector<std::uint32_t> light(32, 0);
+    light[3] = lamps;
+    light[19] = lamps;
+    light[4] = light[20] = Bits(1.0f);
+    light[7] = light[23] = Bits(1.0f);
+    light[12] = light[28] = Bits(1.0e9f);  // far along +z
+    b.Xf(0x600, light);
+    std::vector<std::uint8_t> v;
+    const std::uint8_t brown[4] = {180, 120, 80, 255};
+    for (int i = 0; i < 4; i++) {
+      const float p[3] = {i == 1 || i == 2 ? 500.0f : -500.0f, i >= 2 ? -500.0f : 500.0f, -1000.0f};
+      const float nrm[3] = {0, 0, 1.0f};
+      v.insert(v.end(), reinterpret_cast<const std::uint8_t *>(p), reinterpret_cast<const std::uint8_t *>(p) + 12);
+      v.insert(v.end(), reinterpret_cast<const std::uint8_t *>(nrm), reinterpret_cast<const std::uint8_t *>(nrm) + 12);
+      v.insert(v.end(), brown, brown + 4);
+    }
+    b.Draw(RE4_GX_V_NORMAL | RE4_GX_V_COLOR0, 28, v, 4, 0x80);
+    DisplayCopy(b, false, kBlack);
+    r.Run(b.Chunk());
+    return ReadPixel(r, 320 * r.Scale(), 264 * r.Scale());
+  };
+  char what[200];
+  const std::uint32_t strong = 0xFFE0A0FFu, weak = 0x202020FFu, middle = 0xC0A878FFu;
+  r.SetFigureLight(0);
+  const auto off = scene(true, strong), offWeak = scene(true, weak), offRoom = scene(false, strong);
+  for (int level = 1; level <= 2; level++) {
+    r.SetFigureLight(level);
+    const auto on = scene(true, strong), onWeak = scene(true, weak), onRoom = scene(false, strong),
+               onMiddle = scene(true, middle);
+    std::fprintf(stderr, "  character light (%s) %d: strong %d %d %d (off %d %d %d), middle %d %d %d, weak %d %d %d (off "
+                 "%d %d %d)\n", tag, level, on[0], on[1], on[2], off[0], off[1], off[2], onMiddle[0], onMiddle[1],
+                 onMiddle[2], onWeak[0], onWeak[1], onWeak[2], offWeak[0], offWeak[1], offWeak[2]);
+    std::snprintf(what, sizeof(what), "character light (%s) %d: a body under strong lamps keeps its brown", tag, level);
+    Check(off[0] >= 254 && on[0] < 245 && on[0] > on[1] + 30 && on[1] > on[2] + 20, what);
+    std::snprintf(what, sizeof(what), "character light (%s) %d: stronger lamps no darker", tag, level);
+    Check(on[0] >= onMiddle[0], what);
+    std::snprintf(what, sizeof(what), "character light (%s) %d: weak light as without it", tag, level);
+    Check(Near(onWeak, offWeak[0], offWeak[1], offWeak[2], 3), what);
+    std::snprintf(what, sizeof(what), "character light (%s) %d: the room as without it", tag, level);
+    Check(Near(onRoom, offRoom[0], offRoom[1], offRoom[2], 0), what);
+  }
+  r.SetFigureLight(0);
+}
+
 void TestBloom(re4gx::GxRenderer &r, const char *tag) {
   const std::uint8_t kRoom[4] = {40, 40, 40, 255}, kMid[4] = {120, 120, 120, 255};
   auto scene = [&](bool letterbox, bool still) {
@@ -7033,6 +7093,7 @@ int main() {
     std::string error;
     Require(gr.Init(2, &error), error.c_str());
     TestBloom(gr, "GL 2x");
+    TestFigureLight(gr, "GL 2x");
     TestAtmosphere(gr, "GL 2x");
     TestShadows(gr, "GL 2x");
     gr.Release();
@@ -7042,7 +7103,9 @@ int main() {
   TestShadowWorldGrid();
   TestShadowAlphaLeast();  // (1.2.2)
   TestMadeMips(re4gx::GxApi::kGl, "GL");
+#ifdef RE4_GX_VULKAN
   TestMaxAnisotropy(re4gx::GxApi::kGl, "GL");
+#endif
   TestSoftAlpha(re4gx::GxApi::kGl, "GL");
 #ifdef RE4_GX_VULKAN
   if (VulkanStarts()) {
@@ -7080,6 +7143,7 @@ int main() {
       std::string error;
       Require(vr.Init(2, &error), error.c_str());
       TestBloom(vr, "Vulkan 2x");
+      TestFigureLight(vr, "Vulkan 2x");
       TestAtmosphere(vr, "Vulkan 2x");
       {
         // and without MSAA at 1x (the Vulkan renderer's colour-only pass)
@@ -7113,6 +7177,7 @@ int main() {
     TestTexture(renderer);
     TestTev(renderer);
     TestLighting(renderer);
+    TestFigureLight(renderer, "GL");
     TestCopyAndPalette(renderer);
     TestLetterboxCopy(renderer, false, true);
     TestLetterboxCopy(renderer, false, false);

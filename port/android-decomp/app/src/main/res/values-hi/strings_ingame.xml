@@ -64,6 +64,8 @@
     <string name="ingame_flares_lens">लेंस फ़्लेयर</string>
     <string name="ingame_flares_both">हेलो + लेंस फ़्लेयर</string>
     <string name="ingame_flares_help">लेंस फ़्लेयर: सबसे चमकीली रोशनियों से हल्के रंगीन छल्ले, जैसे कैमरे के लेंस में बनते हैं। हेलो + लेंस फ़्लेयर: साथ में मोमबत्तियों, मशालों और लैंपों पर हल्की चमक।</string>
+    <string name="ingame_figure_light">पात्रों की रोशनी</string>
+    <string name="ingame_figure_light_help">पात्रों की रोशनी: तेज़ रोशनी में त्वचा, बाल और कपड़े अपने असली रंग बनाए रखते हैं, सफ़ेद या पीले नहीं पड़ते। कमरे, धुंध और प्रभाव वैसे ही रहते हैं।</string>
     <string name="ingame_bloom">ब्लूम</string>
     <string name="ingame_bloom_help">ब्लूम: सबसे चमकीले हिस्से (लैंप, आग, धूप) हल्के से चमकते हैं; HUD और मेन्यू साफ़ रहते हैं। जब तक पोटैटो मोड की कोई सेटिंग चालू है, यह बंद रहता है।</string>
     <string name="ingame_dof">डेप्थ ऑफ़ फ़ील्ड</string>

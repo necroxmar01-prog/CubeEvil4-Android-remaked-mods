@@ -64,6 +64,8 @@
     <string name="ingame_flares_lens">Destellos de lente</string>
     <string name="ingame_flares_both">Halos + destellos</string>
     <string name="ingame_flares_help">Destellos de lente: tenues anillos de colores desde las luces más brillantes, como los de un objetivo de cámara. Halos + destellos: además, un brillo suave en velas, antorchas y lámparas.</string>
+    <string name="ingame_figure_light">Luz de personajes</string>
+    <string name="ingame_figure_light_help">Luz de personajes: la piel, el pelo y la ropa conservan sus propios colores bajo luces fuertes en vez de quemarse a blanco y amarillo. Los escenarios, la niebla y los efectos no cambian.</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: las partes más brillantes (lámparas, fuego, luz del sol) brillan suavemente; el HUD y los menús siguen nítidos. Desactivado mientras haya un ajuste del Modo Potato activo.</string>
     <string name="ingame_dof">Profundidad de campo</string>

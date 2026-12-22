@@ -26131,3 +26131,18 @@ correctamente“.
 - `skin_eye_gaze.py`: die Augen des Skins sahen je 3,7 Grad nach außen; jetzt auf einen Punkt.
 - Geprüft: Bau i686/armhf, `runtime-test` 0 Fehler (neu: 24 Clips nach Namen, 32 Finisher), Formatvergleich, keine ungültigen
   Zahlen, Bilder der Paare. Nicht auf einem Gerät getestet. Das neue `finish.dat` braucht die neue App (Arten 10 und 11).
+
+### 22.12.2026: Messer von hinten zurück, „Figurenlicht“
+
+- **Messer von hinten** (Wunsch von DevJunior): Beim Einbau der RE6-Bewegungen waren alle vier alten Schleichangriffe
+  herausgefallen; er wollte nur die mit der Drehung loswerden. Gemessen (Drehung der Brust): `stealth-a` (Messer) 167°,
+  `stealth-b`, `-c`, `-d` 476° bis 565°. `re6_moves_pack.py` behält jetzt `stealth-a`; das Paket hat 33 Angriffe,
+  `runtime/finisher.cpp` nimmt 48 (`kMax`, vorher 32: ein älteres APK lehnt das neue Paket ab).
+- **Figurenlicht** (Menü, Effekte: Aus / Leicht / Stark, Vorgabe Leicht): Das Spiel zählt die Lampen zusammen, schneidet
+  die Summe hart ab und verdoppelt das Ergebnis (`trans.cpp shaderSetup`): Haut brennt weiß, braunes Haar gelb aus. Bei
+  Figuren (neues Kennzeichen `RE4_GX_OWNER_BODY`, auch die Körper in Zwischensequenzen, obj18 Leon bis Luis) biegt die
+  Summe jetzt weich ab, behält ihren Farbton und nimmt etwas weniger von der Lampenfarbe. Räume, Nebel, Effekte und HUD
+  unverändert. GLES und Vulkan teilen sich den Shader-Text (`gx_gl_shader.cpp`).
+- Geprüft am PC: `gx_gl_check` 0 Fehler (neuer Test: starke Lampen 255 240 160 → 216 129 66, schwaches Licht und Raum
+  gleich), strenge Shader-Prüfung 1144 Shader, 0 abgelehnt; Laufzeittest mit dem neuen Paket. Nicht geprüft: Vulkan auf
+  einem Gerät, Bildrate, Aussehen im Spiel.

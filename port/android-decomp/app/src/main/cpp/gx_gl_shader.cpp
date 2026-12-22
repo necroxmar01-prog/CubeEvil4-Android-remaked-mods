@@ -5,6 +5,7 @@
 // texture coordinate generation as the XF unit does them.
 #include "gx_gl_shader.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdarg>
 #include <cstdio>
@@ -54,12 +55,33 @@ const char kPixelBlock[] =
 
 bool Has(const ShaderKey &k, std::uint32_t bit) { return (k.layout & bit) != 0; }
 
+// The soft character light (GxRenderer::SetFigureLight): up to `knee` of the texture's own brightness as the game lights
+// it, from there bending towards `top`; `grey` of the lights' colour left out; `wrap` round the edge of the light
+struct SoftLight {
+  float knee, top, grey, wrap;
+};
+int SoftLevel(const ShaderKey &k) { return static_cast<int>((k.centroid >> 2) & 3); }
+const SoftLight &SoftLightOf(const ShaderKey &k) {
+  static const SoftLight kSoft[3] = {{0, 0, 0, 0}, {0.75f, 1.25f, 0.15f, 0.08f}, {0.55f, 1.05f, 0.30f, 0.15f}};
+  return kSoft[std::min(SoftLevel(k), 2)];
+}
+// How often the last TEV stage takes what comes before it (GXSetTevColorOp's scale; trans.cpp shaderSetup doubles)
+float LastScale(const ShaderKey &k) {
+  if (!k.numStages)
+    return 1.0f;
+  const std::uint32_t c = k.colorEnv[k.numStages - 1];
+  const unsigned scale = (c >> 20) & 3;
+  return ((c >> 16) & 3) == 3 ? 1.0f : scale == 1 ? 2.0f : scale == 2 ? 4.0f : 1.0f;
+}
+
 // One lighting channel: `dest` (vec3 or float) from control word `ctrl`.
 void Light(std::string &out, const ShaderKey &k, int chan, bool alpha) {
   const std::uint32_t c = k.chan[chan + (alpha ? 2 : 0)];
   const char *sw = alpha ? "a" : "rgb";
   const char *type = alpha ? "float" : "vec3";
   const bool hasColor = Has(k, chan == 0 ? 4u /*COLOR0*/ : 8u /*COLOR1*/);
+  const bool soft = SoftLevel(k) > 0 && chan == 0 && !alpha;
+  const SoftLight &look = SoftLightOf(k);
   Add(out, "  {\n");
   if ((c & 1) && hasColor)
     Add(out, "    %s mat = aClr%d.%s;\n", type, chan, sw);
@@ -109,11 +131,24 @@ void Light(std::string &out, const ShaderKey &k, int chan, bool alpha) {
         Add(out, "      lacc += at * lights[%d].%s;\n", b, sw);
       else if (diffuse == 1)
         Add(out, "      lacc += at * dot(ldir, nrm) * lights[%d].%s;\n", b, sw);
+      else if (soft)
+        Add(out, "      lacc += at * max(0.0, (dot(ldir, nrm) + %.3f) / %.3f) * lights[%d].%s;\n", look.wrap,
+            1.0f + look.wrap, b, sw);
       else
         Add(out, "      lacc += at * max(0.0, dot(ldir, nrm)) * lights[%d].%s;\n", b, sw);
       Add(out, "    }\n");
     }
-    Add(out, "    col%d.%s = mat * clamp(lacc, 0.0, 1.0);\n", chan, sw);
+    if (soft) {
+      const float s = LastScale(k);
+      Add(out, "    vec3 lit = max(lacc, vec3(0.0)) * %.1f;\n", s);
+      Add(out, "    lit = mix(lit, vec3(dot(lit, vec3(0.299, 0.587, 0.114))), %.3f);\n", look.grey);
+      out += "    float most = max(lit.r, max(lit.g, lit.b));\n";
+      Add(out, "    if (most > %.3f) lit *= (%.3f - %.3f * exp((%.3f - most) / %.3f)) / most;\n", look.knee, look.top,
+          look.top - look.knee, look.knee, look.top - look.knee);
+      Add(out, "    col%d.rgb = mat * clamp(lit / %.1f, 0.0, 1.0);\n", chan, s);
+    } else {
+      Add(out, "    col%d.%s = mat * clamp(lacc, 0.0, 1.0);\n", chan, sw);
+    }
   } else {
     Add(out, "    col%d.%s = mat;\n", chan, sw);
   }
@@ -657,7 +692,13 @@ std::string GxFragmentShader(const ShaderKey &k) {
         v = std::string("(tevin_d.rgb + ") + kColorCompare[op | scale << 1] + ")";
       else
         v = Regular("rgb", b, op, scale);
-      if (fast && !clampOut)
+      if (SoftLevel(k) > 0 && clampOut && b != 3 && n + 1 == k.numStages) {
+        // the soft character light: what the shine adds bends off too instead of being cut off white
+        Add(out, "    vec3 v = vec3(max(%s, ivec3(0)));\n", v.c_str());
+        out += "    float most = max(v.r, max(v.g, v.b));\n"
+               "    if (most > 190.0) v *= (255.0 - 65.0 * exp((190.0 - most) / 65.0)) / most;\n";
+        Add(out, "    %s.rgb = ivec3(v + 0.5);\n", kDest[dest]);
+      } else if (fast && !clampOut)
         Add(out, "    %s.rgb = %s;\n", kDest[dest], v.c_str());
       else
         Add(out, "    %s.rgb = clamp(%s, %s);\n", kDest[dest], v.c_str(),
