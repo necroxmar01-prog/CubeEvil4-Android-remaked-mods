@@ -1,0 +1,18 @@
+# Patch 1003 (mods; DevJunior, 22.12.2026: "que algunos enemigos tirados tengan los agarres del suelo, solo algunos y con un
+# factor que no sabes cual lo hara, y que algunos si se queden aturdidos"). Not a bug of the prototype: a port feature of
+# the mods. em10/em10.cpp em10_R1_NeckHang R2 1: when the pack's hold from the floor plays (finish.dat kind 12, started
+# by runtime/finisher.cpp's floorGrab out of patch 0928's call), the mash counts to the hold's end, not to frame 35
+# (Leon has only just been pulled down there), and the longer hold drains less a frame. Else as the game's.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -12018,8 +12018,8 @@
+         if ((em->flag & 4) && !SysFlagChk(pG, SYS_HARD_MODE)) {
+             dmg = dmg / 2 + 1;
+         }
+-        LifeDownSet2(pPL, dmg, 0, 1);
+-        if (EmCatchMotionMove(em, 0.3f, 0.2f) || (em->Motion.Seq_frame > 34.7f && em->Motion.Seq_frame < 35.3f)) {
++        LifeDownSet2(pPL, re4_grab_drain(em, dmg), 0, 1); /* port (patch 1003, mods) */
++        if (EmCatchMotionMove(em, 0.3f, 0.2f) || (em->Motion.Seq_frame > 34.7f && em->Motion.Seq_frame < 35.3f && !re4_grab_floor(em))) { /* port (patch 1003, mods) */
+             em->dmg.m_Timer = 2;
+             if ((u32) PlGachaGet() <= 9 || ((s16) pG->pl_life <= 1 && w->Timer3 <= 0xC7)) {
+                 if ((s16) pG->pl_life <= 1) {

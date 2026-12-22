@@ -57,6 +57,7 @@
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_fists_lying(void* em);                     // runtime/fists.cpp: one lying, noted
+extern "C" unsigned re4_pad_frame(void);                         // the frame counter (runtime/fists.cpp uses it too)
 extern "C" const char* re4_mod_finish_path(void);            // runtime/dvd.cpp
 extern "C" const re4combat::Tuning* re4_combat_tuning(unsigned* version);  // runtime/combat_tuning.cpp
 extern "C" void re4_finish_cam_frame(const char* name, f32 frame);  // runtime/finisher_cam.cpp
@@ -97,15 +98,17 @@ int gActive = -1;          // the finisher the last prompt drew, until Leon's ro
 int gLastDrawn[5] = {-1, -1, -1, -1, -1};
 const f32 kGroundReach = 1500.0f;  // Leon this near the hips of a Ganado on the floor for the prompt
 const f32 kGroundCone = 1.2f;      // within about 70 degrees of where he faces
-const char* const kKindName[12] = {"standing", "kneeling", "face-down", "face-up", "unaware", "front grab",
+const char* const kKindName[14] = {"standing", "kneeling", "face-down", "face-up", "unaware", "front grab",
                                    "back hold", "grab's hold", "chainsaw block", "chainsaw push", "front grab's bad end",
-                                   "hold from behind"};
+                                   "hold from behind",
+                                   "hold from the floor", "thrown off on the floor"};
 // the grab's hold (kind 7, patch 0965): the Ganado holding Leon with the 2023 game's
 cEm* gGrabEm;
 void* gGrabLeon;
 // (DevJunior, 22.12.2026, RE6's: "agarres de frente, por detrás con escape") the hold from behind (kind 11) and the front
 // one's bad end (kind 10), patch 1002: the pair playing, the Ganado it left lying
 int gGrabKind = 7;
+cEm* gFloorFrom;  // patch 1003: the one on the floor whose hold starts now (floorGrab)
 cEm* gFailEm;
 void* gFailLeon;
 // the grab escapes (wish of DevJunior, 30.11.2026): the Ganado of the last one and whether he stays on his feet
@@ -289,7 +292,7 @@ void loadArchive()
         memcpy(t.weapons, r + 2, 6);
         const u16 li = be16At(r + 8), ei = be16At(r + 10), si = be16At(r + 12);
         if (li == 0 || ei == 0 || si == 0 || li >= count || ei >= count || si >= count ||
-            t.kind > 11 || (t.kind > 1 && !fin2)) {
+            t.kind > 13 || (t.kind > 1 && !fin2)) {
             ok = false;
             break;
         }
@@ -594,7 +597,7 @@ void plFinish(cPlayer* pl)
                 re4_log("finisher: on the floor: the blow takes %d of %d life (the Ganado lives on)",
                         (int) (before - em->hp), (int) before);
             }
-            if (!(t.flags & 2)) {
+            if (!(t.flags & 2) && t.kind != 13) {  // (13: thrown off, no blade)
                 Vec hand = pl->getPartsPtr(10)->world;
                 bloodAt(em, &hand);
                 SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
@@ -726,7 +729,7 @@ int re4_escape_start(void* emv, int back)
     if (!on() || !leon() || !em || gLive) {
         return 0;
     }
-    const int kind = back ? 6 : 5;
+    const int kind = back ? 6 : gGrabEm == em && gGrabKind == 12 ? 13 : 5;  // (13: from the floor, patch 1003)
     int pick = -1;
     for (int i = 0; i < gCount && pick < 0; i++) {
         if (gFin[i].kind == kind) {
@@ -793,6 +796,10 @@ static int grabHold(void* emv, int kind, float* ang, float* x, float* z)
 
 int re4_grab_hold(void* emv, float* ang, float* x, float* z)
 {
+    if (emv && emv == gFloorFrom) {  // out of the floor (floorGrab)
+        gFloorFrom = 0;
+        return grabHold(emv, 12, ang, x, z);
+    }
     return grabHold(emv, 7, ang, x, z);
 }
 
@@ -835,9 +842,11 @@ void re4_grab_fail(void* emv)
 {
     cEm* em = (cEm*) emv;
     gFailEm = 0;
-    for (int i = 0; em && em == gGrabEm && gGrabKind == 7 && i < gCount; i++) {
+    // (out of the floor Leon throws him off all the same, late and hurt: patch 1003)
+    const int end = gGrabKind == 7 ? 10 : gGrabKind == 12 ? 13 : -1;
+    for (int i = 0; em && em == gGrabEm && i < gCount; i++) {
         const Finish& t = gFin[i];
-        if (t.kind == 10) {
+        if (t.kind == end) {
             MotionSetCore(em, &em->Motion, t.enemy, t.seq, 5, 1, 0);
             gFailEm = em;
             gFailLeon = t.leon;
@@ -845,6 +854,17 @@ void re4_grab_fail(void* emv)
             return;
         }
     }
+}
+
+// Patch 1003 (NeckHang R2 1): 1 while the pack's hold from the floor plays; what its longer hold drains a frame
+int re4_grab_floor(void* emv)
+{
+    return emv && emv == gGrabEm && gGrabKind == 12 ? 1 : 0;
+}
+
+int re4_grab_drain(void* emv, int damage)
+{
+    return re4_grab_floor(emv) ? (damage * 2 + 4) / 5 : damage;
 }
 
 // Patch 1002 (plem10_NeckHang R2 2): Leon's half of it, else the game's `mot`
@@ -1005,6 +1025,102 @@ int lyingKind(cEm* em)
     return hip && hip->mat[1][2] > 0.0f ? 3 : 2;
 }
 
+// The grab of one lying on the floor (patch 1003): every fall draws in secret what he does there: grab Leon's leg when
+// he comes near (kFloorGrabbers in 100), stay down stunned longer (kFloorStunned in 100), or get up as the game has it.
+// Nothing shows which; a blow or a finisher that comes first keeps him from it. Only with the pack's hold (kind 12) and
+// throw-off (13), never two within kFloorPause frames.
+const unsigned kFloorGrabbers = 25, kFloorStunned = 40;
+const unsigned kFloorPause = 450;     // frames (30 a second) from one such grab to the next at the earliest
+const f32 kFloorArm = 900.0f;         // mm from his head or his hips to Leon
+struct Fallen {
+    cEm* em;
+    unsigned frame, lain, wait;
+    bool grabs;
+};
+Fallen gFallen[8];
+unsigned gFloorNext;
+
+bool hasKind(int kind)
+{
+    for (int i = 0; i < gCount; i++) {
+        if (gFin[i].kind == kind) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// (tests: what a draw of 0..99 makes of him: 1 grabs, 2 stunned longer, 0 the game's)
+int floorRole(unsigned draw)
+{
+    return draw < kFloorGrabbers ? 1 : draw < kFloorGrabbers + kFloorStunned ? 2 : 0;
+}
+
+// Every frame one lies there; true: he has just grabbed Leon (his routine is the front hold's, NeckHang)
+bool floorGrab(cEm* em)
+{
+    if (!em || !leon() || em->hp <= 0) {
+        return false;
+    }
+    load();
+    if (!on() || !hasKind(12) || !hasKind(13)) {
+        return false;
+    }
+    FREE_EM10* w = EM10_WK(em);
+    const unsigned now = re4_pad_frame();
+    Fallen* f = 0;
+    for (Fallen& s : gFallen) {
+        if (s.em == em) {
+            f = &s;
+            break;
+        }
+        if (!f && (!s.em || now - s.frame > 4u)) {
+            f = &s;
+        }
+    }
+    if (!f) {
+        return false;
+    }
+    if (f->em != em || now - f->frame > 4u) {  // a new fall
+        const int role = floorRole((unsigned) Rnd() % 100u);
+        f->em = em;
+        f->lain = 0;
+        f->wait = 6 + (unsigned) Rnd() % 12u;
+        f->grabs = role == 1;
+        if (role) {
+            w->WakeTimer = (s16) (w->WakeTimer + 60 + Rnd() % 60);
+        }
+    }
+    f->frame = now;
+    f->lain++;
+    if (!f->grabs || f->lain < 20 || (int) (now - gFloorNext) < 0 || w->pCore || w->pParasite || (w->Be_flg & 0x80) ||
+        gLive || pPL->r_no_0 != 0 || (pPL->r_no_1 > 4 && !pPL->isKamae()) || pPL->dmg.isDamage() ||
+        (s16) pG->pl_life <= 0 || StaFlagChk(pG, STA_PL_CATCHED) || fabsf(em->pos.y - pPL->pos.y) > 300.0f) {
+        return false;
+    }
+    const Vec hip = em->getPartsPtr(0)->world, head = em->getPartsPtr(4)->world;
+    const f32 hx = hip.x - pPL->pos.x, hz = hip.z - pPL->pos.z, nx = head.x - pPL->pos.x, nz = head.z - pPL->pos.z;
+    const f32 a = hx * hx + hz * hz, b = nx * nx + nz * nz;
+    if ((a < b ? a : b) > kFloorArm * kFloorArm) {
+        return false;
+    }
+    if (f->wait) {  // Leon near: the hand comes a moment later
+        f->wait--;
+        return false;
+    }
+    f->grabs = false;
+    gFloorNext = now + kFloorPause;
+    gFloorFrom = em;
+    w->Be_flg &= ~0x10;
+    w->Be_flg &= ~0x1000000;
+    if ((s16) w->WakeTimer < 2) {
+        w->WakeTimer = 2;  // (DownWakeWait's own way up, asked after this call, stays out)
+    }
+    em->setRno(1, 0x34, 0, 0);
+    re4_log("finisher: one on the floor (id %#x) grabs Leon's leg after %u frames there", (unsigned) em->id, f->lain);
+    return true;
+}
+
 // The prompt's action (Leon pressed it): a finisher of the body's kind drawn, Leon into plFinishStart, which hands
 // the Ganado Dm_NeckBreak; its catch (re4_finish_catch) puts the pair
 // Where the pair would put Leon for the Ganado's body as it lies (its hips, the line to its neck; see the head):
@@ -1086,6 +1202,9 @@ int re4_finish_ground_ready(void* p)
 void re4_ground_prompt(void* p)
 {
     cEm* em = (cEm*) p;
+    if (floorGrab(em)) {
+        return;
+    }
     re4_fists_lying(p);  // (06.12.2026) the fists' blow on one lying, whatever his life (runtime/fists.cpp)
     if (!em || !leon() || em->hp <= 0 || pPL->r_no_0 != 0 || pPL->r_no_1 > 4 || pPL->isKamae()) {
         return;

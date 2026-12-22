@@ -168,6 +168,9 @@ void re4_grab_back(void* em, void (*leonRoutine)(cPlayer*));
 void re4_grab_fail(void* em);
 void* re4_grab_fail_leon(void* pl, void* mot);
 int re4_grab_failed(void* em);
+// patch 1003 (mods; runtime/finisher.cpp): the grab of one lying on the floor
+int re4_grab_floor(void* em);
+int re4_grab_drain(void* em, int damage);
 /* Patch 0978 (em10.cpp Dm_Small, before its motion moves; runtime/react.cpp): the knee's stun held longer */
 void re4_knee_stun(void* em, int knee);
 /* Patch 0973 (Sscrn/ss_pzzl.cpp PieceSelect::move): the case's auto sort, runtime/case_sort.cpp */

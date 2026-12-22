@@ -26146,3 +26146,15 @@ correctamente“.
 - Geprüft am PC: `gx_gl_check` 0 Fehler (neuer Test: starke Lampen 255 240 160 → 216 129 66, schwaches Licht und Raum
   gleich), strenge Shader-Prüfung 1144 Shader, 0 abgelehnt; Laufzeittest mit dem neuen Paket. Nicht geprüft: Vulkan auf
   einem Gerät, Bildrate, Aussehen im Spiel.
+
+### 22.12.2026: Griffe vom Boden (Mods, Patch 1003)
+
+- Wunsch von DevJunior: Manche liegenden Gegner sollen Leon vom Boden aus greifen, zufällig und ohne Vorzeichen; andere
+  sollen länger betäubt liegen bleiben. `runtime/finisher.cpp` (`floorGrab`) lost bei jedem Sturz: 25 % greifen, wenn
+  Leon auf 90 cm herankommt, 40 % bleiben 2 bis 4 Sekunden länger liegen, der Rest wie im Spiel. Frühestens alle
+  15 Sekunden ein solcher Griff; wer vorher getroffen oder erledigt wird, greift nicht.
+- Bewegungen aus RE6 im Paket (`finish.dat` Art 12 Halten, 13 Abwerfen): Er zieht Leon am Bein zu Boden, Tastendrücken
+  wie beim Würgegriff, Leon wirft ihn ab und steht auf. Der Griff ist länger als der von vorn und zieht pro Bild weniger
+  Leben ab (40 %). Ohne diese Bewegungen im Paket bleibt alles wie im Spiel.
+- Geprüft: Kern-Bau (alt bekannte Meldung „no sound“ bleibt), Laufzeittest 0 Fehler, Paket mit 35 Einträgen gelesen,
+  Bewegungspaar als Bild. Nicht geprüft: im Spiel, auf einem Gerät.

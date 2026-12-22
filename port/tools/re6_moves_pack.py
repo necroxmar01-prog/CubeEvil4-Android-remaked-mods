@@ -17,6 +17,7 @@ escapes, two finishers and the knife's counter and finisher).
   r6-throw (0)   a standing Ganado worn down: grabbed and thrown          r6-counter (0)  RE6's knife counter
   r6-stab-dn/-up (2, 3) the knife's pursuit blow on one lying: the Ganado's side is that of ground-c / ground-e
   r6-back (4)    from behind: the knee in his back, down with him; in place of the remake's long stealth kills
+  r6-hold-g / r6-esc-g (12, 13)  one on the floor pulls Leon down by the leg, Leon throws him off (patch 1003)
   r6-esc-f / -b (5, 6), r6-hold-f / -b (7, 11), r6-fail-f (10)  the grabs, their escapes, the front one's bad end
 Mod and game files never go into the repository."""
 import argparse
@@ -129,6 +130,8 @@ PAIRS = [("r6-throw", 0, 0, "finisher_throw", "finisher_throw", 116, 136, 150, 0
          ("r6-esc-b", 6, 1, "grab_rear_escape", "grab_rear_escape", 60, 9999, 130, 250),
          ("r6-hold-f", 7, 0, "grab_front_held", "grab_front_held", 60, 9999, 90, 92),
          ("r6-hold-b", 11, 0, "grab_rear_held", "grab_rear_held", 60, 9999, 90, 110),
+         ("r6-hold-g", 12, 0, "grab_struggle_held", "grab_struggle_held", 60, 9999, 90, 180),
+         ("r6-esc-g", 13, 0, "grab_struggle_fail>get_up", "grab_struggle_fail", 100, 124, 200, 0),
          ("r6-fail-f", 10, 0, "grab_front_fail>get_up", "grab_front_fail", 74, 90, 230, 150)]
 SHARED = ("grab_",)  # both bodies on one root in the mod
 # the 2023 game's that these take the place of; stealth-a, its knife from behind, stays (DevJunior, 22.12.2026: only the
@@ -214,7 +217,7 @@ def finish(leon, enemy, lm, gm, wrists, tol, src, dst):
 
     for name, kind, flags, lc, ec, kill, down, cancel, elast in PAIRS:
         a, b = leon.motion(lc), enemy.motion(ec)
-        hold = 92 if "hold-f" in name else 110 if "hold-b" in name else 0
+        hold = {"r6-hold-f": 92, "r6-hold-b": 110, "r6-hold-g": 180}.get(name, 0)
         lf = P.Fit(a, lm, "leon", 2.0, tol, min(a.frames, hold or a.frames), True)
         ef = P.Fit(b, gm, "ganado", 2.0, tol, min(b.frames, elast or b.frames),
                    frames=(list(np.arange(0, 180, 2.0)) + list(np.arange(180, b.frames + 0.5, 4.0)))
