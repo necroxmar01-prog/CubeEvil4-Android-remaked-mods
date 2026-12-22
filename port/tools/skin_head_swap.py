@@ -4,7 +4,7 @@ meet, the textures at the size of their sources and graded (DevJunior, 21.12.202
 handsome as the 2023 Leon of his picture, "y con mejor rigging": its hair was 58000 triangles on one bone).
 
     skin_head_swap.py BODY.drs HEAD.drs OUT.drs [--texture N=PNG ...] [--hair-colour PNG] [--hair-alpha PNG]
-                      [--hair-ramp SHADOW:MIDDLE:LIGHT] [--hair-normals 0..1] [--hair-grow 0..1] [--cloth 0,6]
+                      [--hair-ramp SHADOW:MIDDLE:LIGHT] [--hair-normals 0..1] [--hair-grow 0..1] [--hair-sleek K] [--hair-fringe LONG IN] [--jaw K] [--hair-cover GAP] [--cloth 0,6]
 
 Entries 2 (head), 3 (its textures), 4 (face pieces) and 5 (hair) come from HEAD. --texture: image N of the palette from
 a PNG (1024 at most, a full mipmap chain). --hair-*: the strands' colour and mask, with mipmaps that keep the hair
@@ -20,6 +20,7 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import skin_graft as G  # noqa: E402
 import skin_hair_fbx as H  # noqa: E402
+import skin_slim as S  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
 
 AXIS = np.array([0.0, -25.0])  # the neck's axis (x, z)
@@ -121,7 +122,7 @@ def chin_normals(head):
                 f = np.cross(b - a, c - a)
                 for k in t:
                     v = p[idx[k][0]]
-                    if abs(v[0]) < 32.0 and 1630.0 < v[1] < 1647.0 and v[2] > 60.0:
+                    if abs(v[0]) < 32.0 and 1630.0 < v[1] < 1666.0 and v[2] > 60.0:
                         acc.setdefault(idx[k][1], []).append((f, v))
     sign = 1.0
     fs = np.array([np.sum([f for f, _v in x], axis=0) for x in acc.values()])
@@ -132,21 +133,99 @@ def chin_normals(head):
         o = u(0x34) + size * i
         was = np.array(struct.unpack_from(form, head, o), float) / unit
         f = sign * np.sum([f for f, _v in x], axis=0)
-        if was[2] < -0.3 and f[2] > 0:
-            f = f / np.linalg.norm(f)
+        if np.linalg.norm(f) < 1e-9:
+            continue
+        f = f / np.linalg.norm(f)
+        # the lips' own faces look forward; only the mouth's inside stays dark
+        if was[2] < -0.3 and f[2] > (0.0 if max(v[1] for _f, v in x) < 1647.0 else 0.38):
             f = f * 0.4 + np.array([0.0, 0.05, 1.0]) * 0.6
             struct.pack_into(form, out, o, *[int(round(t)) for t in f / np.linalg.norm(f) * unit * 0.99])
             n += 1
     return bytes(out), n
 
 
+def jaw(model, k, centre=0.6):
+    """A slimmer face: the cheeks and the jaw drawn in towards the middle from the cheekbones down (k of the width at
+    the jaw), the chin a little finer. The neck's own skin below and behind stays where the collar meets it; the
+    face's shapes are differences to these positions and go with them."""
+    out, P = bytearray(model), G.positions(model)
+    st = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))  # noqa: E731
+    w = (1 - st(P[:, 1], 1655.0, 1708.0)) * st(P[:, 2], -5.0, 45.0) * st(P[:, 1], 1596.0, 1618.0)
+    x = P[:, 0] - centre
+    far = 0.35 + 0.65 * st(np.abs(x), 12.0, 40.0)  # the mouth keeps most of its width
+    n = 0
+    for i in np.where(w > 0.003)[0]:
+        q = P[i].copy()
+        q[0] = centre + x[i] * (1 - k * w[i] * far[i])
+        # the mouth: a little narrower and fuller, its corners up
+        near = np.exp(-((P[i, 1] - 1652.0) / 9.0) ** 4) * st(P[i, 2], 62.0, 78.0) * (1 - st(abs(x[i]), 26.0, 38.0))
+        q[0] -= x[i] * .07 * near
+        q[1] += near * (1.7 * st(abs(x[i]), 12.0, 24.0) + .16 * (P[i, 1] - 1654.5) * (1 - st(abs(x[i]), 14.0, 26.0)))
+        q[2] += near * 1.1 * (1 - st(abs(x[i]), 8.0, 24.0))
+        G.set_position(out, int(i), q)
+        n += 1
+    print("jaw: %d positions" % n)
+    return bytes(out)
+
+
+def sleek(hair, head, loose, fringe, inward, centre=(0.0, 1745.0, -20.0)):
+    """The hair combed: strays lie down on the head of hair (what sticks out over its neighbours keeps `loose` of it),
+    and the fringe over the right eye (x < 0) falls `fringe` times as far down and in towards the nose, always clear
+    of the face."""
+    from scipy.spatial import cKDTree
+    out = bytearray(hair)
+    P = G.positions(hair).copy()
+    c = np.array(centre)
+    if loose < 1.0:
+        v = P - c
+        r = np.linalg.norm(v, axis=1)
+        d = v / r[:, None]
+        tree = cKDTree(d)
+        near = tree.query_ball_point(d, 0.17)
+        lim = np.array([np.percentile(r[n], 72) for n in near])
+        lim = np.array([lim[n].mean() for n in near])
+        r2 = np.where(r > lim, lim + (r - lim) * loose, r)
+        P = c + d * r2[:, None]
+    if fringe != 1.0 or inward:
+        # full weight in front on the right, none past the temple and across the parting
+        side = np.clip((22.0 - P[:, 0]) / 22.0, 0, 1) * np.clip((P[:, 0] + 92.0) / 22.0, 0, 1)
+        front = np.clip((P[:, 2] - 5.0) / 65.0, 0, 1)
+        w = side * front
+        w = w * w * (3.0 - 2.0 * w)
+        down = np.clip(1775.0 - P[:, 1], 0, None)
+        P[:, 0] += w * inward * down * np.clip((-P[:, 0] - 8.0) / 30.0, 0, 1)
+        P[:, 1] -= w * (fringe - 1.0) * down
+        F = G.positions(head)
+        F = F[F[:, 2] > 20.0]
+        dist, j = cKDTree(F[:, :2]).query(P[:, :2], k=6)
+        need = F[j, 2].max(1) + 4.0
+        hit = (w > 0.02) & (dist[:, 0] < 9.0) & (P[:, 2] < need)
+        # shared with the neighbours, so that a lock moves as one
+        push = np.where(hit, (need - P[:, 2]) * np.minimum(1.0, 3.0 * w), 0.0)
+        near = cKDTree(P).query_ball_point(P, 14.0)
+        most = np.array([push[k].max() for k in near])
+        P[:, 2] += np.maximum(np.array([most[k].mean() for k in near]), push)
+    old = G.positions(hair)
+    for i in np.where(np.linalg.norm(P - old, axis=1) > 0.05)[0]:
+        G.set_position(out, int(i), P[i])
+    print("hair combed: %d positions, %.1f at most" % ((np.linalg.norm(P - old, axis=1) > 0.05).sum(),
+                                                         np.linalg.norm(P - old, axis=1).max()))
+    return bytes(out)
+
+
 def hair_normals(hair, share, centre=(0.0, 1745.0, -20.0)):
     """The hair lit as one smooth head of hair instead of card by card (dark and bright ribbons side by side): each
-    normal `share` of the way to the skull's own direction there. GameCube s8 normals; their weight byte stays."""
+    normal `share` of the way to the skull's own direction there. s8 or s16 normals;
+    the weight index behind each stays."""
     out = bytearray(hair)
     P = G.positions(hair)
     per = 4 if struct.unpack_from(">I", hair, 0x20)[0] & 0x80000000 else 3
     no = struct.unpack_from(">I", hair, 0x34)[0]
+    count = struct.unpack_from(">H", hair, 0x3A)[0]
+    end = min(x for x in struct.unpack_from(">16I", hair, 0) + (struct.unpack_from(">I", hair, 0x44)[0], len(hair))
+              if no < x <= len(hair) and x - no >= 4 * count)
+    wide = end - no >= 8 * count
+    form, step, top = (">3h", 8, 32767) if wide else (">3b", 4, 127)
     at = {}
     for p in G.parts(hair):
         s = p + 0x20
@@ -160,13 +239,13 @@ def hair_normals(hair, share, centre=(0.0, 1745.0, -20.0)):
         d = P[vs].mean(0) - centre
         d = d / (np.array([80.0, 105.0, 100.0]) ** 2)
         d /= np.linalg.norm(d)
-        old = np.array(struct.unpack_from(">3b", hair, no + 4 * n), float)
+        old = np.array(struct.unpack_from(form, hair, no + step * n), float)
         size = np.linalg.norm(old)
         if size < 1:
             continue
         m = d * share + old / size * (1.0 - share)
         m = m / max(np.linalg.norm(m), 1e-6) * size
-        struct.pack_into(">3b", out, no + 4 * n, *(int(x) for x in np.clip(np.rint(m), -127, 127)))
+        struct.pack_into(form, out, no + step * n, *(int(x) for x in np.clip(np.rint(m), -top, top)))
     return bytes(out), len(at)
 
 
@@ -200,6 +279,11 @@ def main():
     ap.add_argument("--hair-alpha")
     ap.add_argument("--hair-ramp", default="40,31,27:100,82,70:168,147,130")
     ap.add_argument("--hair-grow", type=float, default=0.5, help="the strands' rims this strong (0: as in the picture)")
+    ap.add_argument("--hair-cover", type=float, default=0.0, help="no hair closer than this over the skull")
+    ap.add_argument("--jaw", type=float, default=0.0, help="the jaw this share slimmer (0.08)")
+    ap.add_argument("--hair-sleek", type=float, default=1.0, help="strays keep this share of what they stick out")
+    ap.add_argument("--hair-fringe", type=float, nargs=2, default=[1.0, 0.0], metavar=("LONG", "IN"),
+                    help="the fringe over the right eye LONG times as long, and IN per unit down towards the nose")
     ap.add_argument("--hair-normals", type=float, default=0.0, help="0..1: lit as one smooth head of hair")
     ap.add_argument("--cloth", default="0", help="the body's models with the collar")
     a = ap.parse_args()
@@ -220,6 +304,14 @@ def main():
         im.putalpha(255)
         tex[int(k)] = mipped(im, tex[int(k)][0])
         print("texture %s: %s" % (k, im.size))
+    if a.jaw:
+        ents[2] = jaw(ents[2], a.jaw)
+    if a.hair_sleek != 1.0 or a.hair_fringe != [1.0, 0.0]:
+        ents[5] = sleek(ents[5], ents[2], a.hair_sleek, *a.hair_fringe)
+    if a.hair_cover:
+        r = S.cover(ents[5], ents[2], gap=a.hair_cover, cone=5.0)
+        ents[5] = r[0]
+        print("hair over the skull:", *r[1:])
     if a.hair_normals:
         ents[5], n = hair_normals(ents[5], a.hair_normals)
         print("hair: %d normals towards the skull's" % n)

@@ -26027,3 +26027,9 @@ correctamente“.
   Haare danach verfeinert (DevJunior mit fünf Vergleichsbildern: „se ve algo diferente“): `port/tools/skin_hair_strands.py`
   macht aus den dicken Strähnen der Mod-Maske feine Haare, `skin_head_swap.py --hair-normals 0.9` beleuchtet die Haare
   als eine glatte Fläche statt Karte für Karte. Geprüft an PC-Bildern neben den Vorlagen, **nicht** auf dem Gerät.
+- Nachtrag 22.12.2026, **Leon Clásico Musculoso: Fehler in v61, Haare und Gesicht noch offen**. `skin_head_swap.py
+  --hair-normals` schrieb s16-Normalen der Haare als s8 und beschädigte dabei ihre Gewichtsnummern: das verschickte
+  Paket v61 ist fehlerhaft und nicht zu benutzen. Behoben (beide Formen; Gewichtsnummern unverändert geprüft,
+  `re4_format_compare` ohne Abweichung). Neu: `port/tools/skin_hair_groom.py` (eigene Frisur Karte für Karte, oder mit
+  `--strands` nach den Strähnen einer RE4-Remake-Datei `.strands.20`). Mehrere Fassungen von Gesicht und Haar gezeigt,
+  DevJunior: noch nicht ähnlich genug zu seinen Bildern. Kein neues Paket verschickt, **nichts** auf dem Gerät getestet.
