@@ -135,11 +135,15 @@ re4fists::Tuning gTune;
 // library by name (port/tools/re6_movement_pack.py, RE6's own): with a long gun two blows of the stock and a
 // roundhouse, on one lying the stock down on him; with a handgun RE6's two side kicks and the roundhouse, the gun kept.
 // The weapon stays shown. A combo set up in the Studio (fists.cfg, a [strike n]) goes before the handgun's.
-const char* const kArmClips[2][3] = {{"wp_long_1", "wp_long_2", "wp_kick_3"}, {"wp_kick_1", "wp_kick_2", "wp_kick_3"}};
-const char* const kArmGround = "wp_long_ground";
-int gArmRow[2][3] = {{-1, -1, -1}, {-1, -1, -1}};
-int gArmGroundRow = -1;
-int gArm;  // the blows now: 0 the combo, 1 a long gun's, 2 a handgun's
+// (the TMP's own, both hands on its grips: the pack's wp_tmp_*, else the long guns')
+const int kArms = 3;
+const char* const kArmClips[kArms][3] = {{"wp_long_1", "wp_long_2", "wp_kick_3"},
+                                         {"wp_kick_1", "wp_kick_2", "wp_kick_3"},
+                                         {"wp_tmp_1", "wp_tmp_2", "wp_kick_3"}};
+const char* const kArmGround[kArms] = {"wp_long_ground", 0, "wp_tmp_ground"};
+int gArmRow[kArms][3] = {{-1, -1, -1}, {-1, -1, -1}, {-1, -1, -1}};
+int gArmGroundRow[kArms] = {-1, -1, -1};
+int gArm;  // the blows now: 0 the combo, 1 a long gun's, 2 a handgun's, 3 the TMP's
 re4fists::Strike gArmTune, gArmGroundTune;
 char gCfgPath[1600];
 long long gCfgStamp = -2;
@@ -208,7 +212,7 @@ int armNow()
 {
     const int holds = re4_move_holds();
     if (holds == 1 && re4_fists_long_gun() && gArmRow[0][0] >= 0) {
-        return 1;
+        return pG->weapon_no == 0xB && gArmRow[2][0] >= 0 ? 3 : 1;
     }
     bool set = false;
     for (int k = 0; k < kSlots; k++) {
@@ -224,7 +228,7 @@ int rowOf(int slot)
         return gCounterRow;
     }
     if (slot == re4fists::kGround) {
-        return gArm == 1 && gArmGroundRow >= 0 ? gArmGroundRow : gGroundRow;
+        return gArm && gArmGroundRow[gArm - 1] >= 0 ? gArmGroundRow[gArm - 1] : gGroundRow;
     }
     return gArm ? (slot < 3 ? gArmRow[gArm - 1][slot] : -1) : gUse[slot];
 }
@@ -232,26 +236,39 @@ int rowOf(int slot)
 const re4fists::Strike& tuneOf(int slot)
 {
     return gArm && slot < kSlots ? gArmTune
-         : slot == re4fists::kGround && gArm == 1 && gArmGroundRow >= 0 ? gArmGroundTune : gTune.strikes[slot];
+         : slot == re4fists::kGround && gArm && gArmGroundRow[gArm - 1] >= 0 ? gArmGroundTune : gTune.strikes[slot];
 }
 
 // The weapon stays in his hands during this blow
 bool armed(int slot)
 {
-    return gArm && (slot < kSlots || (slot == re4fists::kGround && gArm == 1 && gArmGroundRow >= 0));
+    return gArm && (slot < kSlots || (slot == re4fists::kGround && gArmGroundRow[gArm - 1] >= 0));
+}
+
+// Out of the aim (DevJunior, 21.12.2026: "tenemos que darle más movilidad al sistema"): with a gun aimed the knife
+// key's tap strikes with it, from the set stance or a shot's recovery (not drawing, lowering, reloading; not through a
+// rifle's scope); the aim key still held he aims again from the blow's cancel frame on (plFist)
+bool fromAim(cPlayer* pl)
+{
+    if (!gArm || pl->r_no_0 != 0 || pl->r_no_1 != 6 || !(Key.on & kAim) || pG->weapon_no == 9 || pG->weapon_no == 10) {
+        return false;
+    }
+    return pl->r_no_2 == 1 || (pl->r_no_2 == 2 && pl->Motion.Seq_frame >= 10.0f);
 }
 
 void build()
 {
     {
         int have = 0;
-        for (int a = 0; a < 2; a++) {
+        for (int a = 0; a < kArms; a++) {
             for (int k = 0; k < 3; k++) {
                 gArmRow[a][k] = rowNamed(kArmClips[a][k]);
                 have += gArmRow[a][k] >= 0;
             }
         }
-        gArmGroundRow = rowNamed(kArmGround);
+        for (int a = 0; a < kArms; a++) {
+            gArmGroundRow[a] = kArmGround[a] ? rowNamed(kArmGround[a]) : -1;
+        }
         re4fists::Tuning d;
         re4fists::defaults(&d);
         gArmTune = d.strikes[0];
@@ -259,8 +276,8 @@ void build()
         gArmGroundTune.start = gArmGroundTune.hit = gArmGroundTune.cancel = -1;  // the library's own frames
         gArmGroundTune.speed = 1.3f;
         if (have) {
-            re4_log("fists: the blows with a weapon in the hands: %d of 6, on one lying %s", have,
-                    gArmGroundRow >= 0 ? "too" : "none");
+            re4_log("fists: the blows with a weapon in the hands: %d of 9, on one lying %s", have,
+                    gArmGroundRow[0] >= 0 ? "too" : "none");
         }
     }
     gUsed = 0;
@@ -1047,8 +1064,8 @@ void re4_fists_input(cPlayer* pl)
         stripKnife();
         return;
     }
-    const bool free = pl->r_no_0 == 0 && pl->r_no_1 <= 5 && !(Key.on & kAim) && !pl->stat.check(cPlayer::F_EVENT) &&
-                      !pl->stat.check(cPlayer::F_CROUCH) && pG->Rno0 == 3 && !StaFlagChk(pG, STA_EVENT) &&
+    const bool free = ((pl->r_no_0 == 0 && pl->r_no_1 <= 5 && !(Key.on & kAim)) || fromAim(pl)) &&
+                      !pl->stat.check(cPlayer::F_EVENT) && !pl->stat.check(cPlayer::F_CROUCH) && pG->Rno0 == 3 && !StaFlagChk(pG, STA_EVENT) &&
                       !StaFlagChk(pG, STA_SUB_SCRN);
     if (!free && gHeld == 0) {
         return;
@@ -1102,8 +1119,8 @@ int re4_fists_counter(cPlayer* pl, float* hitFrames)
 int re4_fists_armed_count(void)
 {
     load();
-    int n = gArmGroundRow >= 0;
-    for (int a = 0; a < 2; a++) {
+    int n = (gArmGroundRow[0] >= 0) + (gArmGroundRow[2] >= 0);
+    for (int a = 0; a < kArms; a++) {
         for (int k = 0; k < 3; k++) {
             n += gArmRow[a][k] >= 0;
         }

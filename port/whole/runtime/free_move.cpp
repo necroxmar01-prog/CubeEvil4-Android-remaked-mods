@@ -70,6 +70,7 @@ extern cPlayer* pPL;
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_free_move_on(void);  // runtime/aim_options.cpp
 extern "C" int re4_aim_move_on(void);
+extern "C" float re4_aim_walk_pace(void);  // below
 extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [move] (3: the turns)
 extern "C" void re4_quick_slots_input(cPlayer* pl);  // runtime/quick_slots.cpp
 extern "C" int re4_run_held(int held);               // runtime/aim_options.cpp (patch 0156)
@@ -109,6 +110,13 @@ const f32 kLeanMax = 0.21f;       // at most about 12 degrees
 const f32 kLeanEase = 0.18f;      // the lean's share per frame toward the wanted one
 const f32 kFollow = 0.12f;        // share per frame the camera goes back behind him outside the walk routines
 const f32 kAimWalk = 38.0f;       // units per game frame at full C stick while aiming (0.99.2-mods: 26, too slow)
+// (DevJunior, 21.12.2026: "tenemos que darle más movilidad al sistema") the aiming walk by the weapon's weight, eased in
+// and out over a few frames (kAimEase of the difference a frame) in place of a start and a stop at once
+const f32 kAimWalkHand = 48.0f;   // bare hands, the knife, handguns, throwables
+const f32 kAimWalkTmp = 46.0f;    // the TMP
+const f32 kAimWalkLong = 42.0f;   // the shotguns; the rifles and the launchers kAimWalk
+const f32 kAimEase = 0.28f;
+f32 gAimVx, gAimVy;               // the eased stick (right, forward)
 const f32 kLegFade = 0.2f;        // the legs' share of the walk pose per frame, in and out
 const f32 kLegMax = 0.85f;        // at most this share (a little of the steady aiming stance stays)
 const f32 kLegSpeed = 0.9f;       // the walk motion's frames per game frame at full C stick
@@ -600,22 +608,41 @@ void reloadMove(cPlayer* pl)
     gAimMag = mag;
 }
 
+}  // namespace
+
+// The aiming walk's pace with the weapon in his hands (runtime/move_aim.cpp too), units a game frame
+extern "C" float re4_aim_walk_pace(void)
+{
+    const int no = pG ? pG->weapon_no : 0;
+    const f32 v = no == 0xB ? kAimWalkTmp : no == 7 || no == 8 || no == 0x21 ? kAimWalkLong
+                : no == 9 || no == 0xA || (no >= 0xC && no <= 0xE) ? kAimWalk : kAimWalkHand;
+    return v * re4_move_tune(0);
+}
+
+namespace {
+
 void aimMove(cPlayer* pl)
 {
     if (pl->r_no_0 != 0 || (pl->r_no_1 != 6 && pl->r_no_1 != 0xB) || !pl->isKamae()) {
+        gAimVx = gAimVy = 0.0f;
         return;
     }
     f32 sx = axis(Key.substickX, kCRange);
     f32 sy = axis(Key.substickY, kCRange);
     Key.substickX = 0;
     Key.substickY = 0;
-    const f32 mag = sqrtf(sx * sx + sy * sy);
+    f32 mag = sqrtf(sx * sx + sy * sy);
     if (mag <= kMoveDead) {
-        return;
-    }
-    if (mag > 1.0f) {
+        sx = sy = 0.0f;
+    } else if (mag > 1.0f) {
         sx /= mag;
         sy /= mag;
+    }
+    sx = gAimVx += (sx - gAimVx) * kAimEase;
+    sy = gAimVy += (sy - gAimVy) * kAimEase;
+    mag = sqrtf(sx * sx + sy * sy);
+    if (mag <= kMoveDead * 0.5f) {
+        return;
     }
     gAimMoving = true;
     gAimSx = sx;
@@ -623,8 +650,9 @@ void aimMove(cPlayer* pl)
     gAimMag = mag > 1.0f ? 1.0f : mag;
     const f32 s = sinf(pl->ang.y);
     const f32 c = cosf(pl->ang.y);
-    const f32 fwd = sy * kAimWalk;
-    const f32 side = sx * kAimWalk;
+    const f32 pace = re4_aim_walk_pace();
+    const f32 fwd = sy * pace;
+    const f32 side = sx * pace;
     // forward (sin, cos), right (-cos, sin)
     pl->pos.x += s * fwd - c * side;
     pl->pos.z += c * fwd + s * side;
@@ -907,7 +935,7 @@ void legs(cPlayer* pl)
         int flip = 0, start = 0;
         f32 sp = 1.0f;
         // the speed he really moves at: aiming kAimWalk, reloading on the move his walk (moveReload)
-        const f32 want = (reload && !pl->isKamae() ? gWalkSpeed : kAimWalk) * (gAimMag > 0.2f ? gAimMag : 0.2f);
+        const f32 want = (reload && !pl->isKamae() ? gWalkSpeed : re4_aim_walk_pace()) * (gAimMag > 0.2f ? gAimMag : 0.2f);
         if (re4_move_strafe(pl, gAimSx, gAimSy, want, gWalkMot,
                             (f32) gWalk.Seq.Frame / 64.0f, &sm, &ss, &flip, &sp, &start)) {
             if (!overlay(pl, sm, ss, start, sp, -1.0f, gLegW * (reload ? 1.0f : kLegMax),

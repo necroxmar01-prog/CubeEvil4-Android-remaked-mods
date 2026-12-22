@@ -214,6 +214,48 @@ def build(lib, model, tol, wepdir):
     return out, motions
 
 
+def carry_rows(lib, model, tol, wepdir, rows, steps):
+    """RE6's long gun arms over the pack's own movements (the remake's stand, walk, jog and back step): the shotgun's
+    0x98.. and the semi-automatic rifle's 0xE8.., as many frames as each movement, the same foot forward."""
+    out = []
+    have = {r[0]: (struct.unpack(">BBHHHHH", r), s) for r, s in zip(rows, steps)}
+    guns = [("shotgun", 0x98, "wep07", P.SHOTGUN_AIMS[0][1])] + \
+           [(g, c, w, aim - 4) for g, c, w, aim in L.CARRY_SETS if c == 0xE8]
+    for code, name in ((0x00, "idle_ar"), (0x02, "walk_ar"), (0x06, "jog_ar"), (0x08, "walk_back_ar")):
+        last, sk = have[code][0][3], have[code][1]
+        st = [struct.unpack(">H", sk[1 + 2 * i:3 + 2 * i])[0] for i in range(sk[0])]
+        right = [v & 0x3FFF for v in st if not v & 0x4000]
+        m = lib.motion(name)
+        laps, off = max(1, len(right)), 0.0
+        if code:
+            fr = frames_of(m)
+            own = [i for i, f in P.contacts(m, fr) if f == 0 and i < len(fr) - 1]
+            ev = ((lib.clips.get(name) or {}).get("events") or {}).get("contact_r")
+            at = ev[0] / m.frames if ev else own[0] / (len(fr) - 1.0) if own else 0.0
+            # (the mean of the steps' phases round the circle)
+            z = sum(np.exp(2j * np.pi * v * laps / last) for v in right) if right else 1.0
+            off = at - np.angle(z) / (2 * np.pi)
+        frames = [((k / last * laps + off) % 1.0) * m.frames for k in range(last)]
+        frames.append(frames[0])
+        f = P.Fit(m, model, "leon", 2.0, tol, m.frames, True, frames=frames, loop=True)
+        base = f.rows
+        for gun, first, w, entry in guns:
+            p = Path(wepdir) / (w + ".drs")
+            g = U.Archive(p.read_bytes(), ">").entry(entry)
+            gf = range(0, fcv.parse(g).max_frame + 1, 4)
+            r = L.level_gun(P.grip_fix(base, model, P.grip_frame(model, g, gf)), model)
+            r, miss = L.left_to_game(r, model, L.game_left_hand(model, g, gf))
+            f.rows = P.unwind(r, model)
+            data = fcv.serialise(f.motion(f.scale))
+            hands = [P.fk(model, q)[1][10] for q in f.rows]
+            jump = max(np.linalg.norm(a - b) for a, b in zip(hands[1:], hands))
+            print("%-20s %-12s 0x%02x: %d frames, %d strides, phase %.2f, %d bytes, left hand %.0f mm off, the right "
+                  "hand at most %.0f mm a frame" % (gun, name, first + MOVES.index(code), last, laps, off, len(data),
+                                                    miss, jump))
+            out.append((first + MOVES.index(code), 0, last, [0xFFFF, 0xFFFF], data, []))
+    return out
+
+
 def reload_rows(lib, model, tol, level, warc, game_entries, base):
     """RE6's handgun reload (arms and trunk) over the game's at each level: out of the pack's level aim by frame 6,
     back into it over the last 8; the legs and hips the game's, the gun's parts the game's keys."""
@@ -260,10 +302,12 @@ BLOWS = [("wp_long_1", "melee_stock_hit", True, None, 0.5, 0.8), ("wp_long_2", "
          ("wp_kick_1", "melee_side_kick", False, (20, 24), 0.4, 0.7),
          ("wp_kick_2", "melee_side_kick2", False, (20, 24), 0.27, 0.6),
          ("wp_kick_3", "melee_turn_kick", False, (20, 24), 0.45, 0.85),
-         ("wp_long_ground", "melee_pursuit_both_h", True, None, 0.77, 1.5)]
+         ("wp_long_ground", "melee_pursuit_both_h", True, None, 0.77, 1.5),
+         ("wp_tmp_1", "melee_stock_hit", "tmp", None, 0.5, 0.8), ("wp_tmp_2", "melee_stock_hit2", "tmp", None, 0.7, 1.0),
+         ("wp_tmp_ground", "melee_pursuit_both_h", "tmp", None, 0.77, 1.5)]
 
 
-def blows(lib, model, tol, src, dst, warc):
+def blows(lib, model, tol, src, dst, warc, tmp):
     """fists.dat with RE6's blows with a weapon added (or replaced); the others as they are."""
     raw = Path(src).read_bytes()
     cnt = struct.unpack(">I", raw[:4])[0]
@@ -273,13 +317,17 @@ def blows(lib, model, tol, src, dst, warc):
     names = [b[0] for b in BLOWS]
     rows = [ents[0][8 + 48 * i:56 + 48 * i] for i in range(n)]
     rows = [r for r in rows if r[16:].rstrip(b"\0").decode() not in names]
-    g = warc.entry(P.SHOTGUN_AIMS[0][1])
-    gf = range(0, fcv.parse(g).max_frame + 1, 4)
-    grip, left = P.grip_frame(model, g, gf), L.game_left_hand(model, g, gf)
+    held = {}
+    for kind, arc, entry in ((True, warc, P.SHOTGUN_AIMS[0][1]),
+                             ("tmp", tmp, next(aim - 4 for _g, c, _w, aim in L.CARRY_SETS if c == 0xE0))):
+        g = arc.entry(entry)
+        gf = range(0, fcv.parse(g).max_frame + 1, 4)
+        held[kind] = P.grip_frame(model, g, gf), L.game_left_hand(model, g, gf)
     for name, clip, both, parts, hit, cancel in BLOWS:
         m = lib.motion(clip)
         fit = P.Fit(m, model, "leon", 2.0, tol, m.frames, True)
         if both:
+            grip, left = held[both]
             f, _miss = L.left_to_game(P.grip_fix(fit.rows, model, grip), model, left)
             fit.rows = P.unwind(f, model)
         data = fcv.serialise(fit.motion(fit.scale))
@@ -338,17 +386,22 @@ def main():
     for a in ("--re6", "--leon", "--general", "--grip", "--weapons"):
         ap.add_argument(a, required=True)
     ap.add_argument("--fists", nargs=2, metavar=("IN", "OUT"), help="the pack's fists.dat, the blows with a weapon added")
+    ap.add_argument("--long-guns-only", action="store_true", help="the pack's movements stay (the remake's); only "
+                    "RE6's long gun arms over them, and the blows")
     ap.add_argument("--tolerance", type=float, default=0.004)
     a = ap.parse_args()
     model = modelbin.parse(U.Archive(Path(a.leon).read_bytes(), ">").entry(0))
     model.check_tree()
     _v, ms = R.read_motlist(Path(a.general))
     lib = Library(a.re6, next(m for m in ms if m.name.endswith("0160_stand_loop")))
-    new, motions = build(lib, model, a.tolerance, a.weapons)
     rows, ents, steps = L.read_move(Path(a.pack))
+    if a.long_guns_only:
+        new, motions = carry_rows(lib, model, a.tolerance, a.weapons, rows, steps), None
+    else:
+        new, motions = build(lib, model, a.tolerance, a.weapons)
     have = {r[0]: struct.unpack(">BBHHHHH", r) for r in rows}
     w1 = Path(a.weapons) / "wep01.drs"
-    if w1.is_file() and 0xB8 in have:
+    if motions and w1.is_file() and 0xB8 in have:
         new += reload_rows(lib, model, a.tolerance, ents[have[0xB8][2]], U.Archive(w1.read_bytes(), ">"),
                            (0x2D, 0x2E, 0x2F), 0xB0)
     for code, flags, last, feet, data, st in new:
@@ -365,8 +418,10 @@ def main():
     L.write_move(Path(a.out), rows, ents, steps)
     if a.fists:
         blows(lib, model, a.tolerance, a.fists[0], a.fists[1],
-              U.Archive((Path(a.weapons) / "wep07.drs").read_bytes(), ">"))
-    write_clips(Path(a.clips), lib, motions, a.general, a.grip)
+              U.Archive((Path(a.weapons) / "wep07.drs").read_bytes(), ">"),
+              U.Archive((Path(a.weapons) / "wep11.drs").read_bytes(), ">"))
+    if motions:
+        write_clips(Path(a.clips), lib, motions, a.general, a.grip)
 
 
 if __name__ == "__main__":

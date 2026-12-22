@@ -25985,3 +25985,17 @@ correctamente“.
   Der Mod hat kein Nachladen für Langwaffen: die bleiben, wie sie waren. Geprüft: i686-Build, runtime-test 0 Fehler mit
   den echten Dateien beider Pakete; Anlauf → Schleife gerechnet 47 → 43 mm je Bild; Haltungen als Bild angesehen.
   **Nicht getestet** auf dem Gerät (Treffer, Waffe in der Hand beim Schlag, Übergänge).
+- Nachtrag 21.12.2026, **klassischer Leon als Grundlage, Remake + RE6** (Entscheidung von DevJunior: „vas a usar el
+  sistema clásico … ampliar ese sistema … que cubra todo el espectro del remake con sus finishers … después usar las
+  animaciones de re6 para el melee“, „también para animaciones de armas largas y combate de armas largas, la tpm se
+  queda con su nuevo repertorio“, „darle más movilidad al sistema“). `remake_leon.cpp kRemakeLeonOn = false` (wie
+  c90babc4; `locomotion.cpp` behält Anlauf und Schleife von heute). Paket: Bewegung, Pistole, TMP und 29 Finisher des
+  Remakes unverändert; `re6_movement_pack.py --long-guns-only` legt nur RE6s Arme für Schrotflinte (0x98..) und
+  halbautomatisches Gewehr (0xE8..) über die Bewegungen des Remakes (gleiche Bildzahl, gleicher Fuß vorn) und die Schläge
+  in fists.dat; TMP mit eigenen Schlägen (`wp_tmp_*`, Hände an ihren Griffen).
+  Beweglichkeit: Gehen beim Zielen nach Waffe (Pistole 48, TMP 46, Schrotflinten 42, Gewehre 38 statt überall 38; bei
+  „Move and aim“ statt 31), weich an- und auslaufend (`re4_aim_walk_pace`); Messertaste beim Zielen = Schlag mit der
+  Waffe, danach wieder Zielen (`fists.cpp fromAim`; nicht durchs Zielfernrohr, nicht beim Nachladen). Test „freemove“
+  an die neuen Werte angepasst. Geprüft: i686-Build, runtime-test 0 Fehler, dazu mit den echten Dateien (85 Bewegungen,
+  39 Schläge, 29 Finisher). **Nicht getestet** auf dem Gerät. Offen: Zielen, Schuss der Langwaffen aus RE6 (die
+  Schrotflinten-Zielpose allein passte 11.2026 nicht zu den Schüssen des Spiels: beides zusammen nötig).

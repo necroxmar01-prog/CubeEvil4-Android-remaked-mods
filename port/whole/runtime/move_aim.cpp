@@ -36,6 +36,7 @@ extern GLOBAL_WK* pG;
 extern cPlayer* pPL;
 extern cEm* pSUB;
 
+extern "C" float re4_aim_walk_pace(void);  // runtime/free_move.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));
 extern "C" long re4_trace_free_at(void);  // runtime/state_trace.cpp
@@ -180,7 +181,9 @@ void moveHook(unsigned frame)
         return;
     }
     // scaled from the dead zone's edge, so a small tilt starts slowly
-    const float k = kSpeed * (len - kDead) / (1.0f - kDead) / len;
+    // (mods, 21.12.2026) Leon: the mods' pace by the weapon (runtime/free_move.cpp)
+    const float top = pG->pl_type == 0 ? re4_aim_walk_pace() : kSpeed;
+    const float k = top * (len - kDead) / (1.0f - kDead) / len;
     // his facing: ang.y 0 looks along +z, positive turns left; forward (sin, cos), right (-cos, sin)
     const float s = sinf(pl->ang.y), c = cosf(pl->ang.y);
     pl->pos.x += (s * y - c * x) * k;

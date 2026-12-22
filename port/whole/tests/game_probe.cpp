@@ -2191,6 +2191,7 @@ extern "C" void re4_core_slash(float tilt);
 extern "C" void re4_aim_set(int bits);
 extern "C" void re4_player_input(cPlayer* pl);
 extern "C" void re4_free_cam_matrix(Mtx mat);
+extern "C" float re4_aim_walk_pace(void);  // runtime/free_move.cpp
 extern "C" void re4_player_after_routine(cPlayer* pl);
 extern "C" void re4_camera_recenter(void);
 extern "C" void re4_move_speeds(f32* walk, f32* run);
@@ -2296,17 +2297,24 @@ extern "C" int re4probe_free_move(void)
     bad |= camYaw() != 0.0f ? 0x80 : 0;  // unchanged: the identity's
     // moving while aiming: forward with the C stick up, right with it right
     re4_aim_set(100 << 8 | 0x10 | 0x20);
-    pl->pos.x = pl->pos.y = pl->pos.z = 0.0f;
-    Key.substickY = 59;
-    re4_player_input(pl);
-    bad |= !near(pl->pos.x, sinf(0.5f) * 38.0f) || !near(pl->pos.z, cosf(0.5f) * 38.0f) || Key.substickY != 0 ? 0x100 : 0;
-    pl->pos.x = pl->pos.y = pl->pos.z = 0.0f;
-    Key.substickX = 59;
-    re4_player_input(pl);
-    bad |= !near(pl->pos.x, -cosf(0.5f) * 38.0f) || !near(pl->pos.z, sinf(0.5f) * 38.0f) || Key.substickX != 0 ? 0x200 : 0;
+    // (21.12.2026) the pace by the weapon, eased in: the first frame less, soon all of it
+    const f32 pace = re4_aim_walk_pace();
+    for (int i = 0; i < 60; i++) {
+        pl->pos.x = pl->pos.y = pl->pos.z = 0.0f;
+        Key.substickY = 59;
+        re4_player_input(pl);
+        bad |= i == 0 && (pl->pos.z <= 0.0f || pl->pos.z > cosf(0.5f) * pace * 0.5f) ? 0x100 : 0;
+    }
+    bad |= !near(pl->pos.x, sinf(0.5f) * pace) || !near(pl->pos.z, cosf(0.5f) * pace) || Key.substickY != 0 ? 0x100 : 0;
+    for (int i = 0; i < 60; i++) {
+        pl->pos.x = pl->pos.y = pl->pos.z = 0.0f;
+        Key.substickX = 59;
+        re4_player_input(pl);
+    }
+    bad |= !near(pl->pos.x, -cosf(0.5f) * pace) || !near(pl->pos.z, sinf(0.5f) * pace) || Key.substickX != 0 ? 0x200 : 0;
     // the legs: a player without motions (this stand-in) is left alone
     re4_player_after_routine(pl);
-    bad |= !near(pl->pos.x, -cosf(0.5f) * 38.0f) ? 0x2000 : 0;
+    bad |= !near(pl->pos.x, -cosf(0.5f) * pace) ? 0x2000 : 0;
     // not ready (the routine's first step): no move
     pl->r_no_2 = 0;
     pl->pos.x = pl->pos.y = pl->pos.z = 0.0f;
