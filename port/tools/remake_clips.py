@@ -169,6 +169,52 @@ def mirror_clips(by):
     return out
 
 
+def add_grip(clips, skel, grip):
+    """The fingers round a handgun (`grip`: cha0_wp4000h.motlist.663, its 0160_hold_loop, one pose) as the clip "grip"."""
+    _v, gs = R.read_motlist(Path(grip))
+    m = next(x for x in gs if x.name.endswith("0160_hold_loop"))
+    names, frames, _speed = clip_frames(m, 0, 0, [0.0, 0.0])
+    rows = []
+    for row in frames:
+        of = dict(zip(names, row))
+        rows.append([of.get(b.name, (b.quat, b.trans)) for b in skel])
+    missing = [b.name for b in skel if b.name[2:7] in ("Thumb", "Index", "Middl", "RingF", "Pinky") and b.name not in names]
+    clips.append(("grip", 2, 0, 0.0, rows, [0.0, 0.0]))
+    print("clip grip   %-36s fingers missing: %s" % (m.name, missing or "none"))
+
+
+def write(path, skel, clips):
+    out = bytearray(b"RLC1")
+    out += struct.pack("<5I", 1, len(skel), len(clips), 0, 0)
+
+    def align():
+        while len(out) & 31:
+            out.append(0)
+
+    align()
+    struct.pack_into("<I", out, 16, len(out))
+    for b in skel:
+        out += b.name.encode()[:59].ljust(60, b"\0")
+        out += struct.pack("<i3f4f", b.parent, *b.trans, *b.quat)
+    align()
+    struct.pack_into("<I", out, 20, len(out))
+    table = len(out)
+    out += bytes(64 * len(clips))
+    for k, (state, n, loop, speed, frames, sep) in enumerate(clips):
+        align()
+        at = len(out)
+        for row in frames:
+            for q, t in row:
+                out += struct.pack("<4h3f", *[max(-32767, min(32767, int(round(c * 32767)))) for c in q], *t)
+        align()
+        fat = len(out)
+        out += struct.pack("<%df" % n, *sep)
+        struct.pack_into("<44sIIfII", out, table + 64 * k, state.encode(), n, loop, speed, fat, at)
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_bytes(bytes(out))
+    print("%s: %d bones, %d clips, %d bytes" % (path, len(skel), len(clips), len(out)))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out")
@@ -207,45 +253,8 @@ def main():
         clips.append((state, len(frames), 0, speed, frames, sep))
         print("clip %-6s %-36s %4d frames from %.0f (the game's Leon's own)" % (state, m.name, len(frames), at[0]))
     if a.grip:
-        _v, gs = R.read_motlist(Path(a.grip))
-        m = next(x for x in gs if x.name.endswith("0160_hold_loop"))
-        names, frames, _speed = clip_frames(m, 0, 0, [0.0, 0.0])
-        rows = []
-        for row in frames:
-            of = dict(zip(names, row))
-            rows.append([of.get(b.name, (b.quat, b.trans)) for b in skel])
-        missing = [b.name for b in skel if b.name[2:7] in ("Thumb", "Index", "Middl", "RingF", "Pinky") and b.name not in names]
-        clips.append(("grip", 2, 0, 0.0, rows, [0.0, 0.0]))
-        print("clip grip   %-36s fingers missing: %s" % (m.name, missing or "none"))
-    out = bytearray(b"RLC1")
-    out += struct.pack("<5I", 1, len(skel), len(clips), 0, 0)
-
-    def align():
-        while len(out) & 31:
-            out.append(0)
-
-    align()
-    struct.pack_into("<I", out, 16, len(out))
-    for b in skel:
-        out += b.name.encode()[:59].ljust(60, b"\0")
-        out += struct.pack("<i3f4f", b.parent, *b.trans, *b.quat)
-    align()
-    struct.pack_into("<I", out, 20, len(out))
-    table = len(out)
-    out += bytes(64 * len(clips))
-    for k, (state, n, loop, speed, frames, sep) in enumerate(clips):
-        align()
-        at = len(out)
-        for row in frames:
-            for q, t in row:
-                out += struct.pack("<4h3f", *[max(-32767, min(32767, int(round(c * 32767)))) for c in q], *t)
-        align()
-        fat = len(out)
-        out += struct.pack("<%df" % n, *sep)
-        struct.pack_into("<44sIIfII", out, table + 64 * k, state.encode(), n, loop, speed, fat, at)
-    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(a.out).write_bytes(bytes(out))
-    print("%s: %d bones, %d clips, %d bytes" % (a.out, len(skel), len(clips), len(out)))
+        add_grip(clips, skel, a.grip)
+    write(a.out, skel, clips)
 
 
 if __name__ == "__main__":

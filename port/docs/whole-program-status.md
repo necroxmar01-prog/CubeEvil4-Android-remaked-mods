@@ -25973,3 +25973,15 @@ correctamente“.
   80 % seiner Länge bis zum Tempo der Schleife (0,93 seiner Bilder, 50 statt 54), die Gehschleife zu 70 % auf
   gleichmäßigen Weg gebogen. Gerechnet mit der echten move.dat im Test: Anlauf 23 → 61 mm, Schleife 54–63 mm.
   i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Bewegungen aus RE6 als eigenes Paket** (DevJunior: „realmente ocupamos la caminata, los
+  movimientos con armas, el melee con armas y recargas“). `port/tools/re6_movement_pack.py`: macht aus dem Mod „RE6
+  Movement“ (R6CL, 60 Bilder/s) die Zeilen der move.dat (Gehen, Laufen, Sprint, Rückwärts, Anlauf/Stopp, Drehungen,
+  Tragehaltungen für Pistole, Schrotflinte, TMP, Gewehre, Nachladen der Pistole in drei Stufen), dieselben Clips für den
+  Remake-Leon (leon/clips.dat) und sechs Schläge mit Waffe (fists.dat). Die Schritte kommen aus den Ereignissen der
+  RE6-Clips. `remake_clips.py`: `add_grip` und `write` herausgelöst, Ausgabe unverändert.
+  `fists.cpp`: mit Langwaffe (07–0B) zwei Kolbenschläge und ein Drehtritt, am Boden ein Stoß mit der Waffe; mit Pistole
+  drei Tritte (nur ohne eigene Kombo in fists.cfg); die Waffe bleibt sichtbar. Ohne diese Schläge im Paket wie vorher.
+  `locomotion.cpp fitClip`: Länge des Anlaufs aus Weg und Tempo der Schleife statt fester 0,93 (RE6: 1,7 m statt 2,3 m).
+  Der Mod hat kein Nachladen für Langwaffen: die bleiben, wie sie waren. Geprüft: i686-Build, runtime-test 0 Fehler mit
+  den echten Dateien beider Pakete; Anlauf → Schleife gerechnet 47 → 43 mm je Bild; Haltungen als Bild angesehen.
+  **Nicht getestet** auf dem Gerät (Treffer, Waffe in der Hand beim Schlag, Übergänge).

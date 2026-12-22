@@ -998,8 +998,21 @@ void fitClip(int i)
         time /= kStartKeys;
     }
     int keys = (int) (frames / time + 0.5f);
+    {
+        // the walk start's keys so that its even rise (evenPace) ends at the loop's own pace, whatever the pack's start
+        // is long (RE6's, 21.12.2026: 1.7 m; the remake's 2.3 m: 50 keys as before)
+        f32 sx = 0.0f, sz = 0.0f, lx = 0.0f, lz = 0.0f;
+        if (i == 0 && base && base->mot && base->seq[0] > 1 && travel(c.mot, &sx, &sz) &&
+            travel(base->mot, &lx, &lz)) {
+            const f32 pace = sqrtf(lx * lx + lz * lz) / (f32) base->seq[0];
+            if (pace > 5.0f) {
+                const int k = (int) (sqrtf(sx * sx + sz * sz) / (pace * 0.796f) + 1.5f);
+                keys = k < keys * 2 / 3 ? keys * 2 / 3 : k > keys * 3 / 2 ? keys * 3 / 2 : k;
+            }
+        }
+    }
     keys = keys < 2 ? 2 : keys > kSeqMax ? kSeqMax : keys;
-    c.time = time;
+    c.time = frames / (f32) keys;
     memset(c.seq, 0, sizeof(c.seq));
     c.seq[0] = (u16) keys;
     SEQUENCE_DATA* key = (SEQUENCE_DATA*) (c.seq + 2);
@@ -2256,6 +2269,16 @@ int re4_move_holds(void)
     return !pG || pG->weapon_no == 0 ? 0 : pistolLike(pG->weapon_no) ? 2 : 1;
 }
 
+// runtime/fists.cpp: a long gun with a stock in both hands (a shotgun, a rifle, the TMP, not the launchers)
+int re4_fists_long_gun(void)
+{
+    if (!pG) {
+        return 0;
+    }
+    const int no = pG->weapon_no;
+    return no >= 0x07 && no <= 0x0B ? 1 : 0;  // wep07 / 08 the shotguns, 09 / 10 the rifles, 11 the TMP
+}
+
 // runtime/remake_leon.cpp's diagnosis: the game's Leon's routine r_no_0 (0) / r_no_1 (1), -1 none
 int re4_move_routine(int which)
 {
@@ -2276,7 +2299,6 @@ int re4_move_start_test(void)
     }
     gMove[1].time = 0.91f;
     scaleRoot(gMove[1], 0.91f);
-    fitClip(0);
     const int loop = 35;  // the walk's loop as on the device (report 3a726f95), its frames logged
     memset(gMove[1].seq, 0, sizeof(gMove[1].seq));
     gMove[1].seq[0] = loop;
@@ -2285,6 +2307,7 @@ int re4_move_start_test(void)
         lk[k].Frame = (u16) ((f32) k * (f32) gMove[1].last / (f32) loop * 64.0f + 0.5f);
     }
     evenWay(gMove[1], lk, loop, loop, false);
+    fitClip(0);
     for (int k = 1; k < loop; k++) {
         if (lk[k].Frame <= lk[k - 1].Frame) {
             return 0;

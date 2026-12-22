@@ -60,6 +60,8 @@ extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_fists_cam_frame(const char* name, f32 frame, int last);  // runtime/finisher_cam.cpp
 extern "C" float re4_bullet_share(void);  // runtime/dodge.cpp: Leon's pace in the bullet time (1 outside it)
 extern "C" unsigned re4_pad_frame(void);  // runtime/pad.cpp
+extern "C" int re4_move_holds(void);       // runtime/locomotion.cpp
+extern "C" int re4_fists_long_gun(void);   // runtime/locomotion.cpp: a shotgun, a rifle or the TMP
 extern "C" int re4_finish_ground_ready(void* em);  // runtime/finisher.cpp
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
@@ -129,6 +131,16 @@ Lying gLying[8];
 cEm* gGroundFoe;  // the one the ground blow is for
 int gUsed;
 re4fists::Tuning gTune;
+// The blows with the weapon in the hands (DevJunior, 21.12.2026: "ocupamos ... el melee con armas"), from the pack's
+// library by name (port/tools/re6_movement_pack.py, RE6's own): with a long gun two blows of the stock and a
+// roundhouse, on one lying the stock down on him; with a handgun RE6's two side kicks and the roundhouse, the gun kept.
+// The weapon stays shown. A combo set up in the Studio (fists.cfg, a [strike n]) goes before the handgun's.
+const char* const kArmClips[2][3] = {{"wp_long_1", "wp_long_2", "wp_kick_3"}, {"wp_kick_1", "wp_kick_2", "wp_kick_3"}};
+const char* const kArmGround = "wp_long_ground";
+int gArmRow[2][3] = {{-1, -1, -1}, {-1, -1, -1}};
+int gArmGroundRow = -1;
+int gArm;  // the blows now: 0 the combo, 1 a long gun's, 2 a handgun's
+re4fists::Strike gArmTune, gArmGroundTune;
 char gCfgPath[1600];
 long long gCfgStamp = -2;
 unsigned gCfgCalls;
@@ -181,8 +193,76 @@ bool switchedOn()
     return v != 0;
 }
 
+int rowNamed(const char* name)
+{
+    for (int r = 0; r < gRows; r++) {
+        if (strcmp(gRow[r].name, name) == 0) {
+            return r;
+        }
+    }
+    return -1;
+}
+
+// What he fights with now: runtime/locomotion.cpp re4_move_holds (0 nothing, 1 a weapon, 2 a handgun)
+int armNow()
+{
+    const int holds = re4_move_holds();
+    if (holds == 1 && re4_fists_long_gun() && gArmRow[0][0] >= 0) {
+        return 1;
+    }
+    bool set = false;
+    for (int k = 0; k < kSlots; k++) {
+        set = set || gTune.strikes[k].set;
+    }
+    return holds == 2 && !set && gArmRow[1][0] >= 0 ? 2 : 0;
+}
+
+// The library's row and the tuning of the combo's place `slot` (or the counter's, the ground's) with what he holds
+int rowOf(int slot)
+{
+    if (slot == kCounter) {
+        return gCounterRow;
+    }
+    if (slot == re4fists::kGround) {
+        return gArm == 1 && gArmGroundRow >= 0 ? gArmGroundRow : gGroundRow;
+    }
+    return gArm ? (slot < 3 ? gArmRow[gArm - 1][slot] : -1) : gUse[slot];
+}
+
+const re4fists::Strike& tuneOf(int slot)
+{
+    return gArm && slot < kSlots ? gArmTune
+         : slot == re4fists::kGround && gArm == 1 && gArmGroundRow >= 0 ? gArmGroundTune : gTune.strikes[slot];
+}
+
+// The weapon stays in his hands during this blow
+bool armed(int slot)
+{
+    return gArm && (slot < kSlots || (slot == re4fists::kGround && gArm == 1 && gArmGroundRow >= 0));
+}
+
 void build()
 {
+    {
+        int have = 0;
+        for (int a = 0; a < 2; a++) {
+            for (int k = 0; k < 3; k++) {
+                gArmRow[a][k] = rowNamed(kArmClips[a][k]);
+                have += gArmRow[a][k] >= 0;
+            }
+        }
+        gArmGroundRow = rowNamed(kArmGround);
+        re4fists::Tuning d;
+        re4fists::defaults(&d);
+        gArmTune = d.strikes[0];
+        gArmGroundTune = d.strikes[re4fists::kGround];
+        gArmGroundTune.start = gArmGroundTune.hit = gArmGroundTune.cancel = -1;  // the library's own frames
+        gArmGroundTune.speed = 1.3f;
+        if (have) {
+            re4_log("fists: the blows with a weapon in the hands: %d of 6, on one lying %s", have,
+                    gArmGroundRow >= 0 ? "too" : "none");
+        }
+    }
     gUsed = 0;
     for (int k = 0; k < kSlots; k++) {
         gUse[k] = -1;
@@ -418,7 +498,7 @@ int nextSlot(int slot)
         if (slot < 0 && s != (k - 1)) {
             continue;
         }
-        if (gUse[s] >= 0) {
+        if (rowOf(s) >= 0) {
             return s;
         }
     }
@@ -653,7 +733,7 @@ void plFist(cPlayer* pl)
         return;
     }
     const Row& r = gRow[gRowNow];
-    const re4fists::Strike& s = gTune.strikes[gSlot];
+    const re4fists::Strike& s = tuneOf(gSlot);
     // the strike's own Resident Evil 6 camera, if the pack's fincam.dat has it (port/tools/re6_cameras.py)
     if (gTune.cameras) {
         re4_fists_cam_frame(r.name, pl->r_no_2 == 0 ? 0.0f : pl->Motion.Seq_frame,
@@ -666,7 +746,7 @@ void plFist(cPlayer* pl)
         gFirst = true;
         if (gSlot == kCounter) {
             steer(pl);  // turned to the foe before the kick's first frame
-        } else if (!gHidden) {
+        } else if (!gHidden && !armed(gSlot)) {
             gHidden = true;
             setWepTrans(pl, 0);
         }
@@ -727,7 +807,7 @@ void plFist(cPlayer* pl)
             if (again || next >= 0) {
                 gGroundFoe = again;
                 gSlot = again ? re4fists::kGround : next;
-                gRowNow = again ? gGroundRow : gUse[next];
+                gRowNow = rowOf(gSlot);
                 gStrikes++;
                 pl->r_no_2 = 0;
                 break;
@@ -746,7 +826,7 @@ void plFist(cPlayer* pl)
                 gQueued = 0;
                 gGroundFoe = lying;
                 gSlot = re4fists::kGround;
-                gRowNow = gGroundRow;
+                gRowNow = rowOf(gSlot);
                 gStrikes++;
                 pl->r_no_2 = 0;
                 break;
@@ -755,7 +835,7 @@ void plFist(cPlayer* pl)
             if (next >= 0) {
                 gQueued = 0;
                 gSlot = next;
-                gRowNow = gUse[next];
+                gRowNow = rowOf(next);
                 gStrikes++;
                 pl->r_no_2 = 0;
                 break;
@@ -812,7 +892,7 @@ void start(cPlayer* pl, int slot)
     }
     pl->interrupt();
     gSlot = slot;
-    gRowNow = slot == kCounter ? gCounterRow : slot == re4fists::kGround ? gGroundRow : gUse[slot];
+    gRowNow = rowOf(slot);
     gQueued = 0;
     gStrikes++;
     SetPlDamage(0, plFist);
@@ -861,7 +941,7 @@ int re4_fists_yield(int end)
         return 0;
     }
     const Row& r = gRow[gRowNow];
-    const re4fists::Strike& s = gTune.strikes[gSlot];
+    const re4fists::Strike& s = tuneOf(gSlot);
     if (pl->Motion.Seq_frame < (f32) re4fists::cancelFrame(s, r.hit, r.cancel, r.last)) {
         return 0;
     }
@@ -925,6 +1005,9 @@ void re4_fists_input(cPlayer* pl)
         gHeld = 0;
         gPresses.store(0);
         return;
+    }
+    if (!striking(pl)) {
+        gArm = armNow();
     }
     if (gKeyMode.load()) {
         gHeld = 0;  // the knife key is the knife's and the hatchet's
@@ -1013,6 +1096,19 @@ int re4_fists_counter(cPlayer* pl, float* hitFrames)
     showWeapon(pl);
     start(pl, kCounter);
     return 1;
+}
+
+// For the tests: the blows with a weapon the active archive has (6 and the one on the floor)
+int re4_fists_armed_count(void)
+{
+    load();
+    int n = gArmGroundRow >= 0;
+    for (int a = 0; a < 2; a++) {
+        for (int k = 0; k < 3; k++) {
+            n += gArmRow[a][k] >= 0;
+        }
+    }
+    return n;
 }
 
 // For the tests: the counter kick's row (-1 none)

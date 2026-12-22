@@ -1787,6 +1787,7 @@ void re4_react_set(int v);
 int re4_fists_count(void);
 int re4_fists_slot_row(int slot);
 int re4_fists_counter_row(void);
+int re4_fists_armed_count(void);
 void re4_bullet_time(int* every, float* plSpeed);
 float re4_bullet_share(void);
 void re4_mod_fists_path_set(const char* path);
