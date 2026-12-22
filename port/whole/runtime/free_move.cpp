@@ -82,6 +82,8 @@ extern "C" void re4_fists_pre(cPlayer* pl);           // runtime/fists.cpp
 extern "C" void re4_fists_input(cPlayer* pl);         // runtime/fists.cpp
 extern "C" int re4_ashley_gun_input(cPlayer* pl, int freeCam);  // runtime/ashley_gun.cpp (patch 0913)
 extern "C" int re4_cover_steer(void* pl, int pushed, float* target);  // runtime/cover.cpp
+extern "C" unsigned re4_pad_frame(void);                             // runtime/pad.cpp
+extern "C" int re4_swap_pose(cPlayer* pl);                           // runtime/quick_slots.cpp
 extern "C" int re4_move_turn(void* pl, float diff, int armed);   // runtime/locomotion.cpp (the remake's turns)
 extern "C" int re4_move_heavy_legs(void* pl);  // runtime/locomotion.cpp (the remake's legs under a big weapon)
 extern "C" int re4_move_strafe(void* pl, float sx, float sy, float want, const void* cur, float curFrame, void** mot,
@@ -121,6 +123,7 @@ const f32 kAimEase = 0.28f;
 f32 gAimVx, gAimVy;               // the eased stick (right, forward)
 const f32 kLegFade = 0.2f;        // the legs' share of the walk pose per frame, in and out
 const f32 kLegMax = 0.85f;        // at most this share (a little of the steady aiming stance stays)
+const f32 kAimLean = 0.022f;      // radians he leans into a side step while aiming (1.3 degrees)
 const f32 kLegSpeed = 0.9f;       // the walk motion's frames per game frame at full C stick
 const f32 kSwayAim = 0.5f;        // share of the walk's hip turn while aiming (all of it while reloading)
 const f32 kSwayMean = 0.08f;      // the hips' running mean per frame (a walk step lasts about 15 frames)
@@ -781,6 +784,23 @@ void findLegs(cPlayer* pl, int n, int upper)
     }
 }
 
+// (DevJunior, 22.12.2026: "mejorar el movimiento al moverse al apuntar y recargar ... para que no se vea nada robotizado")
+// Until then a new motion on the legs (forward to a side step, to the back step, to running) took them over in one frame.
+// Now what they showed last is kept and faded out over kCrossFrames: every part's turn, the hips' swing and bob.
+const f32 kCrossFrames = 7.0f;
+Quaternion gShownQ[kMaxParts], gFromQ[kMaxParts];
+Quaternion gShownSwing, gFromSwing;
+Vec gShownShift, gFromShift;
+unsigned gShownFrame = 0;
+int gShownUpper = -1;
+f32 gCross = 0.0f;
+
+f32 smooth01(f32 t)
+{
+    t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+    return t * t * (3.0f - 2.0f * t);
+}
+
 // A walk-like motion on Leon's legs (`upper`: on his upper body instead, from the waist up; `mot`, `seq`; from sequence
 // frame `start` when it is new): every part as the
 // routines posed him is kept, the motion is posed on a copy (its own work gWalk and key histories), the legs take its
@@ -804,6 +824,13 @@ bool overlay(cPlayer* pl, void* mot, void* seq, int start, f32 speed, f32 at, f3
     Mtx modelMat;
     PSMTXCopy(pl->mat, modelMat);
     if (mot != gWalkMot || pl != gWalkPl || upper != gWalkUpper || flags != gWalkFlags) {
+        gCross = 0.0f;
+        if (gShownUpper == upper && re4_pad_frame() - gShownFrame <= 2u) {
+            memcpy(gFromQ, gShownQ, sizeof gFromQ);
+            gFromSwing = gShownSwing;
+            gFromShift = gShownShift;
+            gCross = 1.0f;
+        }
         memset(&gWalk, 0, sizeof gWalk);
         // keep the model's blend motion (cMot3's pitch blend); IKInit below, on the copy only
         gWalk.Mot_flag = 0x20000000 | 0x10000000;
@@ -882,14 +909,25 @@ bool overlay(cPlayer* pl, void* mot, void* seq, int start, f32 speed, f32 at, f3
         const Quaternion none = {0.0f, 0.0f, 0.0f, 1.0f};
         Quaternion part;
         C_QUATSlerp(&none, &swing, &part, swayW);
+        Vec shift = {(tw.x - gHipT.x) * shiftW, (tw.y - gHipT.y) * shiftW, (tw.z - gHipT.z) * shiftW};
+        const f32 was = smooth01(gCross);
+        if (was > 0.0f) {
+            Quaternion now = part;
+            C_QUATSlerp(&now, &gFromSwing, &part, was);
+            shift.x += (gFromShift.x - shift.x) * was;
+            shift.y += (gFromShift.y - shift.y) * was;
+            shift.z += (gFromShift.z - shift.z) * was;
+        }
+        gShownSwing = part;
+        gShownShift = shift;
         Quaternion qa;
         Quaternion q;
         C_QUATMtx(&qa, hips->l_mat);
         quatMul(part, qa, &q);
         Vec t;
-        t.x = hips->l_mat[0][3] + (tw.x - gHipT.x) * shiftW;
-        t.y = hips->l_mat[1][3] + (tw.y - gHipT.y) * shiftW;
-        t.z = hips->l_mat[2][3] + (tw.z - gHipT.z) * shiftW;
+        t.x = hips->l_mat[0][3] + shift.x;
+        t.y = hips->l_mat[1][3] + shift.y;
+        t.z = hips->l_mat[2][3] + shift.z;
         PSMTXQuat(hips->l_mat, &q);
         TransMatrix(hips->l_mat, &t);
         ScaleMatrix(hips->l_mat, &hips->scale);
@@ -921,6 +959,11 @@ bool overlay(cPlayer* pl, void* mot, void* seq, int start, f32 speed, f32 at, f3
         C_QUATMtx(&qa, p->l_mat);
         C_QUATMtx(&qw, walk);
         C_QUATSlerp(&qa, &qw, &q, legW);
+        if (gCross > 0.0f) {
+            Quaternion now = q;
+            C_QUATSlerp(&now, &gFromQ[i], &q, smooth01(gCross));
+        }
+        gShownQ[i] = q;
         Vec t;
         t.x = p->l_mat[0][3];
         t.y = p->l_mat[1][3];
@@ -929,6 +972,9 @@ bool overlay(cPlayer* pl, void* mot, void* seq, int start, f32 speed, f32 at, f3
         TransMatrix(p->l_mat, &t);
         ScaleMatrix(p->l_mat, &p->scale);
     }
+    gShownFrame = re4_pad_frame();
+    gShownUpper = upper;
+    gCross = gCross > 1.0f / kCrossFrames ? gCross - 1.0f / kCrossFrames : 0.0f;
     return true;
 }
 
@@ -949,6 +995,7 @@ void legs(cPlayer* pl)
     // the remake (runtime/locomotion.cpp re4_move_strafe), at the aiming walk's speed, with the same foot forward as
     // the step before; straight forward or back his walk and back step as before
     const bool runReload = gLegRun && directReload(pl);
+    const f32 legW = smooth01(gLegW);  // eased, not a straight ramp
     if (!runReload) {
         void* sm = 0;
         void* ss = 0;
@@ -958,8 +1005,8 @@ void legs(cPlayer* pl)
         const f32 want = (reload && !pl->isKamae() ? gWalkSpeed : re4_aim_walk_pace()) * (gAimMag > 0.2f ? gAimMag : 0.2f);
         if (re4_move_strafe(pl, gAimSx, gAimSy, want, gWalkMot,
                             (f32) gWalk.Seq.Frame / 64.0f, &sm, &ss, &flip, &sp, &start)) {
-            if (!overlay(pl, sm, ss, start, sp, -1.0f, gLegW * (reload ? 1.0f : kLegMax),
-                         gLegW * (reload ? 1.0f : kSwayAim), gLegW, false, 4 | flip)) {
+            if (!overlay(pl, sm, ss, start, sp, -1.0f, legW * (reload ? 1.0f : kLegMax),
+                         legW * (reload ? 1.0f : kSwayAim), legW, false, 4 | flip)) {
                 gLegW = 0.0f;
             }
             return;
@@ -978,8 +1025,17 @@ void legs(cPlayer* pl)
     }
     // a reload started on the move: the step he was in (his walk / run motion's frame), else the first
     const bool cont = gReloadFromMove && reload && run == gReloadFromRun && !back;
-    if (!overlay(pl, mot, seq, cont ? (int) gReloadFrame : 0, kLegSpeed * (gAimMag > 0.4f ? gAimMag : 0.4f), -1.0f,
-                 gLegW * (reload ? 1.0f : kLegMax), gLegW * (reload ? 1.0f : kSwayAim), gLegW)) {
+    // the steps as fast as he really goes against the motion's own pace (measure()), so that the feet do not slide
+    const f32 mag = gAimMag > 0.3f ? gAimMag : 0.3f;
+    f32 pace = kLegSpeed * (gAimMag > 0.4f ? gAimMag : 0.4f);
+    if (!back) {
+        const f32 own = run ? gRunSpeed : gWalkSpeed;
+        const f32 goes = (reload && !pl->isKamae() ? own : re4_aim_walk_pace()) * mag;
+        pace = own > 1.0f ? goes / own : pace;
+        pace = pace < 0.4f ? 0.4f : pace > 1.4f ? 1.4f : pace;
+    }
+    if (!overlay(pl, mot, seq, cont ? (int) gReloadFrame : 0, pace, -1.0f,
+                 legW * (reload ? 1.0f : kLegMax), legW * (reload ? 1.0f : kSwayAim), legW)) {
         gLegW = 0.0f;
     }
 }
@@ -1016,12 +1072,18 @@ void re4_move_lean(cPlayer* pl)
     seen = true;
     lastYaw = pl->ang.y;
     lastPos = pl->pos;
-    if (!walking) {
-        gLean = 0.0f;
-        return;
-    }
     f32 want = turn * pace * kLeanGain;
     want = want > kLeanMax ? kLeanMax : want < -kLeanMax ? -kLeanMax : want;
+    if (!walking) {
+        // aiming or reloading on the move: a little into the way he steps aside, eased (the aim's own direction stays: the
+        // roll is about the way he faces)
+        const bool armed = weaponRoutine(pl) && (pl->isKamae() || directReload(pl));
+        if (!armed) {
+            gLean = 0.0f;
+            return;
+        }
+        want = gAimMoving ? -gAimSx * kAimLean : 0.0f;
+    }
     gLean += (want - gLean) * kLeanEase;
     if (fabsf(gLean) < 0.002f) {
         return;
@@ -1054,6 +1116,10 @@ void re4_player_after_routine(cPlayer* pl)
         gLegW = 0.0f;
     } else {
         legs(pl);
+    }
+    // a weapon put away or drawn (runtime/quick_slots.cpp): its motion on his upper body
+    if (gLegW <= 0.0f && pl && re4_swap_pose(pl)) {
+        return;
     }
     // a big weapon in his hands: the game's own movement, the remake's legs (runtime/locomotion.cpp)
     if (gLegW <= 0.0f && !(pl && re4_move_heavy_legs(pl))) {

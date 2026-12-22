@@ -35,6 +35,10 @@
 extern cPlayer* pPL;
 extern u32 Key_type_tbl[2][64];          // game/pad.cpp
 extern "C" int re4_quick_slots_on(void);  // runtime/aim_options.cpp
+extern "C" int re4_move_crouched(void);    // runtime/locomotion.cpp
+extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* hit, unsigned* start);  // runtime/fists.cpp
+extern "C" int re4_legs_overlay(void* pl, void* mot, void* seq, int start, float speed, float at, float legW, float sway,
+                                float shift, int upper);  // runtime/free_move.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_mod_sound_play(int volume);  // runtime/mod_sound.cpp: a mod pack's sound/quickslot.wav
 extern "C" int re4_sound_volume(int music);     // runtime/sound_volume.cpp
@@ -159,14 +163,9 @@ void swapTask(int)
     TaskExit();
 }
 
-// Starts the change task (or notes the request in the runtime test).
-void request(cItem* p, bool bare, const char* name)
+// Starts the change task
+void change(cItem* p, bool bare, const char* name)
 {
-    if (gDry) {
-        gLastRequest = bare ? 2 : 1;
-        gLastItem = p;
-        return;
-    }
     if (TaskStatus(1) != 0) {
         re4_log("quick slot %s: busy (task slot 1 in use)", name);
         return;
@@ -179,6 +178,85 @@ void request(cItem* p, bool bare, const char* name)
     } else {
         re4_mod_sound_play(re4_sound_volume(0));  // at the press, not after the weapon's module is read
     }
+}
+
+// The weapon put away and the next one drawn (DevJunior, 22.12.2026: "tenemos pendiente las animaciones de cambios de
+// arma"), the 2023 game's, on his upper body while he stands, walks or runs on (fists.dat sw_hg_* the hip, sw_lg_* over
+// the shoulder; port/tools/weapon_switch_pack.py; re4_swap_pose below, each frame after his routine): away, the change
+// itself where the hand is at the holster, then the new one drawn. Aiming, hit or in an event he changes at once, as
+// before; without the clips too.
+enum { kNone, kAway, kWaits, kDraws, kEases };
+struct Switch {
+    int phase;
+    cItem* item;
+    bool bare;
+    const char* name;
+    void* mot;
+    float at, end, mark, w;
+    bool shown;
+};
+Switch gSwitch;
+const float kAwayPace = 1.35f, kDrawPace = 1.25f;  // clip frames (30 a second) a game frame
+
+bool isLong(int no)
+{
+    return (no >= 7 && no <= 0xE) || no == 0x21;
+}
+
+bool freeHands(cPlayer* pl)
+{
+    return pl && pl->r_no_0 == 0 && pl->r_no_1 <= 4 && field(pl) && !re4_move_crouched();
+}
+
+bool take(bool draw, int no)
+{
+    unsigned last = 0, hit = 0, start = 0;
+    const char* name = isLong(no) ? (draw ? "sw_lg_on" : "sw_lg_off") : (draw ? "sw_hg_on" : "sw_hg_off");
+    gSwitch.mot = re4_fists_clip(name, &last, &hit, &start);
+    gSwitch.at = (float) start;
+    gSwitch.end = (float) last;
+    gSwitch.mark = (float) hit;
+    return gSwitch.mot != 0 && last > hit;
+}
+
+void show(cPlayer* pl, bool on)
+{
+    if (pl && pl->Wep) {
+        pl->Wep->setTrans(on ? 1 : 0, 1);  // (1: grenades too)
+    }
+    gSwitch.shown = on;
+}
+
+void request(cItem* p, bool bare, const char* name)
+{
+    if (gDry) {
+        gLastRequest = bare ? 2 : 1;
+        gLastItem = p;
+        return;
+    }
+    cPlayer* pl = pPL;
+    if (gSwitch.phase == kWaits) {
+        return;  // the change runs
+    }
+    if (gSwitch.phase == kDraws && !gSwitch.shown) {
+        show(pl, true);
+    }
+    const bool again = gSwitch.phase == kAway;
+    gSwitch.item = p;
+    gSwitch.bare = bare;
+    gSwitch.name = name;
+    if (again) {
+        return;  // still putting it away: another one after it
+    }
+    if (pG->pl_type == 0 && freeHands(pl) && ItemMgr.weapon() && take(false, pG->weapon_no)) {
+        gSwitch.phase = kAway;
+        gSwitch.w = 0.0f;
+        return;
+    }
+    const bool draws = pG->pl_type == 0 && !bare && freeHands(pl);
+    gSwitch.mot = 0;
+    gSwitch.phase = draws ? kWaits : kNone;
+    change(p, bare, name);
 }
 
 }  // namespace
@@ -243,6 +321,69 @@ void re4_quick_slots_input(cPlayer* pl)
             request(p, false, kSlots[slot].name);
         }
     }
+}
+
+// runtime/free_move.cpp re4_player_after_routine, each frame: the switch's motion on his upper body; 1 while one plays
+int re4_swap_pose(cPlayer* pl)
+{
+    Switch& s = gSwitch;
+    if (s.phase == kNone) {
+        return 0;
+    }
+    if (!freeHands(pl)) {  // he aims, is hit, crouches, an event: no more of it
+        const int was = s.phase;
+        s.phase = kNone;
+        if (was == kAway) {
+            change(s.item, s.bare, s.name);
+        } else if (was != kWaits && !s.shown) {
+            show(pl, true);
+        }
+        return 0;
+    }
+    if (s.phase == kWaits) {
+        if (TaskStatus(1) != 0 || gSwapItem || gSwapBare) {
+            return s.mot && re4_legs_overlay(pl, s.mot, 0, 0, 1.0f, s.at, 1.0f, 0.0f, 0.0f, 1) ? 1 : 0;
+        }
+        if (s.bare || !ItemMgr.weapon()) {
+            s.phase = s.mot ? kEases : kNone;
+            s.shown = true;
+        } else if (take(true, pG->weapon_no)) {
+            s.phase = kDraws;
+            show(pl, false);
+        } else {
+            s.phase = kNone;
+            show(pl, true);
+            return 0;
+        }
+    }
+    if (s.phase == kAway) {
+        s.at += kAwayPace;
+        s.w = s.w + 0.25f > 1.0f ? 1.0f : s.w + 0.25f;
+        if (s.at >= s.mark) {
+            s.at = s.mark;
+            show(pl, false);
+            s.phase = kWaits;
+            change(s.item, s.bare, s.name);
+        }
+    } else if (s.phase == kDraws) {
+        s.at += kDrawPace;
+        if (!s.shown && s.at >= s.mark) {
+            show(pl, true);
+        }
+        const float left = (s.end - s.at) / 7.0f;  // back into what he does over the last frames
+        s.w = left < 0.0f ? 0.0f : left > 1.0f ? 1.0f : left;
+    } else {
+        s.w -= 0.15f;
+    }
+    if (s.phase != kWaits && s.phase != kAway && s.w <= 0.0f) {
+        s.phase = kNone;
+        if (!s.shown) {
+            show(pl, true);
+        }
+        return 0;
+    }
+    const float e = s.w * s.w * (3.0f - 2.0f * s.w);
+    return s.mot && re4_legs_overlay(pl, s.mot, 0, 0, 1.0f, s.at, e, 0.0f, 0.0f, 1) ? 1 : 0;
 }
 
 // For the runtime test: requests only noted (on), and the last one (1 a weapon, 2 bare hands, 0 none; cleared).

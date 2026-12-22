@@ -3296,6 +3296,14 @@ static void testFinish()
             }
             re4_log("  finishers: %s: %d of RE6's clips by name (%d with sane frames; expected 0 or 24)", real, have, sane);
             bad |= (have != 0 && have != 24) || sane != have ? 0x200000 : 0;
+            // the weapon switch (quick_slots.cpp; weapon_switch_pack.py): none or all 4, the start before the weapon's frame
+            int sw = 0;
+            for (const char* name : {"sw_hg_off", "sw_hg_on", "sw_lg_off", "sw_lg_on"}) {
+                unsigned last = 0, hit = 0, start = 0;
+                sw += re4_fists_clip(name, &last, &hit, &start) && start < hit && hit < last && last <= 60;
+                re4_log("  finishers: %s: %u from %u, the weapon on %u", name, last, start, hit);
+            }
+            bad |= sw != 0 && sw != 4 ? 0x200000 : 0;
         }
         char dir[] = "/tmp/re4-fists-test-XXXXXX";
         if ((c >> 8) == 4 && mkdtemp(dir)) {

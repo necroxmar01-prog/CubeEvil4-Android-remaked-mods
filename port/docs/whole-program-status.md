@@ -26174,3 +26174,13 @@ correctamente“.
   Modell aus der Datei der Mod gelesen, auch nach dem Ausrüsten im Koffer und mit Schalldämpfer / Zielfernrohr.
 - Geprüft: Kern-Bau, Laufzeittest 0 Fehler (auch mit neuen `move.dat` / `react.dat`), Deckungsregeln an einer
   nachgestellten Wand, TMP im Bild. Nicht geprüft: alles davon im Spiel.
+
+### 22.12.2026: Waffenwechsel mit Bewegung, weichere Schritte beim Zielen und Nachladen (Mods)
+
+- **Waffenwechsel** (Steuerkreuz; `quick_slots.cpp re4_swap_pose`, `port/tools/weapon_switch_pack.py`): Wegstecken und
+  Ziehen des Remakes auf dem Oberkörper (Hüfte für Pistolen und Granaten, Schulter für lange Waffen); er geht oder rennt
+  dabei weiter. Zielt er, wird er getroffen oder duckt er sich, wechselt er sofort wie bisher.
+- **Beine beim Zielen und Nachladen** (`free_move.cpp`): Ein Wechsel der Schrittart (vor, seitlich, zurück, rennen) blendet
+  über 7 Bilder statt in einem; Anfang und Ende weich; die Schritte so schnell, wie er wirklich geht; 1,3 Grad Neigung in
+  den Seitschritt.
+- Geprüft: Kern-Bau, Laufzeittest 0 Fehler mit den neuen Paketdateien, Bewegungen im Bild. Nicht geprüft: im Spiel.
