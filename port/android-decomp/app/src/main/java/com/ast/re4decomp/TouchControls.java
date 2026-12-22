@@ -44,6 +44,8 @@ final class TouchControls implements CoreTouch.Host {
     void send();
     /** R3 of the touch controls went down or up: the graphics capture. */
     void r3(boolean down);
+    /** ROLL went down or up: the dodge key (tapped the dodge, held the crouch). */
+    void dodge(boolean down);
     /** A zoom button (the editor's + or -) went down or up: 1 in, -1 out (CoreBridge.zoom while held). */
     void zoom(int direction, boolean down);
   }
@@ -101,6 +103,7 @@ final class TouchControls implements CoreTouch.Host {
     view.setDefaultSkin(TouchStyle.IDS[TouchStyle.DEFAULT_LOOK]);
     // the old GC style becomes the GC skin (before the layout: RetroTouch reads the saved skin with it)
     migrateOldGc(prefs());
+    addDodge(prefs());
     view.setGameplayLayout(layout(shoulder));
     Log.i(CoreActivity.TAG, "touch controls: skin " + view.getSkin());
     view.setSkinListener(skin -> Log.i(CoreActivity.TAG, "touch controls: skin " + skin + " (editor)"));
@@ -235,7 +238,52 @@ final class TouchControls implements CoreTouch.Host {
     if (TouchFrame.legacyApply(p, width, height, safe)) {
       Log.i(CoreActivity.TAG, "touch controls: the layout of before 0.99.17 at its places for the camera "
           + Cutout.side(safe) + " (" + width + "x" + height + ")");
+      p.edit().remove(DODGE_ADDED).apply();  // (written again from the old one, without ROLL)
     }
+    addDodge(p);
+  }
+
+  /** Set once ROLL was put into the player's own layout (taken out in the editor it stays out). */
+  static final String DODGE_ADDED = "cubeevil4_dodge_added";
+  /** Where ROLL goes in a layout of the player's own: the first of these places free of the other controls. */
+  private static final float[][] DODGE_PLACES = {{0.69f, 0.68f}, {0.66f, 0.72f}, {0.69f, 0.58f}, {0.60f, 0.76f},
+      {0.70f, 0.44f}, {0.58f, 0.60f}, {0.92f, 0.88f}, {0.56f, 0.88f}, {0.42f, 0.72f}};
+
+  /** ROLL (CoreTouch.DODGE) into a layout saved before there was one, once. True when it was added. */
+  static boolean addDodge(android.content.SharedPreferences p) {
+    if (p.getBoolean(DODGE_ADDED, false)) return false;
+    final String saved = TouchLayoutFile.saved(p);
+    if (saved == null) return false;  // the default layout has it
+    try {
+      final List<RetroTouchControl> all = new ArrayList<>(RetroTouchLayout.fromJson(saved).getControls());
+      for (RetroTouchControl c : all) {
+        if (CoreTouch.DODGE.equals(c.getActionId())) {
+          p.edit().putBoolean(DODGE_ADDED, true).apply();
+          return false;
+        }
+      }
+      final float size = 0.10f, wide = 16f / 9f;  // shares of the height; the narrower screens' width counts
+      for (float[] at : DODGE_PLACES) {
+        boolean free = true;
+        for (RetroTouchControl c : all) {
+          if (c.getType() == RetroTouchControl.Type.LOOK_ZONE) continue;
+          final double way = Math.hypot((c.getX() - at[0]) * wide, c.getY() - at[1]);
+          free &= way > (Math.max(c.getWidth(), c.getHeight()) + size) * 0.5f;
+        }
+        if (!free) continue;
+        all.add(RetroTouchControl.button(CoreTouch.DODGE, CoreTouch.DODGE, CoreTouch.label(CoreTouch.DODGE), at[0], at[1],
+            size));
+        p.edit().putString(TouchLayoutFile.KEY, new RetroTouchLayout(LAYOUT_ID, all).toJson())
+            .putBoolean(DODGE_ADDED, true).apply();
+        Log.i(CoreActivity.TAG, "touch controls: ROLL added to the player's layout at " + at[0] + ", " + at[1]);
+        return true;
+      }
+      Log.i(CoreActivity.TAG, "touch controls: no free place for ROLL in the player's layout (the editor has it)");
+    } catch (org.json.JSONException | RuntimeException e) {
+      Log.w(CoreActivity.TAG, "touch controls: ROLL not added: " + e);
+    }
+    p.edit().putBoolean(DODGE_ADDED, true).apply();
+    return false;
   }
 
   /** RetroTouch's preferences (TouchLayoutFile.PREFS). */
@@ -408,6 +456,7 @@ final class TouchControls implements CoreTouch.Host {
 
   /** Nothing held (the app's menu, focus lost, pause): RetroTouch forgets its fingers too. */
   void reset() {
+    drags.clear();
     touch.reset();
     quietly(view::resetInputState);
   }
@@ -429,6 +478,7 @@ final class TouchControls implements CoreTouch.Host {
 
   @Override public void reload() { CoreBridge.requestReload(); }
   @Override public void jog() { CoreBridge.toggleJog(); }
+  @Override public void dodge(boolean down) { host.dodge(down); }
   @Override public void zoom(int direction, boolean down) { host.zoom(direction, down); }
 
   /** Before the window's touch event goes to the views (CoreActivity.dispatchTouchEvent). */
@@ -448,20 +498,71 @@ final class TouchControls implements CoreTouch.Host {
       case MotionEvent.ACTION_DOWN:
       case MotionEvent.ACTION_POINTER_DOWN:
         touch.fingerDown(e.getPointerId(i), inLookZone(e.getX(i), e.getY(i)));
+        if (onDragButton(e.getX(i), e.getY(i))) drags.put(e.getPointerId(i), new float[] {e.getX(i), e.getY(i), 0});
+        break;
+      case MotionEvent.ACTION_MOVE:
+        drag(e);
         break;
       case MotionEvent.ACTION_UP:
       case MotionEvent.ACTION_POINTER_UP:
         boolean looked = touch.looking();
+        drags.remove(e.getPointerId(i));
         touch.fingerUp(e.getPointerId(i));
         if (looked) host.send();
         break;
       case MotionEvent.ACTION_CANCEL:
+        drags.clear();
         touch.cancel();
         host.send();
         break;
       default:
         break;
     }
+  }
+
+  // the fingers holding a button in the look zone: where each was last (window pixels) and whether it looks already
+  private final android.util.SparseArray<float[]> drags = new android.util.SparseArray<>();
+  /** This way of a finger on a button (share of the view's shorter side) before it looks too: a tap never does. */
+  private static final float DRAG_SLOP = 0.05f;
+
+  /** The fingers that hold a button and slide: they turn the camera or the aim as in the look zone (CoreTouch.dragLook). */
+  private void drag(MotionEvent e) {
+    if (editing || drags.size() == 0) return;
+    final float side = Math.min(view.getWidth(), view.getHeight());
+    if (side <= 0) return;
+    boolean moved = false;
+    for (int i = 0; i < e.getPointerCount(); i++) {
+      final float[] d = drags.get(e.getPointerId(i));
+      if (d == null) continue;
+      final float dx = (e.getX(i) - d[0]) / side, dy = (e.getY(i) - d[1]) / side;
+      if (d[2] == 0) {
+        if (Math.hypot(dx, dy) < DRAG_SLOP) continue;
+        d[2] = 1;
+        touch.dragLook(e.getPointerId(i));
+      } else if (dx != 0 || dy != 0) {
+        touch.look(dx, dy);
+        moved = true;
+      }
+      d[0] = e.getX(i);
+      d[1] = e.getY(i);
+    }
+    if (moved) host.send();
+  }
+
+  /** A point on a button of the look zone whose finger may look too: not the sticks, the D-pad, MENU or START. */
+  private boolean onDragButton(float x, float y) {
+    if (!inLookZone(x, y)) return false;
+    view.getLocationInWindow(where);
+    x -= where[0];
+    y -= where[1];
+    final int w = view.getWidth(), h = view.getHeight();
+    for (RetroTouchControl c : view.getCurrentLayout().getControls()) {
+      if (c.getType() != RetroTouchControl.Type.BUTTON || CoreTouch.isStick(c.getActionId())
+          || CoreTouch.MENU.equals(c.getActionId()) || CoreTouch.START.equals(c.getActionId())) continue;
+      final float half = Math.min(c.getWidth() * w, c.getHeight() * h) * 0.6f;
+      if (Math.abs(x - c.getX() * w) <= half && Math.abs(y - c.getY() * h) <= half) return true;
+    }
+    return false;
   }
 
   /**

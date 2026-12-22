@@ -2055,6 +2055,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       else r3Released();
     }
 
+    @Override public void dodge(boolean down) { dodgeKey(down); }
+
     // the touch zoom buttons (0.99.15, GitHub #247): a notch of the wheel at once and every ZOOM_REPEAT_MS while held
     @Override public void zoom(int direction, boolean down) {
       main.removeCallbacks(touchZoom);
@@ -2111,6 +2113,22 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     Log.i(TAG, "dodge key held -> crouch");
     CoreBridge.toggleCrouch();
   };
+
+  /** The dodge key (a controller's) or the touch controls' ROLL went down or up. */
+  private void dodgeKey(boolean down) {
+    if (down) {
+      dodgeHeld = false;
+      main.removeCallbacks(dodgeHold);
+      dodgeArmed = menu == null && !input.menu();
+      if (dodgeArmed) main.postDelayed(dodgeHold, DODGE_HOLD_MS);
+      return;
+    }
+    boolean wasHeld = dodgeHeld;
+    main.removeCallbacks(dodgeHold);
+    dodgeHeld = false;
+    if (!wasHeld && dodgeArmed && menu == null && !input.menu()) CoreBridge.dodge();
+    dodgeArmed = false;
+  }
 
   private static final long R3_HOLD_MS = 350;
   private boolean r3Held;
@@ -3420,18 +3438,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       case CoreInput.APP_DODGE:
         // the dodge key (DevJunior's choice, 03.12.2026: B in the remake's layout): tapped Leon dodges, held
         // DODGE_HOLD_MS he crouches or gets up
-        if (first && down) {
-          dodgeHeld = false;
-          main.removeCallbacks(dodgeHold);
-          dodgeArmed = menu == null && !input.menu();
-          if (dodgeArmed) main.postDelayed(dodgeHold, DODGE_HOLD_MS);
-        } else if (e.getAction() == KeyEvent.ACTION_UP) {
-          boolean wasHeld = dodgeHeld;
-          main.removeCallbacks(dodgeHold);
-          dodgeHeld = false;
-          if (!wasHeld && dodgeArmed && menu == null && !input.menu()) CoreBridge.dodge();
-          dodgeArmed = false;
-        }
+        if (first && down) dodgeKey(true);
+        else if (e.getAction() == KeyEvent.ACTION_UP) dodgeKey(false);
         return true;
       case CoreInput.APP_GX_DUMP:
         // R3 (right stick pressed): the graphics data of the next pictures for the

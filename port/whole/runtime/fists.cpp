@@ -143,6 +143,17 @@ const char* const kArmClips[kArms][3] = {{"wp_long_1", "wp_long_2", "wp_kick_3"}
 const char* const kArmGround[kArms] = {"wp_long_ground", 0, "wp_tmp_ground"};
 int gArmRow[kArms][3] = {{-1, -1, -1}, {-1, -1, -1}, {-1, -1, -1}};
 int gArmGroundRow[kArms] = {-1, -1, -1};
+// (DevJunior, 22.12.2026: "quisiera que hubiera más animaciones cuando atacas a los enemigos en el suelo") more blows on
+// one lying, RE6's own (port/tools/re6_combat_pack.py --fists): the stomp, the low kick into the body, the fist down on
+// him (with nothing in the hands). One of them and the ground blow of before at random, never the last one again; a
+// [ground] of the pack's fists.cfg is still the only one
+const int kGroundMore = 3;
+const char* const kGroundClips[kGroundMore] = {"gd_stomp", "gd_kick", "gd_punch"};
+int gGroundMore[kGroundMore] = {-1, -1, -1};
+int gGroundPick = -1;   // the row drawn for this ground blow (-1: the one of before)
+int gGroundLast = -2;
+u32 gGroundSeed = 0x5EED;
+re4fists::Strike gGroundTune;
 int gArm;  // the blows now: 0 the combo, 1 a long gun's, 2 a handgun's, 3 the TMP's
 re4fists::Strike gArmTune, gArmGroundTune;
 char gCfgPath[1600];
@@ -230,6 +241,9 @@ int rowOf(int slot)
         return gCounterRow;
     }
     if (slot == re4fists::kGround) {
+        if (gGroundPick >= 0) {
+            return gGroundPick;
+        }
         return gArm && gArmGroundRow[gArm - 1] >= 0 ? gArmGroundRow[gArm - 1] : gGroundRow;
     }
     return gArm ? (slot < 3 ? gArmRow[gArm - 1][slot] : -1) : gUse[slot];
@@ -237,6 +251,9 @@ int rowOf(int slot)
 
 const re4fists::Strike& tuneOf(int slot)
 {
+    if (slot == re4fists::kGround && gGroundPick >= 0) {
+        return gGroundTune;
+    }
     return gArm && slot < kSlots ? gArmTune
          : slot == re4fists::kGround && gArm && gArmGroundRow[gArm - 1] >= 0 ? gArmGroundTune : gTune.strikes[slot];
 }
@@ -244,7 +261,7 @@ const re4fists::Strike& tuneOf(int slot)
 // The weapon stays in his hands during this blow
 bool armed(int slot)
 {
-    return gArm && (slot < kSlots || (slot == re4fists::kGround && gArmGroundRow[gArm - 1] >= 0));
+    return gArm && (slot < kSlots || (slot == re4fists::kGround && gGroundPick >= 0) || (slot == re4fists::kGround && gArmGroundRow[gArm - 1] >= 0));
 }
 
 // Out of the aim (DevJunior, 21.12.2026: "tenemos que darle más movilidad al sistema"): with a gun aimed the knife
@@ -277,6 +294,18 @@ void build()
         gArmGroundTune = d.strikes[re4fists::kGround];
         gArmGroundTune.start = gArmGroundTune.hit = gArmGroundTune.cancel = -1;  // the library's own frames
         gArmGroundTune.speed = 1.3f;
+        gGroundTune = gArmGroundTune;
+        gGroundTune.speed = 1.25f;
+        gGroundTune.step = 0.0f;  // the approach alone takes him to the body
+        int more = 0;
+        for (int k = 0; k < kGroundMore; k++) {
+            gGroundMore[k] = rowNamed(kGroundClips[k]);
+            more += gGroundMore[k] >= 0;
+        }
+        gGroundPick = -1;
+        if (more) {
+            re4_log("fists: %d more blows on one lying (RE6's stomp, low kick, fist)", more);
+        }
         if (have) {
             re4_log("fists: the blows with a weapon in the hands: %d of 9, on one lying %s", have,
                     gArmGroundRow[0] >= 0 ? "too" : "none");
@@ -671,6 +700,8 @@ void approach(cPlayer* pl, const cEm* foe, f32 reach, f32 share)
     pl->pos.z += dz / d * go;
 }
 
+void drawGround();
+
 bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
 {
     // the shape of the blow from fists_cfg.h, as CubeEvil4 Studio marks it on its hit frame
@@ -768,6 +799,8 @@ void plFist(cPlayer* pl)
         } else if (!gHidden && !armed(gSlot)) {
             gHidden = true;
             setWepTrans(pl, 0);
+        } else if (gHidden && armed(gSlot)) {
+            showWeapon(pl);  // (after a ground blow with the bare hands one that keeps the gun)
         }
         if (pl->Body) {
             pl->Body->setKnife(false);
@@ -826,6 +859,9 @@ void plFist(cPlayer* pl)
             if (again || next >= 0) {
                 gGroundFoe = again;
                 gSlot = again ? re4fists::kGround : next;
+                if (again) {
+                    drawGround();
+                }
                 gRowNow = rowOf(gSlot);
                 gStrikes++;
                 pl->r_no_2 = 0;
@@ -845,6 +881,7 @@ void plFist(cPlayer* pl)
                 gQueued = 0;
                 gGroundFoe = lying;
                 gSlot = re4fists::kGround;
+                drawGround();
                 gRowNow = rowOf(gSlot);
                 gStrikes++;
                 pl->r_no_2 = 0;
@@ -902,6 +939,30 @@ bool striking(cPlayer* pl)
     return gSlot >= 0 && pl->r_no_0 == 4 && Pl_func_tbl[4] == plFist;
 }
 
+// The blow on one lying drawn (gGroundPick)
+void drawGround()
+{
+    gGroundPick = -1;
+    if (gTune.strikes[re4fists::kGround].set) {
+        return;
+    }
+    int c[kGroundMore + 1], n = 0;
+    c[n++] = -1;
+    for (int k = 0; k < kGroundMore; k++) {
+        if (gGroundMore[k] >= 0 && (k != 2 || re4_move_holds() == 0)) {
+            c[n++] = gGroundMore[k];
+        }
+    }
+    for (int tries = 0; tries < 8; tries++) {
+        gGroundSeed = gGroundSeed * 1664525u + 1013904223u;
+        gGroundPick = c[(gGroundSeed >> 16) % (u32) n];
+        if (n == 1 || gGroundPick != gGroundLast) {
+            break;
+        }
+    }
+    gGroundLast = gGroundPick;
+}
+
 void start(cPlayer* pl, int slot)
 {
     static bool hooked = false;
@@ -911,6 +972,9 @@ void start(cPlayer* pl, int slot)
     }
     pl->interrupt();
     gSlot = slot;
+    if (slot == re4fists::kGround) {
+        drawGround();
+    }
     gRowNow = rowOf(slot);
     gQueued = 0;
     gStrikes++;

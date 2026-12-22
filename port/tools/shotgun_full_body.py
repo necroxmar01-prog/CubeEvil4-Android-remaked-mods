@@ -62,6 +62,57 @@ def butt_of(blob):
     return np.array([v[:, 0].max(), (end[:, 1].min() + end[:, 1].max()) / 2, (end[:, 2].min() + end[:, 2].max()) / 2])
 
 
+def leg(model, loc, hip, parts, want, turn):
+    """One leg (thigh, shin, foot) bent so that its foot stands at `want` turned `turn`; the knee keeps its side."""
+    th, sh, ft = parts
+    par = [p.parent for p in model.parts]
+    rot, pos = P.fk(model, (loc, hip))
+    s0, k0, f0 = pos[th], pos[sh], pos[ft]
+    a, b = np.linalg.norm(k0 - s0), np.linalg.norm(f0 - k0)
+    t = want - s0
+    d = min(np.linalg.norm(t), a + b - 1.0)
+    t = t / np.linalg.norm(t)
+    pole = k0 - s0
+    pole = pole - np.dot(pole, t) * t + rot[0][:, 2] * 40.0  # ahead, for a leg nearly straight
+    pole = pole - np.dot(pole, t) * t
+    pole /= np.linalg.norm(pole)
+    ca = max(-1.0, min(1.0, (a * a + d * d - b * b) / (2.0 * a * d)))
+    knee = s0 + t * a * ca + pole * a * math.sqrt(1.0 - ca * ca)
+    w = rot[par[th]]
+    loc[th] = w.T @ P.rotation_between(k0 - s0, knee - s0) @ w @ loc.get(th, np.eye(3))
+    rot, pos = P.fk(model, (loc, hip))
+    w = rot[par[sh]]
+    loc[sh] = w.T @ P.rotation_between(pos[ft] - pos[sh], want - pos[sh]) @ w @ loc.get(sh, np.eye(3))
+    rot, _pos = P.fk(model, (loc, hip))
+    loc[ft] = rot[par[ft]].T @ turn
+
+
+HEAD_TACTICAL = (13.0, 15.0)              # degrees: bowed, leant to the right
+POCKET_TACTICAL = (64.0, -35.0, 40.0)      # the butt from the shoulder's joint (chest: left, up, ahead)
+
+
+def tactical(model, row, lean, drop):
+    """The body set behind the gun (DevJunior, 22.12.2026, picture 130163: "no se ve táctica, se ve muy erguida"): the hips
+    `drop` mm lower and a little back over planted feet, the trunk `lean` degrees ahead, the cheek down to the stock."""
+    loc, hip = dict(row[0]), np.array(row[1], float)
+    par = [p.parent for p in model.parts]
+    r0, p0 = P.fk(model, (loc, hip))
+    hip = hip + [0.0, -drop, -0.45 * drop]
+    x, z = np.array([1.0, 0, 0]), np.array([0, 0, 1.0])
+    for q, deg in ((1, lean * 0.45), (2, lean)):
+        rot, _p = P.fk(model, (loc, hip))
+        loc[q] = rot[par[q]].T @ P.rot_axis(x, math.radians(deg)) @ r0[q]
+    # the head looks along the barrel (ahead), bowed and leant to the stock on his right; the neck half of the way
+    look = P.rot_axis(z, math.radians(HEAD_TACTICAL[1])) @ P.rot_axis(x, math.radians(HEAD_TACTICAL[0]))
+    rot, _p = P.fk(model, (loc, hip))
+    loc[3] = rot[par[3]].T @ slerp(rot[3], look, 0.5)
+    rot, _p = P.fk(model, (loc, hip))
+    loc[4] = rot[par[4]].T @ look
+    for parts in ((18, 19, 20), (22, 23, 24)):
+        leg(model, loc, hip, parts, p0[parts[2]], r0[parts[2]])
+    return loc, hip
+
+
 def elbow_dir(rot, pos, hand):
     """Where the elbow points, in the chest's frame."""
     sh, el = ARM[hand]
@@ -97,7 +148,7 @@ def game_hands(model, data):
 
 
 class Maker:
-    def __init__(self, model, tol, warc, holdm, shoot, after, butt, raise_, fore, stand, carry, own):
+    def __init__(self, model, tol, warc, holdm, shoot, after, butt, raise_, fore, stand, carry, own, lean=0.0, drop=0.0):
         self.model, self.tol, self.warc, self.own = model, tol, warc, own
         self.fore = np.array(fore, float)
         self.disc = {e: warc.entry(e) for _c, e in AIM + FIRE + [DRAW, DOWN] + RELOAD}
@@ -134,6 +185,11 @@ class Maker:
         self.butt = butt
         print("the butt: the disc's %s, this gun's %s; its place from the shoulder %s (chest: left, up, ahead)" % (
             np.round(disc_butt).tolist(), np.round(butt).tolist(), np.round(self.pocket).tolist()))
+        if lean:
+            self.body = [tactical(model, r, lean, drop) for r in self.body]
+            self.pocket = np.array(POCKET_TACTICAL) + [0.0, raise_, 0.0]
+            # the firing elbow out to the side, the other one under the gun
+            self.poles = {10: np.array([-0.88, -0.48, -0.05]), 16: np.array([0.30, -0.95, 0.0])}
         sfit = P.Fit(shoot, model, "leon", 2.0, tol, shoot.frames, True, frames=list(np.arange(0, shoot.frames, 1.0)))
         afit = P.Fit(after, model, "leon", 2.0, tol, after.frames, True, frames=list(np.arange(0, after.frames + 0.5, 1.0)))
         self.shot = [(r[0], np.array(r[1], float)) for r in list(sfit.rows) + list(afit.rows)]
@@ -336,6 +392,8 @@ def main():
     ap.add_argument("--gun", nargs=2, metavar=("IN", "OUT"))
     ap.add_argument("--raise", dest="raise_", type=float, default=0.0, help="mm the modded gun's butt sits higher")
     ap.add_argument("--fore", default="0,0,0", help="the left hand's place on the modded gun against the disc's (mm)")
+    ap.add_argument("--lean", type=float, default=0.0, help="degrees the trunk leans into the gun (tactical())")
+    ap.add_argument("--drop", type=float, default=0.0, help="mm the hips go down with it")
     ap.add_argument("--tolerance", type=float, default=0.004)
     a = ap.parse_args()
     path, _, ent = a.leon.partition(":")
@@ -353,7 +411,7 @@ def main():
     have = {r[0]: ents[struct.unpack_from(">BBH", r)[2]] for r in rows}
 
     def make(butt, raise_, fore, own):
-        m = Maker(model, a.tolerance, warc, *clip, butt, raise_, fore, have[0x00], have[0x98], own)
+        m = Maker(model, a.tolerance, warc, *clip, butt, raise_, fore, have[0x00], have[0x98], own, a.lean, a.drop)
         aims = m.aims()
         return aims + m.fires() + m.draw_down() + m.reloads(aims[0][2])
 

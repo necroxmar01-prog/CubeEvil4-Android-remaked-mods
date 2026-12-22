@@ -128,6 +128,9 @@ const int kCarryFrames = 8;
 // frame 43 of 59 then, the cancel 58)
 const f32 kMoveOutShare = 0.6f;
 
+const int kRanFrames = 10;   // game frames after the run or the jog that still count as running
+int gSinceRunning = 1000;    // game frames since he last ran or jogged
+bool gRanAtTap;              // he did at the first of two taps
 int gSinceRun = 1000;   // game frames since the run key was last pressed
 std::atomic<bool> gPress;  // the app's dodge key tapped (any thread), taken by the next re4_dodge_input
 std::atomic<int> gAppKey{0};  // the app's mapping has a dodge key of its own (re4_dodge_key)
@@ -507,6 +510,12 @@ void re4_dodge_input(cPlayer* pl)
         gKind = -1;  // a grab, a hit, an event took him out of it
         normalPace(pl);
     }
+    // the run (the jog, the sprint) of the frames before this press: letting B go between two taps ends the sprint
+    if (pl->r_no_0 == 0 && pl->r_no_1 == 3) {
+        gSinceRunning = 0;
+    } else if (gSinceRunning < 1000) {
+        gSinceRunning++;
+    }
     const bool run = (Key.trg & kRun) != 0;
     const bool press = gPress.exchange(false);
     const int since = gSinceRun;
@@ -515,6 +524,9 @@ void re4_dodge_input(cPlayer* pl)
     }
     if (run) {
         gSinceRun = 0;
+        if (since > kTapFrames) {
+            gRanAtTap = gSinceRunning <= kRanFrames;  // the first of two taps: did he run or jog then?
+        }
     }
     // (DevJunior, 06.12.2026: "el botón X aún funciona como esquivar y no debería") with a dodge key of the app's own
     // (gAppKey: the remake's layout, B) only that key dodges: the run key (R1 there) and the reload while aiming (aim +
@@ -565,7 +577,11 @@ void re4_dodge_input(cPlayer* pl)
     const f32 rel = wrap(way - pl->ang.y);
     const int side = still ? 1 : fabsf(rel) < 0.785f ? 0 : fabsf(rel) > 2.356f ? 1 : rel > 0.0f ? 2 : 3;
     const bool steps = re4_move_tune(6) < 0.5f;
-    const bool running = pl->r_no_0 == 0 && pl->r_no_1 == 3;  // the run (the jog and the sprint)
+    // (DevJunior, 22.12.2026: "la voltereta debería ser trotar o correr y doble pulsación a la B") running or jogging as
+    // the first tap came: the roll. Until then the second tap asked whether he ran at that very frame: the sprint had
+    // ended with B let go (a step instead), and from a walk the first tap had just begun one (a roll). The app's dodge
+    // key and the run key while aiming: as he moves now
+    const bool running = press || aiming ? gSinceRunning <= kRanFrames : gRanAtTap;
     int kind;
     f32 face = pl->ang.y;
     if (steps && !hurt && !(running && !still && re4_move_tune(7) >= 0.5f)) {

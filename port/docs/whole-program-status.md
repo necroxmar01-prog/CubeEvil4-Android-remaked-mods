@@ -26068,3 +26068,16 @@ correctamente“.
   Halo-Schrotflinte ergaben dort keine Zahl (seit 21.12.2026, auch in den Paketen v5). Jetzt endet jede gekürzte Kurve auf
   dem letzten Bild. Geprüft: alle 107 Bewegungen und die Einträge 0x10–0x3F der Waffe endlich, runtime-test 0 Fehler,
   wep07 ohne Abweichung. Nur Daten der Pakete (v6), die App ist dieselbe. **Nicht getestet** auf dem Gerät.
+- Nachtrag 22.12.2026 (2), **Rolle, Kamera, Schrotflinte im Anschlag, Schläge am Boden, Touch** (DevJunior, Bericht 105733,
+  gespielt mit den Paketen v5). (1) Dunkler Streifen im Gesicht beim Funkgespräch: Teil 32 (die Patrone in der Hand) ist bei
+  Leon das rechte Auge; die ungültige Kurve beim Senken der Schrotflinte (Nachtrag davor, in v6 behoben) passt dazu. Nicht am
+  Gerät bestätigt. (2) `free_move.cpp`: während einer Rolle folgte die freie Kamera langsam Leons neuer Richtung und der
+  rechte Stick war tot; jetzt bleibt sie die des Spielers. (3) `dodge.cpp`: Rolle nur, wenn er beim ersten der zwei Tipper
+  rannte oder trabte (`gRanAtTap`, 10 Bilder Nachlauf); sonst der leichte Schritt. (4) `shotgun_full_body.py --lean 17
+  --drop 80`: Oberkörper vor, Hüfte tiefer, Kolben an der Schulter, Kopf zum Lauf, Ellbogen außen (Lauf weiter genau auf der
+  Linie des Spiels; `--raise` zählt mit `--lean` von `POCKET_TACTICAL` aus, die Halo-Flinte 66). (5) `fists.cpp`
+  `kGroundClips`: am Boden zufällig Stampfer, Tritt, Faust (nur ohne Waffe) oder der bisherige Schlag
+  (`re6_combat_pack.py --fists`). (6) Touch: Knopf ROLL (tippen Rolle / Schritt, halten ducken), in ein eigenes Layout einmal
+  an einem freien Platz ergänzt; ein Finger auf einem Knopf dreht beim Ziehen die Kamera, der Knopf bleibt gehalten.
+  Geprüft: i686-Build, runtime-test 0 Fehler (auch mit den Paketen v7), CoreTouchTests, Posen als Bilder. **Nicht getestet**
+  auf dem Gerät.

@@ -58,6 +58,9 @@ final class CoreTouch {
       // press toggles walking and jogging, as L3 on a controller (CoreBridge.toggleJog); in the default layout right of
       // the move stick, in the editor's ACTION after RLOAD
       JOG = "jog",
+      // the mods' dodge (DevJunior, 22.12.2026: "hay que mejorar los controles táctiles"): tapped the dodge (running or
+      // jogging the roll), held the crouch, as the controller's dodge key (CoreActivity.dodgeKey)
+      DODGE = "dodge",
       // the C stick as an analog stick the editor adds (RetroTouch's stick action, registerStickAction)
       C_STICK = "cstick",
       // the aim stick (R held, its tilt aims) and the knife stick (L held), sticks the editor adds (1.0)
@@ -77,9 +80,9 @@ final class CoreTouch {
    * graphics capture for error reports, as on a controller; not in the default layout, the editor
    * adds it.
    */
-  static final String[] ACTIONS = {A, B, RELOAD, JOG, X, Y, Z, L, R, START, MENU, R3, C_STICK, ZOOM_IN, ZOOM_OUT, AIM_STICK,
+  static final String[] ACTIONS = {A, B, RELOAD, JOG, DODGE, X, Y, Z, L, R, START, MENU, R3, C_STICK, ZOOM_IN, ZOOM_OUT, AIM_STICK,
       KNIFE_STICK};
-  static final String[] LABELS = {"A", "B", "RLOAD", "JOG", "X", "Y", "Z", "L", "R", "START", "MENU", "R3", "C", "+", "\u2212",
+  static final String[] LABELS = {"A", "B", "RLOAD", "JOG", "ROLL", "X", "Y", "Z", "L", "R", "START", "MENU", "R3", "C", "+", "\u2212",
       "AIM", "KNIFE"};
   // the GameCube's official colours (the project owner's palette, 19.10.2026): A green, B red,
   // Z purple, the C stick yellow, the others grey (RetroTouch writes dark labels on the light grey
@@ -88,7 +91,7 @@ final class CoreTouch {
       GC_GREY = rgb(0xDD, 0xDD, 0xDD), GC_YELLOW = rgb(0xF7, 0xC8, 0x1E);
   /** The border of every button (wish of the project owner, 03.11.2026). */
   static final int BORDER = 0xFF3E3C29;
-  static final int[] COLOURS = {GC_GREEN, GC_RED, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_PURPLE, GC_GREY, GC_GREY, GC_GREY, GC_GREY,
+  static final int[] COLOURS = {GC_GREEN, GC_RED, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_PURPLE, GC_GREY, GC_GREY, GC_GREY, GC_GREY,
       GC_GREY, GC_YELLOW, GC_GREY, GC_GREY, GC_GREY, GC_GREY};
 
   /** Whether an action zooms (the editor's + and -), not a GameCube button. */
@@ -146,6 +149,7 @@ final class CoreTouch {
       Control.button(B, 0.76f, 0.86f, 0.11f),
       Control.button(RELOAD, 0.645f, 0.89f, 0.08f),
       Control.button(JOG, 0.335f, 0.89f, 0.08f),
+      Control.button(DODGE, 0.69f, 0.68f, 0.10f),
       Control.button(MENU, 0.42f, 0.08f, 0.085f),
       Control.button(START, 0.58f, 0.08f, 0.085f),
   };
@@ -161,6 +165,8 @@ final class CoreTouch {
     void reload();
     /** JOG went down: walking and jogging toggled (the core's request). */
     void jog();
+    /** ROLL went down or up: the dodge (tapped) or the crouch (held). */
+    void dodge(boolean down);
     /** A zoom button went down or up: 1 in, -1 out (the scope and the binoculars). */
     void zoom(int direction, boolean down);
   }
@@ -243,6 +249,8 @@ final class CoreTouch {
       if (down) host.reload();
     } else if (JOG.equals(action)) {
       if (down) host.jog();
+    } else if (DODGE.equals(action)) {
+      host.dodge(down);
     } else if (isZoom(action)) {
       host.zoom(ZOOM_IN.equals(action) ? 1 : -1, down);
     } else if (latch && (L.equals(action) || R.equals(action))) {
@@ -384,6 +392,12 @@ final class CoreTouch {
   void fingerDown(int finger, boolean inLookZone) {
     if (inLookZone && !answered) lookFingers.add(finger);
   }
+
+  /**
+   * A finger that holds a button slid away from where it went down (TouchControls.drag): from now on it looks too, the
+   * button stays held (DevJunior, 22.12.2026: running with B or aiming with R the same thumb turns the camera).
+   */
+  void dragLook(int finger) { lookFingers.add(finger); }
 
   /** A finger lifted: the C stick goes back when it was the last looking one (an aim or knife stick: stickUp). */
   void fingerUp(int finger) {

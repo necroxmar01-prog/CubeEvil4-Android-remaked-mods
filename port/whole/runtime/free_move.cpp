@@ -67,6 +67,7 @@
 #include <string.h>
 
 extern cPlayer* pPL;
+extern "C" int re4_dodge_active(void);  // runtime/dodge.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_free_move_on(void);  // runtime/aim_options.cpp
 extern "C" int re4_aim_move_on(void);
@@ -287,6 +288,14 @@ void freeMove(cPlayer* pl)
         gRecentering = false;
         gRecenterAsked = false;
         gHeldOn = false;
+        if (re4_dodge_active() && !(Key.on & 0x10)) {
+            // (DevJunior, 22.12.2026: "la cámara al dar la voltereta tiene delay, no debería pasar eso") a roll or a step
+            // keeps the player's camera: until then it left the right stick and swung slowly round behind Leon's new
+            // heading through the whole roll
+            gCamOn = true;
+            gCamYaw = wrap(gCamYaw - axis(Key.substickX, kCRange) * kOrbitSpeed);
+            return;
+        }
         if (pl->isKamae()) {
             gCamYaw = pl->ang.y;  // aiming: exactly behind him, as the game
             gCamOn = false;

@@ -29,6 +29,7 @@ public final class CoreTouchTests {
     @Override public void r3(boolean down) { calls.add("r3 " + down); }
     @Override public void reload() { calls.add("reload"); }
     @Override public void jog() { calls.add("jog"); }
+    @Override public void dodge(boolean down) { calls.add("dodge " + down); }
     @Override public void zoom(int direction, boolean down) { calls.add("zoom " + direction + " " + down); }
   }
 
@@ -61,6 +62,24 @@ public final class CoreTouchTests {
     t.action(CoreTouch.JOG, true);
     t.action(CoreTouch.JOG, false);
     check(in.pad()[0] == 0 && host.calls.size() == 1 && host.calls.get(0).equals("jog"));
+    // ROLL: the dodge key down and up, no GameCube button
+    t.action(CoreTouch.DODGE, true);
+    t.action(CoreTouch.DODGE, false);
+    check(in.pad()[0] == 0 && host.calls.size() == 3 && host.calls.get(1).equals("dodge true")
+        && host.calls.get(2).equals("dodge false"));
+    host.calls.subList(1, 3).clear();
+    // a finger on B that slides looks too, B stays held; lifted the C stick goes back
+    t.beginEvent();
+    t.action(CoreTouch.B, true);
+    t.fingerDown(7, true);
+    t.look(0.1f, 0);
+    check(!t.looking());
+    t.dragLook(7);
+    t.look(0.1f, 0);
+    check(t.looking() && (in.pad()[0] & CoreInput.GC_B) != 0);
+    t.action(CoreTouch.B, false);
+    t.fingerUp(7);
+    check(!t.looking() && in.pad()[0] == 0);
     host.calls.clear();
     // R3: the app's graphics capture, no GameCube button; offered to the editor with its label
     host.calls.clear();
@@ -556,7 +575,7 @@ public final class CoreTouchTests {
       check(!CoreTouch.LABELS[i].isEmpty() && CoreTouch.LABELS[i].length() <= 5);
       check(CoreTouch.label(a).equals(CoreTouch.LABELS[i]));
       boolean noButton = a.equals(CoreTouch.MENU) || a.equals(CoreTouch.R3) || a.equals(CoreTouch.RELOAD)
-          || a.equals(CoreTouch.JOG) || CoreTouch.isStick(a) || CoreTouch.isZoom(a);  // app / C stick / zoom actions
+          || a.equals(CoreTouch.JOG) || a.equals(CoreTouch.DODGE) || CoreTouch.isStick(a) || CoreTouch.isZoom(a);  // app / C stick / zoom actions
       check(noButton ? CoreTouch.gcButton(a) == 0 : CoreTouch.gcButton(a) != 0);
     }
     Set<String> ids = new HashSet<>(), used = new HashSet<>();
