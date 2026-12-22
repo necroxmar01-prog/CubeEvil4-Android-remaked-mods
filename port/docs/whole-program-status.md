@@ -26014,3 +26014,13 @@ correctamente“.
   im Handgelenk, jetzt 38°). Hände und Waffe bleiben, wo sie waren (höchstens 3 mm / 0,7°). Bewegungen, deren Arm durch
   die Strecke geht, bleiben, wie sie waren. Geprüft: i686-Build, runtime-test 0 Fehler mit den echten Dateien; Posen mit
   Waffe als Bild angesehen (Host-Zeichnung). **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Leon Clásico Musculoso v61: Gesicht, Haare und Gewichte** (DevJunior: „quiero que hagas este
+  modelo más apuesto y con mejor rigging“, mit Bild des Leon von 2023). Drei neue Werkzeuge, kein neuer Spielcode:
+  `port/tools/skin_head_swap.py` (Kopf, Gesicht und Haare samt Haarknochen eines anderen Skins; Kragen und Hals passend,
+  Texturen 1024 mit Mipmaps), `skin_strap_weights.py` (das Geschirr folgt dem Hemd, kleine Teile starr),
+  `skin_weights_relax.py` (Gewichte vom Stoff darunter, entlang des Netzes geglättet, `--sew`: Ärmel und Jacke an der
+  Naht gleich). Vorher: 58.000 Haar-Dreiecke an einem Knochen, der Oberschenkelriemen hing am anderen Bein (bis 162 mm
+  gezogen), der Gürtel an den schwingenden Knochen der Jacke (bis 215 mm), die Jacke klappte beim Zielen über die Brust.
+  Jetzt: ~19.000 Haar-Dreiecke mit den Haarketten des Spiels, Geschirr und Riemen bleiben sitzen, Jacke geschlossen.
+  Geprüft am PC: Bilder in Ruhe, Zielen, Laufen; `re4_format_compare` ohne Abweichung; Daten 7,94/7,92 MB
+  (Grenze 8,39). Skins kommen nicht ins Repository. **Nicht getestet** auf dem Gerät.
