@@ -88,7 +88,8 @@ def leg(model, loc, hip, parts, want, turn):
 
 
 HEAD_TACTICAL = (13.0, 15.0)              # degrees: bowed, leant to the right
-POCKET_TACTICAL = (64.0, -35.0, 40.0)      # the butt from the shoulder's joint (chest: left, up, ahead)
+POCKET_TACTICAL = (37.0, -58.0, 48.0)      # the butt from the shoulder's joint (chest: left, up, ahead)
+SHOULDER_TACTICAL = 14.0                   # degrees the firing shoulder comes ahead to meet the butt
 
 
 def tactical(model, row, lean, drop):
@@ -108,6 +109,7 @@ def tactical(model, row, lean, drop):
     loc[3] = rot[par[3]].T @ slerp(rot[3], look, 0.5)
     rot, _p = P.fk(model, (loc, hip))
     loc[4] = rot[par[4]].T @ look
+    loc[5] = rot[par[5]].T @ RT.rot_y(math.radians(SHOULDER_TACTICAL)) @ rot[5]
     for parts in ((18, 19, 20), (22, 23, 24)):
         leg(model, loc, hip, parts, p0[parts[2]], r0[parts[2]])
     return loc, hip

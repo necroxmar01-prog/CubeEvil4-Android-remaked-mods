@@ -26098,7 +26098,7 @@ correctamente“.
 - Neues Werkzeug `port/tools/shotgun_tactical.py`: Schuss und Nachladen einer Mod-Schrotflinte von Hand nach dem Video
   gesetzt (keine Bewegung jenes Spiels gelesen). Schuss: Lauf rund 22 Grad hoch in 0,1 s, ruhig nach 0,5 s, kein
   Vorderschaft. Nachladen: die Waffe hängt an der linken Hand, Schaft über der rechten Schulter, die rechte Hand holt
-  die Patronen am Gürtel und steckt sie ein (3 / 3 / 2 je Stufe), dann zurück an den Griff und in den Anschlag.
+  die Patronen am Gürtel und steckt sie ein, dann zurück an den Griff und in den Anschlag.
 - Die Waffe bleibt im Spiel an der rechten Hand befestigt: ihre eigenen Nachlade-Bewegungen (0x27 / 0x29 / 0x2B) setzen
   Teil 0 gegen die Hand. Ruhe- und Schussbewegung setzen denselben Teil auf null, damit ein abgebrochenes Nachladen
   nichts hinterlässt.
@@ -26106,3 +26106,12 @@ correctamente“.
   fliegt die Hülse mit dem Schuss (Bild 2) und ohne das Geräusch des Vorderschafts. Die Waffen der Disc: unverändert.
 - Geprüft: Bau i686/armhf, `runtime-test` 0 Fehler, Formatvergleich 9757 Werte gleich, keine ungültigen Zahlen, linke
   Hand bleibt auf 8 mm am Vorderschaft. Nicht auf einem Gerät getestet.
+
+### 22.12.2026: Schrotflinte: Schaft an der Schulter, Patrone sichtbar (Wunsch von DevJunior)
+
+- `shotgun_full_body.py`: der Schaft stand 15 bis 40 mm vor der Jacke und zu nah am Hals. Jetzt kommt die Schulter
+  14 Grad nach vorn und der Schaft sitzt weiter außen und tiefer; gemessen am Netz der Jacke: 0 bis 7 mm.
+- `shotgun_tactical.py --shell`: die Patrone der Disc-Schrotflinte (Netz ihres Teils 2 samt Bild) kommt in eine
+  Mod-Waffe ohne eigene; sie ist nur zwischen Leons Fingern zu sehen. Zwei Patronen je Nachladen, zu den Bildern, an
+  denen sie im Original einrasten (28/45, 23/39, 15/26): das Geräusch des Spiels ist eine einzige Aufnahme.
+- Geprüft: Formatvergleich 9819 Werte gleich, keine ungültigen Zahlen, `runtime-test` 0 Fehler. Nicht auf einem Gerät.

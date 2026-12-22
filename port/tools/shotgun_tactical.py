@@ -3,7 +3,7 @@
 kicks the barrel up and it settles without a pump; the reload hangs the gun on the left hand, the stock over the right
 shoulder and the barrel down, while the right hand fetches the shells and feeds them.
 
-usage: shotgun_tactical.py IN.drs OUT.drs --leon pl00.drs[:entry]
+usage: shotgun_tactical.py IN.drs OUT.drs --leon pl00.drs[:entry] [--shell DISC/wep07.drs]
 
 Hand-keyed after the video: no motion of that game is read. IN is a mod's finished wep07.drs (shotgun_full_body.py,
 support_elbow.py); its aims are kept and every motion here starts from them and ends in them.
@@ -13,9 +13,12 @@ support_elbow.py); its aims are kept and every motion here starts from them and 
   a reload broken off leaves nothing behind.
 - The gun's shots 0x2C / 0x2E keep the pump still and are one frame shorter than the disc's 45: by that patch 1001 knows
   a semi-automatic and throws the shell out with the shot, without the pump's sound.
+- --shell: the disc's shotgun has the shell its reload feeds as a part of its own (2); a mod's gun without one gets that
+  mesh and its picture. It shows only between Leon's fingers.
 Game and mod files never go into the repository; this tool only reads and writes the paths given."""
 import argparse
 import math
+import struct
 import sys
 from pathlib import Path
 
@@ -28,6 +31,7 @@ sys.path.insert(0, str(HERE.parent.parent))
 import long_weapon_reloads as L  # noqa: E402
 import re9_finisher_pack as P  # noqa: E402
 import re_motion_retarget as RT  # noqa: E402
+import skin_graft as G  # noqa: E402
 import tidy_arms as A  # noqa: E402
 import tmp_aim_rows as T  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
@@ -35,8 +39,10 @@ from shotgun_full_body import elbow_dir, slerp  # noqa: E402
 from tools.motion import evalhost, fcv, modelbin  # noqa: E402
 
 SHOTS = [(0x16, 0x1A, 1.0), (0x1C, 0x1D, 0.6), (0x1E, 0x1F, 1.0)]  # aim, shot (level, up, down), the kick's share
-RELOADS = [(0x26, 0x27, 73, 3), (0x28, 0x29, 64, 3), (0x2A, 0x2B, 44, 2)]  # Leon, gun, the aim takes over, shells
+# Leon, gun, the aim takes over, the frames at which the disc's reload has its shells in: its sounds are one recording
+RELOADS = [(0x26, 0x27, 73, (28, 45)), (0x28, 0x29, 64, (23, 39)), (0x2A, 0x2B, 44, (15, 26))]
 IDLE, GUN_SHOTS = 0x2D, (0x2C, 0x2E)
+SHELL = 2  # the gun's part of the shell
 SEMI = 44  # frames of a semi-automatic's shot (patch 1001)
 RIGHT = np.array([1.0, 0.0, 0.0])  # turning about it by a negative angle lifts what points ahead
 
@@ -51,7 +57,7 @@ RISE = ((0.62, -0.02, 0.78), (0.0, 1.0, 0.0), (190, 60, 450))        # level aga
 PORT = np.array([-225.0, -10.0, -34.0])  # the right hand's fingers at the loading port, in the gun's axes
 OUT = np.array([45.0, 20.0, -75.0])     # and away from it between two shells
 BELT = np.array([-20.0, -345.0, 235.0])  # from the chest
-FINGERS = 95.0  # from the wrist to what they hold
+FINGERS = 125.0  # from the wrist to what they hold
 
 
 def gun_turn(way, top):
@@ -85,8 +91,8 @@ def curve(keys, f):
 
 
 class Tactical:
-    def __init__(self, model, arc, tol):
-        self.model, self.arc, self.tol = model, arc, tol
+    def __init__(self, model, arc, tol, shell=False):
+        self.model, self.arc, self.tol, self.shell = model, arc, tol, shell
         self.par = [p.parent for p in model.parts]
         aim = fcv.parse(arc.entry(0x16))
         self.order = sorted({j.parts_no for j in aim.joints if j.kind == 2 and j.parts_no not in L.HELD})
@@ -159,8 +165,7 @@ class Tactical:
         loc0, hip, rot0, pos0, gun0, left, lturn, poles = self.aim(0x16)
         n = fcv.parse(self.arc.entry(entry)).max_frame
         k = end / 73.0
-        first, last = 30 * k, 46 * k
-        step = (last - first) / (shells - 1)
+        first, last = shells[0], shells[-1]
         chest0 = pos0[2]
 
         def pose(way, top, fore):
@@ -168,18 +173,21 @@ class Tactical:
             return r, np.array(fore, float) - r @ left
 
         seat = (gun0, pos0[10] - chest0)
-        gun = Path3([(0,) + seat, (10 * k,) + pose(*HANG), (18 * k,) + pose(*HANG), (27 * k,) + pose(*FEED),
-                     (49 * k,) + pose(*FEED), (60 * k,) + pose(*RISE), (71 * k,) + seat, (n,) + seat])
+        gun = Path3([(0,) + seat, (10 * k,) + pose(*HANG), (17 * k,) + pose(*HANG), (first - 2 * k,) + pose(*FEED),
+                     (last + 3 * k,) + pose(*FEED), (60 * k,) + pose(*RISE), (71 * k,) + seat, (n,) + seat])
         # the trunk squares up out of the aim, the head looks down at the port
         c = rot0[2][:, 0]
         yaw = math.atan2(c[2], c[0])  # how far the chest is turned to the right
         # the right hand: on the grip / off it, in the gun's axes or at the belt
-        reach = [(6 * k, "grip"), (11 * k, "off"), (18 * k, "belt"), (21 * k, "belt")]
-        for i in range(shells):
-            at = first + step * i
-            reach += [(at - 0.42 * step, "out"), (at, "port"), (at + 1.2 * k, "port")]
+        reach = [(6 * k, "grip"), (11 * k, "off"), (16 * k, "belt"), (19 * k, "belt")]
+        for i, at in enumerate(shells):
+            if i:
+                reach += [(shells[i - 1] + 6 * k, "out")]
+            reach += [(at - 4.5 * k, "out"), (at, "port"), (at + 1.2 * k, "port")]
         reach += [(last + 9 * k, "grip")]
-        rows, guns, ease = [], [], []
+        rows, guns, ease, tips = [], [], [], []
+        # when the shell shows: out of the belt until it is in, then the next one of the hand
+        seen = [(18 * k, first + 1.5 * k)] + [(a + 5 * k, b + 1.5 * k) for a, b in zip(shells, shells[1:])]
         for f in range(n + 1):
             w = min(T.smooth(f / (12 * k)), 1.0 - T.smooth((f - 56 * k) / (14 * k)))
             sq = RT.rot_y(yaw * 0.62 * w)
@@ -205,6 +213,8 @@ class Tactical:
             ease.append(free)
             pr = rot[2] @ poles[10] * (1 - free) + np.array([-0.80, -0.60, -0.10]) * free
             pl = rot[2] @ poles[16] * (1 - w) + np.array([0.75, -0.65, 0.0]) * w
+            into = max([T.smooth((f - at + 1.5 * k) / (3 * k)) for at in shells if abs(f - at) <= 1.5 * k] or [0.0])
+            tips.append(g.T @ (hand - p) + np.array([-18.0, 0.0, 40.0]) * into)  # the thumb pushes it into the port
             tip, fingers = hand, FINGERS * min(1.0, free) if free > 0 else 0.0
             for _i in range(4 if free > 0 else 1):  # the wrist behind the fingers, along the forearm
                 arm = dict(loc)
@@ -229,11 +239,14 @@ class Tactical:
             free = ease[f] > 0
             loc.append(h.T @ g if free else np.eye(3))
             off.append(h.T @ (p - at) if free else np.zeros(3))
-        own.joints = [j for j in own.joints if j.parts_no != 0]
+        own.joints = [j for j in own.joints if j.parts_no != 0 and (j.parts_no != SHELL or not self.shell)]
         for j in own.joints:  # the port's lid and the pump rest: the shells go in by hand
             for ax in j.axes:
                 hold(ax, own.max_frame)
         own.joints = part0(loc, off) + own.joints
+        if self.shell:
+            show = [any(a <= f <= b for a, b in seen) for f in range(own.max_frame + 1)]
+            own.joints += shell_joints(np.array(tips)[:own.max_frame + 1], show)
         own.layout = list(range(len(own.joints)))
         gdata = fcv.serialise(own)
         lf = [np.linalg.norm(q) for q in off]
@@ -252,16 +265,93 @@ def part0(turns, places):
     return [a, b]
 
 
+def shell_joints(places, show):
+    """The shell's joints: its place in the gun's axes, its size (next to nothing while it does not show)."""
+    n = len(show)
+    turn = fcv.Joint(kind=2, channel=0, fcc_type=0, parts_no=SHELL)
+    turn.axes = [RT.axis_keys(np.zeros(n), 0.003) for _i in range(3)]
+    at = fcv.Joint(kind=4, channel=0, fcc_type=0, parts_no=SHELL)
+    at.axes = [RT.axis_keys_pos(np.array(places, float)[:, i], 1.0) for i in range(3)]
+    size = fcv.Joint(kind=8, channel=0, fcc_type=0, parts_no=SHELL)
+    keep = [f for f in range(n) if f in (0, n - 1) or show[f] != show[f - 1] or show[f] != show[f + 1]]
+    size.axes = [fcv.Axis(frames=list(keep), keys=[(1.0 if show[f] else 0.01, 0.0, 0.0) for f in keep]) for _i in range(3)]
+    return [turn, at, size]
+
+
+def graft_shell(blob, tpl, disc, disc_tpl):
+    """The disc's shell (the mesh of its part SHELL, with its picture) put into a mod's gun that has none."""
+    u = lambda b, o: struct.unpack_from(">I", b, o)[0]
+    assert u(blob, 0x20) == u(disc, 0x20) and blob[0x28] == disc[0x28]  # the same kinds of numbers
+    w_disc, w_own = G.model_weights(disc), G.model_weights(blob)
+    vo, no, to = u(disc, 0x30), u(disc, 0x34), u(disc, 0x10)
+    for p in G.parts(disc):
+        size, s, prims, used = u(disc, p + 0x18), p + 0x20, [], set()
+        while s < p + 0x20 + size and disc[s] != 0:
+            cnt = struct.unpack_from(">H", disc, s + 1)[0]
+            idx = [struct.unpack_from(">4H", disc, s + 3 + i * 8) for i in range(cnt)]
+            prims.append((disc[s], idx))
+            used |= {q for v in idx for q, _r in w_disc[struct.unpack_from(">H", disc, vo + v[0] * 8 + 6)[0]]}
+            s += 3 + cnt * 8
+        if used == {SHELL}:
+            break
+    else:
+        raise SystemExit("the disc's gun has no shell of its own")
+    # the sections one after the other, each with its own bytes to add
+    names = {0x30: "vtx", 0x34: "nrm", 0x0C: "clr", 0x10: "tex", 0x14: "wgt", 0x1C: "parts", 0x40: "blend", 0x44: "flip",
+             0x2C: "shape", 0x00: "head"}
+    at = sorted((u(blob, o), o) for o in names if u(blob, o))
+    sec = {o: bytearray(blob[a:(at[i + 1][0] if i + 1 < len(at) else len(blob))]) for i, (a, o) in enumerate(at)}
+    nv, nn = struct.unpack_from(">HH", blob, 0x38)
+    del sec[0x30][nv * 8:], sec[0x34][nn * 4:], sec[0x14][len(w_own) * 8:]
+    sec[0x14] += struct.pack(">4B4B", SHELL, 0, 0, 1, 100, 0, 0, 0)
+    new = {0: {}, 1: {}, 3: {}}
+    stream = bytearray()
+    for op, idx in prims:
+        stream += struct.pack(">BH", op, len(idx))
+        for v in idx:
+            out = []
+            for k, (o, base, src, size) in ((0, (0x30, nv, vo, 8)), (1, (0x34, nn, no, 4)), (3, (0x10, 0, to, 4))):
+                if v[k] not in new[k]:
+                    data = bytearray(disc[src + v[k] * size:src + v[k] * size + size])
+                    if k == 0:
+                        data[6:8] = struct.pack(">H", len(w_own))
+                    if k == 1:
+                        data[3] = len(w_own)
+                    new[k][v[k]] = len(sec[o]) // size
+                    sec[o] += data
+                out.append(new[k][v[k]])
+            stream += struct.pack(">4H", out[0], out[1], 0, out[2])
+    stream += bytes(U.align(len(stream)) - len(stream))
+    images = G.tpl_images(tpl)
+    raw = bytearray(disc[p:p + 0x18])
+    images.append(G.tpl_images(disc_tpl)[raw[0xC]])
+    raw[0xC] = len(images) - 1
+    sec[0x1C] += raw + struct.pack(">I", len(stream)) + disc[p + 0x1C:p + 0x20] + stream
+    out = bytearray(blob[:at[0][0]])
+    for _a, o in at:
+        out += bytes(U.align(len(out)) - len(out))
+        struct.pack_into(">I", out, o, len(out))
+        out += sec[o]
+    out += bytes(U.align(len(out)) - len(out))
+    struct.pack_into(">HH", out, 0x38, len(sec[0x30]) // 8, len(sec[0x34]) // 4)
+    struct.pack_into(">H", out, 0x1A, struct.unpack_from(">H", blob, 0x1A)[0] + 1)
+    struct.pack_into(">H", out, 0x2A, len(w_own) + 1)
+    out[0x18] = len(w_own) + 1
+    struct.pack_into(">I", out, 0x24, len(images))
+    print("the disc's shell: %d corners, its picture %d" % (sum(len(i) for _o, i in prims), len(images) - 1))
+    return bytes(out), G.build_tpl(images)
+
+
 def hold(ax, last):
     """A curve held at its first key."""
     ax.frames, ax.keys = [0, last], [(ax.keys[0][0],) + tuple(type(v)(0) for v in ax.keys[0][1:])] * 2
 
 
-def rest(data, frames=None, still=()):
+def rest(data, frames=None, still=(), shell=False):
     """A gun's motion with its part 0 at rest, cut to `frames`, the parts `still` held at their first key."""
     m = fcv.parse(data)
     old, m.max_frame = m.max_frame, frames or m.max_frame
-    m.joints = [j for j in m.joints if j.parts_no != 0]
+    m.joints = [j for j in m.joints if j.parts_no != 0 and (j.parts_no != SHELL or not shell)]
     for j in m.joints:
         for ax in j.axes:
             if j.parts_no in still:
@@ -271,6 +361,8 @@ def rest(data, frames=None, still=()):
                 ax.frames, ax.keys = [ax.frames[i] for i in keep] + [m.max_frame], [ax.keys[i] for i in keep] + [ax.keys[-1]]
     n = m.max_frame + 1
     m.joints = part0([np.eye(3)] * n, np.zeros((n, 3))) + m.joints
+    if shell:
+        m.joints += shell_joints(np.zeros((n, 3)), [False] * n)
     m.layout = list(range(len(m.joints)))
     return fcv.serialise(m)
 
@@ -280,6 +372,7 @@ def main():
     ap.add_argument("inp")
     ap.add_argument("out")
     ap.add_argument("--leon", required=True)
+    ap.add_argument("--shell", help="the disc's (or the PC pack's) wep07.drs: its shell for a gun without one")
     ap.add_argument("--tolerance", type=float, default=0.004)
     a = ap.parse_args()
     path, _, ent = a.leon.partition(":")
@@ -288,15 +381,18 @@ def main():
     arc = U.Archive(Path(a.inp).read_bytes(), ">")
     from shotgun_full_body import butt_of
     butt = butt_of(arc.entry(1))
-    t = Tactical(model, arc, a.tolerance)
+    t = Tactical(model, arc, a.tolerance, bool(a.shell))
     new = {}
+    if a.shell:
+        disc = U.Archive(Path(a.shell).read_bytes(), ">")
+        new[1], new[2] = graft_shell(arc.entry(1), arc.entry(2), disc.entry(1), disc.entry(2))
     for aim, entry, share in SHOTS:
         new[entry] = t.shot(aim, entry, butt, share)
     for entry, gun_entry, end, shells in RELOADS:
         new[entry], new[gun_entry] = t.reload(entry, gun_entry, end, shells)
-    new[IDLE] = rest(arc.entry(IDLE))
+    new[IDLE] = rest(arc.entry(IDLE), shell=t.shell)
     for e in GUN_SHOTS:
-        new[e] = rest(arc.entry(e), SEMI, still=(1, 2, 4))
+        new[e] = rest(arc.entry(e), SEMI, still=(1, 2, 4), shell=t.shell)
     body = U.build_body([new.get(i, arc.entry(i)) for i in range(len(arc.offsets))], arc.types)
     Path(a.out).write_bytes(U.build_archive(arc, body))
     print("%s: %d bytes, its data %d (the game's place for a mod's weapon: %d)" % (
