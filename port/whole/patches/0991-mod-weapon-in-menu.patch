@@ -10,7 +10,7 @@
  // weapon (ItemMgr.weaponId() -> number / type) by pl_type; called at screen entry and by
  // weaponChangeTask after a re-equip.
 +/* port (patch 0991): runtime/case_arrange.cpp, the equipped weapon of a mod in Leon's hand */
-+void re4_ss_mod_weapon(cModel* pl, cModel* wep, int no);
++void re4_ss_mod_weapon(cModel* pl, cModel* wep, int no, int type);
  void playerModelInit()
  {
      cItemMgr* im = &ItemMgr;
@@ -18,7 +18,7 @@
      switch (pG->pl_type) {
      case 0:
          leonModelInit(no, type);
-+        re4_ss_mod_weapon(ssPlModel, ssWepModel, no); /* port (patch 0991, mods) */
++        re4_ss_mod_weapon(ssPlModel, ssWepModel, no, type); /* port (patch 0991, mods) */
          break;
      case 1:
          ashleyModelInit();

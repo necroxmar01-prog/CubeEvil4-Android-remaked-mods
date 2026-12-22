@@ -1039,6 +1039,7 @@ struct Fallen {
 };
 Fallen gFallen[8];
 unsigned gFloorNext;
+cEm* gStunnedEm;  // patch 1004: thrown against a wall, he stays down stunned and grabs nobody
 
 bool hasKind(int kind)
 {
@@ -1056,6 +1057,14 @@ int floorRole(unsigned draw)
     return draw < kFloorGrabbers ? 1 : draw < kFloorGrabbers + kFloorStunned ? 2 : 0;
 }
 
+// (runtime/react.cpp) see gStunnedEm
+}  // namespace
+extern "C" void re4_floor_stunned(void* em)
+{
+    gStunnedEm = (cEm*) em;
+}
+namespace {
+
 // Every frame one lies there; true: he has just grabbed Leon (his routine is the front hold's, NeckHang)
 bool floorGrab(cEm* em)
 {
@@ -1063,7 +1072,7 @@ bool floorGrab(cEm* em)
         return false;
     }
     load();
-    if (!on() || !hasKind(12) || !hasKind(13)) {
+    if (!on() || ((!hasKind(12) || !hasKind(13)) && em != gStunnedEm)) {
         return false;
     }
     FREE_EM10* w = EM10_WK(em);
@@ -1082,7 +1091,10 @@ bool floorGrab(cEm* em)
         return false;
     }
     if (f->em != em || now - f->frame > 4u) {  // a new fall
-        const int role = floorRole((unsigned) Rnd() % 100u);
+        const int role = em == gStunnedEm ? 2 : floorRole((unsigned) Rnd() % 100u);
+        if (em == gStunnedEm) {
+            gStunnedEm = 0;
+        }
         f->em = em;
         f->lain = 0;
         f->wait = 6 + (unsigned) Rnd() % 12u;

@@ -31,6 +31,10 @@
 #include "dvd.h"
 #include "re4_runtime.h"
 #include "em.h"
+#include "atari.h"
+#include "player.h"
+#include "quake.h"
+#include "snd.h"
 #include "em_sub.h"
 #include "em10.h"
 #include "motion.h"
@@ -45,6 +49,7 @@
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_react_path(void);  // runtime/dvd.cpp
+extern "C" void re4_floor_stunned(void* em);       // runtime/finisher.cpp
 
 namespace {
 
@@ -655,6 +660,140 @@ int re4_react_zone_count(int zone)
 {
     load();
     return zone >= 0 && zone < kZones ? gNum[zone] : -1;
+}
+
+// Patch 1004 (em10.cpp Dm_Blow R2 1, each frame a Ganado is knocked back; DevJunior, 22.12.2026: "en algunos remates de
+// patada si hay un muro el zombie choque y se haga muy poco daño extra y caiga y quede algo aturdido"): thrown by a kick
+// of Leon's (hurt kind 0x14: his own kick, the combo's last one, the shoulder charge) into a wall close behind him, he
+// plays the remake's crash against it (react.dat "wall_back" / "wall_face", chc0_damage_0th_com 1411 / 1410,
+// port/tools/wall_crash_pack.py): against it, down on his knees, then the game's collapse of a kneeling one
+// (Dm_KneeDown) away from the wall and longer on the floor (runtime/finisher.cpp). kWallHurt life at most, never the
+// last. A wall: the shot and sight collision (EatMgr 0x800) at the hips' and the head's height, so that he still goes
+// over a railing or a ledge. 1 = his routine was changed (the caller leaves his own).
+int re4_wall_crash(void* p)
+{
+    const f32 kReach = 560.0f;     // mm from him to the wall where it catches him (his collision keeps him ~400 off)
+    const f32 kBack = 140.0f;      // mm from the wall to the clip's first place: his back to it, his face to it
+    const f32 kFace = 300.0f;
+    const s16 kWallHurt = 40;
+    const int kHold = 24;          // frames he is not pushed off the wall
+    static struct Crash {
+        cEm* em;
+        void* mot;
+        Vec n;
+        u16 last;
+    } crash[4];
+    static int next;
+    cEm* em = (cEm*) p;
+    if (!em || !pPL) {
+        return 0;
+    }
+    FREE_EM10* w = EM10_WK(em);
+    for (Crash& c : crash) {
+        if (c.em != em) {
+            continue;
+        }
+        if ((void*) em->Motion.pMot != c.mot) {
+            c.em = 0;  // something else since
+            break;
+        }
+        em->dmg.set(0, 2);
+        if (em->Motion.Seq_frame < (f32) kHold) {
+            em->atari.m_flag |= 8;
+            w->No_adj_timer = 2;
+        }
+        if (em->Motion.Seq_frame >= (f32) c.last - 2.0f) {
+            // down: hit from the wall's side he falls away from it (Dm_KneeDown looks at where the hurt came from)
+            em->dmg.m_PosFrom.x = em->pos.x - c.n.x * 1000.0f;
+            em->dmg.m_PosFrom.y = em->pos.y;
+            em->dmg.m_PosFrom.z = em->pos.z - c.n.z * 1000.0f;
+            em->Motion.Mot_attr &= ~0x40;
+            em->setRno(2, 8, 0, 0);
+            re4_floor_stunned(em);
+            c.em = 0;
+            return 1;
+        }
+        return 0;
+    }
+    if (em->dmg.m_Wep != 0x14 || w->Landing_ck || (w->Be_flg & 0x80) || w->pCore || w->pParasite || em->type == 6 ||
+        em->Motion.Seq_frame > 24.0f) {
+        return 0;
+    }
+    load();
+    if (!on()) {
+        return 0;
+    }
+    // where he flies: the way he came, else away from the blow
+    f32 dx = em->pos.x - em->pos_old.x, dz = em->pos.z - em->pos_old.z;
+    f32 len = sqrtf(dx * dx + dz * dz);
+    if (len < 15.0f) {
+        dx = em->pos.x - em->dmg.m_PosFrom.x;
+        dz = em->pos.z - em->dmg.m_PosFrom.z;
+        len = sqrtf(dx * dx + dz * dz);
+        if (len < 1.0f) {
+            return 0;
+        }
+    }
+    dx /= len;
+    dz /= len;
+    Vec hit, nrm;
+    for (int k = 0; k < 2; k++) {  // the head's height first, then the hips': the hit kept is the hips'
+        Vec a = em->pos, b;
+        a.y += k ? 900.0f : 1500.0f;
+        b = a;
+        b.x += dx * kReach;
+        b.z += dz * kReach;
+        if (!EatMgr.hitCheck(&a, &b, &hit, &nrm, 0x800, 0)) {
+            return 0;
+        }
+    }
+    len = sqrtf(nrm.x * nrm.x + nrm.z * nrm.z);
+    if (len < 0.8f) {
+        return 0;
+    }
+    Vec n = {nrm.x / len, 0.0f, nrm.z / len};
+    if (n.x * dx + n.z * dz > 0.0f) {
+        n.x = -n.x;
+        n.z = -n.z;
+    }
+    if (n.x * dx + n.z * dz > -0.5f) {
+        return 0;  // along it, not into it
+    }
+    const bool back = sinf(em->ang.y) * n.x + cosf(em->ang.y) * n.z > 0.0f;
+    const Row* row = 0;
+    for (int i = 0; i < gRows && !row; i++) {
+        if (strcmp(gRow[i].name, back ? "wall_back" : "wall_face") == 0) {
+            row = &gRow[i];
+        }
+    }
+    if (!row) {
+        return 0;
+    }
+    Crash& c = crash[next];
+    next = (next + 1) % 4;
+    c.em = em;
+    c.mot = row->mot;
+    c.n = n;
+    c.last = row->last;
+    MotionSetCore(em, &em->Motion, row->mot, 0, 3, 1, 0);
+    em->ang.y = back ? atan2f(n.x, n.z) : atan2f(-n.x, -n.z);
+    em->pos.x = hit.x + n.x * (back ? kBack : kFace);
+    em->pos.z = hit.z + n.z * (back ? kBack : kFace);
+    w->TmpF = 1.0f;
+    w->Landing_ck = 1;
+    w->Be_flg &= ~0x80000;
+    em->atari.m_flag |= 8;
+    w->No_adj_timer = 2;
+    if (em->hp > 1) {
+        em->hp = em->hp > kWallHurt + 1 ? (s16) (em->hp - kWallHurt) : 1;
+    }
+    SndCall(8, 0x77, &em->pos, em->id, 0, em);  // the thud of a fall
+    QuakeExec(0, 0, 5, 4.0f, 2);
+    static int said;
+    if (said++ < 12) {
+        re4_log("react: a kicked Ganado (id %#x) crashes into a wall, %s first", (unsigned) em->id, back ? "back" : "face");
+    }
+    return 0;
 }
 
 }  // extern "C"

@@ -55,6 +55,8 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" const char* re4_mod_move_path(void);              // runtime/dvd.cpp
 extern "C" int re4_free_move_on(void);                       // runtime/aim_options.cpp
+extern "C" int re4_cover_peek(void* pl);                       // runtime/cover.cpp
+extern "C" int re4_cover_return(void* pl, int aims, int free, int ends);
 extern "C" float re4_move_tune(int i);                       // runtime/follow_cam.cpp: camera.cfg [move]
 extern "C" int re4_move_tune_version(void);
 extern cPlayer* pPL;
@@ -165,7 +167,7 @@ u16 gHgPoseLast[2][2][4];
 // the draw (WEP 0x1A, wep11_r3_ready00) into that aim, k = 3 (a row 0x70 of the Studio did not take: its checksum
 // missed the archive the game reads); (video 125869: "al dejar de apuntar sigue usando la cadera") 0xDB: the lowering
 // (WEP 0x1D, wep11_r2_down) from it, k = 4
-u8* gTmpAim[5];
+u8* gTmpAim[8];  // (22.12.2026) 5..7: 0xFD..0xFF, the shots over 0xDC..0xDE (the remake's recoil)
 // (Mods, 13.12.2026, DevJunior: "no puedo editar las animaciones de las demás armas … y falta las poses idle de las
 // armas") any weapon's draw / aim / fire pose as the Studio edited it: move.dat rows 0x70 (+6 / +8 the FNV-1a checksum
 // of the weapon archive's motion's first 256 bytes it stands for, +1 the pose, +10 the archive's number); cMot3::set
@@ -438,7 +440,7 @@ void load()
     u8* lcarry[3][kMoves] = {};
     u16 lcarryLast[3][kMoves] = {};
     u8* hgPose[2][2][4] = {};
-    u8* tmpAim[5] = {};
+    u8* tmpAim[8] = {};
     WepPose wepPose[kWepPoses];
     int nWepPose = 0;
     u16 hgPoseLast[2][2][4] = {};
@@ -510,6 +512,9 @@ void load()
         }
         if (r[0] >= 0xDC && r[0] < 0xE0) {
             tmpAim[r[0] - 0xDC] = base + at[entry];
+        }
+        if (r[0] >= 0xFD) {
+            tmpAim[5 + r[0] - 0xFD] = base + at[entry];
         }
         if (r[0] == 0xDB) {
             tmpAim[4] = base + at[entry];
@@ -1623,8 +1628,15 @@ void crouch(cPlayer* pl, bool want)
             to = false;
         }
     }
+    const bool aims = pl->r_no_0 == 0 && pl->r_no_1 == 6;
     if (gCrouched && (!have || !crouchable(pl))) {
         to = false;  // running, aiming, the knife, a dodge, a hit, an event: up again
+        if (have && aims) {
+            re4_cover_peek(pl);  // out of low cover to aim over it (runtime/cover.cpp)
+        }
+    } else if (!gCrouched && have && !to &&
+               re4_cover_return(pl, aims, crouchable(pl) && !(Key.on & 0x10), (presses & 1) || (!aims && !crouchable(pl)))) {
+        to = true;  // the aim key let go: down behind it again
     }
     if (gCrouchClipNow >= 0) {
         Move& c = gCrouchClip[gCrouchClipNow];
@@ -1974,7 +1986,10 @@ int re4_move_tmp_shouldered(void)
 // three or none (a mot3 of two kinds would blend a hip and a chest pose)
 void* re4_move_tmp_aim(int weapon, int k, void* mot)
 {
-    if (weapon != 0xB || k < 0 || k > 4 || (k >= 3 && !gTmpAim[k]) || !mot || !on() || !gTmpAim[0] || !gTmpAim[1] || !gTmpAim[2]) {
+    if (k >= 5 && k < 8 && (!gTmpAim[5] || !gTmpAim[6] || !gTmpAim[7])) {
+        k -= 5;  // no recoil in the pack: the aim held
+    }
+    if (weapon != 0xB || k < 0 || k > 7 || (k >= 3 && !gTmpAim[k]) || !mot || !on() || !gTmpAim[0] || !gTmpAim[1] || !gTmpAim[2]) {
         return mot;
     }
     if (studioPose(mot)) {

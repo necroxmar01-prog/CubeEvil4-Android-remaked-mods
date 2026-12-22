@@ -421,15 +421,18 @@ struct ModPiece {
     float w, h;    // the model's size as the piece lies (length, height)
     bool bad;
 };
-ModPiece gPieces[12];
+ModPiece gPieces[24];
 int gPieceCount;
 
 // The weapon's archive (the file's first part) to a block of the mods' place, converted as a read archive is
 // (runtime/wardrobe.cpp loadArchive); the model `index` of its leading models and its palette copied out.
-ModPiece* loadPiece(const char* name, int index)
+// `hand` 1: as it is, for Leon's hand in the menu (index + kInHand in the table), not laid flat.
+const int kInHand = 100;
+ModPiece* loadPiece(const char* name, int index, int hand)
 {
+    const int key = index + (hand ? kInHand : 0);
     for (int i = 0; i < gPieceCount; i++) {
-        if (gPieces[i].index == index && strcmp(gPieces[i].name, name) == 0) {
+        if (gPieces[i].index == key && strcmp(gPieces[i].name, name) == 0) {
             return gPieces[i].bad ? 0 : &gPieces[i];
         }
     }
@@ -439,7 +442,7 @@ ModPiece* loadPiece(const char* name, int index)
     ModPiece* mp = &gPieces[gPieceCount++];
     memset(mp, 0, sizeof *mp);
     snprintf(mp->name, sizeof mp->name, "%s", name);
-    mp->index = index;
+    mp->index = key;
     mp->bad = true;
     DVDFileInfo fi;
     if (!DVDOpen((char*) name, &fi)) {
@@ -545,6 +548,11 @@ ModPiece* loadPiece(const char* name, int index)
         re4_log("case: %s: no model of the weapon found (%s): the disc's piece stays", name, ok ? "archive" : "read");
         return 0;
     }
+    if (hand) {
+        mp->bad = false;
+        re4_log("case: %s model %d for Leon's hand", name, index);
+        return mp;
+    }
     // laid as the disc's pieces lie (ss_pzzl.dat, measured 19.12.2026): the muzzle to +x, the top to +y, the left
     // side to the camera; the weapons' own axes (in Leon's hand): the muzzle to -x, the top to +z.
     // piece = (-x, z, y) (a turn: the triangles keep their side), centred, then scaled at the first use
@@ -625,7 +633,7 @@ void re4_case_mod_piece(cModel* m, int item, void* discBin, void* discTpl)
     if (!modWeaponFile(item, slot, name, sizeof name, remapped, type)) {
         return;
     }
-    ModPiece* mp = loadPiece(name, remapped ? 0 : type);
+    ModPiece* mp = loadPiece(name, remapped ? 0 : type, 0);
     if (!mp) {
         return;
     }
@@ -662,22 +670,41 @@ void re4_case_mod_piece(cModel* m, int item, void* discBin, void* discTpl)
 // when the menu closes). Mod weapons are built on the disc's model (same skeleton, hand space): the menu's poses fit.
 extern u8 oldWepId;  // game/read.cpp: the weapon module loaded
 extern "C" int re4_mod_file_bytes(const char* name);  // runtime/dvd.cpp
-void re4_ss_mod_weapon(cModel* pl, cModel* wep, int no)
+// (DevJunior, 22.12.2026: "aún falta que en el inventario las armas que trae leon en la mano cambien para que sean las
+// modificadas") Until then only the screen's opening asked here, and only the weapon loaded in the game was known: one
+// equipped in the case (Sscrn/ss_main.cpp weaponChangeTask, patch 1004) and one whose type has a file of its own (the
+// silencer, the scopes) showed the disc's. Now the model of its own file is read, as the case's pieces are.
+void re4_ss_mod_weapon(cModel* pl, cModel* wep, int no, int type)
 {
-    if (!pl || !wep || !pPL || no <= 0 || no != oldWepId || !pPL->Wep) {
+    if (!pl || !wep || no <= 0) {
         return;
     }
+    void* bin = 0;
+    void* tpl = 0;
+    int slot = 0, t = 0;
+    bool remapped = false;
     char name[24];
-    snprintf(name, sizeof name, "em/wep%02d.drs", no);
-    if (re4_mod_file_bytes(name) <= 0) {
+    const int item = WeaponNo2WeaponId((u8) no, (u8) type);
+    if (modWeaponFile(item, slot, name, sizeof name, remapped, t)) {
+        ModPiece* mp = loadPiece(name, remapped ? 0 : t, 1);
+        if (mp) {
+            bin = mp->bin;
+            tpl = mp->tpl;
+        }
+    }
+    if (!bin && pPL && pPL->Wep && no == oldWepId) {  // its file not readable: the one loaded in the game
+        snprintf(name, sizeof name, "em/wep%02d.drs", no);
+        cObjWep* o = re4_mod_file_bytes(name) > 0 ? WEP_OBJ(pPL) : 0;
+        cModelInfo* mi = o ? o->pModelInfo : 0;
+        if (mi && mi->model_addr && mi->tpl_addr) {
+            bin = mi->model_addr;
+            tpl = mi->tpl_addr;
+        }
+    }
+    if (!bin || !tpl) {
         return;
     }
-    cObjWep* o = WEP_OBJ(pPL);
-    cModelInfo* mi = o ? o->pModelInfo : 0;
-    if (!mi || !mi->model_addr || !mi->tpl_addr) {
-        return;
-    }
-    wep->modelInit(mi->model_addr, mi->tpl_addr);
+    wep->modelInit(bin, tpl);
     wep->pList->pParent = pl->getPartsPtr(10);  // as SS_WEP_HAND
     wep->scale.x = wep->scale.y = wep->scale.z = 1.0f;
     static const Vec ofs = {0.0f, 0.0f, 0.0f};

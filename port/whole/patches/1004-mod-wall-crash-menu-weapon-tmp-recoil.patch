@@ -1,0 +1,49 @@
+# Patch 1004 (mods; DevJunior, 22.12.2026). Not a bug of the prototype: port features of the mods.
+# em10/em10.cpp em10_R1_Dm_Blow R2 1: a Ganado a kick of Leon's throws into a wall crashes against it, goes down and stays
+# stunned (runtime/react.cpp re4_wall_crash; the pack's react.dat holds the crash, else as the game's).
+# Sscrn/ss_main.cpp weaponChangeTask: a weapon equipped in the case shows a mod's model in Leon's hand too, as patch 0991
+# does when the screen opens. wep/pl_machine.cpp wep11_r3_fire00: Leon's TMP fires with the remake's recoil on the
+# shouldered aim (move.dat 0xFD..0xFF; without them the aim held, as before).
+--- a/src/Sscrn/ss_main.cpp
++++ b/src/Sscrn/ss_main.cpp
+@@ -996,6 +996,8 @@
+ 
+ // Weapon change task (TaskExec priority 2): fades the character and weapon models out, reads the
+ // requested weapon's model into the weapon buffer, rebuilds the character model and fades back in.
++/* port (patch 1004): runtime/case_arrange.cpp, a mod's weapon in Leon's hand */
++void re4_ss_mod_weapon(cModel* pl, cModel* wep, int no, int type);
+ static void weaponChangeTask()
+ {
+     SUB_SCREEN* wk = &SubScreenWk;
+@@ -1063,6 +1065,7 @@
+             switch (pG->pl_type) {
+             case 0:
+                 leonModelInit(wep_no, wep_type);
++                re4_ss_mod_weapon(ssPlModel, ssWepModel, wep_no, wep_type); /* port (patch 1004, mods) */
+                 break;
+             case 1:
+                 ashleyModelInit();
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -15076,7 +15076,7 @@
+         w->Timer3 = 0;
+         em->r_no_2++;
+     case 1:
+-        if (w->Landing_ck == 0) {
++        if (re4_wall_crash(em)) break; if (w->Landing_ck == 0) { /* port (patch 1004, mods): a kick into a wall */
+             em->atari.m_flag |= 8;
+             w->No_adj_timer = 2;
+             em->dmg.set(0, 2);
+--- a/src/wep/pl_machine.cpp
++++ b/src/wep/pl_machine.cpp
+@@ -318,8 +318,8 @@
+     arc = pG->pWep;
+     /* port (patch 0983, mods): and fired from there (the aim held, no hip recoil) */
+     if (pG->pl_type == 0) {
+-        mot3.set(pl, re4_move_tmp_aim(pG->weapon_no, 0, PL_ARC_PTR(arc, 0x1C)), re4_move_tmp_aim(pG->weapon_no, 1, PL_ARC_PTR(arc, 0x20)),
+-                 re4_move_tmp_aim(pG->weapon_no, 2, PL_ARC_PTR(arc, 0x22)), 0, 0, 0, 4, 0);
++        mot3.set(pl, re4_move_tmp_aim(pG->weapon_no, 0 + 5, PL_ARC_PTR(arc, 0x1C)), re4_move_tmp_aim(pG->weapon_no, 1 + 5, PL_ARC_PTR(arc, 0x20)),
++                 re4_move_tmp_aim(pG->weapon_no, 2 + 5, PL_ARC_PTR(arc, 0x22)), 0, 0, 0, 4, 0);
+     } else
+     mot3.set(pl, PL_ARC_PTR(arc, 0x1C), PL_ARC_PTR(arc, 0x20), PL_ARC_PTR(arc, 0x22), 0, 0, 0, 4, 0);
+     mot3.move(m3r);

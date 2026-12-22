@@ -81,6 +81,7 @@ extern "C" void re4_dodge_counter_input(cPlayer* pl); // runtime/dodge.cpp: the 
 extern "C" void re4_fists_pre(cPlayer* pl);           // runtime/fists.cpp
 extern "C" void re4_fists_input(cPlayer* pl);         // runtime/fists.cpp
 extern "C" int re4_ashley_gun_input(cPlayer* pl, int freeCam);  // runtime/ashley_gun.cpp (patch 0913)
+extern "C" int re4_cover_steer(void* pl, int pushed, float* target);  // runtime/cover.cpp
 extern "C" int re4_move_turn(void* pl, float diff, int armed);   // runtime/locomotion.cpp (the remake's turns)
 extern "C" int re4_move_heavy_legs(void* pl);  // runtime/locomotion.cpp (the remake's legs under a big weapon)
 extern "C" int re4_move_strafe(void* pl, float sx, float sy, float want, const void* cur, float curFrame, void** mot,
@@ -374,10 +375,19 @@ void freeMove(cPlayer* pl)
     const f32 sx = axis(Key.stickX, kMainRange);
     const f32 sy = axis(Key.stickY, kMainRange);
     if (sx * sx + sy * sy <= kMoveDead * kMoveDead) {
+        re4_cover_steer(pl, 0, 0);
         gBackFrames = 0;
         return;  // the stick rests: the D-pad's tank controls as the game
     }
-    const f32 target = wrap(moveYaw() - atan2f(sx, sy));
+    f32 target = wrap(moveYaw() - atan2f(sx, sy));
+    const int cover = re4_cover_steer(pl, 1, &target);  // crouched beside something low: along it (runtime/cover.cpp)
+    if (cover == 2) {
+        gBackFrames = 0;
+        gTurnVel = 0.0f;
+        Key.on &= ~(u64) 0xF;
+        Key.trg &= ~(u64) 0xF;
+        return;
+    }
     const f32 diff = wrap(target - pl->ang.y);
     // a turn about of the remake (runtime/locomotion.cpp): its clip turns him, his heading stays; running he keeps
     // running, standing he stays until it ends
@@ -423,7 +433,8 @@ void freeMove(cPlayer* pl)
         Key.on |= 1;
     }
     // the camera follows his way by itself (as the remake's) once the right stick rested
-    if (moving && !gRecentering && gStickRest >= kFollowDelay) {
+    // (not along a cover: it would swing off what he hides from)
+    if (moving && !gRecentering && gStickRest >= kFollowDelay && !cover) {
         f32 d = wrap(pl->ang.y - gCamYaw);
         const bool running = pl->r_no_1 == 3;
         if (running && fabsf(d) > kFollowFlip && gFollowSign != 0 && (d > 0) != (gFollowSign > 0)) {

@@ -26158,3 +26158,19 @@ correctamente“.
   Leben ab (40 %). Ohne diese Bewegungen im Paket bleibt alles wie im Spiel.
 - Geprüft: Kern-Bau (alt bekannte Meldung „no sound“ bleibt), Laufzeittest 0 Fehler, Paket mit 35 Einträgen gelesen,
   Bewegungspaar als Bild. Nicht geprüft: im Spiel, auf einem Gerät.
+
+### 22.12.2026: Deckung, Aufprall an der Wand, TMP, Waffe im Koffer (Mods, Patch 1004)
+
+- **Deckung** (`runtime/cover.cpp`; Wunsch von DevJunior: nur gebückt an ihr entlang und beim Zielen darüber schauen):
+  keine eigene Taste. Gebückt neben etwas Niedrigem (Schuss-Kollision bei 45 cm getroffen, bei 140 cm frei) läuft er an
+  der Kante entlang, bleibt an ihrem Ende kurz stehen, Stick weg von ihr löst ihn. Zielen: er steht auf; Loslassen: er
+  duckt sich wieder. Braucht die freie Bewegung.
+- **Aufprall an der Wand** (`runtime/react.cpp re4_wall_crash`): Ein Tritt (Schadensart 0x14), der einen Gegner gegen eine
+  Wand wirft, spielt den Aufprall des Remakes (`react.dat` `wall_back` / `wall_face`, `port/tools/wall_crash_pack.py`):
+  höchstens 40 Leben extra, nie das letzte; er sackt zusammen und bleibt länger liegen. Nicht über Geländer.
+- **TMP** (`port/tools/tmp_remake_moves.py`): Rückstoß in die Schulter (move.dat 0xFD..0xFF, von Hand, weil das Remake
+  ihn im Code macht) und das Nachladen des Remakes (0xD0..0xD2) aus dem Zielen heraus und zurück, Füße bleiben stehen.
+- **Waffe im Koffer**: Die in Leons Hand war nur beim Öffnen die der Mod und nur für die geladene Waffe. Jetzt wird das
+  Modell aus der Datei der Mod gelesen, auch nach dem Ausrüsten im Koffer und mit Schalldämpfer / Zielfernrohr.
+- Geprüft: Kern-Bau, Laufzeittest 0 Fehler (auch mit neuen `move.dat` / `react.dat`), Deckungsregeln an einer
+  nachgestellten Wand, TMP im Bild. Nicht geprüft: alles davon im Spiel.
