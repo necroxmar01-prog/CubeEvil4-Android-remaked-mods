@@ -25967,3 +25967,9 @@ correctamente“.
   bleiben zusammen, der stehende Fuß rutscht nicht. Gerechnet 38–43 mm je Bild, Beine 0,8–1,3-fach. Schritte ziehen
   mit ihren Bildern um. Dazu: fortgesetzter Anlauf ab der richtigen Stelle (Seq_frame ist schon die Taste).
   i686-Build, runtime-test 0 Fehler, mit der echten move.dat: Sequenz richtig. **Nicht getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Anlauf bis zum Tempo des Gehens, Gehschleife gleichmäßig** (DevJunior nach 9a867617: „Sigue
+  ocurriendo ese impulso, en la tercera pisada“). Der dritte Schritt ist der Übergang: der Anlauf endete bei 45 mm je
+  Bild, die Schleife sprang auf 69, dann 46, 73. `locomotion.cpp evenWay` (vorher evenStart): der Anlauf steigt über
+  80 % seiner Länge bis zum Tempo der Schleife (0,93 seiner Bilder, 50 statt 54), die Gehschleife zu 70 % auf
+  gleichmäßigen Weg gebogen. Gerechnet mit der echten move.dat im Test: Anlauf 23 → 61 mm, Schleife 54–63 mm.
+  i686-Build, runtime-test 0 Fehler. **Nicht getestet** auf dem Gerät.
