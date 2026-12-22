@@ -861,6 +861,89 @@ void fit(int k, void* mot, void* seq, Move* mvp = 0)
             (double) scale);
 }
 
+// The walk start's way made even (DevJunior, video 129937, 21.12.2026: "un esfuerzo raro de querer avanzar después de
+// una pierna del inicio de la caminata"): the remake's start pushes off each leg (30 to 50 mm a picture and back,
+// twice over). Its sequence, not its root, is bent towards an even way after a short rise: pose and way stay together,
+// the planted foot does not slide. kEvenStart of the way there (1 = quite even; 0.75: 38..43 mm, the legs at 0.8..1.3)
+const f32 kEvenStart = 0.75f;
+const int kEvenRise = 10;  // keys until the even way is reached
+
+void evenStart(Move& c, SEQUENCE_DATA* key, int keys)
+{
+    int fmt = 0;
+    u8* p = rootCurve(c.mot, &fmt);
+    const int last = c.last;
+    if (!p || fmt != 0 || last < 8 || last > kSeqMax || keys < kEvenRise + 4) {
+        return;
+    }
+    for (int axis = 0; axis < 2; axis++) {
+        p += 2 + get16(p) * 14;
+    }
+    const int n = get16(p);
+    const u8* v = p + 2 + n * 2;
+    if (n < 2 || n > 0x400) {
+        return;
+    }
+    // the way at every frame (keys: value, slope in, slope out, each over its own stretch), never backwards
+    static f32 way[kSeqMax + 1];
+    for (int f = 0, i = 0; f <= last; f++) {
+        while (i < n - 2 && f > get16(p + 2 + (i + 1) * 2)) {
+            i++;
+        }
+        const f32 f0 = (f32) get16(p + 2 + i * 2), f1 = (f32) get16(p + 2 + (i + 1) * 2);
+        const f32 t = f1 > f0 ? ((f32) f - f0) / (f1 - f0) : 0.0f, t2 = t * t, t3 = t2 * t;
+        const u8 *k0 = v + i * 12, *k1 = k0 + 12;
+        way[f] = (2 * t3 - 3 * t2 + 1) * keyF32(k0) + (t3 - 2 * t2 + t) * keyF32(k0 + 8) +
+                 (3 * t2 - 2 * t3) * keyF32(k1) + (t3 - t2) * keyF32(k1 + 4);
+        if (f && !(way[f] > way[f - 1])) {
+            return;
+        }
+    }
+    f32 sum = 0.0f;
+    for (int k = 1; k < keys; k++) {
+        sum += k - 1 < kEvenRise ? 0.4f + 0.6f * (f32) (k - 1) / (f32) kEvenRise : 1.0f;
+    }
+    f32 at = 0.0f, least = 1e9f, most = 0.0f, before = 0.0f;
+    static f32 bent[kSeqMax + 1];
+    bent[0] = 0.0f;
+    for (int k = 1, f = 0; k < keys; k++) {
+        at += k - 1 < kEvenRise ? 0.4f + 0.6f * (f32) (k - 1) / (f32) kEvenRise : 1.0f;
+        const f32 want = way[0] + (way[last] - way[0]) * at / sum;
+        while (f < last - 1 && way[f + 1] < want) {
+            f++;
+        }
+        f32 even = (f32) f + (want - way[f]) / (way[f + 1] - way[f]);
+        even = even > (f32) last ? (f32) last : even;
+        const f32 linear = (f32) k * (f32) last / (f32) (keys - 1);
+        bent[k] = linear + (even - linear) * kEvenStart;
+        const int g = (int) bent[k] < last ? (int) bent[k] : last - 1;
+        const f32 now = way[g] + (way[g + 1] - way[g]) * (bent[k] - (f32) g);
+        if (k > kEvenRise) {
+            least = now - before < least ? now - before : least;
+            most = now - before > most ? now - before : most;
+        }
+        before = now;
+    }
+    // the footsteps with their frames
+    u8 se[kSeqMax + 1] = {};
+    for (int k = 0; k < keys; k++) {
+        if (key[k].Se) {
+            const f32 f = (f32) k * (f32) last / (f32) (keys - 1);
+            int to = 0;
+            while (to < keys - 1 && bent[to] < f - 0.5f) {
+                to++;
+            }
+            se[to] = key[k].Se;
+        }
+    }
+    for (int k = 0; k < keys; k++) {
+        key[k].Frame = (u16) (bent[k] * 64.0f + 0.5f);
+        key[k].Se = se[k];
+    }
+    re4_log("move: the walk start's way made even: %.1f..%.1f mm a frame after its rise (its way %.0f mm scaled %.2f, %d "
+            "keys)", (double) least, (double) most, (double) (way[last] - way[0]), (double) c.scale, keys);
+}
+
 // A transition's clip at its loop's pace (the walk's for 0 / 1, the run's for 2..5, kTurnSpeed for the turns): its
 // root motion scaled as the loop's, its sequence made (no events)
 void fitClip(int i)
@@ -913,6 +996,9 @@ void fitClip(int i)
     const Move& snd = i < 2 || i == 6 || i == 7 ? gMove[1] : gMove[2];
     if (snd.mot && snd.se[0]) {
         putSteps(c, key, keys, (f32) span / frames, snd.se);
+    }
+    if (i == 0) {
+        evenStart(c, key, keys);
     }
 }
 
@@ -1160,7 +1246,7 @@ void transitions(cPlayer* pl)
     if (resume >= 0) {
         Move& c = gClip[resume];
         const int keys = c.seq[0];
-        int k = (int) (gCutFrame * (f32) keys / (f32) c.last + 0.5f);
+        int k = (int) (gCutFrame + 0.5f);  // Seq_frame: the key
         k = k >= keys ? keys - 1 : k;
         MotionSetCore(pl, &pl->Motion, c.mot, c.seq, kClipHokan, 5, k);
         if (pl->pMotionB) {
@@ -2157,6 +2243,28 @@ int re4_move_routine(int which)
         return -1;
     }
     return which ? pPL->r_no_1 : pPL->r_no_0;
+}
+
+// The runtime test: the walk start's sequence made (fitClip): 1 its frames only go on, from the first to the last, the
+// most between two keys at most 1.6 times the even pace; 0 not; -1 no such clip
+int re4_move_start_test(void)
+{
+    load();
+    Move& c = gClip[0];
+    if (!c.mot) {
+        return -1;
+    }
+    fitClip(0);
+    const int keys = c.seq[0];
+    const SEQUENCE_DATA* key = (const SEQUENCE_DATA*) (c.seq + 2);
+    f32 most = 0.0f;
+    bool good = key[0].Frame == 0 && key[keys - 1].Frame == (u16) (c.last * 64);
+    for (int k = 1; k < keys; k++) {
+        const f32 d = (f32) (key[k].Frame - key[k - 1].Frame) / 64.0f;
+        good = good && key[k].Frame > key[k - 1].Frame;
+        most = d > most ? d : most;
+    }
+    return good && most <= 1.6f * (f32) c.last / (f32) (keys - 1) ? 1 : 0;
 }
 
 // The app's crouch key (CoreBridge.toggleCrouch; any thread): down / up (see the head)

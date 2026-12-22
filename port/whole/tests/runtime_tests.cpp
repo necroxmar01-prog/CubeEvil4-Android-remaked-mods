@@ -1792,6 +1792,7 @@ float re4_bullet_share(void);
 void re4_mod_fists_path_set(const char* path);
 void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
+int re4_move_start_test(void);
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);
 void* re4_move_tmp_aim(int weapon, int k, void* mot);
 int re4_move_tmp_shouldered(void);
@@ -3154,6 +3155,10 @@ static void testFinish()
         re4_log("  finishers: %s holds %d movements (expected 4) and %d transitions (expected 12, 16 with the side "
                 "steps, or none)", real, n, clips);
         bad |= n != 4 || (clips != 12 && clips != 16 && clips != 0) ? 0x40000 : 0;
+        // the walk start's even way (locomotion.cpp evenStart, 21.12.2026)
+        const int start = re4_move_start_test();
+        re4_log("  finishers: %s: the walk start's sequence %s", real, start > 0 ? "right" : start < 0 ? "none" : "WRONG");
+        bad |= start == 0 ? 0x40000 : 0;
         // the dodges (port/tools/dodge_moves.py; runtime/dodge.cpp): 0 or all 8, each cut short before its end
         int dodges = 0, marks = 0;
         for (int k = 0; k < 8; k++) {

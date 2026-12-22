@@ -25960,3 +25960,10 @@ correctamente“.
   `remake_leon.cpp` und `locomotion.cpp` wieder genau wie in 257156cf (Remake-Leon mit eigenem Skelett, Hände per IK an
   der Waffe, Schleife ab Bild 1, unterbrochener Anlauf fortgesetzt). i686-Build, runtime-test 0 Fehler. **Nicht
   getestet** auf dem Gerät.
+- Nachtrag 21.12.2026, **Anlauf des Gehens gleichmäßig** (Video 129937, Bericht 3a726f95 von DevJunior: „un esfuerzo
+  raro de querer avanzar después de una pierna del inicio de la caminata“). Protokoll: der Anlauf 0x80 stößt sich von
+  jedem Bein ab (23 → 58 → 34 → 53 → 38 → 56 mm je Bild; so in der Animation des Remakes). `locomotion.cpp evenStart`:
+  die Sequenz (nicht die Wurzel) zu 75 % auf gleichmäßigen Weg gebogen, nach 10 Bildern Anstieg; Haltung und Weg
+  bleiben zusammen, der stehende Fuß rutscht nicht. Gerechnet 38–43 mm je Bild, Beine 0,8–1,3-fach. Schritte ziehen
+  mit ihren Bildern um. Dazu: fortgesetzter Anlauf ab der richtigen Stelle (Seq_frame ist schon die Taste).
+  i686-Build, runtime-test 0 Fehler, mit der echten move.dat: Sequenz richtig. **Nicht getestet** auf dem Gerät.
