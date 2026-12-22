@@ -1788,6 +1788,7 @@ int re4_fists_count(void);
 int re4_fists_slot_row(int slot);
 int re4_fists_counter_row(void);
 int re4_fists_armed_count(void);
+int re4_move_shotgun_clips(int check);
 void re4_bullet_time(int* every, float* plSpeed);
 float re4_bullet_share(void);
 void re4_mod_fists_path_set(const char* path);
@@ -3204,6 +3205,10 @@ static void testFinish()
             // (14.12.2026) the draw into it, 0xDF, when the pack has it
             const bool drawn = re4_move_tmp_aim(0xB, 3, game) != game;
             const bool lowered = re4_move_tmp_aim(0xB, 4, game) != game;  // 0xDB, the lowering
+            const int shotgun = re4_move_shotgun_clips(0), shortOnes = re4_move_shotgun_clips(1);
+            re4_log("  finishers: %s holds %d of the shotgun's motions (expected 0, 3 or 8), too short: 0x%x", real, shotgun,
+                    shortOnes);
+            bad |= (shotgun != 0 && shotgun != 3 && shotgun != 8) || shortOnes ? 0x40000 : 0;
             const bool shouldered = re4_move_tmp_shouldered() != 0;         // patch 0985, the shotgun's camera
             re4_move_set(0);
             const bool off = re4_move_tmp_aim(0xB, 1, game) == game;

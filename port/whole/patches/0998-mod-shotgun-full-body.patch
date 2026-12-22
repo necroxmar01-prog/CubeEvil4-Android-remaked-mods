@@ -1,0 +1,35 @@
+# Patch 0998 (wish of DevJunior, 21.12.2026, picture 129949: "quiero que sean muy similares ... la escopeta no la toma
+# bien"). Not a bug of the prototype: a port feature of the mods. With 0950's three aim poses the shotgun's shots
+# (PL_ARC 0x1E, 0x21, 0x23), its draw (WEP 0x18) and its lowering (WEP 0x1F) go through re4_move_aim too
+# (runtime/locomotion.cpp; move.dat 0x9C..0x9E, 0x97, 0x9F of port/tools/shotgun_full_body.py): the remake's body with
+# the gun's butt in the shoulder. Without these rows, for another weapon or player, the game's motions.
+--- a/src/wep/pl_shotgun.cpp
++++ b/src/wep/pl_shotgun.cpp
+@@ -136,7 +136,8 @@
+     if (!(pl->stat.check(cPlayer::F_CROUCH))) {
+         hokan = 5;
+     }
+-    mot = WEP_ARC_PTR(0x18);
++    /* port (patch 0998, mods): drawn from the remake's carry into its aim (move.dat 0x97) */
++    mot = re4_move_aim(pG->weapon_no, 0x18, WEP_ARC_PTR(0x18));
+     mot3.set(pl, mot, mot, mot, 0, 3, 0, hokan, 0);
+     if (pG->weapon_no == 8) {
+         pl->Motion.Seq_speed = 1.4f;
+@@ -332,7 +333,7 @@
+ 
+     pl->Wep->m_pWep->trigger();
+     arc = pG->pWep;
+-    mot3.set(pl, PL_ARC_PTR(arc, 0x1E), PL_ARC_PTR(arc, 0x21), PL_ARC_PTR(arc, 0x23), 0, 0, 0, 4, 0);
++    mot3.set(pl, AIM_PTR(arc, 0x1E), AIM_PTR(arc, 0x21), AIM_PTR(arc, 0x23), 0, 0, 0, 4, 0); /* port (patch 0998) */
+     mot3.move(m3r);
+     MotionMove(pl, 0);
+     pl->Body->waistMove();
+@@ -481,7 +482,7 @@
+ void wepDown(cPlayer* pl)
+ {
+     if (dmMotCk()) {
+-        MotionSetCore(pl, &pl->Motion, WEP_ARC_PTR(0x1F), 0, 3, 5, 0);
++        MotionSetCore(pl, &pl->Motion, re4_move_aim(pG->weapon_no, 0x1F, WEP_ARC_PTR(0x1F)), 0, 3, 5, 0); /* port (patch 0998) */
+         pl->setRno(0, 0, 2, 0);
+     } else {
+         pl->r_no_3 = 1;

@@ -73,6 +73,7 @@ const int kNeck[kMoves] = {0x3F, 0x39, 0x41, 0};
 const f32 kTimeMin = 0.75f, kTimeMax = 1.35f;
 const unsigned kMaxBytes = 0x200000;  // (pack v23 with the shotgun: 0.5 MB, one over the 0x80000 before 23.11.2026)
 const int kSeqMax = 255;
+const u32 kEntries = 176;  // move.dat's entries (96 until 21.12.2026: the whole shotgun made 101)
 
 const int kStepsMax = 24;
 
@@ -177,8 +178,15 @@ int gWepPoses;
 // (Mods, 23.11.2026) the shotgun's three aim poses (move.dat codes 0x94..0x96 for the game's WEP entries 0x16, 0x1C,
 // 0x1E: PL_ARC 0x1A, 0x20, 0x22 of wep07_r3_set00 / fire00), the remake's hold loop with the gun on the game's line;
 // re4_move_aim, patch 0950
-u8* gAim[3];
-u16 gAimLast[3];
+// (21.12.2026, DevJunior, picture 129949: "quiero que sean muy similares ... la escopeta no la toma bien") all of it
+// together now, the remake's body with the gun's butt in the shoulder's hollow (port/tools/shotgun_full_body.py): 3..5
+// the shots (0x9C..0x9E for WEP 0x1E, 0x21, 0x23), 6 the draw (0x97, WEP 0x18), 7 the lowering (0x9F, WEP 0x1F); patch
+// 0998. A shotgun of the disc has motions of kAimDisc frames; a modded gun with motions of its own, made for its stock,
+// has them one frame off and keeps them
+const int kAims = 8;
+u8* gAim[kAims];
+const u16 kAimDisc[kAims] = {60, 60, 60, 45, 45, 45, 11, 16};
+const int kAimWep[kAims] = {0x1A, 0x20, 0x22, 0x1E, 0x21, 0x23, 0x18, 0x1F};
 // (Mods, 23.11.2026) the remake's way of carrying the shotgun on the move: its arm layer over the stand, walk, jog and
 // back step (move.dat 0x98 + k, k as gMove, the same frames as gMove[k]); heavyUpper plays them on the upper body in
 // place of the game's own while the shotgun is out
@@ -406,8 +414,8 @@ void load()
         fclose(f);
     }
     const u32 count = whole ? be32At(base) : 0;
-    bool ok = count >= 2 && count <= 96 && 0x10 + count * 8 <= (u32) size;
-    u32 at[97];
+    bool ok = count >= 2 && count <= kEntries && 0x10 + count * 8 <= (u32) size;
+    u32 at[kEntries + 1];
     for (u32 i = 0; ok && i < count; i++) {
         at[i] = be32At(base + 0x10 + i * 4);
         ok = at[i] >= 0x10 + count * 8 && at[i] < (u32) size && !(at[i] & 3) && (i == 0 || at[i] >= at[i - 1]);
@@ -432,12 +440,11 @@ void load()
     WepPose wepPose[kWepPoses];
     int nWepPose = 0;
     u16 hgPoseLast[2][2][4] = {};
-    u8* aim[3] = {0, 0, 0};
+    u8* aim[kAims] = {};
     u8* carry[kMoves] = {};
     u16 carryLast[kMoves] = {};
     u8* pcarry[kMoves] = {};
     u16 pcarryLast[kMoves] = {};
-    u16 aimLast[3] = {0, 0, 0};
     u16 reloadLast[3] = {0, 0, 0};
     u8* pick[3] = {0, 0, 0};
     u8* gren[5] = {0, 0, 0, 0, 0};
@@ -487,9 +494,9 @@ void load()
             carry[r[0] - 0x98] = base + at[entry];
             carryLast[r[0] - 0x98] = last;
         }
-        if (r[0] >= 0x94 && r[0] < 0x97) {
-            aim[r[0] - 0x94] = base + at[entry];
-            aimLast[r[0] - 0x94] = last;
+        if (r[0] >= 0x94 && r[0] <= 0x9F && (r[0] < 0x98 || r[0] >= 0x9C)) {
+            const int c = r[0];
+            aim[c == 0x97 ? 6 : c == 0x9F ? 7 : c < 0x97 ? c - 0x94 : c - 0x9C + 3] = base + at[entry];
         }
         if (r[0] >= 0x90 && r[0] < 0x93) {
             reload[r[0] - 0x90] = base + at[entry];
@@ -661,9 +668,8 @@ void load()
                 gTmpAim[4] ? ", lowered from it (0xDB)" : "");
     }
     int nAim = 0;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < kAims; i++) {
         gAim[i] = aim[i];
-        gAimLast[i] = aimLast[i];
         nAim += aim[i] ? 1 : 0;
     }
     if (nAim) {
@@ -2116,23 +2122,28 @@ void* re4_move_long_reload(int machine, int weapon, int level, void* mot)
 // game's motion is as long as the one it was made for.
 void* re4_move_aim(int weapon, int index, void* mot)
 {
-    const int i = index == 0x1A ? 0 : index == 0x20 ? 1 : index == 0x22 ? 2 : -1;
-    if (weapon != 7 || i < 0 || !gAim[i] || !on() || !mot) {
+    int i = -1;
+    for (int k = 0; k < kAims; k++) {
+        if (kAimWep[k] == index) {
+            i = k;
+        }
+    }
+    if (weapon != 7 || !pG || pG->pl_type != 0 || i < 0 || !gAim[i] || !on() || !mot) {
         return mot;
     }
     const unsigned own = get16((const u8*) mot) & 0x3FFF;
     static int said;
-    if (own != gAimLast[i]) {
-        if (!(said & (8 << i))) {
-            said |= 8 << i;
-            re4_log("move: the shotgun's aim 0x%x is %u frames on this disc, the remake's was made for %u: the game's",
-                    index, own, (unsigned) gAimLast[i]);
+    if (own != kAimDisc[i]) {
+        if (!(said & (0x100 << i))) {
+            said |= 0x100 << i;
+            re4_log("move: the shotgun's motion 0x%x is %u frames, the disc's %u: this gun's own is kept", index, own,
+                    (unsigned) kAimDisc[i]);
         }
         return mot;
     }
     if (!(said & (1 << i))) {
         said |= 1 << i;
-        re4_log("move: the remake's shotgun aim 0x%x (%u frames)", index, own);
+        re4_log("move: the remake's shotgun motion for 0x%x (%u frames)", index, own);
     }
     return gAim[i];
 }
@@ -2277,6 +2288,22 @@ int re4_fists_long_gun(void)
     }
     const int no = pG->weapon_no;
     return no >= 0x07 && no <= 0x0B ? 1 : 0;  // wep07 / 08 the shotguns, 09 / 10 the rifles, 11 the TMP
+}
+
+// For the tests: the shotgun's motions move.dat holds (0, 3 the aims alone, 8 all of them); with `check` 1 a bit for each
+// of them that does not last as long as its use in the game needs (the shot 40 frames, the draw 10)
+int re4_move_shotgun_clips(int check)
+{
+    load();
+    int n = 0, bad = 0;
+    for (int i = 0; i < kAims; i++) {
+        n += gAim[i] ? 1 : 0;
+        if (gAim[i]) {
+            const int last = get16(gAim[i]) & 0x3FFF;
+            bad |= last < (i < 3 ? 2 : i < 6 ? 41 : i == 6 ? 10 : 2) ? 1 << i : 0;
+        }
+    }
+    return check ? bad : n;
 }
 
 // runtime/remake_leon.cpp's diagnosis: the game's Leon's routine r_no_0 (0) / r_no_1 (1), -1 none

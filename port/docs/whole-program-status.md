@@ -25999,3 +25999,18 @@ correctamente“.
   an die neuen Werte angepasst. Geprüft: i686-Build, runtime-test 0 Fehler, dazu mit den echten Dateien (85 Bewegungen,
   39 Schläge, 29 Finisher). **Nicht getestet** auf dem Gerät. Offen: Zielen, Schuss der Langwaffen aus RE6 (die
   Schrotflinten-Zielpose allein passte 11.2026 nicht zu den Schüssen des Spiels: beides zusammen nötig).
+- Nachtrag 21.12.2026, **Schrotflinte ganz wie im Remake, Arme nach dem Skelett** (DevJunior, Bild 129949: „quiero que
+  sean muy similares … la escopeta no la toma bien“, „y si puedes mejor el esqueleto del clásico“).
+  Ursache im Bild: die M90 (Halo) hat einen geraden Schaft, seine Platte liegt 87 mm höher über der Hand als die der
+  Schrotflinte der Disc; in der Zielpose des Spiels stand sie damit am Hals. `port/tools/shotgun_full_body.py`: Körper
+  und Rückstoß des Remakes (cha0_wp4100H 0160/0500/0510), Schaftplatte in der Schulter, Lauf auf der Linie des Spiels
+  (0,00° Abweichung in den drei Posen), beide Hände in jedem Bild an der Waffe, Pumpen mit der Hand des Spiels. move.dat
+  0x94–0x96 Zielen, 0x9C–0x9E Schuss, 0x97 Ziehen, 0x9F Absenken, 0x90–0x92 Nachladen des Spiels aus dem Anschlag heraus
+  und zurück. **Patch 0998** (`pl_shotgun.cpp`): Schuss, Ziehen, Absenken fragen auch `re4_move_aim`. `--gun`: eine
+  Mod-Waffe mit anderem Schaft bekommt eigene Bewegungen in ihr Archiv, ein Bild länger/kürzer als die der Disc; daran
+  erkennt sie das Spiel und lässt sie (`locomotion.cpp kAimDisc`). move.dat darf jetzt 176 Einträge haben (vorher 96).
+  `port/tools/tidy_arms.py`: an den Bewegungen der Disc gemessen ist der Ellbogen (8/14) ein Scharnier um y, ein Drittel
+  der Handdrehung liegt im Unterarm (9/15). Die umgewandelten Bewegungen ließen 9/15 stehen (Pistole beim Zielen: 173°
+  im Handgelenk, jetzt 38°). Hände und Waffe bleiben, wo sie waren (höchstens 3 mm / 0,7°). Bewegungen, deren Arm durch
+  die Strecke geht, bleiben, wie sie waren. Geprüft: i686-Build, runtime-test 0 Fehler mit den echten Dateien; Posen mit
+  Waffe als Bild angesehen (Host-Zeichnung). **Nicht getestet** auf dem Gerät.
