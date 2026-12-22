@@ -1,0 +1,19 @@
+# Patch 1001 (mods; DevJunior, 22.12.2026: his video of a semi-automatic shotgun). Not a bug of the prototype: a port
+# feature of the mods. cObjShotgun::moveFire throws the shell out at frame 20 with the pump's sound. A mod whose gun has
+# no pump to work (port/tools/shotgun_tactical.py) says so by its gun's shot of 44 frames in place of the disc's 45: the
+# shell goes with the shot (frame 2), without that sound.
+--- a/src/wep07/wep07.cpp
++++ b/src/wep07/wep07.cpp
+@@ -89,9 +89,10 @@
+         EstSet(this, -1, 0, 0, EFF_WEP07, 0, 0, ESP_CORE_KIND_PL_WEP, 0, 0);
+         r_no_1 = 1;
+     } else {
+-        if (MotionCheckCrossFrame(&Motion, 20.0f)) {
++        /* port (patch 1001, mods): a mod's semi-automatic (its shot not the disc's 45 frames) has no pump to wait for */
++        if (MotionCheckCrossFrame(&Motion, Motion.Mot_frame_max == 44 ? 2.0f : 20.0f)) {
+             setCartridge();
+-            SndCall(2, 2, &getPartsPtr(0)->world, 0, 0, 0);
++            if (Motion.Mot_frame_max != 44) SndCall(2, 2, &getPartsPtr(0)->world, 0, 0, 0);
+         }
+         if (MotionGetState(this)) {
+             r_no_0 = 0;

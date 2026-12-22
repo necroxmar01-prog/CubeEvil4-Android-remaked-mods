@@ -26092,3 +26092,17 @@ correctamente“.
   Armlängen wie gezeichnet (Salvador ist größer skaliert), Abstand 1370 statt 1440 mm.
   Geprüft: i686- und armhf-Build, runtime-test 0 Fehler (auch mit der Skin-Datei: 9903 Punkte), das Klingenkreuz mit den
   echten Bewegungen und Modellen nachgerechnet und gezeichnet (Bilder 20..130). **Nicht getestet** auf dem Gerät.
+
+### 22.12.2026: Schrotflinte wie eine Halbautomatik (Wunsch von DevJunior, sein Video aus RE9)
+
+- Neues Werkzeug `port/tools/shotgun_tactical.py`: Schuss und Nachladen einer Mod-Schrotflinte von Hand nach dem Video
+  gesetzt (keine Bewegung jenes Spiels gelesen). Schuss: Lauf rund 22 Grad hoch in 0,1 s, ruhig nach 0,5 s, kein
+  Vorderschaft. Nachladen: die Waffe hängt an der linken Hand, Schaft über der rechten Schulter, die rechte Hand holt
+  die Patronen am Gürtel und steckt sie ein (3 / 3 / 2 je Stufe), dann zurück an den Griff und in den Anschlag.
+- Die Waffe bleibt im Spiel an der rechten Hand befestigt: ihre eigenen Nachlade-Bewegungen (0x27 / 0x29 / 0x2B) setzen
+  Teil 0 gegen die Hand. Ruhe- und Schussbewegung setzen denselben Teil auf null, damit ein abgebrochenes Nachladen
+  nichts hinterlässt.
+- Patch 1001 (`wep07.cpp`, `cObjShotgun::moveFire`): hat der Schuss der Waffe 44 statt 45 Bilder (Kennzeichen der Mod),
+  fliegt die Hülse mit dem Schuss (Bild 2) und ohne das Geräusch des Vorderschafts. Die Waffen der Disc: unverändert.
+- Geprüft: Bau i686/armhf, `runtime-test` 0 Fehler, Formatvergleich 9757 Werte gleich, keine ungültigen Zahlen, linke
+  Hand bleibt auf 8 mm am Vorderschaft. Nicht auf einem Gerät getestet.
