@@ -175,7 +175,14 @@ class Maker:
         for j in mot.joints:  # the game's keys past the end of a motion shorter than its own
             for ax in j.axes:
                 n = max(1, sum(t <= mot.max_frame for t in ax.frames))
-                ax.frames, ax.keys = ax.frames[:n], ax.keys[:n]
+                end = []
+                if n < len(ax.frames) and ax.frames[n - 1] < mot.max_frame:
+                    # a curve has to have a key on the last frame: without one the game reads past it (0x9F, not a number)
+                    a, b = ax.keys[n - 1], ax.keys[n]
+                    t = (mot.max_frame - ax.frames[n - 1]) / (ax.frames[n] - ax.frames[n - 1])
+                    end = [(type(b[0])(a[0] + (b[0] - a[0]) * t),) + tuple(b[1:])]
+                ax.frames = ax.frames[:n] + [mot.max_frame] * len(end)
+                ax.keys = ax.keys[:n] + end
         mot.layout = list(range(len(mot.joints)))
         return fcv.serialise(mot)
 

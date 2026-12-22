@@ -26063,3 +26063,8 @@ correctamente“.
   ergänzt. Gesichtstextur: Brauen und Lidstrich aufgehellt (Skin v63).
   Geprüft: i686-Build, runtime-test 0 Fehler (auch mit den neuen move.dat / melee.dat; casesort mit seinem Koffer),
   `re4_format_compare` ohne Abweichung (pl00, pl08, wep07), Posen als Bilder. **Nicht getestet** auf dem Gerät.
+- Nachtrag 22.12.2026, **Schrotflinte senken: ungültige Kurve**. `shotgun_full_body.py` kürzte die Kurven der Disc für die
+  Patrone in der Hand (Teil 32), ohne einen Schlüssel auf dem letzten Bild zu lassen: move.dat 0x9F und Eintrag 0x1B der
+  Halo-Schrotflinte ergaben dort keine Zahl (seit 21.12.2026, auch in den Paketen v5). Jetzt endet jede gekürzte Kurve auf
+  dem letzten Bild. Geprüft: alle 107 Bewegungen und die Einträge 0x10–0x3F der Waffe endlich, runtime-test 0 Fehler,
+  wep07 ohne Abweichung. Nur Daten der Pakete (v6), die App ist dieselbe. **Nicht getestet** auf dem Gerät.
