@@ -26024,3 +26024,6 @@ correctamente“.
   Jetzt: ~19.000 Haar-Dreiecke mit den Haarketten des Spiels, Geschirr und Riemen bleiben sitzen, Jacke geschlossen.
   Geprüft am PC: Bilder in Ruhe, Zielen, Laufen; `re4_format_compare` ohne Abweichung; Daten 7,94/7,92 MB
   (Grenze 8,39). Skins kommen nicht ins Repository. **Nicht getestet** auf dem Gerät.
+  Haare danach verfeinert (DevJunior mit fünf Vergleichsbildern: „se ve algo diferente“): `port/tools/skin_hair_strands.py`
+  macht aus den dicken Strähnen der Mod-Maske feine Haare, `skin_head_swap.py --hair-normals 0.9` beleuchtet die Haare
+  als eine glatte Fläche statt Karte für Karte. Geprüft an PC-Bildern neben den Vorlagen, **nicht** auf dem Gerät.

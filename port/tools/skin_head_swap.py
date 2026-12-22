@@ -4,7 +4,7 @@ meet, the textures at the size of their sources and graded (DevJunior, 21.12.202
 handsome as the 2023 Leon of his picture, "y con mejor rigging": its hair was 58000 triangles on one bone).
 
     skin_head_swap.py BODY.drs HEAD.drs OUT.drs [--texture N=PNG ...] [--hair-colour PNG] [--hair-alpha PNG]
-                      [--hair-ramp SHADOW:MIDDLE:LIGHT] [--cloth 0,6]
+                      [--hair-ramp SHADOW:MIDDLE:LIGHT] [--hair-normals 0..1] [--hair-grow 0..1] [--cloth 0,6]
 
 Entries 2 (head), 3 (its textures), 4 (face pieces) and 5 (hair) come from HEAD. --texture: image N of the palette from
 a PNG (1024 at most, a full mipmap chain). --hair-*: the strands' colour and mask, with mipmaps that keep the hair
@@ -140,6 +140,36 @@ def chin_normals(head):
     return bytes(out), n
 
 
+def hair_normals(hair, share, centre=(0.0, 1745.0, -20.0)):
+    """The hair lit as one smooth head of hair instead of card by card (dark and bright ribbons side by side): each
+    normal `share` of the way to the skull's own direction there. GameCube s8 normals; their weight byte stays."""
+    out = bytearray(hair)
+    P = G.positions(hair)
+    per = 4 if struct.unpack_from(">I", hair, 0x20)[0] & 0x80000000 else 3
+    no = struct.unpack_from(">I", hair, 0x34)[0]
+    at = {}
+    for p in G.parts(hair):
+        s = p + 0x20
+        e = s + struct.unpack_from(">I", hair, p + 0x18)[0]
+        while s < e and hair[s] != 0:
+            for k in range(struct.unpack_from(">H", hair, s + 1)[0]):
+                v, n = struct.unpack_from(">HH", hair, s + 3 + k * per * 2)
+                at.setdefault(n, []).append(v)
+            s += 3 + struct.unpack_from(">H", hair, s + 1)[0] * per * 2
+    for n, vs in at.items():
+        d = P[vs].mean(0) - centre
+        d = d / (np.array([80.0, 105.0, 100.0]) ** 2)
+        d /= np.linalg.norm(d)
+        old = np.array(struct.unpack_from(">3b", hair, no + 4 * n), float)
+        size = np.linalg.norm(old)
+        if size < 1:
+            continue
+        m = d * share + old / size * (1.0 - share)
+        m = m / max(np.linalg.norm(m), 1e-6) * size
+        struct.pack_into(">3b", out, no + 4 * n, *(int(x) for x in np.clip(np.rint(m), -127, 127)))
+    return bytes(out), len(at)
+
+
 def mipped(im, hdr, fmt=0xE, enc=H.enc_cmpr):
     lv = [im] + [im.resize(s, Image.BOX) for s in H.mip_sizes(*im.size)[1:]]
     return H.encode_levels(lv, fmt, hdr, enc)
@@ -169,6 +199,8 @@ def main():
     ap.add_argument("--hair-colour")
     ap.add_argument("--hair-alpha")
     ap.add_argument("--hair-ramp", default="40,31,27:100,82,70:168,147,130")
+    ap.add_argument("--hair-grow", type=float, default=0.5, help="the strands' rims this strong (0: as in the picture)")
+    ap.add_argument("--hair-normals", type=float, default=0.0, help="0..1: lit as one smooth head of hair")
     ap.add_argument("--cloth", default="0", help="the body's models with the collar")
     a = ap.parse_args()
     b = U.Archive(Path(a.body).read_bytes(), ">")
@@ -188,6 +220,9 @@ def main():
         im.putalpha(255)
         tex[int(k)] = mipped(im, tex[int(k)][0])
         print("texture %s: %s" % (k, im.size))
+    if a.hair_normals:
+        ents[5], n = hair_normals(ents[5], a.hair_normals)
+        print("hair: %d normals towards the skull's" % n)
     hair = ents[5]
     parts = {(hair[p + 0xC], hair[p + 0xE], hair[p + 0x14]) for p in G.parts(hair)}
     ref = max(p[2] for p in parts)
@@ -208,7 +243,7 @@ def main():
         im = im[3] if im[3].getextrema()[0] < 250 else im[0]
         base = np.asarray(im, float) / 255.0
         grown = np.asarray(im.filter(ImageFilter.MaxFilter(3)), float) / 255.0
-        base = np.maximum(base, grown * 0.5)
+        base = np.maximum(base, grown * a.hair_grow)
         lv = H.coverage_mips(base, ref, 0.6)
         r = ref / 255.0
         lv = [np.where(x >= r, np.minimum(1.0, r + (x - r) * 2.5), x) for x in lv]
