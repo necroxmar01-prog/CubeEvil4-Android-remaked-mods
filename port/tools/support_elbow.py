@@ -94,6 +94,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--leon", required=True)
     ap.add_argument("--aim-of", help="the move.dat whose shotgun aim gives the angle (for a weapon's archive)")
+    ap.add_argument("--aim-only", action="store_true", help="the carrying's elbows are in already")
     a = ap.parse_args()
     model = modelbin.parse(U.Archive(Path(a.leon).read_bytes(), ">").entry(0))
     model.check_tree()
@@ -119,7 +120,7 @@ def main():
     else:
         ents, tags, have = unpack(raw)
         jobs = []
-        for name, codes in [("aim", AIM)] + [("carry", c) for c in CARRY]:
+        for name, codes in [("aim", AIM)] + [("carry", c) for c in CARRY if not a.aim_only]:
             codes = [c for c in codes if c in have]
             if not codes:
                 continue

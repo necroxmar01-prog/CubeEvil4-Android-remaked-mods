@@ -1005,7 +1005,16 @@ def axis_angle(m):
     if ang < 1e-9:
         return np.array([0.0, 1.0, 0.0]), 0.0
     v = np.array([m[2, 1] - m[1, 2], m[0, 2] - m[2, 0], m[1, 0] - m[0, 1]])
-    return v / np.linalg.norm(v), ang
+    n = np.linalg.norm(v)
+    if n < 1e-9:
+        # (22.12.2026) no turn but for rounding, or half a turn: the axis was 0 / 0
+        if ang < 1.0:
+            return np.array([0.0, 1.0, 0.0]), 0.0
+        w = np.sqrt(np.maximum((np.diag(m) + 1.0) / 2.0, 0.0))
+        k = int(np.argmax(w))
+        row = (m[k] + m[:, k]) / 2.0 + np.eye(3)[k]
+        return row / np.linalg.norm(row), ang
+    return v / n, ang
 
 
 def rot_axis(axis, ang):

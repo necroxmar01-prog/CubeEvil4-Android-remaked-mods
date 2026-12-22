@@ -620,21 +620,6 @@ M3 worldRot(const cCoord* c)
     }
     return r;
 }
-Vec applyT(const M3& r, const Vec& v)
-{
-    return v3(r.m[0][0] * v.x + r.m[1][0] * v.y + r.m[2][0] * v.z, r.m[0][1] * v.x + r.m[1][1] * v.y + r.m[2][1] * v.z,
-              r.m[0][2] * v.x + r.m[1][2] * v.y + r.m[2][2] * v.z);
-}
-M3 mulM(const M3& a, const M3& b)
-{
-    M3 r;
-    for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) {
-            r.m[i][j] = a.m[i][0] * b.m[0][j] + a.m[i][1] * b.m[1][j] + a.m[i][2] * b.m[2][j];
-        }
-    }
-    return r;
-}
 M3 ofQuat(const Quaternion& q)
 {
     Mtx t;
@@ -646,16 +631,6 @@ M3 ofQuat(const Quaternion& q)
         }
     }
     return r;
-}
-void quatFromTo(const Vec& a, const Vec& b, Quaternion* q)
-{
-    const f32 d = dot3(a, b);
-    const Vec c = v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
-    const f32 s = sqrtf((1.0f + (d > -0.9999f ? d : -0.9999f)) * 2.0f);
-    q->x = c.x / s;
-    q->y = c.y / s;
-    q->z = c.z / s;
-    q->w = s * 0.5f;
 }
 Vec bindPos(const cParts* p)
 {
@@ -672,20 +647,58 @@ void turnLocal(cParts* p, const Quaternion& q, f32 w)
     ScaleMatrix(p->l_mat, &p->scale);
 }
 
-// the left arm (13 upper arm, 14 forearm, 16 hand) onto the point beside his left ear (4 the head)
+M3 axes(const Vec& x, const Vec& y, const Vec& z)
+{
+    M3 r;
+    const f32 c[3][3] = {{x.x, y.x, z.x}, {x.y, y.y, z.y}, {x.z, y.z, z.z}};
+    memcpy(r.m, c, sizeof(c));
+    return r;
+}
+// a^T b: b's turn seen from a
+M3 fromTo(const M3& a, const M3& b)
+{
+    M3 r;
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            r.m[i][j] = a.m[0][i] * b.m[0][j] + a.m[1][i] * b.m[1][j] + a.m[2][i] * b.m[2][j];
+        }
+    }
+    return r;
+}
+Quaternion quatOf(const M3& a)
+{
+    Mtx t;
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            t[i][j] = a.m[i][j];
+        }
+        t[i][3] = 0.0f;
+    }
+    Quaternion q;
+    C_QUATMtx(&q, t);
+    return q;
+}
+Vec cross3(const Vec& a, const Vec& b)
+{
+    return v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+}
+
+// The left arm (13 upper arm, 14 forearm, 15 its turning half, 16 hand) to his left ear (4 the head). Until 22.12.2026 only
+// the two bones were bent and the wrist put beside the ear: the hand went on past it over the collar, its palm away from
+// him (DevJunior, pictures 130087 / 130089). Now the finger tips lie at the ear, the palm to the head, the wrist under
+// it; the elbow turns about its hinge (y) and the forearm takes its share of the hand's turn, as the skeleton is meant.
 void armToEar(cPlayer* pl, f32 w)
 {
     cParts* u = pl->getPartsPtr(13);
     cParts* f = pl->getPartsPtr(14);
+    cParts* t = pl->getPartsPtr(15);
     cParts* h = pl->getPartsPtr(16);
     cParts* head = pl->getPartsPtr(4);
     cParts* ru = pl->getPartsPtr(7);
-    if (!u || !f || !h || !head || !ru || !u->pParent) {
+    if (!u || !f || !t || !h || !head || !ru || !u->pParent) {
         return;
     }
-    const Vec bu = bindPos(u), bf = bindPos(f), bh = bindPos(h);
-    const Vec restUF = sub3(bf, bu), restFH = sub3(bh, bf);
-    const f32 l1 = len3(restUF), l2 = len3(restFH);
+    const f32 l1 = len3(sub3(bindPos(f), bindPos(u))), l2 = len3(sub3(bindPos(h), bindPos(f)));
     if (l1 < 1.0f || l2 < 1.0f) {
         return;
     }
@@ -696,10 +709,18 @@ void armToEar(cPlayer* pl, f32 w)
     left = unit3(left);
     const Vec fwd = v3(sinf(pl->ang.y), 0.0f, cosf(pl->ang.y));
     const Vec up = v3(0.0f, 1.0f, 0.0f);
-    // the wrist under and a little in front of the ear: the fingers reach it
-    const Vec g = add3(head->world, add3(add3(mul3(left, 95.0f), mul3(fwd, 35.0f)), mul3(up, -10.0f)));
-    // the elbow out to the side, down and a little forward
-    const Vec pole = add3(add3(left, mul3(up, -0.6f)), mul3(fwd, 0.35f));
+    const M3 hd = worldRot(head);
+    const Vec hl = v3(hd.m[0][0], hd.m[1][0], hd.m[2][0]);  // the head's left, up and ahead
+    const Vec hu = v3(hd.m[0][1], hd.m[1][1], hd.m[2][1]);
+    const Vec hf = v3(hd.m[0][2], hd.m[1][2], hd.m[2][2]);
+    const Vec ear = add3(head->world, add3(mul3(hl, 78.0f), mul3(hu, 122.0f)));
+    // the fingers up along the jaw to it, a little inwards and back; the palm (-y of the hand) to the head
+    const Vec d = unit3(add3(mul3(hu, 0.86f), add3(mul3(hl, -0.12f), mul3(hf, -0.42f))));
+    const Vec back = unit3(sub3(hl, mul3(d, dot3(hl, d))));
+    const M3 hand = axes(d, back, cross3(d, back));
+    const Vec g = add3(ear, add3(mul3(d, -140.0f), mul3(hl, 22.0f)));
+    // the elbow out to the side, down and forward
+    const Vec pole = add3(add3(left, mul3(up, -0.75f)), mul3(fwd, 0.45f));
     const Vec dv = sub3(g, s);
     f32 dist = len3(dv);
     const Vec dir = unit3(dv);
@@ -713,13 +734,21 @@ void armToEar(cPlayer* pl, f32 w)
     const f32 hh = l1 * l1 - along * along;
     const Vec p = unit3(sub3(pole, mul3(dir, dot3(pole, dir))));
     const Vec e = add3(add3(s, mul3(dir, along)), mul3(p, hh > 0.0f ? sqrtf(hh) : 0.0f));
-    const M3 par = worldRot(u->pParent);
-    Quaternion qu, qf;
-    quatFromTo(unit3(restUF), unit3(applyT(par, sub3(e, s))), &qu);
-    const M3 wu = mulM(par, ofQuat(qu));
-    quatFromTo(unit3(restFH), unit3(applyT(wu, sub3(g, e))), &qf);
-    turnLocal(u, qu, w);
-    turnLocal(f, qf, w);
+    const Vec du = unit3(sub3(e, s)), df = unit3(sub3(g, e));
+    const Vec bend = sub3(df, mul3(du, dot3(df, du)));
+    if (len3(bend) < 0.02f) {
+        return;  // the arm straight: no hinge to tell
+    }
+    const Vec z = unit3(bend), hinge = cross3(z, du);
+    const M3 wu = axes(du, hinge, z), wf = axes(df, hinge, cross3(df, hinge));
+    const M3 rel = fromTo(wf, hand);
+    const Quaternion qr = quatOf(rel);
+    const f32 tw = 2.0f * atan2f(qr.w < 0.0f ? -qr.x : qr.x, fabsf(qr.w)) * 0.45f;
+    const Quaternion half = {sinf(tw * 0.5f), 0.0f, 0.0f, cosf(tw * 0.5f)};
+    turnLocal(u, quatOf(fromTo(worldRot(u->pParent), wu)), w);
+    turnLocal(f, quatOf(fromTo(wu, wf)), w);
+    turnLocal(t, half, w);
+    turnLocal(h, quatOf(fromTo(ofQuat(half), rel)), w);
 }
 
 }  // namespace

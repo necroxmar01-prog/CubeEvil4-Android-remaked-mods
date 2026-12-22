@@ -165,12 +165,17 @@ def hands_as_game(rows, model, gdata):
     return out
 
 
-def poses(weapons, ref, model, tol, archives):
-    _v, mots = R.read_motlist(P.motlist_in(weapons, P.WEP_PISTOL))
-    hold = next(x for x in mots if x.name.endswith("0160_hold_loop"))
-    shoot = next(x for x in mots if x.name.endswith("0500_shoot"))
-    P.rest_from(hold, ref)
-    P.rest_from(shoot, ref)
+def poses(weapons, ref, model, tol, archives, re6=None):
+    if re6:  # DevJunior, 22.12.2026: "utiliza las animaciones de re6 para reemplazar las animaciones de combate"
+        import re6_movement_pack as M
+        lib = M.Library(re6, ref)
+        hold, shoot = lib.motion("aim_hold"), lib.motion("aim_fire", 1.0, under="aim_hold")
+    else:
+        _v, mots = R.read_motlist(P.motlist_in(weapons, P.WEP_PISTOL))
+        hold = next(x for x in mots if x.name.endswith("0160_hold_loop"))
+        shoot = next(x for x in mots if x.name.endswith("0500_shoot"))
+        P.rest_from(hold, ref)
+        P.rest_from(shoot, ref)
     out = []
     for aim_base, fire_base, name in SETS:
         if name not in archives:
@@ -181,8 +186,11 @@ def poses(weapons, ref, model, tol, archives):
             # the aim: the remake's hold loop, one cycle as long as the game's pose, pointed where the game's points
             gaim = warc.entry(0x26 + k - 4)
             n = fcv.parse(gaim).max_frame
-            first, length = P.find_loop(hold, (2 * n, 2 * n))
-            frames = list(np.arange(first, first + length + 1e-6, 2.0))
+            if re6:  # its loop whole, over the game's length
+                frames = list(np.linspace(0.0, hold.frames, n + 1))
+            else:
+                first, length = P.find_loop(hold, (2 * n, 2 * n))
+                frames = list(np.arange(first, first + length + 1e-6, 2.0))
             fit = P.Fit(hold, model, "leon", 2.0, tol, hold.frames, True, frames=frames, loop=True)
             order = fit.order
             fixed = {q: model.parts[q].pos for q in (10, 16, 20, 24) if q in order}
@@ -200,7 +208,14 @@ def poses(weapons, ref, model, tol, archives):
             # (DevJunior, 20.12.2026, video 129652: "cuando intento apuntar hacia arriba ya no se mueve la cabeza") the
             # head follows the aim: its turn in the level pose (k 0), turned as the arm turns from the level pose to this
             # one (HEAD_SHARE of it), 40 % of that in the neck
-            if k == 0:
+            if k == 0 and re6:  # RE6's gun line is another than the game's: the turn onto it took the eyes off it
+                h = P.fk(model, rows[0])[0][4]
+                see = h @ np.array([0.0, 0.0, 1.0])
+                yaw = math.atan2(see[0], see[2])
+                print("the head turned back by %.0f deg onto the gun's line" % math.degrees(yaw))
+                head_ref = (RT.rot_y(-yaw) @ h, want)
+                rows = head_follow(rows, model, head_ref[0], np.eye(3))
+            elif k == 0:
                 head_ref = (P.fk(model, rows[0])[0][4], want)
             else:
                 ax, an = P.axis_angle(P.rotation_between(head_ref[1], want))
@@ -247,6 +262,11 @@ def poses(weapons, ref, model, tol, archives):
         # (video 129647: "sigue habiendo ese acomodo incluso al recargar la pistola") the game's reloads (PL_ARC 0x2D..0x2F
         # by weapon_lv_reload) start from the remake's aim and end in it: in from it by frame 6, back into it over the
         # last 8 frames (move.dat 0xB0 + level, 0xB4 + level for wep05/06; patch 0955 takes them by the game's length)
+        if re6:  # RE6's reload in place of the game's, out of this aim and back into it
+            entries = [0x2D + lv for lv in range(3)]
+            for row in M.reload_rows(lib, model, tol, level, warc, entries, RELOAD_BASE[name]):
+                out.append((row[0], row[4]))
+            continue
         for lv in range(3):
             g = warc.entry(0x2D + lv - 4)
             n = fcv.parse(g).max_frame
@@ -263,7 +283,8 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--leon", required=True)
     ap.add_argument("--general", required=True)
-    ap.add_argument("--weapons", required=True)
+    ap.add_argument("--weapons")
+    ap.add_argument("--re6", help="the RE6 Movement mod's re6_combat/leon: its aim and shot instead of the remake's")
     ap.add_argument("--wep01", required=True)
     ap.add_argument("--wep06")
     ap.add_argument("--tolerance", type=float, default=0.004)
@@ -275,7 +296,10 @@ def main():
     archives = {"wep01": a.wep01}
     if a.wep06:
         archives["wep06"] = a.wep06
-    new = poses(a.weapons, gen[0], model, a.tolerance, archives)
+    new = poses(a.weapons, gen[0], model, a.tolerance, archives, a.re6)
+    if a.re6:  # the elbows' hinge, the forearms' share of the hands' turn
+        import tidy_arms as A
+        new = [(c, A.tidy_motion(model, d, a.tolerance)[0] or d) for c, d in new]
     rows, ents, steps = L.read_move(a.pack)
     codes = {c for c, _d in new}
     keep = [i for i, r in enumerate(rows) if r[0] not in codes]

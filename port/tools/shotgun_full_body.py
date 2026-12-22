@@ -102,7 +102,7 @@ class Maker:
         self.fore = np.array(fore, float)
         self.disc = {e: warc.entry(e) for _c, e in AIM + FIRE + [DRAW, DOWN] + RELOAD}
         n = fcv.parse(self.disc[0x16]).max_frame
-        first, length = P.find_loop(holdm, (2 * n, 2 * n))
+        first, length = (0.0, holdm.frames) if holdm.name.startswith("re6_") else P.find_loop(holdm, (2 * n, 2 * n))
         self.n = n + own
         fit = P.Fit(holdm, model, "leon", 2.0, tol, holdm.frames, True,
                     frames=list(np.linspace(first, first + length, self.n + 1)), loop=True)
@@ -325,6 +325,7 @@ def main():
     ap.add_argument("out")
     for x in ("--leon", "--general", "--weapons", "--wep07"):
         ap.add_argument(x, required=True)
+    ap.add_argument("--re6", help="the RE6 Movement mod's re6_combat/leon: its aim's body instead of the remake's")
     ap.add_argument("--gun", nargs=2, metavar=("IN", "OUT"))
     ap.add_argument("--raise", dest="raise_", type=float, default=0.0, help="mm the modded gun's butt sits higher")
     ap.add_argument("--fore", default="0,0,0", help="the left hand's place on the modded gun against the disc's (mm)")
@@ -336,6 +337,10 @@ def main():
     _v, gen = R.read_motlist(Path(a.general))
     clip = [L.clip_of(a.weapons, "cha0_wp4100H.motlist.663", x, gen[0])
             for x in ("0160_hold_loop", "0500_shoot", "0510_shoot_after")]
+    if a.re6:  # DevJunior, 22.12.2026: RE6's stand with a long gun; the shot and the pump stay the remake's (RE6's long
+        # gun shot here is a rifle's), as turns laid on it
+        import re6_movement_pack as M
+        clip[0] = M.Library(a.re6, gen[0]).motion("aim_hold_ar")
     warc = U.Archive(Path(a.wep07).read_bytes(), ">")
     rows, ents, steps = L.read_move(Path(a.pack))
     have = {r[0]: ents[struct.unpack_from(">BBH", r)[2]] for r in rows}

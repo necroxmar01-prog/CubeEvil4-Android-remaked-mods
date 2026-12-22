@@ -264,6 +264,15 @@ def read_move(path):
 
 
 def write_move(path, rows, ents, steps):
+    # only the entries a row uses (each tool appended its own and left the replaced ones behind)
+    used, kept, new = {}, [ents[0]] if len(ents) else [], []
+    for r in rows:
+        old = struct.unpack_from(">H", r, 2)[0]
+        if old not in used:
+            used[old] = len(kept)
+            kept.append(ents[old])
+        new.append(r[:2] + struct.pack(">H", used[old]) + r[4:])
+    rows, ents = new, kept
     if len(rows) > 160:  # runtime/locomotion.cpp (95 until 13.12.2026, 64 before the crouching, 03.12.2026)
         raise SystemExit("move.dat: %d movements, the game takes 160" % len(rows))
     ents = list(ents)

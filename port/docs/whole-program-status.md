@@ -26049,3 +26049,17 @@ correctamente“.
   Vorbild geformt), `skin_hair_cards.py` (Haarkarten eines Remake-Mods mit den Haarketten des Spiels, 29.187 Dreiecke).
   Geprüft: `re4_format_compare` ohne Abweichung für pl00/pl08, Daten 6,3/6,5 MB (Grenze 8,39), Bilder in Ruhe und zwei
   Posen. **Nicht getestet** auf dem Gerät.
+- Nachtrag 22.12.2026, **RE6 im Kampf, Koffer, Funkgerät-Arm, Loch in der Jacke** (DevJunior, Bericht 041134, 8 Bilder).
+  (1) Koffer: Patch 0973 lief vor 0953 mit derselben Taste und sortierte nur; das Zusammenlegen und die Sachen vom Rand
+  kamen nie dran. `re4_case_sort` ruft jetzt `re4_case_arrange`: Stapel (Munition, Granaten, Kräuter, Mischungen, Sprays;
+  gleiche auf gleiche, nie gemischt; nur mit dem Stapel-Cheat), dann `re4_case_pack` (case_sort.cpp): 16 Ordnungen und eine
+  Suche mit Rückschritten, die größte freie Fläche gewinnt. **Patch 0999** (`puzzle.cpp PutInCase`): beim Aufheben wird der
+  Koffer geordnet, wenn der Gegenstand nur so passt. (2) `port/tools/re6_combat_pack.py`: Tritte auf Betäubte (4 stehend,
+  2 kniend) und die drei Messerhiebe aus RE6 in melee.dat; `pistol_full_body.py --re6` (Zielen, Schuss, Nachladen aller
+  Pistolen), `shotgun_full_body.py --re6` (Stand aus RE6; Rückstoß und Pumpen weiter aus dem Remake). move.dat ohne die
+  liegengebliebenen Einträge (2,03 → 1,72 MB). (3) `codec_call.cpp armToEar`: die Hand ging am Ohr vorbei über den Kragen;
+  jetzt Fingerspitzen am Ohr, Handfläche zum Kopf, Ellbogen als Scharnier, Unterarm dreht mit. (4)
+  `port/tools/skin_fill_back.py`: dem Hemd und Gürtel von pl00 fehlte unter der Jacke der Rücken (2096 Dreiecke), aus pl08
+  ergänzt. Gesichtstextur: Brauen und Lidstrich aufgehellt (Skin v63).
+  Geprüft: i686-Build, runtime-test 0 Fehler (auch mit den neuen move.dat / melee.dat; casesort mit seinem Koffer),
+  `re4_format_compare` ohne Abweichung (pl00, pl08, wep07), Posen als Bilder. **Nicht getestet** auf dem Gerät.

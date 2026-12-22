@@ -39,51 +39,25 @@ struct Was {
     pzlPiece* p;
     f32 x, y;
     s8 orient;
-    int area;
 };
-
-int areaOf(pzlPiece* p)
-{
-    const int sx = p->size_x(), sy = p->size_y();
-    int n = 0;
-    for (int i = 0; i != sx; sx > 0 ? i++ : i--) {
-        for (int j = 0; j != sy; sy > 0 ? j++ : j--) {
-            n += p->shape((s8) i, (s8) j) ? 1 : 0;
-        }
-    }
-    return n;
-}
-
-// the first place from the top left (row by row) that takes p, in orientation 0 or 1 (the pieces are bars and
-// blocks: 2 and 3 give the same places); 1 = put
-int putFirst(pzlBoard* b, pzlPiece* p)
-{
-    const int h = b->size_y(), w = b->size_x();
-    for (int o = 0; o < 2; o++) {
-        p->orientation(o);
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                p->set_ver0_x((f32) x);
-                p->set_ver0_y((f32) y);
-                if (b->putPiece(p)) {
-                    return 1;
-                }
-            }
-        }
-    }
-    return 0;
-}
 
 }  // namespace
 
 extern "C" int re4_stack_items(void);  // runtime/cheats.cpp (patch 0254)
+extern "C" int re4_stack_kind(int id, int type);
+extern "C" int re4_stack_merge(cItem* a, cItem* b);
+int re4_case_pack(pzlBoard* board, pzlPiece** pieces, int n, int need, bool* in);  // runtime/case_sort.cpp
 
 // (DevJunior, 26.11.2026: "if the user has the stack option on, the stacks combine by themselves with that move") with
 // the cheat "Stack items" on, the ammo of one kind (item type 2, as the cheat stacks only ammo) is put together first,
 // in the case and on the side space: the game's own combine (cItemMgr::combine, as dropping one box on another does),
 // up to the slot's most (itemMaxNum: the cheat's value); emptied boxes leave the case (rehash). The item being picked up
 // (the extra piece) stays apart. Returns how many boxes were emptied.
-static int mergeAmmo(pzlPlayer* pl)
+// (DevJunior, 22.12.2026: "el inventario no stackea con el botón de autoacomodar las plantas medicinales u
+// combinaciones") all the cheat stacks: the grenades too, and the recovery items (herbs, their mixes, sprays, eggs, fish)
+// of one kind onto one stack, never mixed with one another (re4_stack_merge, not the game's combine: green + green stays
+// two green ones).
+static int mergeStacks(pzlPlayer* pl)
 {
     if (re4_stack_items() <= 0) {
         return 0;
@@ -91,29 +65,50 @@ static int mergeAmmo(pzlPlayer* pl)
     int emptied = 0;
     for (int i = 0; i < pl->pieceMax(); i++) {
         pzlPiece* p = pl->pieceAt(i);
-        if (p->isEmpty() || !p->isAlive() || p == pl->pieceExtra() || !p->item || p->item->isEmpty() ||
-            itemType(p->item->id) != 2) {
+        if (p->isEmpty() || !p->isAlive() || p == pl->pieceExtra() || !p->item || p->item->isEmpty()) {
             continue;
         }
-        for (int j = i + 1; j < pl->pieceMax(); j++) {
+        const int type = itemType(p->item->id);
+        if (!re4_stack_kind(p->item->id, type)) {
+            continue;
+        }
+        for (int j = i + 1; j < pl->pieceMax() && !p->item->isEmpty(); j++) {
             pzlPiece* q = pl->pieceAt(j);
             if (q->isEmpty() || !q->isAlive() || q == pl->pieceExtra() || !q->item || q->item->isEmpty() ||
                 q->item->id != p->item->id) {
                 continue;
             }
-            if (!ItemMgr.combine(p->item, q->item, 0)) {
-                break;  // p is full
+            cItem *a = p->item, *b = q->item;
+            if (b == ItemMgr.weapon()) {  // the grenade in his hands keeps its slot
+                a = q->item;
+                b = p->item;
             }
-            if (q->item->isEmpty()) {
-                emptied++;
+            if (type == 6) {
+                if (!re4_stack_merge(a, b)) {
+                    continue;
+                }
+                if (b->num == 0) {
+                    ItemMgr.erase(b);
+                }
+            } else if (!ItemMgr.combine(a, b, 0)) {
+                continue;
             }
+            emptied += b->isEmpty() ? 1 : 0;
         }
     }
     if (emptied) {
         pl->rehash();
-        re4_log("case: stacks put together, %d boxes emptied", emptied);
+        re4_log("case: stacks put together, %d slots emptied", emptied);
     }
     return emptied;
+}
+
+static void back(pzlBoard* b, const Was& w)
+{
+    w.p->orientation(w.orient);
+    w.p->m_pos_x = w.x;
+    w.p->m_pos_y = w.y;
+    b->putPiece(w.p);
 }
 
 // 1 = something moved
@@ -122,7 +117,7 @@ int re4_case_arrange(pzlPlayer* pl)
     if (pl == 0 || pl->pieceInHand()) {
         return 0;
     }
-    const int merged = mergeAmmo(pl);
+    const int merged = mergeStacks(pl);
     pzlBoard* b = pl->boardPtr();
     pzlBoard* space = pl->spacePtr();
     Was was[64];
@@ -145,55 +140,41 @@ int re4_case_arrange(pzlPlayer* pl)
         w->x = p->m_pos_x;
         w->y = p->m_pos_y;
         w->orient = p->m_orientation;
-        w->area = areaOf(p);
     }
-    // the largest first (ties: as they were)
-    for (int i = 1; i < n; i++) {
-        Was w = was[i];
-        int j = i - 1;
-        while (j >= 0 && was[j].area < w.area) {
-            was[j + 1] = was[j];
-            j--;
-        }
-        was[j + 1] = w;
-    }
+    // the case's and the side's together: a weapon at the side needs its place kept free (runtime/case_sort.cpp)
+    pzlPiece* all[128];
+    bool in[128];
     for (int i = 0; i < n; i++) {
         b->rmPiece(was[i].p);
+        all[i] = was[i].p;
     }
-    int put = 0;
-    while (put < n && putFirst(b, was[put].p)) {
-        put++;
-    }
-    if (put < n) {
-        // not all back: the old places
-        for (int i = 0; i < put; i++) {
-            b->rmPiece(was[i].p);
-        }
-        for (int i = 0; i < n; i++) {
-            was[i].p->orientation(was[i].orient);
-            was[i].p->m_pos_x = was[i].x;
-            was[i].p->m_pos_y = was[i].y;
-            b->putPiece(was[i].p);
-        }
-        re4_log("case: %d items, %d did not fit back in order: left as they were", n, n - put);
-        return merged ? 1 : 0;
-    }
-    // the side space's items into the free room, where they fit
-    int in = 0;
     for (int i = 0; i < ns; i++) {
         space->rmPiece(side[i].p);
-        if (putFirst(b, side[i].p)) {
-            in++;
+        all[n + i] = side[i].p;
+    }
+    if (n + ns == 0) {
+        return merged ? 1 : 0;
+    }
+    int put = re4_case_pack(b, all, n + ns, n, in);
+    int fromSide = 0;
+    if (put == 0) {
+        for (int i = 0; i < n; i++) {
+            back(b, was[i]);
+        }
+        re4_log("case: %d items did not fit back in order: left as they were", n);
+    }
+    for (int i = 0; i < ns; i++) {
+        if (put && in[n + i]) {
+            fromSide++;
         } else {
-            side[i].p->orientation(side[i].orient);
-            side[i].p->m_pos_x = side[i].x;
-            side[i].p->m_pos_y = side[i].y;
-            space->putPiece(side[i].p);
+            back(space, side[i]);
         }
     }
     pl->rehash();
-    re4_log("case: %d items put in order, %d of %d from the side space put in", n, in, ns);
-    return 1;
+    if (put) {
+        re4_log("case: %d items put in order, %d of %d from the side space put in", n, fromSide, ns);
+    }
+    return put || merged ? 1 : 0;
 }
 
 // Patch 0989 (PzzlThinking::move, Z with an item in hand; DevJunior, 18.12.2026: "el inventario no puede reacomodarse
@@ -220,50 +201,24 @@ int re4_case_arrange_hand(pzlPlayer* pl)
         w.x = p->m_pos_x;
         w.y = p->m_pos_y;
         w.orient = p->m_orientation;
-        w.area = areaOf(p);
     }
     const f32 hx = hand->m_pos_x, hy = hand->m_pos_y;
     const s8 ho = hand->m_orientation;
-    was[n].p = hand;
-    was[n].x = hx;
-    was[n].y = hy;
-    was[n].orient = ho;
-    was[n].area = areaOf(hand);
-    const int all = n + 1;
-    for (int i = 1; i < all; i++) {
-        Was w = was[i];
-        int j = i - 1;
-        while (j >= 0 && was[j].area < w.area) {
-            was[j + 1] = was[j];
-            j--;
-        }
-        was[j + 1] = w;
+    pzlPiece* all[65];
+    bool in[65];
+    for (int i = 0; i < n; i++) {
+        b->rmPiece(was[i].p);
+        all[i] = was[i].p;
     }
-    for (int i = 0; i < all; i++) {
-        if (was[i].p != hand) {
-            b->rmPiece(was[i].p);
-        }
-    }
-    int put = 0;
-    while (put < all && putFirst(b, was[put].p)) {
-        put++;
-    }
-    if (put < all) {
-        for (int i = 0; i < put; i++) {
-            b->rmPiece(was[i].p);
-        }
-        for (int i = 0; i < all; i++) {
-            if (was[i].p == hand) {
-                continue;
-            }
-            was[i].p->orientation(was[i].orient);
-            was[i].p->m_pos_x = was[i].x;
-            was[i].p->m_pos_y = was[i].y;
-            b->putPiece(was[i].p);
+    all[n] = hand;
+    if (!re4_case_pack(b, all, n + 1, n + 1, in)) {
+        for (int i = 0; i < n; i++) {
+            back(b, was[i]);
         }
         hand->orientation(ho);
         hand->m_pos_x = hx;
         hand->m_pos_y = hy;
+        hand->setInHand();
         re4_log("case: no room for the item in hand even in order (%d items): left as it was", n);
         return 0;
     }

@@ -1,0 +1,24 @@
+# Patch 0999 (DevJunior, 22.12.2026: "el inventario a veces no se acomoda a pesar de tener espacio para otra arma"). Not a
+# bug of the prototype: a port feature of the mods with runtime/case_arrange.cpp and case_sort.cpp.
+# game/puzzle.cpp PutInCase (an item picked up): no free place for it as the case lies, but one once its items are put
+# in order: they are, and the item goes in (re4_case_arrange_hand), instead of the case screen with the item in hand.
+--- a/src/game/puzzle.cpp
++++ b/src/game/puzzle.cpp
+@@ -1626,6 +1626,7 @@
+ // placement nests share i/j); the fill-up loop is a guarded do-while (`cmpwi nOrder,0; ble`).
+ // `last` is r31 in the target = an allocno that crosses a call; the three COMPILER-DIFF lines below
+ // give it a codeless def before get() (see docs/research/ "DOL puzzle final closer").
++extern int re4_case_arrange_hand(pzlPlayer* pl); /* port (patch 0999): runtime/case_arrange.cpp */
+ int PutInCase(ITEM_ID item_id, u16 item_num, int size)
+ {
+     cItem item;
+@@ -1712,6 +1713,9 @@
+                 }
+             }
+         }
++        if (re4_case_arrange_hand(pl)) {
++            ok = 1; /* port (patch 0999, mods): room made by putting the case in order */
++        }
+     }
+ placed:
+     pl->save();
