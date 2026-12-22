@@ -71,7 +71,7 @@ namespace {
 using re4fists::kSlots;
 using re4fists::kCounter;
 const f32 kCounterReach = 3500.0f;  // mm all round within which the counter kick turns him to a foe
-const int kRows = 64;
+const int kRows = 96;
 const unsigned kMaxBytes = 0x200000;
 const int kTap = 8;                 // a press of the knife key at most this long is a tap: a blow
 const int kQueue = 1;               // a tap during a blow: the next blow from its cancel frame
@@ -154,6 +154,17 @@ int gGroundPick = -1;   // the row drawn for this ground blow (-1: the one of be
 int gGroundLast = -2;
 u32 gGroundSeed = 0x5EED;
 re4fists::Strike gGroundTune;
+// (DevJunior, 22.12.2026: "tacleada (solo sería al correr + el botón de melee)"; "ataques por la espalda") two blows of RE6's
+// outside the combo (port/tools/re6_moves_pack.py): the tackle out of the run, which throws the ones it meets off their
+// feet, and the turning blow on one close behind Leon with nobody in front. kSpecial is their place in gSlot.
+const int kSpecial = 64;
+const char* const kTackle = "mv_tackle";
+const char* const kBehind = "mv_back";
+const f32 kBehindReach = 1500.0f;  // mm
+const f32 kSpecialBall = 650.0f;   // mm round the shoulder / the striking limb
+int gSpecialRow = -1;
+bool gSpecialTurns;                // the clip turns him itself: no steering
+re4fists::Strike gSpecialTune;
 int gArm;  // the blows now: 0 the combo, 1 a long gun's, 2 a handgun's, 3 the TMP's
 re4fists::Strike gArmTune, gArmGroundTune;
 char gCfgPath[1600];
@@ -240,6 +251,9 @@ int rowOf(int slot)
     if (slot == kCounter) {
         return gCounterRow;
     }
+    if (slot == kSpecial) {
+        return gSpecialRow;
+    }
     if (slot == re4fists::kGround) {
         if (gGroundPick >= 0) {
             return gGroundPick;
@@ -254,6 +268,9 @@ const re4fists::Strike& tuneOf(int slot)
     if (slot == re4fists::kGround && gGroundPick >= 0) {
         return gGroundTune;
     }
+    if (slot == kSpecial) {
+        return gSpecialTune;
+    }
     return gArm && slot < kSlots ? gArmTune
          : slot == re4fists::kGround && gArm && gArmGroundRow[gArm - 1] >= 0 ? gArmGroundTune : gTune.strikes[slot];
 }
@@ -261,6 +278,9 @@ const re4fists::Strike& tuneOf(int slot)
 // The weapon stays in his hands during this blow
 bool armed(int slot)
 {
+    if (slot == kSpecial) {
+        return true;
+    }
     return gArm && (slot < kSlots || (slot == re4fists::kGround && gGroundPick >= 0) || (slot == re4fists::kGround && gArmGroundRow[gArm - 1] >= 0));
 }
 
@@ -709,6 +729,24 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
     // (the library takes the hand or foot that reaches farthest forward; the ground blow 047's: the left fist, since
     // 16.12.2026: until then the right foot, part 20, which never came down on the body)
     const int part = r.part;
+    if (gSlot == kSpecial) {
+        // the shoulder's or the turning limb's: the kick's hurt round the limb, half a step before Leon
+        const cParts* q = pl->getPartsPtr(gSpecialTurns ? part : 2);
+        Vec at = {q->mat[0][3], q->mat[1][3], q->mat[2][3]};
+        if (!gSpecialTurns) {
+            at.x += sinf(pl->ang.y) * 300.0f;
+            at.z += cosf(pl->ang.y) * 300.0f;
+        }
+        const u32 hits = PlWepHitCheck3(&at, 0x14, kSpecialBall, 0xA);
+        if (hits) {
+            SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
+        }
+        if (gSaid < 24 && (hits || last)) {
+            gSaid++;
+            re4_log("fists: %s: %u hit", r.name, (unsigned) hits);
+        }
+        return hits != 0;
+    }
     const cParts* lp = pl->getPartsPtr(part);
     const cParts* cp = pl->getPartsPtr(2);
     const float l[3] = {lp->mat[0][3], lp->mat[1][3], lp->mat[2][3]};
@@ -814,7 +852,7 @@ void plFist(cPlayer* pl)
         const int cancel = re4fists::cancelFrame(s, r.hit, r.cancel, r.last);
         pl->Motion.Seq_speed = gPaceSet = s.speed * re4_bullet_share();  // (the game's slow sets it every frame)
         cEm* foe = 0;
-        if (pl->Motion.Seq_frame < (f32) hit) {
+        if (pl->Motion.Seq_frame < (f32) hit && !(gSlot == kSpecial && gSpecialTurns)) {
             foe = steer(pl);
         }
         const Vec before = pl->pos;
@@ -961,6 +999,48 @@ void drawGround()
         }
     }
     gGroundLast = gGroundPick;
+}
+
+void start(cPlayer* pl, int slot);
+
+// The blows outside the combo for this press: the tackle while he runs, the turning blow with one close behind him and
+// nobody in front. true: it plays
+bool special(cPlayer* pl)
+{
+    const char* name = 0;
+    if (pl->r_no_1 == 3) {
+        name = kTackle;
+    } else {
+        bool front = false, back = false;
+        for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+            if (m->id < 0x10 || m->id >= 0x40 || m->hp <= 0 || fabsf(m->pos.y - pl->pos.y) > 1200.0f) {
+                continue;
+            }
+            const f32 dx = m->pos.x - pl->pos.x, dz = m->pos.z - pl->pos.z;
+            const f32 d = dx * dx + dz * dz;
+            const f32 turn = fabsf(wrapPi(atan2f(dx, dz) - pl->ang.y));
+            front = front || (d < 2200.0f * 2200.0f && turn < 1.4f);
+            back = back || (d < kBehindReach * kBehindReach && turn > 2.2f);
+        }
+        if (back && !front) {
+            name = kBehind;
+        }
+    }
+    const int row = name ? rowNamed(name) : -1;
+    if (row < 0) {
+        return false;
+    }
+    re4fists::Tuning d;
+    re4fists::defaults(&d);
+    gSpecialTune = d.strikes[0];
+    gSpecialTune.start = gSpecialTune.hit = gSpecialTune.cancel = -1;
+    gSpecialTune.start = 0;  // the whole clip: his way in the tackle, his turn in the other
+    gSpecialTune.step = 1.0f;
+    gSpecialTune.speed = 1.2f;
+    gSpecialRow = row;
+    gSpecialTurns = name == kBehind;
+    start(pl, kSpecial);
+    return true;
 }
 
 void start(cPlayer* pl, int slot)
@@ -1110,6 +1190,9 @@ void re4_fists_input(cPlayer* pl)
                 start(pl, re4fists::kGround);
                 return;
             }
+            if (special(pl)) {
+                return;
+            }
             const int slot = nextSlot(-1);
             if (slot >= 0) {
                 start(pl, slot);
@@ -1153,11 +1236,29 @@ void re4_fists_input(cPlayer* pl)
             start(pl, re4fists::kGround);
             return;
         }
+        if (special(pl)) {
+            return;
+        }
         const int slot = nextSlot(-1);
         if (slot >= 0) {
             start(pl, slot);
         }
     }
+}
+
+// runtime/dodge.cpp: a clip of the library by its name (the dives, getting up; port/tools/re6_moves_pack.py), its last
+// frame, the frame until which he is not hurt and the one from which it may end; 0 none
+void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel)
+{
+    load();
+    const int r = gRows > 0 ? rowNamed(name) : -1;
+    if (r < 0) {
+        return 0;
+    }
+    *last = gRow[r].last;
+    *safe = gRow[r].hit;
+    *cancel = gRow[r].cancel;
+    return gRow[r].mot;
 }
 
 // runtime/dodge.cpp (the game thread, in Leon's input): the counter kick now; 1 and its hit frame in game frames at its

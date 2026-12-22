@@ -162,6 +162,12 @@ void re4_csaw_clash_pose(void* em);
 /* Patch 1000 (em10.cpp): a mod's Dr. Salvador in every room (runtime/salvador_skin.cpp) */
 void re4_salvador_skin(void* em);
 int re4_salvador_skinned(void* em);
+// patch 1002 (mods; runtime/finisher.cpp): the grabs of a pack
+struct cPlayer;
+void re4_grab_back(void* em, void (*leonRoutine)(cPlayer*));
+void re4_grab_fail(void* em);
+void* re4_grab_fail_leon(void* pl, void* mot);
+int re4_grab_failed(void* em);
 /* Patch 0978 (em10.cpp Dm_Small, before its motion moves; runtime/react.cpp): the knee's stun held longer */
 void re4_knee_stun(void* em, int knee);
 /* Patch 0973 (Sscrn/ss_pzzl.cpp PieceSelect::move): the case's auto sort, runtime/case_sort.cpp */

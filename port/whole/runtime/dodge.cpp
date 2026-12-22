@@ -32,6 +32,14 @@
 // The app's dodge key (DevJunior's choice, 03.12.2026: B tapped in the remake's layout, held the crouch;
 // re4_dodge_press): a dodge at once, as the run key while aiming, wherever he may dodge.
 //
+// The dives (DevJunior, 22.12.2026: "lanzarse en 4 direcciones (esto para darle más movilidad al sistema de lanzarse
+// actual)"; "levantarse, también en movimiento (serviría para levantarse rápido después de lanzarse)"), RE6's, from the
+// pack's fists.dat by name (port/tools/re6_moves_pack.py): in place of the roll out of the run, and out of a light step
+// by the key once more before the step's cancel frame (so twice while aiming), the way the stick points against his
+// facing, which he keeps. He lands on the floor; from the clip's cancel frame on the stick gets him up on the move
+// (five clips by the way it points, the rest of the angle turned over the clip) straight into the walk or the run, any
+// key or kLieFrames later he gets up on the spot. None in the pack: the roll as before.
+//
 // The bullet time (DevJunior, 03.12.2026: "si logro esquivar perfectamente un golpe cuando estoy apuntando y hago el
 // esquive se active tiempo bala y me permita regresar con un ataque patada melee"): a perfect dodge of a dodge begun
 // while aiming slows the game for the pack's camera.cfg [move] bullet_time game frames (0: never) with the game's own
@@ -64,6 +72,7 @@
 #include "act_btn.h"
 
 #include <math.h>
+#include <string.h>
 
 #include <atomic>
 
@@ -81,6 +90,8 @@ extern "C" void re4_move_carry(int frames);        // runtime/locomotion.cpp: no
 extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [move] (4 the dodges' pace, 6 style, 7 rolls)
 extern "C" void re4_move_aim_stick(float* x, float* y);  // runtime/move_aim.cpp: "Move and aim"'s left stick
 extern "C" float re4_bullet_share(void);  // below
+extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // runtime/fists.cpp
+extern "C" int re4_fists_long_gun(void);  // runtime/locomotion.cpp
 
 namespace {
 
@@ -100,10 +111,11 @@ const u32 kAct = 0x100u | 0x200u;  // the fire / action keys
 enum {
     kBackDuck = 0, kHandspring = 1, kBackflip = 2, kLeft = 3, kRight = 4, kCrouch = 5, kForward = 6, kTurnBack = 7,
     kStepF = 8, kStepB = 9, kStepL = 10, kStepR = 11, kDive = 12,
+    kDiveF = 13, kDiveB = 14, kDiveL = 15, kDiveR = 16,
 };
-const char* const kName[13] = {"back (duck)", "back handspring", "backflip", "left", "right", "down on the spot",
+const char* const kName[17] = {"back (duck)", "back handspring", "backflip", "left", "right", "down on the spot",
                                "forward roll", "forward, turning", "step forward", "step back", "step left",
-                               "step right", "dive roll"};
+                               "step right", "dive roll", "dive ahead", "dive back", "dive left", "dive right"};
 
 const f32 kBulletPace = 0.8f;      // Leon's pace in the bullet time (the game's slow mode: 0.6)
 const int kBulletAfterHit = 14;    // game frames of bullet time left after the counter kick lands
@@ -156,6 +168,11 @@ int gKind = -1;
 unsigned gFrame;
 unsigned gDodges;
 int gSaid;
+const int kLieFrames = 7;   // game frames on the floor without a key before he gets up
+bool gUp;                   // a dive's second part: he gets up
+bool gUpMoves;              // ... on the move
+f32 gUpTurn;                // radians still to turn while he does
+unsigned gUps;
 
 f32 wrap(f32 a)
 {
@@ -190,6 +207,75 @@ bool knifeKey()
     return (Key.trg & 0x800) != 0 || (Joy[0].trg & 0x40) != 0;
 }
 
+// RE6's clip `name`, the long gun's when he holds one; 0 none in the pack
+void* re6Clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel)
+{
+    char full[16];
+    strncpy(full, name, 11);
+    full[11] = 0;
+    if (re4_fists_long_gun()) {
+        strcat(full, "_ar");
+        if (void* m = re4_fists_clip(full, last, safe, cancel)) {
+            return m;
+        }
+    }
+    return re4_fists_clip(name, last, safe, cancel);
+}
+
+void* diveClip(int side, unsigned* last, unsigned* cancel, unsigned* safe)
+{
+    static const char* const kClip[4] = {"dv_f", "dv_b", "dv_l", "dv_r"};
+    return re6Clip(kClip[side], last, safe, cancel);
+}
+
+// The stick's way in the world (the game's yaw) against his facing; false at rest
+bool stickWay(cPlayer* pl, f32* rel)
+{
+    const f32 sx = axis(Key.stickX), sy = axis(Key.stickY);
+    if (sqrtf(sx * sx + sy * sy) < kDead) {
+        return false;
+    }
+    f32 cam = pl->ang.y;
+    if (!re4_free_cam_yaw(&cam)) {
+        cam = pl->ang.y;
+    }
+    *rel = wrap(wrap(cam - atan2f(sx, sy)) - pl->ang.y);
+    return true;
+}
+
+// After a dive: up again, the way the stick points (`moves`), else on the spot. false: no clip for it
+bool getUp(cPlayer* pl, bool moves, f32 rel)
+{
+    static const char* const kClip[5] = {"gu_f", "gu_l", "gu_r", "gu_bl", "gu_br"};
+    static const f32 kTurn[5] = {0.0f, 1.5707963f, -1.5707963f, 3.1415927f, -3.1415927f};
+    void* mot = 0;
+    gUpTurn = 0.0f;
+    if (moves) {
+        const f32 a = fabsf(rel);
+        const int k = a < 0.785f ? 0 : a < 2.356f ? (rel > 0.0f ? 1 : 2) : rel > 0.0f ? 3 : 4;
+        mot = re6Clip(kClip[k], &gLast, &gSafe, &gCancel);
+        gUpTurn = rel - kTurn[k];
+    }
+    gUpMoves = mot != 0;
+    if (!mot) {
+        mot = re6Clip("gu_up", &gLast, &gSafe, &gCancel);
+        gUpTurn = 0.0f;
+    }
+    if (!mot) {
+        return false;
+    }
+    gUp = true;
+    gUps++;
+    gFrame = 0;
+    MotionSetCore(pl, &pl->Motion, mot, 0, 4, 1, 0);
+    pl->Motion.Seq_speed = gPaceSet = gPace * re4_bullet_share();
+    if (gSaid < 24 || gUps % 50 == 0) {
+        gSaid++;
+        re4_log("dodge: up again %s (%u frames)", gUpMoves ? "on the move" : "on the spot", gLast);
+    }
+    return true;
+}
+
 void plDodge(cPlayer* pl)
 {
     switch (pl->r_no_2) {
@@ -199,6 +285,7 @@ void plDodge(cPlayer* pl)
         pl->dmg.set(0, (int) ((f32) gSafe / gPace) + 1);  // not hurt over the dodge's fast part
         gFrame = 0;
         gPerfect = false;
+        gUp = gUpMoves = false;
         pl->r_no_2 = 1;
         break;
     case 1: {
@@ -212,6 +299,28 @@ void plDodge(cPlayer* pl)
         const bool act = (Key.on & kAim) || (Key.trg & (kAct | kRun)) || knifeKey();
         const f32 sx = axis(Key.stickX), sy = axis(Key.stickY);
         const bool steer = sqrtf(sx * sx + sy * sy) >= kDead && !(Key.on & kAim);
+        if (gKind >= kDiveF && !gUp) {
+            // on the floor from the cancel frame on: up as soon as he is asked to, or after a moment
+            f32 rel = 0.0f;
+            const bool moves = steer && stickWay(pl, &rel);
+            if (end || gFrame >= gLast || (gFrame >= gCancel && (act || moves || gFrame >= gCancel + kLieFrames))) {
+                if (getUp(pl, moves, rel)) {
+                    break;
+                }
+            } else {
+                break;
+            }
+        } else if (gKind >= kDiveF && !end && gFrame < gLast) {
+            if (gUpTurn != 0.0f) {
+                const f32 left = (f32) (gLast - gFrame) / (gPace > 0.1f ? gPace : 1.0f);
+                const f32 now = left > 1.0f ? gUpTurn / left : gUpTurn;
+                pl->ang.y = LIMIT_ANGLE(pl->ang.y + now);
+                gUpTurn -= now;
+            }
+            if (gFrame < gCancel || !(act || (steer && !gUpMoves))) {
+                break;
+            }
+        }
         const unsigned moveOut = gSafe + (unsigned) ((f32) (gCancel > gSafe ? gCancel - gSafe : 0) * kMoveOutShare);
         if (end || gFrame >= gLast || (gFrame >= gCancel && act) || (gFrame >= moveOut && steer)) {
             if (gSaid < 12) {
@@ -233,6 +342,22 @@ void plDodge(cPlayer* pl)
         }
         break;
     }
+    }
+}
+
+void startDive(cPlayer* pl, int side, void* mot, unsigned last, unsigned cancel, unsigned safe)
+{
+    gMot = mot;
+    gLast = last;
+    gCancel = cancel;
+    gSafe = safe;
+    gKind = kDiveF + side;
+    gPace = kPace * re4_move_tune(4);
+    SetPlDamage(0, plDodge);
+    gDodges++;
+    if (gSaid < 24) {
+        gSaid++;
+        re4_log("dodge %u: %s out of a step", gDodges, kName[gKind]);
     }
 }
 
@@ -534,6 +659,23 @@ void re4_dodge_input(cPlayer* pl)
     if (gAppKey.load() && !press) {
         return;
     }
+    // the key once more during a light step: a dive, the stick's way or the step's
+    if ((run || press) && gKind >= kStepF && gKind <= kStepR && gFrame < gCancel && pl->r_no_0 == 4 &&
+        Pl_func_tbl[4] == plDodge) {
+        f32 rel = 0.0f;
+        int side = gKind - kStepF;
+        if (stickWay(pl, &rel)) {
+            side = fabsf(rel) < 0.785f ? 0 : fabsf(rel) > 2.356f ? 1 : rel > 0.0f ? 2 : 3;
+        }
+        unsigned last = 0, cancel = 0, safe = 0;
+        if (void* mot = diveClip(side, &last, &cancel, &safe)) {
+            startDive(pl, side, mot, last, cancel, safe);
+            Key.trg &= ~(u64) kRun;
+            Key.on &= ~(u64) kRun;
+            gSinceRun = 1000;
+            return;
+        }
+    }
     bool hurt = false;
     if ((!run && !press) || !canDodge(pl, &hurt)) {
         return;
@@ -603,10 +745,19 @@ void re4_dodge_input(cPlayer* pl)
     // (11.12.2026, DevJunior: "necesito cambiar la animación de cuando se rueda … una donde se lanzaba por el aire y
     // rodaba en el suelo … para un escape rápido") the dive roll (move.dat 0xFC) in the forward roll's place, when the
     // pack has it
-    if (kind == kForward && re4_move_dodge(kDive, &last, &cancel, &safe)) {
+    // (22.12.2026) RE6's dive in its place while he runs, any of its four ways
+    void* mot = 0;
+    if (!hurt && !still && running && (kind == kForward || kind == kLeft || kind == kRight) &&
+        (mot = diveClip(side, &last, &cancel, &safe)) != 0) {
+        kind = kDiveF + side;
+        face = side == 0 && !aiming ? way : pl->ang.y;
+    }
+    if (!mot && kind == kForward && re4_move_dodge(kDive, &last, &cancel, &safe)) {
         kind = kDive;
     }
-    void* mot = re4_move_dodge(kind, &last, &cancel, &safe);
+    if (!mot) {
+        mot = re4_move_dodge(kind, &last, &cancel, &safe);
+    }
     if (!mot && kind >= kStepF && kind != kDive) {
         // a pack without the steps: the rolls of before
         static const int kRoll[4] = {kForward, kBackDuck, kLeft, kRight};

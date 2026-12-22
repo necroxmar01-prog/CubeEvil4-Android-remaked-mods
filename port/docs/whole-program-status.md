@@ -26115,3 +26115,19 @@ correctamente“.
   Mod-Waffe ohne eigene; sie ist nur zwischen Leons Fingern zu sehen. Zwei Patronen je Nachladen, zu den Bildern, an
   denen sie im Original einrasten (28/45, 23/39, 15/26): das Geräusch des Spiels ist eine einzige Aufnahme.
 - Geprüft: Formatvergleich 9819 Werte gleich, keine ungültigen Zahlen, `runtime-test` 0 Fehler. Nicht auf einem Gerät.
+
+### 22.12.2026 (abends): RE6-Bewegungen, Pistole wie im Original, Nachladen über der Schulter, Augen (Wünsche von DevJunior)
+
+- `re6_moves_pack.py`: aus dem Mod „RE6 Movement“ in `fists.dat` (nach Namen): vier Hechtsprünge, Aufstehen auf der Stelle
+  und in fünf Richtungen, Rempler, Schlag nach hinten, drei Blicke mit leeren Händen; in `finish.dat`: Wurf, Messerkonter,
+  Messerstich auf Liegende, Angriff von hinten (statt der langen Stealth-Kills), Griffe vorn und hinten mit Befreiung und
+  schlechtem Ende. Abstand und Richtung der Paare stehen im Mod (`pair_offset`, `pair_yaw`).
+- `dodge.cpp`: Hechtsprung statt Rolle im Lauf und bei erneutem Druck während des leichten Schritts; danach mit dem Stick
+  in Bewegung aufstehen. `fists.cpp`: Rempler im Lauf, Schlag nach hinten. `finisher.cpp` / `melee.cpp`: Wurf und Konter
+  auch ohne Zeitlupe bei geschwächten Betäubten. `locomotion.cpp`: Blicke mit leeren Händen, Pistolenhaltung ab der Hüfte.
+- Patch 1002 (`em10.cpp`): Griff von hinten und schlechtes Ende des Griffs vorn aus dem Paket. Ohne Paket: unverändert.
+- `pistol_original_carry.py` (move.dat 0xC8..0xCB): Pistole an der rechten Schulter wie auf der Disc, auf den heutigen
+  Bewegungen. `shotgun_tactical.py`: beim Nachladen liegt der Schaft über der Schulter.
+- `skin_eye_gaze.py`: die Augen des Skins sahen je 3,7 Grad nach außen; jetzt auf einen Punkt.
+- Geprüft: Bau i686/armhf, `runtime-test` 0 Fehler (neu: 24 Clips nach Namen, 32 Finisher), Formatvergleich, keine ungültigen
+  Zahlen, Bilder der Paare. Nicht auf einem Gerät getestet. Das neue `finish.dat` braucht die neue App (Arten 10 und 11).

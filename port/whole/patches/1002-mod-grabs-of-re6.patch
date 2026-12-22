@@ -1,0 +1,53 @@
+# Patch 1002 (mods; DevJunior, 22.12.2026: "agarres de frente, por detras con escape (quiero ver si podemos modificar las
+# animaciones de escapes)"). Not a bug of the prototype: a port feature of the mods.
+# em10/em10.cpp: the hold from behind (em10_R1_Backhold R2 0, plem10_Backhold R2 0) from the pack's finish.dat kind 11, and
+# the front strangle's bad end (em10_R1_NeckHang R2 2, plem10_NeckHang R2 2) from its kind 10 when the pack's own hold
+# (kind 7, patch 0965) played: RE6's ends on the floor, so the Ganado then gets up (R1 0x1E) instead of walking on.
+# runtime/finisher.cpp; none in the pack: the game's. On the lines as they are; declared in re4_whole_prelude.h.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -12032,7 +12032,7 @@
+         }
+         break;
+     case 2:
+-        MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x290), PL_ARC_PTR(em->subArc, 0x291), 5, 1, 0);
++        MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x290), PL_ARC_PTR(em->subArc, 0x291), 5, 1, 0); re4_grab_fail(em); /* port (patch 1002, mods) */
+         w->Timer = 0x30;
+         SndStop(w->TmpU32, 0);
+         em10CallVoiceSe2(em, w->Se_tbl[13], 8);
+@@ -12062,7 +12062,7 @@
+             if (em->hp <= 0) {
+                 em->setRno(2, 9, 0, 0);
+             } else {
+-                em10WalkRtnSet(em);
++                if (re4_grab_failed(em)) em->setRno(1, 0x1E, 0, 0); else em10WalkRtnSet(em); /* port (patch 1002, mods) */
+             }
+         } else if (pG->room_id != 0x21B) {
+             em10CamMove2(em);
+@@ -12197,7 +12197,7 @@
+         }
+         break;
+     case 2:
+-        MotionSetCore(pl, &pl->Motion, PL_ARC_PTR(arc, 0x298), 0, 5, 1, 0);
++        MotionSetCore(pl, &pl->Motion, re4_grab_fail_leon(pl, PL_ARC_PTR(arc, 0x298)), 0, 5, 1, 0); /* port (patch 1002) */
+         pl->m_Work0 = 0x28;
+         VibSetClearType(1);
+         r = CheckInWater(pl, 0);
+@@ -12640,7 +12640,7 @@
+         MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x294), 0, 5, 1, 0);
+         PlSetDamageSe(0);
+         if (pG->pl_type != 2) {
+-            EmCatchPLSet(em, PI, 2, 178.63f, 0.0f, -190.03f, plem10_Backhold);
++            EmCatchPLSet(em, PI, 2, 178.63f, 0.0f, -190.03f, plem10_Backhold); re4_grab_back(em, plem10_Backhold); /* port (patch 1002, mods) */
+         } else {
+             EmCatchPLSet(em, PI, 2, 178.53f, 0.0f, -190.03f, plem10_Backhold);
+         }
+@@ -12765,7 +12765,7 @@
+     pl->subArc = arc;
+     switch (pl->r_no_2) {
+     case 0:
+-        MotionSetCore(pl, &pl->Motion, PL_ARC_PTR(arc, 0x29A), 0, 5, 1, 0);
++        MotionSetCore(pl, &pl->Motion, re4_grab_leon(pl, PL_ARC_PTR(arc, 0x29A)), 0, 5, 1, 0); /* port (patch 1002) */
+         PlSetFace(1);
+         pl->Wep->setTrans(0, 0);
+         pl->atari.set(480.00003f, 400.0f, 10);

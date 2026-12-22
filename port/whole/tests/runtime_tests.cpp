@@ -1798,6 +1798,7 @@ void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
 int re4_move_start_test(void);
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);
+void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);
 void* re4_move_tmp_aim(int weapon, int k, void* mot);
 int re4_move_tmp_shouldered(void);
 void re4_move_set(int on);
@@ -3278,6 +3279,24 @@ static void testFinish()
         const int counter = re4_fists_counter_row();
         re4_log("  finishers: %s: the counter kick row %d", real, counter);
         bad |= counter < 0 ? 0x200000 : 0;
+        // RE6's clips played by their names (re6_moves_pack.py; dodge.cpp, fists.cpp, locomotion.cpp): none or all 24,
+        // each one's frames in order
+        {
+            static const char* const kNames[] = {"dv_f", "dv_b", "dv_l", "dv_r", "dv_f_ar", "dv_b_ar", "dv_l_ar", "dv_r_ar",
+                                                 "gu_f", "gu_l", "gu_r", "gu_bl", "gu_br", "gu_f_ar", "gu_l_ar", "gu_r_ar",
+                                                 "gu_bl_ar", "gu_br_ar", "gu_up", "mv_tackle", "mv_back", "id_b", "id_c",
+                                                 "id_d"};
+            int have = 0, sane = 0;
+            for (const char* name : kNames) {
+                unsigned last = 0, safe = 0, cancel = 0;
+                if (re4_fists_clip(name, &last, &safe, &cancel)) {
+                    have++;
+                    sane += last >= 10 && last <= 120 && safe <= cancel && cancel <= last;
+                }
+            }
+            re4_log("  finishers: %s: %d of RE6's clips by name (%d with sane frames; expected 0 or 24)", real, have, sane);
+            bad |= (have != 0 && have != 24) || sane != have ? 0x200000 : 0;
+        }
         char dir[] = "/tmp/re4-fists-test-XXXXXX";
         if ((c >> 8) == 4 && mkdtemp(dir)) {
             char copy[128], cfg[128];

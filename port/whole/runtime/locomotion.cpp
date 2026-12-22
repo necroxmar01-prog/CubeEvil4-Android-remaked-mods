@@ -49,6 +49,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // fists.cpp
+extern "C" int re4_move_holds(void);
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" const char* re4_mod_move_path(void);              // runtime/dvd.cpp
@@ -1489,7 +1491,11 @@ int heavy(cPlayer* pl)
 int heavyUpper(cPlayer* pl)
 {
     int k = heavy(pl);
-    if (k >= 0 && pistolStance() && ((k != 1 && k != 2) || !gPistolCarry[k].mot || sprinting(pl))) {
+    // (DevJunior, 22.12.2026: "la animación de moverme con la pistola, que sea algo similar a la del 4 original pero con
+    // mejoras") a pack with 0xC8 (port/tools/pistol_original_carry.py): the disc's hold by the shoulder on every movement
+    // but the sprint, from the waist up
+    const bool original = gPistolCarry[0].mot != 0;
+    if (k >= 0 && pistolStance() && ((!original && k != 1 && k != 2) || !gPistolCarry[k].mot || sprinting(pl))) {
         k = -1;  // the handgun's stance only on the walk and the jog: the arms fade back to the remake's own
     }
     if (k >= 0) {
@@ -1515,7 +1521,7 @@ int heavyUpper(cPlayer* pl)
                 re4_log("move: the handgun in the classic stance (weapon %d, its %s)", (int) pG->weapon_no,
                         kNames[gHeavyK]);
             }
-            return re4_legs_overlay(pl, pm.mot, (void*) pm.seq, 0, 1.0f, cat, gHeavyW, 0.0f, 0.0f, 2);
+            return re4_legs_overlay(pl, pm.mot, (void*) pm.seq, 0, 1.0f, cat, gHeavyW, 0.0f, 0.0f, original ? 1 : 2);
         }
         return 0;
     }
@@ -1654,6 +1660,63 @@ void crouch(cPlayer* pl, bool want)
     re4_log("move: crouch: %s (%s)", to ? "down" : "up", presses & 1 ? "the key" : "he does something else");
 }
 
+// Leon standing with nothing in his hands (DevJunior, 22.12.2026, RE6's: "poses sin arma"): after kGlanceWait frames of the
+// remake's stand one of RE6's idles where he looks about (the pack's fists.dat id_b / id_c / id_d,
+// port/tools/re6_moves_pack.py), never the last one again; then the stand. Any movement ends it as it does the stand.
+const int kGlanceWait = 210;
+Move gGlance;
+bool gGlancing;
+int gGlanceIdle, gGlanceLast = -1;
+
+void glance(cPlayer* pl, bool want)
+{
+    const bool stands = want && gApplied == 1 && !gCrouched && gCrouchClipNow < 0 && pl->r_no_0 == 0 && pl->r_no_1 == 0 &&
+                        pl->m_MotTbl && re4_move_holds() == 0 && !StaFlagChk(pG, STA_EVENT) && !StaFlagChk(pG, STA_SUB_SCRN);
+    if (gGlancing) {
+        if ((const void*) pl->Motion.pMot != (const void*) gGlance.mot) {
+            gGlancing = false;  // he does something else
+        } else if (!stands || pl->Motion.Seq_frame >= (f32) gGlance.seq[0] - 2.0f) {
+            if (pl->m_MotTbl) {
+                MotionSetCore(pl, &pl->Motion, pl->m_MotTbl[0], pl->m_MotTbl[1], 10, 5, 0);
+            }
+            gGlancing = false;
+        } else if (pl->pMotionB) {
+            pl->pMotionB->Brate = 0.0f;
+        }
+        gGlanceIdle = 0;
+        return;
+    }
+    if (!stands || !gMove[0].mot || (const void*) pl->Motion.pMot != (const void*) gMove[0].mot) {
+        gGlanceIdle = 0;
+        return;
+    }
+    if (++gGlanceIdle < kGlanceWait) {
+        return;
+    }
+    gGlanceIdle = 0;
+    static const char* const kClip[3] = {"id_b", "id_c", "id_d"};
+    static unsigned seed = 7;
+    seed = seed * 1664525u + 1013904223u;
+    const int k = gGlanceLast < 0 ? (int) ((seed >> 16) % 3u) : (gGlanceLast + 1 + (int) ((seed >> 16) % 2u)) % 3;
+    unsigned last = 0, safe = 0, cancel = 0;
+    u8* mot = (u8*) re4_fists_clip(kClip[k], &last, &safe, &cancel);
+    if (!mot || last < 10) {
+        return;
+    }
+    gGlanceLast = k;
+    memset(&gGlance, 0, sizeof(gGlance));
+    gGlance.mot = mot;
+    gGlance.last = (u16) last;
+    crouchClipSeq(gGlance);
+    MotionSetCore(pl, &pl->Motion, gGlance.mot, gGlance.seq, 10, 5, 0);
+    gGlancing = true;
+    static int said;
+    if (said < 4) {
+        said++;
+        re4_log("move: empty hands: %s", kClip[k]);
+    }
+}
+
 void watch(unsigned)
 {
     if (!pPL || !pG || pG->pl_type != 0 || gApplied < 0) {
@@ -1690,6 +1753,7 @@ void watch(unsigned)
         }
     }
     crouch(pPL, want);
+    glance(pPL, want);
     // the pack's camera.cfg [move] changed (CubeEvil4 Studio): the movements fitted anew once he stands
     static int tuneSeen = -1;
     const int tune = re4_move_tune_version();

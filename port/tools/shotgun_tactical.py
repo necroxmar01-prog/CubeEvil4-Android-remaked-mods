@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The shotgun of a mod handled the way RE9 handles its semi-automatic one (DevJunior, 22.12.2026, his video): the shot
-kicks the barrel up and it settles without a pump; the reload hangs the gun on the left hand, the stock over the right
-shoulder and the barrel down, while the right hand fetches the shells and feeds them.
+kicks the barrel up and it settles without a pump; the reload lays the stock over the shoulder, the left hand lowers the
+barrel and lays the gun over, while the right hand fetches the shells and feeds them.
 
 usage: shotgun_tactical.py IN.drs OUT.drs --leon pl00.drs[:entry] [--shell DISC/wep07.drs]
 
@@ -50,10 +50,13 @@ RIGHT = np.array([1.0, 0.0, 0.0])  # turning about it by a negative angle lifts 
 KICK = [(0, 0, 0, 0), (1, 7, 16, 0.8), (2, 18, 26, 2.2), (3, 23, 28, 3.4), (5, 21, 22, 4.0), (8, 15.5, 13, 3.0),
         (11, 4, 5, 1.4), (13, -2.0, 1, 0.4), (15, -2.4, 0, 0), (18, -0.8, 0, 0), (22, 0, 0, 0)]
 
-# the reload: gun poses in Leon's heading (left, up, ahead): the barrel's way, the gun's top, the fore-end from the chest
-HANG = ((0.70, -0.60, 0.40), (0.50, 0.75, 0.35), (170, -150, 390))   # taken over by the left hand
-FEED = ((0.36, -0.76, 0.54), (0.65, 0.45, 0.60), (65, -215, 430))   # the port towards the right hand
-RISE = ((0.62, -0.02, 0.78), (0.0, 1.0, 0.0), (190, 60, 450))        # level again, before the shoulder
+# the reload (DevJunior, 22.12.2026: "la culata tiene que ir más arriba para que el soporte con el gatillo estén cerca"): the
+# stock lies over the shoulder, so the grip and the port come close to the chest. Poses in Leon's heading (left, up, ahead):
+# the barrel's way, the gun's top (laid over to his left: the port looks at the right hand), the butt from the shoulder's
+# joint. LIFT: out of the pocket and round the shoulder's front, both ways
+LIFT = ((0.22, -0.22, 0.95), (0.30, 0.95, 0.0), (-24, 78, 120))
+HANG = ((0.36, -0.62, 0.70), (0.62, 0.75, 0.22), (-34, 148, 8))
+FEED = ((0.30, -0.70, 0.65), (0.84, 0.50, 0.15), (-34, 156, 0))
 PORT = np.array([-225.0, -10.0, -34.0])  # the right hand's fingers at the loading port, in the gun's axes
 OUT = np.array([45.0, 20.0, -75.0])     # and away from it between two shells
 BELT = np.array([-20.0, -345.0, 235.0])  # from the chest
@@ -161,20 +164,19 @@ class Tactical:
             entry, n, len(data), min(ups), max(ups)))
         return data
 
-    def reload(self, entry, gun_entry, end, shells):
+    def reload(self, entry, gun_entry, end, shells, butt):
         loc0, hip, rot0, pos0, gun0, left, lturn, poles = self.aim(0x16)
         n = fcv.parse(self.arc.entry(entry)).max_frame
         k = end / 73.0
         first, last = shells[0], shells[-1]
-        chest0 = pos0[2]
 
-        def pose(way, top, fore):
-            r = gun_turn(way, top)
-            return r, np.array(fore, float) - r @ left
+        def pose(way, top, at):
+            return gun_turn(way, top), np.array(at, float)
 
-        seat = (gun0, pos0[10] - chest0)
-        gun = Path3([(0,) + seat, (10 * k,) + pose(*HANG), (17 * k,) + pose(*HANG), (first - 2 * k,) + pose(*FEED),
-                     (last + 3 * k,) + pose(*FEED), (60 * k,) + pose(*RISE), (71 * k,) + seat, (n,) + seat])
+        seat = (gun0, pos0[10] + gun0 @ butt - pos0[7])
+        gun = Path3([(0,) + seat, (5 * k,) + pose(*LIFT), (11 * k,) + pose(*HANG), (17 * k,) + pose(*HANG),
+                     (first - 2 * k,) + pose(*FEED), (last + 3 * k,) + pose(*FEED), (62 * k,) + pose(*LIFT),
+                     (71 * k,) + seat, (n,) + seat])
         # the trunk squares up out of the aim, the head looks down at the port
         c = rot0[2][:, 0]
         yaw = math.atan2(c[2], c[0])  # how far the chest is turned to the right
@@ -197,7 +199,7 @@ class Tactical:
                                           3: P.rot_axis(RIGHT, math.radians(9 * w)) @ RT.rot_y(yaw * 0.3 * w), 4: look})
             rot, pos = P.fk(self.model, (loc, hip))
             g, p = gun.at(f)
-            p = p + pos[2]
+            p = pos[7] + p - g @ butt
             guns.append((g, p))
             # the right hand
             spots = {"grip": p, "off": p + g @ np.array([-20.0, 40.0, -80.0]), "belt": pos[2] + BELT,
@@ -389,7 +391,7 @@ def main():
     for aim, entry, share in SHOTS:
         new[entry] = t.shot(aim, entry, butt, share)
     for entry, gun_entry, end, shells in RELOADS:
-        new[entry], new[gun_entry] = t.reload(entry, gun_entry, end, shells)
+        new[entry], new[gun_entry] = t.reload(entry, gun_entry, end, shells, butt)
     new[IDLE] = rest(arc.entry(IDLE), shell=t.shell)
     for e in GUN_SHOTS:
         new[e] = rest(arc.entry(e), SEMI, still=(1, 2, 4), shell=t.shell)

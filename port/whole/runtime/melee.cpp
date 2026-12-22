@@ -83,6 +83,7 @@ extern "C" void* re4_melee_hunk_entry(unsigned no);  // runtime/cheats.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" int re4_finish_ready(int kind);                    // runtime/finisher.cpp
 extern "C" int re4_finish_arm(int kind);
+extern "C" void re4_finish_dodged(int dodged);
 extern "C" int re4_finish_worn(void* em);
 extern "C" void* re4_finish_kneel_routine(void* kick);
 extern "C" void* re4_finish_motion(int kind);
@@ -1279,12 +1280,14 @@ int re4_melee_neck(int special)
     // deben suceder en tiempo bala deben de corroborar que el enemigo tenga esa poca vida"); the gun finishers are
     // the kneeling Ganado's otherwise (runtime/finisher.cpp fitsKind)
     const bool dodged = gFinishNext.exchange(0) != 0;
-    const bool fits = !special && dodged && re4_finish_worn(gTarget) && re4_finish_ready(0);
+    // (DevJunior, 22.12.2026) RE6's throw and knife counter also without the bullet time (finisher.cpp fitsKind)
+    re4_finish_dodged(dodged);
+    const bool fits = !special && re4_finish_worn(gTarget) && re4_finish_ready(0);
     gTarget = 0;
     int c;
     if (fits) {
-        c = kFinish;  // worn down, after a perfect dodge: the RE9 counter, a gun finisher
-        re4_log("melee: on a standing enemy worn down, after a perfect dodge: a finisher");
+        c = kFinish;  // worn down
+        re4_log("melee: on a standing enemy worn down%s: a finisher", dodged ? ", after a perfect dodge" : "");
     } else {
         c = pick(0, neck ? kNeck : kGame, exec ? kExec : kGame);
     }
