@@ -172,6 +172,10 @@ class Maker:
         game = fcv.parse(self.disc[entry])
         mot.joints = [j for j in mot.joints if j.parts_no not in L.HELD] + \
                      [j for j in game.joints if j.parts_no in L.HELD]
+        for j in mot.joints:  # the game's keys past the end of a motion shorter than its own
+            for ax in j.axes:
+                n = max(1, sum(t <= mot.max_frame for t in ax.frames))
+                ax.frames, ax.keys = ax.frames[:n], ax.keys[:n]
         mot.layout = list(range(len(mot.joints)))
         return fcv.serialise(mot)
 
