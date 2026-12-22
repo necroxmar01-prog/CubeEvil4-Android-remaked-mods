@@ -218,7 +218,9 @@ int armNow()
     for (int k = 0; k < kSlots; k++) {
         set = set || gTune.strikes[k].set;
     }
-    return holds == 2 && !set && gArmRow[1][0] >= 0 ? 2 : 0;
+    // (DevJunior, 22.12.2026, video 130054: "cuando está desarmado ponle el mismo combo que cuando tiene pistola")
+    // with nothing in his hands the handgun's blows too
+    return (holds == 2 || holds == 0) && !set && gArmRow[1][0] >= 0 ? 2 : 0;
 }
 
 // The library's row and the tuning of the combo's place `slot` (or the counter's, the ground's) with what he holds

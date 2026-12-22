@@ -26033,3 +26033,19 @@ correctamente“.
   `re4_format_compare` ohne Abweichung). Neu: `port/tools/skin_hair_groom.py` (eigene Frisur Karte für Karte, oder mit
   `--strands` nach den Strähnen einer RE4-Remake-Datei `.strands.20`). Mehrere Fassungen von Gesicht und Haar gezeigt,
   DevJunior: noch nicht ähnlich genug zu seinen Bildern. Kein neues Paket verschickt, **nichts** auf dem Gerät getestet.
+- Nachtrag 22.12.2026, **Schläge ohne Waffe, Ellbogen am langen Gewehr, Kamera bei der Rolle** (DevJunior, Video 130054
+  und 15 Bilder). (1) `fists.cpp armNow`: ohne Waffe in den Händen dieselben Schläge wie mit der Pistole
+  (`wp_kick_1..3`), solange im Studio keine eigene Folge gesetzt ist. (2) `port/tools/support_elbow.py`: der linke Arm am
+  Vorderschaft hatte den Ellbogen nach außen, der Unterarm war bis 160° verdreht und das Handgelenk bis 65° geknickt. Der
+  Ellbogen dreht jetzt um die Linie Schulter–Hand nach innen (Zielen 30°, Tragen 45–50°; ein Winkel je Gruppe); Verdrehung
+  130 → 100° (Zielen), 146 → 107° (Tragen), Handgelenk beim Tragen 52 → 20°. Hände höchstens 3,2 mm / 0,7° versetzt.
+  27 Bewegungen in move.dat, 11 in der eigenen `wep07.drs` der Halo-Schrotflinte. (3) `follow_cam.cpp`: bei der Rolle
+  sinken die Hüften von 1,5 m auf 0,12 m, die Kamera blieb oben und Leon fiel unten aus dem Bild; sie geht jetzt mit ihm
+  hinunter (höchstens 620 mm). Das Folgen ist bei jedem Ausweichen 100 %, auch wenn eine alte camera.cfg 65 % enthält.
+  Geprüft: i686-Build, runtime-test 0 Fehler (auch mit der neuen move.dat), Posen als Bild verglichen; „movie test: no
+  sound“ schlägt in der Cloud schon länger fehl. **Nicht getestet** auf dem Gerät.
+- Nachtrag 22.12.2026, **Leon Clásico Musculoso v62**: DevJunior hat Gesicht B (2005) und das Haar „A little longer“
+  gewählt. `port/tools/skin_face_sculpt.py` (der eigene Kopf des Skins Punkt für Punkt über den gemeinsamen Texturplan zum
+  Vorbild geformt), `skin_hair_cards.py` (Haarkarten eines Remake-Mods mit den Haarketten des Spiels, 29.187 Dreiecke).
+  Geprüft: `re4_format_compare` ohne Abweichung für pl00/pl08, Daten 6,3/6,5 MB (Grenze 8,39), Bilder in Ruhe und zwei
+  Posen. **Nicht getestet** auf dem Gerät.

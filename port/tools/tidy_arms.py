@@ -115,15 +115,16 @@ def frames_of(model, data):
     return mot, rows
 
 
-def tidy_motion(model, data, tol=0.004):
-    """(the motion with its arms set anew, or None: it does not key them itself; what changed)"""
+def tidy_motion(model, data, tol=0.004, change=None):
+    """(the motion with its arms set anew, or None: it does not key them itself; what changed); change(rows): the rows
+    altered before (support_elbow.py), the hands' places meant to stay"""
     mot = fcv.parse(data)
     keyed = {j.parts_no for j in mot.joints if j.kind & 2 and j.kind != 0x40}
     arms = [q for a in ARMS for q in a[:4]]
     if not {7, 8, 10, 13, 14, 16} <= keyed or any(j.kind & 0x30 and j.parts_no in arms for j in mot.joints):
         return None, "its arms are the game's (or not in it)"
     mot, rows = frames_of(model, data)
-    new = tidy_rows(model, rows)
+    new = tidy_rows(model, change(rows) if change else rows)
     part = sorted(set(arms) | ({6, 12} & keyed))
     made = RT.build_motion([({q: r[0][q] for q in part}, r[1]) for r in new], part, tol)
     fresh = {j.parts_no: j for j in made.joints if j.kind == 2}

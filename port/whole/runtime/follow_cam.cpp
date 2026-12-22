@@ -49,6 +49,16 @@ const f32 kDodgeEaseBack = 0.05f; // about 20 frames (0.12 before)
 f32 gDodge;                       // 1 dodging, down to 0 after it
 f32 gDodgeRatio;                  // the smoothing set for the dodge this frame (re4_follow_cam_after puts it back)
 unsigned gDodgeSaid;
+// (DevJunior, 22.12.2026: "la cámara cuando hace la voltereta tiene delay"; his video 129647, pictures 7.2 s on) the
+// camera kept its height while the dive roll took his hips from 1.5 m down to 0.12 m: he left the picture at the bottom
+// and came back only as he stood up. It goes down with him now, as the remake's does: kDropShare of his hips' way
+// below kHipsStand, at most kDropMost, close behind him down, a little slower up again
+const f32 kHipsStand = 880.0f;    // mm of the hips over the floor below which the camera begins to go down
+const f32 kDropShare = 0.85f;
+const f32 kDropMost = 620.0f;
+const f32 kDropDown = 0.6f;       // of the way a frame
+const f32 kDropUp = 0.3f;
+f32 gDrop;
 
 bool switchedOn()
 {
@@ -147,11 +157,34 @@ void re4_follow_cam_set(int v)
     }
 }
 
+static void followCam(QFPS_OFFSET* ofs, int site, int init);
+
 // Patch 0967 (CameraQuasiFPS::move, after calcOffset): the offset of this frame (Leon's frame), its site (2 / 3 the
 // walk's), the camera's first frame
 void re4_follow_cam(void* p, int site, int init)
 {
     QFPS_OFFSET* ofs = (QFPS_OFFSET*) p;
+    followCam(ofs, site, init);
+    f32 want = 0.0f;
+    if (!init && re4_dodge_active()) {
+        const cParts* hips = pPL->getPartsPtr(0);
+        if (hips) {
+            want = (kHipsStand - (hips->world.y - pPL->pos.y)) * kDropShare;
+            want = want < 0.0f ? 0.0f : want > kDropMost ? kDropMost : want;
+        }
+    }
+    gDrop = init ? 0.0f : gDrop + (want - gDrop) * (want > gDrop ? kDropDown : kDropUp);
+    if (gDrop < 1.0f && want == 0.0f) {
+        gDrop = 0.0f;
+        return;
+    }
+    ofs->m_campos[0].y -= gDrop;
+    ofs->m_campos[1].y -= gDrop;
+    ofs->m_target.y -= gDrop;
+}
+
+static void followCam(QFPS_OFFSET* ofs, int site, int init)
+{
     // (DevJunior, 03.12.2026: "las cámaras cuando Leon esquive o haga la voltereta o se lance hacia un lado ... tiene
     // que seguirlo rápidamente") with any camera: the game's smoothing loosened while he dodges
     const bool dodging = !init && re4_dodge_active();
@@ -161,12 +194,13 @@ void re4_follow_cam(void* p, int site, int init)
         gDodge = dodging ? (gDodge + kDodgeEaseIn < 1.0f ? gDodge + kDodgeEaseIn : 1.0f)
                  : movingOn && gDodge >= 1.0f ? 1.0f
                  : (gDodge > kDodgeEaseBack ? gDodge - kDodgeEaseBack : 0.0f);
-        const f32 keep = 1.0f - gTune.dodgeFollow;
+        // (22.12.2026) always all of the way: a camera.cfg saved in the Studio before 11.12.2026 still held 65 %
+        const f32 keep = 0.0f;
         gDodgeRatio = kGameSmooth + (keep - kGameSmooth) * gDodge;
         CamSmth.setRatio(gDodgeRatio);
         if (dodging && gDodgeSaid < 3) {
             gDodgeSaid++;
-            re4_log("camera: following the dodge, %.0f %% a frame (the game's 20 %%)", (double) (gTune.dodgeFollow * 100.0f));
+            re4_log("camera: following the dodge, %.0f %% a frame (the game's 20 %%)", (double) ((1.0f - keep) * 100.0f));
         }
     }
     const bool on = switchedOn() && pG && pG->pl_type == 0;
