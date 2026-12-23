@@ -26495,3 +26495,10 @@ por qué aún lo atraviesa“. Im Video weicht Leon dicht vor einem Ganado mit S
 - Geprüft am PC: `runtime-test ashleygun` (Magazin/Nachladen der Red9 auf Stufe 1 und ausgebaut, Haltung auf Ashleys Skelett: Lauf 0,2 Grad
   daneben, danach genau ihre eigene Haltung). Archive von 01, 02, 03, 04, 06, 15, 17 durchgesehen, 05 und 18 nur nach dem Quelltext.
   **Nicht getestet:** auf dem Gerät.
+
+### Beschriftung der Aktionstaste (23.12.2026, Wunsch von DevJunior)
+- „cuando tenga que romper cajas … que diga romper“, „una patada en lugar de romper cuello diga remate“. Patch 1017 (`act_btn.cpp`): an einer
+  Kiste, die Leon zerschlägt (0916), „Romper“; Tritt, Genickbruch, Suplex und die Abschlüsse am Boden „Remate“; Englisch Break/Finish,
+  Deutsch, Französisch, Italienisch ebenso, groß geschrieben, wo das Spiel es tut. Türen und Szenen (keine normalen Aufforderungen)
+  und Sprachpakete behalten ihre Texte.
+- Geprüft am PC: `runtime-test actlabels`. **Nicht getestet:** auf dem Gerät.

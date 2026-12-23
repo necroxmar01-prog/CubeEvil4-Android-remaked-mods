@@ -1,0 +1,107 @@
+# Patch 1017 (wish of DevJunior, 23.12.2026). Not a bug of the prototype: a port feature of the mods.
+# src/game/act_btn.cpp cActionButton::disp: the label "Break" for a box Leon strikes (patch 0916) and "Finish" for his melee
+# prompts on enemies (kick, neck break, suplex, on the floor), in the five languages of the game; other prompts, scenario
+# areas and language packs keep theirs.
+--- a/src/game/act_btn.cpp
++++ b/src/game/act_btn.cpp
+@@ -115,12 +115,81 @@
+     return re4_disc_retail() && no >= 0x56 && no < 0x56 + 15 ? (no | 0x10000) : no;
+ }
+ 
++/* port (patch 1017, mods; DevJunior, 23.12.2026: "cuando tenga que romper cajas que diga romper, y que cuando tenga que
++   atacar un enemigo ya sea en el suelo o una patada en lugar de romper cuello diga remate"): the label of Leon's blows.
++   A box he strikes (patch 0916): "Break"; the kick, the neck break and the suplex on an enemy, one lying too, whatever
++   move is drawn: "Finish"; in the game's language, in capitals where its own labels are. With a language pack its own
++   labels. The text is a one-message table in MesData file 4, set only while MesSet takes it (as patch 0938's). */
++extern "C" int re4_language_pack_on(void); /* runtime/dvd.cpp */
++static struct {
++    u32 x0;
++    u32 count;
++    u32 ofs[1];
++    u16 text[24];
++} actOwn;
++
++int re4_act_own_label(int box, int lang, const u16* own, u16* out)
++{
++    /* pSys->language: 2 English, 3 German, 4 French, 5 Spanish, 6 Italian */
++    static const char* const word[2][5] = {{"Finish", "Erledigen", "Achever", "Remate", "Finisci"},
++                                           {"Break", "Zerschlagen", "Briser", "Romper", "Rompi"}};
++    int i;
++    int n = 0;
++    int big = 0;
++
++    if (lang < 2 || lang > 6) {
++        return 0;
++    }
++    /* the label's second letter (glyph 39.. 'A', 65.. 'a'): a capital = all in capitals */
++    for (i = 0; own != 0 && i < 40 && own[i] != 1; i++) {
++        if (own[i] >= 0x80 && ++n == 2) {
++            big = own[i] - 0x80 >= 39 && own[i] - 0x80 < 65;
++            break;
++        }
++    }
++    n = 0;
++    out[n++] = 0; /* page start */
++    for (const char* c = word[box][lang - 2]; *c; c++) {
++        int k = *c >= 'a' ? *c - 'a' : *c - 'A';
++        out[n++] = (u16) (0x80 + (*c >= 'a' && !big ? 65 : 39) + k);
++    }
++    out[n++] = 1; /* end */
++    return n;
++}
++
++static int re4ActOwn(int kind, int type, const void* func)
++{
++    const int box = kind == ACT_KICK && func == (void*) re4_box_strike_func();
++
++    if (type != ACT_FUNC_NORMAL || (kind != ACT_KICK && kind != ACT_EXECUTE && kind != ACT_SUPLEX) ||
++        re4_language_pack_on() ||
++        !re4_act_own_label(box, pSys->language, MesData.getAddr(re4ActLabel(kind), 0), actOwn.text)) {
++        return 0;
++    }
++    actOwn.x0 = 0;
++    actOwn.count = 1;
++    actOwn.ofs[0] = (u32) ((u8*) actOwn.text - (u8*) &actOwn.x0);
++    return 1;
++}
++
++static void re4ActMes(int kind, int type, const void* func, int x, int y, u32 attr, int col)
++{
++    if (re4ActOwn(kind, type, func)) {
++        u8* bak = MesData.m_Data[4];
++
++        MesData.registData(4, (u8*) &actOwn);
++        cMes.MesSet(0, x, y, attr & ~7u, 1, col, 4);
++        MesData.registData(4, bak);
++        return;
++    }
++    cMes.MesSet(re4ActLabel(kind), x, y, attr, 1, col, 4);
++}
++
+ // Shows the prompt: the message (kind + 0x16) at the layout position for the button icon, and
+ // tells the cockpit which button icon to draw.
+ void cActionButton::disp(ACT_WORK* work)
+ {
+     int col = 0;
+-    u8 kind = work->kind;
+     u8 btn = work->btn;
+     ID_UNIT* u;
+     s16 sx;
+@@ -146,7 +215,7 @@
+         x = (s16) (((f32) sx + 320.0f) * 0.8f);
+         y = cMes.getFontHeight(1) / 2;
+         y = (s16) ((240.0f - (f32) sy) * 0.8f) - y;
+-        cMes.MesSet(re4ActLabel(kind), x, (s16) y, 0x200F1, 1, col, 4);
++        re4ActMes(work->kind, work->type, work->func, x, (s16) y, 0x200F1, col); /* port (patch 1017) */
+         break;
+     default:
+         u = IdSys.unitPtr(0xF0, IDC_ACT_BUTTON);
+@@ -155,7 +224,7 @@
+         x = (s16) (((f32) sx + 320.0f) * 0.8f);
+         y = cMes.getFontHeight(1) / 2;
+         y = (s16) ((240.0f - (f32) sy) * 0.8f) - y;
+-        cMes.MesSet(re4ActLabel(kind), x, (s16) y, 0xF1, 1, col, 4);
++        re4ActMes(work->kind, work->type, work->func, x, (s16) y, 0xF1, col); /* port (patch 1017) */
+         break;
+     }
+     Cckpt.m_ActBttn.setDispFlag(btn);

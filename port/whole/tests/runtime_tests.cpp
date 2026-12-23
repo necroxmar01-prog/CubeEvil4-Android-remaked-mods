@@ -3651,8 +3651,23 @@ static void testKnifeSpeed()
 extern "C" int re4_ashley_ammo_after(int left, int mag, int reload, int rest);
 extern "C" int re4_ashley_gun_selftest(void);
 extern "C" int re4_ashley_fight_probe(const char* path, const char* bones, const char* out);
+int re4_act_own_label(int box, int lang, const unsigned short* own, unsigned short* out);  // act_btn.cpp (patch 1017)
+static void testActLabels()
+{
+    // "Remate" / "ROMPER" by the game's own label's letters; none for Japanese
+    const unsigned short small[] = {0, 0x80 + 39 + 15, 0x80 + 65, 0x80 + 65 + 19, 1}, big[] = {0, 0x80 + 39 + 10, 0x80 + 39 + 8, 1};
+    unsigned short t[24];
+    int bad = 0;
+    if (re4_act_own_label(0, 5, small, t) != 8 || t[0] != 0 || t[1] != 0x80 + 39 + 17 || t[2] != 0x80 + 65 + 4 ||
+        t[6] != 0x80 + 65 + 4 || t[7] != 1) bad |= 1;
+    if (re4_act_own_label(1, 5, big, t) != 8 || t[1] != 0x80 + 39 + 17 || t[2] != 0x80 + 39 + 14 || t[6] != 0x80 + 39 + 17) bad |= 2;
+    if (re4_act_own_label(0, 0, big, t) != 0) bad |= 4;
+    report("actlabels", bad == 0);
+}
+
 static void testAshleyGun()
 {
+    testActLabels();
     int bad = 0;
     const int second = (int) 0x80000000u;
     re4_aim_set(second | (1 << 29) | (1 << 28));
