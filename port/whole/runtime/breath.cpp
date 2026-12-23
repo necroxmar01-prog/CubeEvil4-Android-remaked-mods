@@ -17,6 +17,7 @@
 #include "re4_runtime.h"
 
 extern "C" void re4_log(const char* fmt, ...);
+extern "C" void re4_add_frame_hook(void (*hook)(unsigned frame));
 
 namespace {
 
