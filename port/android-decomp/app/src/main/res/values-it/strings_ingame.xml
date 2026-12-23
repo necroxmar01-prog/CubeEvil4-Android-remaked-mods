@@ -707,12 +707,14 @@
     <string name="ingame_remake_gameplay">Gameplay del remake</string>
     <string name="ingame_mod_packs">Pacchetti mod</string>
     <string name="ingame_mods_help">File che sostituiscono quelli del gioco, come skin dei personaggi. Scegli una cartella strutturata come il disco (per esempio em/pl08.das). Tocca una mod per attivarla o disattivarla: una sola mod sostituisce un file, quindi attivarne una disattiva le altre con gli stessi file. Le modifiche valgono dopo un riavvio.</string>
+    <string name="ingame_mod_not_used">Non in uso</string>
+    <string name="ingame_mod_replaces_which">%1$s: quale arma sostituisce?</string>
+    <string name="ingame_mod_whole_pack">Intero pacchetto</string>
+    <string name="ingame_mod_weapon_count">%1$d armi in uso su %2$d</string>
+    <string name="ingame_mod_weapons_help">Tocca una mod con armi per scegliere quale arma sostituisce ogni modello: una qualsiasi dello stesso tipo (pistola per pistola, fucile a pompa per fucile a pompa). L\'arma mantiene potenza, suoni e movimenti.</string>
     <string name="ingame_mods_changed">Le modifiche alle mod valgono dopo un riavvio. I progressi dall\'ultimo salvataggio vanno persi.</string>
     <string name="ingame_mods_others_off">Disattivate perché sostituiscono gli stessi file: %1$s</string>
     <string name="ingame_mods_none">Nessuna mod</string>
-    <string name="ingame_mod_weapon_skins">Skin delle armi (%1$d in uso)</string>
-    <string name="ingame_mod_weapon_skins_title">Skin delle armi</string>
-    <string name="ingame_mod_weapons_pick">Scegli le armi: %1$d di %2$d attive</string>
     <plurals name="ingame_mod_line">
         <item quantity="one">%1$s: %2$d file</item>
         <item quantity="many">%1$s: %2$d file</item>

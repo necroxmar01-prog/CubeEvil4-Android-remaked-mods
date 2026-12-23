@@ -26346,3 +26346,19 @@ Wünsche von DevJunior (23.12.2026, 03:26 bis 03:39). Alles am PC gebaut und mit
   Schalter; Bereiche, die etwas auslösen, lassen ihn erst danach hinein (sonst liefe er an einer Szene vorbei). Nur Spruch 12 in
   r101 (brennender Polizist) behält Gehen, Leine und Tastensperre. Gegenstände mit eigener Frage (Waffen, Schlüssel) warten.
 - **Aufheben**: jede Bewegung in höchstens 24 Bildern, mindestens 1,1-fach (vorher 0,85-fach).
+
+## Mods: ein Waffenmodell für eine andere Waffe seiner Art (23.12.2026)
+
+Wunsch von DevJunior (23.12.2026, 03:40): ein Waffen-Mod steht allein in der Mod-Liste, Paket oder einzelne Waffe; antippen öffnet
+die Auswahl, welche Waffe jedes Modell ersetzt, nur Waffen derselben Art. Die Sammelschaltfläche „Waffen-Skins“ und die zweite Zeile je
+Paket sind weg.
+
+- `ModSwitch.models` / `assign`: ein Modell gehört zu höchstens einer Waffe; für eine andere als die ursprüngliche entsteht
+  `as <modell>/em/wepNN.drs` im Paket (einmal, bis sich das Modell ändert).
+- `studio_convert.cpp WeaponTake` (Bibliothek `re4studio`, die schon in der App liegt): das Archiv der Zielwaffe von der Disc mit Modell und
+  Bildern der Mod-Waffe; Bewegungen, Töne, Programm und Kraft bleiben die der Zielwaffe. Der Körper bleibt auf dem Körperknochen,
+  bewegliche Teile auf dem nächstgelegenen Knochen; passt keiner (Schlitten auf der Red9), steht das Teil still.
+- Geprüft am PC mit echten Archiven: Halo-Schrotflinte auf Riot Gun und Striker, SG-09 auf Punisher und Blacktail, Gewehr auf
+  halbautomatisches, Killer7 auf Handcannon, SMG auf Chicago; `re4_format_compare` ohne Abweichung (nicht vergleichbar: zwei
+  Bewegungen der Disc in wep10). `ModSwitchTests` 38, `MusicStoreTests` ok. **Nicht getestet:** auf dem Gerät, auch nicht die
+  Handhaltung im Spiel.

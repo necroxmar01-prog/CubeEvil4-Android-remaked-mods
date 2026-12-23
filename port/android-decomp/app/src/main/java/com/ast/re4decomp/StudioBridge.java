@@ -195,6 +195,8 @@ final class StudioBridge {
    * v = forward, up, side (mm), pitch, yaw, roll (degrees), size (1 as it is). "ok\nENTRY,ENTRY\nLOG" or "error\nWHY".
    */
   static native String weaponFit(String src, String name, String out, float[] v);
+  /** The weapon of the archive `source` (a mod's) in the disc's archive of another weapon, written to `out`: "" or why not. */
+  static native String weaponTake(String disc, String name, String source, String out);
   // the Combat tab (cpp/studio_jni.cpp; the game's arithmetic: whole/runtime/combat_cfg.h): a pack's finish.dat (its
   // fincam.dat, "" none) with the Ganado (em10.drs's model `bin`, palette `tpl`, head `head`) beside the loaded Leon: per pair
   // "i\tname\tkind\tlast frame\tcamera 0/1", or one "!why"; a pair on both; the tuning (combat.cfg's text); the view

@@ -1834,39 +1834,50 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       return packs;
     }
 
-    @Override public String[] modWeapons(String name) {
-      File pack = new File(ModStore.dir(gameRoot()), name);
-      List<String> ws = ModSwitch.weapons(pack);
-      java.util.Set<String> off = ModSwitch.offFiles(pack);
-      String[] out = new String[ws.size()];
-      for (int i = 0; i < out.length; i++) out[i] = ws.get(i) + "\t" + (off.contains(ws.get(i)) ? 0 : 1);
+    @Override public String[] modModels(String name) {
+      List<String[]> ms = ModSwitch.models(new File(ModStore.dir(gameRoot()), name));
+      String[] out = new String[ms.size()];
+      for (int i = 0; i < out.length; i++) out[i] = ms.get(i)[0] + "\t" + ms.get(i)[1];
       return out;
     }
 
-    @Override public String[] setModWeaponOn(String name, String rel, boolean on) {
-      try {
-        List<String> off = ModSwitch.setFile(ModStore.dir(gameRoot()), name, rel, on);
-        Log.i(TAG, "menu: mod " + name + " weapon " + rel + (on ? " on" : " off") + (off.isEmpty() ? "" : ", switched off " + off));
-        return off.toArray(new String[0]);
-      } catch (IOException e) {
-        Log.w(TAG, "menu: mod " + name + " weapon " + rel + ": " + e);
-        message(getString(R.string.ingame_failed, e.getMessage()));
-        return null;
-      }
+    @Override public boolean modOnlyWeapons(String name) {
+      return ModSwitch.onlyWeapons(new File(ModStore.dir(gameRoot()), name));
     }
 
-    @Override public List<String[]> weaponSkins() { return ModSwitch.weaponSkins(ModStore.dir(gameRoot())); }
+    @Override public java.util.Map<String, String> weaponsTaken() {
+      java.util.Map<String, String> out = new java.util.HashMap<>();
+      for (String[] r : ModSwitch.weaponSkins(ModStore.dir(gameRoot()))) if ("1".equals(r[3])) out.put(r[0], r[1]);
+      return out;
+    }
 
-    @Override public boolean originalWeapon(String key) {
-      try {
-        ModSwitch.original(ModStore.dir(gameRoot()), key);
-        Log.i(TAG, "menu: weapon " + key + " as on the disc");
-        return true;
-      } catch (IOException e) {
-        Log.w(TAG, "menu: weapon " + key + ": " + e);
-        message(getString(R.string.ingame_failed, e.getMessage()));
-        return false;
-      }
+    @Override public void assignModel(String name, String rel, String key, CoreMenu.Changed<String[]> done) {
+      final File root = gameRoot();
+      new Thread(() -> {  // the other weapon's archive is made here (a second or so), the menu stays alive
+        List<String> off = null;
+        String failure = null;
+        try {
+          off = ModSwitch.assign(ModStore.dir(root), name, rel, key, (source, weapon, out) -> {
+            File disc = discWeapon(root, weapon);
+            if (disc == null) throw new IOException(weapon + ": not on the imported disc");
+            StudioBridge.load();
+            String why = StudioBridge.weaponTake(disc.getPath(), weapon, source.getPath(), out.getPath());
+            if (!why.isEmpty()) throw new IOException(why);
+          });
+          Log.i(TAG, "menu: mod " + name + ": " + rel + " replaces " + (key.isEmpty() ? "nothing" : key)
+              + (off.isEmpty() ? "" : ", switched off " + off));
+        } catch (IOException | RuntimeException | UnsatisfiedLinkError e) {
+          Log.w(TAG, "menu: mod " + name + ": " + rel + " on " + key + ": " + e);
+          failure = String.valueOf(e.getMessage());
+        }
+        final String[] gone = off == null ? null : off.toArray(new String[0]);
+        final String why = failure;
+        main.post(() -> {
+          if (isFinishing() || menu == null) return;
+          done.accept(gone);
+          if (why != null) message(getString(R.string.ingame_failed, why));
+        });
+      }, "mod-model").start();
     }
 
     @Override public java.util.Map<String, String> songs(boolean own) {
@@ -2292,6 +2303,17 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private File gameRoot() { return ((Re4Application) getApplication()).imports.root; }
 
   /** The picked folder (or .zip) into game/mods (ModStore), off the main thread; it counts from the next start. */
+  /** The disc's own archive of a weapon ("wep33.drs", .das on some discs), null when not imported. */
+  private static File discWeapon(File root, String weapon) {
+    String stem = weapon.substring(0, weapon.lastIndexOf('.'));
+    for (String disc : new String[] {"disc1", "disc2"}) {
+      File[] all = new File(root, disc + "/files/em").listFiles();
+      if (all == null) continue;
+      for (File f : all) if (f.getName().equalsIgnoreCase(stem + ".drs") || f.getName().equalsIgnoreCase(stem + ".das")) return f;
+    }
+    return null;
+  }
+
   private String songPlace;    // "Songs by place": what the picker was opened for
   private Runnable songDone, songLeft;
 

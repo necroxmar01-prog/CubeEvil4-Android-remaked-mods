@@ -710,12 +710,14 @@
     <string name="ingame_remake_gameplay">Геймплей ремейка</string>
     <string name="ingame_mod_packs">Наборы модов</string>
     <string name="ingame_mods_help">Файлы, которые заменяют файлы игры, например скины персонажей. Выберите папку с той же структурой, что и диск (например em/pl08.das). Нажмите на мод, чтобы включить или выключить его: файл заменяет только один мод, поэтому включение одного выключает другие с теми же файлами. Изменения действуют после перезапуска.</string>
+    <string name="ingame_mod_not_used">Не используется</string>
+    <string name="ingame_mod_replaces_which">%1$s: какое оружие заменяет?</string>
+    <string name="ingame_mod_whole_pack">Весь набор</string>
+    <string name="ingame_mod_weapon_count">Используется оружия: %1$d из %2$d</string>
+    <string name="ingame_mod_weapons_help">Нажмите на мод с оружием, чтобы выбрать, какое оружие заменяет каждая модель: любое того же типа (пистолет вместо пистолета, дробовик вместо дробовика). Сила, звуки и движения оружия остаются.</string>
     <string name="ingame_mods_changed">Изменения модов действуют после перезапуска. Прогресс с последнего сохранения будет потерян.</string>
     <string name="ingame_mods_others_off">Выключены, потому что заменяют те же файлы: %1$s</string>
     <string name="ingame_mods_none">Модов нет</string>
-    <string name="ingame_mod_weapon_skins">Скины оружия (используется: %1$d)</string>
-    <string name="ingame_mod_weapon_skins_title">Скины оружия</string>
-    <string name="ingame_mod_weapons_pick">Выбрать оружие: включено %1$d из %2$d</string>
     <plurals name="ingame_mod_line">
         <item quantity="one">%1$s: %2$d файл</item>
         <item quantity="few">%1$s: %2$d файла</item>

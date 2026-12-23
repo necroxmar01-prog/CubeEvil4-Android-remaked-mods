@@ -599,6 +599,18 @@ JNIEXPORT jstring JNICALL STUDIO(reWeaponTarget)(JNIEnv *env, jclass, jstring wp
   return env->NewStringUTF(convert::ReWeaponTarget(text(env, wp)));
 }
 
+// A mod's weapon into another weapon's archive (the game's Mods page, CoreActivity; convert::WeaponTake): "" or why not
+JNIEXPORT jstring JNICALL STUDIO(weaponTake)(JNIEnv *env, jclass, jstring disc, jstring name, jstring source, jstring out) {
+  convert::Bytes d, s, result;
+  if (!readAll(text(env, disc), d)) return env->NewStringUTF("the disc's weapon cannot be read");
+  if (!readAll(text(env, source), s)) return env->NewStringUTF("the mod's weapon cannot be read");
+  std::string log, why;
+  if (!convert::WeaponTake(d, text(env, name), s, result, log, &why)) return env->NewStringUTF(why.c_str());
+  if (!writeAll(text(env, out), result)) return env->NewStringUTF("the result cannot be written");
+  __android_log_print(ANDROID_LOG_INFO, "RE4Studio", "%s", log.c_str());
+  return env->NewStringUTF("");
+}
+
 // A weapon's models moved, turned and sized in the hand (Edit tab, Weapons; convert::AdjustWeapon): v = forward, up,
 // side (mm), pitch, yaw, roll (degrees), size (1 = as it is); "ok\nENTRY,ENTRY\nLOG" (its models' entries) or
 // "error\nWHY"

@@ -5802,6 +5802,132 @@ bool PieceAdd(const Bytes &target, const Bytes &srcModel, const Bytes &srcPalett
   }
 }
 
+bool WeaponTake(const Bytes &disc, const std::string &name, const Bytes &source, Bytes &out, std::string &log,
+                std::string *why) {
+  try {
+    const Archive tgt(disc, true), src(source, true);
+    const auto into = weaponModels(tgt), from = weaponModels(src);
+    if (into.empty()) fail(name + " has no weapon model to replace");
+    if (from.empty()) fail("the mod's archive has no weapon model");
+    // each archive's palette: the TPL nearest its plain model (the one before on a tie), as ConvertReWeapon
+    auto palette = [](const Archive &a, std::size_t model) {
+      std::size_t best = a.count();
+      auto dist = [&](std::size_t e) { return e > model ? 2 * (e - model) : 2 * (model - e) - 1; };
+      for (std::size_t e = 0; e < a.count(); ++e)
+        if (a.kind(e) == "TPL" && !a.entry(e).empty() && (best == a.count() || dist(e) < dist(best))) best = e;
+      if (best == a.count()) fail("an archive without a texture palette");
+      return best;
+    };
+    const std::size_t intoTpl = palette(tgt, into[0]), fromTpl = palette(src, from[0]);
+    const Bytes piece = src.entry(from[0]);
+    const auto srcImages = tplImages(src.entry(fromTpl));
+    auto images = tplImages(tgt.entry(intoTpl));
+    const std::size_t first = images.size();
+    std::map<unsigned, unsigned> remap;
+    for (auto p : modelParts(piece)) {
+      if (partEmpty(piece, p)) continue;
+      std::vector<std::size_t> fields{0xC, 0xD, 0xE};
+      if (piece[p + 0xB] & 0x10) fields.push_back(0x17);
+      for (auto f : fields) {
+        const unsigned t = piece[p + f];
+        if (t == 0xFF || remap.count(t)) continue;
+        if (t >= srcImages.size()) {
+          if (f == 0xC) fail(fmt("a part draws picture %u, its palette has %zu", t, srcImages.size()));
+          continue;
+        }
+        remap.emplace(t, unsigned(first + remap.size()));
+      }
+    }
+    if (remap.empty()) fail("the mod's weapon model draws nothing");
+    if (first + remap.size() > 0xF7) fail("too many pictures for one palette");
+    std::vector<std::pair<unsigned, unsigned>> bySlot;
+    for (const auto &[t, slot] : remap) bySlot.push_back({slot, t});
+    std::sort(bySlot.begin(), bySlot.end());
+    for (const auto &[slot, t] : bySlot) images.push_back(srcImages[t]);
+    ReadBack rb;
+    readBack(piece, &remap, false, rb);
+
+    // Both weapons lie in the hand's space (the disc's: -x the barrel's way, +z up, the origin at the hand); a pistol
+    // onto a pistol: the grip's foot on the grip's foot along the barrel, as ConvertReWeapon has it
+    const auto theirs = weaponVertices(tgt.entry(into[0]));
+    const auto own = weaponVertices(piece);
+    if (theirs.empty() || own.empty()) fail("a weapon model without points");
+    auto extent = [](const std::vector<WepVert> &v) {
+      double lo = 1e30, hi = -1e30;
+      for (const auto &p : v) lo = std::min(lo, p.p.x), hi = std::max(hi, p.p.x);
+      return std::pair<double, double>{lo, hi};
+    };
+    const auto [tLo, tHi] = extent(theirs);
+    const auto [sLo, sHi] = extent(own);
+
+    // the pieces that move (a slide, a pump, a trigger): each of the mod's bones whole onto the bone of the disc's
+    // weapon most of its points lie nearest to
+    std::map<int, std::map<int, int>> votes;
+    for (std::size_t i = 0; i < own.size(); i += 1 + own.size() / 4000) {
+      double best = 1e30;
+      int bone = 0;
+      for (const auto &g : theirs) {
+        const V3 d = g.p - own[i].p;
+        const double dd = dot(d, d);
+        if (dd < best) best = dd, bone = g.bone;
+      }
+      ++votes[own[i].bone][bone];
+    }
+    std::map<int, int> boneOf, size;
+    std::string bones;
+    int all = 0;
+    for (const auto &[b, tally] : votes)
+      for (const auto &[to, k] : tally) size[b] += k, all += k;
+    for (const auto &[b, tally] : votes) {
+      // the gun's body stays on the other's body: a rifle's lay nearest to the other rifle's bolt
+      boneOf[b] = b == 0 || size[b] * 2 > all ? 0 :
+          std::max_element(tally.begin(), tally.end(), [](const auto &a, const auto &c) { return a.second < c.second; })->first;
+      bones += fmt("%s%d -> %d", bones.empty() ? "" : ", ", b, boneOf[b]);
+    }
+    for (auto &w : rb.W) {
+      int heaviest = 0, rate = -1;
+      for (const auto &[b, r] : w)
+        if (r > rate) rate = r, heaviest = b;
+      auto it = boneOf.find(heaviest);
+      w = Weight{{it == boneOf.end() ? 0 : it->second, 100}};
+    }
+
+    std::size_t corners = 0;
+    for (const auto &[c, list] : rb.byMat) corners += list.size() * 3;
+    if (corners > 65535) fail(fmt("%zu corners, one model holds 65535", corners));
+    std::map<unsigned, unsigned> matSlot;
+    for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
+    std::vector<Bytes> entries;
+    for (std::size_t i = 0; i < tgt.count(); ++i) entries.push_back(tgt.entry(i));
+    for (auto e : into) {
+      Converted conv = buildModel(tgt.entry(e), rb.byMat, rb.P, rb.N, rb.uv, rb.W, matSlot, images.size(), 2048);
+      Bytes &model = conv.blob;
+      for (auto p : modelParts(model)) {  // the parts' own flags and other textures again
+        auto it = rb.header.find(model[p + 0xC]);
+        if (it == rb.header.end()) continue;
+        const auto &h = it->second;
+        model[p + 0xB] = h[0xB], model[p + 0xD] = h[0xD], model[p + 0xE] = h[0xE], model[p + 0xF] = h[0xF];
+        for (std::size_t k = 0x10; k <= 0x17; ++k) model[p + k] = h[k];
+      }
+      entries[e] = model;
+      log += fmt("entry %3zu BIN: %s\n", e, conv.stats.c_str());
+    }
+    entries[intoTpl] = buildTplFrom(images);
+    const Bytes body = buildBody(entries, tgt.types);
+    const std::size_t relSize = tgt.rel && tgt.rel < tgt.body.size() ? tgt.body.size() - tgt.rel : 0;
+    const std::size_t budget = 0x200000 - 0x1000 - relSize - 0x20;  // as ConvertReWeapon (patch 0987)
+    if (body.size() > budget) fail(fmt("too large for the weapon's place (%zu bytes of %zu)", body.size(), budget));
+    out = buildArchive(tgt, body);
+    log += fmt("%s: the weapon of the other archive (%.0f..%.0f mm along the barrel, this one %.0f..%.0f), %zu pictures, "
+               "%zu corners, its pieces on this one's bones: %s; %zu bytes\n", name.c_str(), sLo, sHi, tLo, tHi, remap.size(),
+               corners, bones.c_str(), out.size());
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
 bool PieceCut(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, double from, Bytes &out,
               std::string &log, std::string *why) {
   try {

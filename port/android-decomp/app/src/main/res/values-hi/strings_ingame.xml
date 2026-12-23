@@ -704,12 +704,14 @@
     <string name="ingame_remake_gameplay">रीमेक गेमप्ले</string>
     <string name="ingame_mod_packs">मॉड पैक</string>
     <string name="ingame_mods_help">ऐसी फ़ाइलें जो गेम की फ़ाइलों की जगह लेती हैं, जैसे किरदारों के स्किन। डिस्क जैसी संरचना वाला फ़ोल्डर चुनें (जैसे em/pl08.das)। किसी मॉड को चालू या बंद करने के लिए टैप करें: हर फ़ाइल को केवल एक मॉड बदलता है, इसलिए एक को चालू करने पर उन्हीं फ़ाइलों वाले बाकी मॉड बंद हो जाते हैं। बदलाव रीस्टार्ट के बाद लागू होते हैं।</string>
+    <string name="ingame_mod_not_used">उपयोग में नहीं</string>
+    <string name="ingame_mod_replaces_which">%1$s: यह किस हथियार की जगह लेगा?</string>
+    <string name="ingame_mod_whole_pack">पूरा पैक</string>
+    <string name="ingame_mod_weapon_count">%2$d में से %1$d हथियार उपयोग में</string>
+    <string name="ingame_mod_weapons_help">हथियारों वाले मॉड पर टैप करके चुनें कि हर मॉडल किस हथियार की जगह लेगा: उसी प्रकार का कोई भी (पिस्तौल की जगह पिस्तौल, शॉटगन की जगह शॉटगन)। हथियार की ताकत, आवाज़ें और हरकतें वही रहती हैं।</string>
     <string name="ingame_mods_changed">मॉड के बदलाव रीस्टार्ट के बाद लागू होते हैं। पिछली सेव के बाद की प्रगति खो जाएगी।</string>
     <string name="ingame_mods_others_off">बंद किए गए क्योंकि वे वही फ़ाइलें बदलते हैं: %1$s</string>
     <string name="ingame_mods_none">कोई मॉड नहीं</string>
-    <string name="ingame_mod_weapon_skins">हथियारों की स्किन (%1$d उपयोग में)</string>
-    <string name="ingame_mod_weapon_skins_title">हथियारों की स्किन</string>
-    <string name="ingame_mod_weapons_pick">हथियार चुनें: %2$d में से %1$d चालू</string>
     <plurals name="ingame_mod_line">
         <item quantity="one">%1$s: %2$d फ़ाइल</item>
         <item quantity="other">%1$s: %2$d फ़ाइलें</item>

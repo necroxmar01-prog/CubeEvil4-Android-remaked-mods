@@ -20,10 +20,94 @@ import java.util.Set;
  * {@value #OFF_FILES} lists them (the core leaves them out, dvd.cpp modFolder). Switching a weapon on switches off only
  * that weapon in the other packs; a pack switched on that shares nothing but weapons with others leaves them on and
  * takes just those weapons from them.
+ *
+ * A model for another weapon (DevJunior, 23.12.2026: "que al hacer click te lleve a otro menú para escoger qué arma va a
+ * reemplazar el modelo ... de acuerdo al tipo de arma"): the pack's weapon file is one of its models (models()); assign()
+ * puts it on a weapon of its kind or on none. On another weapon than the one it was made for, that weapon's own archive
+ * with this model in it (StudioBridge.weaponTake; Maker) lies in the pack's folder "as &lt;model&gt;/em/", one of the
+ * folders a pack may hold variants in (dvd.cpp modFolder).
  */
 final class ModSwitch {
   static final String OFF = ".off";
   static final String OFF_FILES = ".off-files";
+  static final String AS = "as ";
+
+  /** Makes `out`: the disc's weapon `key` ("wep33.drs") with the model of `source`. */
+  interface Maker {
+    void make(File source, String key, File out) throws IOException;
+  }
+
+  /** A weapon file assign() made, not one of the pack's own models. */
+  static boolean isMade(String rel) { return rel.toLowerCase(Locale.ROOT).startsWith(AS); }
+
+  private static String madeFolder(String model) {
+    String m = model.toLowerCase(Locale.ROOT);
+    return AS + m.substring(0, m.lastIndexOf('.')).replace('/', '_') + "/";
+  }
+
+  /** The model's file for weapon `key`: its own, or the one assign() makes. */
+  static String fileFor(String model, String key) {
+    return weaponKey(model).equals(key) ? model.toLowerCase(Locale.ROOT) : madeFolder(model) + "em/" + key;
+  }
+
+  /** A pack's weapon models: {path, the weapon it replaces now ("wep33.drs") or ""}, by the weapon each was made for. */
+  static List<String[]> models(File pack) {
+    List<String[]> out = new ArrayList<>();
+    List<String> all = weapons(pack);
+    for (String rel : all) {
+      if (isMade(rel)) continue;
+      String now = fileOn(pack, rel) ? weaponKey(rel) : "";
+      for (String made : all) if (made.startsWith(madeFolder(rel)) && fileOn(pack, made)) now = weaponKey(made);
+      out.add(new String[] {rel, now});
+    }
+    java.util.Collections.sort(out, (a, b) -> weaponKey(a[0]).compareTo(weaponKey(b[0])));
+    return out;
+  }
+
+  /** The pack holds nothing but weapons. */
+  static boolean onlyWeapons(File pack) {
+    for (String f : files(pack)) if (!isWeapon(f)) return false;
+    return true;
+  }
+
+  /** The real path of a pack's file named in lower case. */
+  static File real(File pack, String rel) throws IOException {
+    File at = new File(pack, "files").isDirectory() ? new File(pack, "files") : pack;
+    for (String part : rel.split("/")) {
+      File next = new File(at, part);
+      File[] all = next.exists() ? null : at.listFiles();
+      if (all != null) for (File f : all) if (f.getName().equalsIgnoreCase(part)) next = f;
+      at = next;
+    }
+    if (!at.isFile()) throw new IOException("no file " + rel);
+    return at;
+  }
+
+  /** The model `rel` of a pack replaces the weapon `key` from now on ("" none): what was switched off elsewhere. */
+  static List<String> assign(File mods, String name, String rel, String key, Maker maker) throws IOException {
+    File pack = new File(mods, name);
+    if (!pack.isDirectory()) throw new IOException("no mod " + name);
+    rel = rel.toLowerCase(Locale.ROOT);
+    String want = key.isEmpty() ? "" : fileFor(rel, key);
+    if (!want.isEmpty() && !want.equals(rel)) {
+      File base = new File(pack, "files").isDirectory() ? new File(pack, "files") : pack;
+      File out = new File(base, want), source = real(pack, rel);
+      if (!out.isFile() || out.lastModified() < source.lastModified()) {
+        File dir = out.getParentFile(), part = new File(dir, ".part");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot write " + dir);
+        try {
+          maker.make(source, key, part);
+          if (out.exists() && !out.delete() || !part.renameTo(out)) throw new IOException("cannot write " + out);
+        } finally {
+          part.delete();
+        }
+      }
+    }
+    Set<String> off = offFiles(pack);
+    for (String f : weapons(pack)) if (!f.equals(want) && (f.equals(rel) || f.startsWith(madeFolder(rel)))) off.add(f);
+    writeOffFiles(pack, off);
+    return want.isEmpty() ? new ArrayList<>() : setFile(mods, name, want, true);
+  }
 
   private ModSwitch() {}
 
@@ -203,7 +287,10 @@ final class ModSwitch {
     Set<String> own = offFiles(pack);
     for (String f : offFiles(pack)) if (!isWeapon(f)) own.remove(f);
     List<String> weapons = weapons(pack);
-    if (own.containsAll(weapons)) own.clear();
+    if (own.containsAll(weapons)) {  // each model for the weapon it was made for
+      own.clear();
+      for (String f : weapons) if (isMade(f)) own.add(f);
+    }
     java.util.Collections.sort(weapons, (a, b) -> depth(a) != depth(b) ? depth(a) - depth(b) : a.compareTo(b));
     Set<String> taken = new HashSet<>();
     for (String f : weapons) if (!own.contains(f) && !taken.add(weaponKey(f))) own.add(f);

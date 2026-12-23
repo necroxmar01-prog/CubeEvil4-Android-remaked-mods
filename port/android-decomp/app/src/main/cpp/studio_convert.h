@@ -194,6 +194,12 @@ struct WeaponFit {
 bool AdjustWeapon(const Bytes &drs, const std::string &name, const WeaponFit &f, Bytes &out, std::string &log,
                   std::vector<std::size_t> *models, std::string *why);
 
+// The weapon of one archive (`source`: a mod's or the disc's em/wepNN.drs) into another weapon's (`disc`, the disc's
+// em/wepMM.drs): its model with its pictures in place of every model of that weapon; the motions, the sounds and the
+// program stay the other weapon's (DevJunior, 23.12.2026: "escoger qué arma va a reemplazar el modelo").
+bool WeaponTake(const Bytes &disc, const std::string &name, const Bytes &source, Bytes &out, std::string &log,
+                std::string *why);
+
 // The disc's weapon archive an RE4 Remake weapon (its folder name, wp4000 ...) replaces; "" none known
 const char *ReWeaponTarget(const std::string &wp);
 

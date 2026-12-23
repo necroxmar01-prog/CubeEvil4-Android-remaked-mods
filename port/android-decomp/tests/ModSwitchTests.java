@@ -127,6 +127,39 @@ public final class ModSwitchTests {
         threw = true;
       }
       check(threw, "a missing pack");
+
+      // a model for another weapon of its kind (assign)
+      File guns = new File(mods, "guns");
+      file(new File(guns, "Halo/files/EM/Wep07.drs"));
+      file(new File(guns, "Pack/em/wep01.drs"));
+      file(new File(guns, "Pack/em/wep02.drs"));
+      file(new File(guns, "Riot/em/wep33.drs"));
+      final int[] made = {0};
+      ModSwitch.Maker maker = (source, key, out) -> {
+        check(source.isFile(), "the maker gets the model's real file " + source);
+        made[0]++;
+        file(out);
+      };
+      check(ModSwitch.onlyWeapons(new File(guns, "Halo")) && !ModSwitch.onlyWeapons(new File(mods, "Leon Asia")), "only weapons");
+      off = ModSwitch.assign(guns, "Halo", "em/wep07.drs", "wep33.drs", maker);
+      check(off.equals(Arrays.asList("Riot · wep33.drs")) && made[0] == 1, "the other pack's riot gun goes off: " + off);
+      List<String[]> m = ModSwitch.models(new File(guns, "Halo"));
+      check(m.size() == 1 && m.get(0)[1].equals("wep33.drs"), "one model, on the riot gun");
+      check(used(guns, "wep33.drs").equals("Halo as em_wep07/em/wep33.drs") && used(guns, "wep07.drs").isEmpty(),
+          "the riot gun is the model, the shotgun the disc's: " + used(guns, "wep33.drs"));
+      ModSwitch.assign(guns, "Halo", "em/wep07.drs", "wep08.drs", maker);
+      check(used(guns, "wep33.drs").isEmpty() && used(guns, "wep08.drs").startsWith("Halo"), "one weapon at a time");
+      ModSwitch.assign(guns, "Halo", "em/wep07.drs", "wep07.drs", maker);
+      check(used(guns, "wep07.drs").equals("Halo em/wep07.drs") && used(guns, "wep08.drs").isEmpty() && made[0] == 2, "its own again");
+      ModSwitch.assign(guns, "Halo", "em/wep07.drs", "wep33.drs", maker);
+      check(made[0] == 2, "made once");
+      ModSwitch.assign(guns, "Halo", "em/wep07.drs", "", maker);
+      check(ModSwitch.models(new File(guns, "Halo")).get(0)[1].isEmpty(), "on none");
+      ModSwitch.set(guns, "Halo", true);
+      check(ModSwitch.models(new File(guns, "Halo")).get(0)[1].equals("wep07.drs"), "the whole pack on: as it was made");
+      ModSwitch.assign(guns, "Pack", "em/wep01.drs", "wep02.drs", maker);
+      m = ModSwitch.models(new File(guns, "Pack"));
+      check(m.size() == 2 && m.get(0)[1].equals("wep02.drs") && m.get(1)[1].isEmpty(), "two models of a pack on one weapon: the last");
     } finally {
       delete(mods);
     }

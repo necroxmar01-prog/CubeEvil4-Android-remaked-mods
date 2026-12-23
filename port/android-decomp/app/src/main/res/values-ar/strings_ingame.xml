@@ -721,12 +721,14 @@
     <string name="ingame_remake_gameplay">أسلوب لعب النسخة المعاد إنتاجها</string>
     <string name="ingame_mod_packs">حزم التعديلات</string>
     <string name="ingame_mods_help">ملفات تحل محل ملفات اللعبة، مثل أشكال الشخصيات. اختر مجلدًا مرتبًا مثل القرص (مثلًا em/pl08.das). المس تعديلًا لتشغيله أو إيقافه: تعديل واحد فقط يستبدل كل ملف، لذا يؤدي تشغيل أحدها إلى إيقاف التعديلات الأخرى التي لها الملفات نفسها. تسري التغييرات بعد إعادة التشغيل.</string>
+    <string name="ingame_mod_not_used">غير مستخدم</string>
+    <string name="ingame_mod_replaces_which">&#x200F;%1$s: أي سلاح يستبدل؟</string>
+    <string name="ingame_mod_whole_pack">الحزمة كاملة</string>
+    <string name="ingame_mod_weapon_count">عدد الأسلحة المستخدمة: %1$d من %2$d</string>
+    <string name="ingame_mod_weapons_help">اضغط على تعديل يحتوي على أسلحة لاختيار السلاح الذي يستبدله كل نموذج: أي سلاح من النوع نفسه (مسدس بمسدس، بندقية ببندقية). يحتفظ السلاح بقوته وأصواته وحركاته.</string>
     <string name="ingame_mods_changed">تسري تغييرات التعديلات بعد إعادة التشغيل. يضيع التقدم منذ آخر حفظ.</string>
     <string name="ingame_mods_others_off">أُوقفت لأنها تستبدل الملفات نفسها: %1$s</string>
     <string name="ingame_mods_none">لا توجد تعديلات</string>
-    <string name="ingame_mod_weapon_skins">مظاهر الأسلحة (%1$d مستخدمة)</string>
-    <string name="ingame_mod_weapon_skins_title">مظاهر الأسلحة</string>
-    <string name="ingame_mod_weapons_pick">اختيار الأسلحة: %1$d من %2$d مفعّلة</string>
     <plurals name="ingame_mod_line">
         <item quantity="zero">&#x200F;%1$s: عدد الملفات %2$d</item>
         <item quantity="one">&#x200F;%1$s: عدد الملفات %2$d</item>

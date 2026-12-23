@@ -221,14 +221,15 @@ final class CoreMenu extends Dialog {
     String[] modPacks();
     /** Switches a pack on or off (ModSwitch.set); the packs that went off with it, null when it failed. */
     String[] setModOn(String name, boolean on);
-    /** A pack's weapons (DevJunior, 11.12.2026): "path\ton(1/0)" each (ModSwitch.weapons). */
-    String[] modWeapons(String name);
-    /** One weapon of a pack on or off (ModSwitch.setFile): what was switched off, null on a failure. */
-    String[] setModWeaponOn(String name, String rel, boolean on);
-    /** Every pack's weapon files, by weapon (ModSwitch.weaponSkins): file name, pack, path, "1" in use. */
-    java.util.List<String[]> weaponSkins();
-    /** A weapon as on the disc again: off in every pack (ModSwitch.original); false on a failure. */
-    boolean originalWeapon(String key);
+    /** A pack's weapon models: "path\tthe weapon file it replaces now" ("" none; ModSwitch.models). */
+    String[] modModels(String name);
+    /** The pack holds nothing but weapons. */
+    boolean modOnlyWeapons(String name);
+    /** Weapon file ("wep33.drs") to the pack whose model it has now. */
+    java.util.Map<String, String> weaponsTaken();
+    /** The model `rel` of a pack replaces the weapon `key` ("" none) from the next start on (ModSwitch.assign); `done`
+     *  gets what was switched off elsewhere, null on a failure (told by the host). */
+    void assignModel(String name, String rel, String key, Changed<String[]> done);
     /** Songs by place (DevJunior, 23.12.2026; MusicStore): place to the song's name, the player's own or all in use. */
     java.util.Map<String, String> songs(boolean own);
     /** A file picker for the song of `place`; then `done` (copied) or `left` (nothing picked), the menu still open. */
@@ -267,7 +268,7 @@ final class CoreMenu extends Dialog {
     void shadowsChanged();
   }
 
-  private interface Changed<T> { void accept(T value); }
+  interface Changed<T> { void accept(T value); }
   // the pages, the main menu's buttons in this order (wish of the project owner, 30.10.2026)
   private static final int HOME = 0, DISPLAY = 1, AUDIO = 2, CONTROLS = 3, PERFORMANCE = 4, CHEATS = 5,
       MANAGEMENT = 6, CONTROLLER = 7, MODS = 8;
@@ -3047,7 +3048,7 @@ final class CoreMenu extends Dialog {
     melee();
     wardrobe();
     // mods: files that replace the disc's (character skins; wish of the project owner, 08.11.2026)
-    heading(R.string.ingame_mod_packs); help(R.string.ingame_mods_help);
+    heading(R.string.ingame_mod_packs); help(R.string.ingame_mods_help); help(R.string.ingame_mod_weapons_help);
     modsLine = text("", 15, false); modsLine.setPadding(dp(MenuLayout.GAP), 0, dp(MenuLayout.GAP), 0); body.addView(modsLine);
     modsBox = buttonsRow(body);
     MenuLayout.Buttons modButtons = buttonsRow(body);
@@ -3381,13 +3382,6 @@ final class CoreMenu extends Dialog {
     if (modsLine == null || modsRemove == null || modsBox == null) return;
     String[] packs = host.modPacks();
     modsBox.removeAllViews();
-    int inUse = 0;
-    java.util.List<String[]> skins = host.weaponSkins();
-    for (String[] w : skins) if ("1".equals(w[3])) inUse++;
-    if (!skins.isEmpty()) {
-      Button all = button(getContext().getString(R.string.ingame_mod_weapon_skins, inUse), v -> weaponSkins(false));
-      modsBox.addButton(all);
-    }
     for (String row : packs) {
       String[] p = row.split("\t", 3);
       final String name = p[0];
@@ -3398,7 +3392,12 @@ final class CoreMenu extends Dialog {
       // pack: its switch, and beside it a square button with a red waste bin that removes it (askRemoveMod)
       LinearLayout line = new LinearLayout(getContext());
       line.setOrientation(LinearLayout.HORIZONTAL);
-      Button b = button("", v -> switchMod(name, !v.isSelected()));
+      // (DevJunior, 23.12.2026: "tiene que aparecer como tal solito en el menú principal de mods ya sea paquete o arma
+      // solitaria, pero al hacer click te lleve a otro menú para escoger qué arma va a reemplazar el modelo") a pack with
+      // weapons opens its models; any other one is switched here
+      final String[] models = host.modModels(name);
+      final boolean guns = models != null && models.length > 0;
+      Button b = button("", v -> { if (guns) packModels(name, false); else switchMod(name, !v.isSelected()); });
       b.setMinHeight(dp(64)); b.setMinimumHeight(dp(64));
       line.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
       android.widget.ImageButton bin = new android.widget.ImageButton(getContext());
@@ -3418,17 +3417,13 @@ final class CoreMenu extends Dialog {
       binLp.gravity = Gravity.CENTER_VERTICAL;
       line.addView(bin, binLp);
       modsBox.addButton(line);
-      // (DevJunior, 22.12.2026: "se hace muy largo al tener tantas opciones de las armas ahí vistas a simple vista") a
-      // pack's weapons in a dialog of their own; one with a single weapon names it, its switch is the weapon's
-      String[] weapons = host.modWeapons(name);
-      final int count = weapons == null ? 0 : weapons.length;
-      if (count == 1) {
-        label += " · " + weaponOfFile(weapons[0].split("\t", 2)[0]);
-      } else if (count > 1) {
+      if (guns) {
         int used = 0;
-        for (String w : weapons) if (on && w.endsWith("\t1")) used++;
-        Button wb = button(getContext().getString(R.string.ingame_mod_weapons_pick, used, count), v -> packWeapons(name));
-        modsBox.addButton(wb);
+        for (String m : models) if (!m.endsWith("\t")) used++;
+        b.setSelected(on && (used > 0 || !host.modOnlyWeapons(name)));
+        b.setText(twoLines(name, models.length == 1 ? modelLine(models[0])
+            : getContext().getString(R.string.ingame_mod_weapon_count, used, models.length)));
+        continue;
       }
       b.setSelected(on);
       b.setText(getContext().getString(R.string.ingame_toggle_value, label, s(on ? R.string.ingame_on : R.string.ingame_off)));
@@ -3494,66 +3489,89 @@ final class CoreMenu extends Dialog {
     return s(WEAPON_FILES[i][1]) + (WEAPON_FILES[i][2] == 0 ? "" : " + " + s(WEAPON_FILES[i][2]));
   }
 
+  /** The kinds of weapon a model can go to: the disc's files of one kind (a stock or a scope has a file of its own). */
+  private static final int[][] WEAPON_KINDS = {{2, 1, 3, 18, 4, 17}, {5, 6, 15}, {7, 33, 8}, {9, 21, 24, 10, 31, 32},
+      {11, 20, 12}, {14, 25}, {13, 46}};
+
   /** The folder a pack holds this file in when it is a collection ("Gold" of "gold/em/wep02.drs"), "" for em/ itself. */
   private static String variant(String rel) {
     int at = rel.startsWith("em/") ? 0 : rel.lastIndexOf("/em/");
     return at <= 0 ? "" : rel.substring(0, at);
   }
 
-  /**
-   * "Weapon skins" (DevJunior, 22.12.2026: "al seleccionar el arma o el paquete tú mismo selecciones qué arma quieres"):
-   * the weapons the packs hold, each with the look it has now; one tapped offers the packs' looks and the original. The
-   * restart is asked for once, on leaving (`changed`: something was chosen).
-   */
-  private void weaponSkins(boolean changed) {
-    java.util.List<String[]> rows = host.weaponSkins();
-    java.util.LinkedHashMap<String, java.util.List<String[]>> by = new java.util.LinkedHashMap<>();
-    java.util.List<String[]> sorted = new java.util.ArrayList<>(rows);
-    java.util.Collections.sort(sorted, (a, b) -> weaponPlace(a[0]) - weaponPlace(b[0]));
-    for (String[] r : sorted) {
-      if (!by.containsKey(r[0])) by.put(r[0], new java.util.ArrayList<>());
-      by.get(r[0]).add(r);
-    }
-    final String[] keys = by.keySet().toArray(new String[0]);
-    final String[] names = new String[keys.length];
-    for (int i = 0; i < keys.length; i++) {
-      String now = s(R.string.ingame_hd_original);
-      for (String[] r : by.get(keys[i])) if ("1".equals(r[3])) now = skinName(r);
-      names[i] = weaponOfFile(keys[i]) + ": " + now;
-    }
-    AlertDialog dialog = new AlertDialog.Builder(getContext())
-        .setTitle(R.string.ingame_mod_weapon_skins_title)
-        .setItems(names, (d, which) -> weaponSkin(keys[which], by.get(keys[which]), changed))
-        .setPositiveButton(android.R.string.ok, (d, w) -> modsLeft(changed, null))
-        .setOnCancelListener(d -> modsLeft(changed, null)).create();
-    Immersive.show(dialog);
+  /** "Shotgun → Riot Gun" of a ModSwitch.models row. */
+  private String modelLine(String row) {
+    String[] m = row.split("\t", -1);
+    String v = variant(m[0]);
+    return weaponOfFile(m[0]) + (v.isEmpty() ? "" : " (" + v + ")") + "  →  "
+        + (m[1].isEmpty() ? s(R.string.ingame_mod_not_used) : weaponOfFile(m[1]));
   }
 
-  private String skinName(String[] row) {
-    String v = variant(row[2]);
-    return v.isEmpty() || v.equalsIgnoreCase(row[1]) ? row[1] : row[1] + " (" + v + ")";
+  /** A pack's weapon models, each with the weapon it replaces; one tapped: which weapon (modelTarget). A pack with one
+   *  model and nothing else goes straight there; one with other files too can be switched here as a whole. */
+  private void packModels(String name, boolean changed) {
+    final String[] models = host.modModels(name);
+    if (models == null || models.length == 0) { modsLeft(changed, null); return; }
+    final boolean mixed = !host.modOnlyWeapons(name);
+    if (models.length == 1 && !mixed) { modelTarget(name, models[0], changed, true); return; }
+    java.util.List<String> names = new java.util.ArrayList<>();
+    java.util.List<Runnable> go = new java.util.ArrayList<>();
+    boolean isOn = false;
+    for (String row : host.modPacks()) if (row.startsWith(name + "\t")) isOn = row.endsWith("\t1");
+    final boolean on = isOn;
+    if (mixed) {
+      names.add(getContext().getString(R.string.ingame_toggle_value, s(R.string.ingame_mod_whole_pack),
+          s(on ? R.string.ingame_on : R.string.ingame_off)));
+      go.add(() -> switchMod(name, !on));
+    }
+    for (String m : models) {
+      names.add(modelLine(m));
+      go.add(() -> modelTarget(name, m, changed, false));
+    }
+    songList(name, names, go, changed, () -> modsLeft(changed, null));
   }
 
-  /** One weapon's looks: the original and each pack's. */
-  private void weaponSkin(String key, java.util.List<String[]> looks, boolean changed) {
-    String[] names = new String[looks.size() + 1];
-    names[0] = s(R.string.ingame_hd_original);
+  /** Which weapon of its kind a model replaces, or none; a weapon another pack's model has now says whose. */
+  private void modelTarget(String name, String row, boolean changed, boolean alone) {
+    final String[] m = row.split("\t", -1);
+    final String made = ModSwitch.weaponKey(m[0]);
+    int own = -1;
+    try {
+      own = Integer.parseInt(made.substring(3, 5));
+    } catch (RuntimeException ignored) {
+      // not a number: only its own place
+    }
+    final java.util.List<String> keys = new java.util.ArrayList<>();
+    keys.add("");
+    for (int[] kind : WEAPON_KINDS) {
+      boolean mine = false;
+      for (int n : kind) mine |= n == own;
+      if (mine) for (int n : kind) keys.add(String.format(java.util.Locale.ROOT, "wep%02d", n) + made.substring(5));
+    }
+    if (keys.size() == 1) keys.add(made);
+    java.util.Map<String, String> taken = host.weaponsTaken();
+    String[] names = new String[keys.size()];
     int now = 0;
-    for (int i = 0; i < looks.size(); i++) {
-      names[i + 1] = skinName(looks.get(i));
-      if ("1".equals(looks.get(i)[3])) now = i + 1;
+    for (int i = 0; i < names.length; i++) {
+      String k = keys.get(i);
+      names[i] = i == 0 ? s(R.string.ingame_mod_not_used) : weaponOfFile(k)
+          + (taken.containsKey(k) && !taken.get(k).equals(name) ? " (" + taken.get(k) + ")" : "");
+      if (k.equals(m[1])) now = i;
     }
     final int was = now;
+    final Runnable back = () -> { if (alone) modsLeft(changed, null); else packModels(name, changed); };
     AlertDialog dialog = new AlertDialog.Builder(getContext())
-        .setTitle(weaponOfFile(key))
+        .setTitle(getContext().getString(R.string.ingame_mod_replaces_which, alone ? name : weaponOfFile(m[0])))
         .setSingleChoiceItems(names, was, (d, which) -> {
-          boolean done = which != was && (which == 0 ? host.originalWeapon(key)
-              : host.setModWeaponOn(looks.get(which - 1)[1], looks.get(which - 1)[2], true) != null);
           d.dismiss();
-          weaponSkins(changed || done);
+          if (which == was) { back.run(); return; }
+          host.assignModel(name, m[0], keys.get(which), off -> {
+            if (off == null) { refreshMods(); return; }
+            if (alone) modsLeft(true, java.util.Arrays.asList(off)); else { refreshMods(); packModels(name, true); }
+          });
         })
-        .setNegativeButton(R.string.ingame_cancel, (d, w) -> weaponSkins(changed))
-        .setOnCancelListener(d -> weaponSkins(changed)).create();
+        .setNegativeButton(R.string.ingame_cancel, (d, w) -> back.run())
+        .setOnCancelListener(d -> back.run()).create();
     Immersive.show(dialog);
   }
 
@@ -3692,43 +3710,6 @@ final class CoreMenu extends Dialog {
       });
     }
     songList(label, names, go, changed, left);
-  }
-
-  /** A pack's weapons, each with a tick; the others using a weapon ticked here lose it. */
-  private void packWeapons(String name) {
-    final java.util.List<String[]> rows = new java.util.ArrayList<>();
-    for (String[] r : host.weaponSkins()) if (r[1].equals(name)) rows.add(r);
-    java.util.Collections.sort(rows, (a, b) -> weaponPlace(a[0]) - weaponPlace(b[0]));
-    final String[] names = new String[rows.size()];
-    final boolean[] on = new boolean[rows.size()];
-    for (int i = 0; i < names.length; i++) {
-      String v = variant(rows.get(i)[2]);
-      names[i] = weaponOfFile(rows.get(i)[0]) + (v.isEmpty() || v.equalsIgnoreCase(name) ? "" : " (" + v + ")");
-      on[i] = "1".equals(rows.get(i)[3]);
-    }
-    final boolean[] changed = {false};
-    final java.util.Set<String> others = new java.util.LinkedHashSet<>();
-    AlertDialog dialog = new AlertDialog.Builder(getContext())
-        .setTitle(name)
-        .setMultiChoiceItems(names, on, (d, which, ticked) -> {
-          String[] off = host.setModWeaponOn(name, rows.get(which)[2], ticked);
-          if (off == null) {
-            on[which] = !ticked;
-            ((AlertDialog) d).getListView().setItemChecked(which, !ticked);
-            return;
-          }
-          changed[0] = true;
-          others.addAll(java.util.Arrays.asList(off));
-          if (!ticked) return;
-          for (int i = 0; i < on.length; i++) {  // another variant of this weapon in the same pack went off
-            if (i == which || !on[i] || !rows.get(i)[0].equals(rows.get(which)[0])) continue;
-            on[i] = false;
-            ((AlertDialog) d).getListView().setItemChecked(i, false);
-          }
-        })
-        .setPositiveButton(android.R.string.ok, (d, w) -> modsLeft(changed[0], others))
-        .setOnCancelListener(d -> modsLeft(changed[0], others)).create();
-    Immersive.show(dialog);
   }
 
   /** A weapon dialog left: the page anew and, after a change, the restart it needs. */
