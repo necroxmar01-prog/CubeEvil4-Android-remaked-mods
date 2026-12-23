@@ -91,6 +91,7 @@ extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [m
 extern "C" void re4_move_aim_stick(float* x, float* y);  // runtime/move_aim.cpp: "Move and aim"'s left stick
 extern "C" float re4_bullet_share(void);  // below
 extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // runtime/fists.cpp
+extern "C" int re4_move_gait(void);         // runtime/locomotion.cpp: 3 the sprint's key held, 2 the jog, 1 the walk, -1 none
 extern "C" int re4_fists_long_gun(void);  // runtime/locomotion.cpp
 
 namespace {
@@ -173,6 +174,19 @@ bool gUp;                   // a dive's second part: he gets up
 bool gUpMoves;              // ... on the move
 f32 gUpTurn;                // radians still to turn while he does
 unsigned gUps;
+
+// (DevJunior, 22.12.2026: "cuando hace la voltereta se levanta corriendo, no respeta el estado en el que está, ya sea
+// caminando o trotando o corriendo") the get-ups on the move are RE6's, into a run. Now they end in the pace he has:
+// walking as soon as his hips are kUpWalk over his feet, jogging at kUpJog, their way shortened to that pace; only the
+// sprint plays them out
+const f32 kUpWalk = 700.0f, kUpJog = 860.0f;
+const f32 kWayWalk = 0.55f, kWayJog = 0.85f;
+
+int gait()
+{
+    const int g = re4_move_gait();
+    return (Key.on & kRun) != 0 || g == 3 ? 3 : g == 2 ? 2 : 1;
+}
 
 f32 wrap(f32 a)
 {
@@ -294,11 +308,19 @@ void plDodge(cPlayer* pl)
         // was pulled down, the leg bent wrong; DevJunior, 03.12.2026: "algunas piernas se buguean"); player.cpp clears it
         // every frame
         pl->setStatus(EM_STATUS_IK_OFF);
+        const Vec from = pl->pos;
         const u32 end = MotionMove(pl, 0);
+        const int pace = gait();
+        if (gKind >= kDiveF && gUp && gUpMoves && pace < 3) {
+            const f32 share = pace == 2 ? kWayJog : kWayWalk;
+            pl->pos.x = from.x + (pl->pos.x - from.x) * share;
+            pl->pos.z = from.z + (pl->pos.z - from.z) * share;
+        }
         gFrame = (unsigned) pl->Motion.Seq_frame;  // the clip's frame (it plays at gPace)
         const bool act = (Key.on & kAim) || (Key.trg & (kAct | kRun)) || knifeKey();
         const f32 sx = axis(Key.stickX), sy = axis(Key.stickY);
         const bool steer = sqrtf(sx * sx + sy * sy) >= kDead && !(Key.on & kAim);
+        bool upright = false;  // up far enough for his own pace
         if (gKind >= kDiveF && !gUp) {
             // on the floor from the cancel frame on: up as soon as he is asked to, or after a moment
             f32 rel = 0.0f;
@@ -311,18 +333,22 @@ void plDodge(cPlayer* pl)
                 break;
             }
         } else if (gKind >= kDiveF && !end && gFrame < gLast) {
+            const cParts* hips = pl->getPartsPtr(0);
+            upright = gUpMoves && steer && pace < 3 && gFrame >= 10 && hips &&
+                      hips->world.y - pl->pos.y >= (pace == 2 ? kUpJog : kUpWalk);
             if (gUpTurn != 0.0f) {
-                const f32 left = (f32) (gLast - gFrame) / (gPace > 0.1f ? gPace : 1.0f);
+                const unsigned until = pace < 3 ? gLast * 6 / 10 : gLast;  // where he goes on in his own pace
+                const f32 left = (f32) (until > gFrame ? until - gFrame : 1) / (gPace > 0.1f ? gPace : 1.0f);
                 const f32 now = left > 1.0f ? gUpTurn / left : gUpTurn;
                 pl->ang.y = LIMIT_ANGLE(pl->ang.y + now);
                 gUpTurn -= now;
             }
-            if (gFrame < gCancel || !(act || (steer && !gUpMoves))) {
+            if (!upright && (gFrame < gCancel || !(act || (steer && !gUpMoves)))) {
                 break;
             }
         }
         const unsigned moveOut = gSafe + (unsigned) ((f32) (gCancel > gSafe ? gCancel - gSafe : 0) * kMoveOutShare);
-        if (end || gFrame >= gLast || (gFrame >= gCancel && act) || (gFrame >= moveOut && steer)) {
+        if (end || gFrame >= gLast || (gFrame >= gCancel && act) || (gFrame >= moveOut && steer) || upright) {
             if (gSaid < 12) {
                 gSaid++;
                 re4_log("dodge: %s over after %u of %u frames%s", kName[gKind], gFrame, gLast,
@@ -333,10 +359,12 @@ void plDodge(cPlayer* pl)
             EndPlDamage();
             if (steer) {
                 // straight on into the walk (the game's walk routine from its start), blended, no stand between
-                pl->r_no_1 = 1;
+                // (22.12.2026) the jog and the sprint go on as such, not through a walk
+                pl->r_no_1 = pace > 1 ? 3 : 1;
                 pl->r_no_2 = 0;
-                pl->r_no_3 = 0;
-                pl->m_Hokan = kCarryHokan;
+                pl->r_no_3 = 4;  // from frame m_Frame, blended over m_Hokan (the walk takes both with 4 alone)
+                pl->m_Frame = 0;
+                pl->m_Hokan = upright ? 10 : kCarryHokan;
                 re4_move_carry(kCarryFrames);
             }
         }

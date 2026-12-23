@@ -83,6 +83,7 @@ extern "C" void re4_fists_input(cPlayer* pl);         // runtime/fists.cpp
 extern "C" int re4_ashley_gun_input(cPlayer* pl, int freeCam);  // runtime/ashley_gun.cpp (patch 0913)
 extern "C" int re4_cover_steer(void* pl, int pushed, float* target);  // runtime/cover.cpp
 extern "C" unsigned re4_pad_frame(void);                             // runtime/pad.cpp
+extern "C" void re4_knife_tilt(void* pl);                            // runtime/melee.cpp
 extern "C" int re4_swap_pose(cPlayer* pl);                           // runtime/quick_slots.cpp
 extern "C" int re4_move_turn(void* pl, float diff, int armed);   // runtime/locomotion.cpp (the remake's turns)
 extern "C" int re4_move_heavy_legs(void* pl);  // runtime/locomotion.cpp (the remake's legs under a big weapon)
@@ -794,6 +795,7 @@ Vec gShownShift, gFromShift;
 unsigned gShownFrame = 0;
 int gShownUpper = -1;
 f32 gCross = 0.0f;
+unsigned gBegun = 0;  // motions begun by overlay (the runtime test)
 
 f32 smooth01(f32 t)
 {
@@ -825,7 +827,13 @@ bool overlay(cPlayer* pl, void* mot, void* seq, int start, f32 speed, f32 at, f3
     PSMTXCopy(pl->mat, modelMat);
     if (mot != gWalkMot || pl != gWalkPl || upper != gWalkUpper || flags != gWalkFlags) {
         gCross = 0.0f;
-        if (gShownUpper == upper && re4_pad_frame() - gShownFrame <= 2u) {
+        // (a motion begun anew in the frame before too is not blended: it would never leave the pose blended from)
+        static unsigned begun;
+        const unsigned now = re4_pad_frame();
+        const bool again = now - begun <= 1u;
+        begun = now;
+        gBegun++;
+        if (!again && gShownUpper == upper && now - gShownFrame <= 2u) {
             memcpy(gFromQ, gShownQ, sizeof gFromQ);
             gFromSwing = gShownSwing;
             gFromShift = gShownShift;
@@ -988,7 +996,12 @@ void legs(cPlayer* pl)
     }
     if (gLegW <= 0.0f || !weaponRoutine(pl) || !pl->pList || !pl->m_MotTbl) {
         gLegW = 0.0f;
-        gWalkMot = 0;
+        // only a motion of the legs' own: the arms' layers (the handgun's hold, the weapon switch) share this work and
+        // began anew every frame, which since the blend of 22.12.2026 held them at the first pose shown (DevJunior's
+        // video 130249: "se queda con animaciones bugueadas", the arms at the holster while he walked on)
+        if (gWalkUpper == 0) {
+            gWalkMot = 0;
+        }
         return;
     }
     // (Mods, 21.11.2026, DevJunior: "the movements to the sides") aiming, sideways or aslant: Leon's own side steps of
@@ -1101,6 +1114,7 @@ extern "C" {
 // moves aiming.
 void re4_player_after_routine(cPlayer* pl)
 {
+    re4_knife_tilt(pl);
     // the reload without aiming ended this frame into standing (patches 0909 / 0933, re4_reload_quick_end): on the
     // move he goes on walking or running (re4_reload_end_moving), before the legs below fade out
     static bool wasReload;
@@ -1128,6 +1142,8 @@ void re4_player_after_routine(cPlayer* pl)
 }
 
 // runtime/locomotion.cpp (re4_move_heavy_legs): a motion on Leon's legs, see overlay
+unsigned re4_overlay_begun(void) { return gBegun; }  // the runtime test
+
 int re4_legs_overlay(void* pl, void* mot, void* seq, int start, float speed, float at, float legW, float sway,
                      float shift, int upper)
 {

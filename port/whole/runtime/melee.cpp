@@ -233,11 +233,17 @@ f32 wrapPi(f32 a)
     return a;
 }
 
-extern "C" int re4_lock_near(void* pl, float aim, float reach, float cone, Vec* at);  // runtime/locks.cpp
-extern "C" int re4_lock_strike(void* pl, float reach);
-const f32 kLockMagnet = 1700.0f;         // a door's padlock this near draws the slash when no foe does ...
-const f32 kLockStand = 750.0f;           // ... he steps this near it ...
-const f32 kLockReach = 1350.0f;          // ... and the blade reaches it from here
+extern "C" int re4_lock_strike(void* pl, float reach);  // runtime/locks.cpp
+const f32 kLockReach = 1350.0f;          // a door's padlock before him this near is struck
+// (DevJunior, 22.12.2026: "solo tenías que darme libertad de manejar su golpe por los ejes X, Y") the right stick (or a
+// finger that slides) aims the slashes of the combo: sideways he turns, up and down his upper body tilts with the arm
+// (re4_knife_tilt), and a line of the knife's hurt goes that way from his chest. The clips stay as they are.
+const f32 kAimTurn = 0.13f;              // radians a frame with the stick all the way
+const f32 kAimTilt = 0.10f;
+const f32 kTiltMost = 0.62f;             // 35 degrees
+const f32 kAimReach = 1450.0f;           // mm from the chest: the blade's own reach
+f32 gTilt, gTiltShown;                   // up positive
+bool comboSlash(cPlayer* pl);
 const f32 kLockFrame = 7.0f;             // the slash's full hit
 bool gLockDone;
 
@@ -251,6 +257,13 @@ void comboWatch(unsigned)
         (void*) pl->Motion.pMot == gComboMot && pl->Motion.Seq_frame >= kLockFrame) {
         gLockDone = true;
         re4_lock_strike(pl, kLockReach);
+        if (fabsf(gTilt) > 0.08f) {
+            const cParts* chest = pl->getPartsPtr(2);
+            Vec a = {chest->mat[0][3], chest->mat[1][3], chest->mat[2][3]};
+            const f32 flat = cosf(gTilt) * kAimReach;
+            Vec b = {a.x + sinf(pl->ang.y) * flat, a.y + sinf(gTilt) * kAimReach, a.z + cosf(pl->ang.y) * flat};
+            PlWepHitCheck2(pl, &a, &b, 0x10, 1, 6000.0f);
+        }
     }
     if (pl->r_no_0 != 0 || pl->r_no_1 != 0xB || pl->r_no_2 != 2 || (void*) pl->Motion.pMot != gComboMot ||
         pl->Motion.Seq_frame >= kSteerUntil) {
@@ -287,16 +300,6 @@ void comboWatch(unsigned)
         if (!(gSaid & (1 << 15))) {
             gSaid |= 1 << 15;
             re4_log("melee: the combo's slash drawn to an enemy (id 0x%x, %.0f away)", (unsigned) best->id, (double) d);
-        }
-    } else if (Vec lock; re4_lock_near(pl, aim, kLockMagnet, kMagnetCone, &lock)) {
-        const f32 dx = lock.x - pl->pos.x, dz = lock.z - pl->pos.z;
-        turn = wrapPi(atan2f(dx, dz) - pl->ang.y);
-        turn = turn > kMagnetTurn ? kMagnetTurn : turn < -kMagnetTurn ? -kMagnetTurn : turn;
-        const f32 d = sqrtf(dx * dx + dz * dz);
-        if (d > kLockStand) {
-            const f32 step = d - kLockStand < kMagnetStep ? d - kLockStand : kMagnetStep;
-            pl->pos.x += dx / d * step;
-            pl->pos.z += dz / d * step;
         }
     } else if (stick) {
         turn = wrapPi(aim - pl->ang.y);
@@ -1428,6 +1431,46 @@ void re4_knife_parry_mark(void)
 {
     gParryNext = true;
     gTapQueued = 0;
+}
+
+// runtime/free_move.cpp, each frame after his routine: the combo's slash aimed with the right stick (see kAimTurn)
+void re4_knife_tilt(void* p)
+{
+    cPlayer* pl = (cPlayer*) p;
+    const bool on = pl && pl == pPL && gCombos && comboSlash(pl);
+    if (on) {
+        f32 cx = (f32) Key.substickX / 59.0f, cy = (f32) Key.substickY / 59.0f;
+        cx = fabsf(cx) < 0.15f ? 0.0f : cx > 1.0f ? 1.0f : cx < -1.0f ? -1.0f : cx;
+        cy = fabsf(cy) < 0.15f ? 0.0f : cy > 1.0f ? 1.0f : cy < -1.0f ? -1.0f : cy;
+        pl->ang.y = LIMIT_ANGLE(pl->ang.y - cx * kAimTurn);
+        gTilt += cy * kAimTilt;
+        gTilt = gTilt > kTiltMost ? kTiltMost : gTilt < -kTiltMost ? -kTiltMost : gTilt;
+    } else if (!pl || pl->r_no_0 != 0 || pl->r_no_1 != 0xB) {
+        gTilt = 0.0f;  // the combo is over (between two slashes it stays)
+    }
+    gTiltShown += ((on ? gTilt : 0.0f) - gTiltShown) * 0.35f;
+    if (fabsf(gTiltShown) < 0.004f || !pl || !pl->pList) {
+        gTiltShown = on ? gTiltShown : 0.0f;
+        return;
+    }
+    cParts* waist = pl->getPartsPtr(1);
+    if (!waist || !waist->pParent) {
+        return;
+    }
+    // about his own sideways axis through the waist: l = inv(P) * R * P * l, the turn alone
+    Mtx r, inv, world, turned;
+    Vec axis = {-cosf(pl->ang.y), 0.0f, sinf(pl->ang.y)};
+    PSMTXRotAxisRad(r, &axis, gTiltShown);
+    Mtx parent;
+    PSMTXCopy(waist->pParent->mat, parent);
+    parent[0][3] = parent[1][3] = parent[2][3] = 0.0f;
+    PSMTXInverse(parent, inv);
+    const Vec at = {waist->l_mat[0][3], waist->l_mat[1][3], waist->l_mat[2][3]};
+    waist->l_mat[0][3] = waist->l_mat[1][3] = waist->l_mat[2][3] = 0.0f;
+    PSMTXConcat(parent, waist->l_mat, world);
+    PSMTXConcat(r, world, turned);
+    PSMTXConcat(inv, turned, waist->l_mat);
+    waist->l_mat[0][3] = at.x, waist->l_mat[1][3] = at.y, waist->l_mat[2][3] = at.z;
 }
 
 // Before the routines read the keys (runtime/parry.cpp re4_parry_input, patch 0900): a tap of the knife key (down at

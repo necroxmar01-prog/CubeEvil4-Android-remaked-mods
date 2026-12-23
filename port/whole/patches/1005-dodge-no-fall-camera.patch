@@ -1,0 +1,24 @@
+# Patch 1005 (device video 130250 of DevJunior, 22.12.2026: "la camara de la voltereta no se mueve con el, deja pasar un
+# poco y luego se acerca"). Not a bug of the prototype: the dives of the mods (runtime/dodge.cpp). The game takes Leon for
+# fallen when his waist is less than 500 over his feet: its fall camera (CameraLookAt) stays where it is and looks at him,
+# and comes back over 30 frames once he stands. A dive takes the waist to 100. While he dodges the shoulder camera stays.
+
+--- a/src/game/cam_ctrl.cpp
++++ b/src/game/cam_ctrl.cpp
+@@ -1108,6 +1108,7 @@
+ // cases: while the player's hip is more than 500 units above his feet (falling, ladder) the
+ // controller switches to an event-driven camera state (0xB) and back when he lands, unless an
+ // extra / boss camera or a held cut is active.
++extern "C" int re4_dodge_active(void); /* port (patch 1005): runtime/dodge.cpp */
+ void CameraControl::Check()
+ {
+     Vec d;
+@@ -1144,7 +1145,7 @@
+     }
+     PSVECSubtract(&pPL->getPartsPtr(1)->world, &pPL->pos, &d);
+     if (r0 != 0xB) {
+-        if (d.y <= 500.0f) {
++        if (d.y <= 500.0f && !re4_dodge_active()) { /* port (patch 1005, mods) */
+             m_Inter.set(3, &camera.param);
+             r0 = 0xB;
+             if (m_pProc) {

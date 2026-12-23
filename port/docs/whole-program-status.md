@@ -26222,3 +26222,18 @@ correctamente“.
   weapons“ (Häkchen). Neustart wird einmal beim Verlassen gefragt. `ModSwitch.weaponSkins`, `original`.
 - `dvd.cpp`: `.off-files` gilt jetzt für jede Datei eines Pakets, auch `melee/`, `music/` usw.
 - Geprüft: `ModSwitchTests` 25, Übersetzungen, Ganzprogramm-Build. Nicht auf einem Gerät geprüft.
+
+### 22.12.2026 (Mods): Gerätebericht 19:38 – festhängende Arme, Rollkamera, Tempo nach der Rolle, Messer-Kombo
+
+- **Arme hingen fest** (Video 130249): `legs()` (`free_move.cpp`) löschte ohne Zielen jedes Bild die gemeinsame Arbeit der
+  Überlagerung; seit der Überblendung vom selben Tag begann sie damit jedes Bild neu und zeigte immer die erste Pose. Jetzt
+  nur noch für eigene Beinbewegungen; ein Neubeginn in zwei Bildern nacheinander blendet nicht.
+- **Rollkamera** (Video 130250): das Spiel hält Leon für gestürzt, wenn seine Taille unter 500 über den Füßen liegt, und
+  schaltet auf die feste Sturzkamera (`CameraLookAt`, zurück über 30 Bilder). Patch **1005**: nicht beim Ausweichen.
+- **Tempo nach der Rolle** (`dodge.cpp`): Gehen, Traben und Rennen gehen nach dem Aufstehen als solche weiter; im Gehen und
+  Traben endet das Aufstehen früher und mit kürzerem Weg.
+- **Messer-Kombo:** im Paket v8 (22.12. vormittags) durch RE6-Hiebe ersetzt; in v12 wieder die frühere (`melee.dat` 18 bis
+  20). Neu: der rechte Stick lenkt die Hiebe, seitlich dreht er Leon, hoch und tief neigt er den Oberkörper
+  (`re4_knife_tilt`), dazu eine Trefferlinie dorthin. Der Zug zum Türschloss entfällt bei der Klinge.
+- Geprüft am PC: Build, `--runtime-test` 0 failed mit den Dateien von v12, die Überblendung klein nachgerechnet. Nicht auf
+  einem Gerät geprüft. Nächster freier Patch: 1006.
