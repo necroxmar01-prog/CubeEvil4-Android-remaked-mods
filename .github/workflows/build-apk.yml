@@ -57,6 +57,8 @@ jobs:
           java -cp /tmp/jt com.ast.re4decomp.ActionMapTests
           javac -d /tmp/jt $src/ModSwitch.java port/android-decomp/tests/ModSwitchTests.java
           java -cp /tmp/jt com.ast.re4decomp.ModSwitchTests
+          javac -d /tmp/jt $src/ModSwitch.java $src/MusicStore.java port/android-decomp/tests/MusicStoreTests.java
+          java -cp /tmp/jt com.ast.re4decomp.MusicStoreTests
 
       - uses: actions/setup-java@v4
         with:

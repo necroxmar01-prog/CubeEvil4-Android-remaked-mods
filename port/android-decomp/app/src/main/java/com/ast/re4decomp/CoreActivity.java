@@ -354,7 +354,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   /** "More enemies" (1.1.0, GAME_PREFS; CoreBridge.setMoreEnemies): its seed, 0 off. */
   static final String MORE_ENEMIES = "moreEnemiesSeed";
   private static final int REQUEST_EXPORT_ALL = 2, REQUEST_IMPORT = 3, REQUEST_REPORT = 4, REQUEST_MOD = 5, REQUEST_TEXTURES = 6,
-      REQUEST_EXPORT_ZIP = 7, REQUEST_MOD_ZIP = 8, REQUEST_MOD_ALL = 9,
+      REQUEST_EXPORT_ZIP = 7, REQUEST_MOD_ZIP = 8, REQUEST_MOD_ALL = 9, REQUEST_SONG = 40,
       // upstream's language packs (1.2.0; merged 03.12.2026, after the mods' numbers)
       REQUEST_LANGUAGE_FOLDER = 10, REQUEST_LANGUAGE_ZIP = 11;
   // "Import language pack" (Cheats & Mods, LanguagePacks): who hears the import, its cancel switch; the pack in use now
@@ -1869,6 +1869,30 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       }
     }
 
+    @Override public java.util.Map<String, String> songs(boolean own) {
+      File mods = ModStore.dir(gameRoot());
+      return own ? MusicStore.own(mods) : MusicStore.songs(mods);
+    }
+
+    @Override public void pickSong(String place, Runnable done, Runnable left) {
+      songPlace = place;
+      songDone = done;
+      songLeft = left;
+      startForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+          .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"audio/*", "application/ogg", "video/mp4", "video/webm"}),
+          REQUEST_SONG);
+    }
+
+    @Override public boolean removeSong(String place) {
+      try {
+        Log.i(TAG, "menu: the song of " + place + " removed");
+        return MusicStore.remove(ModStore.dir(gameRoot()), place);
+      } catch (IOException e) {
+        message(getString(R.string.ingame_failed, e.getMessage()));
+        return false;
+      }
+    }
+
     @Override public void restartForMods() {
       restartIntoGame("menu: mods switched");
     }
@@ -2212,6 +2236,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   @Override
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (request == REQUEST_SONG && (result != RESULT_OK || data == null || data.getData() == null)) {
+      if (menu != null && songLeft != null) songLeft.run();
+      return;
+    }
     if (result != RESULT_OK || data == null) return;
     try {
       if (request == REQUEST_EXPORT_ALL && data.getData() != null) {
@@ -2240,6 +2268,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         copyZips(zips);
       } else if (request == REQUEST_MOD_ZIP && (data.getData() != null || data.getClipData() != null)) {
         copyMod(data.getData() != null ? data.getData() : data.getClipData().getItemAt(0).getUri(), true);
+      } else if (request == REQUEST_SONG && data.getData() != null) {
+        copySong(data.getData());
       } else if (request == REQUEST_MOD_ALL && data.getData() != null) {
         copyAllMods(data.getData());
       } else if (request == REQUEST_REPORT && data.getData() != null) {
@@ -2262,6 +2292,38 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private File gameRoot() { return ((Re4Application) getApplication()).imports.root; }
 
   /** The picked folder (or .zip) into game/mods (ModStore), off the main thread; it counts from the next start. */
+  private String songPlace;    // "Songs by place": what the picker was opened for
+  private Runnable songDone, songLeft;
+
+  /** The picked song into the pack "My music" (MusicStore), off the main thread; then the menu's list again. */
+  private void copySong(Uri file) {
+    final String place = songPlace;
+    final Runnable done = songDone;
+    songPlace = null;
+    songDone = null;
+    if (place == null) return;
+    Toast.makeText(this, R.string.ingame_mod_copying, Toast.LENGTH_SHORT).show();
+    final File mods = ModStore.dir(gameRoot());
+    new Thread(() -> {
+      String failure = null;
+      try (java.io.InputStream in = getContentResolver().openInputStream(file)) {
+        if (in == null) throw new IOException("no stream");
+        String name = ModStore.displayName(getContentResolver(), file);
+        MusicStore.set(mods, place, name, in);
+        Log.i(TAG, "menu: the song of " + place + ": " + name);
+      } catch (IOException | RuntimeException e) {
+        Log.w(TAG, "song: " + e);
+        failure = String.valueOf(e.getMessage());
+      }
+      final String why = failure;
+      main.post(() -> {
+        if (isFinishing()) return;
+        if (menu != null && why == null && done != null) done.run();
+        if (why != null) message(getString(R.string.ingame_failed, why));
+      });
+    }, "song-copy").start();
+  }
+
   private void copyMod(Uri tree, boolean zip) {
     Toast.makeText(this, R.string.ingame_mod_copying, Toast.LENGTH_SHORT).show();
     final File root = gameRoot();

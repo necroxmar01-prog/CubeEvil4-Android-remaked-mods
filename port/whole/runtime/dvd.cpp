@@ -982,6 +982,13 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             free(names[k]);
             continue;
         }
+        if (strcmp(name, "sound/weapons.dat") == 0 || strcmp(name, "sound/parry.wav") == 0) {
+            // the weapons' sounds and the parry's moment (runtime/weapon_sound.cpp), no files of the disc either
+            (name[6] == 'w' ? re4_weapon_sound_path_set : re4_parry_sound_path_set)(path);
+            re4_log("DVD: mod %s: %s is for runtime/weapon_sound.cpp", pack, name);
+            free(names[k]);
+            continue;
+        }
         s32 entry = lookup(d, name);
         // (03.12.2026, DevJunior's report: a pack zipped with its own folder, "Requiem Handcannon/em/wep15.drs") a
         // path that is no file of the disc but is one below its first folder: that file; of several such folders
@@ -1064,6 +1071,8 @@ void applyMods(Disc& d, int no)
 {
     gModsGeneration++;
     re4_mod_sound_path_set("");  // a pack switched off takes its sound along
+    re4_weapon_sound_path_set("");
+    re4_parry_sound_path_set("");
     re4_mod_voice_reset();       // ... and its voices
     char mods[1200];
     snprintf(mods, sizeof(mods), "%s/mods", gDataDir);

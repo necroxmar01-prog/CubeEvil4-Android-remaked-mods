@@ -346,7 +346,7 @@ const char* sniff(const char* path, unsigned char* head, size_t n)
 
 const unsigned kRate = 32000;
 const float kFadeSeconds = 1.6f;
-const int kTracks = 32;
+const int kTracks = 256;  // (23.12.2026) one per place, not only per zone
 const int kChunk = 2048;  // frames decoded at a time
 
 struct Track {
@@ -648,6 +648,10 @@ void re4_mod_music_add(const char* name, const char* path)
             return;
         }
         gCount++;
+    }
+    // the songs picked in the app's menu (the pack "My music", MusicPlaces.java) win over every other pack's
+    if (gTracks[i].name[0] && strstr(gTracks[i].path, "/My music/") && !strstr(path, "/My music/")) {
+        return;
     }
     snprintf(gTracks[i].name, sizeof(gTracks[i].name), "%s", key);
     snprintf(gTracks[i].path, sizeof(gTracks[i].path), "%s", path);

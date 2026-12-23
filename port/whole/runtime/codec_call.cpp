@@ -30,6 +30,15 @@
 //    began (re4_codec_arm puts him back onto that circle); the Ganados leave him alone meanwhile ("that they do not
 //    see Leon"): the game's debug switch DBG_EM_NO_ATK (em10: no approach, no attack), set by the call only if it was
 //    off and cleared at its end (the room's start clears the debug words too).
+//  - Free to move (DevJunior, 23.12.2026: "quitar la limitante al hablar por radio de movimiento, nada más que no pueda
+//    avanzar de zona o bajar y subir escaleras ... solo deja esa restricción cuando estás en el pueblo cuando ves al
+//    policía quemándose ... que puedas recoger objetos al mismo tiempo"): Leon runs, goes where he likes in the room and
+//    takes items; no leash. Only the call at the village's edge (kStrictCall in r101, the burning officer in sight)
+//    keeps the walk, the leash and the keys as described above. In a free call A and B stay the game's, but of the
+//    action prompts only an item's comes (re4_codec_holds_button: no door, ladder, use, hiding, saving), and an item with
+//    a question of its own (guns, keys) waits for the call's end: the question and the subtitles share one message. The
+//    areas that start something (the room's exits too) do not let him in (re4_codec_wall): held only, he could run past a
+//    scene's trigger and the story would miss it. The areas he already stood in when the call began do not count.
 //  - The app's box (core_bridge.cpp: Re4CoreSnapshot::codec = the call + 1; core_mode.cpp draws it at the top left).
 //  - The scenario's task ended by the game (room change, game over): the frame hook ends the call (stream, message,
 //    MesData, the data freed if the room is the same: the room heap 4 it came from is replaced otherwise).
@@ -101,6 +110,13 @@ std::atomic<bool> gSkip{false};  // START during the call (the frame hook)
 bool gNoAtkSet;   // DBG_EM_NO_ATK set by the call (not by the debug menu)
 Vec gStart;       // where Leon was when the call began (the leash)
 const f32 kLeash = 3000.0f;  // how far he may walk from there (mm)
+const int kStrictCall = 12;  // r101's first call (r101_execOperator2)
+bool gFree;                  // this call leaves Leon free
+const u16 kBlockedFree = 0x1F7F & ~0x0300;  // all of kBlocked but A and B
+u8 gStood[32];               // the areas (by number) he stood in when the call began
+int gStoodFrames;            // frames they are still taken down
+bool gWall;                  // he ran into one that starts something, this frame
+Vec gOpen;                   // where he last was outside of them
 u16 gRawPrev;     // the pad's raw buttons at the last frame (START's press)
 
 bool inField(cPlayer* pl)
@@ -565,7 +581,7 @@ void codecFrame(unsigned)
         if (startPressed && !gSkip.exchange(true)) {
             re4_log("codec: call %d skipped (START)", gCall.load());
         }
-        re4_pad_block(kBlocked);
+        re4_pad_block(gFree ? kBlockedFree : kBlocked);
     }
 }
 
@@ -799,6 +815,11 @@ int re4_codec_call(int no)
     gCall = no;
     gSkip = false;
     gStart = pPL->pos;
+    gFree = !(no == kStrictCall && gRoom == 0x101);
+    memset(gStood, 0, sizeof(gStood));
+    gStoodFrames = 10;
+    gWall = false;
+    gOpen = pPL->pos;
     gRawPrev = re4_pad_raw();
     faceLoad(no);
     SubScreenWork* wk = &SubScreenWk;
@@ -816,7 +837,8 @@ int re4_codec_call(int no)
         SysFlagOff(pG, SYS_SCREEN_STOP);
         re4_log("codec: call %d: the picture was held (SYS_SCREEN_STOP): released, as the codec screen does", no);
     }
-    re4_log("codec: call %d (stage %d, voice 0x%x) while Leon walks", no, (int) pG->stage_no, 0x8C + no);
+    re4_log("codec: call %d (stage %d, voice 0x%x), Leon %s", no, (int) pG->stage_no, 0x8C + no,
+            gFree ? "free to move" : "only walks");
     gRing = SndStrPlayBlock(1, kRingTbl[no], 0.0f);
     for (int i = 0; i < kRingFrames && gCall.load() == no && !gSkip.load(); i++) {
         step();
@@ -918,6 +940,32 @@ void re4_codec_spawn_wait(void)
     }
 }
 
+// Patch 0941: the player stands in (or runs into) the area `no`, which starts something by itself: in a free call he
+// does not get in (re4_codec_arm), unless he stood in it when the call began
+void re4_codec_wall(u32 kind, int no, int view)
+{
+    if (gCall.load() < 0 || !gFree || view || (kind != 1 && kind != 2 && kind != 4 && kind != 0x13)) {
+        return;
+    }
+    no &= 0xFF;
+    if (gStoodFrames > 0) {
+        gStood[no >> 3] |= (u8) (1 << (no & 7));
+    } else if (!(gStood[no >> 3] & (1 << (no & 7)))) {
+        static int told = -1;
+        if (told != no) {
+            told = no;
+            re4_log("codec: area %d (kind %d) lets Leon in after the call", no, (int) kind);
+        }
+        gWall = true;
+    }
+}
+
+// Patch 0941: an area's action prompt (door, ladder, use ...): none during a call but the items'
+int re4_codec_holds_button(u32 kind)
+{
+    return gCall.load() >= 0 && kind != 3;
+}
+
 int re4_codec_active(void)  // core_bridge.cpp: Re4CoreSnapshot::codec
 {
     return gCall.load() + 1;
@@ -925,7 +973,7 @@ int re4_codec_active(void)  // core_bridge.cpp: Re4CoreSnapshot::codec
 
 int re4_codec_walk_only(void)  // aim_options.cpp re4_run_held
 {
-    return gCall.load() >= 0 && inField(pPL);
+    return gCall.load() >= 0 && !gFree && inField(pPL);
 }
 
 // Patch 0940 (player.cpp cPlayer::move, after moveMatCalcBefore, before partsWorldCalc; the game thread)
@@ -937,7 +985,18 @@ void re4_codec_arm(cPlayer* pl)
     const bool on = gArmWanted && gCall.load() >= 0 && inField(pl);
     // the leash (DevJunior, 19.11.2026: "that he cannot leave the section"): back onto the circle of kLeash round
     // where the call began, toward that place (which was free)
-    if (on) {
+    if (on && gFree) {
+        if (gStoodFrames > 0) {
+            gStoodFrames--;
+        }
+        if (gWall) {  // back to where he last was outside
+            pl->pos.x = gOpen.x;
+            pl->pos.z = gOpen.z;
+        } else {
+            gOpen = pl->pos;
+        }
+        gWall = false;
+    } else if (on) {
         const f32 dx = pl->pos.x - gStart.x, dz = pl->pos.z - gStart.z;
         const f32 d = sqrtf(dx * dx + dz * dz);
         if (d > kLeash) {

@@ -141,6 +141,12 @@ int16_t clamp16(int v)
 
 extern "C" {
 
+// a pack's WAV as 32 kHz stereo (malloc, the caller's), 0 (and a log line) when this does not read it
+short* re4_mod_wav_read(const char* path, unsigned* frames)
+{
+    return (short*) readWav(path, frames);
+}
+
 // dvd.cpp modFolder / applyMods: the active packs' sound for the quick slots ("" none).
 void re4_mod_sound_path_set(const char* path)
 {

@@ -16,6 +16,28 @@ Android's own decoder. The file's content decides, not its name. The name says w
 | `castle_explore`, `castle_battle` | the castle (2xx) |
 | `island_explore`, `island_battle` | the island (3xx) |
 | `explore`, `battle` | any zone without its own file |
+| `mercenaries_battle` | The Mercenaries, any character |
+
+More places (23.12.2026); the narrowest one that has a file wins:
+
+| File | Plays |
+|---|---|
+| `r103_battle`, `r103_explore`, `r103` | one room, by its number (the app's list shows the number of the room you are in); `r103` alone for both |
+| `boss_dellago`, `boss_gigante`, `boss_mendez`, `boss_verdugo`, `boss_salazar`, `boss_krauser`, `boss_u3`, `boss_regenerator`, `boss_saddler` | the fight with that boss |
+| `boss` | any boss without its own |
+| `salvador` | a chainsaw Ganado hunts Leon |
+| `merchant` | beside the merchant |
+| `village_<part>_battle` / `_explore` | forest, town, farm, valley, lake, church, dam, cabin, paths |
+| `castle_<part>_battle` / `_explore` | gate, halls, garden, sewer, mines, ruins, tower, range |
+| `island_<part>_battle` / `_explore` | landing, lab, prison, works, laser, ruins, final |
+| `interior`, `<zone>_interior` | rooms the game keeps silent |
+| `title`, `gameover` | the title screen, Leon's death |
+
+In a fight: room, boss, chainsaw, part, zone, `battle`. Else: room, merchant, part (these also play where the game is
+silent and before an enemy was seen), zone, `explore`. Which rooms make a part: `areaOf` in `port/whole/runtime/music.cpp`.
+
+**In the app** (Mods or Audio, "Songs by place"): pick a file of the phone for any of these; they make the pack "My music",
+which wins over the other packs' songs, and count after a restart of the game.
 
 Example: `mods/Remake Music/music/village_battle.ogg`. Each track loops; tracks change with a 1.6 s crossfade.
 

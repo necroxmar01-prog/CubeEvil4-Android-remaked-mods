@@ -229,6 +229,12 @@ final class CoreMenu extends Dialog {
     java.util.List<String[]> weaponSkins();
     /** A weapon as on the disc again: off in every pack (ModSwitch.original); false on a failure. */
     boolean originalWeapon(String key);
+    /** Songs by place (DevJunior, 23.12.2026; MusicStore): place to the song's name, the player's own or all in use. */
+    java.util.Map<String, String> songs(boolean own);
+    /** A file picker for the song of `place`; then `done` (copied) or `left` (nothing picked), the menu still open. */
+    void pickSong(String place, Runnable done, Runnable left);
+    /** The player's own song of `place` goes. */
+    boolean removeSong(String place);
     /** The game restarts so a changed pack counts. */
     void restartForMods();
     /** Every mod pack goes (the menu asked first); the game restarts so the disc's files count again. */
@@ -2140,7 +2146,9 @@ final class CoreMenu extends Dialog {
     volumeSlider(volumes, R.string.ingame_music_volume, "musicVolume");
     volumeSlider(volumes, R.string.ingame_effects_volume, "effectsVolume");
     // (Mods, 19.11.2026) the music mod's tracks (battle, exploration) on their own slider
-    volumeSlider(buttonsRow(body), R.string.ingame_mod_music_volume, "modMusicVolume");
+    MenuLayout.Buttons modMusic = buttonsRow(body);
+    volumeSlider(modMusic, R.string.ingame_mod_music_volume, "modMusicVolume");
+    cellAction(modMusic, s(R.string.ingame_mus_songs), v -> songGroups(false));
     MenuLayout.Buttons sound = buttonsRow(labelledOptions(R.string.ingame_side_mute));
     toggle(sound, R.string.ingame_music_volume, graphics.getBoolean("musicOn", true), on -> {
       graphics.edit().putBoolean("musicOn", on).apply(); CoreBridge.sendSoundVolume(graphics);
@@ -3046,6 +3054,7 @@ final class CoreMenu extends Dialog {
     cellAction(modButtons, s(R.string.ingame_mod_add), v -> host.addMod());
     cellAction(modButtons, s(R.string.ingame_mod_add_zip), v -> host.addModZip());
     cellAction(modButtons, s(R.string.ingame_mod_add_all), v -> host.addAllMods());
+    cellAction(modButtons, s(R.string.ingame_mus_songs), v -> songGroups(false));
     modsRemove = cellAction(modButtons, s(R.string.ingame_mods_remove), v -> askRemoveMods()); refreshMods();
   }
   /** "Leon's outfit" and "Weapon on the back" (wishes of DevJunior, 09.11.2026; runtime/wardrobe.cpp): the outfit
@@ -3546,6 +3555,143 @@ final class CoreMenu extends Dialog {
         .setNegativeButton(R.string.ingame_cancel, (d, w) -> weaponSkins(changed))
         .setOnCancelListener(d -> weaponSkins(changed)).create();
     Immersive.show(dialog);
+  }
+
+  /** "Songs by place" (DevJunior, 23.12.2026): the parts of the three zones (music.cpp areaOf), in the story's order. */
+  private static final Object[][] SONG_AREAS = {
+      {"village_forest", R.string.ingame_mus_forest}, {"village_town", R.string.ingame_mus_town},
+      {"village_farm", R.string.ingame_mus_farm}, {"village_valley", R.string.ingame_mus_valley},
+      {"village_lake", R.string.ingame_mus_lake}, {"village_church", R.string.ingame_mus_church},
+      {"village_dam", R.string.ingame_mus_dam}, {"village_cabin", R.string.ingame_mus_cabin},
+      {"village_paths", R.string.ingame_mus_paths},
+      {"castle_gate", R.string.ingame_mus_gate}, {"castle_halls", R.string.ingame_mus_halls},
+      {"castle_garden", R.string.ingame_mus_garden}, {"castle_sewer", R.string.ingame_mus_sewer},
+      {"castle_mines", R.string.ingame_mus_mines}, {"castle_ruins", R.string.ingame_mus_ruins},
+      {"castle_tower", R.string.ingame_mus_tower}, {"castle_range", R.string.ingame_mus_range},
+      {"island_landing", R.string.ingame_mus_landing}, {"island_lab", R.string.ingame_mus_lab},
+      {"island_prison", R.string.ingame_mus_prison}, {"island_works", R.string.ingame_mus_works},
+      {"island_laser", R.string.ingame_mus_laser}, {"island_ruins", R.string.ingame_mus_ruins},
+      {"island_final", R.string.ingame_mus_final}};
+  /** The bosses by their names in the games, file name after "boss_". */
+  private static final String[][] SONG_BOSSES = {{"dellago", "Del Lago"}, {"gigante", "El Gigante"}, {"mendez", "Méndez"},
+      {"verdugo", "Verdugo"}, {"salazar", "Salazar"}, {"krauser", "Krauser"}, {"u3", "U-3"},
+      {"regenerator", "Regenerator"}, {"saddler", "Saddler"}};
+
+  /** The first list: this room, the zones, the bosses, the moments, everywhere; each with how many songs it has. */
+  private void songGroups(boolean changed) {
+    final int room = CoreBridge.wantedRoom();
+    final java.util.List<String> names = new java.util.ArrayList<>();
+    final java.util.List<Runnable> go = new java.util.ArrayList<>();
+    final java.util.Set<String> all = host.songs(false).keySet();
+    if (room > 0) {
+      final String id = String.format(java.util.Locale.ROOT, "r%03x", room);
+      final String label = getContext().getString(R.string.ingame_mus_here, id);
+      names.add(label + songCount(all, id));
+      go.add(() -> songPlace(label, id, true, changed, () -> songGroups(true), () -> songGroups(changed)));
+    }
+    int[][] zones = {{R.string.ingame_mus_village}, {R.string.ingame_mus_castle}, {R.string.ingame_mus_island}};
+    String[] ids = {"village", "castle", "island"};
+    for (int i = 0; i < ids.length; i++) {
+      final String id = ids[i];
+      final String label = s(zones[i][0]);
+      names.add(label + songCount(all, id + "_"));
+      go.add(() -> songZone(id, label, changed));
+    }
+    names.add(s(R.string.ingame_mus_bosses) + songCount(all, "boss"));
+    go.add(() -> songSingles(true, changed));
+    names.add(s(R.string.ingame_mus_moments));
+    go.add(() -> songSingles(false, changed));
+    names.add(s(R.string.ingame_mus_anywhere));
+    go.add(() -> songPlace(s(R.string.ingame_mus_anywhere), "", false, changed, () -> songGroups(true), () -> songGroups(changed)));
+    songList(s(R.string.ingame_mus_songs), names, go, changed, () -> modsLeft(changed, null));
+  }
+
+  private static String songCount(java.util.Set<String> songs, String start) {
+    int n = 0;
+    for (String k : songs) if (k.startsWith(start)) n++;
+    return n == 0 ? "" : " (" + n + ")";
+  }
+
+  /** A list of places; leaving it (back, or its button) runs `left`. */
+  private void songList(String title, java.util.List<String> names, java.util.List<Runnable> go, boolean changed, Runnable left) {
+    AlertDialog dialog = new AlertDialog.Builder(getContext())
+        .setTitle(title)
+        .setItems(names.toArray(new String[0]), (d, which) -> go.get(which).run())
+        .setPositiveButton(android.R.string.ok, (d, w) -> left.run())
+        .setOnCancelListener(d -> left.run()).create();
+    Immersive.show(dialog);
+  }
+
+  /** A zone: the whole of it and its parts. */
+  private void songZone(String zone, String label, boolean changed) {
+    java.util.Set<String> all = host.songs(false).keySet();
+    java.util.List<String> names = new java.util.ArrayList<>();
+    java.util.List<Runnable> go = new java.util.ArrayList<>();
+    names.add(s(R.string.ingame_mus_whole)
+        + (all.contains(zone + "_battle") || all.contains(zone + "_explore") || all.contains(zone + "_interior") ? " ♪" : ""));
+    go.add(() -> songPlace(label, zone + "_", false, changed, () -> songZone(zone, label, true), () -> songZone(zone, label, changed)));
+    for (Object[] a : SONG_AREAS) {
+      final String id = (String) a[0];
+      if (!id.startsWith(zone + "_")) continue;
+      final String part = s((Integer) a[1]);
+      names.add(part + (all.contains(id + "_battle") || all.contains(id + "_explore") ? " ♪" : ""));
+      go.add(() -> songPlace(label + " · " + part, id + "_", true, changed, () -> songZone(zone, label, true),
+          () -> songZone(zone, label, changed)));
+    }
+    songList(label, names, go, changed, () -> songGroups(changed));
+  }
+
+  /** One place's songs: its fight and its calm (`narrow`: a room or a part of a zone; else its quiet rooms too). */
+  private void songPlace(String label, String start, boolean narrow, boolean changed, Runnable after, Runnable left) {
+    String key = start.isEmpty() || start.endsWith("_") ? start : start + "_";
+    java.util.List<String[]> rows = new java.util.ArrayList<>();
+    rows.add(new String[] {key + "battle", s(R.string.ingame_mus_battle)});
+    rows.add(new String[] {key + "explore", s(R.string.ingame_mus_explore)});
+    if (!narrow) rows.add(new String[] {key + "interior", s(R.string.ingame_mus_interior)});
+    songRows(label, rows, changed, after, left);
+  }
+
+  /** The bosses, or the moments. */
+  private void songSingles(boolean bosses, boolean changed) {
+    java.util.List<String[]> rows = new java.util.ArrayList<>();
+    if (bosses) {
+      rows.add(new String[] {"boss", s(R.string.ingame_mus_anyboss)});
+      for (String[] b : SONG_BOSSES) rows.add(new String[] {"boss_" + b[0], b[1]});
+      rows.add(new String[] {"salvador", s(R.string.ingame_mus_saw)});
+    } else {
+      rows.add(new String[] {"merchant", s(R.string.ingame_mus_merchant)});
+      rows.add(new String[] {"title", s(R.string.ingame_mus_title)});
+      rows.add(new String[] {"gameover", s(R.string.ingame_mus_gameover)});
+      rows.add(new String[] {"mercenaries_battle", "The Mercenaries"});
+    }
+    songRows(s(bosses ? R.string.ingame_mus_bosses : R.string.ingame_mus_moments), rows, changed,
+        () -> songSingles(bosses, true), () -> songGroups(changed));
+  }
+
+  /** Places with the song each has now; one tapped: pick a file, or take the player's own away. */
+  private void songRows(String label, java.util.List<String[]> rows, boolean changed, Runnable after, Runnable left) {
+    java.util.Map<String, String> all = host.songs(false);
+    final java.util.Map<String, String> own = host.songs(true);
+    java.util.List<String> names = new java.util.ArrayList<>();
+    java.util.List<Runnable> go = new java.util.ArrayList<>();
+    for (String[] r : rows) {
+      final String now = all.containsKey(r[0]) ? all.get(r[0]) : s(R.string.ingame_mus_none);
+      names.add(r[1] + ": " + now);
+      go.add(() -> {
+        if (!own.containsKey(r[0])) { host.pickSong(r[0], after, left); return; }
+        AlertDialog dialog = new AlertDialog.Builder(getContext())
+            .setTitle(label + " · " + r[1])
+            .setItems(new String[] {s(R.string.ingame_mus_pick), s(R.string.ingame_mus_remove)}, (d, which) -> {
+              if (which == 0) host.pickSong(r[0], after, left);
+              else if (host.removeSong(r[0])) after.run();
+              else left.run();
+            })
+            .setNegativeButton(R.string.ingame_cancel, (d, w) -> left.run())
+            .setOnCancelListener(d -> left.run()).create();
+        Immersive.show(dialog);
+      });
+    }
+    songList(label, names, go, changed, left);
   }
 
   /** A pack's weapons, each with a tick; the others using a weapon ticked here lose it. */

@@ -281,7 +281,7 @@ final class ModStore {
         || l.equals("voice");
   }
 
-  private static String displayName(ContentResolver resolver, Uri doc) {
+  static String displayName(ContentResolver resolver, Uri doc) {
     try (Cursor c = resolver.query(doc, new String[] {DocumentsContract.Document.COLUMN_DISPLAY_NAME}, null, null,
         null)) {
       if (c != null && c.moveToFirst()) return c.getString(0);

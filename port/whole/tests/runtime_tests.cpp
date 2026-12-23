@@ -2797,6 +2797,118 @@ static void testModSound()
     report("mod sound", ok);
 }
 
+// A mod's weapon sounds (runtime/weapon_sound.cpp, patch 1010): the pack's table, the mixer, a stop, a weapon change,
+// the TMP's fire, a damaged file; RE4_TEST_WEAPON_SOUNDS=<weapons.dat> reads a real pack's as well
+static void put32(std::string& s, unsigned v)
+{
+    for (int i = 0; i < 4; i++) {
+        s += (char) (v >> (8 * i));
+    }
+}
+
+static void testWeaponSound()
+{
+    bool ok = true;
+    char tmpl[] = "/tmp/re4-wsound-test-XXXXXX";
+    const char* root = mkdtemp(tmpl);
+    CHECK(root != 0);
+    if (!root) {
+        report("weapon sounds", false);
+        return;
+    }
+    const std::string p = std::string(root) + "/weapons.dat";
+    // two waves (0: mono 1000, 6400 frames; 1: stereo 2000 / -2000, 3200 frames), three sounds
+    std::string f = "WSD1";
+    put32(f, 2);
+    put32(f, 3);
+    const unsigned char keys[24] = {7, 0, 0, 0, 0, 1, 1, 0, 7, 0x20, 1, 0, 128, 0, 0, 0, 0, 0x14, 0, 0, 0, 1, 1, 0};
+    f.append((const char*) keys, 24);
+    const unsigned at = 12 + 24 + 24;
+    put32(f, at);
+    put32(f, 6400);
+    put32(f, 1);
+    put32(f, at + 12800);
+    put32(f, 3200);
+    put32(f, 2);
+    std::vector<short> pcm(6400, 1000);
+    for (int i = 0; i < 3200; i++) {
+        pcm.push_back(2000);
+        pcm.push_back(-2000);
+    }
+    f.append((const char*) pcm.data(), pcm.size() * 2);
+    writeFile(p, f.data(), f.size());
+    static short lr[160 * 2];
+    auto mix = [&]() {
+        memset(lr, 0, sizeof(lr));
+        re4_weapon_sound_mix(lr, 160);
+    };
+
+    re4_weapon_sound_path_set("");
+    CHECK(re4_weapon_sound_play(7, 0, 4096) == 0);  // no pack
+    re4_weapon_sound_path_set(p.c_str());
+    CHECK(re4_weapon_sound_play(7, 1, 4096) == 0);  // not in the pack: the game's own
+    CHECK(re4_weapon_sound_play(2, 0, 4096) == 0);
+    const unsigned shot = re4_weapon_sound_play(7, 0, 4096);
+    const unsigned load = re4_weapon_sound_play(7, 0x20, 4096);  // its own gain a half
+    CHECK(shot != 0 && load != 0 && shot != load);
+    mix();
+    CHECK(lr[0] == 2000 && lr[1] == 0);
+    re4_weapon_sound_block_stop();  // a weapon change: the reload fades, the shot goes on
+    for (int i = 0; i < 5; i++) {
+        mix();
+    }
+    CHECK(lr[0] == 1000 && lr[1] == 1000);
+    CHECK(re4_weapon_sound_stop(shot) == 1 && re4_weapon_sound_stop(5) == 0);  // 5: one of the driver's ids
+    for (int i = 0; i < 5; i++) {
+        mix();
+    }
+    CHECK(lr[0] == 0 && lr[1] == 0);
+    re4_weapon_sound_play(0, 0x14, 2048);
+    mix();
+    CHECK(lr[0] == 500);
+    for (int i = 0; i < 40; i++) {
+        mix();
+    }
+    CHECK(lr[0] == 0);  // over by itself
+    for (int i = 0; i < 40; i++) {
+        re4_weapon_sound_play(7, 0, 4096);
+        mix();
+    }
+    CHECK(lr[0] >= 5000 && lr[0] <= 8000);  // five at once, the others fading out
+    f[12 + 2] = 9;  // a sound of a wave that is not there
+    const std::string q = std::string(root) + "/bad.dat";
+    writeFile(q, f.data(), f.size());
+    re4_weapon_sound_path_set(q.c_str());
+    CHECK(re4_weapon_sound_play(7, 0, 4096) == 0);
+    if (const char* real = getenv("RE4_TEST_WEAPON_SOUNDS")) {
+        re4_weapon_sound_path_set(real);
+        int found = 0;
+        for (int b = 0; b < 64; b++) {
+            for (int n = 0; n < 64; n++) {
+                if (re4_weapon_sound_play(b, n, 4096)) {
+                    found++;
+                    int peak = 0;
+                    for (int i = 0; i < 40; i++) {
+                        mix();
+                        for (int k = 0; k < 320; k++) {
+                            peak = abs(lr[k]) > peak ? abs(lr[k]) : peak;
+                        }
+                    }
+                    CHECK(peak > 300);
+                }
+            }
+        }
+        printf("weapon sounds: %s: %d sounds play\n", real, found);
+        CHECK(found > 0);
+    }
+    re4_weapon_sound_path_set("");
+    CHECK(re4_weapon_sound_play(7, 0, 4096) == 0);
+    remove(p.c_str());
+    remove(q.c_str());
+    rmdir(root);
+    report("weapon sounds", ok);
+}
+
 // A music mod (runtime/mod_music.cpp): its tracks by name, the crossfade in and out, the loop, the level the game's
 // music gives way by. RE4_TEST_MUSIC_OGG / RE4_TEST_MUSIC_MP3: a file of that type decodes to sound as well.
 static void testModMusic()
@@ -4319,6 +4431,7 @@ int re4_runtime_tests()
     testFreeMove();
     testQuickSlots();
     testModSound();
+    testWeaponSound();
     testModMusic();
     testLockOn();
     testParry();

@@ -236,12 +236,15 @@
  // Type 3 handler (item): keys blocked, the item model prepared (itemZoom) and the pick-up task
  // started (sceAtGetItem or the no-model variant); SceSys.m_item_get = 1 while it runs.
  int sceAtFunc_item(SCE_AT_DATA* w, cModel* m)
-@@ -1499,6 +1717,10 @@
+@@ -1499,6 +1717,13 @@
      int ret;
      SCE_TASK* p;
  
 +    if (sceAtQuickItem((SCE_AT_ITEM*) w)) { /* port (patch 0938, mods): the quick pick-up */
 +        return 1;
++    }
++    if (re4_codec_active()) { /* port (mods, 23.12.2026): its question would take the call's subtitles: after the call */
++        return 0;
 +    }
 +
      KeyClear(0xEFCF0000);

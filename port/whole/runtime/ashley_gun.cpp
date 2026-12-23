@@ -79,6 +79,7 @@ extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // 
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_dsp_catch_next(void);                       // runtime/dsp.cpp: the next voices are a pistol's shot
 extern "C" int re4_dsp_caught(const short** pcm, int* serial);   // runtime/dsp.cpp
+extern "C" int re4_weapon_sound_shot(int bank);                  // runtime/weapon_sound_game.cpp
 extern "C" void re4_mod_pcm_play(const short* pcm, unsigned frames, int gain);  // runtime/mod_sound.cpp
 extern "C" int re4_sound_volume(int music);                       // runtime/sound_volume.cpp
 extern "C" const char* re4_data_dir(void);                        // runtime/dvd.cpp
@@ -669,6 +670,11 @@ void shotPath(char* out, size_t n)
 
 void shotSound(const Vec& muzzle)
 {
+    // (23.12.2026) a pack with the weapons' sounds: her pistol's own shot from there, whatever Leon holds
+    cItem* own = givenItem();
+    if (own && re4_weapon_sound_shot(WeaponId2WeaponNo(own->id))) {
+        return;
+    }
     cItem* lw = ItemMgr.weapon();
     if (lw && isPistol(lw->id)) {
         re4_dsp_catch_next();

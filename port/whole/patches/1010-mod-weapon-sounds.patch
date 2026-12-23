@@ -1,0 +1,43 @@
+# Patch 1010 (mods; DevJunior, 23.12.2026: "te traje estos recursos para usarlos, los sonidos de las armas"). Not a bug of the
+# prototype: a port feature of the mods with runtime/weapon_sound.cpp and weapon_sound_game.cpp.
+# src/game/snd.cpp SndCall: once a sound's volume is known, a sound of the weapon's block (2) or the player's (1) that a mod pack
+# brings (mods/<pack>/sound/weapons.dat) plays from there instead of the game's request, under an id of its own. SndStop ends it
+# (a reload broken off); SndBlkStop(2), a weapon change, ends the reloads. Without a pack nothing changes.
+--- a/src/game/snd.cpp
++++ b/src/game/snd.cpp
+@@ -715,6 +715,9 @@
+ // Plays SE `no` of block `blk` with pan and volume from the camera and the room's distance curves,
+ // and sends the request to the driver (Snd_iss_req_para). Positional sounds get a SndSurWork so
+ // sndSurroundCalc keeps updating them. Returns the sound id, or 0 when not played.
++extern "C" unsigned re4_weapon_sound_game(int blk, int no, int vol); /* port: patch 1010, runtime/weapon_sound_game.cpp */
++extern "C" int re4_weapon_sound_stop(unsigned id);
++extern "C" void re4_weapon_sound_block_stop(void);
+ u32 SndCall(u16 blk, u16 no, Vec* pos, int id, int vol, cUnit* obj)
+ {
+     SND_CTRL* c = &Snd_ctrl_work;
+@@ -945,6 +948,7 @@
+     if (sit->srd_type == 1) {
+         c->para_flag &= 0x860;
+     }
++    if ((snd_id = re4_weapon_sound_game(blk, no, v)) != 0) { return snd_id; } /* port: patch 1010 */
+     snd_id = Snd_iss_req_para(blk, no, 0);
+ 
+     if (blk == 3 || blk == 4) {
+@@ -1053,6 +1057,8 @@
+ {
+     int ret = 0;
+ 
++    if (re4_weapon_sound_stop(id)) { return 1; } /* port: patch 1010 */
++
+     switch (Snd_get_play_type(id)) {
+     case 0:
+         break;
+@@ -1075,6 +1081,8 @@
+     BOOL lv = OSDisableInterrupts();
+     int i;
+ 
++    if (blk == 2) { re4_weapon_sound_block_stop(); } /* port: patch 1010 */
++
+     for (i = 0; i < SND_VOICE_MAX; i++) {
+         SND_VOICE* v = &Snd_voice_work[i];
+         if (v->be_flag != 0 && v->play_type == 1 && v->blk_no == blk) {

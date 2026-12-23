@@ -228,7 +228,11 @@ u8* gGren[6];  // (23.12.2026) 5: 0xAD, lowered again
 u16 gGrenLast[6];
 int gPickNow = -1;     // the one playing, -1 none
 f32 gPickFrame;        // its frame
-const f32 kPickSpeed = 0.85f;  // its frames per game frame (the remake's at 30 a second a little hurried)
+// its frames per game frame: the taking is over within kPickFrames game frames, never slower than kPickLeast (DevJunior,
+// 23.12.2026: "aumenta la velocidad con la que recoges con las animaciones que sean algo lentas"; 0.85 for all before)
+const f32 kPickFrames = 24.0f;
+const f32 kPickLeast = 1.1f;
+f32 gPickSpeed = kPickLeast;
 const f32 kPickFade = 4.0f;    // frames its share takes in and out
 int gPlaying = -1;     // the clip Leon plays (-1 none)
 extern bool gGlancing;
@@ -2585,11 +2589,14 @@ void re4_move_pickup(void* item)
     const int i = moving ? 0 : (dy >= 600.0f && gPick[2].mot) ? 2 : gPick[1].mot ? 1 : 0;
     gPickNow = i;
     gPickFrame = 0.0f;
+    gPickSpeed = (f32) gPick[i].last / kPickFrames;
+    gPickSpeed = gPickSpeed < kPickLeast ? kPickLeast : gPickSpeed;
     static int said;
     if (!(said & (1 << i))) {
         said |= 1 << i;
-        re4_log("move: the remake's taking of an item (%s, %u frames)",
-                i == 0 ? "on the move" : i == 1 ? "low, standing" : "at a table's height", (unsigned) gPick[i].last);
+        re4_log("move: the remake's taking of an item (%s, %u frames, played at %.2f)",
+                i == 0 ? "on the move" : i == 1 ? "low, standing" : "at a table's height", (unsigned) gPick[i].last,
+                (double) gPickSpeed);
     }
 }
 
@@ -2601,11 +2608,11 @@ int re4_move_heavy_legs(void* p)
         if (!pl || !m.mot || pl->r_no_0 != 0 || pl->r_no_1 > 4 || gPickFrame >= (f32) m.last) {
             gPickNow = -1;  // over, or another action took him
         } else {
-            const f32 in = gPickFrame / kPickFade, out = ((f32) m.last - gPickFrame) / (kPickFade * kPickSpeed);
+            const f32 in = gPickFrame / kPickFade, out = ((f32) m.last - gPickFrame) / (kPickFade * gPickSpeed);
             f32 w = in < out ? in : out;
             w = w > 1.0f ? 1.0f : w < 0.15f ? 0.15f : w;
             const int ok = re4_legs_overlay(pl, m.mot, m.seq, 0, 0.0f, gPickFrame, w, 0.0f, 0.0f, 1);
-            gPickFrame += kPickSpeed;
+            gPickFrame += gPickSpeed;
             if (ok) {
                 return 1;
             }

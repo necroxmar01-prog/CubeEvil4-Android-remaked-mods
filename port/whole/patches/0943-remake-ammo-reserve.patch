@@ -12,7 +12,7 @@
  // to the HUD frame; hidden for weapons without a counter (knife, infinite launchers).
 +/* port (patch 0943, mods; wish of DevJunior, 20.11.2026: "the total rounds of each weapon beside the magazine's"): the
 +   rounds of the weapon's ammunition in the case, as the 2023 remake shows them, in the HUD's own digits a size smaller
-+   to the right of the loaded rounds (one more step of the digit row), which move left by half a step to make room.
++   under the loaded rounds (until 23.12.2026 to their right).
 +   Three copies of the units digit (life meter unit 0xB) in the free id classes 54..56, hung under the digits' own
 +   parent, so they show and hide with the meter (as the bullet icon, IDC_BLLT_ICON, under unit 0x30); made again
 +   when the meter is (a new room, a continue). On with the app's "Remake movement" (runtime/quick_pickup.cpp). */
@@ -86,6 +86,7 @@
 +        f32 minX = u[0]->ver[0].x, maxX = minX, maxY = u[0]->ver[0].y, minY = maxY;
 +        f32 shift;
 +        f32 cx;
++        f32 mid; /* of the loaded rounds' digits shown */
 +        u8 d[3];
 +        int n;
 +        int v;
@@ -105,12 +106,15 @@
 +        }
 +        n = reserve >= 100 ? 3 : reserve >= 10 ? 2 : 1;
 +        /* the loaded rounds stay on their unlit "8" segments (the device test of 20.11.2026: moved left they left
-+           them, and over a grenade's "x"); the reserve, a size smaller with three digits, keeps clear of the ring */
++           them, and over a grenade's "x"); the reserve, a size smaller, stands under them, on their middle (DevJunior,
++           23.12.2026: "cuando tienes más de 2 a 3 dígitos se bugea y no se ve bien": to their right three digits ran
++           into the ring's life line and the loaded rounds) */
 +        shift = 0.0f;
-+        s = n >= 3 ? 0.36f : 0.42f;
++        s = 0.46f;
 +        for (k = 0; k < 3; k++) {
 +            u[k]->pos0.x = reserveBaseX[k] + shift;
 +        }
++        mid = u[0]->pos0.x + cx - pitch * ((u[2]->be_flag & 8) ? 1.0f : 0.5f);
 +        d[0] = reserve / 100;
 +        d[1] = reserve / 10 % 10;
 +        d[2] = reserve % 10;
@@ -132,12 +136,8 @@
 +                r->ver[v].y = u[0]->ver[v].y * s;
 +                r->ver[v].z = u[0]->ver[v].z;
 +            }
-+            /* centre: half a step and half a small step right of the units digit; top on the digits' top (where the
-+               dial is wider) */
-+            /* (device test of 20.11.2026 with the Remake HUD: "the number is too close to the life line") closer to the
-+               loaded rounds and raised a little over their top, where the dial is wider */
-+            r->pos0.x = u[0]->pos0.x + cx + pitch * (0.4f + 0.5f * s) + (f32) i * pitch * s - s * cx;
-+            r->pos0.y = u[0]->pos0.y + (1.0f - s) * maxY + 0.12f * (maxY - minY);
++            r->pos0.x = mid + ((f32) i - 0.5f * (f32) (n - 1)) * pitch * s - s * cx;
++            r->pos0.y = u[0]->pos0.y + (1.0f - s) * (maxY + minY) * 0.5f - 0.70f * (maxY - minY);
 +            r->pos0.z = u[0]->pos0.z;
 +        }
 +    }

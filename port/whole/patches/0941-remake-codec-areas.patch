@@ -6,20 +6,35 @@
 # still stands in them. Items, saving, camera, damage, collision, field info, stooping, ladders and hiding go on.
 --- a/src/game/sce_at.cpp
 +++ b/src/game/sce_at.cpp
-@@ -245,6 +245,8 @@
+@@ -245,6 +245,10 @@
  void sceAtItemFindCheck();
  static void sceAtDataLoopInit();
  
 +extern "C" int re4_codec_holds_area(u32 kind); /* port (patch 0941): runtime/codec_call.cpp */
++extern "C" int re4_codec_holds_button(u32 kind);
++extern "C" void re4_codec_wall(u32 kind, int no, int view);
 +
  static SceAtFuncTbl sceAtFunc_tbl[21] = {
      {sceAtFunc_normal, 0},      // 0x00
      {sceAtFunc_door, 1},        // 0x01
-@@ -593,6 +595,9 @@
+@@ -530,6 +534,9 @@
+         if (w->pFunc == 0) {
+             ft = t;
+         }
++        if ((w->trg_type & 8) && re4_codec_holds_button(ft)) { /* port (patch 0941, mods): only items */
++            continue;
++        }
+         if (w->trg_type & 8) {
+             c = 0;
+             kind = w->act_type;
+@@ -593,6 +600,12 @@
          if (hit != 0 && sceAtFunc_tbl[ft].exclusive != 0) {
              continue;
          }
 +        if (re4_codec_holds_area(ft)) { /* port (patch 0941, mods): not during a remake radio call */
++            if (em == (cEm*) pPL) {
++                re4_codec_wall(ft, w->no, w->area.type == 3);
++            }
 +            continue;
 +        }
          SceAtSetExecFlg(w->no);

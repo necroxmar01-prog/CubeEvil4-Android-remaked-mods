@@ -184,6 +184,19 @@ void re4_mod_sound_path_set(const char* path);
 const char* re4_mod_sound_path(void);
 int re4_mod_sound_play(int volume);
 void re4_mod_sound_mix(short* lr, unsigned frames);
+short* re4_mod_wav_read(const char* path, unsigned* frames);
+/* A mod's weapon sounds (mods/<pack>/sound/weapons.dat, runtime/weapon_sound.cpp, patch 1010): its path ("" none), a sound
+ * (weapon file, number, gain 4096 = 1; its id, 0 none), the caller's samples, the ends, the mixer of ai.cpp; and the sound of
+ * the parry's moment (mods/<pack>/sound/parry.wav, patch 0974). */
+void re4_weapon_sound_path_set(const char* path);
+const char* re4_weapon_sound_path(void);
+unsigned re4_weapon_sound_play(int bank, int no, int gain);
+unsigned re4_weapon_sound_pcm(const short* pcm, unsigned frames, unsigned channels, int gain);
+int re4_weapon_sound_stop(unsigned id);
+void re4_weapon_sound_block_stop(void);
+void re4_weapon_sound_mix(short* lr, unsigned frames);
+void re4_parry_sound_path_set(const char* path);
+int re4_parry_sound_play(int volume);
 /* runtime/mod_music.cpp: a pack's music (mods/<pack>/music/<name>.ogg|.mp3|.wav), played as runtime/music.cpp wants */
 void re4_mod_music_add(const char* name, const char* path);
 int re4_mod_music_find(const char* name);

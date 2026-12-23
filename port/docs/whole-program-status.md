@@ -26325,3 +26325,24 @@ correctamente“.
 - `port/tools/ganado_strikes.py`: Clips aus der Bibliothek, Schritt um 330 mm länger (Reichweite wie die Axt der Disc), neue Zeilen.
 - Mistgabel, Schild, Kette, Säge, Sense: unverändert. Eigene Clips im Studio (`ganado.cfg`) gehen vor.
 - Geprüft am PC: i686 `--runtime-test` 0 failed mit den Dateien von v17, armhf baut, Bilder. Nicht auf einem Gerät geprüft.
+
+## Mods: Waffentöne, Parade-Moment, Munitionsanzeige, Musik nach Ort, freier Funkspruch (23.12.2026)
+
+Wünsche von DevJunior (23.12.2026, 03:26 bis 03:39). Alles am PC gebaut und mit `--runtime-test` geprüft (i686, 0 Fehler);
+**nichts davon auf einem Gerät gesehen oder gehört**.
+
+- **Waffentöne** (Patch 1010 `snd.cpp`, `runtime/weapon_sound.cpp`, `weapon_sound_game.cpp`, Werkzeug `port/tools/weapon_sounds.py`):
+  ein Mod-Paket mit `sound/weapons.dat` ersetzt Töne aus Block 2 (Waffe) und 1 (Spieler). Das Spiel rechnet die Lautstärke
+  wie bisher, der Ton kommt aus dem Paket (eigene Nummern 0xF5……, `SndStop` und Waffenwechsel beenden Nachladetöne, Schüsse klingen
+  aus). Zuordnung Tonnummer ↔ Welle der PC-Bänke über die Längen, weil deren Tabellen fehlen; Lautstärke je Ton an das Original der
+  Disc angeglichen. Ashleys Pistole nimmt denselben Schuss. Werte ohne Vergleichston (Waffen 5, 28, 40, 43, 44) sind geschätzt.
+- **Parade-Moment** (Patch 0974 neu, `sound/parry.wav`): das Messer liegt jetzt im Lebensring über dem Waffensymbol; im richtigen
+  Moment ein Aufblitzen von Messer und Ring (0,05 s hoch, 0,4 s ab, wie der PC-Mod „Parry Edge Flash“) und ein Herzschlag.
+- **Munition** (Patch 0943): der Vorrat steht unter den geladenen Schüssen, mittig; bis drei Stellen ohne Überlappung.
+- **Musik nach Ort** (`runtime/music.cpp`, `mod_music.cpp`, `MusicStore.java`, Menü „Songs by place“): einzelne Räume (`r103_battle`),
+  Teile der Zonen, Bosse, Kettensäge, Händler, Titel, Game over; Liste in `port/docs/music-mod.md`. Eigene Lieder aus dem Menü
+  liegen im Paket „My music“ und gelten vor anderen Paketen.
+- **Funkspruch** (`runtime/codec_call.cpp`, Patches 0941, 0938): Leon läuft frei im Raum und hebt Gegenstände auf. Keine Türen, Leitern,
+  Schalter; Bereiche, die etwas auslösen, lassen ihn erst danach hinein (sonst liefe er an einer Szene vorbei). Nur Spruch 12 in
+  r101 (brennender Polizist) behält Gehen, Leine und Tastensperre. Gegenstände mit eigener Frage (Waffen, Schlüssel) warten.
+- **Aufheben**: jede Bewegung in höchstens 24 Bildern, mindestens 1,1-fach (vorher 0,85-fach).

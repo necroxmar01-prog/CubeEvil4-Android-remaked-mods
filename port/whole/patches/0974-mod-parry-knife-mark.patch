@@ -1,61 +1,85 @@
 # Patch 0974 (mods; DevJunior, 06.12.2026: "el botón de parry también debe de aparecer pero como un cuchillo pequeño en
 # la interfaz de la vida … que se ilumine intenso cuando sea el momento justo, no siempre"). Not a bug of the
 # prototype: a port feature of the mods with runtime/parry.cpp re4_parry_glow.
-# src/game/cockpit.cpp BulletInfo::move: the knife parry's mark in the life ring, as the 2023 remake's knife above the
-# gun: the game's knife icon (bullet icon 0x34) a size smaller in the free id class 57 under the digits' parent (as
-# patch 0943's reserve), left of the loaded rounds and a little over them; faint while the parry is on, brighter while
-# a Ganado swings at Leon, full and pulsing in the moment a press of the knife key parries.
-# (06.12.2026, device test: it did not show under the digits' parent) hung under the ring's unit 0x30 as the game's
-# own bullet icon, up and to the left of its own place; one log line when it is made.
+# src/game/cockpit.cpp BulletInfo::move: the knife parry's mark in the life ring, over the weapon's icon: dim while the
+# parry is on, bright while a Ganado swings at Leon, a flash in the moment a press of the knife key parries (DevJunior,
+# 23.12.2026: "el momento de usar parry pero que quede cerca del medidor de vida en un lugar que no estorbe", after the PC
+# mod "Parry Edge Flash"; until then a dark knife across the ring's left edge that nobody saw).
 --- a/src/game/cockpit.cpp
 +++ b/src/game/cockpit.cpp
-@@ -689,6 +689,107 @@
+@@ -689,6 +689,131 @@
      }
  }
  
 +/* port (patch 0974, mods; DevJunior, 06.12.2026: "el botón de parry también debe de aparecer pero como un cuchillo
-+   pequeño en la interfaz de la vida algo pequeño y que se ilumine intenso cuando sea el momento justo, no siempre"):
-+   the knife parry's mark, as the 2023 remake's knife above the gun in the life ring. The game's own knife icon (the
-+   bullet icon 0x34 the HUD shows with the knife in hand) a size smaller in the free id class 57, hung under the
-+   digits' own parent (as the reserve, patch 0943), left of the loaded rounds and a little over them. Faint while the
-+   parry is on, brighter while a Ganado swings at Leon, full and pulsing in the moment a press of the knife key parries
-+   (runtime/parry.cpp re4_parry_glow: 0 hidden, 1 faint, 2 a swing coming, 3 the moment). Its size and colour are set
-+   here every frame (its own size and colour curves dropped). */
++   pequeño en la interfaz de la vida algo pequeño y que se ilumine intenso cuando sea el momento justo, no siempre";
++   23.12.2026, with the PC mod "Parry Edge Flash" as the model: "el momento de usar parry pero que quede cerca del
++   medidor de vida en un lugar que no estorbe"): the knife parry's mark inside the life ring, over the weapon's icon,
++   where nothing else is drawn. The game's own knife icon (bullet icon 0x34) lying flat: dim while the parry is on,
++   bright while a Ganado swings at Leon; in the moment a press of the knife key parries (runtime/parry.cpp
++   re4_parry_glow 3) a flash as that mod's (up in 0.05 s, down over 0.4 s), but on the ring instead of the screen's
++   edges: a glow around the knife, a glint at its point and the ring's own frame lit up; the knife stays lit while the
++   moment lasts. With the flash the pack's sound/parry.wav (re4_parry_cue).
++   Five units from the icon's layout in the free id class 57, hung under the ring's unit 0x30 as the game's own bullet
++   icon; their curves dropped, everything set here every frame. */
 +extern "C" int re4_parry_glow(void);
-+enum { KNIFE_MARK_CLASS = 57 };
-+static ID_UNIT* knifeMarkUnit;
-+static ID_UNIT* knifeMarkParent;
-+static f32 knifeMarkW;
-+static f32 knifeMarkH;
-+static u32 knifeMarkTick;
-+
-+static f32 knifeMarkX;
-+static f32 knifeMarkY;
-+static int knifeMarkSaid;
++extern "C" void re4_parry_cue(void); /* runtime/weapon_sound_game.cpp */
 +extern "C" void re4_log(const char* fmt, ...);
++enum { KNIFE_MARK_CLASS = 57, KNIFE_MARKS = 5 };
++static ID_UNIT* knifeMarkUnit[KNIFE_MARKS]; /* the knife, the knife again (added), the glow, the glint, the frame */
++static ID_UNIT* knifeMarkParent;
++static int knifeMarkGlow;
++static int knifeMarkTick; /* game frames since the moment began */
++static int knifeMarkSaid;
++
++static void knifeMarkSet(int i, int tex, f32 x, f32 y, f32 w, f32 h, int r, int g, int b, f32 a, int add)
++{
++    ID_UNIT* k = knifeMarkUnit[i];
++
++    if (a < 1.0f || IdGetTexWk((u8) tex, 1) == 0) {
++        k->be_flag &= ~8;
++        return;
++    }
++    k->texId = (u8) tex;
++    k->texNo = 0;
++    k->tex_flag = 2;
++    k->pos0.x = x;
++    k->pos0.y = y;
++    k->rot0.z = 0.0f;
++    k->size_W = w;
++    k->size_H = h;
++    k->col0[0] = (u8) r;
++    k->col0[1] = (u8) g;
++    k->col0[2] = (u8) b;
++    k->col0[3] = (u8) (a > 255.0f ? 255.0f : a);
++    k->blend_type = (u8) add; /* 1: added to the picture */
++    k->be_flag |= 8 | 1;
++}
 +
 +static void knifeMark(ID_UNIT** u)
 +{
-+    /* hung under the life ring's unit 0x30 as the game's own bullet icon (the knife's icon shows there with the knife in
-+       hand), placed from its own layout's place: a size smaller, up and to the left of the bullet icon (device test of
-+       06.12.2026: under the digits' parent it did not show) */
++    /* the middle of the ring lies at -4, -1 (its own layout), its inner radius is 42 */
++    const f32 x = -4.0f, y = 25.0f;
 +    ID_UNIT* par = IdSys.unitPtr(0x30, IDC_LIFE_METER);
-+    ID_UNIT* k = knifeMarkUnit;
 +    int glow = re4_parry_glow();
-+    int ok;
-+    f32 s, pulse;
-+    u8 a, g, b;
++    int i, ok;
++    f32 f, w, h;
 +
 +    (void) u;
 +    if (par->classNo != IDC_LIFE_METER) {
 +        par = 0;
 +    }
-+    ok = k != 0 && par != 0 && knifeMarkParent == par && k->be_flag != 0xFF && k->classNo == KNIFE_MARK_CLASS
-+         && k->pParent == par;
++    ok = par != 0 && knifeMarkParent == par;
++    for (i = 0; ok && i < KNIFE_MARKS; i++) {
++        ID_UNIT* k = knifeMarkUnit[i];
++        ok = k != 0 && k->be_flag != 0xFF && k->classNo == KNIFE_MARK_CLASS && k->pParent == par;
++    }
 +    if (glow == 0 || par == 0) {
-+        if (ok) {
-+            k->be_flag &= ~8;
++        for (i = 0; ok && i < KNIFE_MARKS; i++) {
++            knifeMarkUnit[i]->be_flag &= ~8;
 +        }
++        knifeMarkGlow = 0;
++        knifeMarkTick = 1000;
 +        return;
 +    }
 +    if (!ok) {
@@ -63,61 +87,59 @@
 +            IdSys.kill(0xFF, (ID_CLASS) KNIFE_MARK_CLASS);
 +        }
 +        knifeMarkParent = 0;
-+        knifeMarkUnit = 0;
-+        IdSys.set((ID_FILE_HEADER*) CORE_ARC(CORE_BULLET_ICON_ID), 0x34, (ID_CLASS) KNIFE_MARK_CLASS, 0x13, 5, 0);
-+        k = IdSys.unitPtr(0x34, (ID_CLASS) KNIFE_MARK_CLASS);
-+        if (k->classNo != KNIFE_MARK_CLASS) { /* the id work is full */
-+            IdSys.kill(0xFF, (ID_CLASS) KNIFE_MARK_CLASS);
-+            if (knifeMarkSaid < 2) {
-+                knifeMarkSaid = 2;
-+                re4_log("hud: the knife's mark not made (no unit 0x34 of the bullet icons)");
++        for (i = 0; i < KNIFE_MARKS; i++) {
++            ID_UNIT* k;
++
++            IdSys.set((ID_FILE_HEADER*) CORE_ARC(CORE_BULLET_ICON_ID), 0x34, (ID_CLASS) KNIFE_MARK_CLASS, 0x13, 5, 0);
++            k = IdSys.unitPtr(0x34, (ID_CLASS) KNIFE_MARK_CLASS);
++            if (k->classNo != KNIFE_MARK_CLASS || k->markNo != 0x34) { /* the id work is full */
++                IdSys.kill(0xFF, (ID_CLASS) KNIFE_MARK_CLASS);
++                if (knifeMarkSaid < 2) {
++                    knifeMarkSaid = 2;
++                    re4_log("hud: the knife's mark not made (unit %d of the bullet icons' 0x34)", i);
++                }
++                return;
 +            }
-+            return;
++            k->markNo = (u8) (0xA0 + i); /* so that the next one is found under 0x34 */
++            IdSys.unitParent(par, k);
++            k->curve[0] = k->curve[1] = k->curve[2] = k->curve[3] = 0;
++            k->path0 = 0;
++            k->be_flag &= ~8;
++            knifeMarkUnit[i] = k;
 +        }
-+        IdSys.unitParent(par, k);
-+        k->curve[1] = 0; /* the size and the colour are ours */
-+        k->curve[2] = 0;
-+        knifeMarkW = k->size_W;
-+        knifeMarkH = k->size_H;
-+        knifeMarkX = k->pos0.x;
-+        knifeMarkY = k->pos0.y;
-+        knifeMarkUnit = k;
 +        knifeMarkParent = par;
++        knifeMarkTick = 1000;
 +        if (knifeMarkSaid < 1) {
 +            knifeMarkSaid = 1;
-+            re4_log("hud: the knife's mark made: type %d, flags 0x%x, tex %d, %.1f x %.1f at %.1f, %.1f (the ring's unit: "
-+                    "type %d, flags 0x%x)", (int) k->type, (unsigned) k->be_flag, (int) k->texId, (double) k->size_W,
-+                    (double) k->size_H, (double) k->pos0.x, (double) k->pos0.y, (int) par->type,
-+                    (unsigned) par->be_flag);
++            re4_log("hud: the knife's mark made (glow %d, glint %d, frame %d)", IdGetTexWk(240, 1) != 0,
++                    IdGetTexWk(234, 1) != 0, IdGetTexWk(29, 1) != 0);
 +        }
 +    }
-+    s = 0.7f;
-+    knifeMarkTick++;
-+    pulse = 1.0f;
-+    if (glow >= 3) {
-+        int t = (int) (knifeMarkTick % 8); /* a quick beat in the moment: up and down over 8 frames */
-+
-+        pulse = 1.08f + 0.05f * (f32) (t < 4 ? t : 8 - t);
++    if (glow >= 3 && knifeMarkGlow < 3 && knifeMarkTick > 6) { /* the moment begins */
++        knifeMarkTick = 0;
++        re4_parry_cue();
++    } else if (knifeMarkTick < 1000) {
++        knifeMarkTick++;
 +    }
-+    k->size_W = knifeMarkW * s * pulse;
-+    k->size_H = knifeMarkH * s * pulse;
-+    /* up and to the left of the bullet icon's own place, as the remake's knife over its gun */
-+    k->pos0.x = knifeMarkX - knifeMarkW * 0.45f;
-+    k->pos0.y = knifeMarkY + knifeMarkH * 0.85f;
-+    a = glow >= 3 ? 255 : glow == 2 ? 190 : 110;
-+    g = glow >= 3 ? 236 : 255; /* the moment a warm white */
-+    b = glow >= 3 ? 160 : 255;
-+    k->col0[0] = 255;
-+    k->col0[1] = g;
-+    k->col0[2] = b;
-+    k->col0[3] = a;
-+    k->be_flag |= 8 | 1;
++    knifeMarkGlow = glow;
++    /* the flash: full from its second frame, gone after 14 */
++    f = knifeMarkTick == 0 ? 0.6f : knifeMarkTick < 14 ? 1.0f - (f32) (knifeMarkTick - 1) / 13.0f : 0.0f;
++    if (glow >= 3 && f < 0.35f) {
++        f = 0.35f;
++    }
++    w = 52.5f * (1.0f + 0.15f * f);
++    h = 10.6f * (1.0f + 0.15f * f);
++    knifeMarkSet(0, 82, x, y, w, h, 255, 255, 255, glow >= 2 || f > 0.0f ? 255.0f : 110.0f, glow >= 2 || f > 0.0f);
++    knifeMarkSet(1, 82, x, y, w, h, 255, 255, 255, glow >= 3 ? 255.0f : glow == 2 ? 140.0f : 255.0f * f, 1);
++    knifeMarkSet(2, 240, x, y, 104.0f, 50.0f, 255, 236, 200, 205.0f * f, 1);
++    knifeMarkSet(3, 234, x - 21.0f, y + 1.0f, 52.0f, 52.0f, 255, 255, 255, 255.0f * f * f, 1);
++    knifeMarkSet(4, 29, 22.0f, -2.0f, 143.0f, 90.0f, 255, 255, 255, 255.0f * f, 1);
 +}
 +
  void BulletInfo::move()
  {
      u8 digit[3];
-@@ -821,6 +922,7 @@
+@@ -821,6 +946,7 @@
          }
          bulletReserve(u, show && bid != 0xFFFF && bid != 0, bid != 0xFFFF ? ItemMgr.num(bid) : 0);
      }

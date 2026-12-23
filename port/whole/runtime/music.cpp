@@ -13,6 +13,13 @@
 // - Exploration: in a room where an enemy was seen since it was entered (the save rooms, the merchant's and the
 //   rooms cleared before keep the game's music), while the game itself plays room music (a BGM slot running and
 //   audible): <zone>_explore, else explore. A room the game keeps silent stays silent.
+// - More places (DevJunior, 23.12.2026: "una mejora para el mod de música para que pueda editar las canciones de más lugares
+//   y zonas"), the narrowest name wins. In a fight: rNNN_battle (one room), boss_<name> (kBosses; near kBossNear), boss,
+//   salvador (a chainsaw Ganado hunts Leon), rNNN, <zone>_<area>_battle (areaOf), <zone>_battle, battle. Else:
+//   rNNN_explore, rNNN, merchant (within kMerchant of him), <zone>_<area>_explore: these play even where the game keeps
+//   silent and before an enemy was seen, since they name the place; then <zone>_explore, explore by the rules above.
+//   title (the title screen) and gameover (Leon's death) as well. The Mercenaries' stages are the zone "mercenaries",
+//   for every character. The app's Mods page picks the songs by place (MusicPlaces.java, the pack "My music").
 // - The game's music streams give way as its sequences do; its ambience streams (stream type 2) by half under the
 //   battle track (patch 0929).
 // - Nothing (the game's own music back) during cutscenes and movies (STA_EVENT, STA_MOVIE_ON), Leon's death and the
@@ -28,6 +35,7 @@
 #include "em10.h"
 #include "snd.h"
 #include "snd_drv.h"
+#include "id_sys.h"
 
 #include <atomic>
 #include <math.h>
@@ -65,6 +73,26 @@ int gQuietFrames;
 const int kQuiet = 60;
 int gTrack = -1;
 int gBlocked;
+const f32 kBossNear = 40000.0f;
+const f32 kMerchant = 9000.0f;
+
+struct Boss {
+    int id;
+    const char* name;
+};
+const Boss kBosses[] = {{0x2B, "gigante"}, {0x2C, "verdugo"}, {0x2F, "dellago"}, {0x30, "saddler"}, {0x31, "saddler"},
+                        {0x32, "u3"},      {0x34, "mendez"},  {0x35, "mendez"},  {0x36, "regenerator"},
+                        {0x38, "salazar"}, {0x39, "krauser"}};
+
+const char* bossName(int id)
+{
+    for (unsigned i = 0; i < sizeof(kBosses) / sizeof(kBosses[0]); i++) {
+        if (kBosses[i].id == id) {
+            return kBosses[i].name;
+        }
+    }
+    return 0;
+}
 
 // (Mods, 21.11.2026: DevJunior's log, a crash on the way from r109 to r10a after the church, ARM64, a wild pointer
 // read at cEm::next) a work of the enemy manager's array: while a room is torn down and the next one loaded, the
@@ -121,9 +149,67 @@ const char* zone(int room)
         return "castle";
     case 3:
         return "island";
+    case 4:
+        return room == 0x400 || (room >= 0x402 && room <= 0x404) ? "mercenaries" : "other";
     default:
         return "other";
     }
+}
+
+// the part of the zone a room lies in ("" none), as the app's list has it (MusicPlaces.java; the rooms by the
+// descriptions in src/st1 .. st3)
+const char* areaOf(int room)
+{
+    switch (room) {
+    case 0x100: case 0x120: case 0x10E: return "forest";
+    case 0x101: case 0x103: case 0x111: case 0x113: return "town";
+    case 0x102: case 0x112: return "farm";
+    case 0x104: case 0x106: case 0x10A: return "valley";
+    case 0x107: case 0x10B: case 0x11A: case 0x11B: return "lake";
+    case 0x105: case 0x108: case 0x117: case 0x118: return "church";
+    case 0x10C: case 0x10D: return "dam";
+    case 0x109: case 0x11C: return "cabin";
+    case 0x10F: case 0x119: case 0x11D: case 0x11E: case 0x11F: return "paths";
+    case 0x200: case 0x201: case 0x202: case 0x203: return "gate";
+    case 0x204: case 0x205: case 0x206: case 0x207: case 0x209: case 0x20A: case 0x20B: case 0x20C: case 0x20D:
+    case 0x211: case 0x215: case 0x216: case 0x217: case 0x218: case 0x220: case 0x222: return "halls";
+    case 0x208: case 0x20E: return "garden";
+    case 0x221: case 0x229: return "sewer";
+    case 0x210: case 0x212: case 0x219: case 0x21A: case 0x21B: case 0x223: case 0x224: case 0x22A: return "mines";
+    case 0x21D: case 0x225: return "ruins";
+    case 0x213: case 0x214: case 0x226: case 0x227: case 0x228: case 0x22B: return "tower";
+    case 0x22C: return "range";
+    case 0x300: case 0x301: case 0x303: case 0x320: case 0x321: return "landing";
+    case 0x304: case 0x305: case 0x306: case 0x307: case 0x308: case 0x309: case 0x312: case 0x31D: case 0x326:
+        return "lab";
+    case 0x30A: case 0x30B: case 0x30C: case 0x30D: case 0x30E: case 0x315: case 0x316: return "prison";
+    case 0x30F: case 0x310: case 0x311: case 0x327: return "works";
+    case 0x317: case 0x31B: case 0x31C: return "ruins";
+    case 0x318: case 0x31A: return "laser";
+    case 0x325: case 0x328: case 0x329: case 0x330: case 0x331: case 0x332: case 0x333: return "final";
+    default: return "";
+    }
+}
+
+int trackf(const char* fmt, const char* a, const char* b, const char* c)
+{
+    char name[64];
+    snprintf(name, sizeof(name), fmt, a, b, c);
+    return re4_mod_music_find(name);
+}
+
+// rNNN_<what>; -1 none
+int roomTrack(const char* what)
+{
+    char name[64];
+    snprintf(name, sizeof(name), "r%03x%s", (unsigned) pG->room_id, what);
+    return re4_mod_music_find(name);
+}
+
+int areaTrack(const char* what)
+{
+    const char* a = areaOf(pG->room_id);
+    return a[0] ? trackf("%s_%s_%s", zone(pG->room_id), a, what) : -1;
 }
 
 // <zone>_<what>, else <what>; -1 none
@@ -150,6 +236,34 @@ bool gameMusic()
     return false;
 }
 
+// the fight's track: the room's own, the boss, the chainsaw, the area, the zone, any
+int battleTrack(const char* boss, bool saw)
+{
+    int t = roomTrack("_battle");
+    if (t < 0 && boss) {
+        t = trackf("boss_%s%s%s", boss, "", "");
+        t = t >= 0 ? t : re4_mod_music_find("boss");
+    }
+    if (t < 0 && saw) {
+        t = re4_mod_music_find("salvador");
+    }
+    t = t >= 0 ? t : roomTrack("");
+    t = t >= 0 ? t : areaTrack("battle");
+    return t >= 0 ? t : track("battle");
+}
+
+// a calm place's own track (the room, the merchant beside Leon, the area); -1 none
+int placeTrack(bool merchant)
+{
+    int t = roomTrack("_explore");
+    t = t >= 0 ? t : roomTrack("");
+    t = t < 0 && merchant ? re4_mod_music_find("merchant") : t;
+    return t >= 0 ? t : areaTrack("explore");
+}
+
+const char* gBoss;  // the boss of this fight, 0 none
+bool gSaw;          // ... a chainsaw Ganado in it
+
 void frame(unsigned)
 {
     if (re4_mod_music_count() == 0) {
@@ -159,7 +273,8 @@ void frame(unsigned)
     // a remake radio call: the mod's music stops dead (no crossfade), the fight state stays as it was
     const bool call = re4_codec_active() != 0;
     re4_mod_music_cut(call ? 1 : 0);
-    const bool hard = call || !pG || !pPL || pG->pl_type != 0 || StaFlagChk(pG, STA_MOVIE_ON) || StaFlagChk(pG, STA_DIEDEMO);
+    const bool mercs = pG && (pG->room_id >> 8) == 4;
+    const bool hard = call || !pG || !pPL || (pG->pl_type != 0 && !mercs) || StaFlagChk(pG, STA_MOVIE_ON) || StaFlagChk(pG, STA_DIEDEMO);
     // (Mods, 21.11.2026) only while the room's main loop runs (Rno0 3): not while a room is loaded or torn down
     const bool soft = !hard && (pG->Rno0 != 3 || StaFlagChk(pG, STA_EVENT) || StaFlagChk(pG, STA_SUSPEND));
     gBlocked = hard || soft ? gBlocked + 1 : 0;
@@ -168,6 +283,13 @@ void frame(unsigned)
         gBattle = false;
         gNearFrames = gCalmFrames = 0;
         re4_log("music: the battle ends (death, movie or another player)");
+    }
+    if (hard && !call) {
+        if (pG && pPL && StaFlagChk(pG, STA_DIEDEMO) && !StaFlagChk(pG, STA_MOVIE_ON)) {
+            want = re4_mod_music_find("gameover");
+        } else if (!pPL && pG && !StaFlagChk(pG, STA_MOVIE_ON) && IdSys.setCk(IDC_TITLE)) {
+            want = re4_mod_music_find("title");
+        }
     }
     if (soft && gTrack >= 0 && gBlocked < kHold) {
         want = gTrack;  // a moment's break: the track plays on
@@ -178,26 +300,36 @@ void frame(unsigned)
             gBattle = false;
             gNearFrames = gCalmFrames = gQuietFrames = 0;
         }
-        bool near = false, far = false;
+        bool near = false, far = false, merchant = false, saw = false;
+        const char* boss = 0;
         int nearId = 0;
         int guard = 0;
         for (cEm* m = EmMgr.getActiveWork(); m && inEmArray(m) && guard < (int) EmMgr.nArray; m = EmMgr.getNext(m), guard++) {
-            if (m == (cEm*) pPL || !threat(m)) {
+            if (m == (cEm*) pPL) {
+                continue;
+            }
+            const f32 dx = m->pos.x - pPL->pos.x, dy = m->pos.y - pPL->pos.y, dz = m->pos.z - pPL->pos.z;
+            const f32 d = sqrtf(dx * dx + dy * dy + dz * dz);
+            merchant = merchant || (m->id == 0x18 && m->hp > 0 && d < kMerchant);
+            if (!threat(m)) {
                 continue;
             }
             gHostile = true;
-            const f32 dx = m->pos.x - pPL->pos.x, dy = m->pos.y - pPL->pos.y, dz = m->pos.z - pPL->pos.z;
-            const f32 d = sqrtf(dx * dx + dy * dy + dz * dz);
-            const bool alert = ganado(m) ? hunting(m, d, kNear) : d < kNear;
+            const char* const b = bossName(m->id);
+            const bool alert = ganado(m) ? hunting(m, d, kNear) : d < (b ? kBossNear : kNear);
+            boss = alert && b ? b : boss;
+            saw = saw || (alert && ganado(m) && EM10_WK(m)->Wep_type == 4);
             if (alert && !near) {
                 near = true;
                 nearId = m->id;
             }
-            far = far || (ganado(m) ? hunting(m, d, kFar) : d < kFar);
+            far = far || (ganado(m) ? hunting(m, d, kFar) : d < (b ? kBossNear : kFar));
         }
         gNearFrames = near ? gNearFrames + 1 : 0;
         if (!gBattle && gNearFrames >= kBattleIn) {
             gBattle = true;
+            gBoss = 0;
+            gSaw = false;
             gCalmFrames = 0;
             re4_log("music: battle (enemy id 0x%x %s, room %03x)", nearId,
                     nearId >= 0x10 && nearId <= 0x20 ? "has seen Leon" : "near", (unsigned) pG->room_id);
@@ -210,7 +342,12 @@ void frame(unsigned)
             }
         }
         if (gBattle) {
-            want = track("battle");
+            gBoss = boss ? boss : gBoss;  // until the fight is over
+            gSaw = gSaw || saw;
+            want = battleTrack(gBoss, gSaw);
+        }
+        if (want < 0) {
+            want = placeTrack(merchant);
         }
         const bool game = gameMusic();
         gQuietFrames = game ? 0 : gQuietFrames + 1;
@@ -236,6 +373,7 @@ void frame(unsigned)
     // the game's music gives way as much as the mod's sounds (both fade over the mixer's crossfade)
     const int duck = 256 - re4_mod_music_level();
     const int clamped = duck < 0 ? 0 : duck > 256 ? 256 : duck;
+    // (the title and Leon's death: `want` alone, the fight is over)
     // the ambience: half under the battle track at its full level (DevJunior, 19.11.2026: "the ambient sounds
     // overlap too"), whole under the exploration track
     const int amb = gBattle && gTrack >= 0 ? 128 + clamped / 2 : 256;
