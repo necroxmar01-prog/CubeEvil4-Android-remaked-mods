@@ -1483,7 +1483,9 @@ int heavy(cPlayer* pl)
         }
     }
     // the clips: the walk's start and stop, the turns in place (the stand), the rest the run's
-    static const int kClipMove[kClips] = {1, 1, 2, 2, 2, 2, 0, 0, 2, 2, 2, 2};
+    // (DevJunior, 22.12.2026, video 130261: "el trotar hace tambalear al final el torso de Leon") the stops (1, 3, 10) are the
+    // stand's: with the jog's own the trunk went on jogging over legs that stood already
+    static const int kClipMove[kClips] = {1, 0, 2, 0, 2, 2, 0, 0, 2, 2, 0, 2};
     for (int i = 0; i < kClips; i++) {
         if (cur && cur == (const void*) gClip[i].mot) {
             return kClipMove[i];

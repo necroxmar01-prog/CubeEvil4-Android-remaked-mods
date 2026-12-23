@@ -26237,3 +26237,23 @@ correctamente“.
   (`re4_knife_tilt`), dazu eine Trefferlinie dorthin. Der Zug zum Türschloss entfällt bei der Klinge.
 - Geprüft am PC: Build, `--runtime-test` 0 failed mit den Dateien von v12, die Überblendung klein nachgerechnet. Nicht auf
   einem Gerät geprüft. Nächster freier Patch: 1006.
+
+### 22.12.2026 (Mods, nachts): Gerätebericht 21:00, dreizehn Punkte von DevJunior
+
+- **Hieb zielen** (`melee.cpp` `re4_knife_aims`): „Move while aiming“ (`aimMove`) nahm den rechten Stick, bevor der Hieb ihn las.
+  Jetzt gehört er dem Hieb; die Höhe folgt dem Stick direkt, ein Gegner zieht den Hieb dann nicht mehr zu sich.
+- **Nachladen** (`free_move.cpp` `reloadPace`): Leons und die Bewegung der Waffe 1,3-mal so schnell.
+- **Waffenwechsel** (`free_move.cpp` `overlay`, `quick_slots.cpp`): Wechsel und Haltung gehen ineinander über (vorher hingen die
+  Arme ein Drittel einer Sekunde); schneller.
+- **Trab-Ende** (`locomotion.cpp` `heavy`): die Halte-Clips (1, 3, 10) nehmen die Haltung des Stehens, nicht die des Trabs.
+- **Boden** (`fists.cpp`): der Schlag auf Liegende auch bei Geschwächten, er tötet sie. **Rempler** zerbricht Fenster (0x46).
+- **Patch 1006** (`em10.cpp`): Liegende zucken bei Schlägen mit Rumpf statt mit hochgeworfenen Beinen (0x4F/0x50, `breath.cpp`
+  `re4_down_hit`; Schüsse wie im Spiel); der Wurf nach dem Sägen-Zusammenprall beginnt auf dem Bild des Paars.
+- **Nach einer Befreiung** (`breath.cpp`): Ganados bis 6 m warten 2 s mit dem nächsten Angriff, die bis 2,3 m zucken; Salvador 3,3 s.
+- **Patch 1007** (`event.cpp`): der Sägenmann der Zwischensequenzen als Skin (`re4_salvador_event`: evm50 oder em1x4.; welcher
+  Name es in r101s21 ist, steht erst im nächsten Protokoll: „Event: figure ...“).
+- **Finisher** (`finisher.cpp` `paceOf`): 1,12- bis 1,55-mal so schnell, beide Hälften gleich, kein Sequenzschlüssel übersprungen.
+- **Lider** (`skin_shapes.py` `field_blink`): das Blinzeln als eine stetige Verformung statt einzelner Hautstücke (Skin v65).
+- **Schrotflinte der Disc** mit der neuen Handhabung als eigenes Paket (vorhandene Werkzeuge, `--gun` mit der Disc-Datei).
+- Geprüft am PC: Bau i686/armhf, `--runtime-test` 0 failed, Bilder von Lidern und Schrotflinte. Nicht auf einem Gerät geprüft.
+  Nächster freier Patch: 1008.

@@ -596,9 +596,7 @@ cEm* groundTarget(cPlayer* pl, bool press = true)
         const f32 d = dx * dx + dz * dz;
         const f32 turn = fabsf(wrapPi(atan2f(dx, dz) - aim));
         const char* why = 0;
-        if (re4_finish_ground_ready(l.em)) {
-            why = "worn down: the floor's finisher (its prompt) is his";
-        } else if (!hip || fabsf(l.em->pos.y - pl->pos.y) > 600.0f) {
+        if (!hip || fabsf(l.em->pos.y - pl->pos.y) > 600.0f) {
             why = "not on Leon's floor";
         } else if (hip->world.y - l.em->pos.y > kGroundFlat) {
             why = "not flat (kneeling or getting up)";
@@ -626,6 +624,44 @@ cEm* groundTarget(cPlayer* pl, bool press = true)
                 (int) best->hp_max, (double) sqrtf(bestD));
     }
     return best;
+}
+
+// (DevJunior, 22.12.2026: "hace los otros ataques melee ... para atacar a los zombies en el suelo seguido, tal vez porque no
+// permite matarlos asi") one worn down was left to the finisher's prompt, and the key struck a standing combo at nothing:
+// now it is the blow on the floor for him too, and that one ends him
+void lastBlow(cEm* foe)
+{
+    if (foe && foe->hp > 1 && re4_finish_ground_ready(foe)) {
+        re4_log("fists: the blow on one lying, worn down (life %d): his last", (int) foe->hp);
+        foe->hp = 1;
+    }
+}
+
+// The tackle through a window (DevJunior, 22.12.2026: "la tacleada no puede romper vidrios"): windows and glass (cEmWindow, id
+// 0x46) ignore a kick's hurt and the tackle had no other. While he runs in it, one near before him gets the knife's line
+void tackleGlass(cPlayer* pl)
+{
+    for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+        if (m->id != 0x46 || m->hp <= 0) {
+            continue;
+        }
+        const f32 dx = m->pos.x - pl->pos.x, dz = m->pos.z - pl->pos.z;
+        if (dx * dx + dz * dz > 2200.0f * 2200.0f || fabsf(m->pos.y - pl->pos.y) > 2500.0f) {
+            continue;
+        }
+        const f32 s = sinf(pl->ang.y), c = cosf(pl->ang.y);
+        u32 hits = 0;
+        for (int k = 0; k < 3 && !hits; k++) {
+            Vec a = {pl->pos.x, pl->pos.y + 900.0f + 350.0f * (f32) k, pl->pos.z};
+            Vec b = {a.x + s * 1150.0f, a.y, a.z + c * 1150.0f};
+            hits = PlWepHitCheck2(pl, &a, &b, 0x10, 1 | 2, 6000.0f);
+        }
+        if (hits && gSaid < 24) {
+            gSaid++;
+            re4_log("fists: the tackle into a window (%.0f mm away): %u", (double) sqrtf(dx * dx + dz * dz), (unsigned) hits);
+        }
+        return;
+    }
 }
 
 extern "C" int re4_lock_near(void* pl, float aim, float reach, float cone, Vec* at);  // runtime/locks.cpp
@@ -765,6 +801,9 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
         }
         return hits != 0;
     }
+    if (gSlot == re4fists::kGround) {
+        lastBlow(gGroundFoe);
+    }
     const cParts* lp = pl->getPartsPtr(part);
     const cParts* cp = pl->getPartsPtr(2);
     const float l[3] = {lp->mat[0][3], lp->mat[1][3], lp->mat[2][3]};
@@ -892,6 +931,9 @@ void plFist(cPlayer* pl)
         pl->pos.x = before.x + (pl->pos.x - before.x) * step;
         pl->pos.z = before.z + (pl->pos.z - before.z) * step;
         approach(pl, foe, re4fists::reachOf(s, r.part), re4_bullet_share());
+        if (gSlot == kSpecial && !gSpecialTurns && pl->Motion.Seq_frame >= 3.0f && ((int) pl->Motion.Seq_frame & 1)) {
+            tackleGlass(pl);
+        }
         // the blow lands on its hit frame or, missing, over the kHitFrames after it (the foe steps in)
         // (the last frame of the window: the next frame passes it, at the blow's pace; a miss is told too)
         if (!gHit && pl->Motion.Seq_frame >= (f32) hit && pl->Motion.Seq_frame <= (f32) (hit + kHitFrames)) {

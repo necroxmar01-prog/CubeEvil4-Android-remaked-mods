@@ -83,6 +83,8 @@ extern "C" void re4_fists_input(cPlayer* pl);         // runtime/fists.cpp
 extern "C" int re4_ashley_gun_input(cPlayer* pl, int freeCam);  // runtime/ashley_gun.cpp (patch 0913)
 extern "C" int re4_cover_steer(void* pl, int pushed, float* target);  // runtime/cover.cpp
 extern "C" unsigned re4_pad_frame(void);                             // runtime/pad.cpp
+extern "C" int re4_knife_aims(void* pl);                            // runtime/melee.cpp
+extern "C" int re4_swap_over(cPlayer* pl);                           // runtime/quick_slots.cpp
 extern "C" void re4_knife_tilt(void* pl);                            // runtime/melee.cpp
 extern "C" int re4_swap_pose(cPlayer* pl);                           // runtime/quick_slots.cpp
 extern "C" int re4_move_turn(void* pl, float diff, int armed);   // runtime/locomotion.cpp (the remake's turns)
@@ -651,6 +653,10 @@ void aimMove(cPlayer* pl)
         gAimVx = gAimVy = 0.0f;
         return;
     }
+    if (re4_knife_aims(pl)) {
+        gAimVx = gAimVy = 0.0f;
+        return;  // the right stick aims the hatchet's combo
+    }
     f32 sx = axis(Key.substickX, kCRange);
     f32 sy = axis(Key.substickY, kCRange);
     Key.substickX = 0;
@@ -680,6 +686,39 @@ void aimMove(cPlayer* pl)
     // forward (sin, cos), right (-cos, sin)
     pl->pos.x += s * fwd - c * side;
     pl->pos.z += c * fwd + s * side;
+}
+
+// (DevJunior, 22.12.2026: "la animacion de recarga es algo lenta a comparacion de la original") the reload's motions are as long as
+// the disc's, but the hands' way in them fills all of it: Leon's and the weapon's own play kReloadPace faster, both
+// alike (the rounds go in on the weapon's frame). Set back when the reload is left: MotionSetCore keeps the pace it finds
+const f32 kReloadPace = 1.3f;
+
+void reloadPace(cPlayer* pl)
+{
+    static bool paced;
+    static cPlayer* whose;
+    static cObjWep* gun;
+    const bool now = pl && pl == pPL && pG && pG->pl_type == 0 && pl->r_no_0 == 0 && pl->r_no_1 == 6 && pl->r_no_2 == 4 &&
+                     pl->Wep && pl->Wep->m_pWep;
+    if (now) {
+        cObjWep* obj = (cObjWep*) pl->Wep->m_pWep;
+        if (!paced) {
+            re4_log("reload: at %.0f %% of its pace (weapon %d)", (double) (kReloadPace * 100.0f), (int) pG->weapon_no);
+        }
+        pl->Motion.Seq_speed = kReloadPace;
+        obj->Motion.Seq_speed = kReloadPace;
+        paced = true;
+        whose = pl;
+        gun = obj;
+    } else if (paced) {
+        paced = false;
+        if (pl && pl == whose) {
+            pl->Motion.Seq_speed = 1.0f;
+            if (pl->Wep && (cObjWep*) pl->Wep->m_pWep == gun && gun) {  // (another gun: the old object is gone)
+                gun->Motion.Seq_speed = 1.0f;
+            }
+        }
+    }
 }
 
 // The big guns' shots (device report 18.11.2026: "firing the big weapons stops you too long, leaving you exposed to
@@ -795,6 +834,11 @@ Vec gShownShift, gFromShift;
 unsigned gShownFrame = 0;
 int gShownUpper = -1;
 f32 gCross = 0.0f;
+// (DevJunior, 22.12.2026, video 130266: "el cambio de armas no se ve muy estetico y parece un bug") the layers of the arms (2)
+// and of the whole upper body (1) blend into each other too: until then the switch faded out to the bare stand, the
+// arms hanging for a third of a second, before the carry took them up. gShownHas: what the last one posed; a part the new one
+// does not pose is let go over the same frames
+bool gShownHas[kMaxParts], gFromHas[kMaxParts];
 unsigned gBegun = 0;  // motions begun by overlay (the runtime test)
 
 f32 smooth01(f32 t)
@@ -833,10 +877,17 @@ bool overlay(cPlayer* pl, void* mot, void* seq, int start, f32 speed, f32 at, f3
         const bool again = now - begun <= 1u;
         begun = now;
         gBegun++;
-        if (!again && gShownUpper == upper && now - gShownFrame <= 2u) {
+        if (!again && (gShownUpper == upper || (gShownUpper > 0 && upper > 0)) && now - gShownFrame <= 2u) {
             memcpy(gFromQ, gShownQ, sizeof gFromQ);
+            memcpy(gFromHas, gShownHas, sizeof gFromHas);
             gFromSwing = gShownSwing;
             gFromShift = gShownShift;
+            gCross = 1.0f;
+        } else if (!again && upper > 0) {  // out of the routines' own pose
+            memset(gFromHas, 0, sizeof gFromHas);
+            gFromSwing.x = gFromSwing.y = gFromSwing.z = 0.0f;
+            gFromSwing.w = 1.0f;
+            gFromShift.x = gFromShift.y = gFromShift.z = 0.0f;
             gCross = 1.0f;
         }
         memset(&gWalk, 0, sizeof gWalk);
@@ -949,7 +1000,19 @@ bool overlay(cPlayer* pl, void* mot, void* seq, int start, f32 speed, f32 at, f3
     // the legs: the routines' turn toward the walk pose's, the bones' offsets kept
     i = 0;
     for (cParts* p = pl->pList; p; p = p->pList, i++) {
+        gShownHas[i] = gLeg[i];
         if (!gLeg[i]) {
+            if (upper > 0 && gCross > 0.0f && gFromHas[i]) {
+                Quaternion base, q;  // the last layer's alone: back to what the routines pose
+                C_QUATMtx(&base, p->l_mat);
+                C_QUATSlerp(&base, &gFromQ[i], &q, smooth01(gCross));
+                gShownQ[i] = q;
+                gShownHas[i] = true;
+                Vec t = {p->l_mat[0][3], p->l_mat[1][3], p->l_mat[2][3]};
+                PSMTXQuat(p->l_mat, &q);
+                TransMatrix(p->l_mat, &t);
+                ScaleMatrix(p->l_mat, &p->scale);
+            }
             continue;
         }
         Mtx walk;
@@ -969,7 +1032,7 @@ bool overlay(cPlayer* pl, void* mot, void* seq, int start, f32 speed, f32 at, f3
         C_QUATSlerp(&qa, &qw, &q, legW);
         if (gCross > 0.0f) {
             Quaternion now = q;
-            C_QUATSlerp(&now, &gFromQ[i], &q, smooth01(gCross));
+            C_QUATSlerp(&now, gFromHas[i] ? &gFromQ[i] : &qa, &q, smooth01(gCross));
         }
         gShownQ[i] = q;
         Vec t;
@@ -1114,6 +1177,7 @@ extern "C" {
 // moves aiming.
 void re4_player_after_routine(cPlayer* pl)
 {
+    reloadPace(pl);
     re4_knife_tilt(pl);
     // the reload without aiming ended this frame into standing (patches 0909 / 0933, re4_reload_quick_end): on the
     // move he goes on walking or running (re4_reload_end_moving), before the legs below fade out
@@ -1136,7 +1200,7 @@ void re4_player_after_routine(cPlayer* pl)
         return;
     }
     // a big weapon in his hands: the game's own movement, the remake's legs (runtime/locomotion.cpp)
-    if (gLegW <= 0.0f && !(pl && re4_move_heavy_legs(pl))) {
+    if (gLegW <= 0.0f && !(pl && re4_move_heavy_legs(pl)) && !(pl && re4_swap_over(pl))) {
         gWalkMot = 0;
     }
 }

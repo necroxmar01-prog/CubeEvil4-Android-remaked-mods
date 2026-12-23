@@ -71,6 +71,7 @@ const unsigned kMaxBytes = 0x300000;  // the archive at most (24 finishers with 
 const int kMax = 48;                  // finishers at most
 const int kCatchFrames = 8;           // frames in which Leon closes the catch's gap (EmCatchMotionMove)
 const f32 kCatchRate = 0.35f;         // the part of what is left he closes in each of them
+extern "C" void re4_release_breath(void* pl);  // runtime/breath.cpp
 const int kHokan = 4;                 // frames Leon's motion blends in
 
 struct Finish {
@@ -477,8 +478,64 @@ void bloodAt(cEm* em, Vec* from)
     }
 }
 
+// (DevJunior, 22.12.2026: "algunas melee animaciones o remates sigilosos salen lentas") the finishers' pace: the clips play in
+// the time kLong gives their kind, at most kPaceMost of their own pace, both halves alike, Leon's and the Ganado's. A key
+// of the Ganado's sequence (his fall, his cry) is never stepped over: the frame before it is shortened to land on it
+const f32 kPaceMost = 1.55f, kPaceLeast = 1.12f;
+cEm* gPaceEm;       // whose pace is ours now
+f32 gPaceWas = 1.0f;
+
+f32 paceOf(const Finish& t)
+{
+    const f32 want = t.kind == 4 ? 95.0f : t.kind == 2 || t.kind == 3 ? 62.0f : t.kind >= 5 ? 75.0f : 70.0f;
+    const f32 p = (f32) t.leonEnd / want;
+    return p < kPaceLeast ? kPaceLeast : p > kPaceMost ? kPaceMost : p;
+}
+
+f32 landOnKeys(const MOTION_INFO& m, f32 pace)
+{
+    if (!m.pSeq_top || pace <= 1.0f) {
+        return pace;
+    }
+    const int from = (int) m.Seq_frame, to = (int) (m.Seq_frame + pace);
+    for (int k = from + 1; k < to && k < (int) m.Seq_frame_num; k++) {
+        if (m.pSeq_top[k].Free != m.pSeq_top[from].Free || m.pSeq_top[k].Se) {
+            return (f32) k - m.Seq_frame;
+        }
+    }
+    return pace;
+}
+
+void paceEnds()
+{
+    if (gPaceEm) {
+        gPaceEm->Motion.Seq_speed = gPaceWas;
+        gPaceEm = 0;
+    }
+}
+
+void pace(cPlayer* pl, const Finish& t)
+{
+    const f32 p = paceOf(t);
+    pl->Motion.Seq_speed = p;
+    cEm* em = pl->pEmCatch;
+    if (!em || (const void*) em->Motion.pMot != (const void*) t.enemy) {
+        paceEnds();
+        return;
+    }
+    if (gPaceEm != em) {
+        paceEnds();
+        gPaceEm = em;
+        gPaceWas = em->Motion.Seq_speed;
+    }
+    em->Motion.Seq_speed = landOnKeys(em->Motion, p);
+}
+
 void restore(cPlayer* pl)
 {
+    if (gLive) {
+        pl->Motion.Seq_speed = 1.0f;
+    }
     if (gLive) {
         gLive = false;
         if (gActive >= 0 && (gFin[gActive].flags & 1)) {
@@ -492,6 +549,9 @@ void restore(cPlayer* pl)
 void finish(cPlayer* pl)
 {
     gStab = 0;
+    if (gLive && gActive >= 0 && (gFin[gActive].kind == 5 || gFin[gActive].kind == 6 || gFin[gActive].kind == 13)) {
+        re4_release_breath(pl);
+    }
     restore(pl);
     EndPlDamage();
     pl->dmg.set(0, 0xF);
@@ -567,6 +627,7 @@ void plFinish(cPlayer* pl)
         } else {
             end = MotionMove(pl, 0);
         }
+        pace(pl, t);  // for the next frame
         const int frame = (int) pl->Motion.Seq_frame;
         if (t.kind >= 5 && pl->pEmCatch && (frame == 0 || frame == (int) t.kill || frame == (int) t.leonEnd - 1) &&
             !(pl->m_Work1 & (frame == 0 ? 0x100 : frame == (int) t.kill ? 0x200 : 0x400))) {
@@ -670,6 +731,11 @@ void plFinishStart(cPlayer* pl)
 // A grab or a hit that cut the finisher short: the knife away and the gun back
 void watch(unsigned)
 {
+    // his half over, or another motion took him: his own pace again
+    if (gPaceEm && (!gLive || !(gPaceEm->be_flag & 1) || !pPL || pPL->pEmCatch != gPaceEm || gActive < 0 ||
+                    (const void*) gPaceEm->Motion.pMot != (const void*) gFin[gActive].enemy)) {
+        paceEnds();
+    }
     if (pPL && pG && pG->pl_type == 0) {
         const f32 dx = pPL->pos.x - gLeonWas.x, dz = pPL->pos.z - gLeonWas.z;
         gLeonStep = gLeonKnown ? sqrtf(dx * dx + dz * dz) : 0.0f;
@@ -729,6 +795,7 @@ int re4_escape_start(void* emv, int back)
     if (!on() || !leon() || !em || gLive) {
         return 0;
     }
+    // (the escape's Leon half takes the pace on its first frame)
     const int kind = back ? 6 : gGrabEm == em && gGrabKind == 12 ? 13 : 5;  // (13: from the floor, patch 1003)
     int pick = -1;
     for (int i = 0; i < gCount && pick < 0; i++) {

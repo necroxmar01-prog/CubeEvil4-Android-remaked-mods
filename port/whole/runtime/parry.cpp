@@ -50,6 +50,8 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_knife_tap_input(void* pl);  // runtime/melee.cpp: a tap of the knife key slashes (patch 0922)
 extern "C" void re4_knife_parry_mark(void);
 extern "C" void* re4_csaw_motion(int i);
+extern "C" void re4_release_breath(void* pl);  // runtime/breath.cpp
+extern "C" void re4_breath_one(void* em, int frames);
 extern "C" void* re4_csaw_pair(int push, float* x, float* z, float* ang, float* heading, unsigned* end,
                                 float* apart);  // runtime/finisher.cpp
 extern "C" void* re4_csaw_enemy(int push, void** seq, unsigned* last);  // runtime/finisher.cpp: the Ganado's half
@@ -609,6 +611,10 @@ void endClash(cPlayer* pl)
     setWepTrans(pl, 1);
     EndPlDamage();
     pl->dmg.set(0, 30);
+    if (gClashEm && gClashEm->hp > 0) {
+        re4_breath_one(gClashEm, 100);  // Dr. Salvador winded: he comes on, but not with the saw at once
+    }
+    re4_release_breath(pl);
     gClashEm = 0;
 }
 
@@ -1044,6 +1050,14 @@ void* re4_csaw_push_motion(void* p, void* orig, void** seq)
     *seq = s;
     re4_log("parry: the chainsaw Ganado is pushed back as in the remake (%u frames)", last);
     return push;
+}
+
+// Patch 1006 (em10_R1_C_SawHit R2 2): the frame his throw begins on. It began on 0 and jumped to Leon's a frame later: the
+// clip's own way in between (he comes in from 1.6 m) was made at once, so he stood in Leon instead of flying back from him,
+// his legs crossing over (DevJunior, 22.12.2026, video 130284: "despues del combate de sierras se buguean sus animaciones")
+int re4_csaw_push_start(void* p)
+{
+    return p && p == gClashEm && gPair && gClashHold > 0.0f ? (int) (kPairThrow * gPairEnd) : 0;
 }
 
 // Patch 0927 (em10_R1_C_SawHit, in place of its close cut-in camera em10CamMoveCri): 1 = the clash's camera is set.

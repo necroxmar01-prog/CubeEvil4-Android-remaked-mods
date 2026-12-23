@@ -1,0 +1,178 @@
+// After Leon frees himself (DevJunior, 22.12.2026: "no se esperan en las liberaciones, tal vez un efecto aturdidor ayudaria
+// para solamente atrasarnos"). Compiled with the game's flags into libre4_main.
+//
+// The Ganados round him struck or caught him again on the frame his escape ended. Now, as he breaks out of a grab (finisher.cpp,
+// kinds 5, 6, 13) or of the chainsaw's clash (parry.cpp), those within kNear flinch where they stand (the game's own flinch,
+// without hurt) and everyone within kRound holds his next attack back for kWait frames: the game's own wait between attacks
+// (FREE_EM10::Atk_wait), kept from running out. They go on walking up to him.
+#include "types.h"
+#include "global.h"
+#include "math_sub.h"
+#include "em.h"
+#include "em10.h"
+#include "player.h"
+
+#include <math.h>
+
+#include "re4_runtime.h"
+
+extern "C" void re4_log(const char* fmt, ...);
+
+namespace {
+
+const f32 kNear = 2300.0f, kRound = 6000.0f;  // mm
+const int kWait = 60;                         // two seconds
+struct Held {
+    cEm* em;
+    int left;
+};
+Held gHeld[24];
+
+bool ganado(const cEm* m)
+{
+    return m->id >= 0x10 && m->id <= 0x20 && m->id != 0x18 && m->hp > 0 && (m->be_flag & 1);
+}
+
+void frame(unsigned)
+{
+    for (Held& h : gHeld) {
+        if (!h.em) {
+            continue;
+        }
+        if (!ganado(h.em) || --h.left <= 0) {
+            h.em = 0;
+            continue;
+        }
+        FREE_EM10* w = EM10_WK(h.em);
+        if ((s16) w->Atk_wait < 5) {
+            w->Atk_wait = 5;
+        }
+    }
+}
+
+}  // namespace
+
+extern "C" {
+
+void re4_breath_one(void* p, int frames)
+{
+    static bool hooked;
+    if (!hooked) {
+        hooked = true;
+        re4_add_frame_hook(frame);
+    }
+    cEm* em = (cEm*) p;
+    Held* slot = 0;
+    for (Held& h : gHeld) {
+        if (h.em == em) {
+            h.left = h.left > frames ? h.left : frames;
+            return;
+        }
+        if (!slot && !h.em) {
+            slot = &h;
+        }
+    }
+    if (slot && em) {
+        slot->em = em;
+        slot->left = frames;
+    }
+}
+
+void re4_release_breath(void* p)
+{
+    cPlayer* pl = (cPlayer*) p;
+    if (!pl) {
+        return;
+    }
+    int waits = 0, flinch = 0;
+    for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+        if (!ganado(m) || fabsf(m->pos.y - pl->pos.y) > 1500.0f) {
+            continue;
+        }
+        const f32 dx = m->pos.x - pl->pos.x, dz = m->pos.z - pl->pos.z, d2 = dx * dx + dz * dz;
+        if (d2 > kRound * kRound) {
+            continue;
+        }
+        re4_breath_one(m, kWait);
+        waits++;
+        FREE_EM10* w = EM10_WK(m);
+        // the flinch: only one on his feet in his walk or about to strike (routines 0x10..0x17, his weapon's swings from
+        // 0x20), no parasite, no shield, no chainsaw, nobody on a ladder or climbing
+        const bool up = m->r_no_0 == 1 && ((m->r_no_1 >= 0x10 && m->r_no_1 <= 0x17) || m->r_no_1 == 0x1B);
+        if (up && d2 < kNear * kNear && !w->pCore && !w->pParasite && !w->pShield && w->Wep_type != 4 &&
+            !(w->Be_flg & 0x80) && !m->dmg.isDamage()) {
+            static YARARE_INFO chest;
+            chest.parts_no = 2;
+            m->dmg.m_pDamageYarare = &chest;
+            m->dmg.m_PosFrom = pl->pos;
+            m->setRno(2, 0, 0, 0);
+            flinch++;
+        }
+    }
+    static int said;
+    if (said < 12) {
+        said++;
+        re4_log("breath: Leon is free: %d Ganados hold back for %d frames, %d of them flinch", waits, kWait, flinch);
+    }
+}
+
+// Patch 1006 (em10.cpp em10_R1_Dm_Down, each frame): one lying who is struck (the knife, a kick, the stomp; not a shot). The
+// game's twitch there (0x4F / 0x50) throws his hips and both legs 40 cm up and folds him (DevJunior, 22.12.2026, video 130265:
+// "los zombies aun presentan bugs en las piernas como cuando lo hacias con el hacha"). He stays as he lies, his
+// trunk jolts for kJolt frames, then he lies on (DownWakeWait). 1 = done here, 0 the game's
+int re4_down_hit(void* p)
+{
+    const int kJolt = 14;
+    cEm* em = (cEm*) p;
+    FREE_EM10* w = EM10_WK(em);
+    static struct { cEm* em; int at; } jolt[12];
+    if (em->r_no_2 == 0) {
+        const int wep = em->dmg.m_Wep;
+        if ((wep != 0x10 && wep != 0x14) || w->pCore || w->pParasite || !pG || pG->pl_type != 0) {
+            return 0;
+        }
+        for (auto& j : jolt) {
+            if (j.em == em || !j.em || !ganado(j.em)) {
+                j.em = em;
+                j.at = 0;
+                em->r_no_2 = 9;
+                break;
+            }
+        }
+        if (em->r_no_2 != 9) {
+            return 0;
+        }
+    }
+    if (em->r_no_2 != 9) {
+        return 0;
+    }
+    int at = kJolt;
+    for (auto& j : jolt) {
+        if (j.em == em) {
+            at = ++j.at;
+            if (at >= kJolt) {
+                j.em = 0;
+            }
+        }
+    }
+    w->Be_flg |= 0x10 | 0x1000000;
+    em->setStatus(EM_STATUS_IK_OFF);
+    MotionMove(em, 0);
+    if (at >= kJolt) {
+        em->setRno(1, 0x1E, 0, 0);
+        return 1;
+    }
+    cParts* waist = em->getPartsPtr(1);
+    if (waist) {
+        const f32 t = (f32) at / (f32) kJolt;
+        Mtx r;
+        PSMTXRotRad(r, 'x', 0.16f * sinf(t * PI * 2.0f) * (1.0f - t));
+        const Vec o = {waist->l_mat[0][3], waist->l_mat[1][3], waist->l_mat[2][3]};
+        waist->l_mat[0][3] = waist->l_mat[1][3] = waist->l_mat[2][3] = 0.0f;
+        PSMTXConcat(waist->l_mat, r, waist->l_mat);
+        waist->l_mat[0][3] = o.x, waist->l_mat[1][3] = o.y, waist->l_mat[2][3] = o.z;
+    }
+    return 1;
+}
+
+}  // extern "C"

@@ -529,6 +529,112 @@ def synth_blink(head, eyes_y=1722.0, close=0.8, up=9.0, low=6.0, overshoot=2.0, 
     return out, "; ".join(log)
 
 
+def _front(Q, tris, xs, ys):
+    """The nearest z of `tris` seen from the front on the grid ys x xs (-1e9: none)."""
+    out = np.full((len(ys), len(xs)), -1e9)
+    A = Q[tris]
+    keep = (A[..., 0].max(1) > xs[0]) & (A[..., 0].min(1) < xs[-1]) & (A[..., 1].max(1) > ys[0]) & \
+        (A[..., 1].min(1) < ys[-1]) & (A[..., 2].max(1) > 0)
+    gx, gy = np.meshgrid(xs, ys)
+    for t in A[keep]:
+        d = (t[1, 1] - t[2, 1]) * (t[0, 0] - t[2, 0]) + (t[2, 0] - t[1, 0]) * (t[0, 1] - t[2, 1])
+        if abs(d) < 1e-9:
+            continue
+        w0 = ((t[1, 1] - t[2, 1]) * (gx - t[2, 0]) + (t[2, 0] - t[1, 0]) * (gy - t[2, 1])) / d
+        w1 = ((t[2, 1] - t[0, 1]) * (gx - t[2, 0]) + (t[0, 0] - t[2, 0]) * (gy - t[2, 1])) / d
+        w2 = 1 - w0 - w1
+        ok = (w0 >= -1e-6) & (w1 >= -1e-6) & (w2 >= -1e-6)
+        out = np.where(ok, np.maximum(out, w0 * t[0, 2] + w1 * t[1, 2] + w2 * t[2, 2]), out)
+    return out
+
+
+def field_blink(head, eyes_y=1722.0, close=0.72, overshoot=0.02, top=0.80, low=0.45, shell=(7.0, 13.0)):
+    """The blink as one smooth movement of the space round each eye (DevJunior, 22.12.2026, pictures of the opening: "no
+    se ven muy esteticos los parpados en algunas cinematicas"). synth_blink turned small pieces of the skin as if they
+    were lash cards and clamped every point past the fitted rim to the same turn: the closing lid had lumps and a ragged
+    edge. Here a point's turn about the eyeball's sideways axis depends on where it is and on nothing else: between
+    the rim and `top` radians over it the lid is stretched evenly down to `close` of the way (`overshoot` further), the
+    lower one up the rest of the way, fading out `low` under it; from shell[0] to shell[1] units off the ball it fades out.
+    Points cut into several pieces (seams, lash cards) so stay together. Returns as synth_blink."""
+    P = G.positions(head)
+    parts = [np.array([[r[0] for r in t] for t in tris]).reshape(-1, 3) for _, tris in SL.part_lists(head)]
+    best = None
+    for k, t in enumerate(parts):
+        if not len(t):
+            continue
+        u = np.unique(t)
+        fits = []
+        for side in (1, -1):
+            Q = P[u]
+            Q = Q[(Q[:, 0] * side > 5) & (np.abs(Q[:, 1] - eyes_y) < 35) & (Q[:, 2] > 30)]
+            if len(Q) < 50:
+                break
+            c, r, e = _sphere(Q)
+            if not 8 < r < 25 or e > 0.1 * r:
+                break
+            fits.append((c, r))
+        if len(fits) == 2 and (best is None or len(u) > best[0]):
+            best = (len(u), k, fits)
+    if best is None:
+        return {}, "blink: no eyeballs found (two spheres in one part)"
+    _, ek, fits = best
+    ball = set(np.unique(parts[ek]).tolist())
+    T = np.concatenate([t for k, t in enumerate(parts) if k != ek and len(t)])
+    used = np.array([v for v in np.unique(T) if v not in ball])
+    out, log = {}, []
+    for c, R in fits:
+        q = P - c
+        r = np.linalg.norm(q, axis=1)
+        phi = np.arctan2(q[:, 1], q[:, 2])
+        near = used[(np.abs(q[used, 0]) < 26) & (np.abs(phi[used]) < 1.45) & (q[used, 2] > 0) & (r[used] < R + shell[1])]
+        # the opening as it is seen from the front: per column the highest and lowest point where the ball is before the skin
+        xs, ys = np.arange(-R - 3, R + 3, 1.0), np.arange(-R, R, 0.4)
+        skin = _front(q, T, xs, ys)
+        seen = _front(q, parts[ek], xs, ys) > skin
+        bx, fu, fl = [], [], []
+        for i, x_ in enumerate(xs):
+            hit = np.where(seen[:, i])[0]
+            if len(hit) < 2:
+                continue
+            z = np.sqrt(np.maximum(R * R - x_ * x_ - ys[hit[[0, -1]]] ** 2, 1.0))
+            bx.append(x_)
+            fl.append(float(np.arctan2(ys[hit[0]], z[0])))
+            fu.append(float(np.arctan2(ys[hit[-1]], z[1])))
+        if len(bx) < 6:
+            log.append("blink: the eye at x %.0f: no opening found" % c[0])
+            continue
+        bx = np.array(bx)
+        cu, cl = np.polyfit(bx, fu, 4), np.polyfit(bx, fl, 4)
+        x = np.clip(q[near, 0], bx.min(), bx.max())
+        u_, l_ = np.polyval(cu, x), np.polyval(cl, x)
+        open_ = np.maximum(u_ - l_, 0.0)
+        f = phi[near]
+        down = open_ * close + np.minimum(overshoot, open_ * 0.3)
+        up = open_ * (1 - close)
+        # evenly between the rim (1, a little more for what hangs under it) and `top` over it (0), eased at the top
+        a = np.clip((u_ + top - f) / top, 0.0, 1.15)
+        a = np.where(a < 1, a * a * (3 - 2 * a) * 0.35 + a * 0.65, a)
+        b = np.clip((f - (l_ - low)) / low, 0.0, 1.15)
+        upper = f > (u_ + l_) * 0.5
+        turn = np.where(upper, -down * a, up * b)
+        out_x = np.clip(np.maximum(bx.min() - q[near, 0], q[near, 0] - bx.max()) / 4.0, 0, 1)
+        away = np.clip((r[near] - R - shell[0]) / (shell[1] - shell[0]), 0, 1)
+        turn = turn * (1 - out_x) * (1 - away * away * (3 - 2 * away))
+        g = f + turn
+        rho = np.hypot(q[near, 1], q[near, 2])
+        grow = np.where(np.abs(turn) > 0.02, np.maximum(R + 0.6 - r[near], 0.0), 0.0)
+        dy = (rho + grow) * np.sin(g) - q[near, 1]
+        dz = (rho + grow) * np.cos(g) - q[near, 2]
+        n = 0
+        for v, a_, b_ in zip(near, dy, dz):
+            if max(abs(a_), abs(b_)) > 0.05:
+                out[int(v)] = (0.0, float(a_), float(b_))
+                n += 1
+        log.append("blink: eye at (%.0f, %.0f, %.0f), radius %.1f, opening up to %.2f rad, %d positions" %
+                   (c[0], c[1], c[2], R, open_.max(), n))
+    return out, "; ".join(log)
+
+
 def shape_table(shapes, shift):
     """The GC shape table (game/shape.cpp): u32 count, count x (u32 offset from the table + 4, s32 entries), then the
     entries u16 vertex, s16 dx, dy, dz in 1 / (1 << shift)."""

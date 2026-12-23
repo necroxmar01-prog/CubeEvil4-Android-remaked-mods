@@ -1,0 +1,24 @@
+# Patch 1006 (mods; DevJunior, 22.12.2026). Not a bug of the prototype: port features of the mods. em10.cpp em10_R1_C_SawHit R2 2: the
+# throw out of the chainsaw's clash begins on the pair's own frame (re4_csaw_push_start, runtime/parry.cpp), not on 0.
+# em10_R1_Dm_Down: one lying who is struck by hand stays as he lies and jolts (re4_down_hit, runtime/breath.cpp) in place of the
+# twitch that throws his legs up; shots keep it. On the lines as they are (em10.cpp keeps its line numbers).
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -11570,7 +11570,7 @@
+     case 2:
+         flag = (em->flag & 0x1000000) ? 0x41 : 1;
+         em->atari.m_flag &= ~8;
+-        { void* seq = PL_ARC_PTR(em->subArc, 0xFF); void* mot = re4_csaw_push_motion(em, PL_ARC_PTR(em->subArc, 0xFE), &seq); MotionSetCore(em, &em->Motion, mot, seq, 5, flag, 0); } /* port: patch 0924 */
++        { void* seq = PL_ARC_PTR(em->subArc, 0xFF); void* mot = re4_csaw_push_motion(em, PL_ARC_PTR(em->subArc, 0xFE), &seq); MotionSetCore(em, &em->Motion, mot, seq, 5, flag, re4_csaw_push_start(em)); } /* port: patch 0924 */
+         em->r_no_2++;
+     case 3:
+         em->dmg.m_Timer = 2;
+@@ -15828,7 +15828,7 @@
+     FREE_EM10* w = EM10_WK(em);
+     int flag;
+ 
+-    switch (em->r_no_2) {
++    if (re4_down_hit(em)) { em10HandSet(em, 0); return; } switch (em->r_no_2) { /* port: patch 1006 */
+     case 0:
+         w->Be_flg &= ~0x8000000;
+         em10MouthPartsReset(em);

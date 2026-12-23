@@ -118,6 +118,31 @@ int re4_salvador_skinned(void* p)
     return p && gBody && EM10_WK((cEm10*) p)->mot[1] == gBody ? 1 : 0;
 }
 
+// Patch 1007 (event.cpp ExePacket_SetOm): a cutscene's own chainsaw man (DevJunior, 22.12.2026: "el nuevo motosierra no aparece en
+// cinematicas"). The events bring figures of their own; those of the Ganados (em1..., evm50) are told here with their
+// joints and points. The chainsaw man is the one drawn whole, without parts hung on: evm50, or a Ganado's type 4 (em1x4.).
+// His figure becomes the skin's when it stands on the same skeleton; the saw is another object of the event
+void re4_salvador_event(const char* name, void** bin, void** tpl)
+{
+    if (!name || !bin || !tpl || !*bin || (strncmp(name, "em1", 3) != 0 && strncmp(name, "evm", 3) != 0)) {
+        return;
+    }
+    load();
+    const cModelData* own = (const cModelData*) *bin;
+    const bool his = strncmp(name, "evm50", 5) == 0 || (strncmp(name, "em1", 3) == 0 && strlen(name) >= 5 && name[4] == '4');
+    const u8 joints = ((const u8*) own)[0x19], skin = gBody ? ((const u8*) gBody)[0x19] : 0;
+    const bool takes = his && gBody && joints == skin;
+    if (gSaid < 40) {
+        gSaid++;
+        re4_log("Event: figure %s: %d joints, %d points%s", name, (int) joints, (int) own->nVtx,
+                takes ? ": Dr. Salvador, drawn as the skin" : his ? ": the chainsaw man, the event's own" : "");
+    }
+    if (takes) {
+        *bin = gBody;
+        *tpl = gTpl;
+    }
+}
+
 // For the runtime test: the skin's points as the game reads them (0: none read)
 int re4_salvador_probe(void)
 {

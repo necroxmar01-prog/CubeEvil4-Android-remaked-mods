@@ -1,0 +1,13 @@
+# Patch 1007 (mods; DevJunior, 22.12.2026: "el nuevo motosierra no aparece en cinematicas"). Not a bug of the prototype: a port
+# feature of the mods. event.cpp Event::ExePacket_SetOm: the figure an event brings for the chainsaw man is drawn as a pack's
+# em/salvador.dat (re4_salvador_event, runtime/salvador_skin.cpp). Declared in re4_whole_prelude.h.
+--- a/src/game/event.cpp
++++ b/src/game/event.cpp
+@@ -865,6 +865,7 @@
+     }
+     /* port (patch 0954, mods): any model of a skin keeps the skin's textures (Leon Remake Lite: white forearms) */
+     tpl = re4_mod_event_tpl(bin, tpl, pG->pPlayer);
++    re4_salvador_event(pac->mod.name, &bin, &tpl); /* port (patch 1007, mods) */
+     {
+         OmTbl tbl[] = {
+             {"pl00", 4, OBJ18_TYPE_LEON}, {"pl01", 4, OBJ18_TYPE_ASHLEY}, {"evm90", 5, OBJ18_TYPE_ASHLEY},

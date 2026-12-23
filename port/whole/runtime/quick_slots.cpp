@@ -194,9 +194,10 @@ struct Switch {
     void* mot;
     float at, end, mark, w;
     bool shown;
+    bool over;  // drawn: the carry of the weapon takes the arms from here (re4_swap_over)
 };
 Switch gSwitch;
-const float kAwayPace = 1.35f, kDrawPace = 1.25f;  // clip frames (30 a second) a game frame
+const float kAwayPace = 1.7f, kDrawPace = 1.6f;  // clip frames (30 a second) a game frame
 
 bool isLong(int no)
 {
@@ -327,6 +328,10 @@ void re4_quick_slots_input(cPlayer* pl)
 int re4_swap_pose(cPlayer* pl)
 {
     Switch& s = gSwitch;
+    if (s.over) {  // the carry took the arms last frame
+        s.over = false;
+        s.phase = kNone;
+    }
     if (s.phase == kNone) {
         return 0;
     }
@@ -358,7 +363,7 @@ int re4_swap_pose(cPlayer* pl)
     }
     if (s.phase == kAway) {
         s.at += kAwayPace;
-        s.w = s.w + 0.25f > 1.0f ? 1.0f : s.w + 0.25f;
+        s.w = 1.0f;  // (out of the carry's hold: free_move.cpp overlay blends the two)
         if (s.at >= s.mark) {
             s.at = s.mark;
             show(pl, false);
@@ -370,8 +375,11 @@ int re4_swap_pose(cPlayer* pl)
         if (!s.shown && s.at >= s.mark) {
             show(pl, true);
         }
-        const float left = (s.end - s.at) / 7.0f;  // back into what he does over the last frames
-        s.w = left < 0.0f ? 0.0f : left > 1.0f ? 1.0f : left;
+        s.w = 1.0f;
+        if (s.shown && s.at >= s.end - 7.0f) {
+            s.over = true;  // the weapon's carry blends in over it; without one re4_swap_over lets the arms down
+            return 0;
+        }
     } else {
         s.w -= 0.15f;
     }
@@ -384,6 +392,19 @@ int re4_swap_pose(cPlayer* pl)
     }
     const float e = s.w * s.w * (3.0f - 2.0f * s.w);
     return s.mot && re4_legs_overlay(pl, s.mot, 0, 0, 1.0f, s.at, e, 0.0f, 0.0f, 1) ? 1 : 0;
+}
+
+// Right after, when no carry took the arms (bare hands, a weapon without one): the switch's own way out, 1 while it plays
+int re4_swap_over(cPlayer* pl)
+{
+    Switch& s = gSwitch;
+    if (!s.over || s.phase != kDraws) {
+        return 0;
+    }
+    s.over = false;
+    s.phase = kEases;
+    s.w = 1.0f;
+    return s.mot && re4_legs_overlay(pl, s.mot, 0, 0, 1.0f, s.at, 1.0f, 0.0f, 0.0f, 1) ? 1 : 0;
 }
 
 // For the runtime test: requests only noted (on), and the last one (1 a weapon, 2 bare hands, 0 none; cleared).

@@ -178,6 +178,11 @@ void re4_knee_stun(void* em, int knee);
 /* Patch 0973 (Sscrn/ss_pzzl.cpp PieceSelect::move): the case's auto sort, runtime/case_sort.cpp */
 int re4_case_sort(void* player);
 void* re4_csaw_push_motion(void* em, void* orig, void** seq);
+/* Patch 1006 (em10.cpp): the frame the clash's throw begins on (runtime/parry.cpp); one lying who is struck (runtime/breath.cpp) */
+int re4_csaw_push_start(void* em);
+int re4_down_hit(void* em);
+/* Patch 1007 (event.cpp ExePacket_SetOm; runtime/salvador_skin.cpp): a cutscene's chainsaw man drawn as the skin */
+void re4_salvador_event(const char* name, void** bin, void** tpl);
 /* Patch 0923 (pl_wep.cpp cPlayer::weaponInit; runtime/locomotion.cpp): the weapon's module filled the player's motion
  * table; a mod's remake movements take the stand, walk, run and back step. */
 void re4_move_table(void* pl);

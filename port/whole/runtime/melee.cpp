@@ -234,15 +234,19 @@ f32 wrapPi(f32 a)
 }
 
 extern "C" int re4_lock_strike(void* pl, float reach);  // runtime/locks.cpp
+extern "C" int re4_knife_aims(void* p);
 const f32 kLockReach = 1350.0f;          // a door's padlock before him this near is struck
 // (DevJunior, 22.12.2026: "solo tenías que darme libertad de manejar su golpe por los ejes X, Y") the right stick (or a
 // finger that slides) aims the slashes of the combo: sideways he turns, up and down his upper body tilts with the arm
 // (re4_knife_tilt), and a line of the knife's hurt goes that way from his chest. The clips stay as they are.
 const f32 kAimTurn = 0.13f;              // radians a frame with the stick all the way
-const f32 kAimTilt = 0.10f;
 const f32 kTiltMost = 0.62f;             // 35 degrees
 const f32 kAimReach = 1450.0f;           // mm from the chest: the blade's own reach
 f32 gTilt, gTiltShown;                   // up positive
+// (DevJunior, 22.12.2026, second report: "sigue sin dejarme manejar su eje x o y") "Move while aiming" took the right stick
+// for his steps before this read it: re4_knife_aims keeps it for the slash. The stick's height is the slash's own now (all the
+// way up: kTiltMost), not summed up over frames that were too few before the hit; pushed, no foe draws the slash away.
+bool gAimPushed;
 bool comboSlash(cPlayer* pl);
 const f32 kLockFrame = 7.0f;             // the slash's full hit
 bool gLockDone;
@@ -261,8 +265,11 @@ void comboWatch(unsigned)
             const cParts* chest = pl->getPartsPtr(2);
             Vec a = {chest->mat[0][3], chest->mat[1][3], chest->mat[2][3]};
             const f32 flat = cosf(gTilt) * kAimReach;
-            Vec b = {a.x + sinf(pl->ang.y) * flat, a.y + sinf(gTilt) * kAimReach, a.z + cosf(pl->ang.y) * flat};
-            PlWepHitCheck2(pl, &a, &b, 0x10, 1, 6000.0f);
+            for (int k = -1; k <= 1; k++) {  // the blade's sweep: a little to either side too
+                const f32 way = pl->ang.y + (f32) k * 0.16f;
+                Vec b = {a.x + sinf(way) * flat, a.y + sinf(gTilt) * kAimReach, a.z + cosf(way) * flat};
+                PlWepHitCheck2(pl, &a, &b, 0x10, 1, 6000.0f);
+            }
         }
     }
     if (pl->r_no_0 != 0 || pl->r_no_1 != 0xB || pl->r_no_2 != 2 || (void*) pl->Motion.pMot != gComboMot ||
@@ -271,8 +278,11 @@ void comboWatch(unsigned)
         return;
     }
     const f32 sx = (f32) Key.stickX / 56.0f, sy = (f32) Key.stickY / 56.0f;
-    const bool stick = sx * sx + sy * sy > 0.3f * 0.3f;
+    const bool stick = !gAimPushed && sx * sx + sy * sy > 0.3f * 0.3f;
     const f32 aim = stick ? LIMIT_ANGLE(pl->ang.y - atan2f(sx, sy)) : pl->ang.y;
+    if (gAimPushed) {
+        return;  // he aims it himself
+    }
     cEm* best = 0;
     f32 bestD = kMagnet * kMagnet;
     for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
@@ -1433,22 +1443,37 @@ void re4_knife_parry_mark(void)
     gTapQueued = 0;
 }
 
+// runtime/free_move.cpp: 1 while the right stick is the combo's (its slash plays, or a tap waits for the knife to be out)
+int re4_knife_aims(void* p)
+{
+    cPlayer* pl = (cPlayer*) p;
+    return pl && pl == pPL && gCombos && pl->r_no_0 == 0 && pl->r_no_1 == 0xB && (gTapQueued > 0 || comboSlash(pl)) ? 1 : 0;
+}
+
 // runtime/free_move.cpp, each frame after his routine: the combo's slash aimed with the right stick (see kAimTurn)
 void re4_knife_tilt(void* p)
 {
     cPlayer* pl = (cPlayer*) p;
-    const bool on = pl && pl == pPL && gCombos && comboSlash(pl);
+    const bool on = re4_knife_aims(p) != 0;
+    gAimPushed = false;
     if (on) {
         f32 cx = (f32) Key.substickX / 59.0f, cy = (f32) Key.substickY / 59.0f;
         cx = fabsf(cx) < 0.15f ? 0.0f : cx > 1.0f ? 1.0f : cx < -1.0f ? -1.0f : cx;
         cy = fabsf(cy) < 0.15f ? 0.0f : cy > 1.0f ? 1.0f : cy < -1.0f ? -1.0f : cy;
         pl->ang.y = LIMIT_ANGLE(pl->ang.y - cx * kAimTurn);
-        gTilt += cy * kAimTilt;
-        gTilt = gTilt > kTiltMost ? kTiltMost : gTilt < -kTiltMost ? -kTiltMost : gTilt;
+        gTilt = cy * kTiltMost;
+        gAimPushed = cx != 0.0f || cy != 0.0f;
+        Key.substickX = Key.substickY = 0;  // not the camera's too
+        static int said;
+        if (gAimPushed && said < 6 && comboSlash(pl) && pl->Motion.Seq_frame >= 6.0f && pl->Motion.Seq_frame < 7.0f) {
+            said++;
+            re4_log("melee: the combo's slash aimed: %.0f degrees up, the stick %.2f to the side", (double) (gTilt * 57.29578f),
+                    (double) cx);
+        }
     } else if (!pl || pl->r_no_0 != 0 || pl->r_no_1 != 0xB) {
         gTilt = 0.0f;  // the combo is over (between two slashes it stays)
     }
-    gTiltShown += ((on ? gTilt : 0.0f) - gTiltShown) * 0.35f;
+    gTiltShown += ((on ? gTilt : 0.0f) - gTiltShown) * 0.45f;
     if (fabsf(gTiltShown) < 0.004f || !pl || !pl->pList) {
         gTiltShown = on ? gTiltShown : 0.0f;
         return;
