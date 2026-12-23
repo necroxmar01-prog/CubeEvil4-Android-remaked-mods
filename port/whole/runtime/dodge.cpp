@@ -549,6 +549,12 @@ bool lying(cPlayer* pl, bool press, bool run)
         pl->r_no_2 = 1;
         return true;
     }
+    if (pl->r_no_1 != 6) {  // the few frames between a reload's end and the aim: no step from the walk's routines
+        Key.stickX = Key.stickY = 0;
+        Key.on &= ~(u64) 0xF;
+        Key.trg &= ~(u64) 0xF;
+        return true;
+    }
     if ((!press && !(run && !gAppKey.load())) || pl->r_no_2 == 4) {
         return true;
     }

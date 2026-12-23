@@ -142,9 +142,11 @@ def frames_of(m):
     return list(np.linspace(0.0, m.frames, n + 1))
 
 
-def build(lib, model, tol, wepdir):
+def build(lib, model, tol, wepdir, only=None):
     out, motions, fits = [], {}, {}
     for code, name, pace, loop in ROWS:
+        if only and code not in only:
+            continue
         m = lib.motion(name, pace)
         fr = frames_of(m)
         fit = P.Fit(m, model, "leon", 2.0, tol, m.frames, True, frames=fr, loop=loop)
@@ -176,6 +178,8 @@ def build(lib, model, tol, wepdir):
                                        math.degrees(end[3]), st, chk[0], chk[1]))
         out.append((code, 1 if moves else 0, len(fr) - 1, feet, data, st))
         motions[code], fits[code] = (m, fr, loop), fit
+    if only:
+        return out, None
 
     def arch(name):
         p = Path(wepdir) / (name + ".drs")
@@ -388,6 +392,8 @@ def main():
     ap.add_argument("--fists", nargs=2, metavar=("IN", "OUT"), help="the pack's fists.dat, the blows with a weapon added")
     ap.add_argument("--long-guns-only", action="store_true", help="the pack's movements stay (the remake's); only "
                     "RE6's long gun arms over them, and the blows")
+    ap.add_argument("--sprint-only", action="store_true", help="only the run key's run 0x88..0x8B (DevJunior, 23.12.2026: "
+                    "\"cambia la animación de correr con pistola y sin arma por la de re6\")")
     ap.add_argument("--tolerance", type=float, default=0.004)
     a = ap.parse_args()
     model = modelbin.parse(U.Archive(Path(a.leon).read_bytes(), ">").entry(0))
@@ -395,7 +401,9 @@ def main():
     _v, ms = R.read_motlist(Path(a.general))
     lib = Library(a.re6, next(m for m in ms if m.name.endswith("0160_stand_loop")))
     rows, ents, steps = L.read_move(Path(a.pack))
-    if a.long_guns_only:
+    if a.sprint_only:
+        new, motions = build(lib, model, a.tolerance, a.weapons, (0x88, 0x89, 0x8A, 0x8B))
+    elif a.long_guns_only:
         new, motions = carry_rows(lib, model, a.tolerance, a.weapons, rows, steps), None
     else:
         new, motions = build(lib, model, a.tolerance, a.weapons)

@@ -72,6 +72,7 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_free_move_on(void);  // runtime/aim_options.cpp
 extern "C" int re4_lie_active(void);    // runtime/lying.cpp: aiming on his back after a dive
 extern "C" int re4_lie_pose(void* pl);
+extern "C" float re4_aim_walk_pace(void);
 extern "C" int re4_aim_move_on(void);
 extern "C" float re4_aim_walk_pace(void);  // below
 extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [move] (3: the turns)
@@ -364,6 +365,10 @@ void freeMove(cPlayer* pl)
         gStickRest++;
     }
     Key.substickX = 0;
+    if (reloading && re4_lie_active()) {
+        pl->ang.y = gCamYaw;  // on his back he lies as he aims: the stick pushes him along, it does not turn him
+        return;
+    }
     if (reloading) {
         // (Mods, 03.12.2026, DevJunior: "cuando recarga se queda muy rígido en lugar voltear y moverse a la dirección que
         // lo muevo") he turns toward the stick's way as walking (reloadMove walks him there)
@@ -625,7 +630,12 @@ void reloadMove(cPlayer* pl)
     if (!gLegRun && gReloadFromRun && directReload(pl) && mag > 0.6f) {
         gLegRun = true;
     }
-    const f32 speed = (gLegRun ? gRunSpeed : gWalkSpeed) * mag;
+    // (DevJunior, 23.12.2026, video 130412: "al recargar sales deslizandote un poco al estar en el suelo tumbado") with the aim
+    // let go he slid over the floor at his walk's or run's speed: at the pace of the clip that pushes him along
+    if (re4_lie_active()) {
+        gLegRun = false;
+    }
+    const f32 speed = re4_lie_active() ? re4_aim_walk_pace() * mag : (gLegRun ? gRunSpeed : gWalkSpeed) * mag;
     pl->pos.x += sinf(dir) * speed;
     pl->pos.z += cosf(dir) * speed;
     // for the legs: the way relative to where he faces
@@ -711,6 +721,7 @@ void aimMove(cPlayer* pl)
 const f32 kReloadPace = 1.3f;
 const f32 kTacticalReload = 0.85f;
 extern "C" int re4_move_tactical(void);
+extern "C" void re4_move_gun_rest(int left);
 
 void reloadPace(cPlayer* pl)
 {
@@ -730,14 +741,20 @@ void reloadPace(cPlayer* pl)
         paced = true;
         whose = pl;
         gun = obj;
-    } else if (paced) {
+    }
+    bool left = false;
+    if (!now && paced) {
         paced = false;
         if (pl && pl == whose) {
             pl->Motion.Seq_speed = 1.0f;
             if (pl->Wep && (cObjWep*) pl->Wep->m_pWep == gun && gun) {  // (another gun: the old object is gone)
                 gun->Motion.Seq_speed = 1.0f;
+                left = true;
             }
         }
+    }
+    if (pl && pl == pPL) {
+        re4_move_gun_rest(left ? 1 : 0);
     }
 }
 

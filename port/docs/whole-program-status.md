@@ -26406,3 +26406,21 @@ Video 130410 von DevJunior (23.12.2026, 05:49): beim Zielen am Boden stand die K
   (RE6 `melee_ak74_attack`), vorher einhändig (sah aus wie der Kistenhieb). `paired_moves.py` lässt außerdem weg, was kein Finisher mehr benutzt.
 - Geprüft am PC: `runtime-test` 0 Fehler (Waffe höchstens 0,6° neben der Vorgabe, Kamera für 19 Neigungen), Bilder aus der neuen Kamera angesehen.
   **Nicht getestet:** auf dem Gerät.
+
+## Mods: Schrotflinte steht nach abgebrochenem Nachladen schief, RE6-Lauf für Pistole und leere Hände, Nachladen am Boden (23.12.2026)
+
+Videos 130422 und 130412 von DevJunior (23.12.2026, 06:25 bis 06:35).
+
+- **Schrotflinte senkrecht vor dem Gesicht** (im Video während eines Funkspruchs, danach bis zum Waffenwechsel): nicht der Funk ist schuld. Das
+  taktische Nachladen (`shotgun_tactical.py`) dreht die Waffe in der Hand (ihr Teil 0). Die Ruhebewegung der Waffe (`cObjWep::motReset`) stammte noch aus
+  dem Archiv der Disc, das zu diesem Teil nichts sagt: ein abgebrochenes Nachladen ließ die Waffe verdreht. `locomotion.cpp gunRest`: Ruhebewegung aus
+  dem Paket, die Teil 0 gerade legt. Andere Waffen haben keine solche Drehung.
+- **Ende des Nachladens im Gehen:** Leon trug die Waffe schon wieder, sie selbst blieb noch rund 20 Bilder verdreht. Jetzt kommt sie mit den Armen
+  zurück (9 Bilder); das Pumpgeräusch bleibt.
+- **Lauf der Lauftaste** (06:26: „cambia la animación de correr con pistola y sin arma por la de re6“): `re6_movement_pack.py --sprint-only` ersetzt nur
+  0x88 bis 0x8B (`jog_f`, `jog_start`, `jog_stop`). Gehen und Traben (L3) bleiben. Gilt auch für TMP und Granaten (gleicher Satz). `fitClip` gleicht Tempo
+  und Anlauf an die bisherigen Werte an, in beiden Sätzen gleich schnell.
+- **Nachladen am Boden** (06:35: „sales deslizandote un poco“): ohne Zieltaste rutschte er mit Geh- oder Lauftempo über den Boden. Jetzt das Tempo
+  des Kriechens (18 mm je Bild), der Stick dreht ihn nicht, und zwischen Nachladen und Zielen kein Schritt der Gehroutine.
+- Geprüft am PC: `runtime-test` 0 Fehler, darunter neu die Waffe mitten im Nachladen verlassen (Drehung -0,66, danach 0); armhf baut; Lauf im Bild
+  verglichen. **Nicht getestet:** auf dem Gerät.

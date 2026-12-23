@@ -42,6 +42,9 @@
 #include "motion.h"
 #include "em.h"
 #include "em_sub.h"
+#include "pl_wep.h"
+#include "item.h"
+#include "snd.h"
 
 #include <atomic>
 #include <math.h>
@@ -130,6 +133,11 @@ const char* const kClipNames[kClips] = {"walk start",   "walk stop",      "run s
 const f32 kJogPace = 0.85f;
 const f32 kSprintSpeed = 0.9785f;
 const f32 kLongStart = 0.84f;  // the other set's start scaled as its loop (0.92), played at its pace (0.91)
+const f32 kRunStart = 133.6f, kSprintStart = 158.9f;  // the remake's starts, mm a frame; RE6's go 74 and 91
+const f32 kShortStart = 110.0f;  // below it a start is one of RE6's
+// (DevJunior, 23.12.2026: "cambia la animación de correr con pistola y sin arma por la de re6") the sprint's way a frame
+// against the jog's of its set: the remake's 1.2, the long guns' too; RE6's over the remake's jog 1.23, played so much slower
+const f32 kSprintWay = 1.2f;
 bool gSprintKey;  // the run key held (the sprint)
 int gDodgeCarry;  // frames out of a dodge on the move (re4_move_carry): no start or stop clip
 std::atomic<int> gJogPresses(0);  // L3 presses not yet seen (any thread)
@@ -430,10 +438,30 @@ void plainSeq(Move& m)
     }
 }
 
+// (DevJunior, 23.12.2026, video 130422: "hay un bug de animación con la escopeta" - upright in his right hand, the stock in his
+// face, until he took another weapon and it again) The tactical reload turns the gun in his hand (its part 0). The gun's
+// resting motion was taken from its archive before the pack's went into the table, and the disc's says nothing of that
+// part: a reload cut short left the gun as it lay then. Its rest is the pack's too now, which lays part 0 straight.
+const int kGunRest = 0x31 - 4 - kTacFirst;
+int gPumpIn;  // frames to the pump's sound of a reload he left (0 none)
+
+cObjWep* shotgun()
+{
+    return pPL && pPL->Wep && pG && pG->weapon_no == 7 ? (cObjWep*) pPL->Wep->m_pWep : 0;
+}
+
 // The shotgun's own motions back into its archive's table (their place goes)
 void tacticalOff()
 {
     if (gTacArc && pG && (void*) pG->pWep == gTacArc) {
+        cObjWep* gun = shotgun();
+        if (gun && gTac[kGunRest] && gTacWas[kGunRest]) {
+            if ((u8*) gun->motReset[0] == gTac[kGunRest]) {
+                gun->resetMotion();  // straight in his hand, then its own rest
+            }
+            gun->motReset[0] = (u8*) pG->pWep + gTacWas[kGunRest];
+            gun->resetMotion();
+        }
         for (int k = 0; k < kTac; k++) {
             if (gTac[k] && (u8*) WEP_ARC_PTR(kTacFirst + 4 + k) == gTac[k]) {
                 pG->pWep->ofs[kTacFirst + 4 + k] = gTacWas[k];
@@ -475,6 +503,48 @@ void tactical()
 bool tacticalNow()
 {
     return pG && pG->weapon_no == 7 && gTacArc && gTacArc == (void*) pG->pWep;
+}
+
+// Every frame after his routine; `left`: he left the reload in this one
+void gunRest(bool left)
+{
+    cObjWep* gun = tacticalNow() && gTac[kGunRest] ? shotgun() : 0;
+    if (!gun) {
+        gPumpIn = 0;
+        return;
+    }
+    if (gPumpIn > 0 && --gPumpIn == 0) {
+        SndCall(2, 2, &gun->getPartsPtr(0)->world, 0, 0, 0);
+    }
+    u8* rest = gTac[kGunRest];
+    if ((u8*) gun->motReset[0] != rest) {
+        const void* was = gun->motReset[0];
+        gun->motReset[0] = rest;
+        if (gun->getStat() == cObjWep::S_STAY && (const void*) gun->Motion.pMot == was) {
+            gun->motionSet(rest, 0, 0, 1, 0);
+        }
+        re4_log("move: the shotgun rests by the pack's motion (straight in his hand)");
+    }
+    if (!left || gun->getStat() != cObjWep::S_RELOAD) {
+        return;
+    }
+    // the shells are in and he is off (walking, running): the gun went on in the reload for a third of a second, turned
+    // against a hand that carried it already. It comes round with his arms (m_Hokan 9); the pump is heard as before
+    const int lv = pG->weapon_lv_reload;
+    const f32 pump = lv == 1 ? 57.0f : lv == 2 ? 40.0f : 66.0f;  // wep07.cpp reloadSe
+    const f32 at = gun->Motion.Seq_frame;
+    if (ItemMgr.reloadable()) {
+        gun->endReload(0);  // cut before the shells: they go in, as the game's interrupt has it
+    }
+    gun->motionSet(rest, 9, 0, 1, 0);
+    gun->Motion.Seq_speed = 1.0f;
+    gun->setStat(cObjWep::S_STAY);
+    gPumpIn = at < pump ? (int) (pump - at) + 1 : 0;
+    static int said;
+    if (said < 4) {
+        said++;
+        re4_log("move: the reload left at the gun's frame %.0f: the shotgun back into his hands", (double) at);
+    }
 }
 
 void load()
@@ -1143,18 +1213,28 @@ void fitClip(int i)
     if (i == 0) {
         time /= kStartKeys;
     }
-    if (gLongSet && (i == 2 || i == 9)) {
+    if (i == 2 || i == 9) {
         // (DevJunior, 23.12.2026, video 130327: "avanzo más con la pistola o desarmado que con las armas largas, descompensa
-        // mucho") the loops go equally fast in both sets, the long guns' starts (RE6's: 2 m in 22 frames, the remake's 4.9 m
-        // in 31) did not: played as fast as their way needs for the same pace, their steps not made longer
-        f32 lx = 0.0f, lz = 0.0f, ox = 0.0f, oz = 0.0f;
-        const Move& o = gOther.clip[i];
+        // mucho") the loops go equally fast in both sets, RE6's starts (2 m in 22 frames, the remake's 4.9 m in 31) did
+        // not: played as fast as their way needs for the same pace, their steps not made longer
+        f32 lx = 0.0f, lz = 0.0f;
+        const f32 was = c.scale;
         scaleRoot(c, 1.0f);
-        if (travel(c.mot, &lx, &lz) && o.mot && o.last && travel(o.mot, &ox, &oz)) {
-            const f32 want = sqrtf(ox * ox + oz * oz) / (o.scale > 0.0f ? o.scale : 1.0f) / (f32) o.last * kLongStart;
-            const f32 way = sqrtf(lx * lx + lz * lz);
-            const f32 quick = way > 1.0f && want > 1.0f ? want * frames / way : 1.0f;
+        const f32 way = travel(c.mot, &lx, &lz) ? sqrtf(lx * lx + lz * lz) : 0.0f;
+        if (way > 1.0f && way < kShortStart * frames) {
+            const f32 quick = (i == 2 ? kRunStart : kSprintStart) * kLongStart * frames / way;
             time = quick < time ? time : quick > 1.7f ? 1.7f : quick;
+        } else {
+            scaleRoot(c, was);
+        }
+    }
+    if (i == 8 || i == 11) {
+        f32 lx = 0.0f, lz = 0.0f, jx = 0.0f, jz = 0.0f;
+        if (base && base->mot && base->last && travel(c.mot, &lx, &lz) && travel(base->mot, &jx, &jz)) {
+            const f32 r = sqrtf(lx * lx + lz * lz) / frames / (sqrtf(jx * jx + jz * jz) / (f32) base->last);
+            if (r > kSprintWay && r < 1.3f) {  // (the remake's way into the sprint from the jog, 1.43, stays)
+                time *= kSprintWay / r;
+            }
         }
     }
     int keys = (int) (frames / time + 0.5f);
@@ -2170,6 +2250,7 @@ int re4_move_on(void) { return on() ? 1 : 0; }
 
 // runtime/free_move.cpp: the shotgun in his hands has move.dat's tactical motions
 int re4_move_tactical(void) { return tacticalNow() ? 1 : 0; }
+void re4_move_gun_rest(int left) { gunRest(left != 0); }
 
 int re4_move_turn(void* p, float diff, int armed)
 {
@@ -2794,6 +2875,52 @@ int re4_move_set_test(void)
     bad |= gMove[1].orig != game || gMove[1].origH != game ? 4 : 0;
     bad |= !gTac[0x2C - kTacFirst] || (u8*) WEP_ARC_PTR(0x2C + 4) != gTac[0x2C - kTacFirst] ? 8 : 0;
     bad |= (u8*) WEP_ARC_PTR(0x17 + 4) != shot ? 16 : 0;
+    {
+        // the gun left in the middle of its reload: turned in his hand, straight again with his arms, and it rests so
+        const int kParts = 8;
+        cPlayer* const wasPl = pPL;
+        alignas(16) static u8 place[kParts * sizeof(cParts)], obj[sizeof(cObjWep)];  // (VALID_PTR: not the heap)
+        cParts* const parts = (cParts*) place;
+        cObjWep* const gun = new (obj) cObjWep;
+        for (int i = 0; i < kParts; i++) {
+            parts[i].pList = i + 1 < kParts ? &parts[i + 1] : 0;
+            parts[i].pParent = i ? (cCoord*) &parts[0] : (cCoord*) gun;
+            parts[i].scale.x = parts[i].scale.y = parts[i].scale.z = 1.0f;
+        }
+        gun->scale.x = gun->scale.y = gun->scale.z = 1.0f;
+        gun->pList = parts;
+        gun->nParts = kParts;
+        memcpy(&pl->Wep, &(void* const&) (void* const) calloc(1, sizeof(*pl->Wep)), sizeof(void*));
+        pl->Wep->m_pWep = gun;
+        pPL = pl;
+        gun->motReset[0] = shot;
+        gunRest(false);
+        bad |= (u8*) gun->motReset[0] != gTac[kGunRest] ? 2048 : 0;
+        u8* const reload = gTac[0x27 - kTacFirst];
+        if (reload) {
+            gun->motionSet(reload, 0, 34, 1, 0);
+            gun->motionMove();
+            gun->setStat(cObjWep::S_RELOAD);
+            const f32 turned = parts[0].l_mat[0][2];  // sine of its turn about y
+            gunRest(true);
+            const int pump = gPumpIn;
+            gPumpIn = 0;
+            f32 half = 0.0f;
+            for (int i = 0; i < 12; i++) {
+                gun->motionMove();
+                half = i == 4 ? parts[0].l_mat[0][2] : half;
+            }
+            re4_log("move: the test's shotgun: turned %.2f in the reload, %.2f on the way back, %.3f at rest, the pump in %d",
+                    (double) turned, (double) half, (double) parts[0].l_mat[0][2], pump);
+            bad |= fabsf(turned) < 0.5f || fabsf(half) < 0.02f || fabsf(half) > fabsf(turned) ||
+                   fabsf(parts[0].l_mat[0][2]) > 0.01f || fabsf(parts[0].l_mat[0][3]) > 0.5f || pump < 20 ? 4096 : 0;
+        }
+        const f32 sprint = gOther.clip[8].mot ? gOther.clip[8].time : 0.0f;
+        re4_log("move: the run key's run: the long guns' at %.3f of %u frames, the other weapons' was at %.3f of %u",
+                (double) gClip[8].time, (unsigned) gClip[8].seq[0], (double) sprint, (unsigned) gOther.clip[8].seq[0]);
+        pPL = wasPl;
+        pl->Wep = 0;
+    }
     tacticalOff();
     bad |= (u8*) WEP_ARC_PTR(0x2C + 4) != shot ? 32 : 0;
     g->weapon_no = kGun;
