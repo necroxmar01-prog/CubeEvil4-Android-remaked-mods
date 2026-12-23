@@ -385,6 +385,7 @@
     <string name="ingame_mus_gameover">نهاية اللعبة</string>
     <string name="ingame_mus_none">موسيقى اللعبة</string>
     <string name="ingame_mus_pick">اختر أغنية</string>
+    <string name="ingame_mus_add">البحث عن أغانٍ على جهازك</string>
     <string name="ingame_mus_remove">إزالة هذه الأغنية</string>
     <string name="ingame_mus_forest">طريق الغابة</string>
     <string name="ingame_mus_town">ساحة القرية</string>

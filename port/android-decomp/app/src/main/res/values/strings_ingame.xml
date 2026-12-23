@@ -386,6 +386,7 @@
     <string name="ingame_mus_gameover">Game over</string>
     <string name="ingame_mus_none">The game\'s own</string>
     <string name="ingame_mus_pick">Pick a song</string>
+    <string name="ingame_mus_add">Find songs on your device</string>
     <string name="ingame_mus_remove">Remove this song</string>
     <string name="ingame_mus_forest">Forest road</string>
     <string name="ingame_mus_town">Village square</string>

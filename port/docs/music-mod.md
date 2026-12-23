@@ -41,7 +41,7 @@ which wins over the other packs' songs, and count after a restart of the game.
 
 **A music pack's own songs** (23.12.2026): tap the pack in the Mods list. Each of its songs is listed with its length, where it
 plays and when; tap one, it plays while you pick its places (this room, a zone, a part of it, a boss, a moment). One song can have
-several places. The file's name no longer counts then, and any sound counts, also one put aside as `.bak`: the pack keeps the list
+several places. "Find songs on your device" in the same list copies one or more songs of the phone into the pack. The file's name no longer counts then, and any sound counts, also one put aside as `.bak`: the pack keeps the list
 in the hidden file `.music-places` beside its `music` folder (`<place><tab><file>` a line; `re4_mod_music_pack_file`). The last pick
 of a place wins, here or in "Songs by place".
 

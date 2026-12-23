@@ -78,15 +78,8 @@ final class MusicStore {
     File dir = new File(pack(mods), "music");
     if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException(dir.getPath());
     File part = new File(dir, ".part");
-    long total = 0;
-    try (OutputStream out = new FileOutputStream(part)) {
-      byte[] b = new byte[1 << 16];
-      for (int n; (n = in.read(b)) > 0;) {
-        total += n;
-        if (total > MAX_BYTES) throw new IOException("> " + (MAX_BYTES >> 20) + " MB");
-        out.write(b, 0, n);
-      }
-      if (total == 0) throw new IOException("0 B");
+    try {
+      copy(in, part);
     } catch (IOException e) {
       part.delete();
       throw e;
@@ -192,6 +185,53 @@ final class MusicStore {
     if (!on) return;
     remove(mods, place);
     unlist(mods, place, name);
+  }
+
+  /** Copies a song of the phone into a music pack (DevJunior, 23.12.2026: "que con el mod de música pudieras buscarla en tu
+   *  dispositivo"); the name it got there. It plays nowhere until a place is picked: the pack's songs keep theirs. */
+  static String add(File mods, String name, String called, InputStream in) throws IOException {
+    File pack = new File(mods, name), dir = music(pack);
+    if (dir == null) throw new IOException(name);
+    File part = new File(dir, ".part");
+    try {
+      copy(in, part);
+      File probe = new File(dir, "part");
+      if (!part.renameTo(probe)) throw new IOException(probe.getPath());
+      part = probe;
+      // a name every file system and the list take: no separators, no control characters, not hidden
+      String file = (called == null ? "" : called).replaceAll("[\\x00-\\x1f/\\\\:*?\"<>|]", "_").trim().replaceAll("^\\.+", "");
+      if (!isSong(part)) throw new IOException(file + ": not a song");
+      int dot = file.lastIndexOf('.');
+      String stem = dot < 0 ? file : file.substring(0, dot), type = dot < 0 ? "" : file.substring(dot);
+      if (type.length() > 6) type = "";
+      if (stem.length() > 80) stem = stem.substring(0, 80);
+      if (stem.isEmpty()) stem = "song";
+      file = stem + type;
+      File to = new File(dir, file);
+      for (int i = 2; to.exists(); i++) to = new File(dir, stem + " (" + i + ")" + type);
+      if (!listed(pack)) {
+        Map<String, String> now = places(pack);
+        now.values().remove("part");
+        writePlaces(pack, now);
+      }
+      if (!part.renameTo(to)) throw new IOException(to.getPath());
+      return to.getName();
+    } finally {
+      part.delete();  // left over from a failure
+    }
+  }
+
+  private static void copy(InputStream in, File to) throws IOException {
+    long total = 0;
+    try (OutputStream out = new FileOutputStream(to)) {
+      byte[] b = new byte[1 << 16];
+      for (int n; (n = in.read(b)) > 0;) {
+        total += n;
+        if (total > MAX_BYTES) throw new IOException("> " + (MAX_BYTES >> 20) + " MB");
+        out.write(b, 0, n);
+      }
+    }
+    if (total == 0) throw new IOException("0 B");
   }
 
   /** `place` taken out of the packs' lists, but for `except`. */

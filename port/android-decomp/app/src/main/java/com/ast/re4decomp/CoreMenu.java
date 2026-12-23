@@ -240,6 +240,9 @@ final class CoreMenu extends Dialog {
     int packSongs(String name);
     /** A music pack's songs (DevJunior, 23.12.2026; MusicStore.places): {file, length "3:27" or "", places joined by ","}. */
     String[][] packSongList(String name);
+    /** A file picker for songs of the phone, copied into a music pack; then `done` with the last one's name there, null when
+     *  nothing was picked, nothing copied or more than one came: the pack's list again. */
+    void addSongs(String name, Changed<String> done);
     /** A pack's song plays at a place (`on`) or no longer; false on a failure (told by the host). */
     boolean assignSong(String name, String file, String place, boolean on);
     /** Plays a pack's song while its places are picked; null stops it. */
@@ -3629,6 +3632,13 @@ final class CoreMenu extends Dialog {
     names.add(getContext().getString(R.string.ingame_toggle_value, s(R.string.ingame_mod_whole_pack),
         s(on ? R.string.ingame_on : R.string.ingame_off)));
     go.add(() -> switchMod(name, !on));
+    names.add("+ " + s(R.string.ingame_mus_add));
+    go.add(() -> host.addSongs(name, file -> {
+      if (file == null) { packSongs(name, changed); return; }
+      placing = new String[] {name, file};
+      host.hearSong(name, file);
+      songGroups(changed);
+    }));
     for (String[] t : host.packSongList(name)) {
       StringBuilder where = new StringBuilder();
       for (String place : t[2].split(",")) {

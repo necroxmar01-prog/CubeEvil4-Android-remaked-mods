@@ -77,6 +77,23 @@ public final class MusicStoreTests {
     } catch (IOException expected) {
       // refused
     }
+    // songs of the phone into a pack: its own keep their places, even with a new one called like a place
+    File two = new File(mods, "Second/music");
+    check(two.mkdirs(), "mkdirs");
+    Files.write(new File(two, "battle.ogg").toPath(), mp3);
+    File second = new File(mods, "Second");
+    check("battle.mp3".equals(MusicStore.add(mods, "Second", "battle.mp3", new ByteArrayInputStream(mp3))), "added");
+    check("battle (2).mp3".equals(MusicStore.add(mods, "Second", "battle.mp3", new ByteArrayInputStream(mp3))), "same name");
+    check("a_b.m4a".equals(MusicStore.add(mods, "Second", "a/b.m4a", new ByteArrayInputStream(mp4))), "a path as a name");
+    check(MusicStore.places(second).toString().equals("{battle=battle.ogg}"), "places kept " + MusicStore.places(second));
+    try {
+      MusicStore.add(mods, "Second", "foto.mp3", new ByteArrayInputStream(new byte[64]));
+      check(false, "no song");
+    } catch (IOException expected) {
+      check(two.list().length == 4, "nothing left of it " + java.util.Arrays.toString(two.list()));
+    }
+    MusicStore.assign(mods, "Second", "a_b.m4a", "title", true);
+    check("a_b.m4a · Second".equals(MusicStore.songs(mods).get("title")), "the new one placed");
     ModStoreDelete(mods);
     System.out.println("MusicStoreTests ok");
   }

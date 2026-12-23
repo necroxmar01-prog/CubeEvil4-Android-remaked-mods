@@ -368,6 +368,7 @@
     <string name="ingame_mus_gameover">Game over</string>
     <string name="ingame_mus_none">Die des Spiels</string>
     <string name="ingame_mus_pick">Lied wählen</string>
+    <string name="ingame_mus_add">Lieder auf dem Gerät suchen</string>
     <string name="ingame_mus_remove">Dieses Lied entfernen</string>
     <string name="ingame_mus_forest">Waldweg</string>
     <string name="ingame_mus_town">Dorfplatz</string>

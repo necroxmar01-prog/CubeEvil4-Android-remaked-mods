@@ -365,6 +365,7 @@
     <string name="ingame_mus_gameover">Permainan berakhir</string>
     <string name="ingame_mus_none">Bawaan gim</string>
     <string name="ingame_mus_pick">Pilih lagu</string>
+    <string name="ingame_mus_add">Cari lagu di perangkat</string>
     <string name="ingame_mus_remove">Hapus lagu ini</string>
     <string name="ingame_mus_forest">Jalan hutan</string>
     <string name="ingame_mus_town">Alun-alun desa</string>

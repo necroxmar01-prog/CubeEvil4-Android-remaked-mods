@@ -372,6 +372,7 @@
     <string name="ingame_mus_gameover">Fim de jogo</string>
     <string name="ingame_mus_none">A do jogo</string>
     <string name="ingame_mus_pick">Escolher música</string>
+    <string name="ingame_mus_add">Buscar músicas no dispositivo</string>
     <string name="ingame_mus_remove">Remover esta música</string>
     <string name="ingame_mus_forest">Estrada da floresta</string>
     <string name="ingame_mus_town">Praça da vila</string>

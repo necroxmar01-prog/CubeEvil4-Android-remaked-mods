@@ -371,6 +371,7 @@
     <string name="ingame_mus_gameover">Fine partita</string>
     <string name="ingame_mus_none">Quello del gioco</string>
     <string name="ingame_mus_pick">Scegli un brano</string>
+    <string name="ingame_mus_add">Cerca brani sul dispositivo</string>
     <string name="ingame_mus_remove">Rimuovi questo brano</string>
     <string name="ingame_mus_forest">Strada nel bosco</string>
     <string name="ingame_mus_town">Piazza del villaggio</string>

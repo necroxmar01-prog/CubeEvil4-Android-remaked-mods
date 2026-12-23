@@ -373,6 +373,7 @@
     <string name="ingame_mus_gameover">Fin de partie</string>
     <string name="ingame_mus_none">Celle du jeu</string>
     <string name="ingame_mus_pick">Choisir une chanson</string>
+    <string name="ingame_mus_add">Chercher des chansons sur l\'appareil</string>
     <string name="ingame_mus_remove">Retirer cette chanson</string>
     <string name="ingame_mus_forest">Route de la forêt</string>
     <string name="ingame_mus_town">Place du village</string>

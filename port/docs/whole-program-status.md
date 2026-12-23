@@ -26383,3 +26383,9 @@ Wünsche von DevJunior (23.12.2026, 04:28).
 - **Zeitlupe**: unverändert vorhanden (Patches 0968, 0970); auch die neuen Seitschritte und Sprünge lösen sie aus.
 - Geprüft am PC: `runtime-test` 0 Fehler (Liegehaltung auf Leons Skelett: Waffe 0,0° und linke Hand 0 mm neben der Vorgabe),
   `MusicStoreTests` ok, `ModSwitchTests` 38. **Nicht getestet:** alles im laufenden Spiel und auf dem Gerät.
+
+## Mods: Lieder vom Gerät ins Musikpaket (23.12.2026)
+
+Wunsch von DevJunior (23.12.2026, 05:17): im Musik-Mod Lieder auf dem Gerät suchen. Im geöffneten Musikpaket kopiert „Lieder auf dem Gerät
+suchen“ eines oder mehrere Lieder in das Paket (`MusicStore.add`); ein einzelnes spielt sofort und fragt nach seinem Ort. Neue Lieder nehmen den
+vorhandenen keinen Ort weg, auch wenn sie wie ein Ort heißen. Geprüft: `MusicStoreTests` ok. **Nicht getestet:** auf dem Gerät.

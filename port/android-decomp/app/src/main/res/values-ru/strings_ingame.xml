@@ -374,6 +374,7 @@
     <string name="ingame_mus_gameover">Конец игры</string>
     <string name="ingame_mus_none">Из игры</string>
     <string name="ingame_mus_pick">Выбрать песню</string>
+    <string name="ingame_mus_add">Найти песни на устройстве</string>
     <string name="ingame_mus_remove">Убрать эту песню</string>
     <string name="ingame_mus_forest">Лесная дорога</string>
     <string name="ingame_mus_town">Деревенская площадь</string>

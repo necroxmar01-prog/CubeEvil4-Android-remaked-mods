@@ -368,6 +368,7 @@
     <string name="ingame_mus_gameover">गेम ओवर</string>
     <string name="ingame_mus_none">गेम का अपना</string>
     <string name="ingame_mus_pick">गाना चुनें</string>
+    <string name="ingame_mus_add">अपने डिवाइस में गाने खोजें</string>
     <string name="ingame_mus_remove">यह गाना हटाएँ</string>
     <string name="ingame_mus_forest">जंगल का रास्ता</string>
     <string name="ingame_mus_town">गाँव का चौक</string>

@@ -366,6 +366,7 @@
     <string name="ingame_mus_gameover">游戏结束</string>
     <string name="ingame_mus_none">游戏原声</string>
     <string name="ingame_mus_pick">选择歌曲</string>
+    <string name="ingame_mus_add">在设备上查找歌曲</string>
     <string name="ingame_mus_remove">移除这首歌曲</string>
     <string name="ingame_mus_forest">林间小路</string>
     <string name="ingame_mus_town">村庄广场</string>

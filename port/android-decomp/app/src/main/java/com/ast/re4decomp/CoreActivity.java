@@ -354,7 +354,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   /** "More enemies" (1.1.0, GAME_PREFS; CoreBridge.setMoreEnemies): its seed, 0 off. */
   static final String MORE_ENEMIES = "moreEnemiesSeed";
   private static final int REQUEST_EXPORT_ALL = 2, REQUEST_IMPORT = 3, REQUEST_REPORT = 4, REQUEST_MOD = 5, REQUEST_TEXTURES = 6,
-      REQUEST_EXPORT_ZIP = 7, REQUEST_MOD_ZIP = 8, REQUEST_MOD_ALL = 9, REQUEST_SONG = 40,
+      REQUEST_EXPORT_ZIP = 7, REQUEST_MOD_ZIP = 8, REQUEST_MOD_ALL = 9, REQUEST_SONG = 40, REQUEST_PACK_SONG = 41,
       // upstream's language packs (1.2.0; merged 03.12.2026, after the mods' numbers)
       REQUEST_LANGUAGE_FOLDER = 10, REQUEST_LANGUAGE_ZIP = 11;
   // "Import language pack" (Cheats & Mods, LanguagePacks): who hears the import, its cancel switch; the pack in use now
@@ -1923,6 +1923,14 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       return out;
     }
 
+    @Override public void addSongs(String name, CoreMenu.Changed<String> done) {
+      songPack = name;
+      songAdded = done;
+      startForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+          .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"audio/*", "application/ogg", "video/mp4", "video/webm"})
+          .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQUEST_PACK_SONG);
+    }
+
     @Override public boolean assignSong(String name, String file, String place, boolean on) {
       try {
         MusicStore.assign(ModStore.dir(gameRoot()), name, file, place, on);
@@ -2299,6 +2307,18 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       if (menu != null && songLeft != null) songLeft.run();
       return;
     }
+    if (request == REQUEST_PACK_SONG) {
+      List<Uri> picked = new ArrayList<>();
+      if (result == RESULT_OK && data != null) {
+        if (data.getClipData() != null) {
+          for (int i = 0; i < data.getClipData().getItemCount(); i++) picked.add(data.getClipData().getItemAt(i).getUri());
+        } else if (data.getData() != null) {
+          picked.add(data.getData());
+        }
+      }
+      copyPackSongs(picked);
+      return;
+    }
     if (result != RESULT_OK || data == null) return;
     try {
       if (request == REQUEST_EXPORT_ALL && data.getData() != null) {
@@ -2387,6 +2407,44 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
   private String songPlace;    // "Songs by place": what the picker was opened for
   private Runnable songDone, songLeft;
+
+  private String songPack;     // a music pack's own list: the pack the picker was opened for
+  private CoreMenu.Changed<String> songAdded;
+
+  /** Songs of the phone into a music pack (MusicStore.add), off the main thread; then the menu goes on. */
+  private void copyPackSongs(List<Uri> files) {
+    final String pack = songPack;
+    final CoreMenu.Changed<String> done = songAdded;
+    songPack = null;
+    songAdded = null;
+    if (pack == null || done == null) return;
+    if (files.isEmpty()) {
+      if (menu != null) done.accept(null);
+      return;
+    }
+    Toast.makeText(this, R.string.ingame_mod_copying, Toast.LENGTH_SHORT).show();
+    final File mods = ModStore.dir(gameRoot());
+    new Thread(() -> {
+      List<String> added = new ArrayList<>();
+      String failure = null;
+      for (Uri file : files) {
+        try (java.io.InputStream in = getContentResolver().openInputStream(file)) {
+          if (in == null) throw new IOException("no stream");
+          added.add(MusicStore.add(mods, pack, ModStore.displayName(getContentResolver(), file), in));
+        } catch (IOException | RuntimeException e) {
+          Log.w(TAG, "song: " + e);
+          failure = String.valueOf(e.getMessage());
+        }
+      }
+      Log.i(TAG, "menu: " + added.size() + " of " + files.size() + " songs into " + pack);
+      final String why = failure;
+      main.post(() -> {
+        if (isFinishing()) return;
+        if (menu != null) done.accept(added.size() == 1 && files.size() == 1 ? added.get(0) : null);
+        if (why != null) message(getString(R.string.ingame_failed, why));
+      });
+    }, "song-copy").start();
+  }
 
   /** The picked song into the pack "My music" (MusicStore), off the main thread; then the menu's list again. */
   private void copySong(Uri file) {
