@@ -26502,3 +26502,11 @@ por qué aún lo atraviesa“. Im Video weicht Leon dicht vor einem Ganado mit S
   Deutsch, Französisch, Italienisch ebenso, groß geschrieben, wo das Spiel es tut. Türen und Szenen (keine normalen Aufforderungen)
   und Sprachpakete behalten ihre Texte.
 - Geprüft am PC: `runtime-test actlabels`. **Nicht getestet:** auf dem Gerät.
+
+### Zeitlupe: Leons Waffe geht mit ihm (23.12.2026, Bericht von DevJunior)
+- „en el tiempo bala a Leon se le ve trabada la escopeta mientras avanza, no sería mejor hacerle como tal parte del personaje“. Ursache: die Zeitlupe
+  (`STA_SLOW`) bewegt die Objektliste nur in jedem 2. Bild, Leon in jedem; die Waffe steht in dieser Liste, ihre eigenen Bewegungen (Nachladen,
+  Schlitten, Pumpe) liefen halb so schnell wie seine Hände und standen dazwischen still.
+- Patch 1018 (`game.cpp`, `re4_weapon_step` in `runtime/dodge.cpp`): in den ausgelassenen Bildern bewegt sich, was er hält, mit ihm; gilt für alle
+  Waffen. `laser_colour.cpp` `sightAnew`: der Zielstrahl des vorigen Bildes geht in der Zeitlupe weg (er stand neben dem neuen).
+- Geprüft am PC: `runtime-test` (die Waffe bewegt sich in 12 von 12 Bildern, bei Schritt 2 und 3), armhf baut. **Nicht getestet:** auf dem Gerät.

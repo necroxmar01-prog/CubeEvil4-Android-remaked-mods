@@ -341,8 +341,40 @@ void re4_aim_sight_frame(void)
 }
 
 // Patch 0198: the beam (dot 0) or the dot (dot 1) the game just made.
+// (23.12.2026, with patch 1018) In the slow mode the effects age in every second or third frame only, while the player's sight
+// makes a beam and a dot in each: the frame before's stayed beside the new ones. They go when the first of a new frame comes.
+void sightAnew(cEsp* esp)
+{
+    struct Made {
+        cEsp* esp;
+        u8 id;
+    };
+    static Made made[8];
+    static int n;
+    static u32 frame;
+    if (!pG || !esp) {
+        return;
+    }
+    if (pG->Frame_cnt != frame) {
+        for (int i = 0; i < n; i++) {
+            cEsp* const e = made[i].esp;
+            if (StaFlagChk(pG, STA_SLOW) && pG->Frame_cnt - frame == 1 && e != esp && (e->m_Be_flg & 1) && e->m_Id == made[i].id) {
+                PushEsp(e);
+            }
+        }
+        n = 0;
+        frame = pG->Frame_cnt;
+    }
+    if (n < 8) {
+        made[n].esp = esp;
+        made[n].id = esp->m_Id;
+        n++;
+    }
+}
+
 void re4_laser_tint(cEsp* esp, int dot)
 {
+    sightAnew(esp);
     if (esp && !dot && gBeamCount < kBeams) {
         gBeams[gBeamCount].esp = esp;
         gBeams[gBeamCount].start = esp->m_Pos;

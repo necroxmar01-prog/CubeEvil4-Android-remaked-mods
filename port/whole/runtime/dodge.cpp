@@ -107,6 +107,7 @@ extern "C" void re4_melee_finish_next(void);   // runtime/melee.cpp: the next st
 extern "C" void re4_move_carry(int frames);        // runtime/locomotion.cpp: no start / stop clip for a few frames
 extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [move] (4 the dodges' pace, 6 style, 7 rolls)
 extern "C" void re4_move_aim_stick(float* x, float* y);  // runtime/move_aim.cpp: "Move and aim"'s left stick
+void objMove(cObj* pObj);  // src/game/obj.cpp
 extern "C" float re4_bullet_share(void);  // below
 extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // runtime/fists.cpp
 extern "C" int re4_move_gait(void);         // runtime/locomotion.cpp: 3 the sprint's key held, 2 the jog, 1 the walk, -1 none
@@ -918,6 +919,52 @@ void re4_bullet_time(int* every, float* plSpeed)
         *every = 3;
         *plSpeed = 0.6f;
     }
+}
+
+// Patch 1018 (game.cpp gameMainLoop, in a frame the slow mode leaves the objects out; DevJunior, 23.12.2026: "en el tiempo bala a
+// Leon se le ve trabada la escopeta mientras avanza, no sería mejor hacerle como tal parte del personaje?"): Leon moves in every
+// frame of it, at kBulletPace, the weapon in his hand is an object of the room's list and moved in every second one only: its
+// reload, its slide and pump fell behind his hands and stood still in between. What he holds goes with him now.
+void re4_weapon_step(void)
+{
+    if (!pG || !pPL || !pPL->Wep || SpfFlagChk(pG, SPF_OBJ)) {
+        return;
+    }
+    cObjWep* const held[2] = {pPL->Wep->m_pWep, pPL->Wep->m_pWepHand};
+    for (cObjWep* w : held) {
+        if (w && w->isAlive()) {
+            objMove(w);
+        }
+    }
+}
+
+// For the runtime test: how often the weapon moves over 12 frames of the slow mode that moves the objects in every `every`-th
+int re4_weapon_step_test(int every)
+{
+    struct Gun : cObjWep {
+        int n;
+        void move() { n++; }
+    };
+    alignas(16) static u8 mem[sizeof(cPlayer)], gunMem[sizeof(Gun)];
+    static cPlWep wep;
+    cPlayer* const was = pPL;
+    cPlayer* const pl = (cPlayer*) mem;
+    memset(mem, 0, sizeof mem);
+    Gun* const gun = new (gunMem) Gun;
+    gun->n = 0;
+    pl->Wep = &wep;
+    wep.m_pWep = gun;
+    wep.m_pWepHand = 0;
+    pPL = pl;
+    for (int f = 0; f < 12; f++) {
+        if (f % every == 0) {
+            objMove(gun);  // ObjMgr.move
+        } else {
+            re4_weapon_step();
+        }
+    }
+    pPL = was;
+    return gun->n;
 }
 
 // runtime/fists.cpp, dodge.cpp: Leon's own routines' pace share now (the game's slow mode sets his motions' pace

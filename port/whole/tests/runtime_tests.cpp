@@ -1794,6 +1794,7 @@ int re4_fists_counter_row(void);
 int re4_fists_armed_count(void);
 int re4_move_shotgun_clips(int check);
 void re4_bullet_time(int* every, float* plSpeed);
+int re4_weapon_step_test(int every);
 float re4_bullet_share(void);
 void re4_mod_fists_path_set(const char* path);
 void re4_mod_react_path_set(const char* path);
@@ -3395,6 +3396,9 @@ static void testFinish()
             int every = 0;
             float plSpeed = 0.0f;
             re4_bullet_time(&every, &plSpeed);  // no bullet time: the game's own slow mode
+            const int moved = re4_weapon_step_test(2), moved3 = re4_weapon_step_test(3);  // patch 1018: each frame
+            re4_log("  bullet time: Leon's weapon moves in %d and %d of 12 frames", moved, moved3);
+            bad |= moved == 12 && moved3 == 12 ? 0 : 0x80000;
             const bool calm = d.bullet == 75.0f && d.bulletSlow == 0.5f && every == 3 && plSpeed == 0.6f &&
                               re4_bullet_share() == 1.0f;
             re4_log("  bullet time: %.0f frames (500 clamped), enemies %.0f %%; defaults %.0f frames %.0f %%, outside "
