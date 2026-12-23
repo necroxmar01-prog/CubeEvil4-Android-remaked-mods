@@ -44,6 +44,8 @@
 #include "em.h"
 #include "em_sub.h"
 #include "em10.h"
+#include "emwep.h"
+#include "atari.h"
 #include "joy.h"
 #include "act_btn.h"
 
@@ -67,7 +69,7 @@ extern "C" int re4_move_crouched(void);  // runtime/locomotion.cpp
 
 namespace {
 
-const unsigned kMaxBytes = 0x300000;  // the archive at most (24 finishers with the stealth kills: 2.3 MB)
+const unsigned kMaxBytes = 0x480000;  // the archive at most (38 finishers: 3.3 MB)
 const int kMax = 48;                  // finishers at most
 const int kCatchFrames = 8;           // frames in which Leon closes the catch's gap (EmCatchMotionMove)
 const f32 kCatchRate = 0.35f;         // the part of what is left he closes in each of them
@@ -77,13 +79,15 @@ const int kHokan = 4;                 // frames Leon's motion blends in
 struct Finish {
     u8 kind;        // 0 a standing stunned enemy, 1 a kneeling one, 2 one lying face down, 3 face up, 4 an unaware
                     // one from behind (the stealth kill); 5 / 6 the knife escapes from a grab in front / from behind
-                    // (re4_escape_start, never drawn by a prompt)
+                    // (re4_escape_start, never drawn by a prompt); 14 the stunned Ganado's own tool
+                    // (port/tools/paired_moves.py), 15 the takedown out of the run
     u8 flags;       // 1 the knife out, 2 the gun fires on the shot frame
     u8 weapons[6];  // the game's weapon numbers (pG->weapon_no), 0-terminated; none: any
     void* leon;     // Leon's motion
     void* enemy;    // the enemy's motion
     void* seq;      // the enemy's sequence
     u16 leonEnd, enemyEnd, shot, kill, down, cancel;
+    u16 take;       // kind 14: the frame the tool changes hands
     f32 x, z, ang, heading;
     f32 hipX, hipZ, line;  // on the floor: the enemy's hips on its first frame in its frame, the line to its neck
     char name[17];
@@ -96,13 +100,14 @@ unsigned gPlaceSize;
 Finish gFin[kMax];
 int gCount;
 int gActive = -1;          // the finisher the last prompt drew, until Leon's routine ends
-int gLastDrawn[5] = {-1, -1, -1, -1, -1};
+const int kThrow = 16;     // drawn as a kind: RE6's throw alone (kind 0)
+int gLastDrawn[kThrow + 1] = {-1, -1, -1, -1, -1};
 const f32 kGroundReach = 1500.0f;  // Leon this near the hips of a Ganado on the floor for the prompt
 const f32 kGroundCone = 1.2f;      // within about 70 degrees of where he faces
-const char* const kKindName[14] = {"standing", "kneeling", "face-down", "face-up", "unaware", "front grab",
+const char* const kKindName[kThrow + 1] = {"standing", "kneeling", "face-down", "face-up", "unaware", "front grab",
                                    "back hold", "grab's hold", "chainsaw block", "chainsaw push", "front grab's bad end",
                                    "hold from behind",
-                                   "hold from the floor", "thrown off on the floor"};
+                                   "hold from the floor", "thrown off on the floor", "stunned, armed", "stunned (out of the run)", "stunned"};
 // the grab's hold (kind 7, patch 0965): the Ganado holding Leon with the 2023 game's
 cEm* gGrabEm;
 void* gGrabLeon;
@@ -293,13 +298,14 @@ void loadArchive()
         memcpy(t.weapons, r + 2, 6);
         const u16 li = be16At(r + 8), ei = be16At(r + 10), si = be16At(r + 12);
         if (li == 0 || ei == 0 || si == 0 || li >= count || ei >= count || si >= count ||
-            t.kind > 13 || (t.kind > 1 && !fin2)) {
+            t.kind > 15 || (t.kind > 1 && !fin2)) {
             ok = false;
             break;
         }
         t.leon = base + at[li];
         t.enemy = base + at[ei];
         t.seq = base + at[si];
+        t.take = be16At(r + 14);
         t.leonEnd = be16At(r + 16);
         t.enemyEnd = be16At(r + 18);
         t.shot = be16At(r + 20);
@@ -427,8 +433,35 @@ bool re6Pair(const Finish& t, const char* name)
     return strncmp(t.name, name, strlen(name)) == 0;
 }
 
+// (DevJunior, 22.12.2026) a stunned Ganado struck down with his own tool (14), taken down out of the run (15): these pairs
+// begin on a standing one, as kind 0
+bool standing(const Finish& t)
+{
+    return t.kind == 0 || t.kind >= 14;
+}
+
+cEm* gFor;  // the Ganado the next one is drawn for (0 unknown)
+
+// The tool in his right hand that Leon can take: 1 the pitchfork, 2 the axe, 3 the sickle, 0xA the torch; not the flail (its
+// cloth hangs on him), the saw, the crossbow, the dynamite
+bool armedWithTool(cEm* em)
+{
+    if (!em || em->id < 0x10 || em->id > 0x20 || (em->flag & 0x01000000)) {
+        return false;
+    }
+    const FREE_EM10* w = EM10_WK(em);
+    return w->pWeapon && (w->Wep_type == 1 || w->Wep_type == 2 || w->Wep_type == 3 || w->Wep_type == 0xA);
+}
+
 bool fitsKind(const Finish& t, int kind)
 {
+    if (kind == kThrow) {
+        return t.kind == 0 && re6Pair(t, "r6-throw");
+    }
+    if (t.kind == 14 && (kind == 14 || (kind == 0 && !gDodged))) {
+        // (the pitchfork, 1.7 m long, only from above)
+        return armedWithTool(gFor) && (EM10_WK(gFor)->Wep_type != 1 || re6Pair(t, "tool-v"));
+    }
     if (t.kind == 0 && kind == 0) {
         // a standing Ganado: the RE9 counter alone in the bullet time, RE6's as above
         return re6Pair(t, "r6-counter") || (gDodged ? counterPair(t) : re6Pair(t, "r6-throw"));
@@ -487,7 +520,7 @@ f32 gPaceWas = 1.0f;
 
 f32 paceOf(const Finish& t)
 {
-    const f32 want = t.kind == 4 ? 95.0f : t.kind == 2 || t.kind == 3 ? 62.0f : t.kind >= 5 ? 75.0f : 70.0f;
+    const f32 want = t.kind == 4 ? 95.0f : t.kind == 2 || t.kind == 3 ? 62.0f : t.kind == 14 ? 78.0f : t.kind >= 5 ? 75.0f : 70.0f;
     const f32 p = (f32) t.leonEnd / want;
     return p < kPaceLeast ? kPaceLeast : p > kPaceMost ? kPaceMost : p;
 }
@@ -531,8 +564,111 @@ void pace(cPlayer* pl, const Finish& t)
     em->Motion.Seq_speed = landOnKeys(em->Motion, p);
 }
 
+// The tool torn out of his hand (kind 14): the Ganado's weapon object handed to Leon's right hand on the pair's frame, where
+// it lay in the Ganado's; its place and its turn ease over from where it was in kToolEase frames; dropped as the pair ends
+struct Tool {
+    cEmWep* wep;
+    u32 room;
+    int frames;
+    Mtx from;       // where it was, in Leon's hand
+    Vec pos, ang;   // where it lies in a hand
+};
+Tool gTool;
+const int kToolEase = 5;
+const int kToolMost = 180;  // frames he may hold it
+
+bool toolThere()
+{
+    return gTool.wep && pG && pG->room_id == gTool.room && gTool.wep->isAlive() && EMWEP_WK(gTool.wep)->pEm_oya == pPL;
+}
+
+void evenColumns(Mtx m)
+{
+    for (int c = 0; c < 3; c++) {
+        for (int b = 0; b < c; b++) {
+            const f32 d = m[0][c] * m[0][b] + m[1][c] * m[1][b] + m[2][c] * m[2][b];
+            m[0][c] -= d * m[0][b], m[1][c] -= d * m[1][b], m[2][c] -= d * m[2][b];
+        }
+        const f32 n = sqrtf(m[0][c] * m[0][c] + m[1][c] * m[1][c] + m[2][c] * m[2][c]);
+        if (n > 1e-4f) {
+            m[0][c] /= n, m[1][c] /= n, m[2][c] /= n;
+        }
+    }
+}
+
+void dropTool()
+{
+    if (toolThere()) {
+        Vec speed = {0.0f, 20.0f, 0.0f};
+        gTool.wep->setFall(0, &speed, 20.0f);
+        re4_log("finisher: the tool dropped after %d frames", gTool.frames);
+    }
+    gTool.wep = 0;
+}
+
+void takeTool(cPlayer* pl, cEm* em)
+{
+    if (!armedWithTool(em)) {
+        return;
+    }
+    FREE_EM10* w = EM10_WK(em);
+    cEmWep* wep = (cEmWep*) w->pWeapon;
+    Mtx hand, back;
+    PSMTXCopy(pl->getPartsPtr(10)->mat, hand);
+    evenColumns(hand);
+    PSMTXInverse(hand, back);
+    PSMTXConcat(back, wep->mat, gTool.from);
+    evenColumns(gTool.from);
+    gTool.wep = wep;
+    gTool.room = pG->room_id;
+    gTool.frames = 0;
+    gTool.pos = wep->pos;
+    gTool.ang = wep->ang;
+    re4_log("finisher: Leon takes the Ganado's tool (kind %d)", (int) w->Wep_type);
+    w->pWeapon = 0;
+    w->Wep_type = 0;
+    wep->setParent(pl, 10, 0);
+}
+
+void easeTool()
+{
+    if (!gTool.wep) {
+        return;
+    }
+    if (!toolThere()) {
+        gTool.wep = 0;
+        return;
+    }
+    if (++gTool.frames > kToolMost) {
+        dropTool();
+        return;
+    }
+    const f32 t = gTool.frames >= kToolEase ? 1.0f : (f32) gTool.frames / (f32) kToolEase;
+    if (t >= 1.0f) {
+        gTool.wep->pos = gTool.pos;
+        gTool.wep->ang = gTool.ang;
+        return;
+    }
+    Mtx m;
+    RotMatrix(m, &gTool.ang);
+    for (int r = 0; r < 3; r++) {
+        for (int c = 0; c < 3; c++) {
+            m[r][c] = gTool.from[r][c] + (m[r][c] - gTool.from[r][c]) * t;
+        }
+    }
+    evenColumns(m);
+    const f32 s = m[2][0] > 1.0f ? 1.0f : m[2][0] < -1.0f ? -1.0f : m[2][0];
+    gTool.wep->ang.x = atan2f(m[2][1], m[2][2]);
+    gTool.wep->ang.y = -asinf(s);
+    gTool.wep->ang.z = atan2f(m[1][0], m[0][0]);
+    gTool.wep->pos.x = gTool.from[0][3] + (gTool.pos.x - gTool.from[0][3]) * t;
+    gTool.wep->pos.y = gTool.from[1][3] + (gTool.pos.y - gTool.from[1][3]) * t;
+    gTool.wep->pos.z = gTool.from[2][3] + (gTool.pos.z - gTool.from[2][3]) * t;
+}
+
 void restore(cPlayer* pl)
 {
+    dropTool();
     if (gLive) {
         pl->Motion.Seq_speed = 1.0f;
     }
@@ -597,15 +733,17 @@ void plFinish(cPlayer* pl)
     switch (pl->r_no_2) {
     case 0:
         MotionSetCore(pl, &pl->Motion, t.leon, 0, kHokan, 1, 0);
-        if (t.kind < 5) {  // a grab escape: no critical hit of Leon's
+        if (t.kind < 5 || standing(t)) {  // a grab escape: no critical hit of Leon's
             GameAddPoint(LVADD_CRITICALHIT);
         }
         if (t.flags & 1) {
             pl->Wep->setTrans(0, 0);
             pl->Body->setKnife(true);
+        } else if (t.kind >= 14) {
+            pl->Wep->setTrans(0, 0);  // both hands free
         }
         gLive = true;
-        if (t.kind < 5) {
+        if (t.kind < 5 || standing(t)) {
             pushOthers(pl, em);
         }
         pl->m_Work0 = kCatchFrames;
@@ -616,7 +754,7 @@ void plFinish(cPlayer* pl)
         int end;
         if (pl->m_Work0) {
             pl->m_Work0--;
-            if (t.kind >= 5 && pl->pEmCatch) {
+            if (t.kind >= 5 && !standing(t) && pl->pEmCatch) {
                 // a grab escape (DevJunior, 1.12.2026, pictures 121031..121033: "why are they so far apart?"): the
                 // Ganado's escape routine moves him by MotionMove, which never sets Catch_at_adj again, and
                 // EmCatchMotionMove adds the catcher's whole way since the catch (pos - Catch_at_adj) to Leon every
@@ -629,6 +767,10 @@ void plFinish(cPlayer* pl)
         }
         pace(pl, t);  // for the next frame
         const int frame = (int) pl->Motion.Seq_frame;
+        if (t.kind == 14 && !(pl->m_Work1 & 4) && frame >= t.take) {
+            pl->m_Work1 |= 4;
+            takeTool(pl, em);
+        }
         if (t.kind >= 5 && pl->pEmCatch && (frame == 0 || frame == (int) t.kill || frame == (int) t.leonEnd - 1) &&
             !(pl->m_Work1 & (frame == 0 ? 0x100 : frame == (int) t.kill ? 0x200 : 0x400))) {
             pl->m_Work1 |= frame == 0 ? 0x100 : frame == (int) t.kill ? 0x200 : 0x400;
@@ -658,7 +800,7 @@ void plFinish(cPlayer* pl)
                 re4_log("finisher: on the floor: the blow takes %d of %d life (the Ganado lives on)",
                         (int) (before - em->hp), (int) before);
             }
-            if (!(t.flags & 2) && t.kind != 13) {  // (13: thrown off, no blade)
+            if (!(t.flags & 2) && t.kind != 13 && t.kind != 15) {  // (13, 15: no blade)
                 Vec hand = pl->getPartsPtr(10)->world;
                 bloodAt(em, &hand);
                 SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
@@ -731,6 +873,7 @@ void plFinishStart(cPlayer* pl)
 // A grab or a hit that cut the finisher short: the knife away and the gun back
 void watch(unsigned)
 {
+    easeTool();
     // his half over, or another motion took him: his own pace again
     if (gPaceEm && (!gLive || !(gPaceEm->be_flag & 1) || !pPL || pPL->pEmCatch != gPaceEm || gActive < 0 ||
                     (const void*) gPaceEm->Motion.pMot != (const void*) gFin[gActive].enemy)) {
@@ -1030,6 +1173,26 @@ void re4_finish_dodged(int dodged)
 }
 
 // runtime/melee.cpp: 1 when a finisher of `kind` (0 standing, 1 kneeling) may be drawn now
+// (DevJunior, 22.12.2026) the Ganado the next draw is for (runtime/melee.cpp; the tool in his hand)
+void re4_finish_for(void* em)
+{
+    gFor = (cEm*) em;
+}
+
+// A stunned Ganado not worn down: now and then (kToolShare / kThrowShare in 100) struck down with his own tool, thrown by
+// the arm. Returns the kind for re4_finish_arm, -1 the kicks
+int re4_finish_now_and_then(void)
+{
+    const unsigned kToolShare = 40, kThrowShare = 25;
+    int c[kMax];
+    gSeed = gSeed * 1664525u + 1013904223u;
+    const unsigned roll = (gSeed >> 16) % 100u;
+    if (candidates(14, c) > 0 && roll < kToolShare) {
+        return 14;
+    }
+    return roll >= 100u - kThrowShare && candidates(kThrow, c) > 0 ? kThrow : -1;
+}
+
 int re4_finish_ready(int kind)
 {
     int c[kMax];
@@ -1349,9 +1512,115 @@ int re4_finish_catch(void* p)
         return 1;
     }
     // type 1: Leon steps to his place, the enemy stays (kneeling; the stealth kill: the unaware Ganado is not moved)
-    EmCatchPLSet(em, t.ang, t.kind ? 1 : 2, t.x, 0.0f, t.z, plFinish);
+    EmCatchPLSet(em, t.ang, t.kind && t.kind != 14 ? 1 : 2, t.x, 0.0f, t.z, plFinish);
     // EmCatchPLSet turns the enemy to face Leon; the pair's own heading differs by this much
     em->Catch_dir = LIMIT_ANGLE(em->Catch_dir + t.heading - PI + t.ang);
+    return 1;
+}
+
+// Patch 1008 (em10.cpp Dm_NeckBreak): the life a finisher leaves. The arm throw and the takedown out of the run also play on
+// one with much life left: they take kFallCost of his full life, and what is left gets up again (0: he dies, as with the rest)
+int re4_finish_life(void* p)
+{
+    const s32 kFallCost = 60;  // percent
+    cEm* em = (cEm*) p;
+    if (gActive < 0 || !leon() || !em || worn(em)) {
+        return 0;
+    }
+    const Finish& t = gFin[gActive];
+    if (t.kind != 15 && !re6Pair(t, "r6-throw")) {
+        return 0;
+    }
+    const s32 left = (s32) em->hp - (s32) em->hp_max * kFallCost / 100;
+    re4_log("finisher: %s takes %d of %d life", t.name, (int) (left > 0 ? em->hp - left : em->hp), (int) em->hp);
+    return left > 0 ? left : 0;
+}
+
+// Patch 1008: the pair over with life left: he lies there and gets up (DownWakeWait). 0: he is dead
+int re4_finish_rises(void* p)
+{
+    cEm* em = (cEm*) p;
+    if (!em || em->hp <= 0) {
+        return 0;
+    }
+    FREE_EM10* w = EM10_WK(em);
+    if (lyingKind(em) == 3) {
+        w->Be_flg |= 0x20;  // on his back: the way up from there
+    } else {
+        w->Be_flg &= ~0x20;
+    }
+    em->setRno(1, 0x1E, 0, 0);
+    return 1;
+}
+
+// Patch 1008 (em10.cpp em10ActEvtSetKick, every frame a Ganado reels): noted for the takedown out of the run
+struct Reeling {
+    cEm* em;
+    unsigned frame;
+};
+static Reeling gReeling[8];
+
+void re4_stun_note(void* p)
+{
+    const unsigned now = re4_pad_frame();
+    Reeling* slot = 0;
+    for (Reeling& r : gReeling) {
+        if (r.em == p) {
+            slot = &r;
+            break;
+        }
+        if (!slot && (!r.em || now - r.frame > 2u)) {
+            slot = &r;
+        }
+    }
+    if (slot) {
+        slot->em = (cEm*) p;
+        slot->frame = now;
+    }
+}
+
+// (DevJunior, 22.12.2026: "ese movimiento de tijera solo cuando el enemigo este aturdido y vayas corriendo hacia el") the blow's
+// key (runtime/fists.cpp) or the prompt's (runtime/melee.cpp) while Leon runs at a standing, reeling Ganado: 1 it plays
+int re4_finish_takedown(void)
+{
+    const f32 kReach = 2600.0f, kCone = 0.8f;
+    int c[kMax];
+    if (!leon() || gLive || pPL->r_no_0 != 0 || pPL->r_no_1 != 3 || !candidates(15, c)) {
+        return 0;
+    }
+    const unsigned now = re4_pad_frame();
+    cEm* best = 0;
+    f32 bestD = kReach * kReach;
+    for (const Reeling& r : gReeling) {
+        cEm* em = r.em;
+        if (!em || now - r.frame > 2u || !em->isAlive() || em->hp <= 0 || em->id < 0x10 || em->id > 0x20) {
+            continue;
+        }
+        const FREE_EM10* w = EM10_WK(em);
+        if (w->pCore || w->pParasite || (w->Be_flg & (0x80 | 0x40000000)) || em->type == 10 || em->type == 13 ||
+            em->type == 2 || em->type == 0x16 || fabsf(em->pos.y - pPL->pos.y) > 300.0f) {
+            continue;
+        }
+        const f32 dx = em->pos.x - pPL->pos.x, dz = em->pos.z - pPL->pos.z;
+        const f32 d = dx * dx + dz * dz;
+        if (d >= bestD || fabsf(wrapAngle(atan2f(dx, dz) - pPL->ang.y)) > kCone) {
+            continue;
+        }
+        Vec a = pPL->pos, b = em->pos;
+        a.y += 1000.0f, b.y += 1000.0f;
+        if (SatMgr.hitCheck(&a, &b, 0, 0, 0, 0)) {
+            continue;
+        }
+        bestD = d;
+        best = em;
+    }
+    if (!best || !re4_finish_arm(15)) {
+        return 0;
+    }
+    gGround = true;  // no kick to fall back on
+    re4_log("finisher: the takedown out of the run, %.0f mm to him", (double) sqrtf(bestD));
+    SetPlDamage(best, (void (*)(cPlayer*)) plFinishStart);
+    pPL->dmg.set(0, 0x1E);
     return 1;
 }
 

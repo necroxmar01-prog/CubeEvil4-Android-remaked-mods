@@ -1,0 +1,42 @@
+# Patch 1008 (mods; DevJunior, 22.12.2026). Not a bug of the prototype: port features of the mods. em10.cpp em10_R1_Dm_NeckBreak: the
+# throw by the arm and the takedown out of the run leave a Ganado with much life some of it (re4_finish_life); he gets up again
+# (re4_finish_rises) and gives nothing. em10ActEvtSetKick: one who reels is noted for that takedown (re4_stun_note).
+# On the lines as they are (em10.cpp keeps its line numbers).
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -14636,7 +14636,7 @@
+         if (!re4_finish_catch(em)) EmCatchPLSet(em, 0.0f, 2, -75.21f, 0.0f, 1076.1f, plem10NeckBreak); /* port: patch 0921 */
+         em10SetDmWaterEff(em, 1);
+         SndStop(w->Seid_csaw, 0);
+-        em->hp = 0;
++        em->hp = re4_finish_life(em); /* port: patch 1008 */
+         w->Be_flg &= ~0x20;
+         w->Timer = re4_finish_on_floor() ? 0 : 30; /* port: patch 0928 */
+         em->r_no_2++;
+@@ -14661,7 +14661,7 @@
+         }
+         if (end) {
+             em->pos.y = SatMgr.getFloor(&em->pos, 0, 600.0f, 100000.0f, 0);
+-            em->setRno(3, 0, 0, 1);
++            if (!re4_finish_rises(em)) em->setRno(3, 0, 0, 1); /* port: patch 1008 */
+         } else if (em->Motion.Seq_old.Free & 1) {
+             if (re4_neck_break_leon()) {
+                 /* port (patch 0271): Leon's sound block has none of HUNK's (SE 0x4C, his neck crack): Leon's blows'
+@@ -14677,7 +14677,7 @@
+                 w->pShield->setFall(0, 20.0f);
+                 w->pShield = 0;
+             }
+-            em10SetPoint(em);
++            if (em->hp <= 0) em10SetPoint(em); /* port: patch 1008 */
+         }
+         break;
+     }
+@@ -24201,7 +24201,7 @@
+ // character (Leon / Ada / HUNK / Krauser / Wesker) and on a parasite being out.
+ void em10ActEvtSetKick(cEm10* em)
+ {
+-    FREE_EM10* w = EM10_WK(em);
++    FREE_EM10* w = EM10_WK(em); re4_stun_note(em); /* port: patch 1008 */
+     Vec a;
+     Vec b;
+ 

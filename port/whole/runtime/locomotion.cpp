@@ -257,6 +257,25 @@ const int kLoopHokan = 6;      // frames the loop after it blends in
 // blended over kSprintBlend frames and its speed too (Mot_attr 0x400: MotionMoveCore blends the step from the last
 // motion's), from the first frame on: no waiting, no foot that jumps
 const int kSprintBlend = 8;
+// (DevJunior, 22.12.2026: "quería cambiar la animación de correr con las armas largas para usar la animación de re6 y también la
+// de caminar") a second set of movements, RE6's with a long gun (move.dat 0x10.. / 0x20.. / 0x2C.., port/tools/
+// re6_long_gun_moves.py): while a long gun other than the TMP is out it lies in gMove / gClip / gCarry / gLongCarry[2] and
+// the other weapons' set here (chooseSet, before the table is made)
+struct MoveSet {
+    Move move[kMoves], clip[kClips], carry[2][kMoves];  // carry: 0 the shotgun's arms, 1 the semi-automatic rifle's
+};
+MoveSet gOther;
+bool gLongSet;   // the long guns' set is the one in use
+bool gHasLong;   // the pack has one
+int gPassing = -1;  // the movement he was in as the sets changed
+// (the same day: "la recarga especial debe de ser con todas las skins de escopeta no tendrán animación propia todavía") the
+// shotgun's handling of port/tools/shotgun_tactical.py for the gun whatever its skin: move.dat 0x40 + k, the motion for the
+// weapon archive's entry kTacFirst + k (Leon's and the gun's); the archive's table points to them while they are there
+const int kTac = 0x1B, kTacFirst = 0x14;
+u8* gTac[kTac];
+void* gTacArc;          // the archive whose table points here (0 none)
+u32 gTacWas[kTac];
+
 int gApplied = -1;         // what the table holds: 1 the remake's, 0 the game's, -1 unknown
 // crouching (see the head): 0 the stand, 1 the walk (as gMove[0] / [1]); the switches down and up
 Move gCrouchMv[2];
@@ -380,12 +399,83 @@ void scaleRoot(Move& mv, f32 to)
     mv.scale = to;
 }
 
+// The place of a row of the long guns' set (0 none)
+Move* longRow(MoveSet& s, u8 code)
+{
+    for (int k = 0; k < kMoves; k++) {
+        if (code == 0x10 + kSlots[k]) {
+            return &s.move[k];
+        }
+    }
+    if (code >= 0x20 && code < 0x2C) {
+        return &s.clip[code - 0x20];
+    }
+    return code >= 0x2C && code < 0x34 ? &s.carry[(code - 0x2C) / kMoves][(code - 0x2C) % kMoves] : 0;
+}
+
+// A layer's sequence: a key a frame
+void plainSeq(Move& m)
+{
+    memset(m.seq, 0, sizeof(m.seq));
+    m.seq[0] = m.last;
+    SEQUENCE_DATA* key = (SEQUENCE_DATA*) (m.seq + 2);
+    for (int k = 0; k < m.last; k++) {
+        key[k].Frame = (u16) (k * 64);
+    }
+}
+
+// The shotgun's own motions back into its archive's table (their place goes)
+void tacticalOff()
+{
+    if (gTacArc && pG && (void*) pG->pWep == gTacArc) {
+        for (int k = 0; k < kTac; k++) {
+            if (gTac[k] && (u8*) WEP_ARC_PTR(kTacFirst + 4 + k) == gTac[k]) {
+                pG->pWep->ofs[kTacFirst + 4 + k] = gTacWas[k];
+            }
+        }
+    }
+    gTacArc = 0;
+}
+
+// A shotgun just taken in hand: its archive's motions are the pack's. Not one with such handling of its own (its shot is no
+// 45 frames, the disc's) and none without the disc's five parts, which the gun's motions move
+void tactical()
+{
+    if (!pG || pG->weapon_no != 7 || !pG->pWep || !on()) {
+        return;
+    }
+    const int kShot = 0x2C - kTacFirst;
+    if (!gTac[kShot] || (gTacArc == (void*) pG->pWep && (u8*) WEP_ARC_PTR(0x2C + 4) == gTac[kShot])) {
+        return;
+    }
+    const u8* model = (const u8*) WEP_ARC_PTR(1 + 4);
+    const unsigned shot = get16((const u8*) WEP_ARC_PTR(0x2C + 4)) & 0x3FFF;
+    if (model[0x19] < 5 || shot != 45) {
+        re4_log("move: this shotgun keeps its own handling (%d parts, its shot %u frames)", (int) model[0x19], shot);
+        return;
+    }
+    gTacArc = (void*) pG->pWep;
+    int n = 0;
+    for (int k = 0; k < kTac; k++) {
+        if (gTac[k]) {
+            gTacWas[k] = pG->pWep->ofs[kTacFirst + 4 + k];
+            pG->pWep->ofs[kTacFirst + 4 + k] = (u32) ((unsigned long) gTac[k] - (unsigned long) pG->pWep);
+            n++;
+        }
+    }
+    re4_log("move: the shotgun's tactical handling, %d motions, whatever its skin", n);
+}
+
 void load()
 {
     const char* path = re4_mod_move_path();
     if (strcmp(path, gLoaded) == 0) {
         return;
     }
+    tacticalOff();
+    memset(gTac, 0, sizeof(gTac));
+    memset(&gOther, 0, sizeof(gOther));
+    gLongSet = gHasLong = false;
     snprintf(gLoaded, sizeof(gLoaded), "%s", path);
     gCount = 0;
     for (Move& m : gMove) {
@@ -458,12 +548,29 @@ void load()
     memset(dodge, 0, sizeof(dodge));
     Move crouch[4];
     memset(crouch, 0, sizeof(crouch));
+    static MoveSet other;
+    memset(&other, 0, sizeof(other));
+    u8* tac[kTac] = {};
     for (u32 i = 0; ok && i < n; i++) {
         const u8* r = tab + 8 + i * 12;
         const u16 entry = be16At(r + 2), last = be16At(r + 4);
         if (entry == 0 || entry >= count || last < 2 || be16At(base + at[entry]) != last || !base[at[entry] + 2]) {
             ok = false;
             break;
+        }
+        if (r[0] >= 0x40 && r[0] < 0x40 + kTac) {
+            tac[r[0] - 0x40] = base + at[entry];
+        }
+        if (Move* m = longRow(other, r[0]); m && last <= kSeqMax) {
+            m->mot = base + at[entry];
+            m->flags = r[1];
+            m->last = last;
+            m->foot[0] = be16At(r + 6);
+            m->foot[1] = be16At(r + 8);
+            m->scale = m->time = 1.0f;
+            if (r[0] >= 0x2C) {
+                plainSeq(*m);
+            }
         }
         if (r[0] >= 0xF0 && r[0] < 0xF0 + kDodges) {
             Dodge& d = dodge[r[0] - 0xF0];
@@ -573,7 +680,7 @@ void load()
                 break;
             }
             const u8* r = tab + 8 + i * 12;
-            Move* m = 0;
+            Move* m = longRow(other, r[0]);
             if (r[0] >= 0x80 && r[0] < 0x80 + kClips) {
                 m = &clips[r[0] - 0x80];
             }
@@ -790,6 +897,21 @@ void load()
     }
     if (nStk) {
         re4_log("move: %s: %d footsteps", path, nStk);
+    }
+    memcpy(gTac, tac, sizeof(gTac));
+    bool whole2 = true;
+    for (const Move& m : other.move) {
+        whole2 = whole2 && m.mot;
+    }
+    if (whole2) {
+        for (int i = 12; i < kClips; i++) {
+            other.clip[i] = gClip[i];  // the side steps while aiming are one for all
+        }
+        memcpy(&gOther, &other, sizeof(gOther));
+        gHasLong = true;
+        re4_log("move: %s: the long guns' own movements (stand %u, walk %u, jog %u, back step %u frames)", path,
+                (unsigned) other.move[0].last, (unsigned) other.move[1].last, (unsigned) other.move[2].last,
+                (unsigned) other.move[3].last);
     }
     gApplied = -1;
 }
@@ -1077,6 +1199,68 @@ bool fits()
     return pG && pG->pl_type == 0;
 }
 
+// The game's movements back where the table still holds ours
+void giveBack(cPlayer* pl)
+{
+    void** tbl = pl->m_MotTbl;
+    for (int k = 0; k < kMoves; k++) {
+        Move& mv = gMove[k];
+        const int slot = kSlots[k], hurt = kHurt[k];
+        const Move* cm = k < 2 ? &gCrouchMv[k] : 0;
+        if ((mv.mot && tbl[slot] == mv.mot) || (cm && cm->mot && tbl[slot] == cm->mot)) {
+            tbl[slot] = mv.orig;
+            tbl[slot + 1] = mv.origSeq;
+            if (kNeck[k] && mv.neckOut) {
+                tbl[kNeck[k]] = mv.neck[0];
+                tbl[kNeck[k] + 1] = mv.neck[1];
+            }
+        }
+        if ((mv.mot && tbl[hurt] == mv.mot) || (cm && cm->mot && tbl[hurt] == cm->mot)) {
+            tbl[hurt] = mv.origH;
+            tbl[hurt + 1] = mv.origHSeq;
+        }
+        mv.neckOut = false;
+        mv.orig = mv.origSeq = mv.origH = mv.origHSeq = 0;
+    }
+}
+
+bool longGun(int no)
+{
+    return no == 7 || no == 8 || no == 9 || no == 0xA || no == 0xC || no == 0xD || no == 0xE || no == 0x21;
+}
+
+// The set of movements for the weapon in his hands (gOther). The motion he plays goes on in the other set's
+void chooseSet(cPlayer* pl)
+{
+    const bool want = gHasLong && pG && pG->pl_type == 0 && longGun(pG->weapon_no);
+    if (want == gLongSet || !pl->m_MotTbl) {
+        return;
+    }
+    giveBack(pl);
+    const void* cur = (const void*) pl->Motion.pMot;
+    gPassing = -1;
+    static const int kGoesOn[12] = {1, 0, 2, 0, 2, 2, 0, 0, 2, 2, 0, 2};
+    for (int k = 0; k < kMoves; k++) {
+        gPassing = cur && cur == (const void*) gMove[k].mot ? k : gPassing;
+    }
+    for (int i = 0; i < 12; i++) {
+        gPassing = cur && cur == (const void*) gClip[i].mot ? kGoesOn[i] : gPassing;
+    }
+    static MoveSet now;
+    memcpy(now.move, gMove, sizeof(gMove));
+    memcpy(now.clip, gClip, sizeof(gClip));
+    memcpy(now.carry[0], gCarry, sizeof(gCarry));
+    memcpy(now.carry[1], gLongCarry[2], sizeof(gLongCarry[2]));
+    memcpy(gMove, gOther.move, sizeof(gMove));
+    memcpy(gClip, gOther.clip, sizeof(gClip));
+    memcpy(gCarry, gOther.carry[0], sizeof(gCarry));
+    memcpy(gLongCarry[2], gOther.carry[1], sizeof(gLongCarry[2]));
+    memcpy(&gOther, &now, sizeof(gOther));
+    gLongSet = want;
+    gPlaying = gCutClip = -1;
+    re4_log("move: weapon %d: %s movements", (int) pG->weapon_no, want ? "the long guns' (RE6's)" : "the other weapons'");
+}
+
 // The table's four movements: the remake's (the game's kept aside) or the game's back
 void apply(cPlayer* pl, bool fresh)
 {
@@ -1084,6 +1268,7 @@ void apply(cPlayer* pl, bool fresh)
         return;
     }
     load();
+    chooseSet(pl);
     const bool want = on() && gCount && fits();
     void** tbl = pl->m_MotTbl;
     for (int k = 0; k < kMoves; k++) {
@@ -1151,6 +1336,15 @@ void apply(cPlayer* pl, bool fresh)
     }
     gPlaying = -1;
     gApplied = want ? 1 : 0;
+    if (gPassing >= 0) {
+        if (want && pl->r_no_0 == 0 && pl->r_no_1 <= 4 && gMove[gPassing].mot) {
+            MotionSetCore(pl, &pl->Motion, gMove[gPassing].mot, gMove[gPassing].seq, kSprintBlend, 5, 0);
+        }
+        gPassing = -1;
+    }
+    if (want) {
+        tactical();
+    }
 }
 
 bool isClip(const void* m)
@@ -1572,7 +1766,10 @@ int heavyUpper(cPlayer* pl)
     static u64 saidWeapon;  // per weapon_no: what it got, once (the device's log names every weapon's path)
     const u64 bit = (u64) 1 << (w & 63);
     if ((shotgunLike || lset >= 0) && cm.mot && cm.last == mv.last) {
-        const f32 cat = (const void*) pl->Motion.pMot == (const void*) mv.mot ? (f32) pl->Motion.Seq.Frame / 64.0f : -1.0f;
+        f32 cat = (const void*) pl->Motion.pMot == (const void*) mv.mot ? (f32) pl->Motion.Seq.Frame / 64.0f : -1.0f;
+        if (gLongSet && gClip[8].mot && gClip[8].last && (const void*) pl->Motion.pMot == (const void*) gClip[8].mot) {
+            cat = (f32) pl->Motion.Seq.Frame / 64.0f * (f32) cm.last / (f32) gClip[8].last;  // RE6's sprint and jog: one gait
+        }
         if (!(saidWeapon & bit)) {
             saidWeapon |= bit;
             re4_log("move: weapon %d carried as the remake's %s (its %s)", w,
@@ -2394,6 +2591,72 @@ int re4_move_routine(int which)
         return -1;
     }
     return which ? pPL->r_no_1 : pPL->r_no_0;
+}
+
+// For the tests: the two sets of movements change with the weapon and leave the game's table as it was, the shotgun's handling
+// goes into its archive's table and out again (bits: what failed; -1: the pack has no such set)
+int re4_move_set_test(void)
+{
+    load();
+    if (!gHasLong || sizeof(void*) != 4) {
+        return -1;
+    }
+    static void* tbl[0x80];
+    static u32 arc[0x60];
+    static u8 model[0x40], shot[0x40];
+    GLOBAL_WK* const wasG = pG;
+    GLOBAL_WK* const g = (GLOBAL_WK*) calloc(1, sizeof(GLOBAL_WK));
+    cPlayer* const pl = (cPlayer*) calloc(1, sizeof(cPlayer));
+    int bad = 0;
+    const int wasOn = gOn.exchange(1);
+    u8* const a = gMove[1].mot;
+    u8* const b = gOther.move[1].mot;
+    void* const game = gClip[0].mot;  // any motion with a way: the game's here
+    memset(tbl, 0, sizeof(tbl));
+    for (int k = 0; k < kMoves; k++) {
+        tbl[kSlots[k]] = tbl[kHurt[k]] = game;
+    }
+    pl->m_MotTbl = tbl;
+    pl->r_no_0 = 9;
+    const int kGun = 2;
+    pG = g;
+    g->pl_type = 0;
+    g->weapon_no = kGun;
+    apply(pl, true);
+    bad |= tbl[2] != a || tbl[kHurt[1]] != a ? 1 : 0;
+    g->weapon_no = 7;
+    arc[0] = 0x31;
+    model[0x19] = 5;
+    *(u16*) shot = 45;
+    for (int i = 0; i < 0x31; i++) {
+        arc[4 + i] = (u32) ((unsigned long) (i == 1 ? model : shot) - (unsigned long) arc);
+    }
+    memcpy(&g->pWep, &(const void* const&) (const void*) arc, sizeof(void*));
+    for (int k = 0; k < 0x5F; k++) {
+        tbl[k] = 0;  // (weaponInit)
+    }
+    for (int k = 0; k < kMoves; k++) {
+        tbl[kSlots[k]] = game;
+    }
+    apply(pl, true);
+    bad |= tbl[2] != b || tbl[kHurt[1]] != b || !gLongSet ? 2 : 0;
+    bad |= gMove[1].orig != game || gMove[1].origH != game ? 4 : 0;
+    bad |= !gTac[0x2C - kTacFirst] || (u8*) WEP_ARC_PTR(0x2C + 4) != gTac[0x2C - kTacFirst] ? 8 : 0;
+    bad |= (u8*) WEP_ARC_PTR(0x17 + 4) != shot ? 16 : 0;
+    tacticalOff();
+    bad |= (u8*) WEP_ARC_PTR(0x2C + 4) != shot ? 32 : 0;
+    g->weapon_no = kGun;
+    apply(pl, false);
+    bad |= tbl[2] != a || tbl[kHurt[1]] != a || gLongSet ? 64 : 0;
+    bad |= gMove[1].orig != game || gMove[1].origH != game ? 128 : 0;
+    giveBack(pl);
+    bad |= tbl[2] != game || tbl[kHurt[1]] != game ? 256 : 0;
+    pG = wasG;
+    gOn.store(wasOn);
+    gApplied = -1;
+    free(pl);
+    free(g);
+    return bad;
 }
 
 // The runtime test: the walk start's sequence made (fitClip): 1 its frames only go on, from the first to the last, the

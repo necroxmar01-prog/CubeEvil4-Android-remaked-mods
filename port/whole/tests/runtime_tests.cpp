@@ -1778,6 +1778,7 @@ int re4_box_strike_motion(void);
 int re4_box_kick_motion(void);
 void* re4_csaw_motion(int i);
 int re4_move_count(void);
+int re4_move_set_test(void);
 int re4_move_clips(void);
 int re4_react_count(void);
 int re4_remake_leon_test(const char* path, int* bones, int* verts, int* tris, int* tex, float* height);
@@ -3125,12 +3126,13 @@ static void testFinish()
         const int want = getenv("RE4_TEST_FINISH_COUNT") ? atoi(getenv("RE4_TEST_FINISH_COUNT")) : 1;
         re4_log("  finishers: %s holds %d (expected %d)", real, n, want);
         bad |= n != want ? 0x10000 : 0;
-        int floor[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+        int floor[16] = {};
         for (int i = 0; i < n; i++) {
-            floor[(re4_finish_probe(i) >> 8) & 7]++;
+            floor[(re4_finish_probe(i) >> 8) & 15]++;
         }
         re4_log("  finishers: %d standing, %d kneeling, %d on the floor face down, %d face up, %d stealth kills",
                 floor[0], floor[1], floor[2], floor[3], floor[4]);
+        re4_log("  finishers: %d with the Ganado's own tool, %d out of the run", floor[14], floor[15]);
         re4_mod_finish_path_set("");
         re4_finish_reset();
     }
@@ -3164,6 +3166,11 @@ static void testFinish()
         const int start = re4_move_start_test();
         re4_log("  finishers: %s: the walk start's sequence %s", real, start > 0 ? "right" : start < 0 ? "none" : "WRONG");
         bad |= start == 0 ? 0x40000 : 0;
+        // the long guns' own set (port/tools/re6_long_gun_moves.py) and the shotgun's handling for every skin
+        const int sets = re4_move_set_test();
+        re4_log("  finishers: %s: the long guns' movements %s (0x%x)", real, sets < 0 ? "none" : sets ? "WRONG" : "right",
+                (unsigned) sets);
+        bad |= sets > 0 ? 0x40000 : 0;
         // the dodges (port/tools/dodge_moves.py; runtime/dodge.cpp): 0 or all 8, each cut short before its end
         int dodges = 0, marks = 0;
         for (int k = 0; k < 8; k++) {

@@ -181,6 +181,9 @@ void* re4_csaw_push_motion(void* em, void* orig, void** seq);
 /* Patch 1006 (em10.cpp): the frame the clash's throw begins on (runtime/parry.cpp); one lying who is struck (runtime/breath.cpp) */
 int re4_csaw_push_start(void* em);
 int re4_down_hit(void* em);
+int re4_finish_life(void* em);
+int re4_finish_rises(void* em);
+void re4_stun_note(void* em);
 /* Patch 1007 (event.cpp ExePacket_SetOm; runtime/salvador_skin.cpp): a cutscene's chainsaw man drawn as the skin */
 void re4_salvador_event(const char* name, void** bin, void** tpl);
 /* Patch 0923 (pl_wep.cpp cPlayer::weaponInit; runtime/locomotion.cpp): the weapon's module filled the player's motion

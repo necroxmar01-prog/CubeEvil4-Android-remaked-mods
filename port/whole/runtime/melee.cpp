@@ -83,6 +83,8 @@ extern "C" void* re4_melee_hunk_entry(unsigned no);  // runtime/cheats.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" int re4_finish_ready(int kind);                    // runtime/finisher.cpp
 extern "C" int re4_finish_arm(int kind);
+extern "C" void re4_finish_for(void* em);
+extern "C" int re4_finish_now_and_then(void);
 extern "C" void re4_finish_dodged(int dodged);
 extern "C" int re4_finish_worn(void* em);
 extern "C" void* re4_finish_kneel_routine(void* kick);
@@ -1318,8 +1320,21 @@ int re4_melee_neck(int special)
     const bool dodged = gFinishNext.exchange(0) != 0;
     // (DevJunior, 22.12.2026) RE6's throw and knife counter also without the bullet time (finisher.cpp fitsKind)
     re4_finish_dodged(dodged);
+    re4_finish_for(gTarget);
     const bool fits = !special && re4_finish_worn(gTarget) && re4_finish_ready(0);
+    // (DevJunior, 22.12.2026: "ese movimiento de tijera solo cuando ... vayas corriendo hacia el") out of the run
+    if (!special && pPL && pPL->r_no_0 == 0 && pPL->r_no_1 == 3 && re4_finish_arm(15)) {
+        gTarget = 0;
+        gDrawn[0] = false;
+        return 1;
+    }
+    // (DevJunior, 22.12.2026) one not worn down: now and then his own tool, or the throw by the arm
+    const int now = !special && !fits && !dodged && gTarget ? re4_finish_now_and_then() : -1;
     gTarget = 0;
+    if (now >= 0 && re4_finish_arm(now)) {
+        gDrawn[0] = false;
+        return 1;
+    }
     int c;
     if (fits) {
         c = kFinish;  // worn down

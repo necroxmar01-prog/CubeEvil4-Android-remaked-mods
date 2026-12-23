@@ -62,6 +62,7 @@ extern "C" float re4_bullet_share(void);  // runtime/dodge.cpp: Leon's pace in t
 extern "C" unsigned re4_pad_frame(void);  // runtime/pad.cpp
 extern "C" int re4_move_holds(void);       // runtime/locomotion.cpp
 extern "C" int re4_fists_long_gun(void);   // runtime/locomotion.cpp: a shotgun, a rifle or the TMP
+extern "C" int re4_finish_takedown(void);             // runtime/finisher.cpp
 extern "C" int re4_finish_ground_ready(void* em);  // runtime/finisher.cpp
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
@@ -1073,6 +1074,9 @@ bool special(cPlayer* pl)
 {
     const char* name = 0;
     if (pl->r_no_1 == 3) {
+        if (re4_finish_takedown()) {  // (22.12.2026) at one who reels: round his neck and down with him
+            return true;
+        }
         name = kTackle;
     } else {
         bool front = false, back = false;

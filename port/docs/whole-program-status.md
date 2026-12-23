@@ -26257,3 +26257,21 @@ correctamente“.
 - **Schrotflinte der Disc** mit der neuen Handhabung als eigenes Paket (vorhandene Werkzeuge, `--gun` mit der Disc-Datei).
 - Geprüft am PC: Bau i686/armhf, `--runtime-test` 0 failed, Bilder von Lidern und Schrotflinte. Nicht auf einem Gerät geprüft.
   Nächster freier Patch: 1008.
+
+### 22.12.2026 (Mods, 22:21): lange Waffen wie in RE6, Werkzeug entreißen, Armhebelwurf, Beinschere, Schrotflinte mit jedem Skin
+
+- **Lange Waffen** (`locomotion.cpp` `chooseSet`, `port/tools/re6_long_gun_moves.py`): ein zweiter Satz Bewegungen in `move.dat` (0x10 bis
+  0x33: Stehen, Gehen, Laufen, Rückwärts, Anlaufen, Anhalten, Wenden, Sprint aus RE6 mit Langwaffe, Arme für Schrotflinte und
+  halbautomatisches Gewehr). Er gilt für 7, 8, 9, 0xA, 0xC, 0xD, 0xE, 0x21; die TMP behält ihren.
+- **Schrotflinte** (`locomotion.cpp` `tactical`, `port/tools/shotgun_for_skins.py`): die taktische Handhabung liegt jetzt in `move.dat`
+  (0x40 bis 0x5A) und wird jeder Schrotflinte 7 gegeben, gleich welcher Skin; nicht bei eigener Handhabung (Schuss nicht 45 Bilder)
+  oder weniger als fünf Teilen.
+- **Werkzeug des Gegners** (Art 14, `tool-h` / `tool-v`, `port/tools/paired_moves.py`, `finisher.cpp` `takeTool`): ein Taumelnder mit Axt, Sichel,
+  Heugabel oder Fackel in der rechten Hand; 40 von 100 Mal reißt Leon sie ihm weg und erschlägt ihn damit.
+- **Armhebelwurf** (`r6-throw`): 25 von 100 Mal bei jedem Taumelnden, nicht nur bei Geschwächten.
+- **Schere** (Art 15, `fly`): nur im Lauf auf einen stehenden Taumelnden zu (2,6 m, Schlag- oder Aktionstaste), sonst der Rempler.
+- **Patch 1008** (`em10.cpp`): Wurf und Schere nehmen 60 % des vollen Lebens; wer mehr hat, steht wieder auf. `re4_stun_note` merkt Taumelnde.
+- Zusammengesetzt aus Aufnahmen (Griff, Schwünge, Stürze), von Hand gemacht: Schritte dazwischen, Hände am Stiel, der Kreis um den Hals.
+- Alte App-Stände lehnen die neue `finish.dat` ab (Arten über 13): Paket v13 nur mit diesem Stand.
+- Geprüft am PC: Bau, `--runtime-test` 0 failed mit den Dateien von v13 (neu: Satzwechsel und Schrotflinte), Paare in Bildern.
+  Das Entreißen selbst und alles im Spiel: nicht auf einem Gerät geprüft. Nächster freier Patch: 1009.
