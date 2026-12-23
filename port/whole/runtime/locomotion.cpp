@@ -2980,6 +2980,22 @@ int re4_move_set_test(void)
             }
             bad |= in != 5 || one != 1 || most > 0.45f || fabsf(most - most1) > 0.03f || (lv && took[lv] >= took[lv - 1]) ? 8192 : 0;
         }
+        // dodge.cpp's backflip begins on frame 3 of its clip: from there back, no leap by the way before it
+        if (gDodge[2].mot && gDodge[2].last >= 35) {
+            gun->pos.x = gun->pos.y = gun->pos.z = 0.0f;
+            gun->ang.x = gun->ang.y = gun->ang.z = 0.0f;
+            MotionSetCore(gun, &gun->Motion, gDodge[2].mot, 0, 0, 1, 3);
+            gun->Motion.Seq_speed = 1.0f;
+            f32 most = 0.0f, was = 0.0f;
+            for (int i = 0; i < 32; i++) {
+                MotionMove(gun, 0);
+                const f32 d = fabsf(gun->pos.z - was);
+                most = d > most ? d : most;
+                was = gun->pos.z;
+            }
+            re4_log("move: the backflip from its frame 3: %.0f mm back, at most %.0f a frame", (double) -gun->pos.z, (double) most);
+            bad |= gun->pos.z > -1400.0f || gun->pos.z < -2000.0f || most > 260.0f ? 32768 : 0;
+        }
         const f32 sprint = gOther.clip[8].mot ? gOther.clip[8].time : 0.0f;
         re4_log("move: the run key's run: the long guns' at %.3f of %u frames, the other weapons' was at %.3f of %u",
                 (double) gClip[8].time, (unsigned) gClip[8].seq[0], (double) sprint, (unsigned) gOther.clip[8].seq[0]);

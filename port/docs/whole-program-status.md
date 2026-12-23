@@ -26455,3 +26455,15 @@ Wünsche von DevJunior (23.12.2026, 06:23, 07:19 und 07:22), Videos 130296 und 1
 - **Hiebe der Ganados:** 13 Bilder heben, 2 bis 6 oben (jedes Mal anders), 5 schlagen: 20 bis 24 statt immer 30 Bilder.
 - Geprüft am PC: `runtime-test` 0 Fehler (neu: Granatentabelle, kürzester und längster Hieb), armhf baut. **Nicht getestet:** auf dem Gerät;
   Aufprall und Warten nur gebaut, die Prüfung am PC hat keine Ganados.
+
+## Mods: kurzer Rückwärtssalto vor einem Hieb (23.12.2026)
+
+Wunsch von DevJunior (23.12.2026, 14:50, Video 130471): „al esquivar ese tajo leon de un backflip corto o deje que el usuario esquivé hacia atrás
+por qué aún lo atraviesa“. Im Video weicht Leon dicht vor einem Ganado mit Sichel zur Seite aus, beide gehen durcheinander.
+
+- `dodge.cpp flipFoe`: Rückwärtssalto des Remakes (move.dat 0xF2, schon im Paket) ab Bild 3, 1,8 m, unverletzbar bis Bild 20. Stick weg vom Gegner
+  (bis 2,2 m): immer, auch wenn Leon sich schon dorthin dreht. Stick in Ruhe: wenn der Hieb waagerecht kommt (`re4_ganado_level_strike`: Sichel,
+  Keule, Fackel) oder der Gegner näher als 1,25 m steht. Ohne 2,1 m Platz dahinter: Ausweichen wie bisher.
+- Seitliches Ausweichen auf der Stelle hält 1,15 m Abstand (`keepApart`).
+- Geprüft am PC: `runtime-test` 0 Fehler (neu: Weg des Saltos 1830 mm, höchstens 156 je Bild), armhf baut. **Nicht getestet:** auf dem Gerät; die
+  Wahl zwischen Salto und Schritt nur gebaut (keine Ganados in der PC-Prüfung).

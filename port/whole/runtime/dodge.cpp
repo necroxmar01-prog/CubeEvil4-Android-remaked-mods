@@ -51,6 +51,12 @@
 // side, and on the way he went. The pack's fists.dat ev_l / ev_r / ev_fl / ev_fr (port/tools/evade_moves.py), the long gun's own.
 // A wall on that side: the other one; both, or the stick back: as before. The key again on the way: the dive, as out of a step.
 //
+// The backflip (DevJunior, 23.12.2026, video 130471: "estaría bueno que al esquivar ese tajo leon de un backflip corto o deje que el
+// usuario esquivé hacia atrás por qué aún lo atraviesa"): the remake's own (move.dat 0xF2) from its crouch to its landing, 1.8 m. With
+// the stick pulled away from a foe close by, always, also when he has begun to turn that way already; with the stick at rest
+// when the foe's blow comes level or he stands too near for the slip. No room behind him: the slip or the step as before. A slip
+// beside a foe keeps kApart from him, so that neither goes through the other.
+//
 // The bullet time (DevJunior, 03.12.2026: "si logro esquivar perfectamente un golpe cuando estoy apuntando y hago el
 // esquive se active tiempo bala y me permita regresar con un ataque patada melee"): a perfect dodge of a dodge begun
 // while aiming slows the game for the pack's camera.cfg [move] bullet_time game frames (0: never) with the game's own
@@ -105,6 +111,7 @@ extern "C" float re4_bullet_share(void);  // below
 extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // runtime/fists.cpp
 extern "C" int re4_move_gait(void);         // runtime/locomotion.cpp: 3 the sprint's key held, 2 the jog, 1 the walk, -1 none
 extern "C" int re4_fists_long_gun(void);  // runtime/locomotion.cpp
+extern "C" int re4_ganado_level_strike(const void* em);  // runtime/react.cpp
 extern "C" int re4_lie_can(void);              // runtime/lying.cpp: aiming on his back after a dive
 extern "C" int re4_lie_active(void);
 extern "C" void re4_lie_begin(void* pl);
@@ -144,6 +151,15 @@ const f32 kSlipCone = 1.3f;       // radians to either side of his facing
 const f32 kPassGap = 800.0f;      // mm he passes beside him
 const f32 kPassMost = 1.0f;       // radians at most out of his way for that
 const f32 kSlipWay = 950.0f, kPassWay = 2500.0f;  // the clips' ways: no wall on them
+const f32 kApart = 1150.0f;       // mm a slip on the spot keeps from him
+const f32 kApartStep = 70.0f;     // at most so much a frame
+// the backflip's part of its clip (40 frames: a crouch from 3, off the floor 6 to 18, up again at 34); not hurt to kFlipSafe
+const unsigned kFlipFrom = 3, kFlipSafe = 20, kFlipCancel = 25, kFlipLast = 35;
+const f32 kFlipNear = 2200.0f;    // mm: a foe this near may be flipped away from
+const f32 kFlipClose = 1250.0f;   // mm: too near for a slip
+const f32 kFlipAway = 1.0f;       // radians the stick may lie off straight away from him
+const f32 kFlipTurn = 2.2f;       // radians he may stand turned from him
+const f32 kFlipRoom = 2100.0f;    // mm free behind him
 f32 gSlipYaw, gSlipBack;          // the heading past him, the one after it
 cEm* gSlipFoe;
 
@@ -411,6 +427,46 @@ int slipFor(cPlayer* pl, bool still, int side, f32 way, bool moving, void** mot,
     return found;
 }
 
+// The foe to flip back from (`to` his way), 0 none. `away`: the stick's way; still: at rest
+cEm* flipFoe(cPlayer* pl, bool still, f32 away, f32* to)
+{
+    cEm* best = 0;
+    f32 bestD = kFlipNear * kFlipNear;
+    for (cEm* em = EmMgr.getActiveWork(); em; em = EmMgr.getNext(em)) {
+        if (em->id < 0x10 || em->id > 0x20 || em->hp <= 0 || !em->isAlive() || em->r_no_0 == 2 || em->r_no_0 == 3) {
+            continue;
+        }
+        const f32 dx = em->pos.x - pl->pos.x, dz = em->pos.z - pl->pos.z, d = dx * dx + dz * dz;
+        if (d >= bestD || d < 1.0f || fabsf(em->pos.y - pl->pos.y) > 600.0f) {
+            continue;
+        }
+        const f32 yaw = atan2f(dx, dz), off = fabsf(wrap(yaw - pl->ang.y));
+        if (still ? off > kSlipCone || (d > kFlipClose * kFlipClose && !re4_ganado_level_strike(em))
+                  : off > kFlipTurn || fabsf(wrap(away - yaw - 3.1415927f)) > kFlipAway) {
+            continue;
+        }
+        best = em;
+        bestD = d;
+        *to = yaw;
+    }
+    return best && freeWay(pl, wrap(*to + 3.1415927f), kFlipRoom) ? best : 0;
+}
+
+// Beside a foe, not into him: pushed off as far as kApart asks for
+void keepApart(cPlayer* pl)
+{
+    if (!gSlipFoe || !gSlipFoe->isAlive() || gFrame >= 20) {
+        return;
+    }
+    const f32 dx = pl->pos.x - gSlipFoe->pos.x, dz = pl->pos.z - gSlipFoe->pos.z, d = sqrtf(dx * dx + dz * dz);
+    if (d >= kApart || d < 1.0f) {
+        return;
+    }
+    const f32 go = kApart - d < kApartStep ? kApart - d : kApartStep;
+    pl->pos.x += dx / d * go;
+    pl->pos.z += dz / d * go;
+}
+
 // His heading in a slip: past the foe and back on his way; low beside him round to him again
 void steerSlip(cPlayer* pl)
 {
@@ -433,7 +489,9 @@ void plDodge(cPlayer* pl)
 {
     switch (pl->r_no_2) {
     case 0:
-        MotionSetCore(pl, &pl->Motion, gMot, 0, gKind >= kFloorB ? 0 : 3, 1, 0);  // (out of the lying aim: lying.cpp blends)
+        // (out of the lying aim: lying.cpp blends)
+        MotionSetCore(pl, &pl->Motion, gMot, 0, gKind >= kFloorB ? 0 : gKind == kBackflip ? 5 : 3, 1,
+                      gKind == kBackflip ? (u16) kFlipFrom : 0);
         pl->Motion.Seq_speed = gPaceSet = gPace;
         pl->dmg.set(0, (int) ((f32) gSafe / gPace) + 1);  // not hurt over the dodge's fast part
         gFrame = 0;
@@ -450,6 +508,11 @@ void plDodge(cPlayer* pl)
         const Vec from = pl->pos;
         if (isSlip(gKind)) {
             steerSlip(pl);
+        } else if (gKind == kBackflip) {
+            pl->ang.y = LIMIT_ANGLE(pl->ang.y + wrap(gSlipYaw - pl->ang.y) * 0.45f);  // his back to where he goes
+        }
+        if (gKind == kSlipL || gKind == kSlipR) {
+            keepApart(pl);
         }
         const u32 end = MotionMove(pl, 0);
         const int pace = gait();
@@ -1000,7 +1063,18 @@ void re4_dodge_input(cPlayer* pl)
     // pack has it
     // (22.12.2026) RE6's dive in its place while he runs, any of its four ways
     void* mot = 0;
-    const int slip = hurt ? -1 : slipFor(pl, still, side, way, running, &mot, &last, &cancel, &safe);
+    f32 foeWay = 0.0f;
+    if (!hurt && flipFoe(pl, still, way, &foeWay) && (mot = re4_move_dodge(kBackflip, &last, &cancel, &safe)) != 0) {
+        if (last >= kFlipLast) {
+            last = kFlipLast, cancel = kFlipCancel, safe = kFlipSafe;
+            kind = kBackflip;
+            face = pl->ang.y;
+            gSlipYaw = foeWay;
+        } else {
+            mot = 0;  // another clip than the remake's
+        }
+    }
+    const int slip = hurt || mot ? -1 : slipFor(pl, still, side, way, running, &mot, &last, &cancel, &safe);
     if (slip >= 0) {
         kind = slip;
         face = pl->ang.y;

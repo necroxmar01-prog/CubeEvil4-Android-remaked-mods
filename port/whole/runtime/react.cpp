@@ -855,4 +855,19 @@ int re4_wall_crash(void* p)
     return 0;
 }
 
+// runtime/dodge.cpp: 1 while the Ganado plays one of the strikes that come level from the side (the sickle, the clubs, the torch)
+int re4_ganado_level_strike(const void* p)
+{
+    const cEm* em = (const cEm*) p;
+    if (!em || em->r_no_0 != 1 || !em->Motion.pMot) {
+        return 0;
+    }
+    for (int r = 0; r < gRows; r++) {
+        if ((const void*) em->Motion.pMot == (const void*) gRow[r].mot) {
+            return !strcmp(gRow[r].name, kSide.clip) || !strcmp(gRow[r].name, kAcross.clip) ? 1 : 0;
+        }
+    }
+    return 0;
+}
+
 }  // extern "C"
