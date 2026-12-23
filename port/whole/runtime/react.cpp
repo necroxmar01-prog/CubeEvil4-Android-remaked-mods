@@ -582,6 +582,71 @@ void re4_react_head(void* p, int front, int flag)
     }
 }
 
+// The sequence made for this Ganado (his own, else the oldest)
+u16* seqOf(const cEm* em)
+{
+    for (Seq& q : gSeq) {
+        if (q.em == em) {
+            return q.data;
+        }
+    }
+    Seq& q = gSeq[gNextSeq];
+    gNextSeq = (gNextSeq + 1) % kSeqs;
+    q.em = em;
+    return q.data;
+}
+
+// (DevJunior, 23.12.2026: "retocar los ataques de los ganados para que tengan mejores animaciones ... los hacen vulnerables y poco
+// predecibles para hacer parry o esquive ya que el arma la ponen atacando como si tuvieran cuchillo todos") The three clips the swing
+// drew from are the 2023 game's for a dagger: the hand goes back low behind the hip, out of Leon's sight, and stabs. Now each tool
+// has strikes of its own out of the same library, the tool up where he sees it, the blow always on the same game frame after it, and
+// soon free again: the hatchet down from over the head, the sickle across from the side, the torch and the clubs from the shoulder.
+// Clips and frames: port/tools/ganado_strikes.py. A ganado.cfg with clips or a pace of its own for the zone
+// (CubeEvil4 Studio), or a library without them: as before.
+struct Tool {
+    u8 kind;
+    re4ganado::Strike strikes[2];
+};
+const re4ganado::Strike kOver = {"tool_over", 0, 25, 29};      // both arms up, down before him
+const re4ganado::Strike kChop = {"tool_chop", 0, 21, 25};      // one hand far over the head, down to the floor
+const re4ganado::Strike kSide = {"tool_side", 0, 27, 31};      // from the shoulder, level
+const re4ganado::Strike kAcross = {"tool_across", 0, 19, 24};  // from his other side, level
+const Tool kTools[] = {{2, {kOver, kChop}}, {3, {kAcross, kSide}}, {5, {kSide, kOver}}, {7, {kSide, kOver}},
+                       {0xA, {kSide, kOver}}, {0x10, {kOver, kSide}}};
+
+bool weaponStrike(cEm* em, int z, const u16* game, void** m0, void** m1)
+{
+    const re4ganado::Zone& t = gTune.zones[z];
+    if (z != re4ganado::kFirstAttack || (t.set && (t.clipCount > 0 || t.speed != 1.0f || t.chance < 1.0f))) {
+        return false;
+    }
+    const u8 kind = EM10_WK(em)->Wep_type;
+    for (const Tool& tool : kTools) {
+        if (tool.kind != kind) {
+            continue;
+        }
+        gSeed = gSeed * 1664525u + 1013904223u;
+        const re4ganado::Strike& s = tool.strikes[(gSeed >> 16) % 3u == 0 ? 1 : 0];  // (the first one twice as often)
+        for (int r = 0; r < gRows; r++) {
+            if (strcmp(gRow[r].name, s.clip) != 0 || (int) gRow[r].last < s.hit + 4) {
+                continue;
+            }
+            u16* seq = seqOf(em);
+            int hit = 0;
+            const int keys = re4ganado::makeStrikeSequence(game, gRow[r].last, s, seq, &hit);
+            *m0 = gRow[r].mot;
+            *m1 = seq;
+            static u32 said;
+            if (!(said & (1u << (kind & 31)))) {
+                said |= 1u << (kind & 31);
+                re4_log("react: tool %d: the remake's %s, the blow on game frame %d of %d", (int) kind, gRow[r].name, hit, keys);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
 // The remake's strike of the zone in the game's place (kind 0 the weapon's swing, 1 the chainsaw's), the game's blow on
 // its hit frame; `frame` the game's start frame, made the clip's (the same share of the swing before the blow)
 void re4_ganado_attack(void* p, int kind, void** m0, void** m1, int* flag, int* frame)
@@ -604,24 +669,16 @@ void re4_ganado_attack(void* p, int kind, void** m0, void** m1, int* flag, int* 
     if (!gCount || !gNum[z]) {
         return;
     }
+    if (weaponStrike(em, z, (const u16*) *m1, m0, m1)) {
+        return;
+    }
     const int r = pick(z);
     if (r < 0) {
         return;
     }
     const re4ganado::Zone& t = gTune.zones[z];
     const u16* game = (const u16*) *m1;
-    u16* seq = 0;
-    for (Seq& q : gSeq) {
-        if (q.em == em) {
-            seq = q.data;
-        }
-    }
-    if (!seq) {
-        Seq& q = gSeq[gNextSeq];
-        gNextSeq = (gNextSeq + 1) % kSeqs;
-        q.em = em;
-        seq = q.data;
-    }
+    u16* seq = seqOf(em);
     int gameHit = -1, clipHit = -1;
     const int keys = re4ganado::makeAttackSequence(game, gRow[r].last, t.speed, gRow[r].hit, seq, &gameHit, &clipHit);
     if (frame && *frame > 0) {

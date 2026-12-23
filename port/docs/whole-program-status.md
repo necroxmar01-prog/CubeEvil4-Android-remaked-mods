@@ -26315,3 +26315,13 @@ correctamente“.
   oder Rolle zur freien Seite weg (`ev_l`, `ev_r`), in Bewegung gebückt an ihm vorbei (`ev_fl`, `ev_fr`); lange Waffen eigene (`_ar`).
   Wand: andere Seite, sonst wie bisher. Nochmals die Taste: Hechtsprung. `port/tools/evade_moves.py` schreibt sie in `fists.dat`.
 - Geprüft am PC: i686 `--runtime-test` 0 failed mit den Dateien von v16, armhf baut, Bilder mit dem Netz. Nicht auf einem Gerät geprüft.
+
+## Mods, 23.12.2026 (02:55): Hiebe der Ganados, die Leon lesen kann
+
+- Ursache: alle Werkzeuge schlugen mit den drei Dolch-Clips (`5804_0000/0001/0021`): Hand tief hinter der Hüfte, unsichtbar, dann Stich.
+- `react.cpp weaponStrike`: Beil von oben (`tool_over`, `tool_chop`), Sichel quer (`tool_across`, `tool_side`), Fackel, Eimer, Stäbe von
+  der Schulter. Hoch in 15 Bildern, 9 gehalten, Treffer immer auf Bild 30, danach 24 statt rund 40 Bilder offen. Trefferprüfung 5 Bilder.
+- Das Messer-Zeichen der Parade leuchtete wegen Free 2 des Discs-Ablaufs zu früh; die neuen Abläufe haben nur den Treffer.
+- `port/tools/ganado_strikes.py`: Clips aus der Bibliothek, Schritt um 330 mm länger (Reichweite wie die Axt der Disc), neue Zeilen.
+- Mistgabel, Schild, Kette, Säge, Sense: unverändert. Eigene Clips im Studio (`ganado.cfg`) gehen vor.
+- Geprüft am PC: i686 `--runtime-test` 0 failed mit den Dateien von v17, armhf baut, Bilder. Nicht auf einem Gerät geprüft.

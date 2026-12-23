@@ -3089,6 +3089,19 @@ static void testGanadoCfg()
                    (k[32].free_ & 1) || k[40].se != 7
                ? 0x80 : 0;
     bad |= re4ganado::zoneOf("attack_chainsaw") != 15 ? 0x100 : 0;
+    // a tool's strike: up, held, the blow always on the same key, its frames only going on, the hit check on kHitKeys keys
+    g[1].free_ = 0x22;
+    const re4ganado::Strike st = {"", 78, 103, 107};
+    int sh = 0, checks = 0, others = 0;
+    const int skeys = re4ganado::makeStrikeSequence(game, 147, st, seq, &sh);
+    for (int i = 0; i < skeys; i++) {
+        checks += k[i].free_ & 1;
+        others += k[i].free_ & 2;
+        bad |= i > 0 && k[i].frame < k[i - 1].frame ? 0x200 : 0;
+    }
+    bad |= sh != 29 || k[sh + 1].frame != 107 * 64 || !(k[sh].free_ & 1) || (k[sh - 1].free_ & 1) ||
+                   checks != re4ganado::kHitKeys || others || k[0].frame != 78 * 64 || skeys > re4ganado::kSeqMax
+               ? 0x400 : 0;
     if (bad) {
         re4_log("  ganado tuning: failed checks 0x%x", bad);
     }

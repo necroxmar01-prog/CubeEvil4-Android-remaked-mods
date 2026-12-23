@@ -294,6 +294,61 @@ inline int makeAttackSequence(const unsigned short* game, int last, float speed,
     return keys;
 }
 
+// A weapon's strike as it is told apart (DevJunior, 23.12.2026: "poco predecibles para hacer parry o esquive ya que el arma la ponen
+// atacando como si tuvieran cuchillo todos"): of a clip only `from` (the tool goes up) to `top` (up, before the blow), `hit`, and
+// some frames after it
+struct Strike {
+    const char* clip;
+    int from, top, hit;
+};
+const int kRaiseKeys = 15;   // game frames in which the tool goes up ...
+const int kHoldKeys = 9;     // ... it stays there, seen by Leon ...
+const int kBlowKeys = 6;     // ... the blow after it lands on this one: every weapon's hit on the same game frame
+const int kHitKeys = 5;      // the game's hit check runs over this many
+const int kAfterKeys = 24;   // game frames after the hit until he is free again (some forty before)
+
+// The sequence of a strike. The game's (`game`) gives the swing's sound (Free 0x20), put at the blow's start; its other marks belong to
+// its own motion. Returns the keys; `hitKey` where the hit check begins
+inline int makeStrikeSequence(const unsigned short* game, int last, const Strike& s, unsigned short* out, int* hitKey = 0)
+{
+    const int hit = kRaiseKeys + kHoldKeys + kBlowKeys, keys = hit + kAfterKeys + 1;
+    const float from = (float) s.from, top = (float) s.top, blow = (float) s.hit;
+    const float end = clampf(blow + (float) kAfterKeys * 1.15f, blow + 1.0f, (float) last);
+    const float creep = (blow - top) * 0.15f;  // he does not freeze up there
+    memset(out, 0, (size_t) (2 + 2 * keys) * sizeof(unsigned short));
+    out[0] = (unsigned short) keys;
+    Key* k = (Key*) (out + 2);
+    for (int i = 0; i < keys; i++) {
+        float f;
+        if (i <= kRaiseKeys) {
+            const float t = (float) i / (float) kRaiseKeys;
+            f = from + (top - from) * (t * (2.0f - t));  // quick at first, slower to the top
+        } else if (i <= kRaiseKeys + kHoldKeys) {
+            f = top + creep * (float) (i - kRaiseKeys) / (float) kHoldKeys;
+        } else if (i <= hit) {
+            f = top + creep + (blow - top - creep) * (float) (i - kRaiseKeys - kHoldKeys) / (float) kBlowKeys;
+        } else {
+            f = blow + (end - blow) * (float) (i - hit) / (float) kAfterKeys;
+        }
+        k[i].frame = (unsigned short) (clampf(f, 0.0f, (float) last) * 64.0f + 0.5f);
+    }
+    unsigned char sound = 0;
+    if (game && game[0] >= 2 && game[0] <= 1024) {
+        const Key* in = (const Key*) (game + 2);
+        for (int j = 0; j < game[0]; j++) {
+            sound |= in[j].free_ & 0x20;
+        }
+    }
+    k[kRaiseKeys + kHoldKeys + 1].free_ |= sound;
+    for (int i = 0; i < kHitKeys; i++) {
+        k[hit - 1 + i].free_ |= 1;
+    }
+    if (hitKey) {
+        *hitKey = hit - 1;
+    }
+    return keys;
+}
+
 }  // namespace re4ganado
 
 #endif

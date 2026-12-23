@@ -442,7 +442,7 @@ bool standing(const Finish& t)
 
 cEm* gFor;  // the Ganado the next one is drawn for (0 unknown)
 
-// The tool in his right hand that Leon can take: 1 the pitchfork, 2 the axe, 3 the sickle, 0xA the torch; not the flail (its
+// The tool in his right hand that Leon can take: 1 the pitchfork, 2 the axe, 3 the sickle, 0xA a rod; not the torch (7, it burns), the flail (its
 // cloth hangs on him), the saw, the crossbow, the dynamite
 bool armedWithTool(cEm* em)
 {
