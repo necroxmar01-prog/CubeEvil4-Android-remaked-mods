@@ -26510,3 +26510,6 @@ por qué aún lo atraviesa“. Im Video weicht Leon dicht vor einem Ganado mit S
 - Patch 1018 (`game.cpp`, `re4_weapon_step` in `runtime/dodge.cpp`): in den ausgelassenen Bildern bewegt sich, was er hält, mit ihm; gilt für alle
   Waffen. `laser_colour.cpp` `sightAnew`: der Zielstrahl des vorigen Bildes geht in der Zeitlupe weg (er stand neben dem neuen).
 - Geprüft am PC: `runtime-test` (die Waffe bewegt sich in 12 von 12 Bildern, bei Schritt 2 und 3), armhf baut. **Nicht getestet:** auf dem Gerät.
+- Nachtrag („Me refería para las armas en la espalda también“): die Waffe auf dem Rücken (`wardrobe.cpp`, ein Ereignis-Objekt an der Brust) blieb in den
+  ausgelassenen Bildern im Raum stehen, während Leon weiterging: das Ruckeln. `re4_weapon_step` bewegt jetzt auch alles, was an ihm hängt.
+  `runtime-test` prüft die Auswahl (an Leon ja, an niemandem oder jemand anderem nein). **Nicht getestet:** auf dem Gerät.

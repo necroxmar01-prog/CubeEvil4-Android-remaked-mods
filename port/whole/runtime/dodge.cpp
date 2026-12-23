@@ -87,6 +87,7 @@
 #include "em10.h"
 #include "game.h"
 #include "act_btn.h"
+#include "obj18.h"
 #include "atari.h"
 
 #include <math.h>
@@ -925,6 +926,13 @@ void re4_bullet_time(int* every, float* plSpeed)
 // Leon se le ve trabada la escopeta mientras avanza, no sería mejor hacerle como tal parte del personaje?"): Leon moves in every
 // frame of it, at kBulletPace, the weapon in his hand is an object of the room's list and moved in every second one only: its
 // reload, its slide and pump fell behind his hands and stood still in between. What he holds goes with him now.
+// ("Me refería para las armas en la espalda también") So does what hangs on him: the weapon on his back (runtime/wardrobe.cpp) is
+// an event object following his chest (obj18), which kept its place in the room in the frames left out while he went on.
+static bool hangsOnLeon(cObj* o)
+{
+    return o && o->isAlive() && o->kindid == 1 && o->id == cObjMgr::ID_EVENT && OBJ18_WK((cObj18*) o)->pEm_oya == (cModel*) pPL;
+}
+
 void re4_weapon_step(void)
 {
     if (!pG || !pPL || !pPL->Wep || SpfFlagChk(pG, SPF_OBJ)) {
@@ -934,6 +942,13 @@ void re4_weapon_step(void)
     for (cObjWep* w : held) {
         if (w && w->isAlive()) {
             objMove(w);
+        }
+    }
+    const u32 n = ObjMgr.getArrayNum();
+    for (u32 i = 0; i < n; i++) {
+        cObj* const o = ObjMgr.fastAt(i);
+        if (hangsOnLeon(o)) {
+            objMove(o);
         }
     }
 }
@@ -963,8 +978,18 @@ int re4_weapon_step_test(int every)
             re4_weapon_step();
         }
     }
+    // the back's: an event object on Leon's chest goes with him, one on nobody and one on another do not
+    alignas(16) static u8 backMem[sizeof(cObj18)];
+    cObj18* const back = new (backMem) cObj18;
+    back->id = cObjMgr::ID_EVENT;
+    OBJ18_WK(back)->pEm_oya = 0;
+    const bool none = hangsOnLeon(back);
+    OBJ18_WK(back)->pEm_oya = gun;
+    const bool other = hangsOnLeon(back);
+    OBJ18_WK(back)->pEm_oya = pl;
+    const bool his = hangsOnLeon(back);
     pPL = was;
-    return gun->n;
+    return none || other || !his ? -1 : gun->n;
 }
 
 // runtime/fists.cpp, dodge.cpp: Leon's own routines' pace share now (the game's slow mode sets his motions' pace
