@@ -5260,9 +5260,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setCrt(JNIEn
 
 // Character light (the menu, 22.12.2026; GxRenderer::SetFigureLight): 0 off, 1 light, 2 strong.
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setFigureLight(JNIEnv *, jclass, jint level) {
-  const int want = level < 0 ? 0 : level > 2 ? 2 : level;
+  const int want = level < 0 ? 0 : level > 3 ? 3 : level;
   if (optFigureLight.exchange(want) != want)
-    LOG("character light: %s", want == 2 ? "strong" : want == 1 ? "light" : "off");
+    LOG("character light: %s", want == 3 ? "studio" : want == 2 ? "strong" : want == 1 ? "light" : "off");
 }
 
 // Bloom (the menu, 0.99.13; GxRenderer::SetBloom): 0 off, 1 light, 2 strong (the app sends 0 while a Potato mode

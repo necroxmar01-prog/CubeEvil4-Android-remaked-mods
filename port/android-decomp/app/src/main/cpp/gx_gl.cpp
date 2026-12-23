@@ -3965,7 +3965,7 @@ void GlRenderer::ApplyTestEnvironment() {
   if (bloom && (*bloom == '1' || *bloom == '2'))
     bloomLevel = *bloom - '0';
   const char *figure = getenv("RE4_GX_FIGURE_LIGHT");  // 1, 2: the character light (gx_chunk_render, tests)
-  if (figure && (*figure == '1' || *figure == '2'))
+  if (figure && *figure >= '1' && *figure <= '3')
     figureLight = *figure - '0';
   if (const char *limit = getenv("RE4_GX_MAX_PROGRAMS")) {
     const long n = std::strtol(limit, nullptr, 10);

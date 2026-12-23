@@ -62,8 +62,9 @@ struct SoftLight {
 };
 int SoftLevel(const ShaderKey &k) { return static_cast<int>((k.centroid >> 2) & 3); }
 const SoftLight &SoftLightOf(const ShaderKey &k) {
-  static const SoftLight kSoft[3] = {{0, 0, 0, 0}, {0.75f, 1.25f, 0.15f, 0.08f}, {0.55f, 1.05f, 0.30f, 0.15f}};
-  return kSoft[std::min(SoftLevel(k), 2)];
+  static const SoftLight kSoft[4] = {
+      {0, 0, 0, 0}, {0.75f, 1.25f, 0.15f, 0.08f}, {0.55f, 1.05f, 0.30f, 0.15f}, {0.62f, 1.10f, 0.35f, 0.25f}};
+  return kSoft[SoftLevel(k)];
 }
 // How often the last TEV stage takes what comes before it (GXSetTevColorOp's scale; trans.cpp shaderSetup doubles)
 float LastScale(const ShaderKey &k) {
@@ -72,6 +73,96 @@ float LastScale(const ShaderKey &k) {
   const std::uint32_t c = k.colorEnv[k.numStages - 1];
   const unsigned scale = (c >> 20) & 3;
   return ((c >> 16) & 3) == 3 ? 1.0f : scale == 1 ? 2.0f : scale == 2 ? 4.0f : 1.0f;
+}
+
+// Level 3, "Studio" (DevJunior, 22.12.2026: the figures with the depth of a render, without real-time shadows): the first
+// colour channel's light in the fragment shader instead of at the corners. Needs normals and a lit, not specular channel;
+// other draws of a body are lit as with the levels before.
+bool Studio(const ShaderKey &k) {
+  return SoftLevel(k) == 3 && !k.orthographic && Has(k, 1u) && k.numChans > 0 && (k.chan[0] & 2) &&
+         ((k.chan[0] >> 9) & 3) != 1;
+}
+
+// The vertex shader's part: the place, the normal and the channel's two colours
+void StudioVertex(std::string &out, const ShaderKey &k) {
+  const std::uint32_t c = k.chan[0];
+  const bool hasColor = Has(k, 4u);
+  const char *own = hasColor ? "aClr0.rgb" : "vec3(1.0)";
+  out += "  vPos = pos;\n  vNrm = nrm;\n";
+  Add(out, "  vMat = %s;\n", (c & 1) ? own : "matAmb[0].rgb");
+  Add(out, "  vAmb = %s;\n", (c & 64) ? own : "matAmb[2].rgb");
+}
+
+// The fragment shader's: the game's own lights at the pixel, wrapped softly round the body; the flat ambient light gets a
+// direction (from the view, a little above and to the left), which is what gives a face its planes; the sum bends off as with the other
+// levels. Leaves `lit` (the light), `shape`, `facing`, `half0` for StudioFinish and the channel's colour in `studio`.
+void StudioLight(std::string &out, const ShaderKey &k) {
+  const std::uint32_t c = k.chan[0];
+  const SoftLight &look = SoftLightOf(k);
+  const float s = LastScale(k);
+  const unsigned mask = ((c >> 2) & 15) | (((c >> 11) & 15) << 4);
+  const unsigned diffuse = (c >> 7) & 3, attn = (c >> 9) & 3;
+  out += "  const vec3 kLum = vec3(0.299, 0.587, 0.114);\n"
+         "  const vec3 kKey = vec3(-0.345, 0.480, 0.807);\n"
+         "  vec3 nrm = dot(vNrm, vNrm) > 0.0 ? normalize(vNrm) : vec3(0.0, 0.0, 1.0);\n"
+         "  vec3 eye = normalize(-vPos);\n"
+         "  vec3 amb = vAmb, dif = vec3(0.0), dom = vec3(0.0);\n";
+  for (int i = 0; i < 8; i++) {
+    if (!(mask & (1u << i)))
+      continue;
+    const int b = i * 5;
+    Add(out, "  {\n    vec3 ldir = lights[%d].xyz - vPos;\n", b + 3);
+    out += "    float dist2 = dot(ldir, ldir), dist = sqrt(dist2), at = 1.0;\n    ldir /= dist;\n";
+    if (attn == 3)
+      Add(out,
+          "    at = max(0.0, dot(ldir, lights[%d].xyz));\n"
+          "    at = max(0.0, dot(lights[%d].xyz, vec3(1.0, at, at * at))) / dot(lights[%d].xyz, vec3(1.0, dist, "
+          "dist2));\n",
+          b + 4, b + 1, b + 2);
+    Add(out, "    vec3 lc = at * lights[%d].rgb;\n", b);
+    if (diffuse == 0)
+      out += "    amb += lc;\n";
+    else if (diffuse == 1)
+      out += "    dif += lc * dot(ldir, nrm);\n";
+    else
+      Add(out, "    dif += lc * max(0.0, (dot(ldir, nrm) + %.3f) / %.3f);\n", look.wrap, 1.0f + look.wrap);
+    out += "    dom += ldir * max(0.0, dot(lc, kLum));\n  }\n";
+  }
+  out += "  float shape = clamp((dot(nrm, kKey) + 0.35) / 1.35, 0.0, 1.0);\n";
+  Add(out, "  vec3 lit = max(amb * (0.70 + 0.45 * shape) + dif, vec3(0.0)) * %.1f;\n", s);
+  Add(out, "  lit = mix(lit, vec3(dot(lit, kLum)), %.3f);\n", look.grey);
+  out += "  float litMost = max(lit.r, max(lit.g, lit.b));\n";
+  Add(out, "  if (litMost > %.3f) lit *= (%.3f - %.3f * exp((%.3f - litMost) / %.3f)) / litMost;\n", look.knee, look.top,
+      look.top - look.knee, look.knee, look.top - look.knee);
+  // the planes: after the bend, so that strong light does not flatten them again
+  out += "  lit *= 0.58 + 0.50 * shape * (0.35 + 0.65 * shape);\n";
+  out += "  float facing = abs(dot(nrm, eye));\n"
+         "  vec3 half0 = normalize(normalize(dom + kKey * (dot(amb, kLum) + 0.02)) + eye);\n";
+  Add(out, "  vec4 studio = vec4(vMat * clamp(lit / %.1f, 0.0, 1.0), vColor0.a);\n", s);
+}
+
+// After the TEV, before the fog: the fine shine of hair, leather and metal (the texture's grain carries it), less of it
+// on skin, whose shadows stay warm; a thin rim from above; hair and clothes deeper than their textures, the skin bright, the
+// colours a little fuller (measured against DevJunior's reference picture, 22.12.2026). All of it as strong as the light
+// at the pixel: a figure in the dark stays in the dark.
+void StudioFinish(std::string &out) {
+  out += "  {\n"
+         "    vec3 v = vec3(prev.rgb) / 255.0;\n"
+         "    float level = dot(lit, kLum);\n"
+         "    vec3 own = v / max(level, 0.05);\n"
+         "    float ownMost = max(max(own.r, max(own.g, own.b)), 0.05), grain = clamp(dot(own, kLum), 0.0, 1.0);\n"
+         "    float skin = smoothstep(0.40, 0.60, own.r) * smoothstep(0.15, 0.21, (own.r - own.g) / ownMost);\n"
+         "    v *= pow(clamp(dot(own, kLum), 0.40, 1.0), mix(0.50, 0.15, skin)) * mix(1.20, 1.22, skin);\n"
+         "    float nh = max(dot(nrm, half0), 0.0);\n"
+         "    float shine = mix(0.30 * pow(nh, 26.0), 0.09 * pow(nh, 12.0), skin) * (0.15 + grain);\n"
+         "    float rim = pow(1.0 - facing, 3.0) * (0.5 + 0.5 * nrm.y) * mix(0.20, 0.10, skin) * (0.3 + grain);\n"
+         "    v *= mix(vec3(1.0), vec3(1.06, 0.97, 0.92), skin * (1.0 - shape));\n"
+         "    v = mix(vec3(dot(v, kLum)), v, mix(1.14, 1.00, skin));\n"
+         "    v += level * (shine * mix(own / ownMost, vec3(1.0), 0.35) + rim * vec3(0.94, 0.97, 1.0));\n"
+         "    float top = max(v.r, max(v.g, v.b));\n"
+         "    if (top > 0.78) v *= (0.94 - 0.16 * exp((0.78 - top) / 0.16)) / top;\n"
+         "    prev.rgb = clamp(ivec3(v * 255.0 + 0.5), ivec3(0), ivec3(255));\n"
+         "  }\n";
 }
 
 // One lighting channel: `dest` (vec3 or float) from control word `ctrl`.
@@ -187,6 +278,8 @@ std::string GxVertexShader(const ShaderKey &k) {
     Add(out, "%s vec3 vTex%u;\n", outQ, i);
   if (psx)
     out += "out vec3 vPsxPos;\nout vec3 vPsxClip;\n";
+  if (Studio(k))
+    Add(out, "%s vec3 vPos;\n%s vec3 vNrm;\n%s vec3 vMat;\n%s vec3 vAmb;\n", outQ, outQ, outQ, outQ);
   out += "int mtxByte(uvec3 m, int n) {\n"
          "  uint w = n < 4 ? m.x : n < 8 ? m.y : m.z;\n"
          "  return int((w >> uint(8 * (n & 3))) & 63u);\n"
@@ -258,6 +351,8 @@ std::string GxVertexShader(const ShaderKey &k) {
   if (k.numChans < 2)
     out += Has(k, 8u) ? "  col1 = aClr1;\n" : "  col1 = col0;\n";
   out += "  vColor0 = col0;\n  vColor1 = col1;\n";
+  if (Studio(k))
+    StudioVertex(out, k);
   // texture coordinate generation
   for (unsigned i = 0; i < k.numTexGens; i++) {
     const std::uint32_t g = k.texGen[i];
@@ -526,6 +621,9 @@ std::string GxFragmentShader(const ShaderKey &k) {
   const bool psx = (k.centroid & 2) && !k.orthographic;  // as in GxVertexShader
   if (psx)
     out += RE4_XFL_BLOCK "in vec3 vPsxPos;\nin vec3 vPsxClip;\n";
+  const bool studio = Studio(k);  // (never with the PSone demake: MakeKey)
+  if (studio && !psx)
+    out += RE4_XFL_BLOCK;
   for (int m = 0; m < 8; m++)
     if (k.texMaps & (1u << m))
       Add(out, "uniform sampler2D s%d;\n", m);
@@ -533,6 +631,8 @@ std::string GxFragmentShader(const ShaderKey &k) {
   Add(out, "%s vec4 vColor0;\n%s vec4 vColor1;\n", inQ, inQ);
   for (unsigned i = 0; i < k.numTexGens; i++)
     Add(out, "%s vec3 vTex%u;\n", inQ, i);
+  if (studio)
+    Add(out, "%s vec3 vPos;\n%s vec3 vNrm;\n%s vec3 vMat;\n%s vec3 vAmb;\n", inQ, inQ, inQ, inQ);
   out += "out vec4 oColor;\n";
   out += "int idot(ivec3 a, ivec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }\n";
   for (int m = 0; m < 8; m++)
@@ -581,7 +681,11 @@ std::string GxFragmentShader(const ShaderKey &k) {
   out += "  ivec4 tevin_a, tevin_b, tevin_c, tevin_d;\n";
   out += "  ivec2 tevcoord = ivec2(0);\n  int alphabump = 0;\n";
   out += "  ivec3 comp16 = ivec3(1, 256, 0);\n  ivec3 comp24 = ivec3(1, 256, 65536);\n";
-  out += fast ? "  ivec4 ras0 = ivec4(clamp(vColor0, 0.0, 1.0) * 255.0);\n"
+  if (studio) {
+    StudioLight(out, k);
+    out += "  ivec4 ras0 = ivec4(round(clamp(studio, 0.0, 1.0) * 255.0));\n";
+  } else
+    out += fast ? "  ivec4 ras0 = ivec4(clamp(vColor0, 0.0, 1.0) * 255.0);\n"
               : "  ivec4 ras0 = ivec4(round(clamp(vColor0, 0.0, 1.0) * 255.0));\n";
   out += fast ? "  ivec4 ras1 = ivec4(clamp(vColor1, 0.0, 1.0) * 255.0);\n"
               : "  ivec4 ras1 = ivec4(round(clamp(vColor1, 0.0, 1.0) * 255.0));\n";
@@ -728,6 +832,8 @@ std::string GxFragmentShader(const ShaderKey &k) {
       Add(out, "  prev.a = %s.a;\n", kDest[ad]);
   }
   out += fast ? "  prev = clamp(prev, 0, 255);\n" : "  prev = prev & 255;\n";
+  if (studio)
+    StudioFinish(out);
   // alpha test
   {
     const unsigned f0 = k.alphaTest & 7, f1 = (k.alphaTest >> 3) & 7, logic = (k.alphaTest >> 6) & 3;

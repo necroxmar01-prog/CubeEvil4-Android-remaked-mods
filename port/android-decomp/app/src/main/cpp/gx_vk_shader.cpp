@@ -38,6 +38,15 @@ int VaryingLocation(const std::string &name) {
     return 10;
   if (name == "vPsxClip")
     return 11;
+  // the character light's Studio level (never with the PSone demake)
+  if (name == "vPos")
+    return 10;
+  if (name == "vNrm")
+    return 11;
+  if (name == "vMat")
+    return 12;
+  if (name == "vAmb")
+    return 13;
   return -1;
 }
 

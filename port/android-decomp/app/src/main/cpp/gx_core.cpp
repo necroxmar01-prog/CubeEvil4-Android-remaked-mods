@@ -1465,7 +1465,7 @@ void GxCore::SetFlares(bool on) { this->flaresOn = on; }
 void GxCore::SetLightFx(int level) { this->lightFx = level < 0 ? 0 : level > 2 ? 2 : level; }
 void GxCore::SetFlareHalos(bool on) { this->flareHalos = on; }
 void GxCore::SetFigureLight(int level) {
-  level = level < 0 ? 0 : level > 2 ? 2 : level;
+  level = level < 0 ? 0 : level > 3 ? 3 : level;
   if (level != figureLight)
     keyDirty = true;
   figureLight = level;

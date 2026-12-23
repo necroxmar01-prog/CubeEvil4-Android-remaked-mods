@@ -461,7 +461,7 @@ public final class CoreBridge {
   static int potatoSent(android.content.SharedPreferences g) {
     return potatoMask(g) | shadowBit;
   }
-  /** Character light (22.12.2026; core_mode.cpp, GxRenderer::SetFigureLight): 0 off, 1 light, 2 strong. */
+  /** Character light (22.12.2026; core_mode.cpp, GxRenderer::SetFigureLight): 0 off, 1 light, 2 strong, 3 studio. */
   public static native void setFigureLight(int level);
   /** Bloom (0.99.13; core_mode.cpp, GxRenderer::SetBloom): 0 off, 1 light, 2 strong. */
   public static native void setBloom(int level);

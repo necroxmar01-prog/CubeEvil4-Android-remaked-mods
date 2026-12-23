@@ -26196,3 +26196,15 @@ correctamente“.
   einer Tür vor ihm, wenn kein Gegner dort steht, und treffen es sicher. Normales Schloss: 3 Schläge, starkes: 5.
 - Geprüft: Ganzprogramm-Build, `--runtime-test` 0 failed, CoreTouchTests, Schloss-Regeln an einer nachgestellten Tür.
   Nicht auf einem Gerät geprüft.
+
+### 22.12.2026 (Mods): Figurenlicht „Studio“
+
+- Wunsch von DevJunior (mit Vorlagebild): Figuren mit Tiefe wie in einem Render, ohne Echtzeit-Schatten.
+- Dritte Stufe von „Character light“ (Menü Grafik > Effekte; ab Werk bleibt „Light“). Nur Körper (`RE4_GX_OWNER_BODY`).
+- `gx_gl_shader.cpp` (`Studio`, `StudioVertex`, `StudioLight`, `StudioFinish`): der erste Farbkanal wird je Bildpunkt statt
+  je Ecke beleuchtet, mit den Lampen des Spiels; das Umgebungslicht bekommt eine Richtung (aus der Sicht, leicht links
+  oben); feiner Glanz, Kantenlicht, tieferes Haar, warme Hautschatten, weiche Obergrenze. Alles folgt dem Licht am Punkt.
+- Vulkan: Plätze 10 bis 13 der Werte zwischen den Stufen (`gx_vk_shader.cpp`); 10 und 11 teilt es mit der PSone-Demake, die
+  Studio ausschließt.
+- Geprüft am PC: `gx_gl_check` 0 failed, 1146 Shader streng geprüft, 96 Vulkan-Fassungen übersetzt, Leons Modell durch den
+  GL-Renderer gezeichnet und die Farbtöne mit der Vorlage verglichen. Nicht geprüft: Gerät, Bildrate, Vulkan-Bild.

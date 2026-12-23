@@ -908,10 +908,10 @@ final class CoreMenu extends Dialog {
     return Math.max(0, Math.min(2, g.getInt(SHARPEN_LEVEL, 0)));
   }
   /** The filter "CRT" (0.99.9, wish of the project owner, 11.11.2026): 0 off (the default), 1 light, 2 strong. */
-  /** Character light (22.12.2026, DevJunior): 0 off, 1 light (the default), 2 strong (CoreBridge.setFigureLight). */
+  /** Character light (22.12.2026, DevJunior): 0 off, 1 light (the default), 2 strong, 3 studio (CoreBridge.setFigureLight). */
   static final String FIGURE_LIGHT = "figureLight";
   static int figureLight(SharedPreferences g) {
-    return Math.max(0, Math.min(2, g.getInt(FIGURE_LIGHT, 1)));
+    return Math.max(0, Math.min(3, g.getInt(FIGURE_LIGHT, 1)));
   }
   /** Bloom (0.99.13): 0 off (the default), 1 light, 2 strong (CoreBridge.setBloom; off while a Potato mode switch
    *  is on: CoreBridge.bloomSent). */
@@ -1322,7 +1322,9 @@ final class CoreMenu extends Dialog {
       CoreBridge.setBloom(CoreBridge.bloomSent(graphics));
     });
     // character light (22.12.2026, DevJunior): skin and hair keep their own colours under the game's strong lamps
-    selector(buttonsRow(effects), R.string.ingame_figure_light, texts(bloomLabels), figureLight(graphics), 1, next -> {
+    final int[] figureLabels = {R.string.ingame_off, R.string.ingame_dof_light, R.string.ingame_dof_strong,
+        R.string.ingame_figure_studio};
+    selector(buttonsRow(effects), R.string.ingame_figure_light, texts(figureLabels), figureLight(graphics), 1, next -> {
       graphics.edit().putInt(FIGURE_LIGHT, next).apply();
       CoreBridge.setFigureLight(next);
     });

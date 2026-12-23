@@ -4079,13 +4079,23 @@ void TestFigureLight(re4gx::GxRenderer &r, const char *tag) {
   const std::uint32_t strong = 0xFFE0A0FFu, weak = 0x202020FFu, middle = 0xC0A878FFu;
   r.SetFigureLight(0);
   const auto off = scene(true, strong), offWeak = scene(true, weak), offRoom = scene(false, strong);
-  for (int level = 1; level <= 2; level++) {
+  for (int level = 1; level <= 3; level++) {
     r.SetFigureLight(level);
     const auto on = scene(true, strong), onWeak = scene(true, weak), onRoom = scene(false, strong),
                onMiddle = scene(true, middle);
     std::fprintf(stderr, "  character light (%s) %d: strong %d %d %d (off %d %d %d), middle %d %d %d, weak %d %d %d (off "
                  "%d %d %d)\n", tag, level, on[0], on[1], on[2], off[0], off[1], off[2], onMiddle[0], onMiddle[1],
                  onMiddle[2], onWeak[0], onWeak[1], onWeak[2], offWeak[0], offWeak[1], offWeak[2]);
+    if (level == 3) {  // Studio: lit at the pixel, its tones its own; dark stays dark, the room as it was
+      std::snprintf(what, sizeof(what), "character light (%s) studio: the brown under strong lamps, brighter with them", tag);
+      Check(on[0] < 245 && on[0] > on[1] + 15 && on[1] > on[2] + 10 && on[0] >= onMiddle[0] - 2 && onMiddle[0] > onWeak[0] + 20,
+            what);
+      std::snprintf(what, sizeof(what), "character light (%s) studio: weak light stays weak, not black", tag);
+      Check(onWeak[0] * 4 <= offWeak[0] * 5 && onWeak[0] * 2 >= offWeak[0], what);
+      std::snprintf(what, sizeof(what), "character light (%s) studio: the room as without it", tag);
+      Check(Near(onRoom, offRoom[0], offRoom[1], offRoom[2], 0), what);
+      continue;
+    }
     std::snprintf(what, sizeof(what), "character light (%s) %d: a body under strong lamps keeps its brown", tag, level);
     Check(off[0] >= 254 && on[0] < 245 && on[0] > on[1] + 30 && on[1] > on[2] + 20, what);
     std::snprintf(what, sizeof(what), "character light (%s) %d: stronger lamps no darker", tag, level);
