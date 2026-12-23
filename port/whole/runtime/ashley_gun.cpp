@@ -42,7 +42,8 @@
 //    the thumbs up, the left one cupping the right); her shot carries the held pistol's own weapon number (its damage
 //    table, its piercing) and, through patch 0926 (GetWepDmVal), the pistol's own firepower level for the enemies it
 //    hit; she fires at the pistol's own rate (PlShotFrameTbl at its speed level, at least kFireGap frames).
-//  - Ammunition: kMag rounds; one comes back every kRegen frames.
+//  - Ammunition: her pistol's own magazine and reload time, spare rounds without end (23.12.2026; until then 10 rounds, one back
+//    every 3 s). As the partner she reloads herself, played by the player on the reload button.
 //  - The pistol in her hand: the handgun's model (em/wep02.drs, entries 6 / 5 as wep02's objects take them) read
 //    once to a block of the mods' place (runtime/mod_place.cpp; until 22.11.2026 a fixed MEM1 address the game's
 //    heaps now reach), an event body (SetObj18) hung on her hand part (OyaSetObj18), hidden in events,
@@ -87,6 +88,7 @@ extern "C" int re4_dsp_caught(const short** pcm, int* serial);   // runtime/dsp.
 extern "C" int re4_weapon_sound_shot(int bank);                  // runtime/weapon_sound_game.cpp
 extern "C" void re4_mod_pcm_play(const short* pcm, unsigned frames, int gain);  // runtime/mod_sound.cpp
 extern "C" int re4_sound_volume(int music);                       // runtime/sound_volume.cpp
+extern "C" int re4_quick_reload_take(int aimHeld);                // runtime/aim_options.cpp
 extern "C" const char* re4_data_dir(void);                        // runtime/dvd.cpp
 extern "C" void* re4_gx_cached(unsigned int physical);            // runtime/gx_fifo.cpp
 extern MessageFont MesFont[4];                                     // src/game/mes.cpp
@@ -111,9 +113,29 @@ u32 placeOf(u32& at, u32 size, const char* what)
     }
     return at;
 }
-u32 gunAddr() { return placeOf(gGunAt, kGunMax, "Ashley's pistol (em/wep02.drs)"); }
-const char* const kGunFile = "em/wep02.drs";
-const int kGunBin = 6, kGunTpl = 5;
+u32 gunAddr() { return placeOf(gGunAt, kGunMax, "Ashley's pistol (em/wepNN.drs)"); }
+// (23.12.2026, DevJunior: "cambian las skins de las armas y si es así cada una tendrá sus propiedades?") the pistol she was given in
+// her hand: its own archive (a mod's skin of it comes with it), as read.cpp ReadWepData chooses it and the weapon's own init
+// (src/wepNN) its model (6, the variant with silencer or stock 7), its rest and its shot (the slide)
+struct GunFile {
+    u8 no, type;
+    const char* file;
+    u8 bin, rest, shot;
+};
+const GunFile kGuns[] = {
+    {0x02, 0, "em/wep02.drs", 6, 0x36, 0x34},  // first: the one shown when another's archive is missing
+    {0x02, 1, "em/wep02.drs", 7, 0x36, 0x34}, {0x01, 0, "em/wep01.drs", 6, 0x34, 0x32},
+    {0x01, 1, "em/wep01.drs", 7, 0x34, 0x32}, {0x03, 0, "em/wep03.drs", 6, 0x34, 0x32},
+    {0x03, 2, "em/wep18.drs", 7, 0x34, 0x32}, {0x04, 0, "em/wep04.drs", 6, 0x34, 0x32},
+    {0x04, 1, "em/wep04.drs", 7, 0x34, 0x32}, {0x05, 0, "em/wep05.drs", 6, 0x34, 0x32},
+    {0x06, 0, "em/wep06.drs", 6, 0x34, 0x32}, {0x06, 1, "em/wep06.drs", 7, 0x39, 0x37},
+    {0x0F, 0, "em/wep15.drs", 6, 0x34, 0x32}, {0x11, 0, "em/wep17.drs", 6, 0x36, 0x35},
+};
+const GunFile* gGun = &kGuns[0];  // the one in the block
+u16 gGunId = 0;                   // the item it was read for (0: read anew)
+u32 gGunShotAt = 0;
+bool gGunShooting = false;
+const int kGunTpl = 5;
 
 const u8 kAway = 0x41;         // cItem::type of the pistol Ashley holds: no case shows it (patch 0912)
 const int kAskHold = 90;       // frames the partner command button is held to ask for it back (3 s; 1 s until
@@ -123,8 +145,7 @@ const u16 kPistols[] = {0x23, 0x24, 0x21, 0x22, 0x40, 0x25, 0x26, 0x27, 0x28, 0x
 const f32 kRange = 7000.0f;    // 7 m (DevJunior, 23.11.2026: "not so much range, so that it is balanced"; 12 m before)
 const f32 kCone = 1.4f;        // radians either side of where she faces, while she walks
 const f32 kTurn = 0.12f;       // radians a frame she turns standing
-const int kMag = 10;
-const int kRegen = 90;         // frames for one round (3 s)
+const int kMag = 10;           // rounds of a pistol the game's tables do not know, or whose magazine is endless
 const int kFireGap = 21;       // frames between shots at least: 0.7 s (DevJunior, 23.11.2026: "the fire rate 7";
                                // 24 + 0..6 at random after "base it on Luis's", 14 before)
 const int kFireJitter = 0;     // frames added at random
@@ -137,7 +158,8 @@ std::atomic<bool> gOn(false);
 std::atomic<bool> gHooked(false);
 
 int gAmmo = kMag;
-int gRegenT = 0;
+u16 gMagId = 0;          // the pistol gAmmo counts for
+int gRestT = 0;          // frames since her last shot
 int gGap = 0;
 f32 gW = 0.0f;           // the arm's share of the aim, 0..1
 cEm* gTarget = 0;
@@ -167,6 +189,8 @@ cPlayer* gPlayer = 0;    // she as the player (stage 3), as cPlAshley::moveMatCa
 u32 gPlSeen = 0;
 bool gAiming = false;    // stage 3: the aim key held this frame (re4_ashley_gun_input)
 bool gFireAsked = false; // stage 3: A pressed while aiming
+bool gReloadWant = false; // stage 3: the reload button
+int gReloading = 0;       // stage 3: the frame of her reload, 0 none
 cObj* gOld = 0;
 void* gOldModel = 0;
 int gOldWait = 0;
@@ -220,6 +244,58 @@ int fireGap()
     lv = lv < 0 ? 0 : lv > 4 ? 4 : lv;
     const int f = (int) PlShotFrameTbl[no][lv];
     return (f > kFireGap ? f : kFireGap) + jitter();
+}
+
+// Her pistol's own numbers (the game's tables, its tune levels as Leon bought them). The spare rounds never run out
+// (DevJunior, 23.12.2026: "que siempre tenga balas para recargar de acuerdo al arma"); no magazine is endless.
+int magSize()
+{
+    cItem* it = givenItem();
+    if (!it) {
+        return kMag;
+    }
+    const int n = WeaponId2ChargeNum(it->id, it->getBulletLevel() + 1);
+    return n >= 1 && n <= 99 ? n : kMag;
+}
+
+int reloadFrames()
+{
+    cItem* it = givenItem();
+    const u8 no = it ? WeaponId2WeaponNo(it->id) : 0xFF;
+    if (no >= 45) {
+        return 52;
+    }
+    const int lv = it->getReloadLevel();
+    const int f = (int) PlReloadSpeedTbl[no][lv > 2 ? 2 : lv];
+    return f < 20 ? 52 : f;
+}
+
+// a magnum: single shots
+bool magnum()
+{
+    cItem* it = givenItem();
+    const u8 no = it ? WeaponId2WeaponNo(it->id) : 0;
+    return no == 5 || no == 6 || no == 0xF;
+}
+
+// another pistol than the rounds are counted for (given, a save loaded): its magazine full
+void countFor()
+{
+    cItem* it = givenItem();
+    if (it && it->id != gMagId) {
+        gMagId = it->id;
+        gAmmo = magSize();
+        gRestT = 0;
+        re4_log("ashley: pistol 0x%02x: %d rounds, reload %d frames, a shot every %d", (unsigned) it->id, gAmmo,
+                reloadFrames(), fireGap());
+    }
+}
+
+// As the partner, out of her fight: the magazine filled once she has had the time her pistol's reload takes (one not empty:
+// two seconds more). The rounds after `rest` frames without a shot.
+int restedAmmo(int left, int mag, int reload, int rest)
+{
+    return left < mag && rest >= reload + (left > 0 ? 60 : 0) ? mag : left;
 }
 
 // she gives p back: into Leon's case at its old place (the case finds another when that one is taken)
@@ -749,6 +825,9 @@ void shotSound(const Vec& muzzle)
     }
 }
 
+bool objOurs();
+void gunMotion(bool shot);
+
 void fire(cEm* a, const Vec& tp, cEm* em)
 {
     const Vec d = sub3(tp, gGrip);
@@ -791,7 +870,11 @@ void fire(cEm* a, const Vec& tp, cEm* em)
     }
     shotSound(muzzle);
     gAmmo--;
+    gRestT = 0;
     gShots++;
+    if (objOurs()) {
+        gunMotion(true);
+    }
     if (gShots <= 20 || gShots % 50 == 0) {
         if (em) {
             re4_log("ashley: shot %d at s%d (id 0x%x, hp %d) from %.1f m, weapon %u level %u, %u hit, %d rounds left",
@@ -805,7 +888,7 @@ void fire(cEm* a, const Vec& tp, cEm* em)
 
 // ---- the pistol in her hand --------------------------------------------------------------------------------------
 
-bool loadGun()
+bool readGun(const char* kGunFile)
 {
     DVDFileInfo fi;
     if (!DVDOpen((char*) kGunFile, &fi)) {
@@ -850,6 +933,28 @@ bool loadGun()
     return true;
 }
 
+// The archive of the pistol she holds, else the handgun's
+bool loadGun()
+{
+    cItem* it = givenItem();
+    if (!it) {
+        return false;
+    }
+    const u8 no = WeaponId2WeaponNo(it->id), type = WeaponId2WeaponType(it->id);
+    gGun = &kGuns[0];
+    for (const GunFile& g : kGuns) {
+        if (g.no == no && g.type == type) {
+            gGun = &g;
+        }
+    }
+    gGunId = it->id;
+    if (readGun(gGun->file)) {
+        return true;
+    }
+    gGun = &kGuns[0];
+    return readGun(gGun->file);
+}
+
 void* arcEntry(const PlArc* arc, int no)
 {
     const u32 count = arc->ofs[0];
@@ -863,6 +968,18 @@ bool objOurs()
 {
     return gObj && gObj->isAlive() && gObj->id == cObjMgr::ID_EVENT && gObj->pModelInfo &&
            (void*) gObj->pModelInfo->model_addr == gObjModel;
+}
+
+// The pistol's own motion: its rest, or its shot (the slide back and forth), then its rest again
+void gunMotion(bool shot)
+{
+    void* m = arcEntry((const PlArc*) (unsigned long) gGunAt, shot ? gGun->shot : gGun->rest);
+    if (!m || !gObj || ((u8*) m)[2] == 0) {
+        return;
+    }
+    MotionSetCore(gObj, &gObj->Motion, m, 0, 0, shot ? 0 : 4, 0);
+    gGunShooting = shot;
+    gGunShotAt = pG->Frame_cnt;
 }
 
 void retireOld()
@@ -923,10 +1040,24 @@ void gunFrame(unsigned)
         }
         return;
     }
+    countFor();
+    if (gGunId != givenItem()->id && (gLoaded || gLoadFailed)) {
+        // another pistol: the old one's body gone first (its model lies in the block)
+        if (gObj) {
+            dropGun("another pistol");
+        }
+        if (gOld) {
+            return;
+        }
+        gLoaded = gLoadFailed = false;
+    }
     const bool shown = pG->Rno0 == 3 && !StaFlagChk(pG, STA_EVENT) && !StaFlagChk(pG, STA_SUB_SCRN) &&
                        !StaFlagChk(pG, STA_MOVIE_ON) && (a->be_flag & 2);
     if (objOurs() && gCarrier == a) {
         gObj->setTrans(shown ? 1 : 0);
+        if (gGunShooting && pG->Frame_cnt - gGunShotAt + 1 >= gObj->Motion.Seq_frame_num) {
+            gunMotion(false);
+        }
         return;
     }
     if (objOurs()) {
@@ -944,10 +1075,10 @@ void gunFrame(unsigned)
         }
     }
     const PlArc* arc = (const PlArc*) (unsigned long) gGunAt;
-    void* bin = arcEntry(arc, kGunBin);
+    void* bin = arcEntry(arc, gGun->bin);
     void* tpl = arcEntry(arc, kGunTpl);
     if (!bin || !tpl) {
-        re4_log("ashley: %s has no model at entries %d / %d", kGunFile, kGunBin, kGunTpl);
+        re4_log("ashley: %s has no model at entries %d / %d", gGun->file, gGun->bin, kGunTpl);
         gLoadFailed = true;
         return;
     }
@@ -967,7 +1098,8 @@ void gunFrame(unsigned)
     gObj = obj;
     gObjModel = (void*) obj->pModelInfo->model_addr;
     gCarrier = a;
-    re4_log("ashley: the pistol in her hand (part %d)", gHand);
+    gunMotion(false);
+    re4_log("ashley: pistol 0x%02x in her hand (part %d, %s)", (unsigned) gGunId, gHand, gGun->file);
 }
 
 #include "ashley_fight.h"
@@ -990,15 +1122,13 @@ int re4_ashley_fight(cSubChar* a)
         return 0;
     }
     if (pG->Frame_cnt - gSeen > 2) {  // another room, a menu: begun anew, no enemy of before
-        gF.state = F_OFF;
-        gF.w = 0.0f;
+        fightOff(a);
         gF.em = 0;
     }
     const bool in = gF.state != F_OFF;
     // someone else gave her a routine (a hold, a command, an event): it is hers
     if (in && (a->r_no_1 != 0 || a->r_no_2 != 1 || gAshley != a)) {
-        gF.state = F_OFF;
-        gF.w = 0.0f;
+        fightOff(a);
     }
     if (gArmOf != a) {
         findArm(a);
@@ -1032,8 +1162,7 @@ int re4_ashley_fight(cSubChar* a)
     }
     if (!may || !fightStep(a, s)) {
         re4_log("ashley: out of the fight (%s)", may ? "nobody left" : "Leon goes on");
-        gF.state = F_OFF;
-        gF.w = 0.0f;
+        fightOff(a);
         gF.em = 0;
         a->setRno(0, 0, 0, 0);  // her stand, blended in over 20 frames
         return 0;
@@ -1105,13 +1234,10 @@ void re4_ashley_gun_move(cSubChar* a)
         return;
     }
     if (gF.state) {  // taken out of it (a blow, a hold)
-        gF.state = F_OFF;
-        gF.w = 0.0f;
+        fightOff(a);
     }
-    if (gAmmo < kMag && ++gRegenT >= kRegen) {
-        gRegenT = 0;
-        gAmmo++;
-    }
+    countFor();
+    gAmmo = restedAmmo(gAmmo, magSize(), reloadFrames(), ++gRestT);
     if (gGap > 0) {
         gGap--;
     }
@@ -1164,8 +1290,18 @@ int re4_ashley_gun_input(cPlayer* pl, int freeCam)
 {
     gAiming = false;
     if (!pl || !pG || pG->pl_type != 1 || pG->Rno0 != 3 || !armed() || StaFlagChk(pG, STA_EVENT) ||
-        StaFlagChk(pG, STA_SUB_SCRN) || StaFlagChk(pG, STA_MOVIE_ON) || !(Key.on & 0x10) || pl->r_no_0 != 0 ||
-        pl->r_no_1 > 4 || pl->stat.check(cPlayer::F_EVENT)) {
+        StaFlagChk(pG, STA_SUB_SCRN) || StaFlagChk(pG, STA_MOVIE_ON) || pl->r_no_0 != 0 || pl->r_no_1 > 4 ||
+        pl->stat.check(cPlayer::F_EVENT)) {
+        gFireAsked = false;
+        gReloadWant = false;
+        gReloading = 0;  // a blow, a scene: the magazine as it was, the button again
+        return 0;
+    }
+    // Leon's reload buttons: B while aiming, the keyboard's and the touch button (re4_ashley_reload_ask) at any time
+    if (re4_quick_reload_take((Key.on & 0x10) != 0) || ((Key.on & 0x10) && (Joy[0].trg & 0x200))) {
+        gReloadWant = true;
+    }
+    if (!(Key.on & 0x10)) {
         gFireAsked = false;
         return 0;
     }
@@ -1183,8 +1319,35 @@ int re4_ashley_gun_input(cPlayer* pl, int freeCam)
     Key.stickY = 0;
     Key.on &= ~(u64) (0xF | 0x80 | 0x40000000);
     Key.trg &= ~(u64) (0xF | 0x80 | 0x40000000);
-    Joy[0].on &= ~0x100u;  // A, for what reads the pad itself
-    Joy[0].trg &= ~0x100u;
+    Joy[0].on &= ~0x300u;  // A and B, for what reads the pad itself
+    Joy[0].trg &= ~0x300u;
+    return 1;
+}
+
+// runtime/free_move.cpp reloadInput: the touch or remapped reload button. 1 = hers (Ashley the player, armed)
+int re4_ashley_reload_ask(cPlayer* pl)
+{
+    if (!pl || !pG || pG->pl_type != 1 || !armed()) {
+        return 0;
+    }
+    gReloadWant = true;
+    return 1;
+}
+
+// Patch 1016 (cockpit.cpp BulletInfo): 1 = Ashley the player with her pistol: its weapon number and the rounds in it, as
+// Leon's counter shows his; its reserve is endless
+int re4_ashley_hud(int* wepNo, int* num)
+{
+    if (!pG || pG->pl_type != 1 || !armed()) {
+        return 0;
+    }
+    countFor();
+    if (wepNo) {
+        *wepNo = WeaponId2WeaponNo(givenItem()->id);
+    }
+    if (num) {
+        *num = gAmmo;
+    }
     return 1;
 }
 
@@ -1209,12 +1372,32 @@ void re4_ashley_gun_player(cPlayer* a)
     if (gArmOf != a) {
         findArm(a);
     }
-    if (gAmmo < kMag && ++gRegenT >= kRegen) {
-        gRegenT = 0;
-        gAmmo++;
-    }
+    countFor();
+    loadFight();
     if (gGap > 0) {
         gGap--;
+    }
+    // her reload: on the reload button only
+    const bool wanted = gReloadWant;
+    gReloadWant = false;
+    if (wanted && gReloading == 0 && gAmmo < magSize() && gHand >= 0) {
+        gReloading = 1;
+        gFireAsked = false;
+        re4_log("ashley: she reloads (%d of %d)", gAmmo, magSize());
+    } else if (gReloading > 0) {
+        const int whole = reloadFrames();
+        if (++gReloading == whole * 3 / 4) {
+            gAmmo = magSize();
+        }
+        if (gReloading > whole) {
+            gReloading = 0;
+        }
+    }
+    if (gFightHas && gHand >= 0 && playFight(a)) {
+        return;
+    }
+    if (gReloading > 0) {
+        gFireAsked = false;
     }
     if (gHand < 0 || !gAiming) {
         gW = gW - 1.0f / kAimIn < 0.0f ? 0.0f : gW - 1.0f / kAimIn;
@@ -1231,25 +1414,7 @@ void re4_ashley_gun_player(cPlayer* a)
         return;
     }
     a->partsWorldCalc();  // this frame's pose (the game computes it again after us)
-    Vec eye = a->pList->world;
-    eye.y += 400.0f;
-    f32 d;
-    if (!gTarget || !valid(a, gTarget, eye, kLockCone, &d)) {
-        cEm* t = pickTarget(a, eye, kLockCone);
-        if (t != gTarget && t) {
-            re4_log("ashley: she aims at s%d (id 0x%x, hp %d)", slotOf(t), (unsigned) t->id, (int) t->hp);
-        }
-        gTarget = t;
-    }
-    Vec tp;
-    if (gTarget) {
-        aimPoint(gTarget, &tp);
-    } else {
-        tp = a->pos;
-        tp.x += sinf(a->ang.y) * kRange;
-        tp.z += cosf(a->ang.y) * kRange;
-        tp.y = a->getPartsPtr(gUpper)->world.y;
-    }
+    const Vec tp = playTarget(a);
     gW = gW + 1.0f / kAimIn > 1.0f ? 1.0f : gW + 1.0f / kAimIn;
     aimArm(a, tp);
     if (gFireAsked && gW >= 0.99f && gGap == 0) {
@@ -1604,8 +1769,9 @@ int re4_ashley_gun_give(cItem* p)
         ItemMgr.arm(0);
     }
     p->type = kAway;
-    gAmmo = kMag;
-    gRegenT = 0;
+    gMagId = 0;  // its magazine full
+    gGunId = 0;  // its archive read anew (a skin chosen meanwhile)
+    countFor();
     re4_log("ashley: she takes pistol 0x%02x", (unsigned) p->id);
     return 1;
 }
@@ -1640,6 +1806,10 @@ int re4_ashley_gun_selftest(void)
     if (re4_ashley_gun_give(&items[1]) != 1 || givenItem() != &items[1] || !items[0].isAlive(0) || items[0].x != 4)
         bad |= 8;                                                               // the first one back at its place
     if (re4_ashley_gun_give(&items[1]) != 0) bad |= 0x10;                        // already hers
+    // her pistol's own magazine and reload: the Red9's 8 rounds in 71 frames; tuned 18 in 50
+    if (magSize() != 8 || gAmmo != 8 || reloadFrames() != 71) bad |= 0x80;
+    items[1].lv = (u16) (2 << 4 | 4);
+    if (magSize() != 18 || reloadFrames() != 50) bad |= 0x100;
     giveBack(&items[1], "test");
     if (givenItem() || !items[1].isAlive(0)) bad |= 0x20;
     gOn.store(false);
@@ -1698,7 +1868,7 @@ int re4_ashley_fight_probe(const char* path, const char* bones, const char* out)
     a->partsWorldCalc();
     findArm(a);
     memset(&gF, 0, sizeof gF);
-    gAmmo = kMag;
+    gAmmo = 10;
     fightState(a, F_IN, C_IN, 5);
     FILE* o = out ? fopen(out, "w") : 0;
     int shots = 0, reloads = 0, bad = 0, steps = 0, turns = 0, was = F_IN, wrong = 0;
@@ -1753,6 +1923,61 @@ int re4_ashley_fight_probe(const char* path, const char* bones, const char* out)
             fprintf(o, " %.3f %.3f %.3f\n", b.x, b.y, b.z);
         }
     }
+    // played by the player: aiming up and to the left, a shot, a reload begun aiming and ended walking, then her own pose
+    {
+        memset(&gP, 0, sizeof gP);
+        memset(&gF, 0, sizeof gF);
+        gP.clip = -1;
+        gP.seen = pG->Frame_cnt;
+        a->Motion.pMot = 0;
+        a->pos = v3(0.0f, 0.0f, 0.0f);
+        a->ang.y = 0.0f;
+        const bool keepAim = gAiming;
+        Vec rest = {0.0f, 0.0f, 0.0f};
+        f32 off = 0.0f, step = 0.0f, still = 0.0f;
+        Vec was2 = rest;
+        for (int k = 0; k < 220; k++) {
+            for (cParts* p = a->pList; p; p = p->pList) {  // the routine's pose: here the bind pose
+                PSMTXIdentity(p->l_mat);
+                p->l_mat[0][3] = p->pos.x, p->l_mat[1][3] = p->pos.y, p->l_mat[2][3] = p->pos.z;
+            }
+            RotMatrix(a->mat, &a->ang);
+            TransMatrix(a->mat, &a->pos);
+            a->partsWorldCalc();
+            if (k == 0) {
+                rest = was2 = a->getPartsPtr(gHand)->world;
+            }
+            gAiming = k < 120;
+            gP.t = k == 60 ? 1 : gP.t;
+            gReloading = k >= 90 && k < 142 ? k - 89 : 0;
+            const Vec at = v3(900.0f, 2300.0f, 3000.0f);
+            playFrame(a, at);
+            const Vec h = a->getPartsPtr(gHand)->world;
+            const f32 j = len3(sub3(h, was2));
+            step = j > step ? j : step;
+            was2 = h;
+            if (k == 60 || k == 85) {
+                const f32 e = acosf(fmin(1.0f, dot3(unit3(sub3(at, h)), barrelOf(a)))) * 57.29578f;
+                off = e > off ? e : off;
+            }
+            still = len3(sub3(h, rest));
+            if (o) {
+                fprintf(o, "%d %d %d", 1000 + k, gReloading ? 6 : gP.t ? 3 : gAiming ? 2 : 0, gP.clip);
+                for (int i = 0; i < kN; i++) {
+                    const cParts* p = a->getPartsPtr(i);
+                    fprintf(o, " %.1f %.1f %.1f", p->world.x, p->world.y, p->world.z);
+                }
+                const Vec b = barrelOf(a);
+                fprintf(o, " %.3f %.3f %.3f\n", b.x, b.y, b.z);
+            }
+        }
+        gAiming = keepAim;
+        gReloading = 0;
+        re4_log("ashley: play probe: the barrel at most %.1f degrees off, the hand at most %.0f mm in a frame, at the end %.1f mm "
+                "from her own pose", off, step, still);
+        if (off > 4.0f || step > 420.0f || still > 1.0f) bad |= 0x80;
+        memset(&gP, 0, sizeof gP);
+    }
     if (o) {
         fclose(o);
     }
@@ -1771,17 +1996,10 @@ int re4_ashley_fight_probe(const char* path, const char* bones, const char* out)
     return bad;
 }
 
-// For the runtime test: rounds left after `frames` frames without a shot, from `left`.
-int re4_ashley_ammo_after(int left, int frames)
+// For the runtime test: rounds after `rest` frames without a shot, with `left` of `mag` in it (as the partner).
+int re4_ashley_ammo_after(int left, int mag, int reload, int rest)
 {
-    int ammo = left, t = 0;
-    for (int i = 0; i < frames; i++) {
-        if (ammo < kMag && ++t >= kRegen) {
-            t = 0;
-            ammo++;
-        }
-    }
-    return ammo;
+    return restedAmmo(left, mag, reload, rest);
 }
 
 }  // extern "C"

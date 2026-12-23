@@ -26481,3 +26481,17 @@ por qué aún lo atraviesa“. Im Video weicht Leon dicht vor einem Ganado mit S
 - Ohne die Datei: Haltung aus dem Code wie bisher. Geprüft am PC: `runtime-test ashleygun` mit der echten Datei auf Ashleys Skelett (20 Schuss,
   Lauf höchstens 2,7 Grad daneben, nachladen, Schritt, Drehung, Ende), armhf baut. **Nicht getestet:** auf dem Gerät; Zielwahl und Schritte
   mit echten Gegnern nur gebaut.
+
+### Ashleys Pistolen mit eigenen Eigenschaften (23.12.2026, Wunsch von DevJunior)
+- „cambian las skins de las armas y … cada una tendrá sus propiedades?“, „que siempre tenga balas para recargar de acuerdo al arma“,
+  „no que la hagas recargar automáticamente“, nur Pistolen (und Magnums), keine langen Waffen (war schon so).
+- `ashley_gun.cpp`: in ihrer Hand das Modell der gegebenen Pistole aus deren eigenem Archiv (`kGuns`, Auswahl wie `ReadWepData`; ein
+  Mod-Skin gilt damit auch bei ihr), mit Ruhe- und Schussbewegung (Schlitten). Magazin (`WeaponId2ChargeNum`), Nachladezeit
+  (`PlReloadSpeedTbl`), Schaden und Schussfolge nach Waffe und Ausbaustufe; „endlos“ (Handcannon) zählt als 10. Reserve endlos.
+- Als Begleiterin lädt sie selbst nach (wie Luis; beim Hinterherlaufen nach derselben Zeit). Magnums: einzelne Schüsse.
+- Ihr eigenes Kapitel: Adas Haltung beim Zielen, Schuss und Nachladen (`playFight`: Bewegungen auf einer Kopie ihrer Teile, über die Haltung
+  des Spiels gelegt; beim Gehen nur der Oberkörper). Nachladen nur auf Leons Nachladetasten; leer klickt sie nur. Patch 1016 (`cockpit.cpp`):
+  Magazin und Symbol in der Lebensanzeige, darunter das Unendlich-Zeichen für die Reserve.
+- Geprüft am PC: `runtime-test ashleygun` (Magazin/Nachladen der Red9 auf Stufe 1 und ausgebaut, Haltung auf Ashleys Skelett: Lauf 0,2 Grad
+  daneben, danach genau ihre eigene Haltung). Archive von 01, 02, 03, 04, 06, 15, 17 durchgesehen, 05 und 18 nur nach dem Quelltext.
+  **Nicht getestet:** auf dem Gerät.

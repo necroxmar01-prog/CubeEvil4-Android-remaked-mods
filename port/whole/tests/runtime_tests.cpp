@@ -3647,8 +3647,8 @@ static void testKnifeSpeed()
 }
 
 // Ashley's pistol (runtime/ashley_gun.cpp, patch 0911): the second aim word's bit 29 switches it (logged), the other
-// bits of that word stay theirs; her rounds come back one every 90 frames up to 10.
-extern "C" int re4_ashley_ammo_after(int left, int frames);
+// bits of that word stay theirs; her magazine fills after her pistol's reload time.
+extern "C" int re4_ashley_ammo_after(int left, int mag, int reload, int rest);
 extern "C" int re4_ashley_gun_selftest(void);
 extern "C" int re4_ashley_fight_probe(const char* path, const char* bones, const char* out);
 static void testAshleyGun()
@@ -3663,8 +3663,10 @@ static void testAshleyGun()
     re4_aim_set(second | (1 << 28));
     re4_log_tail(tail, sizeof tail);
     if (!strstr(tail, "ashley: her pistol off")) bad |= 4;
-    if (re4_ashley_ammo_after(0, 89) != 0 || re4_ashley_ammo_after(0, 90) != 1 || re4_ashley_ammo_after(9, 900) != 10 ||
-        re4_ashley_ammo_after(3, 450) != 8) bad |= 8;
+    // as the partner: an empty magazine full after its reload, one begun two seconds later, a full one as it is
+    if (re4_ashley_ammo_after(0, 8, 71, 70) != 0 || re4_ashley_ammo_after(0, 8, 71, 71) != 8 ||
+        re4_ashley_ammo_after(3, 8, 71, 130) != 3 || re4_ashley_ammo_after(3, 8, 71, 131) != 8 ||
+        re4_ashley_ammo_after(8, 8, 71, 5) != 8) bad |= 8;
     const int give = re4_ashley_gun_selftest();  // patch 0912: give and take in the case
     if (give) {
         re4_log("  ashleygun: give/take checks failed 0x%x", give);

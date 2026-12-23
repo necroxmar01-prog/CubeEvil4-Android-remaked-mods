@@ -86,6 +86,7 @@ extern "C" void re4_dodge_input(cPlayer* pl);         // runtime/dodge.cpp
 extern "C" void re4_dodge_counter_input(cPlayer* pl); // runtime/dodge.cpp: the bullet time, the counter kick
 extern "C" void re4_fists_pre(cPlayer* pl);           // runtime/fists.cpp
 extern "C" void re4_fists_input(cPlayer* pl);         // runtime/fists.cpp
+extern "C" int re4_ashley_reload_ask(cPlayer* pl);             // runtime/ashley_gun.cpp
 extern "C" int re4_ashley_gun_input(cPlayer* pl, int freeCam);  // runtime/ashley_gun.cpp (patch 0913)
 extern "C" int re4_cover_steer(void* pl, int pushed, float* target);  // runtime/cover.cpp
 extern "C" unsigned re4_pad_frame(void);                             // runtime/pad.cpp
@@ -492,6 +493,9 @@ void reloadInput(cPlayer* pl)
     const u32 both = 0x20 | 0x200;  // R, B
     const bool together = re4_aim_move_on() && (Joy[0].trg & both) == both;
     const bool asked = gReloadAsked.exchange(false);
+    if (asked && re4_ashley_reload_ask(pl)) {
+        return;  // Ashley's own chapter: her pistol
+    }
     // (Mods, 19.11.2026, DevJunior: "aiming, the button you put in the remake layout does not reload") aiming, the
     // quick reload is the game's own reload from the aim (cPlayer::keyReload: R held and B pressed): B for this frame
     // in the game's pad word only (not the run key), and he aims again after it as the game does
