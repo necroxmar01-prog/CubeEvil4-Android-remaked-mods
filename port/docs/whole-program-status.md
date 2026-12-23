@@ -26275,3 +26275,14 @@ correctamente“.
 - Alte App-Stände lehnen die neue `finish.dat` ab (Arten über 13): Paket v13 nur mit diesem Stand.
 - Geprüft am PC: Bau, `--runtime-test` 0 failed mit den Dateien von v13 (neu: Satzwechsel und Schrotflinte), Paare in Bildern.
   Das Entreißen selbst und alles im Spiel: nicht auf einem Gerät geprüft. Nächster freier Patch: 1009.
+
+### 22.12.2026 (Mods, 23:23): die Beine der Ganados in Finishern und Griffen, der Hieb, der wie eine Ohrfeige aussah (Paket v14)
+
+- **Beine** (Video 130309, der Griff vom Boden): den Ganado-Hälften in `finish.dat` fehlten Schlüssel für das Becken (Teil 17) und die
+  Unterarm-Drehknochen (9, 15). Ein Teil ohne Schlüssel behält die Drehung der Bewegung davor; nach einer liegenden standen die Beine
+  um eine Vierteldrehung falsch (Knie an den Schultern). `port/tools/rest_parts.py finish` gibt ihnen die Ruhelage. Mit dem
+  Spielcode nachgespielt (`tools/motion/evalhost.py`, Bewegung des Spiels davor): vorher bis 1564 mm daneben, danach 0, alle 38.
+- **Ohrfeige**: beim Umpacken von `melee.dat` waren leere Einträge (5, 7 bis 15) zu Kopien des Kistenhiebs (16) geworden, neun davon
+  als Tritte gezogen. Wieder leer (`rest_parts.py melee`): vier Tritte auf Stehende, zwei auf Kniende.
+- Wer `finish.dat` neu baut, lässt `rest_parts.py finish` als letzten Schritt laufen.
+- Geprüft am PC: `--runtime-test` 0 failed mit den Dateien von v14. Nicht auf einem Gerät geprüft. Keine Änderung an der App.
