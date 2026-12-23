@@ -63,6 +63,7 @@ extern "C" int re4_cover_return(void* pl, int aims, int free, int ends);
 extern "C" float re4_move_tune(int i);                       // runtime/follow_cam.cpp: camera.cfg [move]
 extern "C" int re4_move_tune_version(void);
 extern cPlayer* pPL;
+extern "C" int re4_shells_test(void* pl, void* gun, int level, int need, int* in, float* most);  // runtime/shells.cpp
 
 namespace {
 
@@ -2251,6 +2252,11 @@ int re4_move_on(void) { return on() ? 1 : 0; }
 // runtime/free_move.cpp: the shotgun in his hands has move.dat's tactical motions
 int re4_move_tactical(void) { return tacticalNow() ? 1 : 0; }
 void re4_move_gun_rest(int left) { gunRest(left != 0); }
+// runtime/shells.cpp: Leon's motion of the tactical reload at that level (0 none)
+void* re4_move_tactical_reload(int level)
+{
+    return tacticalNow() && level >= 0 && level <= 2 ? gTac[0x26 + 2 * level - kTacFirst] : 0;
+}
 
 int re4_move_turn(void* p, float diff, int armed)
 {
@@ -2914,6 +2920,23 @@ int re4_move_set_test(void)
                     (double) turned, (double) half, (double) parts[0].l_mat[0][2], pump);
             bad |= fabsf(turned) < 0.5f || fabsf(half) < 0.02f || fabsf(half) > fabsf(turned) ||
                    fabsf(parts[0].l_mat[0][2]) > 0.01f || fabsf(parts[0].l_mat[0][3]) > 0.5f || pump < 20 ? 4096 : 0;
+        }
+        // shell by shell (runtime/shells.cpp): as many as asked for, each level quicker, no jump in the gun
+        int took[3] = {0, 0, 0};
+        g->Speed = 1.0f;
+        for (int lv = 0; lv < 3 && reload; lv++) {
+            int in = 0, one = 0;
+            float most = 0.0f, most1 = 0.0f;
+            for (int need = 5; need > 0; need -= 4) {
+                MotionSetCore(pl, &pl->Motion, gTac[0x26 + 2 * lv - kTacFirst], 0, 0, 5, 0);
+                gun->motionSet(gTac[0x27 + 2 * lv - kTacFirst], 0, 0, 0, 0);
+                pl->r_no_3 = 1;
+                const int n = re4_shells_test(pl, gun, lv, need, need == 5 ? &in : &one, need == 5 ? &most : &most1);
+                took[lv] = need == 5 ? n : took[lv];
+                re4_log("move: the test's shotgun: %d shells at level %d in %d frames, the gun turns %.2f a frame at most", need,
+                        lv, n, (double) (need == 5 ? most : most1));
+            }
+            bad |= in != 5 || one != 1 || most > 0.45f || fabsf(most - most1) > 0.03f || (lv && took[lv] >= took[lv - 1]) ? 8192 : 0;
         }
         const f32 sprint = gOther.clip[8].mot ? gOther.clip[8].time : 0.0f;
         re4_log("move: the run key's run: the long guns' at %.3f of %u frames, the other weapons' was at %.3f of %u",

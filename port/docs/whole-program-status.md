@@ -26424,3 +26424,18 @@ Videos 130422 und 130412 von DevJunior (23.12.2026, 06:25 bis 06:35).
   des Kriechens (18 mm je Bild), der Stick dreht ihn nicht, und zwischen Nachladen und Zielen kein Schritt der Gehroutine.
 - Geprüft am PC: `runtime-test` 0 Fehler, darunter neu die Waffe mitten im Nachladen verlassen (Drehung -0,66, danach 0); armhf baut; Lauf im Bild
   verglichen. **Nicht getestet:** auf dem Gerät.
+
+## Mods: Schrotflinte lädt Patrone für Patrone (23.12.2026)
+
+Wunsch von DevJunior (23.12.2026, 06:48): „recarga muy rápido a veces para las balas que gasta y no deja apreciar la animación … quisiera que
+recargue de 1 x1 … y con las mejoras aumente relativamente“.
+
+- `runtime/shells.cpp`: das taktische Nachladen steckt zwei Patronen hinein; an beiden Stellen stehen Leon und Waffe gleich (höchstens 4 mm, 0,7°).
+  Von der zweiten geht die Bewegung zur ersten zurück, einmal je Patrone; bei nur einer entfällt der Weg dazwischen. Jede zählt sofort. Je Patrone
+  0,65 / 0,52 / 0,38 s nach Nachladestufe.
+- Abbruch (Treffer, Messer, Waffenwechsel): nur was drin ist, ist drin (Patch 1013, `cObjWep::endReload`). Schusstaste beim Zielen: die Patrone in der
+  Hand noch, dann zielen. Zieltaste beim Laden ohne Zielen: sofort zielen, sobald eine drin ist.
+- Ton: die Aufnahme der Disc (und des Klangpakets) enthält zwei Patronen; je Patrone läuft die der schnellsten Stufe bis zur ersten.
+- Ohne Zielen endet es erst, wenn die Waffe wieder in den Händen liegt, vorher 4 Bilder nach der letzten Patrone. Bei endloser Munition wie bisher.
+- Geprüft am PC: `runtime-test` 0 Fehler (5 Patronen 129 / 106 / 82 Bilder, eine 51 / 44 / 37, kein Sprung). **Nicht getestet:** auf dem Gerät,
+  vor allem der Ton.

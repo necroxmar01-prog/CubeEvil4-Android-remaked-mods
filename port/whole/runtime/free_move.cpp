@@ -70,6 +70,8 @@ extern cPlayer* pPL;
 extern "C" int re4_dodge_active(void);  // runtime/dodge.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_free_move_on(void);  // runtime/aim_options.cpp
+extern "C" int re4_shells_in(void);     // runtime/shells.cpp
+extern "C" int re4_shells_done(void);
 extern "C" int re4_lie_active(void);    // runtime/lying.cpp: aiming on his back after a dive
 extern "C" int re4_lie_pose(void* pl);
 extern "C" float re4_aim_walk_pace(void);
@@ -568,7 +570,7 @@ void reloadCancel(cPlayer* pl)
     }
     const bool knife = (Key.trg & 0x800) != 0 || (Joy[0].trg & 0x40) != 0;
     const bool slot = re4_quick_slots_on() && (Joy[0].trg & 0xF) != 0;
-    const bool aim = loaded && (Key.trg & 0x10) != 0;
+    const bool aim = (loaded || re4_shells_in() > 0) && (Key.trg & 0x10) != 0;
     if (!run && !knife && !slot && !aim) {
         return;
     }
@@ -722,6 +724,7 @@ const f32 kReloadPace = 1.3f;
 const f32 kTacticalReload = 0.85f;
 extern "C" int re4_move_tactical(void);
 extern "C" void re4_move_gun_rest(int left);
+extern "C" float re4_shells_step(void* pl, void* gun, int now);  // runtime/shells.cpp
 
 void reloadPace(cPlayer* pl)
 {
@@ -732,7 +735,8 @@ void reloadPace(cPlayer* pl)
                      pl->Wep && pl->Wep->m_pWep;
     if (now) {
         cObjWep* obj = (cObjWep*) pl->Wep->m_pWep;
-        const f32 pace = re4_move_tactical() ? kReloadPace * kTacticalReload : kReloadPace;
+        const f32 shells = re4_shells_step(pl, obj, 1);  // the shotgun's, one after the other
+        const f32 pace = shells > 0.0f ? shells : re4_move_tactical() ? kReloadPace * kTacticalReload : kReloadPace;
         if (!paced) {
             re4_log("reload: at %.0f %% of its pace (weapon %d)", (double) (pace * 100.0f), (int) pG->weapon_no);
         }
@@ -755,6 +759,9 @@ void reloadPace(cPlayer* pl)
     }
     if (pl && pl == pPL) {
         re4_move_gun_rest(left ? 1 : 0);
+    }
+    if (!now) {
+        re4_shells_step(0, 0, 0);  // (after the gun's rest: it must not load the others)
     }
 }
 
@@ -1282,6 +1289,11 @@ int re4_reload_quick_end(void)
     static int loaded;
     // (Mods, 19.11.2026: also a reload started from the aim once the aim key is let go: device video, the pistol
     // came back up to aim after it)
+    const int shells = re4_shells_done();  // the shotgun's, one by one: once the gun is back in his hands
+    if (shells >= 0) {
+        loaded = 0;
+        return joyKamae() == 0 ? shells : 0;
+    }
     if (joyKamae() != 0 || ItemMgr.reloadable() != 0) {
         loaded = 0;
         return 0;

@@ -1,0 +1,42 @@
+# Patch 1013 (mods; DevJunior, 23.12.2026: "quisiera que recargue de 1 x1"). Not a bug of the prototype: a port feature of
+# the mods. While runtime/shells.cpp loads the shotgun shell by shell, cObjShotgun::moveReload neither plays the recording of
+# a whole reload nor fills the gun at one frame, and a reload broken off (cObjWep::endReload) does not fill it either.
+--- a/src/game/objWep.cpp
++++ b/src/game/objWep.cpp
+@@ -161,10 +161,11 @@
+ 
+ // End of the reload motion: back to the idle motion and, unless noReload, moves ammo into the
+ // magazine (ItemMgr.reload).
++extern "C" int re4_shells_own(void); /* port (patch 1013, mods): runtime/shells.cpp */
+ void cObjWep::endReload(int motOnly)
+ {
+     resetMotion();
+-    if (motOnly == 0) {
++    if (motOnly == 0 && !re4_shells_own()) { /* port (patch 1013, mods): broken off, only the shells in are in */
+         ItemMgr.reload();
+     }
+ }
+--- a/src/wep07/wep07.cpp
++++ b/src/wep07/wep07.cpp
+@@ -10,6 +10,7 @@
+ #include "pad.h"
+ #include "rnd.h"
+ 
++extern "C" int re4_shells_own(void); /* port (patch 1013, mods): runtime/shells.cpp */
+ void PlShotgunMove(cPlayer* pl);   // wep/pl_shotgun.cpp
+ 
+ void ObjShotgun_init(cObj* obj);
+@@ -137,10 +138,11 @@
+             se = 0x21;
+             break;
+         }
+-        m_StopSeId = SndCall(2, se, &pList->world, 0, 0, 0);
++        /* port (patch 1013, mods): shell by shell each has its own sound, and they are loaded as they go in */
++        m_StopSeId = re4_shells_own() ? 0 : SndCall(2, se, &pList->world, 0, 0, 0);
+         r_no_1 = 1;
+     } else {
+-        if (MotionCheckCrossFrame(&Motion, reloadEnd[lv])) {
++        if (MotionCheckCrossFrame(&Motion, reloadEnd[lv]) && !re4_shells_own()) {
+             ItemMgr.reload();
+         }
+         if (MotionCheckCrossFrame(&Motion, reloadSe[lv])) {
