@@ -129,6 +129,7 @@ const char* const kClipNames[kClips] = {"walk start",   "walk stop",      "run s
 // faster again: 0.95 * 1.03, about 140 a frame
 const f32 kJogPace = 0.85f;
 const f32 kSprintSpeed = 0.9785f;
+const f32 kLongStart = 0.84f;  // the other set's start scaled as its loop (0.92), played at its pace (0.91)
 bool gSprintKey;  // the run key held (the sprint)
 int gDodgeCarry;  // frames out of a dodge on the move (re4_move_carry): no start or stop clip
 std::atomic<int> gJogPresses(0);  // L3 presses not yet seen (any thread)
@@ -223,13 +224,14 @@ Move gPick[3];
 // (Mods, 04.12.2026, DevJunior: "falta aplicar las animaciones cuando utiliza granadas") the remake's hand grenade
 // (port/tools/grenade_moves.py): move.dat 0xA8 the draw, 0xA9..0xAB the aim down / level / up, 0xAC the throw;
 // re4_move_grenade (patch 0972, wep/pl_grenade.cpp) gives them for the game's grenade motions
-u8* gGren[5];
-u16 gGrenLast[5];
+u8* gGren[6];  // (23.12.2026) 5: 0xAD, lowered again
+u16 gGrenLast[6];
 int gPickNow = -1;     // the one playing, -1 none
 f32 gPickFrame;        // its frame
 const f32 kPickSpeed = 0.85f;  // its frames per game frame (the remake's at 30 a second a little hurried)
 const f32 kPickFade = 4.0f;    // frames its share takes in and out
 int gPlaying = -1;     // the clip Leon plays (-1 none)
+extern bool gGlancing;
 int gWasMoving = 0;    // the movement he was in (1 walk, 3 run; 0 none): the stop's clip
 // a start cut by a few frames of standing (DevJunior, report 74ffab72, 21.12.2026: "un ligero frame que hace que se
 // mueva hacia atrás y hacia delante al ir caminando"; the walk start 0x80 cut at its frame ~19 by one frame of the
@@ -450,7 +452,7 @@ void tactical()
     }
     const u8* model = (const u8*) WEP_ARC_PTR(1 + 4);
     const unsigned shot = get16((const u8*) WEP_ARC_PTR(0x2C + 4)) & 0x3FFF;
-    if (model[0x19] < 5 || shot != 45) {
+    if (model[0x19] < 5 || (shot != 45 && shot != 44)) {  // (44: an older shotgun_tactical.py in the skin itself)
         re4_log("move: this shotgun keeps its own handling (%d parts, its shot %u frames)", (int) model[0x19], shot);
         return;
     }
@@ -464,6 +466,11 @@ void tactical()
         }
     }
     re4_log("move: the shotgun's tactical handling, %d motions, whatever its skin", n);
+}
+
+bool tacticalNow()
+{
+    return pG && pG->weapon_no == 7 && gTacArc && gTacArc == (void*) pG->pWep;
 }
 
 void load()
@@ -541,8 +548,8 @@ void load()
     u16 pcarryLast[kMoves] = {};
     u16 reloadLast[3] = {0, 0, 0};
     u8* pick[3] = {0, 0, 0};
-    u8* gren[5] = {0, 0, 0, 0, 0};
-    u16 grenLast[5] = {0, 0, 0, 0, 0};
+    u8* gren[6] = {0, 0, 0, 0, 0, 0};
+    u16 grenLast[6] = {0, 0, 0, 0, 0, 0};
     u16 pickLast[3] = {0, 0, 0};
     Dodge dodge[kDodges];
     memset(dodge, 0, sizeof(dodge));
@@ -593,7 +600,7 @@ void load()
             pick[r[0] - 0xA0] = base + at[entry];
             pickLast[r[0] - 0xA0] = last;
         }
-        if (r[0] >= 0xA8 && r[0] <= 0xAC) {
+        if (r[0] >= 0xA8 && r[0] <= 0xAD) {
             gren[r[0] - 0xA8] = base + at[entry];
             grenLast[r[0] - 0xA8] = last;
         }
@@ -1132,6 +1139,20 @@ void fitClip(int i)
     if (i == 0) {
         time /= kStartKeys;
     }
+    if (gLongSet && (i == 2 || i == 9)) {
+        // (DevJunior, 23.12.2026, video 130327: "avanzo más con la pistola o desarmado que con las armas largas, descompensa
+        // mucho") the loops go equally fast in both sets, the long guns' starts (RE6's: 2 m in 22 frames, the remake's 4.9 m
+        // in 31) did not: played as fast as their way needs for the same pace, their steps not made longer
+        f32 lx = 0.0f, lz = 0.0f, ox = 0.0f, oz = 0.0f;
+        const Move& o = gOther.clip[i];
+        scaleRoot(c, 1.0f);
+        if (travel(c.mot, &lx, &lz) && o.mot && o.last && travel(o.mot, &ox, &oz)) {
+            const f32 want = sqrtf(ox * ox + oz * oz) / (o.scale > 0.0f ? o.scale : 1.0f) / (f32) o.last * kLongStart;
+            const f32 way = sqrtf(lx * lx + lz * lz);
+            const f32 quick = way > 1.0f && want > 1.0f ? want * frames / way : 1.0f;
+            time = quick < time ? time : quick > 1.7f ? 1.7f : quick;
+        }
+    }
     int keys = (int) (frames / time + 0.5f);
     {
         // the walk start's keys so that its even rise (evenPace) ends at the loop's own pace, whatever the pack's start
@@ -1359,6 +1380,52 @@ bool isClip(const void* m)
 
 bool rightStrike(const Move& m, f32* at);
 
+// The share (0..1) of the step (right foot to right foot) at motion frame `t`; the jog's loop is eight steps long: taken as one,
+// the feet jumped between it and the walk or the sprint (DevJunior, 23.12.2026: "pequeños cortes ... al cambiar de estado")
+f32 stepShare(const Move& m, f32 t)
+{
+    f32 first = 0.0f;
+    rightStrike(m, &first);
+    f32 from = -1.0f, to = -1.0f, last = first;
+    for (int i = 0; i < m.nSteps; i++) {
+        if (m.steps[i] & 0x4000) {
+            continue;
+        }
+        const f32 at = (f32) (m.steps[i] & 0x3FFF);
+        if (at <= t) {
+            from = at;
+        } else if (to < 0.0f) {
+            to = at;
+        }
+        last = at;
+    }
+    const f32 whole = (f32) m.last;
+    from = from < 0.0f ? last - whole : from;  // before the first one: since the last of the round before
+    to = to < 0.0f ? first + whole : to;
+    if (to - from < 1.0f) {
+        return 0.0f;
+    }
+    const f32 share = (t - from) / (to - from);
+    return share - floorf(share);
+}
+
+// The frame of `m` at that share of its first whole step
+f32 stepFrame(const Move& m, f32 share)
+{
+    f32 first = 0.0f;
+    rightStrike(m, &first);
+    f32 next = first + (f32) m.last;
+    for (int i = 0; i < m.nSteps; i++) {
+        const f32 at = (f32) (m.steps[i] & 0x3FFF);
+        if (!(m.steps[i] & 0x4000) && at > first) {
+            next = at;
+            break;
+        }
+    }
+    const f32 at = first + share * (next - first);
+    return at >= (f32) m.last ? at - (f32) m.last : at;
+}
+
 // The key of `dst` with the same foot forward as `from` at its sequence frame `seqFrame` (64ths); -1 when unknown
 int phaseKey(const Move& from, u16 seqFrame, const Move& dst)
 {
@@ -1366,10 +1433,7 @@ int phaseKey(const Move& from, u16 seqFrame, const Move& dst)
     if (!from.last || !dst.last || !rightStrike(from, &rf) || !rightStrike(dst, &rt)) {
         return -1;
     }
-    f32 frac = ((f32) seqFrame / 64.0f - rf) / (f32) from.last;
-    frac -= floorf(frac);
-    f32 at = rt + frac * (f32) dst.last;
-    at -= at >= (f32) dst.last ? (f32) dst.last : 0.0f;
+    const f32 at = stepFrame(dst, stepShare(from, (f32) seqFrame / 64.0f));
     const int keys = dst.seq[0];
     const int i = (int) (at * (f32) keys / (f32) dst.last + 0.5f);
     return i >= keys ? 0 : i;
@@ -1392,10 +1456,14 @@ void blendInStep(cPlayer* pl, const Move* from, Move& dst)
     }
 }
 
+const int kStopHokan = 8;
+const bool kStops[12] = {false, true, false, true, false, false, false, false, false, false, true, false};
+
 void play(cPlayer* pl, int i)
 {
     Move& c = gClip[i];
-    MotionSetCore(pl, &pl->Motion, c.mot, c.seq, kClipHokan, 5, 0);
+    // a stop: his speed runs out over the blend (0x400), it broke off in one frame
+    MotionSetCore(pl, &pl->Motion, c.mot, c.seq, kStops[i] ? kStopHokan : kClipHokan, kStops[i] ? 5 | 0x400 : 5, 0);
     if (pl->pMotionB) {
         pl->pMotionB->Brate = 0.0f;
     }
@@ -1405,6 +1473,72 @@ void play(cPlayer* pl, int i)
         said |= 1 << i;
         re4_log("move: the remake's %s (%u frames at %.2f)", kClipNames[i], (unsigned) c.seq[0], (double) c.time);
     }
+}
+
+// (DevJunior, 23.12.2026: "al momento de dejar de caminar había un corte brusco al estar idle") The game's routine sets its stand
+// (or walk) first and the clip came a frame later, over it: his speed was gone at once, one picture of the loop in between. Here
+// the clip is set in the routine's place, before it runs (r_no_2 as it leaves it, its neck): 1 done
+bool ahead(cPlayer* pl)
+{
+    const void* cur = (const void*) pl->Motion.pMot;
+    const int r1 = pl->r_no_1;
+    const auto is = [cur](const Move& m) { return m.mot && cur == (const void*) m.mot; };
+    const bool own = dmMotCk() != 0;
+    if (r1 == 0 && pl->r_no_2 == 0) {
+        const bool sprints = is(gClip[8]) || is(gClip[9]) || is(gClip[11]);
+        const bool jogs = is(gMove[2]) || is(gClip[2]);
+        const int i = sprints ? (gClip[10].mot ? 10 : 3) : jogs ? 3 : is(gMove[1]) || is(gClip[0]) ? 1 : -1;
+        if (i < 0 || !gClip[i].mot) {
+            return false;
+        }
+        static const int kStarts[3] = {0, 2, 9};
+        for (int c : kStarts) {
+            if (is(gClip[c])) {  // a start let go: moving again soon goes on in it
+                gCutClip = c, gCutFrame = pl->Motion.Seq_frame, gCutAge = 0;
+            }
+        }
+        play(pl, i);
+        pl->Neck->init(own ? pl->m_MotTbl[0x3F] : PL_ARC_PTR(pG->pPlayer, 0x40),
+                       own ? pl->m_MotTbl[0x40] : PL_ARC_PTR(pG->pPlayer, 0x41), 0);
+        pl->r_no_2 = 1;
+        gWasMoving = 0;
+        return true;
+    }
+    if (!is(gMove[0]) && !is(gClip[1]) && !is(gClip[3]) && !is(gClip[10])) {
+        return false;
+    }
+    if ((r1 != 1 || pl->r_no_2 != 0) && (r1 != 3 || (pl->r_no_2 != 0 && pl->r_no_2 != 2))) {
+        return false;
+    }
+    const int i = r1 == 1 ? 0 : gSprintKey && gClip[8].mot ? (gClip[9].mot ? 9 : 2) : 2;
+    if (!gClip[i].mot) {
+        return false;
+    }
+    if (gCutAge <= 6 && gCutClip == i) {
+        const int keys = gClip[i].seq[0];
+        const int k = (int) (gCutFrame + 0.5f);
+        MotionSetCore(pl, &pl->Motion, gClip[i].mot, gClip[i].seq, kClipHokan, 5 | 0x400, k >= keys ? keys - 1 : k);
+        if (pl->pMotionB) {
+            pl->pMotionB->Brate = 0.0f;
+        }
+        gPlaying = i;
+    } else {
+        play(pl, i);
+    }
+    gCutClip = -1, gCutAge = 99;
+    if (r1 == 1) {
+        pl->Neck->init(own ? pl->m_MotTbl[0x39] : PL_ARC_PTR(pG->pPlayer, 0x42),
+                       own ? pl->m_MotTbl[0x3A] : PL_ARC_PTR(pG->pPlayer, 0x43), 0);
+        pl->r_no_2 = 1;
+    } else {
+        pl->Neck->init(own ? pl->m_MotTbl[0x41] : PL_ARC_PTR(pG->pPlayer, 0x44),
+                       own ? pl->m_MotTbl[0x42] : PL_ARC_PTR(pG->pPlayer, 0x45), 0);
+        pl->Waist->reset();
+        pl->m_Work0 = 0;
+        pl->r_no_2 = 3;
+    }
+    gWasMoving = i == 9 ? 4 : r1;
+    return true;
 }
 
 // Before the routines: the clips around the game's own movements (see the head)
@@ -1424,6 +1558,9 @@ void transitions(cPlayer* pl)
         if (gPlaying < 0) {
             return;
         }
+    }
+    if (gDodgeCarry == 0 && !gGlancing && ahead(pl)) {
+        return;
     }
     if (gPlaying == 8 && cur == (const void*) gClip[8].mot && (r1 != 3 || !gSprintKey)) {
         // the sprint let go: back to the jog (the run routine), its stop when the game stands him
@@ -1578,14 +1715,12 @@ void matchPhase(cPlayer* pl)
     if (!from || from == &dst || !from->last || !dst.last || !rightStrike(*from, &rf) || !rightStrike(dst, &rt)) {
         return;
     }
-    f32 frac = ((f32) pl->Motion.Seq.Frame / 64.0f - rf) / (f32) from->last;
-    frac -= floorf(frac);
-    f32 at = rt + frac * (f32) dst.last;
-    at -= at >= (f32) dst.last ? (f32) dst.last : 0.0f;
+    const f32 at = stepFrame(dst, stepShare(*from, (f32) pl->Motion.Seq.Frame / 64.0f));
     const int keys = dst.seq[0];
     int i = (int) (at * (f32) keys / (f32) dst.last + 0.5f);
     i = i >= keys ? 0 : i;
-    MotionSetCore(pl, &pl->Motion, dst.mot, (void*) dst.seq, pl->m_Hokan, 5, i);
+    // (23.12.2026: the pose over as many frames as the sprint's, the speed too, not the 5 of the game's own)
+    MotionSetCore(pl, &pl->Motion, dst.mot, (void*) dst.seq, kSprintBlend, 5 | 0x400, i);
     const bool own = dmMotCk() != 0;
     if (to == 2) {
         pl->Neck->init(own ? pl->m_MotTbl[0x41] : PL_ARC_PTR(pG->pPlayer, 0x44),
@@ -2029,6 +2164,9 @@ void re4_move_table(void* p)
 // The app's "Remake movement" (runtime/ashley_ladder.cpp: Ashley's own way down ladders goes with it)
 int re4_move_on(void) { return on() ? 1 : 0; }
 
+// runtime/free_move.cpp: the shotgun in his hands has move.dat's tactical motions
+int re4_move_tactical(void) { return tacticalNow() ? 1 : 0; }
+
 int re4_move_turn(void* p, float diff, int armed)
 {
     cPlayer* pl = (cPlayer*) p;
@@ -2249,6 +2387,7 @@ void* re4_move_grenade(int index, void* mot)
     int k = -1;
     switch (index) {
     case 0xF: k = 0; break;
+    case 0x10: k = 5; break;  // (patch 1009; "a veces las animaciones de granada no eran las remasterizadas")
     case 0x11: k = 1; break;
     case 0x14: k = 2; break;
     case 0x17: k = 3; break;
@@ -2262,7 +2401,7 @@ void* re4_move_grenade(int index, void* mot)
     if (!(told & (1 << k))) {
         told |= 1 << k;
         re4_log("move: the remake's hand grenade %s (motion 0x%x, weapon 0x%x, %u frames)",
-                k == 0 ? "draw" : k == 4 ? "throw" : "aim", index, (unsigned) pG->weapon_no, (unsigned) gGrenLast[k]);
+                k == 0 ? "draw" : k == 4 ? "throw" : k == 5 ? "lowering" : "aim", index, (unsigned) pG->weapon_no, (unsigned) gGrenLast[k]);
     }
     return gGren[k];
 }
@@ -2273,7 +2412,7 @@ int re4_move_grenade_active(void)
     return on() && gGren[4] && pG && pG->pl_type == 0 ? 1 : 0;
 }
 
-// runtime-test: the grenade's motions move.dat holds (0 or 5)
+// runtime-test: the grenade's motions move.dat holds (0, 5 or 6)
 int re4_move_grenade_clips(void)
 {
     int n = 0;
@@ -2408,6 +2547,11 @@ void* re4_move_aim(int weapon, int index, void* mot)
     }
     if (weapon != 7 || !pG || pG->pl_type != 0 || i < 0 || !gAim[i] || !on() || !mot) {
         return mot;
+    }
+    for (const u8* t : gTac) {
+        if (t && t == (const u8*) mot) {
+            return mot;  // the tactical handling's own (its shot has the disc's 45 frames)
+        }
     }
     const unsigned own = get16((const u8*) mot) & 0x3FFF;
     static int said;
@@ -2649,6 +2793,15 @@ int re4_move_set_test(void)
     apply(pl, false);
     bad |= tbl[2] != a || tbl[kHurt[1]] != a || gLongSet ? 64 : 0;
     bad |= gMove[1].orig != game || gMove[1].origH != game ? 128 : 0;
+    // the jog's loop: every right footstep begins a step, whichever of the eight
+    int rights = 0;
+    for (int i = 0; i < gMove[2].nSteps; i++) {
+        if (!(gMove[2].steps[i] & 0x4000)) {
+            rights++;
+            bad |= stepShare(gMove[2], (f32) (gMove[2].steps[i] & 0x3FFF)) > 0.01f ? 512 : 0;
+        }
+    }
+    bad |= rights < 2 || stepFrame(gMove[2], 0.5f) > (f32) gMove[2].last * 0.5f ? 1024 : 0;
     giveBack(pl);
     bad |= tbl[2] != game || tbl[kHurt[1]] != game ? 256 : 0;
     pG = wasG;

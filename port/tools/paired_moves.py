@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """Finishers put together here, for which no game's pair is at hand (DevJunior, 22.12.2026): the stunned Ganado's own tool torn
-out of his hand and swung at his head (tool-h, one-handed across) or down on it (tool-v, both hands), and the running takedown
-that swings once round his neck (fly). Added to a finish.dat (runtime/finisher.cpp).
+out of his hand and swung at his head (tool-h, one-handed across) or down on it (tool-v, both hands; tool-hl, tool-vl out of a
+left hand), and RE6's throw by the arm out of the run (arm-throw). Added to a finish.dat (runtime/finisher.cpp).
 
     paired_moves.py IN.dat OUT.dat --melee MELEE.dat --re6 DIR --leon pl00.drs --ganado em10.drs:440 --general LIST
 
 What moves them is captured motion wherever there is any: the grab and the pull are RE6's throw (finisher_throw) mirrored, so
 that it takes the right arm, where the Ganados hold their tools; the swing across is the first of the hatchet's combo
-(MELEE.dat 18), the blow with both hands RE6's melee_pursuit_both_h; the falls are those of finishers in IN.dat; the takedown
-begins and ends as RE6's finisher_down. Made here: the steps between them (feet planted and lifted one after the other), the
-hands on the haft, the blow put on the head, and the turn round the neck."""
+(MELEE.dat 18), the blow with both hands RE6's melee_pursuit_both_h; the falls are those of finishers in IN.dat. Made here: the steps between them (feet planted and lifted one after the other), the
+hands on the haft, and the blow put on the head."""
 import argparse
 import math
 import struct
@@ -123,18 +122,20 @@ def join(body, before, after, at, over):
     return g
 
 
-def tool_grab(st, last):
+def tool_grab(st, last, left=False):
     """RE6's throw mirrored up to the pull (frames 0..last): Leon has the Ganado's right arm."""
     lt, et, o, h = st.pair("r6-throw")
+    if left:  # he holds it in his left hand: the throw's own side
+        return [st.L.sample(lt, f) for f in range(last + 1)], [st.G.sample(et, f, o, h) for f in range(last + 1)]
     lp = [mirrored(st.L.sample(lt, f)) for f in range(last + 1)]
     gp = [mirrored(st.G.sample(et, f, o, h)) for f in range(last + 1)]
     return lp, gp
 
 
-def tool_pair(st, two):
+def tool_pair(st, two, left=False):
     L, G = st.L, st.G
     grab, wind = 24, 31                       # his hand comes off the haft; Leon's step into the swing is over
-    lp, gp = tool_grab(st, 34)
+    lp, gp = tool_grab(st, 34, left)
     # the pull slackens after the hand is off: the Ganado reels on into his stun
     gr, gq = G.fk(gp[grab + 4])
     clip = st.smash if two else st.slash
@@ -227,6 +228,7 @@ def tool_pair(st, two):
     if not two:  # the blow whirls him round (the way it pushes) onto his back, away from Leon
         spin = math.remainder(heading + math.pi + math.radians(-20) - yaw_of(r1[1]), 2 * math.pi)
         spin -= 2 * math.pi if spin > 0 else 0
+        spin += 2 * math.pi if spin < math.radians(-200) else 0  # (not nearly all the way round)
         print("whirled by %.0f degrees" % math.degrees(spin))
     c = (p0[20] + p0[24]) / 2 * [1, 0, 1]
     to = (p1[20] + p1[24]) / 2 * [1, 0, 1]
@@ -247,114 +249,6 @@ def tool_pair(st, two):
     lp = [ls[f] for f in range(total + 1)]
     gp = [gs[f] for f in range(end + 1)]
     return lp, gp, dict(hit=hit, down=down, cancel=min(total - 2, hit + 20), take=22, step=off)
-
-
-def fly_pair(st):
-    """Out of the run a leap at the neck, once round it with the legs swung out, and down with him in the headlock."""
-    L, G = st.L, st.G
-    lt, et, o, h = st.pair("r6-back")
-    # the capture's world: the Ganado at o faces +z, Leon comes from behind him. Here he comes from the front: his run-up is
-    # turned round the Ganado, and the swing brings him to where the capture has him
-    jump, fall = 8, 30
-    cut = 16                                   # the capture's frame the swing ends on
-    shift = fall - cut
-    gsrc = lambda f: float(np.interp(f, [0, jump, fall], [0, 5, cut])) if f <= fall else f - shift
-    total, gend = lt.max_frame + shift, et.max_frame + shift
-    neck_of = lambda q: G.fk(q)[1][3]
-    gs = {}
-    for f in range(gend + 1):
-        gs[f] = G.sample(et, gsrc(f), o, h)
-    foot = G.fk(gs[0])[1]
-    mid = (foot[20] + foot[24]) / 2 * [1, 0, 1]
-    turnback = turn(UP, 180)
-    ls = {}
-    for f in range(jump + 1):
-        q = L.sample(lt, f * 7.0 / jump)
-        ls[f] = L.moved(q, turnback, neck_of(gs[f]) * [1, 0, 1], (0, 0, 0))
-    a, b = ls[jump], L.sample(lt, cut)
-    na, nb = neck_of(gs[jump]), neck_of(gs[fall])
-    ra, rb = L.fk(a)[0][1], L.fk(b)[0][1]
-    # both ends as the swing's angle 0: the body's place off the neck and its turn, the way between them once round
-    ha, hb = a["hip"] - na, b["hip"] - nb
-    ang = lambda v: math.atan2(v[0], v[2])
-    aa, ab = ang(ha), ang(hb)
-    sweep = math.remainder(ab - aa, 2 * math.pi)
-    while sweep > -math.radians(270):  # all the way round him
-        sweep -= 2 * math.pi
-    print("fly: from %.0f degrees, swinging through %.0f" % (math.degrees(aa), math.degrees(sweep)))
-    rada, radb = np.hypot(ha[0], ha[2]), np.hypot(hb[0], hb[2])
-    fa, fb = RT.rot_y(aa).T, RT.rot_y(ab).T    # the bodies seen from the neck's side they are on
-    for f in range(jump + 1, fall):
-        t = (f - jump) / float(fall - jump)
-        w = smooth(t) * 0.75 + t * 0.25
-        th = aa + sweep * w
-        Y = RT.rot_y(th)
-        q = L.blend({"hip": a["hip"], "loc": {**a["loc"], 1: fa @ a["loc"][1], 17: fa @ a["loc"][17]}},
-                    {"hip": b["hip"], "loc": {**b["loc"], 1: fb @ b["loc"][1], 17: fb @ b["loc"][17]}}, smooth(t))
-        out = min(1.0, 1.25 * math.sin(math.pi * t) ** 2)
-        rad = lerp(lerp(rada, radb, t), 430, out)
-        y = lerp(lerp(ha[1], hb[1], t), -250, out)
-        neck = neck_of(gs[f])
-        # laid out: the trunk leans away from the neck, the legs thrown out behind it
-        q["loc"][1] = Y @ q["loc"][1]
-        q["loc"][17] = Y @ q["loc"][17]
-        rad_dir = Y @ np.array([0, 0, 1.0])
-        q["hip"] = neck + rad_dir * rad + UP * y
-        side = Y @ np.array([1.0, 0, 0])
-        rot, pos = L.fk(q)
-        # the hips' down axis turned out from the neck, so the legs sweep round at the height of his waist
-        want = rad_dir * 0.93 - UP * 0.30 + side * 0.22
-        legs = -rot[17][:, 1]
-        Rl = mix(np.eye(3), P.rotation_between(legs, want), out)
-        q["loc"][17] = Rl @ q["loc"][17]
-        trunk = rot[1][:, 1]
-        up = (neck + UP * 60) - q["hip"]
-        Rt = mix(np.eye(3), P.rotation_between(trunk, up), out)
-        q["loc"][1] = Rt @ q["loc"][1]
-        for s_, spread, bend in (("r", 24, 22), ("l", -30, 48)):  # scissored: one leg long, the other drawn up
-            u, m, _e = LEG[s_]
-            rot, _p = L.fk(q)
-            q = L.spin(q, u, turn(UP, spread * out))
-            rot, _p = L.fk(q)
-            q["loc"][m] = mix(q["loc"][m], turn([1, 0, 0], bend), out)
-        ls[f] = q
-    for f in range(fall, total + 1):
-        ls[f] = L.sample(lt, f - shift)
-    for _pass in range(4):  # his run goes over into the swing, no stop at the neck
-        was = {f: ls[f]["hip"] for f in range(jump - 4, jump + 6)}
-        for f in range(jump - 3, jump + 5):
-            ls[f] = dict(ls[f], hip=(was[f - 1] + 2 * was[f] + was[f + 1]) / 4)
-    # his arms round the neck while he swings: the right one round it, the left hand to his own wrist
-    for f in range(jump - 3, fall + 3):
-        w = min(ramp(f, jump - 4, jump + 1), 1 - ramp(f, fall - 3, fall + 3))
-        rot, pos = G.fk(gs[f])
-        n = lerp(pos[3], pos[4], 0.4)
-        _r, lpos = L.fk(ls[f])
-        toward = (lpos[0] - n) * [1, 0, 1]
-        toward = toward / max(1.0, np.linalg.norm(toward))
-        across = np.cross(UP, toward)
-        ls[f] = L.reach(ls[f], ARM["r"], n - toward * 95 + across * 60, pole=across * -1 + UP * 0.5, w=w)
-        ls[f] = L.reach(ls[f], ARM["l"], n - toward * 60 - across * 95, pole=across - UP * 0.2, w=w)
-    # the Ganado pulled about by the weight on his neck: he leans after it, turns a little with it, his arms fly out
-    for f in range(jump - 1, fall + 1):
-        t = min(1.0, max(0.0, (f - jump) / float(fall - jump)))
-        w = bump(f, jump - 2, (jump + fall) // 2, fall)
-        d = (ls[f]["hip"] - neck_of(gs[f])) * [1, 0, 1]
-        d /= max(1.0, np.linalg.norm(d))
-        q = G.spin(gs[f], 1, turn(np.cross(UP, d), 17 * w))
-        q = G.spin(q, 2, turn(UP, 16 * math.sin(2 * math.pi * t) * -1))
-        for s_, sg in (("r", -1), ("l", 1)):
-            u = ARM[s_][0]
-            side = G.fk(q)[0][2] @ np.array([sg, 0.25, 0.1])
-            arm = G.fk(q)[1]
-            now = arm[ARM[s_][1]] - arm[u]
-            q = G.spin(q, u, mix(np.eye(3), P.rotation_between(now, side), 0.55 * w))
-        moved = neck_of(q) - neck_of(gs[f])
-        gs[f] = q
-        ls[f] = dict(ls[f], hip=ls[f]["hip"] + moved * (1 if f > jump else ramp(f, jump - 3, jump + 1)))
-    # into Leon's frame: he starts at 0 facing +z
-    lp, gp = [ls[f] for f in range(total + 1)], [gs[f] for f in range(gend + 1)]
-    return lp, gp, dict(hit=26 + shift, down=33 + shift, cancel=total - 4, take=0, step=0.0)
 
 
 def ground(body, poses, slack=12.0):
@@ -414,10 +308,15 @@ def main():
         ap.add_argument(x, required=True)
     a = ap.parse_args()
     st = Studio(a)
-    st.rows = [r for r in st.rows if st.name(r) not in ("tool-h", "tool-v", "fly")]
+    st.rows = [r for r in st.rows if st.name(r) not in ("tool-h", "tool-v", "tool-hl", "tool-vl", "arm-throw", "fly")]
     finished(st, "tool-h", 14, 0, *tool_pair(st, False))
     finished(st, "tool-v", 14, 0, *tool_pair(st, True))
-    finished(st, "fly", 15, 0, *fly_pair(st))
+    finished(st, "tool-hl", 14, 0, *tool_pair(st, False, True))
+    finished(st, "tool-vl", 14, 0, *tool_pair(st, True, True))
+    # out of the run (DevJunior, 23.12.2026: "mejor cambia la tijera por esa llave dónde jala el brazo y luego lo usa como palanca
+    # para llevarlo al suelo"): RE6's throw by the arm, the same two motions
+    throw = next(r for r in st.rows if st.name(r) == "r6-throw")
+    st.rows.append(struct.pack(">B", 15) + throw[1:44] + b"arm-throw".ljust(16, b"\0") + throw[60:])
     st.ents[0] = b"FIN2" + struct.pack(">I", len(st.rows)) + b"".join(st.rows)
     data = P.dat(list(zip(st.tags, st.ents)))
     Path(a.dst).write_bytes(data)

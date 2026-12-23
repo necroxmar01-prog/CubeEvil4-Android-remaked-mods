@@ -446,7 +446,7 @@ cEm* gFor;  // the Ganado the next one is drawn for (0 unknown)
 // cloth hangs on him), the saw, the crossbow, the dynamite
 bool armedWithTool(cEm* em)
 {
-    if (!em || em->id < 0x10 || em->id > 0x20 || (em->flag & 0x01000000)) {
+    if (!em || em->id < 0x10 || em->id > 0x20) {
         return false;
     }
     const FREE_EM10* w = EM10_WK(em);
@@ -460,7 +460,11 @@ bool fitsKind(const Finish& t, int kind)
     }
     if (t.kind == 14 && (kind == 14 || (kind == 0 && !gDodged))) {
         // (the pitchfork, 1.7 m long, only from above)
-        return armedWithTool(gFor) && (EM10_WK(gFor)->Wep_type != 1 || re6Pair(t, "tool-v"));
+        // (23.12.2026: a left-handed one's out of his left hand, "tool-hl" / "tool-vl")
+        const size_t n = strlen(t.name);
+        const bool left = n > 1 && t.name[n - 1] == 'l';
+        return armedWithTool(gFor) && left == ((gFor->flag & 0x01000000) != 0) &&
+               (EM10_WK(gFor)->Wep_type != 1 || re6Pair(t, "tool-v"));
     }
     if (t.kind == 0 && kind == 0) {
         // a standing Ganado: the RE9 counter alone in the bullet time, RE6's as above
@@ -624,6 +628,14 @@ void takeTool(cPlayer* pl, cEm* em)
     gTool.frames = 0;
     gTool.pos = wep->pos;
     gTool.ang = wep->ang;
+    if (em->flag & 0x01000000) {  // out of a left hand: as em10WeaponSet turns it over, back
+        gTool.pos.x = -gTool.pos.x;
+        if (w->Wep_type == 1) {
+            gTool.ang.y = -gTool.ang.y, gTool.ang.z = -gTool.ang.z;
+        } else {
+            gTool.ang.z = 3.1415927f - gTool.ang.z;
+        }
+    }
     re4_log("finisher: Leon takes the Ganado's tool (kind %d)", (int) w->Wep_type);
     w->pWeapon = 0;
     w->Wep_type = 0;
@@ -1183,7 +1195,7 @@ void re4_finish_for(void* em)
 // the arm. Returns the kind for re4_finish_arm, -1 the kicks
 int re4_finish_now_and_then(void)
 {
-    const unsigned kToolShare = 40, kThrowShare = 25;
+    const unsigned kToolShare = 60, kThrowShare = 20;
     int c[kMax];
     gSeed = gSeed * 1664525u + 1013904223u;
     const unsigned roll = (gSeed >> 16) % 100u;
@@ -1550,6 +1562,34 @@ int re4_finish_rises(void* p)
         w->Be_flg &= ~0x20;
     }
     em->setRno(1, 0x1E, 0, 0);
+    return 1;
+}
+
+// (DevJunior, 23.12.2026: "nunca pasó el quitarle la herramienta a un zombie y darle con ella") The game drops a Ganado's tool at
+// the first hit into his body, the stuns that offer a blow (head, leg, flash) came after that: he hardly ever had one then.
+// Patch 1009 (em10.cpp em10_R1_Dm_Small, the two hits into the body) asks here: 1 he keeps it, three times in four, while the
+// pack has the pairs; a hit into the arm that holds it still knocks it out of his hand
+int re4_tool_keep(void* p)
+{
+    cEm* em = (cEm*) p;
+    if (!leon() || !on() || !em || em->hp <= 0 || !armedWithTool(em)) {
+        return 0;
+    }
+    load();
+    bool pairs = false;
+    for (int i = 0; i < gCount; i++) {
+        pairs = pairs || gFin[i].kind == 14;
+    }
+    gSeed = gSeed * 1664525u + 1013904223u;
+    if (!pairs || (gSeed >> 16) % 4u == 0) {
+        return 0;
+    }
+    static int said;
+    if (said < 12) {
+        said++;
+        re4_log("finisher: the Ganado %#x keeps his tool (kind %d, %s hand)", (unsigned) em->id, (int) EM10_WK(em)->Wep_type,
+                em->flag & 0x01000000 ? "left" : "right");
+    }
     return 1;
 }
 

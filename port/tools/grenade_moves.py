@@ -7,6 +7,7 @@ wep/pl_grenade.cpp):
     0xA9 0160_hold_loop       the aim idle, aimed down (the game's three-way aim 0x11)
     0xAA                      ... level (0x14)
     0xAB                      ... up (0x17)
+    0xAD 0158_hold_end        lowered again when the aim is let go (0x10, patch 1009)
     0xAC 1400_throwing        the throw (0x12 / 0x15 / 0x18 and the last one's 0x13 / 0x16 / 0x19)
 
 from cha0_wp5400H (the remake's hand grenade). Fitted to Leon's skeleton as his other movements are
@@ -41,7 +42,7 @@ import re_motlist as R  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
 from tools.motion import fcv, modelbin  # noqa: E402
 
-DRAW, AIM, THROW = 0xA8, 0xA9, 0xAC
+DRAW, AIM, THROW, LOWER = 0xA8, 0xA9, 0xAC, 0xAD
 PITCH = 22.0          # degrees the aim's down / up lean the upper body
 RELEASE_LEAD = 5      # game frames of the throw before the release (pl_grenade.cpp throwFrame)
 HAND = 10             # Leon's right hand
@@ -125,6 +126,11 @@ def main():
     new.append((DRAW, data, len(fit.frames) - 1))
     print("grenade 0x%X draw: %d game frames, %d bytes; check mean/worst %.1f/%.1f deg" % (
         DRAW, len(fit.frames), len(data), c[0], c[1]))
+    m = motion("0158_hold_end")
+    fit = P.Fit(m, model, "leon", 2.0, a.tolerance, m.frames, True)
+    data = serialise(fit)
+    new.append((LOWER, data, len(fit.frames) - 1))
+    print("grenade 0x%X lowered: %d game frames, %d bytes" % (LOWER, len(fit.frames), len(data)))
     # the aim: one still pose (the hold loop does not move), down / level / up
     m = motion("0160_hold_loop")
     fit = P.Fit(m, model, "leon", 2.0, a.tolerance, m.frames, True)

@@ -121,6 +121,8 @@ bool field(cPlayer* pl)
 }
 
 // The change, in slot 1 (TaskExec), the game's main task suspended meanwhile (as SubScreenExit's).
+void hideNew(cPlayer* pl);
+
 void swapTask(int)
 {
     cItem* p = gSwapItem;
@@ -147,6 +149,7 @@ void swapTask(int)
             pl->weaponLoad(no, type);
             pG->bullet_type = lv;
             pl->weaponInit();
+            hideNew(pl);
             if (moving && pl->r_no_1 == 0) {
                 pl->r_no_1 = r1;
                 pl->r_no_2 = 0;
@@ -197,6 +200,7 @@ struct Switch {
     bool over;  // drawn: the carry of the weapon takes the arms from here (re4_swap_over)
 };
 Switch gSwitch;
+const float kLongTail = 2.5f;
 const float kAwayPace = 1.7f, kDrawPace = 1.6f;  // clip frames (30 a second) a game frame
 
 bool isLong(int no)
@@ -226,6 +230,15 @@ void show(cPlayer* pl, bool on)
         pl->Wep->setTrans(on ? 1 : 0, 1);  // (1: grenades too)
     }
     gSwitch.shown = on;
+}
+
+// (DevJunior, 23.12.2026, video 130316) the new weapon hidden from the change on until he draws it: for one picture it lay in the
+// hand and on his back
+void hideNew(cPlayer* pl)
+{
+    if (gSwitch.phase == kWaits && ItemMgr.weapon()) {
+        show(pl, false);
+    }
 }
 
 void request(cItem* p, bool bare, const char* name)
@@ -340,7 +353,7 @@ int re4_swap_pose(cPlayer* pl)
         s.phase = kNone;
         if (was == kAway) {
             change(s.item, s.bare, s.name);
-        } else if (was != kWaits && !s.shown) {
+        } else if (!s.shown) {
             show(pl, true);
         }
         return 0;
@@ -376,7 +389,9 @@ int re4_swap_pose(cPlayer* pl)
             show(pl, true);
         }
         s.w = 1.0f;
-        if (s.shown && s.at >= s.end - 7.0f) {
+        // (DevJunior, 23.12.2026, video 130316: "hay que recortar ese jalón último de la escopeta") a long gun: once it is in his
+        // hand the carry takes over; the clip's rest swings him to the left and pulls the gun across the hips
+        if (s.shown && s.at >= (isLong(pG->weapon_no) ? s.mark + kLongTail : s.end - 7.0f)) {
             s.over = true;  // the weapon's carry blends in over it; without one re4_swap_over lets the arms down
             return 0;
         }

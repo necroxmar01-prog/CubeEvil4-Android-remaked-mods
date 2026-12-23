@@ -640,6 +640,8 @@ void lastBlow(cEm* foe)
 
 // The tackle through a window (DevJunior, 22.12.2026: "la tacleada no puede romper vidrios"): windows and glass (cEmWindow, id
 // 0x46) ignore a kick's hurt and the tackle had no other. While he runs in it, one near before him gets the knife's line
+extern "C" int re4_box_ram(void);  // runtime/melee.cpp
+
 void tackleGlass(cPlayer* pl)
 {
     for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
@@ -934,6 +936,11 @@ void plFist(cPlayer* pl)
         approach(pl, foe, re4fists::reachOf(s, r.part), re4_bullet_share());
         if (gSlot == kSpecial && !gSpecialTurns && pl->Motion.Seq_frame >= 3.0f && ((int) pl->Motion.Seq_frame & 1)) {
             tackleGlass(pl);
+            const int boxes = re4_box_ram();
+            if (boxes && gSaid < 24) {
+                gSaid++;
+                re4_log("fists: the tackle breaks %d box%s", boxes, boxes > 1 ? "es" : "");
+            }
         }
         // the blow lands on its hit frame or, missing, over the kHitFrames after it (the foe steps in)
         // (the last frame of the window: the next frame passes it, at the blow's pace; a miss is told too)

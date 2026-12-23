@@ -963,7 +963,7 @@ bool boxOn()
 }
 
 // How far `other` lies beyond the strike's reach from Leon (its side's distance; negative: out of reach)
-f32 boxReach(cEmBox* target, cEm* other)
+f32 boxReach(cEmBox* target, cEm* other, f32 splash = kBoxSplash)
 {
     if (!pPL || !other || other == target || other->id != kBoxId || other->hp <= 0 || other->type == 4) {
         return -1.0f;  // type 4: a bird's nest in a tree
@@ -977,7 +977,7 @@ f32 boxReach(cEmBox* target, cEm* other)
     const f32 dz = other->pos.z - pPL->pos.z;
     const f32 d = sqrtf(dx * dx + dz * dz);
     const f32 side = w->size.x > w->size.z ? w->size.x : w->size.z;
-    if (d - side > kBoxSplash) {
+    if (d - side > splash) {
         return -1.0f;
     }
     if (d > side && fabsf(GetXZAngleLocal(&pPL->pos, &other->pos, pPL->ang.y)) > kBoxCone) {
@@ -987,13 +987,13 @@ f32 boxReach(cEmBox* target, cEm* other)
 }
 
 // The boxes the strike reaches besides the struck one, the nearest first: broken as it is
-int breakNear(cEmBox* target)
+int breakNear(cEmBox* target, f32 splash = kBoxSplash)
 {
     cEm* pick[kBoxMore] = {};
     f32 dist[kBoxMore] = {};
     int n = 0;
     for (cEm* e = EmMgr.getActiveWork(); e; e = EmMgr.getNext(e)) {
-        const f32 d = boxReach(target, e);
+        const f32 d = boxReach(target, e, splash);
         if (d < 0.0f) {
             continue;
         }
@@ -1225,6 +1225,13 @@ void* re4_box_strike_func(void)
 int re4_axe_done(float frame, int hit_at, int end)
 {
     return axeDone(frame, hit_at, end != 0) ? 1 : 0;
+}
+
+// runtime/fists.cpp: Leon runs into boxes, barrels and vases with the tackle (DevJunior, 23.12.2026: "la tacleada no puede romper
+// ni cubos y cajas cercanas"): the ones before him whose side is this near break; how many
+int re4_box_ram(void)
+{
+    return pPL && pG && pG->pl_type == 0 ? breakNear(0, 550.0f) : 0;
 }
 
 // For the tests: whether the box strike on `target` breaks `other` too (its distance beyond the reach, < 0 not)

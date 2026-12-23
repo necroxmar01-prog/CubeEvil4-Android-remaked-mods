@@ -691,7 +691,11 @@ void aimMove(cPlayer* pl)
 // (DevJunior, 22.12.2026: "la animacion de recarga es algo lenta a comparacion de la original") the reload's motions are as long as
 // the disc's, but the hands' way in them fills all of it: Leon's and the weapon's own play kReloadPace faster, both
 // alike (the rounds go in on the weapon's frame). Set back when the reload is left: MotionSetCore keeps the pace it finds
+// (DevJunior, 23.12.2026: "la animación de recarga custom pasa muy rápido, solo un 15% menos de velocidad") the shotgun's
+// tactical reload (move.dat's, runtime/locomotion.cpp) a little slower
 const f32 kReloadPace = 1.3f;
+const f32 kTacticalReload = 0.85f;
+extern "C" int re4_move_tactical(void);
 
 void reloadPace(cPlayer* pl)
 {
@@ -702,11 +706,12 @@ void reloadPace(cPlayer* pl)
                      pl->Wep && pl->Wep->m_pWep;
     if (now) {
         cObjWep* obj = (cObjWep*) pl->Wep->m_pWep;
+        const f32 pace = re4_move_tactical() ? kReloadPace * kTacticalReload : kReloadPace;
         if (!paced) {
-            re4_log("reload: at %.0f %% of its pace (weapon %d)", (double) (kReloadPace * 100.0f), (int) pG->weapon_no);
+            re4_log("reload: at %.0f %% of its pace (weapon %d)", (double) (pace * 100.0f), (int) pG->weapon_no);
         }
-        pl->Motion.Seq_speed = kReloadPace;
-        obj->Motion.Seq_speed = kReloadPace;
+        pl->Motion.Seq_speed = pace;
+        obj->Motion.Seq_speed = pace;
         paced = true;
         whose = pl;
         gun = obj;
@@ -909,6 +914,20 @@ bool overlay(cPlayer* pl, void* mot, void* seq, int start, f32 speed, f32 at, f3
     }
     // the walk pose as MotionMove makes it: keys, local matrices, the motion's leg IK on the floor
     gWalk.Hokan_cnt = 0;
+    // (DevJunior, 23.12.2026: "volvieron los pequeños cortes de animaciones al cambiar de estado") a layer that ran by itself
+    // while a start or a stop played and is led by the movement's step again jumped to that step: blended as a new one
+    if (at >= 0.0f && upper > 0 && gCross <= 0.0f && gWalk.Seq_frame_num && gShownUpper > 0 &&
+        re4_pad_frame() - gShownFrame <= 2u) {
+        f32 off = fabsf(at - gWalk.Seq_frame);
+        off = off > (f32) gWalk.Seq_frame_num * 0.5f ? (f32) gWalk.Seq_frame_num - off : off;
+        if (off > 3.5f) {
+            memcpy(gFromQ, gShownQ, sizeof gFromQ);
+            memcpy(gFromHas, gShownHas, sizeof gFromHas);
+            gFromSwing = gShownSwing;
+            gFromShift = gShownShift;
+            gCross = 1.0f;
+        }
+    }
     if (at >= 0.0f) {
         gWalk.Seq_frame = at;
         gWalk.Seq_speed = 0.0f;

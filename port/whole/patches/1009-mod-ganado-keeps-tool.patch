@@ -1,0 +1,35 @@
+# Patch 1009 (mods; DevJunior, 23.12.2026). Not a bug of the prototype: port features of the mods. em10.cpp em10_R1_Dm_Small: a hit
+# into the body no longer always makes a Ganado drop his tool, so that Leon can take it (runtime/finisher.cpp re4_tool_keep).
+# wep/pl_grenade.cpp wepDown: the grenade lowered again (0x10) with the remake's motion too (move.dat 0xAD, as patch 0972).
+# On the lines as they are (em10.cpp keeps its line numbers).
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -13720,7 +13720,7 @@
+                 w->Se_no = w->Se_tbl[1];
+                 break;
+             }
+-            em->setWeaponFall();
++            if (!re4_tool_keep(em)) em->setWeaponFall(); /* port: patch 1009 */
+             flag = 1;
+             if (w->Wep_type == 1) {
+                 DM_SMALL_WEP_MOT_SE(0x159, 0x15A)
+@@ -13779,7 +13779,7 @@
+                 flag = 0x41;
+                 break;
+             }
+-            em->setWeaponFall();
++            if (!re4_tool_keep(em)) em->setWeaponFall(); /* port: patch 1009 */
+             if (w->Wep_type == 1) {
+                 DM_SMALL_WEP_MOT_SE(0x159, 0x15A)
+             }
+--- a/src/wep/pl_grenade.cpp
++++ b/src/wep/pl_grenade.cpp
+@@ -447,7 +447,7 @@
+ static void wepDown(cPlayer* pl)
+ {
+     if (dmMotCk()) {
+-        MotionSetCore(pl, &pl->Motion, WEP_ARC_PTR(0x10), 0, 3, 5, 0);
++        MotionSetCore(pl, &pl->Motion, GREN_MOT(pG->pWep, 0x10), 0, 3, 5, 0); /* port: patch 1009 */
+         pl->r_no_0 = 0;
+         pl->r_no_1 = 0;
+         pl->r_no_2 = 2;

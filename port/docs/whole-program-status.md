@@ -26286,3 +26286,22 @@ correctamente“.
   als Tritte gezogen. Wieder leer (`rest_parts.py melee`): vier Tritte auf Stehende, zwei auf Kniende.
 - Wer `finish.dat` neu baut, lässt `rest_parts.py finish` als letzten Schritt laufen.
 - Geprüft am PC: `--runtime-test` 0 failed mit den Dateien von v14. Nicht auf einem Gerät geprüft. Keine Änderung an der App.
+
+## Mods, 23.12.2026: Rückmeldungen zu v14 (Bericht 20261223-013832, Videos 130316 bis 130330)
+
+- **Waffe auf dem Rücken schwebt**: `cam_ctrl.cpp` blendet Leon beim Blick in Schränke über `DPF_PL` aus, nicht über `be_flag`;
+  `wardrobe.cpp backCarrier` fragt jetzt beides (wie `objWep.cpp`).
+- **Schnitt beim Anhalten / Zustandswechsel**: das Spiel setzte erst seinen Stand, unser Clip kam ein Bild später darüber, das Tempo
+  war sofort weg. `locomotion.cpp ahead` setzt Anhalten und Losgehen an Stelle der Routine, Tempo läuft über 8 Bilder aus (0x400).
+  Die Trab-Schleife (180 Bilder) hat acht Schritte und wurde als einer gerechnet: `stepShare` / `stepFrame` (Knöchelabstand
+  Trab zu Sprint schlimmstenfalls 1144 mm, jetzt 352). `free_move.cpp overlay` blendet, wenn eine Armschicht im Takt springt.
+- **Lange Waffen langsamer**: Schleifen waren gleich schnell, die Starts nicht (72 gegen 133 mm je Bild): `kLongStart`.
+- **Waffenwechsel**: lange Waffe nach dem Griff direkt in die Trage (`kLongTail`), neue Waffe bis dahin unsichtbar (`hideNew`).
+- **Rempler** bricht Kisten, Fässer, Vasen (`re4_box_ram`). **Taktisches Nachladen** 15 % langsamer (`kTacticalReload`).
+- **Schuss der Schrotflinte**: der der Disc mit Pumpen, auf unseren Anschlag übertragen (`shotgun_original_shot.py`, 45 Bilder).
+- **Granate**: Absenken 0x10 vom Remake (`move.dat` 0xAD, Patch 1009, `grenade_moves.py`).
+- **Werkzeug**: ein Körpertreffer nahm es immer, vor jeder Betäubung. Patch 1009 / `re4_tool_keep`: drei von vier Mal behält er es.
+  Paare für Linkshänder (`tool-hl`, `tool-vl`), Anteil 60 %.
+- **Aus dem Lauf**: statt der Schere der Armhebelwurf (`arm-throw`, die Bewegungen von `r6-throw`, Art 15).
+- **Wärme**: keine Änderung. Bildschirm bleibt bei 120 Hz, obwohl die App 60 verlangt (HyperOS); 3x, Aufnahme und Laden zugleich.
+- Geprüft am PC: i686 `--runtime-test` 0 failed mit den Dateien von v15, armhf baut. Nicht auf einem Gerät geprüft.

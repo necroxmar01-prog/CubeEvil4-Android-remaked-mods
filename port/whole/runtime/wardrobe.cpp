@@ -166,12 +166,15 @@ cModel* backCarrier(const Adjust& a)
         }
         // some cutscenes move the player himself (report of DevJunior, 09.11.2026: Leon outside the window in
         // r100, no event body "pl0000" then)
-        return (pPL->be_flag & 2) ? (cModel*) pPL : 0;
+        return (pPL->be_flag & 2) && !DpfFlagChk(pG, DPF_PL) ? (cModel*) pPL : 0;
     }
     // (DevJunior, picture 125906, 14.12.2026: "a veces al interactuar con algunas cosas el arma de la espalda queda
     // suspendida") the game hides Leon (setTrans 0) while the camera looks at a cupboard he opens: the weapon on his
     // back hidden with him
-    return (pPL->be_flag & 2) ? (cModel*) pPL : 0;
+    // (DevJunior, 23.12.2026, video 130330: "volvió el detalle de las armas en la espalda") cam_ctrl.cpp hides him another way
+    // while it looks into something: no figure of the player drawn at all (DPF_PL), his flags as they were; objWep.cpp
+    // asks for both too
+    return (pPL->be_flag & 2) && !DpfFlagChk(pG, DPF_PL) ? (cModel*) pPL : 0;
 }
 
 bool longWeapon(int no)
