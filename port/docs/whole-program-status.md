@@ -26439,3 +26439,19 @@ recargue de 1 x1 … y con las mejoras aumente relativamente“.
 - Ohne Zielen endet es erst, wenn die Waffe wieder in den Händen liegt, vorher 4 Bilder nach der letzten Patrone. Bei endloser Munition wie bisher.
 - Geprüft am PC: `runtime-test` 0 Fehler (5 Patronen 129 / 106 / 82 Bilder, eine 51 / 44 / 37, kein Sprung). **Nicht getestet:** auf dem Gerät,
   vor allem der Ton.
+
+## Mods: Aufprall wirft die Umstehenden zurück, niemand schlägt in Zweikampf-Animationen, Granaten, schnellere Hiebe (23.12.2026)
+
+Wünsche von DevJunior (23.12.2026, 06:23, 07:19 und 07:22), Videos 130296 und 130421.
+
+- **Aufprall** (`breath.cpp re4_impact`, `finisher.cpp impactFrame`): schlägt ein geworfener Ganado auf (RE6-Wurf, Armwurf, Nackenwurf von hinten) oder
+  befreit sich Leon (von vorn, von hinten, vom Boden, nach dem Kettensägen-Duell), fallen die anderen bis 1,9 m um und weichen bis 3,2 m zurück; dazu
+  ein kurzes Beben. Die Bilder des Aufpralls stammen aus den Bewegungen der Paare. Bei den Würfen vorher schon zu Beginn, ohne sichtbaren Grund.
+  Tritte, Messer und Beil: unverändert, ohne Aufprall.
+- **Niemand schlägt dazwischen:** während jedes Finishers und jeder Befreiung beginnt kein anderer im Umkreis von 6 m einen Angriff
+  (`re4_breath_others`). Der Griff von hinten ließ die anderen im Original absichtlich sofort zuschlagen; mit dem Paket warten sie (Patch 1014).
+- **Granate in der Hand:** `cPlayer::interrupt` (Ausweichen, Treffer, Ereignis) füllt bei Granaten die Bewegungstabelle neu mit den Bewegungen des
+  Spiels, sie blieben bis zum nächsten Waffenwechsel. `re4_move_table_check` setzt die des Pakets gleich wieder ein.
+- **Hiebe der Ganados:** 13 Bilder heben, 2 bis 6 oben (jedes Mal anders), 5 schlagen: 20 bis 24 statt immer 30 Bilder.
+- Geprüft am PC: `runtime-test` 0 Fehler (neu: Granatentabelle, kürzester und längster Hieb), armhf baut. **Nicht getestet:** auf dem Gerät;
+  Aufprall und Warten nur gebaut, die Prüfung am PC hat keine Ganados.

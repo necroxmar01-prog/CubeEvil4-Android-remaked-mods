@@ -11,6 +11,7 @@
 #include "em.h"
 #include "em10.h"
 #include "player.h"
+#include "quake.h"
 
 #include <math.h>
 
@@ -23,6 +24,9 @@ namespace {
 
 const f32 kNear = 2300.0f, kRound = 6000.0f;  // mm
 const int kWait = 60;                         // two seconds
+// the impact (re4_impact): those within kThrown are knocked off their feet, those within kStagger reel
+const f32 kThrown = 1900.0f, kStagger = 3200.0f;
+unsigned gFrame, gImpactAt;                   // the frame hook's count; the last impact's
 struct Held {
     cEm* em;
     int left;
@@ -36,6 +40,7 @@ bool ganado(const cEm* m)
 
 void frame(unsigned)
 {
+    gFrame++;
     for (Held& h : gHeld) {
         if (!h.em) {
             continue;
@@ -51,17 +56,39 @@ void frame(unsigned)
     }
 }
 
-}  // namespace
-
-extern "C" {
-
-void re4_breath_one(void* p, int frames)
+void hook()
 {
     static bool hooked;
     if (!hooked) {
         hooked = true;
         re4_add_frame_hook(frame);
     }
+}
+
+// The game's own flinch, without hurt: only one on his feet in his walk or about to strike (routines 0x10..0x17, his weapon's
+// swings from 0x20), no parasite, no shield, no chainsaw, nobody on a ladder or climbing
+bool reel(cEm* m, const Vec& from)
+{
+    FREE_EM10* w = EM10_WK(m);
+    const bool up = m->r_no_0 == 1 && ((m->r_no_1 >= 0x10 && m->r_no_1 <= 0x17) || m->r_no_1 == 0x1B);
+    if (!up || w->pCore || w->pParasite || w->pShield || w->Wep_type == 4 || (w->Be_flg & 0x80) || m->dmg.isDamage()) {
+        return false;
+    }
+    static YARARE_INFO chest;
+    chest.parts_no = 2;
+    m->dmg.m_pDamageYarare = &chest;
+    m->dmg.m_PosFrom = from;
+    m->setRno(2, 0, 0, 0);
+    return true;
+}
+
+}  // namespace
+
+extern "C" {
+
+void re4_breath_one(void* p, int frames)
+{
+    hook();
     cEm* em = (cEm*) p;
     Held* slot = 0;
     for (Held& h : gHeld) {
@@ -79,12 +106,31 @@ void re4_breath_one(void* p, int frames)
     }
 }
 
+// Every frame of a finisher or an escape (DevJunior, 23.12.2026, 07:22: "para que los enemigos no ataquen cuando hago animaciones de
+// ... combate con los enemigos en cuestión"): nobody but the one it is with begins an attack. In a grab and in the chainsaw's clash the
+// game holds them back itself (em10.cpp, STA_PL_CATCHED)
+void re4_breath_others(void* p, void* victim)
+{
+    const cPlayer* pl = (const cPlayer*) p;
+    for (cEm* m = EmMgr.getActiveWork(); pl && m; m = EmMgr.getNext(m)) {
+        if (m == (cEm*) victim || !ganado(m)) {
+            continue;
+        }
+        const f32 dx = m->pos.x - pl->pos.x, dz = m->pos.z - pl->pos.z;
+        FREE_EM10* w = EM10_WK(m);
+        if (dx * dx + dz * dz < kRound * kRound && (s16) w->Atk_wait < 5) {
+            w->Atk_wait = 5;
+        }
+    }
+}
+
 void re4_release_breath(void* p)
 {
     cPlayer* pl = (cPlayer*) p;
     if (!pl) {
         return;
     }
+    const bool shoved = gImpactAt && gFrame - gImpactAt < 150;  // the impact of the same escape did that already
     int waits = 0, flinch = 0;
     for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
         if (!ganado(m) || fabsf(m->pos.y - pl->pos.y) > 1500.0f) {
@@ -96,17 +142,7 @@ void re4_release_breath(void* p)
         }
         re4_breath_one(m, kWait);
         waits++;
-        FREE_EM10* w = EM10_WK(m);
-        // the flinch: only one on his feet in his walk or about to strike (routines 0x10..0x17, his weapon's swings from
-        // 0x20), no parasite, no shield, no chainsaw, nobody on a ladder or climbing
-        const bool up = m->r_no_0 == 1 && ((m->r_no_1 >= 0x10 && m->r_no_1 <= 0x17) || m->r_no_1 == 0x1B);
-        if (up && d2 < kNear * kNear && !w->pCore && !w->pParasite && !w->pShield && w->Wep_type != 4 &&
-            !(w->Be_flg & 0x80) && !m->dmg.isDamage()) {
-            static YARARE_INFO chest;
-            chest.parts_no = 2;
-            m->dmg.m_pDamageYarare = &chest;
-            m->dmg.m_PosFrom = pl->pos;
-            m->setRno(2, 0, 0, 0);
+        if (!shoved && d2 < kNear * kNear && reel(m, pl->pos)) {
             flinch++;
         }
     }
@@ -114,6 +150,42 @@ void re4_release_breath(void* p)
     if (said < 12) {
         said++;
         re4_log("breath: Leon is free: %d Ganados hold back for %d frames, %d of them flinch", waits, kWait, flinch);
+    }
+}
+
+// The impact of an enemy slammed to the floor or thrown off (DevJunior, 23.12.2026: "al hacer ejecuciones que tengan un azote ... no
+// hacen que se alejen los enemigos como si fuera un impacto, también pasa cuando me libero de agarres"; "como tal el remake aleja a los
+// enemigos cuando haces un contra ataque cuando te agarran o algo por el estilo menos por el melee común"). finisher.cpp calls it on the
+// frame of it, at `at`: the others close by are knocked off their feet away from it with the hurt of the game's kick (as
+// finisher.cpp pushOthers), those a little further reel, and all hold their next attack back. Not Leon's blows and kicks
+void re4_impact(const Vec* at, void* victim)
+{
+    hook();
+    gImpactAt = gFrame ? gFrame : 1;
+    int thrown = 0, reeled = 0;
+    static Vec from;  // (dmg keeps its own; the reel's too)
+    from = *at;
+    for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+        if (m == (cEm*) victim || m->id < 0x10 || m->id >= 0x40 || m->hp <= 0 || !(m->be_flag & 1) ||
+            fabsf(m->pos.y - at->y) > 1200.0f) {
+            continue;
+        }
+        const f32 dx = m->pos.x - at->x, dz = m->pos.z - at->z, d2 = dx * dx + dz * dz;
+        if (d2 < kRound * kRound && ganado(m)) {
+            re4_breath_one(m, kWait + 30);
+        }
+        if (d2 < kThrown * kThrown && !(m->dmg.m_Flag & 1)) {
+            m->dmg.set(0, 10, 0x14, &from, d2, &m->hitInfo);
+            thrown++;
+        } else if (d2 < kStagger * kStagger && ganado(m) && reel(m, from)) {
+            reeled++;
+        }
+    }
+    QuakeExec(0, 0, 6, 5.0f, 2);
+    static int said;
+    if (said < 12) {
+        said++;
+        re4_log("breath: the impact: %d thrown back, %d reel", thrown, reeled);
     }
 }
 

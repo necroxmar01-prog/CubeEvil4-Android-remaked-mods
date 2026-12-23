@@ -1,0 +1,23 @@
+# Patch 1014 (mods; DevJunior, 23.12.2026: "para que los enemigos no ataquen cuando hago animaciones de ... agarres"). Not a bug of
+# the prototype: a port feature of the mods. While one Ganado holds Leon from behind (STA_PL_CATCHHOLD) the game lets the others strike
+# at once; with a mod's finishers and grabs (runtime/finisher.cpp re4_hold_calm) they wait as in every other grab. No line moves.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -364,7 +364,7 @@
+ extern "C" int re4_escape_standing(void* em);        /* port (patch 0964): runtime/finisher.cpp */
+ extern "C" int re4_grab_hold(void* em, float* ang, float* x, float* z); /* port (patch 0965): runtime/finisher.cpp */
+ extern "C" void* re4_grab_leon(void* pl, void* mot);                    /* port (patch 0965): runtime/finisher.cpp */
+-extern "C" void re4_grab_turn(void* em);                                /* port (patch 0965): runtime/finisher.cpp */
++extern "C" void re4_grab_turn(void* em);                                /* port (patch 0965): runtime/finisher.cpp */ extern "C" int re4_hold_calm(void); /* port (patch 1014) */
+ void em10HandSet(cEm10* em, int a);
+ void em10ActEvtSetTrade(cEm10* em);
+ void em10ActEvtSetKick(cEm10* em);
+@@ -2481,7 +2481,7 @@
+             w->Atk_wait = 5;
+         }
+     }
+-    if (StaFlagChk(pG, STA_PL_CATCHHOLD)) {
++    if (StaFlagChk(pG, STA_PL_CATCHHOLD) && !re4_hold_calm()) { /* port (patch 1014, mods): the others wait */
+         w->Atk_wait = 0;
+     }
+     if (w->Dash_wait) {

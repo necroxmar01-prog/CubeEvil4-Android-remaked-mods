@@ -599,7 +599,7 @@ u16* seqOf(const cEm* em)
 // (DevJunior, 23.12.2026: "retocar los ataques de los ganados para que tengan mejores animaciones ... los hacen vulnerables y poco
 // predecibles para hacer parry o esquive ya que el arma la ponen atacando como si tuvieran cuchillo todos") The three clips the swing
 // drew from are the 2023 game's for a dagger: the hand goes back low behind the hip, out of Leon's sight, and stabs. Now each tool
-// has strikes of its own out of the same library, the tool up where he sees it, the blow always on the same game frame after it, and
+// has strikes of its own out of the same library, the tool up where he sees it, the blow soon after it (ganado_cfg.h), and
 // soon free again: the hatchet down from over the head, the sickle across from the side, the torch and the clubs from the shoulder.
 // Clips and frames: port/tools/ganado_strikes.py. A ganado.cfg with clips or a pace of its own for the zone
 // (CubeEvil4 Studio), or a library without them: as before.
@@ -633,7 +633,9 @@ bool weaponStrike(cEm* em, int z, const u16* game, void** m0, void** m1)
             }
             u16* seq = seqOf(em);
             int hit = 0;
-            const int keys = re4ganado::makeStrikeSequence(game, gRow[r].last, s, seq, &hit);
+            const int hold = re4ganado::kHoldLeast +
+                             (int) ((gSeed >> 20) % (u32) (re4ganado::kHoldMost - re4ganado::kHoldLeast + 1));
+            const int keys = re4ganado::makeStrikeSequence(game, gRow[r].last, s, seq, &hit, hold);
             *m0 = gRow[r].mot;
             *m1 = seq;
             static u32 said;

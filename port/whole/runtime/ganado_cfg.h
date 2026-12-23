@@ -301,16 +301,20 @@ struct Strike {
     const char* clip;
     int from, top, hit;
 };
-const int kRaiseKeys = 15;   // game frames in which the tool goes up ...
-const int kHoldKeys = 9;     // ... it stays there, seen by Leon ...
-const int kBlowKeys = 6;     // ... the blow after it lands on this one: every weapon's hit on the same game frame
+// (the same day, 06:23: "duran mucho con el hacha con la mano arriba haciendo que esquivar sea muy fácil o hacer parry"; until then 15, 9
+// and 6, a whole second, always the same) quicker, and how long it stays up is another each time
+const int kRaiseKeys = 13;   // game frames in which the tool goes up ...
+const int kHoldLeast = 2, kHoldMost = 6;  // ... it stays there, seen by Leon ...
+const int kBlowKeys = 5;     // ... the blow after it lands on this one
 const int kHitKeys = 5;      // the game's hit check runs over this many
 const int kAfterKeys = 24;   // game frames after the hit until he is free again (some forty before)
 
 // The sequence of a strike. The game's (`game`) gives the swing's sound (Free 0x20), put at the blow's start; its other marks belong to
-// its own motion. Returns the keys; `hitKey` where the hit check begins
-inline int makeStrikeSequence(const unsigned short* game, int last, const Strike& s, unsigned short* out, int* hitKey = 0)
+// its own motion. `hold` the frames the tool stays up. Returns the keys; `hitKey` where the hit check begins
+inline int makeStrikeSequence(const unsigned short* game, int last, const Strike& s, unsigned short* out, int* hitKey = 0,
+                              int hold = kHoldMost)
 {
+    const int kHoldKeys = hold < 1 ? 1 : hold;
     const int hit = kRaiseKeys + kHoldKeys + kBlowKeys, keys = hit + kAfterKeys + 1;
     const float from = (float) s.from, top = (float) s.top, blow = (float) s.hit;
     const float end = clampf(blow + (float) kAfterKeys * 1.15f, blow + 1.0f, (float) last);

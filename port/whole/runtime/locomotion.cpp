@@ -2243,6 +2243,41 @@ void re4_move_table(void* p)
     apply(pl, true);
 }
 
+// free_move.cpp re4_player_input, each frame before his routine. (DevJunior, 23.12.2026: "Leon esta haciendo animaciones de
+// movimiento clásicas en las de movimiento de las granadas") With a grenade in hand every interruption (cPlayer::interrupt: a
+// dodge, a hit, an event) has the grenade's module fill his movement table again: the game's stand, walk and run until the next
+// weapon. The remake's go back in at once
+void re4_move_table_check(void* p)
+{
+    cPlayer* pl = (cPlayer*) p;
+    if (!pl || !pl->m_MotTbl || gApplied != 1 || !pG || pG->pl_type != 0 || !on() || !fits()) {
+        return;
+    }
+    bool gone = false;
+    for (int k = 0; k < kMoves; k++) {
+        const void* have = pl->m_MotTbl[kSlots[k]];
+        const bool ours = have == (const void*) gMove[k].mot || (k < 2 && gCrouchMv[k].mot && have == (const void*) gCrouchMv[k].mot);
+        gone |= gMove[k].mot && have && !ours;
+    }
+    if (!gone) {
+        return;
+    }
+    const void* cur = (const void*) pl->Motion.pMot;
+    int plays = -1;
+    for (int k = 0; k < kMoves; k++) {
+        plays = cur && cur == (const void*) pl->m_MotTbl[kSlots[k]] ? k : plays;
+    }
+    apply(pl, true);
+    if (plays >= 0 && pl->r_no_0 == 0 && pl->r_no_1 <= 4 && gMove[plays].mot) {
+        MotionSetCore(pl, &pl->Motion, gMove[plays].mot, gMove[plays].seq, kSprintBlend, 5, 0);
+    }
+    static int said;
+    if (said < 6) {
+        said++;
+        re4_log("move: weapon 0x%x had filled in the game's movements: the remake's again", (unsigned) pG->weapon_no);
+    }
+}
+
 // runtime/free_move.cpp (before it turns Leon toward the stick; `diff` the stick's direction against his heading,
 // radians, positive to his left; `armed`: the stick held firmly back for a few frames, free_move.cpp): 1 = a turn
 // about plays (he keeps his heading, the clip turns him)
@@ -2862,6 +2897,13 @@ int re4_move_set_test(void)
     g->weapon_no = kGun;
     apply(pl, true);
     bad |= tbl[2] != a || tbl[kHurt[1]] != a ? 1 : 0;
+    g->weapon_no = 0x13;  // a grenade in hand, its module's movements back in the table (cPlayer::interrupt)
+    apply(pl, true);
+    for (int k = 0; k < kMoves; k++) {
+        tbl[kSlots[k]] = game;
+    }
+    re4_move_table_check(pl);
+    bad |= tbl[2] != a || tbl[6] != gMove[2].mot || gMove[1].orig != game ? 16384 : 0;
     g->weapon_no = 7;
     arc[0] = 0x31;
     model[0x19] = 5;

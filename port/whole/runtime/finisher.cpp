@@ -74,6 +74,8 @@ const int kMax = 48;                  // finishers at most
 const int kCatchFrames = 8;           // frames in which Leon closes the catch's gap (EmCatchMotionMove)
 const f32 kCatchRate = 0.35f;         // the part of what is left he closes in each of them
 extern "C" void re4_release_breath(void* pl);  // runtime/breath.cpp
+extern "C" void re4_impact(const Vec* at, void* victim);
+extern "C" void re4_breath_others(void* pl, void* victim);
 const int kHokan = 4;                 // frames Leon's motion blends in
 
 struct Finish {
@@ -694,10 +696,14 @@ void restore(cPlayer* pl)
     gActive = -1;
 }
 
+int impactFrame(const Finish& t);
+cEm* gPairEm;  // the one the pair is played with (Leon's own pointer to him may go with his life)
+
 void finish(cPlayer* pl)
 {
     gStab = 0;
-    if (gLive && gActive >= 0 && (gFin[gActive].kind == 5 || gFin[gActive].kind == 6 || gFin[gActive].kind == 13)) {
+    if (gLive && gActive >= 0 && (gFin[gActive].kind == 5 || gFin[gActive].kind == 6 || gFin[gActive].kind == 13 ||
+                                  impactFrame(gFin[gActive]))) {
         re4_release_breath(pl);
     }
     restore(pl);
@@ -732,9 +738,28 @@ void pushOthers(cPlayer* pl, cEm* victim)
     }
 }
 
+// The frame of a finisher or an escape on which the enemy hits the floor or is thrown off (seen in the pairs' motions: frames
+// after the kill), 0 none: RE6's throws (0, 15), the neck throw from behind (4), the escapes in front (5), from behind (6) and from
+// the floor (13). Those with the knife or the gun have none
+int impactFrame(const Finish& t)
+{
+    if ((t.flags & 3) && t.kind != 5 && t.kind != 6) {
+        return 0;
+    }
+    switch (t.kind) {
+    case 0: case 15: return (int) t.kill + 10;
+    case 4: return (int) t.kill + 4;
+    case 5: return (int) t.kill + 8;
+    case 6: return (int) t.kill + 3;
+    case 13: return (int) t.kill + 2;
+    default: return 0;
+    }
+}
+
 void plFinish(cPlayer* pl)
 {
     cEm* em = pl->pEmCatch;
+    re4_breath_others(pl, em);
     pl->dmg.set(0, 0x1E);
     StaFlagOn(pG, STA_PL_EM_ACTION);
     if (gActive < 0) {  // cut off from its archive (another pack): ends at once
@@ -755,11 +780,12 @@ void plFinish(cPlayer* pl)
             pl->Wep->setTrans(0, 0);  // both hands free
         }
         gLive = true;
-        if (t.kind < 5 || standing(t)) {
+        if ((t.kind < 5 || standing(t)) && !impactFrame(t)) {  // (a slam's are knocked back as it lands)
             pushOthers(pl, em);
         }
+        gPairEm = em;
         pl->m_Work0 = kCatchFrames;
-        pl->m_Work1 = 0;  // bit 0 the shot, bit 1 the kill
+        pl->m_Work1 = 0;  // bit 0 the shot, bit 1 the kill, bit 2 the tool, bit 3 the impact
         pl->r_no_2 = 1;
         re4_log("finisher: %s plays (%u frames)", t.name, (unsigned) t.leonEnd);
     case 1: {
@@ -803,6 +829,13 @@ void plFinish(cPlayer* pl)
             }
             Vec hand = pl->getPartsPtr(10)->world;
             bloodAt(em, &hand);
+        }
+        if (!(pl->m_Work1 & 8) && impactFrame(t) && frame >= impactFrame(t)) {
+            pl->m_Work1 |= 8;
+            const bool slam = (t.kind < 5 || standing(t)) && gPairEm && gPairEm->isAlive() && gPairEm->getPartsPtr(0);
+            Vec at = slam ? gPairEm->getPartsPtr(0)->world : pl->pos;  // where he lands; thrown off: round Leon
+            at.y = pl->pos.y;
+            re4_impact(&at, gPairEm);
         }
         if (!(pl->m_Work1 & 2) && frame >= t.kill) {
             pl->m_Work1 |= 2;
@@ -935,6 +968,12 @@ void hook()
 }  // namespace
 
 extern "C" {
+
+// Patch 1014 (em10.cpp, each Ganado's frame while another holds Leon from behind): 1 with a mod's finishers and grabs on
+int re4_hold_calm(void)
+{
+    return on() && gCount > 0 && leon() ? 1 : 0;
+}
 
 // Patch 0964 (em10.cpp, the moment Leon breaks a Ganado's hold: NeckHang's escape, R2 4; Backhold's, R2 2): the 2023
 // game's knife escape (finish.dat kind 5 in front, 6 from behind) in place of the game's: the Ganado's motion and

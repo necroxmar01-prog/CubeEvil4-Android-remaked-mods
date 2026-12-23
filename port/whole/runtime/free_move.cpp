@@ -70,6 +70,7 @@ extern cPlayer* pPL;
 extern "C" int re4_dodge_active(void);  // runtime/dodge.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_free_move_on(void);  // runtime/aim_options.cpp
+extern "C" void re4_move_table_check(void* pl);  // runtime/locomotion.cpp
 extern "C" int re4_shells_in(void);     // runtime/shells.cpp
 extern "C" int re4_shells_done(void);
 extern "C" int re4_lie_active(void);    // runtime/lying.cpp: aiming on his back after a dive
@@ -1368,6 +1369,7 @@ void re4_player_input(cPlayer* pl)
     if (!pl) {
         return;
     }
+    re4_move_table_check(pl);
     measure(pl);
     gLegRun = false;
     // Ashley's own chapter: her pistol aimed (her keys out of the game's first)

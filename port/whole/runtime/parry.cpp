@@ -51,6 +51,7 @@ extern "C" void re4_knife_tap_input(void* pl);  // runtime/melee.cpp: a tap of t
 extern "C" void re4_knife_parry_mark(void);
 extern "C" void* re4_csaw_motion(int i);
 extern "C" void re4_release_breath(void* pl);  // runtime/breath.cpp
+extern "C" void re4_impact(const Vec* at, void* victim);
 extern "C" void re4_breath_one(void* em, int frames);
 extern "C" void* re4_csaw_pair(int push, float* x, float* z, float* ang, float* heading, unsigned* end,
                                 float* apart);  // runtime/finisher.cpp
@@ -708,6 +709,7 @@ void plCsawClash(cPlayer* pl)
             MotionSetCore(pl, &pl->Motion, PL_ARC_PTR(pl->subArc, 0x102), 0, 5, 1, 0);
         }
         re4_log("parry: Leon broke free of the chainsaw clash");
+        re4_impact(&pl->pos, em);  // the others round them thrown back
         pl->r_no_2++;
     }
     case 3:
