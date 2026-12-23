@@ -30,6 +30,13 @@ public final class ModSwitchTests {
     f.delete();
   }
 
+  /** The look in use of a weapon ("pack path"), "" the disc's. */
+  private static String used(File mods, String key) {
+    String out = "";
+    for (String[] r : ModSwitch.weaponSkins(mods)) if (r[0].equals(key) && r[3].equals("1")) out += r[1] + " " + r[2];
+    return out;
+  }
+
   public static void main(String[] args) throws IOException {
     File mods = Files.createTempDirectory("modswitch").toFile();
     try {
@@ -84,6 +91,34 @@ public final class ModSwitchTests {
       off = ModSwitch.setFile(mods, "PC Weapons", "em/wep07.drs", true);
       check(ModSwitch.isOn(new File(mods, "PC Weapons")) && ModSwitch.fileOn(new File(mods, "PC Weapons"), "em/wep07.drs"),
           "a weapon on switches its pack on: " + off);
+
+      // (22.12.2026) two pistols from two packs, the second pack switched off before: each keeps the one chosen
+      file(new File(mods, "A/em/wep01.drs"));
+      file(new File(mods, "A/em/wep02.drs"));
+      file(new File(mods, "B/em/wep01.drs"));
+      file(new File(mods, "B/em/wep02.drs"));
+      file(new File(mods, "B/em/pl10.das"));
+      ModSwitch.set(mods, "B", false);
+      ModSwitch.setFile(mods, "A", "em/wep02.drs", true);
+      off = ModSwitch.setFile(mods, "B", "em/wep01.drs", true);
+      check(off.equals(Arrays.asList("A · wep01.drs")) && used(mods, "wep02.drs").equals("A em/wep02.drs")
+          && used(mods, "wep01.drs").equals("B em/wep01.drs"), "two pistols from two packs: " + off);
+      check(!ModSwitch.fileOn(new File(mods, "B"), "em/pl10.das"), "one weapon of a pack that was off: only that one");
+      ModSwitch.original(mods, "wep01.drs");
+      check(used(mods, "wep01.drs").isEmpty() && used(mods, "wep02.drs").equals("A em/wep02.drs"), "the original again");
+      ModSwitch.set(mods, "B", false);
+      off = ModSwitch.set(mods, "B", true);
+      check(ModSwitch.offFiles(new File(mods, "B")).isEmpty() && used(mods, "wep02.drs").equals("B em/wep02.drs"),
+          "the whole pack on: all its files: " + off);
+      // a collection: two looks of one weapon in one pack, one in use
+      file(new File(mods, "C/gold/em/wep17.drs"));
+      file(new File(mods, "C/silver/em/wep17.drs"));
+      ModSwitch.set(mods, "C", true);
+      check(used(mods, "wep17.drs").equals("C gold/em/wep17.drs")
+          && !ModSwitch.fileOn(new File(mods, "C"), "silver/em/wep17.drs"), "a collection: the first look");
+      ModSwitch.setFile(mods, "C", "silver/em/wep17.drs", true);
+      check(used(mods, "wep17.drs").equals("C silver/em/wep17.drs")
+          && !ModSwitch.fileOn(new File(mods, "C"), "gold/em/wep17.drs"), "a collection: the look chosen");
 
       boolean threw = false;
       try {

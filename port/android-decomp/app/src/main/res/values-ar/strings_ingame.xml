@@ -680,6 +680,9 @@
     <string name="ingame_mods_changed">تسري تغييرات التعديلات بعد إعادة التشغيل. يضيع التقدم منذ آخر حفظ.</string>
     <string name="ingame_mods_others_off">أُوقفت لأنها تستبدل الملفات نفسها: %1$s</string>
     <string name="ingame_mods_none">لا توجد تعديلات</string>
+    <string name="ingame_mod_weapon_skins">مظاهر الأسلحة (%1$d مستخدمة)</string>
+    <string name="ingame_mod_weapon_skins_title">مظاهر الأسلحة</string>
+    <string name="ingame_mod_weapons_pick">اختيار الأسلحة: %1$d من %2$d مفعّلة</string>
     <plurals name="ingame_mod_line">
         <item quantity="zero">&#x200F;%1$s: عدد الملفات %2$d</item>
         <item quantity="one">&#x200F;%1$s: عدد الملفات %2$d</item>

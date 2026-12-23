@@ -1855,6 +1855,20 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       }
     }
 
+    @Override public List<String[]> weaponSkins() { return ModSwitch.weaponSkins(ModStore.dir(gameRoot())); }
+
+    @Override public boolean originalWeapon(String key) {
+      try {
+        ModSwitch.original(ModStore.dir(gameRoot()), key);
+        Log.i(TAG, "menu: weapon " + key + " as on the disc");
+        return true;
+      } catch (IOException e) {
+        Log.w(TAG, "menu: weapon " + key + ": " + e);
+        message(getString(R.string.ingame_failed, e.getMessage()));
+        return false;
+      }
+    }
+
     @Override public void restartForMods() {
       restartIntoGame("menu: mods switched");
     }

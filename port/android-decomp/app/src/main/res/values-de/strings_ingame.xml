@@ -663,6 +663,9 @@
     <string name="ingame_mods_changed">Änderungen an den Mods gelten nach einem Neustart. Der Fortschritt seit dem letzten Speichern geht verloren.</string>
     <string name="ingame_mods_others_off">Ausgeschaltet, weil sie dieselben Dateien ersetzen: %1$s</string>
     <string name="ingame_mods_none">Keine Mods</string>
+    <string name="ingame_mod_weapon_skins">Waffen-Skins (%1$d in Gebrauch)</string>
+    <string name="ingame_mod_weapon_skins_title">Waffen-Skins</string>
+    <string name="ingame_mod_weapons_pick">Waffen wählen: %1$d von %2$d an</string>
     <plurals name="ingame_mod_line">
         <item quantity="one">%1$s: %2$d Datei</item>
         <item quantity="other">%1$s: %2$d Dateien</item>

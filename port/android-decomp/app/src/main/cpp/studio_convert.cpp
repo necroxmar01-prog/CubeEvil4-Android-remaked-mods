@@ -4283,10 +4283,12 @@ bool ConvertReMod(const Bytes &gcData, const std::string &gcName, const std::map
 // weapon packs"; the pistols of the Remake, its ids as its folders name them). "" none known (the user picks).
 const char *ReWeaponTarget(const std::string &wp) {
   static const std::map<std::string, const char *> kMap = {
-      {"wp4000", "wep04"},  // SG-09 R -> the handgun
-      {"wp4001", "wep02"},  // Punisher
+      // (22.12.2026: these three stood crossed; the disc's ids from wep_info, item.cpp: 0x23 the handgun -> weapon 2,
+      // 0x21 the Punisher -> 1, 0x25 the Red9 -> 3, 0x27 the Blacktail -> 4)
+      {"wp4000", "wep02"},  // SG-09 R -> the handgun
+      {"wp4001", "wep01"},  // Punisher
       {"wp4002", "wep03"},  // Red9
-      {"wp4003", "wep01"},  // Blacktail
+      {"wp4003", "wep04"},  // Blacktail
       {"wp4004", "wep17"},  // Matilda
       // the magnums (03.12.2026, the "Requiem (RE9)" mod for the Handcannon): the disc's ids from wep_info
       // (item.cpp: 0x29 the Broken Butterfly -> weapon 5, 0x2A Killer7 -> 6, 0x37 the Handcannon -> 0x0F)

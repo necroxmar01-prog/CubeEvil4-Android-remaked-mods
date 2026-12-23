@@ -26208,3 +26208,17 @@ correctamente“.
   Studio ausschließt.
 - Geprüft am PC: `gx_gl_check` 0 failed, 1146 Shader streng geprüft, 96 Vulkan-Fassungen übersetzt, Leons Modell durch den
   GL-Renderer gezeichnet und die Farbtöne mit der Vorlage verglichen. Nicht geprüft: Gerät, Bildrate, Vulkan-Bild.
+
+### 22.12.2026 (Mods): Waffen-Skins je Waffe wählen, Namen der Pistolen berichtigt
+
+- Wunsch und Bericht von DevJunior: die Mods-Seite war mit einem Knopf je Waffe zu lang; zwei verschiedene Pistolen gewählt,
+  und nicht die gewählte erschien.
+- **Ursachen:** (1) `CoreMenu.weaponOfFile` und die Tabellen des Studios nannten wep01/wep02/wep04 Blacktail/Punisher/
+  Handgun; richtig sind nach `wep_info` (`item.cpp`) Punisher/Handgun/Blacktail. Ebenso die Handcannon (wep15, die Zahl ist
+  dezimal). Der Umwandler (`ReWeaponTarget`) legte wp4000/4001/4003 deshalb in die falsche Waffe. (2) Eine Waffe eines
+  ausgeschalteten Pakets schaltete das ganze Paket ein und nahm den anderen ihre Waffen. (3) Zwei Varianten einer Waffe in
+  einem Paket schlossen sich nicht aus.
+- **Neu:** ein Knopf „Weapon skins“ (Waffe wählen, dann Original oder ein Paket) und je Paket mit mehreren Waffen „Choose
+  weapons“ (Häkchen). Neustart wird einmal beim Verlassen gefragt. `ModSwitch.weaponSkins`, `original`.
+- `dvd.cpp`: `.off-files` gilt jetzt für jede Datei eines Pakets, auch `melee/`, `music/` usw.
+- Geprüft: `ModSwitchTests` 25, Übersetzungen, Ganzprogramm-Build. Nicht auf einem Gerät geprüft.

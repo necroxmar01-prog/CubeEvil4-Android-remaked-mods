@@ -669,6 +669,9 @@
     <string name="ingame_mods_changed">Изменения модов действуют после перезапуска. Прогресс с последнего сохранения будет потерян.</string>
     <string name="ingame_mods_others_off">Выключены, потому что заменяют те же файлы: %1$s</string>
     <string name="ingame_mods_none">Модов нет</string>
+    <string name="ingame_mod_weapon_skins">Скины оружия (используется: %1$d)</string>
+    <string name="ingame_mod_weapon_skins_title">Скины оружия</string>
+    <string name="ingame_mod_weapons_pick">Выбрать оружие: включено %1$d из %2$d</string>
     <plurals name="ingame_mod_line">
         <item quantity="one">%1$s: %2$d файл</item>
         <item quantity="few">%1$s: %2$d файла</item>

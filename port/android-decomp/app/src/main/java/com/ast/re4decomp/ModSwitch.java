@@ -107,6 +107,38 @@ final class ModSwitch {
     return out;
   }
 
+  private static int depth(String rel) { return rel.length() - rel.replace("/", "").length(); }
+
+  /** Every weapon file of the packs in `mods` (the switched off ones' too): {its name "wep04.drs", pack, path, "1" in
+   *  use or "0"}, by weapon, then by pack. Of several in use the game takes one: only that one is "1" (dvd.cpp modFolder:
+   *  a pack's own em/ before a folder's, of those the last pack; of folders the first). */
+  static List<String[]> weaponSkins(File mods) {
+    List<String[]> out = new ArrayList<>();
+    File[] all = mods.listFiles();
+    if (all == null) return out;
+    Arrays.sort(all);
+    java.util.Map<String, String[]> used = new java.util.HashMap<>();
+    for (File pack : all) {
+      if (!pack.isDirectory() || pack.getName().startsWith(".")) continue;
+      Set<String> off = offFiles(pack);
+      for (String rel : weapons(pack)) {
+        String[] row = {weaponKey(rel), pack.getName(), rel, "0"};
+        out.add(row);
+        if (!isOn(pack) || off.contains(rel)) continue;
+        String[] was = used.get(row[0]);
+        if (was == null || depth(rel) <= 1) used.put(row[0], row);
+      }
+    }
+    for (String[] row : used.values()) row[3] = "1";
+    java.util.Collections.sort(out, (a, b) -> a[0].compareTo(b[0]));  // (stable: the packs' order stays)
+    return out;
+  }
+
+  /** The weapon `key` ("wep04.drs") as on the disc: off in every pack. */
+  static void original(File mods, String key) throws IOException {
+    for (String[] row : weaponSkins(mods)) if (row[0].equals(key)) setFile(mods, row[1], row[2], false);
+  }
+
   /**
    * One weapon of the pack `name` on or off. On also switches the pack on (as set does) and switches that weapon off
    * in every other pack using it. Returns what was switched off ("pack" or "pack · wepNN.drs").
@@ -117,15 +149,23 @@ final class ModSwitch {
     rel = rel.toLowerCase(Locale.ROOT);
     Set<String> off = offFiles(pack);
     List<String> changed = new ArrayList<>();
+    String key = weaponKey(rel);
     if (!on) {
       off.add(rel);
       writeOffFiles(pack, off);
       return changed;
     }
+    // (DevJunior, 22.12.2026: "escojo dos diferentes y no sale la que yo elegí") a pack that was off comes on with this
+    // file alone: until then all its other weapons came on too and took those weapons from the packs chosen before
+    File marker = new File(pack, OFF);
+    if (marker.exists()) {
+      off.addAll(files(pack));
+      if (!marker.delete()) throw new IOException("cannot switch on " + name);
+    }
+    // and its other variants of the same weapon (a collection in folders) go off: the game takes one
+    for (String f : files(pack)) if (isWeapon(f) && weaponKey(f).equals(key)) off.add(f);
     off.remove(rel);
     writeOffFiles(pack, off);
-    if (!isOn(pack)) changed.addAll(set(mods, name, true));
-    String key = weaponKey(rel);
     File[] all = mods.listFiles();
     if (all == null) return changed;
     Arrays.sort(all);
@@ -158,6 +198,16 @@ final class ModSwitch {
       if (!marker.exists() && !marker.createNewFile()) throw new IOException("cannot switch off " + name);
       return off;
     }
+    // the whole pack: its other files again too (setFile leaves them out), one variant of each weapon, and every weapon
+    // when none was on
+    Set<String> own = offFiles(pack);
+    for (String f : offFiles(pack)) if (!isWeapon(f)) own.remove(f);
+    List<String> weapons = weapons(pack);
+    if (own.containsAll(weapons)) own.clear();
+    java.util.Collections.sort(weapons, (a, b) -> depth(a) != depth(b) ? depth(a) - depth(b) : a.compareTo(b));
+    Set<String> taken = new HashSet<>();
+    for (String f : weapons) if (!own.contains(f) && !taken.add(weaponKey(f))) own.add(f);
+    writeOffFiles(pack, own);
     if (marker.exists() && !marker.delete()) throw new IOException("cannot switch on " + name);
     Set<String> mine = inUse(pack);
     Set<String> myWeapons = new HashSet<>();

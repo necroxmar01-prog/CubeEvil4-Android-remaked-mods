@@ -848,6 +848,12 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             free(names[k]);
             continue;
         }
+        // (first: 22.12.2026, one weapon chosen of a pack that is off leaves all its other files out, a mod's own too)
+        if (modOff(name)) {
+            re4_log("DVD: mod %s: %s is switched off on its own", pack, name);
+            free(names[k]);
+            continue;
+        }
         if (strcmp(name, "melee/melee.dat") == 0) {
             if (strcmp(gMeleePath, path) != 0) {
                 snprintf(gMeleePath, sizeof(gMeleePath), "%s", path);
@@ -973,11 +979,6 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             // the D-pad quick slots' sound (runtime/mod_sound.cpp), no file of the disc either
             re4_mod_sound_path_set(path);
             re4_log("DVD: mod %s: %s is the sound of the D-pad quick slots", pack, name);
-            free(names[k]);
-            continue;
-        }
-        if (modOff(name)) {
-            re4_log("DVD: mod %s: %s is switched off on its own", pack, name);
             free(names[k]);
             continue;
         }

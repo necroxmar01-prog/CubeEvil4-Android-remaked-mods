@@ -663,6 +663,9 @@
     <string name="ingame_mods_changed">मॉड के बदलाव रीस्टार्ट के बाद लागू होते हैं। पिछली सेव के बाद की प्रगति खो जाएगी।</string>
     <string name="ingame_mods_others_off">बंद किए गए क्योंकि वे वही फ़ाइलें बदलते हैं: %1$s</string>
     <string name="ingame_mods_none">कोई मॉड नहीं</string>
+    <string name="ingame_mod_weapon_skins">हथियारों की स्किन (%1$d उपयोग में)</string>
+    <string name="ingame_mod_weapon_skins_title">हथियारों की स्किन</string>
+    <string name="ingame_mod_weapons_pick">हथियार चुनें: %2$d में से %1$d चालू</string>
     <plurals name="ingame_mod_line">
         <item quantity="one">%1$s: %2$d फ़ाइल</item>
         <item quantity="other">%1$s: %2$d फ़ाइलें</item>

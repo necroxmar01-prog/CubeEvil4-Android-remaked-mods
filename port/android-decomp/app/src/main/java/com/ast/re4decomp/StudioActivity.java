@@ -530,7 +530,7 @@ public final class StudioActivity extends Activity {
   // the disc's handguns (DevJunior, 20.11.2026: "replace weapons or make weapon packs"): the choice for an RE4 Remake
   // weapon the converter does not know (the Sentinel Nine ...); the known ones go where StudioBridge.reWeaponTarget says
   private static final String[][] WEAPONS = {
-      {"wep04", "Handgun"}, {"wep01", "Blacktail"}, {"wep02", "Punisher"}, {"wep03", "Red9"}, {"wep17", "Matilda"}};
+      {"wep02", "Handgun"}, {"wep04", "Blacktail"}, {"wep01", "Punisher"}, {"wep03", "Red9"}, {"wep17", "Matilda"}};
   private java.io.File convertDir;          // cache/convert: udas/, packs/, out/
   private String modName = "";
   private final List<String[]> skins = new ArrayList<>();  // PC stem, udas path, disc rel ("" none), disc file, disc stem
@@ -3522,7 +3522,7 @@ public final class StudioActivity extends Activity {
       0xFF3B2A1A, 0xFF1A3A7A, 0xFF2A6A2A, 0xFFC8A040, 0xFF8A8A8A, 0xFFD8B08C};
   private String weaponInto = "";  // Convert: the weapon an RE4 Remake weapon goes into ("" auto)
   private static final String[][] LEON_WEAPONS = {
-      {"wep04", "Handgun"}, {"wep01", "Blacktail"}, {"wep02", "Punisher"}, {"wep03", "Red9"}, {"wep17", "Matilda"},
+      {"wep02", "Handgun"}, {"wep04", "Blacktail"}, {"wep01", "Punisher"}, {"wep03", "Red9"}, {"wep17", "Matilda"},
       {"wep06", "Killer7"}, {"wep05", "Broken Butterfly"}, {"wep15", "Handcannon"}, {"wep07", "Shotgun"}, {"wep33", "Riot gun"},
       {"wep08", "Striker"}, {"wep09", "Rifle"}, {"wep10", "Semi-auto rifle"}, {"wep11", "TMP"},
       {"wep12", "Chicago Typewriter"}};

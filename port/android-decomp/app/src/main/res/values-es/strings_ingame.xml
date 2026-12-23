@@ -666,6 +666,9 @@
     <string name="ingame_mods_changed">Los cambios de mods se aplican tras reiniciar. Se pierde el progreso desde la última vez que guardaste.</string>
     <string name="ingame_mods_others_off">Desactivados porque reemplazan los mismos archivos: %1$s</string>
     <string name="ingame_mods_none">Sin mods</string>
+    <string name="ingame_mod_weapon_skins">Skins de armas (%1$d en uso)</string>
+    <string name="ingame_mod_weapon_skins_title">Skins de armas</string>
+    <string name="ingame_mod_weapons_pick">Elegir armas: %1$d de %2$d activadas</string>
     <plurals name="ingame_mod_line">
         <item quantity="one">%1$s: %2$d archivo</item>
         <item quantity="many">%1$s: %2$d archivos</item>
