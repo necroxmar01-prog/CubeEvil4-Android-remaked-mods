@@ -26389,3 +26389,20 @@ Wünsche von DevJunior (23.12.2026, 04:28).
 Wunsch von DevJunior (23.12.2026, 05:17): im Musik-Mod Lieder auf dem Gerät suchen. Im geöffneten Musikpaket kopiert „Lieder auf dem Gerät
 suchen“ eines oder mehrere Lieder in das Paket (`MusicStore.add`); ein einzelnes spielt sofort und fragt nach seinem Ort. Neue Lieder nehmen den
 vorhandenen keinen Ort weg, auch wenn sie wie ein Ort heißen. Geprüft: `MusicStoreTests` ok. **Nicht getestet:** auf dem Gerät.
+
+## Mods: Kamera und Fadenkreuz beim Zielen am Boden, Werkzeughieb mit beiden Armen (23.12.2026)
+
+Video 130410 von DevJunior (23.12.2026, 05:49): beim Zielen am Boden stand die Kamera still und sah nur auf Leon, kein Fadenkreuz.
+
+- **Ursache:** `CameraControl::Check` hält ihn für gestürzt, sobald die Taille unter 500 mm liegt, und wechselt zur Sturzkamera; Patch 1005 nahm nur
+  den Sprung selbst aus. Jetzt auch das Liegen.
+- **Kamera im Liegen** (`re4_lie_camera`, `follow_cam.cpp`): tief hinter dem Kopf, über der rechten Schulter, Blick entlang der Waffe; nach oben näher
+  heran, nie unter 230 mm.
+- **Visier** (Patch 1012, `re4_lie_sight`): Laser und Fadenkreuz gehen von der Waffe aus, wie sie am Boden gezeichnet ist.
+- **Zielbeginn:** waagerecht (`PlSetLockPitch` übernahm den Blick der Kamera nach unten). Mit gehaltener Zieltaste drückt der linke Stick im Sprung
+  die Kamera nicht mehr zu Boden und zur Seite.
+- **Haltung:** die Hand bleibt über dem angezogenen Knie, nur die Waffe dreht sich; der Kopf bleibt oben.
+- **Werkzeug entreißen** (05:52: „en lugar de los 2 brazos … como si fuera un tubo“): der Querhieb `tool-h` / `tool-hl` jetzt beidhändig wie mit einem Rohr
+  (RE6 `melee_ak74_attack`), vorher einhändig (sah aus wie der Kistenhieb). `paired_moves.py` lässt außerdem weg, was kein Finisher mehr benutzt.
+- Geprüft am PC: `runtime-test` 0 Fehler (Waffe höchstens 0,6° neben der Vorgabe, Kamera für 19 Neigungen), Bilder aus der neuen Kamera angesehen.
+  **Nicht getestet:** auf dem Gerät.

@@ -11,6 +11,12 @@
 //  - the trunk is turned until the gun points as the aim's does, the right hand takes the aim's turn, the left arm
 //    reaches for its hold on the gun: the shots, the laser and each weapon's grip are the game's.
 // While he reloads the arms are the reload's own, on the lying trunk.
+//
+// (DevJunior, 23.12.2026, video 130410: "falto la mira", "no puedo usar esa camara comodamente como re6") The game took him for fallen
+// (his waist under 500 mm) and changed to its fall camera, which stands still and only looks at him: patch 1005 keeps the
+// shoulder camera now. While he lies it is low behind his head, over the right shoulder, and looks where the gun points
+// (re4_lie_camera). The laser and the crosshair start at the gun as it is drawn, on the floor, not where a standing Leon would
+// hold it (patch 1012, re4_lie_sight). He begins level, whatever the camera looked at in the dive.
 // In and out of it the pose is blended over kBlend frames from the one drawn last. Without the clips in the pack, with a
 // rifle, a launcher or a grenade in hand he gets up as before.
 #include "types.h"
@@ -31,9 +37,10 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // runtime/fists.cpp
 extern "C" int re4_fists_long_gun(void);  // runtime/locomotion.cpp
 extern "C" int re4_aim_moving(float* x, float* y);  // runtime/free_move.cpp
+extern "C" int re4_free_cam_yaw(float* yaw);
 
 #include <stdio.h>
-#include <new>
+#include <stdlib.h>
 
 namespace {
 
@@ -41,7 +48,19 @@ const int kParts = 0x1A;          // the trunk, head, arms, legs (0 the hips .. 
 const int kMaxParts = 160;
 const int kBlend = 8;             // frames
 const f32 kMostBend = 1.0f;       // radians the trunk may be turned for the aim
-const f32 kLoinShare = 0.45f;     // of it in the loins, the rest in the chest
+const f32 kLoinShare = 0.2f, kChestShare = 0.2f;  // of the gun's way to the aim in the loins, of the rest in the chest
+const f32 kOverKnee = 560.0f;     // mm: the hand with the gun over the floor at least, clear of the raised knee
+const f32 kHeadUp = 0.8f;         // of the head's way back to look along the gun
+const f32 kStart = 0.04f;         // the aim's rise as he lands (m3r: 1 is 90 degrees)
+// the camera against his feet's frame (x to his left, z ahead): what it turns round, how far behind it and ahead it looks
+const Vec kPivot = {-330.0f, 640.0f, -350.0f};
+const f32 kBehind = 1500.0f, kAhead = 2600.0f, kLowest = 230.0f, kFov = 48.0f;
+const f32 kCamDown = -0.6f, kCamUp = 1.0f;  // radians
+const f32 kCamIn = 0.16f, kCamOut = 0.12f;  // a frame
+f32 gCamW, gPitch;                // the lying camera's share; the gun's rise, eased
+f32 gTurn;                        // radians he still turns to where the camera looked
+bool gLevel;                      // the aim's start is still to be levelled
+int gSight = -1;                  // the sight asked for this frame (patch 1012): draw | noCalc << 1
 const f32 kAimEase = 0.2f;
 
 bool gOn;                         // lying and aiming
@@ -323,6 +342,14 @@ void re4_lie_begin(void* p)
     gWait = 0;
     gAimW = 0.0f;
     gArmW = 1.0f;
+    gLevel = true;
+    gPitch = kStart * 1.5707964f;
+    gTurn = 0.0f;
+    f32 yaw;
+    if (re4_free_cam_yaw(&yaw)) {
+        gTurn = yaw - pl->ang.y;
+        gTurn = atan2f(sinf(gTurn), cosf(gTurn));
+    }
     gTimes++;
     if (gSaid < 8 || gTimes % 50 == 0) {
         gSaid++;
@@ -356,6 +383,11 @@ int re4_lie_input(void* p, int aim)
         re4_lie_end();  // hurt, held, an event
         return 0;
     }
+    if (gFade > 0 && gTurn != 0.0f) {  // round to where the camera looked, over the blend
+        const f32 now = gTurn / (f32) gFade;
+        pl->ang.y = LIMIT_ANGLE(pl->ang.y + now);
+        gTurn -= now;
+    }
     if (pl->r_no_1 == 6) {
         gWait = 0;
         const bool busy = pl->r_no_2 == 2 || pl->r_no_2 == 4;  // the shot, the reload played out
@@ -372,6 +404,7 @@ int re4_lie_pose(void* p)
         return 0;
     }
     if (!gOn) {
+        gSight = -1;
         if (gFade > 0) {
             int n = 0;
             for (cParts* q = pl->pList; q; q = q->pList) {
@@ -390,6 +423,14 @@ int re4_lie_pose(void* p)
         gOn = false;
         gFade = 0;
         return 0;
+    }
+    if (gLevel && pl->r_no_1 == 6 && (pl->r_no_2 != 0 || pl->r_no_3 != 0)) {
+        gLevel = false;  // (PlSetLockPitch took the camera's look down at him)
+        m3r = kStart;
+        if (pl->Wep) {
+            pl->Wep->pitch = kStart * 1.5707964f;
+            pl->Wep->m_CamAdjY = 0.0f;
+        }
     }
     // how the aim holds the gun this frame: the right hand's turn, the left one against it
     pl->partsWorldCalc();
@@ -419,8 +460,24 @@ int re4_lie_pose(void* p)
     const f32 w = gAimW * gArmW;
     if (w > 0.01f) {
         const Vec line = turned(aimHand, v3(-1.0f, 0.0f, 0.0f));
-        turnBy(pl, pl->getPartsPtr(1), between(turned(turnOf(rh->mat), v3(-1.0f, 0.0f, 0.0f)), line, w * kLoinShare, kMostBend));
-        turnBy(pl, pl->getPartsPtr(2), between(turned(turnOf(rh->mat), v3(-1.0f, 0.0f, 0.0f)), line, w, kMostBend));
+        const f32 up = line.y > 1.0f ? 1.0f : line.y < -1.0f ? -1.0f : line.y;
+        if (aims && gAimW > 0.5f) {
+            gPitch += (asinf(up) - gPitch) * 0.35f;
+        }
+        auto way = [&]() { return turned(turnOf(rh->mat), v3(-1.0f, 0.0f, 0.0f)); };
+        const Quaternion head = turnOf(pl->getPartsPtr(4)->mat);
+        Vec hold0 = rh->world;
+        turnBy(pl, pl->getPartsPtr(1), between(way(), line, w * kLoinShare, kMostBend));
+        turnBy(pl, pl->getPartsPtr(2), between(way(), line, w * kChestShare, kMostBend));
+        // the hand stays where the clip holds it, or over the knee: the gun turns in it, the trunk alone took it down between his legs
+        if (hold0.y < pl->pos.y + kOverKnee) {
+            hold0.y = pl->pos.y + kOverKnee;
+        }
+        reach(pl, pl->getPartsPtr(7), pl->getPartsPtr(8), rh, hold0, w);
+        // the head does not go down with the trunk: half in the neck, the rest in itself
+        worldTurn(pl, pl->getPartsPtr(3), mix(turnOf(pl->getPartsPtr(3)->mat),
+                  times(times(head, back(turnOf(pl->getPartsPtr(4)->mat))), turnOf(pl->getPartsPtr(3)->mat)), 0.5f), w * kHeadUp);
+        worldTurn(pl, pl->getPartsPtr(4), head, w * kHeadUp);
         worldTurn(pl, rh, aimHand, w);
         const Quaternion now = turnOf(rh->mat);
         reach(pl, pl->getPartsPtr(13), pl->getPartsPtr(14), lh, add(rh->world, turned(now, holdAt)), w);
@@ -440,6 +497,52 @@ int re4_lie_pose(void* p)
     }
     fade(pl);
     note(pl);
+    if (gSight >= 0 && pl->Wep && pl->Wep->m_pWep) {
+        // the sight from the gun where it is drawn (cPlayer::setLaserSight's own steps)
+        cObjWep* gun = pl->Wep->m_pWep;
+        pl->partsWorldCalc();
+        gun->partsWorldCalc();
+        gun->flag.on(cObjWep::F_ON_LASER_SIGHT_D);
+        gun->drawLaserSight(gSight & 1, gSight >> 1);
+    }
+    gSight = -1;
+    return 1;
+}
+
+// Patch 1012 (cPlayer::setLaserSight, the matrices made): 1 while he lies: the sight is drawn once he does (re4_lie_pose)
+int re4_lie_sight(int draw, int noCalc)
+{
+    if (!gOn) {
+        return 0;
+    }
+    gSight = (draw ? 1 : 0) | (noCalc ? 2 : 0);
+    return 1;
+}
+
+// runtime/follow_cam.cpp, each frame of the shoulder camera: its place, the point it may be drawn in to, what it looks at (his
+// feet's frame) and its angle, blended to the lying one's. 1 while it has a share
+int re4_lie_camera(Vec* cam, Vec* close, Vec* target, float* fov, int init)
+{
+    const f32 want = gOn ? 1.0f : 0.0f;
+    gCamW = init ? want : gCamW + (want > gCamW ? kCamIn : -kCamOut);
+    gCamW = gCamW > 1.0f ? 1.0f : gCamW < 0.0f || (want == 0.0f && gCamW < kCamOut * 0.5f) ? 0.0f : gCamW;
+    if (gCamW <= 0.0f) {
+        return 0;
+    }
+    const f32 p = gPitch < kCamDown ? kCamDown : gPitch > kCamUp ? kCamUp : gPitch;
+    const f32 s = sinf(p), c = cosf(p);
+    f32 far = kBehind;
+    if (s > 0.01f && kPivot.y - s * far < kLowest) {
+        far = (kPivot.y - kLowest) / s;  // looking up: nearer, not under the floor
+    }
+    const Vec dir = v3(0.0f, s, c);
+    const f32 t = gCamW * gCamW * (3.0f - 2.0f * gCamW);
+    const Vec to[3] = {sub(kPivot, mul(dir, far)), sub(kPivot, mul(dir, 120.0f)), add(kPivot, mul(dir, kAhead))};
+    Vec* at[3] = {cam, close, target};
+    for (int i = 0; i < 3; i++) {
+        *at[i] = add(*at[i], mul(sub(to[i], *at[i]), t));
+    }
+    *fov += (kFov - *fov) * t;
     return 1;
 }
 
@@ -480,6 +583,12 @@ int re4_lie_probe(const char* path)
     pl->partsWorldCalc();
     re4_lie_begin(pl);
     gProbeOff = gProbeHand = 999.0f;
+    // RE4_TEST_LIE="rise file": the aim's rise (its tangent), and his parts' matrices then, to look at
+    f32 rise = -0.09f;
+    char out3[200] = "";
+    if (const char* e = getenv("RE4_TEST_LIE")) {
+        sscanf(e, "%f %199s", &rise, out3);
+    }
     int bad = 0;
     f32 jump = 0.0f, hips = 0.0f;
     Vec last = pl->getPartsPtr(4)->world;
@@ -491,8 +600,7 @@ int re4_lie_probe(const char* path)
                 setLocal(pl->getPartsPtr(i), turnOf(gPose[i]));
             }
             pl->partsWorldCalc();
-            turnBy(pl, pl->pList, between(turned(turnOf(pl->getPartsPtr(10)->mat), v3(-1.0f, 0.0f, 0.0f)), v3(0.2f, -0.09f, 1.0f),
-                                          1.0f, 3.2f));
+            turnBy(pl, pl->pList, between(turned(turnOf(pl->getPartsPtr(10)->mat), v3(-1.0f, 0.0f, 0.0f)), v3(0.2f, rise, 1.0f), 1.0f, 3.2f));
         }
         if (!re4_lie_pose(pl)) {
             bad = 3;
@@ -510,6 +618,15 @@ int re4_lie_probe(const char* path)
         }
     }
     const f32 rh = pl->getPartsPtr(10)->world.y, head = last.y;
+    if (FILE* o = *out3 ? fopen(out3, "w") : 0) {
+        for (int i = 0; i < kParts; i++) {
+            const Mtx& m = pl->getPartsPtr(i)->mat;
+            for (int k = 0; k < 12; k++) {
+                fprintf(o, "%f%c", (double) m[k / 4][k % 4], k == 11 ? '\n' : ' ');
+            }
+        }
+        fclose(o);
+    }
     re4_lie_end();
     int out = 0;
     for (; gFade > 0 && out < 40; out++) {
@@ -521,6 +638,20 @@ int re4_lie_probe(const char* path)
     pPL = was;
     gMot = 0;
     gHave = false;
+    // the camera: behind him and over the floor at every rise of the gun, looking along it
+    gOn = true;
+    for (int k = -9; k <= 9; k++) {
+        gPitch = (f32) k * 0.15f;
+        Vec cam = v3(0.0f, 0.0f, 0.0f), close = cam, target = cam;
+        float fov = 45.0f;
+        re4_lie_camera(&cam, &close, &target, &fov, 1);
+        if (cam.y < 200.0f || cam.z > close.z || target.z < 300.0f || fabsf(fov - kFov) > 0.1f) {
+            re4_log("  lying: the camera at rise %.2f: %.0f %.0f %.0f", (double) gPitch, (double) cam.x, (double) cam.y, (double) cam.z);
+            bad = 6;
+        }
+    }
+    gOn = false;
+    gCamW = 0.0f;
     re4_log("  lying: the gun %.2f degrees and the left hand %.0f mm off, hips %.0f, head %.0f, right hand %.0f high, most %.0f mm a "
             "frame; up again after %d frames (head %.0f): %d", (double) gProbeOff, (double) gProbeHand, (double) hips, (double) head,
             (double) rh, (double) jump, out, (double) up, bad);

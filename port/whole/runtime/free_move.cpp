@@ -1381,6 +1381,12 @@ void re4_player_input(cPlayer* pl)
     if (re4_aim_move_on() || re4_free_move_on()) {
         reloadMove(pl);
     }
+    // (DevJunior, 23.12.2026, video 130410) the aim held in a dive or lying after it: the left stick (the C stick to the game then) is
+    // his way, not the camera's look: it pressed the camera to the ground and 60 degrees aside, and the aim began there
+    if ((re4_dodge_active() && (Key.on & 0x10) && re4_aim_move_on()) || re4_lie_active()) {
+        Key.substickX = 0;
+        Key.substickY = 0;
+    }
     gLastPl = pl;
     gLastPos = pl->pos;
 }

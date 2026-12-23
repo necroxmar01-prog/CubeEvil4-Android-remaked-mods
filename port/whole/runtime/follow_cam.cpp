@@ -24,6 +24,7 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_camera_path(void);  // runtime/dvd.cpp
 extern "C" int re4_dodge_active(void);              // runtime/dodge.cpp
 extern "C" int re4_lie_active(void);                // runtime/lying.cpp
+extern "C" int re4_lie_camera(Vec* cam, Vec* close, Vec* target, float* fov, int init);
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
 
@@ -60,6 +61,7 @@ const f32 kDropMost = 620.0f;
 const f32 kDropDown = 0.6f;       // of the way a frame
 const f32 kDropUp = 0.3f;
 f32 gDrop;
+bool gLying;                      // the lying aim's camera has a share (runtime/lying.cpp)
 
 bool switchedOn()
 {
@@ -177,11 +179,11 @@ void re4_follow_cam(void* p, int site, int init)
     gDrop = init ? 0.0f : gDrop + (want - gDrop) * (want > gDrop ? kDropDown : kDropUp);
     if (gDrop < 1.0f && want == 0.0f) {
         gDrop = 0.0f;
-        return;
     }
     ofs->m_campos[0].y -= gDrop;
     ofs->m_campos[1].y -= gDrop;
     ofs->m_target.y -= gDrop;
+    gLying = re4_lie_camera(&ofs->m_campos[0], &ofs->m_campos[1], &ofs->m_target, &ofs->m_fovy, init) != 0;
 }
 
 static void followCam(QFPS_OFFSET* ofs, int site, int init)
@@ -256,5 +258,8 @@ void re4_follow_cam_after(void)
 {
     if (gDodge > 0.0f) {
         CamSmth.setRatio(gDodgeRatio);
+    }
+    if (gLying) {
+        CamSmth.setRatio(0.3f);  // close on the aim, a little of the game's softness
     }
 }

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Finishers put together here, for which no game's pair is at hand (DevJunior, 22.12.2026): the stunned Ganado's own tool torn
-out of his hand and swung at his head (tool-h, one-handed across) or down on it (tool-v, both hands; tool-hl, tool-vl out of a
+out of his hand and swung at his head (tool-h, both hands across, like a pipe) or down on it (tool-v, both hands; tool-hl, tool-vl out of a
 left hand), and RE6's throw by the arm out of the run (arm-throw). Added to a finish.dat (runtime/finisher.cpp).
 
     paired_moves.py IN.dat OUT.dat --melee MELEE.dat --re6 DIR --leon pl00.drs --ganado em10.drs:440 --general LIST
 
 What moves them is captured motion wherever there is any: the grab and the pull are RE6's throw (finisher_throw) mirrored, so
-that it takes the right arm, where the Ganados hold their tools; the swing across is the first of the hatchet's combo
-(MELEE.dat 18), the blow with both hands RE6's melee_pursuit_both_h; the falls are those of finishers in IN.dat. Made here: the steps between them (feet planted and lifted one after the other), the
+that it takes the right arm, where the Ganados hold their tools; the swing across is RE6's melee_ak74_attack,
+both hands from the right shoulder (DevJunior, 23.12.2026: "en lugar de los 2 brazos hacer como si fuera un tubo"; it was the hatchet
+combo's first, one-handed, the look of the boxes' blow), the blow down with both hands RE6's melee_pursuit_both_h; the falls are those of finishers in IN.dat. Made here: the steps between them (feet planted and lifted one after the other), the
 hands on the haft, and the blow put on the head."""
 import argparse
 import math
@@ -28,6 +29,11 @@ from tools.motion import fcv, modelbin
 HEAD = np.array([-430.0, -21.0, 175.0])   # the axe's head and its haft's end, in the hand that holds it (em10WeaponSet)
 HAFT = np.array([68.0, -21.0, -96.0])
 FREE = (1, 17)
+# the swing across: the clip's frame of the blow; frames from it, the haft's way (to his left, degrees) and its rise
+BAT_HIT = 12.0
+BAT_AT = [-14, -7, -3, 0, 3, 7, 14, 30]
+BAT_YAW = [-150, -140, -75, -8, 62, 118, 125, 60]
+BAT_TILT = [55, 40, 14, 4, -4, -14, -14, 10]
 SWAP = {**{a: a + 6 for a in range(5, 11)}, **{a: a - 6 for a in range(11, 17)}, **{a: a + 4 for a in range(18, 22)},
         **{a: a - 4 for a in range(22, 26)}}
 S = np.diag([-1.0, 1.0, 1.0])
@@ -82,6 +88,7 @@ class Studio:
         lib = K.Joined(Path(a.re6) / "leon", gen[0])
         foe = M.Library(Path(a.re6) / "enemies/ch1c0z0", gen[0])
         self.smash = fcv.parse(K.solo(lib, self.lm, "melee_pursuit_both_h", 0.004)[1])
+        self.bat = fcv.parse(K.solo(lib, self.lm, "melee_ak74_attack", 0.004)[1])
         fit = P.Fit(foe.motion("stun_body"), self.gm, "ganado", 2.0, 0.004, 240, True)
         self.stun = fit.motion(fit.scale)
 
@@ -138,16 +145,16 @@ def tool_pair(st, two, left=False):
     lp, gp = tool_grab(st, 34, left)
     # the pull slackens after the hand is off: the Ganado reels on into his stun
     gr, gq = G.fk(gp[grab + 4])
-    clip = st.smash if two else st.slash
-    hit_src = 20.2 if two else 9.8
+    clip = st.smash if two else st.bat
+    hit_src = 20.2 if two else BAT_HIT
     # source frame of the swing per frame: a weighty wind-up, the blow at the clip's own speed
     if two:
         keys = [(0, 4), (6, 9), (11, 16), (16, 20.2), (20, 21.2), (27, 23), (34, 40), (46, 60), (58, 74)]
     else:
-        keys = [(0, 2.5), (6, 5), (10, 9.8), (13, 12.5), (22, 20), (30, 23)]
+        keys = [(0, 4), (7, 9), (11, 10), (14, BAT_HIT), (17, 14.5), (21, 18), (28, 22), (38, 34), (46, 42)]
     src = lambda f: float(np.interp(f - wind, [k[0] for k in keys], [k[1] for k in keys]))
     hit = wind + next(k[0] for k in keys if k[1] == hit_src)
-    total = wind + keys[-1][0] + (0 if two else 12)
+    total = wind + keys[-1][0]
     # the Ganado until the hit
     stun_at = 60
     gh = yaw_of(gr[1])
@@ -176,6 +183,14 @@ def tool_pair(st, two, left=False):
     def swing(s, f, origin, heading):
         """The clip's pose; with both hands the haft led by the wrist: back over him, level at the blow, then down."""
         q = L.sample(clip, s, origin, heading)
+        if not two:
+            # the haft round him: over the right shoulder, level across at the head, on past his left
+            yaw, tilt = (float(np.interp(f - hit, BAT_AT, v)) for v in (BAT_YAW, BAT_TILT))
+            w = ramp(f, wind - 5, wind + 3) * (1 - ramp(f, hit + 18, hit + 32))
+            c, t = math.cos(math.radians(tilt)), math.radians(yaw)
+            d = RT.rot_y(heading) @ np.array([c * math.sin(t), math.sin(math.radians(tilt)), c * math.cos(t)])
+            now = L.fk(q)[0][10] @ (HEAD - HAFT)
+            q = L.spin(q, 10, mix(np.eye(3), P.rotation_between(now, d * np.linalg.norm(now)), w))
         if two:
             tilt = float(np.interp(f - hit, [-12, -5, -2, 0, 5, 12, 24], [135, 130, 75, 8, -22, -38, -20]))
             w = ramp(f, wind - 4, wind + 3) * (1 - ramp(f, hit + 16, hit + 30))
@@ -191,8 +206,7 @@ def tool_pair(st, two, left=False):
         return pos[10] + rot[10] @ HEAD
     away = reach_at(0.0)
     heading = face - math.atan2(away[0], away[2])
-    if two:
-        heading = face
+    heading = face
     org = (goal - reach_at(heading)) * [1, 0, 1]
     ls = {f: lp[f] for f in range(grab + 1)}
     for f in range(wind, total + 1):
@@ -209,7 +223,7 @@ def tool_pair(st, two, left=False):
         if w > 0:
             p = L.fk(ls[f])[1]
             ls[f] = L.reach(ls[f], ARM["r"], p[10] + miss * w)
-        if two:  # the left hand under the right one on the haft, let go once he straightens
+        if True:  # the left hand under the right one on the haft, let go once he straightens
             w = ramp(f, wind - 1, wind + 4) * (1 - ramp(f, hit + 14, hit + 26))
             rot, p = L.fk(ls[f])
             hold = p[10] + rot[10] @ np.array([85.0, -10.0, -105.0])
@@ -317,6 +331,11 @@ def main():
     # para llevarlo al suelo"): RE6's throw by the arm, the same two motions
     throw = next(r for r in st.rows if st.name(r) == "r6-throw")
     st.rows.append(struct.pack(">B", 15) + throw[1:44] + b"arm-throw".ljust(16, b"\0") + throw[60:])
+    # what no finisher plays any more goes
+    used = sorted({e for r in st.rows for e in struct.unpack_from(">3H", r, 8)})
+    to = {e: i + 1 for i, e in enumerate(used)}
+    st.rows = [r[:8] + struct.pack(">3H", *(to[e] for e in struct.unpack_from(">3H", r, 8))) + r[14:] for r in st.rows]
+    st.ents, st.tags = [b""] + [st.ents[e] for e in used], [st.tags[0]] + [st.tags[e] for e in used]
     st.ents[0] = b"FIN2" + struct.pack(">I", len(st.rows)) + b"".join(st.rows)
     data = P.dat(list(zip(st.tags, st.ents)))
     Path(a.dst).write_bytes(data)

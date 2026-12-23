@@ -1,0 +1,13 @@
+# Patch 1012 (mods; DevJunior, 23.12.2026, video 130410: "falto la mira"). Not a bug of the prototype: a port feature of the mods.
+# pl_class.cpp cPlayer::setLaserSight: while Leon aims lying after a dive the sight is set up once he is drawn so, from the gun as it
+# lies in his hands (re4_lie_sight, re4_lie_pose, runtime/lying.cpp). Declared in re4_whole_prelude.h.
+--- a/src/game/pl_class.cpp
++++ b/src/game/pl_class.cpp
+@@ -1412,6 +1412,7 @@
+     Body->move();
+     partsWorldCalc();
+     Wep->m_pWep->partsWorldCalc();
++    if (re4_lie_sight(draw, noCalc)) { return; } /* port (patch 1012, mods): lying, once he is drawn so */
+     Wep->m_pWep->flag.on(cObjWep::F_ON_LASER_SIGHT_D);
+     Wep->m_pWep->drawLaserSight(draw, noCalc);
+ }
