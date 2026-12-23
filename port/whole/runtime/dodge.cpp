@@ -40,6 +40,11 @@
 // (five clips by the way it points, the rest of the angle turned over the clip) straight into the walk or the run, any
 // key or kLieFrames later he gets up on the spot. None in the pack: the roll as before.
 //
+// Aiming from the floor (DevJunior, 23.12.2026: "el sistema de apuntado y movimiento cuando este hace las volteretas de re6"):
+// with the aim key held as he lands he stays on his back and aims, shoots, reloads and pushes himself along with the stick
+// (runtime/lying.cpp); the key with the stick to a side or back rolls him over the floor (fists.dat gr_l / gr_r / gr_b);
+// the aim let go he gets up as after any dive.
+//
 // The slips (DevJunior, 23.12.2026, a video: "puedes basarte por aquí en la mecánica de esquive y sus animaciones"): with a foe on his
 // feet close before him the same key slips his blow instead of a step or a roll: standing, aiming or the stick sideways, down low
 // to the side away from him (or the stick's), and up again facing him; on the move or the stick ahead, bent low past him on his free
@@ -100,6 +105,11 @@ extern "C" float re4_bullet_share(void);  // below
 extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // runtime/fists.cpp
 extern "C" int re4_move_gait(void);         // runtime/locomotion.cpp: 3 the sprint's key held, 2 the jog, 1 the walk, -1 none
 extern "C" int re4_fists_long_gun(void);  // runtime/locomotion.cpp
+extern "C" int re4_lie_can(void);              // runtime/lying.cpp: aiming on his back after a dive
+extern "C" int re4_lie_active(void);
+extern "C" void re4_lie_begin(void* pl);
+extern "C" void re4_lie_end(void);
+extern "C" int re4_lie_input(void* pl, int aim);
 
 namespace {
 
@@ -121,11 +131,13 @@ enum {
     kStepF = 8, kStepB = 9, kStepL = 10, kStepR = 11, kDive = 12,
     kDiveF = 13, kDiveB = 14, kDiveL = 15, kDiveR = 16,
     kSlipL = 17, kSlipR = 18, kPassL = 19, kPassR = 20,
+    kFloorB = 21, kFloorL = 22, kFloorR = 23,
 };
-const char* const kName[21] = {"back (duck)", "back handspring", "backflip", "left", "right", "down on the spot",
+const char* const kName[24] = {"back (duck)", "back handspring", "backflip", "left", "right", "down on the spot",
                                "forward roll", "forward, turning", "step forward", "step back", "step left",
                                "step right", "dive roll", "dive ahead", "dive back", "dive left", "dive right",
-                               "slip to the left", "slip to the right", "past him on the left", "past him on the right"};
+                               "slip to the left", "slip to the right", "past him on the left", "past him on the right",
+                               "over the floor back", "over the floor left", "over the floor right"};
 
 const f32 kSlipNear = 2700.0f;    // mm: a foe this near before him: the key slips
 const f32 kSlipCone = 1.3f;       // radians to either side of his facing
@@ -186,6 +198,7 @@ int gKind = -1;
 unsigned gFrame;
 unsigned gDodges;
 int gSaid;
+const f32 kFloorPace = 1.25f;  // the rolls over the floor (RE6's own pace)
 const int kLieFrames = 7;   // game frames on the floor without a key before he gets up
 bool gUp;                   // a dive's second part: he gets up
 bool gUpMoves;              // ... on the move
@@ -275,7 +288,7 @@ bool stickWay(cPlayer* pl, f32* rel)
 }
 
 // After a dive: up again, the way the stick points (`moves`), else on the spot. false: no clip for it
-bool getUp(cPlayer* pl, bool moves, f32 rel)
+bool getUp(cPlayer* pl, bool moves, f32 rel, int hokan = 4)
 {
     static const char* const kClip[5] = {"gu_f", "gu_l", "gu_r", "gu_bl", "gu_br"};
     static const f32 kTurn[5] = {0.0f, 1.5707963f, -1.5707963f, 3.1415927f, -3.1415927f};
@@ -298,7 +311,7 @@ bool getUp(cPlayer* pl, bool moves, f32 rel)
     gUp = true;
     gUps++;
     gFrame = 0;
-    MotionSetCore(pl, &pl->Motion, mot, 0, 4, 1, 0);
+    MotionSetCore(pl, &pl->Motion, mot, 0, hokan, 1, 0);
     pl->Motion.Seq_speed = gPaceSet = gPace * re4_bullet_share();
     if (gSaid < 24 || gUps % 50 == 0) {
         gSaid++;
@@ -309,7 +322,7 @@ bool getUp(cPlayer* pl, bool moves, f32 rel)
 
 bool isDive(int kind)
 {
-    return kind >= kDiveF && kind <= kDiveR;
+    return (kind >= kDiveF && kind <= kDiveR) || kind >= kFloorB;
 }
 
 bool isSlip(int kind)
@@ -420,7 +433,7 @@ void plDodge(cPlayer* pl)
 {
     switch (pl->r_no_2) {
     case 0:
-        MotionSetCore(pl, &pl->Motion, gMot, 0, 3, 1, 0);
+        MotionSetCore(pl, &pl->Motion, gMot, 0, gKind >= kFloorB ? 0 : 3, 1, 0);  // (out of the lying aim: lying.cpp blends)
         pl->Motion.Seq_speed = gPaceSet = gPace;
         pl->dmg.set(0, (int) ((f32) gSafe / gPace) + 1);  // not hurt over the dodge's fast part
         gFrame = 0;
@@ -454,6 +467,14 @@ void plDodge(cPlayer* pl)
             // on the floor from the cancel frame on: up as soon as he is asked to, or after a moment
             f32 rel = 0.0f;
             const bool moves = steer && stickWay(pl, &rel);
+            if ((end || gFrame >= gCancel) && (Key.on & kAim) && re4_lie_can()) {
+                // the aim held: he stays down and aims, the game's own aim routine from here on (runtime/lying.cpp)
+                gKind = -1;
+                normalPace(pl);
+                re4_lie_begin(pl);
+                EndPlDamage();
+                break;
+            }
             if (end || gFrame >= gLast || (gFrame >= gCancel && (act || moves || gFrame >= gCancel + kLieFrames))) {
                 if (getUp(pl, moves, rel)) {
                     break;
@@ -500,6 +521,72 @@ void plDodge(cPlayer* pl)
         break;
     }
     }
+}
+
+// Lying and aiming (runtime/lying.cpp): the aim let go: up, the way the stick points; the dodge key with the stick: over
+// the floor to that side or back, and on aiming. true: this frame's input is done
+bool lying(cPlayer* pl, bool press, bool run)
+{
+    const int state = re4_lie_input(pl, (Key.on & kAim) != 0);
+    if (state == 0) {
+        return false;
+    }
+    if (state == 2) {
+        f32 rel = 0.0f;
+        const bool moves = stickWay(pl, &rel);
+        re4_lie_end();
+        pl->interrupt();
+        gPace = kPace * re4_move_tune(4);
+        gKind = kDiveB;
+        SetPlDamage(0, plDodge);
+        gPerfect = false;
+        gFromAim = false;
+        if (!getUp(pl, moves, rel, 0)) {
+            gKind = -1;
+            EndPlDamage();
+            return true;
+        }
+        pl->r_no_2 = 1;
+        return true;
+    }
+    if ((!press && !(run && !gAppKey.load())) || pl->r_no_2 == 4) {
+        return true;
+    }
+    f32 x = axis(Key.stickX), y = axis(Key.stickY);
+    if (sqrtf(x * x + y * y) < kDead) {
+        x = (f32) Key.substickX / kCRange, y = (f32) Key.substickY / kCRange;
+        if (sqrtf(x * x + y * y) < kDead) {
+            re4_move_aim_stick(&x, &y);
+        }
+    }
+    if (sqrtf(x * x + y * y) < kDead || (y > 0.0f && y > fabsf(x))) {
+        return true;
+    }
+    const int kind = fabsf(x) >= fabsf(y) ? (x < 0.0f ? kFloorL : kFloorR) : kFloorB;
+    unsigned last = 0, cancel = 0, safe = 0;
+    void* mot = re6Clip(kind == kFloorL ? "gr_l" : kind == kFloorR ? "gr_r" : "gr_b", &last, &safe, &cancel);
+    if (!mot) {
+        return true;
+    }
+    re4_lie_end();
+    pl->interrupt();
+    gMot = mot;
+    gLast = last;
+    gCancel = cancel;
+    gSafe = safe;
+    gKind = kind;
+    gFromAim = true;
+    gPace = kFloorPace * re4_move_tune(4);
+    SetPlDamage(0, plDodge);
+    Key.trg &= ~(u64) kRun;
+    Key.on &= ~(u64) kRun;
+    gSinceRun = 1000;
+    gDodges++;
+    if (gSaid < 24) {
+        gSaid++;
+        re4_log("dodge %u: %s, aiming", gDodges, kName[kind]);
+    }
+    return true;
 }
 
 void startDive(cPlayer* pl, int side, void* mot, unsigned last, unsigned cancel, unsigned safe)
@@ -809,6 +896,9 @@ void re4_dodge_input(cPlayer* pl)
         if (since > kTapFrames) {
             gRanAtTap = gSinceRunning <= kRanFrames;  // the first of two taps: did he run or jog then?
         }
+    }
+    if (lying(pl, press, run)) {
+        return;
     }
     // (DevJunior, 06.12.2026: "el botón X aún funciona como esquivar y no debería") with a dodge key of the app's own
     // (gAppKey: the remake's layout, B) only that key dodges: the run key (R1 there) and the reload while aiming (aim +

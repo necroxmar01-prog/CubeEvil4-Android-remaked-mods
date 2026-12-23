@@ -21,6 +21,8 @@ import java.util.Map;
 final class MusicStore {
   static final String PACK = "My music";
   static final String NAMES = ".songs";
+  /** A music pack's own list, "&lt;place&gt;\t&lt;file&gt;" a line, beside its music folder (mod_music.cpp re4_mod_music_pack_file). */
+  static final String PLACES = ".music-places";
   static final long MAX_BYTES = 256L * 1024 * 1024;
 
   private MusicStore() {}
@@ -42,12 +44,18 @@ final class MusicStore {
         if (p.getName().equals(PACK) || !ModSwitch.isOn(p)) continue;
         for (File m : new File[] {new File(p, "music"), new File(p, "files/music")}) {
           String[] files = m.list();
-          if (files == null) continue;
+          if (files == null || new File(m.getParentFile(), PLACES).isFile()) continue;
           for (String f : files) if (!f.startsWith(".")) out.put(stem(f), f + " · " + p.getName());
         }
       }
     }
     if (ModSwitch.isOn(pack(mods))) out.putAll(own(mods));
+    if (packs != null) {  // the places picked for a pack's songs win
+      for (File p : packs) {
+        if (p.getName().equals(PACK) || !ModSwitch.isOn(p) || !listed(p)) continue;
+        for (Map.Entry<String, String> e : places(p).entrySet()) out.put(e.getKey(), e.getValue() + " · " + p.getName());
+      }
+    }
     return out;
   }
 
@@ -92,6 +100,7 @@ final class MusicStore {
       throw new IOException(to.getPath());
     }
     new File(pack(mods), ModSwitch.OFF).delete();  // picked: the pack counts again
+    unlist(mods, place, "");
     Map<String, String> names = readNames(mods);
     names.put(place, name == null || name.trim().isEmpty() ? to.getName() : name.replaceAll("[\\t\\r\\n]", " ").trim());
     writeNames(mods, names);
@@ -103,6 +112,105 @@ final class MusicStore {
     Map<String, String> names = readNames(mods);
     if (names.remove(place) != null) writeNames(mods, names);
     return gone;
+  }
+
+  /** The pack's music folder, null without one. */
+  private static File music(File pack) {
+    for (File m : new File[] {new File(pack, "music"), new File(pack, "files/music")}) if (m.isDirectory()) return m;
+    return null;
+  }
+
+  private static boolean listed(File pack) {
+    File m = music(pack);
+    return m != null && new File(m.getParentFile(), PLACES).isFile();
+  }
+
+  /** Whether the file is a sound the phone or the core plays, by its first bytes: a downloader's names lie (an AAC file
+   *  called .mp3, a song put aside as .bak). */
+  static boolean isSong(File f) {
+    if (f.getName().startsWith(".") || !f.isFile()) return false;
+    byte[] b = new byte[12];
+    try (InputStream in = new java.io.FileInputStream(f)) {
+      if (in.read(b) < 12) return false;
+    } catch (IOException e) {
+      return false;
+    }
+    String s = new String(b, StandardCharsets.ISO_8859_1);
+    return s.startsWith("ID3") || s.startsWith("OggS") || s.startsWith("fLaC") || s.startsWith("#!AMR")
+        || (s.startsWith("RIFF") && s.endsWith("WAVE")) || s.startsWith("ftyp", 4)
+        || ((b[0] & 0xff) == 0xff && (b[1] & 0xe0) == 0xe0)
+        || ((b[0] & 0xff) == 0x1a && (b[1] & 0xff) == 0x45 && (b[2] & 0xff) == 0xdf);
+  }
+
+  /** The songs of a music pack, by name. */
+  static java.util.List<String> tracks(File pack) {
+    java.util.List<String> out = new java.util.ArrayList<>();
+    File m = music(pack);
+    File[] files = m == null ? null : m.listFiles();
+    if (files != null) for (File f : files) if (isSong(f)) out.add(f.getName());
+    java.util.Collections.sort(out);
+    return out;
+  }
+
+  static File track(File pack, String file) { return new File(music(pack), file); }
+
+  /** A name music.cpp asks for. */
+  static boolean isPlace(String name) {
+    return name.matches("battle|explore|interior|title|gameover|merchant|salvador|boss(_[a-z0-9]+)?"
+        + "|r[0-9a-f]{3}(_battle|_explore)?|(village|castle|island|mercenaries)(_[a-z]+)?_(battle|explore|interior)");
+  }
+
+  /** Where a pack's songs play: place to file; its list, else what the files' names say. */
+  static Map<String, String> places(File pack) {
+    Map<String, String> out = new java.util.TreeMap<>();
+    java.util.List<String> all = tracks(pack);
+    if (!listed(pack)) {
+      for (String f : all) if (isPlace(stem(f))) out.put(stem(f), f);
+      return out;
+    }
+    try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+        new java.io.FileInputStream(new File(music(pack).getParentFile(), PLACES)), StandardCharsets.UTF_8))) {
+      for (String line; (line = r.readLine()) != null;) {
+        int tab = line.indexOf('\t');
+        if (tab > 0 && all.contains(line.substring(tab + 1))) out.put(line.substring(0, tab), line.substring(tab + 1));
+      }
+    } catch (IOException ignored) {
+      // nowhere then
+    }
+    return out;
+  }
+
+  /** A pack's song plays at `place` from now on (`on`), or no longer. The last pick counts: the place goes from the
+   *  player's own songs and from the other packs' lists. */
+  static void assign(File mods, String name, String file, String place, boolean on) throws IOException {
+    if (!isPlace(place)) throw new IOException("place " + place);
+    File pack = new File(mods, name);
+    if (!tracks(pack).contains(file)) throw new IOException(file);
+    Map<String, String> now = places(pack);
+    if (on) now.put(place, file); else now.remove(place, file);
+    writePlaces(pack, now);
+    if (!on) return;
+    remove(mods, place);
+    unlist(mods, place, name);
+  }
+
+  /** `place` taken out of the packs' lists, but for `except`. */
+  private static void unlist(File mods, String place, String except) throws IOException {
+    File[] packs = mods.listFiles(File::isDirectory);
+    if (packs == null) return;
+    for (File p : packs) {
+      if (p.getName().equals(except) || p.getName().equals(PACK) || !listed(p)) continue;
+      Map<String, String> m = places(p);
+      if (m.remove(place) != null) writePlaces(p, m);
+    }
+  }
+
+  private static void writePlaces(File pack, Map<String, String> places) throws IOException {
+    StringBuilder s = new StringBuilder();
+    for (Map.Entry<String, String> e : places.entrySet()) s.append(e.getKey()).append('\t').append(e.getValue()).append('\n');
+    try (OutputStream out = new FileOutputStream(new File(music(pack).getParentFile(), PLACES))) {
+      out.write(s.toString().getBytes(StandardCharsets.UTF_8));
+    }
   }
 
   private static boolean deleteSong(File dir, String place) {

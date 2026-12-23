@@ -397,6 +397,17 @@
     <string name="ingame_mus_works">Zone industrielle</string>
     <string name="ingame_mus_laser">Couloir laser</string>
     <string name="ingame_mus_final">Dernière ligne droite</string>
+    <string name="ingame_mus_pack_songs">%1$d chansons · touchez pour choisir où elles jouent</string>
+    <string name="ingame_mus_where">Où joue %1$s ?</string>
+    <string name="ingame_mus_why_battle">quand un ennemi vous voit ou vous poursuit</string>
+    <string name="ingame_mus_why_explore">pendant l\'exploration, sans poursuivant</string>
+    <string name="ingame_mus_why_interior">maisons et salles que le jeu laisse en silence</string>
+    <string name="ingame_mus_why_boss">pendant le combat contre ce boss</string>
+    <string name="ingame_mus_why_saw">quand l\'homme à la tronçonneuse vous poursuit</string>
+    <string name="ingame_mus_why_merchant">près du marchand</string>
+    <string name="ingame_mus_why_title">à l\'écran titre</string>
+    <string name="ingame_mus_why_gameover">quand Leon meurt</string>
+    <string name="ingame_mus_why_room">tout le temps dans cette salle</string>
     <string name="ingame_volume_help">La musique est la musique de fond\u00A0; les effets sonores sont tout le reste (tirs, voix, pas). Les films gardent leur son. Les deux boutons coupent entièrement la musique ou les effets sonores.</string>
     <string name="ingame_smooth_help">Images intermédiaires supplémentaires. La logique du jeu reste à 30 images/s.</string>
     <string name="ingame_smooth60_uneven">Cet écran tourne à %1$d Hz : 60 FPS ne peuvent pas y être affichés de façon régulière et peuvent saccader. 30 FPS (60 FPS désactivé) sont plus fluides ici.</string>

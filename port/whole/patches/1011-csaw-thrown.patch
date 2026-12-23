@@ -1,0 +1,15 @@
+# Patch 1011 (mods; DevJunior, 23.12.2026: "despues de la pelea con Leon se bugea y las animaciones no se ven bien"). Not a bug of the
+# prototype: a port feature of the mods. em10.cpp em10_R1_C_SawHit R2 3: thrown back out of the chainsaw's clash he straightens up
+# (the end of the game's own 0xFE) before he walks again (re4_csaw_thrown, runtime/parry.cpp); he charged out of the throw's last
+# pose in one step. On the line as it is (em10.cpp keeps its line numbers).
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -11575,7 +11575,7 @@
+     case 3:
+         em->dmg.m_Timer = 2;
+         w->Be_flg &= ~0x800;
+-        if (MotionMove(em, 0)) {
++        if (re4_csaw_thrown(em, MotionMove(em, 0))) { /* port: patch 1011 */
+             w->Atk_wait = 15;
+             if (pG->Game_level <= 3) {
+                 w->Atk_wait = 45;

@@ -352,6 +352,7 @@ const int kChunk = 2048;  // frames decoded at a time
 struct Track {
     char name[64];     // the file's name without its type ("village_battle")
     char path[1600];
+    bool chosen;       // its place picked in the app's menu (a pack's .music-places)
     bool failed;       // it could not be opened: not tried again (until a pack names it anew)
 };
 Track gTracks[kTracks];
@@ -627,8 +628,57 @@ int16_t clamp16(int v)
 
 extern "C" {
 
+static void addTrack(const char* name, const char* path, bool chosen);
+
 // dvd.cpp modFolder: a pack's mods/<pack>/music/<name>.<type>; a later pack's file of the same name replaces it
 void re4_mod_music_add(const char* name, const char* path)
+{
+    addTrack(name, path, false);
+}
+
+// (DevJunior, 23.12.2026: "lo de la música quiero que sea con mi musicMod ... que te ayude a identificar las zonas ... y tú ya nada
+// más eliges") The same with the pack's own list of places, once the app's menu made one (MusicStore.java, the hidden file
+// .music-places beside the music folder: "<place>\t<file>" a line): each file plays where the list says, in as many
+// places as it likes, whatever it is called; a picked place wins over every pack's file names. `path`
+// <pack>/music/<file>. The places it got; -1 the pack has no list (its files' names count)
+int re4_mod_music_pack_file(const char* path)
+{
+    char list[1700];
+    snprintf(list, sizeof(list), "%s", path);
+    const char* file = strrchr(path, '/');
+    char* cut = strrchr(list, '/');
+    if (!file || !cut) {
+        return -1;
+    }
+    *cut = 0;
+    cut = strrchr(list, '/');
+    if (!cut) {
+        return -1;
+    }
+    snprintf(cut, sizeof(list) - (size_t) (cut - list), "/.music-places");
+    FILE* f = fopen(list, "r");
+    if (!f) {
+        return -1;
+    }
+    int n = 0;
+    char line[1024];
+    while (fgets(line, sizeof(line), f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        char* tab = strchr(line, '\t');
+        if (!tab || strcmp(tab + 1, file + 1) != 0) {
+            continue;
+        }
+        *tab = 0;
+        if (*line && strlen(line) < 60 && !strchr(line, '.')) {
+            addTrack(line, path, true);
+            n++;
+        }
+    }
+    fclose(f);
+    return n;
+}
+
+static void addTrack(const char* name, const char* path, bool chosen)
 {
     char key[64];
     snprintf(key, sizeof(key), "%s", name);
@@ -650,9 +700,12 @@ void re4_mod_music_add(const char* name, const char* path)
         gCount++;
     }
     // the songs picked in the app's menu (the pack "My music", MusicPlaces.java) win over every other pack's
-    if (gTracks[i].name[0] && strstr(gTracks[i].path, "/My music/") && !strstr(path, "/My music/")) {
+    // (a place picked for a pack's song wins over those: the menu takes the other pick away)
+    if (gTracks[i].name[0] && !chosen &&
+        (gTracks[i].chosen || (strstr(gTracks[i].path, "/My music/") && !strstr(path, "/My music/")))) {
         return;
     }
+    gTracks[i].chosen = chosen;
     snprintf(gTracks[i].name, sizeof(gTracks[i].name), "%s", key);
     snprintf(gTracks[i].path, sizeof(gTracks[i].path), "%s", path);
     gTracks[i].failed = false;

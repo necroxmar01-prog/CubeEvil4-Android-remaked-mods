@@ -1904,6 +1904,54 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       }
     }
 
+    @Override public int packSongs(String name) {
+      return name.equals(MusicStore.PACK) ? 0 : MusicStore.tracks(new File(ModStore.dir(gameRoot()), name)).size();
+    }
+
+    @Override public String[][] packSongList(String name) {
+      File pack = new File(ModStore.dir(gameRoot()), name);
+      java.util.Map<String, String> places = MusicStore.places(pack);
+      List<String> files = MusicStore.tracks(pack);
+      String[][] out = new String[files.size()][];
+      for (int i = 0; i < out.length; i++) {
+        StringBuilder at = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : places.entrySet()) {
+          if (e.getValue().equals(files.get(i))) at.append(at.length() == 0 ? "" : ",").append(e.getKey());
+        }
+        out[i] = new String[] {files.get(i), songLength(MusicStore.track(pack, files.get(i))), at.toString()};
+      }
+      return out;
+    }
+
+    @Override public boolean assignSong(String name, String file, String place, boolean on) {
+      try {
+        MusicStore.assign(ModStore.dir(gameRoot()), name, file, place, on);
+        Log.i(TAG, "menu: " + name + ": " + file + (on ? " plays at " : " no longer plays at ") + place);
+        return true;
+      } catch (IOException e) {
+        Log.w(TAG, "song place: " + e);
+        message(getString(R.string.ingame_failed, e.getMessage()));
+        return false;
+      }
+    }
+
+    @Override public void hearSong(String name, String file) {
+      stopSong();
+      if (file == null) return;
+      final android.media.MediaPlayer p = new android.media.MediaPlayer();
+      heard = p;
+      try {
+        p.setDataSource(MusicStore.track(new File(ModStore.dir(gameRoot()), name), file).getPath());
+        p.setLooping(true);
+        p.setOnPreparedListener(q -> { if (heard == q) q.start(); });
+        p.setOnErrorListener((q, what, extra) -> { if (heard == q) stopSong(); return true; });
+        p.prepareAsync();
+      } catch (IOException | RuntimeException e) {
+        Log.w(TAG, "song: " + file + ": " + e);
+        stopSong();
+      }
+    }
+
     @Override public void restartForMods() {
       restartIntoGame("menu: mods switched");
     }
@@ -2312,6 +2360,29 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       for (File f : all) if (f.getName().equalsIgnoreCase(stem + ".drs") || f.getName().equalsIgnoreCase(stem + ".das")) return f;
     }
     return null;
+  }
+
+  private android.media.MediaPlayer heard;  // a pack's song played while its places are picked
+
+  private void stopSong() {
+    android.media.MediaPlayer p = heard;
+    heard = null;
+    if (p != null) p.release();
+  }
+
+  /** "3:27", "" when the phone does not know the file. */
+  private static String songLength(File file) {
+    android.media.MediaMetadataRetriever m = new android.media.MediaMetadataRetriever();
+    try {
+      m.setDataSource(file.getPath());
+      String ms = m.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+      long s = ms == null ? 0 : Long.parseLong(ms) / 1000;
+      return s <= 0 ? "" : String.format(java.util.Locale.ROOT, "%d:%02d", s / 60, s % 60);
+    } catch (RuntimeException e) {
+      return "";
+    } finally {
+      try { m.release(); } catch (IOException | RuntimeException ignored) { }
+    }
   }
 
   private String songPlace;    // "Songs by place": what the picker was opened for
@@ -5125,6 +5196,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   @Override
   protected void onPause() {
     Log.i(TAG, "activity paused");
+    stopSong();
     DisplayManager displays = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
     if (displays != null) displays.unregisterDisplayListener(displayTurns);
     resumed = false;

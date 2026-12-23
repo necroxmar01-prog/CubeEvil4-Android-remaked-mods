@@ -26362,3 +26362,24 @@ Paket sind weg.
   halbautomatisches, Killer7 auf Handcannon, SMG auf Chicago; `re4_format_compare` ohne Abweichung (nicht vergleichbar: zwei
   Bewegungen der Disc in wep10). `ModSwitchTests` 38, `MusicStoreTests` ok. **Nicht getestet:** auf dem Gerät, auch nicht die
   Handhaltung im Spiel.
+
+## Mods: Zielen am Boden, Kettensägen-Gerangel, Musikpaket mit Ortswahl (23.12.2026)
+
+Wünsche von DevJunior (23.12.2026, 04:28).
+
+- **Zielen und Bewegen nach dem Hechtsprung** (`runtime/lying.cpp`, `dodge.cpp`): mit gehaltener Zieltaste bleibt Leon nach jedem der vier
+  Sprünge auf dem Rücken liegen, zielt, schießt, lädt nach und schiebt sich mit dem Stick über den Boden; Ausweichtaste + Stick
+  (links, rechts, zurück) rollt ihn über den Boden; Zieltaste los = aufstehen, mit Stick in die Bewegung. Das Zielen selbst bleibt die
+  Routine des Spiels; nur der Körper wird liegend gezeichnet, Waffe und beide Hände genau wie in der Zielhaltung des Spiels. Pistolen, Magnums,
+  Schrotflinten, TMP; nicht Gewehre, Werfer, Granaten. Clips `la_*`, `gr_*` in `fists.dat` (`re6_moves_pack.py --ground`), ohne sie wie vorher.
+  Kamera geht mit nach unten.
+- **Dr. Salvador, Gerangel** (`parry.cpp`, Patch 1011): die Sägekante liegt jetzt über der ganzen Messerklinge (vorher nur auf ihrer Mitte,
+  die schräge Klinge steckte im Blatt); die Haltephase schwingt um Bild 70 (Messer über dem Kopf) statt 126 (Blatt ginge durchs Gesicht).
+  Danach: Leon richtet sich 1,7-fach auf; Salvador richtet sich mit dem Ende der Spielbewegung 0xFE auf, bevor er wieder läuft (vorher
+  Sprung aus der letzten Wurfhaltung in den Lauf), dabei verwundbar.
+- Die beiden Videos dazu sind Ausschnitte älterer Aufnahmen (130372 = 130284, vor Patch 1006; 130349 wie 130086, vor 9ff39921).
+- **Musikpaket in der Mod-Liste** (`MusicStore`, `CoreMenu.packSongs`, `mod_music.cpp re4_mod_music_pack_file`): antippen zeigt jedes Lied mit
+  Länge, Ort und Anlass; ein Lied antippen spielt es und lässt seine Orte wählen. Liste im Paket: `.music-places`.
+- **Zeitlupe**: unverändert vorhanden (Patches 0968, 0970); auch die neuen Seitschritte und Sprünge lösen sie aus.
+- Geprüft am PC: `runtime-test` 0 Fehler (Liegehaltung auf Leons Skelett: Waffe 0,0° und linke Hand 0 mm neben der Vorgabe),
+  `MusicStoreTests` ok, `ModSwitchTests` 38. **Nicht getestet:** alles im laufenden Spiel und auf dem Gerät.

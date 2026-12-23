@@ -33,6 +33,7 @@
 #include "yz2_fixtures.h"
 
 #include <dlfcn.h>
+#include <sys/stat.h>
 #include <link.h>
 #include <unistd.h>
 #include <math.h>
@@ -1799,6 +1800,7 @@ void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
 int re4_move_start_test(void);
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);
+int re4_lie_probe(const char* skeleton);  // runtime/lying.cpp
 void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);
 void* re4_move_tmp_aim(int weapon, int k, void* mot);
 int re4_move_tmp_shouldered(void);
@@ -2930,6 +2932,27 @@ static void testModMusic()
     re4_mod_music_add("Village_Explore.wav", (base + "/Village_Explore.wav").c_str());
     re4_mod_music_add("battle.wav", (base + "/battle.wav").c_str());
     re4_mod_music_add("broken.wav", (base + "/broken.wav").c_str());
+    {
+        // a pack's picked places (.music-places beside its music folder): its files by the list, not by their names
+        const std::string pack = base + "/MusicMod";
+        CHECK(mkdir(pack.c_str(), 0755) == 0 && mkdir((pack + "/music").c_str(), 0755) == 0);
+        const std::string song = pack + "/music/battle.wav";
+        CHECK(re4_mod_music_pack_file(song.c_str()) == -1);  // no list
+        FILE* f = fopen((pack + "/.music-places").c_str(), "w");
+        CHECK(f != 0);
+        if (f) {
+            fputs("r101_battle\tbattle.wav\nsalvador\tbattle.wav\nmerchant\tother one.bak\n", f);
+            fclose(f);
+        }
+        const int before = re4_mod_music_count();
+        CHECK(re4_mod_music_pack_file(song.c_str()) == 2 && re4_mod_music_count() == before + 2);
+        CHECK(re4_mod_music_pack_file((pack + "/music/other one.bak").c_str()) == 1);
+        CHECK(re4_mod_music_pack_file((pack + "/music/none.mp3").c_str()) == 0);
+        CHECK(re4_mod_music_find("r101_battle") >= 0 && re4_mod_music_find("salvador") >= 0 && re4_mod_music_find("merchant") >= 0);
+        remove((pack + "/.music-places").c_str());
+        rmdir((pack + "/music").c_str());
+        rmdir(pack.c_str());
+    }
     const int explore = re4_mod_music_find("village_explore"), battle = re4_mod_music_find("battle");
     CHECK(explore >= 0 && battle >= 0 && explore != battle && re4_mod_music_find("castle_explore") < 0);
     short lr[160 * 2];
@@ -3436,6 +3459,22 @@ static void testFinish()
                 re4_log("  finishers: %s: %u from %u, the weapon on %u", name, last, start, hit);
             }
             bad |= sw != 0 && sw != 4 ? 0x200000 : 0;
+        }
+        // aiming from the floor (lying.cpp; re6_moves_pack.py --ground): none or all 15 clips, the pose on a skeleton
+        {
+            int have = 0;
+            for (const char* name : {"la_aim", "la_aim_ar", "la_f", "la_b", "la_l", "la_r", "la_f_ar", "la_b_ar", "la_l_ar",
+                                     "la_r_ar", "gr_l", "gr_r", "gr_l_ar", "gr_r_ar", "gr_b"}) {
+                unsigned last = 0, safe = 0, cancel = 0;
+                have += re4_fists_clip(name, &last, &safe, &cancel) && last >= 10 && last <= 120 && safe <= cancel && cancel <= last;
+            }
+            re4_log("  finishers: %s: %d clips on the floor (expected 0 or 15)", real, have);
+            bad |= have != 0 && have != 15 ? 0x200000 : 0;
+            const char* bones = getenv("RE4_TEST_SKELETON");
+            if (have && bones) {
+                const int lie = re4_lie_probe(bones);
+                bad |= lie ? 0x200000 : 0;
+            }
         }
         char dir[] = "/tmp/re4-fists-test-XXXXXX";
         if ((c >> 8) == 4 && mkdtemp(dir)) {

@@ -39,6 +39,12 @@ silent and before an enemy was seen), zone, `explore`. Which rooms make a part: 
 **In the app** (Mods or Audio, "Songs by place"): pick a file of the phone for any of these; they make the pack "My music",
 which wins over the other packs' songs, and count after a restart of the game.
 
+**A music pack's own songs** (23.12.2026): tap the pack in the Mods list. Each of its songs is listed with its length, where it
+plays and when; tap one, it plays while you pick its places (this room, a zone, a part of it, a boss, a moment). One song can have
+several places. The file's name no longer counts then, and any sound counts, also one put aside as `.bak`: the pack keeps the list
+in the hidden file `.music-places` beside its `music` folder (`<place><tab><file>` a line; `re4_mod_music_pack_file`). The last pick
+of a place wins, here or in "Songs by place".
+
 Example: `mods/Remake Music/music/village_battle.ogg`. Each track loops; tracks change with a 1.6 s crossfade.
 
 ## When

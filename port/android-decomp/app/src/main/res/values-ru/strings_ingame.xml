@@ -398,6 +398,17 @@
     <string name="ingame_mus_works">Промзона</string>
     <string name="ingame_mus_laser">Лазерный коридор</string>
     <string name="ingame_mus_final">Финал</string>
+    <string name="ingame_mus_pack_songs">Песен: %1$d · нажмите, чтобы выбрать, где они играют</string>
+    <string name="ingame_mus_where">Где играет %1$s?</string>
+    <string name="ingame_mus_why_battle">когда враг видит или преследует вас</string>
+    <string name="ingame_mus_why_explore">пока вы исследуете и вас никто не преследует</string>
+    <string name="ingame_mus_why_interior">дома и комнаты, где в игре тишина</string>
+    <string name="ingame_mus_why_boss">во время боя с этим боссом</string>
+    <string name="ingame_mus_why_saw">пока вас преследует человек с бензопилой</string>
+    <string name="ingame_mus_why_merchant">рядом с торговцем</string>
+    <string name="ingame_mus_why_title">на титульном экране</string>
+    <string name="ingame_mus_why_gameover">когда Леон погибает</string>
+    <string name="ingame_mus_why_room">всё время в этой комнате</string>
     <string name="ingame_volume_help">Музыка — это фоновая музыка; звуковые эффекты — всё остальное (выстрелы, голоса, шаги). Звук роликов не меняется. Две кнопки полностью выключают музыку или звуковые эффекты.</string>
     <string name="ingame_smooth_help">Дополнительные промежуточные кадры. Логика игры остаётся на 30 кадрах/с.</string>
     <string name="ingame_smooth60_uneven">Этот экран работает на %1$d Гц: 60 FPS на нём не показываются равномерно и могут подтормаживать. 30 FPS (60 FPS выкл.) здесь идут плавнее.</string>

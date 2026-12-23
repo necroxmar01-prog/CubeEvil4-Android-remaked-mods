@@ -409,6 +409,17 @@
     <string name="ingame_mus_works">المنطقة الصناعية</string>
     <string name="ingame_mus_laser">ممر الليزر</string>
     <string name="ingame_mus_final">المرحلة الأخيرة</string>
+    <string name="ingame_mus_pack_songs">عدد الأغاني: %1$d · المس لاختيار مكان تشغيلها</string>
+    <string name="ingame_mus_where">أين تعمل %1$s؟</string>
+    <string name="ingame_mus_why_battle">عندما يراك عدو أو يطاردك</string>
+    <string name="ingame_mus_why_explore">أثناء الاستكشاف دون مطاردة</string>
+    <string name="ingame_mus_why_interior">المنازل والغرف التي تتركها اللعبة صامتة</string>
+    <string name="ingame_mus_why_boss">أثناء قتال ذلك الزعيم</string>
+    <string name="ingame_mus_why_saw">عندما يطاردك صاحب المنشار</string>
+    <string name="ingame_mus_why_merchant">بجانب التاجر</string>
+    <string name="ingame_mus_why_title">في شاشة العنوان</string>
+    <string name="ingame_mus_why_gameover">عندما يموت ليون</string>
+    <string name="ingame_mus_why_room">طوال الوقت في هذه الغرفة</string>
     <string name="ingame_volume_help">الموسيقى هي موسيقى الخلفية؛ والمؤثرات الصوتية هي كل ما عداها (الطلقات والأصوات والخطوات). تحتفظ الأفلام بصوتها. يوقف الزرّان الموسيقى أو المؤثرات الصوتية تمامًا.</string>
     <string name="ingame_smooth_help">‏إطارات وسيطة إضافية. يظل منطق اللعبة عند 30 إطارًا في الثانية.</string>
     <string name="ingame_smooth60_uneven">تعمل هذه الشاشة بتردد %1$d هرتز: لا يمكن عرض 60 إطارًا في الثانية عليها بانتظام وقد يتقطع. يعمل 30 إطارًا في الثانية (مع إيقاف 60) بسلاسة أكبر هنا.</string>

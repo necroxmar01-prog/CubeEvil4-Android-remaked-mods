@@ -953,8 +953,12 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
         }
         if (strncmp(name, "music/", 6) == 0 && !strchr(name + 6, '/')) {
             // a music mod's track (runtime/mod_music.cpp, runtime/music.cpp), no file of the disc either
-            re4_mod_music_add(name + 6, path);
-            re4_log("DVD: mod %s: %s is music for runtime/music.cpp", pack, name);
+            // (23.12.2026) where the app's menu put it, else where its name says
+            const int places = re4_mod_music_pack_file(path);
+            if (places < 0) {
+                re4_mod_music_add(name + 6, path);
+            }
+            re4_log("DVD: mod %s: %s is music for runtime/music.cpp (%d picked places)", pack, name, places);
             free(names[k]);
             continue;
         }

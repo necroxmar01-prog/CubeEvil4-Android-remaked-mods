@@ -396,6 +396,17 @@
     <string name="ingame_mus_works">Área industrial</string>
     <string name="ingame_mus_laser">Corredor de lasers</string>
     <string name="ingame_mus_final">Reta final</string>
+    <string name="ingame_mus_pack_songs">%1$d músicas · toque para escolher onde tocam</string>
+    <string name="ingame_mus_where">Onde toca %1$s?</string>
+    <string name="ingame_mus_why_battle">quando um inimigo vê ou persegue você</string>
+    <string name="ingame_mus_why_explore">enquanto você explora e ninguém o persegue</string>
+    <string name="ingame_mus_why_interior">casas e salas que o jogo deixa em silêncio</string>
+    <string name="ingame_mus_why_boss">durante a luta com esse chefe</string>
+    <string name="ingame_mus_why_saw">enquanto o homem da motosserra persegue você</string>
+    <string name="ingame_mus_why_merchant">perto do mercador</string>
+    <string name="ingame_mus_why_title">na tela de título</string>
+    <string name="ingame_mus_why_gameover">quando Leon morre</string>
+    <string name="ingame_mus_why_room">o tempo todo nesta sala</string>
     <string name="ingame_volume_help">A música é a música de fundo; os efeitos sonoros são todo o resto (tiros, vozes, passos). Os filmes mantêm o seu som. Os dois botões desligam totalmente a música ou os efeitos sonoros.</string>
     <string name="ingame_smooth_help">Quadros intermediários extras. A lógica permanece a 30 quadros/s.</string>
     <string name="ingame_smooth60_uneven">Este ecrã funciona a %1$d Hz: 60 FPS não podem ser mostrados de forma uniforme e podem engasgar. 30 FPS (60 FPS desligado) correm mais suaves aqui.</string>

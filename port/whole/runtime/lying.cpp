@@ -1,0 +1,533 @@
+// Leon aims, shoots and moves lying on his back after a dive (DevJunior, 23.12.2026: "nueva mejora a Leon, el sistema de
+// apuntado y movimiento cuando este hace las volteretas de re6"). Compiled with the game's flags into libre4_main.
+//
+// RE6's dives (runtime/dodge.cpp) all end in one pose: on his back, his feet the way he faces. With the aim key held he
+// now stays there instead of getting up. The game's own aim runs (routine 0/6: the laser or crosshair, the shots, the
+// reload, the turns with the right stick), nothing of it changes; only his body is drawn lying: the pack's fists.dat
+// "la_aim", pushing himself along the floor under the stick "la_f" / "la_b" / "la_l" / "la_r" ("_ar" for a long gun;
+// port/tools/re6_moves_pack.py --ground). Once a frame, right before his last matrices (re4_move_lean, patch 0977):
+//  - the pose the game's aim made this frame tells how the gun points and where the left hand holds it;
+//  - the lying clip's turns take its place on the trunk, the head, the arms and the legs;
+//  - the trunk is turned until the gun points as the aim's does, the right hand takes the aim's turn, the left arm
+//    reaches for its hold on the gun: the shots, the laser and each weapon's grip are the game's.
+// While he reloads the arms are the reload's own, on the lying trunk.
+// In and out of it the pose is blended over kBlend frames from the one drawn last. Without the clips in the pack, with a
+// rifle, a launcher or a grenade in hand he gets up as before.
+#include "types.h"
+#include "global.h"
+#include "main.h"
+#include "player.h"
+#include "pl_wep.h"
+#include "model.h"
+#include "motion.h"
+
+#include <math.h>
+#include <string.h>
+
+extern GLOBAL_WK* pG;
+extern cPlayer* pPL;
+
+extern "C" void re4_log(const char* fmt, ...);
+extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // runtime/fists.cpp
+extern "C" int re4_fists_long_gun(void);  // runtime/locomotion.cpp
+extern "C" int re4_aim_moving(float* x, float* y);  // runtime/free_move.cpp
+
+#include <stdio.h>
+#include <new>
+
+namespace {
+
+const int kParts = 0x1A;          // the trunk, head, arms, legs (0 the hips .. 0x19 the toes)
+const int kMaxParts = 160;
+const int kBlend = 8;             // frames
+const f32 kMostBend = 1.0f;       // radians the trunk may be turned for the aim
+const f32 kLoinShare = 0.45f;     // of it in the loins, the rest in the chest
+const f32 kAimEase = 0.2f;
+
+bool gOn;                         // lying and aiming
+int gFade;                        // frames left of the blend from gFrom (in or out)
+int gWait;                        // frames since he lies without the aim's routine
+f32 gAimW, gArmW;                 // the trunk's turn to the aim; the arms on the gun (0: the reload's)
+void* gMot;
+MOTION_INFO gWork;
+HERMITE_KEY gHist[kMaxParts][6];
+alignas(16) u8 gSave[kMaxParts * sizeof(cParts)];
+Mtx gPose[kParts];                // the clip's local matrices
+Quaternion gShown[kParts], gFrom[kParts];
+Vec gShownHip, gFromHip;
+bool gHave;                       // gShown is this or the last frame's
+unsigned gTimes, gSaid;
+f32 gProbeOff, gProbeHand;        // re4_lie_probe
+
+Vec v3(f32 x, f32 y, f32 z)
+{
+    Vec v = {x, y, z};
+    return v;
+}
+Vec sub(const Vec& a, const Vec& b) { return v3(a.x - b.x, a.y - b.y, a.z - b.z); }
+Vec add(const Vec& a, const Vec& b) { return v3(a.x + b.x, a.y + b.y, a.z + b.z); }
+Vec mul(const Vec& a, f32 k) { return v3(a.x * k, a.y * k, a.z * k); }
+f32 dot(const Vec& a, const Vec& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+f32 len(const Vec& a) { return sqrtf(dot(a, a)); }
+Vec unit(const Vec& a)
+{
+    const f32 l = len(a);
+    return l > 1e-6f ? mul(a, 1.0f / l) : v3(0.0f, 0.0f, 1.0f);
+}
+
+Quaternion turnOf(const Mtx m)
+{
+    // the columns without their scale
+    Mtx r;
+    for (int c = 0; c < 3; c++) {
+        const Vec v = unit(v3(m[0][c], m[1][c], m[2][c]));
+        r[0][c] = v.x, r[1][c] = v.y, r[2][c] = v.z;
+        r[c][3] = 0.0f;
+    }
+    Quaternion q;
+    C_QUATMtx(&q, r);
+    return q;
+}
+Quaternion times(const Quaternion& a, const Quaternion& b)
+{
+    Quaternion q;
+    q.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    q.x = a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y;
+    q.y = a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x;
+    q.z = a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w;
+    return q;
+}
+Quaternion back(const Quaternion& a)
+{
+    Quaternion q = {-a.x, -a.y, -a.z, a.w};
+    return q;
+}
+Vec turned(const Quaternion& q, const Vec& v)
+{
+    const Quaternion p = {v.x, v.y, v.z, 0.0f};
+    const Quaternion r = times(times(q, p), back(q));
+    return v3(r.x, r.y, r.z);
+}
+Quaternion mix(const Quaternion& a, const Quaternion& b, f32 t)
+{
+    Quaternion q;
+    C_QUATSlerp(&a, &b, &q, t);
+    return q;
+}
+// the turn that takes direction a to b, at most `most` radians of it times `share`
+Quaternion between(const Vec& a, const Vec& b, f32 share, f32 most)
+{
+    const Vec u = unit(a), v = unit(b);
+    f32 c = dot(u, v);
+    c = c > 1.0f ? 1.0f : c < -1.0f ? -1.0f : c;
+    f32 ang = acosf(c);
+    const Vec ax = v3(u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x);
+    Quaternion q = {0.0f, 0.0f, 0.0f, 1.0f};
+    if (len(ax) < 1e-5f) {
+        return q;
+    }
+    ang = (ang > most ? most : ang) * share;
+    const Vec n = mul(unit(ax), sinf(ang * 0.5f));
+    q.x = n.x, q.y = n.y, q.z = n.z, q.w = cosf(ang * 0.5f);
+    return q;
+}
+
+void setLocal(cParts* p, const Quaternion& q)
+{
+    Vec t = v3(p->l_mat[0][3], p->l_mat[1][3], p->l_mat[2][3]);
+    Quaternion c = q;
+    PSMTXQuat(p->l_mat, &c);
+    TransMatrix(p->l_mat, &t);
+    ScaleMatrix(p->l_mat, &p->scale);
+}
+// `p` turned by `q` (a turn in the world), the model's matrices made anew
+void turnBy(cPlayer* pl, cParts* p, const Quaternion& q)
+{
+    const Quaternion up = turnOf(p->pParent->mat);
+    setLocal(p, times(times(back(up), times(q, up)), turnOf(p->l_mat)));
+    pl->partsWorldCalc();
+}
+void worldTurn(cPlayer* pl, cParts* p, const Quaternion& want, f32 w)
+{
+    setLocal(p, mix(turnOf(p->l_mat), times(back(turnOf(p->pParent->mat)), want), w));
+    pl->partsWorldCalc();
+}
+// the arm (upper, fore, hand) with its hand at `at`, the elbow staying on its side
+void reach(cPlayer* pl, cParts* u, cParts* f, cParts* h, const Vec& at, f32 w)
+{
+    const Vec s = u->world;
+    const f32 a = len(sub(f->world, s)), b = len(sub(h->world, f->world));
+    const Vec way = sub(at, s);
+    f32 d = len(way);
+    if (a < 1.0f || b < 1.0f || d < 1.0f) {
+        return;
+    }
+    const f32 most = a + b - 1.0f, least = fabsf(a - b) + 1.0f;
+    d = d > most ? most : d < least ? least : d;
+    const Vec dir = unit(way);
+    const f32 along = (a * a - b * b + d * d) / (2.0f * d);
+    const f32 off = a * a - along * along;
+    Vec side = sub(f->world, s);
+    side = unit(sub(side, mul(dir, dot(side, dir))));
+    const Vec elbow = add(add(s, mul(dir, along)), mul(side, off > 0.0f ? sqrtf(off) : 0.0f));
+    turnBy(pl, u, between(sub(f->world, s), sub(elbow, s), w, 3.2f));
+    turnBy(pl, f, between(sub(h->world, f->world), sub(add(s, mul(dir, d)), f->world), w, 3.2f));
+}
+
+bool weaponLies()
+{
+    const int no = pG ? pG->weapon_no : 0;
+    // the handguns, the magnums, the shotguns, the TMP; not the rifles (their scope), the launchers, what is thrown
+    return (no >= 1 && no <= 8) || no == 0xB || no == 0xF || no == 0x11 || no == 0x21 || no == 0x26;
+}
+
+void* clip(const char* name)
+{
+    char full[16];
+    unsigned last, safe, cancel;
+    strncpy(full, name, 11);
+    full[11] = 0;
+    if (re4_fists_long_gun() || (pG && pG->weapon_no == 0x21)) {
+        strcat(full, "_ar");
+    }
+    return re4_fists_clip(full, &last, &safe, &cancel);
+}
+
+// The clip for what he does now, one frame of it, as local matrices
+bool pose(cPlayer* pl)
+{
+    f32 x = 0.0f, y = 0.0f;
+    const char* name = "la_aim";
+    f32 speed = 1.0f;
+    if (gOn && re4_aim_moving(&x, &y)) {
+        name = fabsf(y) >= fabsf(x) ? (y > 0.0f ? "la_f" : "la_b") : x > 0.0f ? "la_r" : "la_l";
+        const f32 m = sqrtf(x * x + y * y);
+        speed = m < 0.4f ? 0.4f : m > 1.0f ? 1.0f : m;
+    }
+    void* mot = clip(name);
+    if (!mot) {
+        return false;
+    }
+    int n = 0;
+    for (cParts* p = pl->pList; p; p = p->pList) {
+        if (++n > kMaxParts) {
+            return false;
+        }
+    }
+    if (n < kParts) {
+        return false;
+    }
+    int i = 0;
+    for (cParts* p = pl->pList; p; p = p->pList, i++) {
+        memcpy(gSave + i * sizeof(cParts), (void*) p, sizeof(cParts));
+    }
+    Mtx model;
+    PSMTXCopy(pl->mat, model);
+    const Vec at = pl->pos, ang = pl->ang;
+    if (mot != gMot) {
+        if (gMot && gOn && gHave && gFade <= 0) {  // from one clip to the next
+            memcpy(gFrom, gShown, sizeof gFrom);
+            gFromHip = gShownHip;
+            gFade = kBlend;
+        }
+        memset(&gWork, 0, sizeof gWork);
+        gWork.Mot_flag = 0x20000000 | 0x10000000;  // the player's own blend motion and IK stay (move_aim_legs.cpp)
+        MotionSetCore(pl, &gWork, mot, 0, 0, 4, 0);
+        gWork.Mot_flag |= 0x40000000;  // MotionMoveCore: leave the model's matrix alone
+        memset(gHist, 0, sizeof gHist);
+        gMot = mot;
+    }
+    i = 0;
+    for (cParts* p = pl->pList; p; p = p->pList, i++) {
+        memcpy(p->motParts.hist, gHist[i], sizeof gHist[i]);
+    }
+    gWork.Hokan_cnt = 0;
+    gWork.Seq_speed = speed;
+    MotionMoveCore(pl, &gWork, 0);
+    MotionSequenceCtrl(&gWork);
+    pl->partsMatCalc();
+    for (i = 0; i < kParts; i++) {
+        PSMTXCopy(pl->getPartsPtr(i)->l_mat, gPose[i]);
+    }
+    i = 0;
+    for (cParts* p = pl->pList; p; p = p->pList, i++) {
+        memcpy(gHist[i], p->motParts.hist, sizeof gHist[i]);
+        memcpy((void*) p, gSave + i * sizeof(cParts), sizeof(cParts));
+    }
+    PSMTXCopy(model, pl->mat);
+    pl->pos = at;
+    pl->ang = ang;
+    return true;
+}
+
+bool isArm(int i)
+{
+    return i >= 6 && i <= 0x10;
+}
+
+void note(cPlayer* pl)
+{
+    for (int i = 0; i < kParts; i++) {
+        gShown[i] = turnOf(pl->getPartsPtr(i)->l_mat);
+    }
+    const Mtx& m = pl->getPartsPtr(0)->l_mat;
+    gShownHip = v3(m[0][3], m[1][3], m[2][3]);
+    gHave = true;
+}
+
+// The pose drawn last blended away
+void fade(cPlayer* pl)
+{
+    if (gFade <= 0) {
+        return;
+    }
+    f32 t = (f32) gFade / (f32) (kBlend + 1);
+    t = t * t * (3.0f - 2.0f * t);
+    for (int i = 0; i < kParts; i++) {
+        cParts* p = pl->getPartsPtr(i);
+        setLocal(p, mix(turnOf(p->l_mat), gFrom[i], t));
+    }
+    cParts* hips = pl->getPartsPtr(0);
+    hips->l_mat[0][3] += (gFromHip.x - hips->l_mat[0][3]) * t;
+    hips->l_mat[1][3] += (gFromHip.y - hips->l_mat[1][3]) * t;
+    hips->l_mat[2][3] += (gFromHip.z - hips->l_mat[2][3]) * t;
+    gFade--;
+}
+
+}  // namespace
+
+extern "C" {
+
+// 1 while he lies and aims
+int re4_lie_active(void)
+{
+    return gOn && pPL ? 1 : 0;
+}
+
+// runtime/dodge.cpp: whether he may stay down with the gun in hand
+int re4_lie_can(void)
+{
+    return pG && pG->pl_type == 0 && weaponLies() && clip("la_aim") != 0 ? 1 : 0;
+}
+
+// runtime/dodge.cpp, on the floor after a dive with the aim held (`pl`'s parts as the dive's motion has them)
+void re4_lie_begin(void* p)
+{
+    cPlayer* pl = (cPlayer*) p;
+    note(pl);
+    memcpy(gFrom, gShown, sizeof gFrom);
+    gFromHip = gShownHip;
+    gFade = kBlend;
+    gOn = true;
+    gMot = 0;
+    gWait = 0;
+    gAimW = 0.0f;
+    gArmW = 1.0f;
+    gTimes++;
+    if (gSaid < 8 || gTimes % 50 == 0) {
+        gSaid++;
+        re4_log("lying: he aims from the floor (%u, weapon %d)", gTimes, (int) pG->weapon_no);
+    }
+}
+
+// runtime/dodge.cpp: up again, rolling, or something else took him: the pose blends out
+void re4_lie_end(void)
+{
+    if (!gOn) {
+        return;
+    }
+    gOn = false;
+    if (gHave) {
+        memcpy(gFrom, gShown, sizeof gFrom);
+        gFromHip = gShownHip;
+        gFade = kBlend;
+    }
+}
+
+// runtime/dodge.cpp, each frame before the routines: 0 not lying, 1 lying and aiming, 2 the aim is over (up now)
+int re4_lie_input(void* p, int aim)
+{
+    cPlayer* pl = (cPlayer*) p;
+    if (!gOn) {
+        return 0;
+    }
+    if (!pl || !pG || pG->Rno0 != 3 || pl->hp <= 0 || pl->r_no_0 != 0 || StaFlagChk(pG, STA_EVENT) ||
+        pl->stat.check(cPlayer::F_EVENT) || pl->stat.check(cPlayer::F_CROUCH)) {
+        re4_lie_end();  // hurt, held, an event
+        return 0;
+    }
+    if (pl->r_no_1 == 6) {
+        gWait = 0;
+        const bool busy = pl->r_no_2 == 2 || pl->r_no_2 == 4;  // the shot, the reload played out
+        return weaponLies() && (aim || busy) ? 1 : 2;
+    }
+    return aim && weaponLies() && ++gWait <= 4 ? 1 : 2;
+}
+
+// runtime/free_move.cpp re4_move_lean (patch 0977, right before his last matrices). 1: he lies
+int re4_lie_pose(void* p)
+{
+    cPlayer* pl = (cPlayer*) p;
+    if (!pl || pl != pPL) {
+        return 0;
+    }
+    if (!gOn) {
+        if (gFade > 0) {
+            int n = 0;
+            for (cParts* q = pl->pList; q; q = q->pList) {
+                n++;
+            }
+            if (n >= kParts && pl->r_no_0 <= 4) {
+                fade(pl);
+            } else {
+                gFade = 0;
+            }
+        }
+        gHave = false;
+        return 0;
+    }
+    if (!pose(pl)) {
+        gOn = false;
+        gFade = 0;
+        return 0;
+    }
+    // how the aim holds the gun this frame: the right hand's turn, the left one against it
+    pl->partsWorldCalc();
+    cParts* rh = pl->getPartsPtr(10);
+    cParts* lh = pl->getPartsPtr(16);
+    const Quaternion aimHand = turnOf(rh->mat);
+    const Quaternion hold = times(back(aimHand), turnOf(lh->mat));
+    const Vec holdAt = turned(back(aimHand), sub(lh->world, rh->world));
+    for (int i = 0x11; i < kParts; i++) {
+        pl->getPartsPtr(i)->motParts.flags &= ~2u;  // the standing feet's IK
+    }
+    const bool aims = pl->r_no_1 == 6 && (pl->r_no_2 == 1 || pl->r_no_2 == 2);
+    const bool reload = pl->r_no_1 == 6 && pl->r_no_2 == 4;
+    gAimW += ((aims ? 1.0f : 0.0f) - gAimW) * kAimEase;
+    gArmW += ((reload ? 0.0f : 1.0f) - gArmW) * kAimEase;
+    for (int i = 0; i < kParts; i++) {
+        cParts* q = pl->getPartsPtr(i);
+        const Quaternion c = turnOf(gPose[i]);
+        setLocal(q, isArm(i) && gArmW < 0.999f ? mix(turnOf(q->l_mat), c, gArmW) : c);
+    }
+    cParts* hips = pl->getPartsPtr(0);
+    for (int k = 0; k < 3; k++) {
+        hips->l_mat[k][3] = gPose[0][k][3];
+    }
+    pl->partsWorldCalc();
+    // the gun points along the hand's -X (the game's line of the shot, runtime/shot_laser.cpp)
+    const f32 w = gAimW * gArmW;
+    if (w > 0.01f) {
+        const Vec line = turned(aimHand, v3(-1.0f, 0.0f, 0.0f));
+        turnBy(pl, pl->getPartsPtr(1), between(turned(turnOf(rh->mat), v3(-1.0f, 0.0f, 0.0f)), line, w * kLoinShare, kMostBend));
+        turnBy(pl, pl->getPartsPtr(2), between(turned(turnOf(rh->mat), v3(-1.0f, 0.0f, 0.0f)), line, w, kMostBend));
+        worldTurn(pl, rh, aimHand, w);
+        const Quaternion now = turnOf(rh->mat);
+        reach(pl, pl->getPartsPtr(13), pl->getPartsPtr(14), lh, add(rh->world, turned(now, holdAt)), w);
+        worldTurn(pl, lh, times(now, hold), w);
+        static unsigned told;
+        if (gAimW > 0.98f && told < 4) {
+            told++;
+            const Vec to = turned(turnOf(rh->mat), v3(-1.0f, 0.0f, 0.0f));
+            f32 c = dot(to, line);
+            c = c > 1.0f ? 1.0f : c < -1.0f ? -1.0f : c;
+            gProbeOff = acosf(c) * 57.29578f;
+            gProbeHand = len(sub(lh->world, add(rh->world, turned(turnOf(rh->mat), holdAt))));
+            re4_log("lying: the gun %.1f degrees off the aim, the left hand %.0f mm off its hold, the hips %.0f high",
+                    (double) (acosf(c) * 57.29578f), (double) len(sub(lh->world, add(rh->world, turned(turnOf(rh->mat), holdAt)))),
+                    (double) (hips->world.y - pl->pos.y));
+        }
+    }
+    fade(pl);
+    note(pl);
+    return 1;
+}
+
+// The runtime test (RE4_TEST_SKELETON: "parent x y z" a line, the player's first parts): the pose on a bare skeleton under a
+// made-up aim; the gun's way and the left hand's hold must be the aim's. Returns 0, else what is wrong
+int re4_lie_probe(const char* path)
+{
+    alignas(16) static u8 mem[sizeof(cPlayer)], parts[kParts][sizeof(cParts)];
+    FILE* f = fopen(path, "r");
+    if (!f) {
+        return 1;
+    }
+    cPlayer* pl = (cPlayer*) mem;
+    memset(mem, 0, sizeof mem);
+    memset(parts, 0, sizeof parts);
+    pl->scale = pl->r_scale = v3(1.0f, 1.0f, 1.0f);
+    PSMTXIdentity(pl->mat);
+    PSMTXIdentity(pl->l_mat);
+    pl->nParts = kParts;
+    pl->pList = (cParts*) parts[0];
+    for (int i = 0; i < kParts; i++) {
+        cParts* p = (cParts*) parts[i];
+        int parent;
+        if (fscanf(f, "%d %f %f %f", &parent, &p->pos.x, &p->pos.y, &p->pos.z) != 4) {
+            fclose(f);
+            return 2;
+        }
+        p->scale = v3(1.0f, 1.0f, 1.0f);
+        p->pParent = parent < 0 ? (cCoord*) pl : (cCoord*) parts[parent];
+        p->pList = i + 1 < kParts ? (cParts*) parts[i + 1] : 0;
+    }
+    fclose(f);
+    cPlayer* was = pPL;
+    pPL = pl;
+    pl->r_no_1 = 6;
+    pl->r_no_2 = 1;
+    pl->partsMatCalc();
+    pl->partsWorldCalc();
+    re4_lie_begin(pl);
+    gProbeOff = gProbeHand = 999.0f;
+    int bad = 0;
+    f32 jump = 0.0f, hips = 0.0f;
+    Vec last = pl->getPartsPtr(4)->world;
+    for (int k = 0; k < 60 && !bad; k++) {
+        pl->partsMatCalc();
+        if (k > 0) {
+            // the made-up aim: the clip's own hold on the gun, turned 12 degrees to the left and 5 down, a metre up
+            for (int i = 1; i < kParts; i++) {
+                setLocal(pl->getPartsPtr(i), turnOf(gPose[i]));
+            }
+            pl->partsWorldCalc();
+            turnBy(pl, pl->pList, between(turned(turnOf(pl->getPartsPtr(10)->mat), v3(-1.0f, 0.0f, 0.0f)), v3(0.2f, -0.09f, 1.0f),
+                                          1.0f, 3.2f));
+        }
+        if (!re4_lie_pose(pl)) {
+            bad = 3;
+            break;
+        }
+        pl->partsWorldCalc();
+        const Vec head = pl->getPartsPtr(4)->world;
+        const f32 d = len(sub(head, last));
+        jump = k > 1 && d > jump ? d : jump;
+        last = head;
+        hips = pl->getPartsPtr(0)->world.y;
+        for (int i = 0; i < kParts; i++) {
+            const Vec v = pl->getPartsPtr(i)->world;
+            bad |= !(fabsf(v.x) < 3000.0f && v.y > -250.0f && v.y < 2000.0f && fabsf(v.z) < 3000.0f) ? 4 : 0;
+        }
+    }
+    const f32 rh = pl->getPartsPtr(10)->world.y, head = last.y;
+    re4_lie_end();
+    int out = 0;
+    for (; gFade > 0 && out < 40; out++) {
+        pl->partsMatCalc();
+        re4_lie_pose(pl);
+    }
+    pl->partsWorldCalc();
+    const f32 up = pl->getPartsPtr(4)->world.y;
+    pPL = was;
+    gMot = 0;
+    gHave = false;
+    re4_log("  lying: the gun %.2f degrees and the left hand %.0f mm off, hips %.0f, head %.0f, right hand %.0f high, most %.0f mm a "
+            "frame; up again after %d frames (head %.0f): %d", (double) gProbeOff, (double) gProbeHand, (double) hips, (double) head,
+            (double) rh, (double) jump, out, (double) up, bad);
+    if (!bad && (gProbeOff > 2.0f || gProbeHand > 60.0f || hips > 250.0f || head > 700.0f || jump > 450.0f || out != kBlend)) {
+        bad = 5;
+    }
+    return bad;
+}
+
+}  // extern "C"

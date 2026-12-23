@@ -199,6 +199,7 @@ void re4_parry_sound_path_set(const char* path);
 int re4_parry_sound_play(int volume);
 /* runtime/mod_music.cpp: a pack's music (mods/<pack>/music/<name>.ogg|.mp3|.wav), played as runtime/music.cpp wants */
 void re4_mod_music_add(const char* name, const char* path);
+int re4_mod_music_pack_file(const char* path);
 int re4_mod_music_find(const char* name);
 int re4_mod_music_count(void);
 void re4_mod_music_want(int track, int gain);

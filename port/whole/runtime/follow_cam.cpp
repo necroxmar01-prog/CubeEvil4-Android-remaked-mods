@@ -23,6 +23,7 @@
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_camera_path(void);  // runtime/dvd.cpp
 extern "C" int re4_dodge_active(void);              // runtime/dodge.cpp
+extern "C" int re4_lie_active(void);                // runtime/lying.cpp
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
 
@@ -166,7 +167,7 @@ void re4_follow_cam(void* p, int site, int init)
     QFPS_OFFSET* ofs = (QFPS_OFFSET*) p;
     followCam(ofs, site, init);
     f32 want = 0.0f;
-    if (!init && re4_dodge_active()) {
+    if (!init && (re4_dodge_active() || re4_lie_active())) {
         const cParts* hips = pPL->getPartsPtr(0);
         if (hips) {
             want = (kHipsStand - (hips->world.y - pPL->pos.y)) * kDropShare;

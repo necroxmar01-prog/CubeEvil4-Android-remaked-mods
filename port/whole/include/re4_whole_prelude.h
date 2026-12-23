@@ -180,6 +180,7 @@ int re4_case_sort(void* player);
 void* re4_csaw_push_motion(void* em, void* orig, void** seq);
 /* Patch 1006 (em10.cpp): the frame the clash's throw begins on (runtime/parry.cpp); one lying who is struck (runtime/breath.cpp) */
 int re4_csaw_push_start(void* em);
+int re4_csaw_thrown(void* em, int end);
 int re4_down_hit(void* em);
 int re4_finish_life(void* em);
 int re4_finish_rises(void* em);

@@ -392,6 +392,17 @@
     <string name="ingame_mus_works">औद्योगिक क्षेत्र</string>
     <string name="ingame_mus_laser">लेज़र गलियारा</string>
     <string name="ingame_mus_final">अंतिम चरण</string>
+    <string name="ingame_mus_pack_songs">%1$d गाने · कहाँ बजें, चुनने के लिए छुएँ</string>
+    <string name="ingame_mus_where">%1$s कहाँ बजे?</string>
+    <string name="ingame_mus_why_battle">जब कोई दुश्मन आपको देखे या पीछा करे</string>
+    <string name="ingame_mus_why_explore">जब आप घूम रहे हों और कोई पीछा न करे</string>
+    <string name="ingame_mus_why_interior">घर और कमरे जहाँ गेम शांत रहता है</string>
+    <string name="ingame_mus_why_boss">उस बॉस से लड़ाई के दौरान</string>
+    <string name="ingame_mus_why_saw">जब आरी वाला आपका पीछा करे</string>
+    <string name="ingame_mus_why_merchant">व्यापारी के पास</string>
+    <string name="ingame_mus_why_title">टाइटल स्क्रीन पर</string>
+    <string name="ingame_mus_why_gameover">जब Leon मरे</string>
+    <string name="ingame_mus_why_room">इस कमरे में पूरे समय</string>
     <string name="ingame_volume_help">संगीत पृष्ठभूमि संगीत है; साउंड इफ़ेक्ट बाकी सभी आवाज़ें हैं (गोलियाँ, आवाज़ें, कदम)। फ़िल्मों की आवाज़ वैसी ही रहती है। दोनों बटन संगीत या साउंड इफ़ेक्ट को पूरी तरह बंद कर देते हैं।</string>
     <string name="ingame_smooth_help">अतिरिक्त बीच के फ़्रेम। गेम लॉजिक 30 फ़्रेम/सेकंड पर रहता है।</string>
     <string name="ingame_smooth60_uneven">यह स्क्रीन %1$d Hz पर चलती है: इस पर 60 FPS एक समान नहीं दिख सकता और अटक सकता है। यहाँ 30 FPS (60 FPS बंद) ज़्यादा सहज चलता है।</string>

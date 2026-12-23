@@ -537,13 +537,26 @@ const f32 kClashGap = 1150.0f;
 // together, Leon done at kPairDone. Frames as parts of Leon's half (pair packs of other lengths).
 void* gClashBlock;           // Leon's block motion in this clash (the pair's or melee.dat's), 0 the game's
 bool gPair;                  // the pair's own halves and places
+f32 gPoseW;                  // his arms' hold on the saw (re4_csaw_clash_pose)
 f32 gPairEnd;                // Leon's half's last frame
 bool gThrowFix;              // the Ganado's throw set by the game (frame 0): to be put on Leon's frame
 f32 gSway;                   // the rocking's phase
 const f32 kSway = 4.0f;
 const f32 kSwayRate = 0.28f;
-const f32 kLockFrom = 20.0f / 190.0f, kLockEnd = 130.0f / 190.0f, kPairThrow = 138.0f / 190.0f,
+// (DevJunior, 23.12.2026: "la sierra requiere un ligero ajuste hacia arriba, ya que esta atravesando el cuchillo de Leon")
+// the lock rocks round frame 70, the knife still held over his head: from 85 on the clip lowers it to his chin, the blade
+// on it went through his face
+const f32 kLockFrom = 20.0f / 190.0f, kLockEnd = 70.0f / 190.0f, kPairThrow = 138.0f / 190.0f,
           kPairDone = 175.0f / 190.0f;
+// (DevJunior, 23.12.2026: "despues de la pelea con Leon se bugea y las animaciones no se ven bien") after the shove Leon stayed
+// bent double for a second: up again from kRiseFrom on at kRiseSpeed; the Ganado stood frozen in the throw's last pose, then
+// charged out of it with the saw up in one step: from kThrownTo on he straightens up as he does in the game's own break
+// free (0xFE from kRecover on), open to a shot meanwhile (re4_csaw_thrown)
+const f32 kRiseFrom = 150.0f / 190.0f, kRiseSpeed = 1.7f;
+const f32 kThrownTo = 170.0f / 190.0f;
+const u16 kRecover = 36;
+cEm* gThrown;                // the Ganado flying back in the pair's throw
+int gThrownStep;             // 1 getting up
 const f32 kLockGap = 1370.0f;  // (1440 until 22.12.2026: his left hand did not reach the saw's front handle)
 
 f32 clashGap()
@@ -708,6 +721,9 @@ void plCsawClash(cPlayer* pl)
             }
             gThrowFix = false;
         }
+        if (gPair && pl->Motion.Seq_frame >= kRiseFrom * gPairEnd) {
+            pl->Motion.Seq_speed = kRiseSpeed;
+        }
         if (MotionMove(pl, 0) || (!gPair && re4_csaw_motion(1) && pl->Motion.Seq_frame >= kPushEnd) ||
             (gPair && pl->Motion.Seq_frame >= kPairDone * gPairEnd)) {
             endClash(pl);
@@ -774,6 +790,7 @@ void re4_csaw_clash_frame(void* p)
     }
     if (!gClashEnemy) {
         gClashEnemy = true;
+        gPoseW = 0.0f;
         void* seq = 0;
         unsigned last = 0;
         void* block = re4_csaw_enemy(0, &seq, &last);
@@ -829,11 +846,12 @@ const Vec kEdge = {-70.0f, -70.0f, 555.0f};    // the saw's point on the knife
 const Vec kFront = {10.0f, 150.0f, 50.0f};     // the front handle, for the left hand
 const f32 kRearZ = 285.0f;                     // the rear grip behind the saw's origin
 const f32 kKnifeMid = 170.0f;                  // mm along the knife (Leon's right hand's +z) to its middle
-const f32 kBelow = 170.0f;                     // the grip under the shoulder
+const f32 kBelow = 120.0f;                     // the grip under the shoulder
+const f32 kKnifeFrom = 60.0f, kKnifeTo = 300.0f;  // mm along the knife, its blade
+const f32 kClear = 32.0f;                      // the saw's edge over the highest of it
 const f32 kRiseMost = 0.6f, kRiseLeast = -0.35f;
 const f32 kLean = 0.2f;                        // the chest's lean toward Leon (11 degrees)
 const int kPoseIn = 6;        // frames in and out
-f32 gPoseW;
 
 Vec pv(f32 x, f32 y, f32 z)
 {
@@ -986,7 +1004,12 @@ void re4_csaw_clash_pose(void* p)
     const Vec sz = padd(pmul(toLeon, sqrtf(1.0f - rise * rise)), pmul(up, rise));
     const Vec sy = punit(psub(up, pmul(sz, pdot(up, sz))));
     const Vec sx = pv(sy.y * sz.z - sy.z * sz.y, sy.z * sz.x - sy.x * sz.z, sy.x * sz.y - sy.y * sz.x);
-    const Vec origin = psub(knife, padd(padd(pmul(sx, kEdge.x), pmul(sy, kEdge.y)), pmul(sz, kEdge.z)));
+    // (23.12.2026) the edge over the whole of the knife's blade, not through it: it lies aslant, its middle alone was on it
+    const Vec along = outOfFrame(knifeHand, pv(0.0f, 0.0f, 1.0f));
+    const f32 slant = pdot(along, sy);
+    const f32 lift = kClear + (slant > 0.0f ? slant * (kKnifeTo - kKnifeMid) : slant * (kKnifeFrom - kKnifeMid));
+    const Vec rest = padd(knife, pmul(sy, lift));
+    const Vec origin = psub(rest, padd(padd(pmul(sx, kEdge.x), pmul(sy, kEdge.y)), pmul(sz, kEdge.z)));
     // the right hand that holds it so: its turn = the saw's times the inverse of the weapon's own in the hand
     Vec ang = wep->ang;
     Mtx rw;
@@ -1038,6 +1061,8 @@ void* re4_csaw_push_motion(void* p, void* orig, void** seq)
         if (block && s) {
             em->Motion.Seq_speed = 1.0f;
             *seq = s;
+            gThrown = em;
+            gThrownStep = 0;
             re4_log("parry: the chainsaw Ganado is thrown back as in the remake's pair");
             return block;
         }
@@ -1050,6 +1075,31 @@ void* re4_csaw_push_motion(void* p, void* orig, void** seq)
     *seq = s;
     re4_log("parry: the chainsaw Ganado is pushed back as in the remake (%u frames)", last);
     return push;
+}
+
+// Patch 1011 (em10_R1_C_SawHit R2 3, each frame): `end` his thrown motion's end; true once he stands again
+int re4_csaw_thrown(void* p, int end)
+{
+    cEm* em = (cEm*) p;
+    if (!em || em != gThrown) {
+        return end;
+    }
+    if (gThrownStep == 0) {
+        if (!end && em->Motion.Seq_frame < kThrownTo * gPairEnd) {
+            return 0;
+        }
+        gThrownStep = 1;
+        MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0xFE), PL_ARC_PTR(em->subArc, 0xFF), 10,
+                      (em->flag & 0x1000000) ? 0x41 : 1, kRecover);
+        em->Motion.Seq_speed = 1.0f;
+        re4_log("parry: the chainsaw Ganado straightens up after the throw");
+        return 0;
+    }
+    em->dmg.m_Timer = 0;
+    if (end) {
+        gThrown = 0;
+    }
+    return end;
 }
 
 // Patch 1006 (em10_R1_C_SawHit R2 2): the frame his throw begins on. It began on 0 and jumped to Leon's a frame later: the

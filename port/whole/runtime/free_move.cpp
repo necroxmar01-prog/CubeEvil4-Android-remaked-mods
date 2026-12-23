@@ -70,6 +70,8 @@ extern cPlayer* pPL;
 extern "C" int re4_dodge_active(void);  // runtime/dodge.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_free_move_on(void);  // runtime/aim_options.cpp
+extern "C" int re4_lie_active(void);    // runtime/lying.cpp: aiming on his back after a dive
+extern "C" int re4_lie_pose(void* pl);
 extern "C" int re4_aim_move_on(void);
 extern "C" float re4_aim_walk_pace(void);  // below
 extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [move] (3: the turns)
@@ -637,8 +639,21 @@ void reloadMove(cPlayer* pl)
 }  // namespace
 
 // The aiming walk's pace with the weapon in his hands (runtime/move_aim.cpp too), units a game frame
+// runtime/lying.cpp: the stick's way while he aims (x right, y forward), 0 at rest
+extern "C" int re4_aim_moving(float* x, float* y)
+{
+    *x = gAimSx;
+    *y = gAimSy;
+    return gAimMoving ? 1 : 0;
+}
+
+const f32 kLieWalk = 498.0f / 27.0f;  // mm a frame: the way of the lying clips (fists.dat la_*)
+
 extern "C" float re4_aim_walk_pace(void)
 {
+    if (re4_lie_active()) {
+        return kLieWalk;
+    }
     const int no = pG ? pG->weapon_no : 0;
     const f32 v = no == 0xB ? kAimWalkTmp : no == 7 || no == 8 || no == 0x21 ? kAimWalkLong
                 : no == 9 || no == 0xA || (no >= 0xC && no <= 0xE) ? kAimWalk : kAimWalkHand;
@@ -1147,6 +1162,9 @@ extern "C" int re4_reload_end_moving(cPlayer* pl);
 // routines (footwork, walk, back step, turn, run); anything else (aiming, a hit, an event, crouched) straight at once.
 void re4_move_lean(cPlayer* pl)
 {
+    if (re4_lie_pose(pl)) {
+        return;
+    }
     static f32 lastYaw;
     static Vec lastPos;
     static bool seen;
@@ -1206,6 +1224,11 @@ void re4_player_after_routine(cPlayer* pl)
         re4_reload_end_moving(pl);
     }
     wasReload = nowReload;
+    if (re4_lie_active()) {  // no steps under him
+        gLegW = 0.0f;
+        gWalkMot = 0;
+        return;
+    }
     if (pl && !directReload(pl)) {
         gReloadFromMove = false;
     }

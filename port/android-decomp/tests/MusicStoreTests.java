@@ -44,6 +44,39 @@ public final class MusicStoreTests {
     ModSwitch.set(mods, "My music", false);
     check("Village_Battle.ogg · Remake Music".equals(MusicStore.songs(mods).get("village_battle")), "switched off");
     check(MusicStore.remove(mods, "village_battle") && !MusicStore.remove(mods, "village_battle"), "removed once");
+    // a music pack's songs put to places in the menu
+    byte[] mp3 = new byte[64], mp4 = new byte[64];
+    mp3[0] = 'I'; mp3[1] = 'D'; mp3[2] = '3';
+    mp4[4] = 'f'; mp4[5] = 't'; mp4[6] = 'y'; mp4[7] = 'p';
+    File mine = new File(mods, "MusicMod/music");
+    check(mine.mkdirs(), "mkdirs");
+    Files.write(new File(mine, "village_battle.mp3").toPath(), mp4);
+    Files.write(new File(mine, "village_explore.mp3").toPath(), mp3);
+    Files.write(new File(mine, "village_battle.bak").toPath(), mp4);
+    Files.write(new File(mine, "instrucciones_extra.txt").toPath(), new byte[64]);
+    File pack = new File(mods, "MusicMod");
+    check(MusicStore.tracks(pack).toString().equals("[village_battle.bak, village_battle.mp3, village_explore.mp3]"),
+        "tracks " + MusicStore.tracks(pack));
+    check(MusicStore.places(pack).toString().equals("{village_battle=village_battle.mp3, village_explore=village_explore.mp3}"),
+        "by their names " + MusicStore.places(pack));
+    MusicStore.set(mods, "salvador", "mia.mp3", new ByteArrayInputStream(new byte[5]));
+    MusicStore.assign(mods, "MusicMod", "village_battle.bak", "salvador", true);
+    MusicStore.assign(mods, "MusicMod", "village_battle.bak", "castle_halls_battle", true);
+    MusicStore.assign(mods, "MusicMod", "village_explore.mp3", "village_explore", false);
+    check(MusicStore.places(pack).toString().equals("{castle_halls_battle=village_battle.bak, salvador=village_battle.bak, "
+        + "village_battle=village_battle.mp3}"), "picked " + MusicStore.places(pack));
+    check(!MusicStore.own(mods).containsKey("salvador"), "the last pick counts");
+    check("village_battle.bak · MusicMod".equals(MusicStore.songs(mods).get("salvador"))
+        && "village_battle.mp3 · MusicMod".equals(MusicStore.songs(mods).get("village_battle"))
+        && !MusicStore.songs(mods).containsKey("village_explore"), "in use " + MusicStore.songs(mods));
+    MusicStore.set(mods, "salvador", "mia.mp3", new ByteArrayInputStream(new byte[5]));
+    check("mia.mp3".equals(MusicStore.songs(mods).get("salvador")), "picked by place again: " + MusicStore.songs(mods));
+    try {
+      MusicStore.assign(mods, "MusicMod", "village_battle.bak", "../x", true);
+      check(false, "a path as a place");
+    } catch (IOException expected) {
+      // refused
+    }
     ModStoreDelete(mods);
     System.out.println("MusicStoreTests ok");
   }

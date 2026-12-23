@@ -389,6 +389,17 @@
     <string name="ingame_mus_works">Area industri</string>
     <string name="ingame_mus_laser">Lorong laser</string>
     <string name="ingame_mus_final">Babak akhir</string>
+    <string name="ingame_mus_pack_songs">%1$d lagu · ketuk untuk memilih tempat memutarnya</string>
+    <string name="ingame_mus_where">Di mana %1$s diputar?</string>
+    <string name="ingame_mus_why_battle">saat musuh melihat atau mengejarmu</string>
+    <string name="ingame_mus_why_explore">saat menjelajah dan tidak ada yang mengejarmu</string>
+    <string name="ingame_mus_why_interior">rumah dan ruangan yang sunyi di game</string>
+    <string name="ingame_mus_why_boss">selama pertarungan dengan bos itu</string>
+    <string name="ingame_mus_why_saw">saat pria gergaji mesin mengejarmu</string>
+    <string name="ingame_mus_why_merchant">di dekat pedagang</string>
+    <string name="ingame_mus_why_title">di layar judul</string>
+    <string name="ingame_mus_why_gameover">saat Leon mati</string>
+    <string name="ingame_mus_why_room">sepanjang waktu di ruangan ini</string>
     <string name="ingame_volume_help">Musik adalah musik latar; efek suara adalah semua suara lain (tembakan, suara karakter, langkah kaki). Suara film tetap seperti aslinya. Kedua tombol mematikan musik atau efek suara sepenuhnya.</string>
     <string name="ingame_smooth_help">Gambar sisipan tambahan. Logika game tetap 30 frame/detik.</string>
     <string name="ingame_smooth60_uneven">Layar ini berjalan pada %1$d Hz: 60 FPS tidak bisa ditampilkan merata dan bisa tersendat. 30 FPS (60 FPS mati) lebih mulus di sini.</string>

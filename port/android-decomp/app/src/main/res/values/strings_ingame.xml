@@ -410,6 +410,17 @@
     <string name="ingame_mus_works">Industrial area</string>
     <string name="ingame_mus_laser">Laser corridor</string>
     <string name="ingame_mus_final">Final stretch</string>
+    <string name="ingame_mus_pack_songs">%1$d songs · tap to choose where they play</string>
+    <string name="ingame_mus_where">Where does %1$s play?</string>
+    <string name="ingame_mus_why_battle">when an enemy sees or hunts you</string>
+    <string name="ingame_mus_why_explore">while you explore and nobody hunts you</string>
+    <string name="ingame_mus_why_interior">houses and rooms the game leaves silent</string>
+    <string name="ingame_mus_why_boss">during that boss fight</string>
+    <string name="ingame_mus_why_saw">while a chainsaw man hunts you</string>
+    <string name="ingame_mus_why_merchant">next to the merchant</string>
+    <string name="ingame_mus_why_title">on the title screen</string>
+    <string name="ingame_mus_why_gameover">when Leon dies</string>
+    <string name="ingame_mus_why_room">the whole time you are in this room</string>
     <string name="ingame_volume_help">Music is the background music; sound effects are everything else (shots, voices, steps). Movies keep their sound. The two buttons switch the music or the sound effects off entirely.</string>
     <string name="ingame_smooth_help">Extra in-between pictures. The game logic stays at 30 frames/s.</string>
     <string name="ingame_smooth60_uneven">This screen runs at %1$d Hz: 60 FPS cannot be shown evenly on it and may stutter. 30 FPS (60 FPS off) runs smoother here.</string>

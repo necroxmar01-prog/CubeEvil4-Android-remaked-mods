@@ -4,13 +4,16 @@ the dives in four directions, getting up also on the move, the tackle, the attac
 escapes, two finishers and the knife's counter and finisher).
 
     re6_moves_pack.py --re6 .../re6_combat --leon pl00.drs --ganado em10.drs:440 --general cha0_general.motlist.663
-                      [--fists IN OUT] [--finish IN OUT]
+                      [--fists IN OUT] [--ground IN OUT] [--finish IN OUT]
 
 --fists: clips Leon plays alone, rows of fists.dat by name (the combo never draws them: no place, slot 0xFF):
   dv_f dv_b dv_l dv_r        the dives (runtime/dodge.cpp), with `_ar` for a long gun; hit: unhurt until, cancel: he lies
   gu_up                      up again on the spot
   gu_f gu_l gu_r gu_bl gu_br up on the move, ahead, to a side, turning back over the left / the right; `_ar` as well
   id_b id_c id_d             standing with empty hands he looks about (runtime/locomotion.cpp)
+  la_aim                     --ground: on his back, the gun over his feet (runtime/lying.cpp), `_ar` for a long gun
+  la_f la_b la_l la_r        ... pushing himself along the floor under it; `_ar` as well
+  gr_l gr_r gr_b             rolling over the floor to a side, back; the sides with `_ar`
   mv_tackle, mv_back         runtime/fists.cpp: the tackle out of the run, the blow on one behind him
 --finish: pairs in finish.dat (runtime/finisher.cpp); the bodies stand as the mod puts them (clips.json pair_yaw,
   pair_offset), the grabs' two bodies share one root there: the Ganado's is moved under his hips.
@@ -65,8 +68,8 @@ class Joined(M.Library):
         return np.vstack([ra, root]), hip, rot
 
 
-def solo(lib, model, clip, tol):
-    m = lib.motion(clip)
+def solo(lib, model, clip, tol, under=None):
+    m = lib.motion(clip, under=under)
     fit = P.Fit(m, model, "leon", 2.0, tol, m.frames, True)
     data = fcv.serialise(fit.motion(fit.scale))
     return fit, A.tidy_motion(model, data, tol)[0] or data
@@ -81,7 +84,16 @@ BLOWS = [("gu_up", "get_up", 0, 36), ("mv_tackle", "melee_tackle", 28, 54), ("mv
          ("id_b", "idle_b", 0, 180), ("id_c", "idle_c", 0, 180), ("id_d", "idle_d", 0, 180)]
 
 
-def fists(lib, model, tol, src, dst):
+# --ground: (row, clip, the clip its upper body comes from, unhurt until, cancel)
+GROUND = [("la_aim", "lying_aim", None, 0, 0), ("la_aim_ar", "lying_aim_ar", None, 0, 0)] + \
+         [("la_%s%s" % (k, s), "lying_move_" + c, "lying_aim" + s, 0, 0) for s in ("", "_ar")
+          for k, c in (("f", "forward"), ("b", "back"), ("l", "left"), ("r", "right"))] + \
+         [("gr_l", "ground_roll_l", None, 60, 80), ("gr_l_ar", "ground_roll_l_ar", None, 60, 80),
+          ("gr_r", "ground_roll_r", None, 60, 80), ("gr_r_ar", "ground_roll_r_ar", None, 60, 80),
+          ("gr_b", "ground_roll_b", None, 36, 50)]
+
+
+def fists(lib, model, tol, src, dst, ground=False):
     raw = Path(src).read_bytes()
     cnt = struct.unpack_from(">I", raw)[0]
     at = list(struct.unpack_from(">%dI" % cnt, raw, 16)) + [len(raw)]
@@ -89,9 +101,10 @@ def fists(lib, model, tol, src, dst):
     n = struct.unpack_from(">I", ents[0], 4)[0]
     rows = [ents[0][8 + 48 * i:56 + 48 * i] for i in range(n)]
     where = {r[16:].rstrip(b"\0").decode(): i for i, r in enumerate(rows)}
-    jobs = [(a + s, c + s, h, k) for a, c, h, k in DIVES + UPS for s in ("", "_ar")] + BLOWS
-    for name, clip, hit, cancel in jobs:
-        fit, data = solo(lib, model, clip, tol)
+    jobs = [(a + s, c + s, None, h, k) for a, c, h, k in DIVES + UPS for s in ("", "_ar")] + \
+        [(a, c, None, h, k) for a, c, h, k in BLOWS]
+    for name, clip, under, hit, cancel in GROUND if ground else jobs:
+        fit, data = solo(lib, model, clip, tol, under)
         last = len(fit.rows) - 1
         h, c = min(hit // 2, last), min(cancel // 2, last)
         part = 10
@@ -276,6 +289,7 @@ def main():
     for x in ("--re6", "--leon", "--ganado", "--general"):
         ap.add_argument(x, required=True)
     ap.add_argument("--fists", nargs=2, metavar=("IN", "OUT"))
+    ap.add_argument("--ground", nargs=2, metavar=("IN", "OUT"))
     ap.add_argument("--finish", nargs=2, metavar=("IN", "OUT"))
     ap.add_argument("--tolerance", type=float, default=0.004)
     a = ap.parse_args()
@@ -292,6 +306,8 @@ def main():
     leon = Joined(Path(a.re6) / "leon", gen[0])
     if a.fists:
         fists(leon, lm, a.tolerance, *a.fists)
+    if a.ground:
+        fists(leon, lm, a.tolerance, *a.ground, ground=True)
     if a.finish:
         gm, garc = model_of(a.ganado)
         finish(leon, M.Library(Path(a.re6) / "enemies/ch1c0z0", gen[0]), lm, gm,
