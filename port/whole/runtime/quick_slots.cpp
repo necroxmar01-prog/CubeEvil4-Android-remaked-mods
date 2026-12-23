@@ -200,7 +200,7 @@ struct Switch {
     bool over;  // drawn: the carry of the weapon takes the arms from here (re4_swap_over)
 };
 Switch gSwitch;
-const float kLongTail = 2.5f;
+const float kLongTail = 7.0f;
 const float kAwayPace = 1.7f, kDrawPace = 1.6f;  // clip frames (30 a second) a game frame
 
 bool isLong(int no)
@@ -390,7 +390,8 @@ int re4_swap_pose(cPlayer* pl)
         }
         s.w = 1.0f;
         // (DevJunior, 23.12.2026, video 130316: "hay que recortar ese jalón último de la escopeta") a long gun: once it is in his
-        // hand the carry takes over; the clip's rest swings him to the left and pulls the gun across the hips
+        // hand the carry takes over; the clip's rest swung him to the left and pulled the gun across the hips. (23.12.2026, video
+        // 130347: "para que te bases") port/tools/weapon_switch_body.py takes that swing out: played on until both hands hold it
         if (s.shown && s.at >= (isLong(pG->weapon_no) ? s.mark + kLongTail : s.end - 7.0f)) {
             s.over = true;  // the weapon's carry blends in over it; without one re4_swap_over lets the arms down
             return 0;

@@ -40,6 +40,12 @@
 // (five clips by the way it points, the rest of the angle turned over the clip) straight into the walk or the run, any
 // key or kLieFrames later he gets up on the spot. None in the pack: the roll as before.
 //
+// The slips (DevJunior, 23.12.2026, a video: "puedes basarte por aquí en la mecánica de esquive y sus animaciones"): with a foe on his
+// feet close before him the same key slips his blow instead of a step or a roll: standing, aiming or the stick sideways, down low
+// to the side away from him (or the stick's), and up again facing him; on the move or the stick ahead, bent low past him on his free
+// side, and on the way he went. The pack's fists.dat ev_l / ev_r / ev_fl / ev_fr (port/tools/evade_moves.py), the long gun's own.
+// A wall on that side: the other one; both, or the stick back: as before. The key again on the way: the dive, as out of a step.
+//
 // The bullet time (DevJunior, 03.12.2026: "si logro esquivar perfectamente un golpe cuando estoy apuntando y hago el
 // esquive se active tiempo bala y me permita regresar con un ataque patada melee"): a perfect dodge of a dodge begun
 // while aiming slows the game for the pack's camera.cfg [move] bullet_time game frames (0: never) with the game's own
@@ -70,6 +76,7 @@
 #include "em10.h"
 #include "game.h"
 #include "act_btn.h"
+#include "atari.h"
 
 #include <math.h>
 #include <string.h>
@@ -113,10 +120,20 @@ enum {
     kBackDuck = 0, kHandspring = 1, kBackflip = 2, kLeft = 3, kRight = 4, kCrouch = 5, kForward = 6, kTurnBack = 7,
     kStepF = 8, kStepB = 9, kStepL = 10, kStepR = 11, kDive = 12,
     kDiveF = 13, kDiveB = 14, kDiveL = 15, kDiveR = 16,
+    kSlipL = 17, kSlipR = 18, kPassL = 19, kPassR = 20,
 };
-const char* const kName[17] = {"back (duck)", "back handspring", "backflip", "left", "right", "down on the spot",
+const char* const kName[21] = {"back (duck)", "back handspring", "backflip", "left", "right", "down on the spot",
                                "forward roll", "forward, turning", "step forward", "step back", "step left",
-                               "step right", "dive roll", "dive ahead", "dive back", "dive left", "dive right"};
+                               "step right", "dive roll", "dive ahead", "dive back", "dive left", "dive right",
+                               "slip to the left", "slip to the right", "past him on the left", "past him on the right"};
+
+const f32 kSlipNear = 2700.0f;    // mm: a foe this near before him: the key slips
+const f32 kSlipCone = 1.3f;       // radians to either side of his facing
+const f32 kPassGap = 800.0f;      // mm he passes beside him
+const f32 kPassMost = 1.0f;       // radians at most out of his way for that
+const f32 kSlipWay = 950.0f, kPassWay = 2500.0f;  // the clips' ways: no wall on them
+f32 gSlipYaw, gSlipBack;          // the heading past him, the one after it
+cEm* gSlipFoe;
 
 const f32 kBulletPace = 0.8f;      // Leon's pace in the bullet time (the game's slow mode: 0.6)
 const int kBulletAfterHit = 14;    // game frames of bullet time left after the counter kick lands
@@ -290,6 +307,115 @@ bool getUp(cPlayer* pl, bool moves, f32 rel)
     return true;
 }
 
+bool isDive(int kind)
+{
+    return kind >= kDiveF && kind <= kDiveR;
+}
+
+bool isSlip(int kind)
+{
+    return kind >= kSlipL && kind <= kPassR;
+}
+
+// The foe on his feet close before him, the nearest; his way (world yaw) and how far
+cEm* slipFoe(cPlayer* pl, f32* way, f32* far)
+{
+    cEm* best = 0;
+    f32 bestD = kSlipNear * kSlipNear;
+    for (cEm* em = EmMgr.getActiveWork(); em; em = EmMgr.getNext(em)) {
+        // the Ganados; hurt, lying, dying ones (routines 2, 3) strike no blow
+        if (em->id < 0x10 || em->id > 0x20 || em->hp <= 0 || !em->isAlive() || em->r_no_0 == 2 || em->r_no_0 == 3) {
+            continue;
+        }
+        const f32 dx = em->pos.x - pl->pos.x, dz = em->pos.z - pl->pos.z;
+        const f32 d = dx * dx + dz * dz;
+        if (d >= bestD || d < 1.0f || fabsf(em->pos.y - pl->pos.y) > 600.0f) {
+            continue;
+        }
+        const f32 yaw = atan2f(dx, dz);
+        if (fabsf(wrap(yaw - pl->ang.y)) > kSlipCone) {
+            continue;
+        }
+        best = em;
+        bestD = d;
+        *way = yaw;
+    }
+    *far = sqrtf(bestD);
+    return best;
+}
+
+bool freeWay(cPlayer* pl, f32 yaw, f32 way)
+{
+    Vec a = {pl->pos.x, pl->pos.y + 900.0f, pl->pos.z};
+    Vec b = {a.x + sinf(yaw) * way, a.y, a.z + cosf(yaw) * way};
+    return SatMgr.hitCheck(&a, &b, 0, 0, 0, 0) == 0;
+}
+
+// The slip for this press (kSlipL ..), its motion and heading; -1 none. `side` the stick's way (0 ahead, 1 back, 2 left, 3 right)
+int slipFor(cPlayer* pl, bool still, int side, f32 way, bool moving, void** mot, unsigned* last, unsigned* cancel,
+            unsigned* safe)
+{
+    f32 to = 0.0f, far = 0.0f;
+    if (!still && side == 1) {
+        return -1;  // back, away from him: the step
+    }
+    cEm* foe = slipFoe(pl, &to, &far);
+    if (!foe) {
+        return -1;
+    }
+    const f32 off = wrap(to - pl->ang.y);          // > 0 he stands to the left
+    const bool past = !still && (side == 0 || moving);
+    bool left = off < -0.05f;                      // away from him; right when he stands straight ahead
+    if (!still && side >= 2 && !past) {
+        left = side == 2;
+    } else if (past) {
+        const f32 lean = wrap(way - to);
+        left = fabsf(lean) > 0.12f ? lean > 0.0f : left;
+    }
+    f32 open = 0.0f;
+    if (past) {
+        const f32 s = kPassGap / (far > 1.0f ? far : 1.0f);
+        open = s >= 0.84f ? kPassMost : asinf(s);
+    }
+    int found = -1;
+    for (int n = 0; n < 2 && found < 0; n++, left = !left) {
+        const f32 yaw = past ? wrap(to + (left ? open : -open)) : wrap(pl->ang.y + (left ? 1.5707963f : -1.5707963f));
+        if (freeWay(pl, yaw, past ? kPassWay : kSlipWay)) {
+            found = past ? (left ? kPassL : kPassR) : left ? kSlipL : kSlipR;
+            gSlipYaw = yaw;
+        }
+    }
+    if (found < 0) {
+        return -1;
+    }
+    static const char* const kClip[4] = {"ev_l", "ev_r", "ev_fl", "ev_fr"};
+    *mot = re6Clip(kClip[found - kSlipL], last, safe, cancel);
+    if (!*mot) {
+        return -1;
+    }
+    gSlipFoe = foe;
+    gSlipBack = past ? way : to;
+    return found;
+}
+
+// His heading in a slip: past the foe and back on his way; low beside him round to him again
+void steerSlip(cPlayer* pl)
+{
+    const bool past = gKind >= kPassL;
+    f32 want = pl->ang.y, share = 0.0f;
+    if (past) {
+        want = gFrame < 12 ? gSlipYaw : gSlipBack;
+        share = gFrame < 12 ? 0.35f : 0.18f;
+    } else if (gFrame >= 14) {
+        if (gSlipFoe && gSlipFoe->isAlive()) {
+            gSlipBack = atan2f(gSlipFoe->pos.x - pl->pos.x, gSlipFoe->pos.z - pl->pos.z);
+        }
+        want = gSlipBack;
+        share = 0.12f;
+    }
+    pl->ang.y = LIMIT_ANGLE(pl->ang.y + wrap(want - pl->ang.y) * share);
+}
+
 void plDodge(cPlayer* pl)
 {
     switch (pl->r_no_2) {
@@ -309,9 +435,12 @@ void plDodge(cPlayer* pl)
         // every frame
         pl->setStatus(EM_STATUS_IK_OFF);
         const Vec from = pl->pos;
+        if (isSlip(gKind)) {
+            steerSlip(pl);
+        }
         const u32 end = MotionMove(pl, 0);
         const int pace = gait();
-        if (gKind >= kDiveF && gUp && gUpMoves && pace < 3) {
+        if (isDive(gKind) && gUp && gUpMoves && pace < 3) {
             const f32 share = pace == 2 ? kWayJog : kWayWalk;
             pl->pos.x = from.x + (pl->pos.x - from.x) * share;
             pl->pos.z = from.z + (pl->pos.z - from.z) * share;
@@ -321,7 +450,7 @@ void plDodge(cPlayer* pl)
         const f32 sx = axis(Key.stickX), sy = axis(Key.stickY);
         const bool steer = sqrtf(sx * sx + sy * sy) >= kDead && !(Key.on & kAim);
         bool upright = false;  // up far enough for his own pace
-        if (gKind >= kDiveF && !gUp) {
+        if (isDive(gKind) && !gUp) {
             // on the floor from the cancel frame on: up as soon as he is asked to, or after a moment
             f32 rel = 0.0f;
             const bool moves = steer && stickWay(pl, &rel);
@@ -332,7 +461,7 @@ void plDodge(cPlayer* pl)
             } else {
                 break;
             }
-        } else if (gKind >= kDiveF && !end && gFrame < gLast) {
+        } else if (isDive(gKind) && !end && gFrame < gLast) {
             const cParts* hips = pl->getPartsPtr(0);
             upright = gUpMoves && steer && pace < 3 && gFrame >= 10 && hips &&
                       hips->world.y - pl->pos.y >= (pace == 2 ? kUpJog : kUpWalk);
@@ -688,10 +817,10 @@ void re4_dodge_input(cPlayer* pl)
         return;
     }
     // the key once more during a light step: a dive, the stick's way or the step's
-    if ((run || press) && gKind >= kStepF && gKind <= kStepR && gFrame < gCancel && pl->r_no_0 == 4 &&
+    if ((run || press) && ((gKind >= kStepF && gKind <= kStepR) || isSlip(gKind)) && gFrame < gCancel && pl->r_no_0 == 4 &&
         Pl_func_tbl[4] == plDodge) {
         f32 rel = 0.0f;
-        int side = gKind - kStepF;
+        int side = isSlip(gKind) ? (gKind >= kPassL ? 0 : gKind == kSlipL ? 2 : 3) : gKind - kStepF;
         if (stickWay(pl, &rel)) {
             side = fabsf(rel) < 0.785f ? 0 : fabsf(rel) > 2.356f ? 1 : rel > 0.0f ? 2 : 3;
         }
@@ -775,7 +904,12 @@ void re4_dodge_input(cPlayer* pl)
     // pack has it
     // (22.12.2026) RE6's dive in its place while he runs, any of its four ways
     void* mot = 0;
-    if (!hurt && !still && running && (kind == kForward || kind == kLeft || kind == kRight) &&
+    const int slip = hurt ? -1 : slipFor(pl, still, side, way, running, &mot, &last, &cancel, &safe);
+    if (slip >= 0) {
+        kind = slip;
+        face = pl->ang.y;
+    }
+    if (!mot && !hurt && !still && running && (kind == kForward || kind == kLeft || kind == kRight) &&
         (mot = diveClip(side, &last, &cancel, &safe)) != 0) {
         kind = kDiveF + side;
         face = side == 0 && !aiming ? way : pl->ang.y;

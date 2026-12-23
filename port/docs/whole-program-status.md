@@ -26305,3 +26305,13 @@ correctamente“.
 - **Aus dem Lauf**: statt der Schere der Armhebelwurf (`arm-throw`, die Bewegungen von `r6-throw`, Art 15).
 - **Wärme**: keine Änderung. Bildschirm bleibt bei 120 Hz, obwohl die App 60 verlangt (HyperOS); 3x, Aufnahme und Laden zugleich.
 - Geprüft am PC: i686 `--runtime-test` 0 failed mit den Dateien von v15, armhf baut. Nicht auf einem Gerät geprüft.
+
+## Mods, 23.12.2026 (02:41): Ausweichen und Waffenwechsel nach Vorlage (Videos 130346, 130347, 130273)
+
+- **Waffenwechsel verformte die Jacke**: im Körper-Raum lief der rechte Oberarm quer durch den Rücken, der Rumpf drehte sich im Ziehen
+  um 110 Grad. `port/tools/weapon_switch_body.py` hält Rumpf (±26 Grad) und Hand (neben der Hüfte) in dem, was das Netz kann; Hand
+  höchstens 104 statt 217 mm je Bild. Mit dem Netz des Skins nachgezeichnet. Weil der Ruck weg ist: `kLongTail` 7 statt 2,5.
+- **Ausweichen am Gegner** (`dodge.cpp slipFor`, `steerSlip`): steht ein Ganado näher als 2,7 m vor ihm, duckt sich Leon statt Schritt
+  oder Rolle zur freien Seite weg (`ev_l`, `ev_r`), in Bewegung gebückt an ihm vorbei (`ev_fl`, `ev_fr`); lange Waffen eigene (`_ar`).
+  Wand: andere Seite, sonst wie bisher. Nochmals die Taste: Hechtsprung. `port/tools/evade_moves.py` schreibt sie in `fists.dat`.
+- Geprüft am PC: i686 `--runtime-test` 0 failed mit den Dateien von v16, armhf baut, Bilder mit dem Netz. Nicht auf einem Gerät geprüft.
