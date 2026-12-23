@@ -26184,3 +26184,15 @@ correctamente“.
   über 7 Bilder statt in einem; Anfang und Ende weich; die Schritte so schnell, wie er wirklich geht; 1,3 Grad Neigung in
   den Seitschritt.
 - Geprüft: Kern-Bau, Laufzeittest 0 Fehler mit den neuen Paketdateien, Bewegungen im Bild. Nicht geprüft: im Spiel.
+
+### 22.12.2026 (Mods): Deckung nur an festen Orten, Touch-Tasten für den Nahkampf, Vorhängeschlösser
+
+- **Deckung** (`runtime/cover.cpp`, `kRooms`): nur noch in den Räumen, in denen das Spiel selbst Deckung verlangt (r107,
+  r202, r209, r214, r300, r301, r320, r327), dort nur an niedrigen Mauern. Überall sonst ist Ducken wieder nur Ducken.
+- **Touch** (`CoreTouch`, `TouchControls`): neue Tasten HIT (Fäuste und Tritte), SLASH (Messer/Beil: ein Tipp auf L, 90 ms)
+  und DUCK (Ducken). In der Standardanordnung und einmalig in einer gespeicherten Anordnung. Mit sichtbarer Taste HIT
+  gehören die Tipps auf L der Klinge (`CoreInput.touchMelee`); ohne „Fists and kicks“ schlägt auch HIT mit der Klinge.
+- **Schlösser** (`runtime/locks.cpp`, neu): Beil-/Messer-Kombo und Fäuste drehen Leon zum Vorhängeschloss oder zur Kette
+  einer Tür vor ihm, wenn kein Gegner dort steht, und treffen es sicher. Normales Schloss: 3 Schläge, starkes: 5.
+- Geprüft: Ganzprogramm-Build, `--runtime-test` 0 failed, CoreTouchTests, Schloss-Regeln an einer nachgestellten Tür.
+  Nicht auf einem Gerät geprüft.

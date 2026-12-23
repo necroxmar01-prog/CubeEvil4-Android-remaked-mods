@@ -46,6 +46,10 @@ final class TouchControls implements CoreTouch.Host {
     void r3(boolean down);
     /** ROLL went down or up: the dodge key (tapped the dodge, held the crouch). */
     void dodge(boolean down);
+    /** HIT: the fists' next blow. */
+    void melee();
+    /** DUCK: the crouch. */
+    void crouch();
     /** A zoom button (the editor's + or -) went down or up: 1 in, -1 out (CoreBridge.zoom while held). */
     void zoom(int direction, boolean down);
   }
@@ -57,6 +61,7 @@ final class TouchControls implements CoreTouch.Host {
 
   private final RetroTouchView view;
   private final CoreTouch touch;
+  private final CoreInput input;
   private final Host host;
   private final int[] where = new int[2];
   private final TouchShowRule rule = new TouchShowRule();
@@ -78,6 +83,7 @@ final class TouchControls implements CoreTouch.Host {
   /** mode: the menu's setting (TouchShowRule.AUTO, FORCE, SUPPRESS). */
   TouchControls(Context context, CoreInput input, int mode, Host host) {
     this.host = host;
+    this.input = input;
     pc = pcDevice(context);
     rule.setMode(mode);
     touch = new CoreTouch(input, this);
@@ -103,7 +109,7 @@ final class TouchControls implements CoreTouch.Host {
     view.setDefaultSkin(TouchStyle.IDS[TouchStyle.DEFAULT_LOOK]);
     // the old GC style becomes the GC skin (before the layout: RetroTouch reads the saved skin with it)
     migrateOldGc(prefs());
-    addDodge(prefs());
+    addMoves(prefs());
     view.setGameplayLayout(layout(shoulder));
     Log.i(CoreActivity.TAG, "touch controls: skin " + view.getSkin());
     view.setSkinListener(skin -> Log.i(CoreActivity.TAG, "touch controls: skin " + skin + " (editor)"));
@@ -238,51 +244,81 @@ final class TouchControls implements CoreTouch.Host {
     if (TouchFrame.legacyApply(p, width, height, safe)) {
       Log.i(CoreActivity.TAG, "touch controls: the layout of before 0.99.17 at its places for the camera "
           + Cutout.side(safe) + " (" + width + "x" + height + ")");
-      p.edit().remove(DODGE_ADDED).apply();  // (written again from the old one, without ROLL)
+      android.content.SharedPreferences.Editor e = p.edit();  // (written again from the old one, without them)
+      for (Added a : ADDED) e.remove(a.key);
+      e.apply();
     }
-    addDodge(p);
+    addMoves(p);
   }
 
-  /** Set once ROLL was put into the player's own layout (taken out in the editor it stays out). */
-  static final String DODGE_ADDED = "cubeevil4_dodge_added";
-  /** Where ROLL goes in a layout of the player's own: the first of these places free of the other controls. */
-  private static final float[][] DODGE_PLACES = {{0.69f, 0.68f}, {0.66f, 0.72f}, {0.69f, 0.58f}, {0.60f, 0.76f},
-      {0.70f, 0.44f}, {0.58f, 0.60f}, {0.92f, 0.88f}, {0.56f, 0.88f}, {0.42f, 0.72f}};
+  /** A button of the mods that a layout of the player's own gets once: `key` is set when it was put in (taken out in the
+   *  editor it stays out), `places` are tried in order, the first free of the other controls. */
+  private static final class Added {
+    final String action, key;
+    final float size;
+    final float[][] places;
 
-  /** ROLL (CoreTouch.DODGE) into a layout saved before there was one, once. True when it was added. */
-  static boolean addDodge(android.content.SharedPreferences p) {
-    if (p.getBoolean(DODGE_ADDED, false)) return false;
+    Added(String action, String key, float size, float[][] places) {
+      this.action = action;
+      this.key = key;
+      this.size = size;
+      this.places = places;
+    }
+  }
+
+  private static final Added[] ADDED = {
+      new Added(CoreTouch.DODGE, "cubeevil4_dodge_added", 0.10f, new float[][] {{0.69f, 0.68f}, {0.66f, 0.72f},
+          {0.69f, 0.58f}, {0.60f, 0.76f}, {0.70f, 0.44f}, {0.58f, 0.60f}, {0.92f, 0.88f}, {0.56f, 0.88f}, {0.42f, 0.72f}}),
+      new Added(CoreTouch.SLASH, "cubeevil4_slash_added", 0.11f, new float[][] {{0.915f, 0.89f}, {0.955f, 0.87f},
+          {0.70f, 0.52f}, {0.69f, 0.32f}, {0.60f, 0.86f}, {0.58f, 0.56f}, {0.60f, 0.40f}, {0.56f, 0.74f}, {0.44f, 0.60f}}),
+      new Added(CoreTouch.MELEE, "cubeevil4_melee_added", 0.105f, new float[][] {{0.68f, 0.49f}, {0.955f, 0.87f},
+          {0.69f, 0.32f}, {0.70f, 0.52f}, {0.60f, 0.40f}, {0.58f, 0.56f}, {0.60f, 0.86f}, {0.56f, 0.24f}, {0.44f, 0.76f}}),
+      new Added(CoreTouch.CROUCH, "cubeevil4_crouch_added", 0.08f, new float[][] {{0.585f, 0.74f}, {0.60f, 0.56f},
+          {0.62f, 0.44f}, {0.56f, 0.88f}, {0.58f, 0.30f}, {0.42f, 0.80f}, {0.42f, 0.62f}, {0.34f, 0.56f}}),
+  };
+
+  /** The mods' buttons (ADDED) into a layout saved before there were any, each once. True when one was added. */
+  static boolean addMoves(android.content.SharedPreferences p) {
+    boolean any = false;
+    for (Added a : ADDED) any |= add(p, a);
+    return any;
+  }
+
+  private static boolean add(android.content.SharedPreferences p, Added a) {
+    if (p.getBoolean(a.key, false)) return false;
     final String saved = TouchLayoutFile.saved(p);
     if (saved == null) return false;  // the default layout has it
+    final String name = CoreTouch.label(a.action);
     try {
       final List<RetroTouchControl> all = new ArrayList<>(RetroTouchLayout.fromJson(saved).getControls());
+      int buttons = 0;
       for (RetroTouchControl c : all) {
-        if (CoreTouch.DODGE.equals(c.getActionId())) {
-          p.edit().putBoolean(DODGE_ADDED, true).apply();
+        if (a.action.equals(c.getActionId())) {
+          p.edit().putBoolean(a.key, true).apply();
           return false;
         }
+        if (c.getType() == RetroTouchControl.Type.BUTTON) buttons++;
       }
-      final float size = 0.10f, wide = 16f / 9f;  // shares of the height; the narrower screens' width counts
-      for (float[] at : DODGE_PLACES) {
-        boolean free = true;
+      final float wide = 16f / 9f;  // shares of the height; the narrower screens' width counts
+      for (float[] at : a.places) {
+        boolean free = buttons < RetroTouchLayout.MAX_BUTTONS;
         for (RetroTouchControl c : all) {
           if (c.getType() == RetroTouchControl.Type.LOOK_ZONE) continue;
           final double way = Math.hypot((c.getX() - at[0]) * wide, c.getY() - at[1]);
-          free &= way > (Math.max(c.getWidth(), c.getHeight()) + size) * 0.5f;
+          free &= way > (Math.max(c.getWidth(), c.getHeight()) + a.size) * 0.5f;
         }
         if (!free) continue;
-        all.add(RetroTouchControl.button(CoreTouch.DODGE, CoreTouch.DODGE, CoreTouch.label(CoreTouch.DODGE), at[0], at[1],
-            size));
+        all.add(RetroTouchControl.button(a.action, a.action, name, at[0], at[1], a.size));
         p.edit().putString(TouchLayoutFile.KEY, new RetroTouchLayout(LAYOUT_ID, all).toJson())
-            .putBoolean(DODGE_ADDED, true).apply();
-        Log.i(CoreActivity.TAG, "touch controls: ROLL added to the player's layout at " + at[0] + ", " + at[1]);
+            .putBoolean(a.key, true).apply();
+        Log.i(CoreActivity.TAG, "touch controls: " + name + " added to the player's layout at " + at[0] + ", " + at[1]);
         return true;
       }
-      Log.i(CoreActivity.TAG, "touch controls: no free place for ROLL in the player's layout (the editor has it)");
+      Log.i(CoreActivity.TAG, "touch controls: no free place for " + name + " in the player's layout (the editor has it)");
     } catch (org.json.JSONException | RuntimeException e) {
-      Log.w(CoreActivity.TAG, "touch controls: ROLL not added: " + e);
+      Log.w(CoreActivity.TAG, "touch controls: " + name + " not added: " + e);
     }
-    p.edit().putBoolean(DODGE_ADDED, true).apply();
+    p.edit().putBoolean(a.key, true).apply();
     return false;
   }
 
@@ -427,6 +463,7 @@ final class TouchControls implements CoreTouch.Host {
    * when a device changes, after a touch or a controller's use).
    */
   void update() {
+    meleeButton();
     String pads = controllerDevices();
     // (1.1.1) with "Suppress" a keyboard, a mouse or a Chromebook count too (TouchShowRule.counts)
     String others = rule.mode() == TouchShowRule.SUPPRESS ? keyboardMouseDevices() : "";
@@ -479,7 +516,28 @@ final class TouchControls implements CoreTouch.Host {
   @Override public void reload() { CoreBridge.requestReload(); }
   @Override public void jog() { CoreBridge.toggleJog(); }
   @Override public void dodge(boolean down) { host.dodge(down); }
+  @Override public void melee() { host.melee(); }
+  @Override public void crouch() { host.crouch(); }
   @Override public void zoom(int direction, boolean down) { host.zoom(direction, down); }
+
+  /** SLASH holds L this long: a tap for the game (at most 8 of its frames), at least two of them. */
+  private static final long SLASH_MS = 90;
+
+  @Override public void slashing() {
+    view.postDelayed(() -> {
+      touch.slashEnd();
+      host.send();
+    }, SLASH_MS);
+  }
+
+  /** HIT in the layout shown: the taps of L are the blade's (CoreInput.touchMelee). */
+  private void meleeButton() {
+    boolean has = false;
+    if (shown) {
+      for (RetroTouchControl c : view.getCurrentLayout().getControls()) has |= CoreTouch.MELEE.equals(c.getActionId());
+    }
+    input.touchMelee(has);
+  }
 
   /** Before the window's touch event goes to the views (CoreActivity.dispatchTouchEvent). */
   void before(MotionEvent e) {

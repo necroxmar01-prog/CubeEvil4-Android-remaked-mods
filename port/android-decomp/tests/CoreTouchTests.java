@@ -30,6 +30,9 @@ public final class CoreTouchTests {
     @Override public void reload() { calls.add("reload"); }
     @Override public void jog() { calls.add("jog"); }
     @Override public void dodge(boolean down) { calls.add("dodge " + down); }
+    @Override public void melee() { calls.add("melee"); }
+    @Override public void slashing() { calls.add("slashing"); }
+    @Override public void crouch() { calls.add("crouch"); }
     @Override public void zoom(int direction, boolean down) { calls.add("zoom " + direction + " " + down); }
   }
 
@@ -68,6 +71,31 @@ public final class CoreTouchTests {
     check(in.pad()[0] == 0 && host.calls.size() == 3 && host.calls.get(1).equals("dodge true")
         && host.calls.get(2).equals("dodge false"));
     host.calls.subList(1, 3).clear();
+    // HIT: the fists' blow, no GameCube button; with the fists off the blade's tap. SLASH: L until slashEnd. DUCK: once
+    CoreInput.fistsOn = true;
+    t.action(CoreTouch.MELEE, true);
+    t.action(CoreTouch.MELEE, false);
+    check(in.pad()[0] == 0 && host.calls.size() == 2 && host.calls.get(1).equals("melee"));
+    check(!in.fistsKey());
+    in.touchMelee(true);
+    check(in.fistsKey());
+    CoreInput.fistsOn = false;
+    check(!in.fistsKey());
+    in.touchMelee(false);
+    for (String blade : new String[] {CoreTouch.MELEE, CoreTouch.SLASH}) {
+      host.calls.subList(1, host.calls.size()).clear();
+      t.action(blade, true);
+      check((in.pad()[0] & CoreInput.GC_L) != 0);
+      t.action(blade, false);
+      check((in.pad()[0] & CoreInput.GC_L) != 0 && host.calls.size() == 2 && host.calls.get(1).equals("slashing"));
+      t.slashEnd();
+      check(in.pad()[0] == 0);
+    }
+    host.calls.subList(1, host.calls.size()).clear();
+    t.action(CoreTouch.CROUCH, true);
+    t.action(CoreTouch.CROUCH, false);
+    check(in.pad()[0] == 0 && host.calls.size() == 2 && host.calls.get(1).equals("crouch"));
+    host.calls.subList(1, host.calls.size()).clear();
     // a finger on B that slides looks too, B stays held; lifted the C stick goes back
     t.beginEvent();
     t.action(CoreTouch.B, true);
@@ -575,7 +603,8 @@ public final class CoreTouchTests {
       check(!CoreTouch.LABELS[i].isEmpty() && CoreTouch.LABELS[i].length() <= 5);
       check(CoreTouch.label(a).equals(CoreTouch.LABELS[i]));
       boolean noButton = a.equals(CoreTouch.MENU) || a.equals(CoreTouch.R3) || a.equals(CoreTouch.RELOAD)
-          || a.equals(CoreTouch.JOG) || a.equals(CoreTouch.DODGE) || CoreTouch.isStick(a) || CoreTouch.isZoom(a);  // app / C stick / zoom actions
+          || a.equals(CoreTouch.JOG) || a.equals(CoreTouch.DODGE) || a.equals(CoreTouch.MELEE)
+          || a.equals(CoreTouch.SLASH) || a.equals(CoreTouch.CROUCH) || CoreTouch.isStick(a) || CoreTouch.isZoom(a);  // app / C stick / zoom actions
       check(noButton ? CoreTouch.gcButton(a) == 0 : CoreTouch.gcButton(a) != 0);
     }
     Set<String> ids = new HashSet<>(), used = new HashSet<>();
@@ -602,8 +631,9 @@ public final class CoreTouchTests {
     placed.remove(CoreTouch.ZOOM_OUT);
     placed.remove(CoreTouch.AIM_STICK);
     placed.remove(CoreTouch.KNIFE_STICK);
-    // (room for R3 and the two zoom buttons the editor adds, 0.99.15)
-    check(used.equals(placed) && buttons + 3 <= 16 && sticks == 1 && looks == 1 && pads == 1);
+    // (room for one more the editor adds; for R3 and both zoom buttons one goes out, since the mods' HIT, SLASH and
+    // DUCK, 22.12.2026)
+    check(used.equals(placed) && buttons + 1 <= 16 && sticks == 1 && looks == 1 && pads == 1);
     // one move stick in the default layout, room for one more stick the editor adds: the C stick, the aim stick or
     // the knife stick (RetroTouch: at most two sticks, its editor skips a stick action when two are placed)
 

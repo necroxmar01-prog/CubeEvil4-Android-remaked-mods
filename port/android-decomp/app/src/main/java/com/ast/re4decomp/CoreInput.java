@@ -1247,7 +1247,12 @@ public final class CoreInput {
   public boolean dodgeKey() { return dodgeKey; }
 
   /** Whether the fists are on the fire key now (the menu's switch and a fire key of its own; CoreBridge.setFistsKey). */
-  public boolean fistsKey() { return fistsOn && fistsKey; }
+  public boolean fistsKey() { return fistsOn && (fistsKey || touchMelee); }
+
+  private boolean touchMelee;
+
+  /** Whether the touch controls show with their own button for the blows, HIT: a tap of L or SLASH is the blade's then. */
+  public void touchMelee(boolean on) { touchMelee = on; }
 
   /** Whether the mapping's jog on a trigger went down since the last call (CoreBridge.toggleJog). */
   public boolean takeJog() {

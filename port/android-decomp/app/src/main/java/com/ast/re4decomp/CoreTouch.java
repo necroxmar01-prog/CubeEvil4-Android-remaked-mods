@@ -61,6 +61,10 @@ final class CoreTouch {
       // the mods' dodge (DevJunior, 22.12.2026: "hay que mejorar los controles táctiles"): tapped the dodge (running or
       // jogging the roll), held the crouch, as the controller's dodge key (CoreActivity.dodgeKey)
       DODGE = "dodge",
+      // the mods' melee (DevJunior, 22.12.2026: "no tengo un botón para hacer el ataque mele con el cuchillo o hacha"):
+      // HIT the fists' next blow (a kick, the shoulder charge while running, the stomp on one lying; CoreBridge.fistsPress),
+      // SLASH a tap of L, the knife's or the hatchet's combo and the parry, DUCK the crouch at once
+      MELEE = "melee", SLASH = "slash", CROUCH = "crouch",
       // the C stick as an analog stick the editor adds (RetroTouch's stick action, registerStickAction)
       C_STICK = "cstick",
       // the aim stick (R held, its tilt aims) and the knife stick (L held), sticks the editor adds (1.0)
@@ -80,9 +84,9 @@ final class CoreTouch {
    * graphics capture for error reports, as on a controller; not in the default layout, the editor
    * adds it.
    */
-  static final String[] ACTIONS = {A, B, RELOAD, JOG, DODGE, X, Y, Z, L, R, START, MENU, R3, C_STICK, ZOOM_IN, ZOOM_OUT, AIM_STICK,
+  static final String[] ACTIONS = {A, B, RELOAD, JOG, DODGE, MELEE, SLASH, CROUCH, X, Y, Z, L, R, START, MENU, R3, C_STICK, ZOOM_IN, ZOOM_OUT, AIM_STICK,
       KNIFE_STICK};
-  static final String[] LABELS = {"A", "B", "RLOAD", "JOG", "ROLL", "X", "Y", "Z", "L", "R", "START", "MENU", "R3", "C", "+", "\u2212",
+  static final String[] LABELS = {"A", "B", "RLOAD", "JOG", "ROLL", "HIT", "SLASH", "DUCK", "X", "Y", "Z", "L", "R", "START", "MENU", "R3", "C", "+", "\u2212",
       "AIM", "KNIFE"};
   // the GameCube's official colours (the project owner's palette, 19.10.2026): A green, B red,
   // Z purple, the C stick yellow, the others grey (RetroTouch writes dark labels on the light grey
@@ -91,7 +95,7 @@ final class CoreTouch {
       GC_GREY = rgb(0xDD, 0xDD, 0xDD), GC_YELLOW = rgb(0xF7, 0xC8, 0x1E);
   /** The border of every button (wish of the project owner, 03.11.2026). */
   static final int BORDER = 0xFF3E3C29;
-  static final int[] COLOURS = {GC_GREEN, GC_RED, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_PURPLE, GC_GREY, GC_GREY, GC_GREY, GC_GREY,
+  static final int[] COLOURS = {GC_GREEN, GC_RED, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_PURPLE, GC_GREY, GC_GREY, GC_GREY, GC_GREY,
       GC_GREY, GC_YELLOW, GC_GREY, GC_GREY, GC_GREY, GC_GREY};
 
   /** Whether an action zooms (the editor's + and -), not a GameCube button. */
@@ -150,6 +154,9 @@ final class CoreTouch {
       Control.button(RELOAD, 0.645f, 0.89f, 0.08f),
       Control.button(JOG, 0.335f, 0.89f, 0.08f),
       Control.button(DODGE, 0.69f, 0.68f, 0.10f),
+      Control.button(MELEE, 0.68f, 0.49f, 0.105f),
+      Control.button(SLASH, 0.915f, 0.89f, 0.11f),
+      Control.button(CROUCH, 0.585f, 0.74f, 0.08f),
       Control.button(MENU, 0.42f, 0.08f, 0.085f),
       Control.button(START, 0.58f, 0.08f, 0.085f),
   };
@@ -167,6 +174,12 @@ final class CoreTouch {
     void jog();
     /** ROLL went down or up: the dodge (tapped) or the crouch (held). */
     void dodge(boolean down);
+    /** HIT went down: the fists' next blow (the core's request). */
+    void melee();
+    /** SLASH went down: L is held now; slashEnd() lets it go a moment later. */
+    void slashing();
+    /** DUCK went down: the crouch (the core's toggle). */
+    void crouch();
     /** A zoom button went down or up: 1 in, -1 out (the scope and the binoculars). */
     void zoom(int direction, boolean down);
   }
@@ -251,6 +264,15 @@ final class CoreTouch {
       if (down) host.jog();
     } else if (DODGE.equals(action)) {
       host.dodge(down);
+    } else if (MELEE.equals(action) && CoreInput.fistsOn) {
+      if (down) host.melee();
+    } else if (MELEE.equals(action) || SLASH.equals(action)) {  // (HIT with "Fists and kicks" off: the blade)
+      if (!down || slashing) return;
+      slashing = true;
+      applyLR();
+      host.slashing();
+    } else if (CROUCH.equals(action)) {
+      if (down) host.crouch();
     } else if (isZoom(action)) {
       host.zoom(ZOOM_IN.equals(action) ? 1 : -1, down);
     } else if (latch && (L.equals(action) || R.equals(action))) {
@@ -270,6 +292,14 @@ final class CoreTouch {
       int bit = gcButton(action);
       if (bit != 0) input.touchButton(bit, down);
     }
+  }
+
+  private boolean slashing;  // SLASH's tap of L runs
+
+  /** SLASH's tap of L is over (TouchControls, SLASH_MS after it went down). */
+  void slashEnd() {
+    slashing = false;
+    applyLR();
   }
 
   /** RetroTouch's onMove: the move stick, -1..1 with y down. */
@@ -294,7 +324,7 @@ final class CoreTouch {
 
   /** L and R: their buttons, the knife and aim sticks, a latched tap; any of them holds it. */
   private void applyLR() {
-    input.touchButton(CoreInput.GC_L, lButton || knife.held || l);
+    input.touchButton(CoreInput.GC_L, lButton || knife.held || l || slashing);
     input.touchButton(CoreInput.GC_R, rButton || aim.held || r);
   }
 
@@ -474,7 +504,7 @@ final class CoreTouch {
     l = false;
     r = false;
     b = false;
-    lButton = rButton = false;
+    lButton = rButton = slashing = false;
     aim.release();
     knife.release();
     moveX = moveY = 0;

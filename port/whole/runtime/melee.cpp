@@ -233,11 +233,24 @@ f32 wrapPi(f32 a)
     return a;
 }
 
+extern "C" int re4_lock_near(void* pl, float aim, float reach, float cone, Vec* at);  // runtime/locks.cpp
+extern "C" int re4_lock_strike(void* pl, float reach);
+const f32 kLockMagnet = 1700.0f;         // a door's padlock this near draws the slash when no foe does ...
+const f32 kLockStand = 750.0f;           // ... he steps this near it ...
+const f32 kLockReach = 1350.0f;          // ... and the blade reaches it from here
+const f32 kLockFrame = 7.0f;             // the slash's full hit
+bool gLockDone;
+
 void comboWatch(unsigned)
 {
     cPlayer* pl = pPL;
     if (!gComboMot || !pl) {
         return;
+    }
+    if (!gLockDone && pl->r_no_0 == 0 && pl->r_no_1 == 0xB && pl->r_no_2 == 2 &&
+        (void*) pl->Motion.pMot == gComboMot && pl->Motion.Seq_frame >= kLockFrame) {
+        gLockDone = true;
+        re4_lock_strike(pl, kLockReach);
     }
     if (pl->r_no_0 != 0 || pl->r_no_1 != 0xB || pl->r_no_2 != 2 || (void*) pl->Motion.pMot != gComboMot ||
         pl->Motion.Seq_frame >= kSteerUntil) {
@@ -274,6 +287,16 @@ void comboWatch(unsigned)
         if (!(gSaid & (1 << 15))) {
             gSaid |= 1 << 15;
             re4_log("melee: the combo's slash drawn to an enemy (id 0x%x, %.0f away)", (unsigned) best->id, (double) d);
+        }
+    } else if (Vec lock; re4_lock_near(pl, aim, kLockMagnet, kMagnetCone, &lock)) {
+        const f32 dx = lock.x - pl->pos.x, dz = lock.z - pl->pos.z;
+        turn = wrapPi(atan2f(dx, dz) - pl->ang.y);
+        turn = turn > kMagnetTurn ? kMagnetTurn : turn < -kMagnetTurn ? -kMagnetTurn : turn;
+        const f32 d = sqrtf(dx * dx + dz * dz);
+        if (d > kLockStand) {
+            const f32 step = d - kLockStand < kMagnetStep ? d - kLockStand : kMagnetStep;
+            pl->pos.x += dx / d * step;
+            pl->pos.z += dz / d * step;
         }
     } else if (stick) {
         turn = wrapPi(aim - pl->ang.y);
@@ -1353,6 +1376,7 @@ int re4_knife_slash(void* p)
         gComboAt = now;
         mot = gCombo[step];
         gComboMot = mot;
+        gLockDone = false;
         static bool steer = false;
         if (!steer) {
             steer = true;

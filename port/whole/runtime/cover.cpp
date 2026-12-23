@@ -2,6 +2,7 @@
 // al apuntar y volver a cubrirte al soltar. Solo quiero esto de la cobertura"). Compiled with the game's flags into
 // libre4_main (re4_gamehooks_obj). No key of its own: crouched (runtime/locomotion.cpp) beside something low he is in
 // cover.
+//  - Where: only in the rooms of kRooms.
 //  - What counts: the room's shot and sight collision (EatMgr, flag 0x800, as the game's aim test asks it) stands before
 //    him at kLow over his feet and is open at kHigh, so that he is hidden crouched and shoots over it standing.
 //  - Along it: runtime/free_move.cpp asks re4_cover_steer: the stick's way is laid along the cover's edge, he stays close
@@ -35,6 +36,30 @@ const f32 kLeave = 0.60f;     // the stick this much away from it (cosine): he l
 const f32 kAlong = 0.35f;     // the stick at least this much along it: he walks
 const int kEndHold = 14;      // frames he stops at its end with the stick held
 const unsigned kApart = 20;   // frames after leaving without a new one
+
+// (DevJunior, 22.12.2026: "solo será en las zonas ya cubierto, no quiero que te puedas cubrir donde sea ya que quedaría muy
+// tosco") only in the rooms where the game itself makes Leon take cover: its own crouching passage, the catapults, the
+// gatling guns, the crossbow and rocket Ganados, the helicopter's landing site. Elsewhere crouching is only crouching.
+const u16 kRooms[] = {
+    0x107,  // the lake house: the game's own crouching place (SceAt area type 0xE)
+    0x202,  // the castle wall: four catapults
+    0x209,  // the gallery: the gatling and the crossbows
+    0x214,  // the three catapults
+    0x300,  // the island's landing: the searchlight and the gatling
+    0x301,  // the beach: crossbows and rocket launchers
+    0x320,  // the helicopter and the gatling towers
+    0x327,  // the camp: the gatling
+};
+
+bool coverRoom()
+{
+    for (u16 r : kRooms) {
+        if (pG && pG->room_id == r) {
+            return true;
+        }
+    }
+    return false;
+}
 
 struct Cover {
     bool on;
@@ -144,6 +169,10 @@ int re4_cover_steer(void* p, int pushed, float* target)
 {
     cPlayer* pl = (cPlayer*) p;
     if (!pl || !re4_move_crouched()) {
+        return 0;
+    }
+    if (!coverRoom()) {
+        gCover.on = gPeek = false;
         return 0;
     }
     gPeek = false;  // down again

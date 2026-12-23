@@ -2058,6 +2058,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
     @Override public void dodge(boolean down) { dodgeKey(down); }
 
+    @Override public void melee() { if (menu == null && !input.menu()) CoreBridge.fistsPress(); }
+
+    @Override public void crouch() { if (menu == null && !input.menu()) CoreBridge.toggleCrouch(); }
+
     // the touch zoom buttons (0.99.15, GitHub #247): a notch of the wheel at once and every ZOOM_REPEAT_MS while held
     @Override public void zoom(int direction, boolean down) {
       main.removeCallbacks(touchZoom);

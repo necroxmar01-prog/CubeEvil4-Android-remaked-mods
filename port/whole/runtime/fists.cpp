@@ -628,6 +628,13 @@ cEm* groundTarget(cPlayer* pl, bool press = true)
     return best;
 }
 
+extern "C" int re4_lock_near(void* pl, float aim, float reach, float cone, Vec* at);  // runtime/locks.cpp
+extern "C" int re4_lock_strike(void* pl, float reach);
+const f32 kLockMagnet = 1700.0f;  // a door's padlock this near draws the blow when no foe does ...
+const f32 kLockStand = 750.0f;    // ... he steps this near it (kLockStep a frame) ...
+const f32 kLockStep = 30.0f;
+const f32 kLockReach = 1350.0f;   // ... and the blow reaches it from here
+
 // Before the hit: he turns to the nearest foe in front (or where the stick points); that foe (0 none)
 cEm* steer(cPlayer* pl)
 {
@@ -691,6 +698,17 @@ cEm* steer(cPlayer* pl)
     if (best) {
         turn = wrapPi(atan2f(best->pos.x - pl->pos.x, best->pos.z - pl->pos.z) - pl->ang.y);
         turn = turn > kMagnetTurn ? kMagnetTurn : turn < -kMagnetTurn ? -kMagnetTurn : turn;
+    } else if (Vec lock; gSlot != kSpecial && re4_lock_near(pl, aim, kLockMagnet, kMagnetCone, &lock)) {
+        const f32 dx = lock.x - pl->pos.x, dz = lock.z - pl->pos.z;
+        const f32 d = sqrtf(dx * dx + dz * dz);
+        turn = wrapPi(atan2f(dx, dz) - pl->ang.y);
+        turn = turn > kMagnetTurn ? kMagnetTurn : turn < -kMagnetTurn ? -kMagnetTurn : turn;
+        if (d > kLockStand) {
+            const f32 most = kLockStep * re4_bullet_share();
+            const f32 go = d - kLockStand > most ? most : d - kLockStand;
+            pl->pos.x += dx / d * go;
+            pl->pos.z += dz / d * go;
+        }
     } else if (stick) {
         turn = wrapPi(aim - pl->ang.y);
         turn = turn > kSteerTurn ? kSteerTurn : turn < -kSteerTurn ? -kSteerTurn : turn;
@@ -737,7 +755,7 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
             at.x += sinf(pl->ang.y) * 300.0f;
             at.z += cosf(pl->ang.y) * 300.0f;
         }
-        const u32 hits = PlWepHitCheck3(&at, 0x14, kSpecialBall, 0xA);
+        const u32 hits = PlWepHitCheck3(&at, 0x14, kSpecialBall, 0xA) + (re4_lock_strike(pl, kLockReach) ? 1 : 0);
         if (hits) {
             SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
         }
@@ -801,6 +819,10 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
             }
             n += line;
         }
+    }
+    // a door's padlock or chain (the ground blow's foot does not reach it)
+    if (gSlot != re4fists::kGround && re4_lock_strike(pl, kLockReach)) {
+        n++;
     }
     if (n) {
         SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
