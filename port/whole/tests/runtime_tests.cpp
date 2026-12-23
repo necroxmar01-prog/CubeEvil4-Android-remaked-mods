@@ -3650,6 +3650,7 @@ static void testKnifeSpeed()
 // bits of that word stay theirs; her rounds come back one every 90 frames up to 10.
 extern "C" int re4_ashley_ammo_after(int left, int frames);
 extern "C" int re4_ashley_gun_selftest(void);
+extern "C" int re4_ashley_fight_probe(const char* path, const char* bones, const char* out);
 static void testAshleyGun()
 {
     int bad = 0;
@@ -3668,6 +3669,15 @@ static void testAshleyGun()
     if (give) {
         re4_log("  ashleygun: give/take checks failed 0x%x", give);
         bad |= 0x10;
+    }
+    // her fight (port/tools/ada_partner_pack.py; RE4_TEST_PARTNER_DAT=path, RE4_TEST_PARTNER_BONES=her parts)
+    if (const char* real = getenv("RE4_TEST_PARTNER_DAT")) {
+        const char* bones = getenv("RE4_TEST_PARTNER_BONES");
+        const int fight = bones ? re4_ashley_fight_probe(real, bones, getenv("RE4_TEST_PARTNER_OUT")) : 0;
+        if (fight) {
+            re4_log("  ashleygun: her fight failed 0x%x", fight);
+            bad |= 0x20;
+        }
     }
     re4_aim_set(second);
     if (bad) {

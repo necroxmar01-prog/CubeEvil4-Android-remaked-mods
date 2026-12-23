@@ -778,6 +778,8 @@ char gRemakeLeonPath[1600];
 char gRemakeClipsPath[1600];
 // A mod's reactions for the Ganados (mods/<pack>/melee/react.dat; patch 0925, runtime/react.cpp)
 char gReactPath[1600];
+// A mod's fight for an armed Ashley (mods/<pack>/melee/partner.dat; runtime/ashley_fight.h)
+char gPartnerPath[1600];
 // A mod's strikes for Leon's fists (mods/<pack>/melee/fists.dat; runtime/fists.cpp)
 char gFistsPath[1600];
 // A mod's follow camera (mods/<pack>/melee/camera.cfg; runtime/follow_cam.cpp, patch 0967)
@@ -889,6 +891,14 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             if (strcmp(gReactPath, path) != 0) {
                 snprintf(gReactPath, sizeof(gReactPath), "%s", path);
                 re4_log("DVD: mod %s: %s holds the Ganados' reactions", pack, name);
+            }
+            free(names[k]);
+            continue;
+        }
+        if (strcmp(name, "melee/partner.dat") == 0) {
+            if (strcmp(gPartnerPath, path) != 0) {
+                snprintf(gPartnerPath, sizeof(gPartnerPath), "%s", path);
+                re4_log("DVD: mod %s: %s holds Ashley's fight", pack, name);
             }
             free(names[k]);
             continue;
@@ -1505,6 +1515,17 @@ const char* re4_mod_react_path(void)
 void re4_mod_react_path_set(const char* path)
 {
     snprintf(gReactPath, sizeof(gReactPath), "%s", path);
+}
+
+// The active mods' fight for an armed Ashley (see gPartnerPath), "" without it.
+const char* re4_mod_partner_path(void)
+{
+    return gPartnerPath;
+}
+
+void re4_mod_partner_path_set(const char* path)
+{
+    snprintf(gPartnerPath, sizeof(gPartnerPath), "%s", path);
 }
 
 // The active mods' clips for the remake branch's Leon (see gRemakeClipsPath), "" without them.

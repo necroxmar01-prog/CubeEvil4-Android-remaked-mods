@@ -1,0 +1,43 @@
+# Patch 1015 (wish of DevJunior, 23.12.2026: Ashley with Ada's animations for her weapon and Luis's way of fighting). Not a bug
+# of the prototype: a port feature of the mods.
+# src/game/pl_npc.cpp cSubChar::moveCore: before her routine r_no_1, re4_ashley_fight (runtime/ashley_gun.cpp, ashley_fight.h) may
+# take the frame: with her pistol, an enemy in sight and Leon near she aims, fires, reloads and steps by her own routine.
+# cSubChar::moveFootwork: re4_ashley_stand, her stand with the pistol in her hand is Ada's.
+--- a/src/game/pl_npc.cpp
++++ b/src/game/pl_npc.cpp
+@@ -209,6 +209,8 @@
+ // aiming player, 4 crouch (kagamu), 6 pants, 7 down, 8 fence, 9 fall, 0xA action, 0xC ladder, 0xE
+ // back, 0xF aux, 0x10 hide, 0x11 stoop, 0x12 fall wait, 0x13 ladder wait, 0x14 window wait. The
+ // player dying in a plain state puts her in dijection (routine 6).
++extern "C" void re4_ashley_stand(cSubChar* a, void** mot, void** seq); /* port (patch 1015) */
++extern "C" int re4_ashley_fight(cSubChar* a);         /* port (patch 1015): runtime/ashley_gun.cpp */
+ extern "C" void re4_ashley_ladder_down(cSubChar* a); /* port (patch 0936): runtime/ashley_ladder.cpp */
+ void cSubChar::moveCore()
+ {
+@@ -238,7 +240,9 @@
+ 
+     analyze();
+     re4_ashley_ladder_down(this); /* port (patch 0936, mods): Ashley climbs down ladders on her own */
+-    (this->*funcTbl[r_no_1])();
++    if (!re4_ashley_fight(this)) { /* port (patch 1015, mods): Ashley armed fights by a routine of her own */
++        (this->*funcTbl[r_no_1])();
++    }
+     if ((s16) pG->pl_life <= 0) {
+         switch (r_no_1) {
+         case 0:
+@@ -274,6 +278,7 @@
+                 m = SUB_MOT(pEm, 0x6E);
+                 seq = 0;
+             }
++            re4_ashley_stand(this, &m, &seq); /* port (patch 1015, mods): Ada's stand, armed */
+             MOT_SET(pEm, &pEm->Motion, m, seq, 0, 4, 0);
+             pEm->motionMove();
+         }
+@@ -306,6 +311,7 @@
+             seq = 0;
+             back = 0;
+         }
++        re4_ashley_stand(this, &m, &seq); /* port (patch 1015, mods) */
+         MOT_SET(pEm, &pEm->Motion, m, seq, 0x14, 4, 0);
+         backCheckSet(back);
+         m_Timer = Rnd();

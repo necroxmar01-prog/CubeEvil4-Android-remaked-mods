@@ -26467,3 +26467,17 @@ por qué aún lo atraviesa“. Im Video weicht Leon dicht vor einem Ganado mit S
 - Seitliches Ausweichen auf der Stelle hält 1,15 m Abstand (`keepApart`).
 - Geprüft am PC: `runtime-test` 0 Fehler (neu: Weg des Saltos 1830 mm, höchstens 156 je Bild), armhf baut. **Nicht getestet:** auf dem Gerät; die
   Wahl zwischen Salto und Schritt nur gebaut (keine Ganados in der PC-Prüfung).
+
+### Ashley kämpft: Adas Bewegungen, Luis' Verhalten (23.12.2026, Wunsch von DevJunior)
+- „Ashley mit Ada Wongs Animationen für ihre Waffen und mit Luis' Kampfverhalten“. Ein Mod-Paket kann `melee/partner.dat` mitbringen
+  (`port/tools/ada_partner_pack.py`: 17 Bewegungen von Ada aus „RE6 Movement“ auf Ashleys Skelett, 112 KB; Datei nicht im Repository).
+- `runtime/ashley_fight.h` (Teil von `ashley_gun.cpp`), Patch 1015 (`pl_npc.cpp` `moveCore`, `moveFootwork`): mit ihrer Pistole, einem
+  sichtbaren Gegner bis 7 m und Leon in der Nähe (4,5 m; hinter ihm her ab 6,5 m; mit „Warten“ ohne Grenze) hat sie eine eigene
+  Routine nach Luis (`pl14.cpp`): Waffe hoch, zielen, 3 Schuss, Pause 22–52 Bilder, neues Ziel, nach 10 Schuss nachladen, niemand mehr da: Waffe
+  runter. Zuerst, wer ihr näher als 2 m kommt, dann wer bei Leon steht. Dazu: Schritt zurück unter 1,6 m, Schritt zur Seite aus Leons
+  Schusslinie oder wenn er in ihrer steht (nur mit Boden und ohne Wand), Ducken mit Adas Bewegung. Bewaffnet wartet sie in Adas Haltung.
+- Ganzer Körper, drei Zielhöhen (`cMot3` wie Luis); den Rest zum Ziel dreht die Brust, beide Hände bleiben an der Waffe.
+- Behobener Fehler: ihre Pistole hing am Drehknochen des Unterarms (Teil 9) statt an der Hand (Teil 10).
+- Ohne die Datei: Haltung aus dem Code wie bisher. Geprüft am PC: `runtime-test ashleygun` mit der echten Datei auf Ashleys Skelett (20 Schuss,
+  Lauf höchstens 2,7 Grad daneben, nachladen, Schritt, Drehung, Ende), armhf baut. **Nicht getestet:** auf dem Gerät; Zielwahl und Schritte
+  mit echten Gegnern nur gebaut.

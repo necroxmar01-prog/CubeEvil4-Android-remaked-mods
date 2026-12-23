@@ -60,6 +60,8 @@
 #include "obj.h"
 #include "obj18.h"
 #include "model.h"
+#include "motion.h"
+#include "player.h"
 #include "dvd.h"
 #include "item.h"
 #include "joy.h"
@@ -77,6 +79,9 @@
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // runtime/mod_place.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_mod_partner_path_set(const char* path);       // (the runtime test)
+extern "C" const char* re4_mod_partner_path(void);                // runtime/dvd.cpp
+extern "C" int re4_mod_em_release(const void* p);                 // runtime/mod_place.cpp
 extern "C" void re4_dsp_catch_next(void);                       // runtime/dsp.cpp: the next voices are a pistol's shot
 extern "C" int re4_dsp_caught(const short** pcm, int* serial);   // runtime/dsp.cpp
 extern "C" int re4_weapon_sound_shot(int bank);                  // runtime/weapon_sound_game.cpp
@@ -336,6 +341,20 @@ bool armChain(cEm* a, f32 side, int* up, int* fore, int* hand, int* farthest, f3
     return true;
 }
 
+// `up` .. up + 3 the game's arm (shoulder, elbow, the forearm's twist, hand), each the next one's parent, out to `side`
+bool standardArm(cEm* a, int up, f32 side)
+{
+    cParts* p[4];
+    for (int i = 0; i < 4; i++) {
+        p[i] = a->getPartsPtr(up + i);
+        if (!p[i] || (i && (p[i]->pParent != (cCoord*) p[i - 1] ||
+                            (bindPos(p[i]).x - bindPos(p[i - 1]).x) * side < 20.0f))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // Her arms by her bind pose (once per Ashley): the right one holds the pistol, the left one supports it
 void findArm(cEm* a)
 {
@@ -358,6 +377,15 @@ void findArm(cEm* a)
     }
     if (!armChain(a, -side, &gUpperL, &gForeL, &gHandL, &farL, &reachL)) {
         gUpperL = gForeL = gHandL = -1;
+    }
+    // (23.12.2026) the game's people share their numbers: shoulder 7, elbow 8, the forearm's twist 9, hand 10 (left: 13, 14,
+    // 15, 16). Found by the outline alone the twist counted as the hand (a loose part hangs farther out than her hand): the
+    // pistol sat on her forearm
+    if (standardArm(a, 7, side)) {
+        gUpper = 7, gFore = 8, gHand = 10;
+    }
+    if (standardArm(a, 13, -side)) {
+        gUpperL = 13, gForeL = 14, gHandL = 16;
     }
     const Vec pu = bindPos(a->getPartsPtr(gUpper));
     const Vec ph = bindPos(a->getPartsPtr(gHand));
@@ -617,6 +645,10 @@ void reachArm(cEm* a, int up, int fore, int hand, const Vec& g, const Vec& pole,
     }
     turnLocal(u, qu, gW);
     turnLocal(f, qf, gW);
+    if (h->pParent != (cCoord*) f) {  // the forearm's twist between them, straight
+        const Quaternion none = {0.0f, 0.0f, 0.0f, 1.0f};
+        turnLocal((cParts*) h->pParent, none, gW);
+    }
     turnLocal(h, qh, gW);
 }
 
@@ -938,9 +970,89 @@ void gunFrame(unsigned)
     re4_log("ashley: the pistol in her hand (part %d)", gHand);
 }
 
+#include "ashley_fight.h"
+
 }  // namespace
 
 extern "C" {
+
+// Patch 1015 (pl_npc.cpp cSubChar::moveCore, in place of her routine r_no_1; the game thread): 1 = she fights by her own
+// routine this frame (runtime/ashley_fight.h).
+int re4_ashley_fight(cSubChar* a)
+{
+    if (!a || !pG || !pPL) {
+        return 0;
+    }
+    if (armed()) {
+        loadFight();
+    }
+    if (!gFightHas) {
+        return 0;
+    }
+    if (pG->Frame_cnt - gSeen > 2) {  // another room, a menu: begun anew, no enemy of before
+        gF.state = F_OFF;
+        gF.w = 0.0f;
+        gF.em = 0;
+    }
+    const bool in = gF.state != F_OFF;
+    // someone else gave her a routine (a hold, a command, an event): it is hers
+    if (in && (a->r_no_1 != 0 || a->r_no_2 != 1 || gAshley != a)) {
+        gF.state = F_OFF;
+        gF.w = 0.0f;
+    }
+    if (gArmOf != a) {
+        findArm(a);
+    }
+    const bool may = gHand >= 0 && fightMay(a);
+    if (!may && !gF.state) {
+        return 0;
+    }
+    Senses s;
+    memset(&s, 0, sizeof s);
+    if (may) {
+        sense(a, &s);
+    }
+    if (!gF.state) {
+        if (!s.target) {
+            return 0;
+        }
+        if (a->r_no_1 == 2 || a->r_no_1 == 5) {  // from behind the aiming Leon, as moveBehind ends
+            a->atari.on();
+            a->atari.set(300.0f, 200.0f, -10);
+        }
+        a->m_BackRno = 0;
+        a->r_no_1 = 0;
+        a->r_no_2 = 1;
+        a->r_no_3 = 0;
+        gF.pitch = 0.0f;
+        gF.w = 0.0f;
+        gF.stepRest = 0;
+        fightState(a, F_IN, C_IN, 5);
+        re4_log("ashley: into the fight, %d rounds", gAmmo);
+    }
+    if (!may || !fightStep(a, s)) {
+        re4_log("ashley: out of the fight (%s)", may ? "nobody left" : "Leon goes on");
+        gF.state = F_OFF;
+        gF.w = 0.0f;
+        gF.em = 0;
+        a->setRno(0, 0, 0, 0);  // her stand, blended in over 20 frames
+        return 0;
+    }
+    return 1;
+}
+
+// Patch 1015 (cSubChar::moveFootwork): her stand, armed: Ada's with the pistol in her hand
+void re4_ashley_stand(cSubChar* a, void** mot, void** seq)
+{
+    if (!armed() || ((cModel*) a)->id != 3) {
+        return;
+    }
+    loadFight();
+    if (gFightHas) {
+        *mot = gClip[C_ID];
+        *seq = 0;
+    }
+}
 
 // Patch 0926 (em_dm_val.cpp GetWepDmVal, after it takes Leon's firepower level): an enemy her own shot hit in the
 // last frames (weapon `wep`) takes the level of her pistol instead
@@ -975,6 +1087,26 @@ void re4_ashley_gun_move(cSubChar* a)
     }
     if (gArmOf != a) {
         findArm(a);
+    }
+    if (gF.state && a->r_no_0 == 0 && gHand >= 0) {
+        // (23.12.2026) her fight has posed her: the chest onto the target, the shot; the reload fills the magazine
+        gW = 0.0f;
+        gTarget = 0;
+        a->partsWorldCalc();
+        Vec tp = a->pos;
+        const bool target = gF.em && gF.em->isAlive() && aimPoint(gF.em, &tp);
+        fightAim(a, tp, target);
+        if (gF.shoot) {
+            gF.shoot = false;
+            if (target && gAmmo > 0) {
+                fire(a, tp, gF.em);
+            }
+        }
+        return;
+    }
+    if (gF.state) {  // taken out of it (a blow, a hold)
+        gF.state = F_OFF;
+        gF.w = 0.0f;
     }
     if (gAmmo < kMag && ++gRegenT >= kRegen) {
         gRegenT = 0;
@@ -1185,7 +1317,12 @@ int re4_ashley_dodge(cSubChar* a, int kind, int arg)
     if ((x >> 16) % kDodgeChance != 0) {
         return 0;
     }
-    a->setRno(0, 4, 0, 0);
+    if (gF.state) {  // in the fight: Ada's duck, and up into the aim again
+        fightState(a, F_DUCK, C_DN, 2);
+        a->dmg.set(0, gClipLast[C_DN] + 4);
+    } else {
+        a->setRno(0, 4, 0, 0);
+    }
     re4_log("ashley: ducked a blow (kind %d, %d damage)", kind, arg);
     return 1;
 }
@@ -1510,6 +1647,127 @@ int re4_ashley_gun_selftest(void)
     ItemMgr.m_pItem = keep;
     ItemMgr.m_array_num = keepN;
     gOn.store(keepOn);
+    return bad;
+}
+
+// For the runtime test (`path` a pack's melee/partner.dat, `bones` her first 26 parts, "parent x y z" a line; `out` a file
+// for her parts' places, or 0): the fight on a bare skeleton with a made-up enemy: ahead, to her side, high up, low, at arm's
+// length, gone. Returns 0, else what is wrong.
+int re4_ashley_fight_probe(const char* path, const char* bones, const char* out)
+{
+    const int kN = 26;
+    alignas(16) static u8 mem[sizeof(cSubChar)], parts[kN][sizeof(cParts)];
+    FILE* f = fopen(bones, "r");
+    if (!f) {
+        return 1;
+    }
+    cEm* a = (cEm*) mem;
+    memset(mem, 0, sizeof mem);
+    memset(parts, 0, sizeof parts);
+    a->scale = a->r_scale = v3(1.0f, 1.0f, 1.0f);
+    PSMTXIdentity(a->mat);
+    PSMTXIdentity(a->l_mat);
+    a->nParts = kN;
+    a->pList = (cParts*) parts[0];
+    for (int i = 0; i < kN; i++) {
+        cParts* p = (cParts*) parts[i];
+        int parent;
+        if (fscanf(f, "%d %f %f %f", &parent, &p->pos.x, &p->pos.y, &p->pos.z) != 4) {
+            fclose(f);
+            return 2;
+        }
+        p->scale = v3(1.0f, 1.0f, 1.0f);
+        p->pParent = parent < 0 ? (cCoord*) a : (cCoord*) parts[parent];
+        p->pList = i + 1 < kN ? (cParts*) parts[i + 1] : 0;
+        PSMTXIdentity(p->lt_inv_mat);
+        const Vec bind = add3(p->pos, parent < 0 ? v3(0.0f, 0.0f, 0.0f) : bindPos((cParts*) parts[parent]));
+        p->lt_inv_mat[0][3] = -bind.x, p->lt_inv_mat[1][3] = -bind.y, p->lt_inv_mat[2][3] = -bind.z;
+    }
+    fclose(f);
+    re4_mod_partner_path_set(path);
+    loadFight();
+    if (!gFightHas) {
+        return 3;
+    }
+    const Fight keep = gF;
+    const int keepAmmo = gAmmo;
+    const f32 speed = pG->Speed;
+    pG->Speed = 1.0f;
+    a->Motion.Seq_speed = 1.0f;
+    a->partsMatCalc();
+    a->partsWorldCalc();
+    findArm(a);
+    memset(&gF, 0, sizeof gF);
+    gAmmo = kMag;
+    fightState(a, F_IN, C_IN, 5);
+    FILE* o = out ? fopen(out, "w") : 0;
+    int shots = 0, reloads = 0, bad = 0, steps = 0, turns = 0, was = F_IN, wrong = 0;
+    f32 worst = 0.0f, jump = 0.0f, foot = 0.0f;
+    int jumpAt = 0;
+    Vec last = a->getPartsPtr(gHand)->world;
+    bool on = true;
+    for (int k = 0; k < 900 && on; k++) {
+        Senses s;
+        memset(&s, 0, sizeof s);
+        s.target = k < 780;
+        s.at = k < 300 ? v3(300.0f, 1300.0f, 4000.0f) : k < 420 ? v3(-4000.0f, 1300.0f, 500.0f) :
+               k < 540 ? v3(-2500.0f, 3300.0f, 500.0f) : k < 660 ? v3(-2500.0f, 100.0f, 500.0f) :
+                         v3(a->pos.x - 1200.0f, 1300.0f, a->pos.z);
+        s.dist = len3(v3(s.at.x - a->pos.x, 0.0f, s.at.z - a->pos.z));
+        s.step = k >= 660 && k < 780 && gF.stepRest == 0 ? C_WB : 0;
+        on = fightStep(a, s) != 0;
+        a->partsWorldCalc();
+        fightAim(a, s.at, s.target);
+        a->partsWorldCalc();
+        if (gF.shoot) {
+            gF.shoot = false;
+            const Vec d = unit3(sub3(s.at, a->getPartsPtr(gHand)->world));
+            const f32 off = acosf(fmin(1.0f, dot3(d, barrelOf(a)))) * 57.29578f;
+            worst = off > worst ? off : worst;
+            wrong += off > 6.0f;
+            shots++;
+            gAmmo--;
+        }
+        if (gF.state != was) {
+            reloads += gF.state == F_RELOAD;
+            steps += gF.state == F_STEP;
+            turns += gF.state == F_TURN;
+            was = gF.state;
+        }
+        const Vec h = a->getPartsPtr(gHand)->world;
+        const f32 j = len3(sub3(h, last));
+        if (k > 0 && j > jump) {
+            jump = j;
+            jumpAt = k;
+        }
+        last = h;
+        const f32 low = fmin(a->getPartsPtr(20)->world.y, a->getPartsPtr(24)->world.y);
+        foot = low < foot ? low : foot;
+        if (o) {
+            fprintf(o, "%d %d %d", k, gF.state, gF.clip);
+            for (int i = 0; i < kN; i++) {
+                const cParts* p = a->getPartsPtr(i);
+                fprintf(o, " %.1f %.1f %.1f", p->world.x, p->world.y, p->world.z);
+            }
+            const Vec b = barrelOf(a);
+            fprintf(o, " %.3f %.3f %.3f\n", b.x, b.y, b.z);
+        }
+    }
+    if (o) {
+        fclose(o);
+    }
+    if (shots < 15 || wrong) bad |= 0x10;
+    if (reloads < 2 || steps < 1 || turns < 1) bad |= 0x20;
+    if (on || jump > 420.0f || foot < -60.0f) bad |= 0x40;
+    re4_log("ashley: fight probe: %d shots, the barrel at most %.1f degrees off (%d over 6), %d reloads, %d steps, %d turns, "
+            "the hand at most %.0f mm in a frame (frame %d), the feet down to %.0f mm, %s", shots, worst, wrong, reloads,
+            steps, turns, jump, jumpAt, foot, on ? "never out of it" : "out of it at the end");
+    gF = keep;
+    gAmmo = keepAmmo;
+    gArmOf = 0;
+    pG->Speed = speed;
+    re4_mod_partner_path_set("");
+    loadFight();
     return bad;
 }
 
