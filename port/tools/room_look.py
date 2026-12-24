@@ -128,10 +128,11 @@ def mud(shape, rng):
 def recipe(kind, x, rng):
     s = x.shape[:2]
     if kind == "leaves":
-        x = tone(x, 0.62, 0.68, (1.12, 0.97, 0.82), 1.0)
-        x = over(x, (112, 80, 40), 0.50 * step(noise(s, 30, rng, 3), 0.70, 0.80))  # yellow leaves here and there
-        x = over(x, (40, 36, 30), 0.80 * step(noise(s, 6, rng), 0.52, 0.72))
-        return wet(x, 26, (0.95, 1.0, 0.98))
+        # at night: a dark, wet carpet, not single bright leaves; a few pale ones and the moon's glints stand out
+        x = tone(x, 0.30, 0.36, (1.0, 1.0, 0.96), 0.80)
+        x = over(x, (62, 52, 34), 0.55 * step(noise(s, 34, rng, 3), 0.76, 0.84))
+        x = over(x, (22, 22, 21), 0.85 * step(noise(s, 6, rng), 0.42, 0.68))
+        return wet(x, 20, (0.86, 1.0, 1.06)) if min(s) >= 128 else x
     if kind == "path":
         # these pictures run along x = 0..1 from side to side: the trodden part lies in the middle
         x = tone(x, 0.45, 0.60, (0.98, 1.0, 1.0), 1.0)
@@ -168,9 +169,9 @@ def recipe(kind, x, rng):
         x = tone(x, 0.40, 0.72, (0.95, 1.0, 1.02), 1.1)
         return wet(over(x, (42, 50, 30), 0.45 * step(noise(s, 6, rng), 0.55, 0.78)), 12)
     if kind == "grass":
-        return tone(x, 0.60, 0.58, (1.02, 1.0, 0.86), 1.0)
+        return tone(x, 0.22, 0.30, (0.92, 1.0, 1.02), 1.0)
     if kind == "card":
-        return tone(x, 0.60, 0.58, (1.06, 1.0, 0.90), 1.05)
+        return tone(x, 0.25, 0.28, (0.96, 1.0, 1.0), 1.0)
     if kind == "sky":
         return tone(x, 0.1, 0.90, (0.74, 1.0, 1.18), 1.3)
     raise KeyError(kind)

@@ -26633,3 +26633,11 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   für Objekte wachsen mit der Liste, game.cpp).
 - Geprüft: `re4_format_compare` (i686, x86_64, armhf) 42.740 Werte gleich, 0 abweichend; die alten Einträge der Liste
   unverändert; Ansichten mit eigenem Zeichner. Nicht geprüft: auf einem Gerät (Bildrate, Strahlen im GX-Nachbau).
+
+## 23.12.2026: Laub bei Nacht (r100), nur Werkzeuge
+
+- Rückmeldung mit Bildern des Remakes: Blätter sind nachts fast schwarz, unsere sahen aus wie am Tag. `room_look.py`: Laub am
+  Boden, Büsche und Gras stark entsättigt und dunkel, nur einzelne blasse Blätter und nasse Glanzstellen. `room_forest.py`:
+  Zweige als dunkle Umrisse mit wenigen Mondglanzstellen, ihre Normalen zeigen nach außen statt nach oben; Mondflecken nur
+  noch auf ebenem Boden.
+- Geprüft: `re4_format_compare` (i686, x86_64, armhf) 42.740 Werte gleich, 0 abweichend. Nicht geprüft: auf einem Gerät.

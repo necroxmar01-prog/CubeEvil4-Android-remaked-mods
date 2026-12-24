@@ -170,7 +170,7 @@ def with_leaves(blob, count, size, colour, mask, rng):
         for a, b in ((-0.5, 0), (0.5, 0), (0.5, 1), (-0.5, 1)):
             v = np.clip(top + side * a * s + down * b * s, -reach, reach)
             pv.append(v)
-            n = 0.75 * np.array([0, 1, 0]) + 0.6 * (v - axis - [0, v[1], 0]) / max(np.linalg.norm(v - axis - [0, v[1], 0]), 1)
+            n = 0.15 * np.array([0, 1, 0]) + 0.9 * (v - axis - [0, v[1], 0]) / max(np.linalg.norm(v - axis - [0, v[1], 0]), 1)
             nv.append(n / np.linalg.norm(n))
             tv.append((u + 0.5 * (a + 0.5), 1.0 - b))
         for t in ((0, 1, 2), (0, 2, 3), (2, 1, 0), (3, 2, 0)):
@@ -255,9 +255,12 @@ def pictures(colour, mask, like, rng):
     m = np.asarray(Image.open(mask).convert("RGB").resize((512, 256), Image.LANCZOS), float)[..., 1] / 255
     fill = c[m > 0.6].mean(0)
     c = c * m[..., None] + fill * (1 - m[..., None])  # no black rims when filtered
-    c = L.tone(c, 0.38, 0.36, (1.12, 1.0, 0.72), 1.0)
-    old = L.step(L.noise((256, 512), 14, rng, 3), 0.62, 0.74)  # a few brown leaves
-    c = L.over(c, (74, 52, 27), 0.75 * old)
+    # leaves at night are nearly black against the mist; a few turn their wet side to the moon, a few are withered
+    c = L.tone(c, 0.12, 0.13, (0.86, 1.0, 1.06), 0.9)
+    old = L.step(L.noise((256, 512), 16, rng, 3), 0.74, 0.82)
+    c = L.over(c, (30, 24, 17), 0.7 * old)
+    glint = L.step(L.noise((256, 512), 22, rng, 3), 0.78, 0.86)
+    c = c + (glint * 26)[..., None] * np.array([0.80, 0.95, 1.0])
     v, u = np.mgrid[0:256, 0:64] / np.array([255, 63])[:, None, None]
     d = (u - 0.5) * 2
     shaft = np.exp(-(d / 0.42) ** 2) * (1 - np.abs(d)) ** 0.5
@@ -372,6 +375,9 @@ def main():
             up = [np.array([x, 0, z]) + moon * h / moon[1] for h in (0, 2500)]
             if any(inside(roofs, q[0], q[2]) for q in up):
                 continue
+            round_ = [ground(x + 1300 * math.cos(t), z + 1300 * math.sin(t), y) for t in np.arange(0, 6.2, math.pi / 4)]
+            if any(q is None or abs(q - y) > 450 for q in round_):
+                continue  # a bank or a hole: the light would lie there in rags
             free.append((x, y, z))
     template = room.bins[0]
     for i, foot in enumerate(spread(np.array(free), o.beams, rng)):
