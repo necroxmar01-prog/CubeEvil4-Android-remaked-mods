@@ -35,6 +35,7 @@ TREES = {0: (22, 1050), 1: (26, 1050), 4: (64, 1250), 5: (34, 1100), 6: (46, 115
          9: (84, 1500), 10: (54, 1250)}
 CLEAR = 3000.0  # mm above the tree's foot that stay free of leaves (the camera, the view of enemies)
 GROUND = (25, 26, 29, 30, 31)
+MOON_UP = 4200.0  # mm up the beam from its foot to the lamp in it
 BUILT = (3, 7, 20, 38, 40, 41, 45, 46, 57, 61, 67)
 BEAM, NUMBER = 1, 34
 
@@ -298,6 +299,34 @@ def inside(tris, x, z):
     return bool((((s[0] >= 0) & (s[1] >= 0) & (s[2] >= 0)) | ((s[0] <= 0) & (s[1] <= 0) & (s[2] <= 0))).any())
 
 
+def moonlight(lit, beams, moon, colour, power):
+    """The room's lights with one more in every cut for each beam: a spot down the beam (type 3) for figures, their
+    clothes and weapons (mask 0x51), not for the scenery, whose light on the ground is drawn. No falloff with the way."""
+    n, max_ = struct.unpack_from(">H", lit)[0], 0
+    at = list(struct.unpack_from(">%dI" % n, lit, 4))
+    more = b""
+    for (x, y, z), width in beams:
+        pos = np.array([x, y, z]) + moon * MOON_UP
+        cone = math.degrees(math.atan(max(width * 1.5, 900) / MOON_UP))
+        w = bytearray(0x12C)
+        struct.pack_into(">4B4f4Bf", w, 0, 7, 3, 0, 0x51, *pos, MOON_UP + 300, *colour, 128, power)
+        w[0x1F] = 3
+        struct.pack_into(">5f", w, 0x2C, *-moon, cone, 400)
+        more += bytes(w)
+    out, new = bytearray(lit[:min(o for o in at if o)]), {}
+    for o in sorted({o for o in at if o}):
+        k = struct.unpack_from(">I", lit, o + 4)[0]
+        new[o] = len(out)
+        cut = bytearray(lit[o:o + 0x104 + 0x12C * k] + more)
+        struct.pack_into(">I", cut, 4, k + len(beams))
+        max_ = max(max_, k + len(beams))
+        out += cut
+    assert max_ <= 85  # the pool: 100, ten kept free
+    struct.pack_into(">%dI" % n, out, 4, *[new.get(o, 0) for o in at])
+    out[3] = max_
+    return bytes(out)
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("das")
@@ -305,6 +334,7 @@ def main():
     a.add_argument("--blocks", nargs="+", required=True)
     a.add_argument("--trees", type=int, default=24)
     a.add_argument("--beams", type=int, default=46)
+    a.add_argument("--moonlight", type=float, default=1.0, help="how strongly a beam lights who stands in it")
     a.add_argument("--out", required=True)
     o = a.parse_args()
     rng = np.random.default_rng(100)
@@ -380,11 +410,15 @@ def main():
                 continue  # a bank or a hole: the light would lie there in rags
             free.append((x, y, z))
     template = room.bins[0]
+    lamps = []
     for i, foot in enumerate(spread(np.array(free), o.beams, rng)):
-        blob = beam(template, moon, foot, ground, rng.uniform(420, 1300), rng.uniform(13000, 17500), int(i % 3 == 2),
+        width = rng.uniform(420, 1300)
+        lamps.append((foot, width))
+        blob = beam(template, moon, foot, ground, width, rng.uniform(13000, 17500), int(i % 3 == 2),
                     (base + 2, base + 3, base + 4), rng)
         room.bins.append(blob)
         room.place(len(room.bins) - 1, foot, number=NUMBER)
+    entries[il] = moonlight(entries[il], lamps, moon, (156, 181, 214), o.moonlight)
     # their object entry: order type 1 (after the figures), both sides, the moon's light, adding
     row = bytes([NUMBER, 0, 1, 2]) + bytes.fromhex("ffffff11") + bytes(4) + bytes([255, 255, 255, 1]) + bytes(0x80)
     smx = entries[ix]

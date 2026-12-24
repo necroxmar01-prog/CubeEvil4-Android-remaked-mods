@@ -26679,3 +26679,7 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   schneller (`re4_lie_pace`). Mit „Move and aim“ (eigener Stick der App) spielen die Schiebebewegungen jetzt auch.
 - Geprüft: `runtime-test freemove` (neu: Tempo im Liegen, Körper der Waffe: vorher −100 mm, danach 0), i686, x86_64, armhf je 0 Fehler
   (armhf: `--movie-test` scheitert wie zuvor am Emulator). Nicht auf dem Gerät geprüft.
+
+- `port/tools/room_forest.py`: jeder Mondstrahl in r100 hat jetzt auch ein echtes Licht des Spiels (LIT, Typ 3, Maske 0x51: Figuren, Kleidung, Waffen,
+  nicht die Kulisse), in allen 16 Lichtschnitten; vorher waren die Strahlen nur gezeichnet und fielen nicht auf Leon. Höchstens 7 von 8
+  Lichtern je Figur (gerechnet über den ganzen Boden), im Strahl etwa das Dreifache des Lichts auf der Mondseite. Nur Daten, kein neuer Kern.
