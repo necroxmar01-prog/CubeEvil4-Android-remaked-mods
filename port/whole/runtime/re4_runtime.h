@@ -196,6 +196,7 @@ int re4_weapon_sound_stop(unsigned id);
 void re4_weapon_sound_block_stop(void);
 void re4_weapon_sound_mix(short* lr, unsigned frames);
 void re4_parry_sound_path_set(const char* path);
+void re4_item_aura_path_set(const char* path);  // runtime/item_aura.cpp
 int re4_parry_sound_play(int volume);
 /* runtime/mod_music.cpp: a pack's music (mods/<pack>/music/<name>.ogg|.mp3|.wav), played as runtime/music.cpp wants */
 void re4_mod_music_add(const char* name, const char* path);

@@ -286,7 +286,8 @@ add_library(re4_formats_obj OBJECT
     runtime/formats/formats_room.cpp
     runtime/formats/formats_scene.cpp
     runtime/formats/formats_snd.cpp
-    runtime/formats/formats_tex.cpp)
+    runtime/formats/formats_tex.cpp
+    runtime/item_aura.cpp)
 target_link_libraries(re4_formats_obj PRIVATE re4_game_flags)
 target_include_directories(re4_formats_obj PRIVATE runtime runtime/formats)
 string(APPEND RE4_LINK_OBJECTS "runtime=$<TARGET_OBJECTS:re4_formats_obj>\n")

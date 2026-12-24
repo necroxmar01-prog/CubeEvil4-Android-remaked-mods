@@ -77,6 +77,8 @@ void convertIdLayout(Blob& b, const Part& part);  // UWF
 
 // formats_eff.cpp
 void convertEffect(Blob& b, const Part& part);     // EFF
+// a mod's change of an EFF before its conversion, `h` its header's twelve words (runtime/item_aura.cpp); null: none
+extern void (*effectHook)(Blob& b, const Part& part, const u32* h);
 void convertPath(Blob& b, u32 o);                  // path.cpp Path at o (EFF, PTH)
 void convertPathEntry(Blob& b, const Part& part);  // PTH (an archive entry: one Path)
 void convertTexSet(Blob& b, const Part& part);     // TEX

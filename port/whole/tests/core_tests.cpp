@@ -41,6 +41,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
@@ -904,6 +905,98 @@ void testEffectTextureMotion()
     report("effect texture motion", ok);
 }
 
+// The light over items as a mod's (runtime/item_aura.cpp): the core's effect model 37 with the disc's 48 vertices (radius 100)
+// and one effect that draws it (alpha 75). With the pack's wishes 21 mm (seen 1.5 times the model) and 200 %: radius 7, alpha 150, the heights as they
+// were; not in another file, not without the pack, not another model. RE4_TEST_CORE_EFF names the EFF block of a disc's core
+// (part 1 of etc/core.das), whose light is then thinned too.
+void testItemAura()
+{
+    bool ok = true;
+    char cfg[] = "/tmp/re4-item-aura-XXXXXX";
+    const int fd = mkstemp(cfg);
+    const char text[] = "# light\nwidth = 21\nglow = 200\n";
+    CHECK(fd >= 0 && write(fd, text, sizeof(text) - 1) == (ssize_t) sizeof(text) - 1);
+    close(fd);
+    unsigned char* const arc = (unsigned char*) (unsigned long) 0x82350000u;
+    for (int run = 0; run < 4; run++) {  // the pack, no pack, another file, another model
+        memset(arc, 0, 0x800);
+        put32be(arc + 0x00, 1);
+        put32be(arc + 0x10, 0x20);
+        memcpy(arc + 0x14, "EFF", 4);
+        unsigned char* const eff = arc + 0x20;
+        put32be(eff + 0x00, 0xB);
+        put32be(eff + 0x14, 0x30);   // effect model ids
+        put32be(eff + 0x20, 0x300);  // effects
+        put32be(eff + 0x2C, 0x40);   // effect models
+        put32be(eff + 0x30, 1);
+        put16be(eff + 0x34, 37);
+        put32be(eff + 0x40, 1);
+        put32be(eff + 0x44, 0x10);
+        unsigned char* const efm = eff + 0x50;
+        put32be(efm + 0x00, 4);
+        put32be(efm + 0x04, 0x20);
+        unsigned char* const bin = efm + 0x20;  // at 0x70
+        put32be(bin + 0x00, 0x40);
+        put32be(bin + 0x30, 0x60);
+        put32be(bin + 0x34, 0x1E0);
+        put16be(bin + 0x38, 48);
+        put32be(bin + 0x3C, 0x20010801);
+        for (int i = 0; i < 48; i++) {
+            put16be(bin + 0x60 + i * 8, (unsigned short) (i & 1 ? -100 : 100));
+            put16be(bin + 0x62 + i * 8, (unsigned short) (i < 24 ? -10 : run == 3 ? 900 : 1489));
+            put16be(bin + 0x64 + i * 8, (unsigned short) (i & 2 ? -50 : 50));
+        }
+        put32be(eff + 0x300, 1);
+        put32be(eff + 0x304, 8);
+        unsigned char* const est = eff + 0x308;
+        put16be(est, 2);
+        est[0x31] = 0xFF, est[0x32] = 37, est[0x30 + 0x9F] = 75;
+        est[0x30 + 0x12C + 2] = 37, est[0x30 + 0x12C + 0x9F] = 75;  // a sprite of that number stays
+        re4_item_aura_path_set(run == 1 ? 0 : cfg);
+        Header h = { 0, 0x7E0, 0, 0, 0, 0, 0, 0 };
+        re4_formats_part_loaded(run == 2 ? "em/efm.das" : "etc/core.das", 0, 0, &h, 0x82350000u);
+        const short* const v = (const short*) (bin + 0x60);
+        const bool thin = run == 0;
+        CHECK(get32(eff) == 0xB);
+        CHECK(v[0] == (thin ? 7 : 100) && v[4] == (thin ? -7 : -100) && v[2] == (thin ? 4 : 50) && v[1] == -10);
+        CHECK(v[47 * 4 + 1] == (run == 3 ? 900 : 1489));
+        CHECK(est[0x30 + 0x9F] == (thin ? 150 : 75) && est[0x30 + 0x12C + 0x9F] == 75);
+    }
+    const char* const real = getenv("RE4_TEST_CORE_EFF");
+    FILE* const f = real ? fopen(real, "rb") : 0;
+    if (f) {
+        memset(arc, 0, 0x20);
+        put32be(arc + 0x00, 1);
+        put32be(arc + 0x10, 0x20);
+        memcpy(arc + 0x14, "EFF", 4);
+        const size_t size = fread(arc + 0x20, 1, 0x200000, f);
+        fclose(f);
+        re4_item_aura_path_set(cfg);
+        Header h = { 0, (unsigned) (size + 0x20), 0, 0, 0, 0, 0, 0 };
+        re4_formats_part_loaded("etc/core.das", 0, 0, &h, 0x82350000u);
+        CHECK(re4_formats_entry_status(arc + 0x20) == 1);
+        const unsigned char* const eff = arc + 0x20;
+        const unsigned char* const ids = eff + get32(eff + 0x14);
+        const unsigned char* const objs = eff + get32(eff + 0x2C);
+        int widest = -1;
+        for (unsigned i = 0; i < get32(ids); i++) {
+            if (*(const unsigned short*) (ids + 4 + i * 8) == 37) {
+                const unsigned char* const e = objs + get32(objs + 4 + i * 4);
+                const unsigned char* const bin = e + get32(e + 4);
+                const short* const v = (const short*) (bin + get32(bin + 0x30));
+                for (int k = 0; k < 48; k++) {
+                    widest = v[k * 4] > widest ? v[k * 4] : widest;
+                }
+            }
+        }
+        printf("  item aura: the disc's light is %d mm wide now\n", widest * 3);
+        CHECK(widest == 7);
+    }
+    re4_item_aura_path_set(0);
+    unlink(cfg);
+    report("item aura", ok);
+}
+
 // A model (BIN, version 0x20010801) with four vertices and a shape table of
 // two shapes that name the same delta list (vertex 2: +0x74, -1, +3).
 void testMorph()
@@ -1385,6 +1478,7 @@ int re4_core_tests()
     testEmptyTables();
     testOneLanguageMdt();
     testEffectTextureMotion();
+    testItemAura();
     testMorph();
     testMinimapWalk();
     {

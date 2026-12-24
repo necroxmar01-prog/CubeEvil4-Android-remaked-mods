@@ -179,7 +179,9 @@ void convertPathEntry(Blob& b, const Part&)
     convertPath(b, 0);
 }
 
-void convertEffect(Blob& b, const Part&)
+void (*effectHook)(Blob& b, const Part& part, const u32* h);
+
+void convertEffect(Blob& b, const Part& part)
 {
     if (be32(b, 0) != 0xB) {
         fits(b, 0, 0xFFFFFFFFu, "EFF version");
@@ -188,6 +190,9 @@ void convertEffect(Blob& b, const Part&)
     u32 h[kEffWords];
     for (int i = 0; i < kEffWords; i++) {
         h[i] = be32(b, i * 4);
+    }
+    if (effectHook) {
+        effectHook(b, part, h);
     }
     swap32(b, 0, kEffWords);
     convertIdList(b, h[kTplIds]);

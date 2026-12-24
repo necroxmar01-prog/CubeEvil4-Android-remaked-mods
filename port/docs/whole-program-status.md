@@ -26701,3 +26701,12 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Nachtrag (Bilder 130727 bis 130729, noch mit der App davor und v8): der Dunst von `kZoneForestNight` beginnt erst bei 7 m und deckt höchstens 25 % (vorher
   „Requiem“ ab 0,6 m bis 72 %, er verdeckte einen Ganado quer durch die Hütte). In der Hütte war Leon ohne den Mond fast schwarz: zwei warme Lichter
   nur für Figuren, die Lampen der Disc mal 1,3 (`room_forest.py lamps_in`), gerechnet 1,5- bis 1,9-mal so hell wie v8. `gx_gl_check` 0 Fehler.
+
+## 24.12.2026 – Mods: schmales Licht über Gegenständen als eigenes Paket
+
+- Vorlage „Item Drop Aura Remake“ (PC, `core.udas`): verglichen mit der Disc ändert es das Modell 37 der Effekte (Röhre über Gegenständen, gesehen 300 mm breit,
+  dort 13,5 mm). Wunsch: eigenes Paket. Ein eigenes `core.das` würde sich mit dem HUD-Paket ausschließen, deshalb trägt das Paket nur
+  `etc/item-aura.cfg` (`width` in mm, `glow` in Prozent) und `runtime/item_aura.cpp` ändert den gerade geladenen Kern (Disc oder Paket) vor der
+  Umwandlung (`re4fmt::effectHook`). Nur, wenn das Modell genau das der Disc ist; ohne Paket unverändert. Keine Datei der Vorlage verwendet.
+- Geprüft: `core-test item aura` (mit Paket, ohne, andere Datei, anderes Modell), dazu mit den echten `core.das` der Disc und des HUD-Pakets; i686, x86_64,
+  armhf 0 Fehler. Nicht auf dem Gerät geprüft.

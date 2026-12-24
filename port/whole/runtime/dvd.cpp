@@ -1012,6 +1012,12 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             free(names[k]);
             continue;
         }
+        if (strcmp(name, "etc/item-aura.cfg") == 0) {
+            re4_item_aura_path_set(path);
+            re4_log("DVD: mod %s: %s holds the light over items", pack, name);
+            free(names[k]);
+            continue;
+        }
         if (strcmp(name, "sound/weapons.dat") == 0 || strcmp(name, "sound/parry.wav") == 0) {
             // the weapons' sounds and the parry's moment (runtime/weapon_sound.cpp), no files of the disc either
             (name[6] == 'w' ? re4_weapon_sound_path_set : re4_parry_sound_path_set)(path);
@@ -1103,6 +1109,7 @@ void applyMods(Disc& d, int no)
     re4_mod_sound_path_set("");  // a pack switched off takes its sound along
     re4_weapon_sound_path_set("");
     re4_parry_sound_path_set("");
+    re4_item_aura_path_set(0);
     re4_mod_voice_reset();       // ... and its voices
     char mods[1200];
     snprintf(mods, sizeof(mods), "%s/mods", gDataDir);
