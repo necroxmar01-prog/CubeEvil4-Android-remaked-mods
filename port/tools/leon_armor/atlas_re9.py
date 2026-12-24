@@ -19,6 +19,9 @@ L+=scr; m=(xx<W)&(yy<W); im[m]=(L[...,None]*np.array([1.,.985,.96]))[m]
 # webbing 0..511 x 392..440, rim 392.., steel, rubber
 w=(yy>=392)&(yy<440); v=30+10*np.sin(xx*1.05)+6*((yy//4)%2); v=np.where((yy<397)|(yy>434),v*.6,v); im[w]=v[w][:,None]
 b=(xx>=392)&(yy<120); im[b]=(24,24,24); 
-b=(xx>=392)&(yy>=128)&(yy<250); im[b]=((86+n(3,20))[...,None]*np.array([1,1,1.02]))[b]
+b=(xx>=392)&(yy>=128)&(yy<250); im[b]=((56+n(3,14))[...,None]*np.array([1,1,1.02]))[b]
 b=(xx>=392)&(yy>=258)&(yy<384); im[b]=((70+n(2,10))[...,None]*np.array([1.,.72,.48]))[b]
+b=(yy>=448)&(xx<120); im[b]=((52+n(3,16))[...,None]*np.array([.86,1.,.62]))[b]   # flash grenade: olive, its yellow band
+b=(yy>=448)&(xx>=128)&(xx<248); im[b]=((150+n(3,20))[...,None]*np.array([1.,.86,.22]))[b]
+k=(yy>=448)&(xx>=256); kn=30+9*np.sin((xx+3*((yy//6)%2))*1.4)+5*np.sin(yy*1.05); im[k]=kn[k][:,None]  # knitted elbow sleeve
 Image.fromarray(np.clip(im,6,190).astype(np.uint8)).save('atlas2.png')

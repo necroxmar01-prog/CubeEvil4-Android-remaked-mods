@@ -26536,3 +26536,6 @@ Wunsch von DevJunior (Bild von RE9-Leon): unser Leon trägt mit der Weste nur di
   Hand (das Modell hat keine), Textur `atlas_re9.py`. Die Pfade nach /tmp/rv4 und /tmp/rq sind die der Vorlage, nicht im Repository.
 - Skin `em/pl09.drs` (Kostüm 2); pl00 und pl08 unverändert aus v65.
 - Geprüft (Cloud): `re4_format_compare` ohne Abweichung, Datenteil 7,89 MB (Grenze 8,39 MB), Bilder in acht Bewegungen. Nicht auf einem Gerät geprüft.
+- **v67** (23.12.2026, Rückmeldung von DevJunior): Ellbogenschützer (gestrickte Hülle, harte Kappe; die Haut darunter wird nicht gezeichnet),
+  Gürtel von RE9 mit Holster, Magazintaschen, Tasche, Lampe, Dolch und Blendgranate statt unserem (Knochen 17), je zwei Riemen vom Geschirr zu den
+  Schulterschalen (Gewichte gehen vom Stoff zum Oberarm über). Das große Brustholster ist entfernt. Datenteil 7,93 MB. Nicht auf einem Gerät geprüft.
