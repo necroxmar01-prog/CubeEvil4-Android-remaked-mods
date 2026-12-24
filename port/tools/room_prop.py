@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts one more object into a room of the player's own disc: a model (OBJ with one texture) as a further entry of the
 room's scenery list, with its texture at the end of the room's common palette. Nothing in the list moves, so the
-scripts' numbers stay right. Collision is not made: place it where the room has some (say a log that --hide sinks).
+scripts' numbers stay right. --box gives it walls (room_solid.py), for figures and shots.
 
     python3 port/tools/room_prop.py ROOM.das MODEL.obj TEXTURE.png --at X,Y,Z --turn DEGREES --length MM --out OUT.das
     ... --hide BLOCK.dat:WORK:OUT.dat     sinks a scenery object of a block file far under the ground
@@ -19,6 +19,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "..")]
 import room_look as L  # noqa: E402
+import room_solid as S  # noqa: E402
 import skin_graft as G  # noqa: E402
 import skin_hair_fbx as H  # noqa: E402
 import skin_head_fbx as HF  # noqa: E402
@@ -123,6 +124,7 @@ def main():
     a.add_argument("--gain", type=float, default=0.8)
     a.add_argument("--like", type=int, default=3, help="the object whose light and colour it takes")
     a.add_argument("--number", type=int, default=9, help="a free object number of the room")
+    a.add_argument("--box", action="append", default=[], help="X,Z,WIDTH,DEPTH,TURN,LOW,HIGH")
     a.add_argument("--hide", action="append", default=[])
     a.add_argument("--out", required=True)
     o = a.parse_args()
@@ -144,6 +146,10 @@ def main():
     at = [float(x) for x in o.at.split(",")]
     entries[room] = add_work(entries[room], blob, at, (0.0, math.radians(o.turn), 0.0), 1.0, o.number)
     entries[smx] = add_smx(entries[smx].rstrip(b"\0").ljust(0x10 + 0x90 * entries[smx][1], b"\0"), o.like, o.number)
+    boxes = [[float(x) for x in b.split(",")] for b in o.box]
+    if boxes:
+        for tag in (b"SAT\0", b"EAT\0"):
+            entries[tags.index(tag)] = S.entry(entries[tags.index(tag)], boxes)
     new = Y.build_archive(body, entries)
     os.makedirs(os.path.dirname(os.path.abspath(o.out)), exist_ok=True)
     with open(o.out, "wb") as f:

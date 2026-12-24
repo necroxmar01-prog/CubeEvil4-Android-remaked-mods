@@ -8,6 +8,7 @@ No picture comes with this tool: every texture is computed from the one in the f
 grain laid over it, wet and cold, mud and moss from noise). Only r100 (the forest before the village) has a recipe.
 The result is a game file: it never goes into the repository."""
 import argparse
+import math
 import os
 import struct
 import sys
@@ -201,15 +202,19 @@ def cuts(lit):
 
 
 # The night of the remake's first forest, measured on captures of it (brightest mist 42 62 78 .. 86 115 133, ground on
-# average 13 21 28): fog colour, how far the fog's end stays, the parallel lights' factors, the figures' ambient light.
+# average 13 21 28): fog colour, how far the fog's end stays, the other parallel lights' factors, the figures' ambient
+# light, the moon's colour (at intensity 1).
 NIGHTS = {
-    "dark": ((40, 60, 73), 0.62, (0.31, 0.43, 0.52), (13, 18, 24)),
-    "clear": ((52, 75, 90), 0.70, (0.50, 0.67, 0.79), (22, 29, 36)),
+    "dark": ((40, 60, 73), 0.62, (0.17, 0.25, 0.32), (12, 17, 23), (118, 152, 182)),
+    "clear": ((52, 75, 90), 0.70, (0.28, 0.40, 0.49), (20, 27, 34), (164, 204, 236)),
 }
+MOON_HEIGHT = 62.0  # degrees above the horizon (the room's highest light stands at 45)
 
 
-def light(lit, fog, reach, sun, ambient):
-    """The fog blue and nearer, the light from the sky cold and low, lamps and windows as they are."""
+def light(lit, fog, reach, sun, ambient, moon):
+    """The fog blue and nearer; each cut's highest parallel light becomes the moon: high above, from the side it came
+    from (the shadows laid on the ground stay right), cold and the strongest; the other parallel lights only fill.
+    Lamps and windows stay as they are."""
     out = bytearray(lit)
     for p in cuts(lit):
         kind, start, end = struct.unpack_from(">Iff", lit, p + 8)
@@ -217,11 +222,22 @@ def light(lit, fog, reach, sun, ambient):
             struct.pack_into(">ff", out, p + 12, start * reach if start > 0 else start, end * reach)
             out[p + 20:p + 23] = bytes(fog)
         out[p + 0xFC:p + 0xFF] = bytes(ambient)
+        sky = []
         for i in range(struct.unpack_from(">I", lit, p + 4)[0]):
             q = p + 0x104 + 0x12C * i
             if lit[q] & 1 and lit[q + 1] == 5:  # the parallel lights
+                v = np.array(struct.unpack_from(">3f", lit, q + 0x2C), float)
+                sky.append((v[1] / max(np.linalg.norm(v), 1e-6), q, v))
                 for c in range(3):
                     out[q + 0x14 + c] = min(255, round(lit[q + 0x14 + c] * sun[c]))
+        if sky and max(sky, key=lambda k: k[0])[0] > 0.4:
+            _, q, v = max(sky, key=lambda k: k[0])
+            far, flat = np.linalg.norm(v), np.array([v[0], 0.0, v[2]])
+            up = math.radians(MOON_HEIGHT)
+            v = far * (math.cos(up) * flat / max(np.linalg.norm(flat), 1e-6) + np.array([0.0, math.sin(up), 0.0]))
+            struct.pack_into(">3f", out, q + 0x2C, *v)
+            out[q + 0x14:q + 0x17] = bytes(moon)
+            struct.pack_into(">f", out, q + 0x18, 1.0)
     return bytes(out)
 
 

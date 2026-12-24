@@ -26608,3 +26608,14 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   dessen Kollision; der Stamm (Block 1, Eintrag 62) liegt 40 m unter dem Boden.
 - Geprüft: `re4_format_compare` (i686, x86_64, armhf) 28.673 Werte gleich, 0 abweichend; Ansichten mit eigenem Zeichner.
   Nicht geprüft: auf einem Gerät. Das Modell liegt nicht im Repository.
+
+## 23.12.2026: Mondlicht und eigene Kollision für Raumobjekte (r100), nur Werkzeuge
+
+- `room_look.py`: Je Lichtschnitt wird das höchste parallele Licht zum Mond (62 Grad hoch, Himmelsrichtung wie bisher,
+  damit die gelegten Schatten passen; kalt und am stärksten), die übrigen parallelen Lichter füllen nur noch.
+- `room_solid.py` (neu) und `room_prop.py --box`: senkrechte Kästen in SAT (Figuren) und EAT (Schüsse). Neue Wände hängen
+  am Ende, keine alte Nummer ändert sich; ohne Kasten kommt die Datei Byte für Byte gleich heraus.
+- r100 hat damit den Karren (eigener Kasten um die Räder) und eine Gruppe aus Hackklotz, Fass, Eimer und Korbflasche
+  rechts der Verandatreppe (3.274 Dreiecke, Textur 512).
+- Geprüft: `re4_format_compare` (i686, x86_64, armhf) 29.109 Werte gleich, 0 abweichend; alte Kollisionsdaten unverändert
+  enthalten, alle neuen Wände im Baum erfasst. Nicht geprüft: auf einem Gerät, die Kollision im laufenden Spiel.
