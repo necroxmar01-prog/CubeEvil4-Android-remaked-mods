@@ -896,8 +896,9 @@ def images(folder, like, rng):
     y, x = np.mgrid[0:128, 0:256] / np.array([63.5, 63.5])[:, None, None]
     x, y = x % 2 - 1, y - 1
     rr = np.hypot(x, y)
-    smoke = 1 - np.abs(2 * L.noise((128, 256), 5, rng, 5) - 1)  # ridges: wisps, not a spot of light
-    veil = np.clip(1.05 - rr, 0, 1) ** 1.1 * L.step(smoke, 0.15, 1.0) * 0.19
+    # soft clouds without streaks: seen from above, streaks on the ground look like paths (DevJunior, 24.12.2026)
+    cloud = L.step(L.noise((128, 256), 3, rng, 3), 0.15, 0.95)
+    veil = np.clip(1 - rr * rr, 0, 1) ** 2 * (0.45 + 0.55 * cloud) * 0.17
     veil[rr > 0.99] = 0
     y, x = np.mgrid[0:128, 0:64] / np.array([127, 31.5])[:, None, None]
     x = x - 1 + 0.16 * np.sin(y * 7) * (1 - y)

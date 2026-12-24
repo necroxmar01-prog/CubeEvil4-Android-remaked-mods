@@ -26770,3 +26770,6 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   `room_village.py`: Texturen 16 % dunkler, Dunst 104/97/84 bis 98 m. 264.000 Punkte im Raum (v4 249.000, Disc 225.000).
 - Geprüft: i686, x86_64, armhf 0 Fehler (Bauen, runtime-test, core-test); `gx_gl_check` 0 Fehler (neue Prüfung der Dämmerung); `re4_format_compare --room r101` OK.
   Nicht auf dem Gerät geprüft: Aussehen, Bewegung im Spiel, Leistung.
+- Nachtrag: der erste Stand (222204ed) scheiterte in der CI zu Recht: `pSmx` ist in scroll.cpp `static`, der Bau hatte dafür einen leeren Ersatz angelegt, es hätte
+  sich nichts bewegt. Die Meldung „stub not in stubs-expected.txt“ stand auch in den Bauten hier und war übersehen. Jetzt meldet Patch 1028 (`mod-scenery-moves`)
+  die markierten Gegenstände selbst. Nebel ohne Streifen („la niebla hace que parezca que tiene caminos“).

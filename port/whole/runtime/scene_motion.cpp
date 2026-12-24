@@ -12,7 +12,6 @@
 #include <string.h>
 
 extern GLOBAL_WK* pG;
-extern cSmxData* pSmx;
 
 extern "C" void re4_log(const char* fmt, ...);
 
@@ -24,12 +23,13 @@ const f32 kFallPeriod = 4000.0f;  // mm: the leaves repeat upwards at this dista
 
 struct Mover {
     cObj* obj;
+    u32 number, kind;
+    bool placed;
     Vec pos, ang, scale;
 };
 Mover gMovers[8];
+int gCount;
 f32 off(f32 v) { return v < 0.0f ? -v : v; }
-int gRoom = -1;
-cSmxData* gList;
 
 }  // namespace
 
@@ -58,40 +58,56 @@ void re4_scene_motion(int kind, float seconds, float phase, float move[3], float
     }
 }
 
+// patch 1028, scroll.cpp SmdInit: a new room's scenery
+void re4_scene_motion_room(void)
+{
+    gCount = 0;
+}
+
+// patch 1028, scroll.cpp smxInit: object `number` got its row of the list (its place may still change)
+void re4_scene_motion_object(void* obj, unsigned number, unsigned flags)
+{
+    if ((flags & 0xFFFF0000u) != kMagic) {
+        return;
+    }
+    int n = 0;
+    while (n < gCount && gMovers[n].number != number) {
+        n++;
+    }
+    if (n == (int) (sizeof gMovers / sizeof gMovers[0])) {
+        re4_log("scenery: object %d does not move, too many", (int) number);
+        return;
+    }
+    Mover& m = gMovers[n];
+    gCount = n == gCount ? n + 1 : gCount;
+    m.obj = (cObj*) obj;
+    m.number = number;
+    m.kind = (flags >> 8) & 15;
+    m.placed = false;
+}
+
 // runtime/free_move.cpp re4_player_after_routine, each frame the player lives in
 void re4_scene_motion_frame(void)
 {
-    if (!pG || pG->Rno0 != 3 || !pSmx) {
-        gRoom = -1;
+    if (!gCount || !pG || pG->Rno0 != 3) {
         return;
     }
-    if (gRoom != (int) pG->room_id || gList != pSmx) {
-        gRoom = pG->room_id;
-        gList = pSmx;
-        memset(gMovers, 0, sizeof gMovers);
-    }
-    int n = 0;
-    cSmxWork* w = pSmx->at(0);
-    for (int i = 0; i < pSmx->nData && n < 8; i++, w++) {
-        if ((w->Flag & 0xFFFF0000u) != kMagic || w->ModelNo > 0xF9) {
-            continue;
-        }
+    for (int n = 0; n < gCount; n++) {
         Mover& m = gMovers[n];
-        cObj* obj = SmdGetObjPtr(w->ModelNo);
-        n++;
-        if (!obj || !obj->isAlive()) {
-            m.obj = 0;
+        cObj* obj = m.obj;
+        if (!obj || SmdGetObjPtr(m.number) != obj || !obj->isAlive()) {
+            m.obj = 0;  // (gone with its block)
             continue;
         }
-        if (m.obj != obj) {
-            m.obj = obj;
+        if (!m.placed) {
+            m.placed = true;
             m.pos = obj->pos;
             m.ang = obj->ang;
             m.scale = obj->scale;
-            re4_log("scenery: object %d of room %x moves (kind %d)", (int) w->ModelNo, gRoom, (int) ((w->Flag >> 8) & 15));
+            re4_log("scenery: object %d of room %x moves (kind %d)", (int) m.number, (int) pG->room_id, (int) m.kind);
         }
         f32 move[3], size[3], turn;
-        re4_scene_motion((w->Flag >> 8) & 15, (f32) (pG->Frame_cnt % 1080000u) / 30.0f, 1.7f * (f32) n, move, size, &turn);
+        re4_scene_motion((int) m.kind, (f32) (pG->Frame_cnt % 1080000u) / 30.0f, 1.7f * (f32) (n + 1), move, size, &turn);
         obj->pos.x = m.pos.x + move[0];
         obj->pos.y = m.pos.y + move[1];
         obj->pos.z = m.pos.z + move[2];
@@ -107,6 +123,14 @@ void re4_scene_motion_frame(void)
 int re4_scene_motion_probe(void)
 {
     int bad = 0;
+    int thing[4];
+    re4_scene_motion_room();
+    for (int k = 0; k < 4; k++) {
+        re4_scene_motion_object(&thing[k], 65 + k % 3, k == 1 ? 0x40 : kMagic | 0x140);  // 65 twice, 66 not marked, 67
+    }
+    bad |= gCount != 2 || gMovers[0].obj != (cObj*) &thing[3] || gMovers[1].number != 67 || gMovers[1].kind != kDrift ? 16 : 0;
+    re4_scene_motion_room();
+    bad |= gCount != 0 ? 32 : 0;
     f32 a[3], b[3], s[3], turn;
     for (int kind = kDrift; kind <= kFall; kind++) {
         for (int f = 0; f < 3000; f++) {

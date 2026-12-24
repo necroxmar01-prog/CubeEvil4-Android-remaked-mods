@@ -1,0 +1,21 @@
+# Patch 1028 (mods, 24.12.2026). Not a bug of the prototype: no file of the disc has such flags.
+# scroll.cpp: tells runtime/scene_motion.cpp when a room's scenery is set up and which of its objects a room pack marked as moving
+# (upper half of the SMX flags 0x4456). The list itself (pSmx) is static there.
+--- a/src/game/scroll.cpp
++++ b/src/game/scroll.cpp
+@@ -61,6 +61,7 @@
+         return 0;
+     }
+     pSmx = pSmxh;
++    re4_scene_motion_room(); /* port (patch 1028, mods) */
+     pSmdComn = pShCmn;
+     pSmd = pSh;
+ #line 102 "D:/Bio4/Prog/scroll.cpp"
+@@ -319,6 +320,7 @@
+     obj->LightInfo.SelectMask = w->LitSelectMask;
+     obj->ot_type = w->OtType;
+     SmxSetFlag(obj, w->Flag);
++    re4_scene_motion_object(obj, w->ModelNo, w->Flag); /* port (patch 1028, mods) */
+     obj->CullMode = w->CullMode;
+     mi = obj->pModelInfo;
+     if (mi != NULL) {

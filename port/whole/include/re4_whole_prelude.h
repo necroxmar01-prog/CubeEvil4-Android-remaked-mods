@@ -178,6 +178,9 @@ void re4_lie_cam_ground(void* frame, void* ofs, int init);
 void re4_lie_cam_steady(void* ofs, void* point, int init);
 /* Patch 1027 (sce_at.cpp sceAtSetItem; runtime/item_aura.cpp): an item laid out without a light gets one. */
 int re4_item_aura_all(void);
+// patch 1028 (scroll.cpp), runtime/scene_motion.cpp: a room's scenery list begins; one of its objects and its flags
+void re4_scene_motion_room(void);
+void re4_scene_motion_object(void* obj, unsigned number, unsigned flags);
 /* Patch 0924 (em10.cpp chainsaw C_SawHit / br_C_SawCriAtk; runtime/parry.cpp): the knife parry's clash with the
  * chainsaw: the window open, Leon's clash routine in place of the saw's catch, the clash's rules each frame. */
 int re4_csaw_parry_open(void);
