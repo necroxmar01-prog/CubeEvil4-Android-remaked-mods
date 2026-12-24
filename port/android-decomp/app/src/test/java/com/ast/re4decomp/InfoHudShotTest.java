@@ -46,10 +46,10 @@ public class InfoHudShotTest {
   }
 
   /** The line with every part as on a device: 60 FPS on, the play time of the report's instant slot. */
-  private static CharSequence line(Activity a, float cpu, float battery, String word, boolean fahrenheit,
+  private static CharSequence line(Activity a, float cpu, float battery, String word,
       HudSensors.Battery b, int heat) {
     String fps = String.format(Locale.ROOT, a.getString(R.string.ingame_fps_smooth), 30, 60);
-    String temperature = InfoHud.temperature(cpu, battery, word, fahrenheit);
+    String temperature = InfoHud.temperature(cpu, battery, word);
     String charge = InfoHud.batteryText(b);
     String text = InfoHud.line(true, fps, true, "60 Hz", true, "1920×1008 (3×)", true, "07:18:43", true, temperature,
         true, charge);
@@ -64,7 +64,7 @@ public class InfoHudShotTest {
       Activity a = controller.get();
       FrameLayout root = new FrameLayout(a);
       TextView hud = InfoHud.view(a);
-      hud.setText(line(a, 47.4f, Float.NaN, a.getString(R.string.ingame_hud_battery_word), false,
+      hud.setText(line(a, 47.4f, Float.NaN, a.getString(R.string.ingame_hud_battery_word),
           new HudSensors.Battery(true, 78, false, 33.5f), 0));
       FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
           FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.LEFT);
@@ -93,13 +93,12 @@ public class InfoHudShotTest {
       Activity a = controller.get();
       String word = a.getString(R.string.ingame_hud_battery_word);
       Object[][] states = {
-          {"fine", 47.4f, Float.NaN, false, new HudSensors.Battery(true, 78, false, 33.5f), 0},
-          {"warm (Android: moderate)", 71.0f, Float.NaN, false, new HudSensors.Battery(true, 100, true, 38f),
+          {"fine", 47.4f, Float.NaN, new HudSensors.Battery(true, 78, false, 33.5f), 0},
+          {"warm (Android: moderate)", 71.0f, Float.NaN, new HudSensors.Battery(true, 100, true, 38f),
               InfoHud.heat(2, 0.8f)},
-          {"hot (Android: severe)", 88.2f, Float.NaN, false, new HudSensors.Battery(true, 12, false, 41f),
+          {"hot (Android: severe)", 88.2f, Float.NaN, new HudSensors.Battery(true, 12, false, 41f),
               InfoHud.heat(3, 1.0f)},
-          {"CPU not readable: battery's", Float.NaN, 36.1f, false, new HudSensors.Battery(true, 54, true, 36.1f), 0},
-          {"USA: °F", 47.4f, Float.NaN, true, new HudSensors.Battery(true, 5, false, 33f), 0}};
+          {"CPU not readable: battery's", Float.NaN, 36.1f, new HudSensors.Battery(true, 54, true, 36.1f), 0}};
       final int width = 3000, rowH = 150;
       Bitmap picture = Bitmap.createBitmap(width, rowH * states.length + 20, Bitmap.Config.ARGB_8888);
       Canvas canvas = new Canvas(picture);
@@ -112,7 +111,7 @@ public class InfoHudShotTest {
       for (int i = 0; i < states.length; i++) {
         Object[] s = states[i];
         TextView hud = InfoHud.view(a);
-        hud.setText(line(a, (Float) s[1], (Float) s[2], word, (Boolean) s[3], (HudSensors.Battery) s[4], (Integer) s[5]));
+        hud.setText(line(a, (Float) s[1], (Float) s[2], word, (HudSensors.Battery) s[3], (Integer) s[4]));
         hud.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         hud.layout(0, 0, hud.getMeasuredWidth(), hud.getMeasuredHeight());

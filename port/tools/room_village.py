@@ -79,13 +79,13 @@ def ground(h, w, rng, light, pools=0.7, repeat=2):
     """Trodden wet earth: soil and gravel, darker where it is wet, with shallow puddles that hold the sky."""
     s = (h, w)
     k = L.step(L.noise(s, 6, rng, 5), 0.40, 0.68)[..., None]
-    x = level(picture("soil", h, w, repeat), light, 0.42, (1.0, 0.98, 0.95), 1.2) * (1 - k)
-    x = x + level(picture("gravel", h, w, repeat), light * 0.85, 0.42, contrast=1.05) * k
+    x = level(picture("soil", h, w, repeat), light * 0.68, 0.24, (1.08, 1.0, 0.90), 1.2) * (1 - k)
+    x = x + level(picture("gravel", h, w, repeat), light * 0.62, 0.24, (1.06, 1.0, 0.92), 1.15) * k
     n = L.noise(s, 7, rng, 6)
     damp = L.step(n, 0.40, 0.66)
     x = x * (1 - 0.42 * damp[..., None])
     pool = pools * L.step(n, 0.74, 0.86)
-    sky = np.array(FOG, float) * (0.40 + 0.26 * L.noise(s, 10, rng, 3))[..., None]
+    sky = np.array(FOG, float) * (0.36 + 0.24 * L.noise(s, 10, rng, 3))[..., None]
     x = x * (1 - pool[..., None]) + sky * pool[..., None]
     return L.wet(x, 7, (1.0, 0.98, 0.90))
 
@@ -100,15 +100,15 @@ def walls(x, rng):
     h, w = x.shape[:2]
     s = (h, w)
     light = lum(x).mean()
-    stone = level(picture("stone", h, w, 2), light * 0.86, 0.75, contrast=1.15)
-    other = level(picture("stone2", h, w, 2), light * 0.86, 0.70)
+    stone = level(picture("stone", h, w, 2), light * 0.60, 0.26, (1.05, 1.0, 0.92), 1.40)
+    other = level(picture("stone2", h, w, 2), light * 0.62, 0.24, (1.05, 1.0, 0.92), 1.40)
     k = L.step(L.noise(s, 4, rng, 4), 0.42, 0.62)[..., None]
     stone = stone * (1 - k) + other * k
     height = np.linspace(1, 0, h)[:, None]        # plaster holds longest under the eaves
     n = 0.72 * L.noise(s, 5, rng, 6) + 0.28 * height
-    on = L.step(n, 0.53, 0.56)
+    on = L.step(n, 0.62, 0.65)
     edge = np.clip(L.blur(on, 3) - on, 0, 1)      # the broken edge throws a shadow on the stones
-    coat = level(picture("plaster", h, w, 2), light * 0.98, 0.45, (1.04, 1.0, 0.90), 1.0)
+    coat = level(picture("plaster", h, w, 2), light * 0.88, 0.20, (1.03, 1.0, 0.93), 1.1)
     coat *= (1 - 0.30 * L.step(L.noise(s, 9, rng, 4), 0.50, 0.80))[..., None]
     y = stone * (1 - on[..., None]) + coat * on[..., None]
     y *= (1 - 0.55 * edge)[..., None]
@@ -150,7 +150,7 @@ def recipe(kind, x, rng):
         k = 0.80 * L.step(L.noise(s, 6, rng, 5), 0.48, 0.70)[..., None]
         return y * (1 - k) + ground(h, w, rng, light * 0.72, 0.0) * k
     if kind == "straw":
-        y = level(grey(x, 0.25), light * 0.72)
+        y = level(grey(x, 0.25), light * 0.60)
         k = 0.75 * L.step(L.noise(s, 6, rng, 5), 0.42, 0.66)[..., None]
         return y * (1 - k) + ground(h, w, rng, light * 0.68, 0.25) * k
     if kind == "square":
@@ -164,11 +164,11 @@ def recipe(kind, x, rng):
     if kind == "bank":
         return L.wet(level(grey(x, 0.60), light * 0.72, contrast=0.9), 5, (1, 0.96, 0.86))
     if kind == "sky":  # an even cover of cloud, palest over the hills
-        g = L.blur(lum(x), 2)
+        g = 0.55 * L.blur(lum(x), 2) / 255 + 0.45 * L.noise(s, 5, rng, 5) * np.linspace(1, 0.5, h)[:, None]
         g = (g - g.min()) / max(float(np.ptp(g)), 1e-6)
         v = np.linspace(0, 1, h)[:, None]
-        g = 0.62 + 0.26 * g + 0.22 * L.step(v, 0.25, 1.0)
-        return np.clip(g, 0, 1.08)[..., None] * np.array([168.0, 163.0, 146.0])
+        g = 0.50 + 0.34 * g + 0.34 * L.step(v, 0.20, 0.95)
+        return np.clip(g, 0, 1.08)[..., None] * np.array([232.0, 226.0, 206.0])
     raise KeyError(kind)
 
 
@@ -247,6 +247,14 @@ def light(lit):
     return bytes(out)
 
 
+def brighter_sky(smx):
+    """The object list's colour of the sky (number 0: 122 of 255 on the disc)."""
+    out = bytearray(smx)
+    assert out[0x10] == 0 and tuple(out[0x1C:0x1F]) == (122, 122, 122), "another object list"
+    out[0x1C:0x1F] = bytes([176, 174, 168])
+    return bytes(out)
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("das")
@@ -262,11 +270,13 @@ def main():
     assert os.path.basename(o.das).lower() == "r101.das" and len(smd) == 1, "only r101 has a recipe"
     lit = [i for i, t in enumerate(tags) if t == b"LIT\0"][0]
     entries[lit] = light(entries[lit])
+    smx = tags.index(b"SMX\0")
+    entries[smx] = brighter_sky(entries[smx])
     entries[smd[0]] = scenery(upright(entries[smd[0]]))
     new = Y.build_archive(body, entries)
     back, old = Y.archive(new)[0], Y.archive(body)[0]
     for i in range(len(old)):
-        assert i in (lit, smd[0]) or back[i] == old[i], "entry %d changed" % i
+        assert i in (lit, smx, smd[0]) or back[i] == old[i], "entry %d changed" % i
     data = Y.rebuild(das, new)
     os.makedirs(os.path.dirname(os.path.abspath(o.out)), exist_ok=True)
     with open(o.out, "wb") as f:

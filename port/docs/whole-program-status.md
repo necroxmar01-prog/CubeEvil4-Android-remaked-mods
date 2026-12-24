@@ -26739,3 +26739,13 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   Brunnen mit Aufsatz und Pflaster, Scheite und Steine um das Feuer, Schornsteinplatten, 170 Tannen und eine Hügelkette. Sechs Modelle, rund 36.000
   Dreiecke (der Raum hatte rund 136.000), sieben Texturen. Drei Dächer mit eigenen Wellen (Modelle 9, 38, 62) bleiben. Kollision unverändert.
 - Raumarchiv 7,7 → 10,1 MB. `re4_format_compare --room r101` OK, alle übrigen Einträge gleich. Leistung und Aussehen auf dem Gerät nicht geprüft.
+
+## 24.12.2026 – Temperatur immer in °C; Räume der Mods mit weniger Punkten
+
+- Info-Anzeige: die Temperatur steht immer in °C (Wunsch des Testers, Spanisch/USA eingestellt: „CPU 174°F“). `InfoHud.fahrenheit` entfällt.
+- Befund aus seinem Bericht vom 24.12. (r100 mit Paket): 350.000 bis 425.000 Punkte je Bild statt rund 240.000 vor den Paketen, 13 bis 14 ms Umwandlung; dazu
+  4 von 12 ms des Zeichnens für die Echtzeitschatten der Figuren. Unsere Werkzeuge schrieben Modelle als einzelne Dreiecke (2,9 Punkte je Dreieck, Disc 1,5).
+- Neu `port/tools/room_strips.py`: dieselben Dreiecke als Streifen und Vierecke (geprüft Ecke für Ecke). r100 327.000 → 169.000 Punkte (alle Plätze des Raums),
+  Aussehen gleich. r101: 334.000 → 248.000, dazu 17 der 24 kahlen Bäume abseits der Wege weg (Disc: 225.000).
+- r101 näher am Vorbild: Bruchstein statt fast nur Putz, dunkler Schlamm, hellerer Himmel (SMX-Farbe 122 → 176), 125 lockerere Tannen, 110 Herbstbüsche.
+- Geprüft: `re4_format_compare` r100 (beide Pakete) und r101 OK. Die Java-Prüfungen und die Wirkung auf dem Gerät nicht gelaufen/gemessen.

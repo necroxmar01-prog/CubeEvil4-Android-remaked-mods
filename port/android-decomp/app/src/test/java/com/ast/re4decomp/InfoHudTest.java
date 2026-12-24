@@ -15,7 +15,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -56,22 +55,13 @@ public class InfoHudTest {
     assertEquals("CPU 47°C · 78%", InfoHud.line(false, fps, false, hz, false, res, false, time, true, heat, true, charge));
   }
 
-  // (1.2.2) the temperature's text: the CPU's when known, else the battery's named; °F where the region says so
+  // (1.2.2) the temperature's text: the CPU's when known, else the battery's named; always °C
   @Test public void temperatureNamesWhoseItIs() {
-    assertEquals("CPU 47°C", InfoHud.temperature(47.4f, 36.1f, "Battery", false));
-    assertEquals("CPU 48°C", InfoHud.temperature(47.5f, Float.NaN, "Akku", false));
+    assertEquals("CPU 47°C", InfoHud.temperature(47.4f, 36.1f, "Battery"));
+    assertEquals("CPU 48°C", InfoHud.temperature(47.5f, Float.NaN, "Akku"));
     assertEquals("the battery's when the CPU's cannot be read", "Akku 36°C",
-        InfoHud.temperature(Float.NaN, 36.1f, "Akku", false));
-    assertEquals("CPU 117°F", InfoHud.temperature(47.2f, Float.NaN, "Battery", true));
-    assertEquals("neither", "", InfoHud.temperature(Float.NaN, Float.NaN, "Battery", false));
-    assertTrue(InfoHud.fahrenheit(Locale.US));
-    assertFalse(InfoHud.fahrenheit(Locale.GERMANY));
-    assertFalse(InfoHud.fahrenheit(Locale.UK));
-    assertFalse(InfoHud.fahrenheit(new Locale("es")));
-    assertTrue(InfoHud.fahrenheit(Locale.forLanguageTag("en-BS")));
-    // Android 14's regional preference wins over the region
-    assertFalse(InfoHud.fahrenheit(Locale.forLanguageTag("en-US-u-mu-celsius")));
-    assertTrue(InfoHud.fahrenheit(Locale.forLanguageTag("de-DE-u-mu-fahrenhe")));
+        InfoHud.temperature(Float.NaN, 36.1f, "Akku"));
+    assertEquals("neither", "", InfoHud.temperature(Float.NaN, Float.NaN, "Battery"));
   }
 
   // (1.2.2) its colour from Android's heat; the battery drawn as its icon over its text, the last part

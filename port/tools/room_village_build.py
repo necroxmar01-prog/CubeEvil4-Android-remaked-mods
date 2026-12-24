@@ -37,7 +37,7 @@ import yz2_pack as Y  # noqa: E402
 UP = np.array([0.0, 1.0, 0.0])
 ROOFS = {35: (30, 11, 0.835), 72: (40, 7, 1.0), 39: (28, 5, 1.0)}  # texture: tiles across, rows, how much of it is roof
 WALL, CHIMNEY = 38, 67
-TOWER, TOWER_AT = 44, (18465.0, -6321.0)
+TREES, TOWER, TOWER_AT = 17, 44, (18465.0, -6321.0)
 RIB, RIB_R = 290.0, 88.0
 OPEN = (47, 53, 49, 85, 52)  # the ground people walk on
 
@@ -123,13 +123,10 @@ class Mesh:
         w = np.array([x * rng.uniform(0.78, 1.12) for x in v]) * s @ r
         n = np.array([unit(x / (s @ np.abs(r) + 1)) for x in w])
         o = rng.random(2)
+        # one picture laid through it and one normal a corner: neighbours share their corners (room_strips.py)
+        uv = np.stack([w[:, 0] + 0.6 * w[:, 2], w[:, 1] - 0.5 * w[:, 2]], -1) / tile + o
         for f in out:
-            p = w[list(f)]
-            fn = unit(np.cross(p[1] - p[0], p[2] - p[0]))
-            fn = fn if fn @ p.mean(0) > 0 else -fn
-            a = int(np.abs(fn).argmax())
-            uv = np.delete(p, a, 1) / tile + o
-            self.tri(tex, p + c, uv, [unit(fn + 0.6 * n[i]) for i in f])
+            self.tri(tex, w[list(f)] + c, uv[list(f)], n[list(f)])
 
     def pole(self, tex, a, b, ra, rb, rng, sides=5, tile=600.0):
         a, b = np.asarray(a, float), np.asarray(b, float)
@@ -558,7 +555,7 @@ def chimneys(mesh, room, slate, stone, rng):
         mesh.lump(stone, c + UP * 300 + a * rng.uniform(-80, 80), 250, rng, 0.6)
 
 
-def pines(mesh, room, ground, tex, rng, count=170):
+def pines(mesh, room, ground, tex, rng, count=125):
     walk = np.concatenate([t.mean(1) for m, x, t in room if x in OPEN or x in ROOFS])[:, [0, 2]]
     fine = np.concatenate([t.reshape(-1, 3) for m, x, t in room if x in OPEN])[:, [0, 2]]
     walk = np.concatenate([walk, fine])
@@ -573,8 +570,8 @@ def pines(mesh, room, ground, tex, rng, count=170):
         if y is None:
             continue
         got.append((p[0], p[1], y))
-        h = rng.uniform(10500, 17500)
-        w = h * rng.uniform(0.42, 0.54)
+        h = rng.uniform(8500, 19000)
+        w = h * rng.uniform(0.52, 0.66)
         yaw, u = rng.uniform(0, 3.14), int(rng.integers(2)) * 0.5
         lean = np.array([rng.uniform(-0.03, 0.03), 1, rng.uniform(-0.03, 0.03)])
         foot = np.array([p[0], y - 250, p[1]])
@@ -588,6 +585,34 @@ def pines(mesh, room, ground, tex, rng, count=170):
                 for i in ((0, 1, 2), (0, 2, 3)):
                     mesh.tri(tex, [q[j] for j in i], [uv[j] for j in i], [n[j] for j in i])
     print("  %d pines" % len(got))
+
+
+def bushes(mesh, room, ground, tex, rng, count=110):
+    """Autumn undergrowth behind the fences: two crossed cards each."""
+    way = np.concatenate([t.reshape(-1, 3) for _, x, t in room if x in OPEN or x in ROOFS])[:, [0, 2]]
+    got = tries = 0
+    while got < count and tries < 30000:
+        tries += 1
+        p = way[rng.integers(len(way))] + rng.uniform(-12000, 12000, 2)
+        if not 4300 < np.hypot(*(way - p).T).min() < 9000:
+            continue
+        y = ground(p[0], p[1])
+        if y is None:
+            continue
+        got += 1
+        h = rng.uniform(1900, 4600)
+        w, yaw, u = h * rng.uniform(1.0, 1.5), rng.uniform(0, 3.14), int(rng.integers(2)) * 0.5
+        foot = np.array([p[0], y - 120, p[1]])
+        for k in range(2):
+            s = np.array([math.cos(yaw + k * 1.57), 0, math.sin(yaw + k * 1.57)])
+            q = [foot - s * w / 2, foot + s * w / 2, foot + s * w / 2 + UP * h, foot - s * w / 2 + UP * h]
+            uv = [(u, 1), (u + 0.5, 1), (u + 0.5, 0), (u, 0)]
+            f = np.cross(s, UP)
+            for side in (1, -1):
+                n = [unit(f * side * 0.5 + UP * g) for g in (0.2, 0.2, 0.9, 0.9)]
+                for i in ((0, 1, 2), (0, 2, 3)):
+                    mesh.tri(tex, [q[j] for j in i], [uv[j] for j in i], [n[j] for j in i])
+    print("  %d bushes" % got)
 
 
 def hills(mesh, tex, rng):
@@ -619,7 +644,7 @@ def pine_picture(rng, w=256, h=512):
         y = h * k * 0.025
         while y < h * k * 0.90:
             f = y / (h * k)
-            reach = (0.03 + 0.46 * min(1, f * 1.12) ** 1.15) * w * k * rng.uniform(0.62, 1.0)
+            reach = (0.03 + 0.46 * min(1, f * 1.10) ** 1.0) * w * k * (rng.uniform(0.80, 1.0) if rng.random() < 0.62 else rng.uniform(0.25, 0.55))
             for side in (-1, 1):
                 r = reach * rng.uniform(0.70, 1.0)
                 droop = r * rng.uniform(0.20, 0.42)
@@ -627,13 +652,41 @@ def pine_picture(rng, w=256, h=512):
                 for i in range(steps):
                     s = i / steps
                     x0, y0 = cx + side * r * s, y + droop * s ** 1.4
-                    ln = (4 + 15 * (1 - s) ** 0.6) * k * rng.uniform(0.6, 1.1)
+                    ln = (4 + 12 * (1 - s) ** 0.6) * k * rng.uniform(0.6, 1.1)
                     c = int(rng.uniform(-9, 14)) - int(12 * (1 - s))
                     for q in (-0.5, 0.2, 0.9):
                         e = (x0 + side * ln * math.cos(q) * 0.7, y0 + ln * math.sin(q + 0.25))
                         dm.line((x0, y0, *e), fill=255, width=int(1.7 * k))
                         dc.line((x0, y0, *e), fill=(24 + c // 2, 27 + c // 2, 20 + c // 2), width=int(2.2 * k))
-            y += rng.uniform(4.5, 8.5) * k * (0.7 + f)
+            y += rng.uniform(9, 17) * k * (0.6 + 0.9 * f)
+    return col.resize((2 * w, h), Image.LANCZOS), mask.resize((2 * w, h), Image.LANCZOS)
+
+
+def bush_picture(rng, w=128, h=128):
+    """Two shrubs with withered leaves and their mask."""
+    k = 4
+    col, mask = Image.new("RGB", (2 * w * k, h * k), (36, 28, 17)), Image.new("L", (2 * w * k, h * k), 0)
+    dc, dm = ImageDraw.Draw(col), ImageDraw.Draw(mask)
+    for one in range(2):
+        cx = (one + 0.5) * w * k
+        for _ in range(26):
+            a, ln = rng.uniform(-1.15, 1.15), rng.uniform(0.45, 0.98) * h * k
+            x, y = cx + rng.uniform(-6, 6) * k, float(h * k)
+            for i in range(14):
+                a += rng.uniform(-0.16, 0.16)
+                x1, y1 = x + math.sin(a) * ln / 14 * 0.62, y - math.cos(a) * ln / 14
+                x1 = min(max(x1, (one + 0.04) * w * k), (one + 0.96) * w * k)
+                dm.line((x, y, x1, y1), fill=255, width=max(2, int((1.6 - 0.08 * i) * k)))
+                dc.line((x, y, x1, y1), fill=(30, 25, 20), width=2 * k)
+                for _ in range(1 + i // 3):
+                    r, px, py = rng.uniform(1.2, 2.9) * k, x1 + rng.normal(0, 4.2 * k), y1 + rng.normal(0, 4.2 * k)
+                    if one * w * k + r < px < (one + 1) * w * k - r:
+                        t = rng.random()
+                        c = (56, 38, 20) if t < 0.4 else (42, 32, 19) if t < 0.75 else (33, 33, 21)
+                        g = rng.uniform(0.65, 1.15)
+                        dm.ellipse((px - r, py - r * 0.6, px + r, py + r * 0.6), fill=255)
+                        dc.ellipse((px - r * 1.3, py - r, px + r * 1.3, py + r), fill=tuple(int(v * g) for v in c))
+                x, y = x1, y1
     return col.resize((2 * w, h), Image.LANCZOS), mask.resize((2 * w, h), Image.LANCZOS)
 
 
@@ -643,11 +696,31 @@ def images(folder, like, rng):
         x = V.level(x, mean, sat, tint, contrast)
         return Image.fromarray(np.clip(x, 1, 255).round().astype(np.uint8)).convert("RGBA")
     c, m = pine_picture(rng)
+    b, bm = bush_picture(rng)
     rgb = lambda i: F.chain(i, H.enc_cmpr, 14, like)  # noqa: E731
-    return {"rock": rgb(tiled("rock", 58, 0.35, (1.03, 1, 0.92))), "timber": rgb(tiled("timber", 60, 0.45, (1.05, 1, 0.90), 1.25)),
-            "corner": rgb(tiled("stone2", 62, 0.40, (1.02, 1, 0.92), 1.15)), "coal": rgb(tiled("timber", 21, 0.2, (1.05, 1, 0.95), 1.2, 256)),
+    return {"rock": rgb(tiled("rock", 40, 0.18, (1.03, 1, 0.94))), "timber": rgb(tiled("timber", 52, 0.40, (1.05, 1, 0.90), 1.25)),
+            "corner": rgb(tiled("stone2", 46, 0.18, (1.04, 1.0, 0.93), 1.35)), "coal": rgb(tiled("timber", 21, 0.2, (1.05, 1, 0.95), 1.2, 256)),
             "hill": rgb(tiled("rock", 30, 0.15, (1.0, 0.99, 0.95), 0.9, 256)),
-            "pine": rgb(c.convert("RGBA")), "mask": F.chain(m, H.enc_i4, 0, like)}
+            "pine": rgb(c.convert("RGBA")), "mask": F.chain(m, H.enc_i4, 0, like),
+            "bush": rgb(b.convert("RGBA")), "bushmask": F.chain(bm, H.enc_i4, 0, like)}
+
+
+def fewer_trees(smd, room):
+    """The disc's bare trees (one model of 1284 triangles, placed many times) that stand off every way: the pines take their
+    place. Their entries stay, so that no number changes, as the smallest model far under the ground."""
+    way = np.concatenate([t.reshape(-1, 3) for _, x, t in room if x in OPEN or x in ROOFS])[:, [0, 2]]
+    small = min(range(len(smd.bins)), key=lambda i: len(smd.bins[i]))
+    gone = there = 0
+    for w in smd.works:
+        if w[0x24] != TREES:
+            continue
+        there += 1
+        x, y, z = struct.unpack_from(">3f", w)
+        if np.hypot(*(way - (x, z)).T).min() > 3500:
+            struct.pack_into(">f", w, 4, -40000.0)
+            w[0x24] = small
+            gone += 1
+    print("  bare trees: %d of %d stay" % (there - gone, there))
 
 
 def without(blob, drop):
@@ -692,7 +765,7 @@ def main():
     for name, im in new.items():
         tex[name] = len(pal)
         pal.append(im)
-    heads = {tex["pine"]: cut_out(tex["pine"], tex["mask"])}
+    heads = {tex["pine"]: cut_out(tex["pine"], tex["mask"]), tex["bush"]: cut_out(tex["bush"], tex["bushmask"])}
 
     top, foot, far, wide = Mesh(), Mesh(), Mesh(), Mesh()
     roofs(top, room, tex["rock"], rng)
@@ -701,9 +774,11 @@ def main():
     walls(foot, room, ground, keep, tex["rock"], tex["timber"], tex["corner"], rng)
     square(foot, ground, tex["corner"], tex["rock"], tex["timber"], tex["coal"], rng)
     pines(far, room, ground, tex["pine"], rng)
+    bushes(far, room, ground, tex["bush"], rng)
     hills(wide, tex["hill"], rng)
 
     smd.bins[TOWER] = without(smd.bins[TOWER], (72, 73, 28))
+    fewer_trees(smd, room)
     template = smd.bins[WALL]
     # two halves each, so that what lies behind the camera can be left out
     for name, m, scale in (("roofs west", top.half(-1), 2.0), ("roofs east", top.half(1), 2.0), ("walls west", foot.half(-1), 2.0),

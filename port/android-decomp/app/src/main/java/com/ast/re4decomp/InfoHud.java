@@ -22,7 +22,7 @@ import java.util.Locale;
  *   runtime/instant_game.cpp re4_instant_play_seconds), which every save keeps, the typewriter's and the instant
  *   slot's, as the game's own screens show it; the app menu and the app in the background do not count.
  * - (1.2.2, wish of the project owner, 30.11.2026) the temperature: the CPU's where Android lets an app read it, else
- *   the battery's, named ("CPU 47°C", "Battery 36°C"; °F where the phone's region says so), yellow and red when
+ *   the battery's, named ("CPU 47°C", "Battery 36°C"), yellow and red when
  *   Android says the device gets hot (its thermal status or headroom, ThermalWatch) (HudSensors);
  * - (1.2.2) the battery: its outline with the level in % inside, green with a bolt while plugged in (BatteryIcon).
  * The first four are on until a box is cleared (a FPS display of before shows what it showed, and the time); the
@@ -70,29 +70,14 @@ final class InfoHud {
 
   /**
    * (1.2.2) "CPU 47°C" (the CPU's, when it can be read), else "Battery 36°C" (`batteryWord` in the menu's language),
-   * in °F where `fahrenheit`; "" when neither is known.
+   * always in °C (DevJunior, 24.12.2026; until then °F with a phone set to the USA); "" when neither is known.
    */
-  static String temperature(float cpu, float battery, String batteryWord, boolean fahrenheit) {
+  static String temperature(float cpu, float battery, String batteryWord) {
     final boolean isCpu = !Float.isNaN(cpu);
     final float c = isCpu ? cpu : battery;
     if (Float.isNaN(c)) return "";
-    final long shown = Math.round(fahrenheit ? c * 9f / 5f + 32f : c);
-    return (isCpu ? "CPU" : batteryWord) + " " + shown + (fahrenheit ? "°F" : "°C");
-  }
-
-  /**
-   * (1.2.2) whether `locale` shows °F: Android 14's regional preference ("mu": "fahrenhe" or "celsius") where set,
-   * else the regions that use it (CLDR: the USA, the Bahamas, Belize, the Cayman Islands, Puerto Rico, Palau).
-   */
-  static boolean fahrenheit(Locale locale) {
-    final String mu = locale.getUnicodeLocaleType("mu");
-    if (mu != null && !mu.isEmpty()) return mu.equals("fahrenhe");
-    switch (locale.getCountry()) {
-      case "US": case "BS": case "BZ": case "KY": case "PR": case "PW":
-        return true;
-      default:
-        return false;
-    }
+    final long shown = Math.round(c);
+    return (isCpu ? "CPU" : batteryWord) + " " + shown + "°C";
   }
 
   /**
