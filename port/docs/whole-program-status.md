@@ -26513,3 +26513,16 @@ por qué aún lo atraviesa“. Im Video weicht Leon dicht vor einem Ganado mit S
 - Nachtrag („Me refería para las armas en la espalda también“): die Waffe auf dem Rücken (`wardrobe.cpp`, ein Ereignis-Objekt an der Brust) blieb in den
   ausgelassenen Bildern im Raum stehen, während Leon weiterging: das Ruckeln. `re4_weapon_step` bewegt jetzt auch alles, was an ihm hängt.
   `runtime-test` prüft die Auswahl (an Leon ja, an niemandem oder jemand anderem nein). **Nicht getestet:** auf dem Gerät.
+
+### Skin „Leon Clásico mit Remake-Jacke“ und Rüstung (23.12.2026)
+
+Wunsch von DevJunior: eigener Skin mit der Jacke des Remakes (ohne deren Hemd) und eine Rüstung nach seinem Bild,
+sichtbar sobald die Weste beim Händler gekauft ist (`PlSetCostume`: Kostüm 2 = `em/pl09.drs`).
+
+- Jacke: `skin_graft.py` (Eintrag 6, Texturen 10 und 12) auf Leon Clásico v65, `skin_slim.py --inside 0:6`, dann
+  `port/tools/leon_armor/belt.py` (Gürtelteile unter die Jacke, Riemenenden unter dem Saum entfernt).
+- Rüstung: `port/tools/leon_armor/atlas.py` (Textur, 1024×1024) und `armor.py` (7 900 Dreiecke, straff über den Körper von pl08
+  gelegt, Gewichte vom Stoff darunter, Schulterschalen fest am Oberarm). Das alte Geschirr entfällt.
+- Werkzeuge vor Gebrauch: `gcc -O3 -shared -fPIC r.c -o r.so -lm`; Vorschau mit verdeckten Rückseiten (`rd.py`, `pose.py`).
+- Geprüft (Cloud): `re4_format_compare` ohne Abweichung für pl00, pl08, pl09; Datenteil 6,6 / 6,8 MB (Grenze 8,4 MB); Bilder in
+  acht Bewegungen. Nicht auf einem Gerät geprüft.
