@@ -1,0 +1,28 @@
+# Patch 1021 (mods; DevJunior, 23.12.2026: "que algunos zombies que esten tumbados ... se puedan arrastrar con sus manos hacia ti y
+# hacerte el agarre en el suelo", "que la armadura se pueda comprar incluso desde el primer encuentro del buhonero"). Not a bug of the
+# prototype: a port feature of the mods.
+# em10.cpp DownWakeWait: the voice of one who sets off crawling or leaps (runtime/crawl.cpp; patch 0928's call runs him; line numbers
+# kept). merchant.cpp makeSellingList: the bulletproof vest 0xFE on the Buy list from the first visit (runtime/merchant_ammo.cpp).
+--- a/src/game/merchant.cpp
++++ b/src/game/merchant.cpp
+@@ -2120,7 +2120,8 @@
+     }
+     n = 0;
+     for (i = 0; i < g_item_price_tbl_num; i++, p++) {
+-        if ((checkSellingItem(p->id) && stockPtr(p->id)) || extraAmmo(this, m_p_sell, p->id)) { /* patch 0975 */
++        if ((checkSellingItem(p->id) && stockPtr(p->id)) || extraAmmo(this, m_p_sell, p->id) ||
++            re4_merchant_vest(p->id, stockNum(p->id))) { /* patch 0975; patch 1021 the vest */
+             sellingList[n] = i;
+             n++;
+         }
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -7806,7 +7806,7 @@
+         w->Be_flg |= 0x1000000;
+         em->setStatus(EM_STATUS_IK_OFF);
+         MotionMove(em, 0);
+-        re4_ground_prompt(em); /* port: patch 0928 */
++        re4_ground_prompt(em); if (re4_crawl_voice(em)) { em10CallVoiceSe2(em, w->Se_tbl[11], 8); } /* port: patch 0928; 1021 */
+         if (em->l_pl > 6250000.0f && w->pCore && w->Ganado != 1 && w->pCore->ckAtkEnable()) {
+             w->pCore->setAtk(1);
+         }

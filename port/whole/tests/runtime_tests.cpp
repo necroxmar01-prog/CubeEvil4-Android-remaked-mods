@@ -1782,6 +1782,8 @@ int re4_move_count(void);
 int re4_move_set_test(void);
 int re4_move_clips(void);
 int re4_react_count(void);
+int re4_gait_probe(void);  // runtime/react.cpp
+int re4_crawl_probe(const char* bones, const char* out);  // runtime/crawl.cpp
 int re4_remake_leon_test(const char* path, int* bones, int* verts, int* tris, int* tex, float* height);
 int re4_react_zone_count(int zone);
 void re4_ganado_attack(void* em, int kind, void** m0, void** m1, int* flag, int* frame);
@@ -3617,6 +3619,19 @@ static void testFinish()
             remove(cfg);
             remove(copy);
             rmdir(dir);
+        }
+        // one on the floor crawls to Leon (RE4_TEST_CRAWL_BONES: a Ganado's parts; the react.dat with test_up / test_down)
+        if (const char* bones = getenv("RE4_TEST_CRAWL_BONES")) {
+            re4_react_set(1);
+            const char* out = getenv("RE4_TEST_CRAWL_OUT");
+            const int gait = re4_gait_probe();
+            re4_log("  finishers: the Ganados' remake stands, walks and runs: %s (0x%x)", gait ? "FAILED" : "ok", gait);
+            bad |= gait ? 0x4000000 : 0;
+            const int crawl = re4_crawl_probe(bones, out ? out : "/dev/null");
+            if (crawl) {
+                re4_log("  finishers: the crawl failed 0x%x", crawl);
+                bad |= 0x2000000;
+            }
         }
         re4_mod_react_path_set("");
         bad |= re4_react_count() != 0 ? 0x80000 : 0;

@@ -26558,3 +26558,23 @@ Wunsch von DevJunior (Bild von RE9-Leon): unser Leon trägt mit der Weste nur di
   neuer Spielcode: die sechs Mischungen (0x12–0x16, 0xA8) im Koffer/Laden und in der Einzelansicht. Das Glas ist ein eigener
   Teil mit gleichmäßiger Transparenz, zuletzt gezeichnet (Mischmodus 0 des Spiels). Geprüft: runtime-test x86_64 mit allen vier
   Dateien (28 Modelle) 0 Fehler, als Bild angesehen (Glas dort nachgerechnet). **Nicht getestet** auf dem Gerät.
+
+## Mods: Ganados kriechen zu Leon, gehen und laufen wie im Remake; RE6-Lauf auch beim Traben; Weste ab dem ersten Händler (23.12.2026)
+
+Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
+
+- **Kriechen** (`runtime/crawl.cpp`, Patch 1021, `finisher.cpp floorGrab`, `port/tools/crawl_pack.py`): von 100 Gestürzten greifen jetzt 32 nach
+  Leon (vorher 25), 18 davon warten nicht, sondern ziehen sich mit den Händen zu ihm (1,2 bis 6,5 m, höchstens zwei zugleich) und springen ihm
+  aus 1,8 m an die Beine; dann läuft der Griff am Boden von Patch 1003. Auf dem Rücken drehen sie sich erst um. Weicht Leon beim Sprung aus,
+  zählt das als perfektes Ausweichen. Er bleibt in der Liegeroutine des Spiels (Treffer, Tritte und Abschlüsse beenden es).
+- **Bewegung der Ganados** (Patch 1022, `react.cpp re4_ganado_gait`, `port/tools/gait_pack.py`): Stand, Gang und Lauf des Remakes für Männer,
+  Dorfbewohnerinnen (Typen 0xB, 0xC), Illuminados (5 bis 9) und alle mit einem Werkzeug in einer Hand; jeder behält seinen Stil. Die Dateien des
+  Remakes haben keine eigenen Frauenbewegungen (`chc0` gilt für alle): die der Frauen sind daraus abgeleitet (Füße enger, Arme näher, aufrechter).
+  Lauf auf das Tempo des Spiels gebremst (rund 120 mm je Bild), Gang 24 bis 33 statt 20 bis 27. Sense, Kettensäge, Schild, Bosse unverändert.
+- **RE6-Lauf** (`re6_movement_pack.py --runs`): der Lauf der Lauftaste war es seit v20; jetzt auch das Traben (L3) samt Anlauf, Halt und Wende,
+  mit Pistole deren Arme aus RE6. Die Arme der TMP bleiben, auf die neue Länge gebracht.
+- **Weste** (Patch 1021, `merchant_ammo.cpp re4_merchant_vest`): steht vom ersten Besuch an auf der Kaufliste, Preis der Disc (60.000).
+- **Fehler von uns behoben:** `finisher.cpp lyingKind` fragte Teil 0, das sich bei Ganados nie dreht; alle Liegenden galten als bäuchlings (Abschluss
+  am Boden und Aufstehen). Jetzt Teil 1.
+- Geprüft am PC: Build i686, x86_64, armhf; `runtime-test` 0 Fehler mit allen Dateien von v22, darunter neu: ein Ganado mit echtem Skelett kriecht
+  4 m und erwischt Leon (vom Rücken 171, vom Bauch 140 Bilder), die Gangarten je Typ mit ihren vier Schritttönen. **Nicht getestet:** auf dem Gerät.

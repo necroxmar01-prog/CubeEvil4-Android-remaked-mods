@@ -3008,7 +3008,7 @@ int re4_move_set_test(void)
     apply(pl, false);
     bad |= tbl[2] != a || tbl[kHurt[1]] != a || gLongSet ? 64 : 0;
     bad |= gMove[1].orig != game || gMove[1].origH != game ? 128 : 0;
-    // the jog's loop: every right footstep begins a step, whichever of the eight
+    // the jog's loop: every right footstep begins a step, whichever of the eight (RE6's jog, 23.12.2026: it has the one)
     int rights = 0;
     for (int i = 0; i < gMove[2].nSteps; i++) {
         if (!(gMove[2].steps[i] & 0x4000)) {
@@ -3016,7 +3016,7 @@ int re4_move_set_test(void)
             bad |= stepShare(gMove[2], (f32) (gMove[2].steps[i] & 0x3FFF)) > 0.01f ? 512 : 0;
         }
     }
-    bad |= rights < 2 || stepFrame(gMove[2], 0.5f) > (f32) gMove[2].last * 0.5f ? 1024 : 0;
+    bad |= rights < 1 || stepFrame(gMove[2], 0.5f) > (f32) gMove[2].last * 0.5f ? 1024 : 0;
     giveBack(pl);
     bad |= tbl[2] != game || tbl[kHurt[1]] != game ? 256 : 0;
     pG = wasG;

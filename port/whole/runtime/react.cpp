@@ -49,6 +49,7 @@
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_react_path(void);  // runtime/dvd.cpp
+extern "C" void* re4_react_clip(const char* name, int* last);
 extern "C" void re4_floor_stunned(void* em);       // runtime/finisher.cpp
 
 namespace {
@@ -58,7 +59,7 @@ using re4ganado::kClipsPerZone;
 using re4ganado::kSeqMax;
 const int kRows = 96;  // 64 before the attacks (03.12.2026)
 const unsigned kMaxBytes = 0x300000;  // 1 MB before 02.12.2026 (the library: about 50 clips), 2 MB before the attacks
-const int kSeqs = 24;      // sequences made at once (one per flinching Ganado)
+const int kSeqs = 64;      // sequences made at once (one per Ganado: his flinch, his walk; 24 before the walks)
 
 struct Seq {
     const void* em;
@@ -851,6 +852,163 @@ int re4_wall_crash(void* p)
     static int said;
     if (said++ < 12) {
         re4_log("react: a kicked Ganado (id %#x) crashes into a wall, %s first", (unsigned) em->id, back ? "back" : "face");
+    }
+    return 0;
+}
+
+// Patch 1022 (em10.cpp em10SetWaitMotion, em10SetWalkMotion, em10SetDashMotion; DevJunior, 23.12.2026: "que se muevan más como en el
+// remake"): the pack's stand (`what` 0), walk (1), run (2) for this Ganado (port/tools/gait_pack.py) in place of the game's plain
+// ones: villagers and soldiers "m", village women "w", Iluminados "z", with a tool in one hand and Leon found "t". Each keeps his own
+// style (his number in the room), as the game's five; while he has not found Leon he walks the plain one. The scythe, the
+// chainsaw, the shield, the flail, the bowgun, the bosses keep the game's. The game's sequence gives the steps' sounds at the same shares;
+// the clip's first frame is left out at the end (a loop).
+void re4_ganado_gait(void* p, int what, void** mot, void** seq)
+{
+    cEm* em = (cEm*) p;
+    if (!em || !on()) {
+        return;
+    }
+    load();
+    FREE_EM10* w = EM10_WK(em);
+    const void* m = *mot;
+    const bool found = (w->Be_flg & 0x100) != 0;
+    bool tool = w->pWeapon != 0;
+    if (what == 1) {
+        tool = m == PL_ARC_PTR(em->subArc, 0xD8);
+        if (!tool && m != PL_ARC_PTR(em->subArc, 8) && m != PL_ARC_PTR(em->subArc, 0xE) && m != PL_ARC_PTR(em->subArc, 0xCE)) {
+            return;
+        }
+    } else if (m != PL_ARC_PTR(em->subArc, what ? 0xAE : 5)) {
+        return;
+    }
+    static const char* const kWhat[] = {"idle", "walk", "run"};
+    char name[re4ganado::kNameLen];
+    char who = tool && (found || what) ? 't' : em->type == 0xB || em->type == 0xC ? 'w' : em->type >= 5 && em->type <= 9 ? 'z' : 'm';
+    int have[8], n = 0, last;
+    for (int again = 0; again < 2 && !n; again++, who = 'm') {  // (none of his own kind: the men's)
+        for (int i = 0; i < 8; i++) {
+            snprintf(name, sizeof(name), "gait_%c_%s%d", who, kWhat[what], i);
+            if (!re4_react_clip(name, &last)) {
+                break;
+            }
+            have[n++] = i;
+        }
+        if (n) {
+            break;
+        }
+    }
+    if (!n) {
+        return;
+    }
+    const int own = em->emset_no;
+    snprintf(name, sizeof(name), "gait_%c_%s%d", who, kWhat[what], have[what == 1 && !found ? 0 : (own * 5 + own / 5) % n]);
+    void* clip = re4_react_clip(name, &last);
+    if (!clip || !w || last < 8) {
+        return;
+    }
+    *mot = clip;
+    if (!seq) {
+        return;
+    }
+    static const f32 kPace[] = {1.0f, 0.92f, 1.08f, 0.96f, 1.04f};
+    Seq* s = 0;
+    for (Seq& q : gSeq) {
+        s = q.em == em ? &q : s;
+    }
+    if (!s) {
+        s = &gSeq[gNextSeq];
+        gNextSeq = (gNextSeq + 1) % kSeqs;
+        s->em = em;
+    }
+    int keys = (int) ((f32) last / kPace[(unsigned) own % 5u] + 0.5f);
+    keys = keys > kSeqMax ? kSeqMax : keys;
+    const u16* game = (const u16*) *seq;
+    u16* out = s->data;
+    memset(out, 0, sizeof(s->data));
+    out[0] = (u16) keys;
+    re4ganado::Key* k = (re4ganado::Key*) (out + 2);
+    for (int i = 0; i < keys; i++) {
+        k[i].frame = (u16) ((f32) i * (f32) last / (f32) keys * 64.0f);
+    }
+    if (game && game[0] >= 2 && game[0] <= 1024) {
+        const re4ganado::Key* in = (const re4ganado::Key*) (game + 2);
+        for (int j = 0; j < game[0]; j++) {
+            if (in[j].se || in[j].free_) {
+                re4ganado::Key& to = k[j * keys / game[0]];
+                to.se = in[j].se ? in[j].se : to.se;
+                to.free_ |= in[j].free_;
+            }
+        }
+    }
+    *seq = out;
+    static unsigned said;
+    if (said < 24) {
+        said++;
+        re4_log("react: a Ganado (type %#x, number %d) moves as in the remake: %s, %d frames", (unsigned) em->type, own, name, keys);
+    }
+}
+
+// For the runtime test: every kind of Ganado standing, walking and running with the library loaded; a bit per one that keeps the
+// game's motion, has no end in his sequence or lost a step's sound; 0 all well
+int re4_gait_probe(void)
+{
+    static unsigned long long mem[(sizeof(cEm10) + 7) / 8];
+    static u32 arc[0x400];
+    static struct Tool {
+        u8 b[64];
+    } tool;
+    int bad = 0, bit = 0;
+    for (u32 i = 0; i < 0x200; i++) {
+        arc[4 + i] = arc[i] = 0x900 + i * 4;  // (an archive's table: any places of its own)
+    }
+    static u16 game[2 + 2 * 98];
+    memset(game, 0, sizeof(game));
+    game[0] = 98;
+    re4ganado::Key* g = (re4ganado::Key*) (game + 2);
+    g[14].se = g[60].se = 2;
+    g[37].se = g[86].se = 1;
+    static const u8 kType[] = {0, 0xB, 7, 0xE, 1};  // a man, a woman, an Iluminado, a soldier, a man with a tool
+    for (int t = 0; t < 5; t++) {
+        for (int what = 0; what < 3; what++, bit++) {
+            memset(mem, 0, sizeof(mem));
+            cEm10* em = (cEm10*) mem;
+            em->type = kType[t];
+            em->emset_no = (u8) (3 + t);
+            em->subArc = (__typeof__(em->subArc)) arc;
+            FREE_EM10* w = EM10_WK(em);
+            w->Be_flg = 0x100;
+            if (t == 4) {
+                w->pWeapon = (__typeof__(w->pWeapon)) &tool;
+            }
+            void* mot = PL_ARC_PTR(em->subArc, what == 0 ? 5 : what == 2 ? 0xAE : t == 4 ? 0xD8 : 8);
+            void* const was = mot;
+            void* seq = game;
+            re4_ganado_gait(em, what, &mot, what ? &seq : 0);
+            bool ok = mot != was;
+            if (what) {
+                const u16* q = (const u16*) seq;
+                const re4ganado::Key* k = (const re4ganado::Key*) (q + 2);
+                int steps = 0;
+                for (int i = 0; i < q[0]; i++) {
+                    steps += k[i].se != 0;
+                }
+                ok = ok && q != game && q[0] >= 40 && q[0] <= 140 && steps == 4;
+            }
+            bad |= ok ? 0 : 1 << bit;
+        }
+    }
+    return bad;
+}
+
+// runtime/crawl.cpp: a motion of the library by its name and its last frame; 0 none
+void* re4_react_clip(const char* name, int* last)
+{
+    load();
+    for (int r = 0; on() && r < gRows; r++) {
+        if (strcmp(gRow[r].name, name) == 0) {
+            *last = gRow[r].last;
+            return gRow[r].mot;
+        }
     }
     return 0;
 }

@@ -1,0 +1,33 @@
+# Patch 1022 (mods; DevJunior, 23.12.2026: "que le des las animaciones de movimiento ... del remake a los ganados y iluminados
+# zombies ... animaciones variadas para zombies mujeres y zombies hombres"). Not a bug of the prototype: a port feature of the mods.
+# em10.cpp em10SetWaitMotion, em10SetWalkMotion, em10SetDashMotion: the stand, walk and run the game chose may be the remake's of a
+# pack's melee/react.dat (runtime/react.cpp re4_ganado_gait); line numbers kept.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -22577,7 +22577,7 @@
+     if (em->type == 2) {
+         mot = PL_ARC_PTR(em->subArc, 0x18F);
+     }
+-    n = ((MotionData*) mot)->maxFrame & 0x3FFF;
++    re4_ganado_gait(em, 0, &mot, 0); n = ((MotionData*) mot)->maxFrame & 0x3FFF;
+     r = Rnd();
+     MotionSetCore(em, &em->Motion, mot, 0, (u8) a, flag, (u16) (r % n));
+ }
+@@ -22731,7 +22731,7 @@
+     }
+ #undef EM10_WALK_MOT
+     {
+-        u16 fr = (u32) ((f32) (m0->maxFrame & 0x3FFF) * (f32) em->r_no_3 / 256.0f);
++        re4_ganado_gait(em, 1, (void**) &m0, &m1); u16 fr = (u32) ((f32) (m0->maxFrame & 0x3FFF) * (f32) em->r_no_3 / 256.0f);
+         MotionSetCore(em, &em->Motion, m0, m1, (u8) a, flag, fr);
+     }
+ }
+@@ -22864,7 +22864,7 @@
+         m1 = PL_ARC_PTR(em->subArc, 0x193);
+     }
+     {
+-        u16 fr = (u32) ((f32) (m0->maxFrame & 0x3FFF) * (f32) em->r_no_3 / 256.0f);
++        re4_ganado_gait(em, 2, (void**) &m0, &m1); u16 fr = (u32) ((f32) (m0->maxFrame & 0x3FFF) * (f32) em->r_no_3 / 256.0f);
+         MotionSetCore(em, &em->Motion, m0, m1, 5, flag, fr);
+     }
+ }

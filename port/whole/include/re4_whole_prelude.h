@@ -124,6 +124,13 @@ void* re4_melee_kneel(void* game);
 void* re4_melee_execute(void);
 /* Patch 0928 (em10.cpp DownWakeWait; runtime/finisher.cpp): the prompt of a finisher on a Ganado on the floor. */
 void re4_ground_prompt(void* em);
+/* Patch 1022 (em10.cpp em10SetWaitMotion / WalkMotion / DashMotion; runtime/react.cpp): the remake's stand (`what` 0), walk (1) or
+ * run (2) of a mod pack in place of the motion and sequence the game chose. */
+void re4_ganado_gait(void* em, int what, void** mot, void** seq);
+/* Patch 1021 (em10.cpp DownWakeWait; runtime/crawl.cpp): 1 or 2 when the one lying there sets off crawling or leaps now. */
+int re4_crawl_voice(void* em);
+/* Patch 1021 (merchant.cpp makeSellingList; runtime/merchant_ammo.cpp): 1 = the bulletproof vest is for sale before its chapter. */
+int re4_merchant_vest(int id, int left);
 /* Patch 0928 (em10.cpp Dm_NeckBreak): 1 when the armed finisher is one on the floor (the body does not follow Leon). */
 int re4_finish_on_floor(void);
 /* Patch 0931 (em10.cpp em10_R0_Move, em10FindCk; runtime/finisher.cpp): the stealth kill's prompt behind a Ganado who

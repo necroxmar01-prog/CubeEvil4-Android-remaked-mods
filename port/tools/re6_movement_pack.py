@@ -260,6 +260,39 @@ def carry_rows(lib, model, tol, wepdir, rows, steps):
     return out
 
 
+def runs(lib, model, tol, rows, ents, steps):
+    """All of Leon's running without a long gun RE6's (DevJunior, 23.12.2026: "al correr desarmado o con la pistola tenga la
+    animación de Resident Evil 6"): the jog 0x06 too (L3), its start, stop and turns, the pistol's arms over it (jog_hg); the
+    other weapons' arms (the TMP's) keep their own, one stride of them fitted to the new jog's length and feet."""
+    import paired_pose as B
+    codes = (0x06, 0x82, 0x83, 0x84, 0x85, 0x88, 0x89, 0x8A, 0x8B)
+    new, _ = build(lib, model, tol, None, codes)
+    jog = next(n for n in new if n[0] == 0x06)
+    last = jog[2]
+    f = P.Fit(lib.motion("jog_hg", JOG), model, "leon", 2.0, tol, 1e9, True, frames=frames_of(lib.motion("jog", JOG)), loop=True)
+    new.append((0xCA, 0, last, [0xFFFF, 0xFFFF], fcv.serialise(f.motion(f.scale)), []))
+    have = {r[0]: (struct.unpack(">BBHHHHH", r), k) for r, k in zip(rows, steps)}
+    sk = have[0x06][1]
+    old = [v & 0x3FFF for v in (struct.unpack(">H", sk[1 + 2 * i:3 + 2 * i])[0] for i in range(sk[0])) if not v & 0x4000]
+    right = next(i for i, foot in jog[5] if foot == 0)
+    body = B.Body(model)
+    for code in (0x9A, 0xE2, 0xE6, 0xEA):
+        if code not in have:
+            continue
+        m = fcv.parse(ents[have[code][0][2]])
+        a, b = old[1], old[2]  # one stride of the old jog, from a right step to the next
+        poses = [body.sample(m, a + ((i - right) / last % 1.0) * (b - a)) for i in range(last)]
+        poses.append(poses[0])
+        for q in poses:
+            q["hip"] = q["hip"] * [0, 1, 0]
+        data = B.Take(body, poses, [0.0] * len(poses), tol).data()
+        hand = [body.fk(q)[1][10] for q in poses]
+        print("0x%02x: arms of frames %d..%d in %d, the hand at most %.0f mm a frame, %d bytes" % (
+            code, a, b, last, max(np.linalg.norm(x - y) for x, y in zip(hand[1:], hand)), len(data)))
+        new.append((code, 0, last, [0xFFFF, 0xFFFF], data, []))
+    return new
+
+
 def reload_rows(lib, model, tol, level, warc, game_entries, base):
     """RE6's handgun reload (arms and trunk) over the game's at each level: out of the pack's level aim by frame 6,
     back into it over the last 8; the legs and hips the game's, the gun's parts the game's keys."""
@@ -394,6 +427,7 @@ def main():
                     "RE6's long gun arms over them, and the blows")
     ap.add_argument("--sprint-only", action="store_true", help="only the run key's run 0x88..0x8B (DevJunior, 23.12.2026: "
                     "\"cambia la animación de correr con pistola y sin arma por la de re6\")")
+    ap.add_argument("--runs", action="store_true", help="every run without a long gun: --sprint-only's and the jog (runs)")
     ap.add_argument("--tolerance", type=float, default=0.004)
     a = ap.parse_args()
     model = modelbin.parse(U.Archive(Path(a.leon).read_bytes(), ">").entry(0))
@@ -401,7 +435,9 @@ def main():
     _v, ms = R.read_motlist(Path(a.general))
     lib = Library(a.re6, next(m for m in ms if m.name.endswith("0160_stand_loop")))
     rows, ents, steps = L.read_move(Path(a.pack))
-    if a.sprint_only:
+    if a.runs:
+        new, motions = runs(lib, model, a.tolerance, rows, ents, steps), None
+    elif a.sprint_only:
         new, motions = build(lib, model, a.tolerance, a.weapons, (0x88, 0x89, 0x8A, 0x8B))
     elif a.long_guns_only:
         new, motions = carry_rows(lib, model, a.tolerance, a.weapons, rows, steps), None

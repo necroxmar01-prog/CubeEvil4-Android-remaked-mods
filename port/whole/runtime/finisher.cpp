@@ -59,6 +59,10 @@
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_fists_lying(void* em);                     // runtime/fists.cpp: one lying, noted
+extern "C" int re4_crawl_has(void);  // runtime/crawl.cpp
+extern "C" int re4_crawl_start(void* em);
+extern "C" int re4_crawl_move(void* em);
+extern "C" void re4_crawl_end(void* em);
 extern "C" unsigned re4_pad_frame(void);                         // the frame counter (runtime/fists.cpp uses it too)
 extern "C" const char* re4_mod_finish_path(void);            // runtime/dvd.cpp
 extern "C" const re4combat::Tuning* re4_combat_tuning(unsigned* version);  // runtime/combat_tuning.cpp
@@ -1299,24 +1303,27 @@ f32 wrapAngle(f32 a)
     return a;
 }
 
-// Face up (3) or down (2): the hips' forward axis (the model's +z in the bind pose) up or down
+// Face up (3) or down (2): the waist's forward axis (the model's +z in the bind pose) up or down. (23.12.2026) Until then the hips':
+// a Ganado's motions never turn part 0 (its axis is always level), so everyone counted as face down.
 int lyingKind(cEm* em)
 {
-    cParts* hip = em->getPartsPtr(0);
-    return hip && hip->mat[1][2] > 0.0f ? 3 : 2;
+    cParts* waist = em->getPartsPtr(1);
+    return waist && waist->mat[1][2] > 0.0f ? 3 : 2;
 }
 
 // The grab of one lying on the floor (patch 1003): every fall draws in secret what he does there: grab Leon's leg when
 // he comes near (kFloorGrabbers in 100), stay down stunned longer (kFloorStunned in 100), or get up as the game has it.
 // Nothing shows which; a blow or a finisher that comes first keeps him from it. Only with the pack's hold (kind 12) and
 // throw-off (13), never two within kFloorPause frames.
-const unsigned kFloorGrabbers = 25, kFloorStunned = 40;
+// (23.12.2026) Some of the grabbers (kFloorCrawlers of them in 100 falls) do not wait: they drag themselves to Leon and leap at his legs
+// (runtime/crawl.cpp).
+const unsigned kFloorGrabbers = 32, kFloorCrawlers = 18, kFloorStunned = 36;
 const unsigned kFloorPause = 450;     // frames (30 a second) from one such grab to the next at the earliest
 const f32 kFloorArm = 900.0f;         // mm from his head or his hips to Leon
 struct Fallen {
     cEm* em;
     unsigned frame, lain, wait;
-    bool grabs;
+    bool grabs, crawls;
 };
 Fallen gFallen[8];
 unsigned gFloorNext;
@@ -1332,9 +1339,12 @@ bool hasKind(int kind)
     return false;
 }
 
-// (tests: what a draw of 0..99 makes of him: 1 grabs, 2 stunned longer, 0 the game's)
+// (tests: what a draw of 0..99 makes of him: 1 grabs, 3 crawls and grabs, 2 stunned longer, 0 the game's)
 int floorRole(unsigned draw)
 {
+    if (draw < kFloorCrawlers) {
+        return 3;
+    }
     return draw < kFloorGrabbers ? 1 : draw < kFloorGrabbers + kFloorStunned ? 2 : 0;
 }
 
@@ -1379,29 +1389,53 @@ bool floorGrab(cEm* em)
         f->em = em;
         f->lain = 0;
         f->wait = 6 + (unsigned) Rnd() % 12u;
-        f->grabs = role == 1;
+        f->crawls = role == 3 && em->type != 6 && w->Wep_type != 4 && re4_crawl_has();
+        f->grabs = role == 1 || role == 3;
+        f->wait += f->crawls ? 4 : 0;
         if (role) {
             w->WakeTimer = (s16) (w->WakeTimer + 60 + Rnd() % 60);
         }
     }
     f->frame = now;
     f->lain++;
-    if (!f->grabs || f->lain < 20 || (int) (now - gFloorNext) < 0 || w->pCore || w->pParasite || (w->Be_flg & 0x80) ||
-        gLive || pPL->r_no_0 != 0 || (pPL->r_no_1 > 4 && !pPL->isKamae()) || pPL->dmg.isDamage() ||
-        (s16) pG->pl_life <= 0 || StaFlagChk(pG, STA_PL_CATCHED) || fabsf(em->pos.y - pPL->pos.y) > 300.0f) {
+    const int crawl = re4_crawl_move(em);
+    if (crawl == 1) {
         return false;
+    }
+    if (crawl == 3) {
+        gFloorNext = now + kFloorPause / 3;
+        return false;
+    }
+    const bool can = f->grabs && f->lain >= 20 && !((int) (now - gFloorNext) < 0 || w->pCore || w->pParasite || (w->Be_flg & 0x80) ||
+        gLive || pPL->r_no_0 != 0 || (pPL->r_no_1 > 4 && !pPL->isKamae()) || pPL->dmg.isDamage() ||
+        (s16) pG->pl_life <= 0 || StaFlagChk(pG, STA_PL_CATCHED) || fabsf(em->pos.y - pPL->pos.y) > 300.0f);
+    if (crawl != 2 && !can) {
+        return false;
+    }
+    if (f->crawls && crawl != 2) {
+        if (f->wait) {
+            f->wait--;
+        } else if (re4_crawl_start(em)) {
+            f->crawls = f->grabs = false;
+            return false;
+        }
     }
     const Vec hip = em->getPartsPtr(0)->world, head = em->getPartsPtr(4)->world;
     const f32 hx = hip.x - pPL->pos.x, hz = hip.z - pPL->pos.z, nx = head.x - pPL->pos.x, nz = head.z - pPL->pos.z;
     const f32 a = hx * hx + hz * hz, b = nx * nx + nz * nz;
-    if ((a < b ? a : b) > kFloorArm * kFloorArm) {
+    if (crawl == 2 && (w->pCore || w->pParasite || gLive || pPL->r_no_0 != 0 || pPL->dmg.isDamage() || (s16) pG->pl_life <= 0 ||
+                       StaFlagChk(pG, STA_PL_CATCHED))) {
+        return false;  // (someone else has him this very frame: the leap goes on and misses)
+    }
+    if (crawl != 2 && (a < b ? a : b) > kFloorArm * kFloorArm) {
         return false;
     }
-    if (f->wait) {  // Leon near: the hand comes a moment later
+    if (crawl != 2 && f->wait) {  // Leon near: the hand comes a moment later
         f->wait--;
         return false;
     }
-    f->grabs = false;
+    f->grabs = f->crawls = false;
+    re4_crawl_end(em);
     gFloorNext = now + kFloorPause;
     gFloorFrom = em;
     w->Be_flg &= ~0x10;
@@ -1410,7 +1444,7 @@ bool floorGrab(cEm* em)
         w->WakeTimer = 2;  // (DownWakeWait's own way up, asked after this call, stays out)
     }
     em->setRno(1, 0x34, 0, 0);
-    re4_log("finisher: one on the floor (id %#x) grabs Leon's leg after %u frames there", (unsigned) em->id, f->lain);
+    re4_log("finisher: one on the floor (id %#x) grabs Leon's leg after %u frames there%s", (unsigned) em->id, f->lain, crawl == 2 ? ", crawling" : "");
     return true;
 }
 
