@@ -66,6 +66,8 @@
     <string name="ingame_flares_help">Блики объектива: слабые цветные кольца от самых ярких источников света, как в объективе камеры. Ореолы + блики: дополнительно мягкое свечение у свечей, факелов и ламп.</string>
     <string name="ingame_figure_light">Свет персонажей</string>
     <string name="ingame_figure_light_help">Свет персонажей: кожа, волосы и одежда сохраняют свои цвета под яркими лампами, а не выгорают в белый и жёлтый. Комнаты, туман и эффекты не меняются. Студия: свет для каждого пикселя придаёт глубину лицам, волосам и одежде, тона приглушены; сильнее нагружает графический чип.</string>
+    <string name="ingame_figure_depth">Объём персонажей</string>
+    <string name="ingame_figure_depth_help">Объём персонажей: мягкие тени в местах касания и слабый световой контур, только у того, что рядом с камерой. Требует немного мощности графики; если игра дёргается, выключите.</string>
     <string name="ingame_figure_studio">Студия</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: самые яркие места (лампы, огонь, солнечный свет) мягко светятся; интерфейс и меню остаются чёткими. Выключен, пока включена настройка режима Potato.</string>
@@ -452,6 +454,7 @@
     <string name="ingame_colour_warm">Тёплая плёнка</string>
     <string name="ingame_colour_horror">Хоррор на выживание</string>
     <string name="ingame_colour_requiem">Requiem</string>
+    <string name="ingame_colour_definition">Чёткость</string>
     <string name="ingame_colour_strength">Сила</string>
     <string name="ingame_colour_help">Тёплая плёнка подчёркивает коричневые и золотые тона; хоррор на выживание делает цвета бледнее, а контраст жёстче. Сила задаёт степень.</string>
     <string name="ingame_skip_normal_help">Пропуск кадров «Обычный»: если графический чип не успевает, готовый кадр пропускается, чтобы игра шла с обычной скоростью.</string>

@@ -370,12 +370,12 @@ public final class CoreBridge {
   /** Lens flares at the game's lights (the menu, off by default; GxRenderer::SetFlares): 0 off, 1 lens flares (the
    *  ghosts only), 2 halos + lens flares (the glow and star at each light too; 0.99.6). */
   public static native void setFlares(int mode);
-  /** "Remake lighting" (wish of DevJunior, 27.11.2026): contact shadows, light shafts, rim light; 0 off (the default),
-   *  1 light, 2 strong. */
+  /** "Character depth" (DevJunior, 24.12.2026): contact shadows and a rim light on what is near; 0 off (the default), 1 light,
+   *  2 strong. The "Remake lighting" of 27.11.2026 (key "lightFx", with light shafts) stuttered: its stored level is not read. */
   public static native void setLightFx(int level);
-  static final String LIGHT_FX = "lightFx";
+  static final String LIGHT_FX = "figureDepth";
   static int lightFx(android.content.SharedPreferences g) {
-    return 0;  // "Remake lighting" off for good (27.11.2026: stutters); a stored level is ignored
+    return Math.max(0, Math.min(2, g.getInt(LIGHT_FX, 0)));
   }
   /** The Potato mode's "View distance" (0.99.6, patch 0223): percent of the room's distance fog and far plane. */
   public static native void setViewDistance(int percent);

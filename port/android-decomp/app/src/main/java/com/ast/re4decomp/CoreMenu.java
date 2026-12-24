@@ -951,7 +951,7 @@ final class CoreMenu extends Dialog {
    */
   static final String COLOUR_MODE = "colourMode", COLOUR_LEVEL = "colourLevel";
   static int colourMode(SharedPreferences g) {
-    return Math.max(0, Math.min(3, g.getInt(COLOUR_MODE, 0)));  // 3 "Requiem" (a stored 4, the former "Remake", is Requiem)
+    return Math.max(0, Math.min(4, g.getInt(COLOUR_MODE, 0)));  // 3 "Requiem", 4 "Definition" (24.12.2026)
   }
   static int colourLevel(SharedPreferences g) {
     return g.getInt(COLOUR_LEVEL, 1) >= 2 ? 2 : 1;
@@ -1346,12 +1346,17 @@ final class CoreMenu extends Dialog {
     // character light (22.12.2026, DevJunior): skin and hair keep their own colours under the game's strong lamps
     final int[] figureLabels = {R.string.ingame_off, R.string.ingame_dof_light, R.string.ingame_dof_strong,
         R.string.ingame_figure_studio};
-    selector(buttonsRow(effects), R.string.ingame_figure_light, texts(figureLabels), figureLight(graphics), 1, next -> {
+    MenuLayout.Buttons figureRow = buttonsRow(effects);
+    selector(figureRow, R.string.ingame_figure_light, texts(figureLabels), figureLight(graphics), 1, next -> {
       graphics.edit().putInt(FIGURE_LIGHT, next).apply();
       CoreBridge.setFigureLight(next);
     });
-    // "Remake lighting" (27.11.2026) taken out again the same day (DevJunior: stutters and lower fps, little gain);
-    // the zones' look lives in "Requiem" now
+    // character depth (24.12.2026, DevJunior): contact shadows and a rim light, only on what is near; the "Remake lighting" of
+    // 27.11.2026 (the whole picture, light shafts) went the same day: stutters. Off until chosen
+    selector(figureRow, R.string.ingame_figure_depth, texts(bloomLabels), CoreBridge.lightFx(graphics), 0, next -> {
+      graphics.edit().putInt(CoreBridge.LIGHT_FX, next).apply();
+      CoreBridge.setLightFx(next);
+    });
     // Real-time shadows (RealtimeShadows; until 16.11.2026 debug builds only, since then every build, decisions of the
     // project owner): "Off > Characters > Characters and objects" (the project owner, 15.11.2026), since 16.11.2026
     // under the effects (the project owner: "Außerdem sollte der Echtzeitschatten unter ANZEIGE rein unter 'Effekte'"),
@@ -1372,6 +1377,7 @@ final class CoreMenu extends Dialog {
     indentedHelp(s(R.string.ingame_flares_help));
     indentedHelp(s(R.string.ingame_bloom_help));
     indentedHelp(s(R.string.ingame_figure_light_help));
+    indentedHelp(s(R.string.ingame_figure_depth_help));
     if (shadowsRow) indentedHelp(s(R.string.ingame_rt_shadows_help));
     if (shadowsRow && shadowsCheck != RealtimeShadows.CAPABLE) {
       indentedHelp(getContext().getString(R.string.ingame_rt_shadows_not_recommended, s(shadowsWhy(shadowsCheck))));
@@ -1407,7 +1413,7 @@ final class CoreMenu extends Dialog {
     // its strength (light, strong); each press moves on
     MenuLayout.Buttons colourRow = buttonsRow(labelledOptions(R.string.ingame_colour));
     final int[] colourLabels = {R.string.ingame_off, R.string.ingame_colour_warm, R.string.ingame_colour_horror,
-        R.string.ingame_colour_requiem};  // "Requiem" (DevJunior, 15.11.2026; since 27.11.2026 with a tone per zone)
+        R.string.ingame_colour_requiem, R.string.ingame_colour_definition};  // "Requiem" (DevJunior, 15.11.2026; since 27.11.2026 with a tone per zone)
     final Button[] strength = new Button[1];
     selector(colourRow, R.string.ingame_colour, texts(colourLabels), colourMode(graphics), 0, next -> {
       graphics.edit().putInt(COLOUR_MODE, next).apply();

@@ -4069,6 +4069,48 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   // (the wall is blue, the day's mist beige: what is washed out loses the difference)
   Check(duskFar[2] - duskFar[0] > villageFar[2] - villageFar[0] + 8, what);
   r.SetRoom(~0u);
+  // the menu's "Character depth" (GxCore::lightFx) without a colour mode: a figure 2 m away stands 20 cm before a wall on its left
+  // side and before a far one on its right. Off: no pass; on: the wall is darker beside it only, its right edge lighter,
+  // nothing else changes
+  {
+    auto figure = [&](int level, int colour) {
+      r.SetColour(colour, 2);
+      r.SetLightFx(level);
+      Builder b;
+      Baseline(b);
+      DisplayCopy(b, true, kBlack);
+      const float n = 100.0f, f = 1000000.0f;
+      b.XfF(0x1020, {1.0f, 0.0f, 1.0f, 0.0f, -n / (f - n), -f * n / (f - n)});
+      b.Xf(0x1026, {0});
+      QuadAt(b, 0, 0, 200, 528, 2200.0f, kWall);
+      QuadAt(b, 300, 0, 640, 528, 40000.0f, kWall);
+      QuadAt(b, 200, 0, 300, 528, 2000.0f, kWall);
+      b.XfF(0x1020, {1.0f / 320.0f, -1.0f, -2.0f / 528.0f, 1.0f, -1.0f, -1.0f});
+      b.Xf(0x1026, {1});
+      b.Bp(0x40, 0);
+      Quad(b, 500, 100, 540, 140, 0, kWall);
+      DisplayCopy(b, false, kBlack);
+      r.Run(b.Chunk());
+      std::vector<int> v;
+      for (int x : {100, 197, 250, 299, 400})
+        v.push_back(ReadPixel(r, x * s + s / 2, 300 * s)[1]);
+      return v;
+    };
+    const unsigned b0 = r.Stats().atmosPasses;
+    const auto off = figure(0, 0);
+    const bool none = r.Stats().atmosPasses == b0;
+    const auto light = figure(1, 0), strong = figure(2, 0), sharp = figure(0, 4);
+    for (const auto *v : {&off, &light, &strong, &sharp})
+      std::fprintf(stderr, "  character depth (%s): wall %d, beside the figure %d, figure %d, its edge %d, far %d\n", tag, (*v)[0], (*v)[1],
+                   (*v)[2], (*v)[3], (*v)[4]);
+    std::snprintf(what, sizeof(what), "character depth (%s): only beside the figure and at its edge", tag);
+    Check(none && light[0] == off[0] && light[2] == off[2] && light[4] == off[4] && strong[0] == off[0] && strong[2] == off[2] &&
+              strong[4] == off[4] && light[1] + 5 < off[1] && strong[1] + 5 < light[1] && light[3] > off[3] + 5 && strong[3] > light[3] + 5,
+          what);
+    std::snprintf(what, sizeof(what), "colour (%s): Definition keeps a middle grey's brightness", tag);
+    Check(std::abs(sharp[2] - off[2]) <= 14, what);
+    r.SetLightFx(0);
+  }
   const unsigned beforeOther = r.Stats().atmosPasses;
   r.SetColour(1, 2);
   scene(false);

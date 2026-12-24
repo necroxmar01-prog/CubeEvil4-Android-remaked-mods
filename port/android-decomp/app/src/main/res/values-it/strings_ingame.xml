@@ -66,6 +66,8 @@
     <string name="ingame_flares_help">Riflessi lente: tenui anelli colorati dalle luci più forti, come in un obiettivo fotografico. Aloni + riflessi: in più un bagliore morbido su candele, torce e lampade.</string>
     <string name="ingame_figure_light">Luce dei personaggi</string>
     <string name="ingame_figure_light_help">Luce dei personaggi: pelle, capelli e vestiti mantengono i propri colori sotto le luci forti invece di bruciarsi in bianco e giallo. Ambienti, nebbia ed effetti restano come sono. Studio: luce su ogni pixel per dare profondità a volti, capelli e vestiti, con toni smorzati; richiede di più al chip grafico.</string>
+    <string name="ingame_figure_depth">Profondità dei personaggi</string>
+    <string name="ingame_figure_depth_help">Profondità dei personaggi: ombre morbide dove le cose si toccano e un lieve bordo di luce, solo vicino alla telecamera. Richiede un po’ di potenza grafica; se il gioco va a scatti, disattivala.</string>
     <string name="ingame_figure_studio">Studio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: le parti più luminose (lampade, fuoco, luce del sole) si diffondono morbidamente; l’HUD e i menu restano nitidi. Disattivato finché è attiva un’impostazione della Modalità Potato.</string>
@@ -449,6 +451,7 @@
     <string name="ingame_colour_warm">Pellicola calda</string>
     <string name="ingame_colour_horror">Survival horror</string>
     <string name="ingame_colour_requiem">Requiem</string>
+    <string name="ingame_colour_definition">Definizione</string>
     <string name="ingame_colour_strength">Intensità</string>
     <string name="ingame_colour_help">Pellicola calda esalta i marroni e gli ori; Survival horror sbiadisce i colori e indurisce il contrasto. Intensità regola quanto.</string>
     <string name="ingame_skip_normal_help">Salto fotogrammi Normale: se il chip grafico resta indietro, un’immagine già pronta viene saltata per mantenere la velocità normale del gioco.</string>

@@ -350,7 +350,7 @@ struct GlRenderer final : GxCore {
   // the "Requiem" atmosphere (AtmospherePass): its program and a framebuffer of the EFB's colour without its depth
   GLuint atmosProgram = 0, atmosFbo = 0;
   GLint atmosSize = -1, atmosZ = -1, atmosHaze = -1, atmosShape = -1;
-  GLint atmosFx = -1, atmosLight = -1, atmosLightCol = -1;  // the light effects (GxCore::lightFx)
+  GLint atmosFx = -1, atmosLightCol = -1;  // the light effects (GxCore::lightFx)
   GLuint crtLineProgram = 0, crtGlowProgram = 0, crtProgram = 0, crtLineTex = 0, crtGlowTex = 0;
   int crtLineW = 0, crtLineH = 0, crtGlowW = 0, crtGlowH = 0;
   GLint crtBleedLoc = -1, crtStepLoc = -1, crtRowsLoc = -1, crtLinesLoc = -1, crtBoxLoc = -1, crtShapeLoc = -1,
@@ -2560,7 +2560,6 @@ struct GlRenderer final : GxCore {
       atmosHaze = glGetUniformLocation(atmosProgram, "haze");
       atmosShape = glGetUniformLocation(atmosProgram, "shape");
       atmosFx = glGetUniformLocation(atmosProgram, "fx");
-      atmosLight = glGetUniformLocation(atmosProgram, "light");
       atmosLightCol = glGetUniformLocation(atmosProgram, "lightCol");
       glGenFramebuffers(1, &atmosFbo);
     }
@@ -2590,11 +2589,10 @@ struct GlRenderer final : GxCore {
     glUniform4fv(atmosHaze, 1, colourMode >= 3 ? rh : fixed::kAtmosNone);  // Requiem: the zone's mist
     glUniform4fv(atmosShape, 1, colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
     {
-      // the light effects: their strengths, the shafts' source above the picture's top (GL: y up), their colour
+      // the depth of the figures: contact shadow, rim, its colour
       const float *lv = lightFx > 0 ? fixed::kLightFx[lightFx - 1] : fixed::kAtmosNone;
       const float scale = static_cast<float>(Lo(kEfbWidth)) / 640.0f;
-      glUniform4f(atmosFx, lv[0], lv[1], lv[2], scale);
-      glUniform4f(atmosLight, region[0] + 0.62f * region[2], region[1] + 1.15f * region[3], 0.6f, 0.0f);
+      glUniform4f(atmosFx, lv[0], lv[1], 0.0f, scale);
       float lc[4];
       fixed::LightFxColour(colourMode, room, SceneFog(), lc);
       glUniform4fv(atmosLightCol, 1, lc);

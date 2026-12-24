@@ -5227,13 +5227,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setCodecCall
   codecBox.callers = std::move(callers);
 }
 
-// "Remake lighting" (the menu, wish of DevJunior, 27.11.2026: an advanced lighting, light and optional): contact
-// shadows, light shafts from the open sky and a rim light at the figures' edges (GxCore::SetLightFx); 0 off, 1 light,
-// 2 strong.
+// "Character depth" (the menu, DevJunior, 24.12.2026): contact shadows and a rim light on what is near (GxCore::SetLightFx); 0 off,
+// 1 light, 2 strong.
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setLightFx(JNIEnv *, jclass, jint level) {
   const int want = level < 0 ? 0 : level > 2 ? 2 : level;
   if (optLightFx.exchange(want) != want)
-    LOG("remake lighting: %s", want == 2 ? "strong" : want == 1 ? "light" : "off");
+    LOG("character depth: %s", want == 2 ? "strong" : want == 1 ? "light" : "off");
 }
 
 // Lens flares (the menu, wish of the project owner, 04.11.2026): a faint glow at the game's lights (GxRenderer::SetFlares);

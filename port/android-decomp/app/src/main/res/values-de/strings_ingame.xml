@@ -66,6 +66,8 @@
     <string name="ingame_flares_help">Lens Flares: schwache farbige Ringe von den hellsten Lichtern, wie bei einem Kameraobjektiv. Lichthöfe + Lens Flares: zusätzlich ein weicher Schein an Kerzen, Fackeln und Lampen.</string>
     <string name="ingame_figure_light">Figurenlicht</string>
     <string name="ingame_figure_light_help">Figurenlicht: Haut, Haare und Kleidung behalten unter starken Lampen ihre eigenen Farben, statt weiß und gelb auszubrennen. Räume, Nebel und Effekte bleiben, wie sie sind. Studio: Licht für jeden Bildpunkt gibt Gesichtern, Haaren und Kleidung Tiefe, mit gedämpften Tönen; braucht mehr Grafikleistung.</string>
+    <string name="ingame_figure_depth">Figurentiefe</string>
+    <string name="ingame_figure_depth_help">Figurentiefe: weiche Schatten, wo sich Dinge berühren, und ein schwacher Lichtrand, nur bei dem, was nah an der Kamera ist. Kostet etwas Grafikleistung; bei Rucklern ausschalten.</string>
     <string name="ingame_figure_studio">Studio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: Die hellsten Stellen (Lampen, Feuer, Sonnenlicht) leuchten weich; Anzeigen und Menüs bleiben scharf. Aus, solange eine Einstellung des Potato-Modus an ist.</string>
@@ -446,6 +448,7 @@
     <string name="ingame_colour_warm">Warmer Film</string>
     <string name="ingame_colour_horror">Survival-Horror</string>
     <string name="ingame_colour_requiem">Requiem</string>
+    <string name="ingame_colour_definition">Definition</string>
     <string name="ingame_colour_strength">Stärke</string>
     <string name="ingame_colour_help">Warmer Film hebt Braun- und Goldtöne hervor; Survival-Horror macht die Farben blass und den Kontrast härter. Stärke legt fest, wie viel.</string>
     <string name="ingame_skip_normal_help">Frame-Skip Normal: Hinkt der Grafikchip hinterher, wird ein fertiges Bild weggelassen, damit das Spiel seine normale Geschwindigkeit behält.</string>

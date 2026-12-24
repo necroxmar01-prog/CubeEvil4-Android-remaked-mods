@@ -2761,14 +2761,12 @@ struct VkRenderer final : GxCore {
     Put(pc, atmosFx, "haze", colourMode >= 3 ? rh : fixed::kAtmosNone);  // Requiem: the zone's mist
     Put(pc, atmosFx, "shape", colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
     {
-      // the light effects: their strengths, the shafts' source above the picture's top (Vulkan: y down), their colour
+      // the depth of the figures: contact shadow, rim, its colour
       const float *lv = lightFx > 0 ? fixed::kLightFx[lightFx - 1] : fixed::kAtmosNone;
-      const float fxv[4] = {lv[0], lv[1], lv[2], static_cast<float>(Lo(kEfbWidth)) / 640.0f};
-      const float lp[4] = {region[0] + 0.62f * region[2], region[1] - 0.15f * region[3], 0.6f, 0.0f};
+      const float fxv[4] = {lv[0], lv[1], 0.0f, static_cast<float>(Lo(kEfbWidth)) / 640.0f};
       float lc[4];
       fixed::LightFxColour(colourMode, room, SceneFog(), lc);
       Put(pc, atmosFx, "fx", fxv);
-      Put(pc, atmosFx, "light", lp);
       Put(pc, atmosFx, "lightCol", lc);
     }
     BindFixedNamed(atmosFx, {{"depths", efbDepth.view, nearestClamp}}, pc);

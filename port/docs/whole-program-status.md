@@ -26773,3 +26773,16 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Nachtrag: der erste Stand (222204ed) scheiterte in der CI zu Recht: `pSmx` ist in scroll.cpp `static`, der Bau hatte dafür einen leeren Ersatz angelegt, es hätte
   sich nichts bewegt. Die Meldung „stub not in stubs-expected.txt“ stand auch in den Bauten hier und war übersehen. Jetzt meldet Patch 1028 (`mod-scenery-moves`)
   die markierten Gegenstände selbst. Nebel ohne Streifen („la niebla hace que parezca que tiene caminos“).
+
+## 24.12.2026 – Mods: Figurentiefe und Farbe „Definition“
+
+- Wunsch: „tecnología del reshade que mejore la atmósfera y profundidad del personaje pero sin perder fps y subir carga“, dazu ein ReShade-Preset (nur eine .ini, nichts
+  davon im Repository). Aktiv sind dort neun Effekte (Ambient Remove, Local Laplacian, RT Correct Color, Technicolor2, Clarity2, DPX, Image Sharpening, CAS,
+  Monochrome 0,9): Farbe, Kontrast, Schärfe; keiner nutzt die Tiefe.
+- Farbe 4 „Definition“ im selben Durchgang wie Requiem (`kColourFs`, eigene Rechnung, gleich viele Texturzugriffe): Schwarzpunkt, örtlicher Kontrast in dunklen Teilen,
+  Schärfe, kein Blaustich, kein Korn, keine dunklen Ecken; der Dunst der Zone wie bei Requiem. Die alte Nummer 4 („Remake“) gab es nur am 27.11.
+- „Character depth“ (Menü, aus als Vorgabe, Schlüssel `figureDepth`): Kontaktschatten (vier Tiefen, unter 7 m) und Lichtrand (zwei Tiefen, unter 4 m). Das alte
+  „Remake lighting“ (bis zu 20 Zugriffe in jedem Bildpunkt, mit Lichtstrahlen) ruckelte und ist damit ersetzt. Mit Requiem oder Definition kein zusätzlicher Durchgang,
+  ohne beide einer.
+- Geprüft: `gx_gl_check` 0 Fehler (neu: nur neben der Figur dunkler, nur ihr Rand heller, Rest gleich; Grau behält seine Helligkeit), strenge Shaderprüfung 0 abgelehnt,
+  Übersetzungen ok. Nicht geprüft: Kosten und Aussehen auf dem Gerät.

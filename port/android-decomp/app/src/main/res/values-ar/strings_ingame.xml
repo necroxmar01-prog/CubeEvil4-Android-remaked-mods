@@ -70,6 +70,8 @@
     <string name="ingame_flares_help">وهج العدسة: حلقات ملونة خافتة من أسطع الأضواء، كما تصنعها عدسة الكاميرا. هالات + وهج العدسة: وأيضًا توهج ناعم عند الشموع والمشاعل والمصابيح.</string>
     <string name="ingame_figure_light">إضاءة الشخصيات</string>
     <string name="ingame_figure_light_help">إضاءة الشخصيات: تحتفظ البشرة والشعر والملابس بألوانها تحت الأضواء القوية بدل أن تحترق إلى الأبيض والأصفر. تبقى الأماكن والضباب والمؤثرات كما هي. استوديو: إضاءة لكل بكسل تمنح الوجوه والشعر والملابس عمقًا مع ألوان هادئة؛ تحتاج إلى قدرة أكبر من شريحة الرسوميات.</string>
+    <string name="ingame_figure_depth">عمق الشخصيات</string>
+    <string name="ingame_figure_depth_help">عمق الشخصيات: ظلال ناعمة عند تلامس الأشياء وحافة ضوء خفيفة، فقط لما هو قريب من الكاميرا. يستهلك قليلاً من قدرة الرسوميات؛ أوقفه إذا تقطعت اللعبة.</string>
     <string name="ingame_figure_studio">استوديو</string>
     <string name="ingame_bloom">التوهج</string>
     <string name="ingame_bloom_help">التوهج: أسطع الأجزاء (المصابيح والنار وضوء الشمس) تتوهج بنعومة؛ وتبقى الواجهة والقوائم واضحة. متوقف ما دام أحد إعدادات وضع Potato مفعّلًا.</string>
@@ -463,6 +465,7 @@
     <string name="ingame_colour_warm">فيلم دافئ</string>
     <string name="ingame_colour_horror">رعب البقاء</string>
     <string name="ingame_colour_requiem">&#x200F;Requiem</string>
+    <string name="ingame_colour_definition">وضوح</string>
     <string name="ingame_colour_strength">الشدة</string>
     <string name="ingame_colour_help">يُبرز الفيلم الدافئ الألوان البنية والذهبية؛ ويجعل رعب البقاء الألوان باهتة والتباين أقوى. تحدد الشدة المقدار.</string>
     <string name="ingame_skip_normal_help">‏تخطي الإطارات عادي: عندما تتأخر شريحة الرسوميات يُتخطى إطار جاهز حتى تحافظ اللعبة على سرعتها العادية.</string>

@@ -566,8 +566,8 @@ constexpr char kDofMixFs[] =
 constexpr float kAtmosHaze[4] = {0.20f, 0.23f, 0.28f, 0.45f};
 constexpr float kAtmosShape[4] = {4000.0f, 14000.0f, 0.60f, 0.0f};
 constexpr float kAtmosNone[4] = {0.0f, 0.0f, 0.0f, 0.0f};  // no haze (the light effects alone)
-// the light effects' strengths per level (GxCore::lightFx 1 light, 2 strong): contact shadows, shafts, rim
-constexpr float kLightFx[2][3] = {{0.6f, 0.7f, 0.6f}, {1.0f, 1.0f, 1.0f}};
+// the depth of the figures per level (GxCore::lightFx 1 light, 2 strong): contact shadow, rim
+constexpr float kLightFx[2][2] = {{0.6f, 0.5f}, {1.0f, 0.9f}};
 // "Remake" (colour mode 4; wish of DevJunior, 27.11.2026: "an ambience per zone: each area its tone, its light and its
 // mist, the village at dusk with a cold mist, the lake at night with a storm, the castle with warm candle light and the
 // island grey-green ... a remake ambience for low-end devices"; "the light of the remake is colder and more vibrant,
@@ -663,7 +663,7 @@ inline const RemakeZone &RemakeZoneOf(unsigned room, const float *fog) {
     return kZoneVillageDusk;
   return z;
 }
-// the light effects' colour (the shafts; .a the rim's strength): the zone's light with "Remake", else a neutral warm
+// the rim light's colour (.a its strength): the zone's light with "Remake", else a neutral warm
 inline void LightFxColour(int colourMode, unsigned room, const float *fog, float out[4]) {
   const float neutral[4] = {0.95f, 0.90f, 0.80f, 0.5f};
   const float *c = neutral;
@@ -672,7 +672,7 @@ inline void LightFxColour(int colourMode, unsigned room, const float *fog, float
                      island[4] = {0.80f, 0.90f, 0.84f, 0.5f};
   if (&RemakeZoneOf(room, fog) == &kZoneForestNight) {
     c = storm;  // the moon's
-  } else if (colourMode == 4) {
+  } else if (colourMode >= 3) {
     const RemakeZone &z = RemakeZoneOf(room, fog);
     c = &z == &kZoneVillage || &z == &kZoneVillageDusk ? village : &z == &kZoneLake ? lake : &z == &kZoneStorm ? storm
         : &z == &kZoneCandle ? candle : &z == &kZoneIsland ? island : neutral;
@@ -704,10 +704,9 @@ inline float StormFlash(unsigned n) {
 }
 constexpr char kAtmosFs[] =
     "uniform vec4 haze;\nuniform vec4 shape;\n"
-    // the light effects (wish of DevJunior, 27.11.2026: "an advanced lighting, light, as an option"; GxCore::lightFx):
-    // fx = contact shadows, light shafts, rim light, the picture's scale (EFB pixels per GameCube pixel); light = the
-    // shafts' source (EFB pixels) and the shafts' reach; lightCol = their colour and the rim's share of it
-    "uniform vec4 fx;\nuniform vec4 light;\nuniform vec4 lightCol;\nout vec4 o;\n"
+    // fx = contact shadow, rim light, 0, the picture's scale (EFB pixels per GameCube pixel); lightCol = the rim's colour and
+    // its share (GxCore::lightFx, the menu's "Character depth")
+    "uniform vec4 fx;\nuniform vec4 lightCol;\nout vec4 o;\n"
     "void over(inout vec4 acc, vec3 c, float a) {\n"
     "  acc.rgb = c * a + acc.rgb * (1.0 - a);\n"
     "  acc.a = a + acc.a * (1.0 - a);\n"
@@ -719,45 +718,28 @@ constexpr char kAtmosFs[] =
     "  vec4 acc = vec4(0.0);\n"
     "  float a = sky ? haze.a * shape.z : haze.a * (1.0 - exp(-max(d - shape.x, 0.0) / shape.y));\n"
     "  if (a > 0.004) over(acc, haze.rgb, a);\n"
-    // contact shadows: eight depths on a ring that shrinks with the distance; a nearer one (within 2 m in front) darkens
-    "  if (fx.x > 0.0 && !sky) {\n"
-    "    float r = clamp(60000.0 / d, 1.5, 12.0) * fx.w;\n"
+    // depth of the figures (DevJunior, 24.12.2026: "que mejore la atmósfera y profundidad del personaje pero sin perder fps"; the
+    // first version of 27.11.2026, up to 20 reads in every pixel with its light shafts, stuttered): only what is nearer than 7 m,
+    // four reads for the contact shadow, two more within 4 m for the rim; the rest of the picture reads nothing more
+    "  if (!sky && d < 7000.0 && fx.x > 0.0) {\n"
+    "    float near = 1.0 - smoothstep(4500.0, 7000.0, d);\n"
+    // two pairs of opposite depths: on anything flat, however steep it is seen, a pair's mean is the pixel's own distance;
+    // where it is less, something stands close in front (up to 25 cm, gone at 40: leaves far in front drew halos)
+    "    vec2 r = vec2(0.92, 0.38) * clamp(24000.0 / d, 2.0, 12.0) * fx.w;\n"
     "    float occ = 0.0;\n"
-    "    for (int i = 0; i < 4; ++i) {\n"
-    "      float an = float(i) * 1.570796 + 0.39;\n"
-    "      float ds = distanceAt(t + vec2(cos(an), sin(an)) * r * (i % 2 == 0 ? 1.0 : 0.55));\n"
-    "      float df = d - ds;\n"
-    // only an occluder within ~40 cm in front counts (DevJunior, 27.11.2026, device pictures: "looks more like a
-    // rendering error and outlines": leaves far in front of the ground drew dark halos round all the foliage)
-    "      occ += clamp(df / 120.0, 0.0, 1.0) * (1.0 - clamp((df - 250.0) / 150.0, 0.0, 1.0));\n"
+    "    for (int i = 0; i < 2; ++i) {\n"
+    "      vec2 k = i == 0 ? r : vec2(-r.y, r.x) * 0.55;\n"
+    "      float a1 = d - distanceAt(t + k), b1 = d - distanceAt(t - k);\n"
+    "      occ += clamp((max(a1, -400.0) + max(b1, -400.0)) / 160.0, 0.0, 1.0)\n"
+    "           * (1.0 - smoothstep(250.0, 400.0, max(a1, b1)));\n"
     "    }\n"
-    "    over(acc, vec3(0.0), clamp(occ / 4.0 * 1.2 - 0.15, 0.0, 1.0) * fx.x * 0.45);\n"
-    "  }\n"
-    // light shafts: from this pixel towards the source, how much open sky lies on the way (nearer counts more)
-    "  if (fx.y > 0.0) {\n"
-    "    vec2 st = (light.xy - t) * light.z / 8.0;\n"
-    "    float acc2 = 0.0, wsum = 0.0, w = 1.0;\n"
-    "    for (int i = 1; i <= 8; ++i) {\n"
-    "      acc2 += w * (distanceAt(t + st * float(i)) > 1.0e8 ? 1.0 : 0.0);\n"
-    "      wsum += w;\n"
-    "      w *= 0.80;\n"
+    "    over(acc, vec3(0.0), occ * 0.5 * near * fx.x * 0.55);\n"
+    // the rim: far behind on one side only (on both: a twig, a leaf)
+    "    if (d < 4000.0) {\n"
+    "      float e = 2.0 * fx.w, back = d * 1.5 + 600.0;\n"
+    "      float l1 = step(back, distanceAt(t - vec2(e, 0.0))), r1 = step(back, distanceAt(t + vec2(e, 0.0)));\n"
+    "      over(acc, lightCol.rgb * 0.8, abs(l1 - r1) * fx.y * lightCol.a * 0.7);\n"
     "    }\n"
-    // only clear gaps (squared; a forest with sky everywhere above washed the whole picture out)
-    "    float shaft = acc2 / wsum;\n"
-    "    shaft = shaft * shaft * (sky ? 0.25 : 1.0);\n"
-    "    over(acc, lightCol.rgb, clamp(shaft * fx.y * 0.20, 0.0, 0.3));\n"
-    "  }\n"
-    // rim light: a near thing's edge against something far behind it (the figures against the background)
-    // only the figures near the camera (within 3.5 m), against something at least half again as far, on a side where
-    // the far side holds over 3 times the step (not twigs and leaves); faint
-    "  if (fx.z > 0.0 && !sky && d < 3500.0) {\n"
-    "    float e = 2.0 * fx.w, far = 0.0;\n"
-    "    for (int k = 0; k < 4; ++k) {\n"
-    "      vec2 dir = k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(-1.0, 0.0) : k == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);\n"
-    "      float d1 = distanceAt(t + dir * e), d3 = distanceAt(t + dir * e * 3.0);\n"
-    "      far += (d1 > d * 1.5 + 600.0 && d3 > d * 1.5 + 600.0) ? 1.0 : 0.0;\n"
-    "    }\n"
-    "    over(acc, lightCol.rgb * 0.8, clamp(far * 0.25, 0.0, 0.5) * fx.z * lightCol.a * 0.5);\n"
     "  }\n"
     "  if (acc.a < 0.004) discard;\n"
     "  o = vec4(acc.rgb / acc.a, acc.a);\n"
@@ -788,18 +770,18 @@ constexpr char kColourFs[] =
     "    g = vec3(l) + (c - vec3(l)) * (1.0 + 0.30 * warm - 0.15 * (1.0 - warm));\n"
     "    g *= vec3(1.0) + vec3(0.06, 0.0, -0.14) * clamp(l * 1.6, 0.0, 1.0);\n"
     "    g = clamp(scurve(clamp(g, 0.0, 1.0), 0.25), 0.0, 1.0);\n"
-    // "Remake" (mode 4) is Requiem's grade with the zone on top (wish of DevJunior, 27.11.2026: "make the remake take
+    // "Remake" (once mode 4, since 27.11.2026 part of 3) is Requiem's grade with the zone on top (wish of DevJunior, 27.11.2026: "make the remake take
     // the requiem as its base, its lighting and colours are very good"): see the mode 4 lines below
     "  } else if (mode == 3 || mode == 4) {\n"
     // (third round, 15.11.2026, "like Requiem or the remake, without losing FPS": the GameCube's soft textures sharpened
     // as AMD's contrast-adaptive sharpening does, four more texels: strong where the detail is faint, little at hard
     // edges, so no halos)
-    "    vec2 px = 1.0 / vec2(textureSize(src, 0));\n"
+    "    vec2 px = (mode == 4 ? 1.6 : 1.0) / vec2(textureSize(src, 0));\n"
     "    vec3 n = texture(src, vUv + vec2(0.0, px.y)).rgb, s = texture(src, vUv - vec2(0.0, px.y)).rgb;\n"
     "    vec3 e = texture(src, vUv + vec2(px.x, 0.0)).rgb, w4 = texture(src, vUv - vec2(px.x, 0.0)).rgb;\n"
     "    vec3 mn = min(c, min(min(n, s), min(e, w4))), mx = max(c, max(max(n, s), max(e, w4)));\n"
     "    vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, vec3(0.001)), 0.0, 1.0));\n"
-    "    vec3 wt = -amp * 0.16;\n"
+    "    vec3 wt = -amp * 0.16, c0 = c;\n"
     "    c = clamp((c + wt * (n + s + e + w4)) / (1.0 + 4.0 * wt), 0.0, 1.0);\n"
     "    l = lum(c);\n"
     // "Requiem" (wish of DevJunior, 15.11.2026, a rainy night street of Resident Evil Requiem as the reference; "it
@@ -814,6 +796,15 @@ constexpr char kColourFs[] =
     // surroundings, it looks yellow": the figures kept their warm colours while everything round them turned cold)
     // the scene's cold cast on coloured things too (70 %, greys all of it), and a gentler colour lift
     "    float w = 0.7 + 0.3 * grey;\n"
+    "    if (mode == 4) {\n"
+    // "Definition" (24.12.2026, DevJunior's ReShade preset as the example: ambient light taken out, local contrast in the dark
+    // parts, black point, contrast, sharpening; nine effects there, own maths here, on the four texels read already): no
+    // cold cast; the middle tones stay where they were
+    "      c = clamp(c + (c0 - 0.25 * (n + s + e + w4)) * 0.6 * (1.0 - smoothstep(0.35, 0.8, l)), 0.0, 1.0);\n"
+    "      g = max(c - vec3(0.021, 0.036, 0.034) * (1.0 - c) * (1.0 - c), 0.0);\n"
+    "      g = scurve(pow(g, vec3(0.90)), 0.35);\n"
+    "      g = clamp(vec3(lum(g)) + (g - vec3(lum(g))) * 1.04, 0.0, 1.0);\n"
+    "    } else {\n"
     "    g = vec3(l) + (c - vec3(l)) * 1.05;\n"
     // (fourth round, 16.11.2026, "the Requiem mode is very dark": the old curve took a 20 % grey down to 6 %; now the
     // brightness stays where the game had it, a 20 % grey 18 %, the middle tones as they were; the cold cast milder on
@@ -822,6 +813,7 @@ constexpr char kColourFs[] =
     "    g = scurve(pow(g, vec3(0.95)), 0.35);\n"
     "    float lg = lum(g);\n"
     "    g = clamp(g + w * lg * (1.0 - lg) * 4.0 * vec3(-0.025, 0.008, 0.035), 0.0, 1.0);\n"
+    "    }\n"
     // "Remake": the zone (RemakeZone) on Requiem's grade: half its exposure, the shadows' and the lights' tint, the
     // lights' glow; with a storm rain streaks and the lightning's cold light
     "    if (mode >= 3) {\n"  // Requiem with the zone (since 27.11.2026: "Remake" folded into Requiem)
@@ -841,12 +833,14 @@ constexpr char kColourFs[] =
     "      }\n"
     "      g = clamp(g, 0.0, 1.0);\n"
     "    }\n"
+    "    if (mode == 3) {\n"  // ("Definition" has no dark corners and no grain)
     "    vec2 d = (vUv - 0.5) * vec2(1.0, 0.8);\n"
     "    g *= 1.0 - 0.30 * smoothstep(0.35, 0.85, length(d));\n"
     // a fine film grain that moves each picture, most in the middle tones (none in black, none in white)
     "    float h = fract(sin(dot(floor(gl_FragCoord.xy) + seed, vec2(12.9898, 78.233))) * 43758.5453);\n"
     "    float lm = lum(g);\n"
     "    g = clamp(g + (h - 0.5) * 0.045 * lm * (1.0 - lm) * 4.0, 0.0, 1.0);\n"
+    "    }\n"
     "  } else {\n"
     "    g = vec3(l) + (c - vec3(l)) * 0.40;\n"
     "    g = scurve(clamp((g - 0.03) / 0.97, 0.0, 1.0), 0.45);\n"
