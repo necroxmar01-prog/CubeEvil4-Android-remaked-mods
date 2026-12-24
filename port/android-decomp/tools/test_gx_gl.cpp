@@ -4056,6 +4056,18 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   Check(nightNear[1] > dayNear[1] + 8 && nightFar[0] > dayFar[0] + 20 && nightFar[1] > dayFar[1] + 20 &&
             close(blendFar, dayFar),
         what);
+  // the village (r101): the disc's fog keeps its bright mist, a room mod's darker one gets the dusk
+  r.SetRoom(0x101);
+  scene(false, 0x716C5A);
+  const auto villageNear = at(100, 300), villageFar = at(300, 300);
+  scene(false, 0x686154);
+  const auto duskNear = at(100, 300), duskFar = at(300, 300);
+  std::fprintf(stderr, "  village (%s): day near %d %d %d far %d %d %d, dusk near %d %d %d far %d %d %d\n", tag, villageNear[0],
+               villageNear[1], villageNear[2], villageFar[0], villageFar[1], villageFar[2], duskNear[0], duskNear[1], duskNear[2],
+               duskFar[0], duskFar[1], duskFar[2]);
+  std::snprintf(what, sizeof(what), "atmosphere (%s): the village at dusk is not washed out by its day's mist", tag);
+  // (the wall is blue, the day's mist beige: what is washed out loses the difference)
+  Check(duskFar[2] - duskFar[0] > villageFar[2] - villageFar[0] + 8, what);
   r.SetRoom(~0u);
   const unsigned beforeOther = r.Stats().atmosPasses;
   r.SetColour(1, 2);

@@ -37,7 +37,11 @@ import yz2_pack as Y  # noqa: E402
 UP = np.array([0.0, 1.0, 0.0])
 ROOFS = {35: (30, 11, 0.835), 72: (40, 7, 1.0), 39: (28, 5, 1.0)}  # texture: tiles across, rows, how much of it is roof
 WALL, CHIMNEY = 38, 67
-GLOW = 64  # a free number of the object list, for what shines: mist and flames
+# free numbers of the object list. What shines (mist, flames) is added to the picture; what moves has MOVES in its flags and
+# its kind above (port/whole/runtime/scene_motion.cpp)
+GLOW, MIST_A, MIST_B, FIRE_A, FIRE_B, LEAVES = 64, 65, 66, 67, 68, 69
+MOVES, DRIFT, FLAME, FALL = 0x44560000, 0x100, 0x200, 0x300
+LEAF_PERIOD = 4000.0  # mm, kFallPeriod there
 DOOR = (20700.0, 3440.0)  # the church's, and which way it looks
 DOOR_OUT = (-0.94, 0.0, 0.35)
 TREES, TOWER, TOWER_AT = 17, 44, (18465.0, -6321.0)
@@ -590,14 +594,14 @@ def pines(mesh, room, ground, tex, rng, count=125):
     print("  %d pines" % len(got))
 
 
-def bushes(mesh, room, ground, tex, rng, count=110):
+def bushes(mesh, room, ground, tex, rng, count=300):
     """Autumn undergrowth behind the fences: two crossed cards each."""
     way = np.concatenate([t.reshape(-1, 3) for _, x, t in room if x in OPEN or x in ROOFS])[:, [0, 2]]
     got = tries = 0
     while got < count and tries < 30000:
         tries += 1
         p = way[rng.integers(len(way))] + rng.uniform(-12000, 12000, 2)
-        if not 4300 < np.hypot(*(way - p).T).min() < 9000:
+        if not 3000 < np.hypot(*(way - p).T).min() < 9500:
             continue
         y = ground(p[0], p[1])
         if y is None:
@@ -633,45 +637,110 @@ def hills(mesh, tex, rng):
             mesh.quad(tex, q, uv, [unit(c - p) for p in q])
 
 
-def mist(mesh, room, ground, tex, rng, count=30):
-    """Low mist over the ways: loose sheets at the height of a knee to a hip, thinning out to their edges."""
+def cards(mesh, tex, foot, w, h, u, wide, count, rng, up=0.4):
+    """`count` upright cards crossed at `foot`, seen from both sides; `u`, `wide`: their part of the picture."""
+    yaw = rng.uniform(0, 3.14)
+    for k in range(count):
+        t = yaw + k * math.pi / count
+        s = np.array([math.cos(t), 0, math.sin(t)])
+        q = [foot - s * w / 2, foot + s * w / 2, foot + s * w / 2 + UP * h, foot - s * w / 2 + UP * h]
+        uv = [(u, 1), (u + wide, 1), (u + wide, 0), (u, 0)]
+        f = np.cross(s, UP)
+        for side in (1, -1):
+            n = [unit(f * side * 0.5 + UP * g) for g in (up, up, up + 0.5, up + 0.5)]
+            for i in ((0, 1, 2), (0, 2, 3)):
+                mesh.tri(tex, [q[j] for j in i], [uv[j] for j in i], [n[j] for j in i])
+
+
+def leafy_trees(mesh, room, ground, tex, rng, count=46):
+    """Broad trees in autumn between the bushes and the pines."""
+    way = np.concatenate([t.reshape(-1, 3) for _, x, t in room if x in OPEN or x in ROOFS])[:, [0, 2]]
+    got, tries = [], 0
+    while len(got) < count and tries < 30000:
+        tries += 1
+        p = way[rng.integers(len(way))] + rng.uniform(-14000, 14000, 2)
+        if not 4200 < np.hypot(*(way - p).T).min() < 12000 or any(np.hypot(*(p - g)) < 4200 for g in got):
+            continue
+        y = ground(p[0], p[1])
+        if y is None:
+            continue
+        got.append(p)
+        h = rng.uniform(5200, 9800)
+        cards(mesh, tex, np.array([p[0], y - 200, p[1]]), h * rng.uniform(0.85, 1.1), h, int(rng.integers(2)) * 0.5, 0.5, 3, rng)
+    print("  %d leafy trees" % len(got))
+
+
+def grass(mesh, room, ground, tex, keep_off, rng, count=850):
+    """Dry tufts at the feet of walls and fences and along the ways' edges."""
+    spots = []
+    for _, x, t in room:
+        if x in (WALL, 26, 27, 28, 29, 47, 49, 52):
+            spots.append(t.reshape(-1, 3))
+    spots = np.concatenate(spots)
+    got = tries = 0
+    while got < count and tries < 40000:
+        tries += 1
+        p = spots[rng.integers(len(spots))] + np.r_[rng.uniform(-650, 650), 0, rng.uniform(-650, 650)]
+        if np.hypot(p[0], p[2]) > 46000:
+            continue
+        y = ground(p[0], p[2], p[1])
+        if y is None or abs(y - p[1]) > 500 or np.hypot(*(keep_off[:, [0, 2]] - p[[0, 2]]).T).min() < 1100:
+            continue
+        got += 1
+        h = rng.uniform(280, 760)
+        cards(mesh, tex, np.array([p[0], y - 25, p[2]]), h * rng.uniform(1.1, 1.9), h, int(rng.integers(2)) * 0.5, 0.5, 1, rng, 0.9)
+    print("  %d tufts of grass" % got)
+
+
+def falling(mesh, tex, rng, count=260):
+    """Leaves in the air over the village, the same every LEAF_PERIOD upwards: moved down by up to one period they fall for ever."""
+    for _ in range(count):
+        r, t = 27000 * math.sqrt(rng.random()), rng.uniform(0, 6.28)
+        x, y0, z, s = r * math.cos(t), rng.uniform(0, LEAF_PERIOD), r * math.sin(t), rng.uniform(45, 85)
+        a = unit(rng.normal(size=3))
+        b = unit(np.cross(a, rng.normal(size=3)))
+        for k in range(3):
+            c = np.array([x, y0 + k * LEAF_PERIOD, z])
+            q = [c - a * s - b * s * .6, c + a * s - b * s * .6, c + a * s + b * s * .6, c - a * s + b * s * .6]
+            mesh.quad(tex, q, [(0, 1), (1, 1), (1, 0), (0, 0)], [UP] * 4)
+
+
+def mist(meshes, room, ground, tex, rng, count=34):
+    """Low mist over the ways, in two groups that drift apart: loose sheets between knee and hip, and upright wisps that give it
+    depth from the height of the eyes. All of it thins out to its edges."""
     way = np.concatenate([t.mean(1) for _, x, t in room if x in (47, 53, 49, 85)])
     built = np.concatenate([t.reshape(-1, 3) for _, x, t in room if x in (WALL, 28, 64)])[:, [0, 2]]
-    got, tries = [], 0
+    got, tries, wisps = [], 0, 0
     while len(got) < count and tries < 20000:
         tries += 1
         p = way[rng.integers(len(way))][[0, 2]] + rng.uniform(-2500, 2500, 2)
-        if np.hypot(*(built - p).T).min() < 2600 or any(np.hypot(*(p - g)) < 4400 for g in got) or np.hypot(*p) > 40000:
+        if np.hypot(*(built - p).T).min() < 2300 or any(np.hypot(*(p - g)) < 4300 for g in got) or np.hypot(*p) > 42000:
             continue
-        a, b, yaw, lift = rng.uniform(3600, 6200), rng.uniform(2600, 4200), rng.uniform(0, 3.14), rng.uniform(420, 950)
-        n = 4
-        q = np.zeros((n + 1, n + 1, 3))
-        ok = True
-        for i in range(n + 1):
-            for j in range(n + 1):
-                u, v = (i / n - 0.5) * 2, (j / n - 0.5) * 2
-                x, z = p[0] + u * a * math.cos(yaw) - v * b * math.sin(yaw), p[1] + u * a * math.sin(yaw) + v * b * math.cos(yaw)
-                y = ground(x, z)
-                if y is None:
-                    ok = False
-                    break
-                q[i, j] = x, y + lift + 90 * math.sin(3 * u + 2 * v), z
-            if not ok:
-                break
-        if not ok or np.ptp(q[..., 1]) > 520:
+        a, b, yaw = rng.uniform(3800, 6400), rng.uniform(2800, 4400), rng.uniform(0, 3.14)
+        c, d = np.array([math.cos(yaw), math.sin(yaw)]), np.array([-math.sin(yaw), math.cos(yaw)])
+        y = [ground(*(p + c * a * u + d * b * v)) for u in (-0.8, 0, 0.8) for v in (-0.8, 0, 0.8)]
+        if any(k is None for k in y) or np.ptp(y) > 900:
             continue
-        q[..., 1] = 0.35 * q[..., 1] + 0.65 * q[..., 1].max()  # nearly level: it must not dip into a bank
+        mesh = meshes[len(got) % 2]
         got.append(p)
-        f = int(rng.integers(2)) * 0.5
-        for i in range(n):
-            for j in range(n):
-                k = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
-                mesh.quad(tex, [q[c] for c in k], [(f + c[0] / n / 2, c[1] / n) for c in k], [UP] * 4)
-    print("  %d sheets of mist" % len(got))
+        base, f = max(y), int(rng.integers(2)) * 0.5
+        lift = rng.uniform(330, 800)
+        q = [p - c * a - d * b, p + c * a - d * b, p + c * a + d * b, p - c * a + d * b]
+        mesh.quad(tex, [np.array([k[0], base + lift, k[1]]) for k in q], [(f, 0), (f + 0.5, 0), (f + 0.5, 1), (f, 1)], [UP] * 4)
+        for _ in range(3):
+            m = p + c * rng.uniform(-0.5, 0.5) * a + d * rng.uniform(-0.6, 0.6) * b
+            t = yaw + rng.uniform(-1.3, 1.3)
+            s, w, h = np.array([math.cos(t), 0, math.sin(t)]), rng.uniform(2600, 4600), rng.uniform(900, 1900)
+            o, f = np.array([m[0], base - 0.25 * h, m[1]]), int(rng.integers(2)) * 0.5
+            mesh.quad(tex, [o - s * w, o + s * w, o + s * w + UP * 1.9 * h, o - s * w + UP * 1.9 * h],
+                      [(f, 1), (f + 0.5, 1), (f + 0.5, 0), (f, 0)], [UP] * 4)
+            wisps += 1
+    print("  %d sheets of mist, %d wisps" % (len(got), wisps))
 
 
-def torches(solid, glow, room, ground, timber, flame, halo, rng):
-    """Two torches beside the church's door: the flame stands still, its light on the wall is drawn."""
+def torches(solid, glow, fires, room, ground, timber, flame, halo, rng):
+    """Two torches beside the church's door, each flame (`fires`: a mesh and its place) for itself, so that it can flicker; the
+    light on the wall is drawn."""
     n = unit(np.array(DOOR_OUT))
     side = np.cross(UP, n)
     t = np.concatenate([t for _, x, t in room if x not in OPEN and x not in ROOFS])
@@ -704,11 +773,12 @@ def torches(solid, glow, room, ground, timber, flame, halo, rng):
         for a in (0.0, 1.05, 2.1):
             c = side * math.cos(a) + n * math.sin(a)
             for tex, wide, low, high in ((flame, 210, -60, 640), (halo, 900, -760, 1040)):
-                glow.quad(tex, [head - c * wide + UP * low, head + c * wide + UP * low, head + c * wide + UP * high, head - c * wide + UP * high],
+                fires[done][0].quad(tex, [head - c * wide + UP * low, head + c * wide + UP * low, head + c * wide + UP * high, head - c * wide + UP * high],
                           [(0, 1), (1, 1), (1, 0), (0, 0)], [UP] * 4)
         c = at + n * 40
         glow.quad(halo, [c - side * 1700 - UP * 1500, c + side * 1700 - UP * 1500, c + side * 1700 + UP * 1700, c - side * 1700 + UP * 1700],
                   [(0, 1), (1, 1), (1, 0), (0, 0)], [n] * 4)
+        fires[done][1][:] = head
         done += 1
     print("  %d torches" % done)
 
@@ -773,6 +843,51 @@ def bush_picture(rng, w=128, h=128):
     return col.resize((2 * w, h), Image.LANCZOS), mask.resize((2 * w, h), Image.LANCZOS)
 
 
+def tree_picture(rng, w=256, h=256):
+    """Two broad trees, one ochre, one a tired green, and their mask."""
+    k = 3
+    col, mask = Image.new("RGB", (2 * w * k, h * k), (34, 27, 17)), Image.new("L", (2 * w * k, h * k), 0)
+    dc, dm = ImageDraw.Draw(col), ImageDraw.Draw(mask)
+
+    def branch(x, y, a, ln, wide, one, depth):
+        x1, y1 = x + math.sin(a) * ln, y - math.cos(a) * ln
+        dm.line((x, y, x1, y1), fill=255, width=max(2, int(wide)))
+        dc.line((x, y, x1, y1), fill=(30, 25, 20), width=max(3, int(wide) + 2))
+        if depth == 0 or ln < 9 * k:
+            for _ in range(15):
+                r = rng.uniform(1.6, 3.8) * k
+                px, py = x1 + rng.normal(0, 9 * k), y1 + rng.normal(0, 7 * k)
+                if one * w * k + r < px < (one + 1) * w * k - r and py > r:
+                    t, g = rng.random(), rng.uniform(0.6, 1.25)
+                    c = ((45, 33, 21) if t < 0.5 else (35, 29, 20)) if one == 0 else ((27, 30, 20) if t < 0.6 else (37, 33, 20))
+                    dm.ellipse((px - r, py - r * 0.7, px + r, py + r * 0.7), fill=255)
+                    dc.ellipse((px - r * 1.3, py - r, px + r * 1.3, py + r), fill=tuple(int(v * g) for v in c))
+            return
+        for _ in range(int(rng.integers(2, 4))):
+            branch(x1, y1, a + rng.normal(0, 0.55), ln * rng.uniform(0.62, 0.88), wide * 0.62, one, depth - 1)
+    for one in range(2):
+        for _ in range(2):
+            branch((one + 0.5 + rng.uniform(-0.03, 0.03)) * w * k, h * k, rng.normal(0, 0.10), 0.25 * h * k, 9 * k, one, 5)
+    return col.resize((2 * w, h), Image.LANCZOS), mask.resize((2 * w, h), Image.LANCZOS)
+
+
+def grass_picture(rng, w=64, h=64):
+    k = 6
+    col, mask = Image.new("RGB", (2 * w * k, h * k), (28, 25, 17)), Image.new("L", (2 * w * k, h * k), 0)
+    dc, dm = ImageDraw.Draw(col), ImageDraw.Draw(mask)
+    for one in range(2):
+        for _ in range(64):
+            x, a = (one + 0.5 + rng.normal(0, 0.15)) * w * k, rng.normal(0, 0.42)
+            ln, g = rng.uniform(0.35, 0.95) * h * k, rng.uniform(0.55, 1.2)
+            x1, y1 = x + math.sin(a) * ln * 0.45, h * k - ln * 0.6
+            x2, y2 = x + math.sin(a) * ln * 1.05, h * k - ln * math.cos(a * 1.2)
+            pts = [(min(max(v, (one + 0.02) * w * k), (one + 0.98) * w * k), y) for v, y in ((x, h * k), (x1, y1), (x2, y2))]
+            c = (40, 35, 24) if rng.random() < 0.7 else (29, 31, 20)
+            dm.line(pts, fill=255, width=int(1.5 * k))
+            dc.line(pts, fill=tuple(int(v * g) for v in c), width=int(2.2 * k))
+    return col.resize((2 * w, h), Image.LANCZOS), mask.resize((2 * w, h), Image.LANCZOS)
+
+
 def images(folder, like, rng):
     def tiled(name, mean, sat, tint=(1, 1, 1), contrast=1.1, size=512):
         x = np.asarray(Image.open(os.path.join(folder, name + ".jpg")).convert("RGB").resize((size, size), Image.LANCZOS), float)
@@ -781,7 +896,9 @@ def images(folder, like, rng):
     y, x = np.mgrid[0:128, 0:256] / np.array([63.5, 63.5])[:, None, None]
     x, y = x % 2 - 1, y - 1
     rr = np.hypot(x, y)
-    veil = np.clip(1 - rr, 0, 1) ** 1.2 * (0.05 + 1.15 * L.noise((128, 256), 7, rng, 4)) * 0.68
+    smoke = 1 - np.abs(2 * L.noise((128, 256), 5, rng, 5) - 1)  # ridges: wisps, not a spot of light
+    veil = np.clip(1.05 - rr, 0, 1) ** 1.1 * L.step(smoke, 0.15, 1.0) * 0.19
+    veil[rr > 0.99] = 0
     y, x = np.mgrid[0:128, 0:64] / np.array([127, 31.5])[:, None, None]
     x = x - 1 + 0.16 * np.sin(y * 7) * (1 - y)
     body = np.clip(1 - np.abs(x) / (0.10 + 0.62 * np.clip(y, 0, 0.82) ** 1.1 * np.clip((1.02 - y) * 5, 0, 1) + 1e-3), 0, 1)
@@ -794,13 +911,19 @@ def images(folder, like, rng):
     i8 = lambda a: F.chain(F.grey(a), H.enc_i8, 1, like)  # noqa: E731
     c, m = pine_picture(rng)
     b, bm = bush_picture(rng)
+    tr, trm = tree_picture(rng)
+    gr, grm = grass_picture(rng)
+    leaf = np.clip(1.3 - np.hypot(*(np.mgrid[0:16, 0:16] / 7.5 - 1)), 0, 1)
     rgb = lambda i: F.chain(i, H.enc_cmpr, 14, like)  # noqa: E731
-    return {"rock": rgb(tiled("rock", 36, 0.18, (1.10, 0.99, 0.88))), "timber": rgb(tiled("timber", 52, 0.40, (1.05, 1, 0.90), 1.25)),
-            "corner": rgb(tiled("stone2", 38, 0.18, (1.12, 0.99, 0.87), 1.40)), "coal": rgb(tiled("timber", 21, 0.2, (1.05, 1, 0.95), 1.2, 256)),
+    return {"rock": rgb(tiled("rock", 31, 0.18, (1.10, 0.99, 0.88))), "timber": rgb(tiled("timber", 44, 0.40, (1.05, 1, 0.90), 1.25)),
+            "corner": rgb(tiled("stone2", 33, 0.18, (1.12, 0.99, 0.87), 1.40)), "coal": rgb(tiled("timber", 21, 0.2, (1.05, 1, 0.95), 1.2, 256)),
             "hill": rgb(tiled("rock", 30, 0.15, (1.0, 0.99, 0.95), 0.9, 256)),
             "pine": rgb(c.convert("RGBA")), "mask": F.chain(m, H.enc_i4, 0, like),
             "bush": rgb(b.convert("RGBA")), "bushmask": F.chain(bm, H.enc_i4, 0, like),
-            "mist": rgb(flat((80, 77, 70))), "veil": i8(veil),
+            "tree": rgb(tr.convert("RGBA")), "treemask": F.chain(trm, H.enc_i4, 0, like),
+            "grass": rgb(gr.convert("RGBA")), "grassmask": F.chain(grm, H.enc_i4, 0, like),
+            "leaf": rgb(flat((52, 37, 21))), "leafmask": F.chain(F.grey(leaf), H.enc_i4, 0, like),
+            "mist": rgb(flat((70, 67, 61))), "veil": i8(veil),
             "flame": rgb(Image.fromarray(hot.round().astype(np.uint8)).convert("RGBA")), "fire": i8(fire),
             "halo": rgb(flat((122, 62, 20))), "ring": i8(ring)}
 
@@ -865,20 +988,27 @@ def main():
     for name, im in new.items():
         tex[name] = len(pal)
         pal.append(im)
-    heads = {tex["pine"]: cut_out(tex["pine"], tex["mask"]), tex["bush"]: cut_out(tex["bush"], tex["bushmask"])}
+    heads = {tex["pine"]: cut_out(tex["pine"], tex["mask"]), tex["bush"]: cut_out(tex["bush"], tex["bushmask"]),
+             tex["tree"]: cut_out(tex["tree"], tex["treemask"]), tex["grass"]: cut_out(tex["grass"], tex["grassmask"]),
+             tex["leaf"]: cut_out(tex["leaf"], tex["leafmask"])}
     for a, b in (("mist", "veil"), ("flame", "fire"), ("halo", "ring")):
         heads[tex[a]] = cut_out(tex[a], tex[b])[:0x14] + b"\0" + bytes(3)  # (nothing cut: it is added to the picture)
 
-    top, foot, far, wide, shine = Mesh(), Mesh(), Mesh(), Mesh(), Mesh()
+    top, foot, far, wide, shine, green, air = (Mesh() for _ in range(7))
+    fog = (Mesh(), Mesh())
+    fires = [(Mesh(), np.zeros(3)), (Mesh(), np.zeros(3))]
     roofs(top, room, tex["rock"], rng)
     chimneys(top, room, tex["rock"], tex["corner"], rng)
     tower(foot, tex["corner"], tex["timber"], rng)
     walls(foot, room, ground, keep, tex["rock"], tex["timber"], tex["corner"], rng)
     square(foot, ground, tex["corner"], tex["rock"], tex["timber"], tex["coal"], rng)
-    torches(foot, shine, room, ground, tex["timber"], tex["flame"], tex["halo"], rng)
-    mist(shine, room, ground, tex["mist"], rng)
+    torches(foot, shine, fires, room, ground, tex["timber"], tex["flame"], tex["halo"], rng)
+    mist(fog, room, ground, tex["mist"], rng)
     pines(far, room, ground, tex["pine"], rng)
     bushes(far, room, ground, tex["bush"], rng)
+    leafy_trees(far, room, ground, tex["tree"], rng)
+    grass(green, room, ground, tex["grass"], keep, rng)
+    falling(air, tex["leaf"], rng)
     hills(wide, tex["hill"], rng)
 
     smd.bins[TOWER] = without(smd.bins[TOWER], (72, 73, 28))
@@ -886,7 +1016,8 @@ def main():
     template = smd.bins[WALL]
     # two halves each, so that what lies behind the camera can be left out
     for name, m, scale in (("roofs west", top.half(-1), 2.0), ("roofs east", top.half(1), 2.0), ("walls west", foot.half(-1), 2.0),
-                           ("walls east", foot.half(1), 2.0), ("pines", far, 4.0), ("hills", wide, 4.0)):
+                           ("walls east", foot.half(1), 2.0), ("woods west", far.half(-1), 4.0), ("woods east", far.half(1), 4.0),
+                           ("grass west", green.half(-1), 2.0), ("grass east", green.half(1), 2.0), ("hills", wide, 4.0)):
         smd.bins.append(m.blob(template, heads, np.array([0.0, 0, 0]), scale))
         smd.place(len(smd.bins) - 1, (0, 0, 0), scale=(scale,) * 3)
         print("  %-17s %6d triangles, %7d bytes" % (name, m.count(), len(smd.bins[-1])))
@@ -894,15 +1025,29 @@ def main():
     bright = bytearray(template)
     o1, n1 = SL.sections(template)["clr"]
     bright[o1:o1 + n1] = b"\xff" * n1
-    smd.bins.append(shine.blob(bytes(bright), heads, np.array([0.0, 0, 0]), 2.0))
-    smd.place(len(smd.bins) - 1, (0, 0, 0), scale=(2.0,) * 3, number=GLOW)
-    print("  %-17s %6d triangles" % ("mist and flames", shine.count()))
     ix = tags.index(b"SMX\0")
     smx = entries[ix]
-    k = smx[1]
-    assert all(smx[0x10 + 0x90 * i] != GLOW for i in range(k))
-    row = bytes([GLOW, 0, 1, 2]) + bytes.fromhex("ffffff00") + struct.pack(">I", 0x40) + bytes([255, 255, 255, 1]) + bytes(0x80)
-    entries[ix] = smx[:1] + bytes([k + 1]) + smx[2:0x10 + 0x90 * k] + row
+    rows = [smx[0x10 + 0x90 * i:0x10 + 0x90 * (i + 1)] for i in range(smx[1])]
+
+    def add(n, flags):
+        """After the figures, both sides, no lights; 0x40: no depth (patch 1025); last byte 1: added."""
+        return bytes([n, 0, 1, 2]) + bytes.fromhex("ffffff00") + struct.pack(">I", 0x40 | flags) + b"\xff\xff\xff\1" + bytes(0x80)
+
+    zero = np.zeros(3)
+    leaves = bytes([LEAVES, 0, 3, 2]) + b"\xff" * 4 + struct.pack(">I", MOVES | FALL) + b"\xff" * 4 + bytes(0x80)
+    for name, m, number, origin, row in (
+            ("light of torches", shine, GLOW, zero, add(GLOW, 0)),
+            ("mist", fog[0], MIST_A, zero, add(MIST_A, MOVES | DRIFT)), ("mist", fog[1], MIST_B, zero, add(MIST_B, MOVES | DRIFT)),
+            ("flame", *fires[0], FIRE_A, None), ("flame", *fires[1], FIRE_B, None), ("leaves in the air", air, LEAVES, zero, leaves)):
+        if name == "flame":
+            origin, number = number, origin
+            row = add(number, MOVES | FLAME)
+        assert all(r[0] != number for r in rows)
+        rows.append(row)
+        smd.bins.append(m.blob(template if number == LEAVES else bytes(bright), heads, origin, 2.0))
+        smd.place(len(smd.bins) - 1, tuple(origin), scale=(2.0,) * 3, number=number)
+        print("  %-17s %6d triangles" % (name, m.count()))
+    entries[ix] = smx[:1] + bytes([len(rows)]) + smx[2:0x10] + b"".join(rows)
     smd.rest = smd.rest[:first] + G.build_tpl(pal)
     entries[at] = smd.build()
     new = Y.build_archive(body, entries)

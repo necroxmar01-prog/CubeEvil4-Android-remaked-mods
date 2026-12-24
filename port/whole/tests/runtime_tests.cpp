@@ -2712,12 +2712,14 @@ static void testKnifeSwipe()
 }
 
 extern "C" int re4_lie_cam_probe(void);  // runtime/lying.cpp
+extern "C" int re4_scene_motion_probe(void);  // runtime/scene_motion.cpp
 
 // "Free movement" and "Move while aiming" (runtime/free_move.cpp, patch 0900; game_probe.cpp re4probe_free_move):
 // the stick seen from the camera, the camera by the C stick, the move while aiming, both off as the game
 static void testFreeMove()
 {
-    const int bad = re4probe_free_move() | (re4_lie_cam_probe() ? 1 << 30 : 0);  // (and the camera while he lies)
+    const int bad = re4probe_free_move() | (re4_lie_cam_probe() ? 1 << 30 : 0) |
+                    (re4_scene_motion_probe() ? 1 << 29 : 0);  // (and the camera while he lies, a room pack's moving scenery)
     if (bad) {
         re4_log("  freemove: failed checks 0x%x", bad);
     }

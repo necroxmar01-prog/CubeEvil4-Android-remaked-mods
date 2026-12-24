@@ -623,6 +623,13 @@ constexpr RemakeZone kZoneDefault = {{0.08f, 0.10f, 0.13f, 0.45f}, {3000.0f, 800
 constexpr RemakeZone kZoneForestNight = {{0.05f, 0.08f, 0.10f, 0.25f}, {7000.0f, 14000.0f, 0.60f, 0.0f},
                                          {0.020f, 0.002f, -0.030f, 0.0f}, {0.012f, 0.004f, -0.010f, 0.06f},
                                          {0.0f, 1.20f, 0.0f, 0.0f}, 0.0f, "forest at night"};
+// the village (r101) with a room mod's own haze (DevJunior, 24.12.2026: "te siguen faltando los efectos y la atmósfera"):
+// kZoneVillage's bright beige mist, 62 % from 0.6 m on, is made for the disc's day and washed the mod's dusk out. The mist
+// has the room's colour and lies further back; darker, a little more contrast, warm
+constexpr RemakeZone kZoneVillageDusk = {{0.30f, 0.27f, 0.23f, 0.34f}, {6000.0f, 24000.0f, 0.22f, 0.0f},
+                                         {0.004f, 0.000f, -0.008f, 0.0f}, {0.020f, 0.008f, -0.012f, 0.08f},
+                                         {0.04f, 1.00f, 0.14f, 0.0f}, 0.0f, "village at dusk"};
+constexpr float kDuskFog = 0.425f;  // r101's fog on the disc: red 113 of 255 (0.443); the mod's 104
 constexpr float kNightFog = 0.36f;  // the most a night's fog has in any colour (the disc's day in r100: 0.55)
 // the room (stage << 8 | room) to its zone (rooms as the 10b walk-through named them)
 inline const RemakeZone &RemakeZoneByRoom(unsigned room) {
@@ -652,6 +659,8 @@ inline const RemakeZone &RemakeZoneOf(unsigned room, const float *fog) {
   const RemakeZone &z = RemakeZoneByRoom(room);
   if (&z == &kZoneForest && fog && fog[0] < kNightFog && fog[1] < kNightFog && fog[2] < kNightFog)
     return kZoneForestNight;
+  if (room == 0x101 && fog && fog[0] < kDuskFog)
+    return kZoneVillageDusk;
   return z;
 }
 // the light effects' colour (the shafts; .a the rim's strength): the zone's light with "Remake", else a neutral warm
@@ -665,7 +674,7 @@ inline void LightFxColour(int colourMode, unsigned room, const float *fog, float
     c = storm;  // the moon's
   } else if (colourMode == 4) {
     const RemakeZone &z = RemakeZoneOf(room, fog);
-    c = &z == &kZoneVillage ? village : &z == &kZoneLake ? lake : &z == &kZoneStorm ? storm
+    c = &z == &kZoneVillage || &z == &kZoneVillageDusk ? village : &z == &kZoneLake ? lake : &z == &kZoneStorm ? storm
         : &z == &kZoneCandle ? candle : &z == &kZoneIsland ? island : neutral;
   }
   for (int i = 0; i < 4; ++i)
@@ -676,7 +685,7 @@ inline void RemakeHaze(unsigned room, const float *fog, float out[4]) {
   const RemakeZone &z = RemakeZoneOf(room, fog);
   for (int i = 0; i < 4; ++i)
     out[i] = z.haze[i];  // the zone's own mist (a warm village, a dark forest)
-  for (int i = 0; i < 3 && &z == &kZoneForestNight; ++i)
+  for (int i = 0; i < 3 && (&z == &kZoneForestNight || &z == &kZoneVillageDusk); ++i)
     out[i] = fog[i] > out[i] ? fog[i] : out[i];  // the night's own
 }
 // a lightning flash's light (0..1) at picture `n` (about 60 a second): every 7..16 s two quick pulses

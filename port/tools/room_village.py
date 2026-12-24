@@ -23,8 +23,9 @@ import skin_slim as SL  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
 import yz2_pack as Y  # noqa: E402
 
-FOG = (122, 114, 99)
-FOG_START, FOG_END = -5000.0, 125000.0
+FOG = (104, 97, 84)  # (red below 108: the app's dusk, gx_fixed_shaders.h kDuskFog)
+FOG_START, FOG_END = -3000.0, 98000.0
+GAIN = 0.84  # all of the village darker than its sky
 PICTURES = {}
 
 
@@ -227,6 +228,8 @@ def texture(hdr, data, kind, k, seed):
     assert struct.unpack_from(">I", hdr, 4)[0] == 14, "only CMPR textures have a recipe"
     x = np.asarray(U.decode_gx(h, w, 14, data), dtype=np.float64).reshape(h, w, -1)[..., :3]
     y = np.clip(recipe(kind, L.enlarge(x, k), np.random.default_rng(seed)), 0, 255)
+    if kind != "sky":
+        y = y * GAIN
     y[y.max(-1) < 1] = 1
     im = Image.fromarray(y.round().astype(np.uint8)).convert("RGBA")
     levels, n = [im], hdr[0x22]

@@ -26757,3 +26757,16 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Fackeln und Nebel: ein Modell mit voller Eckfarbe ohne Lichter, zum Bild addiert, nach den Figuren, ohne Tiefe (SMX-Nummer 64, Bit 0x40, Patch 1025).
   Die Flammen stehen still; ihr Schein an der Wand ist gezeichnet, kein Licht des Spiels. 249.000 Punkte im Raum (Disc 225.000).
 - `re4_format_compare --room r101` OK. Nicht auf dem Gerät geprüft.
+
+## 24.12.2026 – Mods: bewegte Kulissen und Dämmerung im Dorf (r101)
+
+- Rückmeldungen: „te siguen faltando los efectos y la atmósfera“, „en la foto se ve más vegetación“.
+- Neu `port/whole/runtime/scene_motion.cpp`: Gegenstände der Kulisse, die ein Raumpaket in seiner SMX-Liste markiert (Flags obere Hälfte 0x4456, Bits 8..11 die
+  Art), bewegen sich: treibender Nebel, flackernde Flamme, fallende Blätter. Höchstens acht je Raum, aufgerufen aus `re4_player_after_routine`. Dateien der
+  Disc haben solche Flags nicht. Test `re4_scene_motion_probe` in `runtime-test freemove`.
+- `gx_fixed_shaders.h`: der Requiem-Filter legte über die Räume der Stage 1 einen hellen beigen Dunst (bis 62 % ab 0,6 m) und wusch das Paket aus. Neue Zone
+  `kZoneVillageDusk` (höchstens 34 %, ab 6 m) nur für r101 und nur, wenn der Raum einen dunkleren Dunst als die Disc hat (Rot unter 108). Ohne Paket unverändert.
+- `room_village_build.py`: 46 Laubbäume, 300 Herbstbüsche (110), 850 Grasbüschel, 34 Nebelflächen mit 102 Schwaden in zwei Gruppen, 780 Blätter in der Luft;
+  `room_village.py`: Texturen 16 % dunkler, Dunst 104/97/84 bis 98 m. 264.000 Punkte im Raum (v4 249.000, Disc 225.000).
+- Geprüft: i686, x86_64, armhf 0 Fehler (Bauen, runtime-test, core-test); `gx_gl_check` 0 Fehler (neue Prüfung der Dämmerung); `re4_format_compare --room r101` OK.
+  Nicht auf dem Gerät geprüft: Aussehen, Bewegung im Spiel, Leistung.

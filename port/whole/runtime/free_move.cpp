@@ -75,6 +75,7 @@ extern "C" int re4_shells_in(void);     // runtime/shells.cpp
 extern "C" int re4_shells_done(void);
 extern "C" int re4_lie_active(void);    // runtime/lying.cpp: aiming on his back after a dive
 extern "C" int re4_lie_pose(void* pl);
+extern "C" void re4_scene_motion_frame(void);  // runtime/scene_motion.cpp
 extern "C" float re4_aim_walk_pace(void);
 extern "C" void re4_move_aim_stick(float* x, float* y);  // runtime/move_aim.cpp: "Move and aim"'s left stick
 extern "C" int re4_aim_move_on(void);
@@ -1257,6 +1258,7 @@ extern "C" {
 // moves aiming.
 void re4_player_after_routine(cPlayer* pl)
 {
+    re4_scene_motion_frame();  // (mods) a room pack's mist, flames, leaves
     reloadPace(pl);
     re4_knife_tilt(pl);
     // the reload without aiming ended this frame into standing (patches 0909 / 0933, re4_reload_quick_end): on the
