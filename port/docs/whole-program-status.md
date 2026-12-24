@@ -26578,3 +26578,11 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   am Boden und Aufstehen). Jetzt Teil 1.
 - Geprüft am PC: Build i686, x86_64, armhf; `runtime-test` 0 Fehler mit allen Dateien von v22, darunter neu: ein Ganado mit echtem Skelett kriecht
   4 m und erwischt Leon (vom Rücken 171, vom Bauch 140 Bilder), die Gangarten je Typ mit ihren vier Schritttönen. **Nicht getestet:** auf dem Gerät.
+
+- **Leons Rüstung in drei Stufen (Wunsch von DevJunior, 23.12.2026: „5000 pesetas nivel 1, nivel 2 25000, nivel 3 60000“)** —
+  `runtime/vest.cpp`, Patch 1023. Der Händler verkauft die Weste (0xFE) Stufe für Stufe; sie nimmt 10, 20, 30 % eines Treffers (30 % wie im
+  Original). Gekaufte Stufe geht in die getragene Weste (`cItem::lv`), im Spielstand in `bullet` des Platzes, das bei solchen Gegenständen
+  bisher 0 war: Westen aus alten Ständen gelten als Stufe 3. Name und Text mit der Stufe (fünf Sprachen). Rückkauf: die Hälfte des Bezahlten,
+  sonst wäre Stufe 1 (5.000) für 30.000 zu verkaufen gewesen. Auf Professional wirkt die Weste im Original nicht, sie wird dort nicht mehr angeboten.
+  Geprüft: Build i686, x86_64, armhf; runtime-test 0 Fehler, darunter neu Kauf aller Stufen mit Preis, Schutz, Name, Speichern/Laden, Rückkauf.
+  **Nicht getestet** auf dem Gerät.

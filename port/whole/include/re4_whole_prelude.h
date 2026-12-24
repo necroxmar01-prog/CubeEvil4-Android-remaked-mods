@@ -124,6 +124,16 @@ void* re4_melee_kneel(void* game);
 void* re4_melee_execute(void);
 /* Patch 0928 (em10.cpp DownWakeWait; runtime/finisher.cpp): the prompt of a finisher on a Ganado on the floor. */
 void re4_ground_prompt(void* em);
+/* Patch 1023 (runtime/vest.cpp): the armour's levels: a level left to buy, its price, what the merchant pays back, a level bought, the
+ * first one given, the Buy list asks for texts, the texts, the share of a blow that is left. */
+int re4_vest_stock(void);
+int re4_vest_price(int id, int price);
+int re4_vest_back(int price);
+int re4_vest_upgrade(int id);
+void re4_vest_new(void* item);
+void re4_vest_shop(int on);
+unsigned short* re4_vest_text(int no, int type, int count, int lang);
+float re4_vest_rate(void);
 /* Patch 1022 (em10.cpp em10SetWaitMotion / WalkMotion / DashMotion; runtime/react.cpp): the remake's stand (`what` 0), walk (1) or
  * run (2) of a mod pack in place of the motion and sequence the game chose. */
 void re4_ganado_gait(void* em, int what, void** mot, void** seq);

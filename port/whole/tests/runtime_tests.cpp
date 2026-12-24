@@ -3696,6 +3696,7 @@ static void testKnifeSpeed()
 extern "C" int re4_ashley_ammo_after(int left, int mag, int reload, int rest);
 extern "C" int re4_ashley_gun_selftest(void);
 extern "C" int re4_ashley_fight_probe(const char* path, const char* bones, const char* out);
+extern "C" int re4_vest_selftest(void);  // runtime/vest.cpp (patch 1023)
 int re4_act_own_label(int box, int lang, const unsigned short* own, unsigned short* out);  // act_btn.cpp (patch 1017)
 static void testActLabels()
 {
@@ -3707,6 +3708,11 @@ static void testActLabels()
         t[6] != 0x80 + 65 + 4 || t[7] != 1) bad |= 1;
     if (re4_act_own_label(1, 5, big, t) != 8 || t[1] != 0x80 + 39 + 17 || t[2] != 0x80 + 39 + 14 || t[6] != 0x80 + 39 + 17) bad |= 2;
     if (re4_act_own_label(0, 0, big, t) != 0) bad |= 4;
+    const int vest = re4_vest_selftest();
+    if (vest) {
+        re4_log("  actlabels: the armour's levels failed 0x%x", vest);
+        bad |= 8;
+    }
     report("actlabels", bad == 0);
 }
 

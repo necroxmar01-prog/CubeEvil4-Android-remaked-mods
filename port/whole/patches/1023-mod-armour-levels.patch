@@ -1,0 +1,117 @@
+# Patch 1023 (mods; DevJunior, 23.12.2026: "que tenga el precio por niveles 5000 pesetas nivel 1, nivel 2 25000, nivel 3 60000").
+# Not a bug of the prototype: a port feature of the mods (runtime/vest.cpp).
+# The bulletproof vest 0xFE in three levels: merchant.cpp stock, price and what he pays back; em_sub.cpp the share of a blow it takes
+# off (0.1, 0.2, 0.3; the game's 0.3); item.cpp its level in a save (the slot's `bullet`, 0 for such an item before); mes.cpp its name
+# and text; ss_shop.cpp a level bought goes to the vest he wears.
+--- a/src/game/merchant.cpp
++++ b/src/game/merchant.cpp
+@@ -1866,6 +1866,9 @@
+     if (re4_backpack_price(id) != 0) { /* port (patch 1020, mods): runtime/mod_items.cpp */
+         return re4_backpack_stock() == 1;
+     }
++    if (id == 0xFE) { /* port (patch 1023, mods): the armour's levels, runtime/vest.cpp */
++        return re4_vest_stock();
++    }
+     if (extraAmmo(this, m_p_sell, id)) { /* port (patch 0975, mods): the weapons' ammo, without end */
+         return 1000;
+     }
+@@ -2294,7 +2297,7 @@
+         return (int) ((f32) price * half);
+     }
+     if (id == 0xFE) {
+-        return (int) ((f32) price * half);
++        return re4_vest_back((int) ((f32) price * half)); /* port (patch 1023, mods) */
+     }
+     return (int) ((f32) price * nine);
+ }
+@@ -2387,7 +2390,7 @@
+         return 0;
+     }
+     n = num * 10;
+-    price = p->price * n;
++    price = re4_vest_price(id, p->price * n); /* port (patch 1023, mods) */
+     if (id == 0x40 || id == 0x37) {
+     } else if (id == 0x6D || id == 0x34) {
+         price = 1000000;
+--- a/src/game/em_sub.cpp
++++ b/src/game/em_sub.cpp
+@@ -1907,7 +1907,7 @@
+         }
+         rate = (f32) pG->Game_level * 0.1f + 0.5f;
+         if (PlIsArmor()) {
+-            rate *= 0.7f;
++            rate *= re4_vest_rate(); /* port (patch 1023, mods): 0.7f, by the armour's level */
+         }
+         dm_val = (int) ((f32) dm_val * rate);
+         if (dm_val > 100) {
+--- a/src/game/item.cpp
++++ b/src/game/item.cpp
+@@ -2978,6 +2978,9 @@
+                 break;
+             default:
+                 s[i].num = p->num;
++                if (p->id == 0xFE) { /* port (patch 1023, mods): the armour's level */
++                    s[i].bullet = p->lv;
++                }
+                 break;
+             }
+             s[i].x = p->x;
+@@ -3031,6 +3034,9 @@
+                 break;
+             default:
+                 p->num = s[i].num;
++                if (p->id == 0xFE) { /* port (patch 1023, mods) */
++                    p->lv = s[i].bullet;
++                }
+                 break;
+             }
+             p->x = s[i].x;
+--- a/src/game/mes.cpp
++++ b/src/game/mes.cpp
+@@ -285,6 +285,9 @@
+     }
+     if (re4_backpack_text(no, data_type, (int) blk->count, pSys->language) != 0) { /* port (patch 1020, mods): runtime/mod_items.cpp */
+         return re4_backpack_text(no, data_type, (int) blk->count, pSys->language);
++    }
++    if (re4_vest_text(no, data_type, (int) blk->count, pSys->language) != 0) { /* port (patch 1023, mods): runtime/vest.cpp */
++        return re4_vest_text(no, data_type, (int) blk->count, pSys->language);
+     }
+     if (no > (int) blk->count - 1) {
+         return NULL;
+--- a/src/Sscrn/ss_shop.cpp
++++ b/src/Sscrn/ss_shop.cpp
+@@ -1395,7 +1395,9 @@
+         }
+         slot = row + 8;
+         cMes.setLayout(slot, LAYOUT_SHOP_LIST);
++        re4_vest_shop(1); /* port (patch 1023, mods) */
+         cMes.MesSet(id, x, y, 0x200A8, slot, col, 4);
++        re4_vest_shop(0);
+         cMes.MesSetOt(slot, 0x13, 6);
+         if (wk->merchant->stockNew(pe->id)) {
+             IdSub.unitPtr(row + 0x80, IDC_SSCRN_CKPT_1)->be_flag |= 8;
+@@ -1470,7 +1472,9 @@
+     Merchant* m = wk->merchant;
+ 
+     moveItem();
++    re4_vest_shop(1); /* port (patch 1023, mods): the level for sale */
+     itemCaption(m->sellingItemNo(sw->_list_no)->id);
++    re4_vest_shop(0);
+     dispBuyItemList(wk, 5, state != 0);
+     if (Key.trg & 0x40000000) {
+         transit(1, wk);
+@@ -1784,7 +1788,14 @@
+         wk->puzzlePlayer->save();
+         return ret;
+     }
++    if (re4_vest_upgrade(sw->_item_id)) { /* port (patch 1023, mods): the armour he wears, a level better */
++        wk->puzzlePlayer->save();
++        return ret;
++    }
+     ItemMgr.get(sw->_item_id, (u16) sw->_item_num);
++    if (sw->_item_id == 0xFE) {
++        re4_vest_new(ItemMgr.newbie()); /* port (patch 1023, mods) */
++    }
+     if (sw->_puzzle) {
+         cItem* p = ItemMgr.newbie();
+         if (p) {

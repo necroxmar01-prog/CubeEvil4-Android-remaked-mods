@@ -326,7 +326,7 @@ add_library(re4_gamehooks_obj OBJECT runtime/state_trace.cpp runtime/core_bridge
     runtime/bloody.cpp runtime/rapid_fire.cpp runtime/parry_original.cpp runtime/move_aim.cpp runtime/move_aim_legs.cpp
     runtime/quick_weapon.cpp runtime/text_rtl.cpp runtime/quiet_shot.cpp
     # the grenade's throw arc (Mods, 04.12.2026)
-    runtime/grenade_arc.cpp runtime/case_sort.cpp runtime/merchant_ammo.cpp runtime/shot_laser.cpp
+    runtime/grenade_arc.cpp runtime/case_sort.cpp runtime/merchant_ammo.cpp runtime/vest.cpp runtime/shot_laser.cpp
     # a skin's figure in the cutscenes, logged (13.12.2026)
     runtime/event_probe.cpp
     # the remake branch's Leon on his own skeleton (20.12.2026, port/docs/remake-leon-plan.md)
