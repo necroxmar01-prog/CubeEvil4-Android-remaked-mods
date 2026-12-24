@@ -101,6 +101,10 @@ struct Options {
   bool layers = false;
   // hidden skin: triangles under another solid part (the chest under a coat) left out, so they cannot come through
   bool hidden = false;
+  // a dense skin is reduced where it is seen (24.12.2026, the "Hound Wolf Canine" mod, 185 000 triangles: a shirt, a vest, a
+  // coat over each other, holes in its helmet): what no view from outside reaches is left out first, and the head counts
+  // twice its size
+  bool seenFirst = false;
   // the face's motions (DevJunior, 10.12.2026: "y también las expresiones"): the model's own head takes the jaw (27),
   // brow (28) and eye (32, 33) weights of the character's own face, matched over the face's size
   bool faceRig = false;

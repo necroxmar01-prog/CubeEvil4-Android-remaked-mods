@@ -118,9 +118,20 @@ bool darkerLayer(const Rgba &img, const Rgba &main) {
   return lb > 0.0 && la < 0.6 * lb;
 }
 
+// a material of hair or fur, by its name (English, German, Spanish). The Remake gives every material an opacity map, so the
+// map alone says nothing (24.12.2026, the "Hound Wolf Canine" mod: its fur collar was left out as "the coat's inner shell",
+// its helmet lightened as if it were hair)
+bool hairName(const std::string &name) {
+  std::string l = name;
+  for (auto &c : l) c = char(std::tolower(static_cast<unsigned char>(c)));
+  for (const char *w : {"hair", "haar", "fur", "fell", "pelo", "beard", "brow"})
+    if (l.find(w) != std::string::npos) return true;
+  return false;
+}
+
 // the colour of `img` where `atoc` (its red: the opacity, any size) says see-through: grown outwards from the opaque
 // texels, pass by pass (an untouched rest: their mean). Whether any texel changed.
-bool bleedHair(Rgba &img, const Rgba &atoc) {
+bool bleedHair(Rgba &img, const Rgba &atoc, bool roots) {
   if (img.w <= 0 || img.h <= 0 || atoc.w <= 0 || atoc.h <= 0) return false;
   const int w = img.w, h = img.h;
   std::vector<std::uint8_t> have(std::size_t(w) * std::size_t(h));
@@ -166,6 +177,7 @@ bool bleedHair(Rgba &img, const Rgba &atoc) {
   for (std::size_t i = 0; i < have.size(); ++i)
     if (!have[i])
       for (int k = 0; k < 3; ++k) img.px[i * 4 + std::size_t(k)] = std::uint8_t(sum[k] / double(full));
+  if (!roots) return true;
   // the dark roots: the Remake lays its cards over each other half see-through and lights them its own way; drawn
   // opaque in the game's light the root ends of the top cards stood out as dark blocks. The brightness drawn 60 % of
   // the way to the hair's mean, the colour and the strands' fine contrast kept
@@ -294,7 +306,12 @@ ReMeshPart readReMesh(const Bytes &b) {
     const std::size_t at = std::size_t(le64(b, oNames + std::size_t(i) * 8));
     std::size_t e = at;
     while (e < b.size() && b[e]) ++e;
-    names[i] = std::string(b.begin() + long(at), b.begin() + long(e));
+    // (24.12.2026, the "Hound Wolf Canine" mod: "Körper_Mat" came out without its picture) in the .mdf2 the names are UTF-16,
+    // here UTF-8 or a code page: a letter outside ASCII is one '?' in both (utf16At)
+    for (std::size_t q = at; q < e; ++q) {
+      if (b[q] < 0x80) names[i].push_back(char(b[q]));
+      else if ((b[q] & 0xC0) != 0x80 || q == at || b[q - 1] < 0x80) names[i].push_back('?');
+    }
   }
   ReMeshPart m;
   if (!oGroups || !oMesh) fail(".mesh: no main mesh");
@@ -602,9 +619,9 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
       // (DevJunior, 20.12.2026: dark steps in the "OG Leon S. Kennedy" hair) a hair layer (with an ATOC map) far darker
       // than the mod's main hair: the Remake's inner shell (Hair2, a 64 x 128 dark map), drawn see-through under the
       // cards there; opaque in the game it lay in the same place as the outer cards and came through in dark steps
-      if (!tex.empty() && colourOf.count(name + "|atoc"))
+      if (!tex.empty() && hairName(name) && colourOf.count(name + "|atoc"))
         for (const auto &[on, ot] : colourOf) {
-          if (on == name || ot == tex || !colourOf.count(on + "|atoc")) continue;
+          if (on == name || ot == tex || !hairName(on) || !colourOf.count(on + "|atoc")) continue;
           const Bytes *mine = nullptr, *other = nullptr;
           for (const auto &[fp, fd] : files) {
             if (fp.compare(0, tex.size() + 5, tex + ".tex.") == 0) mine = &fd;
@@ -672,7 +689,34 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
                     if (ap.compare(0, at->second.size() + 5, at->second + ".tex.") == 0) {
                       try {
                         const Rgba a = readReTex(ad);
-                        if (bleedHair(img, a)) notes.push_back("  " + name + ": the hair's see-through parts coloured as the hair, its dark roots lightened");
+                        const bool hair = hairName(name);
+                        // fur is a few loose tufts over a coat, not a head's closed layers: cut out by its opacity map, the
+                        // strands widened (they are a texel wide and would be gone in a small picture)
+                        std::string low = name;
+                        for (auto &c : low) c = char(std::tolower(static_cast<unsigned char>(c)));
+                        const bool fur = low.find("fur") != std::string::npos || low.find("fell") != std::string::npos;
+                        if (bleedHair(img, a, hair))
+                          notes.push_back("  " + name + (hair ? ": the hair's see-through parts coloured as the hair, its dark roots lightened"
+                                                              : ": the see-through parts of its picture coloured as their surroundings"));
+                        if (fur && a.w > 0 && a.h > 0) {
+                          const int reach = std::max(1, img.w / 512);
+                          for (int y = 0; y < img.h; ++y)
+                            for (int x = 0; x < img.w; ++x) {
+                              int most = 0;
+                              for (int d = -reach; d <= reach; ++d) {
+                                const int sx = std::min(std::max(x + d, 0), img.w - 1);
+                                const int ax = int(std::int64_t(sx) * a.w / img.w), ay = int(std::int64_t(y) * a.h / img.h);
+                                most = std::max<int>(most, a.px[(std::size_t(ay) * std::size_t(a.w) + std::size_t(ax)) * 4]);
+                              }
+                              img.px[(std::size_t(y) * std::size_t(img.w) + std::size_t(x)) * 4 + 3] = std::uint8_t(std::min(255, most * 2));
+                            }
+                          // (near black with a cast: lightened, the cast came out as a colour)
+                          for (std::size_t q = 0; q + 3 < img.px.size(); q += 4) {
+                            const double l = 0.299 * img.px[q] + 0.587 * img.px[q + 1] + 0.114 * img.px[q + 2];
+                            for (std::size_t k = 0; k < 3; ++k) img.px[q + k] = std::uint8_t(l + (img.px[q + k] - l) * 0.2);
+                          }
+                          notes.push_back("  " + name + ": fur, cut out by its opacity map");
+                        }
                       } catch (const std::exception &e) {
                         notes.push_back("  " + ap + ": " + e.what());
                       }

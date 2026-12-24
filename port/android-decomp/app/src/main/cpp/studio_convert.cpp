@@ -1596,7 +1596,91 @@ Bytes readFile(const std::string &path, std::uint64_t at, std::uint64_t len) {
 // to `target` triangles by edge collapses (meshoptimizer's simplifier, attribute-aware: the UVs and normals keep
 // their seams). First each vertex is made one material's (a vertex two materials share is split): every collapse
 // stays within a material, so a triangle's material is its first corner's. Unused vertices are dropped after.
-void reduceSkin(DffMesh &m, std::size_t target, std::string &log) {
+//
+// `images` given (Options.seenFirst): first the triangles nobody sees go (dropUnseen), and what hangs on the head counts as
+// if it were twice as large.
+void dropUnseen(DffMesh &m, const std::map<std::string, Rgba> &images, std::string &log) {
+  const std::size_t nt = m.tris.size(), nv = m.pos.size();
+  constexpr int kSize = 900, kViews = 64;
+  V3 lo{1e30, 1e30, 1e30}, hi{-1e30, -1e30, -1e30};
+  for (const auto &p : m.pos)
+    lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)},
+    hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+  const V3 mid{(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2};
+  const double half = 0.5 * std::sqrt((hi.x - lo.x) * (hi.x - lo.x) + (hi.y - lo.y) * (hi.y - lo.y) + (hi.z - lo.z) * (hi.z - lo.z));
+  if (!(half > 0)) return;
+  const double scale = kSize / (2.02 * half), near = 0.0025 * 2 * half;
+  // a picture with holes (fur, hair) hides nothing
+  std::vector<char> covers(m.matTex.size(), 1);
+  for (std::size_t k = 0; k < covers.size(); ++k)
+    if (const auto it = images.find(m.matTex[k]); it != images.end()) {
+      std::size_t clear = 0, n = 0;
+      for (std::size_t q = 3; q < it->second.px.size(); q += 28) clear += it->second.px[q] < 128, ++n;
+      covers[k] = clear * 50 < n;
+    }
+  std::vector<char> seen(nt, 0);
+  std::vector<float> sx(nv), sy(nv), sz(nv), depth(std::size_t(kSize) * kSize);
+  for (int view = 0; view < kViews; ++view) {
+    const double y = 1 - 2 * (view + 0.5) / kViews, r = std::sqrt(1 - y * y), a = view * 2.399963;
+    const V3 d{r * std::cos(a), y, r * std::sin(a)};  // towards the eye
+    const double l = std::sqrt(d.x * d.x + d.z * d.z);
+    const V3 right{d.z / l, 0, -d.x / l}, up{d.y * right.z, d.z * right.x - d.x * right.z, -d.y * right.x};
+    for (std::size_t v = 0; v < nv; ++v) {
+      const V3 p{m.pos[v].x - mid.x, m.pos[v].y - mid.y, m.pos[v].z - mid.z};
+      sx[v] = float((p.x * right.x + p.z * right.z) * scale + kSize / 2.0);
+      sy[v] = float((p.x * up.x + p.y * up.y + p.z * up.z) * scale + kSize / 2.0);
+      sz[v] = float(p.x * d.x + p.y * d.y + p.z * d.z);
+    }
+    std::fill(depth.begin(), depth.end(), -1e30f);
+    for (const auto &t : m.tris) {
+      if (t[3] < covers.size() && !covers[t[3]]) continue;
+      const float ax = sx[t[0]], ay = sy[t[0]], bx = sx[t[1]], by = sy[t[1]], cx = sx[t[2]], cy = sy[t[2]];
+      const float den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+      if (std::fabs(den) < 1e-6f) continue;
+      const int x0 = std::max(0, int(std::floor(std::min({ax, bx, cx})))), x1 = std::min(kSize - 1, int(std::max({ax, bx, cx})) + 1);
+      const int y0 = std::max(0, int(std::floor(std::min({ay, by, cy})))), y1 = std::min(kSize - 1, int(std::max({ay, by, cy})) + 1);
+      for (int yy = y0; yy <= y1; ++yy)
+        for (int xx = x0; xx <= x1; ++xx) {
+          const float px = float(xx) + 0.5f, py = float(yy) + 0.5f;
+          const float u = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) / den, w = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) / den;
+          if (u < 0 || w < 0 || u + w > 1) continue;
+          float &z = depth[std::size_t(yy) * kSize + std::size_t(xx)];
+          z = std::max(z, u * sz[t[0]] + w * sz[t[1]] + (1 - u - w) * sz[t[2]]);
+        }
+    }
+    for (std::size_t i = 0; i < nt; ++i) {
+      if (seen[i]) continue;
+      const auto &t = m.tris[i];
+      for (int c = 0; c < 4 && !seen[i]; ++c) {  // its middle, then a point near each corner
+        const float w0 = c == 1 ? 0.7f : c ? 0.15f : 1 / 3.f, w1 = c == 2 ? 0.7f : c ? 0.15f : 1 / 3.f, w2 = 1 - w0 - w1;
+        const int xx = int(w0 * sx[t[0]] + w1 * sx[t[1]] + w2 * sx[t[2]]), yy = int(w0 * sy[t[0]] + w1 * sy[t[1]] + w2 * sy[t[2]]);
+        if (xx < 0 || yy < 0 || xx >= kSize || yy >= kSize) continue;
+        seen[i] = w0 * sz[t[0]] + w1 * sz[t[1]] + w2 * sz[t[2]] > depth[std::size_t(yy) * kSize + std::size_t(xx)] - float(near);
+      }
+    }
+  }
+  // their neighbours too, three rings: a sleeve's inside, a coat's edge that swings
+  std::map<std::tuple<float, float, float>, unsigned> placeOf;
+  std::vector<unsigned> place(nv);
+  for (std::size_t v = 0; v < nv; ++v)
+    place[v] = placeOf.emplace(std::make_tuple(float(m.pos[v].x), float(m.pos[v].y), float(m.pos[v].z)), unsigned(placeOf.size())).first->second;
+  for (int ring = 0; ring < 3; ++ring) {
+    std::vector<char> on(placeOf.size(), 0);
+    for (std::size_t i = 0; i < nt; ++i)
+      if (seen[i])
+        for (int c = 0; c < 3; ++c) on[place[m.tris[i][std::size_t(c)]]] = 1;
+    for (std::size_t i = 0; i < nt; ++i)
+      if (on[place[m.tris[i][0]]] || on[place[m.tris[i][1]]] || on[place[m.tris[i][2]]]) seen[i] = 1;
+  }
+  std::size_t kept = 0;
+  for (std::size_t i = 0; i < nt; ++i)
+    if (seen[i]) m.tris[kept++] = m.tris[i];
+  m.tris.resize(kept);
+  log += fmt("unseen from outside: %zu of %zu triangles left out\n", nt - kept, nt);
+}
+
+void reduceSkin(DffMesh &m, std::size_t target, std::string &log, const std::map<std::string, Rgba> *images = nullptr) {
+  if (images && m.tris.size() > target) dropUnseen(m, *images, log);
   const std::size_t before = m.tris.size();
   if (before <= target) return;
   // one material per vertex
@@ -1636,6 +1720,21 @@ void reduceSkin(DffMesh &m, std::size_t target, std::string &log) {
     for (int k = 0; k < 3; ++k) P[v * 3 + k] = float(p[k]);
     A[v * 5] = float(m.uv[v][0]), A[v * 5 + 1] = float(m.uv[v][1]);
     A[v * 5 + 2] = float(m.nrm[v].x), A[v * 5 + 3] = float(m.nrm[v].y), A[v * 5 + 4] = float(m.nrm[v].z);
+  }
+  if (images) {
+    std::size_t head = m.boneName.size();
+    for (std::size_t b = 0; b < m.boneName.size(); ++b)
+      if (gtaKey(m.boneName[b]) == "head") head = b;
+    if (head < m.boneAt.size())
+      for (std::size_t v = 0; v < nv && v < m.bone.size(); ++v) {
+        double w = 0;
+        for (std::size_t k = 0; k < 4; ++k)
+          if (m.bone[v][k] == head) w += m.weight[v][k];
+        for (std::size_t k = 0; k < 3; ++k) {
+          const double c = k == 0 ? m.boneAt[head].x : k == 1 ? m.boneAt[head].y : m.boneAt[head].z;
+          P[v * 3 + k] = float(c + (P[v * 3 + k] - c) * (1 + w));
+        }
+      }
   }
   std::vector<unsigned> in, out(tris.size() * 3);
   in.reserve(tris.size() * 3);
@@ -2052,7 +2151,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
     // half the room and its copy of the mouth, the eyelids and the coat's lining came out through the face and the
     // coat): an eighth of the room kept for it (a Leon Requiem: 2815 triangles of it)
     const std::size_t room = (o.innerLayer ? 19100 : 21800) * (1 + extra.size());
-    reduceSkin(m, o.maxSkinTris ? std::min(o.maxSkinTris, room) : room, log);
+    reduceSkin(m, o.maxSkinTris ? std::min(o.maxSkinTris, room) : room, log, o.seenFirst ? &images : nullptr);
     const std::size_t nb = m.boneAt.size(), nv = m.pos.size();
 
     // Seams (DevJunior, 10.12.2026: "quisiera que no tuviera huecos"; Dante's coat opened at his left hip, his skin
@@ -3739,6 +3838,23 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
           if (b == 10 || b == 16 || (b >= 34 && b <= 63)) hand += r;  // the hands and their fingers (34..63)
         handVert[v] = hand >= 50;
       }
+      // only on pieces that are hands (24.12.2026, the "Hound Wolf Canine" mod: its sleeves ended in rags, the cuffs lie
+      // round the wrists): a piece (triangles joined at a place) with under a third of its corners there keeps them all
+      std::map<std::tuple<float, float, float>, unsigned> placeOf;
+      std::vector<unsigned> place(nv), root;
+      for (std::size_t v = 0; v < nv; ++v)
+        place[v] = placeOf.emplace(std::make_tuple(float(P[v].x), float(P[v].y), float(P[v].z)), unsigned(placeOf.size())).first->second;
+      for (unsigned k = 0; k < placeOf.size(); ++k) root.push_back(k);
+      const auto top = [&](unsigned k) {
+        while (root[k] != k) k = root[k] = root[root[k]];
+        return k;
+      };
+      for (const auto &t : m.tris)
+        if (t[0] < nv && t[1] < nv && t[2] < nv) root[top(place[t[0]])] = top(place[t[1]]), root[top(place[t[1]])] = top(place[t[2]]);
+      std::vector<std::array<std::size_t, 2>> of(root.size());
+      for (std::size_t v = 0; v < nv; ++v) of[top(place[v])][0] += handVert[v] ? 1 : 0, ++of[top(place[v])][1];
+      for (std::size_t v = 0; v < nv; ++v)
+        if (of[top(place[v])][0] * 3 < of[top(place[v])][1]) handVert[v] = 0;
     }
     // the triangles by material, facing as the disc's do (corners counter-clockwise round their normal)
     long facing = 0;

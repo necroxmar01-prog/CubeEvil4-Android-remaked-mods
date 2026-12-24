@@ -26805,3 +26805,12 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   Keine zusätzlichen Texturzugriffe.
 - Geprüft: `gx_gl_check` 0 Fehler (neu: Grau wie bei Requiem, bei 0 % neutral), strenge Shaderprüfung 0 abgelehnt, Übersetzungen ok, Leons Gesicht gezeichnet und
   angesehen. Nicht auf dem Gerät und nicht mit Vulkan geprüft.
+
+## 24.12.2026 – Studio: RE4-Remake-Mods mit Umlauten, Fell und Ärmeln
+
+- Anlass: der Mod „Hound Wolf Canine“ (185.000 Dreiecke, ein Netz mit Helm, Jacke, Weste, Jeans). Der Mod und das Ergebnis liegen nicht im Repository.
+- `studio_remesh.inc`: Materialnamen mit Zeichen außerhalb von ASCII („Körper_Mat“) finden ihr Bild (im .mdf2 UTF-16, im Netz UTF-8). Die Haar-Regeln (dunkle innere Lage
+  weglassen, Ansätze aufhellen) gelten nur noch für Materialien, die nach Haar oder Fell heißen; Fell wird nach seiner Deckkraft ausgeschnitten.
+- `studio_convert.cpp`: „Leons Hände“ schneidet nur Teile, die Hände sind (die Manschetten der Jacke waren zerfetzt). Neue Option `seenFirst` (Prüfprogramm `--seen 1`, in der
+  App nicht eingeschaltet): von außen nie sichtbare Dreiecke fallen vor dem Verringern weg, der Kopf zählt doppelt.
+- Geprüft am PC mit diesem Mod: pl00, pl08, pl09, `re4_format_compare` ohne Abweichung, zwölf Haltungen angesehen. Andere Mods nicht erneut umgewandelt; nicht auf dem Gerät.

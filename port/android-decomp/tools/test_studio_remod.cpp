@@ -1,5 +1,5 @@
 // CubeEvil4 Studio's RE4 Remake mod converter on the host (cpp/studio_remesh.inc):
-//   studio_remod_check GC_ARCHIVE MOD_FOLDER OUT [--variant FOLDER] [--tex N] [--head 0|1] [--hands 0|1] [--shoulder MM] [--weld 0|1] [--layers 0|1] [--gear 0|1] [--fingers 0|1] [--max-tris N] [--fit 0..1] [--ref CONVERTED.drs] [--to-head 0|1] [--rig 0|1|2 (2: the skeleton moved)]
+//   studio_remod_check GC_ARCHIVE MOD_FOLDER OUT [--variant FOLDER] [--tex N] [--head 0|1] [--hands 0|1] [--shoulder MM] [--weld 0|1] [--layers 0|1] [--gear 0|1] [--seen 0|1] [--fingers 0|1] [--max-tris N] [--fit 0..1] [--ref CONVERTED.drs] [--to-head 0|1] [--rig 0|1|2 (2: the skeleton moved)]
 // MOD_FOLDER (and the variant laid over it) hold natives/STM/... as the mod's .zip does.
 #include "studio_convert.h"
 #include <cstdio>
@@ -25,7 +25,7 @@ static void addFolder(const std::string &dir, std::map<std::string, Bytes> &file
 }
 int main(int argc, char **argv) {
   if (argc < 4) {
-    std::fprintf(stderr, "usage: studio_remod_check GC_ARCHIVE|remake MOD_FOLDER OUT [--variant FOLDER] [--tex N] [--head 0|1] [--hands 0|1] [--shoulder MM] [--weld 0|1] [--layers 0|1] [--gear 0|1] [--fingers 0|1] [--max-tris N] [--fit 0..1] [--ref CONVERTED.drs] [--to-head 0|1] [--rig 0|1|2 (2: the skeleton moved)]\n");
+    std::fprintf(stderr, "usage: studio_remod_check GC_ARCHIVE|remake MOD_FOLDER OUT [--variant FOLDER] [--tex N] [--head 0|1] [--hands 0|1] [--shoulder MM] [--weld 0|1] [--layers 0|1] [--gear 0|1] [--seen 0|1] [--fingers 0|1] [--max-tris N] [--fit 0..1] [--ref CONVERTED.drs] [--to-head 0|1] [--rig 0|1|2 (2: the skeleton moved)]\n");
     return 2;
   }
   Options o;
@@ -40,6 +40,7 @@ int main(int argc, char **argv) {
     else if (!std::strcmp(argv[i], "--shoulder")) o.shoulderLift = std::atof(argv[i + 1]);
     else if (!std::strcmp(argv[i], "--weld")) o.weld = std::atoi(argv[i + 1]) != 0;
     else if (!std::strcmp(argv[i], "--layers")) o.layers = std::atoi(argv[i + 1]) != 0;
+    else if (!std::strcmp(argv[i], "--seen")) o.seenFirst = std::atoi(argv[i + 1]) != 0;
     else if (!std::strcmp(argv[i], "--gear")) o.gear = std::atoi(argv[i + 1]) != 0;
     else if (!std::strcmp(argv[i], "--fingers")) o.fingers = std::atoi(argv[i + 1]) != 0;
     else if (!std::strcmp(argv[i], "--max-tris")) o.maxSkinTris = std::size_t(std::atoi(argv[i + 1]));
