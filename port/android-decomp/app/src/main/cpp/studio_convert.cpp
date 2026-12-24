@@ -3568,7 +3568,9 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
     // segment to its child; for an end bone the middle of his vertices on it) is measured on both; the skin's distances are
     // scaled down by one factor for all (0.7 at most), each vertex by its weights, so the joints stay smooth. Only
     // thinner, never thicker.
-    if (o.fitBody > 0) {
+    // (24.12.2026, the "Hound Wolf Canine" mod: "se ve muy delgado no?": limbs stretched to Leon's bones by up to a fifth keep
+    // their girth) below 0 the other way: that much thicker round the legs, half of it round the arms and the trunk
+    if (o.fitBody != 0) {
       std::map<int, int> childOf;
       for (const auto &[id, b] : skel) {
         if (b.parent < 0 || !transferBone(id) || !transferBone(b.parent)) continue;
@@ -3719,6 +3721,12 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
       } else {
         // the head half as much (a helmet is part of the look; the hands and feet as the rest)
         for (const auto &[b, sc] : its) k[b] = b == 4 ? (1.0 + kAll) * 0.5 : kAll;
+        if (o.fitBody < 0) {
+          const double wide = std::min(0.5, -o.fitBody);
+          for (auto &[b, f] : k)  // the head as it is; the ends (feet, hands) a third
+            f = b == 4 ? 1.0 : 1.0 + wide * (chainOf(b) > 2 ? 1.0 : 0.5) * (childOf.count(b) ? 1.0 : 0.33);
+          ks = fmt("legs %.2f, arms and trunk %.2f", 1 + wide, 1 + wide / 2);
+        }
       }
       double lo = 1e30, hi = -1e30, lo2 = 1e30, hi2 = -1e30;
       for (std::size_t v = 0; v < nv; ++v) {
@@ -3736,7 +3744,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         if (total > 0) P[v] = moved * (1.0 / total);
         lo2 = std::min(lo2, P[v].y), hi2 = std::max(hi2, P[v].y);
       }
-      log += fmt("Leon's build: thinner round his bones (factor %s); %.0f..%.0f mm high, now %.0f..%.0f\n",
+      log += fmt("Leon's build: round his bones (factor %s); %.0f..%.0f mm high, now %.0f..%.0f\n",
                  ks.empty() ? "none" : ks.c_str(), lo, hi, lo2, hi2);
     }
 

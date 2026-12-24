@@ -64,7 +64,8 @@ struct Options {
   // GTA skins and RE4 Remake mods: at most this many triangles of the skin (0: as many as one model holds, 21845,
   // half with the inner layer); a denser skin is reduced
   std::size_t maxSkinTris = 0;
-  // GTA skins and RE4 Remake mods: how much the skin is made as thin as Leon round each bone (1 all, 0 its own build)
+  // GTA skins and RE4 Remake mods: how much the skin is made as thin as Leon round each bone (1 all, 0 its own build; below 0:
+  // thicker, by that share round the legs, half of it round the arms and the trunk)
   double fitBody = 0.0;
   // with fitBody: another converted skin (its archive) whose build round each bone this one takes instead of Leon's
   std::vector<std::uint8_t> fitRef;

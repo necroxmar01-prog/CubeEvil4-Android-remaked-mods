@@ -26814,3 +26814,5 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - `studio_convert.cpp`: „Leons Hände“ schneidet nur Teile, die Hände sind (die Manschetten der Jacke waren zerfetzt). Neue Option `seenFirst` (Prüfprogramm `--seen 1`, in der
   App nicht eingeschaltet): von außen nie sichtbare Dreiecke fallen vor dem Verringern weg, der Kopf zählt doppelt.
 - Geprüft am PC mit diesem Mod: pl00, pl08, pl09, `re4_format_compare` ohne Abweichung, zwölf Haltungen angesehen. Andere Mods nicht erneut umgewandelt; nicht auf dem Gerät.
+- Nachtrag („se ve muy delgado no?“): `fitBody` unter 0 macht den Skin dicker statt dünner (Beine um den Anteil, Arme und Rumpf um die Hälfte, Kopf gleich); beim Hound Wolf
+  -0,18. In der App nicht eingeschaltet. Geprüft am PC wie oben, nicht auf dem Gerät.
