@@ -506,6 +506,9 @@
     <string name="ingame_item_broken_butterfly">Broken Butterfly</string>
     <string name="ingame_item_infinite_launcher">अनंत रॉकेट लॉन्चर</string>
     <string name="ingame_item_silencer">साइलेंसर</string>
+    <string name="ingame_item_vest_1">बुलेटप्रूफ़ जैकेट (स्तर 1)</string>
+    <string name="ingame_item_vest_2">बुलेटप्रूफ़ जैकेट (स्तर 2)</string>
+    <string name="ingame_item_vest_3">बुलेटप्रूफ़ जैकेट (स्तर 3)</string>
     <string name="ingame_item_stock_red9">स्टॉक (Red9)</string>
     <string name="ingame_item_stock_tmp">स्टॉक (TMP)</string>
     <string name="ingame_item_scope_rifle">स्कोप (राइफ़ल)</string>
@@ -539,6 +542,7 @@
     <string name="ingame_cheat_raised">%1$s पहले से है: अब सबसे ऊँचे लेवल पर।</string>
     <string name="ingame_cheat_not_now">अभी नहीं: सिर्फ़ जब Leon खेल रहा हो, केस, मैप या वीडियो में नहीं।</string>
     <string name="ingame_cheat_no_room">अटैची केस में जगह नहीं है।</string>
+    <string name="ingame_cheat_vest_useless">प्रोफ़ेशनल में, अतिरिक्त गेम में या ख़ास पोशाक के साथ बुलेटप्रूफ़ जैकेट काम नहीं करती।</string>
     <string name="ingame_cheat_queued">गेम चलते ही हो जाएगा।</string>
     <string name="ingame_cheat_unsupported">इस गेम कोर में चीट्स नहीं हैं।</string>
     <string name="ingame_cheat_qte">ऑटोमैटिक QTE</string>

@@ -523,6 +523,9 @@
     <string name="ingame_item_broken_butterfly">‏Broken Butterfly</string>
     <string name="ingame_item_infinite_launcher">قاذف صواريخ لا نهائي</string>
     <string name="ingame_item_silencer">كاتم صوت</string>
+    <string name="ingame_item_vest_1">سترة واقية (المستوى 1)</string>
+    <string name="ingame_item_vest_2">سترة واقية (المستوى 2)</string>
+    <string name="ingame_item_vest_3">سترة واقية (المستوى 3)</string>
     <string name="ingame_item_stock_red9">أخمص (Red9)</string>
     <string name="ingame_item_stock_tmp">أخمص (TMP)</string>
     <string name="ingame_item_scope_rifle">منظار (بندقية)</string>
@@ -556,6 +559,7 @@
     <string name="ingame_cheat_raised">‏%1$s موجود بالفعل: أصبح الآن في أعلى المستويات.</string>
     <string name="ingame_cheat_not_now">ليس الآن: فقط أثناء لعب ليون، وليس في الحقيبة أو الخريطة أو مقطع فيديو.</string>
     <string name="ingame_cheat_no_room">لا توجد مساحة في الحقيبة.</string>
+    <string name="ingame_cheat_vest_useless">لا تفيد السترة الواقية في مستوى المحترف ولا في الألعاب الإضافية ولا مع الزي الخاص.</string>
     <string name="ingame_cheat_queued">سيتم ذلك بمجرد استمرار اللعبة.</string>
     <string name="ingame_cheat_unsupported">نواة اللعبة هذه لا تحتوي على غش.</string>
     <string name="ingame_cheat_qte">&#x200F;QTE تلقائية</string>

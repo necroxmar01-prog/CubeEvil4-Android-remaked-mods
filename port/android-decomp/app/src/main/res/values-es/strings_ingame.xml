@@ -509,6 +509,9 @@
     <string name="ingame_item_broken_butterfly">Broken Butterfly</string>
     <string name="ingame_item_infinite_launcher">Lanzacohetes infinito</string>
     <string name="ingame_item_silencer">Silenciador</string>
+    <string name="ingame_item_vest_1">Chaleco (nivel 1)</string>
+    <string name="ingame_item_vest_2">Chaleco (nivel 2)</string>
+    <string name="ingame_item_vest_3">Chaleco (nivel 3)</string>
     <string name="ingame_item_stock_red9">Culata (Red9)</string>
     <string name="ingame_item_stock_tmp">Culata (TMP)</string>
     <string name="ingame_item_scope_rifle">Mira (rifle)</string>
@@ -542,6 +545,7 @@
     <string name="ingame_cheat_raised">Ya lo tienes: %1$s, ahora con sus niveles máximos.</string>
     <string name="ingame_cheat_not_now">Ahora no: solo mientras juega Leon, fuera del maletín, el mapa y las secuencias.</string>
     <string name="ingame_cheat_no_room">No hay sitio en el maletín.</string>
+    <string name="ingame_cheat_vest_useless">El chaleco no sirve en Profesional, en los juegos extra ni con el traje especial.</string>
     <string name="ingame_cheat_queued">Se hará en cuanto el juego siga.</string>
     <string name="ingame_cheat_unsupported">Este núcleo del juego no tiene trucos.</string>
     <string name="ingame_cheat_qte">QTE automáticos</string>

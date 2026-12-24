@@ -4,6 +4,10 @@
 // The game's bulletproof vest (item 0xFE) takes three tenths off every blow for 60,000. The merchant sells it one level after the
 // other: a tenth, two, three (level 3 is the game's own). The level is cItem::lv, which only weapons use, and in a save the slot's
 // `bullet`, which is 0 for this kind of item: a vest without a level (an older save, the game's own gifts) is the whole one.
+//
+// (DevJunior, 24.12.2026: "falta que el chaleco lo pongas en mejoras especiales en el apartado trucos y mods donde se puede elegir el
+// silenciador") the cheat page's "Upgrade" gives it too, at the level chosen (re4_vest_give, cheats.cpp 0x201..0x203). And whoever has it
+// is protected (patch 1024): the game asked for its outfit, which Leon does not wear with an outfit chosen in the app (wardrobe.cpp).
 #include "types.h"
 #include "global.h"
 #include "item.h"
@@ -14,6 +18,7 @@
 #include "re4_runtime.h"
 
 extern "C" void re4_log(const char* fmt, ...);
+int PlIsArmor();  // pl_sub.cpp
 
 namespace {
 
@@ -21,6 +26,13 @@ const int kVest = 0xFE, kLevels = 3;
 const int kPrice[kLevels] = {5000, 25000, 60000};
 const f32 kRate[kLevels] = {0.9f, 0.8f, 0.7f};
 bool gShop;  // the merchant's Buy list asks for a text: the level he sells next
+bool gDue;   // given by the cheat page: his body follows when the next sub screen closes, or with the next room
+
+// Professional, the special costume, the extra games: there the armour does nothing, or he wears a whole one already
+bool noUse()
+{
+    return SysFlagChk(pG, SYS_HARD_MODE) || pG->game_mode > 5 || pG->game_costume == 1;
+}
 
 cItem* owned()
 {
@@ -88,7 +100,7 @@ float re4_vest_rate(void)
 // costume, which has one
 int re4_vest_stock(void)
 {
-    return levelOf(owned()) < kLevels && !SysFlagChk(pG, SYS_HARD_MODE) && pG->game_mode <= 5 && pG->game_costume != 1;
+    return levelOf(owned()) < kLevels && !noUse();
 }
 
 // merchant.cpp sellPrice: the next level's price; another item's stays
@@ -135,6 +147,46 @@ void re4_vest_new(void* item)
         p->lv = 1;
         re4_log("vest: level 1");
     }
+}
+
+// Patch 1024 (pl_sub.cpp PlIsArmor, Leon himself): 1 when he has it, whatever he wears
+int re4_vest_worn(void)
+{
+    return owned() != 0;
+}
+
+// cheats.cpp, the cheat page's "Upgrade": the vest at `level` (1..3). 1 given or changed, 2 it is at this level, 4 of no use here,
+// -1 no free slot
+int re4_vest_give(int level)
+{
+    if (level < 1 || level > kLevels) {
+        return 0;
+    }
+    if (noUse()) {
+        return 4;
+    }
+    cItem* p = owned();
+    if (p) {
+        if (levelOf(p) == level) {
+            return 2;
+        }
+    } else {
+        if (!ItemMgr.get(kVest, 1) || !(p = owned())) {
+            return -1;
+        }
+        gDue = true;
+    }
+    p->lv = (u16) level;
+    re4_log("vest: level %d from the cheat page", level);
+    return 1;
+}
+
+// mod_items.cpp re4_backpack_changed (sscrn.cpp, a sub screen closes): 1 once when his body still has to follow
+int re4_vest_changed(void)
+{
+    const bool due = gDue && owned() && pG->pl_type == 0 && pG->pl_costume != 2;
+    gDue = false;
+    return due;
 }
 
 // ss_shop.cpp, around the Buy list's texts
@@ -204,9 +256,25 @@ int re4_vest_selftest(void)
     bad |= m->stockNum(kVest) != 0 || m->sellPrice(0x2A, 1) != 63000 ? 128 : 0;
     items[1].lv = 0;  // an older save's
     bad |= m->stockNum(kVest) != 0 || re4_vest_rate() != 0.7f || m->buyupPrice(&items[1], 1) != 30000 ? 256 : 0;
+    // the cheat page: another level, the same again, taken off, given anew
+    bad |= re4_vest_give(1) != 1 || items[1].lv != 1 || re4_vest_give(1) != 2 || re4_vest_give(3) != 1 || items[1].lv != 3 ? 1024 : 0;
+    bad |= re4_vest_give(0) != 0 || re4_vest_give(4) != 0 || !re4_vest_worn() ? 2048 : 0;
+    const int keepType = pG->pl_type, keepWorn = pG->pl_costume;
+    pG->pl_type = pG->pl_costume = 0;  // Leon in his jacket: protected with it (patch 1024), not without
+    bad |= !PlIsArmor() ? 16384 : 0;
     items[1].flags = 0;
+    bad |= PlIsArmor() ? 16384 : 0;
+    pG->pl_type = keepType;
+    pG->pl_costume = keepWorn;
+    gDue = false;
+    bad |= re4_vest_worn() || re4_vest_changed() ? 4096 : 0;
+    bad |= re4_vest_give(2) != 1 || !owned() || owned()->lv != 2 || ItemMgr.num(kVest, 0) != 1 || !gDue ? 8192 : 0;
+    gDue = false;
+    if (owned()) {
+        owned()->flags = 0;
+    }
     pG->game_mode = 6;
-    bad |= m->stockNum(kVest) != 0 ? 512 : 0;
+    bad |= m->stockNum(kVest) != 0 || re4_vest_give(1) != 4 || owned() ? 512 : 0;
     pG->game_mode = keepMode;
     pG->game_costume = keepCostume;
     ItemMgr.m_pItem = keep;

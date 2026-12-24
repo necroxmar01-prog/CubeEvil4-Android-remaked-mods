@@ -510,6 +510,9 @@
     <string name="ingame_item_broken_butterfly">Broken Butterfly</string>
     <string name="ingame_item_infinite_launcher">Lança-foguetes infinito</string>
     <string name="ingame_item_silencer">Silenciador</string>
+    <string name="ingame_item_vest_1">Colete (nível 1)</string>
+    <string name="ingame_item_vest_2">Colete (nível 2)</string>
+    <string name="ingame_item_vest_3">Colete (nível 3)</string>
     <string name="ingame_item_stock_red9">Coronha (Red9)</string>
     <string name="ingame_item_stock_tmp">Coronha (TMP)</string>
     <string name="ingame_item_scope_rifle">Mira (rifle)</string>
@@ -543,6 +546,7 @@
     <string name="ingame_cheat_raised">%1$s já existe: agora nos níveis máximos.</string>
     <string name="ingame_cheat_not_now">Agora não: só enquanto Leon joga, fora da maleta, do mapa e dos vídeos.</string>
     <string name="ingame_cheat_no_room">Sem espaço na maleta.</string>
+    <string name="ingame_cheat_vest_useless">O colete não serve no Profissional, nos jogos extras nem com o traje especial.</string>
     <string name="ingame_cheat_queued">Será feito assim que o jogo continuar.</string>
     <string name="ingame_cheat_unsupported">Este núcleo do jogo não tem trapaças.</string>
     <string name="ingame_cheat_qte">QTEs automáticos</string>

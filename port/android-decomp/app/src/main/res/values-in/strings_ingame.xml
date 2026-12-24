@@ -502,6 +502,9 @@
     <string name="ingame_item_broken_butterfly">Broken Butterfly</string>
     <string name="ingame_item_infinite_launcher">Peluncur roket tak terbatas</string>
     <string name="ingame_item_silencer">Peredam</string>
+    <string name="ingame_item_vest_1">Rompi pelindung (level 1)</string>
+    <string name="ingame_item_vest_2">Rompi pelindung (level 2)</string>
+    <string name="ingame_item_vest_3">Rompi pelindung (level 3)</string>
     <string name="ingame_item_stock_red9">Popor (Red9)</string>
     <string name="ingame_item_stock_tmp">Popor (TMP)</string>
     <string name="ingame_item_scope_rifle">Teleskop (senapan)</string>
@@ -535,6 +538,7 @@
     <string name="ingame_cheat_raised">%1$s sudah dimiliki: kini di tingkat tertingginya.</string>
     <string name="ingame_cheat_not_now">Tidak sekarang: hanya saat Leon dimainkan, tidak di koper, peta atau film.</string>
     <string name="ingame_cheat_no_room">Tidak ada ruang di koper.</string>
+    <string name="ingame_cheat_vest_useless">Rompi pelindung tidak berguna di Professional, di game ekstra, atau dengan kostum spesial.</string>
     <string name="ingame_cheat_queued">Akan dilakukan segera setelah game berjalan.</string>
     <string name="ingame_cheat_unsupported">Inti game ini tidak memiliki cheat.</string>
     <string name="ingame_cheat_qte">QTE otomatis</string>

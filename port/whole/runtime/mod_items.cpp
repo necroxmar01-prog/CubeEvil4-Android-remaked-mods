@@ -278,6 +278,9 @@ unsigned short* re4_backpack_text(int no, int type, int count, int lang)
 // Patch 1020 (sscrn.cpp): 1 when what Leon wears is not what he has (bought in this menu): his body is made anew
 int re4_backpack_changed(void)
 {
+    if (re4_vest_changed()) {  // the armour from the cheat page (vest.cpp)
+        return 1;
+    }
     const Row* r = worn();
     bool on = false;
     for (const cModelInfo* i = pPL ? pPL->pModelInfo : 0; i; i = i->pList) {

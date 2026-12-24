@@ -26641,3 +26641,16 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   Zweige als dunkle Umrisse mit wenigen Mondglanzstellen, ihre Normalen zeigen nach außen statt nach oben; Mondflecken nur
   noch auf ebenem Boden.
 - Geprüft: `re4_format_compare` (i686, x86_64, armhf) 42.740 Werte gleich, 0 abweichend. Nicht geprüft: auf einem Gerät.
+
+## 24.12.2026: Schutzweste auf der Seite „Cheats & Mods“, Schutz in jeder Kleidung
+
+- Wunsch von DevJunior: Die Weste steht unter „Ins Case“ → „Verbesserung“ (wo der Schalldämpfer ist), in drei Stufen. Aktion des
+  Kerns 0x201..0x203 (`runtime/cheats.cpp`, `core_api.cpp`, `vest.cpp re4_vest_give`): gibt sie auf der gewählten Stufe oder ändert
+  die Stufe der vorhandenen. Sie schützt sofort; Leons Körper folgt, wenn der Koffer das nächste Mal geschlossen wird, oder im
+  nächsten Raum (`re4_vest_changed`). Auf „Profi“, in den Extraspielen und mit dem Spezialkostüm nützt sie nichts: eigene Meldung.
+  Vier neue Texte in 11 Sprachen (`check_translations.py`: ok).
+- **Patch 1024** (`pl_sub.cpp PlIsArmor`): Schutz, sobald Leon die Weste hat. Bisher zählte ihre Kleidung; mit einer in der App
+  fest gewählten Kleidung (`wardrobe.cpp`) wirkte die gekaufte Weste nicht.
+- Geprüft: i686, x86_64, armhf ohne Baufehler, `runtime-test` und `core-test` 0 failed (neu: Stufe wählen, wechseln, neu geben,
+  Schutz in der Jacke). Auf armhf (qemu) scheitert `--movie-test` („no sound“) mit und ohne diese Änderung gleich.
+  Nicht geprüft: auf einem Gerät.

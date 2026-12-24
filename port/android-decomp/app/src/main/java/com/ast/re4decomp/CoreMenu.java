@@ -2514,9 +2514,11 @@ final class CoreMenu extends Dialog {
   static final int[] PICK_SPECIAL_NAMES = {R.string.ingame_cheat_matilda, R.string.ingame_cheat_chicago,
       R.string.ingame_cheat_handcannon, R.string.ingame_item_infinite_launcher};
   /** "Upgrade": the parts (a loose part, put on in the case as one bought): silencer, the Red9's and the TMP's stock,
-   *  the rifles' scopes, the infrared scope, the Mine Thrower's scope. */
-  static final int[] PICK_UPGRADES = {0x3F, 0x42, 0x43, 0x44, 0x45, 0xC5, 0xAA};
-  static final int[] PICK_UPGRADE_NAMES = {R.string.ingame_item_silencer, R.string.ingame_item_stock_red9,
+   *  the rifles' scopes, the infrared scope, the Mine Thrower's scope; and the body armor in its three levels (0x101..0x103:
+   *  the core's actions 0x201..0x203, runtime/vest.cpp; DevJunior, 24.12.2026), worn at once, not in the case. */
+  static final int[] PICK_UPGRADES = {0x3F, 0x101, 0x102, 0x103, 0x42, 0x43, 0x44, 0x45, 0xC5, 0xAA};
+  static final int[] PICK_UPGRADE_NAMES = {R.string.ingame_item_silencer, R.string.ingame_item_vest_1,
+      R.string.ingame_item_vest_2, R.string.ingame_item_vest_3, R.string.ingame_item_stock_red9,
       R.string.ingame_item_stock_tmp, R.string.ingame_item_scope_rifle, R.string.ingame_item_scope_semi,
       R.string.ingame_item_scope_infrared, R.string.ingame_item_scope_mine};
   /** "Grenade": flash, incendiary, hand grenade. */
@@ -3305,6 +3307,7 @@ final class CoreMenu extends Dialog {
         else if (done == 0) text = s(R.string.ingame_cheat_not_now);
         else if (done == -1) text = s(R.string.ingame_cheat_no_room);
         else if (done == 3) text = s(R.string.ingame_cheat_queued);
+        else if (done == 4) text = s(R.string.ingame_cheat_vest_useless);
         else text = s(R.string.ingame_cheat_unsupported);
         cheatStatus.setText(text); cheatStatus.setVisibility(View.VISIBLE);
       });

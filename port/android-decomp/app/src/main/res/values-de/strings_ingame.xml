@@ -506,6 +506,9 @@
     <string name="ingame_item_broken_butterfly">Broken Butterfly</string>
     <string name="ingame_item_infinite_launcher">Unendl. Raketenwerfer</string>
     <string name="ingame_item_silencer">Schalldämpfer</string>
+    <string name="ingame_item_vest_1">Schutzweste (Stufe 1)</string>
+    <string name="ingame_item_vest_2">Schutzweste (Stufe 2)</string>
+    <string name="ingame_item_vest_3">Schutzweste (Stufe 3)</string>
     <string name="ingame_item_stock_red9">Schaft (Red9)</string>
     <string name="ingame_item_stock_tmp">Schaft (TMP)</string>
     <string name="ingame_item_scope_rifle">Zielfernrohr (Gewehr)</string>
@@ -539,6 +542,7 @@
     <string name="ingame_cheat_raised">%1$s schon vorhanden: jetzt auf den höchsten Stufen.</string>
     <string name="ingame_cheat_not_now">Gerade nicht: nur während Leon spielt, nicht im Koffer, auf der Karte oder in einem Film.</string>
     <string name="ingame_cheat_no_room">Kein Platz im Aktenkoffer.</string>
+    <string name="ingame_cheat_vest_useless">Die Schutzweste nützt nichts auf „Profi“, in den Extraspielen und mit dem Spezialkostüm.</string>
     <string name="ingame_cheat_queued">Wird erledigt, sobald das Spiel läuft.</string>
     <string name="ingame_cheat_unsupported">Dieser Spielkern hat keine Cheats.</string>
     <string name="ingame_cheat_qte">Automatische QTEs</string>

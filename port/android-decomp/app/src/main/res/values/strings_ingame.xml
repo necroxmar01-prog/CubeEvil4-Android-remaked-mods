@@ -524,6 +524,9 @@
     <string name="ingame_item_broken_butterfly">Broken Butterfly</string>
     <string name="ingame_item_infinite_launcher">Infinite Launcher</string>
     <string name="ingame_item_silencer">Silencer</string>
+    <string name="ingame_item_vest_1">Body Armor (level 1)</string>
+    <string name="ingame_item_vest_2">Body Armor (level 2)</string>
+    <string name="ingame_item_vest_3">Body Armor (level 3)</string>
     <string name="ingame_item_stock_red9">Stock (Red9)</string>
     <string name="ingame_item_stock_tmp">Stock (TMP)</string>
     <string name="ingame_item_scope_rifle">Scope (Rifle)</string>
@@ -557,6 +560,7 @@
     <string name="ingame_cheat_raised">%1$s already owned: now at its highest levels.</string>
     <string name="ingame_cheat_not_now">Not now: only while Leon plays, not in the case, the map or a movie.</string>
     <string name="ingame_cheat_no_room">No room in the attaché case.</string>
+    <string name="ingame_cheat_vest_useless">Body armor does nothing on Professional, in the extra games or with the special costume.</string>
     <string name="ingame_cheat_queued">Will be done as soon as the game runs.</string>
     <string name="ingame_cheat_unsupported">This game core has no cheats.</string>
     <string name="ingame_cheat_qte">Automatic QTEs</string>

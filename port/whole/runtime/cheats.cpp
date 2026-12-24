@@ -207,8 +207,14 @@ const Pick* pick(int what)
     return 0;
 }
 
+// The armour in its three levels (runtime/vest.cpp): 0x200 + the level, on the same selector as the parts (DevJunior, 24.12.2026)
+const int kVestLevels[] = {0x201, 0x202, 0x203};
+
 const char* actionName(int what)
 {
+    if (what >= kVestLevels[0] && what <= kVestLevels[2]) {
+        return "Body Armor";
+    }
     if (const Gift* g = gift(what)) {
         return g->name;
     }
@@ -1511,6 +1517,9 @@ int re4CheatPerform(int what)
     }
     if (const Pick* k = pick(what)) {
         return putPick(k);  // (1.2.3) "Into the case"
+    }
+    if (what >= kVestLevels[0] && what <= kVestLevels[2]) {
+        return re4_vest_give(what - 0x200);
     }
     int result = 1;
     switch (what) {

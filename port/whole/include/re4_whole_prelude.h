@@ -134,6 +134,10 @@ void re4_vest_new(void* item);
 void re4_vest_shop(int on);
 unsigned short* re4_vest_text(int no, int type, int count, int lang);
 float re4_vest_rate(void);
+/* The cheat page's armour (vest.cpp): given at a level, his body due when a sub screen closes; patch 1024 (pl_sub.cpp): he has one. */
+int re4_vest_give(int level);
+int re4_vest_changed(void);
+int re4_vest_worn(void);
 /* Patch 1022 (em10.cpp em10SetWaitMotion / WalkMotion / DashMotion; runtime/react.cpp): the remake's stand (`what` 0), walk (1) or
  * run (2) of a mod pack in place of the motion and sequence the game chose. */
 void re4_ganado_gait(void* em, int what, void** mot, void** seq);

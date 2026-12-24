@@ -511,6 +511,9 @@
     <string name="ingame_item_broken_butterfly">Broken Butterfly</string>
     <string name="ingame_item_infinite_launcher">Lance-roquettes infini</string>
     <string name="ingame_item_silencer">Silencieux</string>
+    <string name="ingame_item_vest_1">Gilet (niveau 1)</string>
+    <string name="ingame_item_vest_2">Gilet (niveau 2)</string>
+    <string name="ingame_item_vest_3">Gilet (niveau 3)</string>
     <string name="ingame_item_stock_red9">Crosse (Red9)</string>
     <string name="ingame_item_stock_tmp">Crosse (TMP)</string>
     <string name="ingame_item_scope_rifle">Lunette (fusil)</string>
@@ -544,6 +547,7 @@
     <string name="ingame_cheat_raised">%1$s déjà possédé : maintenant à ses niveaux maximaux.</string>
     <string name="ingame_cheat_not_now">Pas maintenant : seulement quand Leon joue, hors mallette, carte et cinématique.</string>
     <string name="ingame_cheat_no_room">Pas de place dans la mallette.</string>
+    <string name="ingame_cheat_vest_useless">Le gilet ne sert à rien en Professionnel, dans les jeux bonus ou avec la tenue spéciale.</string>
     <string name="ingame_cheat_queued">Ce sera fait dès que le jeu reprendra.</string>
     <string name="ingame_cheat_unsupported">Ce cœur de jeu n’a pas de triches.</string>
     <string name="ingame_cheat_qte">QTE automatiques</string>

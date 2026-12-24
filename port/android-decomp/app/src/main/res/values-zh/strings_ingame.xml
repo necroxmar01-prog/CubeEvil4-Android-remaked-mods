@@ -504,6 +504,9 @@
     <string name="ingame_item_broken_butterfly">Broken Butterfly</string>
     <string name="ingame_item_infinite_launcher">无限火箭筒</string>
     <string name="ingame_item_silencer">消音器</string>
+    <string name="ingame_item_vest_1">防弹衣(1 级)</string>
+    <string name="ingame_item_vest_2">防弹衣(2 级)</string>
+    <string name="ingame_item_vest_3">防弹衣(3 级)</string>
     <string name="ingame_item_stock_red9">枪托（Red9）</string>
     <string name="ingame_item_stock_tmp">枪托（TMP）</string>
     <string name="ingame_item_scope_rifle">瞄准镜（步枪）</string>
@@ -537,6 +540,7 @@
     <string name="ingame_cheat_raised">已有 %1$s：现已升到最高等级。</string>
     <string name="ingame_cheat_not_now">现在不行：只能在里昂游玩时使用，不能在手提箱、地图或影片中。</string>
     <string name="ingame_cheat_no_room">手提箱里没有空位。</string>
+    <string name="ingame_cheat_vest_useless">防弹衣在专家难度、附加游戏或特殊服装下不起作用。</string>
     <string name="ingame_cheat_queued">游戏继续后就会完成。</string>
     <string name="ingame_cheat_unsupported">这个游戏核心没有作弊功能。</string>
     <string name="ingame_cheat_qte">自动 QTE</string>

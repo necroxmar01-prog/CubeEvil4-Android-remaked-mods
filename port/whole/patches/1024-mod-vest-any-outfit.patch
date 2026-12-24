@@ -1,0 +1,15 @@
+# Patch 1024 (mods, 24.12.2026). Not a bug of the prototype: the game's own Leon with the vest always wears its outfit.
+# pl_sub.cpp PlIsArmor: Leon is protected whenever he has the bulletproof vest 0xFE. With an outfit chosen in the app (patch 0902,
+# runtime/wardrobe.cpp) he does not wear the vest's outfit, and until now the vest he had bought did nothing; the cheat "Leon's
+# jacket" (patch 0235) had this rule already.
+--- a/src/game/pl_sub.cpp
++++ b/src/game/pl_sub.cpp
+@@ -1066,7 +1066,7 @@
+     }
+     /* PORT (patch 0235): with the cheat "Leon's jacket" he wears the jacket (costume 0), and the vest he has still
+        protects as in its own outfit */
+-    if (re4_cheat_leon_jacket() && ItemMgr.num(0xFE, 0)) {
++    if (re4_vest_worn()) { /* patch 1024 (mods): in any outfit, runtime/vest.cpp */
+         return 1;
+     }
+     return pG->pl_costume == 2 || pG->pl_costume == 3;

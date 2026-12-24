@@ -512,6 +512,9 @@
     <string name="ingame_item_broken_butterfly">Broken Butterfly</string>
     <string name="ingame_item_infinite_launcher">Бесконечная ракетница</string>
     <string name="ingame_item_silencer">Глушитель</string>
+    <string name="ingame_item_vest_1">Бронежилет (уровень 1)</string>
+    <string name="ingame_item_vest_2">Бронежилет (уровень 2)</string>
+    <string name="ingame_item_vest_3">Бронежилет (уровень 3)</string>
     <string name="ingame_item_stock_red9">Приклад (Red9)</string>
     <string name="ingame_item_stock_tmp">Приклад (TMP)</string>
     <string name="ingame_item_scope_rifle">Прицел (винтовка)</string>
@@ -545,6 +548,7 @@
     <string name="ingame_cheat_raised">%1$s уже есть: теперь на максимальных уровнях.</string>
     <string name="ingame_cheat_not_now">Не сейчас: только пока играет Леон, не в кейсе, не на карте и не в ролике.</string>
     <string name="ingame_cheat_no_room">В кейсе нет места.</string>
+    <string name="ingame_cheat_vest_useless">Бронежилет не помогает на «Профессионале», в дополнительных играх и со специальным костюмом.</string>
     <string name="ingame_cheat_queued">Будет сделано, как только игра продолжится.</string>
     <string name="ingame_cheat_unsupported">В этом ядре игры нет читов.</string>
     <string name="ingame_cheat_qte">Автоматические QTE</string>
