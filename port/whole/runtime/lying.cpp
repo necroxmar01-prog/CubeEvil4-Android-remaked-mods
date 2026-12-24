@@ -26,6 +26,9 @@
 #include "pl_wep.h"
 #include "model.h"
 #include "motion.h"
+#include "atari.h"
+#include "cam_ctrl.h"
+#include "cam_qfps.h"
 
 #include <math.h>
 #include <string.h>
@@ -567,6 +570,124 @@ int re4_lie_camera(Vec* cam, Vec* close, Vec* target, float* fov, int init)
     }
     *fov += (kFov - *fov) * t;
     return 1;
+}
+
+// The lying camera against the room (DevJunior, 24.12.2026, video 130796: "el arrastrarse hace que la camara se vaya trabada"). It
+// stands half a metre over the ground, 1.5 m behind him, so uneven ground met the game's test of the line to it (hitCheck) one
+// frame and not the next: lying still the picture went in and out 30 mm at 15 Hz, crawling it was thrown into his head and back.
+// Patch 1026, before that test: over the ground there. After it: the nearest place of the last kHold frames, reached and left
+// gently, straight behind him, and over his head when near
+namespace {
+const int kHold = 12;            // frames
+const f32 kClear = 330.0f;       // mm over the ground behind him
+const f32 kMostLift = 650.0f;
+const f32 kNearCam = 800.0f, kOverHead = 280.0f;
+f32 gLift, gDist = -1.0f, gSeen[kHold];
+int gSeenN;
+
+// this frame's distance for the test's `hit`
+f32 steady(f32 hit)
+{
+    gSeen[gSeenN++ % kHold] = hit;
+    f32 want = hit;
+    for (int i = 0; i < kHold && i < gSeenN; i++) {
+        want = gSeen[i] < want ? gSeen[i] : want;
+    }
+    if (gDist < 0.0f) {
+        gDist = hit;
+        return gDist;
+    }
+    const f32 d = want - gDist;
+    if (d < 0.0f) {
+        const f32 go = d * 0.35f;
+        gDist += go > -6.0f ? (d < -6.0f ? -6.0f : d) : go;
+    } else {
+        const f32 go = d * 0.12f;
+        gDist += go > 30.0f ? 30.0f : go;
+    }
+    return gDist;
+}
+}  // namespace
+
+// Patch 1026 (cam_qfps.cpp CameraQuasiFPS::move, before hitCheck): `frame` the camera's (Leon's), `offset` a QFPS_OFFSET
+void re4_lie_cam_ground(void* frame, void* offset, int init)
+{
+    if (gCamW <= 0.0f || init) {
+        gLift = 0.0f;
+        return;
+    }
+    QFPS_OFFSET* o = (QFPS_OFFSET*) offset;
+    f32 want = 0.0f;
+    for (int i = 1; i <= 2; i++) {  // half way and at the camera
+        const f32 k = 0.5f * (f32) i;
+        const Vec at = add(o->m_campos[1], mul(sub(o->m_campos[0], o->m_campos[1]), k));
+        Vec w;
+        PSMTXMultVec(*(Mtx*) frame, (Vec*) &at, &w);
+        const f32 floor = SatMgr.getFloor(&w, 0, 500.0f, 2000.0f, 0);
+        if (floor > -90000.0f) {
+            const f32 up = (floor + kClear - w.y) / k;
+            want = up > want ? up : want;
+        }
+    }
+    want = want > kMostLift ? kMostLift : want;
+    gLift += (want - gLift) * 0.25f;
+    o->m_campos[0].y += gLift * gCamW;
+}
+
+// ... and after it, `point` the CAMERA_POINT it left
+void re4_lie_cam_steady(void* offset, void* point, int init)
+{
+    if (gCamW <= 0.0f || init) {
+        gDist = -1.0f;
+        gSeenN = 0;
+        return;
+    }
+    QFPS_OFFSET* o = (QFPS_OFFSET*) offset;
+    CAMERA_POINT* c = (CAMERA_POINT*) point;
+    const Vec line = sub(o->m_campos[0], o->m_campos[1]);
+    const f32 full = len(line);
+    f32 d = steady(len(sub(c->Campos, o->m_campos[1])));
+    d = d > full ? full : d;
+    Vec to = add(o->m_campos[1], mul(unit(line), d));
+    f32 k = 1.0f - d / kNearCam;
+    k = k > 0.0f ? kOverHead * k * k * (3.0f - 2.0f * k) : 0.0f;
+    to.y += k;
+    c->Target.y += k * gCamW;
+    c->Campos = add(c->Campos, mul(sub(to, c->Campos), gCamW));
+}
+
+// The runtime test: a hit that comes and goes must not be seen, a wall must be reached, and left again. 0, else what is wrong
+int re4_lie_cam_probe(void)
+{
+    const f32 was = gCamW;
+    gCamW = 1.0f;
+    QFPS_OFFSET o;
+    CAMERA_POINT c;
+    memset(&o, 0, sizeof o);
+    memset(&c, 0, sizeof c);
+    o.m_campos[0] = v3(-330.0f, 700.0f, -1850.0f);
+    o.m_campos[1] = v3(-330.0f, 700.0f, -470.0f);
+    re4_lie_cam_steady(&o, &c, 1);
+    int bad = 0;
+    f32 last = 0.0f;
+    for (int k = 0; k < 220; k++) {
+        const f32 hit = k < 80 ? (k & 1 ? 1380.0f : 1345.0f) : k < 120 ? 300.0f : 1380.0f;
+        c.Campos = v3(-330.0f + (k & 1 ? 20.0f : 0.0f), 700.0f, -470.0f - hit);
+        c.Target = v3(-330.0f, 700.0f, 2250.0f);
+        re4_lie_cam_steady(&o, &c, 0);
+        const f32 d = -470.0f - c.Campos.z;
+        const f32 step = fabsf(d - last);
+        bad |= k > 30 && k < 80 && step > 0.5f ? 1 : 0;      // still, though the test's answer jumps 35 mm
+        bad |= k == 95 && d > 320.0f ? 2 : 0;                 // at the wall in half a second
+        bad |= k >= 80 && k < 119 && c.Target.y < 700.0f ? 4 : 0;
+        bad |= k > 120 && step > 31.0f ? 8 : 0;               // and gently back
+        last = d;
+    }
+    bad |= last < 1370.0f ? 16 : 0;
+    re4_lie_cam_steady(&o, &c, 1);
+    gCamW = was;
+    re4_log("  lying camera: %s (%d)", bad ? "wrong" : "steady", bad);
+    return bad;
 }
 
 // The runtime test (RE4_TEST_SKELETON: "parent x y z" a line, the player's first parts): the pose on a bare skeleton under a

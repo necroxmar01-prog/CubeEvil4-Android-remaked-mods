@@ -667,6 +667,31 @@ void tackleGlass(cPlayer* pl)
     }
 }
 
+// A blow with the gun (DevJunior, 24.12.2026: "cuando hago Melee con la escopeta no puedo romper cosas o ventanas"): strike's
+// line ends at the hand, the stock and the barrel reach past it, and it runs at the chest's height, over crates and barrels.
+// What stands before him within the gun's reach, at four heights, gets the knife's line, and the boxes there break
+extern "C" int re4_box_swing(float reach);  // runtime/melee.cpp
+const f32 kGunReach = 1300.0f;     // mm from his middle
+const f32 kGunBoxes = 850.0f;      // to a box's side
+
+u32 gunBreaks(cPlayer* pl)
+{
+    const f32 s = sinf(pl->ang.y), c = cosf(pl->ang.y);
+    u32 hits = 0;
+    const f32 heights[4] = {500.0f, 850.0f, 1200.0f, 1550.0f};
+    for (const f32 up : heights) {
+        Vec a = {pl->pos.x, pl->pos.y + up, pl->pos.z};
+        Vec b = {a.x + s * kGunReach, a.y, a.z + c * kGunReach};
+        hits += PlWepHitCheck2(pl, &a, &b, 0x10, 1 | 2, 6000.0f);
+    }
+    const int boxes = re4_box_swing(kGunBoxes);
+    if ((hits || boxes) && gSaid < 24) {
+        gSaid++;
+        re4_log("fists: the gun's blow: %u on its lines, %d boxes", (unsigned) hits, boxes);
+    }
+    return hits + (u32) boxes;
+}
+
 extern "C" int re4_lock_near(void* pl, float aim, float reach, float cone, Vec* at);  // runtime/locks.cpp
 extern "C" int re4_lock_strike(void* pl, float reach);
 const f32 kLockMagnet = 1700.0f;  // a door's padlock this near draws the blow when no foe does ...
@@ -865,6 +890,9 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
     // a door's padlock or chain (the ground blow's foot does not reach it)
     if (gSlot != re4fists::kGround && re4_lock_strike(pl, kLockReach)) {
         n++;
+    }
+    if (gArm && gSlot != re4fists::kGround) {
+        n += gunBreaks(pl);
     }
     if (n) {
         SndCall(1, 0xF, &pl->pos, 0, 0, pPL);

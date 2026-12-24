@@ -2711,11 +2711,13 @@ static void testKnifeSwipe()
     report("knifeswipe", ok);
 }
 
+extern "C" int re4_lie_cam_probe(void);  // runtime/lying.cpp
+
 // "Free movement" and "Move while aiming" (runtime/free_move.cpp, patch 0900; game_probe.cpp re4probe_free_move):
 // the stick seen from the camera, the camera by the C stick, the move while aiming, both off as the game
 static void testFreeMove()
 {
-    const int bad = re4probe_free_move();
+    const int bad = re4probe_free_move() | (re4_lie_cam_probe() ? 1 << 30 : 0);  // (and the camera while he lies)
     if (bad) {
         re4_log("  freemove: failed checks 0x%x", bad);
     }

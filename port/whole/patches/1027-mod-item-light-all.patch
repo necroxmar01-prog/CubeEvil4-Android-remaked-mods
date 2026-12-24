@@ -1,0 +1,23 @@
+# Patch 1027 (mods, 24.12.2026). Not a bug of the prototype: only with a pack's etc/item-aura.cfg (runtime/item_aura.cpp).
+# sce_at.cpp sceAtSetItem: the room lays many items out with no light at all (eff_type 0: on shelves, in carts); they get the one
+# of their kind, as those an enemy drops. Not what hangs to be shot down, nor what lies in furniture (ITEM_PARENT areas).
+--- a/src/game/sce_at.cpp
++++ b/src/game/sce_at.cpp
+@@ -4407,6 +4407,17 @@
+     if (!(it->ctrl_flag & 2)) {
+         SceAtItemAutoArea(&w->area, &it->item_pos, it->radius);
+     }
++    if (it->eff_type == 0 && !(it->ctrl_flag & 0x50) && w->pParent == 0 && re4_item_aura_all()) { /* port (patch 1027, mods) */
++        SCE_AT_DATA* in = sceAtSetOtStart();
++        while ((in = sceAtGetOtAddr(in)) != 0) {
++            if (in->id == SCEAT_ID_ITEM_PARENT && sceAtHitCheck(in, 0, &it->item_pos, &it->item_pos) == 1) {
++                break;
++            }
++        }
++        if (in == 0) {
++            it->eff_type = sceAtCheckItemEffectCol(it->item_id);
++        }
++    }
+     if (it->eff_type == 6) {
+         it->eff_type = sceAtCheckItemEffectCol(it->item_id);
+     }

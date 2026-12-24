@@ -26710,3 +26710,16 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   Umwandlung (`re4fmt::effectHook`). Nur, wenn das Modell genau das der Disc ist; ohne Paket unverändert. Keine Datei der Vorlage verwendet.
 - Geprüft: `core-test item aura` (mit Paket, ohne, andere Datei, anderes Modell), dazu mit den echten `core.das` der Disc und des HUD-Pakets; i686, x86_64,
   armhf 0 Fehler. Nicht auf dem Gerät geprüft.
+
+## 24.12.2026 – Mods: Kamera im Liegen, Schläge mit der Waffe, Licht über allen Gegenständen (Video 130796)
+
+- „la cámara se vaya trabada“ (kriechend, bei festen 30/60 FPS): im Video gemessen steht Leon still, die Kamera fährt aber jedes Bild etwa
+  30 mm vor und zurück, beim Kriechen bis in seinen Kopf. Sie steht dort tief (rund 0,6 m) und 1,5 m hinter ihm; `hitCheck` trifft auf
+  unebenem Boden mal und mal nicht. Patch 1026: vorher wird die Kamera über den Boden dort gehoben (`re4_lie_cam_ground`), danach gilt der
+  kleinste Abstand der letzten 12 Bilder, weich erreicht und verlassen, dicht dran über seinen Kopf (`re4_lie_cam_steady`). Nur im Liegen.
+- „con la escopeta no puedo romper cosas o ventanas“: die Linie des Schlags endete an der Hand und lief in Brusthöhe. `gunBreaks`
+  (`runtime/fists.cpp`): vier Linien des Messers bis 1,3 m vor ihm und die Kisten bis 0,85 m; bei allen Schlägen mit Waffe in der Hand.
+- „Algunos objetos salen sin su indicador“: der Raum legt viele Gegenstände ganz ohne Licht aus (`eff_type` 0), so ist das Original. Patch 1027 gibt
+  ihnen das Licht ihrer Art, nur mit dem Paket `etc/item-aura.cfg` (neu `all`, Vorgabe 1); nicht, was hängt oder in Möbeln liegt.
+- Geprüft: neuer Test der Kamera in `runtime-test freemove` (Treffer an/aus: Bild ruhig; Wand: erreicht und sanft verlassen), `core-test item aura`
+  (`all` an/aus). Ohne eigenen Test: die Schläge gegen echte Kisten und Fenster, das Heben über echtem Boden, Patch 1027 in einem echten Raum. Nicht auf dem Gerät.

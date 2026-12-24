@@ -1,0 +1,15 @@
+# Patch 1026 (mods, 24.12.2026). Not a bug of the prototype: only while Leon lies aiming (runtime/lying.cpp).
+# cam_qfps.cpp CameraQuasiFPS::move: the low camera behind him kept over uneven ground, and the test's in and out smoothed.
+--- a/src/game/cam_qfps.cpp
++++ b/src/game/cam_qfps.cpp
+@@ -1397,8 +1397,10 @@
+     calcOffset(&ofs);
+     re4_follow_cam(&ofs, m_site, m_init_flag); /* port: patch 0967 */
+     re4FarBefore(&ofs, m_site >= 2, m_init_flag); /* port (patch 0171) */
++    re4_lie_cam_ground(m, &ofs, m_init_flag); /* port (patch 1026, mods) */
+     hitCheck(m, &ofs, &prm);
+     re4FarAfter(&ofs, &prm, m_init_flag); /* port (patch 0171) */
++    re4_lie_cam_steady(&ofs, &prm, m_init_flag); /* port (patch 1026, mods) */
+     p2 = prm;
+     if (m_init_flag) {
+         campos_aim_eff = p2.Campos;

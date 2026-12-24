@@ -173,6 +173,11 @@ void re4_react_head(void* em, int front, int flag);
 /* Patch 0967 (cam_qfps.cpp CameraQuasiFPS::move; runtime/follow_cam.cpp): the shoulder camera's offset of this frame
  * (a QFPS_OFFSET) into the remake's follow camera while walking and standing (`site` 2 / 3). */
 void re4_follow_cam(void* ofs, int site, int init);
+/* Patch 1026 (the same function, round hitCheck; runtime/lying.cpp): the camera while he lies, over the ground and steady. */
+void re4_lie_cam_ground(void* frame, void* ofs, int init);
+void re4_lie_cam_steady(void* ofs, void* point, int init);
+/* Patch 1027 (sce_at.cpp sceAtSetItem; runtime/item_aura.cpp): an item laid out without a light gets one. */
+int re4_item_aura_all(void);
 /* Patch 0924 (em10.cpp chainsaw C_SawHit / br_C_SawCriAtk; runtime/parry.cpp): the knife parry's clash with the
  * chainsaw: the window open, Leon's clash routine in place of the saw's catch, the clash's rules each frame. */
 int re4_csaw_parry_open(void);

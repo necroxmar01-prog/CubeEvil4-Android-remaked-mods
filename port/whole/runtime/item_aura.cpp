@@ -7,6 +7,7 @@
 //
 //     width = 15     the light's width in mm (6 .. 300; 300 is the disc's, the PC mod's is 13.5)
 //     glow = 160     its strength in percent of the disc's (20 .. 400): a thin line covers little of the picture
+//     all = 1        also over items the room lays out without one (0: only the disc's; patch 1027)
 //
 // Read when the game starts. No file of the PC mod is used.
 #include "formats/formats.h"
@@ -32,6 +33,7 @@ constexpr u8 kIdModel = 0xFF;  // a record that draws an effect model (its numbe
 
 int gWidth;  // 0: no pack
 int gGlow = 100;
+bool gAll;
 
 int limit(long v, int lo, int hi)
 {
@@ -140,6 +142,7 @@ extern "C" void re4_item_aura_path_set(const char* path)
 {
     gWidth = 0;
     gGlow = 100;
+    gAll = false;
     re4fmt::effectHook = nullptr;
     FILE* const f = path ? fopen(path, "r") : nullptr;
     if (!f) {
@@ -147,6 +150,7 @@ extern "C" void re4_item_aura_path_set(const char* path)
     }
     gWidth = 15;
     gGlow = 160;
+    gAll = true;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
         char key[32];
@@ -158,8 +162,17 @@ extern "C" void re4_item_aura_path_set(const char* path)
             gWidth = limit(value, 6, kDiscWidth);
         } else if (strcmp(key, "glow") == 0) {
             gGlow = limit(value, 20, 400);
+        } else if (strcmp(key, "all") == 0) {
+            gAll = value != 0;
         }
     }
     fclose(f);
     re4fmt::effectHook = hook;
+}
+
+// Patch 1027 (sce_at.cpp sceAtSetItem): whether an item the room lays out without a light gets the one of its kind
+// (DevJunior, 24.12.2026: "algunos objetos salen sin su indicador")
+extern "C" int re4_item_aura_all(void)
+{
+    return gAll ? 1 : 0;
 }

@@ -909,6 +909,7 @@ void testEffectTextureMotion()
 // and one effect that draws it (alpha 75). With the pack's wishes 21 mm (seen 1.5 times the model) and 200 %: radius 7, alpha 150, the heights as they
 // were; not in another file, not without the pack, not another model. RE4_TEST_CORE_EFF names the EFF block of a disc's core
 // (part 1 of etc/core.das), whose light is then thinned too.
+extern "C" int re4_item_aura_all(void);
 void testItemAura()
 {
     bool ok = true;
@@ -992,7 +993,15 @@ void testItemAura()
         printf("  item aura: the disc's light is %d mm wide now\n", widest * 3);
         CHECK(widest == 7);
     }
+    ok = ok && re4_item_aura_all() == 1;
+    if (FILE* f = fopen(cfg, "w")) {
+        fputs("all = 0\n", f);
+        fclose(f);
+    }
+    re4_item_aura_path_set(cfg);
+    ok = ok && re4_item_aura_all() == 0;
     re4_item_aura_path_set(0);
+    ok = ok && re4_item_aura_all() == 0;
     unlink(cfg);
     report("item aura", ok);
 }

@@ -1234,6 +1234,12 @@ int re4_box_ram(void)
     return pPL && pG && pG->pl_type == 0 ? breakNear(0, 550.0f) : 0;
 }
 
+// runtime/fists.cpp: the same for a blow with the gun in his hands
+int re4_box_swing(float reach)
+{
+    return pPL && pG && pG->pl_type == 0 ? breakNear(0, reach) : 0;
+}
+
 // For the tests: whether the box strike on `target` breaks `other` too (its distance beyond the reach, < 0 not)
 float re4_box_reach(void* target, void* other)
 {
