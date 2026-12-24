@@ -26553,3 +26553,8 @@ Wunsch von DevJunior (Bild von RE9-Leon): unser Leon trägt mit der Weste nur di
   Geprüft: Build i686, armhf, x86_64 ohne Fehler; runtime-test 0 Fehler, auch mit den drei Paketen
   (`RE4_TEST_ITEMS_DAT`, alle 16 Modelle gelesen); Rucksack an drei Outfits in fünf Posen als Bild angesehen. „movie test: no
   sound“ schlägt unter armhf/qemu weiter fehl. **Nicht getestet**: Kauf, Koffergröße, Zwischenszenen und Aussehen auf dem Gerät.
+
+- **Kräutermischungen als Fläschchen (Wunsch von DevJunior, 23.12.2026)** — nur `port/tools/mod_items.py` (`mixed`), kein
+  neuer Spielcode: die sechs Mischungen (0x12–0x16, 0xA8) im Koffer/Laden und in der Einzelansicht. Das Glas ist ein eigener
+  Teil mit gleichmäßiger Transparenz, zuletzt gezeichnet (Mischmodus 0 des Spiels). Geprüft: runtime-test x86_64 mit allen vier
+  Dateien (28 Modelle) 0 Fehler, als Bild angesehen (Glas dort nachgerechnet). **Nicht getestet** auf dem Gerät.

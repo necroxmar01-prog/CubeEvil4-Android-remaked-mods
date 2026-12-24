@@ -2,12 +2,13 @@
 """Item models of a mod pack (items/<name>.dat, runtime/mod_items.cpp; DevJunior, 23.12.2026: the remake's herbs, pots and
 pesetas in the rooms, the case and the examine view).
 
-    mod_items.py herbs|pesetas FOLDER TEMPLATE.drs HAIR.drs OUTDIR
+    mod_items.py herbs|pesetas|mixed FOLDER TEMPLATE.drs HAIR.drs OUTDIR
 
 FOLDER: the unpacked PC mod (xfile/obj/item/itmXX.pmd in the rooms, xfile/sub/Puzzle/pecXXX.pmd the case's piece,
 xfile/obj/id/idmXXX.pmd the examine view); TEMPLATE a weapon's archive (entry 1: a rigid model's header), HAIR a skin (entry
 5: a part with an alpha texture). Writes OUTDIR/items/<what>.dat and small models at OUTDIR/SS/cmn/itmXX.bin/.tpl (the
-pickup's zoom of an item an enemy dropped). Leaves are drawn from both sides. Mod files never go into the repository."""
+pickup's zoom of an item an enemy dropped). Leaves are drawn from both sides. "mixed": the mixed herbs' vials, their glass a
+part with an even alpha, drawn last so that it blends over the powder and the label. Mod files never go into the repository."""
 import glob
 import os
 import struct
@@ -176,7 +177,7 @@ def main():
     WIND = 1 if np.einsum("ij,ij->i", np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), N.mean(1)).sum() > 0 else -1
     files = {os.path.basename(f).lower(): f for f in glob.glob(os.path.join(folder, "**", "xfile", "**", "*.pmd"), recursive=True)
              if "opcional" not in f.lower()}
-    items = {"herbs": (0x06, 0x19, 0x1C), "pesetas": (0x78, 0x79)}[what]
+    items = {"herbs": (0x06, 0x19, 0x1C), "pesetas": (0x78, 0x79), "mixed": (0x12, 0x13, 0x14, 0x15, 0x16, 0xA8)}[what]
     rows, entries, small = [], [], []
     for item in items:
         kinds = [("itm%02x.pmd" % item, 0, 2600 if what == "herbs" else 3000), ("pec%03x.pmd" % item, 1, 1200), ("idm%03x.pmd" % item, 2, 2200)]
@@ -187,10 +188,12 @@ def main():
                 continue
             ms, c = meshes(files[name])
             groups = []
+            if what == "mixed":  # (the frame of the piece, wholly transparent, is no use here)
+                ms = sorted((x for x in ms if "waku" not in x[0].lower()), key=lambda x: x[0].lower().startswith("g+a+a"))
             for t, P, N, T in ms:
                 src = [p for p in glob.glob(os.path.join(os.path.dirname(files[name]), "*")) if os.path.basename(p).lower() == t.lower()][0]
                 im = Image.open(src).convert("RGBA")
-                key = ("leaf" if (np.asarray(im)[..., 3] < 128).mean() > 0.05 else os.path.basename(src).split("-")[0].split("_")[0].lower())
+                key = ("glass" if what == "mixed" and t.lower().startswith("g+a+a") else "vial" if what == "mixed" else "leaf" if (np.asarray(im)[..., 3] < 128).mean() > 0.05 else os.path.basename(src).split("-")[0].split("_")[0].lower())
                 if key not in tex:
                     tex[key] = im
                     order.append(key)
@@ -206,6 +209,13 @@ def main():
         slot, imgs, tiny = {}, [], []
         for key in order:
             slot[key] = len(imgs)
+            if key == "glass":
+                flat = np.asarray(tex[key]).reshape(-1, 4).mean(0).round().astype(np.uint8)
+                print("glass", flat)
+                even = Image.new("RGBA", (32, 32), tuple(int(x) for x in flat[:3]) + (255,))
+                imgs.append(colour_image(even, (32, 32), ih, False))
+                imgs.append(H.encode_levels([Image.new("L", (32 >> k, 32 >> k), int(flat[3])) for k in range(6)], 1, ih, H.enc_i8))
+                continue
             imgs.append(colour_image(tex[key], (512, 512), ih))
             tiny.append(colour_image(tex[key], (256, 256) if key == "leaf" else (128, 128), ih))
             if key == "leaf":
@@ -219,6 +229,8 @@ def main():
                 for key, P, N, T in gs:
                     h = bytearray(leafy if key == "leaf" else plain)
                     h[0xC] = slot[key]
+                    if key == "glass":
+                        h[0xB], h[0xE], h[0x14] = leafy[0xB], slot[key] + 1, 0
                     if key == "leaf":
                         h[0xE] = slot[key] + 1
                         P, N, T = both(P, N, T)
@@ -228,13 +240,14 @@ def main():
             rows.append((item, kind, 0, len(entries), tpl))
             entries.append((b"BIN\x00", model))
             print("item 0x%02x kind %d: %s triangles, %d bytes, %s" % (item, kind, [(g[0], len(g[1])) for g in groups], len(model), np.round(c)))
-            if kind == 0 and item != 0x19:  # (the red one's stays too large for the room's heap)
+            if kind == 0 and item != 0x19 and what != "mixed":  # (the red one's stays too large for the room's heap)
                 gs = [(g[0], *outward(*fewer(*g[1:], 900 if g[0] == "leaf" else 500))) for g in groups]
                 small.append((item, build(rigid_template(weapon, c), parts(gs), len(imgs)), G.build_tpl(tiny)))
     data = pack(rows, entries)
     p = Path(out)
     (p / "items").mkdir(parents=True, exist_ok=True)
-    (p / "SS/cmn").mkdir(parents=True, exist_ok=True)
+    if small:
+        (p / "SS/cmn").mkdir(parents=True, exist_ok=True)
     (p / "items" / (what + ".dat")).write_bytes(data)
     for item, b, t in small:
         (p / ("SS/cmn/itm%02x.bin" % item)).write_bytes(b)
