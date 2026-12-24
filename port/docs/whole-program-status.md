@@ -26723,3 +26723,11 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   ihnen das Licht ihrer Art, nur mit dem Paket `etc/item-aura.cfg` (neu `all`, Vorgabe 1); nicht, was hängt oder in Möbeln liegt.
 - Geprüft: neuer Test der Kamera in `runtime-test freemove` (Treffer an/aus: Bild ruhig; Wand: erreicht und sanft verlassen), `core-test item aura`
   (`all` an/aus). Ohne eigenen Test: die Schläge gegen echte Kisten und Fenster, das Heben über echtem Boden, Patch 1027 in einem echten Raum. Nicht auf dem Gerät.
+
+## 24.12.2026 – Mods: das Dorf (r101) im Aussehen des Remakes, Teil 1
+
+- `port/tools/room_village.py`: 28 Texturen neu (gerechnete Mönch-Nonne-Ziegel auf allen Dächern, Putz über Bruchstein, nasser Boden mit Pfützen,
+  rostiges Blech, heller bedeckter Himmel) und der Dunst aller Lichtschnitte (Farbe 124/119/104, Ende 125 m statt 175 m). Drei Modelle (10, 32, 43)
+  hatten das Blech der Dächer auch als Wand: dort zeigt der Teil jetzt auf das rostige Blech. Lichter, Formen, Kollision, Gegner und Skripte
+  unverändert (die übrigen Einträge Byte für Byte geprüft). Die Bilder kommen vom Spieler (`--pictures`), keines liegt im Repository.
+- Raumarchiv 5,5 → 7,7 MB (r100 mit Paket: 7,5 MB; Raumspeicher rund 28 MB). `re4_format_compare --room r101` OK. Nicht auf dem Gerät geprüft.
