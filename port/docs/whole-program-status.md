@@ -26685,3 +26685,6 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   Lichtern je Figur (gerechnet über den ganzen Boden), im Strahl etwa das Dreifache des Lichts auf der Mondseite. Nur Daten, kein neuer Kern.
 - `port/tools/room_look.py`: die Nacht von r100 etwas heller und farbiger (Wunsch des Testers): Licht weniger blau, Texturen behalten das 1,6-Fache ihrer eigenen
   Farbe, Nebel 29/45/56 (vorher 25/40/51). Sein Bild war zusätzlich vom Farbfilter „Requiem“ (Stark) blau gefärbt, der in r100 eigenen Nebel auflegt.
+- r100, Hütte („der Raum malt Leon und den Gegner blau“): die Disc hat dort keine Lichtbereiche (SAR leer), das Hauptlicht scheint durch das Dach auf die
+  Figuren; als blauer Mond fiel es auf. `room_forest.py` legt zwei Bereiche für die Hütte an (Mond 8 % für Leon, Waffe, Partner, Gegner) und hält
+  die Strahlen von Dächern fern. Gerechnet drinnen Blau zu Rot 1,01 bis 1,11 statt 1,14 bis 1,26. Nur Daten, nicht auf dem Gerät geprüft.

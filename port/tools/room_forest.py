@@ -327,6 +327,41 @@ def moonlight(lit, beams, moon, colour, power):
     return bytes(out)
 
 
+# The cabin's plan, upstairs too (x and z from .. to), and how much of the moon still falls on who stands in it
+CABIN = ((-86100, -75700, -40700, -28400), (-75700, -72100, -40700, -32200))
+CABIN_FLOOR, CABIN_HEIGHT, INDOORS = 450.0, 6000.0, 8
+
+
+def indoors(sar, lit):
+    """Light areas (game/light_area.cpp) for the cabin: r100 has none, so its sun shines on figures through the roof. Beige
+    it went unnoticed; a blue moon painted Leon and the Ganados among the warm walls (DevJunior, 24.12.2026: "a veces en la
+    casa"). In them the moon, the cuts' light MOON, falls to INDOORS percent; the lamps do the rest."""
+    found = set()
+    for p in L.cuts(lit):
+        n = struct.unpack_from(">I", lit, p + 4)[0]
+        sky = []
+        for i in range(n):
+            q = p + 0x104 + 0x12C * i
+            if lit[q] & 1 and lit[q + 1] == 5 and lit[q + 3] & 1:
+                v = np.array(struct.unpack_from(">3f", lit, q + 0x2C))
+                sky.append((v[1] / np.linalg.norm(v), i))
+        if sky:
+            found.add(max(sky)[1])
+    assert len(found) == 1, "the moon is not the same light in every cut"
+    assert struct.unpack_from(">I", sar)[0] == 0, "the room has light areas of its own"
+    moon, out = found.pop(), bytearray(sar[:16].ljust(16, b"\0"))
+    struct.pack_into(">I", out, 0, len(CABIN))
+    for x0, x1, z0, z1 in CABIN:
+        a = bytearray(0xD8)
+        a[2] = a[3] = a[0x39] = moon
+        a[4:6] = b"\1\1"  # in use, a quadrilateral
+        struct.pack_into(">3f", a, 8, CABIN_FLOOR, CABIN_HEIGHT, 100)
+        struct.pack_into(">8f", a, 0x14, x0, z0, x1, z0, x1, z1, x0, z1)
+        a[0x38] = INDOORS
+        out += a
+    return bytes(out)
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("das")
@@ -403,8 +438,8 @@ def main():
             if y is None or not inside(floor, x, z):
                 continue
             up = [np.array([x, 0, z]) + moon * h / moon[1] for h in (0, 2500)]
-            if any(inside(roofs, q[0], q[2]) for q in up):
-                continue
+            if any(inside(roofs, q[0] + dx, q[2] + dz) for q in up for dx in (-1700, 0, 1700) for dz in (-1700, 0, 1700)):
+                continue  # (24.12.2026: with room for the beam's lamp, which walls do not stop)
             round_ = [ground(x + 1300 * math.cos(t), z + 1300 * math.sin(t), y) for t in np.arange(0, 6.2, math.pi / 4)]
             if any(q is None or abs(q - y) > 450 for q in round_):
                 continue  # a bank or a hole: the light would lie there in rags
@@ -419,6 +454,8 @@ def main():
         room.bins.append(blob)
         room.place(len(room.bins) - 1, foot, number=NUMBER)
     entries[il] = moonlight(entries[il], lamps, moon, (156, 181, 214), o.moonlight)
+    isar = tags.index(b"SAR\0")
+    entries[isar] = indoors(entries[isar], entries[il])
     # their object entry: order type 1 (after the figures), both sides, the moon's light, adding
     row = bytes([NUMBER, 0, 1, 2]) + bytes.fromhex("ffffff11") + bytes(4) + bytes([255, 255, 255, 1]) + bytes(0x80)
     smx = entries[ix]
