@@ -26598,3 +26598,13 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Geprüft: Entpacken ergibt dasselbe, `re4_format_compare` (i686, x86_64) 28.237 Werte gleich, 0 abweichend. Ansichten
   mit eigenem Zeichner am PC. Nicht geprüft: auf einem Gerät; Zwischensequenzen mit eigenem Licht.
 - Keine Spieldatei im Repository; der Raumspeicher von r100 wächst um 1,5 MB.
+
+## 23.12.2026: Ein eigenes Objekt in einen Raum setzen (Karren vor der Hütte in r100), nur Werkzeuge
+
+- `port/tools/room_prop.py`: hängt ein Modell (OBJ mit einer Textur) als weiteren Eintrag an die Szenerieliste des Raums
+  an, dazu seine Textur ans Ende der gemeinsamen Palette und eine Zeile in SMX (Licht und Farbe wie ein vorhandenes
+  Objekt). Alle alten Einträge behalten Platz und Nummer. `--hide` versenkt ein Objekt einer Blockdatei.
+- Kollision wird nicht erzeugt: Der Karren (2.952 Dreiecke, Textur 512) steht auf dem Baumstamm vor der Hütte und nutzt
+  dessen Kollision; der Stamm (Block 1, Eintrag 62) liegt 40 m unter dem Boden.
+- Geprüft: `re4_format_compare` (i686, x86_64, armhf) 28.673 Werte gleich, 0 abweichend; Ansichten mit eigenem Zeichner.
+  Nicht geprüft: auf einem Gerät. Das Modell liegt nicht im Repository.
