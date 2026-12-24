@@ -140,7 +140,11 @@ def main():
     images = G.tpl_images(entries[common][tt + first:])
     like = next(h for h, _ in images if struct.unpack_from(">I", h, 4)[0] == 14 and h[0x22])
     images.append(picture(o.texture, like, o.size, o.gain))
-    entries[common] = entries[common][:tt + first] + G.build_tpl(images)
+    assert mt == len(entries[common]), "this scenery list has motions"
+    whole = bytearray(entries[common][:tt + first] + G.build_tpl(images))
+    whole += bytes(-len(whole) % 32)
+    struct.pack_into(">I", whole, 12, len(whole))  # the (empty) motion table stays at the end
+    entries[common] = bytes(whole)
     rn, rw, rb, rt, rm = tables(entries[room])
     blob = bin_model(entries[room][rb + struct.unpack_from(">I", entries[room], rb)[0]:rt], P, N, T, F, len(images) - 1)
     at = [float(x) for x in o.at.split(",")]

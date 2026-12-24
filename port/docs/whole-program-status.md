@@ -26619,3 +26619,17 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   rechts der Verandatreppe (3.274 Dreiecke, Textur 512).
 - Geprüft: `re4_format_compare` (i686, x86_64, armhf) 29.109 Werte gleich, 0 abweichend; alte Kollisionsdaten unverändert
   enthalten, alle neuen Wände im Baum erfasst. Nicht geprüft: auf einem Gerät, die Kollision im laufenden Spiel.
+
+## 23.12.2026: r100 als dichter Wald mit Mondstrahlen, nur Werkzeuge
+
+- `port/tools/room_forest.py` (neu): hängt an neun gemeinsame Baummodelle Zweige mit Blättern (ausgestanzte Karten, unter
+  etwa 3 m bleibt frei), stellt 24 Bäume neben den Weg (außerhalb des begehbaren Bodens) und 46 Mondstrahlen mit einem
+  Lichtfleck auf dem Boden auf. Die Strahlen nutzen eine Mischart, die das Spiel schon hat (Materialfarbe, letztes Byte 1 =
+  addieren), gezeichnet nach den Figuren (Ordnungsart 1). Keine Änderung am Programm. Das Blätterbild kommt vom Spieler,
+  nicht ins Repository.
+- `room_look.py`: beide Nächte deutlich dunkler. **Fehler behoben** (auch in `room_prop.py`): Wuchs die Texturpalette, zeigte
+  die leere Bewegungstabelle der Szenerieliste noch auf ihr altes Ende, also mitten in die Texturen.
+- Dreiecke des ganzen Raums (alle Blöcke): 337.138 -> 436.100; Raumarchiv 4,68 -> 7,28 MB; 72 Objekte mehr (die Vorräte
+  für Objekte wachsen mit der Liste, game.cpp).
+- Geprüft: `re4_format_compare` (i686, x86_64, armhf) 42.740 Werte gleich, 0 abweichend; die alten Einträge der Liste
+  unverändert; Ansichten mit eigenem Zeichner. Nicht geprüft: auf einem Gerät (Bildrate, Strahlen im GX-Nachbau).

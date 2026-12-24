@@ -201,12 +201,12 @@ def cuts(lit):
     return [o for o in struct.unpack_from(">%dI" % n, lit, 4) if o]
 
 
-# The night of the remake's first forest, measured on captures of it (brightest mist 42 62 78 .. 86 115 133, ground on
-# average 13 21 28): fog colour, how far the fog's end stays, the other parallel lights' factors, the figures' ambient
+# The night of the remake's first forest, measured on captures of it (mist 42 62 78 and up only where the moon falls in,
+# the picture's middle value 7 .. 21, ground on average 13 21 28): fog colour, how far the fog's end stays, the other parallel lights' factors, the figures' ambient
 # light, the moon's colour (at intensity 1).
 NIGHTS = {
-    "dark": ((40, 60, 73), 0.62, (0.17, 0.25, 0.32), (12, 17, 23), (118, 152, 182)),
-    "clear": ((52, 75, 90), 0.70, (0.28, 0.40, 0.49), (20, 27, 34), (164, 204, 236)),
+    "dark": ((25, 40, 51), 0.60, (0.09, 0.14, 0.19), (10, 14, 19), (62, 84, 104)),
+    "clear": ((36, 55, 68), 0.66, (0.15, 0.22, 0.28), (16, 22, 28), (96, 126, 152)),
 }
 MOON_HEIGHT = 62.0  # degrees above the horizon (the room's highest light stands at 45)
 
@@ -249,7 +249,11 @@ def scenery(smd, table=R100):
     for i, (kind, k) in table.items():
         images[i] = texture(*images[i], kind, k, 100 + i)
         print("  texture %2d: %s x%d" % (i, kind, k), flush=True)
-    return smd[:at + first] + G.build_tpl(images)
+    assert struct.unpack_from(">I", smd, 12)[0] == len(smd), "this scenery list has motions"
+    out = bytearray(smd[:at + first] + G.build_tpl(images))
+    out += bytes(-len(out) % 32)
+    struct.pack_into(">I", out, 12, len(out))  # the (empty) motion table stays at the end
+    return bytes(out)
 
 
 def main():
