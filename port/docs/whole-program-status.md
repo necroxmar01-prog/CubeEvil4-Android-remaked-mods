@@ -26526,3 +26526,13 @@ sichtbar sobald die Weste beim Händler gekauft ist (`PlSetCostume`: Kostüm 2 =
 - Werkzeuge vor Gebrauch: `gcc -O3 -shared -fPIC r.c -o r.so -lm`; Vorschau mit verdeckten Rückseiten (`rd.py`, `pose.py`).
 - Geprüft (Cloud): `re4_format_compare` ohne Abweichung für pl00, pl08, pl09; Datenteil 6,6 / 6,8 MB (Grenze 8,4 MB); Bilder in
   acht Bewegungen. Nicht auf einem Gerät geprüft.
+
+### Leon Clásico v66: Rüstung nach RE9 (23.12.2026)
+
+Wunsch von DevJunior (Bild von RE9-Leon): unser Leon trägt mit der Weste nur die Schutzteile und das Geschirr aus Requiem, nicht das Hemd.
+
+- `port/tools/leon_armor/armor_re9.py`: Geschirr, Holster und Patronenhalter aus dem vollen RE9-Modell (`re9_meshes.py`, `re9_vest.py`),
+  auf unseren Körper übertragen (Abstand zum Stoff erhalten, mindestens 4 mm frei), Gewichte vom Stoff darunter. Schulterschalen von
+  Hand (das Modell hat keine), Textur `atlas_re9.py`. Die Pfade nach /tmp/rv4 und /tmp/rq sind die der Vorlage, nicht im Repository.
+- Skin `em/pl09.drs` (Kostüm 2); pl00 und pl08 unverändert aus v65.
+- Geprüft (Cloud): `re4_format_compare` ohne Abweichung, Datenteil 7,89 MB (Grenze 8,39 MB), Bilder in acht Bewegungen. Nicht auf einem Gerät geprüft.
