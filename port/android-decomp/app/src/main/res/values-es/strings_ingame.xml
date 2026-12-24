@@ -466,7 +466,7 @@
     <string name="ingame_tune_warmth">Calidez</string>
     <string name="ingame_tune_palette">Paleta Requiem</string>
     <string name="ingame_tune_reset">Restablecer</string>
-    <string name="ingame_tune_help">Los tres primeros necesitan Profundidad de personajes; los demás funcionan con cualquier Color o sin él. Nitidez y Contraste local no actúan en Película cálida ni Survival horror, y Contraste local tampoco en Requiem. Paleta Requiem actúa en Definición: con 0 % quedan los colores propios de la escena.</string>
+    <string name="ingame_tune_help">Los tres primeros necesitan Profundidad de personajes; los demás funcionan con cualquier Color o sin él. Nitidez y Contraste local no actúan en Película cálida ni Survival horror, y Contraste local tampoco en Requiem. Paleta Requiem actúa en Definición: con 0 quedan los colores propios de la escena.</string>
     <string name="ingame_skip_normal_help">Salto de fotogramas Normal: si el chip gráfico se retrasa, se omite una imagen ya hecha para que el juego mantenga su velocidad normal.</string>
     <string name="ingame_skip_aggressive_help">Salto de fotogramas Agresivo: el propio juego omite como mucho una de cada dos imágenes cuando se retrasa; mucho más rápido en móviles con un procesador lento.</string>
     <string name="ingame_skip_auto">Auto</string>

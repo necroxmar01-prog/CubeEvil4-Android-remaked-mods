@@ -467,7 +467,7 @@
     <string name="ingame_tune_warmth">Calor</string>
     <string name="ingame_tune_palette">Paleta Requiem</string>
     <string name="ingame_tune_reset">Restaurar</string>
-    <string name="ingame_tune_help">Os três primeiros precisam de Profundidade dos personagens; os demais funcionam com ou sem filtro de cor. Nitidez e Contraste local não atuam em Filme quente nem Survival horror, e Contraste local também não em Requiem. Paleta Requiem atua em Definição: 0 % mantém as cores próprias da cena.</string>
+    <string name="ingame_tune_help">Os três primeiros precisam de Profundidade dos personagens; os demais funcionam com ou sem filtro de cor. Nitidez e Contraste local não atuam em Filme quente nem Survival horror, e Contraste local também não em Requiem. Paleta Requiem atua em Definição: 0 mantém as cores próprias da cena.</string>
     <string name="ingame_skip_normal_help">Salto de quadros Normal: se o chip gráfico atrasa, um quadro já pronto é pulado para o jogo manter a velocidade normal.</string>
     <string name="ingame_skip_aggressive_help">Salto de quadros Agressivo: o próprio jogo pula no máximo um quadro a cada dois quando atrasa; bem mais rápido em celulares com processador lento.</string>
     <string name="ingame_skip_auto">Auto</string>

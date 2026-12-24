@@ -466,7 +466,7 @@
     <string name="ingame_tune_warmth">Calore</string>
     <string name="ingame_tune_palette">Tavolozza Requiem</string>
     <string name="ingame_tune_reset">Ripristina</string>
-    <string name="ingame_tune_help">I primi tre richiedono Profondità dei personaggi; gli altri funzionano con o senza filtro colore. Nitidezza e Contrasto locale non agiscono su Pellicola calda e Survival horror, e Contrasto locale nemmeno su Requiem. Tavolozza Requiem agisce su Definizione: 0 % mantiene i colori propri della scena.</string>
+    <string name="ingame_tune_help">I primi tre richiedono Profondità dei personaggi; gli altri funzionano con o senza filtro colore. Nitidezza e Contrasto locale non agiscono su Pellicola calda e Survival horror, e Contrasto locale nemmeno su Requiem. Tavolozza Requiem agisce su Definizione: 0 mantiene i colori propri della scena.</string>
     <string name="ingame_skip_normal_help">Salto fotogrammi Normale: se il chip grafico resta indietro, un’immagine già pronta viene saltata per mantenere la velocità normale del gioco.</string>
     <string name="ingame_skip_aggressive_help">Salto fotogrammi Aggressivo: il gioco stesso salta al massimo un’immagine su due quando resta indietro; molto più veloce sui telefoni con un processore lento.</string>
     <string name="ingame_skip_auto">Auto</string>

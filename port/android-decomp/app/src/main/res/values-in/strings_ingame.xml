@@ -460,7 +460,7 @@
     <string name="ingame_tune_warmth">Kehangatan</string>
     <string name="ingame_tune_palette">Palet Requiem</string>
     <string name="ingame_tune_reset">Pulihkan</string>
-    <string name="ingame_tune_help">Tiga yang pertama memerlukan Kedalaman karakter; lainnya bekerja dengan atau tanpa filter warna. Ketajaman dan Kontras lokal tidak berlaku pada Film hangat dan Survival horror, dan Kontras lokal juga tidak pada Requiem. Palet Requiem berlaku pada Definisi: 0 % mempertahankan warna asli adegan.</string>
+    <string name="ingame_tune_help">Tiga yang pertama memerlukan Kedalaman karakter; lainnya bekerja dengan atau tanpa filter warna. Ketajaman dan Kontras lokal tidak berlaku pada Film hangat dan Survival horror, dan Kontras lokal juga tidak pada Requiem. Palet Requiem berlaku pada Definisi: 0 mempertahankan warna asli adegan.</string>
     <string name="ingame_skip_normal_help">Lewati frame Normal: saat chip grafis tertinggal, satu gambar yang sudah jadi dilewati agar game tetap berjalan dengan kecepatan normal.</string>
     <string name="ingame_skip_aggressive_help">Lewati frame Agresif: game sendiri melewati paling banyak satu dari dua gambar saat tertinggal; jauh lebih cepat di ponsel dengan prosesor lambat.</string>
     <string name="ingame_skip_auto">Otomatis</string>

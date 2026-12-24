@@ -481,7 +481,7 @@
     <string name="ingame_tune_warmth">Warmth</string>
     <string name="ingame_tune_palette">Requiem palette</string>
     <string name="ingame_tune_reset">Restore</string>
-    <string name="ingame_tune_help">The first three need Character depth; the others work with any colour look or none. Sharpness and Local contrast do not act on Warm film and Survival horror, nor Local contrast on Requiem. Requiem palette acts on Definition: 0 % keeps the scene’s own colours.</string>
+    <string name="ingame_tune_help">The first three need Character depth; the others work with any colour look or none. Sharpness and Local contrast do not act on Warm film and Survival horror, nor Local contrast on Requiem. Requiem palette acts on Definition: 0 keeps the scene’s own colours.</string>
     <string name="ingame_skip_normal_help">Frame skip Normal: while the graphics chip lags, a finished picture is left out so the game keeps its normal speed.</string>
     <string name="ingame_skip_aggressive_help">Frame skip Aggressive: the game itself leaves out up to every second picture while it falls behind; much faster on phones with a slow processor.</string>
     <string name="ingame_skip_auto">Auto</string>

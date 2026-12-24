@@ -461,7 +461,7 @@
     <string name="ingame_tune_warmth">色温</string>
     <string name="ingame_tune_palette">Requiem 色调</string>
     <string name="ingame_tune_reset">恢复默认</string>
-    <string name="ingame_tune_help">前三项需要开启“角色立体感”；其余各项在任何色彩模式下或关闭时都有效。锐度和局部对比度对暖色胶片和生存恐怖无效，局部对比度对 Requiem 也无效。 Requiem 色调只对“清晰”有效：0 % 时保留场景本身的颜色。</string>
+    <string name="ingame_tune_help">前三项需要开启“角色立体感”；其余各项在任何色彩模式下或关闭时都有效。锐度和局部对比度对暖色胶片和生存恐怖无效，局部对比度对 Requiem 也无效。 Requiem 色调只对“清晰”有效：0 时保留场景本身的颜色。</string>
     <string name="ingame_skip_normal_help">跳帧“普通”：图形芯片跟不上时，跳过一帧已完成的画面，使游戏保持正常速度。</string>
     <string name="ingame_skip_aggressive_help">跳帧“激进”：游戏落后时自身最多每两帧跳过一帧；在处理器较慢的手机上快得多。</string>
     <string name="ingame_skip_auto">自动</string>
