@@ -76,6 +76,7 @@ extern "C" int re4_shells_done(void);
 extern "C" int re4_lie_active(void);    // runtime/lying.cpp: aiming on his back after a dive
 extern "C" int re4_lie_pose(void* pl);
 extern "C" float re4_aim_walk_pace(void);
+extern "C" void re4_move_aim_stick(float* x, float* y);  // runtime/move_aim.cpp: "Move and aim"'s left stick
 extern "C" int re4_aim_move_on(void);
 extern "C" float re4_aim_walk_pace(void);  // below
 extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [move] (3: the turns)
@@ -661,15 +662,28 @@ extern "C" int re4_aim_moving(float* x, float* y)
 {
     *x = gAimSx;
     *y = gAimSy;
-    return gAimMoving ? 1 : 0;
+    if (!gAimMoving) {  // "Move and aim" (runtime/move_aim.cpp) moves him by a stick of its own
+        re4_move_aim_stick(x, y);
+        return *x * *x + *y * *y > kMoveDead * kMoveDead ? 1 : 0;
+    }
+    return 1;
 }
 
-const f32 kLieWalk = 498.0f / 27.0f;  // mm a frame: the way of the lying clips (fists.dat la_*)
+const f32 kLieClip = 498.0f / 27.0f;  // mm a frame: the way of the lying clips (fists.dat la_*)
+const f32 kLieShare = 0.8f;           // of his walk: the crouched walk's (locomotion.cpp kCrouchPace)
+
+// (DevJunior, 24.12.2026: "una velocidad similar al andar agachado cuando estoy tirado") how much faster than drawn the lying
+// clips go: at the crouched walk's pace, with the pack's setting for it
+extern "C" float re4_lie_pace(void)
+{
+    const f32 v = kWalkDefault * kLieShare * re4_move_tune(5) / kLieClip;
+    return v < 1.0f ? 1.0f : v > 3.0f ? 3.0f : v;
+}
 
 extern "C" float re4_aim_walk_pace(void)
 {
     if (re4_lie_active()) {
-        return kLieWalk;
+        return kLieClip * re4_lie_pace();
     }
     const int no = pG ? pG->weapon_no : 0;
     const f32 v = no == 0xB ? kAimWalkTmp : no == 7 || no == 8 || no == 0x21 ? kAimWalkLong

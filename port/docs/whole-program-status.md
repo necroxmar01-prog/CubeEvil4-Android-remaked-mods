@@ -26666,3 +26666,16 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Texte in 11 Sprachen angepasst. Geprüft: i686, x86_64, armhf ohne Baufehler, `runtime-test` und `core-test` 0 failed (neu:
   „Profi“ mit und ohne Weste, Spezialkostüm, Vorrang der Weste vor der gewählten Kleidung). armhf: `--movie-test` wie zuvor
   „no sound“ unter qemu. Nicht geprüft: auf einem Gerät.
+
+## 24.12.2026 – Mods: Liegend zielen, ohne zu rutschen
+
+- Befund (Video des Testers, Minikarte Bild für Bild gemessen): Nach dem Hechtsprung liegend mit der Punisher (Waffe 2) glitt Leon mit
+  gleichbleibendem Tempo (etwa 100 mm je Bild, 3 m/s) schräg nach hinten, fast unabhängig vom Stick.
+- Ursache: Die Punisher bekommt beim Zielen einen eigenen Körper gegen Figuren (`pl_handgun.cpp`, `atari` 0x200, Halbmesser 100). Im Stehen ist sie
+  außer Reichweite von Leons Körper (Hüfte, 200). Im Liegen liegt sie über der Hüfte, `EmAtCheck` schob ihn jedes Bild von der eigenen
+  Waffe weg, und die Waffe kam mit.
+- Behebung: `runtime/lying.cpp` `re4_lie_gun_apart` nimmt der Waffe diesen Körper, solange er liegt; das Zielen im Stehen setzt ihn wie bisher.
+- Tempo im Liegen: wie geduckt (Gang × 0,8 × Einstellung des Pakets, 33,6 mm je Bild statt 18,4); die Bewegungen laufen im selben Verhältnis
+  schneller (`re4_lie_pace`). Mit „Move and aim“ (eigener Stick der App) spielen die Schiebebewegungen jetzt auch.
+- Geprüft: `runtime-test freemove` (neu: Tempo im Liegen, Körper der Waffe: vorher −100 mm, danach 0), i686, x86_64, armhf je 0 Fehler
+  (armhf: `--movie-test` scheitert wie zuvor am Emulator). Nicht auf dem Gerät geprüft.

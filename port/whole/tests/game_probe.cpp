@@ -2192,6 +2192,11 @@ extern "C" void re4_aim_set(int bits);
 extern "C" void re4_player_input(cPlayer* pl);
 extern "C" void re4_free_cam_matrix(Mtx mat);
 extern "C" float re4_aim_walk_pace(void);  // runtime/free_move.cpp
+extern "C" float re4_lie_pace(void);
+extern "C" void re4_lie_begin(void* pl);   // runtime/lying.cpp
+extern "C" void re4_lie_end(void);
+extern "C" void re4_lie_gun_apart(void* pl);
+u32 At_em_sphere_sphere_ck(cModel* pMod, cModel* pMod2);  // game/at_mod.cpp
 extern "C" void re4_player_after_routine(cPlayer* pl);
 extern "C" void re4_camera_recenter(void);
 extern "C" void re4_move_speeds(f32* walk, f32* run);
@@ -2315,6 +2320,56 @@ extern "C" int re4probe_free_move(void)
     // the legs: a player without motions (this stand-in) is left alone
     re4_player_after_routine(pl);
     bad |= !near(pl->pos.x, -cosf(0.5f) * pace) ? 0x2000 : 0;
+    // on his back (runtime/lying.cpp, 24.12.2026): the crouched walk's pace, and the gun over his hips (the Punisher's body)
+    // does not push him about: without re4_lie_gun_apart it does
+    {
+        const auto keepRno = pG->Rno0;
+        const auto keepHp = pl->hp;
+        const auto keepNo = pG->weapon_no;
+        pG->Rno0 = 3;
+        pl->hp = 100;
+        pG->weapon_no = 2;
+        re4_lie_begin(pl);
+        const f32 lie = re4_aim_walk_pace();
+        bad |= lie < 30.0f || lie > 38.0f || !near(lie, 498.0f / 27.0f * re4_lie_pace()) ? 0x8000000 : 0;
+        for (int i = 0; i < 60; i++) {
+            pl->pos.x = pl->pos.y = pl->pos.z = 0.0f;
+            Key.substickY = 59;
+            Key.on = 0x10;
+            re4_player_input(pl);
+        }
+        Key.on = 0;
+        re4_log("freemove: lying %.2f a frame, the stick moves him %.2f %.2f", (double) lie, (double) pl->pos.x, (double) pl->pos.z);
+        bad |= fabsf(sqrtf(pl->pos.x * pl->pos.x + pl->pos.z * pl->pos.z) - lie) > 0.1f ? 0x8000000 : 0;
+        re4_lie_end();
+        pG->Rno0 = keepRno;
+        pl->hp = keepHp;
+        pG->weapon_no = keepNo;
+        alignas(16) static u8 gunMem[sizeof(cObjWep)];
+        alignas(16) static u8 wepMem[sizeof(*pl->Wep)];
+        cObjWep* gun = (cObjWep*) gunMem;
+        auto* const keepWep = pl->Wep;
+        const cAtariInfo keepBody = pl->atari;
+        pl->Wep = (decltype(pl->Wep)) wepMem;
+        pl->Wep->m_pWep = gun;
+        gun->atari.init(0.0f, 0.0f, 0.0f, 0.0f, 100.0f, 100.0f, 100.0f, 0, 0, 0);
+        pl->atari.init(0.0f, 0.0f, 0.0f, 400.0f, 200.0f, 400.0f, 800.0f, 0, 0x1000, 10);
+        gun->atari.onOba();
+        gun->atari.m_Pos.x = 200.0f;
+        gun->atari.m_Pos.y = gun->atari.m_Pos.z = 0.0f;
+        for (int k = 0; k < 2; k++) {
+            pl->pos.x = pl->pos.y = pl->pos.z = 0.0f;
+            pl->atari.m_Pos = pl->pos;
+            if (gun->atari.m_flag & 0x200) {  // as EmAtCheck asks
+                At_em_sphere_sphere_ck(pl, gun);
+            }
+            re4_log("freemove: the gun over his hips moves him %.1f (%s)", (double) pl->pos.x, k ? "apart" : "as the game");
+            bad |= k == 0 ? (!near(pl->pos.x, -100.0f) ? 0x8000000 : 0) : (pl->pos.x != 0.0f ? 0x8000000 : 0);
+            re4_lie_gun_apart(pl);
+        }
+        pl->atari = keepBody;
+        pl->Wep = keepWep;
+    }
     // not ready (the routine's first step): no move
     pl->r_no_2 = 0;
     pl->pos.x = pl->pos.y = pl->pos.z = 0.0f;

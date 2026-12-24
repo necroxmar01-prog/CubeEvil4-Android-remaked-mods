@@ -37,6 +37,7 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // runtime/fists.cpp
 extern "C" int re4_fists_long_gun(void);  // runtime/locomotion.cpp
 extern "C" int re4_aim_moving(float* x, float* y);  // runtime/free_move.cpp
+extern "C" float re4_lie_pace(void);
 extern "C" int re4_free_cam_yaw(float* yaw);
 
 #include <stdio.h>
@@ -221,7 +222,8 @@ bool pose(cPlayer* pl)
     if (gOn && re4_aim_moving(&x, &y)) {
         name = fabsf(y) >= fabsf(x) ? (y > 0.0f ? "la_f" : "la_b") : x > 0.0f ? "la_r" : "la_l";
         const f32 m = sqrtf(x * x + y * y);
-        speed = m < 0.4f ? 0.4f : m > 1.0f ? 1.0f : m;
+        // as fast as he goes over the floor (free_move.cpp re4_lie_pace), so that he pushes himself and does not slide
+        speed = (m < 0.4f ? 0.4f : m > 1.0f ? 1.0f : m) * re4_lie_pace();
     }
     void* mot = clip(name);
     if (!mot) {
@@ -286,6 +288,14 @@ bool isArm(int i)
 
 void note(cPlayer* pl)
 {
+    gHave = false;
+    int n = 0;
+    for (cParts* p = pl->pList; p; p = p->pList) {
+        n++;
+    }
+    if (n < kParts) {
+        return;  // (the runtime test's bare player)
+    }
     for (int i = 0; i < kParts; i++) {
         gShown[i] = turnOf(pl->getPartsPtr(i)->l_mat);
     }
@@ -316,6 +326,18 @@ void fade(cPlayer* pl)
 }  // namespace
 
 extern "C" {
+
+// The gun in his hands has a body against figures while it aims (the Punisher's: pl_handgun.cpp, atari flag 0x200; objRuger.cpp
+// 100 round the gun, Leon's 200 round his hips). Standing it is out of his reach; on his back it lies over his hips,
+// and EmAtCheck, right after the pose, pushed him off his own gun, which came along: about 100 mm a frame, whatever the stick
+// did (DevJunior, 24.12.2026, video 130650: "sali deslizándome al apuntar desde abajo"). The aim's own steps set it again
+void re4_lie_gun_apart(void* p)
+{
+    cPlayer* pl = (cPlayer*) p;
+    if (pl && pl->Wep && pl->Wep->m_pWep) {
+        ((cObjWep*) pl->Wep->m_pWep)->atari.offOba();
+    }
+}
 
 // 1 while he lies and aims
 int re4_lie_active(void)
@@ -432,6 +454,7 @@ int re4_lie_pose(void* p)
             pl->Wep->m_CamAdjY = 0.0f;
         }
     }
+    re4_lie_gun_apart(pl);
     // how the aim holds the gun this frame: the right hand's turn, the left one against it
     pl->partsWorldCalc();
     cParts* rh = pl->getPartsPtr(10);
