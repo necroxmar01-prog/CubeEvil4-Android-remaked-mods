@@ -187,6 +187,16 @@ int re4_finish_life(void* em);
 int re4_finish_rises(void* em);
 void re4_stun_note(void* em);
 int re4_tool_keep(void* em); /* patch 1009 */
+/* Patches 1019 / 1020 (runtime/mod_items.cpp): the mods' item models and the merchant's backpack */
+int re4_mod_item_model(int item, int kind, void** bin, void** tpl);
+unsigned* re4_mod_item_piece(int item);
+void* re4_backpack_price(int item);
+int re4_backpack_stock(void);
+unsigned short* re4_backpack_text(int no, int type, int count, int lang);
+int re4_backpack_changed(void);
+int re4_backpack_case(int size);
+int re4_backpack_model(void* model, int where, void** bin, void** tpl);
+void re4_backpack_wear(void* model, int where);
 /* Patch 1007 (event.cpp ExePacket_SetOm; runtime/salvador_skin.cpp): a cutscene's chainsaw man drawn as the skin */
 void re4_salvador_event(const char* name, void** bin, void** tpl);
 /* Patch 0923 (pl_wep.cpp cPlayer::weaponInit; runtime/locomotion.cpp): the weapon's module filled the player's motion

@@ -26541,3 +26541,15 @@ Wunsch von DevJunior (Bild von RE9-Leon): unser Leon trägt mit der Weste nur di
   Schulterschalen (Gewichte gehen vom Stoff zum Oberarm über). Das große Brustholster ist entfernt. Datenteil 7,93 MB. Nicht auf einem Gerät geprüft.
 - **Leon Clásico mit Remake-Jacke v2** (23.12.2026, Wunsch von DevJunior): dieselbe Rüstung (`em/pl09.drs` aus v67) statt der ersten mit weinrotem Rand;
   pl00 und pl08 unverändert. Nicht auf einem Gerät geprüft.
+
+- **Gegenstandsmodelle der Mods und der Rucksack beim Händler (Wunsch von DevJunior, 23.12.2026)** —
+  `runtime/mod_items.cpp`, Patches 1019 und 1020, `runtime/dvd.cpp` (`items/<name>.dat`), `runtime/wardrobe.cpp`,
+  `ModStore.java` (`items` als Ordner eines Pakets), Werkzeuge `port/tools/mod_items.py` und `port/tools/leon_armor/backpack.py`.
+  Ein Mod-Paket darf `items/*.dat` enthalten: Modelle für Gegenstände im Raum, im Koffer und Laden und in der Einzelansicht
+  (1019). Gebaut: Kräuter (grün, rot, gelb) und Peseten-Säcke. Der Rucksack (1020) ist Gegenstand 0x11, den die Disc nicht
+  benutzt: 300 Peseten beim Händler, nur wenn ein Paket ihn mitbringt; der Koffer wird eine Stufe größer (nicht über die
+  größte hinaus); er hängt als weiteres Modell an Leon (Spiel, Menüs, Zwischenszenen), die lange Waffe liegt darunter.
+  Name und Text stehen im Code (fünf Sprachen), weil die Texttabellen der Disc unverändert bleiben.
+  Geprüft: Build i686, armhf, x86_64 ohne Fehler; runtime-test 0 Fehler, auch mit den drei Paketen
+  (`RE4_TEST_ITEMS_DAT`, alle 16 Modelle gelesen); Rucksack an drei Outfits in fünf Posen als Bild angesehen. „movie test: no
+  sound“ schlägt unter armhf/qemu weiter fehl. **Nicht getestet**: Kauf, Koffergröße, Zwischenszenen und Aussehen auf dem Gerät.

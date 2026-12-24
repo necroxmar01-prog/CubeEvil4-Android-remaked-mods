@@ -1788,6 +1788,9 @@ void re4_ganado_attack(void* em, int kind, void** m0, void** m1, int* flag, int*
 void re4_react_set(int v);
 void re4_mod_salvador_path_set(const char* path);
 int re4_salvador_probe(void);
+void re4_mod_items_path_set(const char* path);
+int re4_mod_items_probe(int row, int* item, int* kind);
+unsigned short* re4_backpack_text(int no, int type, int count, int lang);
 int re4_fists_count(void);
 int re4_fists_slot_row(int slot);
 int re4_fists_counter_row(void);
@@ -3431,6 +3434,29 @@ static void testFinish()
         re4_log("  finishers: %s: Dr. Salvador's skin of %d points", real, points);
         bad |= points < 100 || points > 40000 ? 0x200000 : 0;
         re4_mod_salvador_path_set("");
+    }
+    // item models of a pack (mod_items.py; RE4_TEST_ITEMS_DAT=path[:path..]): every row a model with points, then the game's
+    // own reader is fed a file that is none (it must be left alone)
+    if (const char* real = getenv("RE4_TEST_ITEMS_DAT")) {
+        char list[4096];
+        snprintf(list, sizeof(list), "%s", real);
+        for (char* f = strtok(list, ":"); f; f = strtok(0, ":")) {
+            re4_mod_items_path_set(f);
+        }
+        const int rows = re4_mod_items_probe(-1, 0, 0);
+        int good = 0, worn = 0;
+        for (int i = 0; i < rows; i++) {
+            int item = 0, kind = 0;
+            const int points = re4_mod_items_probe(i, &item, &kind);
+            re4_log("  finishers: item 0x%02x kind %d: %d points", item, kind, points);
+            good += points > 20 && points < 40000;
+            worn += kind == 3;
+        }
+        bad |= rows < 1 || good != rows ? 0x200000 : 0;
+        // its name and text only with a pack that has it, only in the items' tables
+        const unsigned short* name = re4_backpack_text(0x11, 3, 256, 5);
+        bad |= (worn != 0) != (name != 0) || (name && name[0] != 0x80 + 39 + 12) || re4_backpack_text(0x11, 3, 40, 5) ||
+               re4_backpack_text(0x12, 3, 256, 5) ? 0x200000 : 0;
     }
     if (const char* real = getenv("RE4_TEST_FISTS_DAT")) {
         re4_mod_fists_path_set(real);

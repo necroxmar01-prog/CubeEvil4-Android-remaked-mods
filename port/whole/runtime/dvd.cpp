@@ -770,6 +770,9 @@ char gMeleePath[1600];
 char gFinishPath[1600];
 // A mod's Dr. Salvador for every room (mods/<pack>/em/salvador.dat; patch 1000, runtime/salvador_skin.cpp)
 char gSalvadorPath[1600];
+// Mods' item models (mods/<pack>/items/<name>.dat; patches 1019 and 1020, runtime/mod_items.cpp): all the packs', in order
+char gItemsPath[8][1600];
+int gItemsCount;
 // A mod's movements for Leon (mods/<pack>/melee/move.dat; patch 0923, runtime/locomotion.cpp)
 char gMovePath[1600];
 // A mod's Leon of the remake branch (mods/<pack>/leon/remake.dat; patch 0996, runtime/remake_leon.cpp)
@@ -950,6 +953,19 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
                 snprintf(gSalvadorPath, sizeof(gSalvadorPath), "%s", path);
                 re4_log("DVD: mod %s: %s holds Dr. Salvador's skin for every room", pack, name);
             }
+            free(names[k]);
+            continue;
+        }
+        if (strncmp(name, "items/", 6) == 0 && !strchr(name + 6, '/') && strlen(name) > 10 &&
+            strcmp(name + strlen(name) - 4, ".dat") == 0) {
+            bool have = false;
+            for (int i = 0; i < gItemsCount; i++) {
+                have |= strcmp(gItemsPath[i], path) == 0;
+            }
+            if (!have && gItemsCount < 8) {
+                snprintf(gItemsPath[gItemsCount++], sizeof(gItemsPath[0]), "%s", path);
+            }
+            re4_log("DVD: mod %s: %s holds item models%s", pack, name, have || gItemsCount < 8 ? "" : " (8 files at most)");
             free(names[k]);
             continue;
         }
@@ -1571,6 +1587,24 @@ const char* re4_mod_finish_path(void)
 const char* re4_mod_salvador_path(void)
 {
     return gSalvadorPath;
+}
+
+// The active mods' item models (see gItemsPath); the third for the runtime test.
+int re4_mod_items_count(void)
+{
+    return gItemsCount;
+}
+
+const char* re4_mod_items_path(int i)
+{
+    return i >= 0 && i < gItemsCount ? gItemsPath[i] : "";
+}
+
+void re4_mod_items_path_set(const char* path)
+{
+    if (gItemsCount < 8) {
+        snprintf(gItemsPath[gItemsCount++], sizeof(gItemsPath[0]), "%s", path);
+    }
 }
 
 void re4_mod_salvador_path_set(const char* path)

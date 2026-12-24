@@ -1,0 +1,134 @@
+# Patch 1020 (mods; DevJunior, 23.12.2026: "el ultimo es una mochila, quiero que sea un mod de accesorio pero que pueda
+# ponerse al mismo tiempo que las armas y lo compres con el buhonero"). Not a bug of the prototype: a port feature of the mods.
+# With a pack that brings it the merchant sells the backpack (item 0x11, runtime/mod_items.cpp): merchant.cpp its row, mes.cpp its
+# name and text, sscrn.cpp Leon's body anew after the menu it was bought in, pl_leon.cpp, ss_model.cpp and event.cpp (its line
+# numbers kept) one more model on Leon in the game, the menus and the cutscenes.
+# With it the case is one size larger ("que cueste unos 300 pesetas y te ofrezca un espacio extra en el inventario"): sscrn.cpp
+# SubScreenRoomInit, ss_shop.cpp buyItem (the case's own change of size is played).
+--- a/src/game/merchant.cpp
++++ b/src/game/merchant.cpp
+@@ -1863,6 +1863,9 @@
+ {
+     StockEntry* s = stockPtr(id);
+ 
++    if (re4_backpack_price(id) != 0) { /* port (patch 1020, mods): runtime/mod_items.cpp */
++        return re4_backpack_stock() == 1;
++    }
+     if (extraAmmo(this, m_p_sell, id)) { /* port (patch 0975, mods): the weapons' ammo, without end */
+         return 1000;
+     }
+@@ -2122,6 +2125,12 @@
+             n++;
+         }
+     }
++    /* port (patch 1020, mods): the backpack of a mod pack, last on the list (sold out once he has it); no row of the price tables, whose sizes the
++       discs' tables share: its number in the list is 0xFF (sellingItemNo) */
++    if (re4_backpack_stock() >= 0 && n < LIST_MAX) {
++        sellingList[n] = 0xFF;
++        n++;
++    }
+     return n;
+ }
+ 
+@@ -2134,6 +2143,9 @@
+ // Price entry of Buy list row `no`.
+ PRICE_INFO* Merchant::sellingItemNo(int no)
+ {
++    if (sellingList[no] == 0xFF) { /* port (patch 1020, mods): runtime/mod_items.cpp */
++        return (PRICE_INFO*) re4_backpack_price(0x11);
++    }
+     return &m_p_sell[sellingList[no]];
+ }
+ 
+@@ -2142,6 +2154,9 @@
+ {
+     PRICE_INFO* p = m_p_sell;
+ 
++    if (re4_backpack_price(id) != 0) { /* port (patch 1020, mods): runtime/mod_items.cpp */
++        return (PRICE_INFO*) re4_backpack_price(id);
++    }
+     if (p->id != 0xFFFF) {
+         do {
+             if (p->id == id) {
+--- a/src/game/mes.cpp
++++ b/src/game/mes.cpp
+@@ -282,6 +282,9 @@
+         no &= ~RE4_MES_RETAIL_NO;
+     } else if (no >= 0x56 && (void*) tbl == CORE_ARC(CORE_MESSAGE) && re4_disc_retail()) {
+         no += 15;
++    }
++    if (re4_backpack_text(no, data_type, (int) blk->count, pSys->language) != 0) { /* port (patch 1020, mods): runtime/mod_items.cpp */
++        return re4_backpack_text(no, data_type, (int) blk->count, pSys->language);
+     }
+     if (no > (int) blk->count - 1) {
+         return NULL;
+--- a/src/game/sscrn.cpp
++++ b/src/game/sscrn.cpp
+@@ -178,6 +178,7 @@
+     if (ItemMgr.search(0x7F)) {
+         wk->board_size = 3;
+     }
++    wk->board_size = re4_backpack_case((s8) wk->board_size); /* port (patch 1020, mods): one step larger with the backpack */
+     wk->board_next = wk->board_size;
+     if (pG->pl_type == 1) {
+         wk->board_next = 0;
+@@ -665,6 +666,9 @@
+                         change = 1;
+                     }
+                 }
++                if (re4_backpack_changed()) { /* port (patch 1020, mods): runtime/mod_items.cpp */
++                    change = 1;
++                }
+                 if (change) {
+                     PlSetCostume();
+                     PlChangeData();
+--- a/src/Sscrn/ss_shop.cpp
++++ b/src/Sscrn/ss_shop.cpp
+@@ -1815,6 +1815,11 @@
+                 ret = 1;
+                 break;
+             }
++            /* port (patch 1020, mods): the case one step larger with the backpack, bought now or before */
++            if (ret == 1 || re4_backpack_price(p->id) != 0) {
++                wk->board_next = re4_backpack_case((s8) wk->board_next);
++                ret = wk->board_next != wk->board_size;
++            }
+         }
+     }
+     wk->puzzlePlayer->save();
+--- a/src/game/pl_leon.cpp
++++ b/src/game/pl_leon.cpp
+@@ -132,6 +132,7 @@
+     if (ScfFlagChk(pG, SCF_R317_LEON_WOUND)) {
+         setWound();
+     }
++    re4_backpack_wear(this, 0); /* port (patch 1020, mods): runtime/mod_items.cpp */
+     setTevScaleGroup(1);
+     setFace(0);
+     setRightHand(0);
+--- a/src/Sscrn/ss_model.cpp
++++ b/src/Sscrn/ss_model.cpp
+@@ -1154,6 +1154,12 @@
+     m->addModel(ssModInfoMgr.create(PL_ARC(8), PL_ARC(7)));
+     m->addModel(ssModInfoMgr.create(PL_ARC(6), PL_ARC(7)));
+     m->addModel(ssModInfoMgr.create(PL_ARC(9), PL_ARC(7)));
++    {
++        void *bin, *tpl; /* port (patch 1020, mods): the backpack he bought (runtime/mod_items.cpp) */
++        if (re4_backpack_model(m, 1, &bin, &tpl)) {
++            m->addModel(ssModInfoMgr.create(bin, tpl));
++        }
++    }
+     ssModelLight(m);
+     SS_MODEL_PLACE(m, leon_pos, leon_rot, leon_scale);
+     MotionClear(wep, 0);
+--- a/src/game/event.cpp
++++ b/src/game/event.cpp
+@@ -932,7 +932,7 @@
+     obj->setTrans(0);
+     Obj18CmfSet(obj, pac->flag);
+     if (strcmp(pac->mod.name, "pl0000") == 0) {
+-        pEvt->PPl = obj;
++        pEvt->PPl = obj; re4_backpack_wear(obj, 2); /* port (patch 1020, mods) */
+     }
+     if (pEvt->SetMod(pac->mod.name, obj, 2, 0, 2, 0) == 0) {
+         pLog->err(0, 0, "Event::ExePacket_SetOm : failed");

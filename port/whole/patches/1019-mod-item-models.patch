@@ -1,0 +1,55 @@
+# Patch 1019 (mods; DevJunior, 23.12.2026: "modificar los modelos de las plantas medicinales, tanto en el juego como
+# inventario ... un nuevo modelo de pesetas"). Not a bug of the prototype: a port feature of the mods.
+# The item models of a pack's items/*.dat (runtime/mod_items.cpp) in place of the disc's: item_model.cpp the room's own
+# (only items the room has), puzzle.cpp the piece of the case and the shop, ss_main.cpp the examine view.
+--- a/src/game/item_model.cpp
++++ b/src/game/item_model.cpp
+@@ -126,6 +126,8 @@
+ {
+     *pBin_addr = work[id].bin;
+     if (*pBin_addr != 0) {
++        void* tpl; /* port (patch 1019, mods): runtime/mod_items.cpp */
++        re4_mod_item_model(id, 0, pBin_addr, &tpl);
+         return 1;
+     }
+     return 0;
+@@ -136,6 +138,8 @@
+ {
+     *pTpl_addr = work[id].tpl;
+     if (*pTpl_addr != 0) {
++        void* bin; /* port (patch 1019, mods): runtime/mod_items.cpp */
++        re4_mod_item_model(id, 0, &bin, pTpl_addr);
+         return 1;
+     }
+     return 0;
+--- a/src/game/puzzle.cpp
++++ b/src/game/puzzle.cpp
+@@ -112,6 +112,10 @@
+ u8* searchItemModelData(int item_id, ITEM_PIECE_INFO* p_info)
+ {
+     int i;
++
++    if (re4_mod_item_piece(item_id) != 0) { /* port (patch 1019, mods): runtime/mod_items.cpp */ 
++        return (u8*) re4_mod_item_piece(item_id);
++    }
+ 
+     for (i = 0;; i++) {
+         if (p_info[i].id == item_id) {
+--- a/src/Sscrn/ss_main.cpp
++++ b/src/Sscrn/ss_main.cpp
+@@ -552,6 +552,15 @@
+         }
+         wk->pItemBin = wk->pExamDat;
+         ssItemInfo(exam_id, &info);
++        {
++            void *bin, *tpl; /* port (patch 1019, mods): the mod's model of it, read already (runtime/mod_items.cpp) */
++            if (re4_mod_item_model(exam_id, 2, &bin, &tpl)) {
++                wk->pItemBin = (__typeof__(wk->pItemBin)) bin;
++                wk->pItemTpl = (__typeof__(wk->pItemTpl)) tpl;
++                _rno = 4;
++                break;
++            }
++        }
+         if (info.type == 0xD) {
+             sprintf(name, "SS/item/cap%02d.bin", exam_id - 0xDB);
+         } else {

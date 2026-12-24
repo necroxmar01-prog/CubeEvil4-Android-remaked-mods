@@ -43,6 +43,7 @@ extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // 
 extern "C" void re4_formats_part_loaded(const char* name, int nest, int index, const void* part, unsigned addr);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" int re4_player_modded(void);                        // runtime/dvd.cpp: the player's file is a mod
+extern "C" int re4_backpack_is(const void* model);             // runtime/mod_items.cpp
 int PlSetCostume();                                            // pl_sub.cpp
 
 namespace {
@@ -426,8 +427,8 @@ extern "C" float re4_back_surface(const void* firstInfo)
         const cModelData* d = info->model_addr;
         const s16* v = (const s16*) d->vtxOrig;
         const float sc = (float) (1 << d->shift);
-        if (!v || d->nVtx == 0) {
-            continue;
+        if (!v || d->nVtx == 0 || re4_backpack_is(d)) {
+            continue;  // (23.12.2026, DevJunior: "el arma iria debajo de la mochila") the weapon lies under the backpack
         }
         for (u32 i = 0; i < d->nVtx; i++, v += 4) {
             const float x = v[0] / sc, y = v[1] / sc, z = v[2] / sc;

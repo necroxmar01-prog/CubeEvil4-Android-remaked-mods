@@ -278,7 +278,7 @@ final class ModStore {
     String l = n.toLowerCase(java.util.Locale.ROOT);
     return l.equals("em") || l.equals("files") || l.equals("etc") || l.equals("bio4") || l.matches("st\\d|r\\d{3}")
         || l.equals("melee") || l.equals("music") || l.equals("sound") || l.equals("event") || l.equals("ss")
-        || l.equals("voice");
+        || l.equals("voice") || l.equals("items");
   }
 
   static String displayName(ContentResolver resolver, Uri doc) {
