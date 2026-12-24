@@ -346,6 +346,10 @@ struct GxCore {
   static constexpr std::size_t kMaxPrograms = 3000, kMaxMerged = 1000;
   std::size_t maxPrograms = kMaxPrograms, maxMerged = kMaxMerged;  // RE4_GX_MAX_PROGRAMS (tests)
   unsigned room = ~0u;
+  // the fog's colour (0..1) of the scene's last solid 3D draw with fog: whether the room is dark (fixed::RemakeZoneOf)
+  float sceneFog[3] = {};
+  bool sceneFogSeen = false;
+  const float *SceneFog() const { return sceneFogSeen ? sceneFog : nullptr; }
   std::unordered_set<ShaderKey, KeyHash, KeyEqual> roomUsed;
   bool roomDirty = false;
   unsigned roomSaved = 0;  // stats.chunks at the last write of the room's list

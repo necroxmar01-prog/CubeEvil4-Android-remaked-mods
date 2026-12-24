@@ -26688,3 +26688,13 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - r100, Hütte („der Raum malt Leon und den Gegner blau“): die Disc hat dort keine Lichtbereiche (SAR leer), das Hauptlicht scheint durch das Dach auf die
   Figuren; als blauer Mond fiel es auf. `room_forest.py` legt zwei Bereiche für die Hütte an (Mond 8 % für Leon, Waffe, Partner, Gegner) und hält
   die Strahlen von Dächern fern. Gerechnet drinnen Blau zu Rot 1,01 bis 1,11 statt 1,14 bis 1,26. Nur Daten, nicht auf dem Gerät geprüft.
+
+## 24.12.2026 – Mods: Mondstrahlen ohne Tiefe, Filter „Requiem“ bei Nacht (Video 130721)
+
+- „los rayos me dejan calvo“: die Strahlen (durchsichtige Karten der Kulisse) schrieben Tiefe; Leons Haar, zuletzt gezeichnet, fiel dahinter weg.
+  Patch 1025: Bit 0x40 der SMX-Angaben setzt `z_mode` 1 (Tiefe prüfen, keine schreiben); keine Datei der Disc nutzt es. `room_forest.py` setzt es.
+- „sigue un poco oscuro“: der Farbfilter „Requiem“ (Stark) legte in r100 seinen Nebel für den beigen Tag über die Nacht des Mods und nahm die Hälfte
+  des Lichts (Nebel 29/45/56 → gemessen 9/21/35, gerechnet 8/25/41). Neu `kZoneForestNight`: ist der Nebel des Raums selbst dunkel
+  (`GxCore::sceneFog`), hat der Dunst dessen Farbe und die Tiefen bleiben offen. Mit dem Nebel der Disc unverändert. GL und Vulkan.
+- r100 selbst etwas heller, Mond auf Figuren stärker, Lampen der Strahlen breiter (rund 2 m) und heller.
+- Geprüft: i686, x86_64, armhf 0 Fehler (Test für Patch 1025), `gx_gl_check` 0 Fehler (neu: Wald bei Tag und bei Nacht); Vulkan nicht gelaufen. Nicht auf dem Gerät.

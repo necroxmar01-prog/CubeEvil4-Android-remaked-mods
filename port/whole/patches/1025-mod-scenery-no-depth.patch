@@ -1,0 +1,16 @@
+# Patch 1025 (mods, 24.12.2026). Not a bug of the prototype: a switch for room mods, no file of the disc uses it.
+# scroll.cpp SmxSetFlag: bit 0x40 of a scenery object's flags (SMX) has it drawn with the depth test but without writing depth
+# (cModel::z_mode 1, which the game has but no data can ask for). r100's moonbeams (port/tools/room_forest.py) are see-through cards;
+# with their depth written, Leon's hair, drawn last, failed behind them: "los rayos me dejan calvo" (DevJunior, video 130721).
+--- a/src/game/scroll.cpp
++++ b/src/game/scroll.cpp
+@@ -252,6 +252,9 @@
+     if (flag & 0x20) {
+         ((cObjScr*) pObj)->Attribute |= 1;
+     }
++    if (flag & 0x40) { /* port (patch 1025, mods): seen against the depth, but leaves none */
++        pObj->z_mode = 1;
++    }
+ }
+ 
+ // The SMX flags an object currently shows (inverse of SmxSetFlag, plus bit1 from the model data).

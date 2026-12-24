@@ -2196,6 +2196,7 @@ extern "C" float re4_lie_pace(void);
 extern "C" void re4_lie_begin(void* pl);   // runtime/lying.cpp
 extern "C" void re4_lie_end(void);
 extern "C" void re4_lie_gun_apart(void* pl);
+void SmxSetFlag(cObj* pObj, u32 flag);  // game/scroll.cpp
 u32 At_em_sphere_sphere_ck(cModel* pMod, cModel* pMod2);  // game/at_mod.cpp
 extern "C" void re4_player_after_routine(cPlayer* pl);
 extern "C" void re4_camera_recenter(void);
@@ -2369,6 +2370,13 @@ extern "C" int re4probe_free_move(void)
         }
         pl->atari = keepBody;
         pl->Wep = keepWep;
+        // a room mod's see-through scenery leaves no depth (patch 1025)
+        alignas(16) static u8 scrMem[0x1000];
+        cObj* const scr = (cObj*) scrMem;
+        SmxSetFlag(scr, 0x3F & ~8u);
+        bad |= scr->z_mode != 0 ? 0x8000000 : 0;
+        SmxSetFlag(scr, 0x40);
+        bad |= scr->z_mode != 1 ? 0x8000000 : 0;
     }
     // not ready (the routine's first step): no move
     pl->r_no_2 = 0;

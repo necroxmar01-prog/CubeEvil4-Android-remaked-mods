@@ -2135,7 +2135,7 @@ struct GlRenderer final : GxCore {
     glUniform1f(colourSeedLoc, static_cast<float>(stats.colourPasses % 97u) * 1.37f);  // the grain moves (mode 3)
     {
       // "Remake" (mode 4): the room's zone (fixed::RemakeZoneOf), the storm's rain and lightning
-      const fixed::RemakeZone &z = fixed::RemakeZoneOf(room);
+      const fixed::RemakeZone &z = fixed::RemakeZoneOf(room, SceneFog());
       const float fx[4] = {z.storm, static_cast<float>(stats.colourPasses % 36000u) / 60.0f,
                            z.storm > 0.0f ? fixed::StormFlash(stats.colourPasses) * z.storm : 0.0f, 0.0f};
       glUniform4fv(colourZoneLo, 1, z.lo);
@@ -2584,9 +2584,9 @@ struct GlRenderer final : GxCore {
     glUseProgram(atmosProgram);
     glUniform2f(atmosSize, static_cast<float>(Lo(kEfbWidth)), static_cast<float>(Lo(kEfbHeight)));
     glUniform4f(atmosZ, perspA, perspB, zRange, zFar);
-    const fixed::RemakeZone &zone = fixed::RemakeZoneOf(room);  // 4 "Remake": the room's zone
+    const fixed::RemakeZone &zone = fixed::RemakeZoneOf(room, SceneFog());  // 4 "Remake": the room's zone
     float rh[4];
-    fixed::RemakeHaze(room, rh);
+    fixed::RemakeHaze(room, SceneFog(), rh);
     glUniform4fv(atmosHaze, 1, colourMode >= 3 ? rh : fixed::kAtmosNone);  // Requiem: the zone's mist
     glUniform4fv(atmosShape, 1, colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
     {
@@ -2596,7 +2596,7 @@ struct GlRenderer final : GxCore {
       glUniform4f(atmosFx, lv[0], lv[1], lv[2], scale);
       glUniform4f(atmosLight, region[0] + 0.62f * region[2], region[1] + 1.15f * region[3], 0.6f, 0.0f);
       float lc[4];
-      fixed::LightFxColour(colourMode, room, lc);
+      fixed::LightFxColour(colourMode, room, SceneFog(), lc);
       glUniform4fv(atmosLightCol, 1, lc);
     }
     glActiveTexture(GL_TEXTURE0);

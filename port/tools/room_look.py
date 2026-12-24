@@ -212,8 +212,8 @@ def cuts(lit):
 # (24.12.2026, the player: "se pierden más los colores y debe de estar ligeramente más clarito") a little lighter, and the light
 # less blue, so that wood, moss, mud and dead leaves keep their own hues; the cold comes from the mist and the beams.
 NIGHTS = {
-    "dark": ((29, 45, 56), 0.62, (0.145, 0.175, 0.205), (19, 20, 22), (90, 103, 118)),
-    "clear": ((38, 57, 69), 0.66, (0.21, 0.25, 0.29), (26, 27, 29), (124, 141, 160)),
+    "dark": ((32, 49, 61), 0.64, (0.17, 0.20, 0.23), (25, 26, 28), (128, 145, 165)),
+    "clear": ((41, 61, 73), 0.68, (0.24, 0.28, 0.32), (31, 32, 34), (162, 180, 202)),
 }
 MOON_HEIGHT = 62.0  # degrees above the horizon (the room's highest light stands at 45)
 

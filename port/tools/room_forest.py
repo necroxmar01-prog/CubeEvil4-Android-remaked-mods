@@ -307,7 +307,7 @@ def moonlight(lit, beams, moon, colour, power):
     more = b""
     for (x, y, z), width in beams:
         pos = np.array([x, y, z]) + moon * MOON_UP
-        cone = math.degrees(math.atan(max(width * 1.5, 900) / MOON_UP))
+        cone = math.degrees(math.atan(max(width * 2.0, 2000) / MOON_UP))
         w = bytearray(0x12C)
         struct.pack_into(">4B4f4Bf", w, 0, 7, 3, 0, 0x51, *pos, MOON_UP + 300, *colour, 128, power)
         w[0x1F] = 3
@@ -453,11 +453,12 @@ def main():
                     (base + 2, base + 3, base + 4), rng)
         room.bins.append(blob)
         room.place(len(room.bins) - 1, foot, number=NUMBER)
-    entries[il] = moonlight(entries[il], lamps, moon, (156, 181, 214), o.moonlight)
+    entries[il] = moonlight(entries[il], lamps, moon, (205, 224, 250), o.moonlight)
     isar = tags.index(b"SAR\0")
     entries[isar] = indoors(entries[isar], entries[il])
+    # (flag 0x40, patch 1025: no depth; else what is drawn after them, hair, vanishes behind them)
     # their object entry: order type 1 (after the figures), both sides, the moon's light, adding
-    row = bytes([NUMBER, 0, 1, 2]) + bytes.fromhex("ffffff11") + bytes(4) + bytes([255, 255, 255, 1]) + bytes(0x80)
+    row = bytes([NUMBER, 0, 1, 2]) + bytes.fromhex("ffffff11") + struct.pack(">I", 0x40) + bytes([255, 255, 255, 1]) + bytes(0x80)
     smx = entries[ix]
     n = smx[1]
     assert all(smx[0x10 + 0x90 * i] != NUMBER for i in range(n))

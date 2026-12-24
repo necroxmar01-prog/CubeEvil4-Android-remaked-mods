@@ -653,6 +653,11 @@ void GxCore::FillPixel(const ShaderKey &k) {
   px.fog[1][1] = static_cast<float>((bp[0xF2] >> 8) & 255);
   px.fog[1][2] = static_cast<float>(bp[0xF2] & 255);
   px.fog[1][3] = 0.0f;
+  if (((bp[0xF1] >> 21) & 7) != 0 && !k.orthographic && !(bp[0x41] & 1)) {  // (what is blended in may fade to black)
+    for (int i = 0; i < 3; i++)
+      sceneFog[i] = px.fog[1][i] / 255.0f;
+    sceneFogSeen = true;
+  }
   for (int i = 0; i < 8; i++) {
     px.coordSize[i][0] = static_cast<float>((bp[0x30 + 2 * i] & 0xFFFF) + 1);
     px.coordSize[i][1] = static_cast<float>((bp[0x31 + 2 * i] & 0xFFFF) + 1);

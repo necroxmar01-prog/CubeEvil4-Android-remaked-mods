@@ -3983,10 +3983,19 @@ std::vector<std::uint8_t> ReadPixel(re4gx::GxRenderer &r, int x, int y) {
 // compared with each other (the same grey, the same grade).
 void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   const std::uint8_t kWall[4] = {128, 128, 128, 255};
-  auto scene = [&](bool still) {
+  auto scene = [&](bool still, std::uint32_t fog = 0, bool blend = false) {
     Builder b;
     Baseline(b);
     DisplayCopy(b, true, kBlack);
+    if (fog) {  // a fog of this colour that covers nothing yet
+      b.Bp(0xEE, 0);
+      b.Bp(0xEF, 0);
+      b.Bp(0xF0, 0);
+      b.Bp(0xF1, 2u << 21);
+      b.Bp(0xF2, fog);
+    }
+    if (blend)
+      b.Bp(0x41, 1u | 4u << 8 | 5u << 5 | 3u << 3);
     const float n = 100.0f, f = 1000000.0f;
     b.XfF(0x1020, {1.0f, 0.0f, 1.0f, 0.0f, -n / (f - n), -f * n / (f - n)});
     b.Xf(0x1026, {0});
@@ -4030,11 +4039,30 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   std::fprintf(stderr, "  atmosphere (%s) on a menu screen: near %d %d %d, far %d %d %d\n", tag, stillNear[0],
                stillNear[1], stillNear[2], at(300, 300)[0], at(300, 300)[1], at(300, 300)[2]);
   Check(r.Stats().atmosPasses == beforeStill && close(at(300, 300), stillNear), what);
+  // the forest (r100): the disc's beige fog keeps its dark mist; a room mod's night (its own dark fog, 24.12.2026) gets a
+  // mist of its fog's colour, lighter than that, and a lighter grade; what is blended in does not tell a night
+  r.SetRoom(0x100);
+  scene(false, 0x8D8775);
+  const auto dayNear = at(100, 300), dayFar = at(300, 300);
+  scene(false, 0x20313D);
+  const auto nightNear = at(100, 300), nightFar = at(300, 300);
+  scene(false, 0x8D8775);
+  scene(false, 0x010101, true);
+  const auto blendFar = at(300, 300);
+  std::fprintf(stderr, "  forest (%s): day near %d %d %d far %d %d %d, night near %d %d %d far %d %d %d\n", tag, dayNear[0],
+               dayNear[1], dayNear[2], dayFar[0], dayFar[1], dayFar[2], nightNear[0], nightNear[1], nightNear[2], nightFar[0],
+               nightFar[1], nightFar[2]);
+  std::snprintf(what, sizeof(what), "atmosphere (%s): a forest at night is lighter than its day's mist would have it", tag);
+  Check(nightNear[1] > dayNear[1] + 8 && nightFar[0] > dayFar[0] + 20 && nightFar[1] > dayFar[1] + 20 &&
+            close(blendFar, dayFar),
+        what);
+  r.SetRoom(~0u);
+  const unsigned beforeOther = r.Stats().atmosPasses;
   r.SetColour(1, 2);
   scene(false);
   std::snprintf(what, sizeof(what), "atmosphere (%s): none with another colour", tag);
   const auto otherNear = at(100, 300);
-  Check(r.Stats().atmosPasses == beforeStill && close(at(300, 300), otherNear), what);
+  Check(r.Stats().atmosPasses == beforeOther && close(at(300, 300), otherNear), what);
   r.SetColour(0, 1);
 }
 

@@ -2755,9 +2755,9 @@ struct VkRenderer final : GxCore {
     std::vector<std::uint8_t> pc(atmosFx.constants.bytes, 0);
     Put(pc, atmosFx, "size", size);
     Put(pc, atmosFx, "zmap", zmap);
-    const fixed::RemakeZone &zone = fixed::RemakeZoneOf(room);  // 4 "Remake": the room's zone
+    const fixed::RemakeZone &zone = fixed::RemakeZoneOf(room, SceneFog());  // 4 "Remake": the room's zone
     float rh[4];
-    fixed::RemakeHaze(room, rh);
+    fixed::RemakeHaze(room, SceneFog(), rh);
     Put(pc, atmosFx, "haze", colourMode >= 3 ? rh : fixed::kAtmosNone);  // Requiem: the zone's mist
     Put(pc, atmosFx, "shape", colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
     {
@@ -2766,7 +2766,7 @@ struct VkRenderer final : GxCore {
       const float fxv[4] = {lv[0], lv[1], lv[2], static_cast<float>(Lo(kEfbWidth)) / 640.0f};
       const float lp[4] = {region[0] + 0.62f * region[2], region[1] - 0.15f * region[3], 0.6f, 0.0f};
       float lc[4];
-      fixed::LightFxColour(colourMode, room, lc);
+      fixed::LightFxColour(colourMode, room, SceneFog(), lc);
       Put(pc, atmosFx, "fx", fxv);
       Put(pc, atmosFx, "light", lp);
       Put(pc, atmosFx, "lightCol", lc);
@@ -4220,7 +4220,7 @@ struct VkRenderer final : GxCore {
     Put(pc, colourFx, "seed", seed);
     {
       // "Remake" (mode 4): the room's zone (fixed::RemakeZoneOf), the storm's rain and lightning
-      const fixed::RemakeZone &z = fixed::RemakeZoneOf(room);
+      const fixed::RemakeZone &z = fixed::RemakeZoneOf(room, SceneFog());
       const float fx[4] = {z.storm, static_cast<float>(stats.colourPasses % 36000u) / 60.0f,
                            z.storm > 0.0f ? fixed::StormFlash(stats.colourPasses) * z.storm : 0.0f, 0.0f};
       Put(pc, colourFx, "zoneLo", z.lo);

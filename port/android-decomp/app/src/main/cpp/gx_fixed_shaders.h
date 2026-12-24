@@ -615,8 +615,16 @@ constexpr RemakeZone kZoneIsland = {{0.11f, 0.14f, 0.13f, 0.55f}, {2800.0f, 8000
 constexpr RemakeZone kZoneDefault = {{0.08f, 0.10f, 0.13f, 0.45f}, {3000.0f, 8000.0f, 0.60f, 0.0f},
                                      {-0.008f, 0.004f, 0.018f, 0.0f}, {0.012f, 0.008f, -0.006f, 0.08f},
                                      {0.25f, 1.00f, 0.22f, 0.05f}, 0.0f, "default"};
+// the forest paths when the room itself is dark (a room mod's night: its fog's colour, GxCore::sceneFog; DevJunior, 24.12.2026,
+// video 130721: "sigue un poco oscuro"): kZoneForest is made for the disc's beige day; over a night its mist, darker than
+// the room's own, and its darker grade took half of the light and turned all of it navy. Here the mist has the room's
+// colour, the deep tones are held up and hardly tinted
+constexpr RemakeZone kZoneForestNight = {{0.05f, 0.08f, 0.10f, 0.40f}, {2500.0f, 9000.0f, 0.60f, 0.0f},
+                                         {0.020f, 0.002f, -0.030f, 0.0f}, {0.012f, 0.004f, -0.010f, 0.06f},
+                                         {0.0f, 1.20f, 0.0f, 0.0f}, 0.0f, "forest at night"};
+constexpr float kNightFog = 0.36f;  // the most a night's fog has in any colour (the disc's day in r100: 0.55)
 // the room (stage << 8 | room) to its zone (rooms as the 10b walk-through named them)
-inline const RemakeZone &RemakeZoneOf(unsigned room) {
+inline const RemakeZone &RemakeZoneByRoom(unsigned room) {
   const unsigned stage = room >> 8;
   switch (room) {
   case 0x118: case 0x119: case 0x11A: case 0x11B: case 0x11C:
@@ -638,15 +646,24 @@ inline const RemakeZone &RemakeZoneOf(unsigned room) {
     return kZoneIsland;
   return kZoneDefault;
 }
+// ... and by the colour of its fog (0..1, null: not known)
+inline const RemakeZone &RemakeZoneOf(unsigned room, const float *fog) {
+  const RemakeZone &z = RemakeZoneByRoom(room);
+  if (&z == &kZoneForest && fog && fog[0] < kNightFog && fog[1] < kNightFog && fog[2] < kNightFog)
+    return kZoneForestNight;
+  return z;
+}
 // the light effects' colour (the shafts; .a the rim's strength): the zone's light with "Remake", else a neutral warm
-inline void LightFxColour(int colourMode, unsigned room, float out[4]) {
+inline void LightFxColour(int colourMode, unsigned room, const float *fog, float out[4]) {
   const float neutral[4] = {0.95f, 0.90f, 0.80f, 0.5f};
   const float *c = neutral;
   static const float village[4] = {0.95f, 0.86f, 0.72f, 0.5f}, lake[4] = {0.85f, 0.92f, 0.95f, 0.5f},
                      storm[4] = {0.62f, 0.72f, 0.95f, 0.7f}, candle[4] = {1.0f, 0.74f, 0.45f, 0.45f},
                      island[4] = {0.80f, 0.90f, 0.84f, 0.5f};
-  if (colourMode == 4) {
-    const RemakeZone &z = RemakeZoneOf(room);
+  if (&RemakeZoneOf(room, fog) == &kZoneForestNight) {
+    c = storm;  // the moon's
+  } else if (colourMode == 4) {
+    const RemakeZone &z = RemakeZoneOf(room, fog);
     c = &z == &kZoneVillage ? village : &z == &kZoneLake ? lake : &z == &kZoneStorm ? storm
         : &z == &kZoneCandle ? candle : &z == &kZoneIsland ? island : neutral;
   }
@@ -654,10 +671,12 @@ inline void LightFxColour(int colourMode, unsigned room, float out[4]) {
     out[i] = c[i];
 }
 // "Remake"'s mist: the zone's halfway to Requiem's (its base), at least Requiem's amount
-inline void RemakeHaze(unsigned room, float out[4]) {
-  const RemakeZone &z = RemakeZoneOf(room);
+inline void RemakeHaze(unsigned room, const float *fog, float out[4]) {
+  const RemakeZone &z = RemakeZoneOf(room, fog);
   for (int i = 0; i < 4; ++i)
     out[i] = z.haze[i];  // the zone's own mist (a warm village, a dark forest)
+  for (int i = 0; i < 3 && &z == &kZoneForestNight; ++i)
+    out[i] = fog[i] > out[i] ? fog[i] : out[i];  // the night's own
 }
 // a lightning flash's light (0..1) at picture `n` (about 60 a second): every 7..16 s two quick pulses
 inline float StormFlash(unsigned n) {
