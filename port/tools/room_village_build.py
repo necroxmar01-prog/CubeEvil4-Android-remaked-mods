@@ -37,6 +37,9 @@ import yz2_pack as Y  # noqa: E402
 UP = np.array([0.0, 1.0, 0.0])
 ROOFS = {35: (30, 11, 0.835), 72: (40, 7, 1.0), 39: (28, 5, 1.0)}  # texture: tiles across, rows, how much of it is roof
 WALL, CHIMNEY = 38, 67
+GLOW = 64  # a free number of the object list, for what shines: mist and flames
+DOOR = (20700.0, 3440.0)  # the church's, and which way it looks
+DOOR_OUT = (-0.94, 0.0, 0.35)
 TREES, TOWER, TOWER_AT = 17, 44, (18465.0, -6321.0)
 RIB, RIB_R = 290.0, 88.0
 OPEN = (47, 53, 49, 85, 52)  # the ground people walk on
@@ -630,6 +633,86 @@ def hills(mesh, tex, rng):
             mesh.quad(tex, q, uv, [unit(c - p) for p in q])
 
 
+def mist(mesh, room, ground, tex, rng, count=30):
+    """Low mist over the ways: loose sheets at the height of a knee to a hip, thinning out to their edges."""
+    way = np.concatenate([t.mean(1) for _, x, t in room if x in (47, 53, 49, 85)])
+    built = np.concatenate([t.reshape(-1, 3) for _, x, t in room if x in (WALL, 28, 64)])[:, [0, 2]]
+    got, tries = [], 0
+    while len(got) < count and tries < 20000:
+        tries += 1
+        p = way[rng.integers(len(way))][[0, 2]] + rng.uniform(-2500, 2500, 2)
+        if np.hypot(*(built - p).T).min() < 2600 or any(np.hypot(*(p - g)) < 4400 for g in got) or np.hypot(*p) > 40000:
+            continue
+        a, b, yaw, lift = rng.uniform(3600, 6200), rng.uniform(2600, 4200), rng.uniform(0, 3.14), rng.uniform(420, 950)
+        n = 4
+        q = np.zeros((n + 1, n + 1, 3))
+        ok = True
+        for i in range(n + 1):
+            for j in range(n + 1):
+                u, v = (i / n - 0.5) * 2, (j / n - 0.5) * 2
+                x, z = p[0] + u * a * math.cos(yaw) - v * b * math.sin(yaw), p[1] + u * a * math.sin(yaw) + v * b * math.cos(yaw)
+                y = ground(x, z)
+                if y is None:
+                    ok = False
+                    break
+                q[i, j] = x, y + lift + 90 * math.sin(3 * u + 2 * v), z
+            if not ok:
+                break
+        if not ok or np.ptp(q[..., 1]) > 520:
+            continue
+        q[..., 1] = 0.35 * q[..., 1] + 0.65 * q[..., 1].max()  # nearly level: it must not dip into a bank
+        got.append(p)
+        f = int(rng.integers(2)) * 0.5
+        for i in range(n):
+            for j in range(n):
+                k = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
+                mesh.quad(tex, [q[c] for c in k], [(f + c[0] / n / 2, c[1] / n) for c in k], [UP] * 4)
+    print("  %d sheets of mist" % len(got))
+
+
+def torches(solid, glow, room, ground, timber, flame, halo, rng):
+    """Two torches beside the church's door: the flame stands still, its light on the wall is drawn."""
+    n = unit(np.array(DOOR_OUT))
+    side = np.cross(UP, n)
+    t = np.concatenate([t for _, x, t in room if x not in OPEN and x not in ROOFS])
+    e1, e2 = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+    done, lit = 0, set()
+    for s, reach in [(s, w) for s in (-1, 1) for w in (1650, 1950, 2250, 1400)]:
+        if s in lit:
+            continue
+        base = np.array([DOOR[0], 0, DOOR[1]]) + side * s * reach + n * 4500
+        y = ground(*(np.array([DOOR[0], DOOR[1]]) + (side * s * reach + n * 1800)[[0, 2]]))
+        if y is None:
+            continue
+        o = base + UP * (y + 2350)
+        h = np.cross(-n, e2)
+        d = (e1 * h).sum(1)
+        d = np.where(np.abs(d) < 1e-6, 1e-6, d)
+        q = o - t[:, 0]
+        u = (q * h).sum(1) / d
+        k = np.cross(q, e1)
+        v, w = (k @ -n) / d, (e2 * k).sum(1) / d
+        hit = w[(u >= 0) & (v >= 0) & (u + v <= 1) & (w > 0) & (w < 6500)]
+        if not len(hit):
+            continue
+        at = o - n * hit.min()
+        lit.add(s)
+        print("  torch at %s, %d mm from the wall ray" % (at.round(), hit.min()))
+        head = at + n * 330 + UP * 330
+        solid.pole(timber, at - UP * 330 + n * 20, head, 34, 52, rng, 6)
+        solid.pole(timber, at - UP * 60, at - UP * 60 + n * 190, 26, 26, rng, 4)
+        for a in (0.0, 1.05, 2.1):
+            c = side * math.cos(a) + n * math.sin(a)
+            for tex, wide, low, high in ((flame, 210, -60, 640), (halo, 900, -760, 1040)):
+                glow.quad(tex, [head - c * wide + UP * low, head + c * wide + UP * low, head + c * wide + UP * high, head - c * wide + UP * high],
+                          [(0, 1), (1, 1), (1, 0), (0, 0)], [UP] * 4)
+        c = at + n * 40
+        glow.quad(halo, [c - side * 1700 - UP * 1500, c + side * 1700 - UP * 1500, c + side * 1700 + UP * 1700, c - side * 1700 + UP * 1700],
+                  [(0, 1), (1, 1), (1, 0), (0, 0)], [n] * 4)
+        done += 1
+    print("  %d torches" % done)
+
+
 # ---- pictures ----
 
 def pine_picture(rng, w=256, h=512):
@@ -695,14 +778,31 @@ def images(folder, like, rng):
         x = np.asarray(Image.open(os.path.join(folder, name + ".jpg")).convert("RGB").resize((size, size), Image.LANCZOS), float)
         x = V.level(x, mean, sat, tint, contrast)
         return Image.fromarray(np.clip(x, 1, 255).round().astype(np.uint8)).convert("RGBA")
+    y, x = np.mgrid[0:128, 0:256] / np.array([63.5, 63.5])[:, None, None]
+    x, y = x % 2 - 1, y - 1
+    rr = np.hypot(x, y)
+    veil = np.clip(1 - rr, 0, 1) ** 1.2 * (0.05 + 1.15 * L.noise((128, 256), 7, rng, 4)) * 0.68
+    y, x = np.mgrid[0:128, 0:64] / np.array([127, 31.5])[:, None, None]
+    x = x - 1 + 0.16 * np.sin(y * 7) * (1 - y)
+    body = np.clip(1 - np.abs(x) / (0.10 + 0.62 * np.clip(y, 0, 0.82) ** 1.1 * np.clip((1.02 - y) * 5, 0, 1) + 1e-3), 0, 1)
+    fire = np.clip(body * 1.6, 0, 1) * L.step(y, 0.02, 0.25)
+    heat = np.clip(body * (0.35 + y), 0, 1)[..., None]
+    hot = np.array([120.0, 46, 8]) * (1 - heat) + np.array([255.0, 205, 110]) * heat
+    y, x = np.mgrid[0:64, 0:64] / 31.5 - 1
+    ring = np.clip(1 - np.hypot(x, y), 0, 1) ** 2.2 * 0.55
+    flat = lambda c: Image.fromarray(np.tile(np.array(c, np.uint8), (32, 32, 1))).convert("RGBA")  # noqa: E731
+    i8 = lambda a: F.chain(F.grey(a), H.enc_i8, 1, like)  # noqa: E731
     c, m = pine_picture(rng)
     b, bm = bush_picture(rng)
     rgb = lambda i: F.chain(i, H.enc_cmpr, 14, like)  # noqa: E731
-    return {"rock": rgb(tiled("rock", 40, 0.18, (1.03, 1, 0.94))), "timber": rgb(tiled("timber", 52, 0.40, (1.05, 1, 0.90), 1.25)),
-            "corner": rgb(tiled("stone2", 46, 0.18, (1.04, 1.0, 0.93), 1.35)), "coal": rgb(tiled("timber", 21, 0.2, (1.05, 1, 0.95), 1.2, 256)),
+    return {"rock": rgb(tiled("rock", 36, 0.18, (1.10, 0.99, 0.88))), "timber": rgb(tiled("timber", 52, 0.40, (1.05, 1, 0.90), 1.25)),
+            "corner": rgb(tiled("stone2", 38, 0.18, (1.12, 0.99, 0.87), 1.40)), "coal": rgb(tiled("timber", 21, 0.2, (1.05, 1, 0.95), 1.2, 256)),
             "hill": rgb(tiled("rock", 30, 0.15, (1.0, 0.99, 0.95), 0.9, 256)),
             "pine": rgb(c.convert("RGBA")), "mask": F.chain(m, H.enc_i4, 0, like),
-            "bush": rgb(b.convert("RGBA")), "bushmask": F.chain(bm, H.enc_i4, 0, like)}
+            "bush": rgb(b.convert("RGBA")), "bushmask": F.chain(bm, H.enc_i4, 0, like),
+            "mist": rgb(flat((80, 77, 70))), "veil": i8(veil),
+            "flame": rgb(Image.fromarray(hot.round().astype(np.uint8)).convert("RGBA")), "fire": i8(fire),
+            "halo": rgb(flat((122, 62, 20))), "ring": i8(ring)}
 
 
 def fewer_trees(smd, room):
@@ -766,13 +866,17 @@ def main():
         tex[name] = len(pal)
         pal.append(im)
     heads = {tex["pine"]: cut_out(tex["pine"], tex["mask"]), tex["bush"]: cut_out(tex["bush"], tex["bushmask"])}
+    for a, b in (("mist", "veil"), ("flame", "fire"), ("halo", "ring")):
+        heads[tex[a]] = cut_out(tex[a], tex[b])[:0x14] + b"\0" + bytes(3)  # (nothing cut: it is added to the picture)
 
-    top, foot, far, wide = Mesh(), Mesh(), Mesh(), Mesh()
+    top, foot, far, wide, shine = Mesh(), Mesh(), Mesh(), Mesh(), Mesh()
     roofs(top, room, tex["rock"], rng)
     chimneys(top, room, tex["rock"], tex["corner"], rng)
     tower(foot, tex["corner"], tex["timber"], rng)
     walls(foot, room, ground, keep, tex["rock"], tex["timber"], tex["corner"], rng)
     square(foot, ground, tex["corner"], tex["rock"], tex["timber"], tex["coal"], rng)
+    torches(foot, shine, room, ground, tex["timber"], tex["flame"], tex["halo"], rng)
+    mist(shine, room, ground, tex["mist"], rng)
     pines(far, room, ground, tex["pine"], rng)
     bushes(far, room, ground, tex["bush"], rng)
     hills(wide, tex["hill"], rng)
@@ -786,12 +890,24 @@ def main():
         smd.bins.append(m.blob(template, heads, np.array([0.0, 0, 0]), scale))
         smd.place(len(smd.bins) - 1, (0, 0, 0), scale=(scale,) * 3)
         print("  %-17s %6d triangles, %7d bytes" % (name, m.count(), len(smd.bins[-1])))
-    assert len(smd.bins) < 88
+    # what shines: full vertex colour, no lights, added to the picture after the figures, without depth (patch 1025)
+    bright = bytearray(template)
+    o1, n1 = SL.sections(template)["clr"]
+    bright[o1:o1 + n1] = b"\xff" * n1
+    smd.bins.append(shine.blob(bytes(bright), heads, np.array([0.0, 0, 0]), 2.0))
+    smd.place(len(smd.bins) - 1, (0, 0, 0), scale=(2.0,) * 3, number=GLOW)
+    print("  %-17s %6d triangles" % ("mist and flames", shine.count()))
+    ix = tags.index(b"SMX\0")
+    smx = entries[ix]
+    k = smx[1]
+    assert all(smx[0x10 + 0x90 * i] != GLOW for i in range(k))
+    row = bytes([GLOW, 0, 1, 2]) + bytes.fromhex("ffffff00") + struct.pack(">I", 0x40) + bytes([255, 255, 255, 1]) + bytes(0x80)
+    entries[ix] = smx[:1] + bytes([k + 1]) + smx[2:0x10 + 0x90 * k] + row
     smd.rest = smd.rest[:first] + G.build_tpl(pal)
     entries[at] = smd.build()
     new = Y.build_archive(body, entries)
     old, back = Y.archive(body)[0], Y.archive(new)[0]
-    assert all(i == at or back[i] == old[i] for i in range(len(old)))
+    assert all(i in (at, ix) or back[i] == old[i] for i in range(len(old)))
     data = Y.rebuild(das, new)
     os.makedirs(os.path.dirname(os.path.abspath(o.out)), exist_ok=True)
     with open(o.out, "wb") as f:

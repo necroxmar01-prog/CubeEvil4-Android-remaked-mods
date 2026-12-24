@@ -26749,3 +26749,11 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   Aussehen gleich. r101: 334.000 → 248.000, dazu 17 der 24 kahlen Bäume abseits der Wege weg (Disc: 225.000).
 - r101 näher am Vorbild: Bruchstein statt fast nur Putz, dunkler Schlamm, hellerer Himmel (SMX-Farbe 122 → 176), 125 lockerere Tannen, 110 Herbstbüsche.
 - Geprüft: `re4_format_compare` r100 (beide Pakete) und r101 OK. Die Java-Prüfungen und die Wirkung auf dem Gerät nicht gelaufen/gemessen.
+
+## 24.12.2026 – Mods: das Dorf (r101), Stimmung der Vorlage
+
+- Rückmeldung zur Vorschau: „me gusta esa atmósfera, más o menos se parece“. Wärmere Farben (Schlamm, Stein, Dunst), Wachturm dunkler, Scheunen mit senkrechten
+  Brettern (Textur 28), weiße Tore gedämpft (63), zwei Fackeln an der Kirche und niedriger Nebel über den Wegen.
+- Fackeln und Nebel: ein Modell mit voller Eckfarbe ohne Lichter, zum Bild addiert, nach den Figuren, ohne Tiefe (SMX-Nummer 64, Bit 0x40, Patch 1025).
+  Die Flammen stehen still; ihr Schein an der Wand ist gezeichnet, kein Licht des Spiels. 249.000 Punkte im Raum (Disc 225.000).
+- `re4_format_compare --room r101` OK. Nicht auf dem Gerät geprüft.

@@ -5,7 +5,7 @@ ground, rusty sheds, a pale overcast evening. Shapes, collision, routes, enemies
     python3 port/tools/room_village.py St1/r101.das --pictures DIR --out "<Pack>/St1/r101.das"
 
 DIR: the player's own pictures (none is part of the repository): stone.jpg, stone2.jpg, plaster.jpg, soil.jpg, gravel.jpg,
-rust.jpg. Roof tiles, mud, moss and the sky are computed. The result is a game file: it never goes into the repository."""
+rust.jpg, timber.jpg. Roof tiles, mud, moss and the sky are computed. The result is a game file: it never goes into the repository."""
 import argparse
 import os
 import struct
@@ -23,7 +23,7 @@ import skin_slim as SL  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
 import yz2_pack as Y  # noqa: E402
 
-FOG = (124, 119, 104)
+FOG = (122, 114, 99)
 FOG_START, FOG_END = -5000.0, 125000.0
 PICTURES = {}
 
@@ -79,8 +79,8 @@ def ground(h, w, rng, light, pools=0.7, repeat=2):
     """Trodden wet earth: soil and gravel, darker where it is wet, with shallow puddles that hold the sky."""
     s = (h, w)
     k = L.step(L.noise(s, 6, rng, 5), 0.40, 0.68)[..., None]
-    x = level(picture("soil", h, w, repeat), light * 0.68, 0.24, (1.08, 1.0, 0.90), 1.2) * (1 - k)
-    x = x + level(picture("gravel", h, w, repeat), light * 0.62, 0.24, (1.06, 1.0, 0.92), 1.15) * k
+    x = level(picture("soil", h, w, repeat), light * 0.66, 0.24, (1.15, 0.98, 0.84), 1.2) * (1 - k)
+    x = x + level(picture("gravel", h, w, repeat), light * 0.60, 0.24, (1.12, 0.985, 0.87), 1.15) * k
     n = L.noise(s, 7, rng, 6)
     damp = L.step(n, 0.40, 0.66)
     x = x * (1 - 0.42 * damp[..., None])
@@ -100,8 +100,8 @@ def walls(x, rng):
     h, w = x.shape[:2]
     s = (h, w)
     light = lum(x).mean()
-    stone = level(picture("stone", h, w, 2), light * 0.60, 0.26, (1.05, 1.0, 0.92), 1.40)
-    other = level(picture("stone2", h, w, 2), light * 0.62, 0.24, (1.05, 1.0, 0.92), 1.40)
+    stone = level(picture("stone", h, w, 2), light * 0.58, 0.26, (1.075, 0.995, 0.90), 1.45)
+    other = level(picture("stone2", h, w, 2), light * 0.60, 0.24, (1.075, 0.995, 0.90), 1.45)
     k = L.step(L.noise(s, 4, rng, 4), 0.42, 0.62)[..., None]
     stone = stone * (1 - k) + other * k
     height = np.linspace(1, 0, h)[:, None]        # plaster holds longest under the eaves
@@ -135,6 +135,30 @@ def recipe(kind, x, rng):
         return y * (1 - 0.4 * L.step(L.noise(s, 4, rng), 0.5, 0.85)[..., None])
     if kind == "walls":
         return walls(x, rng)
+    if kind == "belfry":  # the watch tower: weathered plaster, dark and brown
+        y = level(grey(x), light * 0.62, 1.0, (1.10, 0.99, 0.87), contrast=1.20)
+        y *= (1 - 0.45 * L.step(L.noise(s, 4, rng, 5), 0.42, 0.75))[..., None]
+        return L.over(y, (40, 40, 28), 0.40 * L.step(L.noise(s, 6, rng), 0.55, 0.80))
+    if kind == "boards":  # upright weathered boards, each its own, gaps between them
+        n = 13
+        at = np.cumsum(np.r_[0, rng.uniform(0.7, 1.3, n)])
+        at = at / at[-1] * w
+        t = np.asarray(PICTURES["timber"].resize((h, h), Image.LANCZOS), float)
+        y = np.zeros((h, w, 3))
+        u = np.arange(w)
+        for a, b in zip(at, at[1:]):
+            c = np.nonzero((u >= a) & (u < b))[0]
+            if not len(c):
+                continue
+            k = int(rng.integers(h - len(c)))
+            board = np.roll(t[:, k:k + len(c)], int(rng.integers(h)), 0) * rng.uniform(0.62, 1.20)
+            edge = np.minimum(c - a, b - 1 - c)
+            y[:, c] = board * np.clip(0.16 + edge / 4.0, 0.16, 1)[None, :, None]
+        y = level(y, light * 1.0, 0.35, (1.12, 1.0, 0.86), 1.15)
+        y *= (1 - 0.45 * L.step(L.noise(s, 4, rng, 4), 0.5, 0.8))[..., None]
+        for v in (0.02, 0.50, 0.98):  # the rails' shadow behind the nails
+            y *= (1 - 0.35 * np.exp(-((np.linspace(0, 1, h) - v) / 0.012) ** 2))[:, None, None]
+        return y
     if kind == "masonry":  # pictures with windows and arches in them: only their colours
         y = level(grey(x), light * 0.92, 1.0, contrast=1.08)
         return L.over(y, (46, 49, 34), 0.40 * L.step(L.noise(s, 5, rng), 0.55, 0.80))
@@ -142,6 +166,8 @@ def recipe(kind, x, rng):
         y = level(grey(x, 0.70), light * 1.02, contrast=1.12)
         y *= (1 - 0.32 * L.step(L.noise(s, 4, rng), 0.5, 0.85)[..., None])
         return L.over(y, (50, 52, 34), 0.30 * L.step(L.noise(s, 7, rng), 0.62, 0.82))
+    if kind == "dim":  # near white on the disc
+        return level(grey(x, 0.7), light * 0.38, 1.0, (1.06, 1.0, 0.90), 1.1)
     if kind == "bark":
         y = level(grey(x, 0.45), light * 0.62)
         return L.over(y, (44, 47, 30), 0.45 * L.step(L.noise(s, 5, rng), 0.50, 0.75))
@@ -174,9 +200,9 @@ def recipe(kind, x, rng):
 
 R101 = {
     35: ("tiles35", 2), 72: ("tiles72", 2), 39: ("tiles39", 2), 61: ("rust", 2), 96: ("rust", 1), 38: ("walls", 2),
-    64: ("masonry", 1), 65: ("masonry", 1), 67: ("masonry", 2), 74: ("masonry", 1), 59: ("masonry", 1), 71: ("masonry", 2),
-    28: ("planks", 2), 26: ("planks", 2), 34: ("planks", 1), 62: ("planks", 2), 82: ("planks", 1), 57: ("planks", 1),
-    29: ("planks", 1), 27: ("planks", 1), 55: ("bark", 1), 48: ("leaves", 2), 46: ("bank", 2), 51: ("bank", 2), 52: ("bank", 2),
+    64: ("belfry", 1), 65: ("belfry", 1), 67: ("masonry", 2), 74: ("masonry", 1), 59: ("masonry", 1), 71: ("masonry", 2),
+    28: ("boards", 2), 26: ("planks", 2), 34: ("planks", 1), 62: ("planks", 2), 82: ("planks", 1), 57: ("planks", 1),
+    63: ("dim", 1), 29: ("planks", 1), 27: ("planks", 1), 55: ("bark", 1), 48: ("leaves", 2), 46: ("bank", 2), 51: ("bank", 2), 52: ("bank", 2),
     49: ("straw", 2), 47: ("path", 2), 53: ("square", 2), 85: ("square", 2), 1: ("sky", 2),
 }
 
@@ -261,7 +287,7 @@ def main():
     a.add_argument("--pictures", required=True)
     a.add_argument("--out", required=True)
     o = a.parse_args()
-    for n in ("stone", "stone2", "plaster", "soil", "gravel", "rust"):
+    for n in ("stone", "stone2", "plaster", "soil", "gravel", "rust", "timber"):
         PICTURES[n] = Image.open(os.path.join(o.pictures, n + ".jpg")).convert("RGB")
     das = open(o.das, "rb").read()
     body = Y.yz2.decode(das, 0x400)[0]
