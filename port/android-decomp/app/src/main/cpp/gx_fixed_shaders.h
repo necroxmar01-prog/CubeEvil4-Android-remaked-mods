@@ -618,8 +618,9 @@ constexpr RemakeZone kZoneDefault = {{0.08f, 0.10f, 0.13f, 0.45f}, {3000.0f, 800
 // the forest paths when the room itself is dark (a room mod's night: its fog's colour, GxCore::sceneFog; DevJunior, 24.12.2026,
 // video 130721: "sigue un poco oscuro"): kZoneForest is made for the disc's beige day; over a night its mist, darker than
 // the room's own, and its darker grade took half of the light and turned all of it navy. Here the mist has the room's
-// colour, the deep tones are held up and hardly tinted
-constexpr RemakeZone kZoneForestNight = {{0.05f, 0.08f, 0.10f, 0.40f}, {2500.0f, 9000.0f, 0.60f, 0.0f},
+// colour, the deep tones are held up and hardly tinted; and it begins past a room's length ("la niebla si limita mucho mira el
+// interior y el enemigo", 130727: from 0.6 m on it hid a Ganado across the cabin's table)
+constexpr RemakeZone kZoneForestNight = {{0.05f, 0.08f, 0.10f, 0.25f}, {7000.0f, 14000.0f, 0.60f, 0.0f},
                                          {0.020f, 0.002f, -0.030f, 0.0f}, {0.012f, 0.004f, -0.010f, 0.06f},
                                          {0.0f, 1.20f, 0.0f, 0.0f}, 0.0f, "forest at night"};
 constexpr float kNightFog = 0.36f;  // the most a night's fog has in any colour (the disc's day in r100: 0.55)

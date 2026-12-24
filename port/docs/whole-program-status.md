@@ -26698,3 +26698,6 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   (`GxCore::sceneFog`), hat der Dunst dessen Farbe und die Tiefen bleiben offen. Mit dem Nebel der Disc unverändert. GL und Vulkan.
 - r100 selbst etwas heller, Mond auf Figuren stärker, Lampen der Strahlen breiter (rund 2 m) und heller.
 - Geprüft: i686, x86_64, armhf 0 Fehler (Test für Patch 1025), `gx_gl_check` 0 Fehler (neu: Wald bei Tag und bei Nacht); Vulkan nicht gelaufen. Nicht auf dem Gerät.
+- Nachtrag (Bilder 130727 bis 130729, noch mit der App davor und v8): der Dunst von `kZoneForestNight` beginnt erst bei 7 m und deckt höchstens 25 % (vorher
+  „Requiem“ ab 0,6 m bis 72 %, er verdeckte einen Ganado quer durch die Hütte). In der Hütte war Leon ohne den Mond fast schwarz: zwei warme Lichter
+  nur für Figuren, die Lampen der Disc mal 1,3 (`room_forest.py lamps_in`), gerechnet 1,5- bis 1,9-mal so hell wie v8. `gx_gl_check` 0 Fehler.

@@ -332,6 +332,43 @@ CABIN = ((-86100, -75700, -40700, -28400), (-75700, -72100, -40700, -32200))
 CABIN_FLOOR, CABIN_HEIGHT, INDOORS = 450.0, 6000.0, 8
 
 
+# Lights in it for figures alone (x y z, how far): without the moon the disc's lamps, small and near the walls, left Leon black
+# (DevJunior's pictures 130727 .. 130729); and how much stronger those lamps are
+CABIN_FILL = ((-81200, 3000, -34800, 8200), (-75200, 3000, -37000, 6000))
+FILL, LAMPS = (124, 112, 92), 1.3
+
+
+def lamps_in(lit):
+    """The cabin's own lamps LAMPS times as strong (rooms and figures), and CABIN_FILL, warm, in every cut."""
+    n, max_ = struct.unpack_from(">H", lit)[0], 0
+    at = list(struct.unpack_from(">%dI" % n, lit, 4))
+    more = b""
+    for x, y, z, r in CABIN_FILL:
+        w = bytearray(0x12C)
+        struct.pack_into(">4B4f4Bf", w, 0, 7, 1, 0, 0x51, x, y, z, r, *FILL, 128, 1.0)
+        w[0x1F] = 3
+        struct.pack_into(">f", w, 0x2C, 600)
+        more += bytes(w)
+    out, new = bytearray(lit[:min(o for o in at if o)]), {}
+    for o in sorted({o for o in at if o}):
+        k = struct.unpack_from(">I", lit, o + 4)[0]
+        new[o] = len(out)
+        cut = bytearray(lit[o:o + 0x104 + 0x12C * k])
+        for i in range(k):
+            q = 0x104 + 0x12C * i
+            x, _, z = struct.unpack_from(">3f", cut, q + 4)
+            if cut[q] & 1 and cut[q + 1] in (2, 3) and -86500 < x < -71800 and -41000 < z < -28000:
+                for c in range(3):
+                    cut[q + 0x14 + c] = min(255, round(cut[q + 0x14 + c] * LAMPS))
+        struct.pack_into(">I", cut, 4, k + len(CABIN_FILL))
+        max_ = max(max_, k + len(CABIN_FILL))
+        out += cut + more
+    assert max_ <= 85
+    struct.pack_into(">%dI" % n, out, 4, *[new.get(o, 0) for o in at])
+    out[3] = max_
+    return bytes(out)
+
+
 def indoors(sar, lit):
     """Light areas (game/light_area.cpp) for the cabin: r100 has none, so its sun shines on figures through the roof. Beige
     it went unnoticed; a blue moon painted Leon and the Ganados among the warm walls (DevJunior, 24.12.2026: "a veces en la
@@ -453,7 +490,7 @@ def main():
                     (base + 2, base + 3, base + 4), rng)
         room.bins.append(blob)
         room.place(len(room.bins) - 1, foot, number=NUMBER)
-    entries[il] = moonlight(entries[il], lamps, moon, (205, 224, 250), o.moonlight)
+    entries[il] = moonlight(lamps_in(entries[il]), lamps, moon, (205, 224, 250), o.moonlight)
     isar = tags.index(b"SAR\0")
     entries[isar] = indoors(entries[isar], entries[il])
     # (flag 0x40, patch 1025: no depth; else what is drawn after them, hair, vanishes behind them)
