@@ -26539,3 +26539,5 @@ Wunsch von DevJunior (Bild von RE9-Leon): unser Leon trägt mit der Weste nur di
 - **v67** (23.12.2026, Rückmeldung von DevJunior): Ellbogenschützer (gestrickte Hülle, harte Kappe; die Haut darunter wird nicht gezeichnet),
   Gürtel von RE9 mit Holster, Magazintaschen, Tasche, Lampe, Dolch und Blendgranate statt unserem (Knochen 17), je zwei Riemen vom Geschirr zu den
   Schulterschalen (Gewichte gehen vom Stoff zum Oberarm über). Das große Brustholster ist entfernt. Datenteil 7,93 MB. Nicht auf einem Gerät geprüft.
+- **Leon Clásico mit Remake-Jacke v2** (23.12.2026, Wunsch von DevJunior): dieselbe Rüstung (`em/pl09.drs` aus v67) statt der ersten mit weinrotem Rand;
+  pl00 und pl08 unverändert. Nicht auf einem Gerät geprüft.
