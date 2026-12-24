@@ -656,6 +656,112 @@ void re4_lie_cam_steady(void* offset, void* point, int init)
     c->Campos = add(c->Campos, mul(sub(to, c->Campos), gCamW));
 }
 
+// (DevJunior, 24.12.2026, video 130888: "la camara como que tiembla") lying still the picture still went to and fro 15 times a
+// second, a game frame here and the next there: the filter above knows only the test's distance, not a place of Leon's or a frame
+// of the camera's that does so. Two more steps, whichever it is:
+// - the camera's finished place and aim in the world: the mean of this frame's and the last one's, which takes such a two-frame
+//   swing out altogether (half a frame later in return);
+// - his own place at rest: once it goes there and back twice, he stays put (restAt).
+// Each says once a lying what swings, so that a report names it
+namespace {
+struct Swing {
+    Vec a, b;       // the last place, the one before
+    int seen, runs; // places so far; frames in a row that went back to where it was two frames ago
+};
+
+// true: `v` is back where it was two frames ago, not where it was last frame, for `least` frames in a row
+bool swings(Swing* s, const Vec& v, int least, f32* width)
+{
+    const f32 step = len(sub(v, s->a)), back2 = len(sub(v, s->b));
+    const bool now = s->seen >= 2 && step > 3.0f && back2 < step * 0.25f;
+    s->runs = now ? s->runs + 1 : 0;
+    s->b = s->a;
+    s->a = v;
+    s->seen++;
+    *width = step;
+    return s->runs >= least;
+}
+
+Swing gBody, gEye, gFrameAt, gFromAt, gToAt;
+bool gPinned, gBodySaid, gEyeSaid;
+Vec gPin;
+CAMERA_POINT gRaw;
+bool gRawSeen;
+
+// his place with the stick at rest
+Vec restAt(const Vec& pos, bool rest)
+{
+    if (!rest || (gPinned && len(sub(pos, gPin)) > 60.0f)) {  // he crawls, or something really moves him
+        gPinned = false;
+        memset(&gBody, 0, sizeof gBody);
+        return pos;
+    }
+    if (gPinned) {
+        return gPin;
+    }
+    const Vec last = gBody.a;
+    f32 width;
+    if (swings(&gBody, pos, 3, &width)) {
+        gPinned = true;
+        gPin = mul(add(pos, last), 0.5f);
+        if (!gBodySaid) {
+            gBodySaid = true;
+            re4_log("lying: at rest his place swung %.0f mm a frame (%.0f %.0f %.0f), held", (double) width,
+                    (double) (pos.x - last.x), (double) (pos.y - last.y), (double) (pos.z - last.z));
+        }
+        return gPin;
+    }
+    return pos;
+}
+}  // namespace
+
+// free_move.cpp re4_player_after_routine, before his matrices are made
+void re4_lie_rest(void* p)
+{
+    cPlayer* pl = (cPlayer*) p;
+    f32 x = 0.0f, y = 0.0f;
+    pl->pos = restAt(pl->pos, gOn && gFade <= 0 && re4_aim_moving(&x, &y) == 0);
+}
+
+// Patch 1026 (CameraQuasiFPS::move, the camera in the world, before the game's smoothing): `frame` and `offset` only for the log
+void re4_lie_cam_still(void* frame, void* offset, void* point, int init)
+{
+    CAMERA_POINT* c = (CAMERA_POINT*) point;
+    if (gCamW <= 0.0f || init) {
+        gRawSeen = false;
+        gEyeSaid = gCamW > 0.0f && gEyeSaid;
+        gBodySaid = gCamW > 0.0f && gBodySaid;
+        memset(&gEye, 0, sizeof gEye);
+        memset(&gFrameAt, 0, sizeof gFrameAt);
+        memset(&gFromAt, 0, sizeof gFromAt);
+        memset(&gToAt, 0, sizeof gToAt);
+        return;
+    }
+    const CAMERA_POINT raw = *c;
+    if (frame && offset) {
+        const Mtx& m = *(Mtx*) frame;
+        const QFPS_OFFSET* o = (const QFPS_OFFSET*) offset;
+        f32 eye, at, from, to;
+        const bool sw = swings(&gEye, raw.Campos, 6, &eye);
+        swings(&gFrameAt, v3(m[0][3], m[1][3], m[2][3]), 1, &at);
+        swings(&gFromAt, o->m_campos[1], 1, &from);
+        swings(&gToAt, o->m_campos[0], 1, &to);
+        if (sw && !gEyeSaid) {
+            gEyeSaid = true;
+            re4_log("lying: the camera swung %.0f mm a frame, taken out (his frame %.1f, near point %.1f, far point %.1f, lift %.1f, "
+                    "distance %.1f, pitch %.4f)", (double) eye, (double) at, (double) from, (double) to, (double) gLift,
+                    (double) gDist, (double) gPitch);
+        }
+    }
+    if (gRawSeen) {
+        const f32 k = 0.5f * gCamW;
+        c->Campos = add(raw.Campos, mul(sub(gRaw.Campos, raw.Campos), k));
+        c->Target = add(raw.Target, mul(sub(gRaw.Target, raw.Target), k));
+    }
+    gRaw = raw;
+    gRawSeen = true;
+}
+
 // The runtime test: a hit that comes and goes must not be seen, a wall must be reached, and left again. 0, else what is wrong
 int re4_lie_cam_probe(void)
 {
@@ -685,6 +791,30 @@ int re4_lie_cam_probe(void)
     }
     bad |= last < 1370.0f ? 16 : 0;
     re4_lie_cam_steady(&o, &c, 1);
+    // a place that swings two frames long (video 130888), whatever makes it: still; then on the way it follows, half a frame late
+    re4_lie_cam_still(0, 0, &c, 1);
+    Vec eye = v3(0.0f, 0.0f, 0.0f);
+    for (int k = 0; k < 60; k++) {
+        const f32 go = k < 40 ? 0.0f : 30.0f * (f32) (k - 39);
+        c.Campos = v3(go, 900.0f + (k & 1 ? 7.0f : -7.0f), k & 1 ? 23.0f : -23.0f);
+        c.Target = c.Campos;
+        re4_lie_cam_still(0, 0, &c, 0);
+        bad |= k > 2 && k < 40 && len(sub(c.Campos, eye)) > 0.5f ? 32 : 0;
+        bad |= k >= 40 && fabsf(c.Campos.x - (go - 15.0f)) > 0.5f ? 64 : 0;
+        eye = c.Campos;
+    }
+    re4_lie_cam_still(0, 0, &c, 1);
+    // his own place: swinging at rest it is held within ten frames, crawling it is his again, a real push moves him
+    restAt(eye, false);
+    Vec at = v3(0.0f, 0.0f, 0.0f);
+    for (int k = 0; k < 40; k++) {
+        const Vec to = restAt(v3(500.0f + (k & 1 ? 12.0f : -12.0f), 0.0f, 0.0f), true);
+        bad |= k > 10 && len(sub(to, at)) > 0.01f ? 128 : 0;
+        at = to;
+    }
+    bad |= fabsf(restAt(v3(700.0f, 0.0f, 0.0f), true).x - 700.0f) > 0.01f ? 256 : 0;
+    bad |= fabsf(restAt(v3(520.0f, 0.0f, 0.0f), false).x - 520.0f) > 0.01f ? 256 : 0;
+    gBodySaid = false;
     gCamW = was;
     re4_log("  lying camera: %s (%d)", bad ? "wrong" : "steady", bad);
     return bad;

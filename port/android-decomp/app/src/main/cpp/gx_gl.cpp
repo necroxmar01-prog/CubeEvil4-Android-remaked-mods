@@ -2628,7 +2628,12 @@ struct GlRenderer final : GxCore {
   // the EFB's depth), the mask (a texel per GameCube pixel of the scene's part)
   GLuint shadowAtlasTex = 0, shadowAtlasFbo = 0;
   int shadowAtlasSize = 0;
-  GLuint shadowVbo = 0, shadowVao = 0, shadowMarkTex = 0, shadowMarkFbo = 0, shadowMaskTex = 0;
+  // four of each in turn, a set a pass: rewriting the one the GPU still reads makes the driver wait or copy (24.12.2026)
+  static constexpr int kShadowSets = 4;
+  GLuint shadowVbos[kShadowSets] = {}, shadowIbos[kShadowSets] = {}, shadowVaos[kShadowSets] = {};
+  std::size_t shadowVboRoom[kShadowSets] = {}, shadowIboRoom[kShadowSets] = {};
+  int shadowSet = 0;
+  GLuint shadowMarkTex = 0, shadowMarkFbo = 0, shadowMaskTex = 0;
   GLuint shadowRawSampler = 0;  // the atlas read without comparing (kShadowMaskFs raw)
   // (1.2.2) the figures' alpha-cut parts (ShadowCut): their programs (0: they cast nothing on this driver), corners
   // (five floats), the textures read linearly and repeated
@@ -2636,7 +2641,6 @@ struct GlRenderer final : GxCore {
   std::size_t shadowCutVboBytes = 0;
   GLuint shadowMarkDepth = 0;  // the depth texture shadowMarkFbo has attached (efbDepth changes with MSAA on the tiles)
   int shadowMarkW = 0, shadowMarkH = 0, shadowMaskW = 0, shadowMaskH = 0;
-  std::size_t shadowVboBytes = 0;
 
   bool MakeShadow() {
     std::string log;
@@ -2668,12 +2672,16 @@ struct GlRenderer final : GxCore {
     glUseProgram(shadowApplyProg);
     glUniform1i(glGetUniformLocation(shadowApplyProg, "mask"), 0);
     shadowApplyRegion = glGetUniformLocation(shadowApplyProg, "region");
-    glGenBuffers(1, &shadowVbo);
-    glGenVertexArrays(1, &shadowVao);
-    glBindVertexArray(shadowVao);
-    glBindBuffer(GL_ARRAY_BUFFER, shadowVbo);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 12, nullptr);
+    glGenBuffers(kShadowSets, shadowVbos);
+    glGenBuffers(kShadowSets, shadowIbos);
+    glGenVertexArrays(kShadowSets, shadowVaos);
+    for (int i = 0; i < kShadowSets; i++) {
+      glBindVertexArray(shadowVaos[i]);
+      glBindBuffer(GL_ARRAY_BUFFER, shadowVbos[i]);
+      glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, shadowIbos[i]);
+      glEnableVertexAttribArray(0);
+      glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 12, nullptr);
+    }
     glBindVertexArray(0);
     vaoBound = false;
     // (1.2.2) the alpha-cut parts' programs: without them the hair casts nothing, as before (the rest stays)
@@ -2814,30 +2822,48 @@ struct GlRenderer final : GxCore {
       Touched();
       return;
     }
-    // the casters' corners: the figures', then the objects' (when tile 1 casts)
+    // the casters: the figures' points, then the objects' (when tile 1 casts), and the triangles as indices into them
     const std::size_t figTris = s.figTriangles, objTris = s.objTriangles;
-    const std::size_t figBytes = figTris * 9 * sizeof(float), bytes = figBytes + objTris * 9 * sizeof(float);
+    const std::size_t figBytes = figTris ? shadowFitPts.size() * sizeof(float) : 0;
+    const std::size_t bytes = figBytes + (objTris ? objectFitPts.size() * sizeof(float) : 0);
+    const std::size_t figIndexBytes = figTris * 3 * sizeof(std::uint32_t);
+    const std::size_t indexBytes = figIndexBytes + objTris * 3 * sizeof(std::uint32_t);
+    shadowSet = (shadowSet + 1) % kShadowSets;
+    const GLuint shadowVao = shadowVaos[shadowSet], shadowVbo = shadowVbos[shadowSet];
     glBindVertexArray(shadowVao);
     glBindBuffer(GL_ARRAY_BUFFER, shadowVbo);
-    if (bytes > shadowVboBytes) {
-      shadowVboBytes = std::max(bytes, shadowVboBytes * 2);
-      glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(shadowVboBytes), nullptr, GL_STREAM_DRAW);
+    if (bytes > shadowVboRoom[shadowSet]) {
+      shadowVboRoom[shadowSet] = bytes + bytes / 4;
+      glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(shadowVboRoom[shadowSet]), nullptr, GL_STREAM_DRAW);
     }
-    if (figTris)
-      glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(figBytes), shadowTris.data());
-    if (objTris)
+    if (indexBytes > shadowIboRoom[shadowSet]) {
+      shadowIboRoom[shadowSet] = indexBytes + indexBytes / 4;
+      glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(shadowIboRoom[shadowSet]), nullptr, GL_STREAM_DRAW);
+    }
+    if (figTris) {
+      glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(figBytes), shadowFitPts.data());
+      glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(figIndexBytes), shadowTris.data());
+    }
+    if (objTris) {
       glBufferSubData(GL_ARRAY_BUFFER, static_cast<GLintptr>(figBytes), static_cast<GLsizeiptr>(bytes - figBytes),
-                      objectTris.data());
+                      objectFitPts.data());
+      // (no base vertex in OpenGL ES 3.0: the objects' indices counted on from the figures' points)
+      const std::uint32_t base = static_cast<std::uint32_t>(figBytes / 12);
+      for (std::uint32_t &x : objectTris)
+        x += base;
+      glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLintptr>(figIndexBytes),
+                      static_cast<GLsizeiptr>(indexBytes - figIndexBytes), objectTris.data());
+    }
     const GLsizei figCorners = static_cast<GLsizei>(figTris * 3), objCorners = static_cast<GLsizei>(objTris * 3);
+    const void *const objAt = reinterpret_cast<const void *>(figIndexBytes);
     // (1.2.2) the alpha-cut parts' corners (five floats each)
     const bool cuts = shadowCutProg && s.cutCorners && !shadowCuts.empty();
     if (cuts) {
       const std::size_t cutBytes = s.cutCorners * 5 * sizeof(float);
       glBindBuffer(GL_ARRAY_BUFFER, shadowCutVbo);
-      if (cutBytes > shadowCutVboBytes) {
-        shadowCutVboBytes = std::max(cutBytes, shadowCutVboBytes * 2);
-        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(shadowCutVboBytes), nullptr, GL_STREAM_DRAW);
-      }
+      // (a fresh store each pass: the one before may still be read)
+      shadowCutVboBytes = std::max(cutBytes, shadowCutVboBytes);
+      glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(shadowCutVboBytes), nullptr, GL_STREAM_DRAW);
       glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(cutBytes), shadowCutTris.data());
       glBindBuffer(GL_ARRAY_BUFFER, shadowVbo);
     }
@@ -2866,7 +2892,7 @@ struct GlRenderer final : GxCore {
       glBindVertexArray(shadowVao);
       ShadowRows(shadowDepthProg, m, "");
       if (m.objects ? objCorners : figCorners)
-        glDrawArrays(GL_TRIANGLES, m.objects ? figCorners : 0, m.objects ? objCorners : figCorners);
+        glDrawElements(GL_TRIANGLES, m.objects ? objCorners : figCorners, GL_UNSIGNED_INT, m.objects ? objAt : nullptr);
       // (1.2.2) the figures' alpha-cut parts into their tiles
       if (cuts && !m.objects) {
         glUseProgram(shadowCutProg);
@@ -2901,11 +2927,11 @@ struct GlRenderer final : GxCore {
     glUniform4f(glGetUniformLocation(shadowMarkProg, "glz"), 1.0f, 0.0f, 0.0f, 0.0f);
     if (figCorners) {
       glUniform4f(shadowMarkColour, 1.0f, 0.0f, 0.0f, 1.0f);
-      glDrawArrays(GL_TRIANGLES, 0, figCorners);
+      glDrawElements(GL_TRIANGLES, figCorners, GL_UNSIGNED_INT, nullptr);
     }
     if (objCorners) {
       glUniform4f(shadowMarkColour, 0.0f, 1.0f, 0.0f, 1.0f);
-      glDrawArrays(GL_TRIANGLES, figCorners, objCorners);
+      glDrawElements(GL_TRIANGLES, objCorners, GL_UNSIGNED_INT, objAt);
     }
     // (1.2.2) the alpha-cut parts the EFB has already (drawn before the mark) as the figure's, where kept
     if (cuts) {
@@ -3068,12 +3094,15 @@ struct GlRenderer final : GxCore {
       if (*fbo)
         glDeleteFramebuffers(1, fbo);
     shadowAtlasFbo = shadowMarkFbo = 0;
-    if (shadowVbo)
-      glDeleteBuffers(1, &shadowVbo);
-    if (shadowVao)
-      glDeleteVertexArrays(1, &shadowVao);
-    shadowVbo = shadowVao = 0;
-    shadowVboBytes = 0;
+    if (shadowVaos[0]) {
+      glDeleteBuffers(kShadowSets, shadowVbos);
+      glDeleteBuffers(kShadowSets, shadowIbos);
+      glDeleteVertexArrays(kShadowSets, shadowVaos);
+    }
+    for (int i = 0; i < kShadowSets; i++) {
+      shadowVbos[i] = shadowIbos[i] = shadowVaos[i] = 0;
+      shadowVboRoom[i] = shadowIboRoom[i] = 0;
+    }
     for (GLuint *prog : {&shadowCutProg, &shadowCutMarkProg})
       if (*prog)
         glDeleteProgram(*prog);

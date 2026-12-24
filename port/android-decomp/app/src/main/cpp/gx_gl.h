@@ -47,6 +47,9 @@ struct GxStats {
   unsigned bloomPasses = 0;      // pictures whose scene's bright parts glow (SetBloom)
   unsigned shadowPasses = 0;     // pictures with the real-time shadows (SetShadows)
   unsigned shadowTriangles = 0;  // the casters' triangles of the last of them (figures and objects)
+  unsigned shadowPoints = 0;     // ... and the points they share
+  // the time of all of them (24.12.2026): the casters taken from the draws, the lights' maps and the hair, the driver's calls
+  unsigned long long shadowNs[3] = {};
   unsigned depthSnapshots = 0;   // depth maps taken for the game's GXPeekZ (BP 0x5B, the core's marker)
   unsigned depthDelivered = 0;   // of them handed to the core
   unsigned handedCopies = 0;     // EFB copies the renderer before handed over (HandOverCopies)

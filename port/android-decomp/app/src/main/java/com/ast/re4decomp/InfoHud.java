@@ -69,15 +69,15 @@ final class InfoHud {
   }
 
   /**
-   * (1.2.2) "CPU 47°C" (the CPU's, when it can be read), else "Battery 36°C" (`batteryWord` in the menu's language),
+   * (1.2.2) "CPU 47°C · Battery 36°C", either alone when the other is not known (`batteryWord` in the menu's language),
    * always in °C (DevJunior, 24.12.2026; until then °F with a phone set to the USA); "" when neither is known.
    */
   static String temperature(float cpu, float battery, String batteryWord) {
-    final boolean isCpu = !Float.isNaN(cpu);
-    final float c = isCpu ? cpu : battery;
-    if (Float.isNaN(c)) return "";
-    final long shown = Math.round(c);
-    return (isCpu ? "CPU" : batteryWord) + " " + shown + "°C";
+    final String b = Float.isNaN(battery) ? "" : batteryWord + " " + Math.round(battery) + "°C";
+    if (Float.isNaN(cpu)) return b;
+    // (DevJunior, 24.12.2026: "dan miedo esas temperaturas") the CPU's is its hottest core at that moment, 80 to 95 °C under
+    // load; the battery's says how warm the phone is
+    return "CPU " + Math.round(cpu) + "°C" + (b.isEmpty() ? "" : " · " + b);
   }
 
   /**

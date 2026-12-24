@@ -74,6 +74,7 @@ extern "C" void re4_move_table_check(void* pl);  // runtime/locomotion.cpp
 extern "C" int re4_shells_in(void);     // runtime/shells.cpp
 extern "C" int re4_shells_done(void);
 extern "C" int re4_lie_active(void);    // runtime/lying.cpp: aiming on his back after a dive
+extern "C" void re4_lie_rest(void* pl);  // ... his place there with the stick at rest
 extern "C" int re4_lie_pose(void* pl);
 extern "C" void re4_scene_motion_frame(void);  // runtime/scene_motion.cpp
 extern "C" float re4_aim_walk_pace(void);
@@ -1270,6 +1271,7 @@ void re4_player_after_routine(cPlayer* pl)
     }
     wasReload = nowReload;
     if (re4_lie_active()) {  // no steps under him
+        re4_lie_rest(pl);
         gLegW = 0.0f;
         gWalkMot = 0;
         return;

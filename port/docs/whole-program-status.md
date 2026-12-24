@@ -26816,3 +26816,16 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Geprüft am PC mit diesem Mod: pl00, pl08, pl09, `re4_format_compare` ohne Abweichung, zwölf Haltungen angesehen. Andere Mods nicht erneut umgewandelt; nicht auf dem Gerät.
 - Nachtrag („se ve muy delgado no?“): `fitBody` unter 0 macht den Skin dicker statt dünner (Beine um den Anteil, Arme und Rumpf um die Hälfte, Kopf gleich); beim Hound Wolf
   -0,18. In der App nicht eingeschaltet. Geprüft am PC wie oben, nicht auf dem Gerät.
+
+### 24.12.2026 (abends): Kamera im Liegen, Echtzeitschatten, Temperatur (DevJunior: „Dan miedo esas temperaturas y la cámara como que tiembla“)
+
+- **Kamera im Liegen (Video 130888):** Sie sprang auch in Ruhe 15-mal pro Sekunde zwischen zwei Orten hin und her. Der Filter vom
+  Vormittag kennt nur den Abstand der Wandprüfung. Jetzt wird der fertige Ort der Kamera in der Welt über zwei Spielbilder gemittelt
+  (`re4_lie_cam_still`, Patch 1026 erweitert), und schwingt Leons eigener Ort bei ruhendem Stick, wird er gehalten (`re4_lie_rest`).
+  Der Auslöser ist noch nicht sicher bekannt: ein Eintrag im Protokoll („lying: the camera swung …“) nennt ihn im nächsten Bericht.
+  Test im `freemove`-Laufzeittest, ohne die Mittelung schlägt er fehl.
+- **Echtzeitschatten (Bericht 17:10: 5,5 bis 8,4 ms je Spielbild, rund die Hälfte des Zeichenfadens):** Schattenwerfer gehen als
+  gemeinsame Punkte plus Indizes an die Grafik statt jede Ecke einzeln (45.000 Dreiecke: 0,94 statt 1,62 MB); OpenGL ES benutzt vier
+  Puffersätze reihum, statt einen noch gelesenen zu überschreiben. Die Schatten sind in `gx_gl_check` gleich geblieben. Neue Zeile im
+  Protokoll: „real-time shadows, each picture“. Der Gewinn auf dem Gerät und der Vulkan-Weg sind ungetestet.
+- **Info-Anzeige:** neben der CPU (ihr heißester Kern) steht jetzt auch die Temperatur des Akkus.

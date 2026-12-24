@@ -1085,7 +1085,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     boolean temperature = InfoHud.shows(g, InfoHud.TEMPERATURE), battery = InfoHud.shows(g, InfoHud.BATTERY);
     HudSensors.Battery b = hudSensors.battery();
     String heat = temperature ? InfoHud.temperature(hudSensors.cpuCelsius(),
-        b != null && hudSensors.cpuUnreadable() ? b.celsius : Float.NaN, getString(R.string.ingame_hud_battery_word)) : "";
+        b != null && (hudSensors.cpuUnreadable() || !Float.isNaN(hudSensors.cpuCelsius())) ? b.celsius : Float.NaN, getString(R.string.ingame_hud_battery_word)) : "";
     String charge = battery ? InfoHud.batteryText(b) : "";
     String text = InfoHud.line(InfoHud.shows(g, InfoHud.FPS), hudFps, InfoHud.shows(g, InfoHud.HZ), screenHz(),
         InfoHud.shows(g, InfoHud.RESOLUTION), resolution(),

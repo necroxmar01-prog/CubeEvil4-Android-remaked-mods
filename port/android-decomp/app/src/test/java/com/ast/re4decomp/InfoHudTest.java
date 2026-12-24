@@ -57,7 +57,7 @@ public class InfoHudTest {
 
   // (1.2.2) the temperature's text: the CPU's when known, else the battery's named; always °C
   @Test public void temperatureNamesWhoseItIs() {
-    assertEquals("CPU 47°C", InfoHud.temperature(47.4f, 36.1f, "Battery"));
+    assertEquals("CPU 47°C · Battery 36°C", InfoHud.temperature(47.4f, 36.1f, "Battery"));
     assertEquals("CPU 48°C", InfoHud.temperature(47.5f, Float.NaN, "Akku"));
     assertEquals("the battery's when the CPU's cannot be read", "Akku 36°C",
         InfoHud.temperature(Float.NaN, 36.1f, "Akku"));

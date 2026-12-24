@@ -1587,37 +1587,40 @@ void GxCore::ShadowCollect(const Re4GxDraw &d, const Re4GxChunk &chunk) {
   const double range = static_cast<double>(kShadowRange) + std::sqrt(radius2);
   if (cx * cx + cy * cy + cz * cz > range * range)
     return;
-  // the triangles' corners for the map (1.2.2: written in one go, an idea from a user's profiling, issue 389: one
-  // vector insert per corner was most of ShadowCollect's time), and every vertex they use once with how many corners it
-  // is, for the fits (ShadowFitParallel / ShadowFitPoint: the same points, ~6 times fewer)
-  std::vector<float> &out = figure ? shadowTris : objectTris;
+  // the triangles for the map: every vertex they use once, by first use, with how many corners it is (the fits'
+  // weights: ShadowFitParallel / ShadowFitPoint), and the triangles as indices into them. (24.12.2026, DevJunior's report,
+  // a skin of 45,000 triangles: until then every corner was written out, three floats each, copied to the GPU and
+  // transformed there once a corner, in both pictures of 60 FPS)
+  std::vector<std::uint32_t> &out = figure ? shadowTris : objectTris;
   std::vector<float> &pts = figure ? shadowFitPts : objectFitPts;
   std::vector<std::uint32_t> &uses = figure ? shadowFitUses : objectFitUses;
-  const std::size_t before = out.size();
+  const std::size_t before = out.size(), usedBefore = uses.size();
   const std::uint32_t corners = d.indexCount / 3 * 3;
-  out.resize(before + static_cast<std::size_t>(corners) * 3);
-  float *o = out.data() + before;
-  shadowUse.assign(d.vertexCount, 0);
+  out.resize(before + corners);
+  uses.resize(usedBefore + d.vertexCount);
+  pts.resize((usedBefore + d.vertexCount) * 3);
+  std::uint32_t *o = out.data() + before;
+  std::uint32_t used = static_cast<std::uint32_t>(usedBefore);
+  shadowUse.assign(d.vertexCount, 0);  // the vertex's place in `pts` + 1
   for (std::uint32_t i = 0; i < corners; i++) {
     const std::uint32_t idx = chunk.indices[d.indexOffset + i];
     if (idx >= d.vertexCount) {
       out.resize(before);
+      uses.resize(usedBefore);
+      pts.resize(usedBefore * 3);
       return;
     }
-    const float *e = &shadowVerts[static_cast<std::size_t>(idx) * 3];
-    o[0] = e[0];
-    o[1] = e[1];
-    o[2] = e[2];
-    o += 3;
-    shadowUse[idx]++;
+    std::uint32_t &at = shadowUse[idx];
+    if (!at) {
+      std::memcpy(&pts[static_cast<std::size_t>(used) * 3], &shadowVerts[static_cast<std::size_t>(idx) * 3], 12);
+      uses[used] = 0;
+      at = ++used;
+    }
+    uses[at - 1]++;
+    o[i] = at - 1;
   }
-  for (std::uint32_t v = 0; v < d.vertexCount; v++) {
-    if (!shadowUse[v])
-      continue;
-    const float *e = &shadowVerts[static_cast<std::size_t>(v) * 3];
-    pts.insert(pts.end(), e, e + 3);
-    uses.push_back(shadowUse[v]);
-  }
+  uses.resize(used);
+  pts.resize(static_cast<std::size_t>(used) * 3);
   // the scene's viewport and projection (the mask works the EFB's depth back into view space with them)
   for (int r = 0; r < 12; r++)
     shadowXf[r] = xfReg[0x1A + r];
@@ -2031,6 +2034,7 @@ bool GxCore::ShadowFitPoint(const std::vector<float> &pts, const std::vector<std
 void GxCore::ShadowMark(const std::uint32_t *p, std::uint32_t n, const Re4GxChunk &chunk, std::uint32_t next) {
   if (!shadowWanted || shadowFailed)
     return;
+  const auto markFrom = std::chrono::steady_clock::now();
   // (1.2.2) the figures' alpha-cut parts the game draws after the mark (their hair: ShadowLookAhead). In the in-between
   // picture of 60 FPS halfway (interpT) from where the last real picture had them to where the next has them, as the
   // blended matrices place the rest of the figure (the same draw: its owner, its place among the owner's cuts and its
@@ -2242,7 +2246,7 @@ void GxCore::ShadowMark(const std::uint32_t *p, std::uint32_t n, const Re4GxChun
       return L.lp[3] == 0.0f ? ShadowFitParallel(pts, triangles, L.lp, tile, anchor, m)
                              : ShadowFitPoint(pts, uses, triangles, L, static_cast<int>(m - s.tile), tile, m);
     };
-    bool casts = fit(shadowFitPts, shadowFitUses, shadowTris.size() / 9 + shadowCuts.size(), &s.tile[fig]);
+    bool casts = fit(shadowFitPts, shadowFitUses, shadowTris.size() / 3 + shadowCuts.size(), &s.tile[fig]);
     if (gridLog && i == 0 && casts && L.lp[3] == 0.0f && shadowViewValid) {
       const ShadowMapParams &m = s.tile[fig];
       const float t[3] = {shadowView[3], shadowView[7], shadowView[11]};  // the world's origin in view space
@@ -2254,7 +2258,7 @@ void GxCore::ShadowMark(const std::uint32_t *p, std::uint32_t n, const Re4GxChun
             anchor ? "" : " (the view's frame)");
     }
     s.tile[fig].bias[3] = soft[i];
-    if (i == 0 && shadowLevel >= 2 && fit(objectFitPts, objectFitUses, objectTris.size() / 9, &s.tile[1])) {
+    if (i == 0 && shadowLevel >= 2 && fit(objectFitPts, objectFitUses, objectTris.size() / 3, &s.tile[1])) {
       s.tile[1].bias[3] = soft[0];
       s.tile[1].objects = true;
       casts = true;
@@ -2313,8 +2317,8 @@ void GxCore::ShadowMark(const std::uint32_t *p, std::uint32_t n, const Re4GxChun
   s.look[1] = 12000.0f;
   s.look[2] = 20000.0f;
   s.look[3] = 0.5f / static_cast<float>(s.atlas);
-  s.figTriangles = shadowTris.size() / 9;
-  s.objTriangles = s.tile[1].casts ? objectTris.size() / 9 : 0;
+  s.figTriangles = shadowTris.size() / 3;
+  s.objTriangles = s.tile[1].casts ? objectTris.size() / 3 : 0;
   s.cutCorners = shadowCutTris.size() / 5;
   if (!shadowLogged) {
     shadowLogged = true;
@@ -2323,7 +2327,14 @@ void GxCore::ShadowMark(const std::uint32_t *p, std::uint32_t n, const Re4GxChun
           s.lights, s.light[0].lp[3], s.light[1].lp[3], s.light[2].lp[3], s.figTriangles, s.objTriangles, s.atlas,
           s.maskW, s.maskH);
   }
+  const auto passFrom = std::chrono::steady_clock::now();
   ShadowPass(s);
+  auto ns = [](std::chrono::steady_clock::duration d) {
+    return static_cast<unsigned long long>(std::chrono::duration_cast<std::chrono::nanoseconds>(d).count());
+  };
+  stats.shadowNs[1] += ns(passFrom - markFrom);
+  stats.shadowNs[2] += ns(std::chrono::steady_clock::now() - passFrom);
+  stats.shadowPoints = static_cast<unsigned>((shadowFitPts.size() + (s.objTriangles ? objectFitPts.size() : 0)) / 3);
   stats.shadowTriangles = static_cast<unsigned>(s.figTriangles + s.objTriangles + s.cutCorners / 3);
   shadowTris.clear();
   shadowFitPts.clear();
@@ -2757,7 +2768,12 @@ void GxCore::Draw(const Re4GxDraw &d, const Re4GxChunk &chunk, const MergeCall *
   // a figure's triangles for the real-time shadows (with the in-between picture's blended matrices)
   if (shadowWanted && !merge) {
     Split(GxStats::kSplitRest);
-    ShadowCollect(d, chunk);
+    {
+      const auto from = std::chrono::steady_clock::now();
+      ShadowCollect(d, chunk);
+      stats.shadowNs[0] += static_cast<unsigned long long>(
+          std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - from).count());
+    }
     Split(GxStats::kSplitShadow);
   }
   // a light source for the lens flares (with the in-between picture's blended matrices)

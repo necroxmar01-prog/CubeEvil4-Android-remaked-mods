@@ -865,8 +865,8 @@ struct GxCore {
   bool shadowFailed = false;         // the pass failed on this driver: off for good (the menu's choice stays)
   bool shadowWanted = false;         // this chunk: the level on and a mark in it (Run)
   bool shadowLogged = false;
-  std::vector<float> shadowTris;     // the figures' triangles so far, view space, three floats a corner
-  std::vector<float> objectTris;     // the objects' (level 2: RE4_GX_OWNER_OBJECT)
+  std::vector<std::uint32_t> shadowTris;  // the figures' triangles so far: three places in shadowFitPts each
+  std::vector<std::uint32_t> objectTris;  // the objects', in objectFitPts (level 2: RE4_GX_OWNER_OBJECT)
   std::vector<float> shadowVerts;    // one draw's corners (ShadowCollect's scratch)
   // (1.2.2) every vertex of shadowTris / objectTris once (view space, three floats) and how many corners it is: the fits'
   // input; shadowUse is ShadowCollect's scratch (corners per vertex of one draw)

@@ -3802,6 +3802,11 @@ bool drawGx() {
             split[GxStats::kSplitState], split[GxStats::kSplitVertices], split[GxStats::kSplitProgram],
             split[GxStats::kSplitTexture], split[GxStats::kSplitBp], split[GxStats::kSplitXf],
             split[GxStats::kSplitShadow], split[GxStats::kSplitPost], split[GxStats::kSplitRest]);
+        if (const unsigned passes = s.shadowPasses - gxWork.shadowPasses)
+          LOG("real-time shadows, each picture: casters taken %.2f ms, maps and hair %.2f, driver's calls %.2f; %u triangles "
+              "on %u points", (s.shadowNs[0] - gxWork.shadowNs[0]) / 1e6 / passes,
+              (s.shadowNs[1] - gxWork.shadowNs[1]) / 1e6 / passes, (s.shadowNs[2] - gxWork.shadowNs[2]) / 1e6 / passes,
+              s.shadowTriangles, s.shadowPoints);
         // Vulkan: its waits, submits and presents per picture, the shaders and pipelines it made (vulkan-bauplan E8)
         const std::string vkLine = gx->TimingLine();
         if (!vkLine.empty())

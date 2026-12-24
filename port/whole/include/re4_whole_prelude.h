@@ -176,6 +176,7 @@ void re4_follow_cam(void* ofs, int site, int init);
 /* Patch 1026 (the same function, round hitCheck; runtime/lying.cpp): the camera while he lies, over the ground and steady. */
 void re4_lie_cam_ground(void* frame, void* ofs, int init);
 void re4_lie_cam_steady(void* ofs, void* point, int init);
+void re4_lie_cam_still(void* frame, void* ofs, void* point, int init);
 /* Patch 1027 (sce_at.cpp sceAtSetItem; runtime/item_aura.cpp): an item laid out without a light gets one. */
 int re4_item_aura_all(void);
 // patch 1028 (scroll.cpp), runtime/scene_motion.cpp: a room's scenery list begins; one of its objects and its flags

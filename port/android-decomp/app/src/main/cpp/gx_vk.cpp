@@ -3089,12 +3089,16 @@ struct VkRenderer final : GxCore {
     Begin();
     EndPass();
     VkCommandBuffer cb = F().draw;
-    // the casters' corners in the frame's vertex stream: the figures', then the objects' (when tile 1 casts)
+    // the casters in the frame's vertex stream: the figures' points, the objects' (when tile 1 casts), then the
+    // triangles of both (32-bit indices)
     Frame &fr = F();
     std::size_t blk = 0;
     VkDeviceSize at = 0;
     const std::size_t figTris = s.figTriangles, objTris = s.objTriangles;
-    const std::size_t figBytes = figTris * 9 * sizeof(float), bytes = figBytes + objTris * 9 * sizeof(float);
+    const std::size_t figBytes = figTris ? shadowFitPts.size() * sizeof(float) : 0;
+    const std::size_t pointBytes = figBytes + (objTris ? objectFitPts.size() * sizeof(float) : 0);
+    const std::size_t figIndexBytes = figTris * 3 * sizeof(std::uint32_t);
+    const std::size_t bytes = pointBytes + figIndexBytes + objTris * 3 * sizeof(std::uint32_t);
     // (1.2.2) the alpha-cut parts' corners after them (five floats each)
     const bool cuts = shadowCutFx.pipeline && shadowCutMarkFx.pipeline && shadowCutSampler && s.cutCorners &&
                       !shadowCuts.empty();
@@ -3104,9 +3108,14 @@ struct VkRenderer final : GxCore {
                &blk, &at))
       return;
     if (figTris)
-      std::memcpy(fr.vertex[blk].map + at, shadowTris.data(), figBytes);
+      std::memcpy(fr.vertex[blk].map + at, shadowFitPts.data(), figBytes);
     if (objTris)
-      std::memcpy(fr.vertex[blk].map + at + figBytes, objectTris.data(), bytes - figBytes);
+      std::memcpy(fr.vertex[blk].map + at + figBytes, objectFitPts.data(), pointBytes - figBytes);
+    if (figTris)
+      std::memcpy(fr.vertex[blk].map + at + pointBytes, shadowTris.data(), figIndexBytes);
+    if (objTris)
+      std::memcpy(fr.vertex[blk].map + at + pointBytes + figIndexBytes, objectTris.data(),
+                  objTris * 3 * sizeof(std::uint32_t));
     if (cuts)
       std::memcpy(fr.vertex[blk].map + at + bytes, shadowCutTris.data(), cutBytes);
     const VkBuffer vb = fr.vertex[blk].buffer;
@@ -3176,8 +3185,10 @@ struct VkRenderer final : GxCore {
         BindFixed(shadowDepthFx, nullptr, nullptr, 0, pc);
         const VkDeviceSize offset = at + (m.objects ? figBytes : 0);
         vkCmdBindVertexBuffers(cb, 0, 1, &vb, &offset);
-        if (m.objects ? objCorners : figCorners)
-          vkCmdDraw(cb, m.objects ? objCorners : figCorners, 1, 0, 0);
+        if (m.objects ? objCorners : figCorners) {
+          vkCmdBindIndexBuffer(cb, vb, at + pointBytes, VK_INDEX_TYPE_UINT32);
+          vkCmdDrawIndexed(cb, m.objects ? objCorners : figCorners, 1, m.objects ? figCorners : 0, 0, 0);
+        }
         // (1.2.2) the figures' alpha-cut parts into their tiles
         if (cuts && !m.objects) {
           std::vector<std::uint8_t> cpc(shadowCutFx.constants.bytes, 0);
@@ -3248,7 +3259,8 @@ struct VkRenderer final : GxCore {
         BindFixed(shadowMarkFx, nullptr, nullptr, 0, pc);
         const VkDeviceSize offset = at + (i ? figBytes : 0);
         vkCmdBindVertexBuffers(cb, 0, 1, &vb, &offset);
-        vkCmdDraw(cb, corners, 1, 0, 0);
+        vkCmdBindIndexBuffer(cb, vb, at + pointBytes, VK_INDEX_TYPE_UINT32);
+        vkCmdDrawIndexed(cb, corners, 1, i ? figCorners : 0, 0, 0);
       }
       // (1.2.2) the alpha-cut parts the EFB has already (drawn before the mark) as the figure's, where kept
       if (cuts) {
@@ -3265,7 +3277,7 @@ struct VkRenderer final : GxCore {
       EndPass();
       shadowMarks.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     }
-    boundVb = VK_NULL_HANDLE;
+    boundVb = boundIb = VK_NULL_HANDLE;
     scissorValid = false;
     // 3. the mask from the EFB's depth, the atlas (compared, and read as it is) and the marks
     {

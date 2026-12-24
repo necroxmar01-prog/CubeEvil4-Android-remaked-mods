@@ -1,5 +1,6 @@
 # Patch 1026 (mods, 24.12.2026). Not a bug of the prototype: only while Leon lies aiming (runtime/lying.cpp).
 # cam_qfps.cpp CameraQuasiFPS::move: the low camera behind him kept over uneven ground, and the test's in and out smoothed.
+# Since the evening of 24.12.: the finished place's two-frame swing taken out (re4_lie_cam_still).
 --- a/src/game/cam_qfps.cpp
 +++ b/src/game/cam_qfps.cpp
 @@ -1397,8 +1397,10 @@
@@ -13,3 +14,11 @@
      p2 = prm;
      if (m_init_flag) {
          campos_aim_eff = p2.Campos;
+@@ -1415,6 +1417,7 @@
+     }
+     PSMTXMultVec(m, &campos_aim_eff, &c.param.Campos);
+     PSMTXMultVec(m, &target_aim_eff, &c.param.Target);
++    re4_lie_cam_still(m, &ofs, &c.param, m_init_flag); /* port (patch 1026, mods) */
+     c.param.Roll = 0.0f;
+     c.param.Fovy = p2.Fovy;
+     switch (PlGetStatus()) {
