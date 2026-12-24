@@ -26586,3 +26586,15 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   sonst wäre Stufe 1 (5.000) für 30.000 zu verkaufen gewesen. Auf Professional wirkt die Weste im Original nicht, sie wird dort nicht mehr angeboten.
   Geprüft: Build i686, x86_64, armhf; runtime-test 0 Fehler, darunter neu Kauf aller Stufen mit Preis, Schutz, Name, Speichern/Laden, Rückkauf.
   **Nicht getestet** auf dem Gerät.
+
+## 23.12.2026: Aussehen eines Raums ändern (r100 als Nacht wie im Remake), nur Werkzeuge
+
+- `port/tools/yz2_encode.c` und `yz2_pack.py`: eigener Yz2-Packer (mit Wiederholungen, nicht nur Einzelbytes) und
+  Neubau eines Raum-Containers `St*/rNNN.das`. r100 unverändert gepackt: Inhalt Byte für Byte gleich, Datei 3 %
+  kleiner als das Original.
+- `port/tools/room_look.py`: ändert in r100 nur LIT (Nebel, parallele Lichter, Figurenlicht) und die gemeinsame
+  Texturpalette (29 Bilder, davon 16 doppelt so groß, alles aus den Bildern der eigenen Disc errechnet). Zwei Stufen:
+  `--night dark` und `--night clear`. Formen, Kollision, Wege, Skripte und Ton bleiben gleich.
+- Geprüft: Entpacken ergibt dasselbe, `re4_format_compare` (i686, x86_64) 28.237 Werte gleich, 0 abweichend. Ansichten
+  mit eigenem Zeichner am PC. Nicht geprüft: auf einem Gerät; Zwischensequenzen mit eigenem Licht.
+- Keine Spieldatei im Repository; der Raumspeicher von r100 wächst um 1,5 MB.
