@@ -26786,3 +26786,13 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   ohne beide einer.
 - Geprüft: `gx_gl_check` 0 Fehler (neu: nur neben der Figur dunkler, nur ihr Rand heller, Rest gleich; Grau behält seine Helligkeit), strenge Shaderprüfung 0 abgelehnt,
   Übersetzungen ok. Nicht geprüft: Kosten und Aussehen auf dem Gerät.
+
+## 24.12.2026 – Mods: „Feinabstimmung“ (Regler wie bei ReShade)
+
+- Wunsch: „que como tal funcione como reshade que pueda modificar ese apartado con sombras de profundidad en el personaje“, mit einem Bild von Leons Gesicht.
+- Menü ANZEIGE, unter „Farbe“: neun Regler (Tiefenschatten, Schattengröße, Randlicht; Schärfe, lokaler Kontrast, Kontrast, Sättigung, dunkle Töne, Wärme) und
+  „Zurücksetzen“, sofort sichtbar. `GxCore::tune` / `SetTune`, `CoreBridge.setTune`. In der Vorgabe kein zusätzlicher Durchgang; ohne Farbe schaltet ein
+  verstellter Bildregler den Farbdurchgang ein (Modus 5, nur die Regler).
+- Kontaktschatten jetzt an der eigenen Größe des Rings gemessen (Nase, Lippen, Pony zählen), acht statt vier Tiefen unter 3 m. Schärfe von „Definition“ milder.
+- Geprüft: `gx_gl_check` 0 Fehler (neu: jeder Regler tut nur das Seine, Vorgabe ohne Durchgang), strenge Shaderprüfung 0 abgelehnt, Übersetzungen ok; Leons Gesicht
+  mit dem Renderer der App gezeichnet und angesehen. Nicht geprüft: Menü, Kosten auf dem Gerät, Vulkan.

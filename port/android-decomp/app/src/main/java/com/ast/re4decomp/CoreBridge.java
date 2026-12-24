@@ -373,6 +373,17 @@ public final class CoreBridge {
   /** "Character depth" (DevJunior, 24.12.2026): contact shadows and a rim light on what is near; 0 off (the default), 1 light,
    *  2 strong. The "Remake lighting" of 27.11.2026 (key "lightFx", with light shafts) stuttered: its stored level is not read. */
   public static native void setLightFx(int level);
+  /** "Fine tuning" (DevJunior, 24.12.2026): value `index` in percent (GxCore::tune: the contact shadow, its size, the rim; sharpness,
+   *  local contrast, contrast, saturation; dark tones, warmth). */
+  public static native void setTune(int index, int percent);
+  static final int[] TUNE_LEAST = {0, 50, 0, 0, 0, 50, 0, -100, -100}, TUNE_MOST = {200, 200, 200, 200, 200, 150, 200, 100, 100},
+      TUNE_OWN = {100, 100, 100, 100, 100, 100, 100, 0, 0}, TUNE_STEP = {10, 10, 10, 10, 10, 5, 5, 10, 10};
+  static int tune(android.content.SharedPreferences g, int index) {
+    return Math.max(TUNE_LEAST[index], Math.min(TUNE_MOST[index], g.getInt("tune" + index, TUNE_OWN[index])));
+  }
+  static void sendTune(android.content.SharedPreferences g) {
+    for (int i = 0; i < TUNE_OWN.length; i++) setTune(i, tune(g, i));
+  }
   static final String LIGHT_FX = "figureDepth";
   static int lightFx(android.content.SharedPreferences g) {
     return Math.max(0, Math.min(2, g.getInt(LIGHT_FX, 0)));

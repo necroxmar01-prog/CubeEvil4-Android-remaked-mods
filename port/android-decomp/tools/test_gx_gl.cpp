@@ -4109,6 +4109,28 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
           what);
     std::snprintf(what, sizeof(what), "colour (%s): Definition keeps a middle grey's brightness", tag);
     Check(std::abs(sharp[2] - off[2]) <= 14, what);
+    // the menu's "Fine tuning" (GxCore::tune): as made no pass without a colour look; each value does its own
+    const int own[9] = {100, 100, 100, 100, 100, 100, 100, 0, 0};
+    auto tuned = [&](int index, int percent, int level) {
+      int t[9];
+      std::copy(own, own + 9, t);
+      t[index] = percent;
+      r.SetTune(t);
+      figure(level, 0);
+      return ReadPixel(r, 250 * s, 300 * s);
+    };
+    const unsigned c0 = r.Stats().colourPasses;
+    tuned(5, 100, 0);
+    const bool quiet = r.Stats().colourPasses == c0;
+    const auto harder = tuned(5, 150, 0), deeper = tuned(7, 100, 0), warm = tuned(8, 100, 0);
+    r.SetTune(own);
+    const auto half = [&] { int t[9]; std::copy(own, own + 9, t); t[0] = 0; r.SetTune(t); return figure(2, 0); }();
+    r.SetTune(own);
+    std::fprintf(stderr, "  fine tuning (%s): contrast %d, dark tones %d, warmth %d %d %d, no depth shadow %d\n", tag, harder[1], deeper[1],
+                 warm[0], warm[1], warm[2], half[1]);
+    std::snprintf(what, sizeof(what), "fine tuning (%s): each value does its own, none by default", tag);
+    Check(quiet && harder[1] > 128 + 10 && deeper[1] < 128 - 5 && warm[0] > 128 + 10 && warm[2] < 128 - 15 && std::abs(half[1] - off[1]) <= 1,
+          what);
     r.SetLightFx(0);
   }
   const unsigned beforeOther = r.Stats().atmosPasses;

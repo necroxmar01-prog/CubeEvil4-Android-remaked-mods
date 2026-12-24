@@ -752,6 +752,7 @@ std::atomic<int> optUpscaler{0};  // the menu's upscaler (CoreBridge.setUpscaler
 std::atomic<int> optSharperText{1};  // "Sharper menu text" (CoreBridge.setSharperText; on by default)
 std::atomic<int> optLaserColour{0};  // the menu's laser sight colour (CoreBridge.setLaserColour), sent at the start
 std::atomic<int> optMinimap{0};   // the menu's minimap (CoreBridge.setMinimap)
+std::atomic<int> optTune[9] = {100, 100, 100, 100, 100, 100, 100, 0, 0};  // the menu's "Fine tuning" (CoreBridge.setTune)
 std::atomic<int> optLightFx{0};  // the menu's "Remake lighting": 0 off, 1 light, 2 strong (CoreBridge.setLightFx)
 // (1.2.9) "Recording mode" (CoreBridge.setRecordingMode, off at every start): the minimap stays out while it is on
 std::atomic<int> optRecording{0};
@@ -3166,6 +3167,12 @@ bool drawGx() {
   static const bool flaresEnv = getenv("RE4_GX_FLARES") && *getenv("RE4_GX_FLARES") == '1';
   gx->SetFlares(optFlares.load() != 0 || flaresEnv);
   gx->SetLightFx(optLightFx.load());
+  {
+    int tune[9];
+    for (int i = 0; i < 9; i++)
+      tune[i] = optTune[i].load();
+    gx->SetTune(tune);
+  }
   gx->SetFlareHalos(optFlares.load() != 1);
   gx->SetDofStrong(optDof.load() == 2);
   gx->SetDofStatic(optDofStatic.load() != 0);
@@ -5233,6 +5240,12 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setLightFx(J
   const int want = level < 0 ? 0 : level > 2 ? 2 : level;
   if (optLightFx.exchange(want) != want)
     LOG("character depth: %s", want == 2 ? "strong" : want == 1 ? "light" : "off");
+}
+
+// "Fine tuning" (the menu, DevJunior, 24.12.2026: "que funcione como reshade"): value `index` of GxCore::tune in percent
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setTune(JNIEnv *, jclass, jint index, jint percent) {
+  if (index >= 0 && index < 9)
+    optTune[index].store(percent);
 }
 
 // Lens flares (the menu, wish of the project owner, 04.11.2026): a faint glow at the game's lights (GxRenderer::SetFlares);

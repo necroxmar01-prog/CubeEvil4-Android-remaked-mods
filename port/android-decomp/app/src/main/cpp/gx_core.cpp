@@ -1468,6 +1468,27 @@ void GxCore::SetColour(int mode, int level) {
 }
 void GxCore::SetFlares(bool on) { this->flaresOn = on; }
 void GxCore::SetLightFx(int level) { this->lightFx = level < 0 ? 0 : level > 2 ? 2 : level; }
+void GxCore::SetTune(const int *percent) {
+  static const int most[kTunes] = {200, 200, 200, 200, 200, 150, 200, 100, 100}, least[kTunes] = {0, 50, 0, 0, 0, 50, 0, -100, -100};
+  for (int i = 0; i < kTunes; i++)
+    this->tune[i] = percent[i] < least[i] ? least[i] : percent[i] > most[i] ? most[i] : percent[i];
+}
+void GxCore::DepthFx(float out[4], float scale) const {
+  // the depth of the figures per level (1 light, 2 strong): contact shadow, rim
+  static const float look[3][2] = {{0.0f, 0.0f}, {0.6f, 0.5f}, {1.0f, 0.9f}};
+  const float *lv = look[lightFx];
+  out[0] = lv[0] * 0.01f * tune[0];
+  out[1] = lv[1] * 0.01f * tune[2];
+  out[2] = 0.01f * tune[1];
+  out[3] = scale;
+}
+void GxCore::TuneValues(float a[4], float b[4]) const {
+  for (int i = 0; i < 4; i++)
+    a[i] = 0.01f * tune[3 + i];
+  b[0] = 0.0008f * tune[7];  // (deeper up to 8 %, lighter as much)
+  b[1] = 0.01f * tune[8];
+  b[2] = b[3] = 0.0f;
+}
 void GxCore::SetFlareHalos(bool on) { this->flareHalos = on; }
 void GxCore::SetFigureLight(int level) {
   level = level < 0 ? 0 : level > 3 ? 3 : level;

@@ -755,6 +755,20 @@ struct GxCore {
   // the light effects (contact shadows, light shafts, rim light; wish of DevJunior, 27.11.2026; the menu's "Remake
   // lighting"): 0 off, 1 light, 2 strong; drawn in the atmosphere pass (with or without its haze)
   int lightFx = 0;
+  // the menu's "Fine tuning" (SetTune), percent: the figures' contact shadow, its size, their rim; sharpness, local contrast,
+  // contrast, saturation; then dark tones and warmth, -100..100
+  static constexpr int kTunes = 9;
+  int tune[kTunes] = {100, 100, 100, 100, 100, 100, 100, 0, 0};
+  bool PictureTuned() const {
+    for (int i = 3; i < kTunes; i++)
+      if (tune[i] != (i < 7 ? 100 : 0))
+        return true;
+    return false;
+  }
+  // the colour pass's look: the menu's, 5 "the fine tuning alone", 0 none
+  int ColourLook() const { return colourMode > 0 ? colourMode : PictureTuned() ? 5 : 0; }
+  void DepthFx(float out[4], float scale) const;       // kAtmosFs fx
+  void TuneValues(float a[4], float b[4]) const;       // kColourFs tuneA, tuneB
   std::uint32_t atmosAfter = 0;  // the op offset after the scene's last 3D draw (0: no haze in this chunk)
   // the haze's colour and most (x, y, z, w) and its shape (start, build-up, the sky's share): fixed::kAtmos*
   virtual void AtmospherePass() = 0;
@@ -1046,6 +1060,7 @@ struct GxCore {
   void SetColour(int mode, int level);
   void SetFlares(bool on);
   void SetLightFx(int level);
+  void SetTune(const int *percent);
   void SetFlareHalos(bool on);
   void SetBloom(int level);
   void SetFigureLight(int level);

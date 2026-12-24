@@ -345,6 +345,7 @@ struct GlRenderer final : GxCore {
   // Colour and the CRT (0.99.9): their programs, pictures and uniforms; one framebuffer for their passes
   GLuint filterFbo = 0, colourProgram = 0, colourTex = 0;
   int colourTexW = 0, colourTexH = 0;
+  GLint colourTuneA = -1, colourTuneB = -1;
   GLint colourModeLoc = -1, colourStrengthLoc = -1, colourSeedLoc = -1;
   GLint colourZoneLo = -1, colourZoneHi = -1, colourZoneGrade = -1, colourZoneFx = -1;  // "Remake" (mode 4)
   // the "Requiem" atmosphere (AtmospherePass): its program and a framebuffer of the EFB's colour without its depth
@@ -2107,7 +2108,7 @@ struct GlRenderer final : GxCore {
   // the display copy as shown so far (w x h texels) graded into colourTex
   void Colour(int w, int h) {
     colourShown = false;
-    if (colourMode <= 0 || colourFailed || !xfbTex || w < 16 || h < 16)
+    if (ColourLook() <= 0 || colourFailed || !xfbTex || w < 16 || h < 16)
       return;
     if (!colourProgram) {
       std::string log;
@@ -2126,11 +2127,17 @@ struct GlRenderer final : GxCore {
       colourZoneHi = glGetUniformLocation(colourProgram, "zoneHi");
       colourZoneGrade = glGetUniformLocation(colourProgram, "zoneGrade");
       colourZoneFx = glGetUniformLocation(colourProgram, "zoneFx");
+      colourTuneA = glGetUniformLocation(colourProgram, "tuneA");
+      colourTuneB = glGetUniformLocation(colourProgram, "tuneB");
     }
     PassTexture(&colourTex, &colourTexW, &colourTexH, w, h);
     const GLuint from = ShownXfb();
     glUseProgram(colourProgram);
-    glUniform1i(colourModeLoc, colourMode);
+    glUniform1i(colourModeLoc, ColourLook());
+    float ta[4], tb[4];
+    TuneValues(ta, tb);
+    glUniform4fv(colourTuneA, 1, ta);
+    glUniform4fv(colourTuneB, 1, tb);
     glUniform1f(colourStrengthLoc, colourStrength);
     glUniform1f(colourSeedLoc, static_cast<float>(stats.colourPasses % 97u) * 1.37f);  // the grain moves (mode 3)
     {
@@ -2590,9 +2597,9 @@ struct GlRenderer final : GxCore {
     glUniform4fv(atmosShape, 1, colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
     {
       // the depth of the figures: contact shadow, rim, its colour
-      const float *lv = lightFx > 0 ? fixed::kLightFx[lightFx - 1] : fixed::kAtmosNone;
-      const float scale = static_cast<float>(Lo(kEfbWidth)) / 640.0f;
-      glUniform4f(atmosFx, lv[0], lv[1], 0.0f, scale);
+      float fx[4];
+      DepthFx(fx, static_cast<float>(Lo(kEfbWidth)) / 640.0f);
+      glUniform4fv(atmosFx, 1, fx);
       float lc[4];
       fixed::LightFxColour(colourMode, room, SceneFog(), lc);
       glUniform4fv(atmosLightCol, 1, lc);

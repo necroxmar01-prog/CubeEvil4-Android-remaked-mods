@@ -2762,8 +2762,8 @@ struct VkRenderer final : GxCore {
     Put(pc, atmosFx, "shape", colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
     {
       // the depth of the figures: contact shadow, rim, its colour
-      const float *lv = lightFx > 0 ? fixed::kLightFx[lightFx - 1] : fixed::kAtmosNone;
-      const float fxv[4] = {lv[0], lv[1], 0.0f, static_cast<float>(Lo(kEfbWidth)) / 640.0f};
+      float fxv[4];
+      DepthFx(fxv, static_cast<float>(Lo(kEfbWidth)) / 640.0f);
       float lc[4];
       fixed::LightFxColour(colourMode, room, SceneFog(), lc);
       Put(pc, atmosFx, "fx", fxv);
@@ -4202,7 +4202,7 @@ struct VkRenderer final : GxCore {
   // Colour (0.99.9): the picture shown so far (w x h texels) graded (GlRenderer::Colour)
   void FilterColour(int w, int h) {
     colourShown = false;
-    if (colourMode <= 0 || colourFailed || !ImageOf(xfbId) || w < 16 || h < 16)
+    if (ColourLook() <= 0 || colourFailed || !ImageOf(xfbId) || w < 16 || h < 16)
       return;
     if (!FilterProgram(colourFx, fixed::kQuadVs, fixed::kColourFs, "colour")) {
       colourFailed = true;
@@ -4211,7 +4211,11 @@ struct VkRenderer final : GxCore {
     if (!FilterImage(colourImg, w, h))
       return;
     std::vector<std::uint8_t> pc(colourFx.constants.bytes, 0);
-    const std::int32_t mode = colourMode;
+    const std::int32_t mode = ColourLook();
+    float ta[4], tb[4];
+    TuneValues(ta, tb);
+    Put(pc, colourFx, "tuneA", ta);
+    Put(pc, colourFx, "tuneB", tb);
     Put(pc, colourFx, "mode", mode);
     Put(pc, colourFx, "strength", colourStrength);
     const float seed = static_cast<float>(stats.colourPasses % 97u) * 1.37f;  // the grain moves (mode 3)

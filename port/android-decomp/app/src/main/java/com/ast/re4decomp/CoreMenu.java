@@ -1428,6 +1428,33 @@ final class CoreMenu extends Dialog {
     });
     valueLabel(strength[0], R.string.ingame_colour_strength, sharpenLabels[colourLevel(graphics)], colourMode(graphics) != 0);
     indentedHelp(s(R.string.ingame_colour_help));
+    // fine tuning (24.12.2026, DevJunior: "que como tal funcione como reshade"): a slider for each part of the depth and the colour,
+    // seen at once; the last cell sets all of them back
+    MenuLayout.Buttons tuneRows = buttonsRow(labelledOptions(R.string.ingame_tune));
+    final int[] tuneNames = {R.string.ingame_tune_shadow, R.string.ingame_tune_shadow_size, R.string.ingame_tune_rim,
+        R.string.ingame_tune_sharp, R.string.ingame_tune_clarity, R.string.ingame_tune_contrast, R.string.ingame_tune_saturation,
+        R.string.ingame_tune_dark, R.string.ingame_tune_warmth};
+    final SliderCell[] tuneCells = new SliderCell[tuneNames.length];
+    for (int i = 0; i < tuneNames.length; i++) {
+      final int index = i, least = CoreBridge.TUNE_LEAST[i], step = CoreBridge.TUNE_STEP[i];
+      final boolean signed = least < 0;
+      tuneCells[i] = sliderCell(tuneRows, tuneNames[i], (CoreBridge.TUNE_MOST[i] - least) / step,
+          (CoreBridge.tune(graphics, i) - least) / step,
+          p -> { int v = least + p * step; return signed ? (v > 0 ? "+" : "") + v : v + " %"; }, p -> {
+            graphics.edit().putInt("tune" + index, least + p * step).apply();
+            CoreBridge.setTune(index, least + p * step);
+          });
+    }
+    cellAction(tuneRows, s(R.string.ingame_tune_reset), v -> {
+      SharedPreferences.Editor edit = graphics.edit();
+      for (int i = 0; i < tuneCells.length; i++) {
+        edit.remove("tune" + i);
+        tuneCells[i].bar.setProgress((CoreBridge.TUNE_OWN[i] - CoreBridge.TUNE_LEAST[i]) / CoreBridge.TUNE_STEP[i]);
+        CoreBridge.setTune(i, CoreBridge.TUNE_OWN[i]);
+      }
+      edit.apply();
+    });
+    indentedHelp(s(R.string.ingame_tune_help));
     heading(R.string.ingame_optional_features);
     // the current room's outline at the bottom left, turning with the player (wish of the project owner, 04.11.2026)
     // (1.1.0, the project owner's third menu round, 21.11.2026) minimap | photo mode on top, the Information HUD under
