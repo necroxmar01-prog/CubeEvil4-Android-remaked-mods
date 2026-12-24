@@ -82,7 +82,11 @@ def enlarge(x, k):
     return big + (grain * np.clip(local / (local.mean() + 1e-6), 0.3, 1.6) * 0.55)[..., None]
 
 
+COLOUR = 1.6  # how much more of their own colour the textures keep than the recipes of the first night (v1 .. v6)
+
+
 def tone(x, sat, gain, tint, contrast=1.0):
+    sat = min(1.0, sat * COLOUR)
     lum = (x @ LUMA)[..., None]
     mean = lum.mean()
     x = lum + (x - lum) * sat
@@ -205,9 +209,11 @@ def cuts(lit):
 # The night of the remake's first forest, measured on captures of it (mist 42 62 78 and up only where the moon falls in,
 # the picture's middle value 7 .. 21, ground on average 13 21 28): fog colour, how far the fog's end stays, the other parallel lights' factors, the figures' ambient
 # light, the moon's colour (at intensity 1).
+# (24.12.2026, the player: "se pierden más los colores y debe de estar ligeramente más clarito") a little lighter, and the light
+# less blue, so that wood, moss, mud and dead leaves keep their own hues; the cold comes from the mist and the beams.
 NIGHTS = {
-    "dark": ((25, 40, 51), 0.60, (0.09, 0.14, 0.19), (10, 14, 19), (62, 84, 104)),
-    "clear": ((36, 55, 68), 0.66, (0.15, 0.22, 0.28), (16, 22, 28), (96, 126, 152)),
+    "dark": ((29, 45, 56), 0.62, (0.145, 0.175, 0.205), (17, 20, 24), (90, 103, 118)),
+    "clear": ((38, 57, 69), 0.66, (0.21, 0.25, 0.29), (23, 27, 31), (124, 141, 160)),
 }
 MOON_HEIGHT = 62.0  # degrees above the horizon (the room's highest light stands at 45)
 

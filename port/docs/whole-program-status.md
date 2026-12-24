@@ -26683,3 +26683,5 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - `port/tools/room_forest.py`: jeder Mondstrahl in r100 hat jetzt auch ein echtes Licht des Spiels (LIT, Typ 3, Maske 0x51: Figuren, Kleidung, Waffen,
   nicht die Kulisse), in allen 16 Lichtschnitten; vorher waren die Strahlen nur gezeichnet und fielen nicht auf Leon. Höchstens 7 von 8
   Lichtern je Figur (gerechnet über den ganzen Boden), im Strahl etwa das Dreifache des Lichts auf der Mondseite. Nur Daten, kein neuer Kern.
+- `port/tools/room_look.py`: die Nacht von r100 etwas heller und farbiger (Wunsch des Testers): Licht weniger blau, Texturen behalten das 1,6-Fache ihrer eigenen
+  Farbe, Nebel 29/45/56 (vorher 25/40/51). Sein Bild war zusätzlich vom Farbfilter „Requiem“ (Stark) blau gefärbt, der in r100 eigenen Nebel auflegt.
