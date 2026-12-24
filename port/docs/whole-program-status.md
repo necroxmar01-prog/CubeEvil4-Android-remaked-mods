@@ -26731,3 +26731,11 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   hatten das Blech der Dächer auch als Wand: dort zeigt der Teil jetzt auf das rostige Blech. Lichter, Formen, Kollision, Gegner und Skripte
   unverändert (die übrigen Einträge Byte für Byte geprüft). Die Bilder kommen vom Spieler (`--pictures`), keines liegt im Repository.
 - Raumarchiv 5,5 → 7,7 MB (r100 mit Paket: 7,5 MB; Raumspeicher rund 28 MB). `re4_format_compare --room r101` OK. Nicht auf dem Gerät geprüft.
+
+## 24.12.2026 – Mods: das Dorf (r101), Teil 2: Formen
+
+- `port/tools/room_village_build.py` legt neue Formen auf die Häuser des Raums (gefunden über ihre Texturen): runde Dachziegel, Firste, Steine auf den
+  Dächern, Ecksteine, Bruchstein am Mauerfuß, angelehnte Bretter (nicht an Türen, Fenstern, Leitern: AEV und ETS), der Wachturm als Ruine ohne Dach,
+  Brunnen mit Aufsatz und Pflaster, Scheite und Steine um das Feuer, Schornsteinplatten, 170 Tannen und eine Hügelkette. Sechs Modelle, rund 36.000
+  Dreiecke (der Raum hatte rund 136.000), sieben Texturen. Drei Dächer mit eigenen Wellen (Modelle 9, 38, 62) bleiben. Kollision unverändert.
+- Raumarchiv 7,7 → 10,1 MB. `re4_format_compare --room r101` OK, alle übrigen Einträge gleich. Leistung und Aussehen auf dem Gerät nicht geprüft.
