@@ -1,9 +1,20 @@
-# Patch 1024 (mods, 24.12.2026). Not a bug of the prototype: the game's own Leon with the vest always wears its outfit.
+# Patch 1024 (mods, 24.12.2026). Not a bug of the prototype: the game's own Leon with the vest always wears its outfit, and on
+# Professional the game gives the vest no effect on purpose.
 # pl_sub.cpp PlIsArmor: Leon is protected whenever he has the bulletproof vest 0xFE. With an outfit chosen in the app (patch 0902,
 # runtime/wardrobe.cpp) he does not wear the vest's outfit, and until now the vest he had bought did nothing; the cheat "Leon's
-# jacket" (patch 0235) had this rule already.
+# jacket" (patch 0235) had this rule already. On Professional as well (DevJunior: "En profesional tambien que este disponible"); the
+# special costume alone still gives nothing there.
 --- a/src/game/pl_sub.cpp
 +++ b/src/game/pl_sub.cpp
+@@ -1057,7 +1057,7 @@
+ // Leon wears the armor (costume 2 / 3) â no damage; off with System_flg 0x20.
+ int PlIsArmor()
+ {
+-    if (SysFlagChk(pG, SYS_HARD_MODE)) {
++    if (SysFlagChk(pG, SYS_HARD_MODE) && !re4_vest_worn()) { /* patch 1024 (mods): on Professional too */
+         return 0;
+     }
+     if (pG->pl_type != 0) {
 @@ -1066,7 +1066,7 @@
      }
      /* PORT (patch 0235): with the cheat "Leon's jacket" he wears the jacket (costume 0), and the vest he has still

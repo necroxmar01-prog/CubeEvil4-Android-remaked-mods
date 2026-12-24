@@ -540,7 +540,7 @@
     <string name="ingame_cheat_raised">已有 %1$s：现已升到最高等级。</string>
     <string name="ingame_cheat_not_now">现在不行：只能在里昂游玩时使用，不能在手提箱、地图或影片中。</string>
     <string name="ingame_cheat_no_room">手提箱里没有空位。</string>
-    <string name="ingame_cheat_vest_useless">防弹衣在专家难度、附加游戏或特殊服装下不起作用。</string>
+    <string name="ingame_cheat_vest_useless">防弹衣在附加游戏中不起作用,而特殊服装已提供同等保护。</string>
     <string name="ingame_cheat_queued">游戏继续后就会完成。</string>
     <string name="ingame_cheat_unsupported">这个游戏核心没有作弊功能。</string>
     <string name="ingame_cheat_qte">自动 QTE</string>
@@ -770,7 +770,7 @@
     <string name="ingame_ashley_gun">阿什莉的手枪</string>
     <string name="ingame_ashley_gun_help">Ashley 的手枪：从手提箱给 Ashley 一把手枪（装备，然后选 Ashley）。作为同伴，她在跟随你和等待时都会射击附近的敌人。每把手枪保留自己的外观、威力、弹匣和装填速度，她的备用子弹永不耗尽。她拿着手枪时，手枪不占手提箱空间；按住给 Ashley 下命令的按钮（等待 / 跟随）即可收回。在她自己的章节中，像 Leon 一样，按住瞄准键并按射击键开枪。按装填键装填。</string>
     <string name="ingame_melee_help">近战：带有 melee/melee.dat 的模组会替换对眩晕敌人的踢击动画。扭断脖子：里昂像汉克一样终结站立的眩晕村民（需要光盘中佣兵模式的 em/em60.drs 文件）；带寄生虫的敌人仍然用踢击。 斧劈：对跪地眩晕的敌人，里昂用小刀使出村民的斧头攻击，而不是踢击（若皮肤把小刀换成了斧头，就会显示斧头）。 随机混合：每次终结技在游戏原有的和已开启的之中随机选择；关闭时始终使用你的选择。站立眩晕的村民也可以被处决：他会跪下并挨上斧劈。 击碎箱子：靠近箱子、木桶或花瓶时，按动作键（踢）Leon 会用刀快速一挥将其打碎。 拳脚攻击：配合含有 melee/fists.dat 的模组，轻按一下小刀键，里昂会出拳和踢腿（生化危机6风格的连招，每按一下出下一击），而不是挥刀；按住该键仍会举起小刀。 若按键布局中的射击键可单独使用（重制版布局：R2），不瞄准时按该键出拳踢腿，轻按小刀键则使出斧头连击。</string>
-    <string name="ingame_outfit_help">剧情给里昂的服装，或始终穿第一套（带夹克）或第二套（不带）；立即更换，房间在他所在位置重新开始。背后的武器：他最后拿过的长武器（霰弹枪、步枪、冲锋枪、火箭筒）在手提箱里而不在手上时挂在他背后。倾斜、高度、与背部的距离和肩膀可随意调整；“过场动画中”在过场中也显示。</string>
+    <string name="ingame_outfit_help">剧情给里昂的服装，或始终穿第一套（带夹克）或第二套（不带）；立即更换，房间在他所在位置重新开始。背后的武器：他最后拿过的长武器（霰弹枪、步枪、冲锋枪、火箭筒）在手提箱里而不在手上时挂在他背后。倾斜、高度、与背部的距离和肩膀可随意调整；“过场动画中”在过场中也显示。穿上防弹衣后，他会换上对应的服装，过场中也是如此。</string>
     <!-- the cheat menu's weapon list (11.11.2026) -->
     <string name="ingame_wep_handgun">手枪</string>
     <string name="ingame_wep_punisher">Punisher</string>

@@ -2132,6 +2132,12 @@ int re4_cheat_leon_jacket(void)
     return on ? 1 : 0;
 }
 
+// runtime/wardrobe.cpp: the same without noting it (jacketChange)
+int re4_leon_jacket_on(void)
+{
+    return jacketActive() ? 1 : 0;
+}
+
 // Patch 0236 (r10b.cpp, r20b.cpp, r227.cpp, r317.cpp): the cutscenes' Leon wears the jacket where his rule gives the
 // shirt or the vest, so his event part 2 is the jacket's front and collar (ev000e), not the shirt's small part
 // (pl000e) that some of those scenes hide: the cheat, his rule 1 or 2, and the event body from his archive in the

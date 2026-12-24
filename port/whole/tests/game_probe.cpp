@@ -3673,7 +3673,7 @@ extern "C" int re4probe_wardrobe(void)
     re4_wardrobe_set(0, 0);
     bad |= re4_leon_outfit(1) != 1 || re4_leon_outfit(2) != 2 ? 1 : 0;  // the story's rule
     re4_wardrobe_set(1, 0);
-    bad |= re4_leon_outfit(1) != 0 || re4_leon_outfit(2) != 0 ? 2 : 0;  // always the jacket
+    bad |= re4_leon_outfit(1) != 0 || re4_leon_outfit(2) != 2 ? 2 : 0;  // always the jacket, but the vest comes first
     re4_aim_set(100 << 8 | 2 << 22);
     bad |= re4_leon_outfit(0) != 1 ? 4 : 0;                             // the aim bits: the second outfit
     pG->game_costume = 1;

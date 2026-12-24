@@ -6,7 +6,9 @@
 //    second outfit, the armour with its item), or always the first (pl00, the jacket) or the second (pl08, without
 //    it). Patch 0902 lets PlSetCostume ask re4_leon_outfit; a change while playing restarts the room where Leon
 //    stands, as the cheat menu's character does (runtime/cheats.cpp), and the room's start reads his archive anew
-//    (re4_wardrobe_room). The special costume (game_costume 1) and the other characters keep theirs.
+//    (re4_wardrobe_room). The special costume (game_costume 1) and the other characters keep theirs. The bulletproof vest comes
+//    first (DevJunior, 24.12.2026: "para el chaleco te cambie al traje correspondiente para usarlo en la historia"): with it Leon
+//    wears its outfit, in the game and the cutscenes, whatever is chosen; only the cheat "Leon's jacket" still hides it.
 //  - "Weapon on the back": the last long weapon Leon held (shotguns, rifles, TMP, Chicago Typewriter, rocket
 //    launcher, mine thrower) hangs on his back while it is still in the case and not in his hands. Its model comes
 //    from the weapon's own file (the first part, the archive the weapon module reads; read here with DVDRead, so
@@ -45,6 +47,9 @@ extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" int re4_player_modded(void);                        // runtime/dvd.cpp: the player's file is a mod
 extern "C" int re4_backpack_is(const void* model);             // runtime/mod_items.cpp
 int PlSetCostume();                                            // pl_sub.cpp
+
+extern "C" int re4_leon_outfit(int costume);
+extern "C" int re4_leon_jacket_on(void);  // runtime/cheats.cpp
 
 namespace {
 
@@ -644,7 +649,7 @@ void outfitFrame()
     if (outfit == 0 && !gForced) {
         return;  // the story's rule, as the game keeps it
     }
-    const int want = outfit == 1 ? 0 : outfit == 2 ? 1 : storyCostume();
+    const int want = re4_leon_outfit(re4_leon_jacket_on() ? 0 : storyCostume());
     if (want == pG->pl_costume) {
         gForced = outfit != 0;
         gTried = -1;
@@ -704,8 +709,18 @@ extern "C" int re4_leon_outfit(int costume)
     if (!outfitApplies()) {
         return costume;
     }
+    if (costume == 2) {
+        return 2;  // the vest's
+    }
     const int outfit = gOutfit.load(std::memory_order_relaxed);
     return outfit == 1 ? 0 : outfit == 2 ? 1 : costume;
+}
+
+// vest.cpp: the vest was given while playing (the cheat page): its outfit at once, as a changed choice (outfitFrame)
+extern "C" void re4_wardrobe_vest(void)
+{
+    gForced = true;
+    gTried = -1;
 }
 
 // Patch 0195's room start (runtime/cheats.cpp re4_story_char_room, before ReadPlayerData): the outfit the app

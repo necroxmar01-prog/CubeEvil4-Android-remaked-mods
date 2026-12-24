@@ -26654,3 +26654,15 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Geprüft: i686, x86_64, armhf ohne Baufehler, `runtime-test` und `core-test` 0 failed (neu: Stufe wählen, wechseln, neu geben,
   Schutz in der Jacke). Auf armhf (qemu) scheitert `--movie-test` („no sound“) mit und ohne diese Änderung gleich.
   Nicht geprüft: auf einem Gerät.
+
+## 24.12.2026: Schutzweste auch auf „Profi“, mit ihrer eigenen Kleidung
+
+- Wunsch von DevJunior: Die Weste gibt es auch auf „Profi“, beim Händler und auf der Seite „Cheats & Mods“, und sie wirkt dort.
+  `vest.cpp noUse` (nur noch Extraspiele und das Spezialkostüm außerhalb von „Profi“), Patch 1024 erweitert (`PlIsArmor`: die Sperre
+  für „Profi“ gilt nur ohne Weste; das Spezialkostüm allein schützt dort weiter nicht).
+- Wunsch von DevJunior: Mit der Weste trägt Leon ihre Kleidung, im Spiel und in Zwischensequenzen, auch wenn in der App eine
+  andere fest gewählt ist (`wardrobe.cpp re4_leon_outfit`). Von der Cheat-Seite gegeben wechselt er sofort: Der Raum beginnt dort
+  neu, wo er steht, wie bei „Leons Kleidung“. Nur der Cheat „Leons Jacke“ verdeckt sie weiterhin.
+- Texte in 11 Sprachen angepasst. Geprüft: i686, x86_64, armhf ohne Baufehler, `runtime-test` und `core-test` 0 failed (neu:
+  „Profi“ mit und ohne Weste, Spezialkostüm, Vorrang der Weste vor der gewählten Kleidung). armhf: `--movie-test` wie zuvor
+  „no sound“ unter qemu. Nicht geprüft: auf einem Gerät.

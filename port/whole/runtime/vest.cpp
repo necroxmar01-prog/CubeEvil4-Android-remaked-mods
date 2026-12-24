@@ -18,6 +18,7 @@
 #include "re4_runtime.h"
 
 extern "C" void re4_log(const char* fmt, ...);
+extern "C" void re4_wardrobe_vest(void);  // runtime/wardrobe.cpp
 int PlIsArmor();  // pl_sub.cpp
 
 namespace {
@@ -26,12 +27,15 @@ const int kVest = 0xFE, kLevels = 3;
 const int kPrice[kLevels] = {5000, 25000, 60000};
 const f32 kRate[kLevels] = {0.9f, 0.8f, 0.7f};
 bool gShop;  // the merchant's Buy list asks for a text: the level he sells next
-bool gDue;   // given by the cheat page: his body follows when the next sub screen closes, or with the next room
+bool gDue;   // given by the cheat page: the room starts again for its outfit (wardrobe.cpp); where it cannot, his body follows when the
+             // next sub screen closes, or with the next room
 
-// Professional, the special costume, the extra games: there the armour does nothing, or he wears a whole one already
+// The extra games, and the special costume, which is a whole armour already; on Professional (since 24.12.2026, DevJunior: "En
+// profesional también que esté disponible"; the game has it do nothing there) the costume protects from nothing, the vest does
 bool noUse()
 {
-    return SysFlagChk(pG, SYS_HARD_MODE) || pG->game_mode > 5 || pG->game_costume == 1;
+    return SysFlagChk(pG, SYS_OMAKE_ADA_GAME) || SysFlagChk(pG, SYS_OMAKE_ETC_GAME) ||
+           (pG->game_costume == 1 && !SysFlagChk(pG, SYS_HARD_MODE));
 }
 
 cItem* owned()
@@ -96,8 +100,7 @@ float re4_vest_rate(void)
     return kRate[(level ? level : kLevels) - 1];
 }
 
-// merchant.cpp stockNum: a level left to buy. None on Professional, where the armour does nothing (PlIsArmor), nor over the special
-// costume, which has one
+// merchant.cpp stockNum: a level left to buy (not where it is of no use: noUse)
 int re4_vest_stock(void)
 {
     return levelOf(owned()) < kLevels && !noUse();
@@ -175,6 +178,7 @@ int re4_vest_give(int level)
             return -1;
         }
         gDue = true;
+        re4_wardrobe_vest();
     }
     p->lv = (u16) level;
     re4_log("vest: level %d from the cheat page", level);
@@ -273,8 +277,29 @@ int re4_vest_selftest(void)
     if (owned()) {
         owned()->flags = 0;
     }
+    // Professional: sold, given and worth something, in the special costume too; without it nothing. The costume elsewhere: of no use
+    const bool keepHard = SysFlagChk(pG, SYS_HARD_MODE) != 0;
     pG->game_mode = 6;
-    bad |= m->stockNum(kVest) != 0 || re4_vest_give(1) != 4 || owned() ? 512 : 0;
+    SysFlagOn(pG, SYS_HARD_MODE);
+    pG->pl_type = 0;
+    pG->pl_costume = 2;
+    for (int costume = 0; costume < 2; costume++) {
+        pG->game_costume = costume;
+        bad |= PlIsArmor() || m->stockNum(kVest) != 1 || re4_vest_give(2) != 1 || !PlIsArmor() || re4_vest_rate() != kRate[1] ||
+               m->sellPrice(kVest, 1) != kPrice[2] ? 512 : 0;
+        gDue = false;
+        if (owned()) {
+            owned()->flags = 0;
+        }
+    }
+    pG->game_mode = 3;
+    SysFlagOff(pG, SYS_HARD_MODE);
+    bad |= m->stockNum(kVest) != 0 || re4_vest_give(1) != 4 || owned() ? 32768 : 0;
+    pG->pl_type = keepType;
+    pG->pl_costume = keepWorn;
+    if (keepHard) {
+        SysFlagOn(pG, SYS_HARD_MODE);
+    }
     pG->game_mode = keepMode;
     pG->game_costume = keepCostume;
     ItemMgr.m_pItem = keep;
