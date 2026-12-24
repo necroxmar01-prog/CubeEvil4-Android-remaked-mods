@@ -367,7 +367,7 @@ public:
   // a few pictures. Takes effect with the next chunk.
   void SetFlares(bool on);
   void SetLightFx(int level);  // "Character depth" (GxCore::SetLightFx)
-  void SetTune(const int *percent);  // "Fine tuning", nine values (GxCore::tune)
+  void SetTune(const int *percent);  // "Fine tuning", ten values (GxCore::tune)
   // With the lens flares on: the soft glow and fine star at each light too (true, the default: the menu's "Halos +
   // lens flares"), or only the coloured ghosts towards the picture's centre (false: "Lens flares"; 0.99.6).
   void SetFlareHalos(bool on);

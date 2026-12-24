@@ -1433,7 +1433,7 @@ final class CoreMenu extends Dialog {
     MenuLayout.Buttons tuneRows = buttonsRow(labelledOptions(R.string.ingame_tune));
     final int[] tuneNames = {R.string.ingame_tune_shadow, R.string.ingame_tune_shadow_size, R.string.ingame_tune_rim,
         R.string.ingame_tune_sharp, R.string.ingame_tune_clarity, R.string.ingame_tune_contrast, R.string.ingame_tune_saturation,
-        R.string.ingame_tune_dark, R.string.ingame_tune_warmth};
+        R.string.ingame_tune_dark, R.string.ingame_tune_warmth, R.string.ingame_tune_palette};
     final SliderCell[] tuneCells = new SliderCell[tuneNames.length];
     for (int i = 0; i < tuneNames.length; i++) {
       final int index = i, least = CoreBridge.TUNE_LEAST[i], step = CoreBridge.TUNE_STEP[i];

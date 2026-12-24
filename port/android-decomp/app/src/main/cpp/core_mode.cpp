@@ -752,7 +752,7 @@ std::atomic<int> optUpscaler{0};  // the menu's upscaler (CoreBridge.setUpscaler
 std::atomic<int> optSharperText{1};  // "Sharper menu text" (CoreBridge.setSharperText; on by default)
 std::atomic<int> optLaserColour{0};  // the menu's laser sight colour (CoreBridge.setLaserColour), sent at the start
 std::atomic<int> optMinimap{0};   // the menu's minimap (CoreBridge.setMinimap)
-std::atomic<int> optTune[9] = {100, 100, 100, 100, 100, 100, 100, 0, 0};  // the menu's "Fine tuning" (CoreBridge.setTune)
+std::atomic<int> optTune[10] = {100, 100, 100, 100, 100, 100, 100, 0, 0, 100};  // the menu's "Fine tuning" (CoreBridge.setTune)
 std::atomic<int> optLightFx{0};  // the menu's "Remake lighting": 0 off, 1 light, 2 strong (CoreBridge.setLightFx)
 // (1.2.9) "Recording mode" (CoreBridge.setRecordingMode, off at every start): the minimap stays out while it is on
 std::atomic<int> optRecording{0};
@@ -3168,8 +3168,8 @@ bool drawGx() {
   gx->SetFlares(optFlares.load() != 0 || flaresEnv);
   gx->SetLightFx(optLightFx.load());
   {
-    int tune[9];
-    for (int i = 0; i < 9; i++)
+    int tune[10];
+    for (int i = 0; i < 10; i++)
       tune[i] = optTune[i].load();
     gx->SetTune(tune);
   }
@@ -5244,7 +5244,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setLightFx(J
 
 // "Fine tuning" (the menu, DevJunior, 24.12.2026: "que funcione como reshade"): value `index` of GxCore::tune in percent
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setTune(JNIEnv *, jclass, jint index, jint percent) {
-  if (index >= 0 && index < 9)
+  if (index >= 0 && index < 10)
     optTune[index].store(percent);
 }
 

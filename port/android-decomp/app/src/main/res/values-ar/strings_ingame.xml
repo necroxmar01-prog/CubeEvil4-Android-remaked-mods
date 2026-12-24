@@ -478,8 +478,9 @@
     <string name="ingame_tune_saturation">التشبع</string>
     <string name="ingame_tune_dark">الدرجات الداكنة</string>
     <string name="ingame_tune_warmth">الدفء</string>
+    <string name="ingame_tune_palette">ألوان Requiem</string>
     <string name="ingame_tune_reset">استعادة</string>
-    <string name="ingame_tune_help">تحتاج الثلاثة الأولى إلى عمق الشخصيات؛ أما البقية فتعمل مع أي لون أو بدونه. لا تؤثر الحدة والتباين الموضعي في الفيلم الدافئ ورعب البقاء، ولا يؤثر التباين الموضعي في Requiem.</string>
+    <string name="ingame_tune_help">تحتاج الثلاثة الأولى إلى عمق الشخصيات؛ أما البقية فتعمل مع أي لون أو بدونه. لا تؤثر الحدة والتباين الموضعي في الفيلم الدافئ ورعب البقاء، ولا يؤثر التباين الموضعي في Requiem. تعمل ألوان Requiem مع وضوح: عند 0 % تبقى ألوان المشهد نفسها.</string>
     <string name="ingame_skip_normal_help">‏تخطي الإطارات عادي: عندما تتأخر شريحة الرسوميات يُتخطى إطار جاهز حتى تحافظ اللعبة على سرعتها العادية.</string>
     <string name="ingame_skip_aggressive_help">تخطي الإطارات قوي: تتخطى اللعبة بنفسها إطارًا واحدًا من كل إطارين على الأكثر عندما تتأخر؛ وهو أسرع بكثير في الهواتف ذات المعالج البطيء.</string>
     <string name="ingame_skip_auto">تلقائي</string>

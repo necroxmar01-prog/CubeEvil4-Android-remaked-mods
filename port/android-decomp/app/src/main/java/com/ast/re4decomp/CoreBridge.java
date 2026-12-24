@@ -374,10 +374,10 @@ public final class CoreBridge {
    *  2 strong. The "Remake lighting" of 27.11.2026 (key "lightFx", with light shafts) stuttered: its stored level is not read. */
   public static native void setLightFx(int level);
   /** "Fine tuning" (DevJunior, 24.12.2026): value `index` in percent (GxCore::tune: the contact shadow, its size, the rim; sharpness,
-   *  local contrast, contrast, saturation; dark tones, warmth). */
+   *  local contrast, contrast, saturation; dark tones, warmth; Requiem's palette in "Definition"). */
   public static native void setTune(int index, int percent);
-  static final int[] TUNE_LEAST = {0, 50, 0, 0, 0, 50, 0, -100, -100}, TUNE_MOST = {200, 200, 200, 200, 200, 150, 200, 100, 100},
-      TUNE_OWN = {100, 100, 100, 100, 100, 100, 100, 0, 0}, TUNE_STEP = {10, 10, 10, 10, 10, 5, 5, 10, 10};
+  static final int[] TUNE_LEAST = {0, 50, 0, 0, 0, 50, 0, -100, -100, 0}, TUNE_MOST = {200, 200, 200, 200, 200, 150, 200, 100, 100, 100},
+      TUNE_OWN = {100, 100, 100, 100, 100, 100, 100, 0, 0, 100}, TUNE_STEP = {10, 10, 10, 10, 10, 5, 5, 10, 10, 10};
   static int tune(android.content.SharedPreferences g, int index) {
     return Math.max(TUNE_LEAST[index], Math.min(TUNE_MOST[index], g.getInt("tune" + index, TUNE_OWN[index])));
   }

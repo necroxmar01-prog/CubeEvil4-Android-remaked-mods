@@ -26796,3 +26796,12 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Kontaktschatten jetzt an der eigenen Größe des Rings gemessen (Nase, Lippen, Pony zählen), acht statt vier Tiefen unter 3 m. Schärfe von „Definition“ milder.
 - Geprüft: `gx_gl_check` 0 Fehler (neu: jeder Regler tut nur das Seine, Vorgabe ohne Durchgang), strenge Shaderprüfung 0 abgelehnt, Übersetzungen ok; Leons Gesicht
   mit dem Renderer der App gezeichnet und angesehen. Nicht geprüft: Menü, Kosten auf dem Gerät, Vulkan.
+
+## 24.12.2026 – Mods: „Definition“ mit den Farben von Requiem
+
+- Rückmeldungen: „quisiera que tuviera la paleta de colores del réquiem“ und zum Bild von „Definition“: „este fue el que más me gustó, solo que no quiero que se vea como
+  filtro sepia“. Der Sepiaton kam vom ungleichen Abzug des Umgebungslichts und von der warmen Zonentönung: der Abzug ist jetzt neutral, die Tönung ein Drittel.
+- Darüber Requiems eigene Farbrechnung: voll auf Grau, Hintergrund und Schatten, 40 % auf Haut und Haar. Zehnter Regler „Requiem-Palette“ (0 bis 100 %, Vorgabe 100).
+  Keine zusätzlichen Texturzugriffe.
+- Geprüft: `gx_gl_check` 0 Fehler (neu: Grau wie bei Requiem, bei 0 % neutral), strenge Shaderprüfung 0 abgelehnt, Übersetzungen ok, Leons Gesicht gezeichnet und
+  angesehen. Nicht auf dem Gerät und nicht mit Vulkan geprüft.

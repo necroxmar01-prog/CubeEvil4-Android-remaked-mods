@@ -756,11 +756,11 @@ struct GxCore {
   // lighting"): 0 off, 1 light, 2 strong; drawn in the atmosphere pass (with or without its haze)
   int lightFx = 0;
   // the menu's "Fine tuning" (SetTune), percent: the figures' contact shadow, its size, their rim; sharpness, local contrast,
-  // contrast, saturation; then dark tones and warmth, -100..100
-  static constexpr int kTunes = 9;
-  int tune[kTunes] = {100, 100, 100, 100, 100, 100, 100, 0, 0};
+  // contrast, saturation; then dark tones and warmth, -100..100; Requiem's palette in "Definition"
+  static constexpr int kTunes = 10;
+  int tune[kTunes] = {100, 100, 100, 100, 100, 100, 100, 0, 0, 100};
   bool PictureTuned() const {
-    for (int i = 3; i < kTunes; i++)
+    for (int i = 3; i < 9; i++)
       if (tune[i] != (i < 7 ? 100 : 0))
         return true;
     return false;

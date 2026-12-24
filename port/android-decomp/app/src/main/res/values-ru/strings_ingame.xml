@@ -467,8 +467,9 @@
     <string name="ingame_tune_saturation">Насыщенность</string>
     <string name="ingame_tune_dark">Тёмные тона</string>
     <string name="ingame_tune_warmth">Теплота</string>
+    <string name="ingame_tune_palette">Палитра Requiem</string>
     <string name="ingame_tune_reset">Сбросить</string>
-    <string name="ingame_tune_help">Первым трём нужен «Объём персонажей»; остальные работают с любым цветом и без него. Резкость и локальный контраст не действуют в режимах «Тёплая плёнка» и «Хоррор на выживание», а локальный контраст — и в Requiem.</string>
+    <string name="ingame_tune_help">Первым трём нужен «Объём персонажей»; остальные работают с любым цветом и без него. Резкость и локальный контраст не действуют в режимах «Тёплая плёнка» и «Хоррор на выживание», а локальный контраст — и в Requiem. Палитра Requiem действует в режиме «Чёткость»: при 0 % остаются собственные цвета сцены.</string>
     <string name="ingame_skip_normal_help">Пропуск кадров «Обычный»: если графический чип не успевает, готовый кадр пропускается, чтобы игра шла с обычной скоростью.</string>
     <string name="ingame_skip_aggressive_help">Пропуск кадров «Агрессивный»: игра сама пропускает не больше одного кадра из двух, когда отстаёт; намного быстрее на телефонах с медленным процессором.</string>
     <string name="ingame_skip_auto">Авто</string>

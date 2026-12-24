@@ -762,7 +762,7 @@ constexpr char kColourFs[] =
     "uniform float seed;\n"
     "uniform vec4 zoneLo;\nuniform vec4 zoneHi;\nuniform vec4 zoneGrade;\nuniform vec4 zoneFx;\n"
     // the menu's "Fine tuning" (DevJunior, 24.12.2026: "que funcione como reshade", GxCore::tune): tuneA = sharpness and local
-    // contrast (times the look's own), contrast, saturation (1: as it is); tuneB = dark tones, warmth (0)
+    // contrast (times the look's own), contrast, saturation (1: as it is); tuneB = dark tones, warmth (0), Requiem's palette in "Definition" (1)
     "uniform vec4 tuneA;\nuniform vec4 tuneB;\n"
     "in vec2 vUv;\nout vec4 o;\n"
     "float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }\n"
@@ -806,14 +806,7 @@ constexpr char kColourFs[] =
     // surroundings, it looks yellow": the figures kept their warm colours while everything round them turned cold)
     // the scene's cold cast on coloured things too (70 %, greys all of it), and a gentler colour lift
     "    float w = 0.7 + 0.3 * grey;\n"
-    "    if (mode == 4) {\n"
-    // "Definition" (24.12.2026, DevJunior's ReShade preset as the example: ambient light taken out, local contrast in the dark
-    // parts, black point, contrast, sharpening; nine effects there, own maths here, on the four texels read already): no
-    // cold cast; the middle tones stay where they were
-    "      g = max(c - vec3(0.021, 0.036, 0.034) * (1.0 - c) * (1.0 - c), 0.0);\n"
-    "      g = scurve(pow(g, vec3(0.90)), 0.35);\n"
-    "      g = clamp(vec3(lum(g)) + (g - vec3(lum(g))) * 1.04, 0.0, 1.0);\n"
-    "    } else if (mode == 5) {\n"
+    "    if (mode == 5) {\n"
     "      g = c;\n"
     "    } else {\n"
     "    g = vec3(l) + (c - vec3(l)) * 1.05;\n"
@@ -824,14 +817,27 @@ constexpr char kColourFs[] =
     "    g = scurve(pow(g, vec3(0.95)), 0.35);\n"
     "    float lg = lum(g);\n"
     "    g = clamp(g + w * lg * (1.0 - lg) * 4.0 * vec3(-0.025, 0.008, 0.035), 0.0, 1.0);\n"
+    // "Definition" (24.12.2026, DevJunior's ReShade preset as the example: ambient light taken out, local contrast in the dark
+    // parts, black point, contrast, sharpening; nine effects there, own maths here, on the four texels read already), the middle
+    // tones where they were; over it Requiem's own colours, as made above ("quisiera que tuviera la paleta de colores del
+    // réquiem"), as much as the menu says (tuneB.z)
+    "    if (mode == 4) {\n"
+    "      vec3 q = max(c - vec3(0.030) * (1.0 - c) * (1.0 - c), 0.0);\n"
+    "      q = scurve(pow(q, vec3(0.90)), 0.35);\n"
+    "      q = clamp(vec3(lum(q)) + (q - vec3(lum(q))) * 1.04, 0.0, 1.0);\n"
+    // (the same day: "este fue el que más me gustó, solo que no quiero que se vea como filtro sepia": the cold goes to what is
+    // grey, the background and the shadows; skin and hair take under half of it, Requiem's own 70 % paled the face)
+    "      g = mix(q, g, tuneB.z * (0.40 + 0.60 * max(grey, 1.0 - smoothstep(0.05, 0.25, l))));\n"
+    "    }\n"
     "    }\n"
     // "Remake": the zone (RemakeZone) on Requiem's grade: half its exposure, the shadows' and the lights' tint, the
     // lights' glow; with a storm rain streaks and the lightning's cold light
     "    if (mode != 5) {\n"  // Requiem with the zone (since 27.11.2026: "Remake" folded into Requiem)
     "      g = clamp(g * mix(1.0, zoneGrade.y, 0.5), 0.0, 1.0);\n"
     "      float lz = lum(g);\n"
-    "      g += zoneLo.rgb * (1.0 - smoothstep(0.0, 0.45, lz)) * smoothstep(0.0, 0.06, lz)\n"
-    "         + zoneHi.rgb * smoothstep(0.40, 1.0, lz);\n"
+    // ("Definition": a third of the zone's tint, warm in the village and the castle)
+    "      g += (zoneLo.rgb * (1.0 - smoothstep(0.0, 0.45, lz)) * smoothstep(0.0, 0.06, lz)\n"
+    "         + zoneHi.rgb * smoothstep(0.40, 1.0, lz)) * (mode == 4 ? 0.33 : 1.0);\n"
     "      g += zoneHi.a * smoothstep(0.65, 1.0, lz) * g;\n"
     "      if (zoneFx.x > 0.0) {\n"
     "        vec2 r = vUv * vec2(textureSize(src, 0)) / 900.0;\n"
