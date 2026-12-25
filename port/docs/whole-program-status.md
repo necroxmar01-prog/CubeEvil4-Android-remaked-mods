@@ -26954,3 +26954,12 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   Zusage zweimal; WLAN bleibt wach (`WifiLock`, Berechtigung `WAKE_LOCK`).
 - Test: Laufzeittest `netplay` um einen stummen Gast erweitert (mit dem alten Code rot, jetzt grün), i686, x86_64, armhf ohne Fehler (Filmtest unter
   qemu wie bisher rot). Zusammen im selben Raum ist auf Geräten weiterhin ungetestet.
+
+### 25.12.2026 (3): Mehrspieler: Der andere ruckelte
+
+- DevJunior sieht den Mitspieler („nos vemos trabados“). Ursache: Haltungen wurden gezeigt, wie sie ankamen; das WLAN liefert sie in Schüben, also stand die
+  Figur und sprang. Jetzt trägt jede Nachricht ihre Sendezeit; `Shown` spielt sie auf der Uhr des anderen etwas später ab, um so viel, wie die
+  spätesten sich verspäten (höchstens 250 ms). Gilt für Leon, Dorfbewohner, Boot und Del Lago.
+- Verbindungsversion 4: beide brauchen dieselbe APK. Platz für die Dorfbewohner 8,3 statt 3,6 MB. Alle 30 s steht der Verzug im Bericht („net: pace“).
+- Test: gleichmäßiger Gang mit bis zu 70 ms Verspätung in Schüben: vorher 0 bis 201 mm je Bild, jetzt 98 bis 103 (Soll 100), 99 ms Rückstand.
+  i686, x86_64, armhf ohne Fehler (Filmtest unter qemu wie bisher rot). Auf Geräten ungetestet.

@@ -29,7 +29,7 @@
 namespace {
 
 constexpr uint32_t kMagic = 0x4D324543;  // "CE2M"
-constexpr uint16_t kVersion = 3;         // raised with every change of the messages (here or in netplay.cpp)
+constexpr uint16_t kVersion = 4;         // raised with every change of the messages (here or in netplay.cpp)
 constexpr long long kAskEvery = 500, kSweepEvery = 3000, kCallEvery = 300, kLifeEvery = 500, kAgainAfter = 80;
 constexpr long long kSilentAfter = 3000, kGoneAfter = 180000, kGoneFar = 45000;  // (far: then both call each other again)
 // one who was let in and never says a word, or falls silent, must not keep the others out (reports of 25.12.2026: three minutes)

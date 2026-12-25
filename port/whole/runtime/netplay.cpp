@@ -45,6 +45,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "net_link.h"
 #include "re4_net_boat.h"
@@ -364,38 +365,115 @@ void wearPose(cModel* m, const Pose& p, int most = kParts, const cModel* on = 0)
     m->Motion.Pos_world = m->pos;
 }
 
-// Between two poses as they came: from the one shown when the newer came to that one, over the time the last one took.
+// How the other device's words come in: each with the time it was sent at (his clock, ms). The Wi-Fi hands them over in bursts, so a
+// figure shown as they come stands still and jumps (DevJunior, 25.12.2026: "nos vemos trabados"). All of them are shown a little
+// later instead, as much later as the latest of them come late (gLate), on his clock.
+s64 gNow;                 // this frame's time here (ms)
+bool gClockKnown;
+u16 gStampLast;
+s64 gHisLast;             // the last stamp, not wrapped
+double gClock;            // this clock less his, at the quickest word
+float gLate;              // ms the late ones come after it
+u32 gDry, gShownSteps;    // frames without anything newer to show, all (the log)
+
+s64 heardAt(u16 stamp)
+{
+    gHisLast = gClockKnown ? gHisLast + (s16) (u16) (stamp - gStampLast) : stamp;
+    gStampLast = stamp;
+    const double d = (double) (gNow - gHisLast);
+    if (!gClockKnown || fabs(d - gClock) > 2000.0) {
+        gClock = d;
+        gLate = 40.0f;
+    }
+    gClockKnown = true;
+    gClock = d < gClock ? d : gClock + 0.02;  // (the two clocks run apart a little)
+    const float late = (float) (d - gClock);
+    gLate = late > gLate ? late : gLate + (late - gLate) * 0.004f;
+    if (gLate > 250.0f) gLate = 250.0f;
+    return gHisLast;
+}
+
+template <int kKeep>
 struct Shown {
-    Pose from, to, now;
-    int at, length, since;  // game frames
+    Pose now;
+    Pose came[kKeep];     // oldest first, from `first` on
+    s64 at[kKeep];
+    int first, count;
+    float apart;          // ms between two of them
+    double play;          // the time of his shown now
+    s64 stepped;
     bool any;
 
-    void start() { any = false; since = 0; }
+    void start() { any = false; first = count = 0; }
 
-    void come(const Pose& p)
+    void come(const Pose& p, s64 t)
     {
-        const float dx = p.pos[0] - now.pos[0], dy = p.pos[1] - now.pos[1], dz = p.pos[2] - now.pos[2];
-        const bool leap = !any || p.parts != now.parts || p.aboard != now.aboard || dx * dx + dy * dy + dz * dz > 3000.0f * 3000.0f;
-        from = leap ? p : now;
-        to = p;
-        if (leap) now = p;
-        length = since < 1 ? 1 : since > 8 ? 8 : since;
-        at = since = 0;
-        any = true;
+        if (count) {
+            const s64 last = at[(first + count - 1) % kKeep];
+            if (t <= last) return;
+            const float d = (float) (t - last);
+            apart += ((d > 400.0f ? 400.0f : d) - apart) * (d > apart ? 0.5f : 0.05f);
+        } else {
+            apart = 40.0f;
+        }
+        if (count == kKeep) {
+            first = (first + 1) % kKeep;
+            count--;
+        }
+        const int n = (first + count) % kKeep;
+        came[n] = p;
+        at[n] = t;
+        count++;
+        if (!any) {
+            now = p;
+            play = (double) t - apart;
+            stepped = gNow;
+            any = true;
+        }
+    }
+
+    static bool leap(const Pose& a, const Pose& b)
+    {
+        const float dx = a.pos[0] - b.pos[0], dy = a.pos[1] - b.pos[1], dz = a.pos[2] - b.pos[2];
+        return a.parts != b.parts || a.aboard != b.aboard || dx * dx + dy * dy + dz * dz > 3000.0f * 3000.0f;
     }
 
     void step()
     {
-        since++;
-        if (!any || at >= length) {
+        if (!any || !count) {
             return;
         }
-        at++;
-        if (at >= length) {
-            now = to;
+        // on with his time: a little quicker or slower until it is where it should be, never back
+        const double passed = (double) (gNow - stepped), want = (double) gNow - gClock - gLate - apart - 4.0;
+        stepped = gNow;
+        const double off = want - (play + passed);
+        if (fabs(off) > 500.0) {
+            play = want;
+        } else {
+            const double most = passed * 0.2;
+            play += passed + (off * 0.1 > most ? most : off * 0.1 < -most ? -most : off * 0.1);
+        }
+        if (play < (double) at[first] && count == kKeep) play = (double) at[first];  // (more behind than is kept)
+        while (count > 1 && (double) at[(first + 1) % kKeep] <= play) {
+            first = (first + 1) % kKeep;
+            count--;
+        }
+        const Pose& from = came[first];
+        gShownSteps++;
+        if (count < 2 || play <= (double) at[first]) {
+            if (play > (double) at[first] + apart) gDry++;
+            now = from;
             return;
         }
-        const float f = (float) at / (float) length;
+        const Pose& to = came[(first + 1) % kKeep];
+        if (leap(from, to)) {
+            now = from;
+            return;
+        }
+        const float f = (float) ((play - (double) at[first]) / (double) (at[(first + 1) % kKeep] - at[first]));
+        now.parts = to.parts;
+        now.rise = to.rise;
+        now.aboard = to.aboard;
         for (int k = 0; k < 3; k++) {
             now.pos[k] = from.pos[k] + (to.pos[k] - from.pos[k]) * f;
             now.ang[k] = wrap(from.ang[k] + wrap(to.ang[k] - from.ang[k]) * f);
@@ -417,6 +495,9 @@ struct Shown {
         }
     }
 };
+typedef Shown<14> ShownOne;   // thirty of them a second
+typedef Shown<6> ShownFoe;    // fifteen, or fewer further off
+s64 gHisTime;                 // of the message being read
 
 // ---- what is known of the other device ---------------------------------------------------------------------------
 
@@ -453,7 +534,7 @@ struct Other {
     u32 aboard;     // frames he has been on the lake boat
     int silent;     // frames since his last word
     bool any;
-    Shown body;
+    ShownOne body;
     Look look;
 };
 
@@ -485,7 +566,7 @@ int gLinkIs;                     // what gLink was opened as
 unsigned gSession;
 Other gOther;
 Foe gFoes[kNumbers];
-Shown* gFoeBody;                 // [kNumbers], the mods' place
+ShownFoe* gFoeBody;               // [kNumbers], the mods' place
 u16 gRoom;
 u32 gRoomTime;
 u32 gWay;
@@ -1268,6 +1349,7 @@ void tellLeon()
         }
     }
     o.u8_(kMsgLeon);
+    o.u16_((unsigned) gNow & 0xFFFFu);
     o.u8_((plays() ? kTellPlays : 0) | (inGame() && StaFlagChk(pG, STA_PL_CATCHED) ? kTellBusy : 0) |
           (inGame() && gMoreIn == G_ROOM_ID ? kTellMore : 0) | (gTiller ? kTellTiller : 0) |
           (boat && pPL->m_pSpear ? kTellSpear : 0));
@@ -1303,6 +1385,7 @@ void tellFoes()
 {
     Out o(gOut, 1300);
     o.u8_(kMsgFoes);
+    o.u16_((unsigned) gNow & 0xFFFFu);
     o.u16_(G_ROOM_ID);
     const u32 count = EmMgr.getArrayNum();
     for (u32 i = 0; i < count; i++) {
@@ -1329,10 +1412,11 @@ void tellFoes()
         o.u8_((holds(em) || parasite(em) ? 1 : 0) | (em->be_flag & 2 ? 2 : 0));
         writePose(o, gPose);
         if (!o.ok) {  // full: off with it, this one first in the next
-            if (before > 3) {
+            if (before > 5) {
                 re4_net_send(gLink, gOut, before);
                 o = Out(gOut, sizeof gOut);
                 o.u8_(kMsgFoes);
+                o.u16_((unsigned) gNow & 0xFFFFu);
                 o.u16_(G_ROOM_ID);
                 o.max = 1300;
                 i--;
@@ -1341,7 +1425,7 @@ void tellFoes()
             return;
         }
     }
-    if (o.n > 3) {
+    if (o.n > 5) {
         re4_net_send(gLink, gOut, o.n);
     }
 }
@@ -1419,7 +1503,7 @@ struct Shared {      // the boat or Del Lago as the other device has it
     bool any;
     bool followed;   // shown here so, the frame before
     int r1, r2;      // the routine shown last
-    Shown pose;
+    ShownOne pose;
     Re4NetBoat boat;
     Re4NetBoss boss;
     float turn[4];   // the boat's roll and all
@@ -1468,6 +1552,7 @@ void tellBoat()
     }
     Out o(gOut, sizeof gOut);
     o.u8_(kMsgBoat);
+    o.u16_((unsigned) gNow & 0xFFFFu);
     o.u16_(G_ROOM_ID);
     o.u8_(gMyBoat.routine), o.u8_(gMyBoat.tiller), o.u8_(gMyBoat.chase), o.s16_(gMyBoat.hp);
     float r[3][3], q[4] = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -1524,12 +1609,12 @@ void hearBoat(In& in)
     gHisBoat.boat = w;
     n = 1.0f / sqrtf(n);
     for (int k = 0; k < 4; k++) gHisBoat.turn[k] = q[k] * n;
-    gHisBoat.pose.come(p);
+    gHisBoat.pose.come(p, gHisTime);
     gHisBoss.any = boss;
     if (boss) {
         gHisBoss.boss = s;
         gHisBoss.drawn = drawn;
-        gHisBoss.pose.come(b);
+        gHisBoss.pose.come(b, gHisTime);
     }
 }
 
@@ -1610,7 +1695,7 @@ void hearLeon(In& in)
     gOther.silent = 0;
     gOther.any = true;
     if (body) {
-        gOther.body.come(p);
+        gOther.body.come(p, gHisTime);
     }
 }
 
@@ -1698,7 +1783,7 @@ void hearFoes(In& in)
         }
         em->hp_max = (s16) (hpMax > 0 ? hpMax : em->hp_max);
         em->hp = (s16) (hp > 0 ? hp : 1);
-        gFoeBody[no].come(p);
+        gFoeBody[no].come(p, gHisTime);
         f.wearing = true;
     }
 }
@@ -1814,6 +1899,11 @@ void message(const u8* b, int n)
 {
     In in(b, n);
     const int msg = in.u8_();
+    if (msg == kMsgLeon || msg == kMsgFoes || msg == kMsgBoat) {
+        const u16 stamp = (u16) in.u16_();
+        if (!in.ok) return;
+        gHisTime = heardAt(stamp);
+    }
     switch (msg) {
     case kMsgLeon: hearLeon(in); break;
     case kMsgFoes: hearFoes(in); break;
@@ -2033,12 +2123,33 @@ void status()
     gHisRoom = gOther.any ? gOther.room & 0xFFF : 0;
 }
 
+s64 clockMs()
+{
+    timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (s64) t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+// how evenly the other one is shown, for the reports
+void tellPace()
+{
+    static u32 last;
+    if (gFrame - last < 900) return;
+    last = gFrame;
+    if (gShownSteps) {
+        re4_log("net: pace: the way takes %d ms, late ones %d ms more; shown %d ms behind, %u of %u steps had nothing newer", re4_net_delay_ms(gLink),
+                (int) gLate, (int) (gLate + gOther.body.apart), (unsigned) gDry, (unsigned) gShownSteps);
+    }
+    gDry = gShownSteps = 0;
+}
+
 void frame(unsigned)
 {
     if (gHidden) {  // the game goes on with Ashley as she is
         gHidden = false;
         if (inGame()) pPL->be_flag |= 2;
     }
+    gNow = clockMs();
     Re4NetLink* const current = gCurrent.load();
     if (current != gLink) {
         gLink = current;
@@ -2049,7 +2160,7 @@ void frame(unsigned)
         newRoom();
         if (gLink) {
             if (!gFoeBody) {
-                gFoeBody = (Shown*) re4_mod_place_alloc(sizeof(Shown) * kNumbers, "the other player's villagers");
+                gFoeBody = (ShownFoe*) re4_mod_place_alloc(sizeof(ShownFoe) * kNumbers, "the other player's villagers");
                 newRoom();
             }
         }
@@ -2064,6 +2175,7 @@ void frame(unsigned)
     const unsigned session = re4_net_session(gLink);
     if (session != gSession) {
         gSession = session;
+        gClockKnown = false;
         gOther = Other();
         gTo.any = false;
         gWayTold = false;
@@ -2081,6 +2193,7 @@ void frame(unsigned)
         foes();
         steer();
         tellLook();
+        tellPace();
     }
     status();
 }
@@ -2443,18 +2556,48 @@ int re4_net_selftest(void)
     buf[18] = 5;
     In no(buf, o.n);
     if (readPose(no, b)) bad |= 32;
-    static Shown s;
-    s.start();
-    s.come(a);
-    s.step();
-    s.step();
-    b = a;
-    b.pos[0] += 100.0f;
-    s.come(b);
-    s.step();
-    if (fabsf(s.now.pos[0] - a.pos[0] - 50.0f) > 0.1f) bad |= 64;
-    s.step();
-    if (fabsf(s.now.pos[0] - b.pos[0]) > 0.01f) bad |= 128;
+    // he walks 3 m a second, his words thirty a second come late by up to 70 ms and in bursts: shown at an even pace
+    {
+        static ShownOne s;
+        const s64 was = gNow;
+        gClockKnown = false;
+        s.start();
+        int next = 0;
+        float before = 0.0f, least = 1e9f, most = 0.0f;
+        for (int f = 0; f < 600; f++) {
+            gNow = 1000000 + f * 100 / 3;
+            for (; next < 600; next++) {
+                const s64 sent = 70000 + next * 100 / 3;  // (past the stamp's 65536)
+                const s64 due = sent + 930000 + 5 + ((next / 4 * 37) % 8) * 10;
+                if (due > gNow) break;
+                b = a;
+                b.pos[0] = (float) (sent - 70000) * 3.0f;
+                s.come(b, heardAt((u16) sent));
+            }
+            s.step();
+            if (f > 150) {
+                const float d = s.now.pos[0] - before;
+                least = d < least ? d : least, most = d > most ? d : most;
+            }
+            before = s.now.pos[0];
+        }
+        re4_log("  netplay: 100 mm a frame shown as %.0f..%.0f, %.0f ms behind", (double) least, (double) most,
+                (double) (gLate + s.apart));
+        if (least < 60.0f || most > 140.0f) bad |= 64;
+        if (gLate + s.apart > 170.0f) bad |= 128;
+        // a leap (a door) is not walked
+        s.start();
+        s.come(a, 1000), b = a, b.pos[0] += 9000.0f, s.come(b, 1033);
+        for (int f = 0; f < 60; f++) {
+            gNow += 33;
+            s.step();
+            if (fabsf(s.now.pos[0] - a.pos[0]) > 0.1f && fabsf(s.now.pos[0] - b.pos[0]) > 0.1f) bad |= 64;
+        }
+        if (fabsf(s.now.pos[0] - b.pos[0]) > 0.1f) bad |= 128;
+        gClockKnown = false;
+        gNow = was;
+        gDry = gShownSteps = 0;
+    }
     // any bytes at all (outside a room): nothing but a refusal
     unsigned seed = 1;
     for (int n = 0; n < 20000; n++) {
