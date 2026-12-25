@@ -1,4 +1,27 @@
-# Mehrspieler (2 Spieler, online) – Plan
+# Mehrspieler (2 Spieler, selbes WLAN)
+
+Entscheidungen von DevJunior (24.12.2026): „implementa un modo multijugador de 2 jugadores simple“; ein Gerät je Spieler im selben WLAN,
+dieselbe Partie; Spieler 2 „puede ser otro Leon“. Damit gilt nicht mehr Lockstep (alter Plan unten), sondern: **jedes Gerät lässt sein
+ganzes eigenes Spiel laufen und die Geräte teilen den Zustand.** Grund: Die Mods hängen an der eigenen Kamera und vielen eigenen
+Zuständen; ein zweiter Leon mit allen Mods auf einem Gerät ginge damit nicht.
+
+- **Verbindung** (`runtime/net_link.cpp`): UDP, Port 27404, nur private Adressen. Der Beitretende fragt per Broadcast und jede Adresse
+  seines /24. Eigener Faden, überlebt also das App-Menü. Zwei Wege: veraltbar (Posen) und sicher, in Reihenfolge (Treffer, Tod, Weg).
+- **Der andere Leon** (`runtime/netplay.cpp`): Ereigniskörper (`SetObj18`) aus den Modellen des eigenen Leon, jedes Bild in die Pose vom
+  Netz gestellt (Drehung jedes Teils gegen sein Elternteil), mit seiner Waffe in der Hand.
+- **Dorfbewohner** (Ids 0x10..0x20 aus der Raumliste): Ein Gerät spielt jeden (das des näheren Leon), das andere zeigt ihn nur
+  (Patch 1029) und meldet Treffer. Eine wachsende Zahl je Gegner entscheidet, wenn beide ihn für sich halten.
+- **Alles andere Treffbare** (Kisten, Fässer, Türen, Tiere, Bosse): läuft auf beiden, ein Treffer zählt auf beiden.
+- **Weg:** Wer den Raum wechselt, nimmt den anderen mit, samt Szenario-Flags, offenen Schlössern und Toten.
+- **Menü:** Hauptseite, „Two players“: Off / Host / Join, Stand der Verbindung (`re4_core_cheat_action` 30..33).
+
+Noch nicht geteilt: Gegenstände, Geld, Türen innerhalb eines Raums, Zwischensequenzen, Ashley, Söldner-Modus; Plagas eines fremden
+Dorfbewohners sieht man nicht. Test: Laufzeittest `netplay` (Pose hin und zurück, beschädigte Nachrichten, zwei Verbindungen auf einem
+Rechner mit einem Drittel Verlust, ein Dritter bleibt draußen). **Mit dem Spiel selbst und auf Geräten ungetestet.**
+
+---
+
+# Alter Plan (Lockstep, 11.11.2026, nicht umgesetzt)
 
 Wunsch von DevJunior (11.11.2026): „Möglichkeit für Online-Mehrspieler, nur 2 Spieler pro Sitzung“.
 Seine Entscheidungen (11.11.2026):

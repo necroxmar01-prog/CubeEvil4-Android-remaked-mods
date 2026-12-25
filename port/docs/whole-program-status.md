@@ -26857,3 +26857,17 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Die Aufteilung des Zeichenfadens nennt die Arbeit für 60 FPS (Zeichenbefehle merken und verschieben) nun einzeln; vorher in „the rest“.
 - **r101-Werkzeug:** Büsche und Laubbäume bleiben 6 m von Kisten, Gegenständen, Türen und Leitern weg (`room_village_build.py hides`).
 - Test: `PerfReportTest` (hier ohne JUnit ausgeführt, in der CI richtig). Auf dem Gerät ungetestet.
+
+### 24.12.2026 (abends, 4): zwei Spieler im selben WLAN; Lichtrand weg; Tod am Boden; leichterer Anzug (Bericht 20:41 von DevJunior)
+
+- **Zwei Spieler:** `runtime/net_link.cpp`, `runtime/netplay.cpp`, Patch 1029, Menüseite „Two players“ (`TwoPlayers.java`); Aufbau und Grenzen in
+  `multiplayer-plan.md`. Laufzeittest `netplay`. Mit dem Spiel und auf Geräten ungetestet.
+- **Lichtrand entfernt** (`kAtmosFs`): Die Neigung aus der Tiefe ist je Dreieck ein einziger Wert, am Rand entstanden einfarbige Streifen, auch
+  auf Gras im Kasten der Figur. Der Schatten zählt nur noch, was in der Falte selbst liegt (bis zum 3,5-fachen der Ringbreite); vorher
+  dunkle Kopien des Umrisses. Regler „Edge light“ aus dem Menü genommen. OpenGL ES und Vulkan (lavapipe) geprüft.
+- **Tod am Boden** (Patch 1030, `finisher.cpp re4_grab_dead`): Ohne Leben spielte Leon das Ende, in dem er sich befreit und aufsteht. Jetzt das
+  verlorene Ende, das im flach liegenden Bild stehen bleibt; ebenso nach dem Würgen von vorn.
+- **Hitze:** Laut `performance.txt` 380.000 bis 485.000 Vertices je Bild, in der Autoszene r120 allein 413.000: Der Hound-Wolf-Anzug hatte rund
+  57.000 Dreiecke. Paket v6 hat 28.000 (`skin_slim.py --reduce`).
+- **r101-Werkzeug** (`sharp_plants`): Die Pflanzen der Disc schrieben auch am weichen Blattrand Tiefe; dort schien der Nebel durch (graue Linien).
+  Jetzt bei halber Deckung abgeschnitten, gemalte Schatten bleiben weich. Paket v7.

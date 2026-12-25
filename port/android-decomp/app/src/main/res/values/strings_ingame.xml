@@ -76,7 +76,7 @@
     <string name="ingame_figure_light">Character light</string>
     <string name="ingame_figure_light_help">Character light: skin, hair and clothes keep their own colours under strong lamps instead of burning out to white and yellow. Rooms, fog and effects stay as they are. Studio: light at every pixel for depth in faces, hair and clothes, with muted tones; needs more of the graphics chip.</string>
     <string name="ingame_figure_depth">Character depth</string>
-    <string name="ingame_figure_depth_help">Character depth: soft shadows where things touch and a faint edge of light, only on what is near the camera. Costs a little graphics power; if the game stutters, turn it off.</string>
+    <string name="ingame_figure_depth_help">Character depth: soft shadows where things touch on figures, only on what is near the camera. Costs a little graphics power; if the game stutters, turn it off.</string>
     <string name="ingame_figure_studio">Studio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: the brightest parts (lamps, fire, sunlight) glow softly; the HUD and menus stay sharp. Off while a Potato mode setting is on.</string>
@@ -481,7 +481,7 @@
     <string name="ingame_tune_warmth">Warmth</string>
     <string name="ingame_tune_palette">Requiem palette</string>
     <string name="ingame_tune_reset">Restore</string>
-    <string name="ingame_tune_help">The first three need Character depth; the others work with any colour look or none. Sharpness and Local contrast do not act on Warm film and Survival horror, nor Local contrast on Requiem. Requiem palette acts on Definition: 0 keeps the scene’s own colours.</string>
+    <string name="ingame_tune_help">The first two need Character depth; the others work with any colour look or none. Sharpness and Local contrast do not act on Warm film and Survival horror, nor Local contrast on Requiem. Requiem palette acts on Definition: 0 keeps the scene’s own colours.</string>
     <string name="ingame_skip_normal_help">Frame skip Normal: while the graphics chip lags, a finished picture is left out so the game keeps its normal speed.</string>
     <string name="ingame_skip_aggressive_help">Frame skip Aggressive: the game itself leaves out up to every second picture while it falls behind; much faster on phones with a slow processor.</string>
     <string name="ingame_skip_auto">Auto</string>

@@ -1474,11 +1474,10 @@ void GxCore::SetTune(const int *percent) {
     this->tune[i] = percent[i] < least[i] ? least[i] : percent[i] > most[i] ? most[i] : percent[i];
 }
 void GxCore::DepthFx(float out[4], float scale) const {
-  // the depth of the figures per level (1 light, 2 strong): contact shadow, rim
-  static const float look[3][2] = {{0.0f, 0.0f}, {0.6f, 0.5f}, {1.0f, 0.9f}};
-  const float *lv = look[lightFx];
-  out[0] = lv[0] * 0.01f * tune[0];
-  out[1] = lv[1] * 0.01f * tune[2];
+  // the depth of the figures per level (1 light, 2 strong): the shadow in their folds
+  static const float look[3] = {0.0f, 0.6f, 1.0f};
+  out[0] = look[lightFx] * 0.01f * tune[0];
+  out[1] = 0.0f;
   out[2] = 0.01f * tune[1];
   out[3] = scale;
 }

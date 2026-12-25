@@ -32,6 +32,7 @@ import skin_graft as G  # noqa: E402
 import skin_hair_fbx as H  # noqa: E402
 import skin_head_fbx as HF  # noqa: E402
 import skin_slim as SL  # noqa: E402
+import uhd_skin_convert as U  # noqa: E402
 import yz2_pack as Y  # noqa: E402
 
 UP = np.array([0.0, 1.0, 0.0])
@@ -178,11 +179,11 @@ def plain(tex):
     return bytes(h)
 
 
-def cut_out(tex, mask):
+def cut_out(tex, mask, least=0x58):
     h = bytearray(0x18)
     h[0x0B] = 4
     h[0x0C:0x10] = bytes([tex, 255, mask, 255])
-    h[0x13], h[0x14] = 255, 0x58
+    h[0x13], h[0x14] = 255, least
     return bytes(h)
 
 
@@ -967,6 +968,38 @@ def without(blob, drop):
     return SL.rebuild(blob, [[] if blob[p + 0xC] in drop else t for p, t in parts])
 
 
+def tex_of(image):
+    h, d = image
+    hh, ww = struct.unpack_from(">HH", h)
+    return U.decode_gx(hh, ww, struct.unpack_from(">I", h, 4)[0], d)
+
+
+def sharp_plants(smd, pal, least=0x80):
+    """The disc's own plants, fences and leaves: every texel that is not wholly clear is drawn and leaves its depth, also the soft
+    edge of a leaf (alpha compare 0). What was behind it when it was drawn, often only the grey of the mist, shines through that
+    edge, and the ground drawn later cannot cover it: a grey line round every leaf (DevJunior, 24.12.2026: "siguen las líneas del
+    pasto y vegetación"). Cut at half instead, as this tool's own plants are, where the mask is a cut-out (hardly anything
+    between clear and solid); glass, water and the painted shadows
+    (one colour, only a mask) keep theirs."""
+    ok, done = {}, 0
+    for i, blob in enumerate(smd.bins):
+        b = bytearray(blob)
+        for p, tris in SL.part_lists(blob):
+            if not tris or not b[p + 0x0B] & 4 or b[p + 0x14] >= 0x58:
+                continue
+            t = b[p + 0x0E]
+            if t not in ok:
+                m = np.asarray(tex_of(pal[t]), float)[..., 0]
+                c = np.asarray(tex_of(pal[b[p + 0x0C]]), float)[..., :3]
+                ok[t] = c.reshape(-1, 3).std(0).max() > 4 and (m < 60).mean() > 0.08 and (m > 180).mean() > 0.08 and ((m >= 60) & (m <= 180)).mean() < 0.35
+            if ok[t]:
+                b[p + 0x14] = least
+                done += 1
+        smd.bins[i] = bytes(b)
+    print("  masks cut:", sorted(t for t in ok if ok[t]), "left soft:", sorted(t for t in ok if not ok[t]))
+    return done
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("das")
@@ -1003,8 +1036,8 @@ def main():
     for name, im in new.items():
         tex[name] = len(pal)
         pal.append(im)
-    heads = {tex["pine"]: cut_out(tex["pine"], tex["mask"]), tex["bush"]: cut_out(tex["bush"], tex["bushmask"]),
-             tex["tree"]: cut_out(tex["tree"], tex["treemask"]), tex["grass"]: cut_out(tex["grass"], tex["grassmask"]),
+    heads = {tex["pine"]: cut_out(tex["pine"], tex["mask"]), tex["bush"]: cut_out(tex["bush"], tex["bushmask"], 0x80),
+             tex["tree"]: cut_out(tex["tree"], tex["treemask"], 0x80), tex["grass"]: cut_out(tex["grass"], tex["grassmask"], 0x80),
              tex["leaf"]: cut_out(tex["leaf"], tex["leafmask"])}
     for a, b in (("mist", "veil"), ("flame", "fire"), ("halo", "ring")):
         heads[tex[a]] = cut_out(tex[a], tex[b])[:0x14] + b"\0" + bytes(3)  # (nothing cut: it is added to the picture)
@@ -1026,6 +1059,7 @@ def main():
     falling(air, tex["leaf"], rng)
     hills(wide, tex["hill"], rng)
 
+    print("  %d parts of the disc's plants cut sharply" % sharp_plants(smd, pal))
     smd.bins[TOWER] = without(smd.bins[TOWER], (72, 73, 28))
     fewer_trees(smd, room)
     template = smd.bins[WALL]

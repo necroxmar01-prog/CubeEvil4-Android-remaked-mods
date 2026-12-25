@@ -123,6 +123,8 @@ int gGrabKind = 7;
 cEm* gFloorFrom;  // patch 1003: the one on the floor whose hold starts now (floorGrab)
 cEm* gFailEm;
 void* gFailLeon;
+void* gDeadLeon;   // patch 1030: Leon's half of that end, and the frame in which he lies flat
+f32 gDeadFrame;
 // the grab escapes (wish of DevJunior, 30.11.2026): the Ganado of the last one and whether he stays on his feet
 cEm* gEscapeEm;
 bool gEscapeStanding;
@@ -1107,14 +1109,18 @@ void re4_grab_fail(void* emv)
 {
     cEm* em = (cEm*) emv;
     gFailEm = 0;
-    // (out of the floor Leon throws him off all the same, late and hurt: patch 1003)
-    const int end = gGrabKind == 7 ? 10 : gGrabKind == 12 ? 13 : -1;
+    // (out of the floor Leon throws him off all the same, late and hurt: patch 1003; not when the hold took his last life:
+    // then he loses as in the grab from the front, whose hold ends in the same pose)
+    const bool dead = pG && (s16) pG->pl_life <= 0;
+    const int end = gGrabKind == 7 || (gGrabKind == 12 && dead) ? 10 : gGrabKind == 12 ? 13 : -1;
+    gDeadLeon = 0;
     for (int i = 0; em && em == gGrabEm && i < gCount; i++) {
         const Finish& t = gFin[i];
         if (t.kind == end) {
             MotionSetCore(em, &em->Motion, t.enemy, t.seq, 5, 1, 0);
             gFailEm = em;
-            gFailLeon = t.leon;
+            gFailLeon = gDeadLeon = t.leon;
+            gDeadFrame = end == 10 ? 50.0f : 40.0f;
             re4_log("finisher: %s: Leon did not free himself in time", t.name);
             return;
         }
@@ -1137,6 +1143,22 @@ void* re4_grab_fail_leon(void* plv, void* mot)
 {
     cPlayer* pl = (cPlayer*) plv;
     return pl && pl == pPL && gFailEm && pl->pEmCatch == gFailEm ? gFailLeon : mot;
+}
+
+// Patch 1030 (plem10_NeckHang R2 3 and 6; DevJunior, 24.12.2026: "cuando lo agarran en el suelo no va a la animación de muerte
+// correcta, se levanta"): the pack's ends are those of a Leon who lives and gets up again. Without life he stops where he lies
+// flat and stays there, also after the Ganado has let go of him. 1: he is dead in one of them.
+int re4_grab_dead(void* plv)
+{
+    cPlayer* pl = (cPlayer*) plv;
+    if (!pl || pl != pPL || !gDeadLeon || (void*) pl->Motion.pMot != gDeadLeon || (s16) pG->pl_life > 0) {
+        return 0;
+    }
+    if (pl->Motion.Seq_frame >= gDeadFrame && pl->Motion.Seq_speed != 0.0f) {
+        pl->Motion.Seq_speed = 0.0f;
+        re4_log("finisher: Leon dies lying there (frame %.0f)", (double) pl->Motion.Seq_frame);
+    }
+    return 1;
 }
 
 // Patch 1002 (NeckHang R2 3's end, the Ganado alive): 1 when that end left him lying (he gets up as from any fall)

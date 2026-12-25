@@ -67,7 +67,7 @@
     <string name="ingame_figure_light">Luce dei personaggi</string>
     <string name="ingame_figure_light_help">Luce dei personaggi: pelle, capelli e vestiti mantengono i propri colori sotto le luci forti invece di bruciarsi in bianco e giallo. Ambienti, nebbia ed effetti restano come sono. Studio: luce su ogni pixel per dare profondità a volti, capelli e vestiti, con toni smorzati; richiede di più al chip grafico.</string>
     <string name="ingame_figure_depth">Profondità dei personaggi</string>
-    <string name="ingame_figure_depth_help">Profondità dei personaggi: ombre morbide dove le cose si toccano e un lieve bordo di luce, solo vicino alla telecamera. Richiede un po’ di potenza grafica; se il gioco va a scatti, disattivala.</string>
+    <string name="ingame_figure_depth_help">Profondità dei personaggi: ombre morbide dove le cose si toccano sui personaggi, solo vicino alla telecamera. Richiede un po’ di potenza grafica; se il gioco va a scatti, disattivala.</string>
     <string name="ingame_figure_studio">Studio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: le parti più luminose (lampade, fuoco, luce del sole) si diffondono morbidamente; l’HUD e i menu restano nitidi. Disattivato finché è attiva un’impostazione della Modalità Potato.</string>
@@ -466,7 +466,7 @@
     <string name="ingame_tune_warmth">Calore</string>
     <string name="ingame_tune_palette">Tavolozza Requiem</string>
     <string name="ingame_tune_reset">Ripristina</string>
-    <string name="ingame_tune_help">I primi tre richiedono Profondità dei personaggi; gli altri funzionano con o senza filtro colore. Nitidezza e Contrasto locale non agiscono su Pellicola calda e Survival horror, e Contrasto locale nemmeno su Requiem. Tavolozza Requiem agisce su Definizione: 0 mantiene i colori propri della scena.</string>
+    <string name="ingame_tune_help">I primi due richiedono Profondità dei personaggi; gli altri funzionano con o senza filtro colore. Nitidezza e Contrasto locale non agiscono su Pellicola calda e Survival horror, e Contrasto locale nemmeno su Requiem. Tavolozza Requiem agisce su Definizione: 0 mantiene i colori propri della scena.</string>
     <string name="ingame_skip_normal_help">Salto fotogrammi Normale: se il chip grafico resta indietro, un’immagine già pronta viene saltata per mantenere la velocità normale del gioco.</string>
     <string name="ingame_skip_aggressive_help">Salto fotogrammi Aggressivo: il gioco stesso salta al massimo un’immagine su due quando resta indietro; molto più veloce sui telefoni con un processore lento.</string>
     <string name="ingame_skip_auto">Auto</string>

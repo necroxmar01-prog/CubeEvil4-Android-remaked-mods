@@ -4116,9 +4116,9 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   // (the wall is blue, the day's mist beige: what is washed out loses the difference)
   Check(duskFar[2] - duskFar[0] > villageFar[2] - villageFar[0] + 8, what);
   r.SetRoom(~0u);
-  // the menu's "Character depth" (GxCore::lightFx) without a colour mode: a figure 2 m away stands 20 cm before a wall on its left
-  // side; another one turns away to its left before a far wall. Off: no pass; on: the wall is darker beside the first, the
-  // second's left edge lighter, and nothing else: not a thing of the room that stands before the same wall as the figure
+  // the menu's "Character depth" (GxCore::lightFx) without a colour mode: a figure 2 m away stands 4.5 cm before a wall on its left
+  // side; another one turns away to its left before a far wall. Off: no pass; on: the wall is darker beside the first,
+  // and nothing else (no line at the second's edge, no dark copy on what is 25 cm behind): not a thing of the room that stands before the same wall as the figure
   {
     auto figure = [&](int level, int colour) {
       r.SetColour(colour, 2);
@@ -4129,7 +4129,8 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
       const float n = 100.0f, f = 1000000.0f;
       b.XfF(0x1020, {1.0f, 0.0f, 1.0f, 0.0f, -n / (f - n), -f * n / (f - n)});
       b.Xf(0x1026, {0});
-      QuadAt(b, 0, 0, 200, 528, 2200.0f, kWall);
+      QuadAt(b, 0, 0, 200, 528, 2045.0f, kWall);
+      QuadAt(b, 300, 0, 340, 528, 2250.0f, kWall);  // well behind: no dark copy of the figure's edge on it
       QuadAt(b, 200, 0, 640, 528, 40000.0f, kWall);
       QuadAt(b, 20, 0, 50, 528, 2000.0f, kWall);  // the room's
       b.Owner(0x80001100u, 0x80002000u, 0x0Bu | RE4_GX_OWNER_FIGURE | RE4_GX_OWNER_BODY);
@@ -4144,7 +4145,7 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
       DisplayCopy(b, false, kBlack);
       r.Run(b.Chunk());
       std::vector<int> v;
-      for (int x : {100, 197, 250, 441, 400, 53, 48})
+      for (int x : {100, 197, 250, 441, 400, 53, 48, 303})
         v.push_back(ReadPixel(r, x * s + s / 2, 300 * s)[1]);
       return v;
     };
@@ -4155,9 +4156,9 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
     for (const auto *v : {&off, &light, &strong, &sharp})
       std::fprintf(stderr, "  character depth (%s): wall %d, beside the figure %d, figure %d, its edge %d, far %d, the room's %d %d\n", tag,
                    (*v)[0], (*v)[1], (*v)[2], (*v)[3], (*v)[4], (*v)[5], (*v)[6]);
-    std::snprintf(what, sizeof(what), "character depth (%s): only beside a figure and at its edge, not in the room", tag);
+    std::snprintf(what, sizeof(what), "character depth (%s): only in a figure's folds, no line at its edge, not in the room", tag);
     Check(none && light[0] == off[0] && light[2] == off[2] && light[4] == off[4] && strong[0] == off[0] && strong[2] == off[2] &&
-              strong[4] == off[4] && strong[5] == off[5] && strong[6] == off[6] && light[1] + 5 < off[1] && strong[1] + 5 < light[1] && light[3] > off[3] + 5 && strong[3] > light[3] + 5,
+              strong[4] == off[4] && strong[5] == off[5] && strong[6] == off[6] && light[1] + 5 < off[1] && strong[1] + 5 < light[1] && std::abs(strong[3] - off[3]) <= 1 && std::abs(strong[7] - off[7]) <= 1,
           what);
     std::snprintf(what, sizeof(what), "colour (%s): Definition keeps a middle grey's brightness", tag);
     Check(std::abs(sharp[2] - off[2]) <= 14, what);

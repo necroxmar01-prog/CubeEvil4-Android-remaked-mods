@@ -1442,6 +1442,7 @@ final class CoreMenu extends Dialog {
         R.string.ingame_tune_dark, R.string.ingame_tune_warmth, R.string.ingame_tune_palette};
     final SliderCell[] tuneCells = new SliderCell[tuneNames.length];
     for (int i = 0; i < tuneNames.length; i++) {
+      if (i == 2) continue;  // the edge light, gone from the renderer (24.12.2026)
       final int index = i, least = CoreBridge.TUNE_LEAST[i], step = CoreBridge.TUNE_STEP[i];
       final boolean signed = least < 0;
       tuneCells[i] = sliderCell(tuneRows, tuneNames[i], (CoreBridge.TUNE_MOST[i] - least) / step,
@@ -1455,6 +1456,7 @@ final class CoreMenu extends Dialog {
       SharedPreferences.Editor edit = graphics.edit();
       for (int i = 0; i < tuneCells.length; i++) {
         edit.remove("tune" + i);
+        if (tuneCells[i] == null) continue;
         tuneCells[i].bar.setProgress((CoreBridge.TUNE_OWN[i] - CoreBridge.TUNE_LEAST[i]) / CoreBridge.TUNE_STEP[i]);
         CoreBridge.setTune(i, CoreBridge.TUNE_OWN[i]);
       }

@@ -197,6 +197,7 @@ struct cPlayer;
 void re4_grab_back(void* em, void (*leonRoutine)(cPlayer*));
 void re4_grab_fail(void* em);
 void* re4_grab_fail_leon(void* pl, void* mot);
+int re4_grab_dead(void* pl); /* patch 1030 */
 int re4_grab_failed(void* em);
 // patch 1003 (mods; runtime/finisher.cpp): the grab of one lying on the floor
 int re4_grab_floor(void* em);

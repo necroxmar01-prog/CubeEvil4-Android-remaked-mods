@@ -68,7 +68,7 @@
     <string name="ingame_figure_light">Cahaya karakter</string>
     <string name="ingame_figure_light_help">Cahaya karakter: kulit, rambut, dan pakaian mempertahankan warnanya di bawah lampu terang, tidak memutih atau menguning. Ruangan, kabut, dan efek tetap sama. Studio: cahaya di setiap piksel memberi kedalaman pada wajah, rambut, dan pakaian, dengan warna lebih lembut; lebih membebani chip grafis.</string>
     <string name="ingame_figure_depth">Kedalaman karakter</string>
-    <string name="ingame_figure_depth_help">Kedalaman karakter: bayangan lembut di tempat benda bersentuhan dan tepi cahaya tipis, hanya pada yang dekat dengan kamera. Memakai sedikit daya grafis; jika game tersendat, matikan.</string>
+    <string name="ingame_figure_depth_help">Kedalaman karakter: bayangan lembut di tempat benda bersentuhan pada karakter, hanya pada yang dekat dengan kamera. Memakai sedikit daya grafis; jika game tersendat, matikan.</string>
     <string name="ingame_figure_studio">Studio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: bagian paling terang (lampu, api, sinar matahari) bersinar lembut; HUD dan menu tetap tajam. Mati selama ada pengaturan Mode kentang yang aktif.</string>
@@ -460,7 +460,7 @@
     <string name="ingame_tune_warmth">Kehangatan</string>
     <string name="ingame_tune_palette">Palet Requiem</string>
     <string name="ingame_tune_reset">Pulihkan</string>
-    <string name="ingame_tune_help">Tiga yang pertama memerlukan Kedalaman karakter; lainnya bekerja dengan atau tanpa filter warna. Ketajaman dan Kontras lokal tidak berlaku pada Film hangat dan Survival horror, dan Kontras lokal juga tidak pada Requiem. Palet Requiem berlaku pada Definisi: 0 mempertahankan warna asli adegan.</string>
+    <string name="ingame_tune_help">Dua yang pertama memerlukan Kedalaman karakter; lainnya bekerja dengan atau tanpa filter warna. Ketajaman dan Kontras lokal tidak berlaku pada Film hangat dan Survival horror, dan Kontras lokal juga tidak pada Requiem. Palet Requiem berlaku pada Definisi: 0 mempertahankan warna asli adegan.</string>
     <string name="ingame_skip_normal_help">Lewati frame Normal: saat chip grafis tertinggal, satu gambar yang sudah jadi dilewati agar game tetap berjalan dengan kecepatan normal.</string>
     <string name="ingame_skip_aggressive_help">Lewati frame Agresif: game sendiri melewati paling banyak satu dari dua gambar saat tertinggal; jauh lebih cepat di ponsel dengan prosesor lambat.</string>
     <string name="ingame_skip_auto">Otomatis</string>

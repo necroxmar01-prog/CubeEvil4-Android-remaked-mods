@@ -67,7 +67,7 @@
     <string name="ingame_figure_light">Figurenlicht</string>
     <string name="ingame_figure_light_help">Figurenlicht: Haut, Haare und Kleidung behalten unter starken Lampen ihre eigenen Farben, statt weiß und gelb auszubrennen. Räume, Nebel und Effekte bleiben, wie sie sind. Studio: Licht für jeden Bildpunkt gibt Gesichtern, Haaren und Kleidung Tiefe, mit gedämpften Tönen; braucht mehr Grafikleistung.</string>
     <string name="ingame_figure_depth">Figurentiefe</string>
-    <string name="ingame_figure_depth_help">Figurentiefe: weiche Schatten, wo sich Dinge berühren, und ein schwacher Lichtrand, nur bei dem, was nah an der Kamera ist. Kostet etwas Grafikleistung; bei Rucklern ausschalten.</string>
+    <string name="ingame_figure_depth_help">Figurentiefe: weiche Schatten, wo sich Dinge berühren, nur bei Figuren nah an der Kamera. Kostet etwas Grafikleistung; bei Rucklern ausschalten.</string>
     <string name="ingame_figure_studio">Studio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: Die hellsten Stellen (Lampen, Feuer, Sonnenlicht) leuchten weich; Anzeigen und Menüs bleiben scharf. Aus, solange eine Einstellung des Potato-Modus an ist.</string>
@@ -463,7 +463,7 @@
     <string name="ingame_tune_warmth">Wärme</string>
     <string name="ingame_tune_palette">Requiem-Palette</string>
     <string name="ingame_tune_reset">Zurücksetzen</string>
-    <string name="ingame_tune_help">Die ersten drei brauchen Figurentiefe; die übrigen wirken mit jeder Farbe oder ohne. Schärfe und Lokaler Kontrast wirken nicht bei „Warmer Film“ und „Survival-Horror“, Lokaler Kontrast auch nicht bei Requiem. Die Requiem-Palette wirkt bei „Definition“: 0 behält die eigenen Farben der Szene.</string>
+    <string name="ingame_tune_help">Die ersten beiden brauchen Figurentiefe; die übrigen wirken mit jeder Farbe oder ohne. Schärfe und Lokaler Kontrast wirken nicht bei „Warmer Film“ und „Survival-Horror“, Lokaler Kontrast auch nicht bei Requiem. Die Requiem-Palette wirkt bei „Definition“: 0 behält die eigenen Farben der Szene.</string>
     <string name="ingame_skip_normal_help">Frame-Skip Normal: Hinkt der Grafikchip hinterher, wird ein fertiges Bild weggelassen, damit das Spiel seine normale Geschwindigkeit behält.</string>
     <string name="ingame_skip_aggressive_help">Frame-Skip Aggressiv: Das Spiel lässt selbst bis zu jedes zweite Bild weg, wenn es in Verzug gerät; auf Handys mit langsamem Prozessor deutlich schneller.</string>
     <string name="ingame_skip_auto">Auto</string>

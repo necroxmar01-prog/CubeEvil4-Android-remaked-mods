@@ -68,7 +68,7 @@
     <string name="ingame_figure_light">Luz dos personagens</string>
     <string name="ingame_figure_light_help">Luz dos personagens: a pele, o cabelo e as roupas mantêm as próprias cores sob luzes fortes em vez de estourar em branco e amarelo. Cenários, névoa e efeitos não mudam. Estúdio: luz em cada pixel que dá profundidade a rostos, cabelo e roupas, com tons suaves; exige mais do chip gráfico.</string>
     <string name="ingame_figure_depth">Profundidade dos personagens</string>
-    <string name="ingame_figure_depth_help">Profundidade dos personagens: sombras suaves onde as coisas se tocam e uma leve borda de luz, só no que está perto da câmera. Gasta um pouco de potência gráfica; se o jogo engasgar, desative.</string>
+    <string name="ingame_figure_depth_help">Profundidade dos personagens: sombras suaves onde as coisas se tocam nos personagens, só no que está perto da câmera. Gasta um pouco de potência gráfica; se o jogo engasgar, desative.</string>
     <string name="ingame_figure_studio">Estúdio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: as partes mais claras (lâmpadas, fogo, luz do sol) brilham suavemente; o HUD e os menus continuam nítidos. Desligado enquanto um ajuste do Modo Potato estiver ativo.</string>
@@ -467,7 +467,7 @@
     <string name="ingame_tune_warmth">Calor</string>
     <string name="ingame_tune_palette">Paleta Requiem</string>
     <string name="ingame_tune_reset">Restaurar</string>
-    <string name="ingame_tune_help">Os três primeiros precisam de Profundidade dos personagens; os demais funcionam com ou sem filtro de cor. Nitidez e Contraste local não atuam em Filme quente nem Survival horror, e Contraste local também não em Requiem. Paleta Requiem atua em Definição: 0 mantém as cores próprias da cena.</string>
+    <string name="ingame_tune_help">Os dois primeiros precisam de Profundidade dos personagens; os demais funcionam com ou sem filtro de cor. Nitidez e Contraste local não atuam em Filme quente nem Survival horror, e Contraste local também não em Requiem. Paleta Requiem atua em Definição: 0 mantém as cores próprias da cena.</string>
     <string name="ingame_skip_normal_help">Salto de quadros Normal: se o chip gráfico atrasa, um quadro já pronto é pulado para o jogo manter a velocidade normal.</string>
     <string name="ingame_skip_aggressive_help">Salto de quadros Agressivo: o próprio jogo pula no máximo um quadro a cada dois quando atrasa; bem mais rápido em celulares com processador lento.</string>
     <string name="ingame_skip_auto">Auto</string>

@@ -1,0 +1,26 @@
+# Patch 1030 (mods, 24.12.2026). Not a bug of the prototype: only with a pack's own ends of the strangle hold (patch 1002).
+# em10.cpp plem10_NeckHang: without life Leon stays lying where the pack's end lays him flat (runtime/finisher.cpp re4_grab_dead)
+# instead of getting up with it; also when the Ganado's half is over first. The file keeps its line numbers.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -12214,9 +12214,9 @@
+         }
+         pl->r_no_2++;
+     case 3:
+-        end = MotionMove(pl, 0);
++        re4_grab_dead(pl); end = MotionMove(pl, 0); /* port (patch 1030, mods): dead he stays where he lies */
+         em = pPL->pEmCatch;
+-        if (em->r_no_0 != 1 || em->r_no_1 != 0x34) {
++        if (em->r_no_0 != 1 || em->r_no_1 != 0x34) { if (re4_grab_dead(pl)) { break; } /* port (patch 1030, mods) */
+             pl->Wep->setTrans(1, 0);
+             EndPlDamage();
+             pl->dmg.set(0, 0x1E);
+@@ -12295,7 +12295,7 @@
+         }
+         break;
+     case 6:
+-        MotionMove(pl, 0);
++        re4_grab_dead(pl); MotionMove(pl, 0); /* port (patch 1030, mods) */
+         break;
+     }
+     pl->Catch_at_adj = pl->pos;

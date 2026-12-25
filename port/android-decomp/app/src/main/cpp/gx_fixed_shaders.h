@@ -702,8 +702,8 @@ inline float StormFlash(unsigned n) {
 }
 constexpr char kAtmosFs[] =
     "uniform vec4 haze;\nuniform vec4 shape;\n"
-    // fx = contact shadow, rim light, the shadow's size (1), the picture's scale (EFB pixels per GameCube pixel); lightCol = the rim's colour and
-    // its share (GxCore::lightFx, the menu's "Character depth")
+    // fx = contact shadow, 0 (once a rim light), the shadow's size (1), the picture's scale (EFB pixels per GameCube pixel); lightCol unused
+    // (GxCore::lightFx, the menu's "Character depth")
     "uniform vec4 fx;\nuniform vec4 lightCol;\nout vec4 o;\n"
     // up to four figures: their places in the picture (x0, y0, x1, y1), their distances
     "uniform vec4 fig0;\nuniform vec4 fig1;\nuniform vec4 fig2;\nuniform vec4 fig3;\nuniform vec4 figNear;\nuniform vec4 figFar;\n"
@@ -735,7 +735,7 @@ constexpr char kAtmosFs[] =
     "    if (behind > 0.0) {\n"
     "      float near = 1.0 - smoothstep(4500.0, 7000.0, d);\n"
     // pairs of opposite depths: on anything flat, however steep it is seen, a pair's mean is the pixel's own distance; where it
-    // is less, the surface folds or something stands close in front (up to 25 cm, gone at 40: leaves far in front drew halos).
+    // is less, the surface folds or something lies on it.
     // Measured against the ring's own size (R, mm), so that a nose, a lip or a fringe counts as much as a wall's corner. Two
     // pairs, four within 3 m (faces)
     "      int pairs = d < 3000.0 ? 4 : 2;\n"
@@ -747,26 +747,14 @@ constexpr char kAtmosFs[] =
     "        float R = len / fx.w * d / 600.0;\n"
     "        float a1 = d - distanceAt(t + k), b1 = d - distanceAt(t - k);\n"
     "        occ += clamp(((max(a1, -400.0) + max(b1, -400.0)) / (2.0 * R) - 0.04) * 1.35, 0.0, 1.0)\n"
-    "             * (1.0 - smoothstep(250.0, 400.0, max(a1, b1)));\n"
+    // only what lies in the fold itself: something standing in front, further than the ring is wide, left dark copies of its
+    // outline beside it (the goggles on the jacket, the car seat behind him: "mal dibujado el profundizaje")
+    "             * (1.0 - smoothstep(1.5 * R, 3.5 * R, max(a1, b1)));\n"
     "      }\n"
     "      over(acc, vec3(0.0), clamp(occ / float(pairs) * near * fx.x * mix(0.6, 1.0, body), 0.0, 0.85));\n"
-    // the rim: light from behind on what turns away from the eye, brighter the more it turns, from above and one side, and only
-    // where the figure really ends (far behind it that way): no line round it
-    "      if (body > 0.0 && d < 5000.0) {\n"
-    "        float e = 1.5 * fx.w, px = 1.5 * d / 600.0;\n"
-    "        float l1 = distanceAt(t - vec2(e, 0.0)) - d, r1 = distanceAt(t + vec2(e, 0.0)) - d;\n"
-    "        float u1 = distanceAt(t - vec2(0.0, e)) - d, d1 = distanceAt(t + vec2(0.0, e)) - d;\n"
-    "        vec2 g = vec2(abs(l1) < abs(r1) ? -l1 : r1, abs(u1) < abs(d1) ? -u1 : d1) / px;\n"
-    "        float s2 = dot(g, g);\n"
-    "        if (s2 > 0.08) {\n"
-    "          vec2 w = g / sqrt(s2);\n"
-    "          float turn = 1.0 - 1.0 / sqrt(1.0 + s2);\n"
-    "          float reach = clamp(16000.0 / d, 3.0, 12.0) * fx.w;\n"
-    "          float edge = 0.4 * step(d + 350.0, distanceAt(t + w * reach)) + 0.6 * step(d + 350.0, distanceAt(t + w * reach * 0.45));\n"
-    "          float side = clamp(dot(w, vec2(-0.55, -0.83)) * 0.6 + 0.4, 0.0, 1.0);\n"
-    "          over(acc, lightCol.rgb, smoothstep(0.12, 0.75, turn) * edge * side * fx.y * lightCol.a * 1.1);\n"
-    "        }\n"
-    "      }\n"
+    // (no light on the edges any more, evening of 24.12.2026: a surface's slope read from the depth is one value for a whole
+    // triangle, so every triangle at a figure's edge became a flat strip of one colour, and grass inside the figure's box got its
+    // outline: "se pinta de un color", "la línea incluso pinta al pasto")
     "    }\n"
     "  }\n"
     "  if (acc.a < 0.004) discard;\n"
