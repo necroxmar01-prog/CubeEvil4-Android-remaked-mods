@@ -15,14 +15,33 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 
 /**
  * Every page of the menu opens, with what it does a moment later on the main thread (DevJunior's report 24.12.2026: the
  * app closed on opening "Multiplayer", the tenth page, because the list of the pages' places had nine).
  */
 @RunWith(org.robolectric.RobolectricTestRunner.class)
-@Config(sdk = 33, application = Application.class, shadows = CoreMenuLayoutTest.Bridge.class, qualifiers = "w960dp-h540dp-land-mdpi")
+@Config(sdk = 33, application = Application.class, shadows = MenuPagesTest.Bridge.class, qualifiers = "w960dp-h540dp-land-mdpi")
 public class MenuPagesTest {
+  /** The native part (on its own here: the CI compiles this test alone). */
+  @Implements(CoreBridge.class)
+  public static class Bridge {
+    @Implementation public static int[] graphicsInfo() { return new int[] {4, 16}; }
+    @Implementation public static String[] cardList() { return new String[0]; }
+    @Implementation public static String setTexturePack(String path, boolean half, int budgetMb) { return ""; }
+    @Implementation public static long[] texturePackUse() { return new long[] {87, 133, 12_000_000}; }
+    /** The other player's packs on their way. */
+    @Implementation public static String netCodes(String text) { return text.startsWith("mods:") ? "+2\t5242880\t10485760" : "+"; }
+  }
+
+  private static Object field(Object owner, String name) throws Exception {
+    java.lang.reflect.Field f = owner.getClass().getDeclaredField(name);
+    f.setAccessible(true);
+    return f.get(owner);
+  }
+
   private static CoreMenu.Host host() {
     return (CoreMenu.Host) Proxy.newProxyInstance(CoreMenu.Host.class.getClassLoader(), new Class<?>[] {CoreMenu.Host.class},
         (proxy, method, args) -> {
@@ -55,7 +74,7 @@ public class MenuPagesTest {
         } catch (RuntimeException e) {
           throw new AssertionError("page " + page + ", a moment later", e);
         }
-        assertTrue("page " + page + " has something on it", ((LinearLayout) CoreMenuLayoutTest.field(menu, "body")).getChildCount() > 2);
+        assertTrue("page " + page + " has something on it", ((LinearLayout) field(menu, "body")).getChildCount() > 2);
       }
       menu.dismiss();
     }

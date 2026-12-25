@@ -41,10 +41,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Every page of the menu opens
         working-directory: port/android-decomp
-        # only this test and what it uses: some of upstream's others no longer match the fork's interfaces
+        # only this test: some of upstream's others no longer match the fork's interfaces
         run: |
-          find app/src/test -name '*.java' ! -name MenuPagesTest.java ! -name CoreMenuLayoutTest.java -delete
-          bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' -Pre4.modsBuild
+          find app/src/test -name '*.java' ! -name MenuPagesTest.java -delete
+          bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' -Pre4.modsBuild ||
+            { python3 -c "import glob,re;[print(open(f).read()[:12000]) for f in glob.glob('app/build/test-results/**/*.xml',recursive=True)]"; exit 1; }
 
   apk:
     runs-on: ubuntu-24.04
