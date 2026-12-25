@@ -1725,9 +1725,11 @@ void re4_stun_note(void* p)
 // key (runtime/fists.cpp) or the prompt's (runtime/melee.cpp) while Leon runs at a standing, reeling Ganado: 1 it plays
 int re4_finish_takedown(void)
 {
-    const f32 kReach = 2600.0f, kCone = 0.8f;
+    // (DevJunior, 25.12.2026: "cambia la tijera por la llave de brazo mejor, la tijera no se ve nada bien") RE6's throw by the arm, from
+    // nearer: he takes hold of the arm at once
+    const f32 kReach = 1700.0f, kCone = 0.8f;
     int c[kMax];
-    if (!leon() || gLive || pPL->r_no_0 != 0 || pPL->r_no_1 != 3 || !candidates(15, c)) {
+    if (!leon() || gLive || pPL->r_no_0 != 0 || pPL->r_no_1 != 3 || !candidates(kThrow, c)) {
         return 0;
     }
     const unsigned now = re4_pad_frame();
@@ -1756,11 +1758,11 @@ int re4_finish_takedown(void)
         bestD = d;
         best = em;
     }
-    if (!best || !re4_finish_arm(15)) {
+    if (!best || !re4_finish_arm(kThrow)) {
         return 0;
     }
     gGround = true;  // no kick to fall back on
-    re4_log("finisher: the takedown out of the run, %.0f mm to him", (double) sqrtf(bestD));
+    re4_log("finisher: the arm throw out of the run, %.0f mm to him", (double) sqrtf(bestD));
     SetPlDamage(best, (void (*)(cPlayer*)) plFinishStart);
     pPL->dmg.set(0, 0x1E);
     return 1;

@@ -1,0 +1,62 @@
+# Patch 1036 (mods, 25.12.2026). Not a bug of the prototype: only with the app's "Enemy challenge" (runtime/challenge.cpp; normal:
+# nothing changes). ctrl12.cpp: the timer that lets the villagers strike one after the other lets a second (nightmare: a third) one in
+# shortly after the first. em10.cpp Walk, Dash: some of them go round to Leon's side. em10.cpp keeps its line numbers.
+--- a/src/game/ctrl12.cpp
++++ b/src/game/ctrl12.cpp
+@@ -49,6 +49,7 @@
+ }
+ 
+ // Sets timer `idx` (0..12) to `val` frames.
++extern "C" int re4_turn_set(int val, int left); extern "C" int re4_turn_free(int left); /* port (patch 1036): runtime/challenge.cpp */
+ void Ctrl12Set(cCtrl* pCtrl, int idx, s16 val)
+ {
+     CTRL12_FREE* w;
+@@ -63,6 +64,9 @@
+         return;
+     }
+     w = (CTRL12_FREE*) pCtrl->work;
++    if (idx == CTRL12_ID_EM10_ATK) { /* port (patch 1036, mods) */
++        val = (s16) re4_turn_set(val, w->Timer[idx]);
++    }
+     w->Timer[idx] = val;
+ }
+ 
+@@ -82,6 +86,9 @@
+     }
+     w = (CTRL12_FREE*) pCtrl->work;
+     if (w->Timer[id] != 0) {
++        if (id == CTRL12_ID_EM10_ATK && re4_turn_free(w->Timer[id])) { /* port (patch 1036, mods) */
++            return 0;
++        }
+         return 1;
+     }
+     return 0;
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -364,7 +364,7 @@
+ extern "C" int re4_escape_standing(void* em);        /* port (patch 0964): runtime/finisher.cpp */
+ extern "C" int re4_grab_hold(void* em, float* ang, float* x, float* z); /* port (patch 0965): runtime/finisher.cpp */
+ extern "C" void* re4_grab_leon(void* pl, void* mot);                    /* port (patch 0965): runtime/finisher.cpp */
+-extern "C" void re4_grab_turn(void* em);                                /* port (patch 0965): runtime/finisher.cpp */ extern "C" int re4_hold_calm(void); /* port (patch 1014) */ extern "C" int re4_breath_walks(void*); /* port (patch 1033) */ extern "C" int re4_hunk_finish(void* em); extern "C" void* re4_hunk_kneel(void* em, int special, void* kick); /* port (patch 1035): runtime/melee.cpp */
++extern "C" void re4_grab_turn(void* em);                                /* port (patch 0965): runtime/finisher.cpp */ extern "C" int re4_hold_calm(void); /* port (patch 1014) */ extern "C" int re4_breath_walks(void*); /* port (patch 1033) */ extern "C" int re4_hunk_finish(void* em); extern "C" void* re4_hunk_kneel(void* em, int special, void* kick); /* port (patch 1035): runtime/melee.cpp */ extern "C" Vec* re4_flank(void* em, Vec* go); /* port (patch 1036): runtime/challenge.cpp */
+ void em10HandSet(cEm10* em, int a);
+ void em10ActEvtSetTrade(cEm10* em);
+ void em10ActEvtSetKick(cEm10* em);
+@@ -6517,7 +6517,7 @@
+         if ((em->flag & 0x400) && w->Goto_mode == 0 && em->pos.y > pPL->pos.y + 500.0f) {
+             a = Muku(&em->pos, &pPL->pos, em->ang.y, PI);
+         } else {
+-            a = Muku(&em->pos, &w->Go_pos, em->ang.y, PI);
++            a = Muku(&em->pos, re4_flank(em, &w->Go_pos), em->ang.y, PI); /* port (patch 1036, mods) */
+         }
+         w->TmpF2 = a * 0.3f;
+         w->TmpF2 = Muku2(0.0f, w->TmpF2, 0.15707964f);
+@@ -6671,7 +6671,7 @@
+         if ((em->flag & 0x400) && w->Goto_mode == 0 && em->pos.y > pPL->pos.y + 500.0f) {
+             em->ang.y += Muku(&em->pos, &pPL->pos, em->ang.y, 0.19634955f);
+         } else {
+-            em->ang.y += Muku(&em->pos, &w->Go_pos, em->ang.y, 0.19634955f);
++            em->ang.y += Muku(&em->pos, re4_flank(em, &w->Go_pos), em->ang.y, 0.19634955f); /* port (patch 1036, mods) */
+         }
+         em->ang.y = LIMIT_ANGLE(em->ang.y);
+         end = MotionMove(em, 0);

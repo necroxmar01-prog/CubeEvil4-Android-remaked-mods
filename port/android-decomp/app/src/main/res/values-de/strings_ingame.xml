@@ -764,6 +764,11 @@
     <string name="ingame_two_help">Beide Geräte brauchen dieselbe APK und dieselben Discs. Einer wählt Gastgeber, der andere Beitreten, beide mit geladenem Spiel. Wer beitritt, kommt in den Raum des Gastgebers; danach nimmt jeder, der durch eine Tür geht, den anderen mit. Gegner, ihr Schaden, Kisten und Zerbrechliches sind gemeinsam; Gegenstände, Geld, Menüs und Zwischensequenzen hat jeder für sich. Das beitretende Spiel in einem eigenen Platz speichern: Es übernimmt den Fortschritt des Gastgebers. Andere Bosse als der im See laufen noch auf jedem Gerät für sich.</string>
     <string name="ingame_two_ashley">Aussehen in Ashleys Teil</string>
     <string name="ingame_two_look_help">Jeder wählt seine Figur und seinen Skin; das andere Gerät zeigt sie genau so, wenn dort derselbe Mod installiert ist (auch ausgeschaltet), sonst mit dem eigenen Skin dieser Figur. Im Teil des Schlosses, in dem Ashley allein ist, spielen beide sie, jeder mit dem hier gewählten Aussehen. Auf dem See gibt es ein Boot: Wer zuerst einsteigt, steuert, der andere wirft die Harpunen (Zielen halten, dann feuern). Stirbt der am Steuer, übernimmt der andere.</string>
+    <string name="ingame_challenge">Gegner-Herausforderung</string>
+    <string name="ingame_challenge_normal">Normal</string>
+    <string name="ingame_challenge_hard">Schwer</string>
+    <string name="ingame_challenge_nightmare">Albtraum</string>
+    <string name="ingame_challenge_help">Gegner-Herausforderung: Normal lässt die Dorfbewohner wie im Spiel nacheinander zuschlagen. Schwer: Ein zweiter kann gleich nach dem ersten zuschlagen, und einige gehen um dich herum. Albtraum: bis zu drei hintereinander, und einer kommt von hinten. Leben und Schaden bleiben gleich. Zu zweit auf beiden Geräten dasselbe wählen.</string>
     <string name="ingame_two_mods">Mods zum Teilen</string>
     <string name="ingame_two_mods_none">Auf diesem Gerät sind noch keine Mods.</string>
     <string name="ingame_two_mods_share">Teilen</string>

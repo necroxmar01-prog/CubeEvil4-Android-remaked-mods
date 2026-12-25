@@ -197,6 +197,17 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   // (bit 26); the random mix among them and the game's own (on unless bit 27)
   static final String MELEE_NECK = "meleeNeck", MELEE_MODS = "meleeMods", MELEE_AXE = "meleeAxe",
       MELEE_RANDOM = "meleeRandom";
+
+  /** The Mods page's "Enemy challenge" (GAME_PREFS): 0 normal, 1 hard, 2 nightmare; the core's command 50 + that. */
+  static final String CHALLENGE = "enemyChallenge";
+
+  static int challenge(android.content.SharedPreferences prefs) {
+    int v = prefs.getInt(CHALLENGE, 0);
+    return v < 0 || v > 2 ? 0 : v;
+  }
+
+  static void sendChallenge(android.content.SharedPreferences prefs) { CoreBridge.cheatAction(50 + challenge(prefs)); }
+
   // "Box strike" (wish of DevJunior, 12.11.2026; patch 0916): the action button breaks the box, barrel or vase Leon
   // faces with his knife (CoreBridge.setBoxStrike, bit 12 of the third aim word; on by default)
   static final String BOX_STRIKE = "boxStrike";
@@ -886,7 +897,9 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       }
       // (an answered command: once the core runs)
       main.postDelayed(() -> {
-        if (!isFinishing()) TwoPlayers.sendAshleyLook(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
+        if (isFinishing()) return;
+        TwoPlayers.sendAshleyLook(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
+        sendChallenge(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
       }, 3000);
       // the cheat "Leon's jacket" (1.0; a test script's RE4_LEON_JACKET wins)
       if (!settings.contains("RE4_LEON_JACKET=")) {

@@ -768,6 +768,11 @@
     <string name="ingame_two_help">Os dois aparelhos precisam do mesmo APK e dos mesmos discos. Um escolhe Anfitrião, o outro Entrar, ambos com um jogo carregado. Quem entra aparece na zona do anfitrião; depois, quem passa uma porta leva o outro. Inimigos, dano, caixas e o que se parte são partilhados; objetos, dinheiro, menus e cenas são de cada um. Guarde o jogo de quem entra num espaço próprio: fica com o progresso do anfitrião. Os outros chefes, menos o do lago, ainda correm em cada aparelho.</string>
     <string name="ingame_two_ashley">Aspeto na parte da Ashley</string>
     <string name="ingame_two_look_help">Cada um escolhe a sua personagem e a sua skin; o outro aparelho mostra-a tal como é se tiver o mesmo mod instalado (mesmo desligado); se não, com a sua própria skin dessa personagem. Na parte do castelo em que a Ashley está sozinha, os dois jogam com ela, cada um com o aspeto escolhido aqui. No lago há um só barco: quem sobe primeiro conduz, o outro lança os arpões (manter mira e disparar). Se quem conduz morrer, o outro assume o leme.</string>
+    <string name="ingame_challenge">Desafio dos inimigos</string>
+    <string name="ingame_challenge_normal">Normal</string>
+    <string name="ingame_challenge_hard">Difícil</string>
+    <string name="ingame_challenge_nightmare">Pesadelo</string>
+    <string name="ingame_challenge_help">Desafio dos inimigos: Normal mantém os aldeões do jogo, que atacam por turnos. Difícil: um segundo pode atacar logo depois do primeiro e alguns te cercam pelos lados. Pesadelo: até três seguidos, e um vem pelas costas. A vida e o dano deles não mudam. Com dois jogadores, escolham o mesmo nos dois aparelhos.</string>
     <string name="ingame_two_mods">Mods para partilhar</string>
     <string name="ingame_two_mods_none">Ainda não há mods neste aparelho.</string>
     <string name="ingame_two_mods_share">Partilhar</string>

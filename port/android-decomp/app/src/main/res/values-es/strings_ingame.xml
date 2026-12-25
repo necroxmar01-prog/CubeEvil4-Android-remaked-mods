@@ -767,6 +767,11 @@
     <string name="ingame_two_help">Los dos dispositivos necesitan el mismo APK y los mismos discos. Uno elige Anfitrión y el otro Unirse, ambos con una partida cargada. Quien se une aparece en la zona del anfitrión; después, quien cruza una puerta se lleva al otro. Los enemigos, su daño, las cajas y lo que se rompe se comparten; los objetos, el dinero, los menús y las escenas son de cada quien. Guarda la partida que se une en una ranura aparte: toma el progreso del anfitrión. Los demás jefes, salvo el del lago, siguen corriendo en cada dispositivo.</string>
     <string name="ingame_two_ashley">Aspecto en la parte de Ashley</string>
     <string name="ingame_two_look_help">Cada quien elige su personaje y su skin; el otro dispositivo lo muestra tal cual si tiene instalado el mismo mod (aunque esté apagado); si no, con su propia skin de ese personaje. En la parte del castillo donde Ashley está sola, los dos la juegan, cada uno con el aspecto elegido aquí. En el lago hay un solo bote: quien sube primero maneja y el otro lanza los arpones (mantén apuntar y dispara). Si muere quien maneja, el otro toma el timón.</string>
+    <string name="ingame_challenge">Reto de enemigos</string>
+    <string name="ingame_challenge_normal">Normal</string>
+    <string name="ingame_challenge_hard">Difícil</string>
+    <string name="ingame_challenge_nightmare">Pesadilla</string>
+    <string name="ingame_challenge_help">Reto de enemigos: Normal deja a los aldeanos como en el juego, que atacan por turnos. Difícil: un segundo puede atacar justo después del primero y algunos te rodean por los lados. Pesadilla: hasta tres seguidos y uno llega por la espalda. Su vida y su daño no cambian. Con dos jugadores, elijan lo mismo en los dos dispositivos.</string>
     <string name="ingame_two_mods">Mods para compartir</string>
     <string name="ingame_two_mods_none">Todavía no hay mods en este dispositivo.</string>
     <string name="ingame_two_mods_share">Compartir</string>

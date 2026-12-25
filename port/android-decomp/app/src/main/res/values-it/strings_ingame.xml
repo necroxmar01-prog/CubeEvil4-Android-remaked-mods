@@ -767,6 +767,11 @@
     <string name="ingame_two_help">Entrambi i dispositivi hanno bisogno dello stesso APK e degli stessi dischi. Uno sceglie Ospita, l\'altro Unisciti, entrambi con una partita caricata. Chi si unisce arriva nella zona di chi ospita; poi chi attraversa una porta porta con sé l\'altro. Nemici, danni, casse e oggetti fragili sono condivisi; oggetti, denaro, menu e scene sono di ciascuno. Salva la partita che si unisce in uno slot a parte: prende i progressi di chi ospita. Gli altri boss, tranne quello del lago, girano ancora su ogni dispositivo.</string>
     <string name="ingame_two_ashley">Aspetto nella parte di Ashley</string>
     <string name="ingame_two_look_help">Ognuno sceglie il proprio personaggio e la propria skin; l\'altro dispositivo lo mostra così com\'è se ha installato la stessa mod (anche spenta), altrimenti con la propria skin di quel personaggio. Nella parte del castello in cui Ashley è sola, entrambi giocano lei, ognuno con l\'aspetto scelto qui. Sul lago c\'è una sola barca: chi sale per primo guida, l\'altro lancia gli arpioni (tieni premuto mira, poi spara). Se chi guida muore, l\'altro prende il timone.</string>
+    <string name="ingame_challenge">Sfida dei nemici</string>
+    <string name="ingame_challenge_normal">Normale</string>
+    <string name="ingame_challenge_hard">Difficile</string>
+    <string name="ingame_challenge_nightmare">Incubo</string>
+    <string name="ingame_challenge_help">Sfida dei nemici: Normale lascia i contadini come nel gioco, che colpiscono a turno. Difficile: un secondo può colpire subito dopo il primo e alcuni ti aggirano. Incubo: fino a tre di fila e uno arriva alle spalle. Vita e danni non cambiano. In due giocatori scegliete lo stesso livello su entrambi i dispositivi.</string>
     <string name="ingame_two_mods">Mod da condividere</string>
     <string name="ingame_two_mods_none">Ancora nessuna mod su questo dispositivo.</string>
     <string name="ingame_two_mods_share">Condividi</string>

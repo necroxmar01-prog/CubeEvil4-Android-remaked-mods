@@ -3247,6 +3247,7 @@ final class CoreMenu extends Dialog {
         on -> { input.edit().putBoolean(CoreActivity.ASHLEY_GUN, on).apply();
                 CoreBridge.setBackPlacement(CoreActivity.backPlacement(input)); });
     help(R.string.ingame_ashley_gun_help);
+    challenge();
     melee();
     wardrobe();
     // mods: files that replace the disc's (character skins; wish of the project owner, 08.11.2026)
@@ -3273,6 +3274,18 @@ final class CoreMenu extends Dialog {
         on -> host.wardrobeChanged(input.getInt(CoreActivity.LEON_OUTFIT, 0), on));
     backPlacement();
     help(R.string.ingame_outfit_help);
+  }
+  /** "Enemy challenge" (DevJunior, 25.12.2026; the core's runtime/challenge.cpp): the game's own turns, or villagers who
+   *  strike together and come from the sides. */
+  private void challenge() {
+    heading(R.string.ingame_challenge);
+    final SharedPreferences game = getContext().getSharedPreferences(CoreActivity.GAME_PREFS, Context.MODE_PRIVATE);
+    rowChoices(new String[] {s(R.string.ingame_challenge_normal), s(R.string.ingame_challenge_hard),
+        s(R.string.ingame_challenge_nightmare)}, new int[] {0, 1, 2}, CoreActivity.challenge(game), 3, value -> {
+          game.edit().putInt(CoreActivity.CHALLENGE, value).apply();
+          CoreActivity.sendChallenge(game);
+        });
+    help(R.string.ingame_challenge_help);
   }
   /** Leon's melee moves (wish of DevJunior, 09.11.2026: "a system for different melee animations"; the core's
    *  runtime/melee.cpp): a mod pack's own animations for the kicks (melee/melee.dat), HUNK's neck break on a

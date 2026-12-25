@@ -1143,6 +1143,7 @@ bool comboCancel(cPlayer* pl)
 
 // Before the draw on a standing stunned Ganado (re4_melee_neck, re4_hunk_finish): true when a finisher of the pack is armed for
 // him already (out of the run, his own tool, the throw by the arm); `worn`: worn down and one fits
+const int kThrowKind = 16;  // finisher.cpp kThrow: RE6's throw by the arm (25.12.2026; until then the leg takedown, 15)
 bool standingFinisher(int special, bool* worn)
 {
     re4_finish_clear();
@@ -1155,7 +1156,7 @@ bool standingFinisher(int special, bool* worn)
     re4_finish_for(gTarget);
     *worn = !special && re4_finish_worn(gTarget) && re4_finish_ready(0);
     // (DevJunior, 22.12.2026: "ese movimiento de tijera solo cuando ... vayas corriendo hacia el") out of the run
-    if (!special && pPL && pPL->r_no_0 == 0 && pPL->r_no_1 == 3 && re4_finish_arm(15)) {
+    if (!special && pPL && pPL->r_no_0 == 0 && pPL->r_no_1 == 3 && re4_finish_arm(kThrowKind)) {
         gTarget = 0;
         gDrawn[0] = false;
         return true;

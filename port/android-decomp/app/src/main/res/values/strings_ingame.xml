@@ -782,6 +782,11 @@
     <string name="ingame_two_help">Both devices need the same APK and the same discs. One chooses Host, the other Join, both with a game loaded. The one who joins comes to the host\'s room; after that, whoever goes through a door takes the other along. Enemies, their damage, crates and breakable things are shared; items, money, menus and cutscenes are each player\'s own. Save the joining game in a slot of its own: it takes over the host\'s progress. Bosses other than the one in the lake still run on each device.</string>
     <string name="ingame_two_ashley">Look in Ashley\'s part</string>
     <string name="ingame_two_look_help">Each player picks a character and skin; the other device shows it as it is when it has the same mod installed (switched off is enough), otherwise its own skin of that character. In the part of the castle where Ashley is alone, both play her, each with the look chosen here. On the lake there is one boat: whoever boards first steers, the other one throws the harpoons (hold aim, then fire). If the one at the tiller dies, the other one takes over.</string>
+    <string name="ingame_challenge">Enemy challenge</string>
+    <string name="ingame_challenge_normal">Normal</string>
+    <string name="ingame_challenge_hard">Hard</string>
+    <string name="ingame_challenge_nightmare">Nightmare</string>
+    <string name="ingame_challenge_help">Enemy challenge: Normal keeps the game\'s own villagers, who strike one after the other. Hard: a second one may strike right after the first, and some go round to your side. Nightmare: up to three in a row, and one comes from behind. Their health and damage stay the same. With two players, choose the same on both devices.</string>
     <string name="ingame_two_mods">Mods to share</string>
     <string name="ingame_two_mods_none">No mods on this device yet.</string>
     <string name="ingame_two_mods_share">Share</string>

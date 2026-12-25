@@ -27002,3 +27002,16 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Der Suplex (0xD6 / 0xD4) liegt auch in der Datei der Dorfbewohner; vor dem Ziehen wird sie geprüft. Er tötet in 40 von 100 Fällen, sonst 300 Schaden.
 - Kein neues Paket (v23). The Mercenaries unverändert.
 - Test: Verteilung der Griffe als Laufzeittest, i686 und x86_64 ohne Fehler, armhf bis auf den bekannten Filmtest. Paar im Bild geprüft; auf Geräten ungetestet.
+
+### 25.12.2026 (7): Gegner-Herausforderung, Armwurf statt Beinschere
+
+- Frage von DevJunior, wie die Gegner zur neuen Beweglichkeit passen; sein Einverständnis mit dem Vorschlag. Mods-Seite: „Enemy challenge“ Normal / Hard /
+  Nightmare (`runtime/challenge.cpp`, Kommando 50..52, **Patch 1036**). Normal ändert nichts.
+  - Die Dorfbewohner schlagen im Original nacheinander: Wer ausholt, sperrt die übrigen (`CTRL12_ID_EM10_ATK`, 30 oder 60 Bilder). Jetzt darf ein
+    zweiter 16 Bilder nach dem ersten (Nightmare: bis zu drei, 11 Bilder Abstand), danach die Pause wie immer. Nie, solange Leon gehalten wird, taumelt
+    oder einen Griff ausführt.
+  - Einige gehen bei freier Sicht um ihn herum (Hard: zur Seite; Nightmare: einer nach hinten), nur über Boden und ohne Wand dazwischen, höchstens
+    110 Bilder am Stück. Leben und Schaden bleiben.
+- **Beinschere** („la tijera no se ve nada bien“): aus dem Lauf auf einen Betäubten jetzt RE6s Wurf am Arm, ab 1,7 m. Paket v23 bleibt.
+- Test: Laufzeittest der Schläge (20 s, sechs Gegner: 20 / 27 / 36 bei 30 Bildern, 10 / 16 / 24 bei 60) und des Umgehens. Im Raum mit Disc-Daten und auf
+  Geräten ungetestet.
