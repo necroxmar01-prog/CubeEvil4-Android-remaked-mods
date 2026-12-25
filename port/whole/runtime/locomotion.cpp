@@ -65,6 +65,8 @@ extern "C" int re4_move_tune_version(void);
 extern cPlayer* pPL;
 extern "C" int re4_shells_test(void* pl, void* gun, int level, int need, int* in, float* most);  // runtime/shells.cpp
 
+extern "C" int re4_plays_hunk(void);
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 const int kMoves = 4;
@@ -227,6 +229,12 @@ Dodge gDodge[kDodges];
 // up before the chest) as an arm layer over the stand, walk, jog and back step (move.dat 0xC8 + k, the frames of
 // gMove[k]); heavyUpper plays it on the arms while a handgun is out and not aimed
 Move gPistolCarry[kMoves];
+// HUNK's own way with a handgun (move.dat 0x74 + k, port/tools/hunk_pack.py, 25.12.2026): low at his side, the other arm free
+Move gHunkCarry[kMoves];
+const Move* handgunCarry()
+{
+    return gHunkCarry[0].mot && re4_plays_hunk() ? gHunkCarry : gPistolCarry;
+}
 // (Mods, 21.11.2026, DevJunior: "add the animation of taking objects") the remake's hand reaching for an item, on the
 // upper body (move.dat codes 0xA0 on the move, 0xA1 standing for a low item, 0xA2 at a table's height; re4_move_pickup)
 Move gPick[3];
@@ -619,8 +627,8 @@ void load()
     u8* aim[kAims] = {};
     u8* carry[kMoves] = {};
     u16 carryLast[kMoves] = {};
-    u8* pcarry[kMoves] = {};
-    u16 pcarryLast[kMoves] = {};
+    u8* pcarry[2][kMoves] = {};  // Leon's, HUNK's
+    u16 pcarryLast[2][kMoves] = {};
     u16 reloadLast[3] = {0, 0, 0};
     u8* pick[3] = {0, 0, 0};
     u8* gren[6] = {0, 0, 0, 0, 0, 0};
@@ -680,8 +688,12 @@ void load()
             grenLast[r[0] - 0xA8] = last;
         }
         if (r[0] >= 0xC8 && r[0] < 0xC8 + kMoves && last <= kSeqMax) {
-            pcarry[r[0] - 0xC8] = base + at[entry];
-            pcarryLast[r[0] - 0xC8] = last;
+            pcarry[0][r[0] - 0xC8] = base + at[entry];
+            pcarryLast[0][r[0] - 0xC8] = last;
+        }
+        if (r[0] >= 0x74 && r[0] < 0x74 + kMoves && last <= kSeqMax) {
+            pcarry[1][r[0] - 0x74] = base + at[entry];
+            pcarryLast[1][r[0] - 0x74] = last;
         }
         if (r[0] >= 0x98 && r[0] < 0x98 + kMoves && last <= kSeqMax) {
             carry[r[0] - 0x98] = base + at[entry];
@@ -917,24 +929,26 @@ void load()
                     gMove[2].last, gMove[3].last);
         }
     }
-    int nPistol = 0;
-    for (int i = 0; i < kMoves; i++) {
-        Move& m = gPistolCarry[i];
-        memset(&m, 0, sizeof(m));
-        m.mot = pcarry[i];
-        m.last = pcarryLast[i];
-        m.scale = m.time = 1.0f;
-        if (m.mot) {
-            nPistol++;
-            m.seq[0] = m.last;
-            SEQUENCE_DATA* key = (SEQUENCE_DATA*) (m.seq + 2);
-            for (int k = 0; k < m.last; k++) {
-                key[k].Frame = (u16) (k * 64);
+    for (int who = 0; who < 2; who++) {
+        int have = 0;
+        for (int i = 0; i < kMoves; i++) {
+            Move& m = who ? gHunkCarry[i] : gPistolCarry[i];
+            memset(&m, 0, sizeof(m));
+            m.mot = pcarry[who][i];
+            m.last = pcarryLast[who][i];
+            m.scale = m.time = 1.0f;
+            if (m.mot) {
+                have++;
+                m.seq[0] = m.last;
+                SEQUENCE_DATA* key = (SEQUENCE_DATA*) (m.seq + 2);
+                for (int k = 0; k < m.last; k++) {
+                    key[k].Frame = (u16) (k * 64);
+                }
             }
         }
-    }
-    if (nPistol) {
-        re4_log("move: %s: the handguns' classic stance, %d movements", path, nPistol);
+        if (have) {
+            re4_log("move: %s: %s, %d movements", path, who ? "HUNK's handgun at his side" : "the handguns' classic stance", have);
+        }
     }
     memcpy(gGren, gren, sizeof gGren);
     memcpy(gGrenLast, grenLast, sizeof gGrenLast);
@@ -1294,7 +1308,7 @@ bool pistolLike(int no)
 // Leon with bare hands, a handgun or a throwable: the remake's motions as they are
 bool light()
 {
-    return pG && pG->pl_type == 0 && (pG->weapon_no == 0 || pistolLike(pG->weapon_no) || throwable(pG->weapon_no));
+    return pG && re4_plays_as_leon() && (pG->weapon_no == 0 || pistolLike(pG->weapon_no) || throwable(pG->weapon_no));
 }
 
 // The remake's movements for every weapon of Leon's: with a big one (rifle, shotgun, TMP, launcher) its upper body is
@@ -1302,7 +1316,7 @@ bool light()
 // remake's legs under the game's walk, 18.11: the game's pace and steps, the remake's legs out of step)
 bool fits()
 {
-    return pG && pG->pl_type == 0;
+    return pG && re4_plays_as_leon();
 }
 
 // The game's movements back where the table still holds ours
@@ -1338,7 +1352,7 @@ bool longGun(int no)
 // The set of movements for the weapon in his hands (gOther). The motion he plays goes on in the other set's
 void chooseSet(cPlayer* pl)
 {
-    const bool want = gHasLong && pG && pG->pl_type == 0 && longGun(pG->weapon_no);
+    const bool want = gHasLong && pG && re4_plays_as_leon() && longGun(pG->weapon_no);
     if (want == gLongSet || !pl->m_MotTbl) {
         return;
     }
@@ -1869,8 +1883,8 @@ f32 gameStrike(const void* seq)
 // remake's own arms (the sprint with the gun up was the hunched run of 26.11.2026)
 bool pistolStance()
 {
-    return pG && pG->pl_type == 0 && pG->weapon_no != 0 && pistolLike(pG->weapon_no) &&
-           (gPistolCarry[1].mot || gPistolCarry[2].mot);
+    return pG && re4_plays_as_leon() && pG->weapon_no != 0 && pistolLike(pG->weapon_no) &&
+           (handgunCarry()[1].mot || handgunCarry()[2].mot);
 }
 
 // the sprint's clips (its loop, setting off, stopping, from the jog: kClipNames 8..11) play now
@@ -1915,8 +1929,9 @@ int heavyUpper(cPlayer* pl)
     // (DevJunior, 22.12.2026: "la animación de moverme con la pistola, que sea algo similar a la del 4 original pero con
     // mejoras") a pack with 0xC8 (port/tools/pistol_original_carry.py): the disc's hold by the shoulder on every movement
     // but the sprint, from the waist up
-    const bool original = gPistolCarry[0].mot != 0;
-    if (k >= 0 && pistolStance() && ((!original && k != 1 && k != 2) || !gPistolCarry[k].mot || sprinting(pl))) {
+    const Move* const carried = handgunCarry();
+    const bool original = carried[0].mot != 0;
+    if (k >= 0 && pistolStance() && ((!original && k != 1 && k != 2) || !carried[k].mot || sprinting(pl))) {
         k = -1;  // the handgun's stance only on the walk and the jog: the arms fade back to the remake's own
     }
     if (k >= 0) {
@@ -1932,7 +1947,7 @@ int heavyUpper(cPlayer* pl)
     const Move& mv = gMove[gHeavyK];
     if (pistolStance() && gHeavyW > 0.0f && pl && pl->pList && pl->m_MotTbl) {
         // the handgun's classic stance: its arm layer over the remake's movement (the torso, hips and legs the remake's)
-        const Move& pm = gPistolCarry[gHeavyK];
+        const Move& pm = carried[gHeavyK];
         if (pm.mot && pm.last == mv.last) {
             const f32 cat = (const void*) pl->Motion.pMot == (const void*) mv.mot ? (f32) pl->Motion.Seq.Frame / 64.0f
                                                                                     : -1.0f;
@@ -2150,7 +2165,7 @@ void glance(cPlayer* pl, bool want)
 
 void watch(unsigned)
 {
-    if (!pPL || !pG || pG->pl_type != 0 || gApplied < 0) {
+    if (!pPL || !pG || !re4_plays_as_leon() || gApplied < 0) {
         return;
     }
     load();
@@ -2237,7 +2252,7 @@ void re4_move_table(void* p)
         re4_add_frame_hook(watch);
     }
     cPlayer* pl = (cPlayer*) p;
-    if (!pG || pG->pl_type != 0) {
+    if (!pG || !re4_plays_as_leon()) {
         return;
     }
     apply(pl, true);
@@ -2250,7 +2265,7 @@ void re4_move_table(void* p)
 void re4_move_table_check(void* p)
 {
     cPlayer* pl = (cPlayer*) p;
-    if (!pl || !pl->m_MotTbl || gApplied != 1 || !pG || pG->pl_type != 0 || !on() || !fits()) {
+    if (!pl || !pl->m_MotTbl || gApplied != 1 || !pG || !re4_plays_as_leon() || !on() || !fits()) {
         return;
     }
     bool gone = false;
@@ -2417,7 +2432,7 @@ u8* studioPose(const void* mot)
 // checksum is this motion's), else itself
 void* re4_move_wep_pose(void* model, void* mot)
 {
-    if (!mot || gWepPoses == 0 || !pG || pG->pl_type != 0 || model != (void*) pPL || !on()) {
+    if (!mot || gWepPoses == 0 || !pG || !re4_plays_as_leon() || model != (void*) pPL || !on()) {
         return mot;
     }
     u8* own = studioPose(mot);
@@ -2442,7 +2457,7 @@ void* re4_move_wep_pose(void* model, void* mot)
 // (patch 0985, cam_qfps.cpp checkCameraType) the mods' move.dat holds Leon's TMP at the shoulder: the shotgun's camera
 int re4_move_tmp_shouldered(void)
 {
-    return pG && pG->pl_type == 0 && gTmpAim[0] && gTmpAim[1] && gTmpAim[2] && on() ? 1 : 0;
+    return pG && re4_plays_as_leon() && gTmpAim[0] && gTmpAim[1] && gTmpAim[2] && on() ? 1 : 0;
 }
 
 // (patch 0983) Leon's TMP: its aim pose k (0 down, 1 level, 2 up; 3 the draw, 4 the lowering, when there) of the mods' move.dat, all
@@ -2507,7 +2522,7 @@ void* re4_move_hg_pose(int weapon, int index, void* mot)
 // 0x15..0x16, 0x18..0x19 the throw), else `mot`. The throw is made with its release on the game's frame 5.
 void* re4_move_grenade(int index, void* mot)
 {
-    if (!mot || !on() || !pG || pG->pl_type != 0) {
+    if (!mot || !on() || !pG || !re4_plays_as_leon()) {
         return mot;
     }
     int k = -1;
@@ -2535,7 +2550,7 @@ void* re4_move_grenade(int index, void* mot)
 // runtime/grenade_arc.cpp: 1 when Leon throws with the remake's throw (its release point is another than the game's)
 int re4_move_grenade_active(void)
 {
-    return on() && gGren[4] && pG && pG->pl_type == 0 ? 1 : 0;
+    return on() && gGren[4] && pG && re4_plays_as_leon() ? 1 : 0;
 }
 
 // runtime-test: the grenade's motions move.dat holds (0, 5 or 6)
@@ -2671,7 +2686,7 @@ void* re4_move_aim(int weapon, int index, void* mot)
             i = k;
         }
     }
-    if (weapon != 7 || !pG || pG->pl_type != 0 || i < 0 || !gAim[i] || !on() || !mot) {
+    if (weapon != 7 || !pG || !re4_plays_as_leon() || i < 0 || !gAim[i] || !on() || !mot) {
         return mot;
     }
     for (const u8* t : gTac) {
@@ -2868,6 +2883,17 @@ int re4_move_routine(int which)
 
 // For the tests: the two sets of movements change with the weapon and leave the game's table as it was, the shotgun's handling
 // goes into its archive's table and out again (bits: what failed; -1: the pack has no such set)
+// runtime-test: HUNK's ways with a handgun in the pack (0..4, each as long as its movement), + 0x10 when they are carried now
+int re4_move_hunk(void)
+{
+    load();
+    int have = 0;
+    for (int k = 0; k < kMoves; k++) {
+        have += gHunkCarry[k].mot && gHunkCarry[k].last == gMove[k].last;
+    }
+    return have | (have && handgunCarry() == gHunkCarry ? 0x10 : 0);
+}
+
 int re4_move_set_test(void)
 {
     load();

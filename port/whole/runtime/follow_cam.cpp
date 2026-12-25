@@ -28,6 +28,7 @@ extern "C" int re4_lie_camera(Vec* cam, Vec* close, Vec* target, float* fov, int
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 std::atomic<int> gOn(-1);  // the app's switch; -1 none sent yet (the PC: RE4_REMAKE_CAMERA, else off)
@@ -206,7 +207,7 @@ static void followCam(QFPS_OFFSET* ofs, int site, int init)
             re4_log("camera: following the dodge, %.0f %% a frame (the game's 20 %%)", (double) ((1.0f - keep) * 100.0f));
         }
     }
-    const bool on = switchedOn() && pG && pG->pl_type == 0;
+    const bool on = switchedOn() && pG && re4_plays_as_leon();
     const f32 want = on && site >= 2 ? 1.0f : 0.0f;
     if (on || gWeight > 0.0f) {
         tuning();

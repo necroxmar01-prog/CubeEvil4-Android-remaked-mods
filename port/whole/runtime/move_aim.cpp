@@ -41,6 +41,7 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));
 extern "C" long re4_trace_free_at(void);  // runtime/state_trace.cpp
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 // Leon's walk: about 52 units (mm) a game frame on the flat (measured on the PC, r100, RE4_TRACE_MOVE); 60 % of it
@@ -182,7 +183,7 @@ void moveHook(unsigned frame)
     }
     // scaled from the dead zone's edge, so a small tilt starts slowly
     // (mods, 21.12.2026) Leon: the mods' pace by the weapon (runtime/free_move.cpp)
-    const float top = pG->pl_type == 0 ? re4_aim_walk_pace() : kSpeed;
+    const float top = re4_plays_as_leon() ? re4_aim_walk_pace() : kSpeed;
     const float k = top * (len - kDead) / (1.0f - kDead) / len;
     // his facing: ang.y 0 looks along +z, positive turns left; forward (sin, cos), right (-cos, sin)
     const float s = sinf(pl->ang.y), c = cosf(pl->ang.y);

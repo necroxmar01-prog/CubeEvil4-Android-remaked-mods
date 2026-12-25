@@ -15,7 +15,7 @@
 @@ -19,6 +19,7 @@
  /* PORT (patch 0230): the reload motion's level (runtime/cheats.cpp) */
  extern "C" int re4_story_char_reload_level(int lv);
- extern "C" void* re4_move_long_reload(int machine, int weapon, int level, void* mot); /* port (patch 0961): runtime/locomotion.cpp */
+ extern "C" int re4_plays_as_leon(void); extern "C" void* re4_move_long_reload(int machine, int weapon, int level, void* mot); /* port (patch 0961): runtime/locomotion.cpp */
 +extern "C" void* re4_move_tmp_aim(int weapon, int k, void* mot); /* port (patch 0983): runtime/locomotion.cpp */
  
  
@@ -25,7 +25,7 @@
      }
      mot = WEP_ARC_PTR(0x1A);
 +    /* port (patch 0983, mods): drawn into that aim (0xDF), not to the hip and then up in 3 frames */
-+    if (pG->pl_type == 0) {
++    if (re4_plays_as_leon()) {
 +        mot = re4_move_tmp_aim(pG->weapon_no, 3, mot);
 +    }
      mot3.set(pl, mot, mot, mot, 0, 3, 0, 4, 0);
@@ -36,7 +36,7 @@
      }
      arc = pG->pWep;
 +    /* port (patch 0983, mods): Leon's TMP aimed before the chest from the mods' move.dat (0xDC..0xDE) */
-+    if (pG->pl_type == 0) {
++    if (re4_plays_as_leon()) {
 +        mot3.set(pl, re4_move_tmp_aim(pG->weapon_no, 0, PL_ARC_PTR(arc, 0x1B)), re4_move_tmp_aim(pG->weapon_no, 1, PL_ARC_PTR(arc, 0x1F)),
 +                 re4_move_tmp_aim(pG->weapon_no, 2, PL_ARC_PTR(arc, 0x21)), 0, hokan, 0, 4, 0);
 +    } else
@@ -48,7 +48,7 @@
      pl->Wep->m_pWep->trigger();
      arc = pG->pWep;
 +    /* port (patch 0983, mods): and fired from there (the aim held, no hip recoil) */
-+    if (pG->pl_type == 0) {
++    if (re4_plays_as_leon()) {
 +        mot3.set(pl, re4_move_tmp_aim(pG->weapon_no, 0, PL_ARC_PTR(arc, 0x1C)), re4_move_tmp_aim(pG->weapon_no, 1, PL_ARC_PTR(arc, 0x20)),
 +                 re4_move_tmp_aim(pG->weapon_no, 2, PL_ARC_PTR(arc, 0x22)), 0, 0, 0, 4, 0);
 +    } else
@@ -62,7 +62,7 @@
 -        MotionSetCore(pl, &pl->Motion, WEP_ARC_PTR(0x1D), 0, 3, 5, 0);
 +        void* down = WEP_ARC_PTR(0x1D);
 +        /* port (patch 0983, mods): lowered from that aim (0xDB), not from the hip */
-+        if (pG->pl_type == 0) {
++        if (re4_plays_as_leon()) {
 +            down = re4_move_tmp_aim(pG->weapon_no, 4, down);
 +        }
 +        MotionSetCore(pl, &pl->Motion, down, 0, 3, 5, 0);

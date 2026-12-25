@@ -10,7 +10,7 @@
  #include "math_sub.h"
  /* PORT (patch 0230): the reload motion's level (runtime/cheats.cpp) */
  extern "C" int re4_story_char_reload_level(int lv);
-+extern "C" void* re4_move_long_reload(int machine, int weapon, int level, void* mot); /* port (patch 0962): runtime/locomotion.cpp */
++extern "C" int re4_plays_as_leon(void); extern "C" void* re4_move_long_reload(int machine, int weapon, int level, void* mot); /* port (patch 0962): runtime/locomotion.cpp */
  
  
  // Store through a scalar reference: the following global load stays below it.
@@ -19,7 +19,7 @@
              break;
          }
 +        /* port (patch 0962, mods): Leon's rifle reload of the remake when move.dat has one as long as this */
-+        if (pG->pl_type == 0) {
++        if (re4_plays_as_leon()) {
 +            mot = re4_move_long_reload(0, pG->weapon_no, re4_story_char_reload_level(pG->weapon_lv_reload), mot);
 +        }
          MotionSetCore(pl, &pl->Motion, mot, 0, 3, 5, 0);

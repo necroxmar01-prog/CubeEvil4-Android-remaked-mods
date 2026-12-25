@@ -26978,3 +26978,17 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   und 2,38 gegen 2,22 ms, also kein Gewinn.
 - Test: `gx_gl_check` mit OpenGL und Vulkan 0 Fehler, Shader-Strengprüfung 0 abgelehnt, Regeln der Hitze als Test. Der Spielkern ist unverändert.
   Auf Geräten ungetestet.
+
+### 25.12.2026 (5): HUNK spielt mit den Mechaniken der Mods
+
+- Wunsch von DevJunior („repartir las mecánicas a otros personajes“, „puedes continuar primero con hunk“). Bewegung, Kampf, Ausweichen, Parade, Liegen,
+  Deckung und Finisher fragten alle nach `pl_type == 0`; jetzt fragen sie `re4_plays_as_leon()` (`cheats.cpp`): Leon, oder HUNK, wenn er in der Geschichte
+  für ihn spielt. HUNK hat Leons Bewegungstabelle, dieselben Nacken-Bewegungen und trägt Leons Hände (Patch 0196). In The Mercenaries bleibt er der des
+  Originals. Die Patches 0955, 0956, 0961, 0962, 0983 und 1004 fragen dasselbe.
+- **Sein Eigenes** (`port/tools/hunk_pack.py`; von 329 gemeinsamen Clips des RE6-Mods sind 299 mit Leons identisch): Pistole tief an der Seite (move.dat
+  0x74..0x77), eigene Kombination `hk_kick_1`, `hk_blow_2`, Rundtritt. Sein Genickbruch und sein Tritt auf Kniende bleiben die des Originals
+  (`re4_melee_motion` gibt ihm keine Mod-Tritte: andere Treffbilder).
+- **Patch 1034:** Er bekommt Leons Messer (Modell und Bewegungen aus Leons Archiv, `re4_arc_knife`), die Messertaste geht wie bei Leon; sonst gäbe es keine Parade.
+- Paket `Remake_Combat_Clasico_v23.zip`; mit v22 kämpft er mit Leons Kombination.
+- Test: neuer Laufzeittest (wer mitspielt, was HUNKs Eigenes ist) mit v22 und v23, i686 und x86_64 ohne Fehler, armhf bis auf den bekannten Filmtest. Die
+  Bilder der Bewegungen nur an Leons Modell: HUNKs Datei liegt hier nicht vor. Auf Geräten ungetestet.

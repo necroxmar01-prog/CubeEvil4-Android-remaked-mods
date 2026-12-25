@@ -103,6 +103,7 @@ extern "C" int re4_move_strafe(void* pl, float sx, float sy, float want, const v
                                void** seq, int* flip, float* speed, int* start);  // runtime/locomotion.cpp
 extern "C" int re4_quick_slots_on(void);       // runtime/aim_options.cpp
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 const f32 kPi = 3.14159265f;
@@ -752,7 +753,7 @@ void reloadPace(cPlayer* pl)
     static bool paced;
     static cPlayer* whose;
     static cObjWep* gun;
-    const bool now = pl && pl == pPL && pG && pG->pl_type == 0 && pl->r_no_0 == 0 && pl->r_no_1 == 6 && pl->r_no_2 == 4 &&
+    const bool now = pl && pl == pPL && pG && re4_plays_as_leon() && pl->r_no_0 == 0 && pl->r_no_1 == 6 && pl->r_no_2 == 4 &&
                      pl->Wep && pl->Wep->m_pWep;
     if (now) {
         cObjWep* obj = (cObjWep*) pl->Wep->m_pWep;
@@ -1213,7 +1214,7 @@ void re4_move_lean(cPlayer* pl)
     static f32 lastYaw;
     static Vec lastPos;
     static bool seen;
-    if (!pl || pl != pPL || !pG || pG->pl_type != 0) {
+    if (!pl || pl != pPL || !pG || !re4_plays_as_leon()) {
         return;
     }
     const bool walking = pl->r_no_0 == 0 && pl->r_no_1 <= 4 && !pl->stat.check(cPlayer::F_EVENT) &&

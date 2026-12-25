@@ -33,6 +33,7 @@ extern "C" unsigned re4_laser_aim_frame(void);  // runtime/laser_colour.cpp
 extern "C" int re4_aim_sight_mode(void);        // runtime/laser_colour.cpp
 extern "C" unsigned re4_pad_frame(void);        // runtime/pad.cpp
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 const f32 kMostTurn = 0.52f;  // radians (30 degrees; until 09.12.2026 8)
 const unsigned kFresh = 20;   // pad frames
@@ -54,7 +55,7 @@ bool crosshair()
 
 extern "C" void re4_shot_onto_laser(cPlayer* pl, Vec* p0, Vec* p1, Mtx mat)
 {
-    if (!pl || !pG || pG->pl_type != 0 || !pl->Wep || !WEP_OBJ(pl) || !p0 || !p1) {
+    if (!pl || !pG || !re4_plays_as_leon() || !pl->Wep || !WEP_OBJ(pl) || !p0 || !p1) {
         return;
     }
     const unsigned age = re4_pad_frame() - re4_laser_aim_frame();

@@ -9,7 +9,7 @@
  // frame and return to set step 0. Steps 2/3 blend the aim idle back in over 8 frames (m_Work0
  // counts) and return to set step 0.
  extern "C" int re4_reload_quick_end(void); /* port (patch 0933): runtime/free_move.cpp */
-+extern "C" void* re4_move_reload(int weapon, int level, void* mot); /* port (patch 0955): runtime/locomotion.cpp */
++extern "C" int re4_plays_as_leon(void); extern "C" void* re4_move_reload(int weapon, int level, void* mot); /* port (patch 0955): runtime/locomotion.cpp */
  static void wep02_r2_reload(cPlayer* pl)
  {
      u8 step = pl->r_no_3;
@@ -18,7 +18,7 @@
              break;
          }
 +        /* port (patch 0955, mods): Leon's handgun reload of the remake when move.dat has one as long as this */
-+        if (pG->pl_type == 0) {
++        if (re4_plays_as_leon()) {
 +            mot = re4_move_reload(pG->weapon_no, re4_story_char_reload_level(pG->weapon_lv_reload), mot);
 +        }
          MotionSetCore(pl, &pl->Motion, mot, 0, 3, 1, 0);

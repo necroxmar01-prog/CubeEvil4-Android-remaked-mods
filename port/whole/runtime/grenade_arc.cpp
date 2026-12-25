@@ -34,6 +34,7 @@ extern "C" void re4_hud_quads_end(void);
 extern "C" int re4_move_on(void);  // runtime/locomotion.cpp: "Remake movement"
 extern "C" int re4_move_grenade_active(void);  // runtime/locomotion.cpp: the remake's throw (patch 0972)
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 const int kFrames = 75;        // the longest way followed (game frames; a hand grenade blows after 45)
@@ -133,7 +134,7 @@ void re4_grenade_arc_frame(void)
         gEnv = e && *e == '0' ? 0 : 1;
     }
     cPlayer* pl = pPL;
-    if (!gEnv || !pl || !pG || pG->pl_type != 0 || !throwable(pG->weapon_no) || !re4_move_on() || re4_hud_off_now()) {
+    if (!gEnv || !pl || !pG || !re4_plays_as_leon() || !throwable(pG->weapon_no) || !re4_move_on() || re4_hud_off_now()) {
         return;
     }
     if (pl->r_no_0 != 0 || pl->r_no_1 != 6 || pl->r_no_2 != 1) {

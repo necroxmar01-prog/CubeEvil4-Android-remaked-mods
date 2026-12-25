@@ -299,6 +299,11 @@ float (*re4_hud_scrn(const void* unit))[4];
 #ifdef __cplusplus
 }
 #endif
+/* the knife's motions of a player archive (pl_knife.cpp) */
+static inline int re4_arc_knife(unsigned int no)
+{
+    return no == 0x23u || no == 0x24u || no - 0x81u <= 6u;
+}
 static inline void* re4_arc_entry(const void* table, const void* arc, unsigned int no)
 {
     const unsigned int* ofs = (const unsigned int*) table;
@@ -315,7 +320,7 @@ static inline void* re4_arc_entry(const void* table, const void* arc, unsigned i
 #endif
             return re4_arc_stand_in(arc, no, v);
         }
-        if (ofs[ofs[0] + no] == 0 || no - 0x70u <= 0xCu) {
+        if (ofs[ofs[0] + no] == 0 || no - 0x70u <= 0xCu || re4_arc_knife(no)) {
             return re4_arc_stand_in(arc, no, v);
         }
     }

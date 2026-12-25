@@ -43,6 +43,7 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_mod_sound_play(int volume);  // runtime/mod_sound.cpp: a mod pack's sound/quickslot.wav
 extern "C" int re4_sound_volume(int music);     // runtime/sound_volume.cpp
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 // the slots' item ids (cItem::id, item.cpp wep_info), in the order a repeated press goes through them
@@ -262,12 +263,12 @@ void request(cItem* p, bool bare, const char* name)
     if (again) {
         return;  // still putting it away: another one after it
     }
-    if (pG->pl_type == 0 && freeHands(pl) && ItemMgr.weapon() && take(false, pG->weapon_no)) {
+    if (re4_plays_as_leon() && freeHands(pl) && ItemMgr.weapon() && take(false, pG->weapon_no)) {
         gSwitch.phase = kAway;
         gSwitch.w = 0.0f;
         return;
     }
-    const bool draws = pG->pl_type == 0 && !bare && freeHands(pl);
+    const bool draws = re4_plays_as_leon() && !bare && freeHands(pl);
     gSwitch.mot = 0;
     gSwitch.phase = draws ? kWaits : kNone;
     change(p, bare, name);

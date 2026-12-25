@@ -58,6 +58,7 @@ extern "C" void* re4_csaw_pair(int push, float* x, float* z, float* ang, float* 
 extern "C" void* re4_csaw_enemy(int push, void** seq, unsigned* last);  // runtime/finisher.cpp: the Ganado's half
 extern "C" int re4_fists_striking(void);  // runtime/fists.cpp: Leon in a blow of the fists' combo  // runtime/melee.cpp: the mod's chainsaw clash (0 the block, 1 the push)
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 const int kWindow = 10;  // game frames after the key's press in which a blow is parried (a third of a second)
@@ -124,7 +125,7 @@ int gStunTimer;
 
 bool gunUp(const cPlayer* pl)
 {
-    if (pl->r_no_0 != 0 || pG->weapon_no == 0xD || pG->pl_type != 0) {
+    if (pl->r_no_0 != 0 || pG->weapon_no == 0xD || !re4_plays_as_leon()) {
         return false;  // the rocket launcher does it itself
     }
     if (pl->r_no_1 == 6) {
@@ -359,7 +360,7 @@ int framesToHit(const cEm* m)
 void parryPrompt(cPlayer* pl)
 {
     gGlow = 0;
-    if (!pl || pG->pl_type != 0) {
+    if (!pl || !re4_plays_as_leon()) {
         return;
     }
     gGlow = 1;
@@ -416,7 +417,7 @@ int re4_giant_dodge(void* p)
 {
     const f32 kGiantReach = 7000.0f;
     cEm* em = (cEm*) p;
-    if (!em || !pPL || pG->pl_type != 0 || pPL->r_no_0 != 0 || pPL->dmg.isDamage() || em->r_no_1 != 0x11 ||
+    if (!em || !pPL || !re4_plays_as_leon() || pPL->r_no_0 != 0 || pPL->dmg.isDamage() || em->r_no_1 != 0x11 ||
         em->l_pl > kGiantReach * kGiantReach) {
         return 0;
     }
@@ -432,7 +433,7 @@ int re4_giant_dodge(void* p)
 // parry off, Ashley), 1 faint, 2 a Ganado swings at Leon, 3 the moment a press of the knife key parries
 int re4_parry_glow(void)
 {
-    if (!re4_parry_on() || pG->pl_type != 0 || !pPL) {
+    if (!re4_parry_on() || !re4_plays_as_leon() || !pPL) {
         return 0;
     }
     return gGlow;
@@ -447,7 +448,7 @@ int re4_parry_hit(Vec* pos)
     // becomes the clash, every time
     // (the saw's window is wider than a blow's: a press up to kSawWindow frames before its hit)
     if ((gWindow > 0 || gGuard > 0 || gSawFrames > 0 || gPressAge <= kSawWindow) && pPL && pPL->r_no_0 == 0 &&
-        pG->pl_type == 0) {
+        re4_plays_as_leon()) {
         if (cEm* saw = sawSwinging()) {
             if (gSawEm != saw) {
                 gSawLife = pG->pl_life;
@@ -472,7 +473,7 @@ int re4_parry_hit(Vec* pos)
         gGuard = kGuard;
         gSlash = kSlash;
         gParries++;
-        if (gAttacker && pG->pl_type == 0) {
+        if (gAttacker && re4_plays_as_leon()) {
             gStunEm = gAttacker;
             gStunTimer = kStunAfter;
         }
@@ -744,7 +745,7 @@ extern "C" {
 // takes the clash, R1 0x30, instead of the decapitation)
 int re4_csaw_parry_open(void)
 {
-    return re4_parry_on() && pG->pl_type == 0 && pPL &&
+    return re4_parry_on() && re4_plays_as_leon() && pPL &&
            ((gSawEm && gSawFrames > 0) || ((gWindow > 0 || gPressAge <= kSawWindow) && pPL->r_no_0 == 0));
 }
 

@@ -120,6 +120,7 @@ extern "C" void re4_lie_begin(void* pl);
 extern "C" void re4_lie_end(void);
 extern "C" int re4_lie_input(void* pl, int aim);
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 const int kTapFrames = 14;         // the run key's second press within this many game frames: a dodge (9 before
@@ -680,7 +681,7 @@ void startDive(cPlayer* pl, int side, void* mot, unsigned last, unsigned cancel,
 bool canDodge(cPlayer* pl, bool* hurt)
 {
     *hurt = false;
-    if (!pG || pG->Rno0 != 3 || pG->pl_type != 0 || StaFlagChk(pG, STA_EVENT) || StaFlagChk(pG, STA_SUB_SCRN) ||
+    if (!pG || pG->Rno0 != 3 || !re4_plays_as_leon() || StaFlagChk(pG, STA_EVENT) || StaFlagChk(pG, STA_SUB_SCRN) ||
         pl->stat.check(cPlayer::F_EVENT) || pl->stat.check(cPlayer::F_CROUCH) || gKind >= 0) {
         return false;
     }

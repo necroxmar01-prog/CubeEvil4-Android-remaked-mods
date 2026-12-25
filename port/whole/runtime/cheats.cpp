@@ -2112,6 +2112,58 @@ void* re4_ganado_rocket(int tpl)
     return (void*) (size_t) (leon->ofs[no] + kLeonArcAddr);
 }
 
+// The mods' moves (runtime/locomotion.cpp, fists.cpp, dodge.cpp, finisher.cpp, parry.cpp ...) are made for Leon's
+// skeleton. 1 for him, and for HUNK standing in for him in the story (DevJunior, 25.12.2026: "repartir las mecánicas a
+// otros personajes", "puedes continuar primero con hunk"): his archive has Leon's motion table (pl06.cpp), the same neck
+// motions to the byte (status file, 28.10.2026) and wears Leon's hands (patch 0196), and in the story he plays with
+// Leon's weapon files. Not in The Mercenaries, and only with Leon's archive at hand for what his own lacks.
+int re4_plays_as_leon(void)
+{
+    return pG && (pG->pl_type == 0 || (pG->pl_type == 3 && storyGame() && gLeonCostume >= 0)) ? 1 : 0;
+}
+
+// The same, but HUNK alone: what is his own (fists.cpp, locomotion.cpp, patch 1034's knife)
+int re4_plays_hunk(void)
+{
+    return pG && pG->pl_type == 3 && re4_plays_as_leon() ? 1 : 0;
+}
+
+// runtime-test: who plays with Leon's moves, and what is HUNK's own of the pack then; 0: right
+extern "C" int re4_fists_hunk(void);  // runtime/fists.cpp
+extern "C" int re4_move_hunk(void);   // runtime/locomotion.cpp
+int re4_plays_test(void)
+{
+    static GLOBAL_WK work;
+    GLOBAL_WK* const keep = pG;
+    const int costume = gLeonCostume;
+    int bad = 0;
+    memset(&work, 0, sizeof(work));
+    pG = &work;
+    gLeonCostume = -1;
+    for (int type = 0; type <= 5; type++) {  // without Leon's archive: he alone
+        pG->pl_type = (u8) type;
+        bad |= re4_plays_as_leon() != (type == 0) || re4_plays_hunk() ? 1 : 0;
+    }
+    gLeonCostume = 0;
+    for (int type = 0; type <= 5; type++) {
+        pG->pl_type = (u8) type;
+        bad |= re4_plays_as_leon() != (type == 0 || type == 3) || re4_plays_hunk() != (type == 3) ? 2 : 0;
+    }
+    pG->pl_type = 0;
+    const int blows = re4_fists_hunk(), carried = re4_move_hunk();
+    bad |= (blows | carried) & 0x10 ? 4 : 0;
+    pG->pl_type = 3;
+    const int blows3 = re4_fists_hunk(), carried3 = re4_move_hunk();
+    bad |= (blows3 & 0x10) != (blows ? 0x10 : 0) || (carried3 & 0x10) != (carried ? 0x10 : 0) ? 8 : 0;
+    bad |= (carried && carried != 4) ? 0x10 : 0;
+    SysFlagOn(pG, SYS_OMAKE_ETC_GAME);  // The Mercenaries: the game's own HUNK
+    bad |= re4_plays_as_leon() ? 0x20 : 0;
+    pG = keep;
+    gLeonCostume = costume;
+    re4_log("cheat: the moves' players: HUNK's own %d blows, %d ways with a handgun%s", blows, carried, bad ? ": WRONG" : "");
+    return bad;
+}
+
 // 1 while the stand-in takes Leon's costume rule (HUNK, Krauser, Wesker: their archives have one
 // costume; Ada's pl_costume picks her own, pl0b or pl0c)
 int re4_story_char_leon_costume(void)
@@ -2310,14 +2362,16 @@ void* re4_arc_stand_in(const void* arc, unsigned int no, unsigned int v)
     }
     const u32* ofs = pG->pPlayer->ofs;
     bool lacks = no - 4 >= ofs[0] || ofs[ofs[0] + no] == 0;
-    if (!lacks && !(no - 0x70u <= 0xCu && re4_story_char_leon_weapon(pG->weapon_no))) {
+    // (patch 1034) HUNK's knife is Leon's, its motions too
+    const bool knife = re4_arc_knife(no) && pG->pl_type == 3;
+    if (!lacks && !knife && !(no - 0x70u <= 0xCu && re4_story_char_leon_weapon(pG->weapon_no))) {
         return fallback;
     }
     static u8 logged[0x100 / 8];
     if (!(logged[no >> 3] & (1 << (no & 7)))) {
         logged[no >> 3] |= (u8) (1 << (no & 7));
         re4_log("cheat: %s plays: player archive index 0x%x from Leon's (%s)", kCharName[pG->pl_type & 7], no,
-                lacks ? "its own lacks it" : "a prop of his weapon");
+                knife ? "the knife" : lacks ? "its own lacks it" : "a prop of his weapon");
     }
     PlArc* leon = (PlArc*) (unsigned long) kLeonArcAddr;
     if (no - 4 >= leon->ofs[0]) {

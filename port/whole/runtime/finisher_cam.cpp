@@ -35,6 +35,7 @@ extern "C" const char* re4_mod_fists_path(void);   // runtime/dvd.cpp
 extern "C" int re4_melee_kick_clip(const void* mot);  // runtime/melee.cpp
 extern "C" const re4combat::Tuning* re4_combat_tuning(unsigned* version);  // runtime/combat_tuning.cpp
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 const int kMaxCams = 32;
@@ -547,7 +548,7 @@ void re4_finish_camera(CAMERA* cam)
     gShown = false;
     gNow = 0;  // plFinish says it again next frame
     const Vec yUp = {0.0f, 1.0f, 0.0f};
-    if (!pPL || !pG || pG->pl_type != 0) {
+    if (!pPL || !pG || !re4_plays_as_leon()) {
         gCam = 0;
         gOut = 0.0f;
         return;

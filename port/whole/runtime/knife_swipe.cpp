@@ -38,6 +38,7 @@ extern "C" void re4_add_frame_hook(void (*hook)(unsigned));
 extern "C" void re4_pad_add(unsigned short buttons);
 extern "C" int re4_quick_weapon_took_swipe(void);  // runtime/quick_weapon.cpp (1.1.7)
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp
 namespace {
 
 const u16 kPadL = 0x0040, kPadA = 0x0100;  // PAD_TRIGGER_L, PAD_BUTTON_A
@@ -99,7 +100,7 @@ const char* blocked(cPlayer* pl)
     if (StaFlagChk(pG, STA_EVENT)) {
         return "an event runs";
     }
-    if (pG->pl_type != 0 && pG->pl_type != 4) {
+    if (!re4_plays_as_leon() && pG->pl_type != 4) {
         return "this character has no knife on L";
     }
     if (pSys && CfgFlagChk(pSys, CFG_KNIFE_MODE)) {

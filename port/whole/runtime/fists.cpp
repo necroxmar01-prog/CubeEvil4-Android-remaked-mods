@@ -67,6 +67,8 @@ extern "C" int re4_finish_ground_ready(void* em);  // runtime/finisher.cpp
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
 
+extern "C" int re4_plays_hunk(void);
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 using re4fists::kSlots;
@@ -141,6 +143,10 @@ const int kArms = 3;
 const char* const kArmClips[kArms][3] = {{"wp_long_1", "wp_long_2", "wp_kick_3"},
                                          {"wp_kick_1", "wp_kick_2", "wp_kick_3"},
                                          {"wp_tmp_1", "wp_tmp_2", "wp_kick_3"}};
+// HUNK's own combo with a handgun or nothing in the hands (port/tools/hunk_pack.py, 25.12.2026): RE6's front kick, the right arm
+// brought down with a long step (the gun in it), the roundhouse Leon has too; without them in the pack Leon's
+const char* const kHunkClips[3] = {"hk_kick_1", "hk_blow_2", "wp_kick_3"};
+int gHunkRow[3] = {-1, -1, -1};
 const char* const kArmGround[kArms] = {"wp_long_ground", 0, "wp_tmp_ground"};
 int gArmRow[kArms][3] = {{-1, -1, -1}, {-1, -1, -1}, {-1, -1, -1}};
 int gArmGroundRow[kArms] = {-1, -1, -1};
@@ -261,6 +267,9 @@ int rowOf(int slot)
         }
         return gArm && gArmGroundRow[gArm - 1] >= 0 ? gArmGroundRow[gArm - 1] : gGroundRow;
     }
+    if (gArm == 2 && slot >= 0 && slot < 3 && gHunkRow[slot] >= 0 && re4_plays_hunk()) {
+        return gHunkRow[slot];
+    }
     return gArm ? (slot < 3 ? gArmRow[gArm - 1][slot] : -1) : gUse[slot];
 }
 
@@ -308,6 +317,16 @@ void build()
         }
         for (int a = 0; a < kArms; a++) {
             gArmGroundRow[a] = kArmGround[a] ? rowNamed(kArmGround[a]) : -1;
+        }
+        int hunk = 0;
+        for (int k = 0; k < 3; k++) {
+            gHunkRow[k] = rowNamed(kHunkClips[k]);
+            hunk += gHunkRow[k] >= 0;
+        }
+        if (hunk == 3) {
+            re4_log("fists: HUNK's own combo is in the pack");
+        } else {
+            gHunkRow[0] = gHunkRow[1] = gHunkRow[2] = -1;  // an older pack: Leon's, not a mix
         }
         re4fists::Tuning d;
         re4fists::defaults(&d);
@@ -527,7 +546,7 @@ void load()
 
 bool active()
 {
-    if (!switchedOn() || !pG || pG->pl_type != 0) {
+    if (!switchedOn() || !pG || !re4_plays_as_leon()) {
         return false;
     }
     load();
@@ -1368,7 +1387,7 @@ void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned*
 // pace (`hitFrames`) when it starts, 0 without a pack's fists.dat or a kick in it
 int re4_fists_counter(cPlayer* pl, float* hitFrames)
 {
-    if (!pl || !pG || pG->pl_type != 0) {
+    if (!pl || !pG || !re4_plays_as_leon()) {
         return 0;
     }
     load();
@@ -1413,6 +1432,21 @@ int re4_fists_count(void)
 }
 
 // For the tests: the library's row the combo's place `slot` plays (-1 none)
+// runtime-test: HUNK's combo in the pack (0..3 blows, each hit before its cancel), + 0x10 when he strikes with it now
+int re4_fists_hunk(void)
+{
+    load();
+    int have = 0;
+    for (int r : gHunkRow) {
+        have += r >= 0 && gRow[r].hit < gRow[r].cancel && gRow[r].cancel <= gRow[r].last;
+    }
+    const int arm = gArm;
+    gArm = 2;
+    const bool his = have && gHunkRow[0] >= 0 && rowOf(0) == gHunkRow[0];
+    gArm = arm;
+    return have | (his ? 0x10 : 0);
+}
+
 int re4_fists_slot_row(int slot)
 {
     load();

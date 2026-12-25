@@ -1,0 +1,68 @@
+# Patch 1034 (mods, 25.12.2026). Not a bug of the prototype: only for HUNK standing in for Leon in the story with the mods' moves
+# (runtime/cheats.cpp re4_plays_as_leon). pl06.cpp: he gets a knife, Leon's model from Leon's archive (his own has none), its
+# motions come from there too (re4_whole_prelude.h re4_arc_knife). pl_sub.cpp, pl_class.cpp: his knife key works as Leon's.
+--- a/src/game/pl_sub.cpp
++++ b/src/game/pl_sub.cpp
+@@ -886,18 +886,18 @@
+ 
+ // Knife stance key: Key 0x800 for Leon / Krauser (knife-key option off), or the aim key while
+ // stat 0x1000 with the option on.
+-int joyLKamae()
++extern "C" int re4_plays_as_leon(void); /* port (patch 1034): runtime/cheats.cpp */ int joyLKamae()
+ {
+     cPlayer* pl = pPL;
+ 
+     if (CfgFlagChk(pSys, CFG_KNIFE_MODE) == 0) {
+-        if (pG->pl_type == 0 || pG->pl_type == 4) {
++        if (re4_plays_as_leon() || pG->pl_type == 4) { /* port (patch 1034) */
+             if (Key.on & 0x800) {
+                 return 1;
+             }
+         }
+     } else {
+-        if (pG->pl_type == 0 || pG->pl_type == 4) {
++        if (re4_plays_as_leon() || pG->pl_type == 4) { /* port (patch 1034) */
+             if (pl->stat.check(cPlayer::F_KNIFE)) {
+                 if (Key.on & 0x10) {
+                     return 1;
+--- a/src/game/pl_class.cpp
++++ b/src/game/pl_class.cpp
+@@ -887,10 +887,10 @@
+ }
+ 
+ // Aiming: the aim key held (Leon / Krauser), or the weapon / knife routine in a ready state.
+-int cPlayer::isKamae()
++extern "C" int re4_plays_as_leon(void); /* port (patch 1034): runtime/cheats.cpp */ int cPlayer::isKamae()
+ {
+     if ((Key.on & 0x10) && (Key.on & 0x800)) {
+-        if (pG->pl_type == 0 || pG->pl_type == 4) {
++        if (re4_plays_as_leon() || pG->pl_type == 4) { /* port (patch 1034) */
+             return 1;
+         }
+     }
+--- a/src/pl06/pl06.cpp
++++ b/src/pl06/pl06.cpp
+@@ -62,7 +62,7 @@
+ // Builds the model set: the body (4/5) as the base model, the mask / hair (6/7, Body->m_pHead), a
+ // first right (0x12) and left (0x14) hand; TEV scale group 1, then the hands are re-set through
+ // setRightHand(0) / setLeftHand(1). (The error string still says cSubLuis.)
+-void cPlHunk::setModel()
++extern "C" void* re4_story_char_leon(void); extern "C" int re4_plays_hunk(void); /* port (patch 1034): runtime/cheats.cpp */ void cPlHunk::setModel()
+ {
+     cModelInfo* info;
+ 
+@@ -80,6 +80,14 @@
+     if ((info = ModInfoMgr.create(PL_ARC(0x14), PL_ARC(0x11))) != 0) {
+         addModel(info);
+         Body->m_pHandL = info;
++    }
++    if (re4_plays_hunk()) { /* port (patch 1034, mods): Leon's knife */
++        PlArc* leon = (PlArc*) re4_story_char_leon();
++        if (leon && (info = ModInfoMgr.create(PL_ARC_PTR(leon, 0xD), PL_ARC_PTR(leon, 5))) != 0) {
++            addModel(info);
++            Body->m_pKnife = info;
++            Body->setKnife(false);
++        }
+     }
+     TevScaleGroup = 1;
+     setFace(0);

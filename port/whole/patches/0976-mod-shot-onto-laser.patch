@@ -14,7 +14,7 @@
 +extern "C" void re4_shot_onto_laser(cPlayer* pl, Vec* p0, Vec* p1, Mtx mat);
  /* PORT (patch 0230): the reload motion's level (runtime/cheats.cpp) */
  extern "C" int re4_story_char_reload_level(int lv);
- extern "C" void* re4_move_hg_pose(int weapon, int index, void* mot); /* port (patch 0956): runtime/locomotion.cpp */
+ extern "C" int re4_plays_as_leon(void); extern "C" void* re4_move_hg_pose(int weapon, int index, void* mot); /* port (patch 0956): runtime/locomotion.cpp */
 @@ -384,6 +386,7 @@
      p1.z = fRand1_1() * 200.0f;
      PSMTXMultVecSR(parts->mat, &p1, &p1);
@@ -33,7 +33,7 @@
 +extern "C" void re4_shot_onto_laser(cPlayer* pl, Vec* p0, Vec* p1, Mtx mat);
  /* PORT (patch 0230): the reload motion's level (runtime/cheats.cpp) */
  extern "C" int re4_story_char_reload_level(int lv);
- extern "C" void* re4_move_long_reload(int machine, int weapon, int level, void* mot); /* port (patch 0961): runtime/locomotion.cpp */
+ extern "C" int re4_plays_as_leon(void); extern "C" void* re4_move_long_reload(int machine, int weapon, int level, void* mot); /* port (patch 0961): runtime/locomotion.cpp */
 @@ -319,6 +321,7 @@
      p1.z = fRand1_1() * 200.0f;
      PSMTXMultVecSR(parts->mat, &p1, &p1);

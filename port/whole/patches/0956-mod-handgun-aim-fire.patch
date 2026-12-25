@@ -11,9 +11,9 @@
  #include "math_sub.h"
  /* PORT (patch 0230): the reload motion's level (runtime/cheats.cpp) */
  extern "C" int re4_story_char_reload_level(int lv);
-+extern "C" void* re4_move_hg_pose(int weapon, int index, void* mot); /* port (patch 0956): runtime/locomotion.cpp */
++extern "C" int re4_plays_as_leon(void); extern "C" void* re4_move_hg_pose(int weapon, int index, void* mot); /* port (patch 0956): runtime/locomotion.cpp */
 +/* port (patch 0956, mods): Leon's aim idle and fire of the remake (DevJunior, 26.11.2026), the game's otherwise */
-+#define HG_POSE(arc, i) (pG->pl_type == 0 ? re4_move_hg_pose(pG->weapon_no, (i), PL_ARC_PTR(arc, i)) : PL_ARC_PTR(arc, i))
++#define HG_POSE(arc, i) (re4_plays_as_leon() ? re4_move_hg_pose(pG->weapon_no, (i), PL_ARC_PTR(arc, i)) : PL_ARC_PTR(arc, i))
  
  static void wep02_r2_ready(cPlayer* pl);
  static void wep02_r3_ready00(cPlayer* pl);

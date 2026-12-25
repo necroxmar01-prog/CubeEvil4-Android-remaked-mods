@@ -39,7 +39,7 @@
 @@ -318,8 +318,8 @@
      arc = pG->pWep;
      /* port (patch 0983, mods): and fired from there (the aim held, no hip recoil) */
-     if (pG->pl_type == 0) {
+     if (re4_plays_as_leon()) {
 -        mot3.set(pl, re4_move_tmp_aim(pG->weapon_no, 0, PL_ARC_PTR(arc, 0x1C)), re4_move_tmp_aim(pG->weapon_no, 1, PL_ARC_PTR(arc, 0x20)),
 -                 re4_move_tmp_aim(pG->weapon_no, 2, PL_ARC_PTR(arc, 0x22)), 0, 0, 0, 4, 0);
 +        mot3.set(pl, re4_move_tmp_aim(pG->weapon_no, 0 + 5, PL_ARC_PTR(arc, 0x1C)), re4_move_tmp_aim(pG->weapon_no, 1 + 5, PL_ARC_PTR(arc, 0x20)),

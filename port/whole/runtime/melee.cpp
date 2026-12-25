@@ -94,6 +94,8 @@ extern "C" unsigned re4_pad_frame(void);                      // runtime/pad.cpp
 extern "C" void* re4_parry_attacker(void);                   // runtime/parry.cpp
 extern cPlayer* pPL;
 
+extern "C" int re4_plays_hunk(void);
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 // the app's switches: bit 0 "Neck break", bit 1 the mods' motions off, bit 2 "Axe strike", bit 3 the random mix off
@@ -482,7 +484,7 @@ void load()
 
 bool leon()
 {
-    return pG && pG->pl_type == 0;
+    return pG && re4_plays_as_leon();
 }
 
 void say(int kind, const char* what)
@@ -1231,13 +1233,13 @@ int re4_axe_done(float frame, int hit_at, int end)
 // ni cubos y cajas cercanas"): the ones before him whose side is this near break; how many
 int re4_box_ram(void)
 {
-    return pPL && pG && pG->pl_type == 0 ? breakNear(0, 550.0f) : 0;
+    return pPL && pG && re4_plays_as_leon() ? breakNear(0, 550.0f) : 0;
 }
 
 // runtime/fists.cpp: the same for a blow with the gun in his hands
 int re4_box_swing(float reach)
 {
-    return pPL && pG && pG->pl_type == 0 ? breakNear(0, reach) : 0;
+    return pPL && pG && re4_plays_as_leon() ? breakNear(0, reach) : 0;
 }
 
 // For the tests: whether the box strike on `target` breaks `other` too (its distance beyond the reach, < 0 not)
@@ -1282,6 +1284,9 @@ void* re4_melee_motion(int kind, void* game)
         return game;
     }
     if (kind == 0 || kind == 1) {
+        if (re4_plays_hunk()) {
+            return game;  // his own kick: em10.cpp's plem10Kick times it for his motion
+        }
         if (!gDrawn[kind]) {  // a move without a prompt of patch 0904's: drawn now
             pick(kind, kGame);
         }

@@ -71,6 +71,7 @@ extern cPlayer* pPL;
 
 extern "C" int re4_move_crouched(void);  // runtime/locomotion.cpp
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 const unsigned kMaxBytes = 0x480000;  // the archive at most (38 finishers: 3.3 MB)
@@ -378,7 +379,7 @@ void loadArchive()
 
 bool leon()
 {
-    return pG && pG->pl_type == 0 && pPL && pPL->Body;
+    return pG && re4_plays_as_leon() && pPL && pPL->Body;
 }
 
 // (DevJunior, 04.12.2026: "las ejecuciones son solo para cuando ya tengan poca vida pero parece usarlas en todos los
@@ -930,7 +931,7 @@ void watch(unsigned)
                     (const void*) gPaceEm->Motion.pMot != (const void*) gFin[gActive].enemy)) {
         paceEnds();
     }
-    if (pPL && pG && pG->pl_type == 0) {
+    if (pPL && pG && re4_plays_as_leon()) {
         const f32 dx = pPL->pos.x - gLeonWas.x, dz = pPL->pos.z - gLeonWas.z;
         gLeonStep = gLeonKnown ? sqrtf(dx * dx + dz * dz) : 0.0f;
         gLeonWas = pPL->pos;

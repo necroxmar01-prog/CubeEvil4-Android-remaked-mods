@@ -46,6 +46,7 @@ extern "C" int re4_free_cam_yaw(float* yaw);
 #include <stdio.h>
 #include <stdlib.h>
 
+extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
 const int kParts = 0x1A;          // the trunk, head, arms, legs (0 the hips .. 0x19 the toes)
@@ -351,7 +352,7 @@ int re4_lie_active(void)
 // runtime/dodge.cpp: whether he may stay down with the gun in hand
 int re4_lie_can(void)
 {
-    return pG && pG->pl_type == 0 && weaponLies() && clip("la_aim") != 0 ? 1 : 0;
+    return pG && re4_plays_as_leon() && weaponLies() && clip("la_aim") != 0 ? 1 : 0;
 }
 
 // runtime/dodge.cpp, on the floor after a dive with the aim held (`pl`'s parts as the dive's motion has them)
