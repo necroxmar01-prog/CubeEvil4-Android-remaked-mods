@@ -26912,3 +26912,9 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - **Messer per Wischen** entfernt (störte beim Drehen der Kamera): Schalter und Auslösung in `CoreActivity.watchTap`. Blättern in Menüs bleibt.
 - Test: Laufzeittest `netplay` überträgt Pakete zwischen zwei Verbindungen mit Verlusten (gleichnamiges Paket, leere Datei, nicht geteiltes Paket,
   böse Pfade). i686, x86_64, armhf ohne Fehler (Filmtest unter qemu wie bisher rot). Auf Geräten ungetestet.
+
+### 24.12.2026 (nachts, 3): Absturz beim Öffnen von „Multiplayer“ behoben (Bericht 23:06 von DevJunior)
+
+- `CoreMenu.scrollY` hatte neun Plätze, „Multiplayer“ ist die zehnte Seite: `ArrayIndexOutOfBoundsException` gleich nach dem Öffnen, seit es die
+  Seite gibt. Beide Listen richten sich jetzt nach `PAGES`.
+- Neu `MenuPagesTest` (Robolectric): öffnet alle Seiten samt dem, was sie kurz danach tun; läuft in der CI als eigener Auftrag neben der APK.
