@@ -27025,7 +27025,7 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   - **Nach einem Finisher** (nicht nach einer Befreiung) laufen die nächsten 1 / 2 / 4 auf ihn zu; die direkt neben ihm warten 45 / 30 / 20 Bilder.
   - **Dasselbe Ausweichen** 4- / 3- / 2-mal: Schläge hängen fünf Sekunden lang 5 / 8 / 11 Bilder länger in der Luft; einer mit bloßen Händen greift ihn beim Aufstehen.
   - **Elite:** etwa jeder 14. / 9. / 6., höchstens 1 / 2 / 3 zugleich, immer dieselben (Raum und Listenplatz). Leben 1,35 / 1,6 / 1,9-fach; die erste Betäubung
-    gleitet ab; Fäuste und Tritte von vorn blockt er. Parade, Seite, Rücken oder Tackling. Goldene Marke, grau solange offen.
+    gleitet ab; Fäuste und Tritte von vorn blockt er. Die Parade öffnet ihn; Seite, Rücken und Tackling kommen durch. Goldene Marke, grau solange offen.
 - Test: Laufzeittests (Schlagfolge, Elite-Verteilung über 23.040 Plätze, Gewohnheit, Bildrand). In einem Raum mit Disc-Daten und auf Geräten ungetestet.
 
 ### 25.12.2026 (9): Von Handy zu Handy – App und Mods weitergeben, eigene Signatur

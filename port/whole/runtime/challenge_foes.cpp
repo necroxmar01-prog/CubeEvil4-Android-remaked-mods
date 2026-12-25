@@ -10,7 +10,7 @@
 // hands grabs him as he comes up from it. Another dodge, a parry or a pause makes them forget.
 // Elites: few in a room, the same ones each time (their number in the room's list decides), a gold mark over the head. More life; the
 // first stun slides off them; Leon's fists and feet from the front are blocked. A parry, a blow from the side or the back or the
-// tackle opens them.
+// tackle goes through (only the parry opens them for a while).
 #include "types.h"
 #include "global.h"
 #include "main.h"
