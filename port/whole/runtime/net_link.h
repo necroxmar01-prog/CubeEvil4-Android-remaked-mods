@@ -55,6 +55,10 @@ void re4_net_send(Re4NetLink* l, const void* data, int size);       // may be lo
 bool re4_net_send_sure(Re4NetLink* l, const void* data, int size);  // false: too many wait already
 // the next message (its size; 0 none), out at least kNetMaxData bytes
 int re4_net_receive(Re4NetLink* l, void* out);
+// pieces of the mods (net_mods.cpp), a way of their own beside the game's: may be lost; size up to kNetMaxSure. receive waits up
+// to `wait` ms for one
+void re4_net_bulk_send(Re4NetLink* l, const void* data, int size);
+int re4_net_bulk_receive(Re4NetLink* l, void* out, int wait);
 // (tests) every nth message out is lost
 void re4_net_lose(Re4NetLink* l, int every);
 

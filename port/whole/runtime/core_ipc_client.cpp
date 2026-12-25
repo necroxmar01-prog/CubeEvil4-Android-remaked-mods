@@ -979,7 +979,7 @@ const char* re4ipc_disc_problem(void)
 
 const char* re4ipc_net_codes(const char* peer)
 {
-    static thread_local char copy[128];
+    static thread_local char copy[4096];
     Reply r;
     const char* p = peer ? peer : "";
     copy[0] = 0;

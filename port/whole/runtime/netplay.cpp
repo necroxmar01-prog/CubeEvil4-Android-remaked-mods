@@ -61,6 +61,8 @@ extern "C" void re4_look_last(unsigned* size, unsigned* print);
 extern "C" int re4_look_selftest(void);
 extern "C" cObj* re4_ashley_pistol(int* hand);        // runtime/ashley_gun.cpp
 extern "C" int re4_leon_outfit(int costume);         // runtime/wardrobe.cpp
+void re4_net_mods_link(Re4NetLink* l);               // net_mods.cpp
+unsigned re4_net_mods_arrived(void);
 void PlSelect(int type);                             // pl_sub.cpp
 
 namespace {
@@ -1018,6 +1020,11 @@ void showOther()
         return;
     }
     gOther.body.step();
+    static unsigned packs;
+    if (packs != re4_net_mods_arrived()) {  // his pack may have come in: his own file looked for again
+        packs = re4_net_mods_arrived();
+        if (!gLeon.exact && gLeon.have.n) gLeon.have.print ^= 1;
+    }
     if (!dress(gLeon, gOther.look)) {
         showSpears(0);
         return;
@@ -2181,6 +2188,7 @@ int re4_net_command(int what)
         Re4NetLink* const l = what == 31 || what == 32 ? re4_net_open(what == 31, kNetPort, only && *only ? 0x7F000001u : 0u)
                               : what == 34 || what == 35 ? re4_net_open_far(what == 34, 0, 0) : 0;
         re4_net_close(gCurrent.exchange(l));
+        re4_net_mods_link(l);
         gBoth = false;
         if (l && !gHooked.exchange(true)) {
             re4_add_frame_hook(frame);

@@ -216,8 +216,6 @@
     <string name="ingame_gyro_source">Gyro von</string>
     <string name="ingame_gyro_source_help">Gyro von: Auto nimmt den Gyrosensor des Controllers, mit dem du spielst, wenn er einen hat (zum Beispiel DualSense oder DualShock 4; ab Android 12), sonst den dieses Geräts. Gerät oder Controller nimmt immer diesen. Gezielt wird weiter nur, solange Leon eine Waffe anlegt.</string>
     <string name="ingame_alternate_help">Alternative Steuerung: L1 = Messer, L2 = Zielen (mit dem rechten Stick), R1 = Inventar (Waffen/Heilung), R2 = Schießen / Messer benutzen, Y = Karte. A, B, X (Ashley) und START wie bisher. Zielfernrohr: linker Stick hoch/runter zoomt.</string>
-    <string name="ingame_knife_swipe">Messer per Wischen</string>
-    <string name="ingame_knife_swipe_help">Messer per Wischen: Ein schnelles Wischen über das Bild zückt das Messer und schneidet; nach oben oder unten wischen schneidet hoch oder tief.</string>
     <string name="ingame_latch_help">Einrasten: ein Druck (Taste oder Antippen) hält L, R oder B bis zum nächsten Druck (B eingerastet: Leon läuft dauerhaft).</string>
     <string name="ingame_aim_invert_v">Vertikal umkehren</string>
     <string name="ingame_aim_speed">Zielgeschwindigkeit</string>
@@ -764,6 +762,17 @@
     <string name="ingame_two_help">Beide Geräte brauchen dieselbe APK und dieselben Discs. Einer wählt Gastgeber, der andere Beitreten, beide mit geladenem Spiel. Wer beitritt, kommt in den Raum des Gastgebers; danach nimmt jeder, der durch eine Tür geht, den anderen mit. Gegner, ihr Schaden, Kisten und Zerbrechliches sind gemeinsam; Gegenstände, Geld, Menüs und Zwischensequenzen hat jeder für sich. Das beitretende Spiel in einem eigenen Platz speichern: Es übernimmt den Fortschritt des Gastgebers. Andere Bosse als der im See laufen noch auf jedem Gerät für sich.</string>
     <string name="ingame_two_ashley">Aussehen in Ashleys Teil</string>
     <string name="ingame_two_look_help">Jeder wählt seine Figur und seinen Skin; das andere Gerät zeigt sie genau so, wenn dort derselbe Mod installiert ist (auch ausgeschaltet), sonst mit dem eigenen Skin dieser Figur. Im Teil des Schlosses, in dem Ashley allein ist, spielen beide sie, jeder mit dem hier gewählten Aussehen. Auf dem See gibt es ein Boot: Wer zuerst einsteigt, steuert, der andere wirft die Harpunen (Zielen halten, dann feuern). Stirbt der am Steuer, übernimmt der andere.</string>
+    <string name="ingame_two_mods">Mods zum Teilen</string>
+    <string name="ingame_two_mods_none">Auf diesem Gerät sind noch keine Mods.</string>
+    <string name="ingame_two_mods_share">Teilen</string>
+    <string name="ingame_two_mods_offer">Mods vom anderen Spieler</string>
+    <string name="ingame_two_mods_offer_text">Der andere Spieler teilt diese Mods, und sie sind nicht auf diesem Gerät. Nimm Mods nur von Leuten an, denen du vertraust.</string>
+    <string name="ingame_two_mods_download">Herunterladen</string>
+    <string name="ingame_two_mods_loading">Mods werden empfangen: %1$s von %2$s MB</string>
+    <string name="ingame_two_mods_done">Mods empfangen. Sie sind ausgeschaltet: Schalte sie unter Mods ein, wenn du sie selbst nutzen willst.</string>
+    <string name="ingame_two_mods_failed">Die Mods konnten nicht empfangen werden.</string>
+    <string name="ingame_two_mods_no_room">Nicht genug freier Speicher für die Mods des anderen Spielers.</string>
+    <string name="ingame_two_mods_help">Mods zum Teilen: Angeboten werden nur die angekreuzten. Wer sie nicht hat, wird gefragt und lädt sie während des Spiels. Sie kommen ausgeschaltet an: Das Aussehen des anderen ist sofort zu sehen, alles andere (Karten, Kampf, Töne) nach dem Einschalten unter Mods und einem Neustart.</string>
     <string name="ingame_mods_summary">Remake-Gameplay, Nahkampf, Kleidung &amp; Skins</string>
     <string name="ingame_remake_gameplay">Remake-Gameplay</string>
     <string name="ingame_mod_packs">Mod-Pakete</string>

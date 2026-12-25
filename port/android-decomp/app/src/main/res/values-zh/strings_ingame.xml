@@ -217,8 +217,6 @@
     <string name="ingame_gyro_source">陀螺仪来源</string>
     <string name="ingame_gyro_source_help">陀螺仪来源：自动会在你正在使用的手柄带有陀螺仪时使用它（例如 DualSense 或 DualShock 4；Android 12 及以上），否则使用本设备的。设备或手柄则始终使用对应的那个。陀螺仪仍然只在里昂举起武器时瞄准。</string>
     <string name="ingame_alternate_help">替代操作：L1 = 小刀，L2 = 瞄准（用右摇杆瞄准），R1 = 物品栏（武器/回复），R2 = 射击 / 使用小刀，Y = 地图。A、B、X（阿什莉）和 START 保持不变。步枪瞄准镜：左摇杆上下推动即可缩放。</string>
-    <string name="ingame_knife_swipe">滑动出刀</string>
-    <string name="ingame_knife_swipe_help">滑动出刀：在画面上快速滑动即可拔刀挥砍；向上或向下滑动可向高处或低处挥砍。</string>
     <string name="ingame_latch_help">锁定：按一次（按键或轻触）即保持按住 L、R 或 B，再按一次松开（锁定 B 时里昂一直奔跑）。</string>
     <string name="ingame_aim_invert_v">反转垂直方向</string>
     <string name="ingame_aim_speed">瞄准速度</string>
@@ -762,6 +760,17 @@
     <string name="ingame_two_help">两台设备需要相同的 APK 和相同的光盘。一台选择主持，另一台选择加入，两边都要已载入游戏。加入者会来到主持者所在的区域；之后谁过门，就会带上另一位。敌人、伤害、箱子和可破坏物是共享的；道具、金钱、菜单和过场各自独立。请把加入方的存档放在单独的栏位：它会采用主持者的进度。除湖中的头目外，其他头目仍在各自设备上运行。</string>
     <string name="ingame_two_ashley">艾什莉单独部分的外观</string>
     <string name="ingame_two_look_help">每位玩家选择自己的角色和皮肤；如果另一台设备装有同一个模组（关闭也可以），就会原样显示，否则用它自己的该角色皮肤。在艾什莉独自行动的城堡部分，两人都操作她，各自使用这里选择的外观。湖上只有一条船：先上船的人掌舵，另一人投鱼叉（按住瞄准，再射击）。掌舵的人死亡时，由另一人接手。</string>
+    <string name="ingame_two_mods">要分享的模组</string>
+    <string name="ingame_two_mods_none">这台设备上还没有模组。</string>
+    <string name="ingame_two_mods_share">分享</string>
+    <string name="ingame_two_mods_offer">另一位玩家的模组</string>
+    <string name="ingame_two_mods_offer_text">另一位玩家分享了以下模组，而这台设备上没有。请只接受你信任的人的模组。</string>
+    <string name="ingame_two_mods_download">下载</string>
+    <string name="ingame_two_mods_loading">正在接收模组：%1$s / %2$s MB</string>
+    <string name="ingame_two_mods_done">模组已收到，目前为关闭状态：如果自己也想使用，请在模组页面中打开。</string>
+    <string name="ingame_two_mods_failed">无法接收模组。</string>
+    <string name="ingame_two_mods_no_room">剩余空间不足，无法接收另一位玩家的模组。</string>
+    <string name="ingame_two_mods_help">要分享的模组：只提供你勾选的。没有这些模组的一方会收到询问，并在游戏中下载。收到时为关闭状态：对方的外观会立即显示；其他内容（地图、战斗、声音）需在模组页面打开并重启后生效。</string>
     <string name="ingame_mods_summary">重制版玩法、近战、服装与皮肤</string>
     <string name="ingame_remake_gameplay">重制版玩法</string>
     <string name="ingame_mod_packs">模组包</string>

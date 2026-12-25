@@ -724,10 +724,15 @@ extern "C" int re4_instant_play_seconds(void);  // runtime/instant_game.cpp
 int re4_net_command(int what);
 int re4_double_choose(int who);
 int re4_net_codes(const char* peer, char* out);
+int re4_net_mods_text(const char* text, char* out, int size);  // runtime/net_mods.cpp
 
 const char* re4_core_net_codes(const char* peer)
 {
-    static thread_local char text[128];
+    static thread_local char text[4096];
+    if (re4_net_mods_text(peer, text + 1, sizeof text - 1)) {  // "mods:...": the packs shared with the other player
+        text[0] = '+';
+        return text;
+    }
     text[0] = re4_net_codes(peer, text + 1) ? '+' : '-';
     return text;
 }

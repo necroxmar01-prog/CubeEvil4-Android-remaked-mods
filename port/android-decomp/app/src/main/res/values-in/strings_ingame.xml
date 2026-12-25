@@ -217,8 +217,6 @@
     <string name="ingame_gyro_source">Giroskop dari</string>
     <string name="ingame_gyro_source_help">Giroskop dari: Otomatis memakai giroskop controller yang kamu pakai bermain jika ada (misalnya DualSense atau DualShock 4; Android 12 ke atas), jika tidak memakai milik perangkat ini. Perangkat atau Controller selalu memakai yang itu. Giroskop tetap hanya membidik saat Leon mengangkat senjata.</string>
     <string name="ingame_alternate_help">Kontrol Alternatif: L1 = Pisau, L2 = Bidik (bidik dengan stik kanan), R1 = Inventaris (Senjata/Pemulihan), R2 = Tembak / gunakan pisau, Y = Peta. A, B, X (Ashley) dan START seperti sebelumnya. Teropong senapan: stik kiri ke atas/bawah untuk zoom.</string>
-    <string name="ingame_knife_swipe">Pisau dengan Usapan</string>
-    <string name="ingame_knife_swipe_help">Pisau dengan Usapan: usapan cepat melintasi gambar mencabut pisau dan menebas; usap ke atas atau ke bawah untuk menebas tinggi atau rendah.</string>
     <string name="ingame_latch_help">Kunci: satu tekanan (tombol atau sentuh) menahan L, R atau B sampai tekanan berikutnya (B terkunci: Leon terus berlari).</string>
     <string name="ingame_aim_invert_v">Balik vertikal</string>
     <string name="ingame_aim_speed">Kecepatan bidik</string>
@@ -760,6 +758,17 @@
     <string name="ingame_two_help">Kedua perangkat memerlukan APK dan disk yang sama. Satu memilih Tuan rumah, yang lain Gabung, keduanya dengan permainan yang sudah dimuat. Yang bergabung datang ke area tuan rumah; setelah itu siapa pun yang melewati pintu membawa yang lain. Musuh, kerusakannya, peti, dan benda yang bisa pecah dibagi; barang, uang, menu, dan adegan milik masing-masing. Simpan permainan yang bergabung di slot tersendiri: progres tuan rumah diambil alih. Bos selain yang di danau masih berjalan di tiap perangkat.</string>
     <string name="ingame_two_ashley">Tampilan di bagian Ashley</string>
     <string name="ingame_two_look_help">Tiap pemain memilih karakter dan skin sendiri; perangkat lain menampilkannya apa adanya jika mod yang sama terpasang (meski dimatikan), jika tidak, dengan skin miliknya untuk karakter itu. Di bagian kastel saat Ashley sendirian, keduanya memainkan Ashley, masing-masing dengan tampilan yang dipilih di sini. Di danau hanya ada satu perahu: yang naik lebih dulu mengemudi, yang lain melempar harpun (tahan bidik, lalu tembak). Jika pengemudi mati, yang lain mengambil alih.</string>
+    <string name="ingame_two_mods">Mod untuk dibagikan</string>
+    <string name="ingame_two_mods_none">Belum ada mod di perangkat ini.</string>
+    <string name="ingame_two_mods_share">Bagikan</string>
+    <string name="ingame_two_mods_offer">Mod dari pemain lain</string>
+    <string name="ingame_two_mods_offer_text">Pemain lain membagikan mod ini, dan belum ada di perangkat ini. Terima mod hanya dari orang yang Anda percaya.</string>
+    <string name="ingame_two_mods_download">Unduh</string>
+    <string name="ingame_two_mods_loading">Menerima mod: %1$s dari %2$s MB</string>
+    <string name="ingame_two_mods_done">Mod diterima. Mod dalam keadaan mati: nyalakan di Mod jika ingin memakainya sendiri.</string>
+    <string name="ingame_two_mods_failed">Mod tidak dapat diterima.</string>
+    <string name="ingame_two_mods_no_room">Ruang kosong tidak cukup untuk mod pemain lain.</string>
+    <string name="ingame_two_mods_help">Mod untuk dibagikan: hanya yang dicentang yang ditawarkan. Yang belum memilikinya akan ditanya dan mengunduhnya saat bermain. Mod tiba dalam keadaan mati: tampilan pemain lain langsung terlihat; yang lain (peta, pertarungan, suara) berfungsi setelah dinyalakan di Mod dan dimulai ulang.</string>
     <string name="ingame_mods_summary">Gameplay remake, jarak dekat, pakaian &amp; skin</string>
     <string name="ingame_remake_gameplay">Gameplay remake</string>
     <string name="ingame_mod_packs">Paket mod</string>

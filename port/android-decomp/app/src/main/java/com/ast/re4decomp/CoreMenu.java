@@ -111,8 +111,6 @@ final class CoreMenu extends Dialog {
     void gyroSensitivityChanged(float value);
     /** The switches "Invert vertical" (`vertical`) and "Invert horizontal" of gyro aiming (the preferences hold them). */
     void gyroInvertChanged(boolean vertical, boolean on);
-    /** The switch "Knife by Swipe" (the preferences hold it). */
-    void knifeSwipeChanged(boolean on);
     /** The switch "Invert vertical" of aiming by touch and controllers (the preferences hold it). */
     void aimInvertChanged(boolean on);
     /** The slider "Aim speed" of aiming by touch and controllers (the preferences hold it). */
@@ -221,6 +219,8 @@ final class CoreMenu extends Dialog {
     default void shareText(String text) { }
     /** The connection as the core tells it (TwoPlayers.label). */
     default int twoPlayersState() { return 0; }
+    /** The mod packs on this device (the ones to share with the other player). */
+    default String[] sharablePacks() { return new String[0]; }
     /** The game restarts with its language as it is (the extra games; the menu asked first). */
     void restartGame();
     /** Mods (ModStore, wish of the project owner, 08.11.2026): pick a folder to copy into game/mods. */
@@ -1648,7 +1648,6 @@ final class CoreMenu extends Dialog {
     LinearLayout controlType = labelledOptions(R.string.ingame_side_control_type);
     MenuLayout.Buttons first = buttonsRow(controlType);
     toggle(first, R.string.ingame_alternate, input.getBoolean(CoreActivity.ALT_CONTROLS, false), on -> host.alternateChanged(on));
-    toggle(first, R.string.ingame_knife_swipe, input.getBoolean(CoreActivity.KNIFE_SWIPE, true), on -> host.knifeSwipeChanged(on));
     MenuLayout.Buttons second = buttonsRow(controlType);
     toggle(second, R.string.ingame_latch, input.getBoolean(CoreActivity.TOUCH_LATCH, false), on -> host.latchChanged(on));
     toggle(second, R.string.ingame_latch_b, input.getBoolean(CoreActivity.TOUCH_LATCH_B, false), on -> host.latchBChanged(on));
@@ -1718,7 +1717,6 @@ final class CoreMenu extends Dialog {
     help(R.string.ingame_aim_help);
     help(R.string.ingame_knife_speed_help);
     help(R.string.ingame_body_turn_help);
-    help(R.string.ingame_knife_swipe_help);
     // touch aiming (wish of the project owner, 28.10.2026): what aims while L or R is held; since 05.11.2026 a section
     // of its own, a third of the row each
     // 1.1.5 (wish of the project owner, 26.11.2026): the section "Aiming" (it was "Touch Aiming"), the touch row's side
@@ -3096,6 +3094,13 @@ final class CoreMenu extends Dialog {
         });
     selector(row, R.string.ingame_two_role, new String[] {s(R.string.ingame_off), s(R.string.ingame_two_host),
         s(R.string.ingame_two_join)}, TwoPlayers.chosen(), 0, next -> { if (host != null) host.twoPlayersChanged(next, internet); });
+    // the packs the other player is offered (DevJunior, 24.12.2026: "la opción de pasar mods, y que seleccione los que yo quiera")
+    final Button share = cellAction(buttonsRow(body), sharedLabel(game), null);
+    share.setOnClickListener(v -> chooseShared(game, share));
+    final TextView modsState = text("", 15, false);
+    modsState.setPadding(dp(MenuLayout.GAP), dp(4), dp(MenuLayout.GAP), dp(4)); modsState.setTextColor(GOLD);
+    modsState.setVisibility(View.GONE);
+    body.addView(modsState);
     final TextView code = text("", 17, true);
     final Button[] codeButtons = new Button[3];
     final String[] own = {""};
@@ -3132,6 +3137,7 @@ final class CoreMenu extends Dialog {
           TwoPlayers.sendAshleyLook(game);
         });
     help(R.string.ingame_two_look_help);
+    help(R.string.ingame_two_mods_help);
     main.post(new Runnable() {
       @Override public void run() {
         if (!isShowing() || page != TWO_PLAYERS || line.getParent() == null) return;
@@ -3140,6 +3146,11 @@ final class CoreMenu extends Dialog {
         String delay = TwoPlayers.delay(state);
         line.setText(label == 0 ? "" : delay.isEmpty() ? s(label) : s(label) + "  (" + delay + ")");
         line.setVisibility(label == 0 ? View.GONE : View.VISIBLE);
+        TwoPlayers.Mods mods = TwoPlayers.mods();
+        boolean loading = mods.phase == TwoPlayers.MODS_LOADING;
+        modsState.setVisibility(loading ? View.VISIBLE : View.GONE);
+        if (loading) modsState.setText(getContext().getString(R.string.ingame_two_mods_loading,
+            TwoPlayers.megabytes(mods.done), TwoPlayers.megabytes(mods.total)));
         if (internet) {
           boolean on = host != null && TwoPlayers.chosen() != TwoPlayers.OFF;
           own[0] = on ? host.twoPlayersCode() : "";
@@ -3153,6 +3164,31 @@ final class CoreMenu extends Dialog {
         main.postDelayed(this, 1000);
       }
     });
+  }
+
+  private String sharedLabel(SharedPreferences game) {
+    return s(R.string.ingame_two_mods) + ": " + TwoPlayers.shared(game, host == null ? new String[0] : host.sharablePacks()).size();
+  }
+
+  /** Which packs the other player is offered. */
+  private void chooseShared(SharedPreferences game, Button share) {
+    if (host == null) return;
+    final String[] packs = host.sharablePacks();
+    final java.util.Set<String> chosen = TwoPlayers.shared(game, packs);
+    final boolean[] on = new boolean[packs.length];
+    for (int i = 0; i < packs.length; i++) on[i] = chosen.contains(packs[i]);
+    AlertDialog.Builder b = new AlertDialog.Builder(getContext()).setTitle(R.string.ingame_two_mods)
+        .setNegativeButton(R.string.ingame_cancel, null);
+    if (packs.length == 0) b.setMessage(R.string.ingame_two_mods_none);
+    else b.setMultiChoiceItems(packs, on, (d, i, checked) -> on[i] = checked)
+        .setPositiveButton(R.string.ingame_two_mods_share, (d, w) -> {
+          java.util.Set<String> now = new java.util.HashSet<>();
+          for (int i = 0; i < packs.length; i++) if (on[i]) now.add(packs[i]);
+          game.edit().putStringSet(TwoPlayers.SHARED, now).apply();
+          TwoPlayers.sendShared(game, packs);
+          share.setText(sharedLabel(game));
+        });
+    Immersive.show(b.create());
   }
 
   /** The other player's code: typed, or pasted with the message round it (what was copied last is there already). */

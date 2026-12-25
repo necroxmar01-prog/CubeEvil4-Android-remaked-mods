@@ -23,6 +23,64 @@ final class TwoPlayers {
 
   static void sendAshleyLook(android.content.SharedPreferences prefs) { CoreBridge.cheatAction(LOOK_COMMAND + ashleyLook(prefs)); }
 
+  // ---- mods for the other player (the core's runtime/net_mods.cpp) ----
+
+  /** The packs shared (GAME_PREFS): none until the player chooses some. */
+  static final String SHARED = "two_players_shared";
+  static final int MODS_ASK = 1, MODS_LOADING = 2, MODS_DONE = 3, MODS_FAILED = 4, MODS_NO_ROOM = 5;
+
+  /** What the other one's packs are at. */
+  static final class Mods {
+    int phase;
+    long done, total;
+    final java.util.List<String> names = new java.util.ArrayList<>();
+    final java.util.List<Long> sizes = new java.util.ArrayList<>();
+  }
+
+  /** The chosen packs that are still there. */
+  static java.util.Set<String> shared(android.content.SharedPreferences prefs, String[] packs) {
+    java.util.Set<String> out = new java.util.TreeSet<>(prefs.getStringSet(SHARED, new java.util.HashSet<>()));
+    out.retainAll(java.util.Arrays.asList(packs));
+    return out;
+  }
+
+  static void sendShared(android.content.SharedPreferences prefs, String[] packs) {
+    StringBuilder b = new StringBuilder("mods:share");
+    for (String name : shared(prefs, packs)) b.append('\n').append(name);
+    CoreBridge.netCodes(b.toString());
+  }
+
+  static Mods mods() { return parseMods(own(CoreBridge.netCodes("mods:state"))); }
+
+  static void answerMods(boolean yes) { CoreBridge.netCodes(yes ? "mods:yes" : "mods:no"); }
+
+  static void seenMods() { CoreBridge.netCodes("mods:seen"); }
+
+  static Mods parseMods(String text) {
+    Mods m = new Mods();
+    String[] lines = text.split("\n");
+    String[] head = lines[0].split("\t");
+    try {
+      if (head.length == 3) {
+        m.done = Long.parseLong(head[1]);
+        m.total = Long.parseLong(head[2]);
+        m.phase = Integer.parseInt(head[0]);
+      }
+      for (int i = 1; i < lines.length; i++) {
+        int tab = lines[i].lastIndexOf('\t');
+        if (tab <= 0) continue;
+        long size = Long.parseLong(lines[i].substring(tab + 1));
+        m.names.add(lines[i].substring(0, tab));
+        m.sizes.add(size);
+      }
+    } catch (NumberFormatException e) {
+      m.phase = 0;
+    }
+    return m;
+  }
+
+  static String megabytes(long bytes) { return String.format(java.util.Locale.getDefault(), "%.1f", bytes / 1048576.0); }
+
   private static int chosen = OFF;
   private static boolean internet;
 

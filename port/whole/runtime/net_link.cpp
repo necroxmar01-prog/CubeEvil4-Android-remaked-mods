@@ -18,6 +18,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <deque>
 #include <mutex>
 #include <string>
@@ -33,7 +35,7 @@ constexpr long long kSilentAfter = 3000, kGoneAfter = 180000, kGoneFar = 45000; 
 constexpr long long kStunFirst = 700, kStunRest = 15000, kStunWait = 6000, kNoWayAfter = 40000;
 constexpr size_t kMaxWaiting = 256, kMaxIn = 512, kFlying = 8;
 
-enum Kind : uint8_t { kAsk, kWelcome, kOtherVersion, kLife, kLifeBack, kData, kSure, kGot, kBye, kCall };
+enum Kind : uint8_t { kAsk, kWelcome, kOtherVersion, kLife, kLifeBack, kData, kSure, kGot, kBye, kCall, kBulk };
 
 struct Head {
     uint32_t magic;
@@ -237,7 +239,8 @@ struct Re4NetLink {
     uint32_t sureFront = 1, sureIn = 0;     // the number of the first one waiting; the last one taken
     size_t flying = 0;                      // of those waiting, sent
     std::deque<std::vector<uint8_t>> sure;
-    std::deque<std::vector<uint8_t>> in;
+    std::deque<std::vector<uint8_t>> in, bulk;
+    std::condition_variable bulkCame;
     int sent = 0;
     // over the internet
     Code mine, his;
@@ -307,6 +310,7 @@ struct Re4NetLink {
         flying = 0;
         sure.clear();
         in.clear();
+        bulk.clear();
         state = kNetTogether;
         re4_log("net: together (%s, %s%s)", host ? "host" : "joined", far ? "internet, " : "local, ", who.isV4() ? "IPv4" : "IPv6");
     }
@@ -514,6 +518,12 @@ struct Re4NetLink {
             if (n > 0 && static_cast<int32_t>(h.number - dataIn) > 0) {
                 dataIn = h.number;
                 if (in.size() < kMaxIn / 2) in.emplace_back(data, data + n);  // half of the room is for what must arrive
+            }
+            break;
+        case kBulk:
+            if (n > 0 && n <= kNetMaxSure && bulk.size() < 2048) {
+                bulk.emplace_back(data, data + n);
+                bulkCame.notify_one();
             }
             break;
         case kSure:
@@ -824,6 +834,25 @@ int re4_net_receive(Re4NetLink* l, void* out)
     const int n = static_cast<int>(l->in.front().size());
     memcpy(out, l->in.front().data(), static_cast<size_t>(n));
     l->in.pop_front();
+    return n;
+}
+
+void re4_net_bulk_send(Re4NetLink* l, const void* data, int size)
+{
+    if (!l || size <= 0 || size > kNetMaxSure) return;
+    std::lock_guard<std::mutex> g(l->m);
+    if (l->session) l->put(l->peer, kBulk, 0, data, size);
+}
+
+int re4_net_bulk_receive(Re4NetLink* l, void* out, int wait)
+{
+    if (!l) return 0;
+    std::unique_lock<std::mutex> g(l->m);
+    if (l->bulk.empty() && wait > 0) l->bulkCame.wait_for(g, std::chrono::milliseconds(wait), [l] { return !l->bulk.empty(); });
+    if (l->bulk.empty()) return 0;
+    const int n = static_cast<int>(l->bulk.front().size());
+    memcpy(out, l->bulk.front().data(), static_cast<size_t>(n));
+    l->bulk.pop_front();
     return n;
 }
 

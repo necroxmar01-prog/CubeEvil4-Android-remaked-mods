@@ -217,8 +217,6 @@
     <string name="ingame_gyro_source">Giroscópio de</string>
     <string name="ingame_gyro_source_help">Giroscópio de: Auto usa o giroscópio do controle com que você joga, se ele tiver um (por exemplo DualSense ou DualShock 4; Android 12 ou superior); senão, o deste aparelho. Aparelho ou Controle usa sempre esse. O giroscópio só mira enquanto Leon ergue uma arma.</string>
     <string name="ingame_alternate_help">Controles alternativos: L1 = Faca, L2 = Mirar (com o analógico direito), R1 = Inventário (Armas/Cura), R2 = Atirar / usar a faca, Y = Mapa. A, B, X (Ashley) e START como antes. Luneta do rifle: analógico esquerdo para cima/baixo dá zoom.</string>
-    <string name="ingame_knife_swipe">Faca ao deslizar</string>
-    <string name="ingame_knife_swipe_help">Faca ao deslizar: um deslize rápido sobre a imagem saca a faca e golpeia; deslize para cima ou para baixo para golpear alto ou baixo.</string>
     <string name="ingame_latch_help">Travar: um toque ou um botão mantém L, R ou B pressionado até o próximo (com B travado, Leon corre sempre).</string>
     <string name="ingame_aim_invert_v">Inverter vertical</string>
     <string name="ingame_aim_speed">Velocidade da mira</string>
@@ -768,6 +766,17 @@
     <string name="ingame_two_help">Os dois aparelhos precisam do mesmo APK e dos mesmos discos. Um escolhe Anfitrião, o outro Entrar, ambos com um jogo carregado. Quem entra aparece na zona do anfitrião; depois, quem passa uma porta leva o outro. Inimigos, dano, caixas e o que se parte são partilhados; objetos, dinheiro, menus e cenas são de cada um. Guarde o jogo de quem entra num espaço próprio: fica com o progresso do anfitrião. Os outros chefes, menos o do lago, ainda correm em cada aparelho.</string>
     <string name="ingame_two_ashley">Aspeto na parte da Ashley</string>
     <string name="ingame_two_look_help">Cada um escolhe a sua personagem e a sua skin; o outro aparelho mostra-a tal como é se tiver o mesmo mod instalado (mesmo desligado); se não, com a sua própria skin dessa personagem. Na parte do castelo em que a Ashley está sozinha, os dois jogam com ela, cada um com o aspeto escolhido aqui. No lago há um só barco: quem sobe primeiro conduz, o outro lança os arpões (manter mira e disparar). Se quem conduz morrer, o outro assume o leme.</string>
+    <string name="ingame_two_mods">Mods para partilhar</string>
+    <string name="ingame_two_mods_none">Ainda não há mods neste aparelho.</string>
+    <string name="ingame_two_mods_share">Partilhar</string>
+    <string name="ingame_two_mods_offer">Mods do outro jogador</string>
+    <string name="ingame_two_mods_offer_text">O outro jogador partilha estes mods, que não estão neste aparelho. Aceite mods só de pessoas de confiança.</string>
+    <string name="ingame_two_mods_download">Transferir</string>
+    <string name="ingame_two_mods_loading">A receber mods: %1$s de %2$s MB</string>
+    <string name="ingame_two_mods_done">Mods recebidos. Chegam desligados: ligue-os em Mods se os quiser usar.</string>
+    <string name="ingame_two_mods_failed">Não foi possível receber os mods.</string>
+    <string name="ingame_two_mods_no_room">Não há espaço livre suficiente para os mods do outro jogador.</string>
+    <string name="ingame_two_mods_help">Mods para partilhar: só são oferecidos os que marcar. A quem não os tiver é perguntado, e transfere-os durante o jogo. Chegam desligados: o aspeto do outro jogador vê-se logo; o resto (mapas, combate, sons) funciona depois de ligar em Mods e reiniciar.</string>
     <string name="ingame_mods_summary">Jogabilidade do remake, corpo a corpo, roupa e skins</string>
     <string name="ingame_remake_gameplay">Jogabilidade do remake</string>
     <string name="ingame_mod_packs">Pacotes de mods</string>

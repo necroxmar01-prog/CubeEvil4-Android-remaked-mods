@@ -235,6 +235,7 @@ add_library(re4_platform_obj OBJECT
     runtime/weapon_sound.cpp
     runtime/module_loader.cpp
     runtime/net_link.cpp
+    runtime/net_mods.cpp
     runtime/newlib_ctype.c
     runtime/os_link.cpp
     runtime/os_thread.cpp

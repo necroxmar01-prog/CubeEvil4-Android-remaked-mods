@@ -166,7 +166,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   static final String GYRO_INVERT_V = "gyroInvertVertical", GYRO_INVERT_H = "gyroInvertHorizontal";
   // the menu's "Gyro from" (GyroAim.setSource, 1.1.0): Auto (a controller's own gyroscope first), Device, Controller
   static final String GYRO_SOURCE = "gyroSource";
-  // the menu's switch "Knife by Swipe" (watchTap: a swipe while playing draws the knife and slashes; on)
+  // "Knife by Swipe" of older versions (gone, see watchTap; the key stays known to backups)
   static final String KNIFE_SWIPE = "knifeSwipe";
   // the menu's "Invert vertical" and "Aim speed" of aiming by touch and controllers, not the gyro (wish of the
   // project owner, 30.10.2026; CoreBridge.setAim: the game's own "reverse" option and the stick's turn while
@@ -379,9 +379,35 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         Toast.makeText(CoreActivity.this, here ? R.string.ingame_two_joined : R.string.ingame_two_left,
             Toast.LENGTH_SHORT).show();
       }
+      if (here) twoPlayersMods();
       main.postDelayed(this, 1500);
     }
   };
+  private boolean askingMods;
+  /** The other player's packs that are missing here: asked once for each offer, and a word when they are in or not. */
+  private void twoPlayersMods() {
+    TwoPlayers.Mods mods = TwoPlayers.mods();
+    if (mods.phase == TwoPlayers.MODS_ASK && !askingMods && !isFinishing()) {
+      askingMods = true;
+      StringBuilder list = new StringBuilder();
+      for (int i = 0; i < mods.names.size(); i++)
+        list.append("\n• ").append(mods.names.get(i)).append(" (").append(TwoPlayers.megabytes(mods.sizes.get(i))).append(" MB)");
+      final boolean[] yes = {false};
+      AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.ingame_two_mods_offer)
+          .setMessage(getString(R.string.ingame_two_mods_offer_text) + "\n" + list)
+          .setPositiveButton(R.string.ingame_two_mods_download, (d, w) -> yes[0] = true)
+          .setNegativeButton(R.string.ingame_cancel, null).create();
+      dialog.setOnDismissListener(d -> {
+        TwoPlayers.answerMods(yes[0]);
+        askingMods = false;
+      });
+      Immersive.show(dialog);
+    } else if (mods.phase >= TwoPlayers.MODS_DONE) {
+      Toast.makeText(this, mods.phase == TwoPlayers.MODS_DONE ? R.string.ingame_two_mods_done
+          : mods.phase == TwoPlayers.MODS_NO_ROOM ? R.string.ingame_two_mods_no_room : R.string.ingame_two_mods_failed, Toast.LENGTH_LONG).show();
+      TwoPlayers.seenMods();
+    }
+  }
   private final ExecutorService rooms = Executors.newSingleThreadExecutor();
   private final CoreInput input = new CoreInput();
   private final CoreAudio audio = new CoreAudio(this);
@@ -650,7 +676,6 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
           ? "right" : "left") + " stick; move and aim " + (input.moveAimActive() ? "on"
           : input.moveAimOption() ? "on but not available (a left stick aims)" : "off"));
     }
-    knifeSwipe = inputPrefs.getBoolean(KNIFE_SWIPE, true);
     // R3 saves graphics data with the test scripts (RE4_APP_TOOLS=1) or when the menu switched it on
     tools = settings.contains("RE4_APP_TOOLS=1") || inputPrefs.getBoolean(R3_CAPTURE, false);
     logLayout();
@@ -1658,12 +1683,6 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       gyroAim.setInvert(prefs.getBoolean(GYRO_INVERT_V, false), prefs.getBoolean(GYRO_INVERT_H, false));
     }
 
-    @Override public void knifeSwipeChanged(boolean on) {
-      getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putBoolean(KNIFE_SWIPE, on).apply();
-      knifeSwipe = on;
-      Log.i(TAG, "touch: swipes " + (on ? "draw the knife and slash" : "leave the knife alone"));
-    }
-
     @Override public void checkUpdate(AppUpdate.Listener listener) {
       // the car flavor comes from Google Play, which updates it: no button (UNKNOWN hides it)
       if (!getResources().getBoolean(R.bool.app_update)) {
@@ -2112,7 +2131,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       restartIntoGame("renderer " + (on ? "Vulkan" : "OpenGL ES"));
     }
 
+    @Override public String[] sharablePacks() { return ModStore.packs(gameRoot()); }
+
     @Override public void twoPlayersChanged(int mode, boolean internet) {
+      TwoPlayers.sendShared(getSharedPreferences(GAME_PREFS, MODE_PRIVATE), ModStore.packs(gameRoot()));
       TwoPlayers.choose(mode, internet);
       Log.i(TAG, "two players: " + mode + (internet ? ", internet" : ", same Wi-Fi"));
       main.removeCallbacks(twoPlayersWatch);
@@ -3943,13 +3965,11 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   // project owner, 22.10.2026: the inventory by touch) goes to the core, which uses it in the
   // attache case (runtime/menu_touch.cpp) and ignores it elsewhere; a swipe (one finger, mostly
   // sideways, at least an eighth of the picture's width, within 700 ms) changes the sub screen's
-  // tab (wish of the project owner after the first device test). A swipe in any direction, at
-  // least a sixth of the picture's shorter side, draws the knife and slashes while playing, higher
-  // or lower by its slope (runtime/knife_swipe.cpp; wish of the project owner, 22.10.2026; the
-  // menu's switch "Knife by Swipe"); the core ignores it in sub screens. Dragging the map with a
+  // tab (wish of the project owner after the first device test). The swipe that drew the knife while playing is gone in this
+  // fork (DevJunior, 24.12.2026: "quitar lo del cuchillo táctil, porque entorpece mucho la forma de girar la pantalla"): the
+  // knife is the touch button's. Dragging the map with a
   // finger was taken out again (device test 22.10.2026 21:22: it kept swipes from leaving the map).
   private static final long TAP_MS = 500, SWIPE_MS = 700;
-  private boolean knifeSwipe = true;
   private int tapFinger = -1;
   private boolean tapMoved;
   private float tapX, tapY;
@@ -4023,10 +4043,6 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
           } else if (time <= SWIPE_MS) {
             if (Math.abs(dx) >= surface.getWidth() / 8f && Math.abs(dx) >= 2 * Math.abs(dy)) {
               CoreBridge.swipe(dx < 0 ? 1 : -1);
-            }
-            float length = (float) Math.hypot(dx, dy);
-            if (knifeSwipe && length >= Math.min(surface.getWidth(), surface.getHeight()) / 6f) {
-              CoreBridge.slash(-dy / length);
             }
           }
         }

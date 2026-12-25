@@ -26900,3 +26900,15 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - `lp64_int_casts.json`: Zeilen von `pl0f.cpp` um 78 verschoben (Patch 1031).
 - Test: i686, x86_64, armhf ohne Fehler (Filmtest unter qemu wie bisher rot), Laufzeittest `netplay` um Boot, fremde Beine, weite Wege und
   beschädigte Nachrichten erweitert. **Mit dem Spiel, dem See und auf Geräten ungetestet.**
+
+### 24.12.2026 (nachts, 2): Mods an den Mitspieler geben; Messer per Wischen entfernt
+
+- **Mods teilen** (Wunsch von DevJunior; `runtime/net_mods.cpp`, eigener Nachrichtenweg `kBulk` in `net_link.cpp`, Menü „Mods to share“): Angeboten
+  werden nur die angekreuzten Pakete. Das andere Gerät vergleicht sie mit seinen (Pfade und Größen), fragt seinen Spieler und holt erst nach dem
+  Ja die fehlenden, stückweise und gebremst (5 MB/s im WLAN, 0,7 MB/s über das Internet), mit Prüfzahl je Datei. Sie landen ausgeschaltet in
+  `mods/`; das Aussehen des Mitspielers wird sofort aus ihnen gelesen. Geprüft werden Namen und Pfade (kein Weg aus dem Paketordner,
+  nichts Verstecktes, nichts wird überschrieben), Anzahl, Größen und freier Platz.
+- **Geld und Koffer** sind je Gerät eigene: keine Nachricht des Mehrspielers enthält sie.
+- **Messer per Wischen** entfernt (störte beim Drehen der Kamera): Schalter und Auslösung in `CoreActivity.watchTap`. Blättern in Menüs bleibt.
+- Test: Laufzeittest `netplay` überträgt Pakete zwischen zwei Verbindungen mit Verlusten (gleichnamiges Paket, leere Datei, nicht geteiltes Paket,
+  böse Pfade). i686, x86_64, armhf ohne Fehler (Filmtest unter qemu wie bisher rot). Auf Geräten ungetestet.

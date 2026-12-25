@@ -216,8 +216,6 @@
     <string name="ingame_gyro_source">Giroscopio da</string>
     <string name="ingame_gyro_source_help">Giroscopio da: Auto usa il giroscopio del controller con cui giochi se ne ha uno (per esempio DualSense o DualShock 4; Android 12 o successivo), altrimenti quello di questo dispositivo. Dispositivo o Controller usa sempre quello. Il giroscopio mira solo mentre Leon alza un’arma.</string>
     <string name="ingame_alternate_help">Comandi alternativi: L1 = Coltello, L2 = Mira (con la levetta destra), R1 = Inventario (Armi/Cure), R2 = Spara / usa il coltello, Y = Mappa. A, B, X (Ashley) e START come prima. Mirino del fucile: levetta sinistra su/giù per lo zoom.</string>
-    <string name="ingame_knife_swipe">Coltello con swipe</string>
-    <string name="ingame_knife_swipe_help">Coltello con swipe: uno swipe rapido sull’immagine estrae il coltello e colpisce; scorri verso l’alto o verso il basso per colpire in alto o in basso.</string>
     <string name="ingame_latch_help">Blocca: una pressione (tasto o tocco) tiene premuto L, R o B fino alla successiva (con B bloccato Leon corre sempre).</string>
     <string name="ingame_aim_invert_v">Inverti verticale</string>
     <string name="ingame_aim_speed">Velocità di mira</string>
@@ -767,6 +765,17 @@
     <string name="ingame_two_help">Entrambi i dispositivi hanno bisogno dello stesso APK e degli stessi dischi. Uno sceglie Ospita, l\'altro Unisciti, entrambi con una partita caricata. Chi si unisce arriva nella zona di chi ospita; poi chi attraversa una porta porta con sé l\'altro. Nemici, danni, casse e oggetti fragili sono condivisi; oggetti, denaro, menu e scene sono di ciascuno. Salva la partita che si unisce in uno slot a parte: prende i progressi di chi ospita. Gli altri boss, tranne quello del lago, girano ancora su ogni dispositivo.</string>
     <string name="ingame_two_ashley">Aspetto nella parte di Ashley</string>
     <string name="ingame_two_look_help">Ognuno sceglie il proprio personaggio e la propria skin; l\'altro dispositivo lo mostra così com\'è se ha installato la stessa mod (anche spenta), altrimenti con la propria skin di quel personaggio. Nella parte del castello in cui Ashley è sola, entrambi giocano lei, ognuno con l\'aspetto scelto qui. Sul lago c\'è una sola barca: chi sale per primo guida, l\'altro lancia gli arpioni (tieni premuto mira, poi spara). Se chi guida muore, l\'altro prende il timone.</string>
+    <string name="ingame_two_mods">Mod da condividere</string>
+    <string name="ingame_two_mods_none">Ancora nessuna mod su questo dispositivo.</string>
+    <string name="ingame_two_mods_share">Condividi</string>
+    <string name="ingame_two_mods_offer">Mod dell\'altro giocatore</string>
+    <string name="ingame_two_mods_offer_text">L\'altro giocatore condivide queste mod, che non sono su questo dispositivo. Accetta mod solo da persone di cui ti fidi.</string>
+    <string name="ingame_two_mods_download">Scarica</string>
+    <string name="ingame_two_mods_loading">Ricezione mod: %1$s di %2$s MB</string>
+    <string name="ingame_two_mods_done">Mod ricevute. Sono spente: accendile in Mod se vuoi usarle tu.</string>
+    <string name="ingame_two_mods_failed">Impossibile ricevere le mod.</string>
+    <string name="ingame_two_mods_no_room">Spazio libero insufficiente per le mod dell\'altro giocatore.</string>
+    <string name="ingame_two_mods_help">Mod da condividere: vengono offerte solo quelle spuntate. A chi non le ha viene chiesto, e le scarica mentre giocate. Arrivano spente: l\'aspetto dell\'altro giocatore si vede subito; il resto (mappe, combattimento, suoni) funziona dopo averlo acceso in Mod e riavviato.</string>
     <string name="ingame_mods_summary">Gameplay del remake, corpo a corpo, abiti e skin</string>
     <string name="ingame_remake_gameplay">Gameplay del remake</string>
     <string name="ingame_mod_packs">Pacchetti mod</string>

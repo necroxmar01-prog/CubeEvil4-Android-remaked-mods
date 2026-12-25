@@ -3938,6 +3938,7 @@ static void testCaseSort()
 // every third message lost: they find each other, what must arrive does so once and in order, a third one is not let in,
 // the end of one is noticed, and meeting again starts anew
 extern "C" int re4_net_selftest(void);
+int re4_net_mods_selftest(void);  // net_mods.cpp
 static bool netUntil(Re4NetLink* l, int state)
 {
     for (int i = 0; i < 400 && re4_net_state(l) != state; i++) std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -4046,7 +4047,9 @@ static void testNetplay()
     if (bad) {
         re4_log("  netplay: failed checks 0x%x (%d, %d, %d)", bad, next[0], next[1], stale);
     }
-    report("netplay", bad == 0);
+    const int packs = re4_net_mods_selftest();
+    if (packs) re4_log("  netplay: the packs' transfer: failed checks 0x%x", packs);
+    report("netplay", bad == 0 && packs == 0);
 }
 
 // The cheat button "unlock the extra games" (runtime/cheats.cpp; game_probe.cpp re4probe_cheat_extras)
