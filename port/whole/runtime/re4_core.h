@@ -330,6 +330,10 @@ void re4_core_restart_game(int language);
  * disc's file table, e.g. "St2/r222.das"). The game stands at such a file; the app says which file
  * and what to do. Any thread. */
 const char* re4_core_disc_problem(void);
+/* Two players over the internet (24.12.2026, runtime/net_link.h; the connection is chosen with re4_core_cheat_action 34, 35):
+ * `peer` a text that holds the other device's code, "" to ask only. Returns '+' or '-' (no code in it that can be used), then
+ * this device's own code ("" while it is not known). Any thread; the text stays until this thread's next call. */
+const char* re4_core_net_codes(const char* peer);
 /* The cheat menu (cores since 27.10.2026, runtime/cheats.cpp, port/docs/cheat-menu-plan.md), with
  * both kinds of discs. The switches, kept by the app like its other settings (at the start also the
  * environment variable RE4_CHEATS): bit 1 infinite health, 2 infinite ammo, 4 one-hit kill, 8 automatic

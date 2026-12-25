@@ -99,6 +99,7 @@ void re4ipc_photo_input(int a, int b, int c);  // 1.1.0
 void re4ipc_set_sound_volume(int bits);
 void re4ipc_restart_game(int language);
 const char* re4ipc_disc_problem(void);
+const char* re4ipc_net_codes(const char* peer);
 void re4ipc_set_cheats(int bits);
 int re4ipc_cheat_action(int what);
 int re4ipc_room_outline(float* out, int maxEdges, unsigned* info);

@@ -1,4 +1,4 @@
-# Mehrspieler (2 Spieler, selbes WLAN)
+# Mehrspieler (2 Spieler, selbes WLAN oder Internet)
 
 Entscheidungen von DevJunior (24.12.2026): „implementa un modo multijugador de 2 jugadores simple“; ein Gerät je Spieler im selben WLAN,
 dieselbe Partie; Spieler 2 „puede ser otro Leon“. Damit gilt nicht mehr Lockstep (alter Plan unten), sondern: **jedes Gerät lässt sein
@@ -7,13 +7,21 @@ Zuständen; ein zweiter Leon mit allen Mods auf einem Gerät ginge damit nicht.
 
 - **Verbindung** (`runtime/net_link.cpp`): UDP, Port 27404, nur private Adressen. Der Beitretende fragt per Broadcast und jede Adresse
   seines /24. Eigener Faden, überlebt also das App-Menü. Zwei Wege: veraltbar (Posen) und sicher, in Reihenfolge (Treffer, Tod, Weg).
+- **Internet** (Wunsch vom selben Abend: „lan de la misma wifi o con datos“): Jedes Gerät erfragt bei einem öffentlichen STUN-Server
+  (Google, Cloudflare; 20 Bytes, nichts vom Spiel) seine Adresse von außen und packt sie mit lokaler Adresse, IPv6 und einem
+  Zufallsschlüssel in einen Code „CE4-…“. Beide tauschen ihre Codes über einen Messenger; mit beiden Codes rufen sich beide Geräte
+  gleichzeitig und öffnen so den Weg durch ihre Router. Kein eigener Server, keine Weiterleitung: Geben beide Netze jedem Partner
+  einen anderen Port (manche Mobilfunknetze) und fehlt IPv6, geht es nicht (`kNetNoWay`); dafür bräuchte es einen Vermittlungsserver
+  (nicht entschieden). Posen gehen hier nur jedes zweite Bild hinaus.
+- **Mehr Gegner zu zweit:** 70 % Kopien der gewöhnlichen Dorfbewohner (`enemy_random.cpp`, Same = Sitzungsnummer, auf beiden Geräten
+  gleich), ab dem nächsten Raum; Räume mit Bossen und r100 bleiben.
 - **Der andere Leon** (`runtime/netplay.cpp`): Ereigniskörper (`SetObj18`) aus den Modellen des eigenen Leon, jedes Bild in die Pose vom
   Netz gestellt (Drehung jedes Teils gegen sein Elternteil), mit seiner Waffe in der Hand.
 - **Dorfbewohner** (Ids 0x10..0x20 aus der Raumliste): Ein Gerät spielt jeden (das des näheren Leon), das andere zeigt ihn nur
   (Patch 1029) und meldet Treffer. Eine wachsende Zahl je Gegner entscheidet, wenn beide ihn für sich halten.
 - **Alles andere Treffbare** (Kisten, Fässer, Türen, Tiere, Bosse): läuft auf beiden, ein Treffer zählt auf beiden.
 - **Weg:** Wer den Raum wechselt, nimmt den anderen mit, samt Szenario-Flags, offenen Schlössern und Toten.
-- **Menü:** Hauptseite, „Two players“: Off / Host / Join, Stand der Verbindung (`re4_core_cheat_action` 30..33).
+- **Menü:** Hauptseite, „Multiplayer“: Verbindung (WLAN / Internet), Off / Host / Join, Codes, Stand (`re4_core_cheat_action` 30..35, `re4_core_net_codes`).
 
 Noch nicht geteilt: Gegenstände, Geld, Türen innerhalb eines Raums, Zwischensequenzen, Ashley, Söldner-Modus; Plagas eines fremden
 Dorfbewohners sieht man nicht. Test: Laufzeittest `netplay` (Pose hin und zurück, beschädigte Nachrichten, zwei Verbindungen auf einem

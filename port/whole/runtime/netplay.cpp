@@ -310,7 +310,7 @@ struct Shown {
         from = leap ? p : now;
         to = p;
         if (leap) now = p;
-        length = since < 1 ? 1 : since > 6 ? 6 : since;
+        length = since < 1 ? 1 : since > 8 ? 8 : since;
         at = since = 0;
         any = true;
     }
@@ -353,7 +353,7 @@ struct Shown {
 
 enum Msg { kMsgLeon = 1, kMsgFoes = 2, kMsgHit = 3, kMsgDead = 4, kMsgWay = 5, kMsgTake = 6 };
 
-enum { kTellPlays = 1, kTellBusy = 2 };
+enum { kTellPlays = 1, kTellBusy = 2, kTellMore = 4 };  // (more: his room has the two players' extra villagers)
 
 struct Other {
     u8 flags;
@@ -385,11 +385,12 @@ struct Foe {
     u8 id;
 };
 
-std::atomic<int> gWant(0);       // 0 off, 1 host, 2 join
-std::atomic<int> gStatus(0);     // re4_net_command(33)
+std::atomic<Re4NetLink*> gCurrent(0);  // as the menu chose last (any thread; also while the game stands still under it)
+std::atomic<bool> gBoth(false);  // gShared, for the menu
+std::atomic<int> gHisRoom(0);
 std::atomic<bool> gHooked(false);
 
-Re4NetLink* gLink;
+Re4NetLink* gLink;               // gCurrent as this frame uses it
 int gLinkIs;                     // what gLink was opened as
 unsigned gSession;
 Other gOther;
@@ -399,6 +400,7 @@ u16 gRoom;
 u32 gRoomTime;
 u32 gWay;
 bool gWayTold;
+int gMoreIn = -1;                // the room whose villagers were set out for two (re4_net_more)
 bool gShared;                    // both play in the same room
 u32 gFrame;
 u8 gLastFlag[256];               // what each place of the enemies' list had as its hit last frame
@@ -728,7 +730,8 @@ void tellLeon()
     Out o(gOut, sizeof gOut);
     const bool body = inGame() && pPL->pList && poseOf(pPL, gPose);
     o.u8_(kMsgLeon);
-    o.u8_((plays() ? kTellPlays : 0) | (inGame() && StaFlagChk(pG, STA_PL_CATCHED) ? kTellBusy : 0));
+    o.u8_((plays() ? kTellPlays : 0) | (inGame() && StaFlagChk(pG, STA_PL_CATCHED) ? kTellBusy : 0) |
+          (inGame() && gMoreIn == G_ROOM_ID ? kTellMore : 0));
     o.u16_(inGame() ? G_ROOM_ID : 0);
     o.u32_(gWay);
     o.u32_(gRoomTime);
@@ -773,7 +776,7 @@ void tellFoes()
         }
         const float far2 = flat2(em->pos, gOther.body.now.pos);
         const u32 every = far2 < 12000.0f * 12000.0f ? 2 : far2 < 30000.0f * 30000.0f ? 4 : 10;
-        if ((gFrame + (u32) no) % every != 0 || !poseOf(em, gPose)) {
+        if ((gFrame / (re4_net_far(gLink) ? 2 : 1) + (u32) no) % every != 0 || !poseOf(em, gPose)) {
             continue;
         }
         const int before = o.n;
@@ -1288,34 +1291,29 @@ void foes()
 
 void status()
 {
-    const int s = re4_net_state(gLink);
-    const int ms = re4_net_delay_ms(gLink);
-    gStatus = s | (gLinkIs == 1 ? 0x10 : 0) | (gShared ? 0x20 : 0) | (ms < 0 ? 0 : ms > 255 ? 255 : ms) << 8 |
-              (int) (gOther.any && s == kNetTogether ? gOther.room & 0xFFF : 0) << 16;
+    gBoth = gShared;
+    gHisRoom = gOther.any ? gOther.room & 0xFFF : 0;
 }
 
 void frame(unsigned)
 {
-    const int want = gWant.load(std::memory_order_relaxed);
-    if (want != gLinkIs || (want && !gLink)) {
-        re4_net_close(gLink);
-        gLink = 0;
-        gLinkIs = want;
+    Re4NetLink* const current = gCurrent.load();
+    if (current != gLink) {
+        gLink = current;
+        gLinkIs = !gLink ? 0 : re4_net_host(gLink) ? 1 : 2;
         gSession = 0;
         gOther = Other();
         gTo.any = false;
         newRoom();
-        if (want) {
+        if (gLink) {
             if (!gFoeBody) {
                 gFoeBody = (Shown*) re4_mod_place_alloc(sizeof(Shown) * kNumbers, "the other player's villagers");
                 newRoom();
             }
-            const char* only = getenv("RE4_NET_PEER");  // (tests: "1", this device alone)
-            gLink = re4_net_open(want == 1, kNetPort, only && *only ? 0x7F000001u : 0u);
         }
     }
     if (!gLink) {
-        gStatus = 0;
+        status();
         if (gLeon.obj && inGame()) showOther();  // off: out of sight
         return;
     }
@@ -1354,6 +1352,10 @@ void re4_net_drawn(void)
     }
     showOther();
     if (!gSession) {
+        return;
+    }
+    // (over the internet, maybe mobile data, half as often: the poses between are made up on the way, Shown)
+    if (re4_net_far(gLink) && gFrame & 1) {
         return;
     }
     tellLeon();
@@ -1402,6 +1404,22 @@ int re4_net_em(cEm* em)
     return 1;
 }
 
+// runtime/enemy_random.cpp, as a room sets its enemies out: with two players connected the seed for more of them (both devices
+// take the same, so the same villagers get the same numbers), 0 none. Whoever comes to a room the other one is in already does
+// as he did there: villagers of one device alone would be neither seen nor hit on the other.
+int re4_net_more(int room)
+{
+    gMoreIn = -1;
+    if (!gSession || !gOther.any || re4_net_state(gLink) != kNetTogether) {
+        return 0;
+    }
+    if (gOther.room == room && !(gOther.flags & kTellMore)) {
+        return 0;
+    }
+    gMoreIn = room;
+    return (int) (gSession & 0xFFFFF) | 1;
+}
+
 // Patch 0195's room start: the room's objects go with the old room
 void re4_net_room(void)
 {
@@ -1412,23 +1430,36 @@ void re4_net_room(void)
     gRoom = 0;
 }
 
-// The app's menu (re4_core_cheat_action): 30 off, 31 host, 32 join, 33 the state: bits 0..3 Re4NetState, 4 host, 5 both
+// The app's menu (re4_core_cheat_action): 30 off, 31 host, 32 join, 34 and 35 the same over the internet, 33 the state: bits 0..3 Re4NetState, 4 host, 5 both
 // play in the same room, 8..15 the delay in ms, 16..27 the other one's room. Any thread.
 int re4_net_command(int what)
 {
-    if (what >= 30 && what <= 32) {
-        const int want = what - 30;
-        if (gWant.exchange(want) != want) {
-            re4_log("net: two players: %s", want == 1 ? "host" : want == 2 ? "join" : "off");
-        }
-        if (want && !gHooked.exchange(true)) {
+    if (what != 33) {
+        const char* only = getenv("RE4_NET_PEER");  // (tests: "1", this device alone)
+        Re4NetLink* const l = what == 31 || what == 32 ? re4_net_open(what == 31, kNetPort, only && *only ? 0x7F000001u : 0u)
+                              : what == 34 || what == 35 ? re4_net_open_far(what == 34, 0, 0) : 0;
+        re4_net_close(gCurrent.exchange(l));
+        gBoth = false;
+        if (l && !gHooked.exchange(true)) {
             re4_add_frame_hook(frame);
         }
         return 1;
     }
-    const int s = gStatus.load();
-    // (the game stands still under the menu: chosen, but the game has not opened the connection yet)
-    return s ? s : gWant.load() ? kNetLooking | (gWant.load() == 1 ? 0x10 : 0) : 0;
+    Re4NetLink* const l = gCurrent.load();
+    const int s = re4_net_state(l);
+    const int ms = re4_net_delay_ms(l);
+    return s | (re4_net_host(l) ? 0x10 : 0) | (gBoth.load() ? 0x20 : 0) | (ms < 0 ? 0 : ms > 255 ? 255 : ms) << 8 |
+           (s == kNetTogether ? gHisRoom.load() : 0) << 16;
+}
+
+// The codes of the way over the internet (net_link.h): `peer` a text with the other one's code, or "" to ask only. This
+// device's code in `out` (kNetCode bytes; "" not known yet); 0: `peer` held no code that can be used. Any thread.
+int re4_net_codes(const char* peer, char* out)
+{
+    Re4NetLink* const l = gCurrent.load();
+    const int ok = !peer || !*peer || re4_net_peer_code(l, peer);
+    re4_net_code(l, out);
+    return ok;
 }
 
 // runtime-test netplay: a figure's pose through the message and back; what is damaged is refused

@@ -86,6 +86,21 @@ class Mesh:
                 out.parts[tex] = tuple([b[i] for i in keep] for b in a)
         return out
 
+    def cells(self, size, least=60):
+        """The mesh in squares of the ground plan, each a model of its own: what is out of the picture or beyond the far plane is
+        left out square by square, as the room's own houses are. Squares with little in them join the nearest one."""
+        where = collections.Counter()
+        for a in self.parts.values():
+            where.update(tuple(np.floor(p.mean(0)[[0, 2]] / size).astype(int)) for p in a[0])
+        big = [c for c, n in where.items() if n >= least] or [where.most_common(1)[0][0]]
+        to = {c: min(big, key=lambda b: (b[0] - c[0]) ** 2 + (b[1] - c[1]) ** 2) for c in where}
+        out = {c: Mesh() for c in sorted(big)}
+        for tex, a in self.parts.items():
+            for p, n, t in zip(*a):
+                m = out[to[tuple(np.floor(p.mean(0)[[0, 2]] / size).astype(int))]].parts[tex]
+                m[0].append(p), m[1].append(n), m[2].append(t)
+        return [m for m in out.values() if m.count()]
+
     def box(self, tex, c, ax, size, rng=None, rough=0.0, tile=900.0, faces="xXyYzZ"):
         """A block: middle, three axes (rows), size; its corners moved by `rough` of the size."""
         ax, size = np.asarray(ax, float), np.asarray(size, float)
@@ -1063,13 +1078,14 @@ def main():
     smd.bins[TOWER] = without(smd.bins[TOWER], (72, 73, 28))
     fewer_trees(smd, room)
     template = smd.bins[WALL]
-    # two halves each, so that what lies behind the camera can be left out
-    for name, m, scale in (("roofs west", top.half(-1), 2.0), ("roofs east", top.half(1), 2.0), ("walls west", foot.half(-1), 2.0),
-                           ("walls east", foot.half(1), 2.0), ("woods west", far.half(-1), 4.0), ("woods east", far.half(1), 4.0),
-                           ("grass west", green.half(-1), 2.0), ("grass east", green.half(1), 2.0), ("hills", wide, 4.0)):
-        smd.bins.append(m.blob(template, heads, np.array([0.0, 0, 0]), scale))
-        smd.place(len(smd.bins) - 1, (0, 0, 0), scale=(scale,) * 3)
-        print("  %-17s %6d triangles, %7d bytes" % (name, m.count(), len(smd.bins[-1])))
+    # in squares (two halves each until the evening of 24.12.2026: nearly always both in the picture, and never too far away)
+    for name, ms, scale in (("roofs", top.cells(16000), 2.0), ("walls", foot.cells(16000), 2.0), ("woods", far.cells(34000), 4.0),
+                            ("grass", green.cells(20000), 2.0), ("hills", [wide], 4.0)):
+        for m in ms:
+            smd.bins.append(m.blob(template, heads, np.array([0.0, 0, 0]), scale))
+            smd.place(len(smd.bins) - 1, (0, 0, 0), scale=(scale,) * 3)
+        print("  %-17s %6d triangles in %d models" % (name, sum(m.count() for m in ms), len(ms)))
+    assert len(smd.bins) < 250
     # what shines: full vertex colour, no lights, added to the picture after the figures, without depth (patch 1025)
     bright = bytearray(template)
     o1, n1 = SL.sections(template)["clr"]

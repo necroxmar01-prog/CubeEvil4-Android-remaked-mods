@@ -722,6 +722,14 @@ extern "C" int re4_bench_command(int what);  // runtime/benchmark.cpp
 extern "C" int re4_instant_play_seconds(void);  // runtime/instant_game.cpp
 
 int re4_net_command(int what);
+int re4_net_codes(const char* peer, char* out);
+
+const char* re4_core_net_codes(const char* peer)
+{
+    static thread_local char text[128];
+    text[0] = re4_net_codes(peer, text + 1) ? '+' : '-';
+    return text;
+}
 
 int re4_core_cheat_action(int what)
 {
@@ -729,8 +737,8 @@ int re4_core_cheat_action(int what)
     if (what >= 20 && what <= 24) return re4_bench_command(what);  // 24: the title's menu waits (0.99.10)
     // 25: the game's play time in seconds for the app's Information HUD, -1 outside a game (0.99.11), any thread
     if (what == 25) return re4_instant_play_seconds();
-    // 30..33: two players (24.12.2026, runtime/netplay.cpp re4_net_command), any thread
-    if (what >= 30 && what <= 33) return re4_net_command(what);
+    // 30..35: two players (24.12.2026, runtime/netplay.cpp re4_net_command), any thread
+    if (what >= 30 && what <= 35) return re4_net_command(what);
     // (10: "Refill ammo", 1.1.0; 0x100 + an item: "Into the case", 1.2.3, runtime/cheats.cpp; 0x201..0x203: the armour, vest.cpp)
     if ((what < 1 || what > 10) && (what < 0x100 || what > 0x203 || what == 0x200)) return 0;
     pthread_mutex_lock(&gPauseLock);

@@ -113,6 +113,7 @@ struct Core {
     void (*setSoundVolume)(int);
     void (*restartGame)(int);
     const char* (*discProblem)(void);
+    const char* (*netCodes)(const char*);
     void (*setCheats)(int);
     int (*cheatAction)(int);
     int (*roomOutline)(float*, int, unsigned*);
@@ -804,6 +805,7 @@ bool loadCore(std::string& problem)
     bind(core.setSoundVolume, "re4_core_set_sound_volume");
     bind(core.restartGame, "re4_core_restart_game");
     bind(core.discProblem, "re4_core_disc_problem");
+    bind(core.netCodes, "re4_core_net_codes");
     bind(core.setCheats, "re4_core_set_cheats");
     bind(core.cheatAction, "re4_core_cheat_action");
     bind(core.roomOutline, "re4_core_room_outline", false);
@@ -956,6 +958,10 @@ void serve()
             break;
         case kDiscProblem:
             reply(h.id, 0, core.discProblem());
+            break;
+        case kNetCodes:
+            payload.push_back(0);
+            reply(h.id, 0, core.netCodes ? core.netCodes(payload.data()) : "");
             break;
         case kSetCheats:
             core.setCheats(h.a);

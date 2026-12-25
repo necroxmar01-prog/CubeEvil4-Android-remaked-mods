@@ -32,7 +32,10 @@
 #include "re4/port/sha256.h"
 #include "yz2_fixtures.h"
 
+#include <arpa/inet.h>
 #include <dlfcn.h>
+#include <poll.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <link.h>
 #include <unistd.h>
@@ -3986,6 +3989,60 @@ static void testNetplay()
     if (!netUntil(guest, kNetTogether) || re4_net_session(guest) == before) bad |= 0x80000;
     re4_net_close(guest);
     re4_net_close(host);
+    // over the internet: a STUN server of the test's own, the codes exchanged, one in the middle of a message
+    {
+        const int s = socket(AF_INET, SOCK_DGRAM, 0);
+        sockaddr_in a{};
+        a.sin_family = AF_INET;
+        a.sin_addr.s_addr = htonl(here);
+        socklen_t al = sizeof a;
+        if (bind(s, (sockaddr*) &a, sizeof a) != 0 || getsockname(s, (sockaddr*) &a, &al) != 0) bad |= 0x100000;
+        std::atomic<bool> end{false};
+        std::thread stun([&] {
+            while (!end) {
+                pollfd p{s, POLLIN, 0};
+                if (poll(&p, 1, 20) <= 0) continue;
+                uint8_t q[64], r[32] = {1, 1, 0, 12};
+                sockaddr_in f{};
+                socklen_t n = sizeof f;
+                if (recvfrom(s, q, sizeof q, 0, (sockaddr*) &f, &n) != 20) continue;
+                memcpy(r + 4, q + 4, 16);
+                const uint8_t* ip = (const uint8_t*) &f.sin_addr;
+                const uint8_t* pt = (const uint8_t*) &f.sin_port;
+                r[21] = 0x20, r[23] = 8, r[25] = 1;
+                for (int i = 0; i < 2; i++) r[26 + i] = pt[i] ^ q[4 + i];
+                for (int i = 0; i < 4; i++) r[28 + i] = ip[i] ^ q[4 + i];
+                sendto(s, r, sizeof r, 0, (sockaddr*) &f, n);
+            }
+        });
+        Re4NetLink* h = re4_net_open_far(1, here, ntohs(a.sin_port));
+        Re4NetLink* g = re4_net_open_far(0, here, ntohs(a.sin_port));
+        Re4NetLink* x = re4_net_open_far(0, here, ntohs(a.sin_port));  // has the host's code, the host not his
+        char hc[kNetCode] = "", gc[kNetCode] = "";
+        for (int i = 0; i < 300 && (!hc[0] || !gc[0]); i++) {
+            re4_net_code(h, hc), re4_net_code(g, gc);
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        if (!hc[0] || !gc[0] || re4_net_state(h) != kNetNoCode) bad |= 0x200000;
+        const std::string whole = std::string("Mi codigo: ") + hc + " jaja";
+        std::string low = gc, wrong = gc;
+        for (char& c : low) c = (char) tolower(c);
+        wrong[10] = wrong[10] == '7' ? '8' : '7';
+        if (re4_net_peer_code(h, wrong.c_str()) || re4_net_peer_code(h, hc) || re4_net_peer_code(h, "CE4-") || re4_net_peer_code(h, "")) bad |= 0x400000;
+        if (!re4_net_peer_code(x, whole.c_str()) || !re4_net_peer_code(g, whole.c_str())) bad |= 0x800000;
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        if (re4_net_session(h) || re4_net_session(g)) bad |= 0x1000000;  // one code alone opens nothing
+        if (!re4_net_peer_code(h, low.c_str())) bad |= 0x2000000;
+        if (!netUntil(h, kNetTogether) || !netUntil(g, kNetTogether) || re4_net_session(h) != re4_net_session(g)) bad |= 0x4000000;
+        int v = 77, n = 0;
+        re4_net_send_sure(g, &v, sizeof v);
+        for (int i = 0; i < 200 && (n = re4_net_receive(h, buf)) == 0; i++) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        if (n != sizeof v || memcmp(buf, &v, sizeof v) != 0 || re4_net_state(x) == kNetTogether) bad |= 0x8000000;
+        re4_net_close(h), re4_net_close(g), re4_net_close(x);
+        end = true;
+        stun.join();
+        close(s);
+    }
     if (bad) {
         re4_log("  netplay: failed checks 0x%x (%d, %d, %d)", bad, next[0], next[1], stale);
     }

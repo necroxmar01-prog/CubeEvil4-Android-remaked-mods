@@ -100,6 +100,7 @@ enum MsgType : uint32_t {
     kQuickWeapon = 56,     // a = how -> a = switches done; data: 4 words (place, count | 0x10000 for the
                            // grenades' list since 1.2.8, the gauge's left and lowest row), then the name, 40 bytes
                            // (re4_core_quick_weapon, 1.1.7)
+    kNetCodes = 59,        // payload: the other device's code, 0 -> text: re4_core_net_codes (24.12.2026)
     kMouseMenu = 49,       // a, b = the pointer's u, v as float bits, c = a click (no reply; re4_core_mouse_menu, 1.1.0)
 };
 

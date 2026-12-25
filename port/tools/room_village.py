@@ -25,6 +25,10 @@ import yz2_pack as Y  # noqa: E402
 
 FOG = (104, 97, 84)  # (red below 108: the app's dusk, gx_fixed_shaders.h kDuskFog)
 FOG_START, FOG_END = -3000.0, 98000.0
+# The game draws the scenery as far as fog end * (1 - this ratio): the disc's 175 m * 0.4 = 70 m. With the nearer fog and the disc's
+# ratio (0.6) only 39 m were left: houses and the tower went, and the new roofs on them stood in the air (DevJunior, 24.12.2026:
+# "se ven techos volando")
+FAR_RATIO = 1.0 - 70000.0 / FOG_END
 GAIN = 0.84  # all of the village darker than its sky
 PICTURES = {}
 
@@ -273,6 +277,7 @@ def light(lit):
         if struct.unpack_from(">I", lit, p + 8)[0]:
             struct.pack_into(">ff", out, p + 12, FOG_START, FOG_END)
             out[p + 20:p + 23] = bytes(FOG)
+            struct.pack_into(">f", out, p + 0x44, FAR_RATIO)
     return bytes(out)
 
 

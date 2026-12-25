@@ -301,6 +301,10 @@ public final class CoreBridge {
    * 3 done by the next game frame, -2 the core has no cheat menu.
    */
   public static native int cheatAction(int what);
+
+  /** Two players over the internet (TwoPlayers): a text with the other device's code in it, or "" to ask only; "+" or "-"
+   *  (no code that can be used), then this device's own code ("" while it is not known). */
+  public static native String netCodes(String peer);
   /**
    * 60 FPS (experimental): the renderer draws an in-between picture of two game pictures at each
    * second display refresh; the game itself stays at 30 pictures a second.

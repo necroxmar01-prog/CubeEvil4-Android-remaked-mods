@@ -115,6 +115,7 @@ struct CoreApi {
   void (*restartGame)(int){};   // optional (cores since 27.10.2026): new game language, restart (European discs)
   const char *(*discProblem)(void){};  // optional (cores since 27.10.2026): the first unreadable disc file
   void (*setCheats)(int){};      // optional (cores since 27.10.2026): the cheat menu's switches
+  const char *(*netCodes)(const char *){};  // optional (24.12.2026): two players over the internet, the codes
   int (*cheatAction)(int){};     // optional (cores since 27.10.2026): a cheat menu button
   int (*roomOutline)(float *, int, unsigned *){};  // optional (cores since 04.11.2026): the minimap's room outline
   int (*roomPickups)(float *, int, unsigned *){};  // optional (cores since 1.1.6): the minimap's items and treasures
@@ -481,6 +482,7 @@ void loadCore(JNIEnv *env) {
   api.setSoundVolume = reinterpret_cast<void (*)(int)>(dlsym(api.main, "re4_core_set_sound_volume"));
   api.restartGame = reinterpret_cast<void (*)(int)>(dlsym(api.main, "re4_core_restart_game"));
   api.discProblem = reinterpret_cast<const char *(*)(void)>(dlsym(api.main, "re4_core_disc_problem"));
+  api.netCodes = reinterpret_cast<const char *(*)(const char *)>(dlsym(api.main, "re4_core_net_codes"));
   api.setCheats = reinterpret_cast<void (*)(int)>(dlsym(api.main, "re4_core_set_cheats"));
   api.cheatAction = reinterpret_cast<int (*)(int)>(dlsym(api.main, "re4_core_cheat_action"));
   api.roomOutline = reinterpret_cast<int (*)(float *, int, unsigned *)>(dlsym(api.main, "re4_core_room_outline"));
@@ -4175,6 +4177,7 @@ void useCoreProcess(const std::string &why) {
   api.setSoundVolume = re4ipc_set_sound_volume;
   api.restartGame = re4ipc_restart_game;
   api.discProblem = re4ipc_disc_problem;
+  api.netCodes = re4ipc_net_codes;
   api.setCheats = re4ipc_set_cheats;
   api.cheatAction = re4ipc_cheat_action;
   api.roomOutline = re4ipc_room_outline;
@@ -5019,6 +5022,13 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setLanguageP
 extern "C" JNIEXPORT jstring JNICALL Java_com_ast_re4decomp_CoreBridge_discProblem(JNIEnv *env, jclass) {
   const char *problem = api.discProblem ? api.discProblem() : "";
   return env->NewStringUTF(problem ? problem : "");
+}
+
+// Two players over the internet: the other device's code in (or "" to ask), '+' or '-' and this device's own out.
+extern "C" JNIEXPORT jstring JNICALL Java_com_ast_re4decomp_CoreBridge_netCodes(JNIEnv *env, jclass, jstring peer) {
+  const auto p = text(env, peer);
+  const char *own = api.netCodes ? api.netCodes(p.c_str()) : "";
+  return env->NewStringUTF(own ? own : "");
 }
 
 // The cheat menu (port/docs/cheat-menu-plan.md): the switches (1 health, 2 ammo, 4 one-hit kill) and a

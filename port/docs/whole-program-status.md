@@ -26871,3 +26871,14 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   57.000 Dreiecke. Paket v6 hat 28.000 (`skin_slim.py --reduce`).
 - **r101-Werkzeug** (`sharp_plants`): Die Pflanzen der Disc schrieben auch am weichen Blattrand Tiefe; dort schien der Nebel durch (graue Linien).
   Jetzt bei halber Deckung abgeschnitten, gemalte Schatten bleiben weich. Paket v7.
+
+### 24.12.2026 (abends, 5): Mehrspieler auch über das Internet, mehr Gegner zu zweit, schwebende Dächer in r101
+
+- **Menüseite „Multiplayer“:** Verbindung „Same Wi-Fi“ oder „Internet (data)“; über das Internet mit zwei Codes (teilen, kopieren, eingeben).
+  `net_link.cpp` neu gefasst: IPv4 und IPv6, STUN, Codes mit Prüfsumme und Schlüssel, sicherer Weg mit bis zu acht Nachrichten unterwegs.
+  Neue Core-Nachricht `kNetCodes`. Laufzeittest `netplay` mit eigenem STUN-Server: ein Code allein öffnet nichts, falsche und eigene Codes
+  werden abgelehnt. Echte Netze (Router, Mobilfunk) und Geräte ungetestet.
+- **Zu zweit 70 % mehr gewöhnliche Dorfbewohner**, auf beiden Geräten dieselben (`re4_net_more`). Mit dem Spiel ungetestet.
+- **Schwebende Dächer in r101:** eigener Fehler. Mit dem näheren Nebel (98 statt 175 m) zeichnete das Spiel die Szenerie nur noch 39 m weit
+  (`far_play_ratio` 0,6), die neuen Dächer als große Modelle aber immer. Jetzt wieder 70 m; die Anbauten stehen in 55 Quadraten statt
+  acht Hälften. Gerechnet über 32 Blicke: im Mittel 146.000 -> 116.000 Vertices der Szenerie. Paket v8.

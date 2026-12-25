@@ -73,6 +73,7 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_core_set_enemy_random(int seed);
 extern "C" void re4_enemy_random_room(void);
 extern "C" int re4_enemy_random_entry(int no, EM_LIST* out);
+extern "C" int re4_net_more(int room);  // runtime/netplay.cpp: two players, the seed both devices take for this room, 0 none
 extern "C" int re4_enemy_random_extra(EM_LIST* out);
 extern "C" void re4_enemy_random_extra_made(int ok);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
@@ -93,6 +94,7 @@ const RoomRow kRooms[] = {
 };
 
 volatile int gSeed;  // 20 bits, 0 off (the app's switch)
+bool gTwo;           // the plan is for two players
 volatile int gMore;  // "More enemies": 20 bits, 0 off (the app's switch)
 int gTestMore = -1;  // RE4_MORE_ENEMIES (the PC check)
 
@@ -768,7 +770,10 @@ extern "C" void re4_enemy_random_room(void)
 {
     Plan& p = gPlan;
     memset(&p, 0, sizeof(p));
-    const int seed = seedNow(), moreSeed = moreNow();
+    // two players: more of them for both, 70 %, the same ones on both devices (DevJunior, 24.12.2026: "habrá que aumentar
+    // enemigos"); comes before the switches, which each device has of its own
+    const int two = pG ? re4_net_more(pG->stage_no << 8 | pG->room_no) : 0;
+    const int seed = two ? 0 : seedNow(), moreSeed = two ? two : moreNow();
     if ((!seed && !moreSeed) || !pG) {
         return;
     }
@@ -776,6 +781,7 @@ extern "C" void re4_enemy_random_room(void)
     p.list = pG->em_list_no;
     p.seed = (u32) (seed ? seed : moreSeed);
     p.randomOn = seed != 0;
+    gTwo = two != 0;
     const RoomRow* row = rowOf(p.room);
     p.kind = row ? row->kind : kUntouched;
     if (SysFlagChk(pG, SYS_OMAKE_ADA_GAME) || SysFlagChk(pG, SYS_OMAKE_ETC_GAME) || pG->pl_type == 1) {
@@ -951,7 +957,7 @@ extern "C" void re4_enemy_random_room(void)
     // (SceCountEmAlive, SceDestroyEm, EmMgr: a copy counts and goes with them) or name list entries (a copy is none);
     // only adding, nothing waits for an enemy that never comes. Bosses and the kept rooms stay as they are.
     if (moreSeed && (p.kind == kOpen || p.kind == kPlacesOnly)) {
-        p.more = (p.ganados * 4 + 5) / 10;
+        p.more = (p.ganados * (two ? 7 : 4) + 5) / 10;
     }
     int wanted = (p.change > 0 ? p.change : 0) + p.more;
     wanted = wanted > kMaxCopies ? kMaxCopies : wanted;
@@ -1113,7 +1119,7 @@ extern "C" int re4_enemy_random_extra(EM_LIST* out)
                 p.randomOn && p.more ? "random and more enemies" : p.randomOn ? "random enemies" : "more enemies",
                 p.room, p.list, p.seed, p.kind == kPlacesOnly ? ", places only" : "", p.ganados, p.movers, p.spots,
                 p.routed, p.nearby, p.swapped, count, p.protectedByArea ? " (some kept: an area waits for them)" : "",
-                p.more ? " (more enemies: 40 %)" : "");
+                p.more ? (gTwo ? " (two players: 70 %)" : " (more enemies: 40 %)") : "");
         if (gLines < 300) {
             gLines++;
             re4_log("enemies: r%03x stage %d: route %d way points (%d of the movers without one near), the %d that come "

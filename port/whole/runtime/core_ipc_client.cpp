@@ -977,6 +977,18 @@ const char* re4ipc_disc_problem(void)
     return copy;
 }
 
+const char* re4ipc_net_codes(const char* peer)
+{
+    static thread_local char copy[128];
+    Reply r;
+    const char* p = peer ? peer : "";
+    copy[0] = 0;
+    if (call(kNetCodes, 0, 0, 0, p, (uint32_t) strlen(p) + 1, 1000, &r)) {
+        snprintf(copy, sizeof(copy), "%s", r.text());
+    }
+    return copy;
+}
+
 void re4ipc_set_cheats(int bits)
 {
     post(kSetCheats, bits, 0, 0);

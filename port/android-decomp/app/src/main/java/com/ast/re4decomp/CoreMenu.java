@@ -211,8 +211,14 @@ final class CoreMenu extends Dialog {
     /** A cheat button (1 Killer7, 2 attache case L, 3 money, 4 extra games, 5..9 weapons), off the main thread:
      *  CoreBridge.cheatAction's answer. */
     int cheatAction(int what);
-    /** Two players (24.12.2026): 0 off, 1 host, 2 join (TwoPlayers). */
-    default void twoPlayersChanged(int mode) { }
+    /** Two players (24.12.2026): 0 off, 1 host, 2 join (TwoPlayers), over the same Wi-Fi or the internet. */
+    default void twoPlayersChanged(int mode, boolean internet) { }
+    /** This device's code for the internet, "" while it is not known. */
+    default String twoPlayersCode() { return ""; }
+    /** The other one's code, anywhere in a text; false: none that can be used. */
+    default boolean twoPlayersEnter(String text) { return false; }
+    /** A text to another app of the person's choice. */
+    default void shareText(String text) { }
     /** The connection as the core tells it (TwoPlayers.label). */
     default int twoPlayersState() { return 0; }
     /** The game restarts with its language as it is (the extra games; the menu asked first). */
@@ -3074,16 +3080,46 @@ final class CoreMenu extends Dialog {
     }
     help(R.string.ingame_cheat_character_help);
   }
-  /** The TWO PLAYERS page (DevJunior, 24.12.2026; the core's runtime/netplay.cpp): off, host or join over the same
-   *  Wi-Fi, and how the connection stands, read again each second while the page is open. Off at every start. */
+  /** The MULTIPLAYER page (DevJunior, 24.12.2026: "modificar el menú para meter la opción multijugador lan de la misma wifi o
+   *  con datos"; the core's runtime/netplay.cpp): the connection, off / host / join, over the internet the two codes, and how
+   *  the connection stands, read again each second while the page is open. Off at every start; the connection is kept. */
   private void twoPlayers() {
+    final SharedPreferences game = getContext().getSharedPreferences(CoreActivity.GAME_PREFS, Context.MODE_PRIVATE);
+    final boolean internet = game.getBoolean(TwoPlayers.INTERNET, false);
     MenuLayout.Buttons row = buttonsRow(body);
-    selector(row, R.string.ingame_two_players, new String[] {s(R.string.ingame_off), s(R.string.ingame_two_host),
-        s(R.string.ingame_two_join)}, TwoPlayers.chosen(), 0, next -> { if (host != null) host.twoPlayersChanged(next); });
+    selector(row, R.string.ingame_two_connection, new String[] {s(R.string.ingame_two_lan), s(R.string.ingame_two_internet)},
+        internet ? 1 : 0, 0, next -> {
+          if ((next == 1) == internet) return;
+          game.edit().putBoolean(TwoPlayers.INTERNET, next == 1).apply();
+          if (host != null && TwoPlayers.chosen() != TwoPlayers.OFF) host.twoPlayersChanged(TwoPlayers.chosen(), next == 1);
+          main.post(() -> { if (isShowing() && page == TWO_PLAYERS) showPage(TWO_PLAYERS, true); });
+        });
+    selector(row, R.string.ingame_two_role, new String[] {s(R.string.ingame_off), s(R.string.ingame_two_host),
+        s(R.string.ingame_two_join)}, TwoPlayers.chosen(), 0, next -> { if (host != null) host.twoPlayersChanged(next, internet); });
+    final TextView code = text("", 17, true);
+    final Button[] codeButtons = new Button[3];
+    final String[] own = {""};
+    if (internet) {
+      code.setPadding(dp(MenuLayout.GAP), dp(8), dp(MenuLayout.GAP), dp(4));
+      body.addView(code);
+      MenuLayout.Buttons codes = new MenuLayout.Buttons(getContext(), 3, 2);
+      body.addView(codes, new LinearLayout.LayoutParams(-1, -2));
+      codeButtons[0] = cellAction(codes, s(R.string.ingame_two_code_share), v -> { if (host != null) host.shareText(own[0]); });
+      codeButtons[1] = cellAction(codes, s(R.string.ingame_two_code_copy), v -> {
+        android.content.ClipboardManager board =
+            (android.content.ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        if (board == null) return;
+        board.setPrimaryClip(android.content.ClipData.newPlainText("CubeEvil4", own[0]));
+        android.widget.Toast.makeText(getContext(), R.string.ingame_two_code_copied, android.widget.Toast.LENGTH_SHORT).show();
+      });
+      codeButtons[2] = cellAction(codes, s(R.string.ingame_two_code_enter), v -> askOtherCode());
+      for (Button b : codeButtons) b.setEnabled(false);
+    }
     TextView line = text("", 15, false);
     line.setPadding(dp(MenuLayout.GAP), dp(4), dp(MenuLayout.GAP), dp(8)); line.setTextColor(GOLD);
     line.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     body.addView(line);
+    help(internet ? R.string.ingame_two_far_help : R.string.ingame_two_lan_help);
     help(R.string.ingame_two_help);
     main.post(new Runnable() {
       @Override public void run() {
@@ -3093,9 +3129,50 @@ final class CoreMenu extends Dialog {
         String delay = TwoPlayers.delay(state);
         line.setText(label == 0 ? "" : delay.isEmpty() ? s(label) : s(label) + "  (" + delay + ")");
         line.setVisibility(label == 0 ? View.GONE : View.VISIBLE);
+        if (internet) {
+          boolean on = host != null && TwoPlayers.chosen() != TwoPlayers.OFF;
+          own[0] = on ? host.twoPlayersCode() : "";
+          code.setVisibility(on ? View.VISIBLE : View.GONE);
+          // (the code reads from left to right in every language)
+          code.setText(own[0].isEmpty() ? s(R.string.ingame_two_code_wait)
+              : s(R.string.ingame_two_code_mine) + "\n\u200E" + own[0]);
+          codeButtons[0].setEnabled(!own[0].isEmpty()); codeButtons[1].setEnabled(!own[0].isEmpty());
+          codeButtons[2].setEnabled(on && !own[0].isEmpty());
+        }
         main.postDelayed(this, 1000);
       }
     });
+  }
+
+  /** The other player's code: typed, or pasted with the message round it (what was copied last is there already). */
+  private void askOtherCode() {
+    final android.widget.EditText field = new android.widget.EditText(getContext());
+    field.setHint("CE4-…");
+    field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+        | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+    android.content.ClipboardManager board =
+        (android.content.ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+    android.content.ClipData clip = board == null ? null : board.getPrimaryClip();
+    CharSequence copied = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).coerceToText(getContext());
+    if (copied != null && copied.length() < 2000 && copied.toString().toUpperCase(Locale.ROOT).contains("CE4-")
+        && !copied.toString().trim().equals(host.twoPlayersCode())) {
+      field.setText(copied.toString().trim());
+    }
+    field.setSelectAllOnFocus(true);
+    android.widget.FrameLayout box = new android.widget.FrameLayout(getContext());
+    box.setPadding(dp(20), dp(4), dp(20), 0);
+    box.addView(field);
+    AlertDialog dialog = new AlertDialog.Builder(getContext())
+        .setTitle(R.string.ingame_two_code_enter)
+        .setView(box)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton(android.R.string.ok, (d, w) -> {
+          boolean ok = field.getText().length() > 0 && host.twoPlayersEnter(field.getText().toString());
+          if (!ok) android.widget.Toast.makeText(getContext(), R.string.ingame_two_code_bad, android.widget.Toast.LENGTH_LONG).show();
+        }).create();
+    dialog.setOnShowListener(d -> dialog.getButton(field.getText().length() > 0 ? AlertDialog.BUTTON_POSITIVE
+        : AlertDialog.BUTTON_NEGATIVE).requestFocus());
+    Immersive.show(dialog);
   }
 
   /** The MODS page (wish of DevJunior, 09.11.2026: "everything we added on a tab of its own, so nothing gets lost"):

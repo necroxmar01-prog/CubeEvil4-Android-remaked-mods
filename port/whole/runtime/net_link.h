@@ -1,8 +1,15 @@
 // The two devices' connection of the two-player mode (runtime/netplay.cpp; DevJunior, 24.12.2026: "un modo multijugador
-// de 2 jugadores simple", the same Wi-Fi). One device hosts, one joins; UDP on the local network only.
+// de 2 jugadores simple", the same Wi-Fi). One device hosts, one joins; UDP, either on the local network or over the
+// internet ("o con datos", the same evening).
 //
 //  - Finding: the joining device asks every private IPv4 network it is on (a broadcast, and every address of its /24:
 //    phones often do not get broadcasts). The host answers the first one that asks and nobody else until that one is gone.
+//  - Over the internet (Wi-Fi or mobile data) nobody can be asked without knowing where he is. Each device learns its own
+//    address as seen from outside from a public STUN server (RFC 5389: a question of 20 bytes, no account, nothing of the
+//    game in it) and puts it with its local ones and a random key into a code. The players send each other their codes (any
+//    messenger); with both codes both devices call each other at once, which opens the way through both routers. No server
+//    of ours, and none carries the game. Where both networks give every partner another port (some mobile networks) and
+//    there is no IPv6, there is no such way: kNetNoWay.
 //  - A thread of its own keeps the connection (a sign of life each half second), so it survives the app's menu, where
 //    the game stands still.
 //  - Two ways to send: what is stale a moment later (poses) as it is, newest only; what must arrive (a hit, a death, the
@@ -21,6 +28,8 @@ enum Re4NetState {
     kNetSilent = 3,     // together, but nothing heard for a while
     kNetVersion = 4,    // the other device runs another version of the mode
     kNetNoNetwork = 5,  // no socket (no Wi-Fi, the port in use)
+    kNetNoCode = 6,     // over the internet: the other one's code is not in yet
+    kNetNoWay = 7,      // both codes are there, but the two networks let nothing through
 };
 
 enum { kNetPort = 27404, kNetMaxData = 4000, kNetMaxSure = 1300 };
@@ -29,7 +38,16 @@ struct Re4NetLink;
 
 // host: 1 waits, 0 asks. onlyPeer (host byte order) other than 0: asks that address alone (the tests: 127.0.0.1).
 Re4NetLink* re4_net_open(int host, unsigned port, uint32_t onlyPeer);
-void re4_net_close(Re4NetLink* l);  // says goodbye
+// the same over the internet, with codes. stun (host byte order, tests): that server's address and port instead of the public ones
+Re4NetLink* re4_net_open_far(int host, uint32_t stun, unsigned stunPort);
+bool re4_net_far(Re4NetLink* l);
+bool re4_net_host(Re4NetLink* l);
+// this device's code ("" while it is not known), at least kNetCode bytes
+enum { kNetCode = 80 };
+void re4_net_code(Re4NetLink* l, char* out);
+// the other one's code, anywhere in a text (a whole message pasted); false: none in it, damaged, or this device's own
+bool re4_net_peer_code(Re4NetLink* l, const char* text);
+void re4_net_close(Re4NetLink* l);  // says goodbye; returns at once. The link stays valid (off) for whoever still has it
 int re4_net_state(Re4NetLink* l);
 unsigned re4_net_session(Re4NetLink* l);  // another number for every meeting; 0 while alone
 int re4_net_delay_ms(Re4NetLink* l);      // there and back; -1 unknown

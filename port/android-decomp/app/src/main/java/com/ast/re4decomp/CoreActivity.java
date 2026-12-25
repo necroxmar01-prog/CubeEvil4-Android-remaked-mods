@@ -2108,15 +2108,27 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       restartIntoGame("renderer " + (on ? "Vulkan" : "OpenGL ES"));
     }
 
-    @Override public void twoPlayersChanged(int mode) {
-      TwoPlayers.choose(mode);
-      Log.i(TAG, "two players: " + mode);
+    @Override public void twoPlayersChanged(int mode, boolean internet) {
+      TwoPlayers.choose(mode, internet);
+      Log.i(TAG, "two players: " + mode + (internet ? ", internet" : ", same Wi-Fi"));
       main.removeCallbacks(twoPlayersWatch);
       twoPlayersHere = false;
       if (mode != TwoPlayers.OFF) main.postDelayed(twoPlayersWatch, 1500);
     }
 
     @Override public int twoPlayersState() { return TwoPlayers.state(); }
+
+    @Override public String twoPlayersCode() { return TwoPlayers.code(); }
+
+    @Override public boolean twoPlayersEnter(String text) { return TwoPlayers.enter(text); }
+
+    @Override public void shareText(String text) {
+      try {
+        startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null));
+      } catch (android.content.ActivityNotFoundException e) {
+        Log.w(TAG, "no app to share a text with");
+      }
+    }
 
     @Override public int cheatAction(int what) {
       int result = CoreBridge.cheatAction(what);
