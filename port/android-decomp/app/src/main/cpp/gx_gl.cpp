@@ -351,7 +351,7 @@ struct GlRenderer final : GxCore {
   // the "Requiem" atmosphere (AtmospherePass): its program and a framebuffer of the EFB's colour without its depth
   GLuint atmosProgram = 0, atmosFbo = 0;
   GLint atmosSize = -1, atmosZ = -1, atmosHaze = -1, atmosShape = -1;
-  GLint atmosFx = -1, atmosLightCol = -1;  // the light effects (GxCore::lightFx)
+  GLint atmosFx = -1;  // the light effects (GxCore::lightFx)
   GLuint crtLineProgram = 0, crtGlowProgram = 0, crtProgram = 0, crtLineTex = 0, crtGlowTex = 0;
   int crtLineW = 0, crtLineH = 0, crtGlowW = 0, crtGlowH = 0;
   GLint crtBleedLoc = -1, crtStepLoc = -1, crtRowsLoc = -1, crtLinesLoc = -1, crtBoxLoc = -1, crtShapeLoc = -1,
@@ -2545,7 +2545,59 @@ struct GlRenderer final : GxCore {
   // The "Requiem" atmosphere (GxCore::AtmospherePass; gx_fixed_shaders.h kAtmosFs): after the scene's last 3D draw,
   // before the bloom, the distance into a cold haze, blended over the EFB's colour (MSAA: the multisampled one; else
   // through a framebuffer without the depth, which the pass reads).
-  GLint atmosFig[6] = {-1, -1, -1, -1, -1, -1};
+  // The shadow in the figures' folds at half the EFB's size (kFigShadeFs) into shadeTex, the EFB's depth resolved before;
+  // false: no figure near, or no shader on this driver
+  GLint shadeLoc[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
+  GLuint shadeProgram = 0, shadeTex = 0;
+  int shadeW = 0, shadeH = 0;
+  bool shadeFailed = false;
+  bool FigureShade(const float fx[4], const float zmap[4]) {
+    int box[4];
+    if (shadeFailed || fx[0] <= 0.0f || !FigureRegion(fx[3], box))
+      return false;
+    if (!shadeProgram) {
+      std::string log;
+      shadeProgram = Link(fixed::kDofQuadVs, std::string(fixed::kDofHead) + fixed::kDofDistance + fixed::kFigShadeFs, &log);
+      if (!shadeProgram) {
+        GXLOG("figures' shade: shader failed: %s", log.c_str());
+        shadeFailed = true;
+        return false;
+      }
+      glUseProgram(shadeProgram);
+      glUniform1i(glGetUniformLocation(shadeProgram, "depths"), 0);
+      static const char *const kNames[9] = {"size", "zmap", "fx", "fig0", "fig1", "fig2", "fig3", "figNear", "figFar"};
+      for (int i = 0; i < 9; i++)
+        shadeLoc[i] = glGetUniformLocation(shadeProgram, kNames[i]);
+    }
+    glActiveTexture(GL_TEXTURE0);
+    PassTexture(&shadeTex, &shadeW, &shadeH, Lo(kEfbWidth) / 2, Lo(kEfbHeight) / 2);
+    if (!filterFbo)
+      glGenFramebuffers(1, &filterFbo);
+    BindFbo(filterFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, shadeTex, 0);
+    ForgetColor();
+    glViewport(0, 0, shadeW, shadeH);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDisable(GL_BLEND);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(box[0], box[1], box[2], box[3]);
+    glUseProgram(shadeProgram);
+    glUniform2f(shadeLoc[0], static_cast<float>(Lo(kEfbWidth)), static_cast<float>(Lo(kEfbHeight)));
+    glUniform4fv(shadeLoc[1], 1, zmap);
+    glUniform4fv(shadeLoc[2], 1, fx);
+    float fig[6][4];
+    FigureUniforms(fig, fx[3]);
+    for (int i = 0; i < 6; i++)
+      glUniform4fv(shadeLoc[3 + i], 1, fig[i]);
+    glBindTexture(GL_TEXTURE_2D, efbDepth);
+    glBindSampler(0, 0);
+    glBindVertexArray(quadVao);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    return true;
+  }
   void AtmospherePass() override {
     int region[4];
     if (atmosFailed || !havePerspective || !BloomRegion(region))
@@ -2568,10 +2620,7 @@ struct GlRenderer final : GxCore {
       atmosHaze = glGetUniformLocation(atmosProgram, "haze");
       atmosShape = glGetUniformLocation(atmosProgram, "shape");
       atmosFx = glGetUniformLocation(atmosProgram, "fx");
-      atmosLightCol = glGetUniformLocation(atmosProgram, "lightCol");
-      static const char *const kFig[6] = {"fig0", "fig1", "fig2", "fig3", "figNear", "figFar"};
-      for (int i = 0; i < 6; i++)
-        atmosFig[i] = glGetUniformLocation(atmosProgram, kFig[i]);
+      glUniform1i(glGetUniformLocation(atmosProgram, "shade"), 1);
       glGenFramebuffers(1, &atmosFbo);
     }
     float zRange = AsFloat(xfReg[0x1C]);
@@ -2581,6 +2630,11 @@ struct GlRenderer final : GxCore {
     Resolve(region[0], region[1], region[2], region[3], true);  // the depth (MSAA: resolved)
     SaveAndPlainState();
     glDepthMask(GL_FALSE);
+    float fx[4];
+    DepthFx(fx, static_cast<float>(Lo(kEfbWidth)) / 640.0f);
+    const float zmap[4] = {perspA, perspB, zRange, zFar};
+    if (!FigureShade(fx, zmap))
+      fx[0] = 0.0f;
     BindFbo(msaaFbo ? msaaFbo : atmosFbo);
     if (!msaaFbo)
       glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, efbColor, 0);
@@ -2599,19 +2653,10 @@ struct GlRenderer final : GxCore {
     fixed::RemakeHaze(room, SceneFog(), rh);
     glUniform4fv(atmosHaze, 1, colourMode >= 3 ? rh : fixed::kAtmosNone);  // Requiem: the zone's mist
     glUniform4fv(atmosShape, 1, colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
-    {
-      // the depth of the figures: contact shadow, rim, its colour
-      float fx[4];
-      DepthFx(fx, static_cast<float>(Lo(kEfbWidth)) / 640.0f);
-      glUniform4fv(atmosFx, 1, fx);
-      float lc[4];
-      fixed::LightFxColour(colourMode, room, SceneFog(), lc);
-      glUniform4fv(atmosLightCol, 1, lc);
-      float fig[6][4];
-      FigureUniforms(fig, fx[3]);
-      for (int i = 0; i < 6; i++)
-        glUniform4fv(atmosFig[i], 1, fig[i]);
-    }
+    glUniform4fv(atmosFx, 1, fx);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, shadeTex);
+    glBindSampler(1, 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, efbDepth);
     glBindSampler(0, 0);
@@ -4626,6 +4671,10 @@ void GlRenderer::Release() {
   glDeleteTextures(1, halfTextures);
   const GLuint halfFbos[] = {m.halfFbo, m.colorFbo, m.atmosFbo};
   glDeleteFramebuffers(3, halfFbos);
+  if (m.shadeProgram)
+    glDeleteProgram(m.shadeProgram);
+  if (m.shadeTex)
+    glDeleteTextures(1, &m.shadeTex);
   if (m.atmosProgram)
     glDeleteProgram(m.atmosProgram);
   const GLuint autofocusTextures[] = {m.blurTex, m.focusTex[0], m.focusTex[1]};

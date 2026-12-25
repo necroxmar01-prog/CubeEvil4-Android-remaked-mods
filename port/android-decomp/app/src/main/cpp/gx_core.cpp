@@ -1561,6 +1561,27 @@ void GxCore::FigureUniforms(float out[6][4], float scale) const {
     out[5][i] = b.far;
   }
 }
+bool GxCore::FigureRegion(float scale, int out[4]) const {
+  float fig[6][4], x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+  FigureUniforms(fig, scale);
+  for (int i = 0; i < 4; i++) {
+    if (fig[i][2] <= fig[i][0] || fig[4][i] >= 7000.0f)
+      continue;
+    x0 = std::min(x0, fig[i][0]);
+    y0 = std::min(y0, fig[i][1]);
+    x1 = std::max(x1, fig[i][2]);
+    y1 = std::max(y1, fig[i][3]);
+  }
+  const int w = Lo(kEfbWidth) / 2, h = Lo(kEfbHeight) / 2;
+  const auto half = [](float v, int most) { return static_cast<int>(std::min(std::max(v * 0.5f, 0.0f), static_cast<float>(most))); };
+  if (!(x1 > x0) || !(y1 > y0))
+    return false;
+  out[0] = half(x0, w);
+  out[1] = half(y0, h);
+  out[2] = std::min(half(x1, w) + 1, w) - out[0];
+  out[3] = std::min(half(y1, h) + 1, h) - out[1];
+  return out[2] > 0 && out[3] > 0;
+}
 void GxCore::TuneValues(float a[4], float b[4]) const {
   for (int i = 0; i < 4; i++)
     a[i] = 0.01f * tune[3 + i];

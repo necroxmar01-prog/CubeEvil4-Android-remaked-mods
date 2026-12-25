@@ -21,6 +21,7 @@
 #include "gx_core.h"
 #include "gx_gl.h"
 #include "gx_selfcheck.h"
+#include "heat_guard.h"
 #include "minimap_view.h"
 #include "picture_cadence.h"
 #include "potato_bits.h"
@@ -1217,6 +1218,8 @@ bool smoothTooSlow = false;
 // an even 30 there, three vsyncs a picture; the render thread's
 re4gx::SixtyScreen sixtyScreen;
 bool smoothScreenOff = false;
+// the device's heat takes the real-time shadows off, then the in-between pictures of 60 FPS (heat_guard.h, 25.12.2026)
+re4gx::HeatGuard heatGuard;
 // "Dynamic" in the menu's resolution: the EFB level follows the GPU (gx_auto_level.h); on for a renderer
 // that started at the screen's level
 re4gx::AutoLevel autoLevel;
@@ -1428,6 +1431,7 @@ LevelBench levelBench;
 constexpr double kBenchLimit = 360.0;  // seconds for the whole benchmark at most (the way there and back included)
 // The benchmark sets the level and the 60 FPS itself (mode 0 measuring); the check (mode 1) leaves them to Dynamic
 bool benchForcing() { return levelBench.active && levelBench.mode.load() == 0; }
+bool heatPauses60() { return heatGuard.step >= 2 && !benchForcing(); }
 int aimSent = -1;  // what the core was told last (-1: nothing yet)
 int backPlaceSent = -1;  // the weapon on the back's placement the core was told last (-1: nothing yet)
 // the menu's "Knife aim speed" in percent (CoreBridge.setKnifeSpeed; 0 as the "Aim speed"), sent as a third aim word
@@ -2826,6 +2830,14 @@ bool drawGx() {
       if (cap >= 2 && cap <= 8) {
         scale = cap;
         proven = cap;
+        // (25.12.2026) never far above the pixels the screen shows: the benchmark measured 4x at 30 pictures a second on a
+        // phone whose output is 720 rows, more than twice the GPU's work (and heat) of 2.5x for the same picture
+        const int shown = std::max(2, (2 * rows + 335) / 336);
+        if (scale > shown) {
+          LOG("dynamic resolution: the benchmark's %sx is more than the output's %d rows show: %sx", ScaleName(cap).c_str(),
+              rows, ScaleName(shown).c_str());
+          scale = proven = shown;
+        }
         LOG("dynamic resolution: up to %sx, the benchmark's level for %d pictures a second (nothing above it)",
             ScaleName(scale).c_str(), optSmooth.load() ? 60 : 30);
       }
@@ -3082,7 +3094,7 @@ bool drawGx() {
       smoothScreenOff = off;
     }
   }
-  const bool smoothOn = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff;
+  const bool smoothOn = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60();
   gx->SetRecording(smoothOn);
   gx->SetFxaa(optFxaa.load() != 0);
   static const int sharpenEnv = getenv("RE4_GX_SHARPEN") ? atoi(getenv("RE4_GX_SHARPEN")) : 0;
@@ -3141,7 +3153,7 @@ bool drawGx() {
   // real-time shadows (every build since 16.11.2026; Off: 0, nothing of them runs)
   static const int shadowsEnv = getenv("RE4_GX_SHADOWS") ? atoi(getenv("RE4_GX_SHADOWS")) : -1;
   const int shadowsChosen = shadowsEnv >= 0 ? shadowsEnv : optShadows.load();
-  const int shadowsWanted = shadowsEnv >= 0 ? shadowsEnv : std::min(shadowsChosen, dynShadowCap.load());
+  const int shadowsWanted = shadowsEnv >= 0 ? shadowsEnv : heatGuard.step >= 1 && !benchForcing() ? 0 : std::min(shadowsChosen, dynShadowCap.load());
   gx->SetShadows(shadowsWanted);
   // the core's part of them, asked once while they are wanted and the core runs (16.11.2026: on the device the menu
   // said "on" and nothing changed, and nothing in the log said why): a core built before them, or one that knows
@@ -3710,7 +3722,16 @@ bool drawGx() {
     levelBenchTick(now, !between, between ? 0u : chunkCpuUs);
     if (!between && !benchForcing() && !gameMenuNow() && !chunkStill)
     {
-      const bool sixty = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff;
+      const int h = thermalHeadroom.load(), c = warmCpu.load();
+      const int was = heatGuard.step;
+      if (heatGuard.Note(std::chrono::duration<double>(now.time_since_epoch()).count(), c > 0 ? c * 0.1f : -1.f,
+                         thermalStatus.load(), h))
+        LOG("heat: step %d -> %d (the processor %.0f degrees over the last while, now %.0f%s): %s", was, heatGuard.step,
+            heatGuard.mean, c * 0.1, heatText().c_str(),
+            heatGuard.step >= 2   ? "no real-time shadows, no in-between pictures for now"
+            : heatGuard.step == 1 ? "no real-time shadows for now"
+                                  : "everything as the menu has it again");
+      const bool sixty = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60();
       dynShadowStep(ms, sixty);
       dynViewStep(ms, sixty);
     }
@@ -3733,7 +3754,7 @@ bool drawGx() {
       sample.loadUs = st.loadUs;    // HD textures, shaders and pipelines made on this thread
       sample.pauses = smoothPacer.Offs();
       // (60 FPS given up for this renderer, smoothTooSlow: judged as 30 a second, as it then runs)
-      sample.sixty = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff;
+      sample.sixty = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60();
       // 60 FPS making in-between pictures now: a step up by them, not the fences
       sample.smooth = sample.sixty && !smoothPacer.Off();
       // a game menu (no in-between pictures by design), the game's own 60 a second (movies, the title)
@@ -3820,7 +3841,7 @@ bool drawGx() {
             "vertices=%.1f programs=%.1f textures=%.1f copies=%.1f xf=%.1f shadow=%.1f effects=%.1f blend=%.1f rest=%.1f "
             "buffers=%.1f cpu_c=%.1f battery_c=%.1f charging=%d headroom=%.2f",
             gx->Api() == re4gx::GxApi::kVulkan ? "vulkan" : "opengl", static_cast<unsigned>(frame.room), gx->Halves() / 2.0,
-            optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff ? 1 : 0, optShadows.load(), optLightFx.load(),
+            optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60() ? 1 : 0, optShadows.load(), optLightFx.load(),
             optColour.load() / 4, optBloom.load(), optDof.load(), optFigureLight.load(), seconds > 0 ? n / seconds : 0.0,
             seconds > 0 ? gxFrames / seconds : 0.0, gxRunMs / n, gxRunCpuNs / 1e6 / n,
             timed ? (s.gpuMicros - gxWork.gpuMicros) / 1000.0 / timed : -1.0, (s.draws - gxDraws) / n,
@@ -4614,7 +4635,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_draw(JNIEnv 
   const long long began = displayVsyncAt.load();
   if (gxVulkan()) {
     // Vulkan presents itself in drawGx: the drawing's vsync before, its present times in the renderer's hook (1.1.0)
-    present::vkBefore(began, optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff, gxBetweenDropped);
+    present::vkBefore(began, optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60(), gxBetweenDropped);
     static const void *hooked = nullptr;
     static bool told = false;
     if (gx && gx.get() != hooked) {
@@ -4628,7 +4649,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_draw(JNIEnv 
   if (drawGx()) {
     // OpenGL ES: the swap comes after this (GLSurfaceView); Vulkan presents itself
     if (!gxVulkan())
-      present::beforeSwap(began, optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff, gxBetweenDropped);
+      present::beforeSwap(began, optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60(), gxBetweenDropped);
     return;
   }
   if (gxVulkan() && !glContextLive) return;  // the Vulkan surface: no GL context for the bridge

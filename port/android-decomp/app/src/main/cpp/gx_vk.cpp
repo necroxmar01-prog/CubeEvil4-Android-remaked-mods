@@ -529,6 +529,9 @@ struct VkRenderer final : GxCore {
   VkPipelineLayout overlayLayout = VK_NULL_HANDLE;
   bool overlayFailed = false;
   Fixed focusFx, blurFx, halfFx, mixFx, dofBackFx;
+  Fixed shadeFx;  // the figures' shade (kFigShadeFs) and its picture
+  Image shadeImg;
+  bool shadeFailed = false;
   Fixed atmosFx;  // the "Requiem" atmosphere (AtmospherePass)
   VkRenderPass efbColorPass = VK_NULL_HANDLE;
   VkFramebuffer efbColorFb = VK_NULL_HANDLE;
@@ -2735,6 +2738,39 @@ struct VkRenderer final : GxCore {
   // ---- the "Requiem" atmosphere (as GlRenderer::AtmospherePass): the haze blended over the EFB's colour, the depth
   // read as the autofocus's mix reads it (MSAA: the resolved image beside the multisampled EFB; else in a pass of the
   // colour alone) ----
+  // The shadow in the figures' folds at half the EFB's size (as GlRenderer::FigureShade): outside a pass, the depth
+  // readable; false: no figure near, or no shader on this driver
+  bool FigureShade(const float (&fx)[4], const float (&size)[2], const float (&zmap)[4]) {  // (arrays: Put copies their size)
+    int box[4];
+    if (shadeFailed || fx[0] <= 0.0f || !FigureRegion(fx[3], box))
+      return false;
+    const std::string fs = std::string(fixed::kDofHead) + fixed::kDofDistance + fixed::kFigShadeFs;
+    if (!FilterProgram(shadeFx, fixed::kDofQuadVs, fs.c_str(), "figures' shade") ||
+        !FilterImage(shadeImg, Lo(kEfbWidth) / 2, Lo(kEfbHeight) / 2)) {
+      shadeFailed = true;
+      return false;
+    }
+    VkCommandBuffer cb = F().draw;
+    BeginTargetPass(copyPass, shadeImg);
+    shadeImg.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;  // the pass's final layout
+    const VkViewport vp{0.0f, 0.0f, float(shadeImg.width), float(shadeImg.height), 0.0f, 1.0f};
+    const VkRect2D sc{{0, 0}, {shadeImg.width, shadeImg.height}};
+    vkCmdSetViewport(cb, 0, 1, &vp);
+    vkCmdSetScissor(cb, 0, 1, &sc);
+    std::vector<std::uint8_t> pc(shadeFx.constants.bytes, 0);
+    Put(pc, shadeFx, "size", size);
+    Put(pc, shadeFx, "zmap", zmap);
+    Put(pc, shadeFx, "fx", fx);
+    float fig[6][4];
+    FigureUniforms(fig, fx[3]);
+    static const char *const kFig[6] = {"fig0", "fig1", "fig2", "fig3", "figNear", "figFar"};
+    for (int i = 0; i < 6; i++)
+      Put(pc, shadeFx, kFig[i], fig[i]);
+    BindFixedNamed(shadeFx, {{"depths", efbDepth.view, nearestClamp}}, pc);
+    vkCmdDraw(cb, 4, 1, 0, 0);
+    EndPass();
+    return true;
+  }
   void AtmospherePass() override {
     FlushClear();
     int region[4];
@@ -2765,6 +2801,19 @@ struct VkRenderer final : GxCore {
     EndPass();
     VkCommandBuffer cb = F().draw;
     Transition(cb, efbDepth, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    float fxv[4];
+    DepthFx(fxv, static_cast<float>(Lo(kEfbWidth)) / 640.0f);
+    if (!FigureShade(fxv, size, zmap)) {
+      fxv[0] = 0.0f;
+      if (!shadeImg.image) {
+        // (the shader names it even when it is not read)
+        if (!FilterImage(shadeImg, 1, 1)) {
+          atmosFailed = true;
+          return;
+        }
+      }
+      Transition(cb, shadeImg, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }
     if (samples > 1) {
       BeginEfbPass();
     } else {
@@ -2790,21 +2839,8 @@ struct VkRenderer final : GxCore {
     fixed::RemakeHaze(room, SceneFog(), rh);
     Put(pc, atmosFx, "haze", colourMode >= 3 ? rh : fixed::kAtmosNone);  // Requiem: the zone's mist
     Put(pc, atmosFx, "shape", colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
-    {
-      // the depth of the figures: contact shadow, rim, its colour
-      float fxv[4];
-      DepthFx(fxv, static_cast<float>(Lo(kEfbWidth)) / 640.0f);
-      float lc[4];
-      fixed::LightFxColour(colourMode, room, SceneFog(), lc);
-      Put(pc, atmosFx, "fx", fxv);
-      Put(pc, atmosFx, "lightCol", lc);
-      float fig[6][4];
-      FigureUniforms(fig, fxv[3]);
-      static const char *const kFig[6] = {"fig0", "fig1", "fig2", "fig3", "figNear", "figFar"};
-      for (int i = 0; i < 6; i++)
-        Put(pc, atmosFx, kFig[i], fig[i]);
-    }
-    BindFixedNamed(atmosFx, {{"depths", efbDepth.view, nearestClamp}}, pc);
+    Put(pc, atmosFx, "fx", fxv);
+    BindFixedNamed(atmosFx, {{"depths", efbDepth.view, nearestClamp}, {"shade", shadeImg.view, linearClamp}}, pc);
     vkCmdDraw(cb, 4, 1, 0, 0);
     if (samples <= 1)
       EndPass();
@@ -5724,7 +5760,7 @@ struct VkRenderer final : GxCore {
     for (Fixed *f : {&colourFx, &crtLineFx, &crtGlowFx, &crtShotFx, &crtSwapFx})
       FreeFixed(*f);
     colourShown = crtReady = false;
-    for (Fixed *f : {&fxaaFx, &sharpFx, &psxFx, &flareVisFx, &flareFx, &focusFx, &blurFx, &halfFx, &mixFx, &dofBackFx, &atmosFx})
+    for (Fixed *f : {&fxaaFx, &sharpFx, &psxFx, &flareVisFx, &flareFx, &focusFx, &blurFx, &halfFx, &mixFx, &dofBackFx, &atmosFx, &shadeFx})
       FreeFixed(*f);
     for (Fixed *f : {&bloomKeyFx, &bloomPickFx, &bloomBlurFx, &bloomAddFx})
       FreeFixed(*f);
@@ -5732,6 +5768,7 @@ struct VkRenderer final : GxCore {
     for (Image &b : bloomImg)
       Destroy(b);
     Destroy(bloomKeyImg);
+    Destroy(shadeImg);
     for (Image &v : flareVis)
       Destroy(v);
     for (Image *img : {&focusImg[0], &focusImg[1], &blurImg, &halfImg})

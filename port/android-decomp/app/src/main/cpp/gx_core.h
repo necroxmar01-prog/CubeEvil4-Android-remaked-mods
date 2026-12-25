@@ -778,6 +778,8 @@ struct GxCore {
   void FigureNote(const Re4GxDraw &d, const Re4GxChunk &chunk);
   // the nearest four as fig0..fig3, figNear, figFar (none: boxes nothing is in); `scale`: EFB texels a GameCube pixel
   void FigureUniforms(float out[6][4], float scale) const;
+  // the part of the picture at half the EFB's size (x, y, width, height) that holds the figures' boxes; false: none
+  bool FigureRegion(float scale, int out[4]) const;
   void TuneValues(float a[4], float b[4]) const;       // kColourFs tuneA, tuneB
   std::uint32_t atmosAfter = 0;  // the op offset after the scene's last 3D draw (0: no haze in this chunk)
   // the haze's colour and most (x, y, z, w) and its shape (start, build-up, the sky's share): fixed::kAtmos*

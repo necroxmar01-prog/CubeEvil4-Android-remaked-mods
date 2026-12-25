@@ -26963,3 +26963,18 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Verbindungsversion 4: beide brauchen dieselbe APK. Platz für die Dorfbewohner 8,3 statt 3,6 MB. Alle 30 s steht der Verzug im Bericht („net: pace“).
 - Test: gleichmäßiger Gang mit bis zu 70 ms Verspätung in Schüben: vorher 0 bis 201 mm je Bild, jetzt 98 bis 103 (Soll 100), 99 ms Rückstand.
   i686, x86_64, armhf ohne Fehler (Filmtest unter qemu wie bisher rot). Auf Geräten ungetestet.
+
+### 25.12.2026 (4): Figurentiefe wie Schmutz im Gesicht; die Hitze nimmt Arbeit weg
+
+- DevJunior (neun Bilder): dunkle Streifen unter dem Haar, „como si fuera suciedad“. Die Figurentiefe tastete je Bildpunkt acht Stellen ab; jede
+  Haarsträhne hinterließ scharfe dunkle Abdrücke auf der Haut. Jetzt ein eigener Durchgang in halber Größe (`kFigShadeFs`: zwölf Stellen, je
+  Bildpunkt gedreht, nur im Kasten um die Figuren), beim Einmischen über 16 Bildpunkte geglättet. OpenGL und Vulkan.
+- **Hitze** (`heat_guard.h`): Bisher wurde sie nur angezeigt. Stufe 1 (heißester Prozessorfühler im Mittel über 68 Grad, oder Android meldet „moderate“
+  oder Reserve 0,85): Echtzeitschatten aus. Stufe 2 (74 Grad, „severe“, 0,95): auch keine Zwischenbilder, also 30 statt 60. Zurück je Stufe nach
+  zwei Minuten unter 60 Grad. Die Menüwerte bleiben; jede Stufe steht als „heat: step“ im Protokoll. Während des Benchmarks nicht.
+- **„Dynamic“** geht nicht mehr über die Zeilen der Ausgabe hinaus: Der Benchmark maß auf einem Dimensity 8300 4x bei 30 Bildern, die Ausgabe hat 720
+  Zeilen (2,5x zeigt dort alles; 4x sind 2,6-mal so viele Bildpunkte). Feste Stufen bleiben, wie gewählt.
+- Verworfen: kurze Streifen zusammen im Vertex-Speicher nachschlagen. Optimiert gemessen (x86_64, 120.000 Vertices, Streifen von 8 und 16): 2,40 gegen 2,71 ms
+  und 2,38 gegen 2,22 ms, also kein Gewinn.
+- Test: `gx_gl_check` mit OpenGL und Vulkan 0 Fehler, Shader-Strengprüfung 0 abgelehnt, Regeln der Hitze als Test. Der Spielkern ist unverändert.
+  Auf Geräten ungetestet.

@@ -16,6 +16,7 @@
 //     matrices and material colours in few calls, the picture unchanged
 #include "gx_bench_steps.h"
 #include "gx_auto_level.h"
+#include "heat_guard.h"
 #include "picture_cadence.h"
 #include "potato_bits.h"
 #include "gx_chunk_builder.h"
@@ -1965,6 +1966,36 @@ void TestPictureHold() {
   Check(!h90.Wait(1000000000LL + 3 * p90, p90), "picture hold 90 Hz: three vsyncs after the last: drawn");
   Check(re4gx::PictureHold::Target(8333333LL) == 0 && re4gx::PictureHold::Target(13888889LL) == 0,
         "picture hold: not at 120 or 72 Hz");
+}
+
+// 25.12.2026: the device's heat takes the shadows, then 60 FPS off, and gives them back (heat_guard.h)
+void TestHeatGuard() {
+  auto play = [](re4gx::HeatGuard &g, double &t, double seconds, auto cpu, int status, int headroom) {
+    int changes = 0;
+    for (const double end = t + seconds; t < end; t += 1.0 / 30.0)
+      changes += g.Note(t, cpu(t), status, headroom);
+    return changes;
+  };
+  double t = 100.0;
+  re4gx::HeatGuard cool;
+  // what the reports of 25.12. show in a calm room: 50 to 58 degrees with peaks up to 76, the headroom near 0.6
+  Check(play(cool, t, 900, [](double s) { return std::fmod(s, 20.0) < 2.0 ? 76.0f : 57.0f; }, 0, 60) == 0,
+        "heat: single peaks of the processor's sensor take nothing off");
+  re4gx::HeatGuard warm;
+  play(warm, t, 300, [](double) { return 71.0f; }, 0, 60);
+  Check(warm.step == 1, "heat: 71 degrees for minutes: the shadows off, 60 FPS stays");
+  play(warm, t, 300, [](double) { return 79.0f; }, 0, 60);
+  Check(warm.step == 2, "heat: 79 degrees for minutes: 60 FPS off too");
+  Check(play(warm, t, 600, [](double) { return 64.0f; }, 0, 60) == 0, "heat: between the limits nothing swings");
+  play(warm, t, 200, [](double) { return 52.0f; }, 0, 60);
+  Check(warm.step == 1, "heat: cool for two minutes: one step back");
+  play(warm, t, 200, [](double) { return 52.0f; }, 0, 60);
+  Check(warm.step == 0, "heat: and the other");
+  re4gx::HeatGuard told;  // no sensor an app may read: Android's word alone
+  play(told, t, 60, [](double) { return -1.0f; }, 2, -1);
+  Check(told.step == 1, "heat: Android says moderate: one step");
+  play(told, t, 60, [](double) { return -1.0f; }, 3, 97);
+  Check(told.step == 2, "heat: Android says severe: both");
 }
 
 // 1.2.2: 60 FPS on a screen a game mode holds at 90 Hz (picture_cadence.h SixtyScreen, a user's RedMagic 7S Pro): off
@@ -7248,6 +7279,7 @@ int main() {
       TestVsyncPeriod();
       TestPictureHold();
       TestSixtyScreen();  // (1.2.2)
+      TestHeatGuard();
       TestPresentStamp();  // (1.2.8: the window's present time after timed pictures)
       TestSmoothPacer();  // (1.0.0: the pauses' steps of 60 FPS, no GPU either)
       std::fprintf(stderr, "gx_gl_check (rules): %d failed\n", gFailures);
@@ -7377,6 +7409,7 @@ int main() {
     TestVsyncPeriod();
     TestPictureHold();
     TestSixtyScreen();
+    TestHeatGuard();
     if (!poison) {
       TestPresentPacer();
       TestPresentPacerThirty();

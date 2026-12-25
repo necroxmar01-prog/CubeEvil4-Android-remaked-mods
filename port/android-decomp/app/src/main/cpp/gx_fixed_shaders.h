@@ -700,17 +700,52 @@ inline float StormFlash(unsigned n) {
   const float p2 = t >= 10 ? (t < 40 ? 1.0f - (t - 10) / 30.0f : 0.0f) : 0.0f;
   return p1 > p2 ? p1 : p2 * 0.8f;
 }
-constexpr char kAtmosFs[] =
-    "uniform vec4 haze;\nuniform vec4 shape;\n"
-    // fx = contact shadow, 0 (once a rim light), the shadow's size (1), the picture's scale (EFB pixels per GameCube pixel); lightCol unused
-    // (GxCore::lightFx, the menu's "Character depth")
-    "uniform vec4 fx;\nuniform vec4 lightCol;\nout vec4 o;\n"
-    // up to four figures: their places in the picture (x0, y0, x1, y1), their distances
+// Depth of the figures (DevJunior, 24.12.2026: "que mejore la atmósfera y profundidad del personaje pero sin perder fps"): how deep
+// in a fold each pixel of a figure lies, 0..1, at half the EFB's size; kAtmosFs smooths it and darkens the picture. Until 25.12.2026
+// it was worked out in kAtmosFs itself for every pixel from eight places round it: every strand of hair in front of the face left
+// eight sharp dark copies of itself on the skin ("como si fuera suciedad en el personaje"). Now twelve places, turned from
+// pixel to pixel in a pattern of 2 x 2 that the smoothing takes out again, for a quarter of the pixels.
+// Only within the figures' boxes (GxCore::FigureNote) and right behind them, never the scenery's own folds.
+constexpr char kFigShadeFs[] =
+    // fx: as kAtmosFs; up to four figures: their places in the picture (x0, y0, x1, y1), their distances
+    "uniform vec4 fx;\nout vec4 o;\n"
     "uniform vec4 fig0;\nuniform vec4 fig1;\nuniform vec4 fig2;\nuniform vec4 fig3;\nuniform vec4 figNear;\nuniform vec4 figFar;\n"
     "float inBox(vec4 r, float n, float f, vec2 t, float d) {\n"
     "  vec2 a = step(r.xy, t) * step(t, r.zw);\n"
     "  return a.x * a.y * step(n, d) * step(d, f);\n"
     "}\n"
+    "void main() {\n"
+    "  vec2 h = floor(gl_FragCoord.xy), t = h * 2.0 + 0.5;\n"
+    "  float d = distanceAt(t);\n"
+    "  o = vec4(0.0);\n"
+    "  if (d > 7000.0) return;\n"
+    "  float body = inBox(fig0, figNear.x, figFar.x, t, d) + inBox(fig1, figNear.y, figFar.y, t, d)\n"
+    "             + inBox(fig2, figNear.z, figFar.z, t, d) + inBox(fig3, figNear.w, figFar.w, t, d);\n"
+    "  float behind = inBox(fig0, figNear.x, figFar.x + 500.0, t, d) + inBox(fig1, figNear.y, figFar.y + 500.0, t, d)\n"
+    "               + inBox(fig2, figNear.z, figFar.z + 500.0, t, d) + inBox(fig3, figNear.w, figFar.w + 500.0, t, d);\n"
+    "  if (behind <= 0.0) return;\n"
+    // pairs of opposite places: on anything flat, however steep it is seen, a pair's mean is the pixel's own distance; where it is
+    // less, the surface folds or something lies on it. Measured against the pair's own reach (R, mm), so that a nose, a lip or
+    // a fringe counts as much as a wall's corner. What stands in front further off than the reach is wide is no fold
+    // (the goggles on the jacket, the car seat behind him left dark copies of their outlines)
+    "  float ring = clamp(30000.0 / d, 3.0, 17.0) * fx.w * fx.z, occ = 0.0;\n"
+    "  float turn = (mod(h.x, 2.0) + 2.0 * mod(h.y, 2.0)) * 0.1309;\n"
+    "  for (int i = 0; i < 6; ++i) {\n"
+    "    float an = turn + float(i) * 0.5236;\n"
+    "    float len = ring * (0.25 + 0.75 * fract(float(i) * 0.618 + 0.25 * mod(h.x + h.y, 2.0)));\n"
+    "    vec2 k = vec2(cos(an), sin(an)) * len;\n"
+    "    float R = len / fx.w * d / 600.0;\n"
+    "    float a1 = d - distanceAt(t + k), b1 = d - distanceAt(t - k);\n"
+    "    occ += clamp((max(a1, -400.0) + max(b1, -400.0)) / (2.0 * R) - 0.04, 0.0, 1.0)\n"
+    "           * (1.0 - smoothstep(1.5 * R, 3.5 * R, max(a1, b1)));\n"
+    "  }\n"
+    "  o = vec4(clamp(occ / 6.0 * 1.25, 0.0, 1.0) * (1.0 - smoothstep(4500.0, 7000.0, d)) * mix(0.6, 1.0, min(body, 1.0)));\n"
+    "}\n";
+constexpr char kAtmosFs[] =
+    "uniform vec4 haze;\nuniform vec4 shape;\n"
+    // fx = the figures' shadow (kFigShadeFs's picture `shade`), 0, its size, the picture's scale
+    // (GxCore::lightFx, the menu's "Character depth")
+    "uniform vec4 fx;\nuniform sampler2D shade;\nout vec4 o;\n"
     "void over(inout vec4 acc, vec3 c, float a) {\n"
     "  acc.rgb = c * a + acc.rgb * (1.0 - a);\n"
     "  acc.a = a + acc.a * (1.0 - a);\n"
@@ -722,40 +757,14 @@ constexpr char kAtmosFs[] =
     "  vec4 acc = vec4(0.0);\n"
     "  float a = sky ? haze.a * shape.z : haze.a * (1.0 - exp(-max(d - shape.x, 0.0) / shape.y));\n"
     "  if (a > 0.004) over(acc, haze.rgb, a);\n"
-    // depth of the figures (DevJunior, 24.12.2026: "que mejore la atmósfera y profundidad del personaje pero sin perder fps"; the
-    // first version of 27.11.2026, up to 20 reads in every pixel with its light shafts, stuttered). In the evening: only within
-    // the figures' boxes (GxCore::FigureNote), and right behind them. Until then everything near got it: folds of the ground
-    // turned into black blotches, and a line of one colour ran round figures, grass and trees ("no funciona mucho")
-    "  if (!sky && d < 7000.0 && fx.x + fx.y > 0.0) {\n"
-    "    float body = inBox(fig0, figNear.x, figFar.x, t, d) + inBox(fig1, figNear.y, figFar.y, t, d)\n"
-    "               + inBox(fig2, figNear.z, figFar.z, t, d) + inBox(fig3, figNear.w, figFar.w, t, d);\n"
-    "    float behind = inBox(fig0, figNear.x, figFar.x + 500.0, t, d) + inBox(fig1, figNear.y, figFar.y + 500.0, t, d)\n"
-    "                 + inBox(fig2, figNear.z, figFar.z + 500.0, t, d) + inBox(fig3, figNear.w, figFar.w + 500.0, t, d);\n"
-    "    body = min(body, 1.0);\n"
-    "    if (behind > 0.0) {\n"
-    "      float near = 1.0 - smoothstep(4500.0, 7000.0, d);\n"
-    // pairs of opposite depths: on anything flat, however steep it is seen, a pair's mean is the pixel's own distance; where it
-    // is less, the surface folds or something lies on it.
-    // Measured against the ring's own size (R, mm), so that a nose, a lip or a fringe counts as much as a wall's corner. Two
-    // pairs, four within 3 m (faces)
-    "      int pairs = d < 3000.0 ? 4 : 2;\n"
-    "      float ring = clamp(24000.0 / d, 2.0, 13.0) * fx.w * fx.z, occ = 0.0;\n"
-    "      for (int i = 0; i < pairs; ++i) {\n"
-    "        float an = 0.39 + float(i) * (pairs == 4 ? 0.785398 : 1.570796);\n"
-    "        float len = ring * (i == 0 ? 1.0 : i == 1 ? 0.55 : i == 2 ? 0.75 : 0.35);\n"
-    "        vec2 k = vec2(cos(an), sin(an)) * len;\n"
-    "        float R = len / fx.w * d / 600.0;\n"
-    "        float a1 = d - distanceAt(t + k), b1 = d - distanceAt(t - k);\n"
-    "        occ += clamp(((max(a1, -400.0) + max(b1, -400.0)) / (2.0 * R) - 0.04) * 1.35, 0.0, 1.0)\n"
-    // only what lies in the fold itself: something standing in front, further than the ring is wide, left dark copies of its
-    // outline beside it (the goggles on the jacket, the car seat behind him: "mal dibujado el profundizaje")
-    "             * (1.0 - smoothstep(1.5 * R, 3.5 * R, max(a1, b1)));\n"
-    "      }\n"
-    "      over(acc, vec3(0.0), clamp(occ / float(pairs) * near * fx.x * mix(0.6, 1.0, body), 0.0, 0.85));\n"
-    // (no light on the edges any more, evening of 24.12.2026: a surface's slope read from the depth is one value for a whole
-    // triangle, so every triangle at a figure's edge became a flat strip of one colour, and grass inside the figure's box got its
-    // outline: "se pinta de un color", "la línea incluso pinta al pasto")
-    "    }\n"
+    // the shadow in the figures' folds, worked out at half the size (kFigShadeFs) and smoothed here: four reads between four
+    // texels each, sixteen texels, which also evens out that pass's pattern of 2 x 2
+    "  if (!sky && d < 7000.0 && fx.x > 0.0) {\n"
+    // (turned a little: each of the four falls on another texel of the pattern)
+    "    vec2 u = t / size, k = 1.0 / size;\n"
+    "    float occ = 0.25 * (texture(shade, u + k * vec2(-3.0, -1.0)).r + texture(shade, u + k * vec2(1.0, -3.0)).r\n"
+    "                        + texture(shade, u + k * vec2(3.0, 1.0)).r + texture(shade, u + k * vec2(-1.0, 3.0)).r);\n"
+    "    over(acc, vec3(0.0), clamp(occ * fx.x, 0.0, 0.8));\n"
     "  }\n"
     "  if (acc.a < 0.004) discard;\n"
     "  o = vec4(acc.rgb / acc.a, acc.a);\n"
