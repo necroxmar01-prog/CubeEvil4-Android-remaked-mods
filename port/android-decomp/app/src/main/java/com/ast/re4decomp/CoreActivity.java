@@ -368,6 +368,20 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private static final long SELECT_HOLD_MS = 1000;
 
   private final Handler main = new Handler(Looper.getMainLooper());
+  // two players (24.12.2026): a word when the other one comes or goes, while the game runs
+  private boolean twoPlayersHere;
+  private final Runnable twoPlayersWatch = new Runnable() {
+    @Override public void run() {
+      if (isFinishing() || TwoPlayers.chosen() == TwoPlayers.OFF) return;
+      boolean here = TwoPlayers.together(TwoPlayers.state());
+      if (here != twoPlayersHere) {
+        twoPlayersHere = here;
+        Toast.makeText(CoreActivity.this, here ? R.string.ingame_two_joined : R.string.ingame_two_left,
+            Toast.LENGTH_SHORT).show();
+      }
+      main.postDelayed(this, 1500);
+    }
+  };
   private final ExecutorService rooms = Executors.newSingleThreadExecutor();
   private final CoreInput input = new CoreInput();
   private final CoreAudio audio = new CoreAudio(this);
@@ -2093,6 +2107,16 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
           .putBoolean(VULKAN_STARTING, false).commit();
       restartIntoGame("renderer " + (on ? "Vulkan" : "OpenGL ES"));
     }
+
+    @Override public void twoPlayersChanged(int mode) {
+      TwoPlayers.choose(mode);
+      Log.i(TAG, "two players: " + mode);
+      main.removeCallbacks(twoPlayersWatch);
+      twoPlayersHere = false;
+      if (mode != TwoPlayers.OFF) main.postDelayed(twoPlayersWatch, 1500);
+    }
+
+    @Override public int twoPlayersState() { return TwoPlayers.state(); }
 
     @Override public int cheatAction(int what) {
       int result = CoreBridge.cheatAction(what);

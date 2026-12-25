@@ -234,6 +234,7 @@ add_library(re4_platform_obj OBJECT
     runtime/mod_sound.cpp
     runtime/weapon_sound.cpp
     runtime/module_loader.cpp
+    runtime/net_link.cpp
     runtime/newlib_ctype.c
     runtime/os_link.cpp
     runtime/os_thread.cpp
@@ -331,7 +332,9 @@ add_library(re4_gamehooks_obj OBJECT runtime/state_trace.cpp runtime/core_bridge
     # a skin's figure in the cutscenes, logged (13.12.2026)
     runtime/event_probe.cpp
     # the remake branch's Leon on his own skeleton (20.12.2026, port/docs/remake-leon-plan.md)
-    runtime/remake_leon.cpp)
+    runtime/remake_leon.cpp
+    # two players over the same Wi-Fi (24.12.2026, port/docs/multiplayer-plan.md; the connection: net_link.cpp)
+    runtime/netplay.cpp)
 target_link_libraries(re4_gamehooks_obj PRIVATE re4_game_flags)
 target_include_directories(re4_gamehooks_obj PRIVATE runtime)
 string(APPEND RE4_LINK_OBJECTS "main=$<TARGET_OBJECTS:re4_gamehooks_obj>\n")

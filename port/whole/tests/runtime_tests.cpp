@@ -51,6 +51,7 @@
 #include "../runtime/ganado_cfg.h"
 #include "../runtime/fists_cfg.h"
 #include "../runtime/follow_cam_cfg.h"
+#include "../runtime/net_link.h"
 
 // u32 of the game (port/whole/include/types.h): unsigned long on ILP32 (as the
 // GameCube headers write it), 32 bits on LP64; part of the C++ names of the
@@ -3930,6 +3931,67 @@ static void testCaseSort()
     report("casesort", bad == 0);
 }
 
+// Two players (runtime/netplay.cpp, net_link.cpp): a figure's pose there and back; two connections on this machine with
+// every third message lost: they find each other, what must arrive does so once and in order, a third one is not let in,
+// the end of one is noticed, and meeting again starts anew
+extern "C" int re4_net_selftest(void);
+static bool netUntil(Re4NetLink* l, int state)
+{
+    for (int i = 0; i < 400 && re4_net_state(l) != state; i++) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    return re4_net_state(l) == state;
+}
+static void testNetplay()
+{
+    int bad = re4_net_selftest();
+    const unsigned port = 28000 + (unsigned) getpid() % 20000;
+    const uint32_t here = 0x7F000001u;
+    Re4NetLink* host = re4_net_open(1, port, here);
+    Re4NetLink* guest = re4_net_open(0, port, here);
+    if (!netUntil(host, kNetTogether) || !netUntil(guest, kNetTogether)) bad |= 0x1000;
+    if (re4_net_session(host) == 0 || re4_net_session(host) != re4_net_session(guest)) bad |= 0x2000;
+    re4_net_lose(host, 3);
+    re4_net_lose(guest, 3);
+    Re4NetLink* third = re4_net_open(0, port, here);
+    for (int i = 0; i < 60; i++) {
+        const int v = i * 7;
+        if (!re4_net_send_sure(i & 1 ? host : guest, &v, sizeof v)) bad |= 0x4000;
+        re4_net_send(host, "stale", 5);
+    }
+    static uint8_t buf[kNetMaxData];
+    int next[2] = {0, 1}, stale = 0;
+    for (int t = 0; t < 1200 && (next[0] < 60 || next[1] < 60); t++) {
+        for (int side = 0; side < 2; side++) {  // 0: what the guest sent, at the host
+            int n;
+            while ((n = re4_net_receive(side ? guest : host, buf)) > 0) {
+                if (n == 5) {
+                    stale++;
+                    continue;
+                }
+                int v;
+                memcpy(&v, buf, sizeof v);
+                if (n != sizeof v || v != next[side] * 7) bad |= 0x8000;
+                next[side] += 2;
+            }
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    if (next[0] != 60 || next[1] != 61 || stale == 0) bad |= 0x10000;
+    if (re4_net_state(third) != kNetLooking) bad |= 0x20000;
+    re4_net_close(third);
+    const unsigned before = re4_net_session(host);
+    re4_net_close(guest);
+    if (!netUntil(host, kNetLooking)) bad |= 0x40000;
+    re4_net_lose(host, 0);
+    guest = re4_net_open(0, port, here);
+    if (!netUntil(guest, kNetTogether) || re4_net_session(guest) == before) bad |= 0x80000;
+    re4_net_close(guest);
+    re4_net_close(host);
+    if (bad) {
+        re4_log("  netplay: failed checks 0x%x (%d, %d, %d)", bad, next[0], next[1], stale);
+    }
+    report("netplay", bad == 0);
+}
+
 // The cheat button "unlock the extra games" (runtime/cheats.cpp; game_probe.cpp re4probe_cheat_extras)
 static void testCheatExtras()
 {
@@ -4587,6 +4649,7 @@ int re4_runtime_tests()
     testCodecFace();
     testGrenadeArc();
     testCaseSort();
+    testNetplay();
     testEventSkins();
     testEventSkinFigure();
     testStudio();

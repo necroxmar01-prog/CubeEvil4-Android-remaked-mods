@@ -211,6 +211,10 @@ final class CoreMenu extends Dialog {
     /** A cheat button (1 Killer7, 2 attache case L, 3 money, 4 extra games, 5..9 weapons), off the main thread:
      *  CoreBridge.cheatAction's answer. */
     int cheatAction(int what);
+    /** Two players (24.12.2026): 0 off, 1 host, 2 join (TwoPlayers). */
+    default void twoPlayersChanged(int mode) { }
+    /** The connection as the core tells it (TwoPlayers.label). */
+    default int twoPlayersState() { return 0; }
     /** The game restarts with its language as it is (the extra games; the menu asked first). */
     void restartGame();
     /** Mods (ModStore, wish of the project owner, 08.11.2026): pick a folder to copy into game/mods. */
@@ -282,7 +286,7 @@ final class CoreMenu extends Dialog {
   interface Changed<T> { void accept(T value); }
   // the pages, the main menu's buttons in this order (wish of the project owner, 30.10.2026)
   private static final int HOME = 0, DISPLAY = 1, AUDIO = 2, CONTROLS = 3, PERFORMANCE = 4, CHEATS = 5,
-      MANAGEMENT = 6, CONTROLLER = 7, MODS = 8;
+      MANAGEMENT = 6, CONTROLLER = 7, MODS = 8, TWO_PLAYERS = 9;
   private static final long CHEAT_FLASH_MS = 1500;
   /** The story's player character in the cheat switches: its player type << 5 (runtime/cheats.cpp). */
   static final int CHARACTER_SHIFT = 5, CHARACTER_BITS = 7 << CHARACTER_SHIFT;
@@ -317,7 +321,7 @@ final class CoreMenu extends Dialog {
   private static final int BENCH_GREEN = 0xff223a27, BENCH_GREEN_EDGE = 0xff3b6343, BENCH_TEXT = 0xffc3d6c5;
   private final Handler main = new Handler(Looper.getMainLooper());
   private final int[] scrollY = new int[9];
-  private final Button[] navigation = new Button[9];
+  private final Button[] navigation = new Button[10];
   // the button mapping: the button of each action, the device shown, the action whose keys are being
   // pressed (-1: none) with a combination's first key (0 before it), what the last change did
   private Button[] bindingButtons;
@@ -986,7 +990,8 @@ final class CoreMenu extends Dialog {
     back.setVisibility(page == HOME ? View.GONE : View.VISIBLE);
     int[] titles = {R.string.ingame_title, R.string.ingame_display, R.string.ingame_audio,
         R.string.ingame_controls_page, R.string.ingame_performance, R.string.ingame_cheats,
-        R.string.ingame_management, R.string.ingame_controller_config, R.string.ingame_mods};
+        R.string.ingame_management, R.string.ingame_controller_config, R.string.ingame_mods,
+        R.string.ingame_two_players};
     // only the page's name; the installed version is left of the update button since 0.99.18 (versionLabel); the main
     // page with the app's icon before "CubeEvil4 Options" (1.1.0, the project owner, 21.11.2026: "App Icon und 'CubeEvil4
     // Optionen' nur auf der Hauptseite, bei den Subseiten bleiben die bestehenden Titel")
@@ -1004,7 +1009,7 @@ final class CoreMenu extends Dialog {
     if (page == HOME) home(); else if (page == DISPLAY) display(); else if (page == AUDIO) audio();
     else if (page == CONTROLS) controls(); else if (page == PERFORMANCE) performance();
     else if (page == CHEATS) cheats(); else if (page == CONTROLLER) controller();
-    else if (page == MODS) mods();
+    else if (page == MODS) mods(); else if (page == TWO_PLAYERS) twoPlayers();
     else management();
     separator(body);
     TextView footer = text(s(R.string.ingame_navigation), 14, false);
@@ -1074,6 +1079,7 @@ final class CoreMenu extends Dialog {
     navigation[MANAGEMENT] = nav(third, R.string.ingame_management, R.string.ingame_management_summary, MANAGEMENT);
     // everything of the remake mods on a page of its own (wish of DevJunior, 09.11.2026: "so nothing we added gets lost")
     navigation[MODS] = nav(fourth, R.string.ingame_mods, R.string.ingame_mods_summary, MODS);
+    navigation[TWO_PLAYERS] = nav(fourth, R.string.ingame_two_players, R.string.ingame_two_players_summary, TWO_PLAYERS);
     if (host != null && host.gameLanguages()) gameLanguage();
     // "Source and updates" at the bottom of the main page too (1.1.0, the project owner, 20.11.2026: "Baue bitte den
     // Abschnitt QUELLE UND UPDATES auch auf der Hauptseite des Ingame Menüs unten ein")
@@ -3066,6 +3072,30 @@ final class CoreMenu extends Dialog {
     }
     help(R.string.ingame_cheat_character_help);
   }
+  /** The TWO PLAYERS page (DevJunior, 24.12.2026; the core's runtime/netplay.cpp): off, host or join over the same
+   *  Wi-Fi, and how the connection stands, read again each second while the page is open. Off at every start. */
+  private void twoPlayers() {
+    MenuLayout.Buttons row = buttonsRow(body);
+    selector(row, R.string.ingame_two_players, new String[] {s(R.string.ingame_off), s(R.string.ingame_two_host),
+        s(R.string.ingame_two_join)}, TwoPlayers.chosen(), 0, next -> { if (host != null) host.twoPlayersChanged(next); });
+    TextView line = text("", 15, false);
+    line.setPadding(dp(MenuLayout.GAP), dp(4), dp(MenuLayout.GAP), dp(8)); line.setTextColor(GOLD);
+    line.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    body.addView(line);
+    help(R.string.ingame_two_help);
+    main.post(new Runnable() {
+      @Override public void run() {
+        if (!isShowing() || page != TWO_PLAYERS || line.getParent() == null) return;
+        int state = host == null ? 0 : host.twoPlayersState();
+        int label = TwoPlayers.label(state);
+        String delay = TwoPlayers.delay(state);
+        line.setText(label == 0 ? "" : delay.isEmpty() ? s(label) : s(label) + "  (" + delay + ")");
+        line.setVisibility(label == 0 ? View.GONE : View.VISIBLE);
+        main.postDelayed(this, 1000);
+      }
+    });
+  }
+
   /** The MODS page (wish of DevJunior, 09.11.2026: "everything we added on a tab of its own, so nothing gets lost"):
    *  the remake's gameplay (from Controls), the melee moves, Leon's outfit and the weapon on his back (from Cheats)
    *  and the mod packs (from Management). The preference keys and the host's callbacks stay as they were. */

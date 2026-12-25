@@ -1,0 +1,23 @@
+# Patch 1029 (mods, 24.12.2026). Not a bug of the prototype: only while two players are connected (runtime/netplay.cpp).
+# em.cpp emMove: a villager the other device plays has no routine here: his pose, place and life came over the net, and the
+# hits he takes here are sent there. Of everything else that can be hit, a hit is told to the other device as well.
+--- a/src/game/em.cpp
++++ b/src/game/em.cpp
+@@ -32,6 +32,7 @@
+ #include "shape.h"
+ extern "C" int re4_invisible(void); /* port (patch 0204): runtime/cheats.cpp, the cheat "Invisibility" */
+ extern "C" int re4_bench_freeze(void); /* port (patch 0208): runtime/benchmark.cpp */
++extern "C" int re4_net_em(cEm* em); /* port (patch 1029, mods): runtime/netplay.cpp */
+ extern "C" void re4_quiet_shot_listen(cEm* em, int before); /* port (patch 0273): runtime/quiet_shot.cpp */
+ 
+ 
+@@ -380,7 +381,8 @@
+     }
+     pEm->l_sub = 1e16f;
+     /* port (patch 0208): at a place of the app's benchmark the enemies stand still (no routine, no damage) */
+-    if (!(pEm->id >= 0x10 && pEm->id < 0x40 && re4_bench_freeze())) {
++    /* port (patch 1029, mods): two players: the other device plays him (his pose came over the net) */
++    if (!re4_net_em(pEm) && !(pEm->id >= 0x10 && pEm->id < 0x40 && re4_bench_freeze())) {
+         pEm->dmg.move();
+         /* port (patch 0273): a silenced shot only for the listening enemies near it (runtime/quiet_shot.cpp) */
+         re4_quiet_shot_listen(pEm, 1);

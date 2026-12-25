@@ -1877,12 +1877,14 @@ void re4_cheats_install(void)
 // module (each character has its own files) and takes its costume (PlSetCostume, patch 0195: Leon's
 // rule for the stand-ins but Ada).
 extern "C" void re4_wardrobe_room(void);  // runtime/wardrobe.cpp
+extern "C" void re4_net_room(void);       // runtime/netplay.cpp
 
 void re4_story_char_room(void)
 {
     // Leon's outfit of the app and the weapon on his back (runtime/wardrobe.cpp; the call was lost in a merge of
     // upstream's cheats, DevJunior's report 03.12.2026: "intento ponerle el traje dos ... y nunca cambia")
     re4_wardrobe_room();
+    re4_net_room();
     if (!storyGame()) {
         gSwitched = 0;
         re4_story_ganado = 0;

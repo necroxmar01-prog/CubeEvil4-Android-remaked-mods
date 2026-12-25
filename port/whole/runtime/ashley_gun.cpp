@@ -776,6 +776,28 @@ void shotPath(char* out, size_t n)
     snprintf(out, n, "%s/ashley_pistol_shot.pcm", re4_data_dir());
 }
 
+// her pistol's shot as caught before (kept in a file)
+void savedShot()
+{
+    if (!gShotFileTried) {
+        gShotFileTried = true;
+        char path[1100];
+        shotPath(path, sizeof path);
+        if (FILE* f = fopen(path, "rb")) {
+            static short buf[32000];
+            gShotN = (int) fread(buf, sizeof(short), 32000, f);
+            fclose(f);
+            gShotPcm = buf;
+            re4_log("ashley: the pistol's shot read (%d ms)", gShotN / 32);
+        } else {
+            re4_log("ashley: no pistol shot yet (Leon holding a pistol while she fires catches it)");
+        }
+    }
+    if (gShotPcm && gShotN > 0) {
+        re4_mod_pcm_play(gShotPcm, (unsigned) gShotN, re4_sound_volume(0) * 200 / 100);
+    }
+}
+
 void shotSound(const Vec& muzzle)
 {
     // (23.12.2026) a pack with the weapons' sounds: her pistol's own shot from there, whatever Leon holds
@@ -806,23 +828,7 @@ void shotSound(const Vec& muzzle)
         re4_mod_pcm_play(pcm, (unsigned) n, re4_sound_volume(0) * 200 / 100);
         return;
     }
-    if (!gShotFileTried) {
-        gShotFileTried = true;
-        char path[1100];
-        shotPath(path, sizeof path);
-        if (FILE* f = fopen(path, "rb")) {
-            static short buf[32000];
-            gShotN = (int) fread(buf, sizeof(short), 32000, f);
-            fclose(f);
-            gShotPcm = buf;
-            re4_log("ashley: the pistol's shot read (%d ms)", gShotN / 32);
-        } else {
-            re4_log("ashley: no pistol shot yet (Leon holding a pistol while she fires catches it)");
-        }
-    }
-    if (gShotPcm && gShotN > 0) {
-        re4_mod_pcm_play(gShotPcm, (unsigned) gShotN, re4_sound_volume(0) * 200 / 100);
-    }
+    savedShot();
 }
 
 bool objOurs();
@@ -1105,6 +1111,14 @@ void gunFrame(unsigned)
 #include "ashley_fight.h"
 
 }  // namespace
+
+// The other player's shot (runtime/netplay.cpp): his weapon's own sound from a pack, else the caught pistol's
+extern "C" void re4_partner_shot_sound(int weapon)
+{
+    if (!re4_weapon_sound_shot(weapon)) {
+        savedShot();
+    }
+}
 
 extern "C" {
 

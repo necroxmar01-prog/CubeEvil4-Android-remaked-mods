@@ -133,8 +133,10 @@ extern "C" void re4_core_set_cpu_skip(int on)
 
 // The game thread before Trans (main.cpp, patch 0227): whether this frame's picture is left out. `allowed`: the
 // player plays.
+extern "C" void re4_net_drawn(void);  // runtime/netplay.cpp: all figures have their pose of this frame
 extern "C" void re4_cpu_skip_decide(int allowed)
 {
+    re4_net_drawn();
     readEnv();
     const int want = gWant.load();
     const bool on = want == 1 || want == 2 || (want < 0 && gTest);
