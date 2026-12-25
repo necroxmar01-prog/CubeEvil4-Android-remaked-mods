@@ -792,6 +792,16 @@
     <string name="ingame_mod_add">Mod-Ordner hinzufügen</string>
     <string name="ingame_mod_add_zip">Mods als .zip hinzufügen (einer oder mehrere)</string>
     <string name="ingame_mod_add_all">Alle Mods eines Ordners hinzufügen</string>
+    <string name="ingame_copy_install">Installation aus einem Ordner kopieren</string>
+    <string name="ingame_copy_help">Wähle einen Ordner mit einer CubeEvil4-Installation, die von einem anderen Gerät kopiert wurde, zum Beispiel Download/CubeEvil4. Discs, Mods, Spielstände und HD-Texturen werden in den eigenen Ordner der App kopiert. Was schon da ist, bleibt.\n\nFür ISO-, GCM- oder RVZ-Dateien nimm die Disc-Knöpfe.</string>
+    <string name="ingame_copy_searching">Installation wird gesucht…</string>
+    <string name="ingame_copy_running">Kopieren: %1$s von %2$s</string>
+    <string name="ingame_copy_done">Kopiert. Discs: %1$d, Mods: %2$d.</string>
+    <string name="ingame_copy_nothing">Nichts Neues: Alles aus dem Ordner ist schon da.</string>
+    <string name="ingame_copy_none">In diesem Ordner ist keine CubeEvil4-Installation. Für ISO-, GCM- oder RVZ-Dateien nimm die Disc-Knöpfe.</string>
+    <string name="ingame_copy_space">Zu wenig Speicher: %1$s nötig, %2$s frei.</string>
+    <string name="ingame_copy_failed">Kopieren fehlgeschlagen: %1$s. Was schon da war, ist unverändert.</string>
+    <string name="ingame_copy_cancelled">Kopieren abgebrochen.</string>
     <string name="ingame_mod_remove_one">%1$s entfernen</string>
     <string name="ingame_mod_remove_one_text">„%1$s“ wird gelöscht. Die Änderung gilt nach einem Neustart.</string>
     <string name="ingame_mods_added_all">Hinzugefügt: %1$s</string>

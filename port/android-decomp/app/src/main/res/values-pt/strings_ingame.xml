@@ -797,6 +797,16 @@
     <string name="ingame_mod_add">Adicionar pasta de mod</string>
     <string name="ingame_mod_add_zip">Adicionar mods .zip (um ou vários)</string>
     <string name="ingame_mod_add_all">Adicionar todos os mods de uma pasta</string>
+    <string name="ingame_copy_install">Copiar uma instalação de uma pasta</string>
+    <string name="ingame_copy_help">Escolha uma pasta com uma instalação do CubeEvil4 copiada de outro aparelho, por exemplo Download/CubeEvil4. Os discos, mods, jogos salvos e texturas HD são copiados para a pasta do app. O que já está aqui fica.\n\nPara arquivos ISO, GCM ou RVZ use os botões dos discos.</string>
+    <string name="ingame_copy_searching">Procurando a instalação…</string>
+    <string name="ingame_copy_running">Copiando: %1$s de %2$s</string>
+    <string name="ingame_copy_done">Copiado. Discos: %1$d, mods: %2$d.</string>
+    <string name="ingame_copy_nothing">Nada novo: tudo o que está nessa pasta já está aqui.</string>
+    <string name="ingame_copy_none">Essa pasta não tem uma instalação do CubeEvil4. Para arquivos ISO, GCM ou RVZ use os botões dos discos.</string>
+    <string name="ingame_copy_space">Falta espaço: são necessários %1$s e há %2$s livres.</string>
+    <string name="ingame_copy_failed">A cópia falhou: %1$s. O que já estava aqui continua igual.</string>
+    <string name="ingame_copy_cancelled">Cópia cancelada.</string>
     <string name="ingame_mod_remove_one">Remover %1$s</string>
     <string name="ingame_mod_remove_one_text">“%1$s” será apagado. A mudança vale após reiniciar.</string>
     <string name="ingame_mods_added_all">Adicionados: %1$s</string>

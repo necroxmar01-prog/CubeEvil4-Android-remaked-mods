@@ -80,6 +80,8 @@ jobs:
           java -cp /tmp/jt com.ast.re4decomp.ModSwitchTests
           javac -d /tmp/jt $src/ModSwitch.java $src/MusicStore.java port/android-decomp/tests/MusicStoreTests.java
           java -cp /tmp/jt com.ast.re4decomp.MusicStoreTests
+          javac -d /tmp/jt $src/ModSwitch.java $src/InstallCopy.java $src/disc/*.java port/android-decomp/tests/InstallCopyTests.java
+          java -cp /tmp/jt com.ast.re4decomp.InstallCopyTests
 
       - uses: actions/setup-java@v4
         with:

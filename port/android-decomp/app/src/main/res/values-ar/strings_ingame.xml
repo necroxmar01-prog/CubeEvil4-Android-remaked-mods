@@ -813,6 +813,16 @@
     <string name="ingame_mod_add">إضافة مجلد تعديل</string>
     <string name="ingame_mod_add_zip">إضافة تعديلات ‎.zip (واحد أو أكثر)</string>
     <string name="ingame_mod_add_all">إضافة كل التعديلات في مجلد</string>
+    <string name="ingame_copy_install">نسخ تثبيت من مجلد</string>
+    <string name="ingame_copy_help">اختر مجلدًا فيه تثبيت CubeEvil4 منسوخ من جهاز آخر، مثل Download/CubeEvil4. تُنسخ أقراصه وتعديلاته وملفات الحفظ وخامات HD إلى مجلد التطبيق. ما هو موجود هنا يبقى كما هو.\n\nلملفات ISO أو GCM أو RVZ استخدم أزرار الأقراص.</string>
+    <string name="ingame_copy_searching">جارٍ البحث عن التثبيت…</string>
+    <string name="ingame_copy_running">جارٍ النسخ: %1$s من %2$s</string>
+    <string name="ingame_copy_done">تم النسخ. الأقراص: %1$d، التعديلات: %2$d.</string>
+    <string name="ingame_copy_nothing">لا جديد: كل ما في ذلك المجلد موجود هنا.</string>
+    <string name="ingame_copy_none">لا يوجد في ذلك المجلد تثبيت CubeEvil4. لملفات ISO أو GCM أو RVZ استخدم أزرار الأقراص.</string>
+    <string name="ingame_copy_space">المساحة لا تكفي: المطلوب %1$s والمتاح %2$s.</string>
+    <string name="ingame_copy_failed">فشل النسخ: %1$s. ما كان موجودًا هنا لم يتغير.</string>
+    <string name="ingame_copy_cancelled">أُلغي النسخ.</string>
     <string name="ingame_mod_remove_one">إزالة %1$s</string>
     <string name="ingame_mod_remove_one_text">سيُحذف “%1$s”. يسري التغيير بعد إعادة التشغيل.</string>
     <string name="ingame_mods_added_all">أُضيفت: %1$s</string>

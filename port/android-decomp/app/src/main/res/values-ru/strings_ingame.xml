@@ -800,6 +800,16 @@
     <string name="ingame_mod_add">Добавить папку мода</string>
     <string name="ingame_mod_add_zip">Добавить моды .zip (один или несколько)</string>
     <string name="ingame_mod_add_all">Добавить все моды из папки</string>
+    <string name="ingame_copy_install">Скопировать установку из папки</string>
+    <string name="ingame_copy_help">Выберите папку с установкой CubeEvil4, скопированной с другого устройства, например Download/CubeEvil4. Диски, моды, сохранения и HD-текстуры копируются в папку приложения. То, что уже здесь есть, остаётся.\n\nДля файлов ISO, GCM или RVZ используйте кнопки дисков.</string>
+    <string name="ingame_copy_searching">Поиск установки…</string>
+    <string name="ingame_copy_running">Копирование: %1$s из %2$s</string>
+    <string name="ingame_copy_done">Скопировано. Диски: %1$d, моды: %2$d.</string>
+    <string name="ingame_copy_nothing">Ничего нового: всё из этой папки уже здесь.</string>
+    <string name="ingame_copy_none">В этой папке нет установки CubeEvil4. Для файлов ISO, GCM или RVZ используйте кнопки дисков.</string>
+    <string name="ingame_copy_space">Не хватает места: нужно %1$s, свободно %2$s.</string>
+    <string name="ingame_copy_failed">Не удалось скопировать: %1$s. То, что уже было здесь, не изменилось.</string>
+    <string name="ingame_copy_cancelled">Копирование отменено.</string>
     <string name="ingame_mod_remove_one">Удалить %1$s</string>
     <string name="ingame_mod_remove_one_text">«%1$s» будет удалён. Изменение вступит в силу после перезапуска.</string>
     <string name="ingame_mods_added_all">Добавлены: %1$s</string>

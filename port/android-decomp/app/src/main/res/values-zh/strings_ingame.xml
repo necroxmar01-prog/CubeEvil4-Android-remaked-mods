@@ -789,6 +789,16 @@
     <string name="ingame_mod_add">添加模组文件夹</string>
     <string name="ingame_mod_add_zip">添加 .zip 模组（一个或多个）</string>
     <string name="ingame_mod_add_all">添加文件夹中的所有模组</string>
+    <string name="ingame_copy_install">从文件夹复制安装</string>
+    <string name="ingame_copy_help">选择一个包含从其他设备复制来的 CubeEvil4 安装的文件夹，例如 Download/CubeEvil4。其中的光盘、模组、存档和高清纹理会复制到应用自己的文件夹。这里已有的内容保持不变。\n\nISO、GCM 或 RVZ 文件请使用光盘按钮。</string>
+    <string name="ingame_copy_searching">正在查找安装…</string>
+    <string name="ingame_copy_running">正在复制：%1$s / %2$s</string>
+    <string name="ingame_copy_done">已复制。光盘：%1$d，模组：%2$d。</string>
+    <string name="ingame_copy_nothing">没有新内容：该文件夹中的内容这里都有了。</string>
+    <string name="ingame_copy_none">该文件夹中没有 CubeEvil4 安装。ISO、GCM 或 RVZ 文件请使用光盘按钮。</string>
+    <string name="ingame_copy_space">存储空间不足：需要 %1$s，可用 %2$s。</string>
+    <string name="ingame_copy_failed">复制失败：%1$s。这里已有的内容没有改变。</string>
+    <string name="ingame_copy_cancelled">复制已取消。</string>
     <string name="ingame_mod_remove_one">移除 %1$s</string>
     <string name="ingame_mod_remove_one_text">将删除“%1$s”。更改在重启后生效。</string>
     <string name="ingame_mods_added_all">已添加：%1$s</string>

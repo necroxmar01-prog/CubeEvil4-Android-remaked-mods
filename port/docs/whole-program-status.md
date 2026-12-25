@@ -26931,3 +26931,13 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   Windschutzscheibe.
 - Test: i686, x86_64, armhf gebaut, Laufzeit- und Kerntests ohne Fehler (Filmtest unter qemu wie bisher rot). Für das Verhalten im Spiel gibt es
   hier keinen Test (keine Disc-Daten); auf dem Handy ungeprüft.
+
+### 25.12.2026: Ganze Installation aus einem anderen Ordner übernehmen
+
+- Wunsch von DevJunior („hay teléfonos con seguro de la carpeta Android“): Ab Android 11 darf nur die App selbst in `Android/data` schreiben. Der
+  Startbildschirm hat unter den Disc-Knöpfen „Copy an installation from a folder“: Ordnerauswahl des Systems (keine Berechtigung nötig), dann
+  kopiert `InstallCopy` Discs, Mods, Speicherkarte und HD-Texturpaket in den Ordner der App.
+- Gefunden wird die Installation, egal ob `game`, `files`, ein Ordner darüber oder ein einzelner Disc-Ordner gewählt wird; Discs erkennt sie an
+  `ready.properties`. Was schon da ist, bleibt. Jeder Teil entsteht versteckt und bekommt seinen Namen erst, wenn er vollständig ist. Neben eigenen
+  Mods kommen neue ausgeschaltet an.
+- Test: `tests/InstallCopyTests.java` (auch in der CI), Übersetzungen in Ordnung. Die Ordnerauswahl auf einem Gerät ist ungetestet.

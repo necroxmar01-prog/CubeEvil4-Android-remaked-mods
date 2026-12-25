@@ -46,9 +46,10 @@ public final class MainActivity extends Activity implements ImportManager.Listen
   // all files access opened (back in onResume), a move running
   private TextView folderPath;
   private Button folderChoose, folderReset;
+  private Button copyInstall;  // a whole installation from another folder (InstallCopy)
   private boolean folderPermissionAsked, folderBusy;
   private static boolean folderNoted;  // the note of a folder that cannot be used: once a start
-  private static final int REQUEST_TREE = 40, REQUEST_STORAGE = 41;
+  private static final int REQUEST_TREE = 40, REQUEST_STORAGE = 41, REQUEST_COPY = 42;
   @Override public void onCreate(Bundle state) {
     super.onCreate(state); startupShown=state!=null&&state.getBoolean("startupShown",false); imports = ((Re4Application)getApplication()).imports;
     if (getIntent().getBooleanExtra(SHOW_LAUNCHER, false)) startupShown = true;
@@ -99,6 +100,8 @@ public final class MainActivity extends Activity implements ImportManager.Listen
       disc1State = new TextView(this); disc2State = new TextView(this);
       disc1 = halfButton(importPanel, getString(R.string.import_disc1), () -> choose(1), disc1State);
       disc2 = halfButton(importPanel, getString(R.string.import_disc2), () -> choose(2), disc2State);
+      // phones whose Android folder is locked (DevJunior, 25.12.2026): the app itself brings the installation into its folder
+      copyInstall = button(importPanel, getString(R.string.ingame_copy_install), this::askCopy);
       cancel = halfButton(importPanel, getString(R.string.cancel_import), imports::cancel, null);
     } else {
       disc1 = button(importPanel, getString(R.string.import_disc1), () -> choose(1));
@@ -278,6 +281,15 @@ public final class MainActivity extends Activity implements ImportManager.Listen
           (d, test) -> startActivity(new Intent(this, test == 0 ? ControllerActivity.class : RoomCheckActivity.class))).show();
     }).show();
   }
+  /** What the folder must hold, then the system's folder picker. */
+  private void askCopy() {
+    if (loading || imports.busy || folderBusy) return;
+    new AlertDialog.Builder(this).setTitle(R.string.ingame_copy_install).setMessage(R.string.ingame_copy_help)
+        .setPositiveButton(android.R.string.ok, (d, w) -> {
+          try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQUEST_COPY); }
+          catch (ActivityNotFoundException e) { note(getString(R.string.data_folder_no_picker)); }
+        }).setNegativeButton(android.R.string.cancel, null).show();
+  }
   private void choose(int disc) {
     if (loading) return; Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); startActivityForResult(i, disc);
@@ -285,6 +297,7 @@ public final class MainActivity extends Activity implements ImportManager.Listen
   @Override protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
     if ((request == 1 || request == 2) && result == RESULT_OK && data != null && data.getData() != null) imports.start(data.getData(), request);
+    if (request == REQUEST_COPY && result == RESULT_OK && data != null && data.getData() != null) imports.startFolder(data.getData());
     if (request == REQUEST_TREE && result == RESULT_OK && data != null && data.getData() != null) folderChosen(data.getData());
   }
   @Override protected void onResume() {
@@ -466,6 +479,7 @@ public final class MainActivity extends Activity implements ImportManager.Listen
     discs.setText(getString(R.string.disc_status, getString(discReady(1) ? R.string.ready : R.string.missing), getString(discReady(2) ? R.string.ready : R.string.missing)));
     disc1.setEnabled(imports.root != null && !imports.busy && !loading); disc2.setEnabled(imports.root != null && !imports.busy && !loading); cancel.setEnabled(imports.busy);
     if (core) {
+      copyInstall.setEnabled(imports.root != null && !imports.busy && !loading && !folderBusy);
       cancel.setVisibility(imports.busy ? View.VISIBLE : View.GONE);  // the launcher's two buttons, Cancel while importing
       disc1State.setText(getString(R.string.core_disc_state, 1, discState(1)));
       disc2State.setText(getString(R.string.core_disc_state, 2, discState(2)));

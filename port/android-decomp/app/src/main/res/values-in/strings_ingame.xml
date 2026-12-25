@@ -787,6 +787,16 @@
     <string name="ingame_mod_add">Tambah folder mod</string>
     <string name="ingame_mod_add_zip">Tambah mod .zip (satu atau lebih)</string>
     <string name="ingame_mod_add_all">Tambah semua mod dalam folder</string>
+    <string name="ingame_copy_install">Salin instalasi dari folder</string>
+    <string name="ingame_copy_help">Pilih folder berisi instalasi CubeEvil4 yang disalin dari perangkat lain, misalnya Download/CubeEvil4. Disk, mod, simpanan game, dan tekstur HD-nya disalin ke folder aplikasi. Yang sudah ada di sini tetap ada.\n\nUntuk file ISO, GCM, atau RVZ gunakan tombol disk.</string>
+    <string name="ingame_copy_searching">Mencari instalasi…</string>
+    <string name="ingame_copy_running">Menyalin: %1$s dari %2$s</string>
+    <string name="ingame_copy_done">Tersalin. Disk: %1$d, mod: %2$d.</string>
+    <string name="ingame_copy_nothing">Tidak ada yang baru: semua isi folder itu sudah ada di sini.</string>
+    <string name="ingame_copy_none">Folder itu tidak berisi instalasi CubeEvil4. Untuk file ISO, GCM, atau RVZ gunakan tombol disk.</string>
+    <string name="ingame_copy_space">Penyimpanan kurang: perlu %1$s, tersedia %2$s.</string>
+    <string name="ingame_copy_failed">Gagal menyalin: %1$s. Yang sudah ada di sini tidak berubah.</string>
+    <string name="ingame_copy_cancelled">Penyalinan dibatalkan.</string>
     <string name="ingame_mod_remove_one">Hapus %1$s</string>
     <string name="ingame_mod_remove_one_text">“%1$s” dihapus. Perubahan berlaku setelah dimulai ulang.</string>
     <string name="ingame_mods_added_all">Ditambahkan: %1$s</string>

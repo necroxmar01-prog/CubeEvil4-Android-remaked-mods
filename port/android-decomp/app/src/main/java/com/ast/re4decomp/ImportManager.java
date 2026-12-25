@@ -250,4 +250,45 @@ public final class ImportManager {
       }
     });
   }
+  /** A whole installation (discs, mods, memory card, HD textures) from a folder of the player's (InstallCopy). */
+  public void startFolder(Uri tree) {
+    if (busy || root == null)
+      return;
+    busy = true;
+    cancelled.set(false);
+    status = context.getString(R.string.ingame_copy_searching);
+    notifyUi();
+    worker.execute(() -> {
+      String end;
+      try {
+        final long[] last = {0};
+        InstallCopy.Result r = InstallCopy.run(DocumentNode.of(context.getContentResolver(), tree), root.getParentFile(),
+            (done, total) -> {
+              if (cancelled.get())
+                throw new IOException(context.getString(R.string.ingame_copy_cancelled));
+              long now = System.nanoTime();
+              if (total > 0 && now - last[0] > 200_000_000L) {
+                last[0] = now;
+                status = context.getString(R.string.ingame_copy_running, DataFolder.megabytes(done), DataFolder.megabytes(total));
+                notifyUi();
+              }
+            });
+        end = r.nothing() ? context.getString(R.string.ingame_copy_nothing)
+            : context.getString(R.string.ingame_copy_done, r.discs, r.mods);
+        android.util.Log.i("RE4Import", "installation copied from a folder: " + r.discs + " discs, " + r.mods + " mods"
+            + (r.saves ? ", the memory card" : "") + (r.textures ? ", the HD textures" : ""));
+      } catch (InstallCopy.NotFound e) {
+        end = context.getString(R.string.ingame_copy_none);
+      } catch (InstallCopy.NoSpace e) {
+        end = context.getString(R.string.ingame_copy_space, DataFolder.megabytes(e.need), DataFolder.megabytes(e.free));
+      } catch (IOException | RuntimeException e) {
+        android.util.Log.w("RE4Import", "copying an installation: " + e);
+        end = cancelled.get() ? context.getString(R.string.ingame_copy_cancelled)
+            : context.getString(R.string.ingame_copy_failed, e.getMessage() == null ? e.toString() : e.getMessage());
+      }
+      status = end;
+      busy = false;
+      notifyUi();
+    });
+  }
 }

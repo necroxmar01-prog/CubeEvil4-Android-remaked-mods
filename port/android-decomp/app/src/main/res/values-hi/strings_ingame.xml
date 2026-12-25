@@ -792,6 +792,16 @@
     <string name="ingame_mod_add">मॉड फ़ोल्डर जोड़ें</string>
     <string name="ingame_mod_add_zip">.zip मॉड जोड़ें (एक या कई)</string>
     <string name="ingame_mod_add_all">एक फ़ोल्डर के सभी मॉड जोड़ें</string>
+    <string name="ingame_copy_install">फ़ोल्डर से इंस्टॉलेशन कॉपी करें</string>
+    <string name="ingame_copy_help">ऐसा फ़ोल्डर चुनें जिसमें किसी दूसरे डिवाइस से कॉपी किया गया CubeEvil4 इंस्टॉलेशन हो, जैसे Download/CubeEvil4। उसकी डिस्क, मॉड, सेव गेम और HD टेक्सचर ऐप के अपने फ़ोल्डर में कॉपी होते हैं। जो यहाँ पहले से है वह बना रहता है।\n\nISO, GCM या RVZ फ़ाइलों के लिए डिस्क के बटन इस्तेमाल करें।</string>
+    <string name="ingame_copy_searching">इंस्टॉलेशन खोजा जा रहा है…</string>
+    <string name="ingame_copy_running">कॉपी हो रहा है: %1$s / %2$s</string>
+    <string name="ingame_copy_done">कॉपी हो गया। डिस्क: %1$d, मॉड: %2$d।</string>
+    <string name="ingame_copy_nothing">कुछ नया नहीं: उस फ़ोल्डर का सब कुछ यहाँ पहले से है।</string>
+    <string name="ingame_copy_none">उस फ़ोल्डर में CubeEvil4 इंस्टॉलेशन नहीं है। ISO, GCM या RVZ फ़ाइलों के लिए डिस्क के बटन इस्तेमाल करें।</string>
+    <string name="ingame_copy_space">जगह कम है: %1$s चाहिए, %2$s खाली है।</string>
+    <string name="ingame_copy_failed">कॉपी नहीं हो पाई: %1$s। जो यहाँ पहले से था वह वैसा ही है।</string>
+    <string name="ingame_copy_cancelled">कॉपी रद्द की गई।</string>
     <string name="ingame_mod_remove_one">%1$s हटाएँ</string>
     <string name="ingame_mod_remove_one_text">“%1$s” हटाया जाएगा। बदलाव फिर से शुरू करने के बाद लागू होगा।</string>
     <string name="ingame_mods_added_all">जोड़े गए: %1$s</string>
