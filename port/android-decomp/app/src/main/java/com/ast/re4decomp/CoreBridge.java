@@ -542,6 +542,8 @@ public final class CoreBridge {
   public static native void drag(int phase, float x, float y);
   /** Android's thermal status (-1 unknown) and headroom (NaN unknown) for the lines of Dynamic (ThermalWatch, 0.99.15). */
   public static native void setThermal(int status, float headroom);
+  /** The CPU's and the battery's degrees (NaN unknown), charging 1 / 0 (-1 unknown): the log's PERF lines (PerfReport). */
+  public static native void setTemperatures(float cpu, float battery, int charging);
   /** A swipe across the picture: 1 to the left (the next tab of the game's sub screen), -1 to the right. */
   public static native void swipe(int dir);
   /**

@@ -26847,3 +26847,13 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - **Vulkan am PC:** geht in der Cloud mit lavapipe und glslang 11.11.0 (`-DRE4_BUILD_VK_CHECK=ON -DRE4_GLSLANG_DIR=…`). `TestVkAhead` stürzt
   dort in einem Faden von lavapipe (Mesa 25.2.8) ab; `RE4_CHECK_NO_AHEAD=1` lässt ihn aus.
 - Alles auf dem Gerät noch ungetestet.
+
+### 24.12.2026 (abends, 3): `performance.txt` im Fehlerbericht, Pflanzen vor Kisten in r101
+
+- **`performance.txt`** (Wunsch von DevJunior: „pon esos datos en el informe“): `PerfReport.java` fasst die neuen Protokollzeilen „PERF picture“
+  (`core_mode.cpp`, alle 300 Bilder: Schnittstelle, Raum, Optionen, Zeiten des Zeichenfadens nach Teilen, GPU, Temperaturen, Laden) und
+  „PERF core“ (`gx_decode.cpp`, alle 600: Rechenzeit des Kerns, Vertices, davon behaltene, Umwandlung) zusammen: ein Block je
+  Schnittstelle, Raum und Optionen, für diesen Lauf und den davor. Temperaturen jetzt alle 10 s auch ohne Info-Anzeige.
+- Die Aufteilung des Zeichenfadens nennt die Arbeit für 60 FPS (Zeichenbefehle merken und verschieben) nun einzeln; vorher in „the rest“.
+- **r101-Werkzeug:** Büsche und Laubbäume bleiben 6 m von Kisten, Gegenständen, Türen und Leitern weg (`room_village_build.py hides`).
+- Test: `PerfReportTest` (hier ohne JUnit ausgeführt, in der CI richtig). Auf dem Gerät ungetestet.

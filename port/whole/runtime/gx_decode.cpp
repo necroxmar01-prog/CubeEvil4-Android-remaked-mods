@@ -639,6 +639,7 @@ void hintChunk()
 long long gBoundaryAt;
 long long gFrameMs, gWaitMs;
 u32 gTimedChunks;
+long long gPerfCpuAt;                 // the core thread's processor time at the last PERF line
 long long gIdleAt;                    // re4_idle_ns() at the last log line
 double gFifoBytes, gFifoVertices;     // since the last log line (FIFO: written by the CPU)
 double gListBytes;                    // display list bytes read since the last log line
@@ -678,14 +679,23 @@ void chunkBoundary(u32 xfb, u32 width, u32 height)
             char use[160];
             gCoreUse.Describe(use, sizeof(use));
             const long long idle = re4_idle_ns();
+            const double keptVertices = gKeptVertices.exchange(0) / 600.0, convertMs = gJobMicros.exchange(0) / 1000.0 / 600.0;
+            const long long usedNs = cpuNow - gPerfCpuAt;
+            // (the report's performance.txt, PerfReport.java)
+            re4_log("PERF core ms=%.1f core_cpu=%.1f wait=%.1f idle=%.1f vertices=%.0f kept=%.0f kept_mb=%.1f convert=%.1f "
+                    "threads=%d",
+                    gFrameMs / 600.0, gPerfCpuAt ? usedNs / 1e6 / 600.0 : -1.0, gWaitMs / 600.0,
+                    (idle - gIdleAt) / 1e6 / 600.0, gFifoVertices / 600.0, keptVertices, gKeptBytes.load() / 1048576.0,
+                    convertMs, gJobsOn ? gWorkers : 0);
+            gPerfCpuAt = cpuNow;
             re4_log("GX core: 600 chunks, %.1f ms each, of it %.1f ms waiting for the renderer, %.1f ms idle, "
                     "%.0f KB FIFO, %.0f KB display lists, %.0f vertices; %s; vertices: %.0f batches in %.1f ms on "
                     "%d more threads (with the core thread's share), %.0f draws at once; %.0f vertices kept from the picture "
                     "before (%.1f MB)",
                     gFrameMs / 600.0, gWaitMs / 600.0, (idle - gIdleAt) / 1e6 / 600.0, gFifoBytes / 1024.0 / 600.0,
                     gListBytes / 1024.0 / 600.0, gFifoVertices / 600.0, use, gJobCount / 600.0,
-                    gJobMicros.exchange(0) / 1000.0 / 600.0, gJobsOn ? gWorkers : 0, gJobInline / 600.0,
-                    gKeptVertices.exchange(0) / 600.0, gKeptBytes.load() / 1048576.0);
+                    convertMs, gJobsOn ? gWorkers : 0, gJobInline / 600.0,
+                    keptVertices, gKeptBytes.load() / 1048576.0);
             gJobCount = gJobInline = 0;
             gIdleAt = idle;
             gTimedChunks = 0;

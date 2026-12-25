@@ -2847,6 +2847,8 @@ void GxCore::Draw(const Re4GxDraw &d, const Re4GxChunk &chunk, const MergeCall *
     blended = BlendDraw(d, k, chunk);
   else if (recordDraws)
     RecordDraw(d, k);
+  if (interpPass || recordDraws)
+    Split(GxStats::kSplitBlend);
   // a figure's triangles for the real-time shadows (with the in-between picture's blended matrices)
   if (shadowWanted && !merge) {
     Split(GxStats::kSplitRest);

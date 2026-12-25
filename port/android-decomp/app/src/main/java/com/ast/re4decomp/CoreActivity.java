@@ -539,6 +539,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       } catch (UnsatisfiedLinkError e) {
         thermal.setListener(null);
       }
+      readTemperatures();
     });
     shownLanguage = language();
     Log.i(TAG, "app menu: " + shownLanguage);
@@ -1093,6 +1094,28 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         battery, charge);
     fpsView.setText(InfoHud.styled(text, heat, InfoHud.heat(heatStatus, heatHeadroom), charge, b));
     fpsView.setVisibility(fpsPlace != 0 && menuSupported && !text.isEmpty() && !recording ? View.VISIBLE : View.GONE);
+  }
+
+  /** With every reading of ThermalWatch (10 s), the HUD on or off: the degrees for the report's performance.txt. */
+  private void readTemperatures() {
+    if (!resumed || !hudSensorsBusy.compareAndSet(false, true)) return;
+    final long now = SystemClock.elapsedRealtime();
+    try {
+      hudSensorThread.execute(() -> {
+        try {
+          hudSensors.read(getApplicationContext(), true, true, now);
+          HudSensors.Battery b = hudSensors.battery();
+          CoreBridge.setTemperatures(hudSensors.cpuCelsius(), b != null ? b.celsius : Float.NaN,
+              b == null || !b.present ? -1 : b.plugged ? 1 : 0);
+        } catch (UnsatisfiedLinkError e) {
+          Log.w(TAG, "temperatures: " + e);  // (an older core)
+        } finally {
+          hudSensorsBusy.set(false);
+        }
+      });
+    } catch (java.util.concurrent.RejectedExecutionException e) {
+      hudSensorsBusy.set(false);
+    }
   }
 
   /** (1.2.2) the HUD's temperature and battery read on their thread while it shows them (HudSensors; not in the
@@ -3222,10 +3245,12 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     String heat = thermal != null ? thermal.report(SystemClock.elapsedRealtime()) : "not watched\n";
     // (1.2.2) the CPU's and the battery's degrees now (HudSensors), where Android lets the app read them
     heat += HudSensors.reportLine(this);
+    // where the time and the heat go, of this run and the one before (an OpenGL ES and a Vulkan run in one report)
+    String performance = PerfReport.make(CoreLog.folder(this));
     if (map == null || map.isEmpty())
-      return new String[][] {{"memory-card.txt", card.toString()}, {"controllers.txt", controllers}, {"disc-check.txt", discs},
+      return new String[][] {{"performance.txt", performance}, {"memory-card.txt", card.toString()}, {"controllers.txt", controllers}, {"disc-check.txt", discs},
           {"renderer.txt", renderer}, {"shader-cache.txt", shaders}, {"thermal.txt", heat}};
-    return new String[][] {{"memory-card.txt", card.toString()}, {"address-map.txt", map}, {"controllers.txt", controllers},
+    return new String[][] {{"performance.txt", performance}, {"memory-card.txt", card.toString()}, {"address-map.txt", map}, {"controllers.txt", controllers},
         {"disc-check.txt", discs}, {"renderer.txt", renderer}, {"shader-cache.txt", shaders}, {"thermal.txt", heat}};
   }
 

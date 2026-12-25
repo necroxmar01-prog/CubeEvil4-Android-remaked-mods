@@ -594,7 +594,18 @@ def pines(mesh, room, ground, tex, rng, count=125):
     print("  %d pines" % len(got))
 
 
-def bushes(mesh, room, ground, tex, rng, count=300):
+def hides(p, w, keep_off, what):
+    """A plant `w` wide at `p` that would stand before a crate, an item, a door or a ladder (DevJunior, 24.12.2026: "le puedes
+    quitar al mapa este arbusto en específico? Tapa la caja"): left out, after its random numbers, so that no other one moves."""
+    d = np.hypot(*(keep_off[:, [0, 2]] - p).T)
+    if d.min() > max(w / 2 + 900, 6000):  # (room to see it and to walk up to it)
+        return False
+    q = keep_off[d.argmin()]
+    print("    left out: a %s %.1f m wide at (%.0f, %.0f), %.1f m from (%.0f, %.0f)" % (what, w / 1000, *p, d.min() / 1000, q[0], q[2]))
+    return True
+
+
+def bushes(mesh, room, ground, tex, keep_off, rng, count=300):
     """Autumn undergrowth behind the fences: two crossed cards each."""
     way = np.concatenate([t.reshape(-1, 3) for _, x, t in room if x in OPEN or x in ROOFS])[:, [0, 2]]
     got = tries = 0
@@ -609,6 +620,8 @@ def bushes(mesh, room, ground, tex, rng, count=300):
         got += 1
         h = rng.uniform(1900, 4600)
         w, yaw, u = h * rng.uniform(1.0, 1.5), rng.uniform(0, 3.14), int(rng.integers(2)) * 0.5
+        if hides(p, w, keep_off, "bush"):
+            continue
         foot = np.array([p[0], y - 120, p[1]])
         for k in range(2):
             s = np.array([math.cos(yaw + k * 1.57), 0, math.sin(yaw + k * 1.57)])
@@ -652,7 +665,7 @@ def cards(mesh, tex, foot, w, h, u, wide, count, rng, up=0.4):
                 mesh.tri(tex, [q[j] for j in i], [uv[j] for j in i], [n[j] for j in i])
 
 
-def leafy_trees(mesh, room, ground, tex, rng, count=46):
+def leafy_trees(mesh, room, ground, tex, keep_off, rng, count=46):
     """Broad trees in autumn between the bushes and the pines."""
     way = np.concatenate([t.reshape(-1, 3) for _, x, t in room if x in OPEN or x in ROOFS])[:, [0, 2]]
     got, tries = [], 0
@@ -666,7 +679,8 @@ def leafy_trees(mesh, room, ground, tex, rng, count=46):
             continue
         got.append(p)
         h = rng.uniform(5200, 9800)
-        cards(mesh, tex, np.array([p[0], y - 200, p[1]]), h * rng.uniform(0.85, 1.1), h, int(rng.integers(2)) * 0.5, 0.5, 3, rng)
+        w, side = h * rng.uniform(0.85, 1.1), int(rng.integers(2)) * 0.5
+        cards(Mesh() if hides(p, w, keep_off, "tree") else mesh, tex, np.array([p[0], y - 200, p[1]]), w, h, side, 0.5, 3, rng)
     print("  %d leafy trees" % len(got))
 
 
@@ -1006,8 +1020,8 @@ def main():
     torches(foot, shine, fires, room, ground, tex["timber"], tex["flame"], tex["halo"], rng)
     mist(fog, room, ground, tex["mist"], rng)
     pines(far, room, ground, tex["pine"], rng)
-    bushes(far, room, ground, tex["bush"], rng)
-    leafy_trees(far, room, ground, tex["tree"], rng)
+    bushes(far, room, ground, tex["bush"], keep, rng)
+    leafy_trees(far, room, ground, tex["tree"], keep, rng)
     grass(green, room, ground, tex["grass"], keep, rng)
     falling(air, tex["leaf"], rng)
     hills(wide, tex["hill"], rng)

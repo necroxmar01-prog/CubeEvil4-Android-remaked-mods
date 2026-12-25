@@ -624,6 +624,8 @@ std::atomic<int> photoMask{0};
 // read by the render thread): Dynamic's lines name them, so a report shows whether a step down came with heat
 std::atomic<int> thermalStatus{-2};
 std::atomic<int> thermalHeadroom{-1};  // headroom x 100, -1 unknown
+// the CPU's hottest sensor and the battery (degrees C x 10, -10 unknown), charging (1, 0, -1 unknown): for the PERF line
+std::atomic<int> warmCpu{-10}, warmBattery{-10}, warmCharging{-1};
 
 // "; heat: moderate, headroom 0.71" for a line of Dynamic ("" while the app said nothing)
 std::string heatText() {
@@ -3797,16 +3799,33 @@ bool drawGx() {
         LOG("GX render thread split per chunk: draw calls %.1f ms, uniform blocks %.1f, binds (programs, textures, "
             "vertex setup) %.1f, render state %.1f, vertex buffers %.1f; shader keys and programs %.1f, textures in "
             "(decode, upload) %.1f, BP (EFB copies, clears, effects) %.1f, XF %.1f, real-time shadows %.1f, mist, bloom "
-            "and flares %.1f, the rest %.1f",
+            "and flares %.1f, 60 FPS (draws noted and moved) %.1f, the rest %.1f",
             split[GxStats::kSplitDraw], split[GxStats::kSplitUniform], split[GxStats::kSplitBind],
             split[GxStats::kSplitState], split[GxStats::kSplitVertices], split[GxStats::kSplitProgram],
             split[GxStats::kSplitTexture], split[GxStats::kSplitBp], split[GxStats::kSplitXf],
-            split[GxStats::kSplitShadow], split[GxStats::kSplitPost], split[GxStats::kSplitRest]);
+            split[GxStats::kSplitShadow], split[GxStats::kSplitPost], split[GxStats::kSplitBlend],
+            split[GxStats::kSplitRest]);
         if (const unsigned passes = s.shadowPasses - gxWork.shadowPasses)
           LOG("real-time shadows, each picture: casters taken %.2f ms, maps and hair %.2f, driver's calls %.2f; %u triangles "
               "on %u points", (s.shadowNs[0] - gxWork.shadowNs[0]) / 1e6 / passes,
               (s.shadowNs[1] - gxWork.shadowNs[1]) / 1e6 / passes, (s.shadowNs[2] - gxWork.shadowNs[2]) / 1e6 / passes,
               s.shadowTriangles, s.shadowPoints);
+        // the same figures and what was switched on, for the report's performance.txt (PerfReport.java reads this line)
+        if (gxRunCount >= 100) LOG("PERF picture api=%s room=r%03x scale=%.1f fps60=%d shadows=%d depth=%d colour=%d bloom=%d dof=%d light=%d "
+            "game=%.1f shown=%.1f run=%.1f run_cpu=%.1f gpu=%.1f draws=%.0f draw=%.1f uniform=%.1f bind=%.1f state=%.1f "
+            "vertices=%.1f programs=%.1f textures=%.1f copies=%.1f xf=%.1f shadow=%.1f effects=%.1f blend=%.1f rest=%.1f "
+            "buffers=%.1f cpu_c=%.1f battery_c=%.1f charging=%d headroom=%.2f",
+            gx->Api() == re4gx::GxApi::kVulkan ? "vulkan" : "opengl", static_cast<unsigned>(frame.room), gx->Halves() / 2.0,
+            optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff ? 1 : 0, optShadows.load(), optLightFx.load(),
+            optColour.load() / 4, optBloom.load(), optDof.load(), optFigureLight.load(), seconds > 0 ? n / seconds : 0.0,
+            seconds > 0 ? gxFrames / seconds : 0.0, gxRunMs / n, gxRunCpuNs / 1e6 / n,
+            timed ? (s.gpuMicros - gxWork.gpuMicros) / 1000.0 / timed : -1.0, (s.draws - gxDraws) / n,
+            split[GxStats::kSplitDraw], split[GxStats::kSplitUniform], split[GxStats::kSplitBind],
+            split[GxStats::kSplitState], split[GxStats::kSplitVertices], split[GxStats::kSplitProgram],
+            split[GxStats::kSplitTexture], split[GxStats::kSplitBp], split[GxStats::kSplitXf],
+            split[GxStats::kSplitShadow], split[GxStats::kSplitPost], split[GxStats::kSplitBlend],
+            split[GxStats::kSplitRest], (s.blocksMade - gxWork.blocksMade) / n, warmCpu.load() / 10.0,
+            warmBattery.load() / 10.0, warmCharging.load(), thermalHeadroom.load() / 100.0);
         // Vulkan: its waits, submits and presents per picture, the shaders and pipelines it made (vulkan-bauplan E8)
         const std::string vkLine = gx->TimingLine();
         if (!vkLine.empty())
@@ -4318,6 +4337,14 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setThermal(J
                                                                              jfloat headroom) {
   thermalStatus.store(status);
   thermalHeadroom.store(headroom == headroom && headroom >= 0.f ? static_cast<int>(headroom * 100.f + 0.5f) : -1);
+}
+
+// The temperatures ThermalWatch's reading goes with (HudSensors; NaN unknown), for the report's performance.txt
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setTemperatures(JNIEnv *, jclass, jfloat cpu,
+                                                                                  jfloat battery, jint charging) {
+  warmCpu.store(cpu == cpu ? static_cast<int>(cpu * 10.f + 0.5f) : -10);
+  warmBattery.store(battery == battery ? static_cast<int>(battery * 10.f + 0.5f) : -10);
+  warmCharging.store(charging);
 }
 
 // The finger beside the touch controls as it moves (CoreActivity.watchTap, 1.1.2: dragging an item of the attache case):
