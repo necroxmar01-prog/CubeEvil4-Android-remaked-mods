@@ -741,6 +741,8 @@
     <string name="ingame_two_looking">Ricerca di chi ospita. Chiudi il menu e continua; la ricerca prosegue.</string>
     <string name="ingame_two_together">Connessi: entrambi nella stessa zona.</string>
     <string name="ingame_two_apart">Connessi: l\'altro giocatore è in un menu, in una scena o in un\'altra zona.</string>
+    <string name="ingame_two_start_here">Connessi. Ora chiudi il menu e inizia o carica una partita su questo dispositivo: chi si è unito appare dove si trova l\'host.</string>
+    <string name="ingame_two_start_there">Connessi. L\'altro giocatore deve ancora chiudere il menu e iniziare o caricare una partita.</string>
     <string name="ingame_two_silent">Connessi, ma ora non arriva nulla dall\'altro dispositivo.</string>
     <string name="ingame_two_version">L\'altro dispositivo ha un\'altra versione dell\'app. Installa lo stesso APK su entrambi.</string>
     <string name="ingame_two_no_network">Connessione impossibile. Attiva il Wi-Fi e riprova.</string>

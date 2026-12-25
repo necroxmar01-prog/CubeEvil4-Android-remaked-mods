@@ -20,6 +20,8 @@
     <!-- the in-game menu's update button (AppUpdate): asks GitHub for the newest release and opens its page in the
          browser (since 0.99.6 no download or install in the app, so no permission to install apps) -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- two players over Wi-Fi: it stays awake meanwhile (CoreActivity.keepWifiAwake) -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- largeHeap: on 64 bit the core takes MEM1 from ART's large object space
          (core_mode.cpp holdMem1InLargeObjectSpace), for a moment with up to
          about 250 MB of arrays that count as Java memory -->

@@ -30,8 +30,10 @@ namespace {
 
 constexpr uint32_t kMagic = 0x4D324543;  // "CE2M"
 constexpr uint16_t kVersion = 3;         // raised with every change of the messages (here or in netplay.cpp)
-constexpr long long kAskEvery = 1000, kCallEvery = 300, kLifeEvery = 500, kAgainAfter = 80;
+constexpr long long kAskEvery = 500, kSweepEvery = 3000, kCallEvery = 300, kLifeEvery = 500, kAgainAfter = 80;
 constexpr long long kSilentAfter = 3000, kGoneAfter = 180000, kGoneFar = 45000;  // (far: then both call each other again)
+// one who was let in and never says a word, or falls silent, must not keep the others out (reports of 25.12.2026: three minutes)
+constexpr long long kProveIn = 8000, kStrangerAfter = 5000;
 constexpr long long kStunFirst = 700, kStunRest = 15000, kStunWait = 6000, kNoWayAfter = 40000;
 constexpr size_t kMaxWaiting = 256, kMaxIn = 512, kFlying = 8;
 
@@ -234,7 +236,9 @@ struct Re4NetLink {
     Place peer;
     uint32_t session = 0;  // 0: alone
     uint32_t asked = 0;    // the joining device's number for its next session
-    long long heard = 0, asks = 0, life = 0, sureSent = 0;
+    long long heard = 0, since = 0, swept = -100000;  // (since: together; swept: every address asked)
+    bool proved = false;   // something of this session came from the other one
+    long long asks = 0, life = 0, sureSent = 0;
     uint32_t dataOut = 0, dataIn = 0;
     uint32_t sureFront = 1, sureIn = 0;     // the number of the first one waiting; the last one taken
     size_t flying = 0;                      // of those waiting, sent
@@ -304,7 +308,8 @@ struct Re4NetLink {
     {
         peer = who;
         session = number;
-        heard = now;
+        heard = since = now;
+        proved = false;
         dataOut = dataIn = sureIn = 0;
         sureFront = 1;
         flying = 0;
@@ -328,12 +333,31 @@ struct Re4NetLink {
         state = kNetLooking;
     }
 
+    // one of this device's own addresses (two Wi-Fi interfaces of one phone hear each other)
+    bool ownAddress(const Place& p) const
+    {
+        if (!p.isV4() || (p.v4Address() >> 24) == 127) return false;
+        ifreq list[16];
+        ifconf c{};
+        c.ifc_len = sizeof list;
+        c.ifc_req = list;
+        if (ioctl(fd, SIOCGIFCONF, &c) < 0) return false;
+        for (int i = 0; i < c.ifc_len / static_cast<int>(sizeof(ifreq)); i++) {
+            if (ntohl(reinterpret_cast<const sockaddr_in*>(&list[i].ifr_addr)->sin_addr.s_addr) == p.v4Address()) return true;
+        }
+        return false;
+    }
+
+    // The whole network at once, and now and then every address by itself (some access points swallow the first kind; all of them
+    // each second drowned the answers in address questions)
     void ask()
     {
         if (onlyPeer) {
             put(Place::v4(onlyPeer, port), kAsk, 0, nullptr, 0);
             return;
         }
+        const bool sweep = asks - swept >= kSweepEvery;
+        if (sweep) swept = asks;
         ifreq list[16];
         ifconf c{};
         c.ifc_len = sizeof list;
@@ -346,7 +370,7 @@ struct Re4NetLink {
                 !(f.ifr_flags & IFF_BROADCAST)) {
                 continue;  // (the mobile network's is point to point)
             }
-            for (uint32_t k = 1; k <= 255; k++) {
+            for (uint32_t k = sweep ? 1 : 255; k <= 255; k++) {
                 const uint32_t a = (own & 0xFFFFFF00u) | k;
                 if (a != own) put(Place::v4(a, port), kAsk, 0, nullptr, 0);
             }
@@ -486,10 +510,15 @@ struct Re4NetLink {
         }
         if (h.kind == kAsk) {
             if (!host || !keyed(data, n)) return;
-            // his own device again, its old connection dead (the app started anew)
-            const bool again = session && h.session != session && (far || memcmp(from.ip, peer.ip, 16) == 0) && now - heard > 1500;
+            if (h.session != session && ownAddress(from)) return;
+            // his own device again, its old connection dead (the app started anew, maybe with another address)
+            const bool again = session && h.session != session &&
+                               now - heard > (far || memcmp(from.ip, peer.ip, 16) == 0 ? 1500 : kStrangerAfter);
             if (!session || again) together(from, h.session, now);
-            if (h.session == session) putKeyed(from, kWelcome);
+            if (h.session == session) {
+                putKeyed(from, kWelcome);
+                if (!far) putKeyed(from, kWelcome);  // (a sleeping Wi-Fi loses the first one)
+            }
             return;
         }
         if (h.kind == kWelcome) {
@@ -506,6 +535,7 @@ struct Re4NetLink {
         }
         if (!session || h.session != session || !(from == peer)) return;
         heard = now;
+        proved = true;
         if (state == kNetSilent) state = kNetTogether;
         switch (h.kind) {
         case kLife:
@@ -710,7 +740,9 @@ struct Re4NetLink {
             flying = 0;
             fly(now);
         }
-        if (now - heard >= (far ? kGoneFar : kGoneAfter)) {
+        if (!far && !proved && now - since >= kProveIn) {
+            alone("no word from it");
+        } else if (now - heard >= (far ? kGoneFar : kGoneAfter)) {
             alone("nothing heard for a long time");
         } else if (now - heard >= kSilentAfter && state == kNetTogether) {
             state = kNetSilent;

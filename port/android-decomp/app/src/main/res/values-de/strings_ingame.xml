@@ -738,6 +738,8 @@
     <string name="ingame_two_looking">Sucht den Gastgeber. Menü schließen und weiterspielen; die Suche läuft weiter.</string>
     <string name="ingame_two_together">Verbunden: beide im selben Raum.</string>
     <string name="ingame_two_apart">Verbunden: Der andere ist in einem Menü, einer Zwischensequenz oder einem anderen Raum.</string>
+    <string name="ingame_two_start_here">Verbunden. Schließe jetzt das Menü und starte oder lade auf diesem Gerät ein Spiel: Wer beigetreten ist, erscheint beim Gastgeber.</string>
+    <string name="ingame_two_start_there">Verbunden. Der andere Spieler muss noch das Menü schließen und ein Spiel starten oder laden.</string>
     <string name="ingame_two_silent">Verbunden, aber vom anderen Gerät kommt gerade nichts.</string>
     <string name="ingame_two_version">Das andere Gerät hat eine andere App-Version. Auf beiden dieselbe APK installieren.</string>
     <string name="ingame_two_no_network">Keine Verbindung möglich. WLAN einschalten und erneut versuchen.</string>

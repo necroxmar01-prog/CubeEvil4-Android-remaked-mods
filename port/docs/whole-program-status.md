@@ -26941,3 +26941,16 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   `ready.properties`. Was schon da ist, bleibt. Jeder Teil entsteht versteckt und bekommt seinen Namen erst, wenn er vollständig ist. Neben eigenen
   Mods kommen neue ausgeschaltet an.
 - Test: `tests/InstallCopyTests.java` (auch in der CI), Übersetzungen in Ordnung. Die Ordnerauswahl auf einem Gerät ist ungetestet.
+
+### 25.12.2026 (2): Mehrspieler: Verbindung kam erst nach drei Minuten, der Zweite wusste nicht weiter (zwei Berichte von 01:09)
+
+- Beide Geräte waren verbunden, das zweite blieb aber im Titel mit offenem App-Menü: Es fehlte der Hinweis, dass beide ein Spiel laufen haben
+  müssen. Neu zwei Zustände im Menü und als Meldung („start or load a game on this device“, „the other player still has to …“), Bits 6 und 7 von
+  Kommando 33.
+- **Drei Minuten Sperre:** Der Gastgeber nahm um 01:04:25 jemanden an, von dem danach nie etwas kam (wer es war, ist offen; das zweite Gerät hatte da
+  noch nicht gefragt), und ließ andere Adressen bis zum Ablauf von 180 s nicht herein. Jetzt: Wer 8 s nach der Annahme nichts gesagt hat, fliegt
+  hinaus; ein Fremder löst einen ab, der 5 s schweigt; Anfragen von eigenen Adressen zählen nicht.
+- **Antworten gingen verloren** (2,3 s bis zur Annahme): alle 254 Adressen nur noch alle 3 s einzeln, dafür zweimal je Sekunde an alle zugleich; die
+  Zusage zweimal; WLAN bleibt wach (`WifiLock`, Berechtigung `WAKE_LOCK`).
+- Test: Laufzeittest `netplay` um einen stummen Gast erweitert (mit dem alten Code rot, jetzt grün), i686, x86_64, armhf ohne Fehler (Filmtest unter
+  qemu wie bisher rot). Zusammen im selben Raum ist auf Geräten weiterhin ungetestet.

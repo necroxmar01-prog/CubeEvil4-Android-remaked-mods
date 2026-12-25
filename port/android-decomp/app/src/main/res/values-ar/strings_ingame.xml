@@ -755,6 +755,8 @@
     <string name="ingame_two_looking">جارٍ البحث عن المضيف. أغلق القائمة وواصل اللعب؛ يستمر البحث.</string>
     <string name="ingame_two_together">متصلان: كلاهما في المنطقة نفسها.</string>
     <string name="ingame_two_apart">متصلان: اللاعب الآخر في قائمة أو مشهد أو منطقة أخرى.</string>
+    <string name="ingame_two_start_here">تم الاتصال. أغلق القائمة الآن وابدأ لعبة أو حمّلها على هذا الجهاز: من انضم يظهر حيث يوجد المضيف.</string>
+    <string name="ingame_two_start_there">تم الاتصال. ما زال على اللاعب الآخر إغلاق القائمة وبدء لعبة أو تحميلها.</string>
     <string name="ingame_two_silent">متصلان، لكن لا يصل شيء من الجهاز الآخر الآن.</string>
     <string name="ingame_two_version">على الجهاز الآخر إصدار مختلف من التطبيق. ثبّت ملف APK نفسه على الجهازين.</string>
     <string name="ingame_two_no_network">لا يمكن الاتصال. شغّل Wi-Fi وحاول مجددًا.</string>

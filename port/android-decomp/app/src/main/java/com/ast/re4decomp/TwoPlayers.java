@@ -102,7 +102,7 @@ final class TwoPlayers {
 
   static String own(String answer) { return answer == null || answer.length() < 2 ? "" : answer.substring(1); }
 
-  /** Bits 0..3 the connection, 4 this device hosts, 5 both play in the same room, 8..15 the delay in ms. */
+  /** Bits 0..3 the connection, 4 this device hosts, 5 both play in the same room, 6 a game runs here, 7 one on the other device, 8..15 the delay in ms. */
   static int state() { return chosen == OFF ? 0 : CoreBridge.cheatAction(STATE); }
 
   static boolean together(int state) {
@@ -114,7 +114,8 @@ final class TwoPlayers {
   static int label(int state) {
     switch (state & 15) {
       case LOOKING: return internet ? R.string.ingame_two_calling : (state & 16) != 0 ? R.string.ingame_two_waiting : R.string.ingame_two_looking;
-      case TOGETHER: return (state & 32) != 0 ? R.string.ingame_two_together : R.string.ingame_two_apart;
+      case TOGETHER: return (state & 32) != 0 ? R.string.ingame_two_together : (state & 64) == 0 ? R.string.ingame_two_start_here
+          : (state & 128) == 0 ? R.string.ingame_two_start_there : R.string.ingame_two_apart;
       case SILENT: return R.string.ingame_two_silent;
       case VERSION: return R.string.ingame_two_version;
       case NO_NETWORK: return R.string.ingame_two_no_network;

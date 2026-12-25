@@ -738,6 +738,8 @@
     <string name="ingame_two_looking">होस्ट की खोज। मेन्यू बंद करके खेलते रहें; खोज चलती रहती है।</string>
     <string name="ingame_two_together">जुड़े हुए: दोनों एक ही जगह।</string>
     <string name="ingame_two_apart">जुड़े हुए: दूसरा खिलाड़ी मेन्यू, दृश्य या किसी और जगह में है।</string>
+    <string name="ingame_two_start_here">कनेक्ट हो गए। अब मेनू बंद करें और इस डिवाइस पर गेम शुरू या लोड करें: जो जुड़ा है वह होस्ट के पास दिखाई देगा।</string>
+    <string name="ingame_two_start_there">कनेक्ट हो गए। दूसरे खिलाड़ी को अभी मेनू बंद करके गेम शुरू या लोड करना है।</string>
     <string name="ingame_two_silent">जुड़े हुए, पर अभी दूसरे डिवाइस से कुछ नहीं आ रहा।</string>
     <string name="ingame_two_version">दूसरे डिवाइस पर ऐप का अलग संस्करण है। दोनों पर एक ही APK लगाएँ।</string>
     <string name="ingame_two_no_network">कनेक्शन संभव नहीं। Wi-Fi चालू करके फिर कोशिश करें।</string>

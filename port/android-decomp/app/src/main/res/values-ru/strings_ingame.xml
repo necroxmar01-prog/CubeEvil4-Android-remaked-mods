@@ -744,6 +744,8 @@
     <string name="ingame_two_looking">Поиск создателя игры. Закройте меню и играйте; поиск продолжается.</string>
     <string name="ingame_two_together">Соединено: оба в одной зоне.</string>
     <string name="ingame_two_apart">Соединено: другой игрок в меню, в сцене или в другой зоне.</string>
+    <string name="ingame_two_start_here">Соединено. Теперь закройте меню и начните или загрузите игру на этом устройстве: присоединившийся появится рядом с хостом.</string>
+    <string name="ingame_two_start_there">Соединено. Другому игроку ещё нужно закрыть меню и начать или загрузить игру.</string>
     <string name="ingame_two_silent">Соединено, но сейчас от другого устройства ничего не приходит.</string>
     <string name="ingame_two_version">На другом устройстве другая версия приложения. Установите один и тот же APK.</string>
     <string name="ingame_two_no_network">Соединение невозможно. Включите Wi-Fi и попробуйте снова.</string>

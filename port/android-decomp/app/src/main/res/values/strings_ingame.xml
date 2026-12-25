@@ -756,6 +756,8 @@
     <string name="ingame_two_looking">Looking for the host. Close this menu to play on; the search goes on.</string>
     <string name="ingame_two_together">Connected: both in the same room.</string>
     <string name="ingame_two_apart">Connected: the other player is in a menu, a cutscene or another room.</string>
+    <string name="ingame_two_start_here">Connected. Now close the menu and start or load a game on this device: whoever joined appears where the host is.</string>
+    <string name="ingame_two_start_there">Connected. The other player still has to close the menu and start or load a game.</string>
     <string name="ingame_two_silent">Connected, but nothing heard from the other device right now.</string>
     <string name="ingame_two_version">The other device has a different version of the app. Install the same APK on both.</string>
     <string name="ingame_two_no_network">No connection possible. Turn on Wi-Fi and try again.</string>

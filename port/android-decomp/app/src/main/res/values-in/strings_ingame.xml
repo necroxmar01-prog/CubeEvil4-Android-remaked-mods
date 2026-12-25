@@ -734,6 +734,8 @@
     <string name="ingame_two_looking">Mencari tuan rumah. Tutup menu ini dan lanjutkan; pencarian terus berjalan.</string>
     <string name="ingame_two_together">Terhubung: keduanya di area yang sama.</string>
     <string name="ingame_two_apart">Terhubung: pemain lain di menu, adegan, atau area lain.</string>
+    <string name="ingame_two_start_here">Terhubung. Sekarang tutup menu dan mulai atau muat permainan di perangkat ini: yang bergabung muncul di tempat tuan rumah.</string>
+    <string name="ingame_two_start_there">Terhubung. Pemain lain masih harus menutup menu dan memulai atau memuat permainan.</string>
     <string name="ingame_two_silent">Terhubung, tetapi saat ini tidak ada kabar dari perangkat lain.</string>
     <string name="ingame_two_version">Perangkat lain memakai versi aplikasi yang berbeda. Pasang APK yang sama di keduanya.</string>
     <string name="ingame_two_no_network">Tidak bisa terhubung. Nyalakan Wi-Fi dan coba lagi.</string>

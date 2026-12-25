@@ -742,6 +742,8 @@
     <string name="ingame_two_looking">À procura do anfitrião. Feche este menu e continue; a procura prossegue.</string>
     <string name="ingame_two_together">Ligados: os dois na mesma zona.</string>
     <string name="ingame_two_apart">Ligados: o outro jogador está num menu, numa cena ou noutra zona.</string>
+    <string name="ingame_two_start_here">Conectados. Agora feche o menu e inicie ou carregue um jogo neste aparelho: quem entrou aparece onde está o anfitrião.</string>
+    <string name="ingame_two_start_there">Conectados. Falta o outro jogador fechar o menu e iniciar ou carregar um jogo.</string>
     <string name="ingame_two_silent">Ligados, mas agora nada chega do outro aparelho.</string>
     <string name="ingame_two_version">O outro aparelho tem outra versão da app. Instale o mesmo APK nos dois.</string>
     <string name="ingame_two_no_network">Sem ligação possível. Ligue o Wi-Fi e tente de novo.</string>

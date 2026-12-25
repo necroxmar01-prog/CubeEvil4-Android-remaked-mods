@@ -3990,6 +3990,27 @@ static void testNetplay()
     if (!netUntil(guest, kNetTogether) || re4_net_session(guest) == before) bad |= 0x80000;
     re4_net_close(guest);
     re4_net_close(host);
+    // one from another address asks, is let in and never says a word again: the next one must not wait for minutes
+    // (DevJunior's two reports of 25.12.2026)
+    {
+        host = re4_net_open(1, port + 1, here);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        const int s = socket(AF_INET, SOCK_DGRAM, 0);
+        sockaddr_in a{};
+        a.sin_family = AF_INET;
+        a.sin_addr.s_addr = htonl(0x7F000002u);
+        const uint32_t ask[4] = {0x4D324543u, 3u, 4711u, 0u};
+        if (bind(s, (sockaddr*) &a, sizeof a) != 0) bad |= 0x10000000;
+        a.sin_addr.s_addr = htonl(here);
+        a.sin_port = htons((uint16_t) (port + 1));
+        if (sendto(s, ask, sizeof ask, 0, (sockaddr*) &a, sizeof a) != sizeof ask) bad |= 0x10000000;
+        if (!netUntil(host, kNetTogether) || re4_net_session(host) != 4711u) bad |= 0x20000000;
+        guest = re4_net_open(0, port + 1, here);
+        if (!netUntil(guest, kNetTogether) && !netUntil(guest, kNetTogether)) bad |= 0x40000000;
+        close(s);
+        re4_net_close(guest);
+        re4_net_close(host);
+    }
     // over the internet: a STUN server of the test's own, the codes exchanged, one in the middle of a message
     {
         const int s = socket(AF_INET, SOCK_DGRAM, 0);

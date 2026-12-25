@@ -736,6 +736,8 @@
     <string name="ingame_two_looking">正在寻找主持者。关闭菜单继续游戏，搜索会继续。</string>
     <string name="ingame_two_together">已连接：两人在同一区域。</string>
     <string name="ingame_two_apart">已连接：另一位玩家在菜单、过场或其他区域。</string>
+    <string name="ingame_two_start_here">已连接。现在请关闭菜单，在此设备上开始或载入游戏：加入的玩家会出现在主机所在的位置。</string>
+    <string name="ingame_two_start_there">已连接。另一位玩家还需要关闭菜单并开始或载入游戏。</string>
     <string name="ingame_two_silent">已连接，但目前收不到另一台设备的消息。</string>
     <string name="ingame_two_version">另一台设备的应用版本不同。请在两台设备上安装同一个 APK。</string>
     <string name="ingame_two_no_network">无法连接。请打开 Wi-Fi 后重试。</string>

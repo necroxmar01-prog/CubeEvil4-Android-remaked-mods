@@ -373,16 +373,35 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private final Runnable twoPlayersWatch = new Runnable() {
     @Override public void run() {
       if (isFinishing() || TwoPlayers.chosen() == TwoPlayers.OFF) return;
-      boolean here = TwoPlayers.together(TwoPlayers.state());
+      int state = TwoPlayers.state();
+      boolean here = TwoPlayers.together(state);
       if (here != twoPlayersHere) {
         twoPlayersHere = here;
-        Toast.makeText(CoreActivity.this, here ? R.string.ingame_two_joined : R.string.ingame_two_left,
-            Toast.LENGTH_SHORT).show();
+        Toast.makeText(CoreActivity.this, !here ? R.string.ingame_two_left
+            // (reports of 25.12.2026: connected, and the second one waited in the title)
+            : (state & 64) == 0 ? R.string.ingame_two_start_here : R.string.ingame_two_joined, Toast.LENGTH_LONG).show();
       }
       if (here) twoPlayersMods();
       main.postDelayed(this, 1500);
     }
   };
+  private android.net.wifi.WifiManager.WifiLock wifiAwake;
+  /** While two play over Wi-Fi it must not doze: answers came seconds late or not at all (reports of 25.12.2026). */
+  private void keepWifiAwake(boolean on) {
+    try {
+      if (wifiAwake == null) {
+        if (!on) return;
+        android.net.wifi.WifiManager wifi = (android.net.wifi.WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+        if (wifi == null) return;
+        wifiAwake = wifi.createWifiLock(android.os.Build.VERSION.SDK_INT >= 29 ? android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            : android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "CubeEvil4:players");
+        wifiAwake.setReferenceCounted(false);
+      }
+      if (on) wifiAwake.acquire(); else wifiAwake.release();
+    } catch (RuntimeException e) {
+      Log.w(TAG, "keeping the Wi-Fi awake: " + e);
+    }
+  }
   private boolean askingMods;
   /** The other player's packs that are missing here: asked once for each offer, and a word when they are in or not. */
   private void twoPlayersMods() {
@@ -2136,6 +2155,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     @Override public void twoPlayersChanged(int mode, boolean internet) {
       TwoPlayers.sendShared(getSharedPreferences(GAME_PREFS, MODE_PRIVATE), ModStore.packs(gameRoot()));
       TwoPlayers.choose(mode, internet);
+      keepWifiAwake(mode != TwoPlayers.OFF && !internet);
       Log.i(TAG, "two players: " + mode + (internet ? ", internet" : ", same Wi-Fi"));
       main.removeCallbacks(twoPlayersWatch);
       twoPlayersHere = false;
@@ -5403,6 +5423,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   @Override
   protected void onDestroy() {
     destroyed = true;
+    keepWifiAwake(false);
     if (thermal != null) thermal.stop();
     if (isFinishing()) CoreLog.stop();
     main.removeCallbacksAndMessages(null);

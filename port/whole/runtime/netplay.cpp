@@ -476,6 +476,7 @@ struct Foe {
 
 std::atomic<Re4NetLink*> gCurrent(0);  // as the menu chose last (any thread; also while the game stands still under it)
 std::atomic<bool> gBoth(false);  // gShared, for the menu
+std::atomic<bool> gHere{false}, gThere{false};  // a game runs here, on the other device (the menu)
 std::atomic<int> gHisRoom(0);
 std::atomic<bool> gHooked(false);
 
@@ -2026,6 +2027,8 @@ void foes()
 
 void status()
 {
+    gHere = inGame();
+    gThere = gOther.any && gOther.room != 0;
     gBoth = gShared;
     gHisRoom = gOther.any ? gOther.room & 0xFFF : 0;
 }
@@ -2180,7 +2183,7 @@ void re4_net_room(void)
 }
 
 // The app's menu (re4_core_cheat_action): 30 off, 31 host, 32 join, 34 and 35 the same over the internet, 33 the state: bits 0..3 Re4NetState, 4 host, 5 both
-// play in the same room, 8..15 the delay in ms, 16..27 the other one's room. Any thread.
+// play in the same room, 6 this device's game runs, 7 the other one's (as last heard), 8..15 the delay in ms, 16..27 the other one's room. Any thread.
 int re4_net_command(int what)
 {
     if (what != 33) {
@@ -2198,7 +2201,7 @@ int re4_net_command(int what)
     Re4NetLink* const l = gCurrent.load();
     const int s = re4_net_state(l);
     const int ms = re4_net_delay_ms(l);
-    return s | (re4_net_host(l) ? 0x10 : 0) | (gBoth.load() ? 0x20 : 0) | (ms < 0 ? 0 : ms > 255 ? 255 : ms) << 8 |
+    return s | (re4_net_host(l) ? 0x10 : 0) | (gBoth.load() ? 0x20 : 0) | (gHere.load() ? 0x40 : 0) | (gThere.load() ? 0x80 : 0) | (ms < 0 ? 0 : ms > 255 ? 255 : ms) << 8 |
            (s == kNetTogether ? gHisRoom.load() : 0) << 16;
 }
 
