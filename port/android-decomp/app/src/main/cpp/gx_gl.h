@@ -47,6 +47,7 @@ struct GxStats {
   unsigned bloomPasses = 0;      // pictures whose scene's bright parts glow (SetBloom)
   unsigned shadowPasses = 0;     // pictures with the real-time shadows (SetShadows)
   unsigned shadowTriangles = 0;  // the casters' triangles of the last of them (figures and objects)
+  unsigned blocksMade = 0;       // Vulkan: host buffers made for a frame's vertices, uniforms and textures
   unsigned shadowPoints = 0;     // ... and the points they share
   // the time of all of them (24.12.2026): the casters taken from the draws, the lights' maps and the hair, the driver's calls
   unsigned long long shadowNs[3] = {};

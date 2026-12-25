@@ -1525,6 +1525,8 @@ extern "C" int re4probe_gx_modplace_test(void* fifo, void* mem);
 extern "C" void re4probe_gx_produce(void* fifo, void* xfb, int frames, int init);
 extern "C" unsigned long long re4probe_gx_fingerprint(void* fifo, void* mem, void* xfb, int frames);
 extern "C" int re4_gx_threads(int n);
+extern "C" int re4probe_gx_keep(void* fifo, void* mem, void* xfb, unsigned* kept);
+extern "C" int re4_gx_threads(int n);
 extern "C" unsigned re4probe_gx_bench(void* fifo, void* mem, void* xfb, int frames);
 
 // The SDK's GX library and the game's inline vertex functions feed the port's
@@ -1697,6 +1699,13 @@ static void testGx()
                                         (void*) (unsigned long) 0x82830000u, atoi(bench) > 0 ? atoi(bench) : 10);
         re4_log("  gx bench: %.2f ms per frame of 120000 vertices", us / 1000.0);
     }
+    unsigned kept = 0;
+    re4_gx_threads(2);
+    const int differs = re4probe_gx_keep((void*) (unsigned long) 0x82800000u, (void*) (unsigned long) 0x82900000u,
+                                         (void*) (unsigned long) 0x82830000u, &kept);
+    re4_log("  gx kept vertices: %u of %u copied, %s (%d)", kept, 40u * 12u * 300u, differs ? "WRONG" : "the same", differs);
+    re4_gx_threads(-1);
+    ok = ok && !differs && kept > 40000u;
     report("gx", ok);
 }
 

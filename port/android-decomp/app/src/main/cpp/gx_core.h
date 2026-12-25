@@ -768,6 +768,16 @@ struct GxCore {
   // the colour pass's look: the menu's, 5 "the fine tuning alone", 0 none
   int ColourLook() const { return colourMode > 0 ? colourMode : PictureTuned() ? 5 : 0; }
   void DepthFx(float out[4], float scale) const;       // kAtmosFs fx
+  // where the figures' bodies are in this picture (RE4_GX_OWNER_BODY), for kAtmosFs: a box a body, in the picture (GameCube
+  // pixels) and in distance, from some of its vertices with their matrices (the in-between picture: the blended ones)
+  struct FigureBox {
+    std::uint32_t who;
+    float x0, y0, x1, y1, near, far;
+  };
+  std::vector<FigureBox> figureBoxes;
+  void FigureNote(const Re4GxDraw &d, const Re4GxChunk &chunk);
+  // the nearest four as fig0..fig3, figNear, figFar (none: boxes nothing is in); `scale`: EFB texels a GameCube pixel
+  void FigureUniforms(float out[6][4], float scale) const;
   void TuneValues(float a[4], float b[4]) const;       // kColourFs tuneA, tuneB
   std::uint32_t atmosAfter = 0;  // the op offset after the scene's last 3D draw (0: no haze in this chunk)
   // the haze's colour and most (x, y, z, w) and its shape (start, build-up, the sky's share): fixed::kAtmos*

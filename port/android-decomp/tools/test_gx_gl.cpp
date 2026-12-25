@@ -1007,6 +1007,44 @@ void TestVkGpuTimePictures() {
   }
   r.Release();
 }
+
+// A room pack's pictures (DevJunior's report of 24.12.2026, 17:33): 13 MB of vertices each, more than a frame's first block.
+// The larger blocks must stay from picture to picture, not be made anew in every one (8 to 10 ms on his phone).
+void TestVkHeavyPictures() {
+  re4gx::GxRenderer r(re4gx::GxApi::kVulkan);
+  std::string error;
+  Require(r.Init(1, &error), error.c_str());
+  std::vector<std::uint8_t> vertices;
+  unsigned early = 0, wrong = 0;
+  double ms = 0.0;
+  for (unsigned i = 0; i < 24; i++) {
+    Builder b;
+    Baseline(b);
+    b.flags |= RE4_GX_CHUNK_XFB;
+    Quad(b, 0, 0, 640, 448, 0, kGreen);
+    DisplayCopy(b, true, kBlack);
+    Re4GxChunk c = b.Chunk();
+    vertices.assign(static_cast<std::size_t>(13) << 20, 0);
+    std::memcpy(vertices.data(), c.vertices, c.vertexBytes);
+    if (i >= 3) {  // the first ones light, as a menu's
+      c.vertices = vertices.data();
+      c.vertexBytes = static_cast<std::uint32_t>(vertices.size());
+    }
+    const auto from = std::chrono::steady_clock::now();
+    r.Run(c);
+    if (i >= 8)
+      ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count() / 16.0;
+    r.Present(0, 0, 64, 64);
+    wrong += Near(XfbPixel(r, 320, 200), kGreen[0], kGreen[1], kGreen[2]) ? 0 : 1;
+    if (i == 7)
+      early = r.Stats().blocksMade;
+  }
+  std::fprintf(stderr, "  Vulkan heavy pictures: %u host buffers in the first 8, %u in the next 16, %.1f ms a Run\n", early,
+               r.Stats().blocksMade - early, ms);
+  Check(r.Stats().blocksMade == early, "Vulkan heavy pictures: no buffer made anew once they are large enough");
+  Check(wrong == 0, "Vulkan heavy pictures: drawn");
+  r.Release();
+}
 #endif
 
 // Merged draw calls (SetMerge, RE4_GX_MERGE, 30.10.2026): 24 squares, each moved by its own position
@@ -3943,6 +3981,15 @@ void QuadAt(Builder &b, float sx0, float sy0, float sx1, float sy1, float distan
   b.Draw(RE4_GX_V_COLOR0, 16, v, 4, 0x80);
 }
 
+// ... one that turns away: nearer on its right side than on its left
+void QuadTilted(Builder &b, float sx0, float sy0, float sx1, float sy1, float left, float right, const std::uint8_t c[4]) {
+  std::vector<std::uint8_t> v;
+  const float x[4] = {sx0, sx1, sx1, sx0}, y[4] = {sy0, sy0, sy1, sy1}, d[4] = {left, right, right, left};
+  for (int i = 0; i < 4; i++)
+    V(v, (x[i] - 320.0f) / 320.0f * d[i], (264.0f - y[i]) / 264.0f * d[i], -d[i], c);
+  b.Draw(RE4_GX_V_COLOR0, 16, v, 4, 0x80);
+}
+
 void AutofocusScene(Builder &b, bool nearCentre, bool mark) {
   Baseline(b);
   DisplayCopy(b, true, kBlack);
@@ -4070,8 +4117,8 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   Check(duskFar[2] - duskFar[0] > villageFar[2] - villageFar[0] + 8, what);
   r.SetRoom(~0u);
   // the menu's "Character depth" (GxCore::lightFx) without a colour mode: a figure 2 m away stands 20 cm before a wall on its left
-  // side and before a far one on its right. Off: no pass; on: the wall is darker beside it only, its right edge lighter,
-  // nothing else changes
+  // side; another one turns away to its left before a far wall. Off: no pass; on: the wall is darker beside the first, the
+  // second's left edge lighter, and nothing else: not a thing of the room that stands before the same wall as the figure
   {
     auto figure = [&](int level, int colour) {
       r.SetColour(colour, 2);
@@ -4083,8 +4130,13 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
       b.XfF(0x1020, {1.0f, 0.0f, 1.0f, 0.0f, -n / (f - n), -f * n / (f - n)});
       b.Xf(0x1026, {0});
       QuadAt(b, 0, 0, 200, 528, 2200.0f, kWall);
-      QuadAt(b, 300, 0, 640, 528, 40000.0f, kWall);
+      QuadAt(b, 200, 0, 640, 528, 40000.0f, kWall);
+      QuadAt(b, 20, 0, 50, 528, 2000.0f, kWall);  // the room's
+      b.Owner(0x80001100u, 0x80002000u, 0x0Bu | RE4_GX_OWNER_FIGURE | RE4_GX_OWNER_BODY);
       QuadAt(b, 200, 0, 300, 528, 2000.0f, kWall);
+      b.Owner(0x80001200u, 0x80002000u, 0x0Bu | RE4_GX_OWNER_FIGURE | RE4_GX_OWNER_BODY);
+      QuadTilted(b, 440, 0, 480, 528, 3400.0f, 2000.0f, kWall);
+      b.Owner(0x80001300u, 0x80002000u, 0x0Bu);
       b.XfF(0x1020, {1.0f / 320.0f, -1.0f, -2.0f / 528.0f, 1.0f, -1.0f, -1.0f});
       b.Xf(0x1026, {1});
       b.Bp(0x40, 0);
@@ -4092,7 +4144,7 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
       DisplayCopy(b, false, kBlack);
       r.Run(b.Chunk());
       std::vector<int> v;
-      for (int x : {100, 197, 250, 299, 400})
+      for (int x : {100, 197, 250, 441, 400, 53, 48})
         v.push_back(ReadPixel(r, x * s + s / 2, 300 * s)[1]);
       return v;
     };
@@ -4101,11 +4153,11 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
     const bool none = r.Stats().atmosPasses == b0;
     const auto light = figure(1, 0), strong = figure(2, 0), sharp = figure(0, 4);
     for (const auto *v : {&off, &light, &strong, &sharp})
-      std::fprintf(stderr, "  character depth (%s): wall %d, beside the figure %d, figure %d, its edge %d, far %d\n", tag, (*v)[0], (*v)[1],
-                   (*v)[2], (*v)[3], (*v)[4]);
-    std::snprintf(what, sizeof(what), "character depth (%s): only beside the figure and at its edge", tag);
+      std::fprintf(stderr, "  character depth (%s): wall %d, beside the figure %d, figure %d, its edge %d, far %d, the room's %d %d\n", tag,
+                   (*v)[0], (*v)[1], (*v)[2], (*v)[3], (*v)[4], (*v)[5], (*v)[6]);
+    std::snprintf(what, sizeof(what), "character depth (%s): only beside a figure and at its edge, not in the room", tag);
     Check(none && light[0] == off[0] && light[2] == off[2] && light[4] == off[4] && strong[0] == off[0] && strong[2] == off[2] &&
-              strong[4] == off[4] && light[1] + 5 < off[1] && strong[1] + 5 < light[1] && light[3] > off[3] + 5 && strong[3] > light[3] + 5,
+              strong[4] == off[4] && strong[5] == off[5] && strong[6] == off[6] && light[1] + 5 < off[1] && strong[1] + 5 < light[1] && light[3] > off[3] + 5 && strong[3] > light[3] + 5,
           what);
     std::snprintf(what, sizeof(what), "colour (%s): Definition keeps a middle grey's brightness", tag);
     Check(std::abs(sharp[2] - off[2]) <= 14, what);
@@ -7264,7 +7316,8 @@ int main() {
     TestVkHandOverCopies();
     TestVkOverlay();
     TestVkGpuTimePictures();
-    TestVkAhead();
+    TestVkHeavyPictures();
+    if (!std::getenv("RE4_CHECK_NO_AHEAD")) TestVkAhead();  // (a lavapipe of Mesa 25.2 crashes in it, in a thread of its own)
     TestVkTevMath();
     {
       // bloom with Vulkan at 2x: the same as GL (TestBloom)

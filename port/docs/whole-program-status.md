@@ -26829,3 +26829,21 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   Puffersätze reihum, statt einen noch gelesenen zu überschreiben. Die Schatten sind in `gx_gl_check` gleich geblieben. Neue Zeile im
   Protokoll: „real-time shadows, each picture“. Der Gewinn auf dem Gerät und der Vulkan-Weg sind ungetestet.
 - **Info-Anzeige:** neben der CPU (ihr heißester Kern) steht jetzt auch die Temperatur des Akkus.
+
+### 24.12.2026 (abends, 2): Vulkan-Puffer, behaltene Vertices, Figurentiefe nur auf Figuren (Bericht 17:33 von DevJunior)
+
+- **Vulkan 8 bis 10 ms je Spielbild zu viel („vertex buffers“; OpenGL ES 0,6):** Mit einem Raum-Paket braucht ein Bild mehr Vertices,
+  als in den ersten Block (8 MB) passen. Der größere Block wurde in jedem Bild neu angelegt und wieder freigegeben. Jetzt bleibt der
+  größte Block (`gx_vk.cpp Begin`, höchstens 96 MB, nach 600 kaum genutzten Bildern wieder klein). Test `TestVkHeavyPictures`:
+  ohne die Änderung 16 neue Puffer in 16 Bildern (6,4 ms), mit ihr keiner (2,0 ms), auf lavapipe.
+- **Behaltene Vertices (`gx_decode.cpp convertOrCopy`):** Rund 380.000 Vertices je Bild wurden jedes Mal neu umgewandelt, fast alle vom
+  Raum. Größere Zeichenbefehle aus Display-Listen (ab 64 Vertices) werden behalten und kopiert, solange Liste, Format und die gelesenen
+  Teile der Arrays gleich sind (jedes Mal per Prüfsumme). Laufzeittest `gx`: 40 Bilder mit Änderungen, bytegleich mit und ohne.
+  Messung am PC bei 1000 Vertices je Befehl: 10,5 -> 2,8 ms. Kurze Streifen (Originalräume) gewinnen nichts.
+  `RE4_GX_KEEP_VERTICES=0`: wie vorher. Die Protokollzeile „GX core: 600 chunks“ nennt die behaltenen.
+- **„Character depth“:** wirkte auf alles Nahe (schwarze Flecken am Boden) und zog eine einfarbige Linie um Figuren und Pflanzen. Jetzt nur in
+  den Kästen der bis zu vier nächsten Figuren (`GxCore::FigureNote`, aus den Vertices mit `RE4_GX_OWNER_BODY`) und bis 50 cm dahinter; der
+  Lichtrand folgt der Wölbung und kommt von oben und einer Seite. OpenGL ES und Vulkan (lavapipe) mit gleichen Werten geprüft.
+- **Vulkan am PC:** geht in der Cloud mit lavapipe und glslang 11.11.0 (`-DRE4_BUILD_VK_CHECK=ON -DRE4_GLSLANG_DIR=…`). `TestVkAhead` stürzt
+  dort in einem Faden von lavapipe (Mesa 25.2.8) ab; `RE4_CHECK_NO_AHEAD=1` lässt ihn aus.
+- Alles auf dem Gerät noch ungetestet.

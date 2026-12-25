@@ -1482,6 +1482,86 @@ void GxCore::DepthFx(float out[4], float scale) const {
   out[2] = 0.01f * tune[1];
   out[3] = scale;
 }
+void GxCore::FigureNote(const Re4GxDraw &d, const Re4GxChunk &chunk) {
+  if ((d.primitive & 0xFF) != RE4_GX_TRIANGLES || (xfReg[0x26] & 1) || !(AsFloat(xfReg[0x1A]) * 2.0f >= 500.0f) ||
+      ownerWords[2] == 0xFF || !(ownerWords[2] & RE4_GX_OWNER_BODY) || d.stride < 12 || !d.vertexCount)
+    return;
+  unsigned mtxAt = 12;
+  if (d.layout & RE4_GX_V_NORMAL)
+    mtxAt += (d.layout & RE4_GX_V_BINORMAL_TANGENT) ? 36 : 12;
+  mtxAt += ((d.layout & RE4_GX_V_COLOR0) ? 4 : 0) + ((d.layout & RE4_GX_V_COLOR1) ? 4 : 0);
+  for (int t = 0; t < 8; t++)
+    mtxAt += (d.layout & (RE4_GX_V_TEX0 << t)) ? 8 : 0;
+  const float p0 = AsFloat(xfReg[0x20]), p1 = AsFloat(xfReg[0x21]), p2 = AsFloat(xfReg[0x22]), p3 = AsFloat(xfReg[0x23]);
+  const float xs = AsFloat(xfReg[0x1A]), ys = AsFloat(xfReg[0x1B]), ox = AsFloat(xfReg[0x1D]) - 342.0f,
+              oy = AsFloat(xfReg[0x1E]) - 342.0f;
+  FigureBox b{ownerWords[0], 1e9f, 1e9f, -1e9f, -1e9f, 1e9f, -1e9f};
+  const std::uint32_t step = std::max<std::uint32_t>(1, d.vertexCount / 48);
+  for (std::uint32_t v = 0; v < d.vertexCount; v += step) {
+    const std::uint8_t *at = chunk.vertices + d.vertexOffset + static_cast<std::size_t>(v) * d.stride;
+    float pos[3], e[3];
+    std::memcpy(pos, at, 12);
+    unsigned row = d.matrices[0] & 63;
+    if ((d.layout & RE4_GX_V_MATRIX) && mtxAt < d.stride)
+      row = at[mtxAt] & 63;
+    if (row > 61)
+      row = 0;
+    for (int r = 0; r < 3; r++)
+      e[r] = xf.posTex[row + r][0] * pos[0] + xf.posTex[row + r][1] * pos[1] + xf.posTex[row + r][2] * pos[2] +
+             xf.posTex[row + r][3];
+    const float far = -e[2];
+    if (!(far > 50.0f) || far > 9000.0f)
+      continue;
+    // (what lies between the vertices looked at: 9 cm around each)
+    const float x = xs * (p0 * e[0] + p1 * e[2]) / far + ox, y = ys * (p2 * e[1] + p3 * e[2]) / far + oy;
+    const float pad = 90.0f * 600.0f / far;
+    b.x0 = std::min(b.x0, x - pad);
+    b.x1 = std::max(b.x1, x + pad);
+    b.y0 = std::min(b.y0, y - pad);
+    b.y1 = std::max(b.y1, y + pad);
+    b.near = std::min(b.near, far - 120.0f);
+    b.far = std::max(b.far, far + 120.0f);
+  }
+  if (b.far < 0.0f)
+    return;
+  for (FigureBox &o : figureBoxes)
+    if (o.who == b.who) {
+      o.x0 = std::min(o.x0, b.x0);
+      o.x1 = std::max(o.x1, b.x1);
+      o.y0 = std::min(o.y0, b.y0);
+      o.y1 = std::max(o.y1, b.y1);
+      o.near = std::min(o.near, b.near);
+      o.far = std::max(o.far, b.far);
+      return;
+    }
+  if (figureBoxes.size() < 64)
+    figureBoxes.push_back(b);
+}
+void GxCore::FigureUniforms(float out[6][4], float scale) const {
+  const FigureBox *four[4] = {};
+  int n = 0;
+  for (const FigureBox &b : figureBoxes) {
+    int at = n;
+    while (at > 0 && four[at - 1]->near > b.near)
+      at--;
+    if (at >= 4)
+      continue;
+    for (int i = std::min(n, 3); i > at; i--)
+      four[i] = four[i - 1];
+    four[at] = &b;
+    n = std::min(n + 1, 4);
+  }
+  for (int i = 0; i < 4; i++) {
+    const FigureBox none{0, 1.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    const FigureBox &b = i < n ? *four[i] : none;
+    out[i][0] = b.x0 * scale;
+    out[i][1] = b.y0 * scale;
+    out[i][2] = b.x1 * scale;
+    out[i][3] = b.y1 * scale;
+    out[4][i] = b.near;
+    out[5][i] = b.far;
+  }
+}
 void GxCore::TuneValues(float a[4], float b[4]) const {
   for (int i = 0; i < 4; i++)
     a[i] = 0.01f * tune[3 + i];
@@ -2637,7 +2717,9 @@ void GxCore::Run(const Re4GxChunk &chunk) {
     m.shadowCutKeys.clear();
     m.shadowXfValid = false;
   }
-  if (m.mergeOn && m.BaseVertex() && !m.interpPass && !m.recordDraws && !m.skipDraws && !uploaded && !m.shadowWanted)
+  m.figureBoxes.clear();
+  if (m.mergeOn && m.BaseVertex() && !m.interpPass && !m.recordDraws && !m.skipDraws && !uploaded && !m.shadowWanted &&
+      m.lightFx == 0)
     m.MergePlan(chunk);
   if (!m.skipDraws && !uploaded) {
     // the vertices and indices (and the merged chains' indices) to the GPU
@@ -2776,6 +2858,8 @@ void GxCore::Draw(const Re4GxDraw &d, const Re4GxChunk &chunk, const MergeCall *
     }
     Split(GxStats::kSplitShadow);
   }
+  if (lightFx > 0 && atmosAfter && !merge)
+    FigureNote(d, chunk);
   // a light source for the lens flares (with the in-between picture's blended matrices)
   if (flaresOn && flareAfter && !merge)
     FlareNote(d, chunk, curOpAt);

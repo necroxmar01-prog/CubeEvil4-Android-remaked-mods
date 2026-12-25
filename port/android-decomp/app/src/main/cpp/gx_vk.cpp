@@ -54,6 +54,7 @@ void VkLogLine(const char *line) { LogTo("RE4VK", "%s", line); }
 
 constexpr int kFrames = 2;
 constexpr VkDeviceSize kBlockBytes = VkDeviceSize(8) << 20;
+constexpr VkDeviceSize kKeepBytes = VkDeviceSize(96) << 20;  // the largest block kept from frame to frame (Begin)
 constexpr std::uint32_t kTexSetsPerPool = 512;
 // the driver's pipeline cache on disk at most (vk-pipelines.bin; 64 MB until 0.99.5: the app's pipeline list made ahead
 // holds thousands of pipelines, a few KB each)
@@ -115,6 +116,7 @@ struct Frame {
   std::uint64_t serial = 0;  // of the recording it holds (VkRenderer::serial)
   bool uploads = false;  // the upload command buffer has commands
   std::vector<Block> uniform, vertex, staging;
+  unsigned blockIdle[2] = {};  // frames in a row that hardly used the kept uniform / vertex block (Begin)
   std::vector<VkDescriptorPool> pools;  // combined image samplers (the GX textures, the fixed passes)
   std::size_t pool = 0;
   std::uint32_t poolSets = 0;
@@ -717,9 +719,15 @@ struct VkRenderer final : GxCore {
         return true;
       }
     }
+    // as large as everything of this kind the frame has asked for so far, and half as much again: Begin keeps the largest,
+    // so that the next frame like it finds room
+    VkDeviceSize asked = bytes;
+    for (const Block &x : blocks)
+      asked += x.used;
     Block b;
-    if (!MakeBuffer(std::max(kBlockBytes, bytes * 2), usage, &b) || (ubo && !MakeUboSet(b)))
+    if (!MakeBuffer(std::max(kBlockBytes, asked + asked / 2), usage, &b) || (ubo && !MakeUboSet(b)))
       return false;
+    stats.blocksMade++;
     b.used = bytes;
     blocks.push_back(b);
     *block = blocks.size() - 1;
@@ -922,11 +930,33 @@ struct VkRenderer final : GxCore {
     f.trash.clear();
     f.serial = ++serial;
     if (!continuing) {
-      // the frame's blocks from the start; extra blocks of a heavy frame go
+      // the frame's blocks from the start. A heavy frame's extra blocks go, but the largest stays (24.12.2026, report of
+      // DevJunior 17:33: with a room pack a picture's vertices need more than the first block, and a new one of about 24 MB
+      // was made, touched for the first time and freed again in every picture: 8 to 10 ms of the render thread; OpenGL ES
+      // 0.6). One hardly used for 600 frames goes back to the usual size; the textures' blocks as before (a room's load)
       for (std::vector<Block> *list : {&f.uniform, &f.vertex, &f.staging}) {
+        const bool keep = list != &f.staging;
+        VkDeviceSize used = 0;
+        std::size_t largest = 0;
+        for (std::size_t i = 0; i < list->size(); i++) {
+          used += (*list)[i].used;
+          if (keep && (*list)[i].size > (*list)[largest].size && (*list)[i].size <= kKeepBytes)
+            largest = i;
+        }
+        if (largest)
+          std::swap((*list)[0], (*list)[largest]);
         while (list->size() > 1) {
           FreeBuffer(list->back());
           list->pop_back();
+        }
+        if (keep && !list->empty()) {
+          unsigned &idle = f.blockIdle[list == &f.vertex ? 1 : 0];
+          idle = (*list)[0].size > kBlockBytes && used < (*list)[0].size / 4 ? idle + 1 : 0;
+          if (idle > 600) {
+            FreeBuffer((*list)[0]);
+            list->clear();
+            idle = 0;
+          }
         }
         for (Block &b : *list)
           b.used = 0;
@@ -2768,6 +2798,11 @@ struct VkRenderer final : GxCore {
       fixed::LightFxColour(colourMode, room, SceneFog(), lc);
       Put(pc, atmosFx, "fx", fxv);
       Put(pc, atmosFx, "lightCol", lc);
+      float fig[6][4];
+      FigureUniforms(fig, fxv[3]);
+      static const char *const kFig[6] = {"fig0", "fig1", "fig2", "fig3", "figNear", "figFar"};
+      for (int i = 0; i < 6; i++)
+        Put(pc, atmosFx, kFig[i], fig[i]);
     }
     BindFixedNamed(atmosFx, {{"depths", efbDepth.view, nearestClamp}}, pc);
     vkCmdDraw(cb, 4, 1, 0, 0);
@@ -5551,6 +5586,7 @@ struct VkRenderer final : GxCore {
     double gpuMs = 0;
     unsigned depthOut = 0;  // 1.2.6: draws with the fragment shader that writes its own depth (lrzSafe)
   } timing;
+  unsigned blocksTold = 0;
   std::string TimingLine() override {
     Timing &t = timing;
     const double n = std::max(1u, t.presents);
@@ -5571,14 +5607,16 @@ struct VkRenderer final : GxCore {
                   "made; images %.0f of %.0f MB; %u of the app's list made ahead so far; EFB passes %.1f, of them "
                   "%.1f on a part (%.0f %% of the EFB on average, %u widened); save bandwidth %s: %.1f clears "
                   "folded into the next pass (of %.1f); EFB copy passes %.1f; GPU work %s; passes %s; see-through "
-                  "draws with their own depth %.1f",
+                  "draws with their own depth %.1f; host buffers made %.2f",
                   t.acquireMs / n, t.fenceMs / n, t.submitMs / n, t.presentMs / n, t.presents, t.compiled,
                   t.compileMs, t.spirvFound, Spirv().Count(), t.pipelines, t.pipelineMs, t.pipelineMax, t.pipelinesAnew,
                   swapMade - t.swapchains, heap.Used() / 1048576.0, heap.Reserved() / 1048576.0, aheadMade.load(),
                   t.efbPasses / n, t.efbParts / n, t.efbParts ? 100.0 * t.efbPartShare / t.efbParts : 0.0,
                   t.efbWidened, !bwSave ? "off" : samples > 1 ? "on (not with MSAA)" : "on", t.clearsFolded / n,
                   t.clearsKept / n, t.copies / n, gpuText,
-                  VertexWait() ? "wait for the vertex stage (as 0.99.8)" : "overlap (0.99.9)", t.depthOut / n);
+                  VertexWait() ? "wait for the vertex stage (as 0.99.8)" : "overlap (0.99.9)", t.depthOut / n,
+                  (stats.blocksMade - blocksTold) / n);
+    blocksTold = stats.blocksMade;
     const unsigned made = swapMade;
     t = Timing();
     t.swapchains = made;

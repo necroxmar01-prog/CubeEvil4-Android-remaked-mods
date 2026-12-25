@@ -1120,6 +1120,97 @@ extern "C" unsigned re4probe_gx_bench(void* fifo, void* mem, void* xfb, int fram
     return frames ? (unsigned) (total / frames) : 0;
 }
 
+// Vertices kept from picture to picture (gx_decode.cpp convertOrCopy): a list of larger draws over 40 pictures, while its
+// arrays, its own bytes and the format change now and then; each picture once with keeping and once without must be the same
+// bytes. 0, else 1 + the first picture that differs; *kept: the vertices copied
+extern "C" unsigned re4_gx_keep_vertices(int on);
+extern "C" int re4probe_gx_keep(void* fifo, void* mem, void* xfb, unsigned* kept)
+{
+    static u8 bytes[64];
+    GXInit(fifo, 0x10000);
+    re4_core_gx_acquire();
+    copyDisp(xfb);
+    if (const Re4GxChunk* c = re4_core_gx_acquire()) {
+        re4_core_gx_release(c);
+    }
+    u8* m = (u8*) mem;
+    const uint32_t phys = re4_gx_physical(mem);
+    Rng r = {0x51EEFu};
+    for (uint32_t i = 0; i < 0x20000; i++) {
+        m[i] = r.byte();
+    }
+    const uint32_t listAt = 0x20000;
+    Stream l = {m + listAt, 0};
+    const int draws = 12, each = 300;
+    for (int k = 0; k < draws; k++) {
+        l.u8_(k % 3 == 0 ? 0x90 : 0x98);
+        l.u16_((u16) each);
+        for (int v = 0; v < each; v++) {
+            l.u8_(r.below(8) * 3);
+            l.u16_(v == 7 && k == 5 ? 0xFFFF : k * 120 + r.below(300));
+            l.u16_(k * 120 + r.below(300));
+            l.u16_(k * 120 + r.below(300));
+        }
+    }
+    const uint32_t listSize = (uint32_t) ((l.n + 31) & ~(size_t) 31);
+    memset(m + listAt + l.n, 0, listSize - l.n);
+    *kept = 0;
+    int bad = 0;
+    for (int frame = 0; frame < 40 && !bad; frame++) {
+        if (frame % 7 == 5) {  // one element of an array: a position, a normal, a texture coordinate
+            const int what = (frame / 7) % 3;
+            m[what * 0x4000 + (r.below(1600) * (what == 0 ? 6 : what == 1 ? 3 : 4))] ^= 0x55;
+        }
+        if (frame % 11 == 9) {  // the list itself
+            m[listAt + 3 + 7 * r.below(each) + 6] ^= 1;
+        }
+        if (frame >= 20) {  // positions that never stay
+            m[r.below(200) * 6] += 1;
+        }
+        static u8 before[1 << 20];
+        size_t n = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            *kept += re4_gx_keep_vertices(pass);
+            Stream s = {bytes, 0};
+            cp(s, 0x50, 1 | 3u << 9 | 3u << 11);
+            cp(s, 0x60, 3);
+            cp(s, 0x70, 1 | 3u << 1 | (frame == 17 ? 7u : 6u) << 4 | 1u << 10 | 1u << 21 | 3u << 22 | 8u << 25);
+            cp(s, 0xA0, phys);
+            cp(s, 0xB0, 6);
+            cp(s, 0xA1, phys + 0x4000);
+            cp(s, 0xB1, 3);
+            cp(s, 0xA4, phys + 0x8000);
+            cp(s, 0xB4, 4);
+            for (size_t i = 0; i < s.n; i++) {
+                re4_gx_put_u8(bytes[i]);
+            }
+            Stream c = {bytes, 0};
+            c.u8_(0x40);
+            c.u32_(phys + listAt);
+            c.u32_(listSize);
+            for (size_t i = 0; i < c.n; i++) {
+                re4_gx_put_u8(bytes[i]);
+            }
+            copyDisp(xfb);
+            if (const Re4GxChunk* got = re4_core_gx_acquire()) {
+                if (pass == 0) {
+                    n = got->vertexBytes < sizeof(before) ? got->vertexBytes : 0;
+                    memcpy(before, got->vertices, n);
+                } else if (n != got->vertexBytes || n < (size_t) draws * each * 12 ||
+                           memcmp(before, got->vertices, n) != 0) {
+                    bad = 1 + frame;
+                }
+                re4_core_gx_release(got);
+            } else {
+                bad = 1 + frame;
+            }
+        }
+    }
+    *kept += re4_gx_keep_vertices(1);
+    re4_core_gx_detach();
+    return bad;
+}
+
 // A texture and a palette in the mods' place (patch 0914), above the GameCube's 64 MB: the texture registers carry
 // 24 bits of address / 32 (patch 0920; with 21 they wrapped to MEM1 and a skin's textures came out as noise). Its own
 // test, after the fingerprint: the decoder keeps texture keys from one test to the next.

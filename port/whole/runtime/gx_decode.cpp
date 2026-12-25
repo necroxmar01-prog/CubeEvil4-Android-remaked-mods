@@ -645,11 +645,16 @@ double gListBytes;                    // display list bytes read since the last 
 re4cpu::ThreadUse gCoreUse;           // processor time of the core thread per chunk, its kind of core
 long long gChunkCpuAt;                // the core thread's processor time at the last chunk's end (coreCpuUs)
 
+extern std::atomic<u32> gKeptVertices;  // (the vertex jobs, below)
+extern std::atomic<size_t> gKeptBytes;
+void forgetKept();
+
 // A display copy ends the chunk: queue it, start the next one if a renderer
 // still takes chunks. Waits while every slot is queued or being read.
 void chunkBoundary(u32 xfb, u32 width, u32 height)
 {
     re4gx::finishJobs();  // the chunk's vertices complete before it is queued
+    forgetKept();
     hintChunk();
     const long long start = nowMs();
     // the core thread's processor time for this chunk (Re4GxChunk::coreCpuUs, the app's benchmark)
@@ -675,10 +680,12 @@ void chunkBoundary(u32 xfb, u32 width, u32 height)
             const long long idle = re4_idle_ns();
             re4_log("GX core: 600 chunks, %.1f ms each, of it %.1f ms waiting for the renderer, %.1f ms idle, "
                     "%.0f KB FIFO, %.0f KB display lists, %.0f vertices; %s; vertices: %.0f batches in %.1f ms on "
-                    "%d more threads (with the core thread's share), %.0f draws at once",
+                    "%d more threads (with the core thread's share), %.0f draws at once; %.0f vertices kept from the picture "
+                    "before (%.1f MB)",
                     gFrameMs / 600.0, gWaitMs / 600.0, (idle - gIdleAt) / 1e6 / 600.0, gFifoBytes / 1024.0 / 600.0,
                     gListBytes / 1024.0 / 600.0, gFifoVertices / 600.0, use, gJobCount / 600.0,
-                    gJobMicros.exchange(0) / 1000.0 / 600.0, gJobsOn ? gWorkers : 0, gJobInline / 600.0);
+                    gJobMicros.exchange(0) / 1000.0 / 600.0, gJobsOn ? gWorkers : 0, gJobInline / 600.0,
+                    gKeptVertices.exchange(0) / 600.0, gKeptBytes.load() / 1048576.0);
             gJobCount = gJobInline = 0;
             gIdleAt = idle;
             gTimedChunks = 0;
@@ -1410,6 +1417,7 @@ void writeIndices(u32 kind, u32 count, u32 o, u16* w)
 struct Snapshot {
     Format f;
     DrawArrays arrays;
+    u64 hash;  // of both (the kept vertices' key)
 };
 struct DrawEntry {
     const Snapshot* snap;
@@ -1417,7 +1425,7 @@ struct DrawEntry {
     u8* out;
     u16* ix;
     u32 count, kind, o;
-    bool be;
+    bool be, stable;
     u64 result;  // RE4_GX_JOB_CHECK=1: a hash of its vertices converted when the draw came
 };
 // RE4_GX_JOB_CHECK=1 (diagnosis): every draw also converted at once on the core thread; a batch
@@ -1460,6 +1468,220 @@ bool jobWaiting()
     return (int32_t) (gJobsTail.load() - gJobsNext.load()) > 0;
 }
 
+// --- vertices kept from picture to picture -------------------------------------------
+//
+// (24.12.2026, report of DevJunior 17:33: 380,000 vertices a picture in a room pack, 17 ms of processor time in every one,
+// nearly all of them the room's, the same as the picture before) The converted vertices of a display list's larger draws are
+// kept and copied instead of converted anew, as long as everything they came from is the same: the list's bytes, the format, the
+// arrays' places and every byte of the arrays between the lowest and the highest element the draw reads, all of it hashed at
+// every use (reading it costs a fraction of converting it). Nothing has to tell this code that the game changed something. A draw
+// that keeps changing (a figure's skinned positions) is left alone for a while. RE4_GX_KEEP_VERTICES=0: as before.
+const u32 kKeepLeast = 64;           // vertices: smaller draws cost more to look up than to convert
+const u32 kKeepRest = 90;            // pictures a changing draw is left alone
+const size_t kKeepBudget = sizeof(void*) == 8 ? 48u << 20 : 24u << 20;
+struct Kept {
+    std::atomic<bool> busy{false};   // one thread at a time (the same draw twice at once: the second converts)
+    bool known = false;              // the hashes below are of its last use
+    u64 inHash = 0, arrayHash = 0;
+    const u8* from[12] = {};
+    u32 bytes[12] = {};
+    std::vector<u8> out;             // empty: seen once so far
+    u32 skipped = 0, misses = 0, rest = 0, seen = 0;
+};
+std::mutex gKeptMutex;
+std::unordered_map<u64, std::unique_ptr<Kept>> gKept;
+std::atomic<size_t> gKeptBytes(0);
+std::atomic<u32> gKeptVertices(0);   // copied since the last line of the log
+std::atomic<u32> gKeptClock(1);      // pictures
+const char* const gKeepEnv = getenv("RE4_GX_KEEP_VERTICES");
+int gKeepOn = !gKeepEnv || *gKeepEnv != '0';  // (changed between two pictures only)
+
+u64 quickHash(const u8* p, size_t n, u64 seed)
+{
+    if (sizeof(void*) < 8) {
+        return hashBytes(p, n, seed);
+    }
+    const u64 k = 0x9E3779B97F4A7C15ull;
+    u64 h[4] = {seed ^ k, seed + 0xC2B2AE3D27D4EB4Full, seed ^ 0x165667B19E3779F9ull, seed + (u64) n};
+    size_t i = 0;
+    for (; i + 32 <= n; i += 32) {
+        u64 w[4];
+        memcpy(w, p + i, 32);
+        for (int j = 0; j < 4; j++) {
+            h[j] = (h[j] ^ w[j]) * k;
+            h[j] = h[j] << 29 | h[j] >> 35;
+        }
+    }
+    u64 r = h[0];
+    for (int j = 1; j < 4; j++) {
+        r = (r << 27 | r >> 37) * k ^ h[j];
+    }
+    for (; i < n; i++) {
+        r = (r ^ p[i]) * k;
+        r = r << 29 | r >> 35;
+    }
+    r ^= r >> 32;
+    r *= k;
+    return r ^ r >> 29;
+}
+
+// What a draw reads of each array: from its lowest to its highest element. False: too spread out to be worth it.
+bool keptRanges(const Format& f, const DrawArrays& arrays, const u8* in, u32 count, bool be, Kept& k)
+{
+    u32 lo[12], hi[12], size[12] = {};
+    for (int a = 0; a < 12; a++) {
+        lo[a] = 0xFFFFFFFFu;
+        hi[a] = 0;
+    }
+    size[0] = f.posBytes;
+    size[1] = (f.nbt3 ? 9 : f.nrmComps) * f.nrmCs;
+    size[2] = f.clrBytes[0];
+    size[3] = f.clrBytes[1];
+    for (int i = 0; i < 8; i++) {
+        size[4 + i] = f.texBytes[i];
+    }
+    // the indices of a vertex: where each is in its bytes, one byte or two, its array
+    struct Index {
+        u32 at, wide, array;
+    } ix[14];
+    u32 n = 0, at0 = (f.pnmtx ? 1 : 0) + f.mtxCount;
+    auto part = [&](u32 mode, u32 direct, u32 array, u32 times) {
+        if (mode == 1) {
+            at0 += direct;
+            return;
+        }
+        for (u32 t = 0; mode && t < times; t++) {
+            ix[n++] = Index{at0, mode == 3, array};
+            at0 += indexSize(mode);
+        }
+    };
+    part(f.posMode, f.posBytes, 0, 1);
+    part(f.nrmMode, f.nrmComps * f.nrmCs, 1, f.nbt3 ? 3 : 1);
+    part(f.clrMode[0], f.clrBytes[0], 2, 1);
+    part(f.clrMode[1], f.clrBytes[1], 3, 1);
+    for (u32 j = 0; j < f.texCount; j++) {
+        const u32 i = f.texList[j];
+        part(f.texMode[i], f.texBytes[i], 4 + i, 1);
+    }
+    if (at0 != f.inSize) {
+        return false;
+    }
+    for (u32 v = 0; v < count; v++, in += f.inSize) {
+        for (u32 j = 0; j < n; j++) {
+            const u32 index = ix[j].wide ? rd16(in + ix[j].at, be) : in[ix[j].at];
+            const u32 a = ix[j].array;
+            if (at(arrays.a[a], index, size[a])) {  // (an element outside memory is none, whatever happens)
+                lo[a] = index < lo[a] ? index : lo[a];
+                hi[a] = index > hi[a] ? index : hi[a];
+            }
+        }
+    }
+    size_t all = 0;
+    for (int a = 0; a < 12; a++) {
+        const bool any = lo[a] <= hi[a];
+        k.from[a] = any ? arrays.a[a].base + lo[a] * arrays.a[a].stride : nullptr;
+        k.bytes[a] = any ? (hi[a] - lo[a]) * arrays.a[a].stride + size[a] : 0;
+        all += k.bytes[a];
+    }
+    return all <= (size_t) count * 48 + 4096;
+}
+
+u64 keptArrays(const Kept& k)
+{
+    u64 h = 0;
+    for (int a = 0; a < 12; a++) {
+        if (k.bytes[a]) {
+            h = quickHash(k.from[a], k.bytes[a], h + (u64) a);
+        }
+    }
+    return h;
+}
+
+// A draw's vertices, from the kept ones where nothing they came from changed. Any thread
+u32 convertOrCopy(const DrawEntry& d, VertexBlock& blk)
+{
+    const Format& f = d.snap->f;
+    if (gKeepOn <= 0 || !d.stable || d.count < kKeepLeast) {
+        return convertVertices(f, d.snap->arrays, d.in, d.count, d.be, d.out, blk);
+    }
+    const u64 words[3] = {(u64) (uintptr_t) d.in, (u64) d.count << 1 | (d.be ? 1 : 0), d.snap->hash};
+    const u64 key = hashBytes((const u8*) words, sizeof(words), 0x4B455054ull);
+    Kept* k;
+    {
+        std::lock_guard<std::mutex> lock(gKeptMutex);
+        std::unique_ptr<Kept>& place = gKept[key];
+        if (!place) {
+            place.reset(new Kept);
+        }
+        k = place.get();  // (goes only between two pictures: forgetKept)
+    }
+    if (k->busy.exchange(true, std::memory_order_acquire)) {
+        return convertVertices(f, d.snap->arrays, d.in, d.count, d.be, d.out, blk);
+    }
+    u32 skipped = 0;
+    k->seen = gKeptClock.load(std::memory_order_relaxed);
+    if (k->rest) {
+        k->rest--;
+        skipped = convertVertices(f, d.snap->arrays, d.in, d.count, d.be, d.out, blk);
+    } else {
+        const size_t inBytes = (size_t) d.count * f.inSize, outBytes = (size_t) d.count * f.stride;
+        const u64 inHash = quickHash(d.in, inBytes, 1);
+        bool same = k->known && inHash == k->inHash, worth = true;
+        if (!same) {
+            worth = keptRanges(f, d.snap->arrays, d.in, d.count, d.be, *k);
+        }
+        const u64 arrayHash = worth ? keptArrays(*k) : 0;
+        same = same && arrayHash == k->arrayHash;
+        if (same && !k->out.empty()) {
+            memcpy(d.out, k->out.data(), outBytes);
+            skipped = k->skipped;
+            gKeptVertices.fetch_add(d.count, std::memory_order_relaxed);
+            k->misses = 0;
+        } else {
+            skipped = convertVertices(f, d.snap->arrays, d.in, d.count, d.be, d.out, blk);
+            if (!k->out.empty()) {
+                gKeptBytes.fetch_sub(k->out.size());
+                std::vector<u8>().swap(k->out);
+            }
+            if (same) {
+                // the second time the same: kept from now on (unless it changed while it was converted)
+                if (gKeptBytes.load() + outBytes <= kKeepBudget && quickHash(d.in, inBytes, 1) == inHash &&
+                    keptArrays(*k) == arrayHash) {
+                    k->out.assign(d.out, d.out + outBytes);
+                    k->skipped = skipped;
+                    gKeptBytes.fetch_add(outBytes);
+                }
+            } else if (!worth || (k->known && ++k->misses >= 3)) {
+                k->rest = kKeepRest;
+                k->misses = 0;
+            }
+            k->known = worth;
+            k->inHash = inHash;
+            k->arrayHash = arrayHash;
+        }
+    }
+    k->busy.store(false, std::memory_order_release);
+    return skipped;
+}
+
+// Between two pictures (no batch under way): what was not drawn for a while goes
+void forgetKept()
+{
+    const u32 now = gKeptClock.fetch_add(1) + 1;
+    if (now % 60 != 0) {
+        return;
+    }
+    const bool full = gKeptBytes.load() > kKeepBudget / 4 * 3;
+    for (auto it = gKept.begin(); it != gKept.end();) {
+        if (now - it->second->seen > (full ? 60u : 300u)) {
+            gKeptBytes.fetch_sub(it->second->out.size());
+            it = gKept.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
 // Takes one batch and converts its draws; false when none is waiting.
 bool runOneJob(VertexBlock& blk)
 {
@@ -1477,7 +1699,7 @@ bool runOneJob(VertexBlock& blk)
     u32 skipped = 0;
     for (u32 e = b.begin; e < b.end; e++) {
         const DrawEntry& d = gEntries[e];
-        skipped += convertVertices(d.snap->f, d.snap->arrays, d.in, d.count, d.be, d.out, blk);
+        skipped += convertOrCopy(d, blk);
         writeIndices(d.kind, d.count, d.o, d.ix);
         if (gJobCheck && hashBytes(d.out, (size_t) d.count * d.snap->f.stride, 0) != d.result) {
             re4_log("GX job check: a draw of %u vertices came out differently than when it came (entry %u): "
@@ -1672,6 +1894,7 @@ bool addEntry(u32 vat, const Format& f, const DrawArrays& arrays, const u8* data
         Snapshot& sn = gSnaps[gSnapUsed++];
         sn.f = f;
         sn.arrays = arrays;
+        sn.hash = hashBytes((const u8*) &sn.f, sizeof(sn.f), hashBytes((const u8*) &sn.arrays, sizeof(sn.arrays), 0));
         gSnapVat = (int) vat;
         gSnapFormat = gFormatSerial;
         gSnapArrays = gArraySerial;
@@ -1685,6 +1908,7 @@ bool addEntry(u32 vat, const Format& f, const DrawArrays& arrays, const u8* data
     e.kind = kind;
     e.o = o;
     e.be = be;
+    e.stable = stable;
     if (gJobCheck) {
         std::vector<u8> now((size_t) count * f.stride);
         convertVertices(f, arrays, in, count, be, now.data(), gBlock);
@@ -2599,6 +2823,17 @@ void re4_gx_wait_jobs(void)
 
 // Tests (runtime_tests.cpp): the vertex jobs on `n` workers (started as needed, at most 3), none
 // (0: every draw on the core thread) or as by default (-1). Returns the workers running.
+// the runtime test: 0 every draw converted anew, 1 unchanged ones kept; returns the vertices copied since the last call
+unsigned re4_gx_keep_vertices(int on)
+{
+    re4gx::finishJobs();
+    if (gWorkers < 0) {
+        decideWorkers();
+    }
+    gKeepOn = on;
+    return gKeptVertices.exchange(0);
+}
+
 int re4_gx_threads(int n)
 {
     re4gx::finishJobs();

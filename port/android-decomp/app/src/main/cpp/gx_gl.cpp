@@ -2545,6 +2545,7 @@ struct GlRenderer final : GxCore {
   // The "Requiem" atmosphere (GxCore::AtmospherePass; gx_fixed_shaders.h kAtmosFs): after the scene's last 3D draw,
   // before the bloom, the distance into a cold haze, blended over the EFB's colour (MSAA: the multisampled one; else
   // through a framebuffer without the depth, which the pass reads).
+  GLint atmosFig[6] = {-1, -1, -1, -1, -1, -1};
   void AtmospherePass() override {
     int region[4];
     if (atmosFailed || !havePerspective || !BloomRegion(region))
@@ -2568,6 +2569,9 @@ struct GlRenderer final : GxCore {
       atmosShape = glGetUniformLocation(atmosProgram, "shape");
       atmosFx = glGetUniformLocation(atmosProgram, "fx");
       atmosLightCol = glGetUniformLocation(atmosProgram, "lightCol");
+      static const char *const kFig[6] = {"fig0", "fig1", "fig2", "fig3", "figNear", "figFar"};
+      for (int i = 0; i < 6; i++)
+        atmosFig[i] = glGetUniformLocation(atmosProgram, kFig[i]);
       glGenFramebuffers(1, &atmosFbo);
     }
     float zRange = AsFloat(xfReg[0x1C]);
@@ -2603,6 +2607,10 @@ struct GlRenderer final : GxCore {
       float lc[4];
       fixed::LightFxColour(colourMode, room, SceneFog(), lc);
       glUniform4fv(atmosLightCol, 1, lc);
+      float fig[6][4];
+      FigureUniforms(fig, fx[3]);
+      for (int i = 0; i < 6; i++)
+        glUniform4fv(atmosFig[i], 1, fig[i]);
     }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, efbDepth);
