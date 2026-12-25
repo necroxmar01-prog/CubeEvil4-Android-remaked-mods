@@ -975,6 +975,12 @@ void hook()
 
 extern "C" {
 
+// 1 while Leon plays his half of a finisher or an escape (breath.cpp)
+int re4_finish_live(void)
+{
+    return pPL && pPL->r_no_0 == 1 && gLive ? 1 : 0;
+}
+
 // Patch 1014 (em10.cpp, each Ganado's frame while another holds Leon from behind): 1 with a mod's finishers and grabs on
 int re4_hold_calm(void)
 {

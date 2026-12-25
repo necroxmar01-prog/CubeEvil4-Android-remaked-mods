@@ -3170,7 +3170,9 @@ bool drawGx() {
     gx->SetColour(colour / 4, colour % 4);
   static const bool flaresEnv = getenv("RE4_GX_FLARES") && *getenv("RE4_GX_FLARES") == '1';
   gx->SetFlares(optFlares.load() != 0 || flaresEnv);
-  gx->SetLightFx(optLightFx.load());
+  // (not in cutscenes: the shadow comes after everything see-through, so it lay on the police car's windscreen as black lines;
+  // DevJunior's pictures of 24.12.2026)
+  gx->SetLightFx(frame.valid && (frame.screen & RE4_CORE_SCREEN_EVENT) ? 0 : optLightFx.load());
   {
     int tune[10];
     for (int i = 0; i < 10; i++)

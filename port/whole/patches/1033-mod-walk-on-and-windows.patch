@@ -1,0 +1,52 @@
+# Patch 1033 (mods, 24.12.2026). Not a bug of the prototype: only with the mods' finishers and radio calls.
+# em10.cpp: while Leon's routine is the damage one (every finisher runs in it) the game gives every Ganado of the room Atk_wait, and
+# em10BackCk then stands all of them still. During a finisher only those next to him wait (runtime/breath.cpp re4_breath_walks).
+# pl_class.cpp: during the call in the first house of r100, which the original pauses for, no way out of a window
+# (runtime/codec_call.cpp re4_codec_holds_window). The files keep their line numbers.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -364,7 +364,7 @@
+ extern "C" int re4_escape_standing(void* em);        /* port (patch 0964): runtime/finisher.cpp */
+ extern "C" int re4_grab_hold(void* em, float* ang, float* x, float* z); /* port (patch 0965): runtime/finisher.cpp */
+ extern "C" void* re4_grab_leon(void* pl, void* mot);                    /* port (patch 0965): runtime/finisher.cpp */
+-extern "C" void re4_grab_turn(void* em);                                /* port (patch 0965): runtime/finisher.cpp */ extern "C" int re4_hold_calm(void); /* port (patch 1014) */
++extern "C" void re4_grab_turn(void* em);                                /* port (patch 0965): runtime/finisher.cpp */ extern "C" int re4_hold_calm(void); /* port (patch 1014) */ extern "C" int re4_breath_walks(void*); /* port (patch 1033) */
+ void em10HandSet(cEm10* em, int a);
+ void em10ActEvtSetTrade(cEm10* em);
+ void em10ActEvtSetKick(cEm10* em);
+@@ -2477,7 +2477,7 @@
+         w->Atk_wait--;
+     }
+     if (pPL->r_no_0 == 1 || (StaFlagChk(pG, STA_PL_CATCHED))) {
+-        if ((s16) w->Atk_wait <= 4) {
++        if ((s16) w->Atk_wait <= 4 && !re4_breath_walks(this)) { /* port (patch 1033, mods): the far ones come on */
+             w->Atk_wait = 5;
+         }
+     }
+--- a/src/game/pl_class.cpp
++++ b/src/game/pl_class.cpp
+@@ -28,7 +28,7 @@
+ 
+ int actWallCheck(cPlayer* pl);
+ int fanceCheck(cPlayer* pl);
+-int windowCheck(cPlayer* pl, u8* dir, cEmWindow** out);
++int windowCheck(cPlayer* pl, u8* dir, cEmWindow** out); extern "C" int re4_codec_holds_window(void); /* port (patch 1033) */
+ void fanceOn();
+ void windowOn(cEmWindow* w);
+ // Local `fallCheck` (player.cpp owns the global one): the split symbol keeps the address suffix.
+@@ -597,13 +597,13 @@
+     if (fallCheck_80172E38(this)) {
+         ActBtn.set(ACT_JUMP_DOWN, 2, (void*) fallOn, 0, ACTCTR_NONE, DISP_A_NORMAL, ACT_FUNC_NORMAL, 0);
+     }
+-    if (fanceCheck(this)) {
++    if (!re4_codec_holds_window() && fanceCheck(this)) { /* port (patch 1033, mods) */
+         ActBtn.set(ACT_JUMP_OVER, 2, (void*) fanceOn, 0, ACTCTR_NONE, DISP_A_NORMAL, ACT_FUNC_NORMAL, 0);
+     }
+     if (jumpCheck(this)) {
+         ActBtn.set(ACT_JUMP_OVER, 2, (void*) jumpFallOn, 0, ACTCTR_NONE, DISP_A_NORMAL, ACT_FUNC_NORMAL, 0);
+     }
+-    if (windowCheck(this, &dir, &win)) {
++    if (!re4_codec_holds_window() && windowCheck(this, &dir, &win)) { /* port (patch 1033, mods) */
+         int broken = win->ChkStatus() & 1;
+         if (broken) {
+             if (dir == 2) {

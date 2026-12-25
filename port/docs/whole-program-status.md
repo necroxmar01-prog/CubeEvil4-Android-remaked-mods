@@ -26918,3 +26918,16 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - `CoreMenu.scrollY` hatte neun Plätze, „Multiplayer“ ist die zehnte Seite: `ArrayIndexOutOfBoundsException` gleich nach dem Öffnen, seit es die
   Seite gibt. Beide Listen richten sich jetzt nach `PAGES`.
 - Neu `MenuPagesTest` (Robolectric): öffnet alle Seiten samt dem, was sie kurz danach tun; läuft in der CI als eigener Auftrag neben der APK.
+
+### 24.12.2026 (nachts, 4): Dorfbewohner erstarrten bei Finishern; Fenster beim Funkspruch; Tiefenschatten in Zwischensequenzen (Bericht 23:23)
+
+- **Erstarrte Dorfbewohner** (Video 130999): Finisher laufen in Leons Schadensroutine, in der das Spiel allen im Raum `Atk_wait` gibt, und
+  `breath.cpp` hielt danach alle im Umkreis von 6 m noch zwei Sekunden zurück. Mit laufendem `Atk_wait` stellt `em10BackCk` jeden, der weiter als
+  2 m weg ist, still hin. Jetzt warten nur die im Umkreis von 2,8 m, die übrigen gehen weiter (Patch 1033, `re4_breath_walks`).
+  Nebenwirkung: Wer weiter weg steht, kann nach einer Befreiung wieder werfen.
+- **r100, erstes Haus:** Während des Funkspruchs kein Sprung durch die Fenster (Patch 1033, `re4_codec_holds_window`). Danach bleibt das Fenster der
+  Ausweg des Originals, weil die Haustür verriegelt ist, sobald ein Dorfbewohner Leon entdeckt hat.
+- **Figurentiefe** in Zwischensequenzen aus: Der Schatten kommt nach allem Durchsichtigen und lag im Polizeiwagen als schwarze Striche auf der
+  Windschutzscheibe.
+- Test: i686, x86_64, armhf gebaut, Laufzeit- und Kerntests ohne Fehler (Filmtest unter qemu wie bisher rot). Für das Verhalten im Spiel gibt es
+  hier keinen Test (keine Disc-Daten); auf dem Handy ungeprüft.

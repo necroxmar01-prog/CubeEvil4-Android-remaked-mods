@@ -966,6 +966,14 @@ int re4_codec_holds_button(u32 kind)
     return gCall.load() >= 0 && kind != 3;
 }
 
+// Patch 1033 (pl_class.cpp): the first house's windows during its call (DevJunior, 24.12.2026: "no debería de poder saltar de ventanas y
+// salir de la primera casa a los enemigos"). After it the window is the original's way out: the front door locks once a Ganado has
+// found him (r100.cpp r100_DoorCk)
+int re4_codec_holds_window(void)
+{
+    return gCall.load() >= 0 && pG && pG->stage_no == 1 && pG->room_no == 0;
+}
+
 int re4_codec_active(void)  // core_bridge.cpp: Re4CoreSnapshot::codec
 {
     return gCall.load() + 1;

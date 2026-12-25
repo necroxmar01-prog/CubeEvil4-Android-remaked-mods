@@ -4,7 +4,9 @@
 // The Ganados round him struck or caught him again on the frame his escape ended. Now, as he breaks out of a grab (finisher.cpp,
 // kinds 5, 6, 13) or of the chainsaw's clash (parry.cpp), those within kNear flinch where they stand (the game's own flinch,
 // without hurt) and everyone within kRound holds his next attack back for kWait frames: the game's own wait between attacks
-// (FREE_EM10::Atk_wait), kept from running out. They go on walking up to him.
+// (FREE_EM10::Atk_wait), kept from running out. Only while he is within kHold of Leon: with that wait running the game stands a Ganado
+// further off than 2 m still where he is (em10BackCk: Stay; nearer he steps back), so all of them within 6 m stood like statues
+// through a finisher and two seconds after it (DevJunior, 24.12.2026, video 130999: "se pierden las animaciones").
 #include "types.h"
 #include "global.h"
 #include "math_sub.h"
@@ -18,11 +20,15 @@
 #include "re4_runtime.h"
 
 extern "C" void re4_log(const char* fmt, ...);
+extern "C" int re4_finish_live(void);  // finisher.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned frame));
+
+extern cPlayer* pPL;
 
 namespace {
 
 const f32 kNear = 2300.0f, kRound = 6000.0f;  // mm
+const f32 kHold = 2800.0f;                    // who is further off comes on (an attack needs 2 m)
 const int kWait = 60;                         // two seconds
 // the impact (re4_impact): those within kThrown are knocked off their feet, those within kStagger reel
 const f32 kThrown = 1900.0f, kStagger = 3200.0f;
@@ -38,6 +44,15 @@ bool ganado(const cEm* m)
     return m->id >= 0x10 && m->id <= 0x20 && m->id != 0x18 && m->hp > 0 && (m->be_flag & 1);
 }
 
+bool close(const cEm* m)
+{
+    if (!pPL) {
+        return true;
+    }
+    const f32 dx = m->pos.x - pPL->pos.x, dz = m->pos.z - pPL->pos.z;
+    return dx * dx + dz * dz < kHold * kHold;
+}
+
 void frame(unsigned)
 {
     gFrame++;
@@ -50,7 +65,7 @@ void frame(unsigned)
             continue;
         }
         FREE_EM10* w = EM10_WK(h.em);
-        if ((s16) w->Atk_wait < 5) {
+        if ((s16) w->Atk_wait < 5 && close(h.em)) {
             w->Atk_wait = 5;
         }
     }
@@ -116,12 +131,17 @@ void re4_breath_others(void* p, void* victim)
         if (m == (cEm*) victim || !ganado(m)) {
             continue;
         }
-        const f32 dx = m->pos.x - pl->pos.x, dz = m->pos.z - pl->pos.z;
         FREE_EM10* w = EM10_WK(m);
-        if (dx * dx + dz * dz < kRound * kRound && (s16) w->Atk_wait < 5) {
+        if (close(m) && (s16) w->Atk_wait < 5) {
             w->Atk_wait = 5;
         }
     }
+}
+
+// Patch 1033 (em10.cpp cEm10::move, Leon in his damage routine or held): 1 for a Ganado who may walk on meanwhile
+int re4_breath_walks(void* p)
+{
+    return re4_finish_live() && !close((const cEm*) p);
 }
 
 void re4_release_breath(void* p)
