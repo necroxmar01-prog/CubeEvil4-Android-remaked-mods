@@ -18,6 +18,9 @@ import java.io.FileNotFoundException;
  * own, as the app has no support libraries.
  */
 public final class ReportProvider extends ContentProvider {
+  /** An update from another phone (PhoneShare) for Android's installer. */
+  static final String APK_TYPE = "application/vnd.android.package-archive";
+
   static File folder(Context c) {
     File dir = new File(c.getCacheDir(), "report");
     if (!dir.isDirectory()) dir.mkdirs();
@@ -43,7 +46,10 @@ public final class ReportProvider extends ContentProvider {
     return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY);
   }
 
-  @Override public String getType(Uri uri) { return "application/zip"; }
+  @Override public String getType(Uri uri) {
+    String name = uri.getLastPathSegment();
+    return name != null && name.endsWith(".apk") ? APK_TYPE : "application/zip";
+  }
 
   @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) {
     File f;

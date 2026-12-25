@@ -66,6 +66,8 @@ public final class MainActivity extends Activity implements ImportManager.Listen
       centered(body, getString(R.string.core_notice), 12, false, dp(2));
       line(body, dp(10));
       start = button(body, getString(R.string.core_start), this::startOriginalTitle);
+      // the app and mods from phone to phone (DevJunior, 25.12.2026)
+      button(body, getString(R.string.ingame_share), this::phoneToPhone);
       // the flavour sideload (1.0, DataFolder): where the data go, before the discs are imported
       if (DataFolder.enabled) dataFolderSection(body);
       heading(body, getString(R.string.core_import_heading));
@@ -280,6 +282,13 @@ public final class MainActivity extends Activity implements ImportManager.Listen
       else new AlertDialog.Builder(this).setTitle(R.string.browser_diagnostics).setItems(new String[]{getString(R.string.open_test), getString(R.string.room_test)},
           (d, test) -> startActivity(new Intent(this, test == 0 ? ControllerActivity.class : RoomCheckActivity.class))).show();
     }).show();
+  }
+  private PhoneShare share;
+  private void phoneToPhone() {
+    if (loading || imports.busy || folderBusy) return;
+    if (share != null) share.close();
+    share = new PhoneShare(this, imports.root, () -> { if (!destroyed) changed(); });
+    share.start();
   }
   /** What the folder must hold, then the system's folder picker. */
   private void askCopy() {
@@ -504,5 +513,5 @@ public final class MainActivity extends Activity implements ImportManager.Listen
           e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), InputDevice.SOURCE_DPAD));
     return super.dispatchKeyEvent(e);
   }
-  @Override protected void onDestroy() { destroyed = true; if (warning != null) warning.dismiss(); if (credits != null) credits.dismiss(); worker.shutdownNow(); main.removeCallbacksAndMessages(null); super.onDestroy(); }
+  @Override protected void onDestroy() { destroyed = true; if (share != null) share.close(); if (warning != null) warning.dismiss(); if (credits != null) credits.dismiss(); worker.shutdownNow(); main.removeCallbacksAndMessages(null); super.onDestroy(); }
 }

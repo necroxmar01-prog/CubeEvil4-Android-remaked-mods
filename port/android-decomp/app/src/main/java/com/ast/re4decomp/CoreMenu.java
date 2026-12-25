@@ -736,6 +736,16 @@ final class CoreMenu extends Dialog {
     dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus());
     Immersive.show(dialog);
   }
+  /** "Phone to phone" (PhoneShare) is on the start screen, as the game reads the packs it may replace: the menu asks first. */
+  private void askShare() {
+    AlertDialog dialog = new AlertDialog.Builder(getContext())
+        .setTitle(R.string.ingame_share)
+        .setMessage(R.string.ingame_share_menu)
+        .setNegativeButton(R.string.ingame_cancel, null)
+        .setPositiveButton(R.string.ingame_start_screen, (d, w) -> host.importDiscs()).create();
+    dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus());
+    Immersive.show(dialog);
+  }
   /** The device's RAM in bytes (0: unknown). */
   /** "Clear shader cache": the game restarts for it (progress not saved is lost), so the menu asks first. */
   private void askClearShaders() {
@@ -3097,6 +3107,7 @@ final class CoreMenu extends Dialog {
     // the packs the other player is offered (DevJunior, 24.12.2026: "la opción de pasar mods, y que seleccione los que yo quiera")
     final Button share = cellAction(buttonsRow(body), sharedLabel(game), null);
     share.setOnClickListener(v -> chooseShared(game, share));
+    cellAction(buttonsRow(body), s(R.string.ingame_share), v -> askShare());
     final TextView modsState = text("", 15, false);
     modsState.setPadding(dp(MenuLayout.GAP), dp(4), dp(MenuLayout.GAP), dp(4)); modsState.setTextColor(GOLD);
     modsState.setVisibility(View.GONE);

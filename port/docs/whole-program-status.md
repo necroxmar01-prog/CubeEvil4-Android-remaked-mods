@@ -27027,3 +27027,19 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   - **Elite:** etwa jeder 14. / 9. / 6., höchstens 1 / 2 / 3 zugleich, immer dieselben (Raum und Listenplatz). Leben 1,35 / 1,6 / 1,9-fach; die erste Betäubung
     gleitet ab; Fäuste und Tritte von vorn blockt er. Parade, Seite, Rücken oder Tackling. Goldene Marke, grau solange offen.
 - Test: Laufzeittests (Schlagfolge, Elite-Verteilung über 23.040 Plätze, Gewohnheit, Bildrand). In einem Raum mit Disc-Daten und auf Geräten ungetestet.
+
+### 25.12.2026 (9): Von Handy zu Handy – App und Mods weitergeben, eigene Signatur
+
+- DevJunior: „un sistema de actualizaciones pero sin hacer el repositorio público y que los mods sean actualizables“; das Handy des zweiten Spielers lässt
+  ihn nicht in den Android-Ordner. Das Repository und die Releases bleiben, wie sie sind: nichts wird öffentlich angeboten.
+- **Startbildschirm → „Von Handy zu Handy“** (`PhoneShare.java`, `ShareLink.java`; im Menü unter Multiplayer der Weg dorthin): Ein Handy gibt die App und
+  angehakte Mod-Pakete, das andere holt sie im selben WLAN oder Hotspot (TCP 27405). Der Code (8 Zeichen) wird abgetippt; beide Seiten weisen ihn nach (HMAC,
+  gestreckter Schlüssel), die Liste mit SHA-256 je Datei ist damit gesichert; nach 20 falschen Codes ist Schluss. Disc-Dateien werden nicht weitergegeben.
+- **Pakete ersetzen:** erst vollständig laden, dann tauschen; ein Abbruch lässt das alte ganz. An/aus, Waffenwahl und Studio-Werte bleiben. Gleiche Dateien
+  werden nicht noch einmal geladen. Pakete tragen keine Versionsnummer: Der Empfänger sieht „neu“ oder „ersetzt deinen“ und entscheidet.
+- **App:** Build-Nummer aus dem CI (`re4.build`), nur neuere werden angeboten; Android fragt vor der Installation (`REQUEST_INSTALL_PACKAGES` nur in `core`).
+- **Eigene Signatur:** `port/tools/sign_apk.sh`, Schlüsselwechsel (APK Signature Scheme v3) vom öffentlichen Debug-Schlüssel zum eigenen aus dem Secret
+  `APK_SIGN_KEY`. Installiert über die alte App, Daten bleiben; danach nimmt Android 9+ keine nur mit dem öffentlichen Schlüssel signierte APK mehr an. Ohne
+  das Secret bleibt alles wie bisher.
+- Test: `ShareLinkTests` (falscher Code, falsches Handy, Raten, beschädigte Datei, Abbruch, eigene Wahl), `PhoneShareTest` im CI, Schlüsselwechsel mit einem
+  Wegwerf-Schlüssel an einer Mini-APK. Zwischen zwei echten Handys und mit Androids Installationsfenster ungetestet.

@@ -327,4 +327,32 @@ final class ModSwitch {
     }
     return off;
   }
+
+  // CubeEvil4 Studio's tuning of a pack (StudioDataProvider: melee/combat.cfg, ganado.cfg, fists.cfg, camera.cfg)
+  static final String[] TUNING = {"combat.cfg", "ganado.cfg", "fists.cfg", "camera.cfg"};
+
+  /**
+   * The Studio's tuning of the pack `old` that a new copy replaces, carried into `incoming` where it brings none of its
+   * own (DevJunior's report 04.12.2026: the combo changed in the Studio, the pack installed again, "nada cambia").
+   */
+  static void keepTuning(File old, File incoming) {
+    for (String name : TUNING) {
+      File from = new File(old, "melee/" + name), to = new File(incoming, "melee/" + name);
+      if (!from.isFile() || to.exists()) continue;
+      File dir = to.getParentFile();
+      if (dir != null && !dir.isDirectory() && !dir.mkdirs()) continue;
+      try (java.io.InputStream in = new java.io.FileInputStream(from); java.io.OutputStream out = new java.io.FileOutputStream(to)) {
+        byte[] buf = new byte[1 << 14];
+        for (int n; (n = in.read(buf)) > 0;) out.write(buf, 0, n);
+      } catch (IOException e) {
+        System.err.println("RE4Mods: keep " + from + ": " + e);
+      }
+    }
+  }
+
+  static boolean delete(File f) {
+    File[] all = f.listFiles();
+    if (all != null) for (File c : all) delete(c);
+    return !f.exists() || f.delete();
+  }
 }

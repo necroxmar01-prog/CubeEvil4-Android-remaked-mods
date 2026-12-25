@@ -98,6 +98,8 @@ android {
         // ... and its versionCode with -Pre4.versionCode (at least the installed release's, so it installs over it
         // by hand too)
         if (project.hasProperty('re4.versionCode')) versionCode Integer.parseInt(project.property('re4.versionCode').toString())
+        // the build's number for updates from phone to phone (PhoneShare), 0 for a local build
+        manifestPlaceholders = [re4Build: project.hasProperty('re4.build') ? project.property('re4.build').toString() : '0']
         externalNativeBuild { cmake { cppFlags '-std=c++17 -Wall -Wextra' } }
         // a data folder of the player's choice (DataFolder): only the flavour "sideload" (1.0, the project owner's
         // wish of 16.11.2026); every other flavour keeps the app's own folder, with no menu entry and no permission

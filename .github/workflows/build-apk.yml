@@ -43,8 +43,8 @@ jobs:
         working-directory: port/android-decomp
         # only this test: some of upstream's others no longer match the fork's interfaces
         run: |
-          find app/src/test -name '*.java' ! -name MenuPagesTest.java -delete
-          bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' -Pre4.modsBuild ||
+          find app/src/test -name '*.java' ! -name MenuPagesTest.java ! -name PhoneShareTest.java -delete
+          bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' --tests '*PhoneShareTest*' -Pre4.modsBuild ||
             { python3 -c "import glob,re;[print(open(f).read()[:12000]) for f in glob.glob('app/build/test-results/**/*.xml',recursive=True)]"; exit 1; }
 
   apk:
@@ -82,6 +82,8 @@ jobs:
           java -cp /tmp/jt com.ast.re4decomp.MusicStoreTests
           javac -d /tmp/jt $src/ModSwitch.java $src/InstallCopy.java $src/disc/*.java port/android-decomp/tests/InstallCopyTests.java
           java -cp /tmp/jt com.ast.re4decomp.InstallCopyTests
+          javac -d /tmp/jt $src/ModSwitch.java $src/ShareLink.java port/android-decomp/tests/ShareLinkTests.java
+          java -cp /tmp/jt com.ast.re4decomp.ShareLinkTests
 
       - uses: actions/setup-java@v4
         with:
@@ -145,12 +147,23 @@ jobs:
           sed -i "s|^distributionUrl=.*|distributionUrl=file\\://$zip|" $props
           # the game (core) and CubeEvil4 Studio, an APK of its own (flavour "studio", DevJunior 19.11.2026: only for him,
           # the players' APK without it); same debug key, so the Studio may read the game app's files
-          bash ./gradlew --no-daemon assembleCoreDebug assembleStudioDebug -Pre4.modsBuild
+          bash ./gradlew --no-daemon assembleCoreDebug assembleStudioDebug -Pre4.modsBuild -Pre4.build=${{ github.run_number }}
           short=$(git rev-parse --short HEAD)
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp app/build/outputs/apk/core/debug/*.apk "$GITHUB_WORKSPACE/out/CubeEvil4-Mods-$short.apk"
           cp app/build/outputs/apk/studio/debug/*.apk "$GITHUB_WORKSPACE/out/CubeEvil4-Studio-$short.apk"
           ls -la "$GITHUB_WORKSPACE/out"
+
+      # The own signature (DevJunior, 25.12.2026: updates from phone to phone). The debug key above is public, so anybody
+      # could sign an APK that installs over ours. APK_SIGN_KEY (a repository secret: a PKCS#12 file as base64; never in the
+      # repository) takes over with Android's key rotation: installs over the old one, everything stays, and from then on
+      # Android 9 and later takes no APK signed with the public key alone. Without the secret everything stays as it was.
+      - name: Own signature
+        env:
+          APK_SIGN_KEY: ${{ secrets.APK_SIGN_KEY }}
+        run: |
+          if [ -z "$APK_SIGN_KEY" ]; then echo "no APK_SIGN_KEY: signed with the public debug key"; exit 0; fi
+          bash port/tools/sign_apk.sh "$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)" out/*.apk
 
       - name: Release "mods-latest" (the APK to download)
         env:

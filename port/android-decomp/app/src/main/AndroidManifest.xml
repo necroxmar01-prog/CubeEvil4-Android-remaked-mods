@@ -32,6 +32,8 @@
         android:isGame="true" android:appCategory="game" android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
         android:enableOnBackInvokedCallback="true">
+        <!-- the build's number (-Pre4.build): which of two phones has the newer app (PhoneShare) -->
+        <meta-data android:name="re4.build" android:value="${re4Build}" />
         <!-- the car's launcher lists the app (as the owner's FileExplorerAAOS) -->
         <meta-data android:name="androidx.car.app.launchable" android:value="true" />
         <activity android:name=".StartupActivity" android:exported="false" android:screenOrientation="sensorLandscape"
