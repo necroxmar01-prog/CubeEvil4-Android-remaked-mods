@@ -769,10 +769,11 @@
     <string name="ingame_two_ashley">Aspeto na parte da Ashley</string>
     <string name="ingame_two_look_help">Cada um escolhe a sua personagem e a sua skin; o outro aparelho mostra-a tal como é se tiver o mesmo mod instalado (mesmo desligado); se não, com a sua própria skin dessa personagem. Na parte do castelo em que a Ashley está sozinha, os dois jogam com ela, cada um com o aspeto escolhido aqui. No lago há um só barco: quem sobe primeiro conduz, o outro lança os arpões (manter mira e disparar). Se quem conduz morrer, o outro assume o leme.</string>
     <string name="ingame_challenge">Desafio dos inimigos</string>
+    <string name="ingame_challenge_original">Original</string>
     <string name="ingame_challenge_normal">Normal</string>
     <string name="ingame_challenge_hard">Difícil</string>
     <string name="ingame_challenge_nightmare">Pesadelo</string>
-    <string name="ingame_challenge_help">Desafio dos inimigos: Normal mantém os aldeões do jogo, que atacam por turnos. Difícil: um segundo pode atacar logo depois do primeiro e alguns te cercam pelos lados. Pesadelo: até três seguidos, e um vem pelas costas. A vida e o dano deles não mudam. Com dois jogadores, escolham o mesmo nos dois aparelhos.</string>
+    <string name="ingame_challenge_help">Desafio dos inimigos: Original deixa os aldeões como no jogo. Normal é um desafio leve; Difícil e Pesadelo aumentam: vários atacam quase em seguida, alguns vêm pelo lado ou pelas costas, outros correm até você depois de uma finalização e percebem uma esquiva repetida demais. Uma marca vermelha na borda da tela mostra de onde vem o golpe. A marca dourada é um elite: mais vida, aguenta o primeiro atordoamento e bloqueia golpes de frente; apare o golpe dele ou contorne-o. Com dois jogadores, escolham o mesmo nos dois aparelhos.</string>
     <string name="ingame_two_mods">Mods para partilhar</string>
     <string name="ingame_two_mods_none">Ainda não há mods neste aparelho.</string>
     <string name="ingame_two_mods_share">Partilhar</string>

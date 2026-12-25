@@ -120,6 +120,7 @@ extern "C" void re4_lie_begin(void* pl);
 extern "C" void re4_lie_end(void);
 extern "C" int re4_lie_input(void* pl, int aim);
 
+extern "C" void re4_challenge_dodge(int kind, int up);  // runtime/challenge_foes.cpp
 extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
@@ -654,6 +655,7 @@ bool lying(cPlayer* pl, bool press, bool run)
     Key.on &= ~(u64) kRun;
     gSinceRun = 1000;
     gDodges++;
+    re4_challenge_dodge(gKind, (int) ((f32) gCancel / gPace));
     if (gSaid < 24) {
         gSaid++;
         re4_log("dodge %u: %s, aiming", gDodges, kName[kind]);
@@ -671,6 +673,7 @@ void startDive(cPlayer* pl, int side, void* mot, unsigned last, unsigned cancel,
     gPace = kPace * re4_move_tune(4);
     SetPlDamage(0, plDodge);
     gDodges++;
+    re4_challenge_dodge(gKind, (int) ((f32) gCancel / gPace));
     if (gSaid < 24) {
         gSaid++;
         re4_log("dodge %u: %s out of a step", gDodges, kName[gKind]);
@@ -1211,6 +1214,7 @@ void re4_dodge_input(cPlayer* pl)
     }
     gSinceRun = 1000;
     gDodges++;
+    re4_challenge_dodge(gKind, (int) ((f32) gCancel / gPace));
     if (gSaid < 12 || gDodges % 50 == 0) {
         gSaid++;
         re4_log("dodge %u: %s (%s; %u frames, cut short from %u, not hurt to %u)", gDodges, kName[kind],

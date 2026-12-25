@@ -27015,3 +27015,15 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - **Beinschere** („la tijera no se ve nada bien“): aus dem Lauf auf einen Betäubten jetzt RE6s Wurf am Arm, ab 1,7 m. Paket v23 bleibt.
 - Test: Laufzeittest der Schläge (20 s, sechs Gegner: 20 / 27 / 36 bei 30 Bildern, 10 / 16 / 24 bei 60) und des Umgehens. Im Raum mit Disc-Daten und auf
   Geräten ungetestet.
+
+### 25.12.2026 (8): Gegner-Herausforderung vollständig, vier Stufen
+
+- DevJunior: die vier Punkte des Vorschlags ganz, und „en normal también añadas algo de ello para que sea un reto ligero“. Stufen jetzt **Original** (das
+  Spiel), **Normal** (leicht, Vorgabe), Hard, Nightmare; Kommando 50..53. Wer in der ersten Fassung Hard oder Nightmare hatte, behält es.
+- `runtime/challenge_foes.cpp`, **Patch 1037**:
+  - **Warnung:** Wer außerhalb des Bildes oder von der Seite ausholt, ruft (die Stimme des Spiels „hinter dir“), und eine rote Marke am Bildrand zeigt die Seite.
+  - **Nach einem Finisher** (nicht nach einer Befreiung) laufen die nächsten 1 / 2 / 4 auf ihn zu; die direkt neben ihm warten 45 / 30 / 20 Bilder.
+  - **Dasselbe Ausweichen** 4- / 3- / 2-mal: Schläge hängen fünf Sekunden lang 5 / 8 / 11 Bilder länger in der Luft; einer mit bloßen Händen greift ihn beim Aufstehen.
+  - **Elite:** etwa jeder 14. / 9. / 6., höchstens 1 / 2 / 3 zugleich, immer dieselben (Raum und Listenplatz). Leben 1,35 / 1,6 / 1,9-fach; die erste Betäubung
+    gleitet ab; Fäuste und Tritte von vorn blockt er. Parade, Seite, Rücken oder Tackling. Goldene Marke, grau solange offen.
+- Test: Laufzeittests (Schlagfolge, Elite-Verteilung über 23.040 Plätze, Gewohnheit, Bildrand). In einem Raum mit Disc-Daten und auf Geräten ungetestet.

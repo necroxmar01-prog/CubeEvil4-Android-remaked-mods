@@ -121,6 +121,17 @@ void re4_breath_one(void* p, int frames)
     }
 }
 
+// challenge_foes.cpp: he holds back at most so many frames more (0: not at all)
+void re4_breath_cut(void* p, int frames)
+{
+    for (Held& h : gHeld) {
+        if (h.em == (cEm*) p && h.left > frames) {
+            h.left = frames;
+            h.em = frames > 0 ? h.em : 0;
+        }
+    }
+}
+
 // Every frame of a finisher or an escape (DevJunior, 23.12.2026, 07:22: "para que los enemigos no ataquen cuando hago animaciones de
 // ... combate con los enemigos en cuestión"): nobody but the one it is with begins an attack. In a grab and in the chainsaw's clash the
 // game holds them back itself (em10.cpp, STA_PL_CATCHED)

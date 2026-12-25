@@ -3280,8 +3280,9 @@ final class CoreMenu extends Dialog {
   private void challenge() {
     heading(R.string.ingame_challenge);
     final SharedPreferences game = getContext().getSharedPreferences(CoreActivity.GAME_PREFS, Context.MODE_PRIVATE);
-    rowChoices(new String[] {s(R.string.ingame_challenge_normal), s(R.string.ingame_challenge_hard),
-        s(R.string.ingame_challenge_nightmare)}, new int[] {0, 1, 2}, CoreActivity.challenge(game), 3, value -> {
+    rowChoices(new String[] {s(R.string.ingame_challenge_original), s(R.string.ingame_challenge_normal),
+        s(R.string.ingame_challenge_hard), s(R.string.ingame_challenge_nightmare)}, new int[] {0, 1, 2, 3},
+        CoreActivity.challenge(game), 4, value -> {
           game.edit().putInt(CoreActivity.CHALLENGE, value).apply();
           CoreActivity.sendChallenge(game);
         });

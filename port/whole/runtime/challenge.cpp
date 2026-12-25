@@ -1,5 +1,6 @@
 // "Enemy challenge" (DevJunior, 25.12.2026: "que los enemigos realmente puedan ser una molestia y reto para este modo de juego nuevo"),
-// the app's Mods page: 0 normal (the game's own), 1 hard, 2 nightmare. Compiled with the game's flags into libre4_main.
+// the app's Mods page: 0 original (the game's own), 1 normal (a
+// light one, DevJunior: "que en normal también añadas algo"), 2 hard, 3 nightmare. What else belongs to it: challenge_foes.cpp. Compiled with the game's flags into libre4_main.
 //
 // Attack turns (patch 1036, ctrl12.cpp): the villagers strike one after the other: whoever swings sets the room's timer
 // CTRL12_ID_EM10_ATK (30 or 60 frames), and nobody else may until it has run out. Too few for the mods' dodges, rolls
@@ -40,19 +41,20 @@ int level()
     if (v < 0) {
         const char* e = getenv("RE4_CHALLENGE");
         v = e ? atoi(e) : 0;
-        v = v < 0 || v > 2 ? 0 : v;
+        v = v < 0 || v > 3 ? 0 : v;
         gLevel.store(v, std::memory_order_relaxed);
     }
     return v;
 }
 
-const int kStagger[3] = {0, 16, 11};  // frames from one blow's start to the next one's
-const int kMost[3] = {1, 2, 3};       // blows a wave
+const int kStagger[4] = {0, 24, 16, 11};  // frames from one blow's start to the next one's
+const int kMost[4] = {1, 2, 2, 3};       // blows a wave (normal: only in every other one)
 
 struct Turns {
     int wave;   // blows of this wave so far
     int last;   // what the timer was set to
     bool hold;  // set anew every frame: somebody holds him
+    bool alone; // normal: this wave has one blow only
 
     int set(int lv, int val, int left)
     {
@@ -61,7 +63,7 @@ struct Turns {
             return val;
         }
         if (left <= 0) {
-            wave = 1, hold = false;
+            wave = 1, hold = false, alone = lv == 1 && !alone;
         } else if (left >= last - 2) {
             hold = true;
         } else {
@@ -72,7 +74,7 @@ struct Turns {
     }
     bool free(int lv, int left) const
     {
-        return lv > 0 && !hold && wave < kMost[lv] && last - left >= kStagger[lv];
+        return lv > 0 && !hold && !alone && wave < kMost[lv] && last - left >= kStagger[lv];
     }
 };
 Turns gTurns;
@@ -94,10 +96,13 @@ f32 wrap(f32 a)
 // Where the one with the number `no` wants to stand: radians from where Leon looks; 0 straight at him
 f32 place(int lv, int no)
 {
+    if (lv <= 1) {  // normal: one of four, to a side
+        return (no & 3) == 1 ? (no & 4 ? -1.75f : 1.75f) : 0.0f;
+    }
     switch (no & 3) {
     case 1: return 1.75f;
     case 2: return -1.75f;
-    case 3: return lv >= 2 ? (no & 4 ? 2.7f : -2.7f) : 0.0f;
+    case 3: return lv >= 3 ? (no & 4 ? 2.7f : -2.7f) : 0.0f;
     }
     return 0.0f;
 }
@@ -172,12 +177,14 @@ bool walkable(const Vec& a, const Vec& b)
 
 extern "C" {
 
-// The app (CoreBridge.cheatAction 50..52), any thread
+int re4_challenge_level(void) { return level(); }
+
+// The app (CoreBridge.cheatAction 50..53), any thread
 int re4_challenge_set(int v)
 {
-    v = v < 0 || v > 2 ? 0 : v;
+    v = v < 0 || v > 3 ? 0 : v;
     if (gLevel.exchange(v, std::memory_order_relaxed) != v) {
-        re4_log("challenge: %s", v == 0 ? "normal (the game's own)" : v == 1 ? "hard" : "nightmare");
+        re4_log("challenge: %s", v == 0 ? "original" : v == 1 ? "normal" : v == 2 ? "hard" : "nightmare");
     }
     return 1;
 }
@@ -247,8 +254,8 @@ int re4_challenge_test(void)
 {
     int bad = 0;
     // the turns: how many blows fall in 20 s with six villagers always ready; the game's timer of 30 and 60 frames
-    int blows[3][2] = {};
-    for (int lv = 0; lv < 3; lv++) {
+    int blows[4][2] = {};
+    for (int lv = 0; lv < 4; lv++) {
         for (int k = 0; k < 2; k++) {
             Turns t = {};
             int timer = 0, wave = 0, lastBlow = -1000;
@@ -265,22 +272,24 @@ int re4_challenge_test(void)
             }
         }
     }
-    bad |= blows[0][0] != 20 || blows[0][1] != 10 ? 4 : 0;  // normal: the game's own
-    bad |= blows[1][0] <= blows[0][0] || blows[2][0] <= blows[1][0] || blows[1][1] <= blows[0][1] || blows[2][1] <= blows[1][1] ? 8 : 0;
+    bad |= blows[0][0] != 20 || blows[0][1] != 10 ? 4 : 0;  // original: the game's own
+    for (int lv = 1; lv < 4; lv++) {
+        bad |= blows[lv][0] <= blows[lv - 1][0] || blows[lv][1] <= blows[lv - 1][1] ? 8 : 0;
+    }
     // held: the timer set anew every frame lets nobody else in, nor right after it
     Turns h = {};
     int timer = 0;
     for (int f = 0; f < 40; f++) {
         timer -= timer > 0 ? 1 : 0;
-        bad |= f && h.free(2, timer) ? 16 : 0;
-        timer = h.set(2, 30, timer);
+        bad |= f && h.free(3, timer) ? 16 : 0;
+        timer = h.set(3, 30, timer);
     }
-    for (; timer > 0; timer--) bad |= h.free(2, timer) ? 16 : 0;
+    for (; timer > 0; timer--) bad |= h.free(3, timer) ? 16 : 0;
     // the way round: from 5 m in front of him to his side (or behind him), never nearer than kNear meanwhile
     int took[4] = {};
     for (int no = 0; no < 4; no++) {
         const Vec leon = {100.0f, 0.0f, -300.0f};
-        const f32 yaw = 0.7f, want = place(2, no);
+        const f32 yaw = 0.7f, want = place(3, no);
         Vec at = {leon.x + sinf(yaw) * 5000.0f, 0.0f, leon.z + cosf(yaw) * 5000.0f}, to = at;
         int f = 0;
         for (; f < 400 && around(leon, yaw, at, want, &to); f++) {
@@ -294,8 +303,9 @@ int re4_challenge_test(void)
         bad |= no && (f >= 400 || fabsf(wrap(want - b)) > kArrived + 0.1f) ? 64 : 0;
     }
     bad |= took[0] ? 128 : 0;
-    re4_log("challenge: blows in 20 s: %d/%d normal, %d/%d hard, %d/%d nightmare; round him in %d, %d, %d frames%s", blows[0][0],
-            blows[0][1], blows[1][0], blows[1][1], blows[2][0], blows[2][1], took[1], took[2], took[3], bad ? ": WRONG" : "");
+    re4_log("challenge: blows in 20 s: %d/%d original, %d/%d normal, %d/%d hard, %d/%d nightmare; round him in %d, %d, %d frames%s", blows[0][0],
+            blows[0][1], blows[1][0], blows[1][1], blows[2][0], blows[2][1],
+            blows[3][0], blows[3][1], took[1], took[2], took[3], bad ? ": WRONG" : "");
     return bad;
 }
 

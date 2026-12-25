@@ -67,6 +67,7 @@ extern "C" int re4_finish_ground_ready(void* em);  // runtime/finisher.cpp
 extern cPlayer* pPL;
 extern GLOBAL_WK* pG;
 
+extern "C" int re4_elite_guard(int before);  // runtime/challenge_foes.cpp
 extern "C" int re4_plays_hunk(void);
 extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
@@ -823,7 +824,7 @@ void approach(cPlayer* pl, const cEm* foe, f32 reach, f32 share)
 
 void drawGround();
 
-bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
+bool strikeAt(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
 {
     // the shape of the blow from fists_cfg.h, as CubeEvil4 Studio marks it on its hit frame
     // the parts' places as the knife takes them (their matrices' origins, pl_knife.cpp hitCheck)
@@ -922,6 +923,17 @@ bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
                 re4fists::kicks(s, r.part) ? "kicks" : "punches", (double) pl->Motion.Seq_frame, (unsigned) n);
     }
     return n != 0;
+}
+
+// The same with the elites who block it from the front (runtime/challenge_foes.cpp; the tackle and one on the floor: not)
+bool strike(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
+{
+    const bool may = gSlot != kSpecial && gSlot != re4fists::kGround;
+    if (may) {
+        re4_elite_guard(1);
+    }
+    const bool hit = strikeAt(pl, r, s, last);
+    return (may && re4_elite_guard(0) > 0) || hit;
 }
 
 void plFist(cPlayer* pl)

@@ -949,6 +949,8 @@ bool re4_hb_enemy(const cEm* e)
     return listed(e->id) && !traderForm(e);
 }
 
+extern "C" void re4_challenge_hook(void);   // runtime/challenge_foes.cpp
+extern "C" void re4_challenge_marks(void);
 extern "C" void re4_aim_sight_frame(void);  // runtime/laser_colour.cpp (1.2.3)
 
 // Patch 0238 declares it at block scope in game.cpp (C++ linkage there); also the aim sight's crosshair (1.2.3), drawn
@@ -1012,5 +1014,7 @@ void re4_health_bars_call()
 {
     re4_aim_sight_frame();
     mate();
+    re4_challenge_hook();
+    re4_challenge_marks();
     re4_health_bars();
 }

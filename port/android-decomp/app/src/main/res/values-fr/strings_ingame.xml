@@ -770,10 +770,11 @@
     <string name="ingame_two_ashley">Apparence dans la partie d\'Ashley</string>
     <string name="ingame_two_look_help">Chacun choisit son personnage et son skin ; l\'autre appareil le montre tel quel s\'il a le même mod installé (même désactivé), sinon avec son propre skin de ce personnage. Dans la partie du château où Ashley est seule, les deux la jouent, chacun avec l\'apparence choisie ici. Sur le lac, il y a un seul bateau : le premier à monter dirige, l\'autre lance les harpons (maintenir viser, puis tirer). Si celui qui dirige meurt, l\'autre prend la barre.</string>
     <string name="ingame_challenge">Défi des ennemis</string>
+    <string name="ingame_challenge_original">Original</string>
     <string name="ingame_challenge_normal">Normal</string>
     <string name="ingame_challenge_hard">Difficile</string>
     <string name="ingame_challenge_nightmare">Cauchemar</string>
-    <string name="ingame_challenge_help">Défi des ennemis : Normal garde les villageois du jeu, qui frappent à tour de rôle. Difficile : un deuxième peut frapper juste après le premier et certains te contournent. Cauchemar : jusqu\'à trois d\'affilée, et l\'un arrive par derrière. Leur vie et leurs dégâts ne changent pas. À deux joueurs, choisissez le même niveau sur les deux appareils.</string>
+    <string name="ingame_challenge_help">Défi des ennemis : Original laisse les villageois comme dans le jeu. Normal est un défi léger ; Difficile et Cauchemar l\'augmentent : plusieurs frappent presque à la suite, certains arrivent par le côté ou par derrière, d\'autres courent vers toi après une exécution, et ils devinent une esquive trop répétée. Une marque rouge au bord de l\'écran montre d\'où vient le coup. La marque dorée est un élite : plus de vie, le premier étourdissement ne prend pas, il bloque tes coups de face ; pare-le ou contourne-le. À deux joueurs, choisissez le même niveau sur les deux appareils.</string>
     <string name="ingame_two_mods">Mods à partager</string>
     <string name="ingame_two_mods_none">Aucun mod sur cet appareil pour l\'instant.</string>
     <string name="ingame_two_mods_share">Partager</string>

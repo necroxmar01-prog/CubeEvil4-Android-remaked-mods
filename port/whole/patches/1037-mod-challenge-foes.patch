@@ -1,0 +1,41 @@
+# Patch 1037 (mods, 25.12.2026). Not a bug of the prototype: only with the app's "Enemy challenge" (runtime/challenge_foes.cpp).
+# em10.cpp: an elite's first stun offers no prompt (it slides off him), one who begins a blow outside the picture or from the side
+# calls out. The file keeps its line numbers.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -364,7 +364,7 @@
+ extern "C" int re4_escape_standing(void* em);        /* port (patch 0964): runtime/finisher.cpp */
+ extern "C" int re4_grab_hold(void* em, float* ang, float* x, float* z); /* port (patch 0965): runtime/finisher.cpp */
+ extern "C" void* re4_grab_leon(void* pl, void* mot);                    /* port (patch 0965): runtime/finisher.cpp */
+-extern "C" void re4_grab_turn(void* em);                                /* port (patch 0965): runtime/finisher.cpp */ extern "C" int re4_hold_calm(void); /* port (patch 1014) */ extern "C" int re4_breath_walks(void*); /* port (patch 1033) */ extern "C" int re4_hunk_finish(void* em); extern "C" void* re4_hunk_kneel(void* em, int special, void* kick); /* port (patch 1035): runtime/melee.cpp */ extern "C" Vec* re4_flank(void* em, Vec* go); /* port (patch 1036): runtime/challenge.cpp */
++extern "C" void re4_grab_turn(void* em);                                /* port (patch 0965): runtime/finisher.cpp */ extern "C" int re4_hold_calm(void); /* port (patch 1014) */ extern "C" int re4_breath_walks(void*); /* port (patch 1033) */ extern "C" int re4_hunk_finish(void* em); extern "C" void* re4_hunk_kneel(void* em, int special, void* kick); /* port (patch 1035): runtime/melee.cpp */ extern "C" Vec* re4_flank(void* em, Vec* go); /* port (patch 1036): runtime/challenge.cpp */ extern "C" int re4_elite_stun(void* em); extern "C" int re4_warn_voice(void* em); /* port (patch 1037): runtime/challenge_foes.cpp */
+ void em10HandSet(cEm10* em, int a);
+ void em10ActEvtSetTrade(cEm10* em);
+ void em10ActEvtSetKick(cEm10* em);
+@@ -2486,7 +2486,7 @@
+     }
+     if (w->Dash_wait) {
+         w->Dash_wait--;
+-    }
++    } if (re4_warn_voice(this)) { em10CallVoiceSe2(this, w->Se_tbl[16], 8); } /* port (patch 1037, mods) */
+     if (pG->Game_level > 6) {
+         if (w->Dash_wait) {
+             w->Dash_wait--;
+@@ -24201,7 +24201,7 @@
+ // character (Leon / Ada / HUNK / Krauser / Wesker) and on a parasite being out.
+ void em10ActEvtSetKick(cEm10* em)
+ {
+-    FREE_EM10* w = EM10_WK(em); re4_stun_note(em); /* port: patch 1008 */
++    FREE_EM10* w = EM10_WK(em); re4_stun_note(em); /* port: patch 1008 */ if (re4_elite_stun(em)) { return; } /* port (patch 1037, mods) */
+     Vec a;
+     Vec b;
+ 
+@@ -24529,7 +24529,7 @@
+     Vec b;
+     int hit;
+ 
+-    if (em->hp <= 0) {
++    if (em->hp <= 0 || re4_elite_stun(em)) { /* port (patch 1037, mods) */
+         return;
+     }
+     if (em->l_pl > 1000000.0f) {

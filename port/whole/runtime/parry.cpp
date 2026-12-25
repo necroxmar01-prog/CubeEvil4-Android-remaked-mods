@@ -53,6 +53,7 @@ extern "C" void* re4_csaw_motion(int i);
 extern "C" void re4_release_breath(void* pl);  // runtime/breath.cpp
 extern "C" void re4_impact(const Vec* at, void* victim);
 extern "C" void re4_breath_one(void* em, int frames);
+extern "C" void re4_elite_open(void* em);  // runtime/challenge_foes.cpp
 extern "C" void* re4_csaw_pair(int push, float* x, float* z, float* ang, float* heading, unsigned* end,
                                 float* apart);  // runtime/finisher.cpp
 extern "C" void* re4_csaw_enemy(int push, void** seq, unsigned* last);  // runtime/finisher.cpp: the Ganado's half
@@ -184,6 +185,7 @@ void stunStep()
         re4_log("parry: the parried villager is busy (routine %d / 0x%x): not stunned", em->r_no_0, em->r_no_1);
         return;
     }
+    re4_elite_open(em);
     em->dmg.m_PosFrom = pPL->pos;
     em->setRno(2, 1, 0, 0);
     re4_log("parry: the parried villager (id 0x%x) stunned: the melee prompt is his", (unsigned) em->id);

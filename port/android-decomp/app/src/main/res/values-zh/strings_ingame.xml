@@ -763,10 +763,11 @@
     <string name="ingame_two_ashley">艾什莉单独部分的外观</string>
     <string name="ingame_two_look_help">每位玩家选择自己的角色和皮肤；如果另一台设备装有同一个模组（关闭也可以），就会原样显示，否则用它自己的该角色皮肤。在艾什莉独自行动的城堡部分，两人都操作她，各自使用这里选择的外观。湖上只有一条船：先上船的人掌舵，另一人投鱼叉（按住瞄准，再射击）。掌舵的人死亡时，由另一人接手。</string>
     <string name="ingame_challenge">敌人挑战</string>
+    <string name="ingame_challenge_original">原版</string>
     <string name="ingame_challenge_normal">普通</string>
     <string name="ingame_challenge_hard">困难</string>
     <string name="ingame_challenge_nightmare">噩梦</string>
-    <string name="ingame_challenge_help">敌人挑战：“普通”保持游戏原样，村民轮流攻击。“困难”：第一个出手后第二个可以紧接着攻击，部分村民会绕到你的侧面。“噩梦”：最多连续三个，还有一个会从背后来。他们的生命和伤害不变。双人游戏时，请在两台设备上选择相同的选项。</string>
+    <string name="ingame_challenge_help">敌人挑战：“原版”让村民保持游戏原样。“普通”是轻度挑战，“困难”和“噩梦”逐级提高：多个敌人几乎接连攻击，有的从侧面或背后来，有的在你终结敌人后冲过来，并会看穿你重复过多的闪避。屏幕边缘的红色标记显示攻击来自哪里。金色标记是精英：生命更多，能扛住第一次眩晕，并格挡正面的拳脚；请弹反或绕到侧面。双人游戏时，请在两台设备上选择相同的选项。</string>
     <string name="ingame_two_mods">要分享的模组</string>
     <string name="ingame_two_mods_none">这台设备上还没有模组。</string>
     <string name="ingame_two_mods_share">分享</string>

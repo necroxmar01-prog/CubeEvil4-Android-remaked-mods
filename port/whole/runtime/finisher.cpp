@@ -80,6 +80,7 @@ const int kCatchFrames = 8;           // frames in which Leon closes the catch's
 const f32 kCatchRate = 0.35f;         // the part of what is left he closes in each of them
 extern "C" void re4_release_breath(void* pl);  // runtime/breath.cpp
 extern "C" void re4_impact(const Vec* at, void* victim);
+extern "C" void re4_challenge_calm(void);  // runtime/challenge_foes.cpp
 extern "C" void re4_breath_others(void* pl, void* victim);
 const int kHokan = 4;                 // frames Leon's motion blends in
 
@@ -709,6 +710,9 @@ cEm* gPairEm;  // the one the pair is played with (Leon's own pointer to him may
 void finish(cPlayer* pl)
 {
     gStab = 0;
+    if (gLive && gActive >= 0 && (gFin[gActive].kind == 5 || gFin[gActive].kind == 6 || gFin[gActive].kind == 13)) {
+        re4_challenge_calm();
+    }
     if (gLive && gActive >= 0 && (gFin[gActive].kind == 5 || gFin[gActive].kind == 6 || gFin[gActive].kind == 13 ||
                                   impactFrame(gFin[gActive]))) {
         re4_release_breath(pl);

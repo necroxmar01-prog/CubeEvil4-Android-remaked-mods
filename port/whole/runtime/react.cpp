@@ -52,6 +52,7 @@ extern "C" const char* re4_mod_react_path(void);  // runtime/dvd.cpp
 extern "C" void* re4_react_clip(const char* name, int* last);
 extern "C" void re4_floor_stunned(void* em);       // runtime/finisher.cpp
 
+extern "C" int re4_challenge_delay(void);  // runtime/challenge_foes.cpp
 namespace {
 
 using re4ganado::kZones;
@@ -635,7 +636,8 @@ bool weaponStrike(cEm* em, int z, const u16* game, void** m0, void** m1)
             u16* seq = seqOf(em);
             int hit = 0;
             const int hold = re4ganado::kHoldLeast +
-                             (int) ((gSeed >> 20) % (u32) (re4ganado::kHoldMost - re4ganado::kHoldLeast + 1));
+                             (int) ((gSeed >> 20) % (u32) (re4ganado::kHoldMost - re4ganado::kHoldLeast + 1)) +
+                             re4_challenge_delay();
             const int keys = re4ganado::makeStrikeSequence(game, gRow[r].last, s, seq, &hit, hold);
             *m0 = gRow[r].mot;
             *m1 = seq;

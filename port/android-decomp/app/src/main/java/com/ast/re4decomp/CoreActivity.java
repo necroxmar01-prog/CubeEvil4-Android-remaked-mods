@@ -198,12 +198,14 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   static final String MELEE_NECK = "meleeNeck", MELEE_MODS = "meleeMods", MELEE_AXE = "meleeAxe",
       MELEE_RANDOM = "meleeRandom";
 
-  /** The Mods page's "Enemy challenge" (GAME_PREFS): 0 normal, 1 hard, 2 nightmare; the core's command 50 + that. */
-  static final String CHALLENGE = "enemyChallenge";
+  /** The Mods page's "Enemy challenge" (GAME_PREFS): 0 original, 1 normal (a light one, the default), 2 hard, 3 nightmare; the
+   *  core's command 50 + that. The first build's key had no original: 1 hard, 2 nightmare. */
+  static final String CHALLENGE = "enemyChallengeLevel";
+  private static final String CHALLENGE_FIRST = "enemyChallenge";
 
   static int challenge(android.content.SharedPreferences prefs) {
-    int v = prefs.getInt(CHALLENGE, 0);
-    return v < 0 || v > 2 ? 0 : v;
+    int v = prefs.getInt(CHALLENGE, prefs.getInt(CHALLENGE_FIRST, 0) + 1);
+    return v < 0 || v > 3 ? 1 : v;
   }
 
   static void sendChallenge(android.content.SharedPreferences prefs) { CoreBridge.cheatAction(50 + challenge(prefs)); }

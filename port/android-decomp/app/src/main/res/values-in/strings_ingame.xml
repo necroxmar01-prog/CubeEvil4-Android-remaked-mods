@@ -761,10 +761,11 @@
     <string name="ingame_two_ashley">Tampilan di bagian Ashley</string>
     <string name="ingame_two_look_help">Tiap pemain memilih karakter dan skin sendiri; perangkat lain menampilkannya apa adanya jika mod yang sama terpasang (meski dimatikan), jika tidak, dengan skin miliknya untuk karakter itu. Di bagian kastel saat Ashley sendirian, keduanya memainkan Ashley, masing-masing dengan tampilan yang dipilih di sini. Di danau hanya ada satu perahu: yang naik lebih dulu mengemudi, yang lain melempar harpun (tahan bidik, lalu tembak). Jika pengemudi mati, yang lain mengambil alih.</string>
     <string name="ingame_challenge">Tantangan musuh</string>
+    <string name="ingame_challenge_original">Asli</string>
     <string name="ingame_challenge_normal">Normal</string>
     <string name="ingame_challenge_hard">Sulit</string>
     <string name="ingame_challenge_nightmare">Mimpi buruk</string>
-    <string name="ingame_challenge_help">Tantangan musuh: Normal membiarkan penduduk desa seperti di gim, menyerang bergantian. Sulit: yang kedua bisa menyerang tepat setelah yang pertama, dan sebagian memutar ke sampingmu. Mimpi buruk: hingga tiga berturut-turut, dan satu datang dari belakang. Nyawa dan serangan mereka tetap sama. Untuk dua pemain, pilih yang sama di kedua perangkat.</string>
+    <string name="ingame_challenge_help">Tantangan musuh: Asli membiarkan penduduk desa seperti di gim. Normal adalah tantangan ringan; Sulit dan Mimpi buruk menaikkannya: beberapa menyerang hampir beruntun, ada yang datang dari samping atau belakang, ada yang berlari ke arahmu setelah eksekusi, dan mereka membaca hindaran yang terlalu sering diulang. Tanda merah di tepi layar menunjukkan arah serangan. Tanda emas adalah musuh elite: nyawa lebih banyak, tahan pingsan pertama, dan menangkis pukulan dari depan; tangkis serangannya atau kitari dia. Untuk dua pemain, pilih yang sama di kedua perangkat.</string>
     <string name="ingame_two_mods">Mod untuk dibagikan</string>
     <string name="ingame_two_mods_none">Belum ada mod di perangkat ini.</string>
     <string name="ingame_two_mods_share">Bagikan</string>
