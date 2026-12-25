@@ -26992,3 +26992,13 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Paket `Remake_Combat_Clasico_v23.zip`; mit v22 kämpft er mit Leons Kombination.
 - Test: neuer Laufzeittest (wer mitspielt, was HUNKs Eigenes ist) mit v22 und v23, i686 und x86_64 ohne Fehler, armhf bis auf den bekannten Filmtest. Die
   Bilder der Bewegungen nur an Leons Modell: HUNKs Datei liegt hier nicht vor. Auf Geräten ungetestet.
+
+### 25.12.2026 (6): HUNK: Suplex und mehr Griffe auf Betäubte
+
+- Wunsch von DevJunior („más animaciones para los enemigos aturdidos, como el suplex“). **Patch 1035** (`em10.cpp`, Zeilen bleiben) und `melee.cpp`: auf einen
+  stehenden Betäubten ohne Parasit zieht HUNK zwischen Genickbruch (40), dem Suplex des Spiels (35, bis 1,3 m) und den Tritten des Pakets (25), nie zweimal
+  dasselbe. Davor wie bei Leon: Schere aus dem Lauf, das eigene Werkzeug des Gegners, der Wurf am Arm; die Hinrichtungen erst ab 35 % Leben. Auf
+  Kniende auch Leons Finisher, sonst sein eigener Tritt.
+- Der Suplex (0xD6 / 0xD4) liegt auch in der Datei der Dorfbewohner; vor dem Ziehen wird sie geprüft. Er tötet in 40 von 100 Fällen, sonst 300 Schaden.
+- Kein neues Paket (v23). The Mercenaries unverändert.
+- Test: Verteilung der Griffe als Laufzeittest, i686 und x86_64 ohne Fehler, armhf bis auf den bekannten Filmtest. Paar im Bild geprüft; auf Geräten ungetestet.

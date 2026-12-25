@@ -1,0 +1,38 @@
+# Patch 1035 (mods, 25.12.2026). Not a bug of the prototype: HUNK standing in for Leon in the story with the mods' moves. On a stunned
+# Ganado he has more than his neck break: the game's suplex (which the original offers to Leon on the castle's), the pack's kicks and
+# finishers; on a kneeling one Leon's finishers beside his own kick (runtime/melee.cpp re4_hunk_finish, re4_hunk_kneel). In The
+# Mercenaries both answer with the original's. em10.cpp keeps its line numbers.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -364,7 +364,7 @@
+ extern "C" int re4_escape_standing(void* em);        /* port (patch 0964): runtime/finisher.cpp */
+ extern "C" int re4_grab_hold(void* em, float* ang, float* x, float* z); /* port (patch 0965): runtime/finisher.cpp */
+ extern "C" void* re4_grab_leon(void* pl, void* mot);                    /* port (patch 0965): runtime/finisher.cpp */
+-extern "C" void re4_grab_turn(void* em);                                /* port (patch 0965): runtime/finisher.cpp */ extern "C" int re4_hold_calm(void); /* port (patch 1014) */ extern "C" int re4_breath_walks(void*); /* port (patch 1033) */
++extern "C" void re4_grab_turn(void* em);                                /* port (patch 0965): runtime/finisher.cpp */ extern "C" int re4_hold_calm(void); /* port (patch 1014) */ extern "C" int re4_breath_walks(void*); /* port (patch 1033) */ extern "C" int re4_hunk_finish(void* em); extern "C" void* re4_hunk_kneel(void* em, int special, void* kick); /* port (patch 1035): runtime/melee.cpp */
+ void em10HandSet(cEm10* em, int a);
+ void em10ActEvtSetTrade(cEm10* em);
+ void em10ActEvtSetKick(cEm10* em);
+@@ -24307,10 +24307,10 @@
+     case 4:
+         SetPlDamage(em, plem10Kick2);
+         break;
+-    case 3:
+-        em->setRno(2, 0x15, 0, 0);
++    case 3: { const int how = re4_hunk_finish(em); /* port (patch 1035, mods): the suplex, the kicks, the pack's finishers too */
++        if (how == 3) { SetPlDamage(em, plem10Kick); break; } if (how == 2) { em10FSAction(em); break; } em->setRno(2, 0x15, 0, 0);
+         em->dmg.set(0, 0x1E);
+-        pPL->dmg.set(0, 0x1E);
++        pPL->dmg.set(0, 0x1E); }
+         break;
+     }
+     pPL->dmg.set(0, 0x1E);
+@@ -24327,7 +24327,7 @@
+     case 4:
+         SetPlDamage(em, plem10Kick2);
+         break;
+-    case 3:
++    case 3: SetPlDamage(em, (void (*)(cPlayer*)) re4_hunk_kneel(em, EM10_WK(em)->pCore != 0 || EM10_WK(em)->pParasite != 0 || (EM10_WK(em)->Be_flg & 0x80), (void*) plem10Kick)); pPL->r_no_3 = 1; break; /* port (patch 1035, mods) */
+     case 5:
+         SetPlDamage(em, plem10Kick);
+         pPL->r_no_3 = 1;

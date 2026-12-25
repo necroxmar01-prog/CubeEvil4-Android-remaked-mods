@@ -1141,6 +1141,66 @@ bool comboCancel(cPlayer* pl)
     return true;
 }
 
+// Before the draw on a standing stunned Ganado (re4_melee_neck, re4_hunk_finish): true when a finisher of the pack is armed for
+// him already (out of the run, his own tool, the throw by the arm); `worn`: worn down and one fits
+bool standingFinisher(int special, bool* worn)
+{
+    re4_finish_clear();
+    // a standing Ganado's finisher only in the bullet time after a perfect dodge (DevJunior, 04.12.2026, 22:50: "si
+    // deben suceder en tiempo bala deben de corroborar que el enemigo tenga esa poca vida"); the gun finishers are
+    // the kneeling Ganado's otherwise (runtime/finisher.cpp fitsKind)
+    const bool dodged = gFinishNext.exchange(0) != 0;
+    // (DevJunior, 22.12.2026) RE6's throw and knife counter also without the bullet time (finisher.cpp fitsKind)
+    re4_finish_dodged(dodged);
+    re4_finish_for(gTarget);
+    *worn = !special && re4_finish_worn(gTarget) && re4_finish_ready(0);
+    // (DevJunior, 22.12.2026: "ese movimiento de tijera solo cuando ... vayas corriendo hacia el") out of the run
+    if (!special && pPL && pPL->r_no_0 == 0 && pPL->r_no_1 == 3 && re4_finish_arm(15)) {
+        gTarget = 0;
+        gDrawn[0] = false;
+        return true;
+    }
+    // (DevJunior, 22.12.2026) one not worn down: now and then his own tool, or the throw by the arm
+    const int now = !special && !*worn && !dodged && gTarget ? re4_finish_now_and_then() : -1;
+    gTarget = 0;
+    if (now >= 0 && re4_finish_arm(now)) {
+        gDrawn[0] = false;
+        return true;
+    }
+    return false;
+}
+
+// HUNK on a standing stunned Ganado (DevJunior, 25.12.2026: "le puedes dar más animaciones para los enemigos aturdidos, como el
+// suplex?"): his neck break, the game's suplex, the pack's kicks; shares in 100, not the same twice in a row
+enum { kHunkNeck, kHunkThrown, kHunkSuplex, kHunkKick };
+const int kNeckShare = 40, kSuplexShare = 35;
+const f32 kSuplexReach = 1300.0f;  // mm: the suplex puts him 628 mm before the Ganado at once
+int gHunkLast = -1;
+
+int hunkDraw(bool neck, bool suplex, unsigned roll)
+{
+    const int first = (int) roll < kNeckShare ? kHunkNeck : (int) roll < kNeckShare + kSuplexShare ? kHunkSuplex : kHunkKick;
+    const bool can[4] = {neck, false, suplex, true};
+    static const int kNext[4] = {kHunkSuplex, kHunkKick, kHunkKick, kHunkNeck};
+    int c = first;
+    for (int i = 0; i < 4 && (!can[c] || c == gHunkLast); i++) {
+        c = kNext[c];
+    }
+    return can[c] ? c : kHunkKick;
+}
+
+// The suplex in the Ganados' archive: his motion 0xD6, the Ganado's 0xD4 (em10.cpp plem10FS, Dm_FS; the game offers it on the
+// castle's only, the villagers' file has it too)
+bool suplexIn(const PlArc* arc)
+{
+    if (!arc || arc->ofs[0] != 0x2BA || !arc->ofs[0xD4] || !arc->ofs[0xD5] || !arc->ofs[0xD6] || arc->ofs[0xD4] == arc->ofs[0xD6]) {
+        return false;
+    }
+    const int his = ((const MotionData*) PL_ARC_PTR(arc, 0xD6))->maxFrame & 0x3FFF;
+    const int its = ((const MotionData*) PL_ARC_PTR(arc, 0xD4))->maxFrame & 0x3FFF;
+    return his > 61 && his <= 120 && its > 40 && its <= 120;  // (88 and 74 on the disc, the slam on 61)
+}
+
 }  // namespace
 
 extern "C" {
@@ -1284,8 +1344,8 @@ void* re4_melee_motion(int kind, void* game)
         return game;
     }
     if (kind == 0 || kind == 1) {
-        if (re4_plays_hunk()) {
-            return game;  // his own kick: em10.cpp's plem10Kick times it for his motion
+        if (kind == 1 && re4_plays_hunk()) {
+            return game;  // his own kick on a kneeling one: em10.cpp's plem10Kick times it for his motion
         }
         if (!gDrawn[kind]) {  // a move without a prompt of patch 0904's: drawn now
             pick(kind, kGame);
@@ -1320,6 +1380,66 @@ void re4_melee_finish_next(void)
     gFinishNext.store(1);
 }
 
+// Patch 1035 (em10.cpp em10KickAction): HUNK's prompt on a standing stunned Ganado without a parasite; 0 his neck break, 1 the
+// finisher armed (both through Dm_NeckBreak), 2 the suplex, 3 the kick
+int re4_hunk_finish(void* p)
+{
+    cEm* em = (cEm*) p;
+    re4_finish_clear();
+    if (!em || !re4_plays_hunk()) {
+        return kHunkNeck;  // The Mercenaries: the game's own HUNK
+    }
+    bool worn = false;
+    gTarget = em;
+    if (standingFinisher(0, &worn)) {
+        return kHunkThrown;
+    }
+    static unsigned seed = 0x4855;
+    seed = seed * 1664525u + 1013904223u;
+    // worn down: a finisher of the pack every other time, else as the others
+    if (worn && (seed >> 28) < 8 && re4_finish_arm(0)) {
+        return kHunkThrown;
+    }
+    const int c = hunkDraw(re4_melee_hunk_entry(0x2B9) != 0, em->l_pl <= kSuplexReach * kSuplexReach && suplexIn((const PlArc*) em->subArc),
+                           (seed >> 16) % 100u);
+    gHunkLast = c;
+    if (c == kHunkKick) {
+        pick(0, kGame);  // which kick (plem10Kick asks re4_melee_motion)
+    }
+    re4_log("melee: HUNK on a standing enemy: %s", c == kHunkNeck ? "the neck break" : c == kHunkSuplex ? "the suplex" : "a kick");
+    return c;
+}
+
+// Patch 1035 (em10KneeDownAction): his move on a kneeling one: a finisher or the axe as Leon's, else his own kick
+void* re4_hunk_kneel(void* em, int special, void* kick)
+{
+    if (special || !re4_plays_hunk()) {
+        return kick;
+    }
+    gTarget = em;
+    return re4_melee_kneel(kick);
+}
+
+// runtime-test: the draw (0: right): only what is there, never the same twice in a row while there is another
+int re4_hunk_test(void)
+{
+    const int keep = gHunkLast;
+    int bad = 0, seen[4] = {};
+    for (int have = 0; have < 4; have++) {
+        gHunkLast = -1;
+        for (unsigned i = 0; i < 400; i++) {
+            const int c = hunkDraw(have & 1, have & 2, (i * 37) % 100);
+            bad |= (c == kHunkNeck && !(have & 1)) || (c == kHunkSuplex && !(have & 2)) || c == kHunkThrown ? 1 : 0;
+            bad |= have && c == gHunkLast ? 2 : 0;
+            gHunkLast = c;
+            seen[c] += have == 3;
+        }
+    }
+    gHunkLast = keep;
+    re4_log("melee: HUNK's draw of 400: %d neck breaks, %d suplexes, %d kicks%s", seen[0], seen[2], seen[3], bad ? ": WRONG" : "");
+    return bad || seen[0] < 80 || seen[2] < 80 || seen[3] < 80 || suplexIn(0) ? 1 : 0;
+}
+
 int re4_melee_neck(int special)
 {
     if (!leon()) {
@@ -1331,32 +1451,14 @@ int re4_melee_neck(int special)
         neck = false;
     }
     const bool exec = (gBits.load() & 4) && !special && pPL && pPL->Body;
-    re4_finish_clear();
-    // a standing Ganado's finisher only in the bullet time after a perfect dodge (DevJunior, 04.12.2026, 22:50: "si
-    // deben suceder en tiempo bala deben de corroborar que el enemigo tenga esa poca vida"); the gun finishers are
-    // the kneeling Ganado's otherwise (runtime/finisher.cpp fitsKind)
-    const bool dodged = gFinishNext.exchange(0) != 0;
-    // (DevJunior, 22.12.2026) RE6's throw and knife counter also without the bullet time (finisher.cpp fitsKind)
-    re4_finish_dodged(dodged);
-    re4_finish_for(gTarget);
-    const bool fits = !special && re4_finish_worn(gTarget) && re4_finish_ready(0);
-    // (DevJunior, 22.12.2026: "ese movimiento de tijera solo cuando ... vayas corriendo hacia el") out of the run
-    if (!special && pPL && pPL->r_no_0 == 0 && pPL->r_no_1 == 3 && re4_finish_arm(15)) {
-        gTarget = 0;
-        gDrawn[0] = false;
-        return 1;
-    }
-    // (DevJunior, 22.12.2026) one not worn down: now and then his own tool, or the throw by the arm
-    const int now = !special && !fits && !dodged && gTarget ? re4_finish_now_and_then() : -1;
-    gTarget = 0;
-    if (now >= 0 && re4_finish_arm(now)) {
-        gDrawn[0] = false;
+    bool fits = false;
+    if (standingFinisher(special, &fits)) {
         return 1;
     }
     int c;
     if (fits) {
         c = kFinish;  // worn down
-        re4_log("melee: on a standing enemy worn down%s: a finisher", dodged ? ", after a perfect dodge" : "");
+        re4_log("melee: on a standing enemy worn down: a finisher");
     } else {
         c = pick(0, neck ? kNeck : kGame, exec ? kExec : kGame);
     }
