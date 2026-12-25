@@ -2016,4 +2016,14 @@ int re4_ashley_ammo_after(int left, int mag, int reload, int rest)
     return restedAmmo(left, mag, reload, rest);
 }
 
+// runtime/netplay.cpp: her part of the castle with another look: the pistol in her hand (0: none) and the hand's part
+cObj* re4_ashley_pistol(int* hand)
+{
+    if (!gObj || !gObj->isAlive() || gObj->id != cObjMgr::ID_EVENT || (cEm*) gCarrier != (cEm*) pPL) {
+        return 0;
+    }
+    *hand = gHand;
+    return gObj;
+}
+
 }  // extern "C"

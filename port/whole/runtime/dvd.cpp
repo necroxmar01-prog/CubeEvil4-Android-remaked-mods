@@ -1493,6 +1493,7 @@ void* re4_core_data_place(const char* name, unsigned fixedMax)
 // The player's file came from a mod (re4_player_data_place, before each read of it): patch 0901 lets
 // cutscenes draw Leon's body with his archive's textures then.
 static int gPlayerModded;
+static char gPlayerPath[1600];  // the file the player's archive was last read from (re4_look_own)
 static char gPlayerStem[8];  // "pl00" (re4_mod_event_tpl)
 
 // The active mods' melee archive (see gMeleePath), "" without one.
@@ -1766,6 +1767,8 @@ void* re4_player_data_place(const char* name, unsigned fixedMax)
         {
             const char* slash = strrchr(name, '/');
             snprintf(gPlayerStem, sizeof(gPlayerStem), "%.4s", slash ? slash + 1 : name);
+            gPlayerPath[0] = 0;
+            if (entry > 0) filePath(*d, (u32) entry, gPlayerPath, sizeof(gPlayerPath));
         }
     }
     u32 size = bodySize(name);
@@ -2734,6 +2737,195 @@ unsigned char* re4_studio_archive(const char* rel, unsigned* len, Re4StudioEntry
         *count = 0;
     }
     return copy;
+}
+
+}  // extern "C"
+
+// ---- a character's look for a figure of the port's own (24.12.2026, runtime/netplay.cpp) ------------------------------
+//
+// With two players each sees the other one's own character and skin, when the same file is on both devices: it is named by
+// the character ("pl08"), its size and a fingerprint, and looked for in the mods used now, the disc and every pack there
+// is, the switched off ones too. Otherwise this device's own file of that character stands in.
+
+namespace {
+
+// (8 bytes a step: some MB each time a player's file is read)
+u32 fingerprint(const unsigned char* p, u32 n)
+{
+    unsigned long long h = 1469598103934665603ull ^ n;
+    u32 i = 0;
+    for (; i + 8 <= n; i += 8) {
+        unsigned long long v;
+        memcpy(&v, p + i, 8);
+        h = (h ^ v) * 1099511628211ull;
+        h ^= h >> 29;
+    }
+    for (; i < n; i++) {
+        h = (h ^ p[i]) * 1099511628211ull;
+    }
+    return (u32) (h ^ h >> 32);
+}
+
+long sizeOf(const char* path)
+{
+    FILE* f = fopen(path, "rb");
+    if (!f) {
+        return -1;
+    }
+    const long n = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+    fclose(f);
+    return n;
+}
+
+// the file at `path` when it is the one looked for (size 0: any)
+unsigned char* lookFile(const char* path, u32 size, u32 print, u32* got)
+{
+    if (size && sizeOf(path) != (long) size) {
+        return 0;
+    }
+    unsigned char* file = readWhole(path, got);
+    if (file && size && fingerprint(file, *got) != print) {
+        free(file);
+        file = 0;
+    }
+    return file;
+}
+
+// a pack's folder and the folders right in it (a pack zipped with its own folder, a collection of skins)
+unsigned char* lookInPack(const char* pack, const char* name, u32 size, u32 print, u32* got)
+{
+    char path[1800];
+    snprintf(path, sizeof(path), "%s/%s", pack, name);
+    unsigned char* file = lookFile(path, size, print, got);
+    int n = 0;
+    char** in = file ? 0 : listDir(pack, &n);
+    for (int k = 0; k < n; k++) {
+        if (!file && k < 64) {
+            snprintf(path, sizeof(path), "%s/%s/%s", pack, in[k], name);
+            file = lookFile(path, size, print, got);
+        }
+        free(in[k]);
+    }
+    free(in);
+    return file;
+}
+
+}  // namespace
+
+extern "C" {
+
+static u32 gLookSize, gLookPrint;  // the file read last (re4_look_last)
+
+// The file the player's archive came from: its character ("pl00"), size and fingerprint; 0: none read yet.
+int re4_look_own(char stem[8], unsigned* size, unsigned* print)
+{
+    static char told[1600];
+    static u32 toldSize, toldPrint;
+    if (!gPlayerPath[0]) {
+        return 0;
+    }
+    if (strcmp(told, gPlayerPath) != 0) {
+        u32 n = 0;
+        unsigned char* file = readWhole(gPlayerPath, &n);
+        if (!file) {
+            return 0;
+        }
+        toldSize = n;
+        toldPrint = fingerprint(file, n);
+        snprintf(told, sizeof(told), "%s", gPlayerPath);
+        free(file);
+    }
+    memcpy(stem, gPlayerStem, sizeof(gPlayerStem));
+    *size = toldSize;
+    *print = toldPrint;
+    return 1;
+}
+
+// The archive of the character `stem` in a block of the mods' place, converted as the game's own read does (given back with
+// re4_mod_em_release); size 0: the file this device uses for him. *exact 1: the very file asked for. 0: none, or no room.
+void* re4_look_read(const char* stem, unsigned size, unsigned print, int* exact)
+{
+    *exact = 0;
+    Disc* d = current();
+    if (!d || strlen(stem) != 4 || stem[0] != 'p' || stem[1] != 'l' || !isxdigit((unsigned char) stem[2]) ||
+        !isxdigit((unsigned char) stem[3])) {
+        return 0;
+    }
+    char name[32], path[1800];
+    snprintf(name, sizeof(name), "em/%s.drs", stem);
+    const s32 entry = lookup(*d, name);
+    const bool there = entry > 0 && !isDir(*d, (u32) entry);
+    u32 got = 0;
+    unsigned char* file = 0;
+    const char* from = "the file used here";
+    if (size) {
+        if (there) {
+            filePath(*d, (u32) entry, path, sizeof(path));
+            file = lookFile(path, size, print, &got);
+            if (!file && d->mod && d->mod[entry]) {
+                entryPath(*d, (u32) entry, path, sizeof(path));
+                file = lookFile(path, size, print, &got);
+                from = "the disc's";
+            }
+        }
+        if (!file) {
+            char mods[1200];
+            snprintf(mods, sizeof(mods), "%s/mods", gDataDir);
+            int n = 0;
+            char** packs = listDir(mods, &n);
+            for (int k = 0; k < n; k++) {
+                if (!file) {
+                    snprintf(path, sizeof(path), "%s/%s", mods, packs[k]);
+                    if ((file = lookInPack(path, name, size, print, &got)) != 0) {
+                        from = "a pack's";
+                    }
+                }
+                free(packs[k]);
+            }
+            free(packs);
+        }
+        *exact = file != 0;
+    }
+    if (!file && there) {
+        filePath(*d, (u32) entry, path, sizeof(path));
+        file = lookFile(path, 0, 0, &got);
+        from = size ? "this device's own, the other one's file is not here" : "the file used here";
+        *exact = file && !size;
+    }
+    if (file) {
+        gLookSize = got;
+        gLookPrint = size && *exact ? print : fingerprint(file, got);
+    }
+    u32 len = 0;
+    const unsigned char* body = file ? archiveBody(file, got, &len) : 0;
+    void* place = body && len <= RE4_MOD_PLAYER_MAX ? placeConverted(name, body, len, "a character's look") : 0;
+    re4_log("look: %s (%u bytes): %s", name, (unsigned) len, !file ? "no such file" : !body ? "no body to read"
+            : !place ? "no room" : from);
+    free(file);
+    return place;
+}
+
+void re4_look_last(unsigned* size, unsigned* print)
+{
+    *size = gLookSize;
+    *print = gLookPrint;
+}
+
+// runtime-test netplay: 0 all right
+int re4_look_selftest(void)
+{
+    unsigned char a[37];
+    for (int i = 0; i < 37; i++) a[i] = (unsigned char) (i * 7);
+    const u32 one = fingerprint(a, 37);
+    int bad = one == fingerprint(a, 36) ? 1 : 0;
+    for (int i = 0; i < 37; i++) {
+        a[i] ^= 1;
+        if (fingerprint(a, 37) == one) bad |= 2;
+        a[i] ^= 1;
+    }
+    int exact = 5;
+    if (re4_look_read("../x", 1, 1, &exact) || exact) bad |= 4;
+    return bad;
 }
 
 }  // extern "C"

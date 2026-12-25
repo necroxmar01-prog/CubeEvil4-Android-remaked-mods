@@ -27,7 +27,7 @@
 namespace {
 
 constexpr uint32_t kMagic = 0x4D324543;  // "CE2M"
-constexpr uint16_t kVersion = 2;         // raised with every change of the messages (here or in netplay.cpp)
+constexpr uint16_t kVersion = 3;         // raised with every change of the messages (here or in netplay.cpp)
 constexpr long long kAskEvery = 1000, kCallEvery = 300, kLifeEvery = 500, kAgainAfter = 80;
 constexpr long long kSilentAfter = 3000, kGoneAfter = 180000, kGoneFar = 45000;  // (far: then both call each other again)
 constexpr long long kStunFirst = 700, kStunRest = 15000, kStunWait = 6000, kNoWayAfter = 40000;

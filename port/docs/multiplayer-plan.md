@@ -42,6 +42,10 @@ Seine Entscheidungen (11.11.2026):
 Kein Fehler des Prototyps: das Original hat keinen Mehrspieler. Alles läuft als Port-Funktion der Mods
 (Schalter, Laufzeitcode in `port/whole/runtime/`, Patches ab 0914).
 
+
+**Stand 24.12.2026, nachts:** auf dem See ein Boot für beide (steuern / werfen), jeder mit seiner Figur und seinem Skin, Ashleys Teil für beide mit
+wählbarem Aussehen; Einzelheiten in `whole-program-status.md`. Offen: andere Bosse, Hebel und Kurbeln gemeinsam, Vermittlung über einen Server.
+
 ## Was schon da ist (Grundlage)
 
 Der Vergleichslauf von Meilenstein 12 (`whole_r100_check.sh --compare`, `trace_compare.py`) hat gezeigt:

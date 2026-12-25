@@ -237,8 +237,10 @@ void* re4_mod_shape_twin(void* info, void* model, void** skin_model);
  * archive larger than RE4_MEM1_PLAYER_ALT_MAX (DevJunior's approval, 12.11.2026: more room for the skins' hair). */
 /* (22.11.2026) 8 MB more for the archives: the mods' blocks that lay in MEM1 before (the primitive buffer's
  * overflow, Ashley's pistol, the weapon on the back) are here since upstream's 1.1.0 filled MEM1 (re4_mem1_map.h). */
-#define RE4_MOD_PLACE_SIZE 0x02000000u
-#define RE4_MOD_PLACE_EM 0x01800000u
+/* (24.12.2026) 16 MB more: with two players the other one's character has his own archive here, and the look chosen for
+ * Ashley's part another (runtime/netplay.cpp). Address space only: a page counts once it is written. */
+#define RE4_MOD_PLACE_SIZE 0x03000000u
+#define RE4_MOD_PLACE_EM 0x02800000u
 #define RE4_MOD_PLAYER_MAX 0x00800000u
 #define RE4_MOD_PLACE_PHYSICAL 0x04000000u
 /* A mod's weapon larger than the weapon's place (read.cpp WEP_DATA_MAX 0x70000; patch 0987, DevJunior 16.12.2026):

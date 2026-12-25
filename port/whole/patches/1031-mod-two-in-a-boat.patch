@@ -1,0 +1,137 @@
+# Patch 1031 (mods, 24.12.2026). Not a bug of the prototype: only while two players are connected (runtime/netplay.cpp).
+# pl0f.cpp: the lake boat for two. Who has the tiller plays it on his device; on the other one it is shown as it comes over
+# the net, its player sits at the bow (plOnBoat) and throws the harpoons, the one at the tiller does not aim meanwhile.
+--- a/src/pl0f/pl0f.cpp
++++ b/src/pl0f/pl0f.cpp
+@@ -36,6 +36,7 @@
+ #include <dolphin/os.h>
+ #include "pl_mod.h"
+ #include "arc/pl0f.h"
++#include "re4_net_boat.h" /* port (patch 1031, mods): two players in one boat, runtime/netplay.cpp */
+ extern "C" int re4_qte_level(void); /* port (patch 0232): "Gentler QTEs", runtime/qte_touch.cpp */
+ 
+ // The module's 0x30-byte COMMON block: uninitialised template statics of the original object,
+@@ -151,6 +152,71 @@
+     new (em) cPl0f;
+ }
+ 
++/* port (patch 1031, mods): the other player has the tiller: the boat is where it is on his device (its pose is on it
++   already); here only what goes with it: the two nodes (for when this player takes over), the wake and the engine's sound,
++   Del Lago's places for the camera, and what happens to this player when it capsizes, crashes or is climbed into again. */
++static void pl0fNetMove(cPl0f* em, Re4NetBoat* b)
++{
++    FREE_PL0F* w = PL0F_WK(em);
++    cPlayer* pl = pPL;
++    int aboard = pl->m_pBoat == em && pl->r_no_0 == 0 && pl->r_no_1 == 0xF;
++    u32 i;
++
++    pl0fGetBoatDir(em);
++    pl0fWaterEff(em);
++    w->Tiller = b->tiller;
++    pl0fBoatSpdControl(em);
++    for (i = 0; i < 2; i++) {
++        BOAT_CTRL_WK* n = &w->node[i];
++
++        n->Flg = 0;
++        n->Old = n->Pos;
++        PSMTXMultVec(em->mat, &n->Ofs, &n->Pos);
++        PSVECSubtract(&em->pos, &em->pos_old, &n->Spd);
++        if (n->Spd.x * n->Spd.x + n->Spd.z * n->Spd.z > 600.0f * 600.0f) {
++            n->Spd.x = n->Spd.y = n->Spd.z = 0.0f;
++        }
++    }
++    em->hp = b->hp;
++    em->r_no_0 = 1;
++    em->r_no_1 = b->routine;
++    em->r_no_2 = 0;
++    em->r_no_3 = 0;
++    w->Boss_chase = b->chase;
++    if (w->pBoss) {
++        w->Boss_pos[w->Boss_pos_no] = w->pBoss->pos;
++        w->Boss_pos_no++;
++        if (w->Boss_pos_no > 9) {
++            w->Boss_pos_no = 0;
++        }
++        if (w->pBoss->hp <= 0) {
++            w->pBoss = 0;
++            w->Boss_chase = 0;
++        }
++    }
++    if (!aboard) {
++        pl0fRideActEvtCk(em);
++        return;
++    }
++    if (b->fresh) {
++        int state = pl->r_no_2;
++        int seated = state == 2 || state == 3 || state == 4;
++
++        if (b->routine == 4 && (seated || state == 7 || state == 0xA || state == 0xB)) {
++            if (pl->m_pSpear) {
++                pl->m_pSpear->setLost();
++                pl->m_pSpear = 0;
++            }
++            pl->setRno(0, 0xF, 5, 0);
++        } else if ((b->routine == 3 || b->routine == 7) && seated) {
++            pl->setRno(0, 0xF, 7, 0);
++        }
++    }
++    if (pl->r_no_2 == 6 && (b->routine == 5 || b->routine == 6)) {
++        pl->setRno(0, 0xF, 8, 0); /* he is in again: this player with him */
++    }
++}
++
+ // Per-frame update (emMove): runs the r_no_0 routine and the anchor rope, which is shown only while
+ // the boss holds it. A boss lunge rocks the hull and shoves both nodes away from it.
+ void cPl0f::move()
+@@ -158,7 +224,19 @@
+     FREE_PL0F* w = PL0F_WK(this);
+ 
+     w->Be_flg &= ~0xC;
+-    Pl0f_R0_move_tbl[r_no_0](this);
++    {
++        Re4NetBoat net;
++        int how = r_no_0 != 0 && type == 0 ? re4_net_boat_move(this, &net) : 0;
++
++        if (how == 1) {
++            pl0fNetMove(this, &net);
++        } else {
++            u32 tiller = w->Tiller;
++
++            Pl0f_R0_move_tbl[r_no_0](this);
++            re4_net_boat_is(r_no_1, tiller, w->Boss_chase, hp);
++        }
++    }
+     if (pG->room_id != 0x10D && pG->room_id != 0x10E) {
+         if (w->Ripple_wait) {
+             w->Ripple_wait--;
+@@ -1989,7 +2067,7 @@
+         pl->m_BoatPlDir *= 0.9f;
+         plOnBoat(pl);
+         MotionMove(pl, 0);
+-        if (Key.on & 0x10) {
++        if ((Key.on & 0x10) && !re4_net_boat_mate()) { /* port (patch 1031): the other player throws */
+             pPL->setRno(0, 0xF, 3, 0);
+         }
+         break;
+@@ -3255,9 +3333,12 @@
+ 
+     v.x = 0.0f;
+     v.y = 0.0f;
+-    v.z = 0.0f;
++    v.z = PL_BOAT(pl)->type == 0 ? re4_net_boat_seat() : 0.0f; /* port (patch 1031): the second player at the bow */
+     PSMTXMultVec(pl->m_pBoat->mat, &v, &pl->pos);
+     PSMTXCopy(pl->m_pBoat->mat, pl->mat);
++    if (v.z != 0.0f) {
++        TransMatrix(pl->mat, &pl->pos);
++    }
+     pl->ang = pl->m_pBoat->ang;
+     pl->Motion.Mot_flag |= 0x40000000;
+     pl->m_SubMot.Mot_flag |= 0x40000000;
+@@ -3364,6 +3445,7 @@
+     VECNormalize(&dir, &dir);
+     PSVECScale(&dir, &dir, 2000.0f);
+     dir.y += 50.0f;
++    re4_net_spear(&hand.x, &dir.x); /* port (patch 1031): the other player sees it fly */
+     SndCall(8, 1, &p->world, 0xF, 0, 0);
+     spear->setThrow(&dir);
+     pl->m_pSpear = 0;

@@ -840,6 +840,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         if (cheats != 0) Log.i(TAG, "cheats: " + cheats);
         CoreBridge.setCheats(cheats);
       }
+      // (an answered command: once the core runs)
+      main.postDelayed(() -> {
+        if (!isFinishing()) TwoPlayers.sendAshleyLook(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
+      }, 3000);
       // the cheat "Leon's jacket" (1.0; a test script's RE4_LEON_JACKET wins)
       if (!settings.contains("RE4_LEON_JACKET=")) {
         final boolean jacket = getSharedPreferences(GAME_PREFS, MODE_PRIVATE).getBoolean(LEON_JACKET, false);

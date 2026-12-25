@@ -722,6 +722,7 @@ extern "C" int re4_bench_command(int what);  // runtime/benchmark.cpp
 extern "C" int re4_instant_play_seconds(void);  // runtime/instant_game.cpp
 
 int re4_net_command(int what);
+int re4_double_choose(int who);
 int re4_net_codes(const char* peer, char* out);
 
 const char* re4_core_net_codes(const char* peer)
@@ -739,6 +740,8 @@ int re4_core_cheat_action(int what)
     if (what == 25) return re4_instant_play_seconds();
     // 30..35: two players (24.12.2026, runtime/netplay.cpp re4_net_command), any thread
     if (what >= 30 && what <= 35) return re4_net_command(what);
+    // 40..45: who is seen in Ashley's part (24.12.2026, runtime/netplay.cpp), any thread
+    if (what >= 40 && what <= 45) return re4_double_choose(what - 40);
     // (10: "Refill ammo", 1.1.0; 0x100 + an item: "Into the case", 1.2.3, runtime/cheats.cpp; 0x201..0x203: the armour, vest.cpp)
     if ((what < 1 || what > 10) && (what < 0x100 || what > 0x203 || what == 0x200)) return 0;
     pthread_mutex_lock(&gPauseLock);

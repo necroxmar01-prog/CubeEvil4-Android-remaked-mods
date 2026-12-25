@@ -3121,6 +3121,17 @@ final class CoreMenu extends Dialog {
     body.addView(line);
     help(internet ? R.string.ingame_two_far_help : R.string.ingame_two_lan_help);
     help(R.string.ingame_two_help);
+    // who each player is (DevJunior, 24.12.2026: "que cada quien seleccione su personaje y la sección de Ashley ambos puedan
+    // ser otro personaje"): the story's character as on the CHEATS page, and the look in Ashley's own part of the castle
+    cheatBits = game.getInt(CoreActivity.CHEATS, 0);  // (the row changes its own bits of them)
+    playerCharacter();
+    MenuLayout.Buttons looks = buttonsRow(body);
+    selector(looks, R.string.ingame_two_ashley, new String[] {"Ashley", "Leon", "Ada", "HUNK", "Krauser", "Wesker"},
+        TwoPlayers.ashleyLook(game), 0, next -> {
+          game.edit().putInt(TwoPlayers.ASHLEY_LOOK, next).apply();
+          TwoPlayers.sendAshleyLook(game);
+        });
+    help(R.string.ingame_two_look_help);
     main.post(new Runnable() {
       @Override public void run() {
         if (!isShowing() || page != TWO_PLAYERS || line.getParent() == null) return;

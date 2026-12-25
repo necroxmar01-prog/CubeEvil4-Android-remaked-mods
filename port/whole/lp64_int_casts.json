@@ -569,7 +569,7 @@
  },
  {
   "file": "src/pl0f/pl0f.cpp",
-  "line": 3198,
+  "line": 3276,
   "text": "(void*) a",
   "operand": "a",
   "type": "int",
@@ -577,7 +577,7 @@
  },
  {
   "file": "src/pl0f/pl0f.cpp",
-  "line": 3207,
+  "line": 3285,
   "text": "(void*) f",
   "operand": "f",
   "type": "int",
@@ -585,7 +585,7 @@
  },
  {
   "file": "src/pl0f/pl0f.cpp",
-  "line": 3227,
+  "line": 3305,
   "text": "(void*) a",
   "operand": "a",
   "type": "int",
@@ -593,7 +593,7 @@
  },
  {
   "file": "src/pl0f/pl0f.cpp",
-  "line": 3236,
+  "line": 3314,
   "text": "(void*) f",
   "operand": "f",
   "type": "int",

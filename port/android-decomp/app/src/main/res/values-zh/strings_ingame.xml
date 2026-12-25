@@ -759,7 +759,9 @@
     <string name="ingame_two_no_way">这两个网络不允许设备互相连接。请让其中一台使用 Wi-Fi，或在同一 Wi-Fi 或热点下游戏。</string>
     <string name="ingame_two_lan_help">同一 Wi-Fi：两台设备在同一网络，或一台连接另一台的热点。不消耗流量。</string>
     <string name="ingame_two_far_help">互联网：可用 Wi-Fi 或移动数据。1. 一人选择主持，另一人选择加入。2. 各自分享自己的代码。3. 各自输入对方的代码。代码每次都不同，并含有你的网络地址：只给和你一起玩的人。有些移动网络会阻止直接连接。</string>
-    <string name="ingame_two_help">两台设备需要相同的 APK 和相同的光盘。一台选择主持，另一台选择加入，两边都要已载入游戏。加入者会来到主持者所在的区域；之后谁过门，就会带上另一位。敌人、伤害、箱子和可破坏物是共享的；道具、金钱、菜单和过场各自独立。请把加入方的存档放在单独的栏位：它会采用主持者的进度。首个版本：里昂的剧情，头目在各自设备上运行。</string>
+    <string name="ingame_two_help">两台设备需要相同的 APK 和相同的光盘。一台选择主持，另一台选择加入，两边都要已载入游戏。加入者会来到主持者所在的区域；之后谁过门，就会带上另一位。敌人、伤害、箱子和可破坏物是共享的；道具、金钱、菜单和过场各自独立。请把加入方的存档放在单独的栏位：它会采用主持者的进度。除湖中的头目外，其他头目仍在各自设备上运行。</string>
+    <string name="ingame_two_ashley">艾什莉单独部分的外观</string>
+    <string name="ingame_two_look_help">每位玩家选择自己的角色和皮肤；如果另一台设备装有同一个模组（关闭也可以），就会原样显示，否则用它自己的该角色皮肤。在艾什莉独自行动的城堡部分，两人都操作她，各自使用这里选择的外观。湖上只有一条船：先上船的人掌舵，另一人投鱼叉（按住瞄准，再射击）。掌舵的人死亡时，由另一人接手。</string>
     <string name="ingame_mods_summary">重制版玩法、近战、服装与皮肤</string>
     <string name="ingame_remake_gameplay">重制版玩法</string>
     <string name="ingame_mod_packs">模组包</string>

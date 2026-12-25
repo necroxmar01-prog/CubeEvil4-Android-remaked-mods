@@ -13,6 +13,10 @@
 //    think they do. One that only one device has is made on the other from the list as well.
 //  - Everything else that can be hit (crates, barrels, doors, windows, animals, bosses): each device plays its own, and a
 //    hit counts on both.
+//  - The looks (DevJunior, 24.12.2026: "que cada quien seleccione su personaje"): each device tells which models its player
+//    is made of (the character's file and the entries of it); the other one makes his body from the same file, or from its
+//    own file of that character. In Ashley's part both play Ashley, each with the look he chose for it (gDouble).
+//  - The lake (his pictures of the PC's co-op: "uno maneja y los otros disparan"): re4_net_boat.h.
 //  - The way: whoever changes the room takes the other one along, with the story's flags, the opened locks and the dead.
 //
 // While one of them is in a menu, a cutscene or another room, nothing is shared: each device plays its own villagers.
@@ -43,17 +47,27 @@
 #include <string.h>
 
 #include "net_link.h"
+#include "re4_net_boat.h"
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // runtime/mod_place.cpp
 extern "C" void re4_formats_part_loaded(const char* name, int nest, int index, const void* part, unsigned addr);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_partner_shot_sound(int weapon);  // runtime/ashley_gun.cpp
+extern "C" int re4_mod_em_release(const void* p);    // runtime/mod_place.cpp
+extern "C" int re4_look_own(char stem[8], unsigned* size, unsigned* print);  // runtime/dvd.cpp
+extern "C" void* re4_look_read(const char* stem, unsigned size, unsigned print, int* exact);
+extern "C" void re4_look_last(unsigned* size, unsigned* print);
+extern "C" int re4_look_selftest(void);
+extern "C" cObj* re4_ashley_pistol(int* hand);        // runtime/ashley_gun.cpp
+extern "C" int re4_leon_outfit(int costume);         // runtime/wardrobe.cpp
+void PlSelect(int type);                             // pl_sub.cpp
 
 namespace {
 
 const int kParts = 160;            // of one figure
 const int kNumbers = 255;          // the room's list (0xFF: not in it)
+const int kCommon = 26;            // the parts every character has under the same numbers
 const u32 kWepMax = 0x200000u;     // as RE4_MOD_WEP_MAX
 
 // ---- a figure's pose ---------------------------------------------------------------------------------------------
@@ -62,6 +76,8 @@ struct Pose {
     float pos[3];
     float ang[3];
     int parts;
+    float rise;           // how high the hips are at rest (another character's legs: riseOf)
+    bool aboard;          // pos: in the boat
     float q[kParts][4];   // each part against its parent
     float t[kParts][3];   // where it hangs, when not at its place of rest
     bool moved[kParts];
@@ -140,6 +156,12 @@ void writePose(Out& o, const Pose& p)
     for (int k = 0; k < 3; k++) o.f(p.pos[k]);
     for (int k = 0; k < 3; k++) o.s16_((int) (wrap(p.ang[k]) * kAngle));
     o.u8_(p.parts);
+    o.s16_((int) p.rise);
+    bool wide = false;  // (Del Lago's own motions carry him a hundred metres)
+    for (int i = 0; i < p.parts; i++) {
+        for (int k = 0; p.moved[i] && k < 3; k++) wide |= fabsf(p.t[i][k]) > 4000.0f;
+    }
+    o.u8_((p.aboard ? 1 : 0) | (wide ? 2 : 0));
     for (int i = 0; i < p.parts; i += 8) {
         int bits = 0;
         for (int k = 0; k < 8 && i + k < p.parts; k++) bits |= p.moved[i + k] ? 1 << k : 0;
@@ -148,7 +170,9 @@ void writePose(Out& o, const Pose& p)
     for (int i = 0; i < p.parts; i++) {
         const float s = p.q[i][3] < 0.0f ? -kTurn : kTurn;
         for (int k = 0; k < 3; k++) o.s16_((int) lroundf(p.q[i][k] * s));
-        for (int k = 0; p.moved[i] && k < 3; k++) o.s16_((int) lroundf(p.t[i][k] * kPlace));
+        for (int k = 0; p.moved[i] && k < 3; k++) {
+            if (wide) o.f(p.t[i][k]); else o.s16_((int) lroundf(p.t[i][k] * kPlace));
+        }
     }
 }
 
@@ -157,6 +181,9 @@ bool readPose(In& in, Pose& p)
     for (int k = 0; k < 3; k++) p.pos[k] = in.f();
     for (int k = 0; k < 3; k++) p.ang[k] = (float) in.s16_() / kAngle;
     p.parts = in.u8_();
+    p.rise = (float) in.s16_();
+    const int kind = in.u8_();
+    p.aboard = (kind & 1) != 0;
     if (!in.ok || p.parts < 1 || p.parts > kParts) {
         return false;
     }
@@ -171,7 +198,9 @@ bool readPose(In& in, Pose& p)
             w -= p.q[i][k] * p.q[i][k];
         }
         p.q[i][3] = w > 0.0f ? sqrtf(w) : 0.0f;
-        for (int k = 0; k < 3; k++) p.t[i][k] = p.moved[i] ? (float) in.s16_() / kPlace : 0.0f;
+        for (int k = 0; k < 3; k++) {
+            p.t[i][k] = !p.moved[i] ? 0.0f : kind & 2 ? in.f() : (float) in.s16_() / kPlace;
+        }
     }
     return in.ok;
 }
@@ -240,8 +269,25 @@ void restOf(cModel* m, cParts* p, float t[3])
     }
 }
 
+// the first part that stands off the ground at rest (the hips) and its height; -1 none
+int riseOf(cModel* m, float* high)
+{
+    int n = 0;
+    for (cParts* p = m->pList; p && n < 4; p = p->pList, n++) {
+        const float y = -p->lt_inv_mat[1][3];
+        if (y > 300.0f && y < 3000.0f) {
+            *high = y;
+            return n;
+        }
+    }
+    *high = 0.0f;
+    return -1;
+}
+
 bool poseOf(cModel* m, Pose& out)
 {
+    out.aboard = false;
+    riseOf(m, &out.rise);
     out.pos[0] = m->pos.x, out.pos[1] = m->pos.y, out.pos[2] = m->pos.z;
     out.ang[0] = m->ang.x, out.ang[1] = m->ang.y, out.ang[2] = m->ang.z;
     int n = 0;
@@ -275,18 +321,39 @@ bool poseOf(cModel* m, Pose& out)
     return n > 0;
 }
 
-void wearPose(cModel* m, const Pose& p)
+// `most`: only so many parts follow (another character's have other meanings behind kCommon); `on`: the boat p.pos is in
+void wearPose(cModel* m, const Pose& p, int most = kParts, const cModel* on = 0)
 {
-    m->pos.x = p.pos[0], m->pos.y = p.pos[1], m->pos.z = p.pos[2];
     m->ang.x = p.ang[0], m->ang.y = p.ang[1], m->ang.z = p.ang[2];
-    m->matCalc();
+    if (on) {
+        Vec at = {p.pos[0], p.pos[1], p.pos[2]};
+        PSMTXMultVec(const_cast<cModel*>(on)->mat, &at, &m->pos);
+        m->ang = on->ang;
+        m->matCalc();
+        PSMTXCopy(const_cast<cModel*>(on)->mat, m->mat);
+        TransMatrix(m->mat, &m->pos);
+    } else {
+        m->pos.x = p.pos[0], m->pos.y = p.pos[1], m->pos.z = p.pos[2];
+        m->matCalc();
+    }
+    float high;
+    const int hips = riseOf(m, &high);
+    float legs = hips >= 0 && p.rise > 0.0f ? high / p.rise : 1.0f;
+    if (!(legs > 0.6f && legs < 1.6f) || fabsf(legs - 1.0f) < 0.005f) legs = 1.0f;
     int n = 0;
-    for (cParts* k = m->pList; k && n < p.parts; k = k->pList, n++) {
+    for (cParts* k = m->pList; k; k = k->pList, n++) {
+        const bool follows = n < p.parts && n < most;
+        if (!follows && most == kParts) {
+            break;
+        }
+        const float still[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+        const float scale = n <= hips ? legs : 1.0f;
         float rest[3];
-        matrixOf(p.q[n], k->l_mat);
+        matrixOf(follows ? p.q[n] : still, k->l_mat);
         restOf(m, k, rest);
         for (int i = 0; i < 3; i++) {
-            k->l_mat[i][3] = p.moved[n] ? p.t[n][i] : rest[i];
+            // (above the hips the other character keeps his own measures)
+            k->l_mat[i][3] = follows && p.moved[n] && (most == kParts || n <= hips) ? p.t[n][i] * scale : rest[i];
         }
         ScaleMatrix(k->l_mat, &k->scale);
         k->motParts.flags &= ~0x40000000u;  // (the game's own waist and neck turn: in the pose already)
@@ -306,7 +373,7 @@ struct Shown {
     void come(const Pose& p)
     {
         const float dx = p.pos[0] - now.pos[0], dy = p.pos[1] - now.pos[1], dz = p.pos[2] - now.pos[2];
-        const bool leap = !any || p.parts != now.parts || dx * dx + dy * dy + dz * dz > 3000.0f * 3000.0f;
+        const bool leap = !any || p.parts != now.parts || p.aboard != now.aboard || dx * dx + dy * dy + dz * dz > 3000.0f * 3000.0f;
         from = leap ? p : now;
         to = p;
         if (leap) now = p;
@@ -351,9 +418,26 @@ struct Shown {
 
 // ---- what is known of the other device ---------------------------------------------------------------------------
 
-enum Msg { kMsgLeon = 1, kMsgFoes = 2, kMsgHit = 3, kMsgDead = 4, kMsgWay = 5, kMsgTake = 6 };
+enum Msg { kMsgLeon = 1, kMsgFoes = 2, kMsgHit = 3, kMsgDead = 4, kMsgWay = 5, kMsgTake = 6,
+           kMsgLook = 7, kMsgBoat = 8, kMsgSpear = 9, kMsgBossDead = 10 };
 
-enum { kTellPlays = 1, kTellBusy = 2, kTellMore = 4 };  // (more: his room has the two players' extra villagers)
+// (more: his room has the two players' extra villagers; tiller: he has the lake boat's; spear: a harpoon in his hand)
+enum { kTellPlays = 1, kTellBusy = 2, kTellMore = 4, kTellTiller = 8, kTellSpear = 16 };
+
+// What a figure is made of: the character's file and its models in it
+struct LookPart {
+    u16 bin, tpl;  // entries of the archive (PL_ARC_PTR)
+    u32 flags;     // of cModelInfo::be_flag, kLookFlags
+};
+const u32 kLookFlags = 0x68;  // drawn, hair and lashes, Krauser's
+
+struct Look {
+    char stem[8];  // "pl08"
+    unsigned size, print;
+    u8 tev;
+    u8 n;
+    LookPart part[24];
+};
 
 struct Other {
     u8 flags;
@@ -361,11 +445,14 @@ struct Other {
     u32 way;        // his count of changes of the room
     u32 roomTime;   // frames he has been in it
     u8 weapon, weaponType, plType;
+    u8 grip;        // the hand round it: the entry of the weapon's file, 0 none
     s16 life, lifeMax;
     u32 shots;
+    u32 aboard;     // frames he has been on the lake boat
     int silent;     // frames since his last word
     bool any;
     Shown body;
+    Look look;
 };
 
 // A villager of the room's list
@@ -414,6 +501,7 @@ struct WayTo {
     Vec pos, ang;
     u32 scenario[8], key[2], em[12][8], work[64];
     u8 chapter;
+    bool ashley;    // Ashley's own part of the castle
     int wait;
 } gTo;
 
@@ -476,7 +564,27 @@ struct Body {
     int failed;     // frames until it is tried again
 };
 
-Body gLeon, gGun;
+Body gGun, gHeld;    // his weapon; his harpoon
+
+// A figure made of a character's file: the other Leon, and the look of this player in Ashley's part
+struct Figure {
+    const char* who;
+    Body body;
+    Look have;        // what `place` and `body` are made of
+    void* place;      // the file (the mods' place)
+    unsigned size, print;  // that file
+    int exact;        // it is the file asked for, not this device's own of that character
+    cModelInfo* hand; // his right hand's model, and what it is made of
+    void* handData;
+    int wait;         // frames the old body is out of sight before it goes
+};
+Figure gLeon = {"the other player", Body(), Look(), 0, 0, 0, 0, 0, 0, 0};
+Figure gDouble = {"this player in Ashley's part", Body(), Look(), 0, 0, 0, 0, 0, 0, 0};
+std::atomic<int> gDoubleWant(0);  // the app's choice: 0 Ashley, else a pl_type (2..5) or 1 Leon
+bool gHidden;                     // Ashley is taken out of the picture (the double stands there)
+cEm* gBoat;                       // the lake boat of this room, and when it last moved
+u32 gBoatAt;
+
 int gGunNo = -1, gGunType = -1;
 int gGunWait;       // frames a body taken out of sight still waits before its file's place is used again
 u32 gGunAt;
@@ -495,6 +603,74 @@ void forget(Body& b)  // the room's objects go with it
     b.failed = 0;
 }
 
+void* entryOf(const PlArc* arc, int no);
+
+void lightAs(cObj* o, int tev)
+{
+    // lit and drawn as the player's own figure (pl_leon.cpp, event.cpp ExePacket_SetOm)
+    const cBoundingBox& b = o->pModelInfo->bound;
+    Vec size = b.size, ofs;
+    PSVECSubtract(&b.offset, &o->pList->pos, &ofs);
+    o->LightInfo.init2(2, 1, &ofs, &size, 1);
+    o->be_flag |= 0x10 | 0x05000000 | 0x02000000;
+    o->pFsdTbl = pl_fs_tbl;
+    o->TevScaleGroup = (u8) tev;
+    o->atari.off();
+    o->setNoClip(1);
+    o->setNoSuspend(1);
+    o->setTrans(0);
+}
+
+// from the character's file
+void makeFrom(Figure& f)
+{
+    const PlArc* arc = (const PlArc*) f.place;
+    cObj* o = 0;
+    int models = 0, missing = 0;
+    f.hand = 0;
+    for (int i = 0; i < f.have.n && i < 24; i++) {
+        const LookPart& p = f.have.part[i];
+        void* bin = entryOf(arc, p.bin);
+        void* tpl = entryOf(arc, p.tpl);
+        if (!bin || !tpl) {
+            missing++;
+            continue;
+        }
+        if (!o) {
+            Vec zero = {0.0f, 0.0f, 0.0f};
+            o = SetObj18(bin, tpl, &zero, &zero, OBJ18_TYPE_PLXX);
+            if (!o || !o->pModelInfo) {
+                break;
+            }
+            o->pModelInfo->be_flag = (o->pModelInfo->be_flag & ~kLookFlags) | p.flags;
+        } else {
+            cModelInfo* c = ModInfoMgr.create(bin, tpl);
+            if (!c) {
+                missing++;
+                continue;
+            }
+            o->addModel(c);
+            c->be_flag = (c->be_flag & ~kLookFlags) | p.flags;
+            if (p.bin == 0x12 && p.tpl == 0x11) {
+                f.hand = c;
+                f.handData = bin;
+            }
+        }
+        models++;
+    }
+    if (!o || !o->pModelInfo || !o->pList) {
+        re4_log("look: no body for %s from %s in r%03x", f.who, f.have.stem, (unsigned) G_ROOM_ID);
+        f.body.failed = 300;
+        return;
+    }
+    lightAs(o, f.have.tev);
+    f.body.obj = o;
+    f.body.model = (void*) o->pModelInfo->model_addr;
+    re4_log("look: %s in r%03x: %s, %d models, %d parts%s%s", f.who, (unsigned) G_ROOM_ID, f.have.stem, models,
+            (int) o->nParts, missing ? " (some missing)" : "", f.exact ? "" : ", this device's own file");
+}
+
+// with the models this device's player wears: the other one's file is not to be had
 void makeLeon()
 {
     cModelInfo* first = pPL->pModelInfo;
@@ -505,7 +681,7 @@ void makeLeon()
     cObj* o = SetObj18(first->model_addr, first->tpl_addr, &zero, &zero, OBJ18_TYPE_PLXX);
     if (!o || !o->pModelInfo) {
         re4_log("net: no room for the other Leon's body in r%03x", (unsigned) G_ROOM_ID);
-        gLeon.failed = 300;
+        gLeon.body.failed = 300;
         return;
     }
     int models = 1, missing = 0;
@@ -525,20 +701,9 @@ void makeLeon()
         memcpy(c->mat, i->mat, sizeof i->mat);
         models++;
     }
-    // lit and drawn as the player's own figure (pl_leon.cpp, event.cpp ExePacket_SetOm)
-    const cBoundingBox& b = o->pModelInfo->bound;
-    Vec size = b.size, ofs;
-    PSVECSubtract(&b.offset, &o->pList->pos, &ofs);
-    o->LightInfo.init2(2, 1, &ofs, &size, 1);
-    o->be_flag |= 0x10 | 0x05000000 | 0x02000000;
-    o->pFsdTbl = pl_fs_tbl;
-    o->TevScaleGroup = pPL->TevScaleGroup;
-    o->atari.off();
-    o->setNoClip(1);
-    o->setNoSuspend(1);
-    o->setTrans(0);
-    gLeon.obj = o;
-    gLeon.model = (void*) o->pModelInfo->model_addr;
+    lightAs(o, pPL->TevScaleGroup);
+    gLeon.body.obj = o;
+    gLeon.body.model = (void*) o->pModelInfo->model_addr;
     re4_log("net: the other Leon's body in r%03x: %d models, %d parts%s", (unsigned) G_ROOM_ID, models, (int) o->nParts,
             missing ? " (some had no room)" : "");
 }
@@ -668,37 +833,201 @@ void makeGun(int no, int type)
     gGun.model = (void*) o->pModelInfo->model_addr;
 }
 
+bool same(const Look& a, const Look& b)
+{
+    if (strncmp(a.stem, b.stem, sizeof a.stem) != 0 || a.size != b.size || a.print != b.print || a.n != b.n || a.tev != b.tev) {
+        return false;
+    }
+    for (int i = 0; i < a.n; i++) {
+        if (a.part[i].bin != b.part[i].bin || a.part[i].tpl != b.part[i].tpl || a.part[i].flags != b.part[i].flags) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// a body is out of sight some frames before it goes (a drawing list may still hold it); true: gone
+bool takeAway(Body& b, int& wait)
+{
+    if (!stands(b)) {
+        forget(b);
+        wait = 0;
+        return true;
+    }
+    b.obj->setTrans(0);
+    if (wait == 0) {
+        wait = 4;
+    } else if (--wait == 0) {
+        ObjMgr.destroy(b.obj);
+        forget(b);
+        return true;
+    }
+    return false;
+}
+
+// the figure as `l` has it; true: it stands
+bool dress(Figure& f, const Look& l)
+{
+    if (!same(f.have, l)) {
+        if (!takeAway(f.body, f.wait)) {
+            return false;
+        }
+        const bool file = strncmp(f.have.stem, l.stem, sizeof l.stem) != 0 || f.have.size != l.size || f.have.print != l.print;
+        f.have = l;
+        if (file) {
+            re4_mod_em_release(f.place);
+            f.place = l.n ? re4_look_read(l.stem, l.size, l.print, &f.exact) : 0;
+            if (f.place) re4_look_last(&f.size, &f.print);
+        }
+    }
+    if (stands(f.body)) {
+        return true;
+    }
+    if (f.body.failed > 0) {
+        f.body.failed--;
+        return false;
+    }
+    if (gRoomTime < 30 && gLink) {
+        return false;
+    }
+    forget(f.body);
+    if (f.place) {
+        makeFrom(f);
+    } else if (&f == &gLeon) {
+        makeLeon();
+    } else {
+        f.body.failed = 300;
+    }
+    return stands(f.body);
+}
+
+// Leon's right hand closes round the weapon as his own does (the weapon's file has that hand)
+void gripIt(Figure& f)
+{
+    if (!f.place || !f.hand || !stands(f.body)) {
+        return;
+    }
+    const PlArc* own = (const PlArc*) f.place;
+    void* want = 0;
+    if (gOther.grip && gGunAt && stands(gGun) && gGunNo == gOther.weapon && gGunType == gOther.weaponType) {
+        want = entryOf((const PlArc*) (unsigned long) gGunAt, gOther.grip);
+    }
+    if (!want) want = entryOf(own, 0x12);
+    void* tpl = entryOf(own, 0x11);
+    if (!want || !tpl || want == f.handData) {
+        return;
+    }
+    cModelInfo* c = ModInfoMgr.create(want, tpl);
+    if (!c) {
+        return;
+    }
+    const u32 flags = f.hand->be_flag & kLookFlags;
+    f.body.obj->deleteModelInfo(f.hand);
+    f.body.obj->addModel(c);
+    c->be_flag = (c->be_flag & ~kLookFlags) | flags;
+    f.hand = c;
+    f.handData = want;
+}
+
+// ---- the harpoon ---------------------------------------------------------------------------------------------------
+
+const float kSpearHand[3] = {-70.0f, -30.0f, -500.0f};  // pl0f.cpp plboatSetSpear
+struct Flying {
+    Body body;
+    Vec pos, speed;
+    int left, wait;
+} gFlying[3];
+
+bool boatHere() { return gBoat && gBoat->isAlive() && gBoat->id == 0xF && gFrame - gBoatAt < 3; }
+
+cObj* makeSpear(Body& b)
+{
+    if (stands(b)) {
+        return b.obj;
+    }
+    if (!boatHere() || !gBoat->subArc) {
+        return 0;
+    }
+    Vec zero = {0.0f, 0.0f, 0.0f};
+    cObj* o = SetObj18(PL_ARC_PTR(gBoat->subArc, 7), PL_ARC_PTR(gBoat->subArc, 6), &zero, &zero, OBJ18_TYPE_WEPXX);
+    if (!o || !o->pModelInfo) {
+        return 0;
+    }
+    o->atari.off();
+    o->setNoClip(1);
+    o->setNoSuspend(1);
+    o->setTrans(0);
+    b.obj = o;
+    b.model = (void*) o->pModelInfo->model_addr;
+    return o;
+}
+
+void showSpears(cObj* man)
+{
+    cParts* hand = man && gOther.flags & kTellSpear && man->nParts > 10 ? man->getPartsPtr(10) : 0;
+    cObj* o = hand ? makeSpear(gHeld) : 0;
+    if (o) {
+        Mtx turn;
+        PSMTXRotRad(turn, 'y', 3.14159274f);
+        Vec at = {kSpearHand[0], kSpearHand[1], kSpearHand[2]};
+        TransMatrix(turn, &at);
+        PSMTXConcat(hand->mat, turn, o->mat);
+        o->pos.x = o->mat[0][3], o->pos.y = o->mat[1][3], o->pos.z = o->mat[2][3];
+        o->partsMatCalc();
+        o->partsWorldCalc();
+        o->setTrans(1);
+    } else if (stands(gHeld)) {
+        gHeld.obj->setTrans(0);
+    }
+    for (int i = 0; i < 3; i++) {
+        Flying& f = gFlying[i];
+        if (f.left <= 0) {
+            if (f.body.obj) takeAway(f.body, f.wait);
+            continue;
+        }
+        f.left--;
+        cObj* s = makeSpear(f.body);
+        if (!s) {
+            continue;
+        }
+        f.speed.y -= 15.0f;  // obj1b.cpp obj1b_R1_Throw
+        PSVECAdd(&f.pos, &f.speed, &f.pos);
+        s->pos = f.pos;
+        s->ang.x = -atan2f(f.speed.y, sqrtf(f.speed.x * f.speed.x + f.speed.z * f.speed.z));
+        s->ang.y = atan2f(f.speed.x, f.speed.z);
+        s->ang.z = 0.0f;
+        s->matCalc();
+        s->partsMatCalc();
+        s->partsWorldCalc();
+        s->setTrans(1);
+        if (f.pos.y < gBoat->pos.y - 3000.0f) f.left = 0;
+    }
+}
+
 void showOther()
 {
-    const bool show = plays() && gOther.any && gOther.body.any && gOther.room == G_ROOM_ID && gOther.silent < 90 &&
-                      gOther.plType == pG->pl_type;
+    const bool aboard = gOther.body.now.aboard;
+    const bool show = plays() && gOther.any && gOther.body.any && gOther.room == G_ROOM_ID &&
+                      (gOther.silent < 90 || (aboard && gOther.silent < 100000 && gSession)) && (!aboard || boatHere());
     if (!show) {
         if (inGame()) {
-            if (stands(gLeon)) gLeon.obj->setTrans(0);
+            if (stands(gLeon.body)) gLeon.body.obj->setTrans(0);
             if (stands(gGun)) gGun.obj->setTrans(0);
+            showSpears(0);
         }
         return;
     }
     gOther.body.step();
-    if (!stands(gLeon)) {
-        if (gLeon.failed > 0) {
-            gLeon.failed--;
-            return;
-        }
-        if (gRoomTime < 30) {
-            return;
-        }
-        forget(gLeon);
-        makeLeon();
-        if (!stands(gLeon)) {
-            return;
-        }
+    if (!dress(gLeon, gOther.look)) {
+        showSpears(0);
+        return;
     }
-    cObj* o = gLeon.obj;
-    wearPose(o, gOther.body.now);
-    // (his own Leon wears another number of parts than ours: a skin with more of them; the common ones move)
+    cObj* o = gLeon.body.obj;
+    const bool his = gLeon.place ? gLeon.exact != 0 : gOther.plType == pG->pl_type;
+    wearPose(o, gOther.body.now, his ? kParts : kCommon, aboard ? gBoat : 0);
     o->setTrans(1);
     makeGun(gOther.weapon, gOther.weaponType);
+    gripIt(gLeon);
     if (stands(gGun) && gGunNo == gOther.weapon && gGunType == gOther.weaponType) {
         cParts* hand = o->nParts > 10 ? o->getPartsPtr(10) : 0;  // Leon's right hand (objWep.cpp parentSet)
         if (hand) {
@@ -710,37 +1039,241 @@ void showOther()
             g->setTrans(1);
         }
     }
+    showSpears(o);
     if (gOther.shots != gShotsSeen) {
         const u32 more = gOther.shots - gShotsSeen;
         gShotsSeen = gOther.shots;
-        const float near2 = flat2(pPL->pos, gOther.body.now.pos);
-        if (more < 8 && near2 < 25000.0f * 25000.0f) {
+        if (more < 8 && flat2(pPL->pos, &o->pos.x) < 25000.0f * 25000.0f) {
             re4_partner_shot_sound(gOther.weapon);
         }
     }
+}
+
+// ---- Ashley's part with another look ("la sección de Ashley ambos puedan ser otro personaje") ---------------------------
+
+struct Kind {
+    const char* stem;
+    u8 tev, n;
+    LookPart part[8];
+};
+
+// as each character's own setModel puts them together (pl_leon.cpp, pl02.cpp, pl06.cpp, pl_klauser.cpp, pl_wesker.cpp), with
+// open hands; flags: those it sets (0x40 hair and lashes, 0x20) beside the ones every model has
+const Kind kKinds[6] = {
+    {"", 0, 0, {}},
+    {"pl08", 0, 8, {{4, 5, 0}, {0xA, 5, 0}, {8, 7, 0}, {6, 7, 0}, {9, 7, 0x40}, {0x10, 5, 0}, {0x12, 0x11, 0}, {0x14, 0x11, 0}}},
+    {"pl0b", 1, 6, {{4, 5, 0}, {6, 7, 0}, {8, 7, 0}, {9, 0xA, 0x40}, {0x11, 5, 0}, {0x12, 5, 0}}},
+    {"pl06", 1, 4, {{4, 5, 0}, {6, 7, 0}, {0x12, 0x11, 0}, {0x15, 0x11, 0}}},
+    {"pl0a", 1, 7, {{4, 5, 0}, {6, 7, 0}, {8, 9, 0x20}, {0xE, 9, 0}, {0xF, 0x10, 0}, {0x12, 0x11, 0}, {0x14, 0x11, 0}}},
+    {"pl0d", 1, 6, {{4, 5, 0}, {0xA, 5, 0}, {8, 7, 0}, {6, 7, 0}, {0x12, 0x11, 0}, {0x14, 0x11, 0}}},
+};
+
+bool lookOfDouble(int kind, Look& l)
+{
+    memset(&l, 0, sizeof l);
+    if (kind < 1 || kind > 5 || !pPL->pModelInfo) {
+        return false;
+    }
+    const Kind& k = kKinds[kind];
+    const char* stem = k.stem;
+    int n = k.n;
+    if (kind == 1) {  // Leon as he is dressed in the story now (pl_sub.cpp PlSetCostume)
+        static const char* const kOutfit[4] = {"pl00", "pl08", "pl09", "pl10"};
+        const int c = re4_leon_outfit(pG->game_costume == 1 ? 3 : ItemMgr.num(0xFE, 0) ? 2 : ScfFlagChk(pG, SCF_R106_EVENT) ? 1 : 0);
+        stem = kOutfit[c & 3];
+    } else if (kind == 2 && pG->game_costume == 1) {
+        stem = "pl0c";
+    }
+    snprintf(l.stem, sizeof l.stem, "%s", stem);
+    l.tev = k.tev;
+    for (int i = 0; i < n; i++) {
+        if (kind == 1 && k.part[i].bin == 0x10 && strcmp(stem, "pl00") == 0) {
+            continue;  // (only the other outfits have it)
+        }
+        l.part[l.n] = k.part[i];
+        l.part[l.n++].flags |= 8;
+    }
+    return true;
+}
+
+bool doubled() { return gHidden && stands(gDouble.body); }
+
+void showDouble()
+{
+    const int kind = gDoubleWant.load(std::memory_order_relaxed);
+    if (!inGame()) {
+        return;
+    }
+    Look l;
+    const bool want = kind && pG->pl_type == 1 && pPL->pList && lookOfDouble(kind, l);
+    if (!want || !(pPL->be_flag & 2)) {
+        if (stands(gDouble.body)) gDouble.body.obj->setTrans(0);
+        if (!want && gDouble.place && pG->pl_type != 1) {  // her part is over: the room back
+            if (takeAway(gDouble.body, gDouble.wait)) {
+                re4_mod_em_release(gDouble.place);
+                gDouble.place = 0;
+                gDouble.have = Look();
+            }
+        }
+        return;
+    }
+    static Pose p;
+    if (!dress(gDouble, l) || !poseOf(pPL, p)) {
+        return;  // (Ashley herself until he stands)
+    }
+    wearPose(gDouble.body.obj, p, kCommon);
+    gDouble.body.obj->setTrans(1);
+    // her pistol into the hand that is seen, as it lies in hers
+    int part = -1;
+    cObj* gun = re4_ashley_pistol(&part);
+    if (gun && part >= 0 && part < (int) gDouble.body.obj->nParts && part < (int) pPL->nParts) {
+        Mtx inv, in;
+        if (PSMTXInverse(pPL->getPartsPtr(part)->mat, inv)) {
+            PSMTXConcat(inv, gun->mat, in);
+            PSMTXConcat(gDouble.body.obj->getPartsPtr(part)->mat, in, gun->mat);
+            gun->partsMatCalc();
+            gun->partsWorldCalc();
+        }
+    }
+    pPL->be_flag &= ~2u;
+    gHidden = true;
 }
 
 // ---- telling -----------------------------------------------------------------------------------------------------
 
 Pose gPose;  // (large: not on the game's stack)
 u8 gOut[kNetMaxData];
+bool gTiller;        // the lake boat's tiller is this player's (steer)
+bool gThrew;         // in this room he sat at the bow
+u32 gAboard;         // frames he has been on that boat
+Look gTold;          // the look told last
+bool gTellLook;      // it is to be told again
+
+// the models this player is made of now
+bool lookOfPlayer(Look& l)
+{
+    memset(&l, 0, sizeof l);
+    if (!pG->pPlayer || !re4_look_own(l.stem, &l.size, &l.print)) {
+        return false;
+    }
+    const PlArc* arc = pG->pPlayer;
+    l.tev = pPL->TevScaleGroup;
+    const int last = arc->ofs[0] < 0xFC ? (int) arc->ofs[0] + 3 : 0xFF;
+    for (cModelInfo* i = pPL->pModelInfo; i && l.n < 24; i = i->pList) {
+        if (!i->model_addr || i->mat[0][0] == 0.0f) {  // (the knife in its place, folded away)
+            continue;
+        }
+        LookPart p = {0, 0, i->be_flag & kLookFlags};
+        for (int k = 4; k <= last; k++) {
+            if (!arc->ofs[k]) continue;
+            const void* at = PL_ARC_PTR(arc, k);
+            if (at == (const void*) i->model_addr) p.bin = (u16) k;
+            if (at == (const void*) i->tpl_addr) p.tpl = (u16) k;
+        }
+        // the hands change with the weapon and each reload: the open ones here (the grip goes with the weapon, gripOf)
+        const int type = pG->pl_type < 6 ? pG->pl_type : 0;
+        if (p.tpl && pPL->Body && i == pPL->Body->m_pHandR) {
+            static const u8 kRight[6] = {0x12, 0x11, 0x11, 0x12, 0x12, 0x12};
+            p.bin = kRight[type];
+        } else if (p.tpl && pPL->Body && i == pPL->Body->m_pHandL) {
+            static const u8 kLeft[6] = {0x15, 0x14, 0x12, 0x15, 0x14, 0x14};
+            p.bin = kLeft[type];
+        }
+        if (p.bin && p.tpl) {
+            l.part[l.n++] = p;
+        }
+    }
+    return l.n > 0;
+}
+
+void tellLook()
+{
+    static u32 last;
+    if (!inGame() || !pPL->pList || (!gTellLook && gFrame - last < 60)) {
+        return;
+    }
+    last = gFrame;
+    Look l;
+    if (doubled()) {
+        l = gDouble.have;
+        l.size = gDouble.size, l.print = gDouble.print;
+    } else if (!lookOfPlayer(l)) {
+        return;
+    }
+    if (!gTellLook && same(l, gTold)) {
+        return;
+    }
+    u8 b[256];
+    Out o(b, sizeof b);
+    o.u8_(kMsgLook);
+    o.raw(l.stem, 4);
+    o.u32_(l.size);
+    o.u32_(l.print);
+    o.u8_(l.tev);
+    o.u8_(l.n);
+    for (int i = 0; i < l.n; i++) {
+        o.u16_(l.part[i].bin), o.u16_(l.part[i].tpl), o.u32_(l.part[i].flags);
+    }
+    if (o.ok && re4_net_send_sure(gLink, b, o.n)) {
+        gTold = l;
+        gTellLook = false;
+        re4_log("net: told this player's look: %s, %d models", l.stem, l.n);
+    }
+}
+
+bool riding()  // on the lake boat (not the ferries of r10d and r10e, which steer themselves, nor the jet ski)
+{
+    return inGame() && pPL->m_pBoat && (cEm*) pPL->m_pBoat == gBoat && boatHere() && pPL->r_no_0 == 0 && pPL->r_no_1 == 0xF &&
+           gBoat->type == 0;
+}
+
+bool sitting()  // ... in it, not swimming, boarding or getting off
+{
+    const int r = pPL->r_no_2;
+    return riding() && ((r >= 2 && r <= 4) || r == 7 || (r >= 0xA && r <= 0xC));
+}
+
+int gripOf()
+{
+    if (!inGame() || pG->pl_type != 0 || !pPL->Body || !pG->pWep || pPL->Body->pRightData != pPL->Body->pWepHand) {
+        return 0;
+    }
+    const PlArc* arc = (const PlArc*) pG->pWep;
+    for (int k = 4; k < 0x20 && k < (int) arc->ofs[0] + 4; k++) {
+        if (arc->ofs[k] && (const void*) PL_ARC_PTR(arc, k) == (const void*) pPL->Body->pWepHand) return k;
+    }
+    return 0;
+}
 
 void tellLeon()
 {
     Out o(gOut, sizeof gOut);
-    const bool body = inGame() && pPL->pList && poseOf(pPL, gPose);
+    const bool body = inGame() && pPL->pList && poseOf(doubled() ? (cModel*) gDouble.body.obj : (cModel*) pPL, gPose);
+    const bool boat = body && sitting();
+    if (boat) {
+        Mtx inv;
+        Vec at;
+        if (PSMTXInverse(gBoat->mat, inv)) {
+            PSMTXMultVec(inv, &pPL->pos, &at);
+            gPose.pos[0] = at.x, gPose.pos[1] = at.y, gPose.pos[2] = at.z;
+            gPose.aboard = true;
+        }
+    }
     o.u8_(kMsgLeon);
     o.u8_((plays() ? kTellPlays : 0) | (inGame() && StaFlagChk(pG, STA_PL_CATCHED) ? kTellBusy : 0) |
-          (inGame() && gMoreIn == G_ROOM_ID ? kTellMore : 0));
+          (inGame() && gMoreIn == G_ROOM_ID ? kTellMore : 0) | (gTiller ? kTellTiller : 0) |
+          (boat && pPL->m_pSpear ? kTellSpear : 0));
     o.u16_(inGame() ? G_ROOM_ID : 0);
     o.u32_(gWay);
     o.u32_(gRoomTime);
-    o.u8_(pG ? pG->weapon_no : 0);
+    o.u8_(pG && !riding() ? pG->weapon_no : 0);
     o.u8_(pG ? pG->weapon_type : 0);
     o.u8_(pG ? pG->pl_type : 0);
     o.s16_(pG ? pG->pl_life : 0);
     o.s16_(pG ? pG->pl_life_max : 0);
     o.u32_(pG ? pG->c_shot_cnt : 0);
+    o.u32_(gAboard);
+    o.u8_(gripOf());
     o.u8_(body ? 1 : 0);
     if (body) {
         writePose(o, gPose);
@@ -859,6 +1392,7 @@ void tellWay()
     o.f(pPL->pos.x), o.f(pPL->pos.y), o.f(pPL->pos.z);
     o.f(wrap(pPL->ang.y));
     o.u8_(pG->chapter);
+    o.u8_(pG->pl_type == 1 ? 1 : 0);
     for (int i = 0; i < 8; i++) o.u32_(pG->Scenario_flg[i]);
     for (int i = 0; i < 2; i++) o.u32_(pG->Key_flg[i]);
     for (int i = 0; i < 12; i++) {
@@ -869,6 +1403,160 @@ void tellWay()
         gWayTold = true;
         re4_log("net: told the way to r%03x (change %u, %d bytes)", (unsigned) G_ROOM_ID, (unsigned) gWay, o.n);
     }
+}
+
+// ---- the lake ------------------------------------------------------------------------------------------------------
+
+struct Shared {      // the boat or Del Lago as the other device has it
+    bool any;
+    bool followed;   // shown here so, the frame before
+    int r1, r2;      // the routine shown last
+    Shown pose;
+    Re4NetBoat boat;
+    Re4NetBoss boss;
+    float turn[4];   // the boat's roll and all
+    bool drawn;
+};
+Shared gHisBoat, gHisBoss;
+cEm* gBoss;          // Del Lago here, and when he last moved
+u32 gBossAt;
+bool gBossDead;      // dead on the other device
+Re4NetBoat gMyBoat;
+Re4NetBoss gMyBoss;
+
+bool alone() { return !gSession || !gOther.any || !inGame() || gOther.room != G_ROOM_ID; }
+
+// the other one has the tiller. While he is in a menu or a cutscene of his the boat stands still here (his game does as well);
+// once he is dead or gone it is this player's
+bool hisTiller() { return !alone() && (gOther.flags & kTellTiller) && gOther.life > 0; }
+
+void steer()
+{
+    if (!riding() || (s16) pG->pl_life <= 0) {
+        gTiller = false;
+        gAboard = 0;
+        return;
+    }
+    gAboard++;
+    const bool was = gTiller;
+    if (!hisTiller()) {
+        // (a cutscene of this room gives both a new boat: whoever threw before it waits for the other one at first)
+        gTiller = gTiller || !gThrew || gAboard > 300 || alone();
+    } else if (gTiller) {  // both think so: whoever has been on it longer
+        const s32 longer = (s32) (gAboard - gOther.aboard);
+        if (longer < -10 || (longer <= 10 && gLinkIs != 1)) gTiller = false;
+    }
+    if (hisTiller() && !gTiller) gThrew = true;
+    if (was != gTiller) {
+        gThrew = !gTiller;
+        re4_log("net: the boat in r%03x: %s", (unsigned) G_ROOM_ID, gTiller ? "this player steers" : "the other one steers");
+    }
+}
+
+void tellBoat()
+{
+    if (!gTiller || !boatHere() || !plays()) {
+        return;
+    }
+    Out o(gOut, sizeof gOut);
+    o.u8_(kMsgBoat);
+    o.u16_(G_ROOM_ID);
+    o.u8_(gMyBoat.routine), o.u8_(gMyBoat.tiller), o.u8_(gMyBoat.chase), o.s16_(gMyBoat.hp);
+    float r[3][3], q[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    if (pureTurn(gBoat->mat, r)) turnOf(r, q);
+    for (int k = 0; k < 4; k++) o.s16_((int) lroundf(q[k] * kTurn));
+    if (!poseOf(gBoat, gPose)) {
+        return;
+    }
+    writePose(o, gPose);
+    const bool boss = gBoss && gFrame - gBossAt < 3 && gBoss->isAlive() && gBoss->hp > 0 && poseOf(gBoss, gPose);
+    o.u8_(boss ? 1 : 0);
+    if (boss) {
+        o.u32_(gMyBoss.flag), o.u32_(gMyBoss.work), o.u8_(gMyBoss.r1), o.u8_(gMyBoss.r2), o.u16_(gMyBoss.seq);
+        o.s16_(gBoss->hp);
+        o.u8_(gBoss->be_flag & 2 ? 1 : 0);
+        writePose(o, gPose);
+    }
+    if (o.ok) {
+        re4_net_send(gLink, gOut, o.n);
+    }
+}
+
+void hearBoat(In& in)
+{
+    static Pose p, b;
+    if (in.u16_() != (inGame() ? G_ROOM_ID : 0xFFFF)) {
+        return;
+    }
+    Re4NetBoat w = Re4NetBoat();
+    w.routine = (u8) in.u8_(), w.tiller = (u8) in.u8_(), w.chase = (u8) in.u8_(), w.hp = (s16) in.s16_();
+    float q[4], n = 0.0f;
+    for (int k = 0; k < 4; k++) {
+        q[k] = (float) in.s16_() / kTurn;
+        n += q[k] * q[k];
+    }
+    if (!readPose(in, p) || !(n > 0.5f && n < 1.5f)) {
+        return;
+    }
+    Re4NetBoss s = Re4NetBoss();
+    const bool boss = in.u8_() == 1;
+    bool drawn = false;
+    if (boss) {
+        s.flag = in.u32_(), s.work = in.u32_(), s.r1 = (u8) in.u8_(), s.r2 = (u8) in.u8_(), s.seq = (u16) in.u16_();
+        s.hp = (s16) in.s16_();
+        drawn = in.u8_() == 1;
+        if (!readPose(in, b)) {
+            return;
+        }
+    }
+    if (!in.ok) {
+        return;
+    }
+    gHisBoat.any = true;
+    gHisBoat.boat = w;
+    n = 1.0f / sqrtf(n);
+    for (int k = 0; k < 4; k++) gHisBoat.turn[k] = q[k] * n;
+    gHisBoat.pose.come(p);
+    gHisBoss.any = boss;
+    if (boss) {
+        gHisBoss.boss = s;
+        gHisBoss.drawn = drawn;
+        gHisBoss.pose.come(b);
+    }
+}
+
+void hearSpear(In& in)
+{
+    const unsigned room = in.u16_();
+    Vec at, speed;
+    at.x = in.f(), at.y = in.f(), at.z = in.f();
+    speed.x = in.f(), speed.y = in.f(), speed.z = in.f();
+    if (!in.ok || alone() || room != G_ROOM_ID || !boatHere()) {
+        return;
+    }
+    for (int i = 0; i < 3; i++) {
+        Flying& f = gFlying[i];
+        if (f.left <= 0 && f.wait == 0) {
+            // (told in the boat's own room: the two boats are not quite at the same place)
+            PSMTXMultVec(gBoat->mat, &at, &f.pos);
+            PSMTXMultVecSR(gBoat->mat, &speed, &f.speed);
+            f.left = 60;
+            return;
+        }
+    }
+}
+
+void forgetLake()
+{
+    gHisBoat = Shared();
+    gHisBoss = Shared();
+    gHisBoat.pose.start();
+    gHisBoss.pose.start();
+    gBoat = gBoss = 0;
+    gBossDead = gTiller = gThrew = false;
+    gAboard = 0;
+    forget(gHeld);
+    for (int i = 0; i < 3; i++) gFlying[i] = Flying();
 }
 
 // ---- hearing -----------------------------------------------------------------------------------------------------
@@ -886,6 +1574,8 @@ void hearLeon(In& in)
     n.life = (s16) in.s16_();
     n.lifeMax = (s16) in.s16_();
     n.shots = in.u32_();
+    n.aboard = in.u32_();
+    n.grip = (u8) in.u8_();
     const bool body = in.u8_() == 1;
     static Pose p;
     if (!in.ok || (body && !readPose(in, p))) {
@@ -907,10 +1597,35 @@ void hearLeon(In& in)
     gOther.life = n.life;
     gOther.lifeMax = n.lifeMax;
     gOther.shots = n.shots;
+    gOther.aboard = n.aboard;
+    gOther.grip = n.grip;
     gOther.silent = 0;
     gOther.any = true;
     if (body) {
         gOther.body.come(p);
+    }
+}
+
+void hearLook(In& in)
+{
+    Look l;
+    memset(&l, 0, sizeof l);
+    in.raw(l.stem, 4);
+    l.size = in.u32_();
+    l.print = in.u32_();
+    l.tev = (u8) in.u8_();
+    l.n = (u8) in.u8_();
+    if (!in.ok || l.n < 1 || l.n > 24) {
+        return;
+    }
+    for (int i = 0; i < l.n; i++) {
+        l.part[i].bin = (u16) in.u16_(), l.part[i].tpl = (u16) in.u16_(), l.part[i].flags = in.u32_();
+        if (l.part[i].bin < 4 || l.part[i].bin > 0xFF || l.part[i].tpl < 4 || l.part[i].tpl > 0xFF) {
+            return;
+        }
+    }
+    if (in.ok) {
+        gOther.look = l;
     }
 }
 
@@ -1073,6 +1788,7 @@ void hearWay(In& in)
     w.pos.x = in.f(), w.pos.y = in.f(), w.pos.z = in.f();
     w.ang.y = in.f();
     w.chapter = (u8) in.u8_();
+    w.ashley = in.u8_() == 1;
     for (int i = 0; i < 8; i++) w.scenario[i] = in.u32_();
     for (int i = 0; i < 2; i++) w.key[i] = in.u32_();
     for (int i = 0; i < 12; i++) {
@@ -1097,6 +1813,10 @@ void message(const u8* b, int n)
     case kMsgDead:
     case kMsgTake: hearNumber(in, msg); break;
     case kMsgWay: hearWay(in); break;
+    case kMsgLook: hearLook(in); break;
+    case kMsgBoat: hearBoat(in); break;
+    case kMsgSpear: hearSpear(in); break;
+    case kMsgBossDead: gBossDead = !alone() && in.u16_() == G_ROOM_ID; break;
     default: break;
     }
 }
@@ -1182,6 +1902,14 @@ void walk()
     }
     for (int i = 0; i < 64; i++) pG->save_free_work[i] = gTo.work[i];
     if (gTo.chapter > pG->chapter) pG->chapter = gTo.chapter;
+    if (gTo.ashley != (pG->pl_type == 1)) {  // both play her part, both leave it (r206.cpp, r20d.cpp)
+        if (gTo.ashley && pSUB) {
+            EmMgr.destroy(pSUB);
+            StaFlagOff(pG, STA_SUB_ASHLEY);
+        }
+        PlSelect(gTo.ashley ? 1 : 0);
+        re4_log("net: %s", gTo.ashley ? "Ashley's part here too" : "Ashley's part is over here too");
+    }
     Vec pos = gTo.pos, ang = gTo.ang;
     SceAtExecRoomJump(gTo.room, &pos, &ang, gTo.part);
     re4_log("net: along to r%03x (change %u)%s", (unsigned) gTo.room, (unsigned) gTo.way,
@@ -1297,6 +2025,10 @@ void status()
 
 void frame(unsigned)
 {
+    if (gHidden) {  // the game goes on with Ashley as she is
+        gHidden = false;
+        if (inGame()) pPL->be_flag |= 2;
+    }
     Re4NetLink* const current = gCurrent.load();
     if (current != gLink) {
         gLink = current;
@@ -1314,7 +2046,8 @@ void frame(unsigned)
     }
     if (!gLink) {
         status();
-        if (gLeon.obj && inGame()) showOther();  // off: out of sight
+        gTiller = false;
+        if (gLeon.body.obj && inGame()) showOther();  // off: out of sight
         return;
     }
     gFrame++;
@@ -1324,6 +2057,7 @@ void frame(unsigned)
         gOther = Other();
         gTo.any = false;
         gWayTold = false;
+        gTellLook = true;
         gWay = gLinkIs == 1 ? gWay + 1 : 0;  // the one who joins comes to the host
         for (int i = 0; i < kNumbers; i++) {
             gFoes[i].turn = 0;
@@ -1335,6 +2069,8 @@ void frame(unsigned)
     if (session) {
         walk();
         foes();
+        steer();
+        tellLook();
     }
     status();
 }
@@ -1347,6 +2083,7 @@ extern "C" {
 // its pose of this frame. The other Leon takes his; ours and the villagers played here are told.
 void re4_net_drawn(void)
 {
+    showDouble();
     if (!gLink) {
         return;
     }
@@ -1359,6 +2096,7 @@ void re4_net_drawn(void)
         return;
     }
     tellLeon();
+    tellBoat();
     if (gShared && inGame()) {
         tellFoes();
     }
@@ -1423,7 +2161,11 @@ int re4_net_more(int room)
 // Patch 0195's room start: the room's objects go with the old room
 void re4_net_room(void)
 {
-    forget(gLeon);
+    forget(gLeon.body);
+    forget(gDouble.body);
+    gLeon.wait = gDouble.wait = 0;
+    gHidden = false;
+    forgetLake();
     forget(gGun);
     gGunNo = gGunType = -1;
     gGunWait = 0;
@@ -1450,6 +2192,140 @@ int re4_net_command(int what)
     const int ms = re4_net_delay_ms(l);
     return s | (re4_net_host(l) ? 0x10 : 0) | (gBoth.load() ? 0x20 : 0) | (ms < 0 ? 0 : ms > 255 ? 255 : ms) << 8 |
            (s == kNetTogether ? gHisRoom.load() : 0) << 16;
+}
+
+// ---- the lake: re4_net_boat.h (patches 1031, 1032) ----
+
+int re4_net_boat_move(cEm* boat, Re4NetBoat* out)
+{
+    Shared& s = gHisBoat;
+    if (!gLink) {
+        return 0;
+    }
+    gBoat = boat;
+    gBoatAt = gFrame;
+    if (gTiller || !hisTiller() || !s.any || !plays()) {
+        const bool was = s.followed;
+        s.followed = false;
+        s.any = s.any && !gTiller;
+        return was ? 2 : 0;
+    }
+    s.pose.step();
+    wearPose(boat, s.pose.now);
+    Mtx m;
+    matrixOf(s.turn, m);
+    TransMatrix(m, &boat->pos);
+    PSMTXCopy(m, boat->mat);
+    boat->partsWorldCalc();
+    *out = s.boat;
+    out->fresh = !s.followed || s.r1 != s.boat.routine;
+    s.r1 = s.boat.routine;
+    s.followed = true;
+    return 1;
+}
+
+int re4_net_boss_move(cEm* boss, Re4NetBoss* out)
+{
+    Shared& s = gHisBoss;
+    if (!gLink) {
+        return 0;
+    }
+    gBoss = boss;
+    gBossAt = gFrame;
+    if (gBossDead && !gTiller && boss->hp > 0) {
+        gBossDead = false;
+        *out = Re4NetBoss();  // no life: he dies here too
+        return 1;
+    }
+    if (gTiller || !hisTiller() || !s.any || !plays()) {
+        const bool was = s.followed;
+        s.followed = false;
+        s.any = s.any && !gTiller;
+        return was ? 2 : 0;
+    }
+    s.pose.step();
+    wearPose(boss, s.pose.now);
+    if (s.drawn) {
+        boss->be_flag |= 2;
+    } else {
+        boss->be_flag &= ~2u;
+    }
+    *out = s.boss;
+    if (out->hp < 1) out->hp = 1;  // (his death is told for itself)
+    out->fresh = !s.followed || s.r1 != s.boss.r1 || s.r2 != s.boss.r2;
+    s.r1 = s.boss.r1;
+    s.r2 = s.boss.r2;
+    s.followed = true;
+    return 1;
+}
+
+// Patch 1031, 1032: the boat and Del Lago as they are played here, for the other one
+void re4_net_boat_is(int routine, int tiller, int chase, int hp)
+{
+    gMyBoat.routine = (u8) routine, gMyBoat.tiller = (u8) tiller, gMyBoat.chase = (u8) chase, gMyBoat.hp = (s16) hp;
+}
+
+void re4_net_boss_is(unsigned flag, unsigned work, int r1, int r2, int seq)
+{
+    gMyBoss.flag = flag, gMyBoss.work = work, gMyBoss.r1 = (u8) r1, gMyBoss.r2 = (u8) r2, gMyBoss.seq = (u16) seq;
+}
+
+void re4_net_boss_died(cEm*)
+{
+    if (gLink && gSession && gTiller && !alone()) {
+        u8 b[4];
+        Out o(b, sizeof b);
+        o.u8_(kMsgBossDead);
+        o.u16_(G_ROOM_ID);
+        re4_net_send_sure(gLink, b, o.n);
+    }
+}
+
+int re4_net_boat_mate(void)
+{
+    return gLink && gTiller && !alone() && gOther.silent < 30 && (gOther.flags & kTellPlays) && gOther.aboard > 0 && gOther.life > 0;
+}
+
+float re4_net_boat_seat(void) { return gLink && !gTiller && hisTiller() ? 1400.0f : 0.0f; }
+
+void re4_net_spear(const float* from, const float* speed)
+{
+    Mtx inv;
+    if (!gLink || !gSession || alone() || !boatHere() || !PSMTXInverse(gBoat->mat, inv)) {
+        return;
+    }
+    Vec at = {from[0], from[1], from[2]}, v = {speed[0], speed[1], speed[2]};
+    PSMTXMultVec(inv, &at, &at);
+    PSMTXMultVecSR(inv, &v, &v);
+    u8 b[32];
+    Out o(b, sizeof b);
+    o.u8_(kMsgSpear);
+    o.u16_(G_ROOM_ID);
+    o.f(at.x), o.f(at.y), o.f(at.z), o.f(v.x), o.f(v.y), o.f(v.z);
+    if (o.ok) re4_net_send_sure(gLink, b, o.n);
+}
+
+// The app's choice for Ashley's part (re4_core_cheat_action 40..45): 0 Ashley, 1 Leon, 2 Ada, 3 HUNK, 4 Krauser, 5 Wesker
+int re4_double_choose(int who)
+{
+    gDoubleWant = who < 0 || who > 5 ? 0 : who;
+    if (who && !gHooked.exchange(true)) {
+        re4_add_frame_hook(frame);
+    }
+    return 1;
+}
+
+// The other player's life for his bar (runtime/health_bars.cpp): 0 not to be shown, else his head and how much he has left
+int re4_net_mate(Vec* head, f32* left)
+{
+    if (!gLink || !stands(gLeon.body) || !(gLeon.body.obj->be_flag & 2) || gOther.lifeMax <= 0) {
+        return 0;
+    }
+    cObj* o = gLeon.body.obj;
+    cParts* p = o->nParts > 5 ? o->getPartsPtr(5) : o->pList;
+    *head = p->world;
+    *left = gOther.life <= 0 ? 0.0f : gOther.life >= gOther.lifeMax ? 1.0f : (f32) gOther.life / (f32) gOther.lifeMax;
+    return 1;
 }
 
 // The codes of the way over the internet (net_link.h): `peer` a text with the other one's code, or "" to ask only. This
@@ -1518,6 +2394,36 @@ int re4_net_selftest(void)
         In cut(buf, n);
         if (readPose(cut, b)) bad |= 8;
     }
+    // another character's legs: his hips as much higher as his legs are longer, the rest of him as he is
+    static Pose tall;
+    tall = b;
+    tall.rise = b.rise * 0.8f;
+    tall.t[1][1] = 300.0f, tall.moved[1] = true;
+    float high;
+    if (riseOf(m[1], &high) != 1) bad |= 512;
+    wearPose(m[1], tall, 3);
+    if (fabsf(pb[1].l_mat[1][3] - 375.0f) > 0.5f || fabsf(pb[2].l_mat[1][3] - 200.0f) > 0.5f) bad |= 1024;
+    // a part a hundred metres off
+    tall = b;
+    tall.moved[2] = true, tall.t[2][2] = -133000.0f;
+    static u8 other[2048];
+    Out far(other, sizeof other);
+    writePose(far, tall);
+    In back(other, far.n);
+    static Pose got;
+    if (!readPose(back, got) || back.n != far.n || got.t[2][2] != -133000.0f) bad |= 8192;
+    // in the boat: where it is, turned as it is
+    static u8 memC[sizeof(cModel)] __attribute__((aligned(16)));
+    memset(memC, 0, sizeof memC);
+    cModel* ship = (cModel*) memC;
+    PSMTXRotRad(ship->mat, 'y', 1.57079633f);
+    Vec place = {1000.0f, 50.0f, -2000.0f};
+    TransMatrix(ship->mat, &place);
+    tall = b;
+    tall.pos[0] = tall.pos[1] = 0.0f, tall.pos[2] = 1400.0f;
+    wearPose(m[1], tall, kParts, ship);
+    if (fabsf(m[1]->pos.x - 2400.0f) > 0.5f || fabsf(m[1]->pos.z + 2000.0f) > 0.5f || fabsf(m[1]->mat[0][2] - 1.0f) > 0.001f) bad |= 2048;
+    if (re4_look_selftest()) bad |= 4096;
     buf[18] = 255;  // more parts than there is room for
     In many(buf, o.n);
     if (readPose(many, b)) bad |= 16;
@@ -1543,7 +2449,7 @@ int re4_net_selftest(void)
     for (int n = 0; n < 20000; n++) {
         const int size = 1 + (int) ((seed = seed * 1103515245u + 12345u) >> 16) % (int) sizeof buf;
         for (int i = 0; i < size && (n % 8 == 0 || i < 40); i++) buf[i] = (u8) ((seed = seed * 1103515245u + 12345u) >> 16);
-        buf[0] = (u8) (1 + n % 7);
+        buf[0] = (u8) (1 + n % 11);
         message(buf, size);
         if (gOther.any && gOther.body.any && (gOther.body.now.parts < 1 || gOther.body.now.parts > kParts)) bad |= 256;
         gOther.body.step();

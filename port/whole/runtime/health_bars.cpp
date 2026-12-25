@@ -953,8 +953,64 @@ extern "C" void re4_aim_sight_frame(void);  // runtime/laser_colour.cpp (1.2.3)
 
 // Patch 0238 declares it at block scope in game.cpp (C++ linkage there); also the aim sight's crosshair (1.2.3), drawn
 // in the same table after the frame's laser sight was set up
+extern "C" int re4_net_mate(Vec* head, f32* left);  // runtime/netplay.cpp
+
+namespace {
+
+struct Mate {
+    f32 vw, vh, x, y, frac;
+};
+
+void drawMate(void* data)
+{
+    const Mate& m = *(const Mate*) data;
+    const f32 w = 34.0f, h = 3.5f, x0 = m.x - w * 0.5f, y0 = m.y - h, split = x0 + w * m.frac;
+    re4_hud_quads_begin(m.vw, m.vh, 3);
+    re4_hud_quad(x0 - 1.0f, y0 - 1.0f, x0 + w + 1.0f, y0 + h + 1.0f, 235, 235, 235, 200);
+    re4_hud_quad(split, y0, x0 + w, y0 + h, 50, 50, 50, 230);
+    if (m.frac > 0.5f) {
+        re4_hud_quad(x0, y0, split, y0 + h, 60, 150, 235, 240);
+    } else if (m.frac > 0.25f) {
+        re4_hud_quad(x0, y0, split, y0 + h, 235, 200, 40, 240);
+    } else {
+        re4_hud_quad(x0, y0, split, y0 + h, 225, 40, 30, 240);
+    }
+    re4_hud_quads_end();
+}
+
+// Two players (24.12.2026): the other one's life over his head, blue with a white frame, through walls (where is he?); at
+// the picture's edge when he stands beside it
+void mate()
+{
+    Vec head, scr;
+    f32 left;
+    if (!pPL || re4_hud_off_now() || re4_recording_mode() || !re4_net_mate(&head, &left)) {
+        return;
+    }
+    head.y += 420.0f;
+    if (!GetScreenPos(&head, &scr)) {
+        return;
+    }
+    Mate* m = (Mate*) GetPrimBuff(sizeof(Mate));
+    if (!m) {
+        return;
+    }
+    f32 vp[6];
+    GXGetViewportv(vp);
+    m->vw = vp[2] > 1.0f ? vp[2] : 512.0f;
+    m->vh = vp[3] > 1.0f ? vp[3] : 448.0f;
+    const f32 x = scr.x - vp[0], y = scr.y - vp[1];
+    m->x = x < 24.0f ? 24.0f : x > m->vw - 24.0f ? m->vw - 24.0f : x;
+    m->y = y < 14.0f ? 14.0f : y > m->vh - 14.0f ? m->vh - 14.0f : y;
+    m->frac = left;
+    AddOtDirect(0x13, m, (void (*)()) drawMate, 0xFFFF, 0x1000, 0, 0.0f);
+}
+
+}  // namespace
+
 void re4_health_bars_call()
 {
     re4_aim_sight_frame();
+    mate();
     re4_health_bars();
 }

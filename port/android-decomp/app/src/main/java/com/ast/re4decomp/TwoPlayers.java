@@ -11,6 +11,18 @@ final class TwoPlayers {
   /** The connection's kind, kept (CoreActivity.GAME_PREFS): true the internet. */
   static final String INTERNET = "two_players_internet";
 
+  /** Who is seen in Ashley's own part of the castle, with one player too (kept in GAME_PREFS): 0 Ashley, 1 Leon, 2 Ada,
+   *  3 HUNK, 4 Krauser, 5 Wesker; the core's command 40 + that. */
+  static final String ASHLEY_LOOK = "ashley_part_look";
+  private static final int LOOK_COMMAND = 40;
+
+  static int ashleyLook(android.content.SharedPreferences prefs) {
+    int look = prefs.getInt(ASHLEY_LOOK, 0);
+    return look < 0 || look > 5 ? 0 : look;
+  }
+
+  static void sendAshleyLook(android.content.SharedPreferences prefs) { CoreBridge.cheatAction(LOOK_COMMAND + ashleyLook(prefs)); }
+
   private static int chosen = OFF;
   private static boolean internet;
 

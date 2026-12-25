@@ -26882,3 +26882,21 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - **Schwebende Dächer in r101:** eigener Fehler. Mit dem näheren Nebel (98 statt 175 m) zeichnete das Spiel die Szenerie nur noch 39 m weit
   (`far_play_ratio` 0,6), die neuen Dächer als große Modelle aber immer. Jetzt wieder 70 m; die Anbauten stehen in 55 Quadraten statt
   acht Hälften. Gerechnet über 32 Blicke: im Mittel 146.000 -> 116.000 Vertices der Szenerie. Paket v8.
+
+### 24.12.2026 (nachts): zu zweit: ein Boot auf dem See, eigene Figuren, Ashleys Teil mit anderem Aussehen
+
+- **Ein Boot** (Bilder von DevJunior aus dem Koop des PC: „uno maneja y los otros disparan“; `re4_net_boat.h`, Patches 1031 `pl0f.cpp` und 1032
+  `em2f.cpp`): Wer zuerst einsteigt, steuert; sein Gerät spielt Boot und Del Lago. Das andere zeigt beide, wie sie über das Netz kommen (eigene
+  Nachricht `kMsgBoat`), sein Spieler sitzt 1,4 m weiter vorn und wirft; die Treffer gehen zum Steuernden, die geworfene Harpune sieht dieser
+  fliegen. Kentern, Rammen und Wiedereinsteigen gelten für beide. Im Menü des Steuernden steht der Kampf auch beim anderen; stirbt er, übernimmt
+  der andere. Fähren (r10d, r10e) und Jetski bleiben je Gerät. **Sitzplatz am Bug und Kamera sind geschätzt.**
+- **Eigene Figuren:** Jedes Gerät meldet Datei (Name, Größe, Prüfzahl) und Modelle seiner Figur (`kMsgLook`); das andere baut den Körper aus derselben
+  Datei, gesucht in den Mods (auch ausgeschalteten) und auf der Disc, sonst aus seiner eigenen Datei dieser Figur (dann folgen nur die 26
+  gemeinsamen Knochen). `re4_look_read` in `dvd.cpp`; Platz der Mods um 16 MB auf 48 MB Adressraum vergrößert.
+- **Ashleys Teil:** Beide wechseln gemeinsam hinein und heraus (`kMsgWay`). Statt Ashley kann Leon, Ada, HUNK, Krauser oder Wesker zu sehen sein,
+  auch allein gespielt (`gDouble`, Kommandos 40 bis 45): ihre Bewegungen auf seinem Körper, Hüfthöhe nach seinen Beinen; Zwischensequenzen
+  zeigen weiter Ashley.
+- **Lebensbalken** des anderen über seinem Kopf, blau (`health_bars.cpp`). Verbindungsversion 3: beide brauchen dieselbe APK.
+- `lp64_int_casts.json`: Zeilen von `pl0f.cpp` um 78 verschoben (Patch 1031).
+- Test: i686, x86_64, armhf ohne Fehler (Filmtest unter qemu wie bisher rot), Laufzeittest `netplay` um Boot, fremde Beine, weite Wege und
+  beschädigte Nachrichten erweitert. **Mit dem Spiel, dem See und auf Geräten ungetestet.**
