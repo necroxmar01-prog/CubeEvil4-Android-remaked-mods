@@ -3,7 +3,7 @@
 // the attack turns are challenge.cpp's (0 original, 1 normal, 2 hard, 3 nightmare).
 //
 // Warning: a villager who begins a blow or a grab where the picture does not show him, or from Leon's side or back, calls out (patch
-// 1037, the game's own "behind you" voice) and a red mark at the picture's edge says from where.
+// 1037, the game's own "behind you" voice). No mark on the picture (DevJunior: "la indicación roja quítala, deja el grito").
 // After a finisher: as Leon's move on one ends (not his way out of a grab), the nearest others run at him. Those beside him wait
 // kMargin frames, so nobody strikes on the first one.
 // The same dodge again and again: the villagers read it. For kRead frames they hold a blow longer in the air (react.cpp); one with bare
@@ -68,13 +68,11 @@ f32 bearing(const cEm* m, f32* far2)
 // ---- the warning ----
 
 const f32 kSide = 1.05f;  // radians from where Leon looks: beyond it a blow comes from the side
-const int kWarn = 26;     // frames the mark stands
 
 struct Foe {
     cEm* em;
     unsigned seen;
     u8 routine;      // r_no_1 of the frame before (0xFF: none)
-    s16 warn;        // frames the mark still stands
     bool voice;      // his call is due (patch 1037)
     bool elite;
     bool guard;      // blows from the front are blocked
@@ -101,17 +99,6 @@ bool starts(int routine)
     return (routine >= 0x20 && routine <= 0x2D) || routine == 0x2F || routine == 0x31 || routine == 0x33 || routine == 0x39;
 }
 
-// The picture's edge a foe stands beyond: x -1 left, 1 right, 0 behind. From the camera's look and the way to him
-int edgeOf(f32 lookX, f32 lookZ, f32 toX, f32 toZ)
-{
-    const f32 l = sqrtf(lookX * lookX + lookZ * lookZ) * sqrtf(toX * toX + toZ * toZ);
-    if (l < 1.0f) {
-        return 0;
-    }
-    const f32 ahead = (lookX * toX + lookZ * toZ) / l, right = (lookZ * toX - lookX * toZ) / l;
-    return ahead < -0.8f ? 0 : right > 0.0f ? -1 : 1;  // (the game's x runs to the left of its z)
-}
-
 bool inPicture(cEm* em)
 {
     Vec at = em->pos, scr;
@@ -121,8 +108,8 @@ bool inPicture(cEm* em)
 
 // ---- after a finisher ----
 
-const int kRushers[kLevels] = {0, 1, 2, 4};
-const int kMargin[kLevels] = {0, 45, 30, 20};
+const int kRushers[kLevels] = {0, 2, 3, 4};
+const int kMargin[kLevels] = {0, 30, 25, 20};
 const f32 kBeside = 2800.0f, kRushFar = 9000.0f;
 int gBusy;       // frames of Leon's move with an enemy so far
 bool gNoRush;    // it was his way out of a grab
@@ -177,8 +164,8 @@ void rush(int lv)
 
 // ---- the same dodge again and again ----
 
-const int kSame[kLevels] = {0, 4, 3, 2};     // so many alike in a row: they read it
-const int kLonger[kLevels] = {0, 5, 8, 11};  // frames a blow hangs longer in the air
+const int kSame[kLevels] = {0, 3, 3, 2};     // so many alike in a row: they read it
+const int kLonger[kLevels] = {0, 8, 9, 11};  // frames a blow hangs longer in the air
 const int kRead = 150, kForget = 240;
 
 struct Habit {
@@ -241,9 +228,9 @@ void grabHim()
 
 // ---- the elites ----
 
-const u32 kOneIn[kLevels] = {0, 14, 9, 6};
-const int kAtOnce[kLevels] = {0, 1, 2, 3};
-const f32 kLife[kLevels] = {1.0f, 1.35f, 1.6f, 1.9f};
+const u32 kOneIn[kLevels] = {0, 9, 7, 6};
+const int kAtOnce[kLevels] = {0, 2, 2, 3};
+const f32 kLife[kLevels] = {1.0f, 1.55f, 1.7f, 1.9f};
 const f32 kFront = 1.05f;      // radians from where he looks: blows from there are blocked
 const int kOpen = 200, kSlide = 7;
 
@@ -329,20 +316,18 @@ void frame(unsigned)
             }
         }
         f->seen = gFrame;
-        f->warn -= f->warn > 0;
         f->open -= f->open > 0;
         const u8 now = m->r_no_0 == 1 ? m->r_no_1 : 0xFF;
         if (lv > 0 && now != f->routine && starts(now)) {
             f32 d2;
             const f32 b = bearing(m, &d2);
             if (d2 < 25000000.0f && (fabsf(b) > kSide || !inPicture(m))) {
-                f->warn = kWarn;
                 f->voice = true;
             }
         }
         f->routine = now;
-        if (f->warn > 0 && m->r_no_0 != 1) {
-            f->warn = 0;  // struck down, parried
+        if (m->r_no_0 != 1) {
+            f->voice = false;  // struck down, parried
         }
         if (f->slide > 0 && --f->slide == 0 && m->r_no_0 == 2 && m->r_no_1 <= 1) {
             m->setRno(1, 0x10, 0, 0);
@@ -368,7 +353,7 @@ void frame(unsigned)
 
 struct Mark {
     f32 x, y;
-    u8 kind;  // 0 an elite's, 1 the same with his guard open, 2..4 a warning on the left, on the right, below
+    u8 kind;  // 0 an elite's, 1 the same with his guard open
     u8 alpha;
 };
 struct Marks {
@@ -386,20 +371,13 @@ void drawMarks(void* data)
         const Mark& m = s.m[i];
         for (int r = 0; r < kRows; r++) {
             const f32 k = (f32) (r < 4 ? r + 1 : kRows - r) / 4.0f;  // a lozenge of rows, the middle one the widest
-            if (m.kind < 2) {
+            {
                 const f32 y = m.y + (f32) r * 1.6f - 5.6f, w = 5.0f * k;
                 if (m.kind == 0) {
                     re4_hud_quad(m.x - w, y, m.x + w, y + 1.6f, 240, 190, 50, m.alpha);
                 } else {
                     re4_hud_quad(m.x - w, y, m.x + w, y + 1.6f, 120, 120, 120, m.alpha);
                 }
-            } else if (m.kind == 4) {  // below: wide and flat, its point down
-                const f32 y = m.y + (f32) r * 2.0f, w = 46.0f * (f32) (kRows - r) / (f32) kRows;
-                re4_hud_quad(m.x - w, y, m.x + w, y + 2.0f, 225, 35, 25, m.alpha);
-            } else {  // at a side: tall, its point to the outside
-                const f32 w = 2.6f, h = 52.0f * (f32) (kRows - r) / (f32) kRows;
-                const f32 x = m.kind == 2 ? m.x - (f32) r * w : m.x + (f32) r * w;
-                re4_hud_quad(x - w * 0.5f, m.y - h, x + w * 0.5f, m.y + h, 225, 35, 25, m.alpha);
             }
         }
     }
@@ -427,10 +405,8 @@ void re4_challenge_marks(void)
     }
     Marks* s = 0;
     f32 vp[6];
-    bool side[3] = {};
-    const CAMERA_POINT& cam = pG->Camera.param;
     for (const Foe& f : gFoe) {
-        if (!f.em || f.seen + 2u < gFrame || (!f.elite && f.warn <= 0) || f.em->hp <= 0) {
+        if (!f.em || f.seen + 2u < gFrame || !f.elite || f.em->hp <= 0) {
             continue;
         }
         if (!s) {
@@ -443,23 +419,10 @@ void re4_challenge_marks(void)
             s->vh = vp[3] > 1.0f ? vp[3] : 448.0f;
             s->n = 0;
         }
-        if (f.warn > 0) {
-            const int e = edgeOf(cam.Target.x - cam.Campos.x, cam.Target.z - cam.Campos.z, f.em->pos.x - pPL->pos.x,
-                                 f.em->pos.z - pPL->pos.z);
-            const int k = e < 0 ? 0 : e > 0 ? 1 : 2;
-            if (!side[k] && s->n < 16) {
-                side[k] = true;
-                Mark& m = s->m[s->n++];
-                m.kind = (u8) (2 + k);
-                m.x = k == 0 ? 26.0f : k == 1 ? s->vw - 26.0f : s->vw * 0.5f;
-                m.y = k == 2 ? s->vh - 34.0f : s->vh * 0.5f;
-                m.alpha = (u8) (f.warn > 8 ? 215 : f.warn * 26);
-            }
-        }
         Vec head = f.em->pos, scr;
         f32 d2;
         bearing(f.em, &d2);
-        if (!f.elite || d2 > 144000000.0f || s->n >= 16) {
+        if (d2 > 144000000.0f || s->n >= 16) {
             continue;
         }
         if (f.em->nParts > 4) {
@@ -596,8 +559,6 @@ int re4_challenge_foes_test(void)
         for (int i = 0; i < 12; i++) bad |= h.dodge(lv, i % 3, 1000u + (unsigned) i * 40u) ? 4 : 0;
         for (int i = 0; i < 6; i++) bad |= h.dodge(lv, 2, 9000u + (unsigned) i * 300u) ? 8 : 0;
     }
-    // the edge: the camera looks along z; x runs to the left
-    bad |= edgeOf(0.0f, 1.0f, 100.0f, 0.0f) != -1 || edgeOf(0.0f, 1.0f, -100.0f, 10.0f) != 1 || edgeOf(0.0f, 1.0f, 5.0f, -100.0f) != 0 ? 16 : 0;
     re4_log("challenge: elites of %d: %d normal, %d hard, %d nightmare%s", all, elites[1], elites[2], elites[3], bad ? ": WRONG" : "");
     return bad;
 }

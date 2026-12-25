@@ -774,7 +774,7 @@
     <string name="ingame_challenge_normal">Normal</string>
     <string name="ingame_challenge_hard">Difficile</string>
     <string name="ingame_challenge_nightmare">Cauchemar</string>
-    <string name="ingame_challenge_help">Défi des ennemis : Original laisse les villageois comme dans le jeu. Normal est un défi léger ; Difficile et Cauchemar l\'augmentent : plusieurs frappent presque à la suite, certains arrivent par le côté ou par derrière, d\'autres courent vers toi après une exécution, et ils devinent une esquive trop répétée. Une marque rouge au bord de l\'écran montre d\'où vient le coup. La marque dorée est un élite : plus de vie, le premier étourdissement ne prend pas, il bloque tes coups de face ; pare-le ou contourne-le. À deux joueurs, choisissez le même niveau sur les deux appareils.</string>
+    <string name="ingame_challenge_help">Défi des ennemis : Original laisse les villageois comme dans le jeu. Normal t\'oblige déjà à bouger ; Difficile et Cauchemar l\'augmentent : plusieurs frappent presque à la suite, certains arrivent par le côté ou par derrière, d\'autres courent vers toi après une exécution, et ils devinent une esquive trop répétée. Un cri t\'avertit d\'un coup que tu ne vois pas. La marque dorée est un élite : plus de vie, le premier étourdissement ne prend pas, il bloque tes coups de face ; pare-le ou contourne-le. À deux joueurs, choisissez le même niveau sur les deux appareils.</string>
     <string name="ingame_two_mods">Mods à partager</string>
     <string name="ingame_two_mods_none">Aucun mod sur cet appareil pour l\'instant.</string>
     <string name="ingame_two_mods_share">Partager</string>

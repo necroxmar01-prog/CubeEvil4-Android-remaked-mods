@@ -27043,3 +27043,12 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   das Secret bleibt alles wie bisher.
 - Test: `ShareLinkTests` (falscher Code, falsches Handy, Raten, beschädigte Datei, Abbruch, eigene Wahl), `PhoneShareTest` im CI, Schlüsselwechsel mit einem
   Wegwerf-Schlüssel an einer Mini-APK. Zwischen zwei echten Handys und mit Androids Installationsfenster ungetestet.
+
+### 25.12.2026 (10): Herausforderung: keine rote Marke, „Normal“ schwerer
+
+- DevJunior: „la indicación roja quítala, deja el grito“ und „si está normal sigue sin ser un reto para esa clase de movilidad“. Die Marke am Bildrand ist weg, der
+  Ruf bleibt, ebenso die goldene Marke der Elite.
+- **Normal** hat jetzt etwa die Werte des bisherigen Hard: in jeder Welle ein zweiter Schlag nach 16 Bildern (vorher jede zweite Welle, 24), die Hälfte kommt von der
+  Seite (vorher ein Viertel), nach einem Finisher laufen 2 auf ihn zu (1), dasselbe Ausweichen zählt ab dem 3. Mal (4.), Elite etwa jeder 9. (14.), 2 zugleich (1),
+  Leben 1,55-fach (1,35). **Hard** rückt nach: 3 Schläge je Welle, einer von hinten, 3 Läufer, Elite jeder 7. Nightmare unverändert.
+- In einem Raum mit Disc-Daten und auf Geräten ungetestet.

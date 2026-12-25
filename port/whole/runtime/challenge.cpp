@@ -1,6 +1,7 @@
 // "Enemy challenge" (DevJunior, 25.12.2026: "que los enemigos realmente puedan ser una molestia y reto para este modo de juego nuevo"),
-// the app's Mods page: 0 original (the game's own), 1 normal (a
-// light one, DevJunior: "que en normal también añadas algo"), 2 hard, 3 nightmare. What else belongs to it: challenge_foes.cpp. Compiled with the game's flags into libre4_main.
+// the app's Mods page: 0 original (the game's own), 1 normal, 2 hard,
+// 3 nightmare. Normal was light at first; the same evening: "si está normal sigue sin ser un reto para esa clase de movilidad", so it is
+// about what hard was. What else belongs to it: challenge_foes.cpp. Compiled with the game's flags into libre4_main.
 //
 // Attack turns (patch 1036, ctrl12.cpp): the villagers strike one after the other: whoever swings sets the room's timer
 // CTRL12_ID_EM10_ATK (30 or 60 frames), and nobody else may until it has run out. Too few for the mods' dodges, rolls
@@ -8,7 +9,7 @@
 // each wave has its pause. Never a second one while Leon is in a move with an enemy, held or reeling: no blow he cannot answer.
 //
 // Flanking (patch 1036, em10.cpp Walk and Dash: the point they turn to): with a clear way straight to him some of the villagers go
-// round to his side (nightmare: one of them behind him) before they come in. A step aside only over floor and with no wall in
+// round to his side (hard and nightmare: one of them behind him) before they come in. A step aside only over floor and with no wall in
 // between, for at most kBudget frames; else the game's own way. Those with a chainsaw or a shield, those after Ashley or with an order of
 // the room's script come straight.
 #include "types.h"
@@ -47,14 +48,13 @@ int level()
     return v;
 }
 
-const int kStagger[4] = {0, 24, 16, 11};  // frames from one blow's start to the next one's
-const int kMost[4] = {1, 2, 2, 3};       // blows a wave (normal: only in every other one)
+const int kStagger[4] = {0, 16, 14, 11};  // frames from one blow's start to the next one's
+const int kMost[4] = {1, 2, 3, 3};       // blows a wave
 
 struct Turns {
     int wave;   // blows of this wave so far
     int last;   // what the timer was set to
     bool hold;  // set anew every frame: somebody holds him
-    bool alone; // normal: this wave has one blow only
 
     int set(int lv, int val, int left)
     {
@@ -63,7 +63,7 @@ struct Turns {
             return val;
         }
         if (left <= 0) {
-            wave = 1, hold = false, alone = lv == 1 && !alone;
+            wave = 1, hold = false;
         } else if (left >= last - 2) {
             hold = true;
         } else {
@@ -74,7 +74,7 @@ struct Turns {
     }
     bool free(int lv, int left) const
     {
-        return lv > 0 && !hold && !alone && wave < kMost[lv] && last - left >= kStagger[lv];
+        return lv > 0 && !hold && wave < kMost[lv] && last - left >= kStagger[lv];
     }
 };
 Turns gTurns;
@@ -96,13 +96,10 @@ f32 wrap(f32 a)
 // Where the one with the number `no` wants to stand: radians from where Leon looks; 0 straight at him
 f32 place(int lv, int no)
 {
-    if (lv <= 1) {  // normal: one of four, to a side
-        return (no & 3) == 1 ? (no & 4 ? -1.75f : 1.75f) : 0.0f;
-    }
     switch (no & 3) {
     case 1: return 1.75f;
     case 2: return -1.75f;
-    case 3: return lv >= 3 ? (no & 4 ? 2.7f : -2.7f) : 0.0f;
+    case 3: return lv >= 3 ? (no & 4 ? 2.7f : -2.7f) : lv == 2 && (no & 4) ? 2.7f : 0.0f;  // (hard: every other one of them)
     }
     return 0.0f;
 }

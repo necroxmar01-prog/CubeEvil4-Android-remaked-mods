@@ -769,7 +769,7 @@
     <string name="ingame_challenge_normal">Normal</string>
     <string name="ingame_challenge_hard">Schwer</string>
     <string name="ingame_challenge_nightmare">Albtraum</string>
-    <string name="ingame_challenge_help">Gegner-Herausforderung: Original lässt die Dorfbewohner wie im Spiel. Normal ist eine leichte Herausforderung, Schwer und Albtraum steigern sie: Mehrere schlagen kurz nacheinander zu, einige kommen von der Seite oder von hinten, andere rennen nach einem Finisher auf dich zu, und sie durchschauen ein Ausweichen, das du zu oft wiederholst. Eine rote Marke am Bildrand zeigt, woher ein Schlag kommt. Eine goldene Marke ist ein Elitegegner: mehr Leben, die erste Betäubung prallt ab, er blockt Schläge von vorn; pariere ihn oder umgehe ihn. Zu zweit auf beiden Geräten dasselbe wählen.</string>
+    <string name="ingame_challenge_help">Gegner-Herausforderung: Original lässt die Dorfbewohner wie im Spiel. Normal hält dich schon in Bewegung, Schwer und Albtraum steigern sie: Mehrere schlagen kurz nacheinander zu, einige kommen von der Seite oder von hinten, andere rennen nach einem Finisher auf dich zu, und sie durchschauen ein Ausweichen, das du zu oft wiederholst. Ein Ruf warnt dich vor einem Schlag, den du nicht siehst. Eine goldene Marke ist ein Elitegegner: mehr Leben, die erste Betäubung prallt ab, er blockt Schläge von vorn; pariere ihn oder umgehe ihn. Zu zweit auf beiden Geräten dasselbe wählen.</string>
     <string name="ingame_two_mods">Mods zum Teilen</string>
     <string name="ingame_two_mods_none">Auf diesem Gerät sind noch keine Mods.</string>
     <string name="ingame_two_mods_share">Teilen</string>
