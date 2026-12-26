@@ -737,7 +737,10 @@ constexpr char kFigShadeFs[] =
     "    float R = len / fx.w * d / 600.0;\n"
     "    float a1 = d - distanceAt(t + k), b1 = d - distanceAt(t - k);\n"
     "    occ += clamp((max(a1, -400.0) + max(b1, -400.0)) / (2.0 * R) - 0.04, 0.0, 1.0)\n"
-    "           * (1.0 - smoothstep(1.5 * R, 3.5 * R, max(a1, b1)));\n"
+    "           * (1.0 - smoothstep(1.5 * R, 3.5 * R, max(a1, b1)))\n"
+    // (DevJunior, 25.12.2026: still "pinta suciedad") a strand of hair or a fringe lies a finger's breadth or less over what is
+    // behind it: no fold, it left dark smudges between the strands
+    "           * smoothstep(10.0, 32.0, max(a1, b1));\n"
     "  }\n"
     "  o = vec4(clamp(occ / 6.0 * 1.25, 0.0, 1.0) * (1.0 - smoothstep(4500.0, 7000.0, d)) * mix(0.6, 1.0, min(body, 1.0)));\n"
     "}\n";

@@ -652,11 +652,15 @@ void GxCore::FillPixel(const ShaderKey &k) {
   px.fog[1][0] = static_cast<float>((bp[0xF2] >> 16) & 255);
   px.fog[1][1] = static_cast<float>((bp[0xF2] >> 8) & 255);
   px.fog[1][2] = static_cast<float>(bp[0xF2] & 255);
-  px.fog[1][3] = 0.0f;
-  if (((bp[0xF1] >> 21) & 7) != 0 && !k.orthographic && !(bp[0x41] & 1)) {  // (what is blended in may fade to black)
+  // what is cut out by its alpha, the room's (leaves, reeds, fences), right before the camera is dissolved (GxFragmentShader;
+  // DevJunior, 25.12.2026: twigs magnified to black blots over the figure)
+  px.fog[1][3] = !k.orthographic && ownerWords[2] == 0xFF && !psxOn ? 1.0f : 0.0f;
+  if (((bp[0xF1] >> 21) & 7) != 0 && !k.orthographic && !(bp[0x41] & 1) &&  // (what is blended in may fade to black)
+      (!fogKept || !sceneFogSeen || fogOfEvent)) {
     for (int i = 0; i < 3; i++)
       sceneFog[i] = px.fog[1][i] / 255.0f;
     sceneFogSeen = true;
+    fogOfEvent = fogKept != 0;
   }
   for (int i = 0; i < 8; i++) {
     px.coordSize[i][0] = static_cast<float>((bp[0x30 + 2 * i] & 0xFFFF) + 1);
@@ -2584,6 +2588,7 @@ void GxCore::SetRoom(unsigned room) {
   if (m.roomDirty)
     m.SaveRoom();
   m.room = room;
+  m.sceneFogSeen = m.fogOfEvent = false;  // the new room's own
   m.roomUsed.clear();
   m.aheadRead = false;  // Prewarm reads the new room's list
 }
@@ -2752,6 +2757,7 @@ void GxCore::Run(const Re4GxChunk &chunk) {
   m.Split(GxStats::kSplitVertices);
   // a new pass, the state other code of the app may have left, the uniform blocks, the GPU timer
   m.RunState();
+  m.fogKept = chunk.flags & RE4_GX_CHUNK_EVENT ? kFogKept : m.fogKept ? m.fogKept - 1 : 0;
   m.ownerBase = 0;
   m.ownerLife = ~0u;
   m.ownerWords[0] = m.ownerWords[1] = 0;

@@ -433,6 +433,7 @@ void re4_gx_mark(void);
  * now on carry RE4_GX_CHUNK_STILL (runtime/gx_decode.cpp). Set every frame by
  * runtime/picture.cpp (sub screens, the memory card screens). */
 void re4_gx_still(int on);
+void re4_gx_event(int on);
 /* A movie plays (1) or not (0): the chunks closed from now on carry RE4_GX_CHUNK_MOVIE (runtime/gx_decode.cpp).
  * Set every frame by runtime/picture.cpp (re4_movie_playing). */
 void re4_gx_movie(int on);

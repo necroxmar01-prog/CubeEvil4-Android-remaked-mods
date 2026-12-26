@@ -67,7 +67,8 @@ bool gLoaded;
 u16 gRoom = 0xFFFF;
 struct Wave {
     int came, wait, tries;
-    bool on, over;
+    bool on, over, told;
+    int no[kDogs];  // their numbers in the room's list, once and for all as the wave begins
 };
 Wave gWave;
 
@@ -97,12 +98,17 @@ bool inPicture(const Vec& at)
     return GetScreenPos(&p, &scr) && scr.x > -20.0f && scr.x < 532.0f && scr.y > -20.0f && scr.y < 468.0f;
 }
 
-// the number of the n-th dog: the list's empty entries from the end; -1 none
+// the number of the n-th dog: the list's empty entries from the end, then, where the discs' list has too few (device report
+// 25.12.2026: none came, "all of them are dead" at once), another room's that nothing ever sets (not alive, not of this stage's
+// story: the furthest from the front first); -1 none
 int numberOf(int n)
 {
-    for (int i = 254; i >= 0; i--) {
-        if (pG->Em_list[i].id == 0 && n-- == 0) {
-            return i;
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 254; i >= 0; i--) {
+            const EM_LIST& e = pG->Em_list[i];
+            if ((pass == 0 ? e.id == 0 : e.id != 0 && !(e.be_flag & 1) && e.room != pG->room_id) && n-- == 0) {
+                return i;
+            }
         }
     }
     return -1;
@@ -215,8 +221,21 @@ void re4_dogs_step(void)
         return;
     }
     const int many = kMany[lv] + (both ? 1 : 0);
+    if (!w.told) {
+        w.told = true;
+        for (int i = 0; i < kDogs; i++) {
+            w.no[i] = numberOf(i);
+        }
+        int empty = 0, idle = 0;
+        for (int i = 0; i < 255; i++) {
+            empty += pG->Em_list[i].id == 0;
+            idle += pG->Em_list[i].id != 0 && !(pG->Em_list[i].be_flag & 1);
+        }
+        re4_log("dogs: %d of them on the way, the first number %d (dead before: %d); list %d: %d empty entries, %d not set", many, w.no[0],
+                w.no[0] >= 0 && deadOf(w.no[0]), (int) pG->em_list_no, empty, idle);
+    }
     if (w.came < many && both != 2) {
-        const int no = numberOf(w.came);
+        const int no = w.no[w.came];
         if (no < 0 || deadOf(no) || here(no)) {  // dead before, or the other player had him already
             w.came++;
             return;
@@ -240,8 +259,8 @@ void re4_dogs_step(void)
         return;
     }
     int dead = 0;
-    for (int i = 0; i < kDogs; i++) {
-        const int no = numberOf(i);
+    for (int i = 0; i < many; i++) {
+        const int no = w.no[i];
         if (no >= 0 && here(no)) {
             return;
         }
@@ -251,6 +270,10 @@ void re4_dogs_step(void)
         return;  // (the host may still bring some)
     }
     w.over = true;
+    if (dead == 0) {
+        re4_log("dogs: none came");  // (not kept: they may another time)
+        return;
+    }
     RsfSet(pG->room_id, kDone);
     re4_log("dogs: all of them are dead");
 }

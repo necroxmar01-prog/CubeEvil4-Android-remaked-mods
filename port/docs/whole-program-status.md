@@ -27090,3 +27090,25 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - Jetzt steht die Größe vor dem Lesen fest: Eine große Skin geht in einen Block des Mod-Platzes (`mod_place.cpp`), ohne Platz wird sie nicht gelesen. Damit haben die
   Ersatzfiguren auch bei großen Leon-Skins sein Messer und seine Bewegungen (vorher fehlten sie dann). Dieselbe Prüfung vor dem Lesen für Adas Griffhände.
 - Test: neuer Laufzeittest für die Wahl des Platzes (`re4_plays_test`). Auf dem Gerät noch zu bestätigen.
+
+### 25.12.2026 (15): Zwei Berichte vom Abend: fehlende Fallen und Hunde, HUNK in den Zwischensequenzen, Verletzung, Nebel, Blätter
+
+Berichte von DevJunior, 20:28 und 20:56 (HUNK, r100 und r101).
+
+- **Bärenfallen in r100 fehlten** („quitaste las trampas“): ein Fehler von (11). Das Spiel hat vier Plätze für Gegnermodule, r100 füllt sie allein; mit den Hunden
+  bekam das zuletzt geladene (em2a, die Fallen) keinen. **Patch 1041** (read.cpp, read.h): ein fünfter Platz. Die Tonbibliothek hat ohnehin sechs.
+- **Hunde kamen nicht:** Die Raumliste hatte keine leeren Einträge oder diese galten als tot; „alle tot“ stand sofort im Bericht und wurde gespeichert. `dogs.cpp` nimmt nun auch
+  ungenutzte Einträge anderer Räume, hält die Nummern je Welle fest, speichert nur, wenn einer wirklich tot ist, und schreibt die Zahlen in den Bericht (Ursache am Gerät zu bestätigen).
+- **HUNK in den Zwischensequenzen** war Leon mit zerteilter Jacke. **Patch 1042** (event.cpp) hängt HUNKs ganze Figur an den Leon der Sequenz (Weg von Patch 0946).
+- **Peitschenknall bei HUNKs Treffern:** Nummer 0xF ist in seiner Tonbank ein anderer Ton; 0x12 ist dieselbe Aufnahme wie Leons 0xF (beide Bänke verglichen). `re4_blow_sound`.
+- **Funkgespräche** in der neuen Art auch mit HUNK (`codec_call.cpp`), bisher nur Leon.
+- **HUNK an Betäubten:** Tritte die Hälfte (vorher ein Viertel), auch nacheinander; RE6-Würfe nicht zweimal hintereinander.
+- **Verletzt:** Die verletzte Haltung des Spiels (Oberkörper) liegt jetzt mit jeder Waffe und in jedem Raum über den Beinen des Remakes (`locomotion.cpp` hurtUpper). Vorher nur
+  der Hals.
+- **Sequenzen im Wald:** Deren eigener Nebel schaltete die Farben des Raums um. Neue Kennung `RE4_GX_CHUNK_EVENT`; die App behält den Nebel des Raums, auch 90 Bilder danach.
+- **„Schmutz“ auf der Figur:** Blätter und Halme des Raums lösen sich zwischen 0,9 m und 0,45 m vor der Kamera auf (nur mit Alphaprüfung und Nebel, nie Figuren, HUD); der Schatten
+  der Figuren lässt Überlagerungen unter 1 bis 3 cm aus (Haarsträhnen).
+- **Finisher** r6-back schneller (63 Bilder, Ziel 44).
+- Werkzeuge: `room_village_build.py` (kein Baum in einem Haus, keine fallenden Blätter unter Dächern, Laub an den kahlen Bäumen), `gait_arms.py` (Gänge mit verschränkten Armen).
+- Test: i686, x86_64, armhf 0 Baufehler, Laufzeittests 0 Fehler (neu: verletzter Gang mit jeder Waffe; armhf nur der bekannte Filmtest); `gx_gl_check` 0 Fehler (neu: Nebel einer
+  Sequenz, Blätter vor der Kamera), Vulkan am PC nicht geprüft. Auf Geräten ungetestet.

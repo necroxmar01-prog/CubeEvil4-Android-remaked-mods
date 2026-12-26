@@ -349,6 +349,12 @@ struct GxCore {
   // the fog's colour (0..1) of the scene's last solid 3D draw with fog: whether the room is dark (fixed::RemakeZoneOf)
   float sceneFog[3] = {};
   bool sceneFogSeen = false;
+  // (DevJunior, 25.12.2026: "la iluminación de las cinemáticas en la primera misión no va bien y cambia") a cutscene's own fog
+  // (RE4_GX_CHUNK_EVENT) does not tell how dark the room is: the room's from before is kept, also for the pictures after it in
+  // which the game leads its fog back. A room that begins with one has the cutscene's until it is over
+  static constexpr unsigned kFogKept = 90;
+  unsigned fogKept = 0;       // pictures left in which the room's fog is kept
+  bool fogOfEvent = false;    // what is seen is a cutscene's own (none was before)
   const float *SceneFog() const { return sceneFogSeen ? sceneFog : nullptr; }
   std::unordered_set<ShaderKey, KeyHash, KeyEqual> roomUsed;
   bool roomDirty = false;

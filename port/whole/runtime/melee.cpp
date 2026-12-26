@@ -78,6 +78,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern "C" int re4_blow_sound(void);  // cheats.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void* re4_melee_hunk_entry(unsigned no);  // runtime/cheats.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
@@ -788,7 +789,7 @@ void axeHit(cPlayer* pl)
         hit = PlWepHitCheck2(pl, &p0, &p1, 0x10, 1 | 2, 6000.0f) || hit;
     }
     if (hit) {
-        SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
+        SndCall(1, re4_blow_sound(), &pl->pos, 0, 0, pPL);
     }
 }
 
@@ -1144,7 +1145,7 @@ bool comboCancel(cPlayer* pl)
 // Before the draw on a standing stunned Ganado (re4_melee_neck, re4_hunk_finish): true when a finisher of the pack is armed for
 // him already (out of the run, his own tool, the throw by the arm); `worn`: worn down and one fits
 const int kThrowKind = 16;  // finisher.cpp kThrow: RE6's throw by the arm (25.12.2026; until then the leg takedown, 15)
-bool standingFinisher(int special, bool* worn)
+bool standingFinisher(int special, bool* worn, bool throws = true)
 {
     re4_finish_clear();
     // a standing Ganado's finisher only in the bullet time after a perfect dodge (DevJunior, 04.12.2026, 22:50: "si
@@ -1156,13 +1157,13 @@ bool standingFinisher(int special, bool* worn)
     re4_finish_for(gTarget);
     *worn = !special && re4_finish_worn(gTarget) && re4_finish_ready(0);
     // (DevJunior, 22.12.2026: "ese movimiento de tijera solo cuando ... vayas corriendo hacia el") out of the run
-    if (!special && pPL && pPL->r_no_0 == 0 && pPL->r_no_1 == 3 && re4_finish_arm(kThrowKind)) {
+    if (throws && !special && pPL && pPL->r_no_0 == 0 && pPL->r_no_1 == 3 && re4_finish_arm(kThrowKind)) {
         gTarget = 0;
         gDrawn[0] = false;
         return true;
     }
     // (DevJunior, 22.12.2026) one not worn down: now and then his own tool, or the throw by the arm
-    const int now = !special && !*worn && !dodged && gTarget ? re4_finish_now_and_then() : -1;
+    const int now = throws && !special && !*worn && !dodged && gTarget ? re4_finish_now_and_then() : -1;
     gTarget = 0;
     if (now >= 0 && re4_finish_arm(now)) {
         gDrawn[0] = false;
@@ -1174,7 +1175,9 @@ bool standingFinisher(int special, bool* worn)
 // HUNK on a standing stunned Ganado (DevJunior, 25.12.2026: "le puedes dar más animaciones para los enemigos aturdidos, como el
 // suplex?"): his neck break, the game's suplex, the pack's kicks; shares in 100, not the same twice in a row
 enum { kHunkNeck, kHunkThrown, kHunkSuplex, kHunkKick };
-const int kNeckShare = 40, kSuplexShare = 35;
+// (the same evening: "no hace muchas patadas de combate por aturdimiento") the kicks half of them and also one after another
+// (melee.dat draws another one each time), the throws not twice in a row
+const int kNeckShare = 25, kSuplexShare = 25;
 const f32 kSuplexReach = 1300.0f;  // mm: the suplex puts him 628 mm before the Ganado at once
 int gHunkLast = -1;
 
@@ -1184,7 +1187,7 @@ int hunkDraw(bool neck, bool suplex, unsigned roll)
     const bool can[4] = {neck, false, suplex, true};
     static const int kNext[4] = {kHunkSuplex, kHunkKick, kHunkKick, kHunkNeck};
     int c = first;
-    for (int i = 0; i < 4 && (!can[c] || c == gHunkLast); i++) {
+    for (int i = 0; i < 4 && (!can[c] || (c == gHunkLast && c != kHunkKick)); i++) {
         c = kNext[c];
     }
     return can[c] ? c : kHunkKick;
@@ -1392,13 +1395,15 @@ int re4_hunk_finish(void* p)
     }
     bool worn = false;
     gTarget = em;
-    if (standingFinisher(0, &worn)) {
+    if (standingFinisher(0, &worn, gHunkLast != kHunkThrown)) {
+        gHunkLast = kHunkThrown;
         return kHunkThrown;
     }
     static unsigned seed = 0x4855;
     seed = seed * 1664525u + 1013904223u;
     // worn down: a finisher of the pack every other time, else as the others
     if (worn && (seed >> 28) < 8 && re4_finish_arm(0)) {
+        gHunkLast = kHunkThrown;
         return kHunkThrown;
     }
     const int c = hunkDraw(re4_melee_hunk_entry(0x2B9) != 0, em->l_pl <= kSuplexReach * kSuplexReach && suplexIn((const PlArc*) em->subArc),
@@ -1431,7 +1436,7 @@ int re4_hunk_test(void)
         for (unsigned i = 0; i < 400; i++) {
             const int c = hunkDraw(have & 1, have & 2, (i * 37) % 100);
             bad |= (c == kHunkNeck && !(have & 1)) || (c == kHunkSuplex && !(have & 2)) || c == kHunkThrown ? 1 : 0;
-            bad |= have && c == gHunkLast ? 2 : 0;
+            bad |= have && c == gHunkLast && c != kHunkKick ? 2 : 0;
             gHunkLast = c;
             seen[c] += have == 3;
         }

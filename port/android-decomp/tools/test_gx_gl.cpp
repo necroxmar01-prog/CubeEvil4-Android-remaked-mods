@@ -4061,6 +4061,7 @@ std::vector<std::uint8_t> ReadPixel(re4gx::GxRenderer &r, int x, int y) {
 // compared with each other (the same grey, the same grade).
 void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   const std::uint8_t kWall[4] = {128, 128, 128, 255};
+  bool eventNow = false;
   auto scene = [&](bool still, std::uint32_t fog = 0, bool blend = false) {
     Builder b;
     Baseline(b);
@@ -4086,6 +4087,8 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
     Quad(b, 250, 100, 290, 140, 0, kWall);
     if (still)
       b.flags |= RE4_GX_CHUNK_STILL;
+    if (eventNow)
+      b.flags |= RE4_GX_CHUNK_EVENT;
     DisplayCopy(b, false, kBlack);
     r.Run(b.Chunk());
   };
@@ -4134,6 +4137,63 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   Check(nightNear[1] > dayNear[1] + 8 && nightFar[0] > dayFar[0] + 20 && nightFar[1] > dayFar[1] + 20 &&
             close(blendFar, dayFar),
         what);
+  // leaves cut out by their alpha right before the camera are dissolved (GxFragmentShader, fogParam[1].w): the room's at 0.4 m gone,
+  // at 0.7 m a part, at 1.2 m whole; a figure's hair and what has no alpha test whole at 0.4 m
+  {
+    r.SetColour(0, 0);
+    auto leaf = [&](float away, bool tested, bool figure) {
+      Builder b;
+      Baseline(b);
+      DisplayCopy(b, true, kBlack);
+      b.Bp(0xEE, 0);
+      b.Bp(0xEF, 0);
+      b.Bp(0xF0, 0);
+      b.Bp(0xF1, 2u << 21);
+      b.Bp(0xF2, 0x203040);
+      if (tested)
+        b.Bp(0xF3, 0x10u | 4u << 16 | 7u << 19);
+      const float n = 100.0f, f = 1000000.0f;
+      b.XfF(0x1020, {1.0f, 0.0f, 1.0f, 0.0f, -n / (f - n), -f * n / (f - n)});
+      b.Xf(0x1026, {0});
+      if (figure)
+        b.Owner(0x80001100u, 0x80002000u, 0x0Bu | RE4_GX_OWNER_FIGURE | RE4_GX_OWNER_BODY);
+      QuadAt(b, 200, 200, 280, 280, away, kWall);
+      DisplayCopy(b, false, kBlack);
+      r.Run(b.Chunk());
+      std::vector<std::uint8_t> px;
+      unsigned w = 0, h = 0;
+      int lit = 0;
+      r.ReadXfb(&px, &w, &h);
+      for (int y = 210 * s; y < 270 * s; y++)
+        for (int x = 210 * s; x < 270 * s; x++)
+          lit += px[(static_cast<std::size_t>(y) * w + static_cast<std::size_t>(x)) * 4] > 100;
+      return 100 * lit / (60 * s * 60 * s);
+    };
+    const int close4 = leaf(400, true, false), close7 = leaf(700, true, false), far12 = leaf(1200, true, false),
+              hair = leaf(400, true, true), solid = leaf(400, false, false);
+    std::fprintf(stderr, "  leaves before the camera (%s): %d %% at 0.4 m, %d %% at 0.7 m, %d %% at 1.2 m; hair %d %%, solid %d %%\n", tag, close4,
+                 close7, far12, hair, solid);
+    std::snprintf(what, sizeof(what), "leaves (%s): the room's dissolve right before the camera, nothing else does", tag);
+    Check(close4 == 0 && close7 > 30 && close7 < 80 && far12 >= 99 && hair >= 99 && solid >= 99, what);
+    r.SetColour(3, 2);
+  }
+  // a cutscene in the night's forest with a bright fog of its own (RE4_GX_CHUNK_EVENT) keeps the night's colours, also the
+  // pictures right after it; long after it the room's fog counts again; another room starts anew
+  scene(false, 0x20313D);
+  const auto night = at(300, 300);
+  eventNow = true;
+  scene(false, 0x8D8775);
+  const auto during = at(300, 300);
+  eventNow = false;
+  scene(false, 0x8D8775);
+  const auto after = at(300, 300);
+  for (int i = 0; i < 95; i++)
+    scene(false, 0x8D8775);
+  const auto later = at(300, 300);
+  std::fprintf(stderr, "  cutscene's fog (%s): before %d %d %d, during %d %d %d, after %d %d %d, later %d %d %d\n", tag, night[0], night[1],
+               night[2], during[0], during[1], during[2], after[0], after[1], after[2], later[0], later[1], later[2]);
+  std::snprintf(what, sizeof(what), "atmosphere (%s): a cutscene's own fog does not change the room's colours", tag);
+  Check(std::abs(during[2] - night[2]) <= 25 && close(during, after) && close(later, dayFar), what);
   // the village (r101): the disc's fog keeps its bright mist, a room mod's darker one gets the dusk
   r.SetRoom(0x101);
   scene(false, 0x716C5A);

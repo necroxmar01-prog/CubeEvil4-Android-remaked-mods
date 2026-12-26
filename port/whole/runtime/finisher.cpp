@@ -56,6 +56,7 @@
 #include <string.h>
 #include "combat_cfg.h"
 
+extern "C" int re4_blow_sound(void);  // cheats.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_fists_lying(void* em);                     // runtime/fists.cpp: one lying, noted
@@ -534,7 +535,9 @@ f32 gPaceWas = 1.0f;
 
 f32 paceOf(const Finish& t)
 {
-    const f32 want = t.kind == 4 ? 95.0f : t.kind == 2 || t.kind == 3 ? 62.0f : t.kind == 14 ? 78.0f : t.kind >= 5 ? 75.0f : 70.0f;
+    // (DevJunior, 25.12.2026: "una patada de los remates pues va lento") RE6's short one from behind (r6-back, 63 frames)
+    // was measured against the remake's long stealth kills
+    const f32 want = t.kind == 4 ? (t.leonEnd < 100 ? 44.0f : 95.0f) : t.kind == 2 || t.kind == 3 ? 62.0f : t.kind == 14 ? 78.0f : t.kind >= 5 ? 75.0f : 70.0f;
     const f32 p = (f32) t.leonEnd / want;
     return p < kPaceLeast ? kPaceLeast : p > kPaceMost ? kPaceMost : p;
 }
@@ -859,7 +862,7 @@ void plFinish(cPlayer* pl)
             if (!(t.flags & 2) && t.kind != 13 && t.kind != 15) {  // (13, 15: no blade)
                 Vec hand = pl->getPartsPtr(10)->world;
                 bloodAt(em, &hand);
-                SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
+                SndCall(1, re4_blow_sound(), &pl->pos, 0, 0, pPL);
             }
         }
         if (end || frame >= t.leonEnd) {

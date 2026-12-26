@@ -206,8 +206,11 @@ enum Re4GxChunkFlags {
                                      are (the blocks of the compression) */
     RE4_GX_CHUNK_PHOTO = 1u << 8, /* photo mode is on (re4_gx_photo, 1.1.0): the app
                                      shows its overlay, hides its touch controls */
-    RE4_GX_CHUNK_PHOTO_REFUSED = 1u << 9 /* the app asked for photo mode and the
+    RE4_GX_CHUNK_PHOTO_REFUSED = 1u << 9, /* the app asked for photo mode and the
                                      game refused (an event, a menu ...) */
+    RE4_GX_CHUNK_EVENT = 1u << 10 /* a cutscene plays (re4_gx_event, 25.12.2026): its
+                                     own fog is not the room's; the app keeps the
+                                     room's colours (GxCore::sceneFog) */
 };
 
 typedef struct Re4GxChunk {

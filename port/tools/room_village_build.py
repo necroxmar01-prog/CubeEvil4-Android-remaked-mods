@@ -46,6 +46,7 @@ LEAF_PERIOD = 4000.0  # mm, kFallPeriod there
 DOOR = (20700.0, 3440.0)  # the church's, and which way it looks
 DOOR_OUT = (-0.94, 0.0, 0.35)
 TREES, TOWER, TOWER_AT = 17, 44, (18465.0, -6321.0)
+BIG_TREE = 13  # the thick bare one by the fences
 RIB, RIB_R = 290.0, 88.0
 OPEN = (47, 53, 49, 85, 52)  # the ground people walk on
 
@@ -681,7 +682,44 @@ def cards(mesh, tex, foot, w, h, u, wide, count, rng, up=0.4):
                 mesh.tri(tex, [q[j] for j in i], [uv[j] for j in i], [n[j] for j in i])
 
 
-def leafy_trees(mesh, room, ground, tex, keep_off, rng, count=46):
+COVERS = (72, 35, 39, 27, 26, 28, 29, 34, 61, 64, 66, 71)  # what lies over the houses, barns and sheds
+
+
+class Houses:
+    """Where a roof is overhead, and how far the next house is (DevJunior, 25.12.2026, pictures 131154 and 131152: "hay que quitar
+    hojas de una casa clave del juego", "en las casas techadas hay un tema de hojas": a tree's crown stood in two sheds and
+    their roofs, falling leaves went through the ceilings into the rooms)."""
+    def __init__(self, room):
+        self.roof, points = [], []
+        for m, x, t in room:
+            if m == TREES or x not in COVERS + (WALL,):
+                continue
+            n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+            a = np.linalg.norm(n, axis=1)
+            for q, k, big in zip(t, n, a):
+                if big < 1:
+                    continue
+                if x in COVERS and abs(k[1]) / big > 0.3 and q[:, 1].mean() > 1700:
+                    self.roof.append(q[:, [0, 2]])
+                c = max(1, int(np.linalg.norm(q - np.roll(q, 1, 0), axis=1).max() / 500))
+                g = np.array([(i, j, c - i - j) for i in range(c + 1) for j in range(c + 1 - i)], float) / c
+                points.append((g @ q)[:, [0, 2]])
+        self.roof, self.points = np.array(self.roof), np.concatenate(points)
+        self.low, self.high = self.roof.min(1), self.roof.max(1)
+
+    def over(self, p):
+        for t in self.roof[((self.low <= p) & (self.high >= p)).all(1)]:
+            e = [(t[(i + 1) % 3] - t[i], p - t[i]) for i in range(3)]
+            d = [u[0] * v[1] - u[1] * v[0] for u, v in e]
+            if min(d) >= 0 or max(d) <= 0:
+                return True
+        return False
+
+    def near(self, p):
+        return np.hypot(*(self.points - p).T).min()
+
+
+def leafy_trees(mesh, room, ground, tex, keep_off, rng, houses, count=46):
     """Broad trees in autumn between the bushes and the pines."""
     way = np.concatenate([t.reshape(-1, 3) for _, x, t in room if x in OPEN or x in ROOFS])[:, [0, 2]]
     got, tries = [], 0
@@ -696,7 +734,13 @@ def leafy_trees(mesh, room, ground, tex, keep_off, rng, count=46):
         got.append(p)
         h = rng.uniform(5200, 9800)
         w, side = h * rng.uniform(0.85, 1.1), int(rng.integers(2)) * 0.5
-        cards(Mesh() if hides(p, w, keep_off, "tree") else mesh, tex, np.array([p[0], y - 200, p[1]]), w, h, side, 0.5, 3, rng)
+        room_for = 2 * (houses.near(p) - 300)  # (its random numbers are drawn all the same: no other one moves)
+        inside = room_for < 4200
+        if w > room_for:
+            print("    %s: a tree %.1f m wide at (%.0f, %.0f), its crown in a house" % (
+                "left out" if inside else "now %.1f m" % (room_for / 1000), w / 1000, *p))
+            w, h = (w, h) if inside else (room_for, h * max(room_for / w, 0.7))
+        cards(Mesh() if inside or hides(p, w, keep_off, "tree") else mesh, tex, np.array([p[0], y - 200, p[1]]), w, h, side, 0.5, 3, rng)
     print("  %d leafy trees" % len(got))
 
 
@@ -722,17 +766,22 @@ def grass(mesh, room, ground, tex, keep_off, rng, count=850):
     print("  %d tufts of grass" % got)
 
 
-def falling(mesh, tex, rng, count=260):
+def falling(mesh, tex, rng, houses, count=260):
     """Leaves in the air over the village, the same every LEAF_PERIOD upwards: moved down by up to one period they fall for ever."""
+    indoors = 0
     for _ in range(count):
         r, t = 27000 * math.sqrt(rng.random()), rng.uniform(0, 6.28)
         x, y0, z, s = r * math.cos(t), rng.uniform(0, LEAF_PERIOD), r * math.sin(t), rng.uniform(45, 85)
         a = unit(rng.normal(size=3))
         b = unit(np.cross(a, rng.normal(size=3)))
+        if any(houses.over(np.array([x + i, z + j])) for i in (-900, 0, 900) for j in (-900, 0, 900)):
+            indoors += 1
+            continue
         for k in range(3):
             c = np.array([x, y0 + k * LEAF_PERIOD, z])
             q = [c - a * s - b * s * .6, c + a * s - b * s * .6, c + a * s + b * s * .6, c - a * s + b * s * .6]
             mesh.quad(tex, q, [(0, 1), (1, 1), (1, 0), (0, 0)], [UP] * 4)
+    print("  %d falling leaves, %d more left out over roofs" % (count - indoors, indoors))
 
 
 def mist(meshes, room, ground, tex, rng, count=34):
@@ -956,7 +1005,10 @@ def images(folder, like, rng):
             "leaf": rgb(flat((52, 37, 21))), "leafmask": F.chain(F.grey(leaf), H.enc_i4, 0, like),
             "mist": rgb(flat((70, 67, 61))), "veil": i8(veil),
             "flame": rgb(Image.fromarray(hot.round().astype(np.uint8)).convert("RGBA")), "fire": i8(fire),
-            "halo": rgb(flat((122, 62, 20))), "ring": i8(ring)}
+            "halo": rgb(flat((122, 62, 20))), "ring": i8(ring),
+            # the broad tree's picture upside down: a twig that hangs from its thick end
+            "twig": rgb(tr.convert("RGBA").transpose(Image.FLIP_TOP_BOTTOM).resize((256, 128), Image.LANCZOS)),
+            "twigmask": F.chain(trm.transpose(Image.FLIP_TOP_BOTTOM).resize((256, 128), Image.LANCZOS), H.enc_i4, 0, like)}
 
 
 def fewer_trees(smd, room):
@@ -1069,14 +1121,20 @@ def main():
     mist(fog, room, ground, tex["mist"], rng)
     pines(far, room, ground, tex["pine"], rng)
     bushes(far, room, ground, tex["bush"], keep, rng)
-    leafy_trees(far, room, ground, tex["tree"], keep, rng)
+    houses = Houses(room)
+    leafy_trees(far, room, ground, tex["tree"], keep, rng, houses)
     grass(green, room, ground, tex["grass"], keep, rng)
-    falling(air, tex["leaf"], rng)
+    falling(air, tex["leaf"], rng, houses)
     hills(wide, tex["hill"], rng)
 
     print("  %d parts of the disc's plants cut sharply" % sharp_plants(smd, pal))
     smd.bins[TOWER] = without(smd.bins[TOWER], (72, 73, 28))
     fewer_trees(smd, room)
+    # the bare trees that stay get withered leaves on their outer branches (DevJunior, 25.12.2026: "poner hojas en otro árbol")
+    for m, count, size, seed in ((TREES, 110, 1500.0, 7), (BIG_TREE, 110, 1500.0, 8)):
+        before = len(smd.bins[m])
+        smd.bins[m] = F.with_leaves(smd.bins[m], count, size, tex["twig"], tex["twigmask"], np.random.default_rng(seed))
+        print("  bare tree %d: twigs with leaves, %d -> %d bytes" % (m, before, len(smd.bins[m])))
     template = smd.bins[WALL]
     # in squares (two halves each until the evening of 24.12.2026: nearly always both in the picture, and never too far away)
     for name, ms, scale in (("roofs", top.cells(16000), 2.0), ("walls", foot.cells(16000), 2.0), ("woods", far.cells(34000), 4.0),

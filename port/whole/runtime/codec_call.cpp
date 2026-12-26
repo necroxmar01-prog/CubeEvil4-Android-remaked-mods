@@ -11,7 +11,7 @@
 //    (the call's OpeMesSeq table and messages from op/op<stage>.das, the entries OpeMesTblInit takes, MesData
 //    type 2 meanwhile; shown where the events show theirs). No sub screen, no event, Leon not moved (the calls
 //    that place him somewhere first leave him where he is). When the scenario's task goes on, the call is over,
-//    as after the codec screen. Not handled (the game's codec screen as before): another character than Leon,
+//    as after the codec screen. Not handled (the game's codec screen as before): another character than Leon or HUNK in his place,
 //    a call number out of the table, the data not readable.
 //  - Meanwhile Leon walks only: re4_run_held (aim_options.cpp, the run checks of patch 0156 and free_move) says
 //    "not held"; the frame hook takes A, B, X, Y, Z, L, R, START and the D-pad from the pad (re4_pad_block) while he
@@ -64,6 +64,7 @@
 #include <stdio.h>
 #include <string.h>
 
+extern "C" int re4_plays_as_leon(void);  // cheats.cpp (Leon, and HUNK in his place)
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_pad_block(u16 buttons);                  // runtime/pad.cpp
@@ -776,7 +777,7 @@ int re4_codec_call(int no)
 {
     static const int kRingTbl[24] = {3, 3, 0x33, 3, 0x33, 3, 3, 0x33, 3, 0x33, 0x33, 3,
                                      3, 3, 0x33, 3, 3, 3, 3, 0x33, 3, 3, 3, 3};  // OpeSetOpenTerm's strTbl
-    if (!re4_move_on() || !pG || !pPL || pG->pl_type != 0 || no < 0 || no > 23 || gCall.load() >= 0) {
+    if (!re4_move_on() || !pG || !pPL || !re4_plays_as_leon() || no < 0 || no > 23 || gCall.load() >= 0) {
         return 0;
     }
     if (!gHooked.exchange(true)) {
@@ -987,7 +988,7 @@ int re4_codec_walk_only(void)  // aim_options.cpp re4_run_held
 // Patch 0940 (player.cpp cPlayer::move, after moveMatCalcBefore, before partsWorldCalc; the game thread)
 void re4_codec_arm(cPlayer* pl)
 {
-    if (!pl || pl != pPL || !pG || pG->pl_type != 0) {
+    if (!pl || pl != pPL || !pG || !re4_plays_as_leon()) {
         return;
     }
     const bool on = gArmWanted && gCall.load() >= 0 && inField(pl);

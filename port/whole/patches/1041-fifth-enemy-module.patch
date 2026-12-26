@@ -1,0 +1,53 @@
+# Patch 1041 (mods, 25.12.2026). Not a bug of the prototype: a fifth place for an enemy module. r100 fills all four of the
+# game's by itself (Ganados, crows, the dog in the trap, the bear traps); with the plaga dogs' files (patch 1038) the traps,
+# asked for last, had none and were missing (device report 25.12.2026: "quitaste las trampas de una seccion").
+# The sound driver has six places for enemies already.
+--- a/src/game/read.cpp
++++ b/src/game/read.cpp
+@@ -75,7 +75,7 @@
+ u32 out_data_size;
+ u8 oldWepId;
+ 
+-MODULE_DAT EmReadModule[4] __attribute__((aligned(32)));
++MODULE_DAT EmReadModule[5] __attribute__((aligned(32))); /* port (patch 1041): 4 */
+ MODULE_DAT PlReadModule __attribute__((aligned(32)));
+ MODULE_DAT WepReadModule __attribute__((aligned(32)));
+ 
+@@ -544,7 +544,7 @@
+ {
+     int i;
+ 
+-    for (i = 0; i < 4; i++) {
++    for (i = 0; i < 5; i++) {
+         InitModule(&EmReadModule[i]);
+     }
+ }
+@@ -584,7 +584,7 @@
+     int i;
+ 
+     id = checkAshleyId(id);
+-    for (m = EmReadModule, i = 0; i < 4; i++, m++) {
++    for (m = EmReadModule, i = 0; i < 5; i++, m++) {
+         if (m->id == (u16) id) {
+             return m;
+         }
+@@ -597,7 +597,7 @@
+ {
+     int i;
+ 
+-    for (i = 0; i < 4; i++) {
++    for (i = 0; i < 5; i++) {
+         if (EmReadModule[i].pData == NULL) {
+             return &EmReadModule[i];
+         }
+--- a/include/read.h
++++ b/include/read.h
+@@ -27,7 +27,7 @@
+     MODULE_DAT() { ctrl_flag.reset(); }
+ };
+ 
+-extern MODULE_DAT EmReadModule[4];
++extern MODULE_DAT EmReadModule[5];
+ extern MODULE_DAT PlReadModule;
+ extern MODULE_DAT WepReadModule;
+ 

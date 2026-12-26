@@ -886,6 +886,13 @@ std::string GxFragmentShader(const ShaderKey &k) {
     if (!always)
       Add(out, "  if (!(%s %s %s)) discard;\n", AlphaFunc(f0, "alphaRef.x"), logicOp[logic],
           AlphaFunc(f1, "alphaRef.y"));
+    // the room's leaves and reeds from 0.9 m to 0.45 m before the camera: a pattern of ever fewer pixels, nearer none
+    // (gl_FragCoord.w: 1 / distance in mm; only draws with the scene's fog: no display, no menu)
+    if (!always && ((k.fog >> 1) & 7) && !k.orthographic)
+      out += "  if (fogParam[1].w > 0.5 && gl_FragCoord.w * 900.0 > 1.0) {\n"
+             "    float nearPart = clamp((900.0 - 1.0 / gl_FragCoord.w) / 450.0, 0.0, 1.0);\n"
+             "    if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) < nearPart) discard;\n"
+             "  }\n";
   }
   // fog
   {

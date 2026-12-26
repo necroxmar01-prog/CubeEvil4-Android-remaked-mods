@@ -54,6 +54,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+extern "C" int re4_blow_sound(void);  // cheats.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_fists_path(void);              // runtime/dvd.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
@@ -843,7 +844,7 @@ bool strikeAt(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
         }
         const u32 hits = PlWepHitCheck3(&at, 0x14, kSpecialBall, 0xA) + (re4_lock_strike(pl, kLockReach) ? 1 : 0);
         if (hits) {
-            SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
+            SndCall(1, re4_blow_sound(), &pl->pos, 0, 0, pPL);
         }
         if (gSaid < 24 && (hits || last)) {
             gSaid++;
@@ -919,7 +920,7 @@ bool strikeAt(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
         n += gunBreaks(pl);
     }
     if (n) {
-        SndCall(1, 0xF, &pl->pos, 0, 0, pPL);
+        SndCall(1, re4_blow_sound(), &pl->pos, 0, 0, pPL);
     }
     if ((gSaid < 24 && (n || last)) || n) {
         gSaid++;

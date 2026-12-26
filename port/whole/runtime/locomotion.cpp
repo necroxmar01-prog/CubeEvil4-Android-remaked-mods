@@ -1898,12 +1898,9 @@ bool sprinting(const cPlayer* pl)
     return false;
 }
 
-int heavy(cPlayer* pl)
+// Which of the four movements he plays (a clip counts as its own), in the plain routines; -1 none
+int playedMove(const cPlayer* pl)
 {
-    if (!pl || pl != pPL || !pG || gApplied != 1 || (light() && !pistolStance()) || !on() || !gCount || !pl->m_MotTbl ||
-        pl->r_no_0 != 0 || pl->r_no_1 > 3) {
-        return -1;
-    }
     const void* cur = (const void*) pl->Motion.pMot;
     for (int k = 0; k < kMoves; k++) {
         if (cur && cur == (const void*) gMove[k].mot) {
@@ -1922,9 +1919,83 @@ int heavy(cPlayer* pl)
     return -1;
 }
 
+bool plainRoutine(const cPlayer* pl)
+{
+    return pl && pl == pPL && pG && gApplied == 1 && on() && gCount && pl->m_MotTbl && pl->r_no_0 == 0 && pl->r_no_1 <= 3;
+}
+
+int heavy(cPlayer* pl)
+{
+    return !plainRoutine(pl) || (light() && !pistolStance()) ? -1 : playedMove(pl);
+}
+
+// (DevJunior, 25.12.2026: "no se respeta el estado dañado al cambiar de armas y a veces de lugar") hurt (the game's own
+// measure, dmMotCk): the movement whose hurt upper body of the game's (the hand on his wound) goes over the remake's
+// legs, whatever he holds and wherever he is; -1 none: whole, crouched, sprinting, another action
+int hurtMove(cPlayer* pl)
+{
+    if (!plainRoutine(pl) || dmMotCk() || gCrouched || !re4_plays_as_leon() || sprinting(pl)) {
+        return -1;
+    }
+    const int k = playedMove(pl);
+    return k >= 0 && gMove[k].origH && gMove[k].origHSeq && gMove[k].origH != (void*) gMove[k].mot ? k : -1;
+}
+
+// The place in the game's motion (its sequence `seq`) at the remake's step: the remake's share of its cycle from its
+// first right footstep, the game's from its own; -1 (the stand and the clips): the game's runs on by itself
+f32 inStep(const cPlayer* pl, int k, const Move& mv, const void* seq)
+{
+    const u8* gseq = (const u8*) seq;
+    const unsigned gkeys = gseq ? get16(gseq) : 0;
+    if (k < 1 || (const void*) pl->Motion.pMot != (const void*) mv.mot || !gkeys || !mv.last) {
+        return -1.0f;
+    }
+    f32 rt = 0.0f;
+    f32 share = (f32) pl->Motion.Seq.Frame / 64.0f / (f32) mv.last;
+    const f32 gs = gameStrike((void*) seq);
+    if (gs >= 0.0f && rightStrike(mv, &rt)) {
+        share += gs - rt / (f32) mv.last;
+    }
+    share -= floorf(share);
+    return share * (f32) gkeys;
+}
+
+int gHurtK;     // the movement whose hurt upper body is on him
+f32 gHurtW;     // how much of it
+
+// The hurt upper body: 1 posed, 0 not hurt (heavyUpper goes on)
+int hurtUpper(cPlayer* pl)
+{
+    const int k = hurtMove(pl);
+    if (k >= 0) {
+        gHurtK = k;
+    } else if (!plainRoutine(pl)) {
+        gHurtW = 0.0f;  // the aim, a blow, a door: at once, its first frames are its own
+        return 0;
+    }
+    gHurtW += k >= 0 ? kHeavyFade : -kHeavyFade;
+    gHurtW = gHurtW > 1.0f ? 1.0f : gHurtW < 0.0f ? 0.0f : gHurtW;
+    const Move& mv = gMove[gHurtK];
+    if (gHurtW <= 0.0f || !pl->pList || !mv.origH || !mv.origHSeq) {
+        gHurtW = 0.0f;
+        return 0;
+    }
+    static int said = -1;
+    if (k >= 0 && said != (int) pG->weapon_no) {
+        said = pG->weapon_no;
+        re4_log("move: hurt (life %d), the game's hurt upper body over the %s, weapon %d, r%03x", (int) pG->pl_life,
+                kNames[k], (int) pG->weapon_no, pG->room_id);
+    }
+    return re4_legs_overlay(pl, mv.origH, mv.origHSeq, 0, 1.0f, inStep(pl, k, mv, mv.origHSeq), gHurtW, 0.0f, 0.0f, 1);
+}
+
 // After the routines: the big weapon's upper body (see heavy); 1 when posed
 int heavyUpper(cPlayer* pl)
 {
+    if (hurtUpper(pl)) {
+        gHeavyW = heavy(pl) >= 0 ? gHurtW : 0.0f;  // healed: the weapon's own carrying goes on from there
+        return 1;
+    }
     int k = heavy(pl);
     // (DevJunior, 22.12.2026: "la animación de moverme con la pistola, que sea algo similar a la del 4 original pero con
     // mejoras") a pack with 0xC8 (port/tools/pistol_original_carry.py): the disc's hold by the shoulder on every movement
@@ -1967,19 +2038,7 @@ int heavyUpper(cPlayer* pl)
     }
     // the game's motion at the remake's step: the remake's share of its cycle from its first right footstep, the game's
     // from its own; the stand and the clips: the game's runs on by itself
-    f32 at = -1.0f;
-    const u8* gseq = (const u8*) mv.origSeq;
-    const unsigned gkeys = gseq ? get16(gseq) : 0;
-    if (k >= 1 && (const void*) pl->Motion.pMot == (const void*) mv.mot && gkeys && mv.last) {
-        f32 rt = 0.0f;
-        f32 share = (f32) pl->Motion.Seq.Frame / 64.0f / (f32) mv.last;
-        const f32 gs = gameStrike(mv.origSeq);
-        if (gs >= 0.0f && rightStrike(mv, &rt)) {
-            share += gs - rt / (f32) mv.last;
-        }
-        share -= floorf(share);
-        at = share * (f32) gkeys;
-    }
+    const f32 at = inStep(pl, k, mv, mv.origSeq);
     // the shotgun: the remake's own carrying (its arm layer over the remake's movement, the same frames: in step)
     // (DevJunior, 18.12.2026, report buganimsniper and video 129404: the bolt-action rifle (9) floated across the hips
     // and over the shoulder with the remake's carry and reload) the bolt-action rifle: the game's upper body and reload
@@ -2837,7 +2896,7 @@ int re4_move_now(float* frame)
 // weapons carried), not the movement's
 float re4_move_arms_layered(void)
 {
-    return pPL && gApplied == 1 ? gHeavyW : 0.0f;
+    return pPL && gApplied == 1 ? (gHurtW > gHeavyW ? gHurtW : gHeavyW) : 0.0f;
 }
 
 // runtime/remake_leon.cpp: what he holds: 0 nothing, 1 a weapon, 2 a handgun
@@ -2923,6 +2982,37 @@ int re4_move_set_test(void)
     g->weapon_no = kGun;
     apply(pl, true);
     bad |= tbl[2] != a || tbl[kHurt[1]] != a ? 1 : 0;
+    {
+        // hurt: the game's hurt walk is found with any weapon in hand; whole, or in another action, none
+        cPlayer* const wasPl = pPL;
+        pPL = pl;
+        for (int k = 0; k < kMoves; k++) {
+            gMove[k].origHSeq = game;
+        }
+        memcpy(&pl->Motion.pMot, &(const void* const&) (const void*) a, sizeof(void*));
+        pl->r_no_0 = 0;
+        bool found = true;
+        static const int kArms[] = {0, 2, 5, 7, 9, 0xB, 0xD, 0x13};
+        for (unsigned i = 0; i < sizeof(kArms) / sizeof(kArms[0]); i++) {
+            g->weapon_no = (u8) kArms[i];
+            g->pl_life = 200;
+            found = found && hurtMove(pl) == 1;
+            g->pl_life = 1200;
+            found = found && hurtMove(pl) == -1;
+        }
+        g->pl_life = 200;
+        pl->r_no_0 = 9;
+        found = found && hurtMove(pl) == -1;
+        re4_log("move: the test's hurt walk: %s", found ? "with every weapon" : "WRONG");
+        bad |= found ? 0 : 32768;
+        g->pl_life = 0;
+        g->weapon_no = kGun;
+        for (int k = 0; k < kMoves; k++) {
+            gMove[k].origHSeq = 0;
+        }
+        pl->Motion.pMot = 0;
+        pPL = wasPl;
+    }
     g->weapon_no = 0x13;  // a grenade in hand, its module's movements back in the table (cPlayer::interrupt)
     apply(pl, true);
     for (int k = 0; k < kMoves; k++) {

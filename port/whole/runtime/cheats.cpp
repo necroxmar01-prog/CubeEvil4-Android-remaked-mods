@@ -2168,6 +2168,42 @@ int re4_plays_hunk(void)
     return pG && pG->pl_type == 3 && re4_plays_as_leon() ? 1 : 0;
 }
 
+// The mods' blows on a foe: the sound of a blow that lands (SndCall(1, ...)). Leon's number 0xF; in HUNK's own bank 0xF is
+// the crack of a whip (DevJunior, 25.12.2026: "en cada melee acertado suelta un sonido como de latigazo"), and 0x12 the very sample
+// that Leon's 0xF is.
+int re4_blow_sound(void)
+{
+    return pG && pG->pl_type == 3 ? 0x12 : 0xF;
+}
+
+// Patch 1042 (event.cpp ExePacket_SetPartsSub): the figure of the stand-in for the event's Leon `oya`: HUNK's models as pl06.cpp
+// puts them together: 0x100 | how many, 0 the event's own
+int re4_event_stand_in(const char* name, const char* oya, int oyaParts, void** bins, void** tpls, int max)
+{
+    if (!re4_plays_hunk() || !pG->pPlayer || !name || !oya || (strcmp(oya, "pl0000") != 0 && strcmp(oya, "pl0010") != 0) ||
+        (strncmp(name, "ev00", 4) != 0 && strncmp(name, "pl00", 4) != 0)) {
+        return 0;
+    }
+    static const u8 kFigure[][2] = {{4, 5}, {6, 7}, {8, 5}, {0x12, 0x11}, {0x14, 0x11}};
+    const PlArc* arc = pG->pPlayer;
+    if (oyaParts < ((const cModelData*) PL_ARC_PTR(arc, 4))->nParts) {
+        re4_log("Event: part %s on %s: the event's own (%d joints, HUNK has %d)", name, oya, oyaParts,
+                (int) ((const cModelData*) PL_ARC_PTR(arc, 4))->nParts);
+        return 0;
+    }
+    int n = 0;
+    for (unsigned i = 0; i < sizeof(kFigure) / sizeof(kFigure[0]) && n < max; i++) {
+        const int m = kFigure[i][0];
+        if (!arc->ofs[m] || arc->ofs[m] == arc->ofs[m + 1]) {
+            continue;  // (the second body model: only a skin's, patch 1040)
+        }
+        bins[n] = PL_ARC_PTR(arc, m);
+        tpls[n++] = PL_ARC_PTR(arc, kFigure[i][1]);
+    }
+    re4_log("Event: part %s on %s: HUNK's figure (%d models)", name, oya, n);
+    return n ? 0x100 | n : 0;
+}
+
 // runtime-test: who plays with Leon's moves, and what is HUNK's own of the pack then; 0: right
 extern "C" int re4_fists_hunk(void);  // runtime/fists.cpp
 extern "C" int re4_move_hunk(void);   // runtime/locomotion.cpp
