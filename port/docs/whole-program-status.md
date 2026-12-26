@@ -27274,3 +27274,11 @@ DevJunior, 26.12.2026, Video 131304: „a veces los ganados despues de ser derri
 - **R.P.D.-Leon v5** (Mod-Paket, nicht im Repository): der Hals neu geformt (3744 Dreiecke statt eines Rohrs aus 208), mit eigener Haut; die Halsteile im Modell der Kleidung (Eintrag 6).
 - **R.P.D.-Leon v6** (DevJunior, 14:06: „Le pusiste el rostro nuevo … en lugar del rostro clásico re2“): v4 und v5 waren aus v1 statt aus v3 gebaut und hatten Gesicht, Haare und Hals des RE2-Mods verloren. v6 = v3 mit dem breiteren Körper von v4; der neu geformte Hals aus v5 entfällt.
 - Test: neue Prüfungen in `finishers` und `dogs`, i686 und x86_64; Formatvergleich der drei Dateien. Auf Geräten ungetestet.
+
+## 26.12.2026 (29): Ein Halsmaß für alle Leon-Skins
+
+DevJunior, 14:15: „Baja el cuello aún se ve muy alto, crea un standar“.
+
+- `port/tools/skin_neck_standard.py` (`measure`, `apply`): Kinn auf 1602 über dem Boden (42 über dem Halsknochen; Maß der Requiem-Skin v25, die er zweimal hatte kürzen lassen). Ein vorn geschlossener Rollkragen, der bis ans Kinn reicht, geht vor (sonst verschwände das Kinn darin). Unter 7 Abweichung wird nichts verändert.
+- Angewendet: R.P.D. v7 (16 tiefer, Hemdkragen 12 höher), Mafia v3 (17 tiefer, Hut mit). Unverändert, weil der Kragen den Hals verdeckt: Musculoso, Chaqueta, Hound Wolf; Requiem liegt auf dem Maß.
+- Test: Formatvergleich ohne Abweichung, am PC gezeichnet. Auf Geräten ungetestet.
