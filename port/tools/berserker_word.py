@@ -41,6 +41,12 @@ PICS = [
     dict(name="kMark", word="BSK", font="DejaVuSerif-Bold.ttf", height=21, cap=11.0, track=0, stretch=1.0,
          edge=(0, 0), shadow=False, top=1.0, weight=0, gain=1.0, level=1.0, hinted=0,
          texel=dict(gap=-0.8, plate=0, thin=0.4, blur=(2, 3, 2.0, 130), gaps=[0.4, 0.0], width=44, stem0=4)),
+    # the title's main menu, its row for two players (DevJunior, 26.12.2026; runtime/coop_menu.cpp): the menu's words
+    # are pictures of the same height and make as the difficulty's
+] + [
+    dict(name="kCoop" + lang, word=word, font="DejaVuSerif-Bold.ttf", height=14, cap=9.25, track=0, stretch=1.12,
+         edge=(0, 0), shadow=False, top=2.25, weight=0, gain=1.0, level=1.0, hinted=0, texel=dict(gap=1.7, plate=1.6, thin=0.25, stem0=stem))
+    for lang, word, stem in (("En", "COOP", None), ("De", "KOOP", 4), ("Es", "COOPERATIVO", None), ("It", "COOPERATIVA", None))
 ]
 
 
@@ -248,7 +254,7 @@ def menu_words(entries):
     body, tail = rest.split("\n};", 1)
     lines = [line for line in body.split("\n") if line and MARK not in line]
     for name, word, tex, w, h in entries:
-        lines.append(f"    {{0x{tex:016x}ull, {w}, {h}, 3}}, {MARK}{name} \"{word}\" (the port's own, Berserker)")
+        lines.append(f"    {{0x{tex:016x}ull, {w}, {h}, 3}}, {MARK}{name} \"{word}\" (the port's own)")
     lines.sort(key=lambda line: int(line.split("0x", 1)[1].split("ull", 1)[0], 16))
     head_lines = head.rstrip("\n").split("\n")
     head_lines[-1] = f"// {len(lines)} pictures, sorted by tex, width, height, format"

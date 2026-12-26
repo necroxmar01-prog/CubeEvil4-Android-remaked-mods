@@ -163,6 +163,22 @@ final class ShopClient {
     }
   }
 
+  /** Two players meet by a code (CoopRoom); any phone with the app, access to the mods or not. */
+  CoopRoom.Server rooms() {
+    return new CoopRoom.Server() {
+      private String ask(String method, String path, JSONObject body, String what) throws IOException {
+        try { return json(method, path, body).optString(what); }
+        catch (Refused e) { throw new CoopRoom.No(e.type); }
+      }
+      @Override public String open(String link) throws IOException { return ask("POST", "/v1/rooms", with("key", ShopKeys.publicKey(), "link", link), "code"); }
+      @Override public String enter(String code, String link) throws IOException {
+        return ask("POST", "/v1/rooms/" + code, with("key", ShopKeys.publicKey(), "link", link), "link");
+      }
+      @Override public String keep(String code, String link) throws IOException { return ask("PUT", "/v1/rooms/" + code, with("link", link), "link"); }
+      @Override public void leave(String code) throws IOException { ask("DELETE", "/v1/rooms/" + code, null, "code"); }
+    };
+  }
+
   /** The card's words (kind: ShopCards.KINDS or ""). */
   void words(String id, String author, String about, String kind) throws IOException {
     json("PUT", "/v1/mods/" + id + "/card", with("author", author, "about", about, "kind", kind));

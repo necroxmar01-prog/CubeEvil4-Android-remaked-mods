@@ -261,6 +261,8 @@ final class CoreMenu extends Dialog {
     void hearSong(String name, String file);
     /** The game restarts so a changed pack counts. */
     void restartForMods();
+    /** The window for two players (CoopScreen); false: none, the page. */
+    default boolean openCoop() { return false; }
     /** The mod library over the game (ModShop). */
     default void openShop() { }
     /** Every mod pack goes (the menu asked first); the game restarts so the disc's files count again. */
@@ -1271,7 +1273,9 @@ final class CoreMenu extends Dialog {
     label.setSpan(new StyleSpan(Typeface.BOLD), 0, from, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     label.setSpan(new RelativeSizeSpan(15f / 19f), from, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     label.setSpan(new StyleSpan(Typeface.NORMAL), from, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-    Button b = cellAction(parent, label.toString(), v -> showPage(target, true));
+    Button b = cellAction(parent, label.toString(), v -> {
+      if (target != TWO_PLAYERS || host == null || !host.openCoop()) showPage(target, true);
+    });
     b.setTypeface(Typeface.DEFAULT, Typeface.NORMAL); b.setTextSize(19);
     b.setText(label); b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
     b.setMinHeight(dp(66)); b.setMinimumHeight(dp(66)); return b;
@@ -3183,18 +3187,22 @@ final class CoreMenu extends Dialog {
     });
   }
 
+  /** The page itself, from the window's "More options". */
+  void showTwoPlayers() { showPage(TWO_PLAYERS, true); }
+
   private String sharedLabel(SharedPreferences game) {
     return s(R.string.ingame_two_mods) + ": " + TwoPlayers.shared(game, host == null ? new String[0] : host.sharablePacks()).size();
   }
 
   /** Which packs the other player is offered. */
   private void chooseShared(SharedPreferences game, Button share) {
-    if (host == null) return;
-    final String[] packs = host.sharablePacks();
+    if (host != null) chooseShared(getContext(), game, host.sharablePacks(), () -> share.setText(sharedLabel(game)));
+  }
+  static void chooseShared(Context context, SharedPreferences game, String[] packs, Runnable then) {
     final java.util.Set<String> chosen = TwoPlayers.shared(game, packs);
     final boolean[] on = new boolean[packs.length];
     for (int i = 0; i < packs.length; i++) on[i] = chosen.contains(packs[i]);
-    AlertDialog.Builder b = new AlertDialog.Builder(getContext()).setTitle(R.string.ingame_two_mods)
+    AlertDialog.Builder b = new AlertDialog.Builder(context).setTitle(R.string.ingame_two_mods)
         .setNegativeButton(R.string.ingame_cancel, null);
     if (packs.length == 0) b.setMessage(R.string.ingame_two_mods_none);
     else b.setMultiChoiceItems(packs, on, (d, i, checked) -> on[i] = checked)
@@ -3203,7 +3211,7 @@ final class CoreMenu extends Dialog {
           for (int i = 0; i < packs.length; i++) if (on[i]) now.add(packs[i]);
           game.edit().putStringSet(TwoPlayers.SHARED, now).apply();
           TwoPlayers.sendShared(game, packs);
-          share.setText(sharedLabel(game));
+          then.run();
         });
     Immersive.show(b.create());
   }

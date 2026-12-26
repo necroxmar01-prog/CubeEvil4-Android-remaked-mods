@@ -27304,3 +27304,12 @@ DevJunior, 16:12, mit einem Bild: „Mira esto es lo que busco“.
 - Server: Tabellen `cards` und `taken`; `/card`, `/picture` (nur JPEG, 256 KB); Downloads zählen Geräte, nicht Tipper. Alte APKs gehen weiter.
 - Ein Paket nennt in seiner `.cubemod` author, about, kind; ein Bild neben den Ordnern wird das Kartenbild. Der Besitzer ändert die Karte in der App. Die Bilder der Sammlung liegen nur in der Sammlung, nicht im Repository.
 - Test: Server 4/4, `ShopTests`, `MenuPagesTest` (öffnet und zeichnet das Fenster; das Bild steht im Protokoll des Laufs). Auf Geräten ungetestet.
+
+## 26.12.2026 (33): Zu zweit in einem Fenster, mit kurzem Code
+
+DevJunior, 16:41, mit zwei Bildern: „un cambio para la interfaz de multijugador para hacerlo más fácil e integrado y la función de códigos para jugar en linea como en halo recompiled OpenCE“.
+
+- Patch 1046 (`title.cpp`, Mod, kein Fehler des Prototyps), `runtime/berserker.cpp`: Das Hauptmenü des Titels bekommt unter „neues Spiel“ die Zeile „COOPERATIVO“ (COOP, KOOP, COOPERATIVA), eine Kopie der Zeile „Laden“ samt allem, was an ihr hängt; die Zeilen darunter rücken eine Stufe tiefer. Passt das Menü nicht zum Erwarteten, bleibt es, wie es war (Protokoll „coop: …“). Die App schaltet sie ein (`coop:on`) und fragt, ob sie gewählt wurde (`coop:asked`).
+- `CoopScreen` (Fenster wie das Mod-Verzeichnis; das Gemeinsame steht jetzt in `AppWindow`): Verbindung, Gastgeber oder Beitreten, Code, Mods zum Teilen, Figur (L1/R1), Spieler 2, Stand der Verbindung mit Verzögerung. „Mehrspieler“ im App-Menü öffnet es auch; die alte Seite bleibt unter „Weitere Optionen“ (Ashleys Aussehen, lange Codes, App weitergeben).
+- Kurzer Code: Der Server des Mod-Verzeichnisses ist nur Treffpunkt (`/v1/rooms`, Tabelle `rooms`): sechs Zeichen, höchstens zwei Geräte, nach zehn Minuten ohne Lebenszeichen samt Adressen gelöscht, 30 Versuche je Stunde und Adresse. `CoopRoom` tauscht darüber die langen Codes aus; verbunden wird wie bisher direkt. Jedes Gerät mit der App darf das, auch ohne Zugang zu den Mods, gesperrte nicht. Netze, die direkte Verbindungen sperren, gehen weiter nicht.
+- Test: Kern i686 und x86_64 ohne Fehler (neu „cooprow“ an einem nachgebauten Menü), Server 5/5, `CoopRoomTests` (28 Prüfungen), `MenuPagesTest.twoPlayersDrawn`. Die Zeile im echten Titelmenü (keine Disc-Daten in der Cloud) und zwei Geräte mit kurzem Code sind ungetestet.

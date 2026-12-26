@@ -19,6 +19,7 @@
 #include <sys/mman.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+#include <atomic>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -727,9 +728,27 @@ int re4_challenge_set(int v);  // runtime/challenge.cpp
 int re4_net_codes(const char* peer, char* out);
 int re4_net_mods_text(const char* text, char* out, int size);  // runtime/net_mods.cpp
 
+// The title's row for two players (berserker.cpp, patch 1046): the app has the window for it; it was chosen.
+static std::atomic<int> gCoopOn{0}, gCoopAsked{0};
+extern "C" int re4_coop_on(void)
+{
+    static const bool test = getenv("RE4_COOP_ROW") != nullptr;  // (the PC checks)
+    return gCoopOn.load() || test;
+}
+extern "C" void re4_coop_ask(void)
+{
+    re4_log("coop: chosen in the title's menu");
+    gCoopAsked = 1;
+}
+
 const char* re4_core_net_codes(const char* peer)
 {
     static thread_local char text[4096];
+    if (peer && strncmp(peer, "coop:", 5) == 0) {  // "coop:on" the row shows; "coop:asked": "+1" once after it was chosen
+        if (strcmp(peer, "coop:on") == 0) gCoopOn = 1;
+        snprintf(text, sizeof text, "+%d", strcmp(peer, "coop:asked") == 0 ? gCoopAsked.exchange(0) : 1);
+        return text;
+    }
     if (re4_net_mods_text(peer, text + 1, sizeof text - 1)) {  // "mods:...": the packs shared with the other player
         text[0] = '+';
         return text;

@@ -48,7 +48,10 @@ jobs:
             { python3 -c "import glob,re;[print(open(f).read()[:12000]) for f in glob.glob('app/build/test-results/**/*.xml',recursive=True)]"; exit 1; }
       - name: The mod library as drawn (a picture in letters)
         if: always()
-        run: f=$(find port/android-decomp -name library.jpg | head -1); [ -z "$f" ] || base64 -w 200 "$f"
+        run: |
+          for n in library coop; do
+            f=$(find port/android-decomp -name $n.jpg | head -1); [ -z "$f" ] || { echo "== $n"; base64 -w 200 "$f"; }
+          done
 
   apk:
     runs-on: ubuntu-24.04
@@ -91,6 +94,8 @@ jobs:
           java -cp /tmp/jt com.ast.re4decomp.ShareLinkTests
           javac -d /tmp/jt $src/ModSwitch.java $src/ModPack.java $src/ShareLink.java $src/ShopFile.java $src/ShopPacks.java $src/ShopCards.java port/android-decomp/tests/ShopTests.java
           java -cp /tmp/jt com.ast.re4decomp.ShopTests
+          javac -d /tmp/jt $src/CoopRoom.java port/android-decomp/tests/CoopRoomTests.java
+          java -cp /tmp/jt com.ast.re4decomp.CoopRoomTests
 
       - uses: actions/setup-java@v4
         with:

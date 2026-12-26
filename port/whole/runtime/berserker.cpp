@@ -74,11 +74,12 @@ struct Pic {
     u8 id;  // 0: none yet
     GXTexObj tex;
 };
-Pic gPics[2] = {{kWord, sizeof(kWord), kWordW, kWordH, RE4_MEM1_CHEAT_ADDR + 0x4F0000u, 0, {}},
-                {kMark, sizeof(kMark), kMarkW, kMarkH, RE4_MEM1_CHEAT_ADDR + 0x4F8000u, 0, {}}};
-static_assert(sizeof(kWord) <= 0x8000u && 0x4F8000u + sizeof(kMark) <= RE4_MEM1_CHEAT_MAX,
+Pic gPics[3] = {{kWord, sizeof(kWord), kWordW, kWordH, RE4_MEM1_CHEAT_ADDR + 0x4F0000u, 0, {}},
+                {kMark, sizeof(kMark), kMarkW, kMarkH, RE4_MEM1_CHEAT_ADDR + 0x4F8000u, 0, {}},
+                {kCoopEn, sizeof(kCoopEn), kCoopEnW, kCoopEnH, RE4_MEM1_CHEAT_ADDR + 0x4F4000u, 0, {}}};  // (coopRow: the language's)
+static_assert(sizeof(kWord) <= 0x4000u && sizeof(kCoopEs) <= 0x4000u && sizeof(kCoopIt) <= 0x4000u && 0x4F8000u + sizeof(kMark) <= RE4_MEM1_CHEAT_MAX,
               "the pictures' places run past the cheats' places");
-enum { kPicWord = 0, kPicMark = 1 };
+enum { kPicWord = 0, kPicMark = 1, kPicCoop = 2 };
 
 int gChosen;            // the title's choice for the next new game: 1 Berserker
 ID_UNIT* gRow[2];       // the copies: [0] the cursor's (orange), [1] the word
@@ -516,6 +517,169 @@ int re4_berserker_blood_rec(ESPSEQ_CONTROL* pSct, int id)
         re4_log("berserker: blood control meets sprite id 0x%02x: %s", id, blood ? "size x1.5" : "left as it is");
     }
     return blood;
+}
+
+}  // extern "C"
+
+// ---- the title's row for two players (DevJunior, 26.12.2026, with a picture: "COOPERATIVO" between new game and load;
+// patch 1046, title.cpp titleMenuInit / titleMenuSelect) ----
+//
+// The row LOAD copied whole (the cursor's unit with what hangs on it, the arrow and the glow, and the light word), with
+// the port's own word as its picture, at LOAD's place; LOAD and what is below it go down by the rows' distance. Pressed,
+// it asks the app for its window (core_api.cpp "coop:asked"); the game stays in the menu. Only when the app says that it
+// has the window ("coop:on"), so another build of the core shows the menu as it was.
+
+extern "C" int re4_coop_on(void);    // core_api.cpp
+extern "C" void re4_coop_ask(void);  // core_api.cpp
+
+namespace {
+
+ID_UNIT* gTitle[6];  // the main menu's rows with ours (TITLE_WORK has room for five)
+int gTitleRows;      // 0: the menu as the game builds it
+
+// `from` and all that hangs on it, copied; the units with the word's picture `was` get ours
+ID_UNIT* copyTree(IDSystem* sys, ID_UNIT* from, ID_UNIT* parent, u8 mark, u8 was, u8 pic, int* swapped, int depth)
+{
+    ID_UNIT* u = sys->unitPull();
+    if (!u) {
+        return 0;
+    }
+    memcpy(u, from, sizeof(ID_UNIT));
+    u->markNo = u->unitNo = mark;
+    u->pParent = parent;
+    if (from->texId == was && was != 0xFF) {
+        const TEX_WK* wk = IdGetTexWk(was, 1);
+        const f32 sx = wk && wk->texHdr->width ? from->size_W / wk->texHdr->width : 1.0f;
+        const f32 sy = wk && wk->texHdr->height ? from->size_H / wk->texHdr->height : 1.0f;
+        u->texId = pic;
+        u->texNo = 0;
+        u->tex_ptn_no = 0;
+        u->tex_flag |= 2;
+        u->size_W = gPics[kPicCoop].w * sx;
+        u->size_H = gPics[kPicCoop].h * sy;
+        u->u0 = u->v0 = 0.0f;
+        u->u1 = u->v1 = 1.0f;
+        ++*swapped;
+    }
+    const int max = *(const s32*) sys;
+    for (int i = 0; i < max && depth < 4; i++) {
+        ID_UNIT* c = &sys->m_IdUnit[i];
+        if (c->be_flag != 0xFF && c->pParent == from) {
+            copyTree(sys, c, u, mark, was, pic, swapped, depth + 1);
+        }
+    }
+    return u;
+}
+
+// the picture `tex` is on `u` or on something that hangs on it
+bool wears(IDSystem* sys, const ID_UNIT* u, u8 tex, int depth)
+{
+    if (u->texId == tex) {
+        return true;
+    }
+    const int max = *(const s32*) sys;
+    for (int i = 0; i < max && depth < 4; i++) {
+        const ID_UNIT* c = &sys->m_IdUnit[i];
+        if (c->be_flag != 0xFF && c->pParent == u && wears(sys, c, tex, depth + 1)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void lower(ID_UNIT* u, f32 by)
+{
+    if (u) {
+        u->pos0.y -= by;
+        u->pos.y -= by;
+    }
+}
+
+}  // namespace
+
+extern "C" {
+
+// the rows of the main menu when ours is among them, else 0 (title.cpp then takes its own)
+ID_UNIT** re4_coop_rows(void)
+{
+    return gTitleRows ? gTitle : 0;
+}
+
+// another menu comes (the difficulty's): its rows are the game's own
+void re4_coop_rows_off(void)
+{
+    gTitleRows = 0;
+}
+
+// titleMenuInit's end: `menu` the rows' cursor units from the top (new game first), `num` their count; the new count
+int re4_coop_menu_init(ID_UNIT** menu, int num)
+{
+    gTitleRows = 0;
+    if (!re4_coop_on() || num < 3 || num > 5) {
+        return num;
+    }
+    // each row: the cursor's unit and, by the next mark, the light word
+    ID_UNIT* word[5];
+    for (int i = 0; i < num; i++) {
+        word[i] = menu[i] && menu[i]->be_flag != 0xFF ? findUnit(&IdSys, (u8) (menu[i]->markNo + 1), (u8) IDC_TITLE_MENU) : 0;
+        if (!word[i]) {
+            re4_log("coop: the title's menu has no row %d, left as it is", i);
+            return num;
+        }
+    }
+    const f32 step = word[0]->pos0.y - word[1]->pos0.y;
+    if (step < 5.0f || step > 60.0f || word[1]->texId == 0xFF) {
+        re4_log("coop: the title's rows are %.1f apart, picture %02x: left as they are", step, word[1]->texId);
+        return num;
+    }
+    Pic& p = gPics[kPicCoop];
+    const int lang = pSys ? pSys->language : 1;
+    const unsigned char* data = lang == 3 ? kCoopDe : lang == 5 ? kCoopEs : lang == 6 ? kCoopIt : kCoopEn;
+    if (p.data != data) {
+        p.data = data;
+        p.bytes = lang == 3 ? sizeof(kCoopDe) : lang == 5 ? sizeof(kCoopEs) : lang == 6 ? sizeof(kCoopIt) : sizeof(kCoopEn);
+        p.w = lang == 3 ? kCoopDeW : lang == 5 ? kCoopEsW : lang == 6 ? kCoopItW : kCoopEnW;
+        p.h = lang == 3 ? kCoopDeH : lang == 5 ? kCoopEsH : lang == 6 ? kCoopItH : kCoopEnH;
+        p.id = 0;
+    }
+    const u8 pic = picId(kPicCoop);
+    if (!pic) {
+        return num;
+    }
+    int inCursor = 0, inWord = 0;
+    ID_UNIT* cursor = copyTree(&IdSys, menu[1], 0, 0x23, wears(&IdSys, menu[1], word[1]->texId, 0) ? word[1]->texId : menu[1]->texId, pic, &inCursor, 0);
+    ID_UNIT* light = cursor ? copyTree(&IdSys, word[1], 0, 0x24, word[1]->texId, pic, &inWord, 0) : 0;
+    if (!light || !inWord) {
+        re4_log("coop: no room for the title's row (%d, %d)", inCursor, inWord);
+        if (cursor) IdSys.unitPush(cursor);
+        if (light) IdSys.unitPush(light);
+        return num;
+    }
+    cursor->pParent = menu[1]->pParent;
+    light->pParent = word[1]->pParent;
+    re4_log("coop: the title's row: %.1f apart, word %02x %.0fx%.0f, cursor's picture %02x %.0fx%.0f (%d of ours), language %d", step,
+            word[1]->texId, word[1]->size_W, word[1]->size_H, menu[1]->texId, menu[1]->size_W, menu[1]->size_H, inCursor, lang);
+    for (int i = num - 1; i >= 1; i--) {
+        lower(menu[i], step);
+        lower(word[i], step);
+        gTitle[i + 1] = menu[i];
+    }
+    gTitle[0] = menu[0];
+    gTitle[1] = cursor;
+    cursor->be_flag &= ~8;
+    light->be_flag |= 8;
+    gTitleRows = num + 1;
+    return gTitleRows;
+}
+
+// titleMenuSelect, A pressed on row `cursor`: 1 ours (the app is asked), 0 another
+int re4_coop_chosen(int cursor)
+{
+    if (!gTitleRows || cursor != 1) {
+        return 0;
+    }
+    re4_coop_ask();
+    return 1;
 }
 
 }  // extern "C"

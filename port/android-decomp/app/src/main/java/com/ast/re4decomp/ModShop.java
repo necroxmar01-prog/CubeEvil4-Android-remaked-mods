@@ -283,7 +283,8 @@ final class ModShop {
   /** The screen as it was, with what is here now. */
   private void again() { list(cards); }
 
-  private String version() {
+  private String version() { return version(activity); }
+  static String version(Activity activity) {
     try { return AppUpdate.plain(activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName); }
     catch (android.content.pm.PackageManager.NameNotFoundException e) { return null; }
   }

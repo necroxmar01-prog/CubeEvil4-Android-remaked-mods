@@ -38,6 +38,7 @@
 #include "cam_qfps.h"
 #include "view.h"
 #include "id_sys.h"
+#include "texture.h"
 #include "sscrn.h"
 #include "ss_main.h"
 #include "ss_pzzl.h"
@@ -4434,5 +4435,74 @@ extern "C" int re4probe_quick_weapon_parts(void)
     pG->weapon_lv_speed = keepLv[1];
     pG->weapon_lv_reload = keepLv[2];
     pG->weapon_lv_blt = keepLv[3];
+    return bad;
+}
+
+// ---- the title's row for two players (patch 1046, runtime/berserker.cpp) on a menu made here ----
+extern cTexSys* g_pIdTexSys;
+extern "C" ID_UNIT** re4_coop_rows(void);
+extern "C" void re4_coop_rows_off(void);
+extern "C" int re4_coop_menu_init(ID_UNIT** menu, int num);
+extern "C" int re4_coop_chosen(int cursor);
+extern "C" int re4probe_coop_row(void)
+{
+    static u8 texMem[sizeof(cTexSys)] __attribute__((aligned(16)));
+    cTexSys* const keepTex = g_pIdTexSys;
+    static u8 sysMem[sizeof(IDSystem)] __attribute__((aligned(16)));
+    memcpy(sysMem, (void*) &IdSys, sizeof(IDSystem));
+    if (!g_pIdTexSys) g_pIdTexSys = (cTexSys*) texMem;
+    static ID_UNIT units[48];
+    int bad = 0;
+    for (ID_UNIT& u : units) u.be_flag = 0xFF;
+    *(s32*) &IdSys = 48;
+    IdSys.m_IdUnit = units;
+    // new game 1, load 5, options 3; the next mark the light word; a glow hangs on load's cursor
+    const u8 marks[3] = {1, 5, 3};
+    ID_UNIT* menu[5] = {};
+    ID_UNIT* glow = 0;
+    for (int i = 0; i < 3; i++) {
+        for (int k = 0; k < 2; k++) {
+            ID_UNIT* u = IdSys.unitPull();
+            u->classNo = (u8) IDC_TITLE_MENU;
+            u->markNo = u->unitNo = (u8) (marks[i] + k);
+            u->texId = (u8) (0x40 + i);
+            u->maskId = 0xFF;
+            u->pos0.y = u->pos.y = 100.0f - 20.0f * i;
+            u->size_W = 80.0f;
+            u->size_H = 14.0f;
+            if (k == 0) menu[i] = u;
+        }
+    }
+    glow = IdSys.unitPull();
+    glow->classNo = (u8) IDC_TITLE_MENU;
+    glow->markNo = 0x30;
+    glow->texId = 0x50;
+    glow->pParent = menu[1];
+    ID_UNIT* const load = menu[1];
+    const int num = re4_coop_menu_init(menu, 3);
+    ID_UNIT** rows = re4_coop_rows();
+    if (num != 4 || !rows) {
+        bad |= 1;
+    } else {
+        if (rows[0] != menu[0] || rows[2] != load || rows[3] != menu[2]) bad |= 2;
+        if (rows[1] == load || rows[1]->pos0.y != 80.0f || rows[2]->pos0.y != 60.0f || rows[3]->pos0.y != 40.0f || rows[0]->pos0.y != 100.0f) bad |= 4;
+        if (rows[1]->texId == 0x41 || rows[1]->size_H != 14.0f || rows[1]->size_W == 80.0f || load->texId != 0x41) bad |= 8;
+        int glows = 0, words = 0;
+        for (ID_UNIT& u : units) {
+            if (u.be_flag == 0xFF) continue;
+            if (u.texId == 0x50) glows += u.pParent == rows[1] || u.pParent == load;
+            if (u.texId == rows[1]->texId) words++;
+        }
+        if (glows != 2 || words != 2) bad |= 16;
+        if (re4_coop_chosen(0) || re4_coop_chosen(2) || !re4_coop_chosen(1)) bad |= 32;
+        re4_coop_rows_off();
+        if (re4_coop_rows() || re4_coop_chosen(1)) bad |= 64;
+    }
+    // a menu that is not laid out like it: left alone
+    menu[1]->pos0.y = 99.0f;
+    for (ID_UNIT& u : units) if (u.be_flag != 0xFF && u.markNo == 6) u.pos0.y = 99.0f;
+    if (re4_coop_menu_init(menu, 3) != 3 || re4_coop_rows()) bad |= 128;
+    memcpy((void*) &IdSys, sysMem, sizeof(IDSystem));
+    g_pIdTexSys = keepTex;
     return bad;
 }

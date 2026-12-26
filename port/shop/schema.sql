@@ -27,5 +27,12 @@ CREATE TABLE IF NOT EXISTS cards (
 );
 -- which phone took which mod: downloads count people, not taps
 CREATE TABLE IF NOT EXISTS taken (mod TEXT NOT NULL, device TEXT NOT NULL, PRIMARY KEY (mod, device)) WITHOUT ROWID;
+-- two players meet by a short code: each one's link (its network address, runtime/net_link.cpp) for the other, for minutes
+CREATE TABLE IF NOT EXISTS rooms (
+  code TEXT PRIMARY KEY,
+  host TEXT NOT NULL, host_key TEXT NOT NULL, host_link TEXT NOT NULL, host_seen INTEGER NOT NULL,
+  guest TEXT NOT NULL DEFAULT '', guest_key TEXT NOT NULL DEFAULT '', guest_link TEXT NOT NULL DEFAULT '', guest_seen INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS rooms_host ON rooms (host);
 CREATE TABLE IF NOT EXISTS tries (what TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS tries_at ON tries (what, at);

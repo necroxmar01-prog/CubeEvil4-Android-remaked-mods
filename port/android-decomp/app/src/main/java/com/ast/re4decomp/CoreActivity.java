@@ -908,6 +908,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       main.postDelayed(() -> {
         if (isFinishing()) return;
         TwoPlayers.sendAshleyLook(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
+        if (menuSupported) {
+          CoreBridge.netCodes("coop:on");  // (the title's menu has a row for two players: runtime/berserker.cpp)
+          coopRow = true;
+        }
         sendChallenge(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
       }, 3000);
       // the cheat "Leon's jacket" (1.0; a test script's RE4_LEON_JACKET wins)
@@ -1120,6 +1124,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     checkShadows();
     int room = CoreBridge.wantedRoom();
     if (room >= 0 && room != preparedRoom && !roomBusy) prepareRoom(room);
+    coopTick();
     main.postDelayed(this::tick, 500);
   }
 
@@ -1610,6 +1615,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
     @Override public void importDiscs() { openStartScreen("menu: import other discs"); }
     @Override public void openShop() { newShop(); shop.start(); }
+    @Override public boolean openCoop() { CoreActivity.this.openCoop(false); return true; }
 
     @Override public void importTexturePack(TexturePacks.Listener listener) {
       textureListener = listener;
@@ -2188,6 +2194,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       TwoPlayers.sendShared(getSharedPreferences(GAME_PREFS, MODE_PRIVATE), ModStore.ownPacks(gameRoot()));
       TwoPlayers.choose(mode, internet);
       keepWifiAwake(mode != TwoPlayers.OFF && !internet);
+      if (coopRoom() != null) { if (mode == TwoPlayers.HOST && internet) coopRoom().host(); else coopRoom().stop(); }
       Log.i(TAG, "two players: " + mode + (internet ? ", internet" : ", same Wi-Fi"));
       main.removeCallbacks(twoPlayersWatch);
       twoPlayersHere = false;
@@ -2435,6 +2442,79 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
   private void message(String text) {
     Immersive.show(new AlertDialog.Builder(this).setMessage(text).setPositiveButton(android.R.string.ok, null).create());
+  }
+
+  // ---- two players: the window and the short codes (DevJunior, 26.12.2026) ----
+
+  private final ExecutorService coopWorker = Executors.newSingleThreadExecutor();
+  private CoopRoom coopRoom;
+  private CoopScreen coopScreen;
+  private boolean coopRow, coopAsking;
+
+  /** Goes on with the window closed (coopTick); null: this build knows no server, the long codes are left. */
+  private CoopRoom coopRoom() {
+    if (coopRoom == null && ModShop.here()) {
+      coopRoom = new CoopRoom(new ShopClient(BuildConfig.SHOP_URL).rooms(), new CoopRoom.Net() {
+        @Override public String link() { return TwoPlayers.code(); }
+        @Override public boolean call(String link) { return TwoPlayers.enter(link); }
+        @Override public boolean together() { return TwoPlayers.together(TwoPlayers.state()); }
+      }, work -> { if (!coopWorker.isShutdown()) coopWorker.execute(work); }, work -> main.post(work));
+    }
+    return coopRoom;
+  }
+
+  private void coopTick() {
+    if (coopRoom != null) coopRoom.tick(SystemClock.elapsedRealtime());
+    // was the title's row chosen? (asked off the main thread: the core answers from its own process)
+    if (!coopRow || coopAsking || menu != null || !resumed) return;
+    coopAsking = true;
+    coopWorker.execute(() -> {
+      final boolean asked = "+1".equals(CoreBridge.netCodes("coop:asked"));
+      main.post(() -> {
+        coopAsking = false;
+        if (asked && menu == null && !destroyed) openCoop(true);
+      });
+    });
+  }
+
+  /** Over the app menu, which holds the game; from the title's row it goes with the window. */
+  private void openCoop(boolean fromTitle) {
+    if (coopScreen != null || destroyed) return;
+    if (menu == null) openMenu();
+    if (menu == null) return;
+    final SharedPreferences game = getSharedPreferences(GAME_PREFS, MODE_PRIVATE);
+    final boolean[] stay = {!fromTitle};
+    coopScreen = new CoopScreen(this, ModShop.version(this), new CoopScreen.Host() {
+      @Override public boolean internet() { return game.getBoolean(TwoPlayers.INTERNET, false); }
+      @Override public void choose(int role, boolean internet) {
+        boolean was = internet();
+        game.edit().putBoolean(TwoPlayers.INTERNET, internet).apply();
+        if (role != TwoPlayers.chosen() || was != internet) menuHost.twoPlayersChanged(role, internet);
+      }
+      @Override public CoopRoom room() { return coopRoom(); }
+      @Override public int state() { return TwoPlayers.state(); }
+      @Override public TwoPlayers.Mods mods() { return TwoPlayers.chosen() == TwoPlayers.OFF ? null : TwoPlayers.mods(); }
+      @Override public int shared() { return TwoPlayers.shared(game, menuHost.sharablePacks()).size(); }
+      @Override public void chooseShared(Runnable then) { CoreMenu.chooseShared(CoreActivity.this, game, menuHost.sharablePacks(), then); }
+      @Override public void share(String text) { menuHost.shareText(text); }
+      @Override public int character() {
+        int value = (game.getInt(CHEATS, 0) & CoreMenu.CHARACTER_BITS) >> CoreMenu.CHARACTER_SHIFT;
+        for (int i = 0; i < CoopScreen.CHARACTER_VALUES.length; i++) if (CoopScreen.CHARACTER_VALUES[i] == value) return i;
+        return 0;
+      }
+      @Override public void character(int index) {
+        menuHost.cheatsChanged((game.getInt(CHEATS, 0) & ~CoreMenu.CHARACTER_BITS) | CoopScreen.CHARACTER_VALUES[index] << CoreMenu.CHARACTER_SHIFT);
+      }
+      @Override public void game() { if (menu != null) menu.dismiss(); }
+      @Override public void more() { stay[0] = true; if (menu != null) menu.showTwoPlayers(); }
+      @Override public void closed() {
+        coopScreen = null;
+        // (more() comes right after it)
+        main.post(() -> { if (!stay[0] && menu != null && coopScreen == null) menu.dismiss(); });
+      }
+    });
+    Log.i(TAG, "two players: the window" + (fromTitle ? " from the title" : ""));
+    Immersive.show(coopScreen);
   }
 
   /** The mod library over the game (DevJunior, 26.12.2026): the menu stays below it, the game waits as in the menu. */
@@ -5460,6 +5540,9 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   protected void onDestroy() {
     destroyed = true;
     if (shop != null) shop.close();
+    if (coopScreen != null) coopScreen.dismiss();
+    if (coopRoom != null) coopRoom.stop();
+    coopWorker.shutdown();
     keepWifiAwake(false);
     if (thermal != null) thermal.stop();
     if (isFinishing()) CoreLog.stop();

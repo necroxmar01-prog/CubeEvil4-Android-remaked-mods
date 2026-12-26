@@ -1,0 +1,78 @@
+# "COOPERATIVO" in the title's main menu, below new game (DevJunior, 26.12.2026, with a picture; runtime/berserker.cpp):
+# titleMenuInit adds the row when the app has the window for it (re4_coop_on), titleMenuSelect asks the app when it is
+# chosen; the rows with ours do not fit TITLE_WORK::p_menu (five), so the menu's moves take them from TITLE_ROWS. The
+# difficulty's menu keeps its own rows. Not a bug of the prototype: a mod's feature.
+--- a/src/game/title.cpp
++++ b/src/game/title.cpp
+@@ -81,6 +81,12 @@
+ extern "C" int re4_berserker_menu_init(ID_UNIT** menu, int num);
+ extern "C" int re4_berserker_row(void);
+ extern "C" void re4_berserker_title_choice(int berserker);
++/* port (patch 1046): the main menu's row for two players (runtime/berserker.cpp) */
++extern "C" ID_UNIT** re4_coop_rows(void);
++extern "C" void re4_coop_rows_off(void);
++extern "C" int re4_coop_menu_init(ID_UNIT** menu, int num);
++extern "C" int re4_coop_chosen(int cursor);
++#define TITLE_ROWS(w) (re4_coop_rows() ? re4_coop_rows() : (w)->p_menu)
+ void titleLoop(TITLE_WORK* w);
+ void id_color_copy(int src, int dst, u8 type);
+ void stageSelectInit(TITLE_WORK* w);
+@@ -433,6 +439,11 @@
+             }
+         }
+     }
++    /* port (patch 1046): the row for two players below new game; the cursor stays on load */
++    if (re4_coop_menu_init(w->p_menu, w->menu_num) != w->menu_num) {
++        w->menu_num++;
++        w->cursor++;
++    }
+     if (re4_debug_start_room_set()) {  /* port: debug start (RE4_START_ROOM) picks the new game */
+         w->cursor = 0;
+     }
+@@ -458,16 +469,16 @@
+             int i;                                                                         \
+             for (i = 0; i < (w)->menu_num; i++) {                                           \
+                 if (i == (w)->cursor) {                                                    \
+-                    (w)->p_menu[i]->be_flag |= 8;                                              \
++                    TITLE_ROWS(w)[i]->be_flag |= 8;                                             \
+                 } else {                                                                   \
+-                    (w)->p_menu[i]->be_flag &= ~8;                                             \
++                    TITLE_ROWS(w)[i]->be_flag &= ~8;                                            \
+                 }                                                                          \
+             }                                                                              \
+         }                                                                                  \
+         if ((w)->menu_num > 1 && (Key.trg & (KEY_UP | KEY_DOWN))) {                        \
+             int i;                                                                         \
+             for (i = 0; i < (w)->menu_num; i++) {                                           \
+-                ID_UNIT* u = (w)->p_menu[i];                                                  \
++                ID_UNIT* u = TITLE_ROWS(w)[i];                                                 \
+                 u->timer[3] = 0;                                                           \
+                 u->timer[1] = 0;                                                           \
+                 u->timer[2] = 0;                                                           \
+@@ -483,9 +494,17 @@
+     int ret = 0;
+ 
+     /* port (patch 0239): the mouse's pointer and click (runtime/mouse_menu.cpp) */
+-    Key.trg |= re4_mouse_menu_keys(w->p_menu, w->menu_num, 0, w->cursor);
++    Key.trg |= re4_mouse_menu_keys(TITLE_ROWS(w), w->menu_num, 0, w->cursor);
+ 
+     if (Key.trg & KEY_A) {
++        /* port (patch 1046): the row for two players asks the app for its window; the rows below it count one less */
++        if (re4_coop_chosen(w->cursor)) {
++            SndCall(0, 4, 0, 0, 0, 0);
++            return 0;
++        }
++        if (re4_coop_rows() && w->cursor > 1) {
++            w->cursor--;
++        }
+         if (ExtFlagChk(pSys, EXT_HARD_MODE)) {
+             switch (w->cursor) {
+             case 0:
+@@ -526,6 +545,7 @@
+ // Loads the difficulty menu (easy / normal, plus professional when unlocked... 2 or 3 entries).
+ void titleLevelInit(TITLE_WORK* w)
+ {
++    re4_coop_rows_off(); /* port (patch 1046) */
+     IdSys.kill(0xFF, IDC_TITLE_MENU);
+     IdSys.set((ID_FILE_HEADER*) TITLE_ARC_PTR(w->pIdDat, 0xA), 0xFF, IDC_TITLE_MENU, 0x13, 5, 0);
+     w->p_menu[0] = IdSys.unitPtr(1, IDC_TITLE_MENU);

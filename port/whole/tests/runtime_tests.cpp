@@ -1799,6 +1799,7 @@ int re4probe_quick_weapon_parts(void);
 int re4probe_stack_combine(void);
 int re4probe_berserker(char* out, int size);
 int re4probe_menu_touch(void);
+int re4probe_coop_row(void);
 const char* re4probe_menu_touch_tail(void);
 int re4probe_letterbox(void);
 int re4probe_picture_still(void);
@@ -2580,6 +2581,19 @@ static void testBerserker()
     const int bad = re4probe_berserker(line, sizeof line);
     re4_log("runtime-test berserker hits: %s (failed bits 0x%x)", line, bad);
     report("berserker", bad == 0);
+}
+
+extern "C" const char* re4_core_net_codes(const char* peer);
+// The title's row for two players (patch 1046) and what the app asks for (core_api.cpp "coop:...")
+static void testCoopRow()
+{
+    const char* a = re4_core_net_codes("coop:on");
+    int bad = strcmp(a, "+1") == 0 ? 0 : 0x1000;
+    bad |= re4probe_coop_row();
+    if (strcmp(re4_core_net_codes("coop:asked"), "+1") != 0) bad |= 0x2000;
+    if (strcmp(re4_core_net_codes("coop:asked"), "+0") != 0) bad |= 0x4000;
+    if (bad) re4_log("runtime-test cooprow: failed bits 0x%x", bad);
+    report("cooprow", bad == 0);
 }
 
 // Ashley's damage handler on the bulldozer gets Ashley (patch 0098, game_probe.cpp)
@@ -4840,6 +4854,7 @@ int re4_runtime_tests()
     testHealthBarFade();
     testPartnerDamage();
     testBerserker();
+    testCoopRow();
     testCaseFreePlace();
     testQuickWeaponParts();
     testStackCombine();

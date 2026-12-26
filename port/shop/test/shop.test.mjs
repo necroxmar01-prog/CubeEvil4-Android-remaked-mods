@@ -130,6 +130,40 @@ test('the cards: author, text, kind, picture, downloads', async () => {
   assert.equal((await (await mf.getR2Bucket('MODS')).list({ prefix: 'sg09/' })).objects.length, 0);
 });
 
+test('two players meet by a code', async () => {
+  const ana = new Phone('10.6.0.1'), ben = new Phone('10.6.0.2'), eve = new Phone('10.6.0.3');
+  const A = 'CE4-AAAA-BBBB-CCCC', B = 'CE4-DDDD-EEEE-FFFF';
+  const open = await ana.call('POST', '/v1/rooms', { key: ana.key, link: A });
+  assert.equal(open.status, 201);
+  const code = open.value.code, room = `/v1/rooms/${code}`;
+  assert.match(code, /^[2-9A-HJKMNP-TV-Z]{6}$/);
+  assert.equal((await ana.call('PUT', room, { link: A })).value.link, '');
+  refused(await eve.call('PUT', room, { link: B }), 404, 'no-room');  // the code alone tells no address without going in
+  assert.equal((await ben.call('POST', room, { key: ben.key, link: B })).value.link, A);
+  assert.equal((await ana.call('PUT', room, { link: A })).value.link, B);
+  refused(await eve.call('POST', room, { key: eve.key, link: B }), 409, 'room-full');
+  refused(await ana.call('POST', room, { key: ana.key, link: A }), 409, 'own-room');
+  refused(await eve.call('PUT', room, { link: B }, { id: ana.id }), 401, 'signature');
+  assert.equal((await ana.call('PUT', room, { link: 'CE4-NEUE-ADRESSE' })).status, 200);
+  assert.equal((await ben.call('POST', room, { key: ben.key, link: B })).value.link, 'CE4-NEUE-ADRESSE');  // again after a break
+  await ben.call('DELETE', room);
+  assert.equal((await ana.call('PUT', room, { link: A })).value.link, '');
+  assert.equal((await eve.call('POST', room, { key: eve.key, link: B })).status, 200);
+  await ana.call('DELETE', room);
+  refused(await ben.call('POST', room, { key: ben.key, link: B }), 404, 'no-room');
+  refused(await ben.call('POST', '/v1/rooms', { key: ben.key, link: 'http://x' }), 400, 'bad-request');
+  refused(await ben.call('GET', '/v1/mods'), 401, 'unknown-phone');  // the mods stay shut
+  // an old one is gone, and its addresses with the next one opened
+  const old = (await ana.call('POST', '/v1/rooms', { key: ana.key, link: A })).value.code;
+  const db = await mf.getD1Database('DB');
+  await db.prepare('UPDATE rooms SET host_seen = host_seen - 700').run();
+  refused(await ben.call('POST', `/v1/rooms/${old}`, { key: ben.key, link: B }), 404, 'no-room');
+  await ben.call('POST', '/v1/rooms', { key: ben.key, link: B });
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM rooms').first()).n, 1);
+  let last; for (let i = 0; i < 31; i++) last = await eve.call('POST', '/v1/rooms/222222', { key: eve.key, link: B });
+  refused(last, 429, 'too-many');
+});
+
 test('a damaged upload, bad names, limits', async () => {
   const owner = new Phone('10.9.9.9'); await owner.ask('Owner');
   await owner.call('POST', '/v1/owner', { key: OWNER_KEY });

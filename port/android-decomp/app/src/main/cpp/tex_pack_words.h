@@ -19,7 +19,7 @@ struct KeptTexture {
   std::uint8_t format;  // Dolphin's format number (2 IA4, 3 IA8, 6 RGBA8, 8 C4, 9 C8, 14 CMPR)
 };
 
-// 679 pictures, sorted by tex, width, height, format
+// 683 pictures, sorted by tex, width, height, format
 constexpr KeptTexture kMenuWords[] = {
     {0x006b279d64f4b0ffull, 105, 21, 3}, // save: jp eu G
     {0x00a5c9e305c65a9full, 184, 48, 8}, // id400: eu S
@@ -45,6 +45,7 @@ constexpr KeptTexture kMenuWords[] = {
     {0x0859620f1fed1452ull, 89, 26, 2}, // option: eu I
     {0x08c241e8e021f468ull, 142, 32, 8}, // ss_cmmn: jp; title: jp
     {0x097310588711ba71ull, 96, 32, 8}, // ss_cmmn: eu G; title: eu G
+    {0x0afb4e0cb1fb8b8cull, 144, 14, 3}, // berserker_word.py: kCoopEs "COOPERATIVO" (the port's own)
     {0x0b119dd25aac0dd7ull, 64, 19, 3}, // save: jp eu G
     {0x0b14a224bc832546ull, 176, 26, 14}, // option: eu E
     {0x0b3612d4e3a04ec0ull, 160, 24, 8}, // ss_shop: eu S
@@ -69,6 +70,7 @@ constexpr KeptTexture kMenuWords[] = {
     {0x10df035ad738c5e7ull, 512, 372, 3}, // save: debug us jp eu J
     {0x10e807d99baefc5bull, 57, 27, 8}, // ss_shop: jp
     {0x110babe70b8548f6ull, 88, 16, 8}, // ss_cmmn: eu S; title: eu S
+    {0x111af6b6f956a790ull, 56, 14, 3}, // berserker_word.py: kCoopEn "COOP" (the port's own)
     {0x11354a1f3a926830ull, 144, 24, 8}, // ss_map: eu G
     {0x117815e2cf1531a8ull, 80, 16, 8}, // ss_cmmn: eu G; title: eu G
     {0x119d6a748b8c689eull, 144, 24, 8}, // ss_map: eu G
@@ -76,6 +78,7 @@ constexpr KeptTexture kMenuWords[] = {
     {0x12f848c212cdbab9ull, 528, 132, 9}, // title: eu F
     {0x12ffb60a34880cc9ull, 100, 37, 8}, // ss_shop: eu S
     {0x133d7fe4a1a1b73eull, 128, 24, 8}, // ss_cmmn: eu G; title: eu G
+    {0x13b221b4df8c158dull, 120, 14, 3}, // berserker_word.py: kWord "BERSERKER" (the port's own)
     {0x13ee9633e6abb9a3ull, 57, 19, 8}, // ss_shop: jp
     {0x15470370fe3f4a91ull, 49, 32, 8}, // ss_shop: debug us eu E
     {0x1573cee5fcd06096ull, 148, 31, 2}, // option: debug us jp eu E
@@ -152,7 +155,7 @@ constexpr KeptTexture kMenuWords[] = {
     {0x2eb6c169aefffe6bull, 31, 31, 2}, // option: eu S
     {0x2ec167acb4e13dd9ull, 99, 14, 8}, // title: eu I
     {0x2edc747f6ef8c1d0ull, 400, 52, 14}, // id22c: eu S
-    {0x2f153af0a559c09eull, 120, 14, 3}, // berserker_word.py: kWord "BERSERKER" (the port's own, Berserker)
+    {0x2f38267ff504bda6ull, 56, 14, 3}, // berserker_word.py: kCoopDe "KOOP" (the port's own)
     {0x2fd6cc0db64d41b5ull, 376, 32, 8}, // id400: eu F
     {0x2ff20c73068d1ab0ull, 39, 20, 8}, // ss_cmmn: jp; title: jp
     {0x2ffbe0320ad8d63cull, 58, 20, 8}, // ss_cmmn: jp; title: jp
@@ -274,6 +277,7 @@ constexpr KeptTexture kMenuWords[] = {
     {0x5d520e3919f4a332ull, 210, 26, 2}, // option: eu I
     {0x5e0645d375bdc770ull, 176, 26, 14}, // option: eu F
     {0x5e4c506e28c07159ull, 136, 142, 8}, // ss_map: debug us eu E
+    {0x5eda87b26c305253ull, 144, 14, 3}, // berserker_word.py: kCoopIt "COOPERATIVA" (the port's own)
     {0x5effb2bf30f1b579ull, 165, 24, 3}, // save: jp eu I
     {0x60cf80b6117ab668ull, 54, 23, 3}, // save: jp eu S
     {0x60dc59a79be33539ull, 85, 16, 8}, // ss_cmmn: eu I; title: eu I
@@ -571,7 +575,7 @@ constexpr KeptTexture kMenuWords[] = {
     {0xd61b47ec8f9c6cc6ull, 112, 24, 8}, // ss_map: eu S
     {0xd61e99a4ad9cb4ceull, 154, 21, 3}, // save: jp eu G
     {0xd675dbea58c10722ull, 104, 24, 8}, // ss_shop: eu S
-    {0xd6d19697f58838acull, 44, 21, 3}, // berserker_word.py: kMark "BSK" (the port's own, Berserker)
+    {0xd6d19697f58838acull, 44, 21, 3}, // berserker_word.py: kMark "BSK" (the port's own)
     {0xd6f3d6eb00486bcaull, 191, 26, 2}, // option: eu I
     {0xd7227e782976e114ull, 600, 101, 9}, // save: jp eu I
     {0xd7cfdf8a81741a30ull, 122, 22, 3}, // save: debug us jp eu EJ

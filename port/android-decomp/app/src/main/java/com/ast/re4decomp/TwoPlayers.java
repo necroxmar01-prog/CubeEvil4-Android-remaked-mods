@@ -110,6 +110,9 @@ final class TwoPlayers {
     return s == TOGETHER || s == SILENT;
   }
 
+  /** Over the internet, and nobody to call yet. */
+  static boolean needsCode(int state) { return (state & 15) == NEED_CODE || (state & 15) == 0; }
+
   /** The state's text, 0 when off. */
   static int label(int state) {
     switch (state & 15) {

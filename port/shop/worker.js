@@ -18,6 +18,13 @@
 //   GET    /v1/mods/<id>/picture  approved: its picture (JPEG)
 //   PUT    /v1/mods/<id>/picture  the owner: the JPEG as the body
 //   PUT    /v1/mods/<id>/card     the owner: {author, about, kind}
+//
+// Two players meet by a code of six letters (any phone with the app that is not blocked; nothing of the mods opens by it):
+//   POST   /v1/rooms              {key, link}  opens one: {code}
+//   POST   /v1/rooms/<code>       {key, link}  goes in: {link: the host's}
+//   PUT    /v1/rooms/<code>       {link}  either one: his own link now; the answer: {link: the other's or ''}
+//   DELETE /v1/rooms/<code>       the host closes it, the guest leaves
+// A room nobody has asked for in ROOM_LIFE seconds is gone, and the addresses with it.
 // Errors: application/problem+json {type, title, status}, `type` one of the words the app knows.
 
 const HOUR = 3600;
@@ -25,6 +32,10 @@ const HEX64 = /^[0-9a-f]{64}$/;
 const MOD_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const MAX_MOD = 95 * 1024 * 1024;  // (a request body holds 100 MB on the free plan)
 const MAX_PICTURE = 256 * 1024;
+const ROOM_LIFE = 600;
+const ROOM_LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ';  // (none that looks or sounds like another)
+const ROOM = /^[2-9A-HJKMNP-TV-Z]{6}$/;
+const LINK = /^CE4-[0-9A-Z-]{8,120}$/;
 const KINDS = ['character', 'weapon', 'play', 'sound'];
 const HEADERS = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
@@ -205,11 +216,77 @@ async function getFile(env, id, device) {
   return new Response(object.body, { headers: { ...HEADERS, 'content-type': 'application/zip', 'content-length': String(object.size), 'x-sha256': mod.sha256 } });
 }
 
+/** A request signed by a key that comes with it (a phone that never asked for access has none here). */
+async function newcomer(request, url) {
+  const copy = request.clone(), body = await readJson(request);
+  if (!isHex(body.key, 400) || typeof body.link !== 'string' || !LINK.test(body.link)) throw new Problem(400, 'bad-request');
+  const id = await sha256(bytes(body.key));
+  if (id !== request.headers.get('x-device')) throw new Problem(401, 'signature');
+  await verified(copy, url, body.key);
+  return { id, key: body.key, link: body.link };
+}
+
+async function rooms(request, env, url, code) {
+  const method = request.method, at = now();
+  const sweep = () => env.DB.prepare('DELETE FROM rooms WHERE MAX(host_seen, guest_seen) < ?').bind(at - ROOM_LIFE).run();
+  const blocked = async (id) => {
+    const d = await env.DB.prepare('SELECT status FROM devices WHERE id = ?').bind(id).first();
+    if (d && d.status === 'blocked') throw new Problem(403, 'blocked');
+  };
+  if (code === undefined) {
+    if (method !== 'POST') throw new Problem(404, 'not-found');
+    const p = await newcomer(request, url);
+    await blocked(p.id);
+    await limited(env, request, 'room', 30, 600);
+    await sweep();
+    await env.DB.prepare('DELETE FROM rooms WHERE host = ?').bind(p.id).run();
+    for (let i = 0; i < 5; i++) {
+      // (240 is a multiple of the letters' 30: each as likely as the others)
+      const letters = [...crypto.getRandomValues(new Uint8Array(64))].filter((b) => b < 240).slice(0, 6).map((b) => ROOM_LETTERS[b % 30]).join('');
+      const made = await env.DB.prepare('INSERT OR IGNORE INTO rooms (code, host, host_key, host_link, host_seen) VALUES (?, ?, ?, ?, ?) RETURNING code')
+        .bind(letters, p.id, p.key, p.link, at).first();
+      if (made) return json({ code: made.code }, 201);
+    }
+    throw new Problem(503, 'server');
+  }
+  if (!ROOM.test(code)) throw new Problem(404, 'no-room');
+  const room = await env.DB.prepare('SELECT * FROM rooms WHERE code = ? AND MAX(host_seen, guest_seen) >= ?').bind(code, at - ROOM_LIFE).first();
+  if (method === 'POST') {
+    const p = await newcomer(request, url);
+    await blocked(p.id);
+    if (!room || room.guest !== p.id) await limited(env, request, 'guess', 30, 600);
+    if (!room) throw new Problem(404, 'no-room');
+    if (room.host === p.id) throw new Problem(409, 'own-room');
+    const got = await env.DB.prepare("UPDATE rooms SET guest = ?2, guest_key = ?3, guest_link = ?4, guest_seen = ?5 WHERE code = ?1 AND guest IN ('', ?2) RETURNING host_link")
+      .bind(code, p.id, p.key, p.link, at).first();
+    if (!got) throw new Problem(409, 'room-full');
+    return json({ link: got.host_link });
+  }
+  const me = request.headers.get('x-device') || '';
+  const side = room && HEX64.test(me) ? (room.host === me ? 'host' : room.guest === me ? 'guest' : '') : '';
+  if (!side) throw new Problem(404, 'no-room');
+  await verified(request.clone(), url, room[`${side}_key`]);
+  if (method === 'DELETE') {
+    await (side === 'host' ? env.DB.prepare('DELETE FROM rooms WHERE code = ?')
+      : env.DB.prepare("UPDATE rooms SET guest = '', guest_key = '', guest_link = '', guest_seen = 0 WHERE code = ?")).bind(code).run();
+    return json({ code });
+  }
+  if (method !== 'PUT') throw new Problem(404, 'not-found');
+  const { link } = await readJson(request);
+  if (typeof link !== 'string' || !LINK.test(link)) throw new Problem(400, 'bad-request');
+  // (a write only when something changed or half a minute went by: the free plan counts them)
+  if (room[`${side}_link`] !== link || at - room[`${side}_seen`] >= 30) {
+    await env.DB.prepare(`UPDATE rooms SET ${side}_link = ?, ${side}_seen = ? WHERE code = ?`).bind(link, at, code).run();
+  }
+  return json({ link: side === 'host' ? room.guest_link : room.host_link });
+}
+
 async function route(request, env) {
   const url = new URL(request.url), method = request.method;
   const [v, what, id, more, extra] = url.pathname.split('/').slice(1);
   if (v !== 'v1' || extra !== undefined) throw new Problem(404, 'not-found');
   if (what === 'devices' && id === undefined && method === 'POST') return askAccess(request, env, url);
+  if (what === 'rooms' && more === undefined) return rooms(request, env, url, id);
 
   const device = HEX64.test(request.headers.get('x-device') || '')
     ? await env.DB.prepare('SELECT * FROM devices WHERE id = ?').bind(request.headers.get('x-device')).first() : null;

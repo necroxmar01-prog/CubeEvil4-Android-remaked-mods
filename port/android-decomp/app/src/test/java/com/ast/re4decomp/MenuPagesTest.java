@@ -33,6 +33,7 @@ public class MenuPagesTest {
     @Implementation public static String setTexturePack(String path, boolean half, int budgetMb) { return ""; }
     @Implementation public static long[] texturePackUse() { return new long[] {87, 133, 12_000_000}; }
     /** The other player's packs on their way. */
+    @Implementation public static int cheatAction(int what) { return 1; }
     @Implementation public static String netCodes(String text) { return text.startsWith("mods:") ? "+2\t5242880\t10485760" : "+"; }
   }
 
@@ -192,6 +193,110 @@ public class MenuPagesTest {
       try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
       screen.dismiss();
     }
+  }
+
+  /** Two players' window: every state of it, and drawn as on a phone (DevJunior, 26.12.2026). */
+  @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+  @Config(sdk = 33, application = Application.class, shadows = MenuPagesTest.Bridge.class, qualifiers = "es-w870dp-h392dp-land-xhdpi")
+  public void twoPlayersDrawn() throws Exception {
+    try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
+      final boolean[] far = {false}, server = {true}, left = {false};
+      final int[] told = {-1}, state = {0};
+      final CoopRoom room = new CoopRoom(new CoopRoom.Server() {
+        @Override public String open(String link) { return "K7M4PX"; }
+        @Override public String enter(String code, String link) throws java.io.IOException {
+          if (!code.equals("K7M4PX")) throw new CoopRoom.No("no-room");
+          return "CE4-HOST";
+        }
+        @Override public String keep(String code, String link) { return ""; }
+        @Override public void leave(String code) { }
+      }, new CoopRoom.Net() {
+        @Override public String link() { return "CE4-ME"; }
+        @Override public boolean call(String link) { return true; }
+        @Override public boolean together() { return false; }
+      }, Runnable::run, Runnable::run);
+      CoopScreen screen = new CoopScreen(controller.get(), "1.2.9", new CoopScreen.Host() {
+        @Override public boolean internet() { return far[0]; }
+        @Override public void choose(int role, boolean internet) {
+          far[0] = internet;
+          TwoPlayers.choose(role, internet);
+          if (role == TwoPlayers.HOST && internet) room.host(); else room.stop();
+        }
+        @Override public CoopRoom room() { return server[0] ? room : null; }
+        @Override public int state() { return state[0]; }
+        @Override public TwoPlayers.Mods mods() { return null; }
+        @Override public int shared() { return 2; }
+        @Override public void chooseShared(Runnable then) { then.run(); }
+        @Override public void share(String text) { }
+        @Override public int character() { return 0; }
+        @Override public void character(int index) { told[0] = index; }
+        @Override public void game() { left[0] = true; }
+        @Override public void more() { }
+        @Override public void closed() { }
+      });
+      Immersive.show(screen);
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      String all = words(screen);
+      android.view.View[] cards = (android.view.View[]) field(screen, "cards");
+      cards[2].performClick();  // host over the Wi-Fi: no code
+      assertEquals(TwoPlayers.HOST, TwoPlayers.chosen());
+      assertEquals(android.view.View.GONE, ((android.view.View) field(screen, "codeBox")).getVisibility());
+      cards[1].performClick();  // over the internet: the room's letters
+      state[0] = 6 | 16;
+      room.tick(1000);
+      screen.refresh();
+      assertTrue(words(screen), words(screen).contains("K7M-4PX"));
+      draw(screen, "coop");
+      state[0] = 2 | 16 | 32 | 64 | 128 | 38 << 8;
+      screen.refresh();
+      assertTrue(words(screen), words(screen).contains("38 ms"));
+      state[0] = 6;
+      cards[3].performClick();  // join: it asks for the code
+      assertEquals(TwoPlayers.JOIN, TwoPlayers.chosen());
+      screen.enter("zzz-zzz");
+      room.tick(9000);
+      screen.refresh();
+      assertEquals("no-room", room.problem());
+      screen.enter("k7m 4px");
+      room.tick(20000);
+      screen.refresh();
+      assertTrue(room.in());
+      server[0] = false;
+      screen.refresh();
+      screen.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BUTTON_R1));
+      screen.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BUTTON_START));
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      assertEquals("Ada, told once the window closed", 1, told[0]);
+      assertTrue(left[0] && !screen.isShowing());
+      assertFalse(all.isEmpty());
+      TwoPlayers.choose(TwoPlayers.OFF, false);
+    }
+  }
+
+  private static String words(android.app.Dialog d) {
+    StringBuilder b = new StringBuilder();
+    java.util.ArrayDeque<android.view.View> all = new java.util.ArrayDeque<>();
+    all.add(d.findViewById(android.R.id.content));
+    while (!all.isEmpty()) {
+      android.view.View v = all.poll();
+      if (v.getVisibility() != android.view.View.VISIBLE) continue;
+      if (v instanceof android.widget.TextView) b.append(((android.widget.TextView) v).getText()).append('\n');
+      if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) all.add(((android.view.ViewGroup) v).getChildAt(i));
+    }
+    return b.toString();
+  }
+
+  private static void draw(android.app.Dialog d, String name) throws Exception {
+    android.view.View root = ((android.view.ViewGroup) d.findViewById(android.R.id.content)).getChildAt(0);
+    int w = Math.round(870 * 2 * .97f), h = Math.round(392 * 2 * .96f);
+    root.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY),
+        android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY));
+    root.layout(0, 0, w, h);
+    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+    root.draw(new android.graphics.Canvas(b));
+    java.io.File out = new java.io.File("build/shots/" + name + ".jpg");
+    out.getParentFile().mkdirs();
+    try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
   }
 
   @Test public void theOtherPlayersMods() {
