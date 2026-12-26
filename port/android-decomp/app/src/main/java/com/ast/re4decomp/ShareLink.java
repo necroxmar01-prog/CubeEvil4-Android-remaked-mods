@@ -492,7 +492,7 @@ final class ShareLink {
   }
 
   /** The player's own choices of the pack `old` into the new one. */
-  private static void keep(File old, File in, int depth) throws IOException {
+  static void keep(File old, File in, int depth) throws IOException {
     for (String s : new String[] {ModSwitch.OFF, ModSwitch.OFF_FILES}) if (new File(old, s).isFile()) copy(new File(old, s), new File(in, s));
     ModSwitch.keepTuning(old, in);
     File[] all = old.listFiles();

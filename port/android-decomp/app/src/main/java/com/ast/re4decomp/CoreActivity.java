@@ -1925,12 +1925,18 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
     @Override public String[] modPacks() {
       File root = gameRoot();
+      ModPack.recover(ModStore.dir(root));
       String[] packs = ModStore.packs(root);
       for (int i = 0; i < packs.length; i++) {
         File pack = new File(ModStore.dir(root), packs[i]);
         packs[i] = packs[i] + "\t" + ModStore.countFiles(pack) + "\t" + (ModSwitch.isOn(pack) ? 1 : 0);
       }
       return packs;
+    }
+
+    @Override public String modVersion(String name) {
+      ModPack p = ModPack.read(new File(ModStore.dir(gameRoot()), name));
+      return p == null || p.version <= 0 ? "" : "v" + p.version;
     }
 
     @Override public String[] modModels(String name) {
@@ -2465,13 +2471,14 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         }
         importNext(new StringBuilder());
       } else if (request == REQUEST_MOD && data.getData() != null) {
-        copyMod(data.getData(), false);
+        copyMod(data.getData());
       } else if (request == REQUEST_MOD_ZIP && data.getClipData() != null && data.getClipData().getItemCount() > 1) {
         List<Uri> zips = new java.util.ArrayList<>();
         for (int i = 0; i < data.getClipData().getItemCount(); i++) zips.add(data.getClipData().getItemAt(i).getUri());
         copyZips(zips);
       } else if (request == REQUEST_MOD_ZIP && (data.getData() != null || data.getClipData() != null)) {
-        copyMod(data.getData() != null ? data.getData() : data.getClipData().getItemAt(0).getUri(), true);
+        copyZips(java.util.Collections.singletonList(
+            data.getData() != null ? data.getData() : data.getClipData().getItemAt(0).getUri()));
       } else if (request == REQUEST_SONG && data.getData() != null) {
         copySong(data.getData());
       } else if (request == REQUEST_MOD_ALL && data.getData() != null) {
@@ -2600,15 +2607,14 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     }, "song-copy").start();
   }
 
-  private void copyMod(Uri tree, boolean zip) {
+  private void copyMod(Uri tree) {
     Toast.makeText(this, R.string.ingame_mod_copying, Toast.LENGTH_SHORT).show();
     final File root = gameRoot();
     new Thread(() -> {
       ModStore.Result done = null;
       String failure = null;
       try {
-        done = zip ? ModStore.copyZip(getContentResolver(), tree, root)
-            : ModStore.copyTree(getContentResolver(), tree, root);
+        done = ModStore.copyTree(getContentResolver(), tree, root);
         Log.i(TAG, "mod " + done.name + ": " + done.files + " files"
             + (done.switchedOff.isEmpty() ? "" : ", switched off " + done.switchedOff));
       } catch (IOException | RuntimeException e) {
@@ -2637,38 +2643,44 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     }, "mod-copy").start();
   }
 
-  /** Several picked .zip mods (ModStore.copyZip each, in the order picked), off the main thread; then a restart. */
+  /** One or more picked .zip mods or collections (ModStore.addZip each, in the order picked), off the main thread; then a restart. */
   private void copyZips(List<Uri> zips) {
     Toast.makeText(this, R.string.ingame_mod_copying, Toast.LENGTH_SHORT).show();
     final File root = gameRoot();
     new Thread(() -> {
-      final List<String> names = new java.util.ArrayList<>();
-      final List<String> failed = new java.util.ArrayList<>();
+      final ModStore.AllResult all = new ModStore.AllResult();
       for (Uri zip : zips) {
         try {
-          names.add(ModStore.copyZip(getContentResolver(), zip, root).name);
+          ModStore.addZip(getContentResolver(), zip, root, all);
         } catch (IOException | RuntimeException e) {
-          failed.add(zip.getLastPathSegment() + ": " + e.getMessage());
+          all.failed.add(zip.getLastPathSegment() + ": " + e.getMessage());
         }
       }
-      Log.i(TAG, "mods from " + zips.size() + " zips: added " + names + (failed.isEmpty() ? "" : ", failed " + failed));
-      main.post(() -> showAddedMods(names, failed));
+      main.post(() -> showAddedMods("mods from " + zips.size() + " zips", all));
     }, "mod-copy-zips").start();
   }
 
-  /** What copyZips / copyAllMods brought: the added and failed ones, and the restart when any came. */
-  private void showAddedMods(List<String> names, List<String> failed) {
+  /** What copyZips / copyAllMods brought: what is new, updated, the same or failed, and the restart when any came. */
+  private void showAddedMods(String what, ModStore.AllResult all) {
+    List<String> names = new java.util.ArrayList<>();
+    java.util.Set<String> off = new java.util.LinkedHashSet<>();
+    for (ModStore.Result r : all.added) { names.add(r.name); off.addAll(r.switchedOff); }
+    Log.i(TAG, what + ": added " + names + ", updated " + all.updated + ", the same " + all.same + ", switched off " + off
+        + ", failed " + all.failed);
     if (isFinishing()) return;
     if (menu != null) menu.refreshMods();
-    if (names.isEmpty() && failed.isEmpty()) {
+    List<String> lines = new java.util.ArrayList<>();
+    if (!all.updated.isEmpty()) lines.add(getString(R.string.ingame_mods_updated, TextUtils.join(", ", all.updated)));
+    if (!names.isEmpty()) lines.add(getString(R.string.ingame_mods_added_all, TextUtils.join(", ", names)));
+    if (!all.same.isEmpty()) lines.add(getString(R.string.ingame_mods_same, TextUtils.join(", ", all.same)));
+    if (!off.isEmpty()) lines.add(getString(R.string.ingame_mods_others_off, TextUtils.join(", ", off)));
+    if (!all.failed.isEmpty()) lines.add(getString(R.string.ingame_mods_failed_all, TextUtils.join("; ", all.failed)));
+    if (lines.isEmpty()) {
       message(getString(R.string.ingame_mods_none_found));
       return;
     }
-    String text = names.isEmpty() ? "" : getString(R.string.ingame_mods_added_all, TextUtils.join(", ", names));
-    if (!failed.isEmpty()) {
-      text += (text.isEmpty() ? "" : "\n\n") + getString(R.string.ingame_mods_failed_all, TextUtils.join("; ", failed));
-    }
-    if (names.isEmpty()) {
+    String text = TextUtils.join("\n\n", lines);
+    if (names.isEmpty() && all.updated.isEmpty()) {
       message(text);
       return;
     }
@@ -2685,31 +2697,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     final File root = gameRoot();
     new Thread(() -> {
       final ModStore.AllResult result = ModStore.copyAll(getContentResolver(), tree, root);
-      List<String> names = new java.util.ArrayList<>();
-      for (ModStore.Result r : result.added) names.add(r.name);
-      Log.i(TAG, "mods from a folder: added " + names + (result.failed.isEmpty() ? "" : ", failed " + result.failed));
-      main.post(() -> {
-        if (isFinishing()) return;
-        if (menu != null) menu.refreshMods();
-        if (names.isEmpty() && result.failed.isEmpty()) {
-          message(getString(R.string.ingame_mods_none_found));
-          return;
-        }
-        String text = names.isEmpty() ? "" : getString(R.string.ingame_mods_added_all, TextUtils.join(", ", names));
-        if (!result.failed.isEmpty()) {
-          text += (text.isEmpty() ? "" : "\n\n") + getString(R.string.ingame_mods_failed_all,
-              TextUtils.join("; ", result.failed));
-        }
-        if (names.isEmpty()) {
-          message(text);
-          return;
-        }
-        text += "\n\n" + getString(R.string.ingame_mods_changed);
-        new AlertDialog.Builder(this)
-            .setMessage(text)
-            .setNegativeButton(R.string.ingame_later, null)
-            .setPositiveButton(R.string.ingame_restart, (d, w) -> restartIntoGame("menu: mods added")).show();
-      });
+      main.post(() -> showAddedMods("mods from a folder", result));
     }, "mod-copy-all").start();
   }
 

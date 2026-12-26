@@ -843,6 +843,9 @@
     <string name="ingame_mod_remove_one">%1$s entfernen</string>
     <string name="ingame_mod_remove_one_text">„%1$s“ wird gelöscht. Die Änderung gilt nach einem Neustart.</string>
     <string name="ingame_mods_added_all">Hinzugefügt: %1$s</string>
+    <string name="ingame_mods_updated">Aktualisiert: %1$s</string>
+    <string name="ingame_mods_same">Schon aktuell: %1$s</string>
+    <string name="ingame_mods_collection_help">Eine Sammlung ist eine einzige .zip mit vielen Mods, jeder mit seiner Version. Füge sie wie jeden Mod hinzu: Sie aktualisiert die vorhandenen, entfernt deren alte Versionen, lässt jeden ein- oder ausgeschaltet, wie er war, und überspringt, was schon aktuell ist.</string>
     <string name="ingame_mods_failed_all">Nicht hinzugefügt: %1$s</string>
     <string name="ingame_mods_none_found">Der Ordner enthält keine Mods (Ordner wie auf der Disc oder .zip-Dateien).</string>
     <string name="ingame_mod_delete">Löschen</string>

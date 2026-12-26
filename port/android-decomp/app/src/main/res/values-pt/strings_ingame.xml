@@ -848,6 +848,9 @@
     <string name="ingame_mod_remove_one">Remover %1$s</string>
     <string name="ingame_mod_remove_one_text">“%1$s” será apagado. A mudança vale após reiniciar.</string>
     <string name="ingame_mods_added_all">Adicionados: %1$s</string>
+    <string name="ingame_mods_updated">Atualizados: %1$s</string>
+    <string name="ingame_mods_same">Já estavam atualizados: %1$s</string>
+    <string name="ingame_mods_collection_help">Uma coleção é um único .zip com vários mods, cada um com a sua versão. Adicione-a como qualquer mod: ela atualiza os que você já tem, remove as versões antigas, mantém cada um ligado ou desligado como estava e ignora o que já está atualizado.</string>
     <string name="ingame_mods_failed_all">Não adicionados: %1$s</string>
     <string name="ingame_mods_none_found">A pasta não tem mods (pastas como as do disco ou arquivos .zip).</string>
     <string name="ingame_mod_delete">Apagar</string>

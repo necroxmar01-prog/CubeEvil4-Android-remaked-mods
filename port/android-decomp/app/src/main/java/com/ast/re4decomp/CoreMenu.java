@@ -225,12 +225,14 @@ final class CoreMenu extends Dialog {
     void restartGame();
     /** Mods (ModStore, wish of the project owner, 08.11.2026): pick a folder to copy into game/mods. */
     void addMod();
-    /** The same from a .zip (Mods, 19.11.2026: what CubeEvil4 Studio saves): ModStore.copyZip. */
+    /** The same from a .zip (Mods, 19.11.2026: what CubeEvil4 Studio saves): ModStore.addZip. */
     void addModZip();
     /** The mod packs in game/mods, "name\tfiles\ton" each (on: 1, switched off: 0; ModSwitch). */
     String[] modPacks();
     /** Switches a pack on or off (ModSwitch.set); the packs that went off with it, null when it failed. */
     String[] setModOn(String name, boolean on);
+    /** A pack's version, "v5" ("" when it does not say; ModPack). */
+    default String modVersion(String name) { return ""; }
     /** A pack's weapon models: "path\tthe weapon file it replaces now" ("" none; ModSwitch.models). */
     String[] modModels(String name);
     /** The pack holds nothing but weapons. */
@@ -3264,7 +3266,8 @@ final class CoreMenu extends Dialog {
     melee();
     wardrobe();
     // mods: files that replace the disc's (character skins; wish of the project owner, 08.11.2026)
-    heading(R.string.ingame_mod_packs); help(R.string.ingame_mods_help); help(R.string.ingame_mod_weapons_help);
+    heading(R.string.ingame_mod_packs); help(R.string.ingame_mods_help); help(R.string.ingame_mods_collection_help);
+    help(R.string.ingame_mod_weapons_help);
     modsLine = text("", 15, false); modsLine.setPadding(dp(MenuLayout.GAP), 0, dp(MenuLayout.GAP), 0); body.addView(modsLine);
     modsBox = buttonsRow(body);
     MenuLayout.Buttons modButtons = buttonsRow(body);
@@ -3617,7 +3620,9 @@ final class CoreMenu extends Dialog {
       final String name = p[0];
       int files = p.length > 1 ? Integer.parseInt(p[1]) : 0;
       boolean on = p.length < 3 || !"0".equals(p[2]);
-      String label = getContext().getResources().getQuantityString(R.plurals.ingame_mod_line, files, name, files);
+      String version = host.modVersion(name);
+      final String shown = version.isEmpty() ? name : name + " " + version;
+      String label = getContext().getResources().getQuantityString(R.plurals.ingame_mod_line, files, shown, files);
       // (Mods by DevParalax, 26.11.2026, DevJunior: "un icono de eliminación … como de basura color rojo") one row per
       // pack: its switch, and beside it a square button with a red waste bin that removes it (askRemoveMod)
       LinearLayout line = new LinearLayout(getContext());
@@ -3656,13 +3661,13 @@ final class CoreMenu extends Dialog {
         int used = 0;
         for (String m : models) if (!m.endsWith("\t")) used++;
         b.setSelected(on && (used > 0 || !host.modOnlyWeapons(name)));
-        b.setText(twoLines(name, models.length == 1 ? modelLine(models[0])
+        b.setText(twoLines(shown, models.length == 1 ? modelLine(models[0])
             : getContext().getString(R.string.ingame_mod_weapon_count, used, models.length)));
         continue;
       }
       b.setSelected(on);
       if (songs > 0) {
-        b.setText(twoLines(name, on ? getContext().getString(R.string.ingame_mus_pack_songs, songs) : s(R.string.ingame_off)));
+        b.setText(twoLines(shown, on ? getContext().getString(R.string.ingame_mus_pack_songs, songs) : s(R.string.ingame_off)));
         continue;
       }
       b.setText(getContext().getString(R.string.ingame_toggle_value, label, s(on ? R.string.ingame_on : R.string.ingame_off)));

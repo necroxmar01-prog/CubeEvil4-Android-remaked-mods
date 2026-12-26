@@ -838,6 +838,9 @@
     <string name="ingame_mod_remove_one">Hapus %1$s</string>
     <string name="ingame_mod_remove_one_text">“%1$s” dihapus. Perubahan berlaku setelah dimulai ulang.</string>
     <string name="ingame_mods_added_all">Ditambahkan: %1$s</string>
+    <string name="ingame_mods_updated">Diperbarui: %1$s</string>
+    <string name="ingame_mods_same">Sudah terbaru: %1$s</string>
+    <string name="ingame_mods_collection_help">Koleksi adalah satu .zip berisi banyak mod, masing-masing dengan versinya. Tambahkan seperti mod lain: koleksi memperbarui mod yang sudah ada, menghapus versi lamanya, membiarkan tiap mod aktif atau nonaktif seperti semula, dan melewati yang sudah terbaru.</string>
     <string name="ingame_mods_failed_all">Tidak ditambahkan: %1$s</string>
     <string name="ingame_mods_none_found">Folder ini tidak berisi mod (folder seperti di disk atau file .zip).</string>
     <string name="ingame_mod_delete">Hapus</string>

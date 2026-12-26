@@ -851,6 +851,9 @@
     <string name="ingame_mod_remove_one">Удалить %1$s</string>
     <string name="ingame_mod_remove_one_text">«%1$s» будет удалён. Изменение вступит в силу после перезапуска.</string>
     <string name="ingame_mods_added_all">Добавлены: %1$s</string>
+    <string name="ingame_mods_updated">Обновлено: %1$s</string>
+    <string name="ingame_mods_same">Уже новейшие: %1$s</string>
+    <string name="ingame_mods_collection_help">Коллекция — это один .zip со многими модами, у каждого своя версия. Добавьте её как любой мод: она обновит имеющиеся, удалит их старые версии, оставит каждый включённым или выключенным, как было, и пропустит то, что уже обновлено.</string>
     <string name="ingame_mods_failed_all">Не добавлены: %1$s</string>
     <string name="ingame_mods_none_found">В папке нет модов (папок как на диске или файлов .zip).</string>
     <string name="ingame_mod_delete">Удалить</string>

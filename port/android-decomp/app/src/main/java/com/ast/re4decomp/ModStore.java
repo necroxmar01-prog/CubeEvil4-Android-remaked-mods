@@ -43,7 +43,7 @@ final class ModStore {
     File[] all = folder.listFiles();
     if (all == null) return 0;
     int n = 0;
-    for (File f : all) if (!f.getName().startsWith(".")) n += f.isDirectory() ? countFiles(f) : 1;
+    for (File f : all) if (!f.getName().startsWith(".") && !ModPack.isInfo(f.getName())) n += f.isDirectory() ? countFiles(f) : 1;
     return n;
   }
 
@@ -73,6 +73,8 @@ final class ModStore {
   /** What copyAll brought: the packs added (in order) and "name: why" of the ones that failed. */
   static final class AllResult {
     final List<Result> added = new ArrayList<>();
+    /** Packs that know their version (ModPack): "name vN" of those that replaced an older one, and of those left alone. */
+    final List<String> updated = new ArrayList<>(), same = new ArrayList<>();
     final List<String> failed = new ArrayList<>();
   }
 
@@ -112,7 +114,7 @@ final class ModStore {
         if (DocumentsContract.Document.MIME_TYPE_DIR.equals(k[2])) {
           out.added.add(copyDir(resolver, tree, k[0], safeName(k[1]), gameRoot));
         } else if (k[1].toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
-          out.added.add(copyZip(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, k[0]), gameRoot));
+          addZip(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, k[0]), gameRoot, out);
         }
       } catch (IOException | RuntimeException e) {
         out.failed.add(k[1] + ": " + e.getMessage());
@@ -163,6 +165,10 @@ final class ModStore {
       delete(staging);
       throw new IOException("the folder holds no files");
     }
+    if (ModPack.read(staging) != null) {
+      ModPack.Done d = ModPack.install(mods, staging, name, false);
+      return new Result(d.label(), files, d.switchedOff);
+    }
     keepTuning(target, staging);
     delete(target);
     if (!staging.renameTo(target)) {
@@ -176,8 +182,9 @@ final class ModStore {
   /**
    * A .zip laid out the same way (CubeEvil4 Studio saves "<name>/em/pl01.das"), to game/mods/<its folder>, or to the
    * .zip's own name when the files are not all in one folder. Like copyTree: hidden folder first, then switched on.
+   * A pack that knows its version goes in place of its older ones, a collection of such packs one by one (ModPack).
    */
-  static Result copyZip(ContentResolver resolver, Uri zip, File gameRoot) throws IOException {
+  static void addZip(ContentResolver resolver, Uri zip, File gameRoot, AllResult all) throws IOException {
     String zipName = displayName(resolver, zip);
     if (zipName == null) zipName = "mod";
     if (zipName.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) zipName = zipName.substring(0, zipName.length() - 4);
@@ -222,6 +229,23 @@ final class ModStore {
       delete(staging);
       throw new IOException("the .zip holds no files");
     }
+    List<File> many = ModPack.collection(staging);
+    if (!many.isEmpty()) {
+      try {
+        for (File pack : many) {
+          int n = countFiles(pack);
+          String folder = safeName(pack.getName());
+          try {
+            note(ModPack.install(mods, pack, folder, true), n, all);
+          } catch (IOException | RuntimeException e) {
+            all.failed.add(folder + ": " + e.getMessage());
+          }
+        }
+      } finally {
+        delete(staging);
+      }
+      return;
+    }
     // one folder at the top that is not one of the disc's own (em, etc, ...): that is the pack
     File source = staging;
     String name = safeName(zipName);
@@ -229,6 +253,14 @@ final class ModStore {
     if (top != null && top.length == 1 && top[0].isDirectory() && !looksLikeDiscFolder(top[0].getName())) {
       source = top[0];
       name = safeName(top[0].getName());
+    }
+    if (ModPack.read(source) != null) {
+      try {
+        note(ModPack.install(mods, source, name, false), files, all);
+      } finally {
+        delete(staging);
+      }
+      return;
     }
     File target = new File(mods, name);
     keepTuning(target, source);
@@ -246,7 +278,13 @@ final class ModStore {
       delete(moved);
       throw new IOException("cannot create " + target);
     }
-    return new Result(name, files, ModSwitch.set(mods, name, true));
+    all.added.add(new Result(name, files, ModSwitch.set(mods, name, true)));
+  }
+
+  private static void note(ModPack.Done d, int files, AllResult all) {
+    if (d.how == ModPack.Done.How.SAME) all.same.add(d.label());
+    else if (d.how == ModPack.Done.How.UPDATED) all.updated.add(d.label());
+    else all.added.add(new Result(d.label(), files, d.switchedOff));
   }
 
   // the disc's own folders (files/...): a .zip with just em/ at the top is a pack itself

@@ -861,6 +861,9 @@
     <string name="ingame_mod_remove_one">Remove %1$s</string>
     <string name="ingame_mod_remove_one_text">“%1$s” is deleted. The change counts after a restart.</string>
     <string name="ingame_mods_added_all">Added: %1$s</string>
+    <string name="ingame_mods_updated">Updated: %1$s</string>
+    <string name="ingame_mods_same">Already up to date: %1$s</string>
+    <string name="ingame_mods_collection_help">A collection is one .zip with many mods, each with its version. Add it like any mod: it updates the ones you have, removes their old versions, leaves each on or off as you had it and skips what is already up to date.</string>
     <string name="ingame_mods_failed_all">Not added: %1$s</string>
     <string name="ingame_mods_none_found">The folder holds no mods (folders laid out like the disc, or .zip files).</string>
     <string name="ingame_mod_delete">Delete</string>

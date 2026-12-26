@@ -27224,3 +27224,14 @@ DevJunior, 26.12.2026: „No sé puede evitar las deformaciones y que la ropa se
   Shorts an Hüfte und Oberschenkel, Punkte am selben Ort bekommen dieselben Anteile. Nur Anteile; Punkte, Gesicht, Formen und Bilder unverändert. pl01, pl05, pl11.
 - Test: 16 Haltungen der Kirchenszenen vorher und nachher gerendert; Formatvergleich 84.832 Werte, 0 abweichend. Leons Requiem-Skin v25 geprüft: nicht betroffen. Offen: kleine Falte an der
   Schulter, wenn sie sich stark aufstützt. Auf Geräten ungetestet.
+
+## 26.12.2026 (25): Mods mit Version, Sammlungen; Ashleys neue Frisur
+
+DevJunior, 26.12.2026: „¿no será más fácil hacer una tienda de mods o un sistema de actualización de mods en la app? ya me estoy empezando a confundir“ und eine Frisur für Ashley.
+
+- **`ModPack.java`**: Ein Pack mit der Datei `<id>.cubemod` (Name, Version, frühere Ordnernamen) kommt an die Stelle aller seiner älteren Versionen; an/aus, Waffenwahl und Studio-Werte
+  bleiben. Eine **Sammlung** ist eine .zip, deren oberste Ordner alle so eine Datei haben: Älteres wird ersetzt, Gleiches übersprungen, Neues kommt nur an, wenn es keinem aktiven Pack eine
+  Datei nimmt. Bricht der Tausch ab, kommt der alte Pack zurück. Packs ohne die Datei wie bisher. Die Liste zeigt die Version. Texte in 11 Sprachen.
+- **Werkzeug** `port/tools/mod_collection.py` (Liste in `mod_collection.json`). Bewusst keine Internet-Quelle: Inhalte Dritter gehören auf keinen öffentlichen Server.
+- **Ashleys Frisur** (Mod-Paket, nicht im Repository): Zopf und Flechten, 25.958 Dreiecke, Zopf und Seitensträhnen an den Haarknochen des Spiels.
+- Test: `ModPackTests` (17), die übrigen Java-Tests, Übersetzungen; Formatvergleich der drei Ashley-Dateien ohne Abweichung. Auf Geräten ungetestet.

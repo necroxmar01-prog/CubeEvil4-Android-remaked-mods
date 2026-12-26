@@ -864,6 +864,9 @@
     <string name="ingame_mod_remove_one">إزالة %1$s</string>
     <string name="ingame_mod_remove_one_text">سيُحذف “%1$s”. يسري التغيير بعد إعادة التشغيل.</string>
     <string name="ingame_mods_added_all">أُضيفت: %1$s</string>
+    <string name="ingame_mods_updated">تم التحديث: %1$s</string>
+    <string name="ingame_mods_same">محدّثة بالفعل: %1$s</string>
+    <string name="ingame_mods_collection_help">المجموعة ملف .zip واحد يضم عدة مودات، لكل منها إصداره. أضفها كأي مود: تحدّث ما لديك، وتحذف الإصدارات القديمة، وتُبقي كل مود مفعّلًا أو معطّلًا كما كان، وتتخطى ما هو محدّث بالفعل.</string>
     <string name="ingame_mods_failed_all">لم تُضف: %1$s</string>
     <string name="ingame_mods_none_found">لا يحتوي المجلد على تعديلات (مجلدات مثل القرص أو ملفات ‎.zip).</string>
     <string name="ingame_mod_delete">حذف</string>

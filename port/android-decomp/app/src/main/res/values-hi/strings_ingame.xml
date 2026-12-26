@@ -843,6 +843,9 @@
     <string name="ingame_mod_remove_one">%1$s हटाएँ</string>
     <string name="ingame_mod_remove_one_text">“%1$s” हटाया जाएगा। बदलाव फिर से शुरू करने के बाद लागू होगा।</string>
     <string name="ingame_mods_added_all">जोड़े गए: %1$s</string>
+    <string name="ingame_mods_updated">अपडेट किए गए: %1$s</string>
+    <string name="ingame_mods_same">पहले से नवीनतम: %1$s</string>
+    <string name="ingame_mods_collection_help">संग्रह एक ही .zip है जिसमें कई मॉड होते हैं, हर एक का अपना संस्करण होता है। इसे किसी भी मॉड की तरह जोड़ें: यह आपके मौजूदा मॉड अपडेट करता है, उनके पुराने संस्करण हटाता है, हर एक को पहले जैसा चालू या बंद रखता है और जो पहले से नवीनतम है उसे छोड़ देता है।</string>
     <string name="ingame_mods_failed_all">नहीं जोड़े गए: %1$s</string>
     <string name="ingame_mods_none_found">इस फ़ोल्डर में कोई मॉड नहीं है (डिस्क जैसे फ़ोल्डर या .zip फ़ाइलें)।</string>
     <string name="ingame_mod_delete">हटाएँ</string>

@@ -136,7 +136,7 @@ final class ModSwitch {
     File[] all = dir.listFiles();
     if (all == null || depth > 16) return;
     for (File f : all) {
-      if (f.getName().startsWith(".")) continue;
+      if (f.getName().startsWith(".") || rel.isEmpty() && ModPack.isInfo(f.getName())) continue;
       String name = rel + f.getName().toLowerCase(Locale.ROOT);
       if (f.isDirectory()) collect(f, name + "/", out, depth + 1);
       else out.add(name);
