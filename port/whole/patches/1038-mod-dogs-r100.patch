@@ -1,0 +1,22 @@
+# Patch 1038 (mods, 25.12.2026). Not a bug of the prototype: the plaga dogs' files with the room's, only with the app's "Enemy
+# challenge" (runtime/dogs.cpp). The file keeps its line numbers.
+--- a/src/st1/r100.cpp
++++ b/src/st1/r100.cpp
+@@ -80,7 +80,7 @@
+ 
+ int readEvent(int no, int wait, void** out);
+ void freeEvent(int no, int swap);
+-void r100_em_set();
++void r100_em_set(); extern "C" void re4_dogs_load(void); /* port (patch 1038): runtime/dogs.cpp */
+ static void r100_GakeEvent(int arg);
+ static void r100_StartEvent();
+ static void r100_DoorCk();
+@@ -129,7 +129,7 @@
+     }
+ #line 207 "D:/Bio4/Prog/r100.cpp"
+     W = (R100Work*) MEM_CALLOC(sizeof(R100Work), 1, 0xd);
+-    EmReadSearch(0x12, 0, 0);
++    EmReadSearch(0x12, 0, 0); re4_dogs_load(); /* port (patch 1038, mods) */
+     if (re4_gore_country() == 0) { /* port: patch 0212 */
+         SetSstDispFlag(0x12, 0);
+         SceAtSetEnable(0x17, 0);

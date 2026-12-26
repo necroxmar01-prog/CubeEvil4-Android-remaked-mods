@@ -772,7 +772,7 @@
     <string name="ingame_challenge_normal">Normal</string>
     <string name="ingame_challenge_hard">Difícil</string>
     <string name="ingame_challenge_nightmare">Pesadilla</string>
-    <string name="ingame_challenge_help">Reto de enemigos: Original deja a los aldeanos como en el juego. Normal ya te exige moverte; Difícil y Pesadilla lo suben: varios atacan casi seguidos, algunos llegan por un lado o por la espalda, otros corren hacia ti después de un remate y leen un esquive que repites demasiado. Un grito te avisa de un golpe que no ves. La marca dorada es un élite: más vida, aguanta el primer aturdimiento y bloquea tus golpes de frente; hazle parry o rodéalo. Con dos jugadores, elijan lo mismo en los dos dispositivos.</string>
+    <string name="ingame_challenge_help">Reto de enemigos: Original deja a los aldeanos como en el juego. Normal ya te exige moverte; Difícil y Pesadilla lo suben: varios atacan casi seguidos, algunos llegan por un lado o por la espalda, otros corren hacia ti después de un remate y leen un esquive que repites demasiado. Un grito te avisa de un golpe que no ves. La marca dorada es un élite: más vida, aguanta el primer aturdimiento y bloquea tus golpes de frente; hazle parry o rodéalo. Con dos jugadores, elijan lo mismo en los dos dispositivos. En la primera zona se suman perros infectados (desde la próxima vez que entres).</string>
     <string name="ingame_two_mods">Mods para compartir</string>
     <string name="ingame_two_mods_none">Todavía no hay mods en este dispositivo.</string>
     <string name="ingame_two_mods_share">Compartir</string>

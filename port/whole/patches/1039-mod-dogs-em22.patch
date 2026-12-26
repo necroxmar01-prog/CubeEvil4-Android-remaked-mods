@@ -1,0 +1,149 @@
+# Patch 1039 (mods, 25.12.2026). Not a bug of the prototype: with the app's "Enemy challenge" (runtime/dogs.cpp; Original: every value
+# the game's own) the plaga dogs keep up with a Leon who dodges and strikes: a shorter growl, more jumps, never two at once, a
+# sooner side-step; a jump into a dodge is a perfect dodge, the knife key turns it aside and frees him from the bite.
+--- a/src/em22/em22.cpp
++++ b/src/em22/em22.cpp
+@@ -101,6 +101,19 @@
+ }
+ 
+ // EmInitFunc of the module: constructs the cEm22 class in the manager's work.
++extern "C" { /* port (patch 1039): runtime/dogs.cpp */
++int re4_dog_shy(void* em);
++int re4_dog_blind(void);
++void re4_dog_leaps(void* em);
++int re4_dog_growl(int frames);
++int re4_dog_rest(int frames);
++int re4_dog_aimed(void);
++int re4_dog_bold(void);
++int re4_dog_plain(void);
++int re4_dog_close(void* em);
++int re4_dog_meets(void* em, int checked);
++int re4_dog_shaken(void* em);
++}
+ void Em22Init(cEm* em)
+ {
+     new (em) cEm22;
+@@ -860,7 +873,7 @@
+                 b = pPL->pos;
+                 a.y += 500.0f;
+                 b.y += 500.0f;
+-                if (SatMgr.hitCheck(&a, &b, 0, 0, 0, 0) == 0 && em22ScreenInCk(em) && (u8) (Rnd() % 10) > 4 && (w->flags & 1)) {
++                if (SatMgr.hitCheck(&a, &b, 0, 0, 0, 0) == 0 && (em22ScreenInCk(em) || re4_dog_blind()) && (u8) (Rnd() % 10) > re4_dog_shy(em) && (w->flags & 1)) {
+                     em->setRno(1, 0xD, 0, 0);
+                 } else {
+                     em->setRno(1, 7, 0, 0);
+@@ -875,7 +888,7 @@
+                 a.y += 500.0f;
+                 b.y += 500.0f;
+                 hit = SatMgr.hitCheck(&a, &b, 0, 0, 0, 0);
+-                if (hit == 0 && em22ScreenInCk(em) && (u8) (Rnd() % 10) > 4 && (w->flags & 1)) {
++                if (hit == 0 && (em22ScreenInCk(em) || re4_dog_blind()) && (u8) (Rnd() % 10) > re4_dog_shy(em) && (w->flags & 1)) {
+                     em->setRno(1, 0xD, 0, 0);
+                 } else {
+                     em->setRno(1, 7, 0, 0);
+@@ -984,7 +997,7 @@
+     switch (em->r_no_2) {
+     case 0:
+         em22SetRunMotion(em);
+-        w->timer = (u8) (Rnd() % 30) + 30;
++        w->timer = re4_dog_rest((u8) (Rnd() % 30) + 30);
+         em->r_no_2++;
+     case 1:
+         em22RunTurn(em, w);
+@@ -994,7 +1007,7 @@
+         MotionSetCore(em, &em->Motion, ARC(EM22_MOT_ESCAPE), ARC(EM22_SEQ_ESCAPE), 3, 1, 0);
+         em->r_no_2++;
+     case 3:
+-        w->timer = (u8) (Rnd() % 30) + 30;
++        w->timer = re4_dog_rest((u8) (Rnd() % 30) + 30);
+         em22DirMatrix(em, 0.0f);
+         if (MotionMove(em, 0)) {
+             em->r_no_2 = 0;
+@@ -1036,13 +1049,13 @@
+     switch (em->r_no_2) {
+     case 0:
+         MotionSetCore(em, &em->Motion, ARC(EM22_MOT_00D), ARC(EM22_SEQ_027), 10, 5, 0);
+-        w->timer = (u8) (Rnd() % 15) + 30;
++        w->timer = re4_dog_growl((u8) (Rnd() % 15) + 30);
+         w->lockCnt = 0;
+         em->r_no_2++;
+     case 1:
+         em22DirMatrix(em, 0.0f);
+         MotionMove(em, 0);
+-        if (fabsf(Muku(&pPL->pos, &em->pos, pPL->ang.y, PI)) < 1.0471976f) {
++        if (re4_dog_bold() || fabsf(Muku(&pPL->pos, &em->pos, pPL->ang.y, PI)) < 1.0471976f) {
+             if (w->timer) {
+                 w->timer--;
+             } else {
+@@ -1066,7 +1079,7 @@
+             a.y += 500.0f;
+             b.y += 500.0f;
+             if (SatMgr.hitCheck(&a, &b, 0, 0, 0, 0) == 0) {
+-                em->setRno(1, 0xF, 0, 0);
++                em->setRno(1, re4_dog_close(em), 0, 0);
+             }
+         } else if (em22PlRunCk2(em) && em->l_pl < 49000000.0f && w->plDeadWait == 0) {
+             a = em->pos;
+@@ -1074,7 +1087,7 @@
+             a.y += 500.0f;
+             c.y += 500.0f;
+             if (SatMgr.hitCheck(&a, &c, 0, 0, 0, 0) == 0) {
+-                em->setRno(1, 0xF, 0, 0);
++                em->setRno(1, re4_dog_close(em), 0, 0);
+             }
+         }
+         break;
+@@ -1088,7 +1101,7 @@
+     }
+     if (em22LockCk(em)) {
+         w->lockCnt++;
+-        if (w->lockCnt > 15) {
++        if (w->lockCnt > re4_dog_aimed()) {
+             em->setRno(1, 0xC, 0, 0);
+             return;
+         }
+@@ -1180,6 +1193,7 @@
+         return;
+     }
+     if (pPL->dmg.isDamage()) {
++        re4_dog_meets(em, 0);
+         return;
+     }
+     if (!(w->flags & 1)) {
+@@ -1231,6 +1245,9 @@
+     if (EatMgr.hitCheck(&a, &b, 0, 0, 0, 0)) {
+         return;
+     }
++    if (re4_dog_meets(em, 1)) {
++        return;
++    }
+     em->setRno(1, 0xE, 0, 0);
+     pPL->dmg.m_Timer = 30;
+     em->dmg.m_Timer = 30;
+@@ -1248,6 +1265,7 @@
+     case 0:
+         MotionSetCore(em, &em->Motion, ARC(EM22_MOT_JUMP_ATK), ARC(EM22_SEQ_JUMP_ATK), 3, 1, 0);
+         SndCall(8, 8, &em->pos, em->id, 0, em);
++        re4_dog_leaps(em);
+         w->timer = 10;
+         em->r_no_2++;
+     case 1:
+@@ -1317,6 +1335,8 @@
+             } else {
+                 em->r_no_2 = 4;
+             }
++        } else if (re4_dog_shaken(em)) {
++            em->r_no_2 = 4;
+         } else if (w->timer) {
+             w->timer--;
+         } else {
+@@ -2352,6 +2372,9 @@
+     if (w->flags & 0x10) {
+         return 0;
+     }
++    if (re4_dog_plain()) {
++        return 0;
++    }
+     if (w->paraWait) {
+         w->paraWait--;
+         return 0;

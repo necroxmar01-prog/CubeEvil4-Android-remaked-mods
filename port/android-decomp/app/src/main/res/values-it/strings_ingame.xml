@@ -772,7 +772,7 @@
     <string name="ingame_challenge_normal">Normale</string>
     <string name="ingame_challenge_hard">Difficile</string>
     <string name="ingame_challenge_nightmare">Incubo</string>
-    <string name="ingame_challenge_help">Sfida dei nemici: Originale lascia i contadini come nel gioco. Normale ti costringe già a muoverti; Difficile e Incubo la aumentano: più nemici colpiscono quasi di seguito, alcuni arrivano di lato o alle spalle, altri ti corrono incontro dopo un\'esecuzione e capiscono una schivata ripetuta troppo spesso. Un grido ti avverte di un colpo che non vedi. Il segno dorato è un\'élite: più vita, resiste al primo stordimento e blocca i colpi frontali; fai una parata o aggiralo. In due giocatori scegliete lo stesso livello su entrambi i dispositivi.</string>
+    <string name="ingame_challenge_help">Sfida dei nemici: Originale lascia i contadini come nel gioco. Normale ti costringe già a muoverti; Difficile e Incubo la aumentano: più nemici colpiscono quasi di seguito, alcuni arrivano di lato o alle spalle, altri ti corrono incontro dopo un\'esecuzione e capiscono una schivata ripetuta troppo spesso. Un grido ti avverte di un colpo che non vedi. Il segno dorato è un\'élite: più vita, resiste al primo stordimento e blocca i colpi frontali; fai una parata o aggiralo. In due giocatori scegliete lo stesso livello su entrambi i dispositivi. Nella prima zona si aggiungono cani infetti (dal prossimo ingresso).</string>
     <string name="ingame_two_mods">Mod da condividere</string>
     <string name="ingame_two_mods_none">Ancora nessuna mod su questo dispositivo.</string>
     <string name="ingame_two_mods_share">Condividi</string>

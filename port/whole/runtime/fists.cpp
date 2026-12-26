@@ -70,6 +70,8 @@ extern GLOBAL_WK* pG;
 extern "C" int re4_elite_guard(int before);  // runtime/challenge_foes.cpp
 extern "C" int re4_plays_hunk(void);
 extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
+extern "C" void re4_dog_low(Vec* at);  // runtime/dogs.cpp
+
 namespace {
 
 using re4fists::kSlots;
@@ -864,6 +866,7 @@ bool strikeAt(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
     // earlier in the combo the knife's (a flinch: DevJunior, 04.12.2026, "con un golpe manda a volar a los zombies",
     // and the combo had no one left to strike)
     u32 n;
+    re4_dog_low(&a);  // (a plaga dog, 25.12.2026: he is half as tall as a villager)
     if (sh.kick) {
         // (the ground blow: the knife's hurt, as the knife on one lying; the kick's 0x14 knocks over the standing)
         // (DevJunior, 10.12.2026, a video: "las patadas del combo Melee son muy poderosas y mandan a volar a los
@@ -884,6 +887,7 @@ bool strikeAt(cPlayer* pl, const Row& r, const re4fists::Strike& s, bool last)
         }
     } else {
         Vec mid = {(sh.b[0] + l[0]) * 0.5f, (sh.b[1] + l[1]) * 0.5f, (sh.b[2] + l[2]) * 0.5f};
+        re4_dog_low(&mid);
         n = PlWepHitCheck3(&mid, 0x10, kPunchBall, 0xA);
     }
     // (DevJunior, 05.12.2026: "que el melee de re6 pueda romper cristales como el de la casa de la villa para conseguir

@@ -321,6 +321,9 @@ const f32 kPromptReach = 2600.0f;
 
 bool swingsAt(const cEm* m)
 {
+    if (m->id == 0x22) {  // a plaga dog's jump (em22 JumpAtk, patch 1039), from as far as he jumps
+        return m->hp > 0 && m->r_no_0 == 1 && m->r_no_1 == 0xD && m->l_pl < 4600.0f * 4600.0f;
+    }
     if (!villager(m->id) || m->hp <= 0 || m->r_no_0 != 1 || m->l_pl > kPromptReach * kPromptReach) {
         return false;
     }

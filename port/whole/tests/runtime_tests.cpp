@@ -1813,6 +1813,7 @@ int re4_plays_test(void);  // runtime/cheats.cpp
 int re4_hunk_test(void);   // runtime/melee.cpp
 int re4_challenge_test(void);  // runtime/challenge.cpp
 int re4_challenge_foes_test(void);  // runtime/challenge_foes.cpp
+int re4_dogs_test(void);
 int re4_fists_armed_count(void);
 int re4_move_shotgun_clips(int check);
 void re4_bullet_time(int* every, float* plSpeed);
@@ -3481,7 +3482,7 @@ static void testFinish()
         bad |= (worn != 0) != (name != 0) || (name && name[0] != 0x80 + 39 + 12) || re4_backpack_text(0x11, 3, 40, 5) ||
                re4_backpack_text(0x12, 3, 256, 5) ? 0x200000 : 0;
     }
-    bad |= re4_hunk_test() || re4_challenge_test() || re4_challenge_foes_test() ? 0x200000 : 0;
+    bad |= re4_hunk_test() || re4_challenge_test() || re4_challenge_foes_test() || re4_dogs_test() ? 0x200000 : 0;
     if (!getenv("RE4_TEST_FISTS_DAT")) {
         bad |= re4_plays_test() ? 0x200000 : 0;  // who plays with Leon's moves (below with the pack's own of HUNK)
     }

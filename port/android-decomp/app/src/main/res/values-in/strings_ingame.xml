@@ -765,7 +765,7 @@
     <string name="ingame_challenge_normal">Normal</string>
     <string name="ingame_challenge_hard">Sulit</string>
     <string name="ingame_challenge_nightmare">Mimpi buruk</string>
-    <string name="ingame_challenge_help">Tantangan musuh: Asli membiarkan penduduk desa seperti di gim. Normal sudah menuntutmu terus bergerak; Sulit dan Mimpi buruk menaikkannya: beberapa menyerang hampir beruntun, ada yang datang dari samping atau belakang, ada yang berlari ke arahmu setelah eksekusi, dan mereka membaca hindaran yang terlalu sering diulang. Teriakan memperingatkanmu akan serangan yang tidak terlihat. Tanda emas adalah musuh elite: nyawa lebih banyak, tahan pingsan pertama, dan menangkis pukulan dari depan; tangkis serangannya atau kitari dia. Untuk dua pemain, pilih yang sama di kedua perangkat.</string>
+    <string name="ingame_challenge_help">Tantangan musuh: Asli membiarkan penduduk desa seperti di gim. Normal sudah menuntutmu terus bergerak; Sulit dan Mimpi buruk menaikkannya: beberapa menyerang hampir beruntun, ada yang datang dari samping atau belakang, ada yang berlari ke arahmu setelah eksekusi, dan mereka membaca hindaran yang terlalu sering diulang. Teriakan memperingatkanmu akan serangan yang tidak terlihat. Tanda emas adalah musuh elite: nyawa lebih banyak, tahan pingsan pertama, dan menangkis pukulan dari depan; tangkis serangannya atau kitari dia. Untuk dua pemain, pilih yang sama di kedua perangkat. Di area pertama muncul anjing terinfeksi (mulai saat kamu masuk berikutnya).</string>
     <string name="ingame_two_mods">Mod untuk dibagikan</string>
     <string name="ingame_two_mods_none">Belum ada mod di perangkat ini.</string>
     <string name="ingame_two_mods_share">Bagikan</string>

@@ -787,7 +787,7 @@
     <string name="ingame_challenge_normal">Normal</string>
     <string name="ingame_challenge_hard">Hard</string>
     <string name="ingame_challenge_nightmare">Nightmare</string>
-    <string name="ingame_challenge_help">Enemy challenge: Original leaves the villagers as in the game. Normal already keeps you moving; Hard and Nightmare raise it step by step: several strike right after each other, some come round to your side or from behind, others run at you after a finisher, and they read a dodge you repeat too often. A shout warns you of a blow you cannot see. A gold mark is an elite: more life, the first stun slides off, blocks your blows from the front; parry him or get round him. With two players, choose the same on both devices.</string>
+    <string name="ingame_challenge_help">Enemy challenge: Original leaves the villagers as in the game. Normal already keeps you moving; Hard and Nightmare raise it step by step: several strike right after each other, some come round to your side or from behind, others run at you after a finisher, and they read a dodge you repeat too often. A shout warns you of a blow you cannot see. A gold mark is an elite: more life, the first stun slides off, blocks your blows from the front; parry him or get round him. With two players, choose the same on both devices. In the first area infected dogs join in (from the next time you enter it).</string>
     <string name="ingame_two_mods">Mods to share</string>
     <string name="ingame_two_mods_none">No mods on this device yet.</string>
     <string name="ingame_two_mods_share">Share</string>

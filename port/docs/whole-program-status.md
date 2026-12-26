@@ -27052,3 +27052,16 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   Seite (vorher ein Viertel), nach einem Finisher laufen 2 auf ihn zu (1), dasselbe Ausweichen zählt ab dem 3. Mal (4.), Elite etwa jeder 9. (14.), 2 zugleich (1),
   Leben 1,55-fach (1,35). **Hard** rückt nach: 3 Schläge je Welle, einer von hinten, 3 Läufer, Elite jeder 7. Nightmare unverändert.
 - In einem Raum mit Disc-Daten und auf Geräten ungetestet.
+
+### 25.12.2026 (11): Plaga-Hunde am Anfang, auf den beweglichen Leon abgestimmt
+
+- DevJunior: „agrega algunos perros al inicio, pero moldeados a la nueva movilidad“. Teil der „Herausforderung“ (Original: alles wie im Spiel).
+- `runtime/dogs.cpp`, **Patch 1038** (r100.cpp: die Dateien von em22 beim Laden des Raums; nur wenn danach 5 MB für die Ereignisse frei bleiben) und **1039** (em22.cpp).
+- **r100:** nach dem ersten Haus (Raum-Bit 10) und 20 m davon weg kommen 2 / 3 / 4 Hunde nacheinander, 11 bis 26 m entfernt, von Stellen der Laufwege, die
+  Leon nicht sieht (`re4_route_place` in enemy_random.cpp). Sind alle tot, merkt es Raum-Bit 27 (im Spielstand). Hier ohne Tentakel. Leben 300 / 400 / 500.
+- **Verhalten (überall, wo es Hunde gibt):** kürzeres Knurren, auch wenn Leon wegsieht; öfter ein Sprung, nie zwei zugleich und nie, während er gehalten,
+  verletzt oder in einem Nahkampf ist; früher zur Seite, wenn er zielt; nach einem Fehlsprung schneller zurück.
+- **Leons Antworten:** Sprung ins Ausweichen = perfektes Ausweichen; Messertaste wehrt den Sprung ab (das Messerzeichen leuchtet dazu); aus dem Biss mit der
+  Messertaste in der ersten Sekunde oder schnellem Drücken; Schläge und Tritte treffen auf Hundehöhe. Keine Finisher an Hunden (keine passenden Bewegungen).
+- Bei zwei Spielern keine Hunde in r100: Übers Netz gehen nur Dorfbewohner.
+- Test: Bau und Laufzeittests. Im Raum mit Disc-Daten und auf Geräten ungetestet (Speicher, Klang, Stellen).

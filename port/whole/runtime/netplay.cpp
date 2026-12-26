@@ -2281,6 +2281,9 @@ int re4_net_more(int room)
     return (int) (gSession & 0xFFFFF) | 1;
 }
 
+// 1 while two players are connected (runtime/dogs.cpp: only the villagers go over the network)
+int re4_net_playing(void) { return gSession && re4_net_state(gLink) == kNetTogether; }
+
 // Patch 0195's room start: the room's objects go with the old room
 void re4_net_room(void)
 {

@@ -773,7 +773,7 @@
     <string name="ingame_challenge_normal">Normal</string>
     <string name="ingame_challenge_hard">Difícil</string>
     <string name="ingame_challenge_nightmare">Pesadelo</string>
-    <string name="ingame_challenge_help">Desafio dos inimigos: Original deixa os aldeões como no jogo. Normal já exige que você se mova; Difícil e Pesadelo aumentam: vários atacam quase em seguida, alguns vêm pelo lado ou pelas costas, outros correm até você depois de uma finalização e percebem uma esquiva repetida demais. Um grito avisa de um golpe que você não vê. A marca dourada é um elite: mais vida, aguenta o primeiro atordoamento e bloqueia golpes de frente; apare o golpe dele ou contorne-o. Com dois jogadores, escolham o mesmo nos dois aparelhos.</string>
+    <string name="ingame_challenge_help">Desafio dos inimigos: Original deixa os aldeões como no jogo. Normal já exige que você se mova; Difícil e Pesadelo aumentam: vários atacam quase em seguida, alguns vêm pelo lado ou pelas costas, outros correm até você depois de uma finalização e percebem uma esquiva repetida demais. Um grito avisa de um golpe que você não vê. A marca dourada é um elite: mais vida, aguenta o primeiro atordoamento e bloqueia golpes de frente; apare o golpe dele ou contorne-o. Com dois jogadores, escolham o mesmo nos dois aparelhos. Na primeira área aparecem cães infectados (a partir da próxima vez que você entrar).</string>
     <string name="ingame_two_mods">Mods para partilhar</string>
     <string name="ingame_two_mods_none">Ainda não há mods neste aparelho.</string>
     <string name="ingame_two_mods_share">Partilhar</string>

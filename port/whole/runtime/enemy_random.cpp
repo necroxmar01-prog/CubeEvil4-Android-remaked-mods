@@ -1175,3 +1175,44 @@ extern "C" void re4_enemy_random_extra_made(int ok)
                 p.room);
     }
 }
+
+// runtime/dogs.cpp: a place on the room's route an enemy can walk from to `from` (Leon), so many mm away from him; one try a call.
+// The floor, wall and area checks of routeSpot
+extern "C" int re4_route_place(const Vec* from, unsigned seed, f32 nearest, f32 farthest, Vec* out)
+{
+    if (!from || !pG || !routeOpen()) {
+        return 0;
+    }
+    Vec me = *from;
+    const int home = getNearPoint(&me, 0, 0);
+    if (home < 0 || home >= gRoute.n) {
+        return 0;
+    }
+    const u32 r = mix(seed), r2 = mix(r ^ 0x5bd1e995u);
+    const int k = (int) (r % (u32) gRoute.n);
+    if (!connected(home, k)) {
+        return 0;
+    }
+    const RTP_POINT& a = gRoute.pt[k];
+    float x = a.pos.x, y = a.pos.y, z = a.pos.z;
+    if (a.nLine > 0 && a.offLine + (int) (r2 % (u32) a.nLine) < gRoute.nLine) {
+        const int c = gRoute.ln[a.offLine + (int) (r2 % (u32) a.nLine)].connect;
+        if (c >= 0 && c < gRoute.n && connected(home, c)) {
+            const RTP_POINT& b = gRoute.pt[c];
+            const float s = (float) ((r2 >> 8) & 0x3FF) / 1024.0f;
+            x += (b.pos.x - x) * s, y += (b.pos.y - y) * s, z += (b.pos.z - z) * s;
+        }
+    }
+    const float dx = x - from->x, dz = z - from->z, d = sqrtf(dx * dx + dz * dz);
+    float floor;
+    if (d < nearest || d > farthest || floorKind(x, y, z, &floor) || absOf(floor - y) > kRouteFloor ||
+        !clearLine(x, floor + 100.0f, z, x, floor + 1200.0f, z)) {
+        return 0;
+    }
+    keepOutCollect();
+    if (keptOut(x, floor, z)) {
+        return 0;
+    }
+    out->x = x, out->y = floor, out->z = z;
+    return 1;
+}

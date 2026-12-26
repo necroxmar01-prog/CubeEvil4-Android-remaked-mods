@@ -767,7 +767,7 @@
     <string name="ingame_challenge_normal">普通</string>
     <string name="ingame_challenge_hard">困难</string>
     <string name="ingame_challenge_nightmare">噩梦</string>
-    <string name="ingame_challenge_help">敌人挑战：“原版”让村民保持游戏原样。“普通”已需要你不断移动，“困难”和“噩梦”逐级提高：多个敌人几乎接连攻击，有的从侧面或背后来，有的在你终结敌人后冲过来，并会看穿你重复过多的闪避。看不见的攻击会有喊声提醒。金色标记是精英：生命更多，能扛住第一次眩晕，并格挡正面的拳脚；请弹反或绕到侧面。双人游戏时，请在两台设备上选择相同的选项。</string>
+    <string name="ingame_challenge_help">敌人挑战：“原版”让村民保持游戏原样。“普通”已需要你不断移动，“困难”和“噩梦”逐级提高：多个敌人几乎接连攻击，有的从侧面或背后来，有的在你终结敌人后冲过来，并会看穿你重复过多的闪避。看不见的攻击会有喊声提醒。金色标记是精英：生命更多，能扛住第一次眩晕，并格挡正面的拳脚；请弹反或绕到侧面。双人游戏时，请在两台设备上选择相同的选项。第一个区域会出现被感染的狗（下次进入时生效）。</string>
     <string name="ingame_two_mods">要分享的模组</string>
     <string name="ingame_two_mods_none">这台设备上还没有模组。</string>
     <string name="ingame_two_mods_share">分享</string>

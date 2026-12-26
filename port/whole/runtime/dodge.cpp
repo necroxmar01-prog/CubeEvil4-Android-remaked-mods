@@ -357,7 +357,8 @@ cEm* slipFoe(cPlayer* pl, f32* way, f32* far)
     f32 bestD = kSlipNear * kSlipNear;
     for (cEm* em = EmMgr.getActiveWork(); em; em = EmMgr.getNext(em)) {
         // the Ganados; hurt, lying, dying ones (routines 2, 3) strike no blow
-        if (em->id < 0x10 || em->id > 0x20 || em->hp <= 0 || !em->isAlive() || em->r_no_0 == 2 || em->r_no_0 == 3) {
+        // (and the plaga dogs 0x22: aside from their jump)
+        if (em->id < 0x10 || (em->id > 0x20 && em->id != 0x22) || em->hp <= 0 || !em->isAlive() || em->r_no_0 == 2 || em->r_no_0 == 3) {
             continue;
         }
         const f32 dx = em->pos.x - pl->pos.x, dz = em->pos.z - pl->pos.z;
