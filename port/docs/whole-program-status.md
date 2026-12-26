@@ -27163,7 +27163,7 @@ Berichte von DevJunior, 20:28 und 20:56 (HUNK, r100 und r101).
 - **HUNK (Ursache nicht gefunden):** Die Spielerhälften drehen Teil 0 nicht. `lying.cpp straighten`: Wächter über Stehen, Gehen, Laufen, Zielen; steht der Weg Hüfte zu Hals länger als fünf Bilder
   über 54 Grad schief, kommt der Rumpf auf seine letzte aufrechte Haltung zurück, und das Protokoll nennt den ganzen Zustand („posture: …“). Ausgenommen: Aufheben, Hocken. Nach dem Zielen am Boden
   beginnt das nächste Zielen waagerecht. Laufzeittest in `re4_lie_probe`.
-- **Gleiche Ecken nur einmal** (`gx_decode.cpp weldOf`): Dreieckslisten der Skins schickten jede Ecke als eigenen Punkt. Gemessen an den Listen: Körper R.P.D. 65.535 → 13.522, HUNK 122.877 → 54.443.
+- **Gleiche Ecken nur einmal** (`gx_decode.cpp weldOf`): Dreieckslisten der Skins schickten jede Ecke als eigenen Punkt. Gemessen an den Listen: Körper R.P.D. 65.535 → 13.522, HUNK 122.877 → 54.433.
   Wirkt auf Umwandeln, Kopieren, Zwischenbild, Echtzeitschatten und Vertex-Shader. Einmal bestimmt, danach nur geprüft (Hash der Liste). `RE4_GX_WELD=0`: wie vorher. Test: jede
   gezeichnete Ecke bytegleich mit und ohne, auch bei Änderungen mitten im Bild. Gewinn auf dem Gerät noch nicht gemessen; die Zeile „GX core“ nennt die gesparten Ecken.
 - **Waffe auf dem Rücken** (`wardrobe.cpp`): auch HUNK, Ada, Krauser und Wesker in der Geschichte (Brusthöhe aus dem eigenen Skelett, TMP von HUNK und Ada aus ihren Dateien, Raketenwerfer aus Leons
