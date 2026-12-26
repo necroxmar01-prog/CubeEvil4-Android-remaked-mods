@@ -1,0 +1,14 @@
+# Patch 1040 (mods, 25.12.2026). Not a bug of the prototype: HUNK's archive (pl06) of a skin may hold a second model of the body, its
+# part 8 with the body's textures (part 5), as Leon's archives have (one model holds 21845 triangles). On the disc parts 8 and 9 are
+# both empty and have the same offset: nothing changes there. The file keeps its line numbers.
+--- a/src/pl06/pl06.cpp
++++ b/src/pl06/pl06.cpp
+@@ -72,7 +72,7 @@
+     if ((info = ModInfoMgr.create(PL_ARC(6), PL_ARC(7))) != 0) {
+         addModel(info);
+         Body->m_pHead = info;
+-    }
++    } /* port (patch 1040, mods): */ if (pG->pPlayer->ofs[8] != pG->pPlayer->ofs[9] && (info = ModInfoMgr.create(PL_ARC(8), PL_ARC(5))) != 0) { addModel(info); }
+     if ((info = ModInfoMgr.create(PL_ARC(0x12), PL_ARC(0x11))) != 0) {
+         addModel(info);
+         Body->m_pHandR = info;

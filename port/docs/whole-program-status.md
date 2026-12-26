@@ -27074,3 +27074,11 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   der Gastgeber, einen mehr als allein, sobald einer der beiden unterwegs ist, 9 m oder mehr vom anderen entfernt; das andere Gerät stellt sie nach dessen Meldung hin.
 - Tentakel (andere Räume) sieht nur, wer den Hund spielt. Netz-Version 5: beide brauchen diese App.
 - Test: Bau, Laufzeittests (Netzprüfung auf Version 5 angepasst). Mit zwei Geräten ungetestet.
+
+### 25.12.2026 (13): HUNK: Platz für ein zweites Körpermodell; Studio: keine Lücken an gebeugten Knien
+
+- Ein Modell fasst höchstens 21.845 Dreiecke. **Patch 1040** (pl06.cpp): Eine Skin für HUNK darf Teil 8 des Archivs als zweites Körpermodell nutzen (mit den
+  Texturen des Körpers), wie Leons Archive es schon können. Auf der Disc ist der Teil leer (gleicher Versatz wie Teil 9): dort ändert sich nichts.
+- `netplay.cpp`: Der zweite Spieler und die Ersatzfigur zeigen das Modell mit; ein leerer Teil gilt dort jetzt als fehlend (vorher zeigte er auf den nächsten).
+- Studio (`studio_convert.cpp`): Stoffbahnen, die an derselben Stelle liegen, gelten bei der Hüftrüstung als ein Stück. Vorher rissen Hosen beim Beugen auf.
+- Anlass: private Skin von DevJunior (Datei nicht im Repository). Test: Bau und Laufzeittests, Posen am PC gezeichnet. Auf Geräten ungetestet.

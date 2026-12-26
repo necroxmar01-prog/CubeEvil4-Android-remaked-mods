@@ -3504,6 +3504,14 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         if (t[0] >= nv || t[1] >= nv || t[2] >= nv) continue;
         root[find(t[1])] = find(t[0]), root[find(t[2])] = find(t[0]);
       }
+      // (25.12.2026, the Commander of RE9 on HUNK: gaps in the trousers with every bent knee) sewn cloth is one piece: its
+      // panels have their own vertices along each seam of the picture and share only the places
+      std::map<std::array<long, 3>, std::size_t> atPlace;
+      for (std::size_t v = 0; v < nv; ++v) {
+        const auto [it, fresh] = atPlace.emplace(
+            std::array<long, 3>{std::lround(P[v].x * 10.0), std::lround(P[v].y * 10.0), std::lround(P[v].z * 10.0)}, v);
+        if (!fresh) root[find(v)] = find(it->second);
+      }
       std::map<std::size_t, std::vector<std::size_t>> parts2;
       for (std::size_t v = 0; v < nv; ++v) parts2[find(v)].push_back(v);
       std::size_t plates = 0, stiffened = 0, plateVerts = 0;

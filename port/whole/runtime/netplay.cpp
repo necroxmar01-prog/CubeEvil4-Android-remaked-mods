@@ -875,7 +875,11 @@ bool readGun(const char* file)
 void* entryOf(const PlArc* arc, int no)
 {
     const u32 count = arc->ofs[0];
-    return no < 4 || (u32) (no - 4) >= count || count > 0x400 || arc->ofs[no] == 0 ? 0 : PL_ARC_PTR(arc, no);
+    if (no < 4 || (u32) (no - 4) >= count || count > 0x400 || arc->ofs[no] == 0) {
+        return 0;
+    }
+    // (an empty part of the disc's archives points where the next one starts)
+    return (u32) (no - 3) < count && arc->ofs[no] == arc->ofs[no + 1] ? 0 : PL_ARC_PTR(arc, no);
 }
 
 // his weapon as he holds it now; a body is out of sight some frames before it is destroyed (runtime/wardrobe.cpp: a
@@ -1155,12 +1159,13 @@ struct Kind {
 };
 
 // as each character's own setModel puts them together (pl_leon.cpp, pl02.cpp, pl06.cpp, pl_klauser.cpp, pl_wesker.cpp), with
-// open hands; flags: those it sets (0x40 hair and lashes, 0x20) beside the ones every model has
+// open hands; flags: those it sets (0x40 hair and lashes, 0x20) beside the ones every model has; pl06's {8, 5}: a skin's second
+// body model (patch 1040), empty on the disc
 const Kind kKinds[6] = {
     {"", 0, 0, {}},
     {"pl08", 0, 8, {{4, 5, 0}, {0xA, 5, 0}, {8, 7, 0}, {6, 7, 0}, {9, 7, 0x40}, {0x10, 5, 0}, {0x12, 0x11, 0}, {0x14, 0x11, 0}}},
     {"pl0b", 1, 6, {{4, 5, 0}, {6, 7, 0}, {8, 7, 0}, {9, 0xA, 0x40}, {0x11, 5, 0}, {0x12, 5, 0}}},
-    {"pl06", 1, 4, {{4, 5, 0}, {6, 7, 0}, {0x12, 0x11, 0}, {0x15, 0x11, 0}}},
+    {"pl06", 1, 5, {{4, 5, 0}, {6, 7, 0}, {8, 5, 0}, {0x12, 0x11, 0}, {0x15, 0x11, 0}}},
     {"pl0a", 1, 7, {{4, 5, 0}, {6, 7, 0}, {8, 9, 0x20}, {0xE, 9, 0}, {0xF, 0x10, 0}, {0x12, 0x11, 0}, {0x14, 0x11, 0}}},
     {"pl0d", 1, 6, {{4, 5, 0}, {0xA, 5, 0}, {8, 7, 0}, {6, 7, 0}, {0x12, 0x11, 0}, {0x14, 0x11, 0}}},
 };
