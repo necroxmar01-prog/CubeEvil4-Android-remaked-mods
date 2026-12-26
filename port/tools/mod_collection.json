@@ -1,4 +1,7 @@
 {
+ "ashley-heather": {"name": "Ashley Heather", "start": "off"},
+ "ashley-heather-sin-chaleco": {"name": "Ashley Heather Sin Chaleco", "start": "off"},
+ "ashley-original": {"name": "Ashley Original", "start": "off"},
  "ashley-remake": {"name": "Ashley Remake", "replaces": "Z9JKLY5RU0JKH0ZKRIJIB7VRJ FBX;Ashley_Remake*"},
  "aura-objetos": {"name": "Aura de Objetos Remake"},
  "bosque-noche": {"name": "Remake Bosque Noche"},

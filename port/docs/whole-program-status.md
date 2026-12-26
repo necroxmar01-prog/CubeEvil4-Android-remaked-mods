@@ -27235,3 +27235,13 @@ DevJunior, 26.12.2026: „¿no será más fácil hacer una tienda de mods o un s
 - **Werkzeug** `port/tools/mod_collection.py` (Liste in `mod_collection.json`). Bewusst keine Internet-Quelle: Inhalte Dritter gehören auf keinen öffentlichen Server.
 - **Ashleys Frisur** (Mod-Paket, nicht im Repository): Zopf und Flechten, 25.958 Dreiecke, Zopf und Seitensträhnen an den Haarknochen des Spiels.
 - Test: `ModPackTests` (17), die übrigen Java-Tests, Übersetzungen; Formatvergleich der drei Ashley-Dateien ohne Abweichung. Auf Geräten ungetestet.
+
+## 26.12.2026 (26): Zwei weitere Kleidungen für Ashley aus RE4-Remake-Mods
+
+DevJunior, 26.12.2026: „tengo estos cuerpos para integrar a Ashley y ver si funciona mejor con las animaciones“. Nur Mod-Pakete (nicht im Repository) und ihre Einträge in `mod_collection.json`, kein neuer App-Code.
+
+- **Pakete**: „Ashley Original“ (kurze Hose, nackte Beine), „Ashley Heather“ (Weste, Rock) und „Ashley Heather Sin Chaleco“; Kopf und Frisur bleiben die der Ashley v5.
+- **Weg**: Punkte und Knochenanteile direkt aus der `.mesh` der RE Engine (mit Drehknochen der Unterarme und allen Fingern), die Arme aus der gebeugten Haltung in die T-Haltung der Disc,
+  Hände und Finger auf ihre Gelenke; Rumpf nach der Kurve aus `skin_torso_weights.py`. Verdeckte Dreiecke weg, untere Schichten unter den Stoff geschoben, Ränder der Bilder aufgefüllt.
+- Test: 16 Haltungen der Kirchenszenen gerendert: Hosenbund, Beine und Hände besser als bei v5. Formatvergleich der neun Dateien: 0 abweichend. Offen: Falte an der Schulter bei starkem
+  Aufstützen (wie v5), ein kleiner Hautfleck am Armband. Auf Geräten ungetestet.
