@@ -1,0 +1,199 @@
+// HUNK's hands with the TMP before his chest (DevJunior, 25.12.2026, picture 131164: "la de la tmp, la mano se mete en el torso").
+// The remake's carry (move.dat 0xE0 + k, runtime/locomotion.cpp heavyUpper) was made for Leon's slim chest; HUNK wears a vest with
+// pouches, and his forearms went through them. Compiled with the game's flags into libre4_main.
+//
+// After the pose of the frame is made (patch 0940's place in cPlayer::move, before the parts' world matrices) both hands go kAhead mm away
+// from the chest, turned as they were, so that the gun lies in them as before; each arm bends anew (two bones), the left elbow kOut
+// about the line from the shoulder to the hand, out past the pouch at his side. Drawn in and out over a few frames. The numbers were
+// measured against the skin "Commander" (port/docs/whole-program-status.md, 25.12.2026 (16)): of the arms' points that lay inside the
+// vest a third is left, none of them of the hands.
+#include "types.h"
+#include "global.h"
+#include "player.h"
+#include "model.h"
+
+#include <math.h>
+#include <string.h>
+
+extern "C" void re4_log(const char* fmt, ...);
+extern "C" int re4_plays_hunk(void);         // cheats.cpp
+extern "C" float re4_move_tmp_carried(void);  // locomotion.cpp
+extern cPlayer* pPL;
+
+namespace {
+
+const f32 kAhead = 70.0f;               // mm
+const f32 kOut[2] = {0.0f, 0.96f};      // radians: right, left
+const int kArm[2][4] = {{7, 8, 9, 10}, {13, 14, 15, 16}};  // upper arm, forearm, its turning half, hand
+const int kChest = 2;
+const f32 kIn = 1.0f / 6.0f;
+f32 gW;
+
+Vec add(const Vec& a, const Vec& b, f32 s = 1.0f)
+{
+    Vec r = {a.x + b.x * s, a.y + b.y * s, a.z + b.z * s};
+    return r;
+}
+f32 dot(const Vec& a, const Vec& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+f32 len(const Vec& a) { return sqrtf(dot(a, a)); }
+Vec unit(const Vec& a)
+{
+    const Vec none = {0.0f, 0.0f, 0.0f};
+    const f32 l = len(a);
+    return l > 0.0001f ? add(none, a, 1.0f / l) : none;
+}
+Vec cross(const Vec& a, const Vec& b)
+{
+    Vec r = {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+    return r;
+}
+Vec place(const Mtx m)
+{
+    Vec r = {m[0][3], m[1][3], m[2][3]};
+    return r;
+}
+
+// m's turn (its place left alone) after the shortest turn from a to b
+void turned(const Mtx m, const Vec& a, const Vec& b, Mtx out)
+{
+    const Vec u = unit(a), w = unit(b), v = cross(u, w);
+    const f32 c = dot(u, w), k = 1.0f / (1.0f + (c < -0.99f ? -0.99f : c));
+    const f32 r[3][3] = {{c + k * v.x * v.x, k * v.x * v.y - v.z, k * v.x * v.z + v.y},
+                         {k * v.x * v.y + v.z, c + k * v.y * v.y, k * v.y * v.z - v.x},
+                         {k * v.x * v.z - v.y, k * v.y * v.z + v.x, c + k * v.z * v.z}};
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            out[i][j] = r[i][0] * m[0][j] + r[i][1] * m[1][j] + r[i][2] * m[2][j];
+        }
+        out[i][3] = 0.0f;
+    }
+}
+
+// The part's own matrix so that its world turn is `world` under a parent turned as `parent`; its offset stays
+void setTurn(cParts* p, const Mtx parent, const Mtx world)
+{
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+            p->l_mat[i][j] = parent[0][i] * world[0][j] + parent[1][i] * world[1][j] + parent[2][i] * world[2][j];
+        }
+    }
+}
+
+// One arm, its parts' world matrices made: the hand by `by`, the elbow turned by `out`; false: no arm to bend
+bool bend(cParts* const* p, const Mtx shoulder, const Vec& by, f32 out)
+{
+    const Vec s = place(p[0]->mat), e0 = place(p[1]->mat), h0 = place(p[3]->mat);
+    const f32 l1 = len(add(e0, s, -1.0f)), l2 = len(add(h0, e0, -1.0f));
+    if (l1 < 1.0f || l2 < 1.0f) {
+        return false;
+    }
+    const Vec way = add(add(h0, by), s, -1.0f), d = unit(way);
+    f32 n = len(way);
+    n = n > (l1 + l2) * 0.995f ? (l1 + l2) * 0.995f : n;
+    const Vec up = add(e0, s, -1.0f);
+    Vec side = unit(add(up, d, -dot(up, d)));
+    if (n < 1.0f || len(side) < 0.5f) {
+        return false;  // a straight arm: no elbow to tell
+    }
+    side = add(add(side, side, cosf(out) - 1.0f), cross(d, side), sinf(out));
+    const f32 along = (l1 * l1 - l2 * l2 + n * n) / (2.0f * n), high = l1 * l1 - along * along;
+    const Vec e = add(add(s, d, along), side, high > 0.0f ? sqrtf(high) : 0.0f), h = add(s, d, n);
+    Mtx upper, fore, half;
+    turned(p[0]->mat, up, add(e, s, -1.0f), upper);
+    turned(p[1]->mat, add(h0, e0, -1.0f), add(h, e, -1.0f), fore);
+    turned(p[2]->mat, add(h0, e0, -1.0f), add(h, e, -1.0f), half);
+    setTurn(p[0], shoulder, upper);
+    setTurn(p[1], upper, fore);
+    setTurn(p[2], fore, half);
+    setTurn(p[3], half, p[3]->mat);
+    return true;
+}
+
+}  // namespace
+
+extern "C" {
+
+// codec_call.cpp re4_codec_arm (patch 0940), every frame before the hand goes to the ear
+void re4_carry_room(cPlayer* pl)
+{
+    const f32 to = pl && pl == pPL && re4_plays_hunk() ? re4_move_tmp_carried() : 0.0f;
+    gW = gW < to ? (gW + kIn > to ? to : gW + kIn) : (gW - kIn < to ? to : gW - kIn);
+    if (gW <= 0.0f || !pl || !pl->pList) {
+        return;
+    }
+    cParts* const chest = pl->getPartsPtr(kChest);
+    cParts* arm[2][4];
+    for (int a = 0; a < 2; a++) {
+        for (int i = 0; i < 4; i++) {
+            arm[a][i] = pl->getPartsPtr(kArm[a][i]);
+            if (!arm[a][i]) {
+                return;
+            }
+        }
+    }
+    if (!chest || !arm[0][0]->pParent || !arm[1][0]->pParent) {
+        return;
+    }
+    pl->partsWorldCalc();  // this frame's pose (the game computes it again after us)
+    const f32 w = gW * gW * (3.0f - 2.0f * gW);
+    const Vec by = {chest->mat[0][2] * kAhead * w, chest->mat[1][2] * kAhead * w, chest->mat[2][2] * kAhead * w};
+    static bool said;
+    for (int a = 0; a < 2; a++) {
+        const bool ok = bend(arm[a], arm[a][0]->pParent->mat, by, kOut[a] * w);
+        if (!said) {
+            said = a == 1;
+            re4_log("move: the TMP before HUNK's vest: the %s hand %.0f mm further ahead%s", a ? "left" : "right", (double) kAhead,
+                    ok ? "" : " (NOT: no arm)");
+        }
+    }
+}
+
+// runtime-test: 0 right: the hand goes where it should, turned as before, the bones as long as before
+int re4_carry_room_test(void)
+{
+    alignas(16) static u8 mem[5 * sizeof(cParts)];
+    memset(mem, 0, sizeof(mem));
+    cParts* const all = (cParts*) mem;
+    static const f32 kOffset[5][3] = {{10, 1300, 5}, {-130, 45, 0}, {-262, 0, 0}, {-154, 0, 0}, {-114, 0, 0}};
+    static const f32 kTurn[5] = {0.2f, 0.9f, -1.3f, 0.1f, 0.4f};
+    cParts* p[4];
+    int bad = 0;
+    for (int i = 0; i < 5; i++) {
+        PSMTXRotRad(all[i].l_mat, i % 2 ? 'y' : 'z', kTurn[i]);
+        for (int k = 0; k < 3; k++) {
+            all[i].l_mat[k][3] = kOffset[i][k];
+        }
+        if (i) {
+            p[i - 1] = &all[i];
+        }
+    }
+    const auto world = [&]() {
+        for (int i = 0; i < 5; i++) {
+            if (i) {
+                PSMTXConcat(all[i - 1].mat, all[i].l_mat, all[i].mat);
+            } else {
+                PSMTXCopy(all[0].l_mat, all[0].mat);
+            }
+        }
+    };
+    for (int k = 0; k < 2; k++) {
+        world();
+        Mtx hand, chest;
+        PSMTXCopy(p[3]->mat, hand);
+        PSMTXCopy(all[0].mat, chest);
+        const Vec by = {5.0f, -20.0f, 70.0f}, want = add(place(hand), by);
+        bad |= bend(p, chest, by, k ? 0.96f : 0.0f) ? 0 : 1;
+        world();
+        bad |= len(add(place(p[3]->mat), want, -1.0f)) > 0.5f ? 2 : 0;
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                bad |= fabsf(p[3]->mat[i][j] - hand[i][j]) > 0.001f ? 4 : 0;
+            }
+            bad |= fabsf(p[i + 1]->l_mat[0][3] - kOffset[i + 2][0]) > 0.001f ? 8 : 0;
+        }
+    }
+    re4_log("move: HUNK's arms round his vest: %s (0x%x)", bad ? "WRONG" : "right", (unsigned) bad);
+    return bad;
+}
+
+}  // extern "C"

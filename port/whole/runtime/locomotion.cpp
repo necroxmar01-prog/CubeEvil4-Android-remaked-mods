@@ -54,6 +54,7 @@
 
 extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // fists.cpp
 extern "C" int re4_move_holds(void);
+extern "C" unsigned re4_pad_frame(void);  // runtime/pad.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" const char* re4_mod_move_path(void);              // runtime/dvd.cpp
@@ -1850,6 +1851,7 @@ extern "C" int re4_legs_overlay(void* pl, void* mot, void* seq, int start, float
                                 float sway, float shift, int upper);
 const f32 kHeavyFade = 0.25f;
 f32 gHeavyW;
+unsigned gTmpFrame;  // the last frame with the TMP's carry on his arms
 int gHeavyK = 1;
 
 // The share of its cycle where a game's sequence has its first right footstep (its sound 1, 3, 0xE; seqSeCtrl); -1 none
@@ -1919,6 +1921,38 @@ int playedMove(const cPlayer* pl)
     return -1;
 }
 
+// The motion frame of the movement `mv` that is `left` keys before the one a clip hands over to (its key 1, transitions)
+f32 beforeLoop(const Move& mv, f32 left)
+{
+    const int keys = mv.seq[0];
+    if (keys < 2 || !mv.last) {
+        return -1.0f;
+    }
+    f32 at = fmodf(1.0f - left, (f32) keys);
+    at = at < 0.0f ? at + (f32) keys : at;
+    const int k = (int) at < keys ? (int) at : keys - 1;
+    const SEQUENCE_DATA* key = (const SEQUENCE_DATA*) (mv.seq + 2);
+    const f32 a = (f32) key[k].Frame / 64.0f, b = k + 1 < keys ? (f32) key[k + 1].Frame / 64.0f : (f32) mv.last;
+    const f32 f = a + (b - a) * (at - (f32) k);
+    return f < (f32) mv.last ? f : 0.0f;
+}
+
+// Where an arm layer of the movement `mv` is: its own frame while it plays; while a clip leads into it (DevJunior, 25.12.2026,
+// with the TMP: "al caminar no va sincronizado al principio": the arms ran on by themselves from frame 0 through the walk's start and
+// were pulled to the legs' step only as the loop began) so far before it that both come to the loop together; -1 another motion
+f32 loopFrame(const cPlayer* pl, const Move& mv)
+{
+    if ((const void*) pl->Motion.pMot == (const void*) mv.mot) {
+        return (f32) pl->Motion.Seq.Frame / 64.0f;
+    }
+    if (gPlaying < 0 || gPlaying == 8 || gPlaying >= 12 || (const void*) pl->Motion.pMot != (const void*) gClip[gPlaying].mot) {
+        return -1.0f;
+    }
+    const f32 keys = (f32) gClip[gPlaying].seq[0];
+    const f32 left = (gPlaying >= 4 && gPlaying < 8 ? keys * kTurnLeave : keys - 1.0f) - pl->Motion.Seq_frame;
+    return beforeLoop(mv, left > 0.0f ? left : 0.0f);
+}
+
 bool plainRoutine(const cPlayer* pl)
 {
     return pl && pl == pPL && pG && gApplied == 1 && on() && gCount && pl->m_MotTbl && pl->r_no_0 == 0 && pl->r_no_1 <= 3;
@@ -1947,11 +1981,12 @@ f32 inStep(const cPlayer* pl, int k, const Move& mv, const void* seq)
 {
     const u8* gseq = (const u8*) seq;
     const unsigned gkeys = gseq ? get16(gseq) : 0;
-    if (k < 1 || (const void*) pl->Motion.pMot != (const void*) mv.mot || !gkeys || !mv.last) {
+    const f32 now = loopFrame(pl, mv);
+    if (k < 1 || now < 0.0f || !gkeys || !mv.last) {
         return -1.0f;
     }
     f32 rt = 0.0f;
-    f32 share = (f32) pl->Motion.Seq.Frame / 64.0f / (f32) mv.last;
+    f32 share = now / (f32) mv.last;
     const f32 gs = gameStrike((void*) seq);
     if (gs >= 0.0f && rightStrike(mv, &rt)) {
         share += gs - rt / (f32) mv.last;
@@ -2020,8 +2055,7 @@ int heavyUpper(cPlayer* pl)
         // the handgun's classic stance: its arm layer over the remake's movement (the torso, hips and legs the remake's)
         const Move& pm = carried[gHeavyK];
         if (pm.mot && pm.last == mv.last) {
-            const f32 cat = (const void*) pl->Motion.pMot == (const void*) mv.mot ? (f32) pl->Motion.Seq.Frame / 64.0f
-                                                                                    : -1.0f;
+            const f32 cat = loopFrame(pl, mv);
             static bool saidPistol;
             if (!saidPistol) {
                 saidPistol = true;
@@ -2060,7 +2094,10 @@ int heavyUpper(cPlayer* pl)
     static u64 saidWeapon;  // per weapon_no: what it got, once (the device's log names every weapon's path)
     const u64 bit = (u64) 1 << (w & 63);
     if ((shotgunLike || lset >= 0) && cm.mot && cm.last == mv.last) {
-        f32 cat = (const void*) pl->Motion.pMot == (const void*) mv.mot ? (f32) pl->Motion.Seq.Frame / 64.0f : -1.0f;
+        f32 cat = loopFrame(pl, mv);
+        if (lset == 0) {
+            gTmpFrame = re4_pad_frame();
+        }
         if (gLongSet && gClip[8].mot && gClip[8].last && (const void*) pl->Motion.pMot == (const void*) gClip[8].mot) {
             cat = (f32) pl->Motion.Seq.Frame / 64.0f * (f32) cm.last / (f32) gClip[8].last;  // RE6's sprint and jog: one gait
         }
@@ -2899,6 +2936,12 @@ float re4_move_arms_layered(void)
     return pPL && gApplied == 1 ? (gHurtW > gHeavyW ? gHurtW : gHeavyW) : 0.0f;
 }
 
+// runtime/carry_room.cpp: how much of the TMP's carry is on his arms this frame
+float re4_move_tmp_carried(void)
+{
+    return gHeavyW > 0.0f && gHurtW <= 0.0f && re4_pad_frame() - gTmpFrame <= 1u ? gHeavyW : 0.0f;
+}
+
 // runtime/remake_leon.cpp: what he holds: 0 nothing, 1 a weapon, 2 a handgun
 int re4_move_holds(void)
 {
@@ -3167,6 +3210,11 @@ int re4_move_start_test(void)
         if (lk[k].Frame <= lk[k - 1].Frame) {
             return 0;
         }
+    }
+    // the arm layers come to the loop with the clip: its end is the loop's key 1, the picture before key 0, then the last key
+    const f32 one = beforeLoop(gMove[1], 0.0f), zero = beforeLoop(gMove[1], 1.0f), last = beforeLoop(gMove[1], 2.0f);
+    if (fabsf(one - (f32) lk[1].Frame / 64.0f) > 0.02f || fabsf(zero) > 0.02f || fabsf(last - (f32) lk[loop - 1].Frame / 64.0f) > 0.02f) {
+        return 0;
     }
     const int keys = c.seq[0];
     const SEQUENCE_DATA* key = (const SEQUENCE_DATA*) (c.seq + 2);

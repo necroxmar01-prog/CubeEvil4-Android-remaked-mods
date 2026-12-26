@@ -27112,3 +27112,13 @@ Berichte von DevJunior, 20:28 und 20:56 (HUNK, r100 und r101).
 - Werkzeuge: `room_village_build.py` (kein Baum in einem Haus, keine fallenden Blätter unter Dächern, Laub an den kahlen Bäumen), `gait_arms.py` (Gänge mit verschränkten Armen).
 - Test: i686, x86_64, armhf 0 Baufehler, Laufzeittests 0 Fehler (neu: verletzter Gang mit jeder Waffe; armhf nur der bekannte Filmtest); `gx_gl_check` 0 Fehler (neu: Nebel einer
   Sequenz, Blätter vor der Kamera), Vulkan am PC nicht geprüft. Auf Geräten ungetestet.
+
+### 25.12.2026 (16): HUNK mit der TMP: Hände vor der Weste, Arme von Anfang an im Schritt
+
+- DevJunior (Bild 131164): „la de la tpm, la mano se mete en el torso, y al caminar no va sincronizado al principio“.
+- `carry_room.cpp` (neu, an der Stelle von Patch 0940): Bei HUNK liegen beide Hände mit der TMP 70 mm weiter vor der Brust, gleich gedreht, die Waffe bleibt darin;
+  der linke Ellbogen 55 Grad nach außen, an der Seitentasche vorbei. Die Haltung war für Leons Brust gemacht. Am PC gemessen (Skin „Commander“, Gang): Armpunkte in der
+  Weste 895 → 314 von 7714. Nur im Tragen, nicht beim Zielen und Nachladen. Leon unverändert.
+- `locomotion.cpp` loopFrame: Während Anlaufen, Anhalten und Drehen lief die Armhaltung ab Bild 0 für sich und wurde erst mit der Schleife auf den Schritt der Beine gezogen. Jetzt steht
+  sie so weit vor der Schleife wie der Übergang. Gilt für alle getragenen Waffen, auch Leons.
+- Test: Bau, Laufzeittests (neu: „carry room“, Übergabe an die Schleife), Haltungen am PC gezeichnet. Auf Geräten ungetestet.

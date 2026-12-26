@@ -64,6 +64,7 @@
 #include <stdio.h>
 #include <string.h>
 
+extern "C" void re4_carry_room(cPlayer* pl);  // carry_room.cpp
 extern "C" int re4_plays_as_leon(void);  // cheats.cpp (Leon, and HUNK in his place)
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
@@ -988,6 +989,7 @@ int re4_codec_walk_only(void)  // aim_options.cpp re4_run_held
 // Patch 0940 (player.cpp cPlayer::move, after moveMatCalcBefore, before partsWorldCalc; the game thread)
 void re4_codec_arm(cPlayer* pl)
 {
+    re4_carry_room(pl);
     if (!pl || pl != pPL || !pG || !re4_plays_as_leon()) {
         return;
     }

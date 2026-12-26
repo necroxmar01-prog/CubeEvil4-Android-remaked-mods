@@ -1823,6 +1823,7 @@ void re4_mod_fists_path_set(const char* path);
 void re4_mod_react_path_set(const char* path);
 void re4_mod_move_path_set(const char* path);
 int re4_move_start_test(void);
+int re4_carry_room_test(void);
 void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);
 int re4_lie_probe(const char* skeleton);  // runtime/lying.cpp
 void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);
@@ -3923,6 +3924,7 @@ static void testCodecFace()
         re4_log("  codecface: failed checks 0x%x", bad);
     }
     report("codecface", bad == 0);
+    report("carry room", re4_carry_room_test() == 0);
 }
 
 // The grenade's throw arc (runtime/grenade_arc.cpp): the game's throw speed, aimed higher farther
