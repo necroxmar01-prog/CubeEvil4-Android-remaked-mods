@@ -46,6 +46,7 @@ extern "C" int re4_free_cam_yaw(float* yaw);
 #include <stdio.h>
 #include <stdlib.h>
 
+extern "C" int re4_move_bends(void);     // runtime/locomotion.cpp
 extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
@@ -327,6 +328,80 @@ void fade(cPlayer* pl)
     gFade--;
 }
 
+// (DevJunior, 26.12.2026, picture 131208: HUNK standing in r103 with his chest beside his hips and bent over, the TMP in hand,
+// half a minute after an aim from the floor) A guard over the plain stand, walk, run and aim: the way from the hips to the
+// neck, in the model's space. No motion there leans further than kBent (the TMP aimed steeply down: about 45 degrees). Longer
+// than kBentFrames past it a layer is stuck: the trunk goes back to the turns it had upright, over kBentFrames, for as long
+// as it lasts, the blend motion and a turn left on the root are dropped, and the log says what he was doing
+const f32 kBent = 0.59f, kUpright = 0.82f;  // cosines: 54 and 35 degrees
+const int kBentFrames = 5, kTrunk = 5;
+Quaternion gGood[kTrunk];
+bool gGoodHas;
+int gBentFor, gBentSaid;
+f32 gStraight;
+
+f32 trunkUp(cPlayer* pl)
+{
+    Mtx m;
+    PSMTXCopy(pl->getPartsPtr(0)->l_mat, m);
+    const Vec from = v3(m[0][3], m[1][3], m[2][3]);
+    for (int i = 1; i <= 3; i++) {
+        PSMTXConcat(m, pl->getPartsPtr(i)->l_mat, m);
+    }
+    const Vec way = sub(v3(m[0][3], m[1][3], m[2][3]), from);
+    const f32 l = len(way);
+    return l > 1.0f ? way.y / l : 1.0f;
+}
+
+// `plain`: a routine that keeps him on his feet. true: the trunk was put right this frame
+bool straighten(cPlayer* pl, bool plain)
+{
+    if (!plain) {
+        gBentFor = 0;
+        gStraight = 0.0f;
+        return false;
+    }
+    const f32 up = trunkUp(pl);
+    if (up >= kBent) {
+        if (up > kUpright && gStraight <= 0.0f) {
+            for (int i = 0; i < kTrunk; i++) {
+                gGood[i] = turnOf(pl->getPartsPtr(i)->l_mat);
+            }
+            gGoodHas = true;
+        }
+        gBentFor = 0;
+        gStraight -= 1.0f / (f32) kBentFrames;
+    } else if (++gBentFor > kBentFrames) {
+        if (gBentFor == kBentFrames + 1 && gBentSaid < 6) {
+            gBentSaid++;
+            const Vec& a = pl->getPartsPtr(0)->ang;
+            const Vec& b = pl->getPartsPtr(1)->ang;
+            re4_log("posture: his trunk %.0f degrees off upright (routine %d/%d/%d/%d, weapon %d, room r%03x): put right. "
+                    "motion %p frame %.0f of %d, blend %p at %.2f, pitch %.2f, waist %.2f, root %.2f %.2f %.2f, waist part "
+                    "%.2f %.2f %.2f, aims from the floor so far %u", (double) (acosf(up) * 57.29578f), (int) pl->r_no_0,
+                    (int) pl->r_no_1, (int) pl->r_no_2, (int) pl->r_no_3, pG ? (int) pG->weapon_no : -1,
+                    pG ? (unsigned) G_ROOM_ID : 0u, (void*) pl->Motion.pMot, (double) pl->Motion.Seq_frame,
+                    (int) pl->Motion.Seq_frame_num, (void*) pl->pMotionB, pl->pMotionB ? (double) pl->pMotionB->Brate : 0.0,
+                    pl->Wep ? (double) pl->Wep->pitch : 0.0, pl->Waist ? (double) (f32) *pl->Waist : 0.0, (double) a.x,
+                    (double) a.y, (double) a.z, (double) b.x, (double) b.y, (double) b.z, gTimes);
+        }
+        if (pl->r_no_1 != 6) {
+            pl->pMotionB = 0;
+        }
+        pl->getPartsPtr(0)->ang = v3(0.0f, 0.0f, 0.0f);
+        gStraight += 1.0f / (f32) kBentFrames;
+    }
+    gStraight = gStraight < 0.0f ? 0.0f : gStraight > 1.0f ? 1.0f : gStraight;
+    if (gStraight <= 0.0f || !gGoodHas) {
+        return false;
+    }
+    for (int i = 0; i < kTrunk; i++) {
+        cParts* q = pl->getPartsPtr(i);
+        setLocal(q, mix(turnOf(q->l_mat), gGood[i], gStraight));
+    }
+    return true;
+}
+
 }  // namespace
 
 extern "C" {
@@ -395,6 +470,12 @@ void re4_lie_end(void)
         gFromHip = gShownHip;
         gFade = kBlend;
     }
+    // (26.12.2026) the floor's steep aim does not go on standing: the next aim starts level
+    if (pPL && pPL->Wep) {
+        m3r.reset(0.0f);
+        pPL->Wep->pitch = 0.0f;
+        pPL->Wep->m_CamAdjY = 0.0f;
+    }
 }
 
 // runtime/dodge.cpp, each frame before the routines: 0 not lying, 1 lying and aiming, 2 the aim is over (up now)
@@ -441,6 +522,9 @@ int re4_lie_pose(void* p)
             } else {
                 gFade = 0;
             }
+        } else if (pl->nParts >= kParts && re4_plays_as_leon()) {
+            straighten(pl, !re4_move_bends() && pl->r_no_0 == 0 && (pl->r_no_1 <= 3 || pl->r_no_1 == 6) && pl->hp > 0 && pG && pG->Rno0 == 3 &&
+                       !StaFlagChk(pG, STA_EVENT) && !pl->stat.check(cPlayer::F_EVENT) && !pl->stat.check(cPlayer::F_CROUCH));
         }
         gHave = false;
         return 0;
@@ -910,6 +994,32 @@ int re4_lie_probe(const char* path)
     }
     pl->partsWorldCalc();
     const f32 up = pl->getPartsPtr(4)->world.y;
+    // the guard over his posture: a waist thrown over for three frames is left alone, one that stays is put right and,
+    // once the layer lets go, his own again
+    if (!bad) {
+        const Quaternion over = {0.0f, 0.0f, 0.70710678f, 0.70710678f};
+        gGoodHas = false, gBentFor = 0, gStraight = 0.0f;
+        f32 worst = 1.0f, after = 0.0f, own = 0.0f;
+        for (int k = 0; k < 60; k++) {
+            pl->partsMatCalc();
+            const bool thrown = (k >= 10 && k < 13) || (k >= 20 && k < 45);
+            if (thrown) {
+                setLocal(pl->getPartsPtr(1), over);
+            }
+            const bool put = straighten(pl, true);
+            const f32 now = trunkUp(pl);
+            bad = (k < 20 && put) || (k == 22 && now > kBent) ? 7 : bad;
+            if (k >= 20 + 2 * kBentFrames && k < 45) {
+                worst = now < worst ? now : worst;
+            }
+            after = k == 44 ? now : after;
+            own = k == 59 ? (put ? -1.0f : now) : own;
+        }
+        re4_log("  posture: put right to %.0f degrees off upright, afterwards %.0f", (double) (acosf(worst) * 57.29578f),
+                (double) (acosf(own) * 57.29578f));
+        bad = bad ? bad : worst < kUpright || own < kUpright ? 8 : 0;
+        gGoodHas = false, gBentFor = 0, gStraight = 0.0f, gBentSaid = 0;
+    }
     pPL = was;
     gMot = 0;
     gHave = false;

@@ -1211,6 +1211,129 @@ extern "C" int re4probe_gx_keep(void* fifo, void* mem, void* xfb, unsigned* kept
     return bad;
 }
 
+// The corners of a model's triangle list that are the same vertex (gx_decode.cpp weldOf): a grid's triangles as a skin has
+// them, drawn over pictures with and without; every corner must be the same bytes, the list and an array change now and then,
+// once between two draws of a picture. 0, else 1 + the first picture that differs; *share: percent of the vertices left
+extern "C" int re4_gx_weld(int on);
+extern "C" int re4probe_gx_weld(void* fifo, void* mem, void* xfb, unsigned* share)
+{
+    static u8 bytes[64];
+    GXInit(fifo, 0x10000);
+    re4_core_gx_acquire();
+    copyDisp(xfb);
+    if (const Re4GxChunk* c = re4_core_gx_acquire()) {
+        re4_core_gx_release(c);
+    }
+    u8* m = (u8*) mem;
+    const uint32_t phys = re4_gx_physical(mem);
+    Rng r = {0x77A1u};
+    for (uint32_t i = 0; i < 0x20000; i++) {
+        m[i] = r.byte();
+    }
+    const uint32_t listAt = 0x20000;
+    Stream l = {m + listAt, 0};
+    const int side = 24, tris = side * side * 2;
+    l.u8_(0x90);
+    l.u16_((u16) (tris * 3));
+    for (int t = 0; t < tris; t++) {
+        const int q = t / 2, x = q % side, y = q / side, a = y * (side + 1) + x;
+        const int k[2][3] = {{a, a + 1, a + side + 1}, {a + 1, a + side + 2, a + side + 1}};
+        for (int c = 0; c < 3; c++) {
+            const int v = k[t & 1][c];
+            l.u8_((v % 5) * 3);
+            l.u16_(v);
+            l.u16_(v * 2);
+            l.u16_(v + 9);
+        }
+    }
+    const uint32_t listSize = (uint32_t) ((l.n + 31) & ~(size_t) 31);
+    memset(m + listAt + l.n, 0, listSize - l.n);
+    int bad = 0;
+    size_t with = 0, without = 0;
+    const int was = re4_gx_weld(1);
+    for (int frame = 0; frame < 30 && !bad; frame++) {
+        if (frame % 5 == 3) {
+            m[r.below(600) * 6] ^= 0x55;
+        }
+        const u32 change = listAt + 3 + 7 * r.below(tris * 3) + 6;
+        if (frame % 9 == 7) {
+            m[change] ^= 1;
+        }
+        static u8 before[1 << 20];
+        size_t n = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            re4_gx_weld(pass);
+            Stream s = {bytes, 0};
+            cp(s, 0x50, 1 | 3u << 9 | 3u << 11);
+            cp(s, 0x60, 3);
+            cp(s, 0x70, 1 | 3u << 1 | 6u << 4 | 1u << 10 | 1u << 21 | 3u << 22 | 8u << 25);
+            cp(s, 0xA0, phys);
+            cp(s, 0xB0, 6);
+            cp(s, 0xA1, phys + 0x4000);
+            cp(s, 0xB1, 3);
+            cp(s, 0xA4, phys + 0x8000);
+            cp(s, 0xB4, 4);
+            for (size_t i = 0; i < s.n; i++) {
+                re4_gx_put_u8(bytes[i]);
+            }
+            for (int twice = 0; twice < 2; twice++) {
+                Stream c = {bytes, 0};
+                c.u8_(0x40);
+                c.u32_(phys + listAt);
+                c.u32_(listSize);
+                for (size_t i = 0; i < c.n; i++) {
+                    re4_gx_put_u8(bytes[i]);
+                }
+                if (twice == 0 && frame % 4 == 2) {
+                    re4_gx_wait_jobs();
+                    m[change] ^= 1;  // (as after GXDrawDone)
+                }
+            }
+            if (frame % 4 == 2) {
+                re4_gx_wait_jobs();
+                m[change] ^= 1;
+            }
+            copyDisp(xfb);
+            const Re4GxChunk* got = re4_core_gx_acquire();
+            if (!got) {
+                bad = 1 + frame;
+                break;
+            }
+            // every corner's bytes, in the order they are drawn
+            static u8 now[1 << 20];
+            size_t used = 0;
+            for (u32 at = 0; at < got->opWords; at += 1 + (got->ops[at] >> 8)) {
+                if ((got->ops[at] & 0xFF) != RE4_GX_OP_DRAW) {
+                    continue;
+                }
+                Re4GxDraw d;
+                memcpy(&d, got->ops + at + 1, sizeof(d));
+                (pass ? with : without) += d.vertexCount;
+                for (u32 i = 0; i < d.indexCount; i++) {
+                    const u32 v = got->indices[d.indexOffset + i];
+                    if (v >= d.vertexCount || used + d.stride > sizeof(now)) {
+                        bad = 1 + frame;
+                        break;
+                    }
+                    memcpy(now + used, got->vertices + d.vertexOffset + (size_t) v * d.stride, d.stride);
+                    used += d.stride;
+                }
+            }
+            re4_core_gx_release(got);
+            if (pass == 0) {
+                n = used;
+                memcpy(before, now, n);
+            } else if (n != used || n < (size_t) tris * 3 * 2 * 12 || memcmp(before, now, n) != 0) {
+                bad = 1 + frame;
+            }
+        }
+    }
+    re4_gx_weld(was);
+    re4_core_gx_detach();
+    *share = without ? (unsigned) (with * 100 / without) : 100;
+    return bad;
+}
+
 // A texture and a palette in the mods' place (patch 0914), above the GameCube's 64 MB: the texture registers carry
 // 24 bits of address / 32 (patch 0920; with 21 they wrapped to MEM1 and a skin's textures came out as noise). Its own
 // test, after the fingerprint: the decoder keeps texture keys from one test to the next.

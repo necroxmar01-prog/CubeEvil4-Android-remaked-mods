@@ -334,6 +334,32 @@ void re4_backpack_wear(void* model, int where)
     ((cModel*) model)->addModel(info);
 }
 
+// free_move.cpp re4_player_after_routine, each frame while he moves (DevJunior, 26.12.2026: "me puse la mochila y no aparece de
+// inmediato hasta pasar de zona"): the sub screen's end makes his body anew only on some ways out (the merchant's is not one),
+// so it was hung on him at the next room's start. Now on the first frame he has it, before his matrices are made.
+// Returns whether it was put on (the runtime test)
+int re4_backpack_frame(void* player)
+{
+    if (!player || player != (void*) pPL || !worn() || StaFlagChk(pG, STA_SUB_SCRN) || StaFlagChk(pG, STA_EVENT)) {
+        return 0;
+    }
+    static unsigned last;
+    if (pG->Frame_cnt - last < 15u && pG->Frame_cnt >= last) {
+        return 0;  // (looked for twice a second; no line a frame in the log if there is no room for it)
+    }
+    last = pG->Frame_cnt;
+    const cModelInfo* before = ((cModel*) player)->pModelInfo;
+    int n = 0, now = 0;
+    for (const cModelInfo* i = before; i; i = i->pList) {
+        n++;
+    }
+    re4_backpack_wear(player, 0);
+    for (const cModelInfo* i = before; i; i = i->pList) {
+        now++;
+    }
+    return now > n;
+}
+
 // Patch 1020 (sscrn.cpp SubScreenRoomInit, ss_shop.cpp buyItem; DevJunior, 23.12.2026, 18:52: "y te ofrezca un espacio extra en
 // el inventario"): the case's size (0..3: 60, 77, 96, 120 cells) by the cases he has, one step more with the backpack;
 // `size` (the game's own) without it. Counted from the items each time: the rooms call it again and again.

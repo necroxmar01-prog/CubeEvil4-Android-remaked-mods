@@ -45,6 +45,7 @@ extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // 
 extern "C" void re4_formats_part_loaded(const char* name, int nest, int index, const void* part, unsigned addr);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" int re4_player_modded(void);                        // runtime/dvd.cpp: the player's file is a mod
+extern "C" void* re4_story_char_leon(void);                    // runtime/cheats.cpp: Leon's archive behind a stand-in, or 0
 extern "C" int re4_backpack_is(const void* model);             // runtime/mod_items.cpp
 int PlSetCostume();                                            // pl_sub.cpp
 
@@ -81,6 +82,7 @@ int gTried = -1;          // the outfit a room restart was asked for (once per c
 bool gForced = false;     // an outfit of the app's was put on (back to the story's rule once it is chosen again)
 int gLastNo = -1;         // the last long weapon Leon held, -1 none
 int gLastType = 0;
+int gLastChar = 0;        // the character it was held by
 int gLoadedNo = -1;       // the weapon whose archive is at kBackAddr (the rocket launcher needs none)
 int gLoadedType = -1;
 cObj* gObj = 0;           // the body on the back
@@ -197,6 +199,13 @@ struct BackModel {
 
 BackModel backModel(int no, int type)
 {
+    // HUNK's and Ada's TMP and her semi-automatic rifle are their own files (cheats.cpp ownWeapon), as in their hands
+    if (pG && no == 0xB && type == 0 && pG->pl_type == 3) {
+        return {"em/wep29.drs", 6, 5};
+    }
+    if (pG && no == 0xB && type >= 0 && type <= 3 && pG->pl_type == 2) {
+        return {"em/wep39.drs", 6, 5};  // wep39.cpp: one model for every type
+    }
     switch (no) {
     case 0x7:
         return {"em/wep07.drs", 5, 6};  // wep07.cpp cObjShotgun
@@ -425,9 +434,24 @@ extern "C" float re4_back_front(const void* model, int s)
 // The back's surface in the chest's space: the farthest back point of Leon's models (his body and its parts, as
 // drawn: the bind pose, model space) between the shoulder blades (1250..1450 high, within 120 of the spine), 5 into
 // it (the cloth gives); -137 (the disc's Leon) when there is none
+// (26.12.2026, for the other characters: each has his own height) measured round his own chest joint, 110 under it to 90 over it
+// for Leon's, whose joint is 1360 high
 extern "C" float re4_back_surface(const void* firstInfo)
 {
-    float minZ = 1e9f;
+    float minZ = 1e9f, chestY = 1360.0f, chestZ = -13.4f;  // parts 2's joint (its bind position)
+    const cModelInfo* const body = (const cModelInfo*) firstInfo;
+    if (body && body->model_addr && body->model_addr->pHead && body->model_addr->nParts > 2) {
+        const ModelDataHead* const h = body->model_addr->pHead;
+        float y = 0.0f, z = 0.0f;
+        for (int i = 2, k = 0; i >= 0 && i < body->model_addr->nParts && k < 8; i = h[i].parentNo == 0xFF ? -1 : h[i].parentNo, k++) {
+            y += h[i].center.y;
+            z += h[i].center.z;
+        }
+        if (y > 700.0f && y < 2200.0f && z > -200.0f && z < 200.0f) {
+            chestY = y;
+            chestZ = z;
+        }
+    }
     for (const cModelInfo* info = (const cModelInfo*) firstInfo; info && info->model_addr; info = info->pList) {
         const cModelData* d = info->model_addr;
         const s16* v = (const s16*) d->vtxOrig;
@@ -437,16 +461,17 @@ extern "C" float re4_back_surface(const void* firstInfo)
         }
         for (u32 i = 0; i < d->nVtx; i++, v += 4) {
             const float x = v[0] / sc, y = v[1] / sc, z = v[2] / sc;
-            if (y > 1250.0f && y < 1450.0f && x > -120.0f && x < 120.0f && z < minZ) {
+            if (y > chestY - 110.0f && y < chestY + 90.0f && x > -120.0f && x < 120.0f && z < minZ) {
                 minZ = z;
             }
         }
     }
-    const float chestZ = -13.4f;  // parts 2's joint (its bind position)
     return minZ < 0.0f && minZ > -400.0f ? minZ - chestZ + 5.0f : -137.0f;
 }
 
 namespace {
+
+const char* const kChar[8] = {"Leon", "Ashley", "Ada", "HUNK", "Krauser", "Wesker", "?", "?"};
 
 // Puts our body on the carrier's chest (parts 2) as the placement word wants; measures the back on the carrier's
 // own models (a skin, or the event's Leon with the event's parts)
@@ -471,7 +496,7 @@ void placeOn(cObj* obj, cModel* carrier, int adjustWord, bool log)
     if (log) {
         re4_log("wardrobe: weapon 0x%x type %d on the back of %s (bounds centre %.0f %.0f %.0f, half %.0f %.0f %.0f; "
                 "at %.0f %.0f %.0f, turned %.0f degrees)", gObjNo, gObjType,
-                carrier == (cModel*) pPL ? "Leon" : "the event's Leon", c[0], c[1], c[2], s[0], s[1], s[2], p[0],
+                carrier != (cModel*) pPL ? "the event's Leon" : kChar[pG->pl_type & 7], c[0], c[1], c[2], s[0], s[1], s[2], p[0],
                 p[1], p[2], a[2] * 57.2958f);
     }
 }
@@ -528,7 +553,8 @@ void showBack(cModel* carrier)
         }
         arc = (const PlArc*) (unsigned long) gBackAt;
     } else {
-        arc = pG->pPlayer;
+        // the launcher: of the characters only Leon's archive has it (HUNK's has Leon's table); re4_ganado_rocket's rule
+        arc = pG->pl_type == 0 || pG->pl_type == 3 ? (const PlArc*) pG->pPlayer : (const PlArc*) re4_story_char_leon();
     }
     void* bin = arcEntry(arc, m.bin);
     void* tpl = arcEntry(arc, m.tpl);
@@ -545,6 +571,10 @@ void showBack(cModel* carrier)
         gLastNo = -1;
         return;
     }
+    // (DevJunior, 26.12.2026, picture 1798270261791: the weapon on his back all black in the merchant's cave) lit by the lights
+    // that light him, as the weapon in his hands is (objWep.cpp), not by those for the room's things
+    static const Vec kAt = {0.0f, 0.0f, 0.0f}, kWide = {500.0f, 0.0f, 0.0f};
+    obj->LightInfo.init2(1, 1, &kAt, &kWide, 1);
     obj->atari.off();
     obj->setNoClip(1);
     obj->setNoSuspend(1);  // also while an event suspends the room's objects
@@ -616,8 +646,18 @@ void backFrame()
     if (!gBack.load(std::memory_order_relaxed) && !gObj) {
         return;
     }
-    if (!pG || !pPL || pG->pl_type != 0) {
+    // (DevJunior, 26.12.2026: "el tema de armas en la espalda en todos los personajes") Leon, and in the story whoever plays in
+    // his place: they carry his case. Not Ashley (type 1), not The Mercenaries and Ada's own games
+    if (!pG || !pPL || (pG->pl_type != 0 && !(pG->pl_type >= 2 && pG->pl_type <= 5 && storyGame()))) {
         showBack(0);
+        return;
+    }
+    if (pG->pl_type != gLastChar) {  // another character: his own weapon files, his own back
+        dropObj("another character");
+        gWait = 5;
+        gLoadedNo = gLoadedType = -1;
+        gLastNo = -1;
+        gLastChar = pG->pl_type;
         return;
     }
     const int no = pG->weapon_no;

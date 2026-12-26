@@ -75,6 +75,77 @@ extern "C" int re4_move_crouched(void);  // runtime/locomotion.cpp
 extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
+// (DevJunior, 26.12.2026, pictures 1798270698337 to ..524 and report 20261226-011913: a Ganado walking off through the wood
+// with his trunk level in the air) The finishers' motions turn the root's bone (part 0) of the one they are done to, up to 152
+// degrees at their end; none of the game's or the pack's own motions for him has a key for it, and the game keeps what a
+// bone without keys had. Whoever lived through a finisher (r6-throw: 89 degrees) got up and walked on like that. Now the
+// first motion after it that has no key for that bone finds it straight; the game's blend from the last pose does the rest.
+struct Rooted {
+    cEm* em;
+    const void* clip;
+};
+Rooted gRooted[8];
+unsigned gRootedSaid;
+
+bool turnsRoot(const MOTION_INFO& w)
+{
+    for (int i = 0; i < w.Joint_num; i++) {
+        const int kind = w.pJoint_kind[i] & 0xFF;
+        if (w.pJoint_no[i] == 0 && kind != 1 && kind != 0x40 && (kind & 2)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void rootFrame(unsigned)
+{
+    for (Rooted& r : gRooted) {
+        cEm* em = r.em;
+        if (!em) {
+            continue;
+        }
+        if (!em->isAlive() || !em->pList || !em->Motion.pMot) {
+            r.em = 0;
+            continue;
+        }
+        if ((const void*) em->Motion.pMot == r.clip || turnsRoot(em->Motion)) {
+            continue;
+        }
+        Vec& a = em->getPartsPtr(0)->ang;
+        if (a.x != 0.0f || a.y != 0.0f || a.z != 0.0f) {
+            if (gRootedSaid++ < 12) {
+                re4_log("finisher: Ganado id %#x goes on after it (r %d/%d): his root was left turned %.0f %.0f %.0f degrees, straight again",
+                        (unsigned) em->id, (int) em->r_no_0, (int) em->r_no_1, (double) (a.x * 57.29578f), (double) (a.y * 57.29578f),
+                        (double) (a.z * 57.29578f));
+            }
+            a.x = a.y = a.z = 0.0f;
+        }
+        r.em = 0;
+    }
+}
+
+void rootNote(cEm* em)
+{
+    static bool hooked;
+    if (!hooked) {
+        hooked = true;
+        re4_add_frame_hook(rootFrame);
+    }
+    Rooted* to = &gRooted[0];
+    for (Rooted& r : gRooted) {
+        if (r.em == em) {
+            to = &r;
+            break;
+        }
+        if (!r.em) {
+            to = &r;
+        }
+    }
+    to->em = em;
+    to->clip = em->Motion.pMot;
+}
+
 const unsigned kMaxBytes = 0x480000;  // the archive at most (38 finishers: 3.3 MB)
 const int kMax = 48;                  // finishers at most
 const int kCatchFrames = 8;           // frames in which Leon closes the catch's gap (EmCatchMotionMove)
@@ -1025,6 +1096,7 @@ int re4_escape_start(void* emv, int back)
     gGround = false;
     gStab = 0;
     MotionSetCore(em, &em->Motion, t.enemy, t.seq, 5, 1, 0);
+    rootNote(em);
     EmCatchPLSet(em, t.ang, 1, t.x, 0.0f, t.z, plFinish);
     // the Ganado faces as in the pair at once (his escape's routine moves him by his motion alone, not by the catch)
     em->ang.y = LIMIT_ANGLE(em->ang.y + em->Catch_dir + t.heading - PI + t.ang);
@@ -1062,6 +1134,7 @@ static int grabHold(void* emv, int kind, float* ang, float* x, float* z)
     gFailEm = 0;
     const Finish& t = gFin[pick];
     MotionSetCore(em, &em->Motion, t.enemy, 0, 5, 1, 0);
+    rootNote(em);
     *ang = t.ang;
     *x = t.x;
     *z = t.z;
@@ -1132,6 +1205,7 @@ void re4_grab_fail(void* emv)
         const Finish& t = gFin[i];
         if (t.kind == end) {
             MotionSetCore(em, &em->Motion, t.enemy, t.seq, 5, 1, 0);
+            rootNote(em);
             gFailEm = em;
             gFailLeon = gDeadLeon = t.leon;
             gDeadFrame = end == 10 ? 50.0f : 40.0f;

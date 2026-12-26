@@ -622,10 +622,10 @@ def hides(p, w, keep_off, what):
     return True
 
 
-def bushes(mesh, room, ground, tex, keep_off, rng, count=300):
+def bushes(mesh, room, ground, tex, keep_off, rng, houses, count=300):
     """Autumn undergrowth behind the fences: two crossed cards each."""
     way = np.concatenate([t.reshape(-1, 3) for _, x, t in room if x in OPEN or x in ROOFS])[:, [0, 2]]
-    got = tries = 0
+    got = tries = small = out = 0
     while got < count and tries < 30000:
         tries += 1
         p = way[rng.integers(len(way))] + rng.uniform(-12000, 12000, 2)
@@ -639,6 +639,17 @@ def bushes(mesh, room, ground, tex, keep_off, rng, count=300):
         w, yaw, u = h * rng.uniform(1.0, 1.5), rng.uniform(0, 3.14), int(rng.integers(2)) * 0.5
         if hides(p, w, keep_off, "bush"):
             continue
+        # its leaves stay out of the houses: as wide as there is room to the next wall, or none
+        room_for = 2 * (houses.near(p) - 200)
+        if houses.indoors(p, y) or room_for < 1300:
+            out += 1
+            continue
+        if w > room_for:
+            small += 1
+            w, h = room_for, h * max(room_for / w, 0.6)
+        if houses.reaches_in(p, y, w):
+            out += 1
+            continue
         foot = np.array([p[0], y - 120, p[1]])
         for k in range(2):
             s = np.array([math.cos(yaw + k * 1.57), 0, math.sin(yaw + k * 1.57)])
@@ -649,7 +660,7 @@ def bushes(mesh, room, ground, tex, keep_off, rng, count=300):
                 n = [unit(f * side * 0.5 + UP * g) for g in (0.2, 0.2, 0.9, 0.9)]
                 for i in ((0, 1, 2), (0, 2, 3)):
                     mesh.tri(tex, [q[j] for j in i], [uv[j] for j in i], [n[j] for j in i])
-    print("  %d bushes" % got)
+    print("  %d bushes, %d left out and %d made smaller at the houses" % (got - out, out, small))
 
 
 def hills(mesh, tex, rng):
@@ -706,6 +717,49 @@ class Houses:
                 points.append((g @ q)[:, [0, 2]])
         self.roof, self.points = np.array(self.roof), np.concatenate(points)
         self.low, self.high = self.roof.min(1), self.roof.max(1)
+        # (DevJunior, 26.12.2026, picture 1798269886690: "algunas casa aún tienen vegetación dentro") whatever is over one's head,
+        # whichever picture it wears: porches and sheds are roofed with others too
+        lid = np.concatenate([t for m, x, t in room if m not in (TREES, BIG_TREE) and x not in F.GROUND and len(t)])
+        n = np.cross(lid[:, 1] - lid[:, 0], lid[:, 2] - lid[:, 0])
+        a = np.linalg.norm(n, axis=1)
+        wide = np.ptp(lid[:, :, [0, 2]], axis=1).max(1)
+        self.lid = lid[(a > 1) & (np.abs(n[:, 1]) > 0.3 * a) & (wide < 25000)]
+        self.lid_low, self.lid_high = self.lid[:, :, [0, 2]].min(1), self.lid[:, :, [0, 2]].max(1)
+        self.side = lid[(a > 1) & (np.abs(n[:, 1]) <= 0.3 * a)]
+
+    def indoors(self, p, y):
+        """A roof or a ceiling between 1.7 m and 12 m over the ground `y` at `p`."""
+        for t in self.lid[((self.lid_low <= p) & (self.lid_high >= p)).all(1)]:
+            q = t[:, [0, 2]]
+            d = [(q[(i + 1) % 3] - q[i])[0] * (p - q[i])[1] - (q[(i + 1) % 3] - q[i])[1] * (p - q[i])[0] for i in range(3)]
+            if (min(d) >= 0 or max(d) <= 0) and y + 1700 < t[:, 1].mean() < y + 12000:
+                return True
+        return False
+
+    def eaves(self, p, y):
+        """Under a roof's edge outside: open sky within 1.3 m and no wall before it."""
+        at = np.array([p[0], y + 900, p[1]])
+        near = self.side[(self.side.min(1) <= at + 1400).all(1) & (self.side.max(1) >= at - 1400).all(1)]
+        a, e1, e2 = near[:, 0], near[:, 1] - near[:, 0], near[:, 2] - near[:, 0]
+        for t in np.arange(16) * math.pi / 8:
+            d = np.array([math.cos(t), 0, math.sin(t)]) * 1300
+            if self.indoors(np.array([p[0] + d[0], p[1] + d[2]]), y):
+                continue
+            h = np.cross(d, e2)
+            det = (e1 * h).sum(1)
+            ok = np.abs(det) > 1
+            det = np.where(ok, det, 1)
+            u = ((at - a) * h).sum(1) / det
+            q = np.cross(at - a, e1)
+            v, k = (q @ d) / det, (e2 * q).sum(1) / det
+            if not (ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (k >= 0) & (k <= 1)).any():
+                return True
+        return False
+
+    def reaches_in(self, p, y, w):
+        """Whether a plant `w` wide at `p` has any of its leaves under a roof."""
+        ring = [(0.0, 0.0)] + [(k * w / 2 * math.cos(t), k * w / 2 * math.sin(t)) for k in (0.35, 0.7, 1.0) for t in np.arange(12) * math.pi / 6]
+        return any(self.indoors(np.array([p[0] + i, p[1] + j]), y) for i, j in ring)
 
     def over(self, p):
         for t in self.roof[((self.low <= p) & (self.high >= p)).all(1)]:
@@ -740,18 +794,19 @@ def leafy_trees(mesh, room, ground, tex, keep_off, rng, houses, count=46):
             print("    %s: a tree %.1f m wide at (%.0f, %.0f), its crown in a house" % (
                 "left out" if inside else "now %.1f m" % (room_for / 1000), w / 1000, *p))
             w, h = (w, h) if inside else (room_for, h * max(room_for / w, 0.7))
+        inside = inside or houses.reaches_in(p, y, w)
         cards(Mesh() if inside or hides(p, w, keep_off, "tree") else mesh, tex, np.array([p[0], y - 200, p[1]]), w, h, side, 0.5, 3, rng)
     print("  %d leafy trees" % len(got))
 
 
-def grass(mesh, room, ground, tex, keep_off, rng, count=850):
+def grass(mesh, room, ground, tex, keep_off, rng, houses, count=850):
     """Dry tufts at the feet of walls and fences and along the ways' edges."""
     spots = []
     for _, x, t in room:
         if x in (WALL, 26, 27, 28, 29, 47, 49, 52):
             spots.append(t.reshape(-1, 3))
     spots = np.concatenate(spots)
-    got = tries = 0
+    got = tries = out = 0
     while got < count and tries < 40000:
         tries += 1
         p = spots[rng.integers(len(spots))] + np.r_[rng.uniform(-650, 650), 0, rng.uniform(-650, 650)]
@@ -762,11 +817,15 @@ def grass(mesh, room, ground, tex, keep_off, rng, count=850):
             continue
         got += 1
         h = rng.uniform(280, 760)
-        cards(mesh, tex, np.array([p[0], y - 25, p[2]]), h * rng.uniform(1.1, 1.9), h, int(rng.integers(2)) * 0.5, 0.5, 1, rng, 0.9)
-    print("  %d tufts of grass" % got)
+        w, side = h * rng.uniform(1.1, 1.9), int(rng.integers(2)) * 0.5
+        round_it = [p[[0, 2]]] + [p[[0, 2]] + np.array([math.cos(t), math.sin(t)]) * k * w / 2 for k in (0.5, 1.0) for t in np.arange(12) * math.pi / 6]
+        inside = any(houses.indoors(q, y) and not houses.eaves(q, y) for q in round_it)  # (its random numbers are drawn all the same)
+        out += inside
+        cards(Mesh() if inside else mesh, tex, np.array([p[0], y - 25, p[2]]), w, h, side, 0.5, 1, rng, 0.9)
+    print("  %d tufts of grass, %d more left out under roofs" % (got - out, out))
 
 
-def falling(mesh, tex, rng, houses, count=260):
+def falling(mesh, tex, ground, rng, houses, count=260):
     """Leaves in the air over the village, the same every LEAF_PERIOD upwards: moved down by up to one period they fall for ever."""
     indoors = 0
     for _ in range(count):
@@ -774,7 +833,8 @@ def falling(mesh, tex, rng, houses, count=260):
         x, y0, z, s = r * math.cos(t), rng.uniform(0, LEAF_PERIOD), r * math.sin(t), rng.uniform(45, 85)
         a = unit(rng.normal(size=3))
         b = unit(np.cross(a, rng.normal(size=3)))
-        if any(houses.over(np.array([x + i, z + j])) for i in (-900, 0, 900) for j in (-900, 0, 900)):
+        y = ground(x, z)
+        if any(houses.over(np.array([x + i, z + j])) or y is not None and houses.indoors(np.array([x + i, z + j]), y) for i in (-900, 0, 900) for j in (-900, 0, 900)):
             indoors += 1
             continue
         for k in range(3):
@@ -1120,11 +1180,11 @@ def main():
     torches(foot, shine, fires, room, ground, tex["timber"], tex["flame"], tex["halo"], rng)
     mist(fog, room, ground, tex["mist"], rng)
     pines(far, room, ground, tex["pine"], rng)
-    bushes(far, room, ground, tex["bush"], keep, rng)
     houses = Houses(room)
+    bushes(far, room, ground, tex["bush"], keep, rng, houses)
     leafy_trees(far, room, ground, tex["tree"], keep, rng, houses)
-    grass(green, room, ground, tex["grass"], keep, rng)
-    falling(air, tex["leaf"], rng, houses)
+    grass(green, room, ground, tex["grass"], keep, rng, houses)
+    falling(air, tex["leaf"], ground, rng, houses)
     hills(wide, tex["hill"], rng)
 
     print("  %d parts of the disc's plants cut sharply" % sharp_plants(smd, pal))

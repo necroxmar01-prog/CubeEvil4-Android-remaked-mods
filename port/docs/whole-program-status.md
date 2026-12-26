@@ -27152,3 +27152,22 @@ Berichte von DevJunior, 20:28 und 20:56 (HUNK, r100 und r101).
   Auf seinen Wunsch: solange er nichts gewählt hat, ist er an, wenn ein eingeschaltetes Paket `melee/fists.dat` mitbringt (`ModSwitch.anyHolds`); ohne so ein Paket bleibt R2 ohne Zielen das
   schnelle Nachladen. Eine eigene Wahl im Menü gilt immer. Der Bericht nennt jetzt, woher der Stand kommt.
 - Test: `ModSwitchTests` 0 Fehler (neu: Paket gefunden, ausgeschaltetes nicht). Die App baut nur die CI. Auf Geräten ungetestet.
+
+### 26.12.2026 (20): Ganados mit waagerechtem Rumpf nach einem Finisher, gleiche Ecken nur einmal, Waffe auf dem Rücken für alle, Rucksack sofort
+
+- DevJunior (01:08 bis 01:38, drei Berichte vom Odin 2 Portal, Bilder): HUNK mit verschobenem Rumpf, ein Ganado geht mit waagerechtem Oberkörper weiter, „que el juego aproveche bien los
+  recursos y no se caliente en vano“, Waffe auf dem Rücken bei allen, Rucksack erst nach einem Raumwechsel, Pflanzen in Häusern (r101), zwei Skins zu schmal.
+- **Ganado (Ursache belegt):** Die Hälften der Gegner in `finish.dat` drehen Teil 0 (34 Clips, am Ende bis 152 Grad; `r6-throw`, das im Bericht stand, 89). Kein Gang und kein
+  Aufstehen hat dafür Schlüssel, und das Spiel behält, was ein Knochen ohne Schlüssel hatte. `finisher.cpp rootFrame`: die erste Bewegung danach ohne solchen Schlüssel stellt ihn
+  gerade (mit Zeile im Protokoll). Kein Laufzeittest dafür: nur an den Clipdaten geprüft.
+- **HUNK (Ursache nicht gefunden):** Die Spielerhälften drehen Teil 0 nicht. `lying.cpp straighten`: Wächter über Stehen, Gehen, Laufen, Zielen; steht der Weg Hüfte zu Hals länger als fünf Bilder
+  über 54 Grad schief, kommt der Rumpf auf seine letzte aufrechte Haltung zurück, und das Protokoll nennt den ganzen Zustand („posture: …“). Ausgenommen: Aufheben, Hocken. Nach dem Zielen am Boden
+  beginnt das nächste Zielen waagerecht. Laufzeittest in `re4_lie_probe`.
+- **Gleiche Ecken nur einmal** (`gx_decode.cpp weldOf`): Dreieckslisten der Skins schickten jede Ecke als eigenen Punkt. Gemessen an den Listen: Körper R.P.D. 65.535 → 13.522, HUNK 122.877 → 54.443.
+  Wirkt auf Umwandeln, Kopieren, Zwischenbild, Echtzeitschatten und Vertex-Shader. Einmal bestimmt, danach nur geprüft (Hash der Liste). `RE4_GX_WELD=0`: wie vorher. Test: jede
+  gezeichnete Ecke bytegleich mit und ohne, auch bei Änderungen mitten im Bild. Gewinn auf dem Gerät noch nicht gemessen; die Zeile „GX core“ nennt die gesparten Ecken.
+- **Waffe auf dem Rücken** (`wardrobe.cpp`): auch HUNK, Ada, Krauser und Wesker in der Geschichte (Brusthöhe aus dem eigenen Skelett, TMP von HUNK und Ada aus ihren Dateien, Raketenwerfer aus Leons
+  Archiv); beleuchtet wie die Waffe in der Hand (vorher die Lichter der Raumgegenstände: schwarz in der Höhle des Händlers).
+- **Rucksack** (`mod_items.cpp re4_backpack_frame`): sofort nach dem Kauf auf dem Rücken.
+- **r101** (`room_village_build.py`): Büsche und Gras achten jetzt auch auf die Häuser (jede Decke zählt, Traufen außen bleiben bewachsen); 55 Büsche weg, 55 kleiner, 249 Grasbüschel weg.
+- Test: i686, x86_64, armhf 0 Baufehler, Laufzeittests 0 Fehler (armhf nur der bekannte Filmtest). Auf Geräten ungetestet.

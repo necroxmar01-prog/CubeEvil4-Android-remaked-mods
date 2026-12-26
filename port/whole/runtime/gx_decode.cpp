@@ -649,6 +649,7 @@ long long gChunkCpuAt;                // the core thread's processor time at the
 
 extern std::atomic<u32> gKeptVertices;  // (the vertex jobs, below)
 extern std::atomic<size_t> gKeptBytes;
+extern double gWeldedVertices;
 void forgetKept();
 
 // A display copy ends the chunk: queue it, start the next one if a renderer
@@ -692,11 +693,12 @@ void chunkBoundary(u32 xfb, u32 width, u32 height)
             re4_log("GX core: 600 chunks, %.1f ms each, of it %.1f ms waiting for the renderer, %.1f ms idle, "
                     "%.0f KB FIFO, %.0f KB display lists, %.0f vertices; %s; vertices: %.0f batches in %.1f ms on "
                     "%d more threads (with the core thread's share), %.0f draws at once; %.0f vertices kept from the picture "
-                    "before (%.1f MB)",
+                    "before (%.1f MB), %.0f corners of models left out, the same vertex as another",
                     gFrameMs / 600.0, gWaitMs / 600.0, (idle - gIdleAt) / 1e6 / 600.0, gFifoBytes / 1024.0 / 600.0,
                     gListBytes / 1024.0 / 600.0, gFifoVertices / 600.0, use, gJobCount / 600.0,
                     convertMs, gJobsOn ? gWorkers : 0, gJobInline / 600.0,
-                    keptVertices, gKeptBytes.load() / 1048576.0);
+                    keptVertices, gKeptBytes.load() / 1048576.0, gWeldedVertices / 600.0);
+            gWeldedVertices = 0;
             gJobCount = gJobInline = 0;
             gIdleAt = idle;
             gTimedChunks = 0;
@@ -1440,6 +1442,8 @@ struct DrawEntry {
     u16* ix;
     u32 count, kind, o;
     bool be, stable;
+    const u16* weld;    // (gWelds) the corners as places in `in`, or 0: every corner its own vertex
+    u32 corners;
     u64 result;  // RE4_GX_JOB_CHECK=1: a hash of its vertices converted when the draw came
 };
 // RE4_GX_JOB_CHECK=1 (diagnosis): every draw also converted at once on the core thread; a batch
@@ -1678,12 +1682,124 @@ u32 convertOrCopy(const DrawEntry& d, VertexBlock& blk)
     return skipped;
 }
 
+// --- corners that are the same vertex ---------------------------------------------------
+//
+// (26.12.2026, DevJunior: "que el juego aproveche bien los recursos y no se caliente en vano") The models of the skins are
+// triangle lists: every corner of every triangle its own vertex, 126,000 for a figure of 43,000 triangles that has 30,000 to
+// 54,000. Each was converted by the core, copied to the GPU, moved for the in-between picture, taken for the real-time
+// shadows and run through the vertex shader, several times a picture. Two corners whose bytes in the list are the same
+// (the same places in the same arrays, the same matrices) are the same vertex: a larger triangle list is drawn as its distinct
+// vertices and their indices. Which they are is worked out once and used as long as the list's bytes stay the same (hashed at
+// every use). Core thread only. RE4_GX_WELD=0: as before.
+const u32 kWeldLeast = 192;          // corners
+struct Weld {
+    u64 hash = 0;
+    u32 corners = 0, inSize = 0, unique = 0;  // unique 0: not worked out, or not worth it
+    bool known = false, tried = false;
+    u32 misses = 0, rest = 0, seen = 0;
+    std::vector<u8> in;              // the distinct vertices' bytes
+    std::vector<u16> ix;             // each corner's place in them
+};
+std::unordered_map<u64, std::unique_ptr<Weld>> gWelds;
+std::vector<u32> gWeldTable;
+const char* const gWeldEnv = getenv("RE4_GX_WELD");
+int gWeldOn = !gWeldEnv || *gWeldEnv != '0';
+double gWeldedVertices;              // left out since the last line of the log
+
+void weldBuild(Weld& w, const u8* data, u32 count, u32 inSize)
+{
+    w.unique = 0;
+    w.in.clear();
+    w.ix.clear();
+    if (count > 0x10000) {
+        return;
+    }
+    u32 size = 1024;
+    while (size < count * 2) {
+        size *= 2;
+    }
+    gWeldTable.assign(size, 0);
+    w.ix.resize(count);
+    const u32 most = count / 3 * 2;  // worth it from a third fewer on
+    u32 n = 0;
+    for (u32 c = 0; c < count; c++) {
+        const u8* v = data + (size_t) c * inSize;
+        u32 at = (u32) quickHash(v, inSize, 7) & (size - 1);
+        while (gWeldTable[at] && memcmp(w.in.data() + (size_t) (gWeldTable[at] - 1) * inSize, v, inSize) != 0) {
+            at = (at + 1) & (size - 1);
+        }
+        if (!gWeldTable[at]) {
+            if (n == most) {
+                w.in.clear();
+                w.ix.clear();
+                return;
+            }
+            w.in.insert(w.in.end(), v, v + inSize);
+            gWeldTable[at] = ++n;
+        }
+        w.ix[c] = (u16) (gWeldTable[at] - 1);
+    }
+    w.unique = n;
+}
+
+// The distinct vertices of the list's triangles at `data`, or 0: drawn as they come
+const Weld* weldOf(const u8* data, u32 count, u32 inSize)
+{
+    if (!gWeldOn || count < kWeldLeast || inSize == 0) {
+        return nullptr;
+    }
+    const u64 words[2] = {(u64) (uintptr_t) data, (u64) count << 32 | inSize};
+    std::unique_ptr<Weld>& place = gWelds[hashBytes((const u8*) words, sizeof(words), 0x57454C44ull)];
+    if (!place) {
+        place.reset(new Weld);
+    }
+    Weld& w = *place;
+    w.seen = gKeptClock.load(std::memory_order_relaxed);
+    if (w.rest) {
+        w.rest--;
+        return nullptr;
+    }
+    const u64 hash = quickHash(data, (size_t) count * inSize, 3);
+    if (!w.known || w.hash != hash || w.corners != count || w.inSize != inSize) {
+        if (w.known && ++w.misses >= 3) {  // it keeps changing
+            w.misses = 0;
+            w.rest = kKeepRest;
+        }
+        if (w.unique) {
+            re4gx::finishJobs();  // (a batch may still read the old ones)
+        }
+        w.known = true;
+        w.tried = false;
+        w.hash = hash;
+        w.corners = count;
+        w.inSize = inSize;
+        w.unique = 0;
+        return nullptr;  // worked out when it comes the same a second time
+    }
+    if (!w.tried) {
+        w.tried = true;
+        weldBuild(w, data, count, inSize);
+    }
+    if (!w.unique) {
+        if (!w.rest) {
+            w.rest = kKeepRest;  // little to gain: not even hashed for a while
+            w.known = true;
+        }
+        return nullptr;
+    }
+    w.misses = 0;
+    return &w;
+}
+
 // Between two pictures (no batch under way): what was not drawn for a while goes
 void forgetKept()
 {
     const u32 now = gKeptClock.fetch_add(1) + 1;
     if (now % 60 != 0) {
         return;
+    }
+    for (auto it = gWelds.begin(); it != gWelds.end();) {
+        it = now - it->second->seen > 300u ? gWelds.erase(it) : std::next(it);
     }
     const bool full = gKeptBytes.load() > kKeepBudget / 4 * 3;
     for (auto it = gKept.begin(); it != gKept.end();) {
@@ -1714,7 +1830,13 @@ bool runOneJob(VertexBlock& blk)
     for (u32 e = b.begin; e < b.end; e++) {
         const DrawEntry& d = gEntries[e];
         skipped += convertOrCopy(d, blk);
-        writeIndices(d.kind, d.count, d.o, d.ix);
+        if (d.weld) {
+            for (u32 c = 0; c < d.corners; c++) {
+                d.ix[c] = (u16) (d.o + d.weld[c]);
+            }
+        } else {
+            writeIndices(d.kind, d.count, d.o, d.ix);
+        }
         if (gJobCheck && hashBytes(d.out, (size_t) d.count * d.snap->f.stride, 0) != d.result) {
             re4_log("GX job check: a draw of %u vertices came out differently than when it came (entry %u): "
                     "memory it reads changed meanwhile",
@@ -1873,7 +1995,7 @@ namespace {
 // A draw's vertices as an entry of the batch being filled. False when its bytes do not fit the
 // store (converted at once then).
 bool addEntry(u32 vat, const Format& f, const DrawArrays& arrays, const u8* data, bool stable, u32 count, bool be,
-              u8* out, u16* ix, u32 kind, u32 o)
+              u8* out, u16* ix, u32 kind, u32 o, const Weld* weld = nullptr)
 {
     const u8* in = data;
     if (!stable) {
@@ -1923,6 +2045,8 @@ bool addEntry(u32 vat, const Format& f, const DrawArrays& arrays, const u8* data
     e.o = o;
     e.be = be;
     e.stable = stable;
+    e.weld = weld ? weld->ix.data() : nullptr;
+    e.corners = weld ? weld->corners / 3 * 3 : 0;
     if (gJobCheck) {
         std::vector<u8> now((size_t) count * f.stride);
         convertVertices(f, arrays, in, count, be, now.data(), gBlock);
@@ -1962,13 +2086,21 @@ void draw(u8 op, u32 count, const u8* data, bool be, bool stable)
     for (u32 i = 0; i < 8; i++) {
         arrays.a[4 + i] = f.texMode[i] >= 2 ? array(4 + i) : kNone;
     }
+    const u32 kind = op & 0xF8;
+    const u32 corners = count;
+    // a model's triangle list: its distinct vertices alone (weldOf)
+    const Weld* const weld = gJobsOn && stable && kind == 0x90 ? weldOf(data, count, f.inSize) : nullptr;
+    if (weld) {
+        data = weld->in.data();
+        count = weld->unique;
+        gWeldedVertices += corners - count;
+    }
     // the place of the vertices and indices in the chunk (batches write there: they must not move)
     const u32 base = (u32) c->vertices.size();
     const size_t vertexEnd = base + (size_t) count * f.stride;
-    const u32 kind = op & 0xF8;
     std::vector<u16, NoInit<u16>>& ix = c->indices;
     const u32 first = (u32) ix.size();
-    const size_t added = indexCount(kind, count);
+    const size_t added = indexCount(kind, corners);
     if (vertexEnd > c->vertices.capacity() || first + added > ix.capacity()) {
         re4gx::finishJobs();
         c->vertices.reserve(std::max(vertexEnd, c->vertices.capacity() * 2));
@@ -2008,7 +2140,7 @@ void draw(u8 op, u32 count, const u8* data, bool be, bool stable)
     const u32 o = join ? last.vertexCount : 0;
     u8* out = c->vertices.data() + base;
     u16* w = ix.data() + first;
-    if (!gJobsOn || !addEntry(vat, f, arrays, data, stable, count, be, out, w, kind, o)) {
+    if (!gJobsOn || !addEntry(vat, f, arrays, data, stable, count, be, out, w, kind, o, weld)) {
         gStats.skipped += convertVertices(f, arrays, data, count, be, out, gBlock);
         writeIndices(kind, count, o, w);
         gJobInline++;
@@ -2843,6 +2975,14 @@ void re4_gx_wait_jobs(void)
 // Tests (runtime_tests.cpp): the vertex jobs on `n` workers (started as needed, at most 3), none
 // (0: every draw on the core thread) or as by default (-1). Returns the workers running.
 // the runtime test: 0 every draw converted anew, 1 unchanged ones kept; returns the vertices copied since the last call
+int re4_gx_weld(int on)
+{
+    re4gx::finishJobs();
+    const int was = gWeldOn;
+    gWeldOn = on;
+    return was;
+}
+
 unsigned re4_gx_keep_vertices(int on)
 {
     re4gx::finishJobs();

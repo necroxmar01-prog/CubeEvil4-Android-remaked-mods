@@ -2855,6 +2855,13 @@ int re4_move_heavy_legs(void* p)
     return heavyUpper(pl);
 }
 
+// runtime/lying.cpp (the posture guard): 1 while a motion that rightly bends him plays in a plain routine: something picked
+// up, the crouch
+int re4_move_bends(void)
+{
+    return gPickNow >= 0 || gCrouched || gCrouchClipNow >= 0 ? 1 : 0;
+}
+
 // For the tests: the movements the active archive holds
 // runtime/dodge.cpp: a dodge ended on the move; for `frames` no start or stop clip
 void re4_move_carry(int frames)

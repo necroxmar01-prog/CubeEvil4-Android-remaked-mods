@@ -1530,6 +1530,7 @@ extern "C" void re4probe_gx_produce(void* fifo, void* xfb, int frames, int init)
 extern "C" unsigned long long re4probe_gx_fingerprint(void* fifo, void* mem, void* xfb, int frames);
 extern "C" int re4_gx_threads(int n);
 extern "C" int re4probe_gx_keep(void* fifo, void* mem, void* xfb, unsigned* kept);
+extern "C" int re4probe_gx_weld(void* fifo, void* mem, void* xfb, unsigned* share);
 extern "C" int re4_gx_threads(int n);
 extern "C" unsigned re4probe_gx_bench(void* fifo, void* mem, void* xfb, int frames);
 
@@ -1708,8 +1709,14 @@ static void testGx()
     const int differs = re4probe_gx_keep((void*) (unsigned long) 0x82800000u, (void*) (unsigned long) 0x82900000u,
                                          (void*) (unsigned long) 0x82830000u, &kept);
     re4_log("  gx kept vertices: %u of %u copied, %s (%d)", kept, 40u * 12u * 300u, differs ? "WRONG" : "the same", differs);
+    // (26.12.2026) the corners of a model's triangle list that are the same vertex, drawn once
+    unsigned share = 100;
+    const int welded = re4probe_gx_weld((void*) (unsigned long) 0x82800000u, (void*) (unsigned long) 0x82900000u,
+                                        (void*) (unsigned long) 0x82A00000u, &share);
+    re4_log("test: a model's triangles with shared vertices: %s (%d), %u %% of the vertices left", welded ? "different" : "the same",
+            welded, share);
     re4_gx_threads(-1);
-    ok = ok && !differs && kept > 40000u;
+    ok = ok && !differs && kept > 40000u && !welded && share < 50u;
     report("gx", ok);
 }
 

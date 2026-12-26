@@ -77,6 +77,7 @@ extern "C" int re4_lie_active(void);    // runtime/lying.cpp: aiming on his back
 extern "C" void re4_lie_rest(void* pl);  // ... his place there with the stick at rest
 extern "C" int re4_lie_pose(void* pl);
 extern "C" void re4_scene_motion_frame(void);  // runtime/scene_motion.cpp
+extern "C" int re4_backpack_frame(void* player);  // runtime/mod_items.cpp
 extern "C" void re4_dogs_step(void);          // runtime/dogs.cpp
 extern "C" float re4_aim_walk_pace(void);
 extern "C" void re4_move_aim_stick(float* x, float* y);  // runtime/move_aim.cpp: "Move and aim"'s left stick
@@ -1262,6 +1263,7 @@ extern "C" {
 void re4_player_after_routine(cPlayer* pl)
 {
     re4_scene_motion_frame();  // (mods) a room pack's mist, flames, leaves
+    re4_backpack_frame(pl);    // (mods) just bought: on his back at once
     re4_dogs_step();           // (mods) the plaga dogs at the story's start
     reloadPace(pl);
     re4_knife_tilt(pl);
