@@ -27145,3 +27145,10 @@ Berichte von DevJunior, 20:28 und 20:56 (HUNK, r100 und r101).
   Beim Einmischen geglättet, aber nur über dieselbe Fläche: kein Schein neben der Figur. Billiger als (17), da alles in halber Größe.
 - Test: `gx_gl_check` 0 Fehler mit OpenGL und Vulkan (neu: verläuft nach innen, nichts neben der Figur, nichts auf Halmen; das neue Prüfbild auch mit HUNK zwischen 500 Halmen gezeichnet und
   mit (17) verglichen). Spielkern unverändert. Auf Geräten ungetestet, Leistung dort nicht gemessen.
+
+### 26.12.2026 (19): „Puños y patadas“ von sich aus an
+
+- DevJunior (00:31, Bericht vom Odin 2 Portal): „a mí Odin 2 portal no le sirve el melee“. Im Bericht „Leon's fists off“, auf seinem Poco „on“: Der Schalter war auf einem neuen Gerät aus.
+  Auf seinen Wunsch: solange er nichts gewählt hat, ist er an, wenn ein eingeschaltetes Paket `melee/fists.dat` mitbringt (`ModSwitch.anyHolds`); ohne so ein Paket bleibt R2 ohne Zielen das
+  schnelle Nachladen. Eine eigene Wahl im Menü gilt immer. Der Bericht nennt jetzt, woher der Stand kommt.
+- Test: `ModSwitchTests` 0 Fehler (neu: Paket gefunden, ausgeschaltetes nicht). Die App baut nur die CI. Auf Geräten ungetestet.

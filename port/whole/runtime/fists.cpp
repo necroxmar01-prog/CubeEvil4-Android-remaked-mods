@@ -3,7 +3,7 @@
 // since 03.12.2026 directly from there, no GTA San Andreas port any more); "todo debe de ser posible en el estudio y
 // asegurar 99% de que sea similar en el juego"). Compiled with the game's flags into libre4_main (re4_gamehooks_obj).
 //
-// With the app's "Fists and kicks" on (bit 11 of the third aim word, runtime/aim_options.cpp; off unless switched on) and a mod pack's melee/fists.dat
+// With the app's "Fists and kicks" on (bit 11 of the third aim word, runtime/aim_options.cpp; until chosen: on with such a pack) and a mod pack's melee/fists.dat
 // (port/tools/fists_pack.py: a library of strikes fitted to Leon) a tap of the knife key (released within kTap game
 // frames) strikes with the next blow of the combo instead of the hatchet's slash; the key held is the knife's stance
 // as ever (the game sees the press kTap frames late), and the parry (runtime/parry.cpp) keeps its knife. The combo's

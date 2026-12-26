@@ -160,6 +160,14 @@ public final class ModSwitchTests {
       ModSwitch.assign(guns, "Pack", "em/wep01.drs", "wep02.drs", maker);
       m = ModSwitch.models(new File(guns, "Pack"));
       check(m.size() == 2 && m.get(0)[1].equals("wep02.drs") && m.get(1)[1].isEmpty(), "two models of a pack on one weapon: the last");
+      // a pack's strikes switch "Fists and kicks" on until it is chosen
+      File fight = new File(mods, "fight");
+      check(!ModSwitch.anyHolds(fight, "melee/fists.dat"), "no mods folder: no strikes");
+      File strikes = new File(fight, "Combat/melee/fists.dat");
+      check(strikes.getParentFile().mkdirs() && strikes.createNewFile() && new File(fight, "Skin/em").mkdirs(), "a pack made");
+      check(ModSwitch.anyHolds(fight, "melee/fists.dat"), "the pack's strikes found");
+      ModSwitch.set(fight, "Combat", false);
+      check(!ModSwitch.anyHolds(fight, "melee/fists.dat"), "not in a pack that is off");
     } finally {
       delete(mods);
     }

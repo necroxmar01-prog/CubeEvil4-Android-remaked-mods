@@ -783,8 +783,13 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     CoreBridge.setFinishers(inputPrefs.getBoolean(FINISHERS, true));
     CoreBridge.setRemakeMove(inputPrefs.getBoolean(REMAKE_MOVE, true));
     CoreBridge.setRemakeReact(inputPrefs.getBoolean(REMAKE_REACT, true));
-    CoreBridge.setFists(inputPrefs.getBoolean(FISTS, false));
-    CoreInput.fistsOn = inputPrefs.getBoolean(FISTS, false);
+    // (DevJunior, 26.12.2026: his second device had no melee, the switch is off on a new one) not chosen yet: on with a pack
+    // that brings the strikes
+    CoreInput.fistsOn = inputPrefs.contains(FISTS) ? inputPrefs.getBoolean(FISTS, false)
+        : ModSwitch.anyHolds(ModStore.dir(gameRoot()), "melee/fists.dat");
+    CoreBridge.setFists(CoreInput.fistsOn);
+    Log.i(TAG, "fists and kicks: " + (CoreInput.fistsOn ? "on" : "off")
+        + (inputPrefs.contains(FISTS) ? " (chosen in the menu)" : " (not chosen: on with a pack's melee/fists.dat)"));
     CoreBridge.setRemakeCamera(inputPrefs.getBoolean(REMAKE_CAMERA, true));
     input.setStickShape(inputPrefs.getInt(STICK_DEAD_ZONE, 0), inputPrefs.getInt(STICK_RANGE, 100));
     stickWatch.setShape(input.deadZone(), input.range());

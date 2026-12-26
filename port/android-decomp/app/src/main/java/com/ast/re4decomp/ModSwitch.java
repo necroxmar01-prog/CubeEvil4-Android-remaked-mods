@@ -121,6 +121,17 @@ final class ModSwitch {
     return out;
   }
 
+  /** Whether a pack that is on holds this file ("melee/fists.dat"), wherever in its folder. */
+  static boolean anyHolds(File mods, String rel) {
+    File[] all = mods.listFiles();
+    if (all == null) return false;
+    for (File pack : all) {
+      if (!pack.isDirectory() || pack.getName().startsWith(".") || !isOn(pack)) continue;
+      for (String f : files(pack)) if (f.equals(rel) || f.endsWith("/" + rel)) return true;
+    }
+    return false;
+  }
+
   private static void collect(File dir, String rel, Set<String> out, int depth) {
     File[] all = dir.listFiles();
     if (all == null || depth > 16) return;

@@ -3330,7 +3330,7 @@ final class CoreMenu extends Dialog {
     toggle(buttonsRow(body), R.string.ingame_melee_react, input.getBoolean(CoreActivity.REMAKE_REACT, true),
         on -> { input.edit().putBoolean(CoreActivity.REMAKE_REACT, on).apply(); CoreBridge.setRemakeReact(on); });
     // Leon's fists and feet instead of the knife's taps, from a mod pack's melee/fists.dat (the core's runtime/fists.cpp)
-    toggle(buttonsRow(body), R.string.ingame_melee_fists, input.getBoolean(CoreActivity.FISTS, false),
+    toggle(buttonsRow(body), R.string.ingame_melee_fists, CoreInput.fistsOn,
         on -> { input.edit().putBoolean(CoreActivity.FISTS, on).apply(); CoreBridge.setFists(on); CoreInput.fistsOn = on; });
     help(R.string.ingame_melee_help);
   }
