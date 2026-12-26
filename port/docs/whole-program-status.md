@@ -27135,3 +27135,13 @@ Berichte von DevJunior, 20:28 und 20:56 (HUNK, r100 und r101).
 - Bekannt: Der Rand kann nahes Gras neben der Figur streifen (deshalb am 24.12. entfernt), und die Stufe kostet mehr als „Stark“ (volle Größe).
 - Test: i686, x86_64, armhf 0 Baufehler, Laufzeittests 0 Fehler (armhf nur der bekannte Filmtest); `gx_gl_check` 0 Fehler mit OpenGL und Vulkan (lavapipe), neu: Rand auf der
   Figur, nichts im Raum, nichts in einer Sequenz; Übersetzungen geprüft. Auf Geräten ungetestet.
+
+### 25.12.2026 (18): „Edge light“ neu gerechnet, ohne Streifen und ohne Gras
+
+- DevJunior (22:28): „Quiero ese apartado pero mejorado para no tener detalles“. Ersetzt den Durchgang aus (17); `kAtmosRimFs` ist wieder weg.
+- Schatten: der weiche von „Stark“ (halbe Größe), also ohne die dunklen Striche neben Haaren und Halmen.
+- Licht (`kFigShadeFs`, zweiter Farbkanal): nicht mehr nach der Neigung des einzelnen Dreiecks (gab einfarbige Streifen), sondern danach, wie viel rund um die Stelle offen ist
+  (25 bis 50 cm und mehr dahinter), von oben und einer Seite; verläuft nach innen. Nur, wo die Figur auf der Gegenseite weitergeht: Halme und Haarsträhnen bekommen nichts.
+  Beim Einmischen geglättet, aber nur über dieselbe Fläche: kein Schein neben der Figur. Billiger als (17), da alles in halber Größe.
+- Test: `gx_gl_check` 0 Fehler mit OpenGL und Vulkan (neu: verläuft nach innen, nichts neben der Figur, nichts auf Halmen; das neue Prüfbild auch mit HUNK zwischen 500 Halmen gezeichnet und
+  mit (17) verglichen). Spielkern unverändert. Auf Geräten ungetestet, Leistung dort nicht gemessen.

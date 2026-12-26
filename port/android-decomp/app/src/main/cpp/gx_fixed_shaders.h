@@ -742,13 +742,36 @@ constexpr char kFigShadeFs[] =
     // behind it: no fold, it left dark smudges between the strands
     "           * smoothstep(10.0, 32.0, max(a1, b1));\n"
     "  }\n"
-    "  o = vec4(clamp(occ / 6.0 * 1.25, 0.0, 1.0) * (1.0 - smoothstep(4500.0, 7000.0, d)) * mix(0.6, 1.0, min(body, 1.0)));\n"
+    "  o = vec4(clamp(occ / 6.0 * 1.25, 0.0, 1.0) * (1.0 - smoothstep(4500.0, 7000.0, d)) * mix(0.6, 1.0, min(body, 1.0)), 0.0, 0.0, 1.0);\n"
+// "Edge light" (.g; fx.y > 0; DevJunior, 25.12.2026: the look of the evening of 24.12.2026 "mejorado para no tener detalles"): light from
+// behind, from above and one side, on a figure's outline. Then the slope of each triangle decided: stripes of one
+// colour, lines on hair and grass. Now only how much of what lies round the place, within the reach, is open (25 to 50 cm and more behind it):
+// it fades inwards by itself. A place counts only when the figure goes on at the opposite side: a blade of grass or a strand
+// of hair, open on both sides, gets nothing
+    "  if (fx.y <= 0.0 || body <= 0.0 || d > 5000.0) return;\n"
+    "  float reach = clamp(13000.0 / d, 2.5, 9.0) * fx.w, w2 = 0.0, rim = 0.0;\n"
+    "  float lie = reach / fx.w * d / 600.0;\n"
+    "  for (int i = 0; i < 4; ++i) {\n"
+    "    float an = turn * 1.5 + float(i) * 0.7854;\n"
+    "    vec2 w = vec2(cos(an), sin(an)), k = w * reach;\n"
+    "    float s = dot(w, vec2(-0.76, -0.65));\n"
+    "    float a1 = distanceAt(t + k) - d, b1 = distanceAt(t - k) - d;\n"
+    "    float a2 = distanceAt(t + k * 0.45) - d, b2 = distanceAt(t - k * 0.45) - d;\n"
+    "    vec2 open = 0.5 * (smoothstep(250.0, 500.0, vec2(a1, b1)) + smoothstep(250.0, 500.0, vec2(a2, b2)));\n"
+    "    vec2 on = (1.0 - smoothstep(2.0 * lie, 4.0 * lie, vec2(b1, a1))) * smoothstep(-20.0 * lie, -12.0 * lie, vec2(b1, a1));\n"
+    "    vec2 side = clamp(vec2(s, -s) * 1.1 - 0.1, 0.0, 1.0);\n"
+    "    rim += dot(open * on, side);\n"
+    "    w2 += side.x + side.y;\n"
+    "  }\n"
+    "  rim = clamp(rim / w2 * 1.25, 0.0, 1.0);\n"
+    "  o.g = rim * rim * (1.0 - smoothstep(3500.0, 5000.0, d));\n"
     "}\n";
 constexpr char kAtmosFs[] =
     "uniform vec4 haze;\nuniform vec4 shape;\n"
-    // fx = the figures' shadow (kFigShadeFs's picture `shade`), 0, its size, the picture's scale
+    // fx = the figures' shadow (kFigShadeFs's picture `shade`), the light on their edge, the shadow's size, the picture's scale;
+    // lightCol = that light's colour and share
     // (GxCore::lightFx, the menu's "Character depth")
-    "uniform vec4 fx;\nuniform sampler2D shade;\nout vec4 o;\n"
+    "uniform vec4 fx;\nuniform vec4 lightCol;\nuniform sampler2D shade;\nout vec4 o;\n"
     "void over(inout vec4 acc, vec3 c, float a) {\n"
     "  acc.rgb = c * a + acc.rgb * (1.0 - a);\n"
     "  acc.a = a + acc.a * (1.0 - a);\n"
@@ -762,88 +785,21 @@ constexpr char kAtmosFs[] =
     "  if (a > 0.004) over(acc, haze.rgb, a);\n"
     // the shadow in the figures' folds, worked out at half the size (kFigShadeFs) and smoothed here: four reads between four
     // texels each, sixteen texels, which also evens out that pass's pattern of 2 x 2
-    "  if (!sky && d < 7000.0 && fx.x > 0.0) {\n"
+    "  if (!sky && d < 7000.0 && fx.x + fx.y > 0.0) {\n"
     // (turned a little: each of the four falls on another texel of the pattern)
     "    vec2 u = t / size, k = 1.0 / size;\n"
-    "    float occ = 0.25 * (texture(shade, u + k * vec2(-3.0, -1.0)).r + texture(shade, u + k * vec2(1.0, -3.0)).r\n"
-    "                        + texture(shade, u + k * vec2(3.0, 1.0)).r + texture(shade, u + k * vec2(-1.0, 3.0)).r);\n"
+    "    vec2 p0 = vec2(-3.0, -1.0), p1 = vec2(1.0, -3.0);\n"
+    "    vec2 s0 = texture(shade, u + k * p0).rg, s1 = texture(shade, u + k * p1).rg;\n"
+    "    vec2 s2 = texture(shade, u - k * p0).rg, s3 = texture(shade, u - k * p1).rg;\n"
+    "    float occ = 0.25 * (s0.r + s1.r + s2.r + s3.r);\n"
     "    over(acc, vec3(0.0), clamp(occ * fx.x, 0.0, 0.8));\n"
-    "  }\n"
-    "  if (acc.a < 0.004) discard;\n"
-    "  o = vec4(acc.rgb / acc.a, acc.a);\n"
-    "}\n";
-
-// The same with "Character depth: Edge light" (GxCore::lightFx 3; DevJunior, 25.12.2026, with pictures of the evening before: "podría
-// regresar este estilo gráfico? pero sin el fallo de cinemática"): the pass as it was on 24.12.2026 from 18:46 to 21:04, its shadow worked out
-// at the picture's full size and a cold light from behind on the figures' edge. Never in cutscenes (DepthFx: the dark copies of the
-// outlines on the helmet, the seat and the windscreen).
-constexpr char kAtmosRimFs[] =
-    "uniform vec4 haze;\nuniform vec4 shape;\n"
-    // fx = contact shadow, rim light, the shadow's size (1), the picture's scale (EFB pixels per GameCube pixel); lightCol = the rim's colour and
-    // its share (GxCore::lightFx, the menu's "Character depth")
-    "uniform vec4 fx;\nuniform vec4 lightCol;\nout vec4 o;\n"
-    // up to four figures: their places in the picture (x0, y0, x1, y1), their distances
-    "uniform vec4 fig0;\nuniform vec4 fig1;\nuniform vec4 fig2;\nuniform vec4 fig3;\nuniform vec4 figNear;\nuniform vec4 figFar;\n"
-    "float inBox(vec4 r, float n, float f, vec2 t, float d) {\n"
-    "  vec2 a = step(r.xy, t) * step(t, r.zw);\n"
-    "  return a.x * a.y * step(n, d) * step(d, f);\n"
-    "}\n"
-    "void over(inout vec4 acc, vec3 c, float a) {\n"
-    "  acc.rgb = c * a + acc.rgb * (1.0 - a);\n"
-    "  acc.a = a + acc.a * (1.0 - a);\n"
-    "}\n"
-    "void main() {\n"
-    "  vec2 t = gl_FragCoord.xy;\n"
-    "  float d = distanceAt(t);\n"
-    "  bool sky = d > 1.0e8;\n"
-    "  vec4 acc = vec4(0.0);\n"
-    "  float a = sky ? haze.a * shape.z : haze.a * (1.0 - exp(-max(d - shape.x, 0.0) / shape.y));\n"
-    "  if (a > 0.004) over(acc, haze.rgb, a);\n"
-    // depth of the figures (DevJunior, 24.12.2026: "que mejore la atmósfera y profundidad del personaje pero sin perder fps"; the
-    // first version of 27.11.2026, up to 20 reads in every pixel with its light shafts, stuttered). In the evening: only within
-    // the figures' boxes (GxCore::FigureNote), and right behind them. Until then everything near got it: folds of the ground
-    // turned into black blotches, and a line of one colour ran round figures, grass and trees ("no funciona mucho")
-    "  if (!sky && d < 7000.0 && fx.x + fx.y > 0.0) {\n"
-    "    float body = inBox(fig0, figNear.x, figFar.x, t, d) + inBox(fig1, figNear.y, figFar.y, t, d)\n"
-    "               + inBox(fig2, figNear.z, figFar.z, t, d) + inBox(fig3, figNear.w, figFar.w, t, d);\n"
-    "    float behind = inBox(fig0, figNear.x, figFar.x + 500.0, t, d) + inBox(fig1, figNear.y, figFar.y + 500.0, t, d)\n"
-    "                 + inBox(fig2, figNear.z, figFar.z + 500.0, t, d) + inBox(fig3, figNear.w, figFar.w + 500.0, t, d);\n"
-    "    body = min(body, 1.0);\n"
-    "    if (behind > 0.0) {\n"
-    "      float near = 1.0 - smoothstep(4500.0, 7000.0, d);\n"
-    // pairs of opposite depths: on anything flat, however steep it is seen, a pair's mean is the pixel's own distance; where it
-    // is less, the surface folds or something stands close in front (up to 25 cm, gone at 40: leaves far in front drew halos).
-    // Measured against the ring's own size (R, mm), so that a nose, a lip or a fringe counts as much as a wall's corner. Two
-    // pairs, four within 3 m (faces)
-    "      int pairs = d < 3000.0 ? 4 : 2;\n"
-    "      float ring = clamp(24000.0 / d, 2.0, 13.0) * fx.w * fx.z, occ = 0.0;\n"
-    "      for (int i = 0; i < pairs; ++i) {\n"
-    "        float an = 0.39 + float(i) * (pairs == 4 ? 0.785398 : 1.570796);\n"
-    "        float len = ring * (i == 0 ? 1.0 : i == 1 ? 0.55 : i == 2 ? 0.75 : 0.35);\n"
-    "        vec2 k = vec2(cos(an), sin(an)) * len;\n"
-    "        float R = len / fx.w * d / 600.0;\n"
-    "        float a1 = d - distanceAt(t + k), b1 = d - distanceAt(t - k);\n"
-    "        occ += clamp(((max(a1, -400.0) + max(b1, -400.0)) / (2.0 * R) - 0.04) * 1.35, 0.0, 1.0)\n"
-    "             * (1.0 - smoothstep(250.0, 400.0, max(a1, b1)));\n"
-    "      }\n"
-    "      over(acc, vec3(0.0), clamp(occ / float(pairs) * near * fx.x * mix(0.6, 1.0, body), 0.0, 0.85));\n"
-    // the rim: light from behind on what turns away from the eye, brighter the more it turns, from above and one side, and only
-    // where the figure really ends (far behind it that way): no line round it
-    "      if (body > 0.0 && d < 5000.0) {\n"
-    "        float e = 1.5 * fx.w, px = 1.5 * d / 600.0;\n"
-    "        float l1 = distanceAt(t - vec2(e, 0.0)) - d, r1 = distanceAt(t + vec2(e, 0.0)) - d;\n"
-    "        float u1 = distanceAt(t - vec2(0.0, e)) - d, d1 = distanceAt(t + vec2(0.0, e)) - d;\n"
-    "        vec2 g = vec2(abs(l1) < abs(r1) ? -l1 : r1, abs(u1) < abs(d1) ? -u1 : d1) / px;\n"
-    "        float s2 = dot(g, g);\n"
-    "        if (s2 > 0.08) {\n"
-    "          vec2 w = g / sqrt(s2);\n"
-    "          float turn = 1.0 - 1.0 / sqrt(1.0 + s2);\n"
-    "          float reach = clamp(16000.0 / d, 3.0, 12.0) * fx.w;\n"
-    "          float edge = 0.4 * step(d + 350.0, distanceAt(t + w * reach)) + 0.6 * step(d + 350.0, distanceAt(t + w * reach * 0.45));\n"
-    "          float side = clamp(dot(w, vec2(-0.55, -0.83)) * 0.6 + 0.4, 0.0, 1.0);\n"
-    "          over(acc, lightCol.rgb, smoothstep(0.12, 0.75, turn) * edge * side * fx.y * lightCol.a * 1.1);\n"
-    "        }\n"
-    "      }\n"
+    // the edge light smoothed the same way, but only over what belongs to the same surface: no glow on what is behind
+    "    if (fx.y > 0.0 && s0.g + s1.g + s2.g + s3.g > 0.01) {\n"
+    "      vec4 same = 1.0 - smoothstep(120.0, 240.0, abs(vec4(distanceAt(t + p0), distanceAt(t + p1), distanceAt(t - p0), distanceAt(t - p1)) - d));\n"
+    "      float here = texture(shade, u).g;\n"
+    "      float rim = (here + dot(same, vec4(s0.g, s1.g, s2.g, s3.g))) / (1.0 + dot(same, vec4(1.0)));\n"
+    "      rim *= 1.0 - smoothstep(120.0, 240.0, d - min(min(distanceAt(t + p0), distanceAt(t - p0)), min(distanceAt(t + p1), distanceAt(t - p1))));\n"
+    "      over(acc, lightCol.rgb, rim * fx.y * lightCol.a * 1.1);\n"
     "    }\n"
     "  }\n"
     "  if (acc.a < 0.004) discard;\n"

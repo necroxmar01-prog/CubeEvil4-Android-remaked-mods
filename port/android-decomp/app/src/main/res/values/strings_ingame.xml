@@ -76,7 +76,7 @@
     <string name="ingame_figure_light">Character light</string>
     <string name="ingame_figure_light_help">Character light: skin, hair and clothes keep their own colours under strong lamps instead of burning out to white and yellow. Rooms, fog and effects stay as they are. Studio: light at every pixel for depth in faces, hair and clothes, with muted tones; needs more of the graphics chip.</string>
     <string name="ingame_figure_depth">Character depth</string>
-    <string name="ingame_figure_depth_help">Character depth: soft shadows where things touch on figures, only on what is near the camera. Costs a little graphics power; if the game stutters, turn it off. Edge light: the shadow plus a cold light from behind on the figure’s outline.</string>
+    <string name="ingame_figure_depth_help">Character depth: soft shadows where things touch on figures, only on what is near the camera. Costs a little graphics power; if the game stutters, turn it off. Edge light: the shadow plus a soft light from behind on the figure’s outline.</string>
     <string name="ingame_figure_studio">Studio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: the brightest parts (lamps, fire, sunlight) glow softly; the HUD and menus stay sharp. Off while a Potato mode setting is on.</string>

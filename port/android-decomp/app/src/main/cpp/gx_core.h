@@ -760,7 +760,7 @@ struct GxCore {
   // and 2D pictures (no 3D draw), nor without the scene's perspective.
   bool atmosFailed = false, atmosDone = false;
   // the light effects (contact shadows, light shafts, rim light; wish of DevJunior, 27.11.2026; the menu's "Remake
-  // lighting"): 0 off, 1 light, 2 strong, 3 edge light (kAtmosRimFs, 25.12.2026); drawn in the atmosphere pass (with or without its haze)
+  // lighting"): 0 off, 1 light, 2 strong, 3 edge light (kFigShadeFs, 25.12.2026); drawn in the atmosphere pass (with or without its haze)
   int lightFx = 0;
   // the menu's "Fine tuning" (SetTune), percent: the figures' contact shadow, its size, their rim; sharpness, local contrast,
   // contrast, saturation; then dark tones and warmth, -100..100; Requiem's palette in "Definition"

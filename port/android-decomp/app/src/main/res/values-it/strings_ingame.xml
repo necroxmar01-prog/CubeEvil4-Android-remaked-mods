@@ -67,7 +67,7 @@
     <string name="ingame_figure_light">Luce dei personaggi</string>
     <string name="ingame_figure_light_help">Luce dei personaggi: pelle, capelli e vestiti mantengono i propri colori sotto le luci forti invece di bruciarsi in bianco e giallo. Ambienti, nebbia ed effetti restano come sono. Studio: luce su ogni pixel per dare profondità a volti, capelli e vestiti, con toni smorzati; richiede di più al chip grafico.</string>
     <string name="ingame_figure_depth">Profondità dei personaggi</string>
-    <string name="ingame_figure_depth_help">Profondità dei personaggi: ombre morbide dove le cose si toccano sui personaggi, solo vicino alla telecamera. Richiede un po’ di potenza grafica; se il gioco va a scatti, disattivala. Luce di bordo: l’ombra e in più una luce fredda da dietro sul contorno del personaggio.</string>
+    <string name="ingame_figure_depth_help">Profondità dei personaggi: ombre morbide dove le cose si toccano sui personaggi, solo vicino alla telecamera. Richiede un po’ di potenza grafica; se il gioco va a scatti, disattivala. Luce di bordo: l’ombra e in più una luce morbida da dietro sul contorno del personaggio.</string>
     <string name="ingame_figure_studio">Studio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: le parti più luminose (lampade, fuoco, luce del sole) si diffondono morbidamente; l’HUD e i menu restano nitidi. Disattivato finché è attiva un’impostazione della Modalità Potato.</string>

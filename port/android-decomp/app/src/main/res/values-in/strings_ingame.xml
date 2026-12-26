@@ -68,7 +68,7 @@
     <string name="ingame_figure_light">Cahaya karakter</string>
     <string name="ingame_figure_light_help">Cahaya karakter: kulit, rambut, dan pakaian mempertahankan warnanya di bawah lampu terang, tidak memutih atau menguning. Ruangan, kabut, dan efek tetap sama. Studio: cahaya di setiap piksel memberi kedalaman pada wajah, rambut, dan pakaian, dengan warna lebih lembut; lebih membebani chip grafis.</string>
     <string name="ingame_figure_depth">Kedalaman karakter</string>
-    <string name="ingame_figure_depth_help">Kedalaman karakter: bayangan lembut di tempat benda bersentuhan pada karakter, hanya pada yang dekat dengan kamera. Memakai sedikit daya grafis; jika game tersendat, matikan. Cahaya tepi: bayangan ditambah cahaya dingin dari belakang pada garis luar karakter.</string>
+    <string name="ingame_figure_depth_help">Kedalaman karakter: bayangan lembut di tempat benda bersentuhan pada karakter, hanya pada yang dekat dengan kamera. Memakai sedikit daya grafis; jika game tersendat, matikan. Cahaya tepi: bayangan ditambah cahaya lembut dari belakang pada garis luar karakter.</string>
     <string name="ingame_figure_studio">Studio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: bagian paling terang (lampu, api, sinar matahari) bersinar lembut; HUD dan menu tetap tajam. Mati selama ada pengaturan Mode kentang yang aktif.</string>

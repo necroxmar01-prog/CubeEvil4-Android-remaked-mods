@@ -351,7 +351,7 @@ struct GlRenderer final : GxCore {
   // the "Requiem" atmosphere (AtmospherePass): its program and a framebuffer of the EFB's colour without its depth
   GLuint atmosProgram = 0, atmosFbo = 0;
   GLint atmosSize = -1, atmosZ = -1, atmosHaze = -1, atmosShape = -1;
-  GLint atmosFx = -1;  // the light effects (GxCore::lightFx)
+  GLint atmosFx = -1, atmosLightCol = -1;  // the light effects (GxCore::lightFx)
   GLuint crtLineProgram = 0, crtGlowProgram = 0, crtProgram = 0, crtLineTex = 0, crtGlowTex = 0;
   int crtLineW = 0, crtLineH = 0, crtGlowW = 0, crtGlowH = 0;
   GLint crtBleedLoc = -1, crtStepLoc = -1, crtRowsLoc = -1, crtLinesLoc = -1, crtBoxLoc = -1, crtShapeLoc = -1,
@@ -2553,7 +2553,7 @@ struct GlRenderer final : GxCore {
   bool shadeFailed = false;
   bool FigureShade(const float fx[4], const float zmap[4]) {
     int box[4];
-    if (shadeFailed || fx[0] <= 0.0f || !FigureRegion(fx[3], box))
+    if (shadeFailed || fx[0] + fx[1] <= 0.0f || !FigureRegion(fx[3], box))
       return false;
     if (!shadeProgram) {
       std::string log;
@@ -2598,27 +2598,6 @@ struct GlRenderer final : GxCore {
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     return true;
   }
-  // "Edge light" (kAtmosRimFs): the pass's other program; false: no shader on this driver (then without)
-  GLuint rimProgram = 0;
-  GLint rimLoc[12] = {};
-  bool rimFailed = false;
-  bool RimProgram() {
-    if (rimProgram || rimFailed)
-      return rimProgram != 0;
-    std::string log;
-    rimProgram = Link(fixed::kDofQuadVs, std::string(fixed::kDofHead) + fixed::kDofDistance + fixed::kAtmosRimFs, &log);
-    if (!rimProgram) {
-      GXLOG("edge light: shader failed: %s", log.c_str());
-      rimFailed = true;
-      return false;
-    }
-    glUseProgram(rimProgram);
-    glUniform1i(glGetUniformLocation(rimProgram, "depths"), 0);
-    static const char *const kNames[12] = {"size", "zmap", "haze", "shape", "fx", "lightCol", "fig0", "fig1", "fig2", "fig3", "figNear", "figFar"};
-    for (int i = 0; i < 12; i++)
-      rimLoc[i] = glGetUniformLocation(rimProgram, kNames[i]);
-    return true;
-  }
   void AtmospherePass() override {
     int region[4];
     if (atmosFailed || !havePerspective || !BloomRegion(region))
@@ -2641,6 +2620,7 @@ struct GlRenderer final : GxCore {
       atmosHaze = glGetUniformLocation(atmosProgram, "haze");
       atmosShape = glGetUniformLocation(atmosProgram, "shape");
       atmosFx = glGetUniformLocation(atmosProgram, "fx");
+      atmosLightCol = glGetUniformLocation(atmosProgram, "lightCol");
       glUniform1i(glGetUniformLocation(atmosProgram, "shade"), 1);
       glGenFramebuffers(1, &atmosFbo);
     }
@@ -2654,10 +2634,8 @@ struct GlRenderer final : GxCore {
     float fx[4];
     DepthFx(fx, static_cast<float>(Lo(kEfbWidth)) / 640.0f);
     const float zmap[4] = {perspA, perspB, zRange, zFar};
-    int figures[4];
-    const bool rim = fx[1] > 0.0f && FigureRegion(fx[3], figures) && RimProgram();
-    if (!rim && !FigureShade(fx, zmap))
-      fx[0] = 0.0f;
+    if (!FigureShade(fx, zmap))
+      fx[0] = fx[1] = 0.0f;
     BindFbo(msaaFbo ? msaaFbo : atmosFbo);
     if (!msaaFbo)
       glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, efbColor, 0);
@@ -2668,23 +2646,18 @@ struct GlRenderer final : GxCore {
     glEnable(GL_BLEND);
     glBlendEquation(GL_FUNC_ADD);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glUseProgram(rim ? rimProgram : atmosProgram);
-    glUniform2f(rim ? rimLoc[0] : atmosSize, static_cast<float>(Lo(kEfbWidth)), static_cast<float>(Lo(kEfbHeight)));
-    glUniform4f(rim ? rimLoc[1] : atmosZ, perspA, perspB, zRange, zFar);
+    glUseProgram(atmosProgram);
+    glUniform2f(atmosSize, static_cast<float>(Lo(kEfbWidth)), static_cast<float>(Lo(kEfbHeight)));
+    glUniform4f(atmosZ, perspA, perspB, zRange, zFar);
     const fixed::RemakeZone &zone = fixed::RemakeZoneOf(room, SceneFog());  // 4 "Remake": the room's zone
     float rh[4];
     fixed::RemakeHaze(room, SceneFog(), rh);
-    glUniform4fv(rim ? rimLoc[2] : atmosHaze, 1, colourMode >= 3 ? rh : fixed::kAtmosNone);  // Requiem: the zone's mist
-    glUniform4fv(rim ? rimLoc[3] : atmosShape, 1, colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
-    glUniform4fv(rim ? rimLoc[4] : atmosFx, 1, fx);
-    if (rim) {
-      float lc[4], fig[6][4];
-      fixed::LightFxColour(colourMode, room, SceneFog(), lc);
-      glUniform4fv(rimLoc[5], 1, lc);
-      FigureUniforms(fig, fx[3]);
-      for (int i = 0; i < 6; i++)
-        glUniform4fv(rimLoc[6 + i], 1, fig[i]);
-    }
+    glUniform4fv(atmosHaze, 1, colourMode >= 3 ? rh : fixed::kAtmosNone);  // Requiem: the zone's mist
+    glUniform4fv(atmosShape, 1, colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
+    glUniform4fv(atmosFx, 1, fx);
+    float lc[4];
+    fixed::LightFxColour(colourMode, room, SceneFog(), lc);
+    glUniform4fv(atmosLightCol, 1, lc);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, shadeTex);
     glBindSampler(1, 0);
@@ -4708,8 +4681,6 @@ void GlRenderer::Release() {
     glDeleteTextures(1, &m.shadeTex);
   if (m.atmosProgram)
     glDeleteProgram(m.atmosProgram);
-  if (m.rimProgram)
-    glDeleteProgram(m.rimProgram);
   const GLuint autofocusTextures[] = {m.blurTex, m.focusTex[0], m.focusTex[1]};
   glDeleteTextures(3, autofocusTextures);
   const GLuint autofocusFbos[] = {m.blurFbo, m.focusFbo[0], m.focusFbo[1]};

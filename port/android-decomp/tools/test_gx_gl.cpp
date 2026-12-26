@@ -4230,6 +4230,8 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
       b.Owner(0x80001200u, 0x80002000u, 0x0Bu | RE4_GX_OWNER_FIGURE | RE4_GX_OWNER_BODY);
       QuadTilted(b, 440, 0, 480, 528, 3400.0f, 2000.0f, kWall);
       b.Owner(0x80001300u, 0x80002000u, 0x0Bu);
+      QuadAt(b, 460, 0, 462, 528, 1995.0f, kWall);  // the room's blade of grass before the figure
+      QuadAt(b, 432, 0, 434, 528, 2500.0f, kWall);  // and one beside it
       b.XfF(0x1020, {1.0f / 320.0f, -1.0f, -2.0f / 528.0f, 1.0f, -1.0f, -1.0f});
       b.Xf(0x1026, {1});
       b.Bp(0x40, 0);
@@ -4239,7 +4241,7 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
         b.flags |= RE4_GX_CHUNK_EVENT;
       r.Run(b.Chunk());
       std::vector<int> v;
-      for (int x : {100, 197, 250, 441, 400, 53, 48, 303})
+      for (int x : {100, 197, 250, 441, 400, 53, 48, 303, 443, 446, 455, 437, 433, 461})
         v.push_back(ReadPixel(r, x * s + s / 2, 300 * s)[1]);
       return v;
     };
@@ -4259,11 +4261,16 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
     scenePlays = true;
     const auto shown = figure(3, 0), shownStrong = figure(2, 0);
     scenePlays = false;
-    std::fprintf(stderr, "  edge light (%s): wall %d, beside the figure %d, its edge %d, far %d, the room's %d %d; in a cutscene %d %d\n", tag, edge[0],
-                 edge[1], edge[3], edge[4], edge[5], edge[6], shown[1], shown[3]);
+    std::fprintf(stderr, "  edge light (%s): wall %d, beside the figure %d, its edge %d, far %d, the room's %d %d; in a cutscene %d %d; inwards %d %d %d, just outside %d, blades of grass %d %d\n", tag, edge[0],
+                 edge[1], edge[3], edge[4], edge[5], edge[6], shown[1], shown[3], edge[8], edge[9], edge[10], edge[11], edge[12], edge[13]);
     std::snprintf(what, sizeof(what), "edge light (%s): on the figure's edge, with its shadow, not in the room nor in a cutscene", tag);
     Check(edge[3] > off[3] + 12 && edge[1] + 5 < off[1] && edge[0] == off[0] && edge[4] == off[4] && edge[5] == off[5] && edge[6] == off[6] &&
               shown == off && shownStrong == off,
+          what);
+    // (no "detalles": it fades inwards, no glow beside the figure, nothing on what is a blade's width)
+    std::snprintf(what, sizeof(what), "edge light (%s): soft, not beside the figure, not on blades of grass", tag);
+    Check(edge[3] + 2 >= edge[8] && edge[8] > edge[9] && edge[9] >= edge[10] && std::abs(edge[10] - off[10]) <= 3 && std::abs(edge[11] - off[11]) <= 3 &&
+              edge[12] <= off[12] + 4 && edge[13] <= off[13] + 4,
           what);
     std::snprintf(what, sizeof(what), "colour (%s): Definition keeps a middle grey's brightness", tag);
     Check(std::abs(sharp[2] - off[2]) <= 14, what);
