@@ -100,7 +100,7 @@ test('signatures', async () => {
 });
 
 test('the cards: author, text, kind, picture, downloads', async () => {
-  const owner = new Phone('10.8.8.8'), ana = new Phone('10.8.8.9');
+  const owner = new Phone('10.7.7.7'), ana = new Phone('10.7.7.8');
   await owner.ask('Owner'); await owner.call('POST', '/v1/owner', { key: OWNER_KEY });
   await ana.ask('Ana'); await owner.call('PUT', `/v1/devices/${ana.id}`, { status: 'approved' });
   await owner.call('PUT', '/v1/mods/sg09?version=1&name=SG-09', Buffer.from('PK'));
