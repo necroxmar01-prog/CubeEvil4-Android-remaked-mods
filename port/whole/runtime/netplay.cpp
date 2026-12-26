@@ -11,6 +11,8 @@
 //    he goes for, his life), the other shows his pose and sends the hits he takes there (patch 1029 leaves his routine
 //    out). The one whose Leon is nearer plays him; a number that grows with every change settles who does when both
 //    think they do. One that only one device has is made on the other from the list as well.
+//    The plaga dogs (id 0x22) go the same way (DevJunior, 25.12.2026: "¿no se pueden sincronizar?"); r100's have numbers of empty
+//    entries of the list (dogs.cpp), and the host alone brings them.
 //  - Everything else that can be hit (crates, barrels, doors, windows, animals, bosses): each device plays its own, and a
 //    hit counts on both.
 //  - The looks (DevJunior, 24.12.2026: "que cada quien seleccione su personaje"): each device tells which models its player
@@ -31,6 +33,7 @@
 #include "sce_sys.h"
 #include "em.h"
 #include "em10.h"
+#include "em22.h"
 #include "em_set.h"
 #include "em_sub.h"
 #include "obj.h"
@@ -62,6 +65,7 @@ extern "C" void re4_look_last(unsigned* size, unsigned* print);
 extern "C" int re4_look_selftest(void);
 extern "C" cObj* re4_ashley_pistol(int* hand);        // runtime/ashley_gun.cpp
 extern "C" int re4_leon_outfit(int costume);         // runtime/wardrobe.cpp
+extern "C" int re4_dog_made(int no, const float* pos);  // runtime/dogs.cpp
 void re4_net_mods_link(Re4NetLink* l);               // net_mods.cpp
 unsigned re4_net_mods_arrived(void);
 void PlSelect(int type);                             // pl_sub.cpp
@@ -553,6 +557,8 @@ struct Foe {
     bool busy;       // the other device's one is down or holds somebody
     bool wearing;    // a pose came
     u8 id;
+    bool shown;      // the other device's here until now (a dog begins anew when he becomes ours)
+    float at[3];     // where a missing one stands there
 };
 
 std::atomic<Re4NetLink*> gCurrent(0);  // as the menu chose last (any thread; also while the game stands still under it)
@@ -606,7 +612,9 @@ float flat2(const Vec& a, const float* b)
     return x * x + y * y + z * z;
 }
 
-bool isFoe(const cEm* em) { return em->id >= 0x10 && em->id <= 0x20 && em->emset_no != 0xFF; }
+bool foeId(int id) { return (id >= 0x10 && id <= 0x20) || id == 0x22; }
+
+bool isFoe(const cEm* em) { return foeId(em->id) && em->emset_no != 0xFF; }
 
 int placeOf(const cEm* em)
 {
@@ -1375,11 +1383,12 @@ void tellLeon()
 
 bool holds(cEm* em)  // down, hurt or at a throat: not to be handed over now
 {
-    return em->r_no_0 != 1 || em->dmg.isDamage() ||
+    // (a dog from his jump on: it ends where it began)
+    return em->r_no_0 != 1 || em->dmg.isDamage() || (em->id == 0x22 && em->r_no_1 >= 0xD) ||
            (StaFlagChk(pG, STA_PL_CATCHED) && em->l_pl < 1500.0f * 1500.0f);
 }
 
-bool parasite(cEm* em) { return EM10_WK(em)->pCore || EM10_WK(em)->pParasite; }
+bool parasite(cEm* em) { return em->id == 0x22 ? (EM22_WK(em)->flags & 0x10) != 0 : EM10_WK(em)->pCore || EM10_WK(em)->pParasite; }
 
 void tellFoes()
 {
@@ -1745,7 +1754,7 @@ void hearFoes(In& in)
         const int hp = in.s16_();
         const int hpMax = in.s16_();
         const int flags = in.u8_();
-        if (!readPose(in, p) || no >= kNumbers || id < 0x10 || id > 0x20) {
+        if (!readPose(in, p) || no >= kNumbers || !foeId(id)) {
             return;
         }
         Foe& f = gFoes[no];
@@ -1758,6 +1767,7 @@ void hearFoes(In& in)
             if (!f.lived) {
                 f.missing++;
                 f.id = (u8) id;
+                memcpy(f.at, p.pos, sizeof f.at);
             }
             continue;
         }
@@ -1812,7 +1822,7 @@ void hearHit(In& in)
     }
     cEm* em = 0;
     float best = 1500.0f * 1500.0f;
-    const bool foe = id >= 0x10 && id <= 0x20 && no != 0xFF;
+    const bool foe = foeId(id) && no != 0xFF;
     if (foe) {
         em = foeOf(no);
         if (em && !gFoes[no].mine) {
@@ -2108,6 +2118,9 @@ void foes()
                 re4_log("net: villager %d of the other device made here too: %s", no,
                         em && em->isAlive() && em->emset_no == no ? "yes" : "no");
             }
+            if (f.id == 0x22 && l.id == 0 && !SceSys.checkCTaskRange()) {
+                re4_log("net: dog %d of the other device made here too: %s", no, re4_dog_made(no, f.at) ? "yes" : "no");
+            }
             f.lived = true;  // once is enough
             f.mine = foeOf(no) == 0;
             f.silent = 0;
@@ -2246,7 +2259,11 @@ int re4_net_em(cEm* em)
         return 0;
     }
     const int no = em->emset_no;
-    const Foe& f = gFoes[no];
+    Foe& f = gFoes[no];
+    if (f.mine && f.shown && em->id == 0x22 && em->hp > 0) {
+        em->setRno(1, 7, 0, 0);  // (em22's way round: his routine here is from before)
+    }
+    f.shown = !f.mine && !f.dead;
     if (f.mine || f.dead) {
         return 0;
     }
@@ -2281,8 +2298,16 @@ int re4_net_more(int room)
     return (int) (gSession & 0xFFFFF) | 1;
 }
 
-// 1 while two players are connected (runtime/dogs.cpp: only the villagers go over the network)
-int re4_net_playing(void) { return gSession && re4_net_state(gLink) == kNetTogether; }
+// runtime/dogs.cpp: 0 he plays alone here, 1 both in this room and this device brings the dogs, 2 both, the other one does.
+// `other` the other player's place then
+int re4_net_dogs(Vec* other)
+{
+    if (!gShared || !gOther.body.any) {
+        return 0;
+    }
+    other->x = gOther.body.now.pos[0], other->y = gOther.body.now.pos[1], other->z = gOther.body.now.pos[2];
+    return gLinkIs == 1 ? 1 : 2;
+}
 
 // Patch 0195's room start: the room's objects go with the old room
 void re4_net_room(void)

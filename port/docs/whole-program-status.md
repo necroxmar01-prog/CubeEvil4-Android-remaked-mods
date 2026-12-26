@@ -27063,5 +27063,14 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
   verletzt oder in einem Nahkampf ist; früher zur Seite, wenn er zielt; nach einem Fehlsprung schneller zurück.
 - **Leons Antworten:** Sprung ins Ausweichen = perfektes Ausweichen; Messertaste wehrt den Sprung ab (das Messerzeichen leuchtet dazu); aus dem Biss mit der
   Messertaste in der ersten Sekunde oder schnellem Drücken; Schläge und Tritte treffen auf Hundehöhe. Keine Finisher an Hunden (keine passenden Bewegungen).
-- Bei zwei Spielern keine Hunde in r100: Übers Netz gehen nur Dorfbewohner.
+- Bei zwei Spielern zuerst keine Hunde in r100; seit (12) doch.
 - Test: Bau und Laufzeittests. Im Raum mit Disc-Daten und auf Geräten ungetestet (Speicher, Klang, Stellen).
+
+### 25.12.2026 (12): Die Hunde auch zu zweit
+
+- DevJunior: „¿no se pueden sincronizar?“. Die Plaga-Hunde (0x22) gehen jetzt wie die Dorfbewohner übers Netz (`netplay.cpp`): Ein Gerät spielt jeden Hund, das
+  andere zeigt seine Haltung und schickt die Treffer; der nähere Leon bekommt ihn, vom Sprung an bleibt er, wo er ist. Übernommen beginnt er mit seinem Lauf neu.
+- r100 (`dogs.cpp`): Nummern aus leeren Einträgen der Raumliste (vom Ende), auf beiden Geräten gleich; ihr Tod steht damit in der Totenliste. Zu zweit bringt sie nur
+  der Gastgeber, einen mehr als allein, sobald einer der beiden unterwegs ist, 9 m oder mehr vom anderen entfernt; das andere Gerät stellt sie nach dessen Meldung hin.
+- Tentakel (andere Räume) sieht nur, wer den Hund spielt. Netz-Version 5: beide brauchen diese App.
+- Test: Bau, Laufzeittests (Netzprüfung auf Version 5 angepasst). Mit zwei Geräten ungetestet.

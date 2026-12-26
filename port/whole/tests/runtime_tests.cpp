@@ -4009,7 +4009,7 @@ static void testNetplay()
         sockaddr_in a{};
         a.sin_family = AF_INET;
         a.sin_addr.s_addr = htonl(0x7F000002u);
-        const uint32_t ask[4] = {0x4D324543u, 4u, 4711u, 0u};
+        const uint32_t ask[4] = {0x4D324543u, 5u, 4711u, 0u};
         if (bind(s, (sockaddr*) &a, sizeof a) != 0) bad |= 0x10000000;
         a.sin_addr.s_addr = htonl(here);
         a.sin_port = htons((uint16_t) (port + 1));

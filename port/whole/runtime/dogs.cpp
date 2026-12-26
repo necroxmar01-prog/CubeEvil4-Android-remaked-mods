@@ -5,7 +5,11 @@
 //
 // r100: once the first house is over (the room's flag 10) and Leon is on his way from it, 2 / 3 / 4 of them come one after the other
 // from places on the room's route he does not see, 11 to 26 m away. Once all are dead the room keeps it (kDone, saved with the game);
-// before that they come again with the room. These have no tentacles: that is the night's surprise.
+// before that the living ones come again with the room. These have no tentacles: that is the night's surprise.
+//
+// Two players (DevJunior, the same evening: "¿no se pueden sincronizar?"): the dogs go over the net as the villagers do (netplay.cpp), so
+// each of r100's has a number both devices take alike, an empty entry of the room's list from the end. The host brings them, one more
+// than for one player, once either Leon is on his way; the other device makes them as it hears of them (re4_dog_made).
 //
 // Everywhere: they keep up with a Leon who dodges, rolls and strikes. The growl is shorter and goes on when he looks away, they jump
 // more often (never two at once, never at one who is held, hurt or in a move with an enemy), side-step an aim sooner and come back sooner
@@ -32,7 +36,7 @@
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_challenge_level(void);  // challenge.cpp
 extern "C" int re4_plays_as_leon(void);    // cheats.cpp
-extern "C" int re4_net_playing(void);      // netplay.cpp
+extern "C" int re4_net_dogs(Vec* other);   // netplay.cpp
 extern "C" int re4_route_place(const Vec* from, unsigned seed, f32 nearest, f32 farthest, Vec* out);  // enemy_random.cpp
 extern "C" int re4_parry_hit(Vec* pos);
 extern "C" void re4_dodge_through(const Vec* pos, f32 radius);
@@ -42,7 +46,8 @@ extern GLOBAL_WK* pG;
 
 namespace {
 
-const int kLevels = 4, kDogs = 4;
+const int kLevels = 4, kDogs = 5;
+const f32 kOther = 9000.0f;  // mm from the other player at least
 const int kMany[kLevels] = {0, 2, 3, 4};
 const s16 kLife[kLevels] = {600, 300, 400, 500};
 const int kDone = 27;  // r100's own flags are 0..15
@@ -61,7 +66,6 @@ const void* gLeaper;
 bool gLoaded;
 u16 gRoom = 0xFFFF;
 struct Wave {
-    cEm* dog[kDogs];
     int came, wait, tries;
     bool on, over;
 };
@@ -93,16 +97,34 @@ bool inPicture(const Vec& at)
     return GetScreenPos(&p, &scr) && scr.x > -20.0f && scr.x < 532.0f && scr.y > -20.0f && scr.y < 468.0f;
 }
 
-cEm* bring(int lv)
+// the number of the n-th dog: the list's empty entries from the end; -1 none
+int numberOf(int n)
 {
-    Vec at;
-    if (!re4_route_place(&pPL->pos, gFrame * 31u + (unsigned) gWave.tries, kNear, kFar, &at)) {
-        return 0;
+    for (int i = 254; i >= 0; i--) {
+        if (pG->Em_list[i].id == 0 && n-- == 0) {
+            return i;
+        }
     }
-    const f32 dx = pPL->pos.x - at.x, dz = pPL->pos.z - at.z;
-    if (inPicture(at) && dx * dx + dz * dz < kSeen * kSeen) {
-        return 0;
+    return -1;
+}
+
+bool deadOf(int no)
+{
+    return pG->em_list_no >= 0 && pG->em_list_no < 12 && (pG->Em_flg[pG->em_list_no][no >> 5] & 0x80000000u >> (no & 31)) != 0;
+}
+
+bool here(int no)
+{
+    for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+        if (m->id == 0x22 && m->emset_no == no && m->hp > 0) {
+            return true;
+        }
     }
+    return false;
+}
+
+cEm* make(int lv, int no, const Vec& at)
+{
     EM_LIST d;
     memset(&d, 0, sizeof(d));
     d.id = 0x22;
@@ -110,23 +132,39 @@ cEm* bring(int lv)
     d.Guard_r = 60;
     d.flag = 1;  // he has noticed Leon
     d.pos[0] = (s16) (at.x / 10.0f), d.pos[1] = (s16) (at.y / 10.0f), d.pos[2] = (s16) (at.z / 10.0f);
-    d.rot[1] = (s16) (atan2f(dx, dz) * 16384.0f / PI);
+    d.rot[1] = (s16) (atan2f(pPL->pos.x - at.x, pPL->pos.z - at.z) * 16384.0f / PI);
     cEm* em = EmSetEvent(&d);
     if (!em || em == errEm) {
         return 0;
     }
-    re4_log("dogs: one comes, %.0f mm away", (double) sqrtf(dx * dx + dz * dz));
+    em->emset_no = (u8) no;
     return em;
 }
 
-bool living(const cEm* em)
+bool bring(int lv, int no, const Vec* other)
 {
-    for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
-        if (m == em) {
-            return m->id == 0x22 && m->hp > 0;
-        }
+    Vec at;
+    if (!re4_route_place(&pPL->pos, gFrame * 31u + (unsigned) gWave.tries, kNear, kFar, &at)) {
+        return 0;
     }
-    return false;
+    const f32 dx = pPL->pos.x - at.x, dz = pPL->pos.z - at.z;
+    if (inPicture(at) && dx * dx + dz * dz < kSeen * kSeen) {
+        return false;
+    }
+    if (other && (other->x - at.x) * (other->x - at.x) + (other->z - at.z) * (other->z - at.z) < kOther * kOther) {
+        return false;
+    }
+    if (!make(lv, no, at)) {
+        return false;
+    }
+    re4_log("dogs: number %d comes, %.0f mm away", no, (double) sqrtf(dx * dx + dz * dz));
+    return true;
+}
+
+bool onTheWay(const Vec& at)
+{
+    const f32 dx = at.x - kHouseX, dz = at.z - kHouseZ;
+    return dx * dx + dz * dz > kFromHouse * kFromHouse;
 }
 
 int share(int frames, const int* percent) { return frames * percent[re4_challenge_level()] / 100; }
@@ -140,7 +178,7 @@ void re4_dogs_load(void)
 {
     gLoaded = false;
     memset(&gWave, 0, sizeof(gWave));
-    if (re4_challenge_level() <= 0 || !story() || pG->room_id != 0x100 || RsfCheck(pG->room_id, kDone) || re4_net_playing()) {
+    if (re4_challenge_level() <= 0 || !story() || pG->room_id != 0x100 || RsfCheck(pG->room_id, kDone)) {
         return;
     }
     const u32 before = freeBehind();
@@ -169,13 +207,20 @@ void re4_dogs_step(void)
     if (!gLoaded || w.over || pG->room_id != 0x100 || lv <= 0 || StaFlagChk(pG, STA_EVENT)) {
         return;
     }
+    Vec other;
+    const int both = re4_net_dogs(&other);
     if (!w.on) {
-        const f32 dx = pPL->pos.x - kHouseX, dz = pPL->pos.z - kHouseZ;
-        w.on = RsfCheck(pG->room_id, 10) && dx * dx + dz * dz > kFromHouse * kFromHouse && !re4_net_playing();
+        w.on = RsfCheck(pG->room_id, 10) && (onTheWay(pPL->pos) || (both && onTheWay(other)));
         w.wait = 90;
         return;
     }
-    if (w.came < kMany[lv]) {
+    const int many = kMany[lv] + (both ? 1 : 0);
+    if (w.came < many && both != 2) {
+        const int no = numberOf(w.came);
+        if (no < 0 || deadOf(no) || here(no)) {  // dead before, or the other player had him already
+            w.came++;
+            return;
+        }
         if (w.wait > 0) {
             w.wait--;
             return;
@@ -184,26 +229,41 @@ void re4_dogs_step(void)
         if (busy()) {
             return;
         }
-        cEm* em = bring(lv);
-        if (em) {
-            w.dog[w.came++] = em;
+        if (bring(lv, no, both ? &other : 0)) {
+            w.came++;
             w.wait = 75;
             w.tries = 0;
         } else if (++w.tries > 400) {
             re4_log("dogs: no place for another one here");
-            w.came = kMany[lv];
+            w.came = kDogs;
         }
         return;
     }
+    int dead = 0;
     for (int i = 0; i < kDogs; i++) {
-        if (w.dog[i] && living(w.dog[i])) {
+        const int no = numberOf(i);
+        if (no >= 0 && here(no)) {
             return;
         }
-        w.dog[i] = 0;
+        dead += no >= 0 && deadOf(no);
+    }
+    if (both == 2 && dead < many) {
+        return;  // (the host may still bring some)
     }
     w.over = true;
     RsfSet(pG->room_id, kDone);
     re4_log("dogs: all of them are dead");
+}
+
+// netplay.cpp: the other device has the dog `no` there, this one has none: 1 made
+int re4_dog_made(int no, const float* at)
+{
+    const int lv = re4_challenge_level();
+    if (!gLoaded || lv <= 0 || pG->room_id != 0x100 || no < 0 || no > 254 || deadOf(no)) {
+        return 0;
+    }
+    const Vec pos = {at[0], at[1], at[2]};
+    return make(lv, no, pos) != 0;
 }
 
 // ---- patch 1039, em22.cpp ----
@@ -304,7 +364,7 @@ int re4_dogs_test(void)
 {
     int bad = 0;
     for (int lv = 1; lv < kLevels; lv++) {
-        bad |= kMany[lv] > kDogs || kShy[lv] >= kShy[lv - 1] || kGrowl[lv] >= kGrowl[lv - 1] || kAimed[lv] >= kAimed[lv - 1] ? 1 : 0;
+        bad |= kMany[lv] >= kDogs || kShy[lv] >= kShy[lv - 1] || kGrowl[lv] >= kGrowl[lv - 1] || kAimed[lv] >= kAimed[lv - 1] ? 1 : 0;
     }
     const f32 yaw = 2.1f;
     bad |= fabsf((f32) (s16) (yaw * 16384.0f / PI) * PI / 16384.0f - yaw) > 0.001f ? 2 : 0;
