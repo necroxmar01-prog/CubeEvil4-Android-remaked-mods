@@ -1,0 +1,31 @@
+# Patch 1045 (mods; DevJunior, 26.12.2026, video 131304: "la camara de lobos a veces te deja vendido"). Not a bug of the prototype: a
+# port feature of the mods. em22.cpp em22CamMove: the picture of a dog's bite from behind and above Leon, the way the player
+# looked, instead of on the ground by his feet (runtime/dogs.cpp re4_dog_camera); JumpAtkHit: it ends with the bite.
+--- a/src/em22/em22.cpp
++++ b/src/em22/em22.cpp
+@@ -113,6 +113,8 @@
+ int re4_dog_close(void* em);
+ int re4_dog_meets(void* em, int checked);
+ int re4_dog_shaken(void* em);
++void re4_dog_camera(Vec* cam, Vec* target); /* patch 1045 */
++int re4_dog_after(void);
+ }
+ void Em22Init(cEm* em)
+ {
+@@ -1346,7 +1348,7 @@
+         break;
+     case 4:
+         MotionSetCore(em, &em->Motion, ARC(EM22_MOT_JUMP_ATK_HIT_019), ARC(EM22_SEQ_JUMP_ATK_HIT), 3, 1, 0);
+-        w->timer = 45;
++        w->timer = re4_dog_after(); /* port: patch 1045 */
+         em->r_no_2++;
+     case 5:
+         if (w->timer) {
+@@ -2339,6 +2341,7 @@
+     }
+     PSMTXMultVec(pPL->mat, &a, &a);
+     PSMTXMultVec(pPL->mat, &b, &b);
++    re4_dog_camera(&a, &b); /* port: patch 1045 */
+     PosToPos(&gcam->param.Campos, &a, &w->cam.param.Campos, 0.2f);
+     PosToPos(&gcam->param.Target, &b, &w->cam.param.Target, 0.2f);
+     if ((w->cam.param.Campos.x - w->cam.param.Target.x) * (w->cam.param.Campos.x - w->cam.param.Target.x) +

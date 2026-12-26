@@ -33,6 +33,8 @@
 #include <math.h>
 #include <string.h>
 
+extern "C" unsigned re4_pad_frame(void);  // the frame counter
+
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_challenge_level(void);  // challenge.cpp
 extern "C" int re4_plays_as_leon(void);    // cheats.cpp
@@ -368,6 +370,44 @@ int re4_dog_shaken(void* em)
     return 1;
 }
 
+// em22CamMove (patch 1045), the picture of the bite (DevJunior, 26.12.2026, video 131304: "la cámara de lobos a veces te deja
+// vendido"): the game's lies on the ground by Leon's feet and turns with him, for the bite and a second and a half after it, so
+// nobody sees who else comes. Here it stays behind him the way the player looked, above him and far enough back to see round him.
+static Vec gLook;            // the way he looked when it began (level, length 1)
+static unsigned gLookAt;     // the last frame of it
+static const f32 kBack = 2500.0f, kUp = 1750.0f, kAside = 380.0f, kEyes = 850.0f;
+
+void re4_dog_place(const Vec* leon, const Vec* way, Vec* cam, Vec* target)
+{
+    cam->x = leon->x - way->x * kBack - way->z * kAside;
+    cam->y = leon->y + kUp;
+    cam->z = leon->z - way->z * kBack + way->x * kAside;
+    target->x = leon->x - way->z * kAside * 0.5f;
+    target->y = leon->y + kEyes;
+    target->z = leon->z + way->x * kAside * 0.5f;
+}
+
+void re4_dog_camera(Vec* cam, Vec* target)
+{
+    const unsigned now = re4_pad_frame();
+    if (now - gLookAt > 3) {
+        const CAMERA& c = pG->Camera;
+        f32 x = c.param.Target.x - c.param.Campos.x, z = c.param.Target.z - c.param.Campos.z;
+        const f32 n = sqrtf(x * x + z * z);
+        if (n < 1.0f) {
+            x = sinf(pPL->ang.y), z = cosf(pPL->ang.y);
+        } else {
+            x /= n, z /= n;
+        }
+        gLook.x = x, gLook.y = 0.0f, gLook.z = z;
+    }
+    gLookAt = now;
+    re4_dog_place(&pPL->pos, &gLook, cam, target);
+}
+
+// the frames the picture stays after the bite (45 in the game)
+int re4_dog_after(void) { return 8; }
+
 // fists.cpp: a blow at `at` with a dog there: as low as he is
 void re4_dog_low(Vec* at)
 {
@@ -391,6 +431,17 @@ int re4_dogs_test(void)
     }
     const f32 yaw = 2.1f;
     bad |= fabsf((f32) (s16) (yaw * 16384.0f / PI) * PI / 16384.0f - yaw) > 0.001f ? 2 : 0;
+    {   // the bite's picture: behind him, above him, he in the middle of it, whichever way
+        for (int i = 0; i < 8; i++) {
+            const f32 a = i * PI / 4.0f;
+            const Vec leon = {1000.0f, 50.0f, -3000.0f}, way = {sinf(a), 0.0f, cosf(a)};
+            Vec cam, at;
+            re4_dog_place(&leon, &way, &cam, &at);
+            const f32 behind = (leon.x - cam.x) * way.x + (leon.z - cam.z) * way.z;
+            const f32 off = fabsf((leon.x - at.x) * way.z - (leon.z - at.z) * way.x);
+            bad |= behind < 2000.0f || cam.y - leon.y < 1400.0f || off > 250.0f || at.y >= cam.y ? 4 : 0;
+        }
+    }
     re4_log("dogs: %d normal, %d hard, %d nightmare%s", kMany[1], kMany[2], kMany[3], bad ? ": WRONG" : "");
     return bad;
 }

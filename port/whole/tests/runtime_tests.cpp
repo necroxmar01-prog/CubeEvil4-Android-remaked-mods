@@ -1814,6 +1814,7 @@ int re4probe_finish_cam(const char* dir);
 void re4_mod_finish_path_set(const char* path);
 int re4_finish_probe(int i);
 void re4_finish_reset(void);
+int re4_finish_root_test(void);
 int re4_knife_combo_count(void);
 int re4_box_strike_motion(void);
 int re4_box_kick_motion(void);
@@ -3325,6 +3326,10 @@ static void testFinish()
     char file[64];
     snprintf(file, sizeof(file), "/tmp/re4-finish-test-%d.dat", (int) getpid());
     int bad = re4probe_finish(file);
+    if (const int root = re4_finish_root_test()) {
+        re4_log("  finishers: a Ganado's root after one: failed checks 0x%x", root);
+        bad |= 0x80000;
+    }
     if (bad) {
         re4_log("  finishers: failed checks 0x%x", bad);
     }

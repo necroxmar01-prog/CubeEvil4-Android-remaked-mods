@@ -27261,3 +27261,15 @@ DevJunior, 26.12.2026: „una tienda integrada en el juego ... solo para descarg
 - **APK der Mods** ohne Androids Kennzeichen „debuggable“ (kein Zugriff per Kabel); gleicher Schlüssel, die CI prüft es.
 - Grenze: Wer Root-Rechte hat, kann die Dateien mit Aufwand aus dem laufenden Spiel holen.
 - Test: Server mit Miniflare (3 Abläufe), `ShopTests` (1221 Prüfungen), Kerntests „shop file“ und „dvd mods“ (verschlüsselter Pack im zweiten Ordner), Menütest. Noch ohne Cloudflare-Konto und auf Geräten ungetestet.
+
+## 26.12.2026 (28): Ganados wieder aufrecht nach jedem Finisher, Bild beim Hundebiss, Hals des R.P.D.-Leon
+
+DevJunior, 26.12.2026, Video 131304: „a veces los ganados despues de ser derribados pierden sus animaciones“, „la cámara de lobos a veces te deja vendido“; Bilder: „leon clásico se ve así con el cuello no estético“.
+
+- **Ganados waagerecht** (`runtime/finisher.cpp`): Die Finisher drehen den Wurzelknochen (Teil 0) des Gegners, keine Bewegung des Spiels stellt ihn zurück. Die Korrektur vom Morgen (f17e998a) merkte sich
+  nur Gegner aus Griffen und Befreiungen, nicht die aus den Finishern selbst (`re4_finish_catch`): Wer den Armwurf überlebte, kämpfte waagerecht in der Luft weiter. Jetzt wird jeder Ganado in jedem Bild geprüft:
+  gedreht, obwohl seine Bewegung den Knochen nicht führt, heißt gerade stellen. Nichts muss mehr angemeldet werden.
+- **Hundebiss** (Patch 1045, `runtime/dogs.cpp re4_dog_camera`): Das Bild des Spiels liegt 10 cm über dem Boden und dreht sich mit Leon, bis 1,5 s nach dem Biss. Jetzt bleibt es hinter und über ihm in der Richtung,
+  in die der Spieler sah, und endet 8 Bilder nach dem Biss.
+- **R.P.D.-Leon v5** (Mod-Paket, nicht im Repository): der Hals neu geformt (3744 Dreiecke statt eines Rohrs aus 208), mit eigener Haut; die Halsteile im Modell der Kleidung (Eintrag 6).
+- Test: neue Prüfungen in `finishers` und `dogs`, i686 und x86_64; Formatvergleich der drei Dateien. Auf Geräten ungetestet.

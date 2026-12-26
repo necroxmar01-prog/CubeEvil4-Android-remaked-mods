@@ -81,11 +81,6 @@ namespace {
 // degrees at their end; none of the game's or the pack's own motions for him has a key for it, and the game keeps what a
 // bone without keys had. Whoever lived through a finisher (r6-throw: 89 degrees) got up and walked on like that. Now the
 // first motion after it that has no key for that bone finds it straight; the game's blend from the last pose does the rest.
-struct Rooted {
-    cEm* em;
-    const void* clip;
-};
-Rooted gRooted[8];
 unsigned gRootedSaid;
 
 bool turnsRoot(const MOTION_INFO& w)
@@ -99,52 +94,32 @@ bool turnsRoot(const MOTION_INFO& w)
     return false;
 }
 
-void rootFrame(unsigned)
+// (DevJunior, 26.12.2026, video 131304: "a veces los ganados despues de ser derribados pierden sus animaciones", one fighting on
+// level in the air) Until then only the holds and escapes noted their Ganado; one who lived through a finisher itself, or whom
+// a grenade took out of it, was never looked at. Now every Ganado is, each frame: nobody has to be noted. True: he was turned.
+bool straighten(cEm* em)
 {
-    for (Rooted& r : gRooted) {
-        cEm* em = r.em;
-        if (!em) {
-            continue;
-        }
-        if (!em->isAlive() || !em->pList || !em->Motion.pMot) {
-            r.em = 0;
-            continue;
-        }
-        if ((const void*) em->Motion.pMot == r.clip || turnsRoot(em->Motion)) {
-            continue;
-        }
-        Vec& a = em->getPartsPtr(0)->ang;
-        if (a.x != 0.0f || a.y != 0.0f || a.z != 0.0f) {
-            if (gRootedSaid++ < 12) {
-                re4_log("finisher: Ganado id %#x goes on after it (r %d/%d): his root was left turned %.0f %.0f %.0f degrees, straight again",
-                        (unsigned) em->id, (int) em->r_no_0, (int) em->r_no_1, (double) (a.x * 57.29578f), (double) (a.y * 57.29578f),
-                        (double) (a.z * 57.29578f));
-            }
-            a.x = a.y = a.z = 0.0f;
-        }
-        r.em = 0;
+    cParts* root = em->Motion.pMot ? em->getPartsPtr(0) : 0;
+    if (!root || (root->ang.x == 0.0f && root->ang.y == 0.0f && root->ang.z == 0.0f) || turnsRoot(em->Motion)) {
+        return false;
     }
+    Vec& a = root->ang;
+    if (gRootedSaid++ < 12) {
+        re4_log("finisher: Ganado id %#x goes on after it (r %d/%d): his root was left turned %.0f %.0f %.0f degrees, straight again",
+                (unsigned) em->id, (int) em->r_no_0, (int) em->r_no_1, (double) (a.x * 57.29578f), (double) (a.y * 57.29578f),
+                (double) (a.z * 57.29578f));
+    }
+    a.x = a.y = a.z = 0.0f;
+    return true;
 }
 
-void rootNote(cEm* em)
+void rootFrame(unsigned)
 {
-    static bool hooked;
-    if (!hooked) {
-        hooked = true;
-        re4_add_frame_hook(rootFrame);
-    }
-    Rooted* to = &gRooted[0];
-    for (Rooted& r : gRooted) {
-        if (r.em == em) {
-            to = &r;
-            break;
-        }
-        if (!r.em) {
-            to = &r;
+    for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+        if (m->id >= 0x10 && m->id <= 0x20 && m->id != 0x18 && (m->be_flag & 1) && m->pList) {
+            straighten(m);
         }
     }
-    to->em = em;
-    to->clip = em->Motion.pMot;
 }
 
 const unsigned kMaxBytes = 0x480000;  // the archive at most (38 finishers: 3.3 MB)
@@ -1048,6 +1023,7 @@ void hook()
     if (!hooked) {
         hooked = true;
         re4_add_frame_hook(watch);
+        re4_add_frame_hook(rootFrame);
     }
 }
 
@@ -1097,7 +1073,6 @@ int re4_escape_start(void* emv, int back)
     gGround = false;
     gStab = 0;
     MotionSetCore(em, &em->Motion, t.enemy, t.seq, 5, 1, 0);
-    rootNote(em);
     EmCatchPLSet(em, t.ang, 1, t.x, 0.0f, t.z, plFinish);
     // the Ganado faces as in the pair at once (his escape's routine moves him by his motion alone, not by the catch)
     em->ang.y = LIMIT_ANGLE(em->ang.y + em->Catch_dir + t.heading - PI + t.ang);
@@ -1135,7 +1110,6 @@ static int grabHold(void* emv, int kind, float* ang, float* x, float* z)
     gFailEm = 0;
     const Finish& t = gFin[pick];
     MotionSetCore(em, &em->Motion, t.enemy, 0, 5, 1, 0);
-    rootNote(em);
     *ang = t.ang;
     *x = t.x;
     *z = t.z;
@@ -1206,7 +1180,6 @@ void re4_grab_fail(void* emv)
         const Finish& t = gFin[i];
         if (t.kind == end) {
             MotionSetCore(em, &em->Motion, t.enemy, t.seq, 5, 1, 0);
-            rootNote(em);
             gFailEm = em;
             gFailLeon = gDeadLeon = t.leon;
             gDeadFrame = end == 10 ? 50.0f : 40.0f;
@@ -1675,6 +1648,7 @@ int re4_finish_catch(void* p)
     if (gActive < 0 || !leon() || !em) {
         return 0;
     }
+    hook();
     const Finish& t = gFin[gActive];
     if (t.kind == 2 || t.kind == 3) {
         // on the floor: the Ganado put so that the pair's body lies where his lies (its motion starts this frame,
@@ -1888,6 +1862,35 @@ void re4_finish_clear(void)
     if (!gLive) {
         gActive = -1;
     }
+}
+
+// The runtime test's: a Ganado whose motion turns his root keeps the turn while it plays, and is straight with the next one
+int re4_finish_root_test(void)
+{
+    alignas(16) static u8 mem[sizeof(cEm)], part[sizeof(cParts)];
+    memset(mem, 0, sizeof(mem));
+    memset(part, 0, sizeof(part));
+    cEm* em = (cEm*) mem;
+    em->pList = (cParts*) part;
+    em->nParts = 1;
+    static u16 kind[2] = {1, 2}, no[2] = {0, 0};  // the root's way, the root's turn
+    u8 clip = 0;
+    em->Motion.pMot = (decltype(em->Motion.pMot)) &clip;
+    em->Motion.pJoint_kind = kind;
+    em->Motion.pJoint_no = (decltype(em->Motion.pJoint_no)) no;
+    int bad = 0;
+    cParts* root = em->getPartsPtr(0);
+    if (root != (cParts*) part) {
+        return 0x100;
+    }
+    root->ang.x = 1.55f;
+    em->Motion.Joint_num = 2;
+    bad |= straighten(em) || root->ang.x != 1.55f ? 1 : 0;   // the throw plays: as the motion has him
+    em->Motion.Joint_num = 1;
+    bad |= !straighten(em) || root->ang.x != 0.0f ? 2 : 0;   // he gets up, walks, strikes: upright
+    bad |= straighten(em) ? 4 : 0;
+    gRootedSaid = 0;
+    return bad;
 }
 
 // The runtime test's: the next draws start over
