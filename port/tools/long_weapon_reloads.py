@@ -273,11 +273,13 @@ def write_move(path, rows, ents, steps):
             kept.append(ents[old])
         new.append(r[:2] + struct.pack(">H", used[old]) + r[4:])
     rows, ents = new, kept
-    if len(rows) > 160:  # runtime/locomotion.cpp (95 until 13.12.2026, 64 before the crouching, 03.12.2026)
-        raise SystemExit("move.dat: %d movements, the game takes 160" % len(rows))
+    if len(rows) > 200:  # runtime/locomotion.cpp (160 until 26.12.2026, 95 until 13.12.2026, 64 before the crouching, 03.12.2026)
+        raise SystemExit("move.dat: %d movements, the game takes 200" % len(rows))
     ents = list(ents)
     ents[0] = b"MOV1" + struct.pack(">I", len(rows)) + b"".join(rows) + b"STK1" + b"".join(steps)
-    body = U.build_body(ents, [b"MOV\x00"] + [b"FCV\x00"] * (len(ents) - 1))
+    # the magazine's way beside a handgun reload (re9_pistol_reloads.py) is no motion: the game must not convert it as one
+    plain = {struct.unpack_from(">H", r, 2)[0] for r in rows if r[0] in (0xB3, 0xB7) and r[1] >= 16}
+    body = U.build_body(ents, [b"MOV\x00" if i in plain or i == 0 else b"FCV\x00" for i in range(len(ents))])
     if len(body) > 0x200000:
         raise SystemExit("move.dat: %d bytes, the game takes 2 MB" % len(body))
     Path(path).parent.mkdir(parents=True, exist_ok=True)

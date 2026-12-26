@@ -84,7 +84,7 @@ const int kNeck[kMoves] = {0x3F, 0x39, 0x41, 0};
 const f32 kTimeMin = 0.75f, kTimeMax = 1.35f;
 const unsigned kMaxBytes = 0x200000;  // (pack v23 with the shotgun: 0.5 MB, one over the 0x80000 before 23.11.2026)
 const int kSeqMax = 255;
-const u32 kEntries = 176;  // move.dat's entries (96 until 21.12.2026: the whole shotgun made 101)
+const u32 kEntries = 208;  // move.dat's entries (96 until 21.12.2026: the whole shotgun made 101, 176 until 26.12.2026)
 
 const int kStepsMax = 24;
 
@@ -158,6 +158,10 @@ u16 gReloadLast[3];
 // game motion's own length (pl_handgun.cpp wep02_r2_reload, patch 0955)
 u8* gHgReload[2][3];
 u16 gHgReloadLast[2][3];
+// (Mods, 26.12.2026, DevJunior: the RE9 reloads) the same with rounds left in the gun (rows 0xB3 / 0xB7, flags = level),
+// and beside each the magazine's way (flags 16 + 4 * kind + level; kind 0 from empty, 1 rounds left; runtime/mag_hand.cpp)
+u8* gHgTactical[2][3];
+u8* gHgMagazine[2][2][3];  // set, kind, level
 // (Mods, 29.11.2026, DevJunior: "the submachine gun's and the sniper's animations") the long guns' reload per level:
 // set 0 the TMP (move.dat 0xD0 + level, pl_machine.cpp wep11_r2_reload, patch 0961), 1 the bolt-action rifle (0xD4 +
 // level, weapon_no 9), 2 the semi-automatic rifle (0xD8 + level, weapon_no 0xA; pl_rifle.cpp wep09_r2_reload, patch
@@ -608,7 +612,8 @@ void load()
     const u8* tab = ok ? base + at[0] : 0;
     const u32 n = ok && at[1] - at[0] >= 8 && memcmp(tab, "MOV1", 4) == 0 ? be32At(tab + 4) : 0;
     // (13.12.2026: 160, the weapons' poses of the Studio, rows 0x70)
-    ok = ok && n >= 1 && n <= 160 && 8 + n * 12 <= at[1] - at[0];  // (23.11.2026: 33 rows with the shotgun carried; 32 before)
+    // (26.12.2026: 200, the handguns' reloads with rounds left and their magazine)
+    ok = ok && n >= 1 && n <= 200 && 8 + n * 12 <= at[1] - at[0];  // (23.11.2026: 33 rows with the shotgun carried; 32 before)
     Move found[kMoves];
     memset(found, 0, sizeof(found));
     static Move clips[kClips];
@@ -616,6 +621,9 @@ void load()
     u8* reload[3] = {0, 0, 0};
     u8* hg[2][3] = {};
     u16 hgLast[2][3] = {};
+    u8* hgTac[2][3] = {};
+    u16 hgTacLast[2][3] = {};
+    u8* hgMag[2][2][3] = {};
     u8* lg[3][3] = {};
     u16 lgLast[3][3] = {};
     u8* lcarry[3][kMoves] = {};
@@ -739,6 +747,18 @@ void load()
             hg[set][lv] = base + at[entry];
             hgLast[set][lv] = last;
         }
+        if (r[0] == 0xB3 || r[0] == 0xB7) {
+            const int set = r[0] == 0xB7 ? 1 : 0, kind = (r[1] >> 2) & 1, lv = r[1] & 3;
+            const u32 end = entry + 1u < count ? at[entry + 1] : (u32) size;
+            if (r[1] < 3) {
+                hgTac[set][lv] = base + at[entry];
+                hgTacLast[set][lv] = last;
+            } else if ((r[1] & ~7) == 16 && lv < 3 && memcmp(base + 0x10 + count * 4 + entry * 4, "MOV", 4) == 0 &&
+                      // (no motion by its type, so it stays as it is in the file)
+                      end - at[entry] >= 4 + (last + 1u) * 48) {
+                hgMag[set][kind][lv] = base + at[entry];
+            }
+        }
         if (r[0] >= 0x80 && r[0] < 0x80 + kClips && last <= kSeqMax) {
             Move& c = clips[r[0] - 0x80];
             c.mot = base + at[entry];
@@ -829,6 +849,13 @@ void load()
         for (int i = 0; i < 3; i++) {
             gHgReload[k][i] = hg[k][i];
             gHgReloadLast[k][i] = hgLast[k][i];
+            // only one as long as the reload from an empty gun (the game's length is asked against that one)
+            u8* const t = hgTac[k][i];
+            gHgTactical[k][i] = t && hg[k][i] && hgTacLast[k][i] == hgLast[k][i] ? t : 0;
+            for (int kind = 0; kind < 2; kind++) {
+                u8* const m = hgMag[k][kind][i];
+                gHgMagazine[k][kind][i] = m && hg[k][i] && be16At(m) == hgLast[k][i] ? m : 0;
+            }
             nHg += hg[k][i] ? 1 : 0;
         }
     }
@@ -2659,6 +2686,32 @@ int re4_move_grenade_clips(void)
     return n;
 }
 
+// runtime/mag_hand.cpp: the magazine's way beside the handgun reload `mot` of the active pack (a 3 x 4 matrix of big-endian
+// f32 per frame, 0..`last`), 0 none
+const u8* re4_move_reload_mag(const void* mot, unsigned* last)
+{
+    for (int k = 0; mot && k < 2; k++) {
+        for (int lv = 0; lv < 3; lv++) {
+            const int kind = mot == gHgReload[k][lv] ? 0 : mot == gHgTactical[k][lv] ? 1 : -1;
+            if (kind >= 0) {
+                *last = gHgReloadLast[k][lv];
+                return gHgMagazine[k][kind][lv] ? gHgMagazine[k][kind][lv] + 4 : 0;
+            }
+        }
+    }
+    return 0;
+}
+
+// runtime-test: the magazine ways move.dat holds (0 or 12)
+int re4_move_reload_mags(void)
+{
+    int n = 0;
+    for (int i = 0; i < 12; i++) {
+        n += gHgMagazine[i / 6][(i / 3) & 1][i % 3] && (((i / 3) & 1) == 0 || gHgTactical[i / 6][i % 3]) ? 1 : 0;
+    }
+    return n;
+}
+
 void* re4_move_reload(int weapon, int level, void* mot)
 {
     if (weapon != 7 && level >= 0 && level <= 2 && on() && mot) {
@@ -2667,11 +2720,14 @@ void* re4_move_reload(int weapon, int level, void* mot)
         static int told;
         for (int k = 0; k < 2; k++) {
             if (gHgReload[k][level] && gHgReloadLast[k][level] == own) {
-                if (!(told & (1 << (k * 3 + level)))) {
-                    told |= 1 << (k * 3 + level);
-                    re4_log("move: the remake's handgun reload (weapon %d, level %d, %u frames)", weapon, level, own);
+                const int left = gHgTactical[k][level] && ItemMgr.bulletNum() ? 1 : 0;
+                const int bit = 1 << (k * 3 + level + (left ? 16 : 0));
+                if (!(told & bit)) {
+                    told |= bit;
+                    re4_log("move: the remake's handgun reload (weapon %d, level %d, %u frames%s)", weapon, level, own,
+                            left ? ", rounds left" : "");
                 }
-                return gHgReload[k][level];
+                return left ? gHgTactical[k][level] : gHgReload[k][level];
             }
         }
         if (!(told & (0x100 << level))) {

@@ -1839,6 +1839,8 @@ int re4_move_tmp_shouldered(void);
 void re4_move_set(int on);
 int re4_move_crouch_clips(void);
 int re4_move_grenade_clips(void);
+int re4_move_reload_mags(void);
+void re4_mag_place(const float gun[3][4], const float* seat, const unsigned char* row, float out[3][4]);
 void re4_mod_melee_path_set(const char* path);
 int re4probe_qte_touch(void);
 int re4probe_qte_level(void);
@@ -3341,6 +3343,28 @@ static void testFinish()
         re4_mod_melee_path_set("");
         re4_knife_combo_count();
     }
+    // the magazine in Leon's hand (runtime/mag_hand.cpp): seated = the seat in the gun's space, moved along, not seen = tiny
+    {
+        const float gun[3][4] = {{0, -1, 0, 100}, {1, 0, 0, 200}, {0, 0, 1, 300}}, seat[3] = {-88, -24, -4};
+        unsigned char row[48];
+        float out[3][4];
+        const float ident[12] = {1, 0, 0, 10, 0, 1, 0, 0, 0, 0, 1, -50};
+        for (int i = 0; i < 12; i++) {
+            unsigned v;
+            memcpy(&v, &ident[i], 4);
+            row[i * 4] = (unsigned char) (v >> 24);
+            row[i * 4 + 1] = (unsigned char) (v >> 16);
+            row[i * 4 + 2] = (unsigned char) (v >> 8);
+            row[i * 4 + 3] = (unsigned char) v;
+        }
+        re4_mag_place(gun, seat, row, out);
+        bool good = out[0][3] == 124.0f && out[1][3] == 122.0f && out[2][3] == 246.0f && out[1][0] == 1.0f;
+        memset(row, 0, sizeof(row));
+        re4_mag_place(gun, seat, row, out);
+        good = good && out[0][3] == 124.0f && out[1][3] == 112.0f && out[2][3] == 296.0f && out[1][0] > 0.0f && out[1][0] < 0.05f;
+        re4_log("  finishers: the magazine's place in the gun %s", good ? "as expected" : "WRONG");
+        bad |= good ? 0 : 0x40000;
+    }
     // Leon's remake movements (re9_finisher_pack.py --move; RE4_TEST_MOVE_DAT=path): stand, walk, run, back step
     if (const char* real = getenv("RE4_TEST_MOVE_DAT")) {
         re4_mod_move_path_set(real);
@@ -3453,6 +3477,10 @@ static void testFinish()
         const int gren = re4_move_grenade_clips();
         re4_log("  finishers: %s holds %d grenade motions (expected 0, 5 or 6)", real, gren);
         bad |= gren != 0 && gren != 5 && gren != 6 ? 0x40000 : 0;
+        // the handguns' magazine (port/tools/re9_pistol_reloads.py, 26.12.2026): none or 2 sets x 2 kinds x 3 levels
+        const int mags = re4_move_reload_mags();
+        re4_log("  finishers: %s holds %d magazine ways (expected 0 or 12)", real, mags);
+        bad |= mags != 0 && mags != 12 ? 0x40000 : 0;
         re4_mod_move_path_set("");
         unsigned l0 = 0, c0 = 0, s0 = 0;
         bad |= re4_move_dodge(0, &l0, &c0, &s0) ? 0x80000 : 0;

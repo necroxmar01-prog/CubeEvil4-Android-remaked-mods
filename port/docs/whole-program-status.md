@@ -27186,3 +27186,16 @@ mochila invisible“, „Ashley presenta el mismo tema de la boca que leon remak
 - **Ashleys Mund** (`port/tools/skin_lips_split.py`, Mod-Paket, nicht im Repository): Die Mundformen teilten die Lippen 6 mm zu tief, die Unterlippe hing an der oberen. Zugehörigkeit jetzt
   über den Weg auf der Oberfläche, untere Zähne starr mit dem Kiefer. Am PC gerendert (pl01, pl05, pl11), Formatvergleich wie beim alten Paket.
 - Test: i686, x86_64, armhf 0 Baufehler, Laufzeittests 0 Fehler (armhf nur der bekannte Filmtest). Auf Geräten ungetestet, auch die Lage des neuen Hinweises.
+
+## 26.12.2026 (22): Nachladen der Pistolen wie in RE9, das Magazin in Leons Hand
+
+DevJunior, 26.12.2026: „Si por favor“ zu den Nachladebewegungen aus dem Mod „Older Leon“ (Pistolen; die Schrotflinten bleiben vorerst, siehe unten).
+
+- **Zwei Arten** (`port/tools/re9_pistol_reloads.py`, Mod-Paket, nicht im Repository): leer (`0810_reload`) und mit Patronen in der Waffe (`0910_reload_tac`), je Stufe auf die Länge des
+  Spiels gestreckt, das Magazin sitzt auf dem Bild, auf dem es im Spiel sitzt. `locomotion.cpp re4_move_reload` wählt nach `ItemMgr.bulletNum()`. Zeilen 0xB0.. / 0xB4.. wie bisher (leer),
+  0xB3 / 0xB7 neu (Flags = Stufe; 16 + 4 · Art + Stufe: Weg des Magazins). Grenzen: 200 Zeilen (vorher 160), 208 Einträge (vorher 176): **ältere Apps lehnen dieses move.dat ab.**
+- **Magazin** (Patch 1044 in `objWep.cpp`, `mag_hand.cpp`): Der Weg des Magazins im Spiel folgt der Hand der alten Bewegung. Jetzt je Bild ein Platz gegen seinen Sitz, aus der
+  Waffenbewegung des Mods und Leons linker Hand; Schlitten, Ton und Patronen bleiben beim Spiel. Die Tabelle trägt den Typ `MOV`, sonst wandelt `re4_formats_part_loaded` sie als Bewegung um.
+- **Schrotflinten**: Der Mod lädt vier Patronen auf einmal mit der linken Hand; DevJunior wollte am 23.12. „1 x 1“. Nicht ersetzt, Entscheidung offen.
+- Test: i686, x86_64, armhf 0 Baufehler, Laufzeittests 0 Fehler (armhf nur der bekannte Filmtest), i686 auch mit dem neuen Paket (12 Magazinwege gelesen); Hände, Waffe und Magazin am PC
+  gerendert (wep02, wep06). Auf Geräten ungetestet.

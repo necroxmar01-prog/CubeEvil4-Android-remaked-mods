@@ -1,0 +1,21 @@
+# Patch 1044 (mods; wish of DevJunior, 26.12.2026: the RE9 reloads of the "Older Leon" mod). Not a bug of the prototype: a
+# port feature of the mods. After the gun's own motion cObjWep::move asks runtime/mag_hand.cpp to lay the magazine (part 2)
+# where the reload of move.dat has it; without such a reload, or in any other state of the gun, nothing changes.
+--- a/src/game/objWep.cpp
++++ b/src/game/objWep.cpp
+@@ -53,6 +53,7 @@
+ // module's move* virtuals, then moveAll(); hides the model unless all three display types are on
+ // and the parent is drawn; follows the parent's transparency / ot_type; draws the laser sight if
+ // flag bit0 was requested this frame (bit1 remembers it for the next).
++extern "C" void re4_mag_in_hand(void* gun); /* port (patch 1044, mods): runtime/mag_hand.cpp */
+ void cObjWep::move()
+ {
+     switch (r_no_0) {
+@@ -89,6 +90,7 @@
+     ot_type = pPL->ot_type;
+     if (Motion.pMot) {
+         MotionMove(this, 0);
++        re4_mag_in_hand(this); /* port (patch 1044, mods): the magazine with Leon's left hand */
+     } else {
+         matUpdate();
+     }
