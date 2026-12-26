@@ -27294,3 +27294,13 @@ DevJunior, 15:28: „quiero subir mis mods que yo tengo“ (Beispiel: eine .zip 
 - `ShopPacks.find`: Mods ohne `.cubemod` werden erkannt (der Ordner über em, Evd, ss …, auch tiefer, oder die ganze .zip), bekommen Kennung und Namen aus dem Ordnernamen und die nächste Nummer des Verzeichnisses. Gleiche Dateien ergeben die gleiche .zip: nichts wird doppelt hochgeladen.
 - `ModShop.publish`: mehrere .zip auf einmal, danach eine Liste zum Ankreuzen („v1 → v2“, wenn etwas ersetzt wird). Ein Mod über 95 MB wird genannt und übersprungen, der Rest geht hoch.
 - Test: `ShopTests` (mit seinem Beispiel und echten Paketen), `MenuPagesTest.theModShop`. Auf Geräten ungetestet.
+
+## 26.12.2026 (32): Das Mod-Verzeichnis als eigenes Fenster
+
+DevJunior, 16:12, mit einem Bild: „Mira esto es lo que busco“.
+
+- `ShopScreen` (Fenster im Aussehen des App-Menüs), `ShopCards` (Reiter, Suche, Reihenfolge; ohne Android geprüft): Karten zu zweit nebeneinander mit Bild, Autor, Größe, Version, Text und Knopf; Reiter Figuren, Waffen, Spielweise, Töne, meine Downloads; freier Speicher unten. Controller: L1/R1 wechseln den Reiter.
+- Auch über dem laufenden Spiel (Menü › Mods › „Descargar mods“): was kam oder ging, zählt nach dem Neustart, die App fragt danach (wie bei jedem anderen Mod).
+- Server: Tabellen `cards` und `taken`; `/card`, `/picture` (nur JPEG, 256 KB); Downloads zählen Geräte, nicht Tipper. Alte APKs gehen weiter.
+- Ein Paket nennt in seiner `.cubemod` author, about, kind; ein Bild neben den Ordnern wird das Kartenbild. Der Besitzer ändert die Karte in der App. Die Bilder der Sammlung liegen nur in der Sammlung, nicht im Repository.
+- Test: Server 4/4, `ShopTests`, `MenuPagesTest` (öffnet und zeichnet das Fenster; das Bild steht im Protokoll des Laufs). Auf Geräten ungetestet.

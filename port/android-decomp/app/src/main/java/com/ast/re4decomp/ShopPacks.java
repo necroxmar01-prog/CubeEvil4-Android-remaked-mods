@@ -228,15 +228,12 @@ final class ShopPacks {
       for (String rel : files) {
         if (!rel.startsWith(below)) continue;
         String in = rel.substring(below.length());
-        if (!isPicture(in)) mine.add(in); else if (f.picture == null || in.toLowerCase(Locale.ROOT).startsWith(f.pack.id + ".")) f.picture = rel;
+        if (!ModPack.isPicture(in)) mine.add(in); else if (f.picture == null || in.toLowerCase(Locale.ROOT).startsWith(f.pack.id + ".")) f.picture = rel;
       }
       f.kind = f.pack.kind.isEmpty() ? ShopCards.kind(mine) : f.pack.kind;
     }
     return new ArrayList<>(out.values());
   }
-
-  /** A picture beside the pack's folders (a mod's screenshot): for the card, not a file of the game. */
-  static boolean isPicture(String rel) { return !rel.contains("/") && rel.toLowerCase(Locale.ROOT).matches(".*\\.(jpe?g|png|webp)"); }
 
   /** The picture's bytes, null without one or with one too large. */
   static byte[] picture(Found f) throws IOException {
@@ -270,7 +267,7 @@ final class ShopPacks {
         String rel = e.isDirectory() ? null : safe(e.getName());
         if (rel == null || !rel.startsWith(below)) continue;
         rel = rel.substring(below.length());
-        if (isPicture(rel)) continue;
+        if (ModPack.isPicture(rel)) continue;
         if (f.plain && !rel.contains("/") && ModPack.isInfo(rel)) continue;  // (one without a version: ours takes its place)
         mine.put(rel, e);
       }

@@ -43,7 +43,7 @@ final class ModStore {
     File[] all = folder.listFiles();
     if (all == null) return 0;
     int n = 0;
-    for (File f : all) if (!f.getName().startsWith(".") && !ModPack.isInfo(f.getName())) n += f.isDirectory() ? countFiles(f) : 1;
+    for (File f : all) if (!f.getName().startsWith(".") && !ModPack.isInfo(f.getName()) && !ModPack.isPicture(f.getName())) n += f.isDirectory() ? countFiles(f) : 1;
     return n;
   }
 

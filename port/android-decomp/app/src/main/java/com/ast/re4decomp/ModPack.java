@@ -62,6 +62,9 @@ final class ModPack {
 
   static boolean isInfo(String fileName) { return fileName.toLowerCase(Locale.ROOT).endsWith(EXT); }
 
+  /** A picture beside the pack's folders (a mod's screenshot): for the card, not a file of the game. */
+  static boolean isPicture(String rel) { return !rel.contains("/") && rel.toLowerCase(Locale.ROOT).matches(".*\\.(jpe?g|png|webp)"); }
+
   /** The pack's file, null when it has none (or no usable one). */
   static ModPack read(File pack) {
     File[] all = pack.listFiles();

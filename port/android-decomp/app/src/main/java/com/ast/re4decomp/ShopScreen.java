@@ -91,7 +91,7 @@ final class ShopScreen extends Dialog {
     this.host = host;
     requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
     LinearLayout root = column();
-    root.setPadding(dp(16), dp(10), dp(16), dp(6));
+    root.setPadding(dp(14), dp(8), dp(14), dp(6));
     root.setBackground(shape(PANEL, BORDER, 10));
 
     LinearLayout head = row();
@@ -109,17 +109,17 @@ final class ShopScreen extends Dialog {
       head.addView(button(s(R.string.ingame_back), 15, v -> { Runnable go = host.game(); dismiss(); if (go != null) go.run(); }), at);
     }
     root.addView(head, new LinearLayout.LayoutParams(-1, -2));
-    line(root, 8, 6);
+    line(root, 6, 6);
 
     LinearLayout chips = row();
     int[] names = {R.string.ingame_shop_tab_all, R.string.ingame_shop_kind_character, R.string.ingame_shop_kind_weapon,
         R.string.ingame_shop_kind_play, R.string.ingame_shop_kind_sound, R.string.ingame_shop_tab_mine};
     for (int i = 0; i < tabs.length; i++) {
       final int n = i;
-      tabs[i] = button(s(names[i]), 14, v -> tab(n));
-      round(tabs[i], 18);
+      tabs[i] = button(s(names[i]), 13, v -> tab(n));
+      round(tabs[i], 17);
       LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-2, -2);
-      at.setMarginEnd(dp(8));
+      at.setMarginEnd(dp(6));
       chips.addView(tabs[i], at);
     }
     HorizontalScrollView side = new HorizontalScrollView(activity);
@@ -129,15 +129,15 @@ final class ShopScreen extends Dialog {
 
     LinearLayout find = row();
     search = new EditText(activity);
-    search.setHint(R.string.ingame_shop_search);
+    search.setHint("🔍  " + s(R.string.ingame_shop_search));
     search.setSingleLine(true);
     search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
     search.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_FULLSCREEN);
-    search.setTextSize(15);
+    search.setTextSize(14);
     search.setTextColor(CoreMenu.INK);
     search.setHintTextColor(CoreMenu.MUTED);
-    search.setPadding(dp(12), dp(6), dp(12), dp(6));
-    search.setMinHeight(dp(40));
+    search.setPadding(dp(12), dp(4), dp(12), dp(4));
+    search.setMinHeight(dp(34));
     look(search, 6);
     search.addTextChangedListener(new TextWatcher() {
       @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
@@ -145,7 +145,7 @@ final class ShopScreen extends Dialog {
       @Override public void afterTextChanged(Editable e) { filter(true); }
     });
     find.addView(search, new LinearLayout.LayoutParams(0, -2, 1));
-    sort = button("", 14, v -> askSort());
+    sort = button("", 13, v -> askSort());
     LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(-2, -2);
     right.setMarginStart(dp(10));
     find.addView(sort, right);
@@ -282,7 +282,7 @@ final class ShopScreen extends Dialog {
       LinearLayout v = row();
       v.setPadding(dp(8), dp(6), dp(8), dp(6));
       v.setBackground(shape(SURFACE, BORDER, 6));
-      v.setLayoutParams(new AbsListView.LayoutParams(-1, dp(96)));
+      v.setLayoutParams(new AbsListView.LayoutParams(-1, dp(88)));
       FrameLayout frame = new FrameLayout(activity);
       frame.setBackground(shape(0xff121614, BORDER, 6));
       frame.setPadding(dp(1), dp(1), dp(1), dp(1));
@@ -292,7 +292,7 @@ final class ShopScreen extends Dialog {
       r.picture = new ImageView(activity);
       r.picture.setScaleType(ImageView.ScaleType.CENTER_CROP);
       frame.addView(r.picture, new FrameLayout.LayoutParams(-1, -1));
-      v.addView(frame, new LinearLayout.LayoutParams(dp(76), dp(76)));
+      v.addView(frame, new LinearLayout.LayoutParams(dp(74), dp(74)));
       LinearLayout col = column();
       r.name = text("", 14, CoreMenu.INK, true);
       r.name.setMaxLines(2);
@@ -443,7 +443,7 @@ final class ShopScreen extends Dialog {
     b.setTextColor(new ColorStateList(new int[][] {new int[] {-android.R.attr.state_enabled}, new int[] {android.R.attr.state_selected}, new int[0]},
         new int[] {CoreMenu.MUTED, CoreMenu.GOLD, CoreMenu.INK}));
     b.setPadding(dp(12), dp(4), dp(12), dp(4));
-    b.setMinHeight(dp(40)); b.setMinimumHeight(dp(40));
+    b.setMinHeight(dp(34)); b.setMinimumHeight(dp(34));
     b.setMinWidth(0); b.setMinimumWidth(0);
     b.setStateListAnimator(null);
     b.setId(View.generateViewId());
