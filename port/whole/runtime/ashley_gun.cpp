@@ -1168,6 +1168,7 @@ int re4_ashley_fight(cSubChar* a)
         a->r_no_1 = 0;
         a->r_no_2 = 1;
         a->r_no_3 = 0;
+        ((cModel*) a)->pMotionB = 0;  // the look back of her walk (re4_ashley_stand)
         gF.pitch = 0.0f;
         gF.w = 0.0f;
         gF.stepRest = 0;
@@ -1185,7 +1186,10 @@ int re4_ashley_fight(cSubChar* a)
 }
 
 // Patch 1015 (cSubChar::moveFootwork): her stand, armed: Ada's with the pistol in her hand
-void re4_ashley_stand(cSubChar* a, void** mot, void** seq)
+// (26.12.2026, DevJunior: "Ashley tiene animaciones que desafían su cuerpo", her hands on the floor at her feet) `back`, the game's
+// look back over her shoulder, is a layer over her own stand and has arm IK; setting it marked the arms' chains (IKInit) while the
+// stand is Ada's, whose hands are offsets from the forearms: they were taken as places in the body's space. None with Ada's stand
+void re4_ashley_stand(cSubChar* a, void** mot, void** seq, void** back)
 {
     if (!armed() || ((cModel*) a)->id != 3) {
         return;
@@ -1194,6 +1198,9 @@ void re4_ashley_stand(cSubChar* a, void** mot, void** seq)
     if (gFightHas) {
         *mot = gClip[C_ID];
         *seq = 0;
+        if (back) {
+            *back = 0;
+        }
     }
 }
 
@@ -1828,6 +1835,35 @@ int re4_ashley_gun_selftest(void)
     if (givenItem() || !items[1].isAlive(0)) bad |= 0x20;
     gOn.store(false);
     if (armed()) bad |= 0x40;
+    // her stand: unarmed the game's own with its look back, armed (a pack with Ada's motions) Ada's without it
+    {
+        alignas(16) static u8 mem[sizeof(cSubChar)];
+        memset(mem, 0, sizeof mem);
+        cSubChar* const her = (cSubChar*) mem;
+        ((cModel*) her)->id = 3;
+        int own[3];
+        void *m = &own[0], *s = &own[1], *b = &own[2];
+        re4_ashley_stand(her, &m, &s, &b);
+        if (m != &own[0] || s != &own[1] || b != &own[2]) bad |= 0x200;
+        gOn.store(true);
+        items[0].flags = 1;
+        re4_ashley_gun_give(&items[0]);
+        const bool had = gFightHas;
+        void* const clip = gClip[C_ID];
+        loadFight();
+        if (!gFightHas) {
+            gFightHas = true;
+            gClip[C_ID] = &own[0];
+        }
+        m = 0;
+        re4_ashley_stand(her, &m, &s, &b);
+        if (m != gClip[C_ID] || s || b) bad |= 0x400;
+        re4_ashley_stand(her, &m, &s, 0);
+        gFightHas = had;
+        gClip[C_ID] = clip;
+        giveBack(&items[0], "test");
+        gOn.store(false);
+    }
     ItemMgr.m_pItem = keep;
     ItemMgr.m_array_num = keepN;
     gOn.store(keepOn);

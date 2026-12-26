@@ -33,6 +33,9 @@ extern "C" const char* re4_mod_items_path(int i);
 extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // runtime/mod_place.cpp
 extern "C" int re4_mod_em_release(const void* p);
 
+extern "C" int re4_backpack_is(const void* model);
+extern "C" int re4_backpack_model(void* model, int where, void** bin, void** tpl);
+
 namespace {
 
 const int kPack = 0x11;       // an item number the disc does not use (item.cpp itemInfo: its default, one a slot)
@@ -173,12 +176,44 @@ bool story()
     return pG && pG->pl_type == 0 && !SysFlagChk(pG, SYS_OMAKE_ADA_GAME) && !SysFlagChk(pG, SYS_OMAKE_ETC_GAME);
 }
 
-const Row* worn()
+// Leon has the backpack (its room in the case counts, shown or not)
+const Row* had()
 {
     if (!story() || !find(kPack, 3, 0) || ItemMgr.num(kPack, 0) == 0) {
         return 0;
     }
     return find(kPack, 3, pG->pl_costume == 3 ? 1 : pG->pl_costume);
+}
+
+// (DevJunior, 26.12.2026: "requerimos una función en el inventario para hacer la mochila invisible") hidden: the item's `lv`, which
+// only weapons use, is kHidden; saved with the item (patch 1023, in the slot's `bullet`). An older save: 0, shown
+const u16 kHidden = 1;
+
+bool hidden()
+{
+    const cItem* p = ItemMgr.search(kPack);
+    return p && p->lv == kHidden;
+}
+
+// ... and is to be seen on him
+const Row* worn()
+{
+    const Row* r = had();
+    return r && !hidden() ? r : 0;
+}
+
+// Takes every model of a backpack off `m`, whose models are of the pool in use (cModel::mm); how many
+int takeOff(cModel* m)
+{
+    int n = 0;
+    for (cModelInfo* i = m->pModelInfo; i;) {
+        cModelInfo* const next = i->pList;
+        if (re4_backpack_is(i->model_addr)) {
+            n += m->deleteModelInfo(i);
+        }
+        i = next;
+    }
+    return n;
 }
 
 // Its name and text in the game's language (pSys->language: 2 English, 3 German, 4 French, 5 Spanish, 6 Italian); only
@@ -337,10 +372,17 @@ void re4_backpack_wear(void* model, int where)
 // free_move.cpp re4_player_after_routine, each frame while he moves (DevJunior, 26.12.2026: "me puse la mochila y no aparece de
 // inmediato hasta pasar de zona"): the sub screen's end makes his body anew only on some ways out (the merchant's is not one),
 // so it was hung on him at the next room's start. Now on the first frame he has it, before his matrices are made.
+// Hidden in the case (re4_backpack_toggle) it goes the same way.
 // Returns whether it was put on (the runtime test)
 int re4_backpack_frame(void* player)
 {
-    if (!player || player != (void*) pPL || !worn() || StaFlagChk(pG, STA_SUB_SCRN) || StaFlagChk(pG, STA_EVENT)) {
+    if (!player || player != (void*) pPL || !had() || StaFlagChk(pG, STA_SUB_SCRN) || StaFlagChk(pG, STA_EVENT)) {
+        return 0;
+    }
+    if (hidden()) {
+        if (takeOff((cModel*) player)) {
+            re4_log("items: the backpack off Leon (hidden)");
+        }
         return 0;
     }
     static unsigned last;
@@ -365,11 +407,41 @@ int re4_backpack_frame(void* player)
 // `size` (the game's own) without it. Counted from the items each time: the rooms call it again and again.
 int re4_backpack_case(int size)
 {
-    if (!worn()) {
+    if (!had()) {
         return size;
     }
     const int own = ItemMgr.search(0x7F) ? 3 : ItemMgr.search(0x7E) ? 2 : ItemMgr.search(0x7D) ? 1 : 0;
     return own < 3 ? own + 1 : 3;
+}
+
+// Patch 1043 (ss_pzzl.cpp, the case with the cursor free): 0 Leon has no backpack, 1 it is shown, 2 hidden (the hint's word)
+int re4_backpack_state(void)
+{
+    return !had() ? 0 : hidden() ? 2 : 1;
+}
+
+// ... R: shown or hidden, on the menus' figure (`figure`, 0: none) at once and on his body when the menu closes. Whether it did
+int re4_backpack_toggle(void* figure)
+{
+    cItem* p = had() ? ItemMgr.search(kPack) : 0;
+    if (!p) {
+        return 0;
+    }
+    p->lv = p->lv == kHidden ? 0 : kHidden;
+    re4_log("items: the backpack %s", p->lv ? "hidden" : "shown");
+    cModel* const m = (cModel*) figure;
+    if (m && m->pModelInfo) {
+        void *bin, *tpl;
+        if (p->lv) {
+            takeOff(m);
+        } else if (re4_backpack_model(m, 1, &bin, &tpl)) {
+            cModelInfo* const info = cModel::mm->create(bin, tpl);
+            if (info) {
+                m->addModel(info);
+            }
+        }
+    }
+    return 1;
 }
 
 // runtime/wardrobe.cpp: one of the backpack's models (the weapon on the back lies under it)
@@ -381,6 +453,48 @@ int re4_backpack_is(const void* model)
         }
     }
     return 0;
+}
+
+// For the runtime test: bought, hidden, saved and loaded, shown again: seen on him or not, its room in the case in both. 0: as it
+// should be
+int re4_backpack_hide_test(void)
+{
+    static cItem items[4];
+    alignas(16) static u8 save[0x1000];
+    cItem* const keep = ItemMgr.m_pItem;
+    const int keepN = ItemMgr.m_array_num, keepType = pG->pl_type, keepWorn = pG->pl_costume;
+    load();
+    const int rows = gRows;
+    const Row first = gRow[0];
+    gRows = 1;  // a pack's row of the backpack, for the story's first outfit
+    memset(&gRow[0], 0, sizeof gRow[0]);
+    gRow[0].item = kPack;
+    gRow[0].kind = 3;
+    memset(items, 0, sizeof items);
+    memset(save, 0, sizeof save);
+    ItemMgr.m_pItem = items;
+    ItemMgr.m_array_num = 4;
+    pG->pl_type = pG->pl_costume = 0;
+    int bad = 0;
+    bad |= re4_backpack_state() != 0 || re4_backpack_toggle(0) || re4_backpack_case(0) != 0 ? 1 : 0;
+    items[1].flags = 1;
+    items[1].id = kPack;
+    items[1].num = 1;
+    bad |= re4_backpack_state() != 1 || !worn() || re4_backpack_case(0) != 1 ? 2 : 0;
+    bad |= !re4_backpack_toggle(0) || re4_backpack_state() != 2 || worn() || re4_backpack_case(0) != 1 ? 4 : 0;
+    ItemMgr.save(save);
+    memset(items, 0, sizeof items);
+    ItemMgr.load(save);
+    bad |= items[1].id != kPack || items[1].num != 1 || re4_backpack_state() != 2 ? 8 : 0;
+    bad |= re4_backpack_stock() != 0 ? 16 : 0;
+    bad |= !re4_backpack_toggle(0) || re4_backpack_state() != 1 || !worn() ? 32 : 0;
+    gRow[0] = first;
+    gRows = rows;
+    pG->pl_type = keepType;
+    pG->pl_costume = keepWorn;
+    ItemMgr.m_pItem = keep;
+    ItemMgr.m_array_num = keepN;
+    return bad;
 }
 
 // For the runtime test: the rows read, and a row's points (0: none)

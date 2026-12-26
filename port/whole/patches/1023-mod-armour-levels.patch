@@ -50,7 +50,7 @@
                  break;
              default:
                  s[i].num = p->num;
-+                if (p->id == 0xFE) { /* port (patch 1023, mods): the armour's level */
++                if (p->id == 0xFE || p->id == 0x11) { /* port (patch 1023, mods): the armour's level; the backpack hidden (patch 1043) */
 +                    s[i].bullet = p->lv;
 +                }
                  break;
@@ -60,7 +60,7 @@
                  break;
              default:
                  p->num = s[i].num;
-+                if (p->id == 0xFE) { /* port (patch 1023, mods) */
++                if (p->id == 0xFE || p->id == 0x11) { /* port (patch 1023, mods) */
 +                    p->lv = s[i].bullet;
 +                }
                  break;

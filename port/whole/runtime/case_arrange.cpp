@@ -241,8 +241,8 @@ int re4_case_arrange_hand(pzlPlayer* pl)
 namespace {
 std::atomic<int> gCaseKey(0);
 const char* const kKeyNames[] = {"Z", "A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "START", "SELECT"};
-MSG_QUE gHint[2][48];  // two frames' glyphs (the OT draws the last frame's while this one is filled)
-int gHintBuf;
+MSG_QUE gHint[2][2][48];  // two lines, two frames' glyphs (the OT draws the last frame's while this one is filled)
+int gHintBuf[2];
 
 int glyphOf(char c)
 {
@@ -253,7 +253,55 @@ int glyphOf(char c)
     if (c == '-') return 17;
     return -1;  // a space
 }
+
+// `text` in the message space (512 x 384), its right end at `right`, at most `most` wide (narrower letters), line `line`'s glyphs
+void drawHint(int line, const char* text, int right, int y, f32 most)
+{
+    MessageFont& f = MesFont[0];
+    f32 sx = 18.0f / 32.0f;
+    int h = 24, space = 8;
+    int width = 0;
+    for (const char* c = text; *c; c++) {
+        const int g = glyphOf(*c);
+        width += g < 0 ? space : (int) (((s8) f.pWidth[g * 2 + 1] - (s8) f.pWidth[g * 2]) * sx + 0.5f);
+    }
+    if (width > most) {
+        const f32 k = most / (f32) width;
+        sx *= k;
+        space = (int) (space * k + 0.5f);
+        width = 0;
+        for (const char* c = text; *c; c++) {
+            const int g = glyphOf(*c);
+            width += g < 0 ? space : (int) (((s8) f.pWidth[g * 2 + 1] - (s8) f.pWidth[g * 2]) * sx + 0.5f);
+        }
+    }
+    int x = right - width;
+    MSG_QUE* q = gHint[line][gHintBuf[line]];
+    gHintBuf[line] ^= 1;
+    const Message& slot = *(const Message*) cMes.getWork();
+    int n = 0;
+    for (const char* c = text; *c && n < 48; c++) {
+        const int g = glyphOf(*c);
+        if (g < 0) {
+            x += space;
+            continue;
+        }
+        const int w = (int) (((s8) f.pWidth[g * 2 + 1] - (s8) f.pWidth[g * 2]) * sx + 0.5f);
+        MSG_QUE& m = q[n++];
+        m.px = (s16) x;
+        m.py = (s16) y;
+        m.mes = (u16) g;
+        m.width = (u8) w;
+        m.height = (u8) h;
+        m.col = 0xFFFFFFFF;
+        m.m_p_font = &f;
+        AddOtDirect(slot.m_ot_type, &m, (void (*)()) messageTrans, slot.m_ot_no, 0x1000, NULL, 0.0f);
+        x += w;
+    }
+}
 }  // namespace
+
+extern "C" int re4_backpack_state(void);  // runtime/mod_items.cpp
 
 extern "C" void re4_case_key_set(int code)
 {
@@ -291,50 +339,19 @@ void re4_case_arrange_hint()
     // drawn narrower to the English one's width (kMaxWidth), clear of a long item name on the left of the bar
     // (06.12.2026, DevJunior's picture: "Mezcla de hierbas (V+R)" ran into the hint) the hint at the bar's right end
     // and at most kMaxWidth wide (the item names start at the bar's left and reach a third of it)
-    const f32 kMaxWidth = 92.0f;
-    f32 sx = 18.0f / 32.0f;
-    int h = 24, space = 8;
-    int width = 0;
-    for (const char* c = text; *c; c++) {
-        const int g = glyphOf(*c);
-        width += g < 0 ? space : (int) (((s8) f.pWidth[g * 2 + 1] - (s8) f.pWidth[g * 2]) * sx + 0.5f);
-    }
-    if (width > kMaxWidth) {
-        const f32 k = kMaxWidth / (f32) width;
-        sx *= k;
-        space = (int) (space * k + 0.5f);
-        width = 0;
-        for (const char* c = text; *c; c++) {
-            const int g = glyphOf(*c);
-            width += g < 0 ? space : (int) (((s8) f.pWidth[g * 2 + 1] - (s8) f.pWidth[g * 2]) * sx + 0.5f);
-        }
-    }
     // (DevJunior, 06.12.2026: "en el inventario no aparece el botón de reorganizar automáticamente") in the message
     // space (512 x 384, ss_pzzl.cpp: x = (pos.x + 320) * 0.8): until now at the bottom right (x up to 500, y 340), under
     // Leon's picture, which covers it; now under the case, its right end at the case's right foot, below its handle
-    int x = 330 - width;
-    const int y = 282 + (24 - h) / 2;
-    MSG_QUE* q = gHint[gHintBuf];
-    gHintBuf ^= 1;
-    const Message& slot = *(const Message*) cMes.getWork();
-    int n = 0;
-    for (const char* c = text; *c && n < 48; c++) {
-        const int g = glyphOf(*c);
-        if (g < 0) {
-            x += space;
-            continue;
-        }
-        const int w = (int) (((s8) f.pWidth[g * 2 + 1] - (s8) f.pWidth[g * 2]) * sx + 0.5f);
-        MSG_QUE& m = q[n++];
-        m.px = (s16) x;
-        m.py = (s16) y;
-        m.mes = (u16) g;
-        m.width = (u8) w;
-        m.height = (u8) h;
-        m.col = 0xFFFFFFFF;
-        m.m_p_font = &f;
-        AddOtDirect(slot.m_ot_type, &m, (void (*)()) messageTrans, slot.m_ot_no, 0x1000, NULL, 0.0f);
-        x += w;
+    drawHint(0, text, 330, 282, 92.0f);
+    // (DevJunior, 26.12.2026) with the backpack: what R does with it (patch 1043), a line higher, between the case and the bar
+    const int pack = re4_backpack_state();
+    if (pack) {
+        static const char* const kPack[2][7] = {
+            {"Hide backpack", "Hide backpack", "Hide backpack", "Rucksack ausblenden", "Cacher le sac", "Ocultar mochila", "Nascondi zaino"},
+            {"Show backpack", "Show backpack", "Show backpack", "Rucksack zeigen", "Montrer le sac", "Mostrar mochila", "Mostra zaino"}};
+        // the menus keep the controller's default layout: beside Z on R1 the GameCube's R is R2; else its own name (touch)
+        snprintf(text, sizeof text, "%s: %s", gCaseKey.load() == 6 ? "R2" : "R", kPack[pack - 1][lang]);
+        drawHint(1, text, 330, 243, 130.0f);
     }
 }
 

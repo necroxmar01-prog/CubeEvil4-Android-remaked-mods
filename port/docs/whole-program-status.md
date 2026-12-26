@@ -27171,3 +27171,18 @@ Berichte von DevJunior, 20:28 und 20:56 (HUNK, r100 und r101).
 - **Rucksack** (`mod_items.cpp re4_backpack_frame`): sofort nach dem Kauf auf dem Rücken.
 - **r101** (`room_village_build.py`): Büsche und Gras achten jetzt auch auf die Häuser (jede Decke zählt, Traufen außen bleiben bewachsen); 55 Büsche weg, 55 kleiner, 249 Grasbüschel weg.
 - Test: i686, x86_64, armhf 0 Baufehler, Laufzeittests 0 Fehler (armhf nur der bekannte Filmtest). Auf Geräten ungetestet.
+
+## 26.12.2026 (21): Ashleys Arme mit der Pistole, Rucksack ausblenden, Ashleys Mund
+
+DevJunior, 26.12.2026 (zwei Fotos): „Ashley tiene animaciones que desafían su cuerpo y cuando está con pistola se ve así“, „una función en el inventario para hacer la
+mochila invisible“, „Ashley presenta el mismo tema de la boca que leon remake, de labios pegados“.
+
+- **Ashleys Arme** (Patch 1015, `ashley_gun.cpp re4_ashley_stand`): Sie steht mit der Pistole in Adas Haltung, das Spiel legte aber seinen Blick über die Schulter (Bewegung 0x18)
+  darüber. Diese Bewegung gehört zu Ashleys eigener Haltung und schaltet die Arm-Ketten ein (`IKInit`); Adas Hände sind Abstände vom Unterarm und wurden so als Orte am Boden gelesen
+  (nachgerechnet: x ∓109, Höhe 0, wie auf den Fotos). Mit Adas Haltung entfällt der Schulterblick; beim Eintritt in den Kampf ebenso. Laufzeittest `ashleygun` (ohne die Korrektur rot).
+- **Rucksack ausblenden** (Patch 1043 in `ss_pzzl.cpp`, `mod_items.cpp`): im Koffer mit freiem Zeiger blendet R (R2 am Controller, „R“ der Touch-Steuerung) den Rucksack aus und wieder
+  ein: Figur im Menü sofort, Leon beim Schließen, Zwischenszenen auch. Der Platz im Koffer bleibt. Hinweis über der Leiste („R2: Ocultar mochila“, Sprache des Spiels). Gemerkt im `lv`
+  des Gegenstands und mit ihm gespeichert (Patch 1023 um 0x11 erweitert; alte Spielstände: sichtbar). Laufzeittest in `actlabels`.
+- **Ashleys Mund** (`port/tools/skin_lips_split.py`, Mod-Paket, nicht im Repository): Die Mundformen teilten die Lippen 6 mm zu tief, die Unterlippe hing an der oberen. Zugehörigkeit jetzt
+  über den Weg auf der Oberfläche, untere Zähne starr mit dem Kiefer. Am PC gerendert (pl01, pl05, pl11), Formatvergleich wie beim alten Paket.
+- Test: i686, x86_64, armhf 0 Baufehler, Laufzeittests 0 Fehler (armhf nur der bekannte Filmtest). Auf Geräten ungetestet, auch die Lage des neuen Hinweises.

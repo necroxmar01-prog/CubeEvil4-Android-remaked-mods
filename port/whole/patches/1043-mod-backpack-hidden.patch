@@ -1,0 +1,25 @@
+# Patch 1043 (mods; DevJunior, 26.12.2026: "requerimos una función en el inventario para hacer la mochila invisible"). Not a bug of
+# the prototype: a port feature of the mods. Sscrn/ss_pzzl.cpp PieceSelect::move: with the cursor free on the case screen R (unused
+# there; R2 on a controller) shows or hides the backpack of patch 1020 (runtime/mod_items.cpp); its room in the case stays.
+--- a/src/Sscrn/ss_pzzl.cpp
++++ b/src/Sscrn/ss_pzzl.cpp
+@@ -1902,6 +1902,7 @@
+ // between the case and space boards. Leaving with pieces still on the space board first opens the
+ // "items left" message.
+ extern int re4_case_arrange(pzlPlayer* pl); /* port (patch 0953): runtime/case_arrange.cpp */
++extern "C" int re4_backpack_toggle(void* figure); /* port (patch 1043): runtime/mod_items.cpp */
+ void PieceSelect::move(SUB_SCREEN* wk)
+ {
+     pzlBoard* b;
+@@ -1989,6 +1990,11 @@
+         } else if (Key.trg & 0x00200000) {
+             /* port (patch 0953, mods): Z puts the case in order */
+             if (re4_case_arrange(wk->puzzlePlayer)) {
++                SndCall(0, 0xC, 0, 0, 0, 0);
++            }
++        } else if (Key.trg & 0x00800000) {
++            /* port (patch 1043, mods): R shows or hides the backpack */
++            if (re4_backpack_toggle(ssPlModel)) {
+                 SndCall(0, 0xC, 0, 0, 0, 0);
+             }
+         } else {

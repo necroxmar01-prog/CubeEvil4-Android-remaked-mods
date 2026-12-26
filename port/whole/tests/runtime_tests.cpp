@@ -3732,6 +3732,7 @@ extern "C" int re4_ashley_ammo_after(int left, int mag, int reload, int rest);
 extern "C" int re4_ashley_gun_selftest(void);
 extern "C" int re4_ashley_fight_probe(const char* path, const char* bones, const char* out);
 extern "C" int re4_vest_selftest(void);  // runtime/vest.cpp (patch 1023)
+extern "C" int re4_backpack_hide_test(void);  // runtime/mod_items.cpp (patch 1043)
 int re4_act_own_label(int box, int lang, const unsigned short* own, unsigned short* out);  // act_btn.cpp (patch 1017)
 static void testActLabels()
 {
@@ -3747,6 +3748,11 @@ static void testActLabels()
     if (vest) {
         re4_log("  actlabels: the armour's levels failed 0x%x", vest);
         bad |= 8;
+    }
+    const int pack = re4_backpack_hide_test();
+    if (pack) {
+        re4_log("  actlabels: the backpack hidden and shown failed 0x%x", pack);
+        bad |= 16;
     }
     report("actlabels", bad == 0);
 }
