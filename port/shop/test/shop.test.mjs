@@ -1,0 +1,117 @@
+// The shop's doorkeeper with a real D1 and R2 on this machine (Miniflare): node --test port/shop/test (after npm install miniflare@4)
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHash, generateKeyPairSync, sign as signIt } from 'node:crypto';
+import { Miniflare } from 'miniflare';
+
+const at = (name) => new URL(`../${name}`, import.meta.url);
+const OWNER_KEY = 'la llave de prueba 1234';
+let mf;
+const sha = (d) => createHash('sha256').update(d).digest('hex');
+let ip = 0;
+
+class Phone {
+  constructor(address) {
+    const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    this.key = publicKey.export({ type: 'spki', format: 'der' }).toString('hex');
+    this.id = sha(Buffer.from(this.key, 'hex')); this.secret = privateKey; this.ip = address || `10.0.0.${++ip}`;
+  }
+  async call(method, path, body, change = {}) {
+    const data = body === undefined ? Buffer.alloc(0) : Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body));
+    const time = String(change.time ?? Math.floor(Date.now() / 1000)), hash = sha(data);
+    const s = signIt('sha256', Buffer.from(`${method}\n${change.signedPath ?? path}\n${time}\n${hash}`), { key: this.secret, dsaEncoding: 'ieee-p1363' }).toString('hex');
+    const r = await mf.dispatchFetch(`http://shop${path}`, { method, body: body === undefined ? undefined : change.send ?? data,
+      headers: { 'x-device': change.id ?? this.id, 'x-time': time, 'x-body': hash, 'x-sign': change.sign ?? s, 'cf-connecting-ip': this.ip,
+        ...(body === undefined ? {} : { 'content-length': String((change.send ?? data).length) }) } });
+    const raw = Buffer.from(await r.arrayBuffer());
+    let value = null; try { value = JSON.parse(raw.toString()); } catch { /* a file */ }
+    return { status: r.status, raw, value, headers: r.headers };
+  }
+  ask(name, model = 'Poco F7') { return this.call('POST', '/v1/devices', { key: this.key, name, model }); }
+}
+
+before(async () => {
+  mf = new Miniflare({ modules: true, script: readFileSync(at('worker.js'), 'utf8'), compatibilityDate: '2026-01-01',
+    d1Databases: ['DB'], r2Buckets: ['MODS'], bindings: { OWNER_KEY } });
+  const db = await mf.getD1Database('DB');
+  const sql = readFileSync(at('schema.sql'), 'utf8').replace(/--.*$/gm, '');
+  for (const s of sql.split(';')) if (s.trim()) await db.prepare(s.trim()).run();
+});
+after(() => mf.dispose());
+const refused = (r, status, type) => assert.deepEqual([r.status, r.value?.type], [status, type]);
+
+test('asking, approving, downloading, blocking', async () => {
+  const owner = new Phone(), pedro = new Phone(), zip = Buffer.from('PK the zip '.repeat(5000));
+  refused(await pedro.call('GET', '/v1/mods'), 401, 'unknown-phone');
+  assert.equal((await owner.ask('Jose')).status, 201);
+  refused(await owner.call('POST', '/v1/owner', { key: 'otra' }), 403, 'wrong-key');
+  assert.equal((await owner.call('POST', '/v1/owner', { key: ` ${OWNER_KEY}` })).value.role, 'owner');
+  assert.equal((await owner.call('PUT', '/v1/mods/ashley-remake?version=5&name=Ashley%20Remake', zip)).status, 201);
+
+  const asked = await pedro.ask('Pe\u202edro\n', 'Odin 2 Portal');
+  assert.deepEqual([asked.status, asked.value.status, asked.value.name], [201, 'pending', 'Pe dro']);
+  assert.equal((await pedro.ask('Pedro')).value.name, 'Pedro');
+  refused(await pedro.call('GET', '/v1/mods'), 403, 'pending');
+  refused(await pedro.call('GET', '/v1/mods/ashley-remake/file'), 403, 'pending');
+  refused(await pedro.call('GET', '/v1/devices'), 403, 'pending');
+
+  const list = (await owner.call('GET', '/v1/devices')).value.devices;
+  assert.deepEqual(list.map((d) => [d.name, d.status]), [['Pedro', 'pending'], ['Jose', 'approved']]);
+  assert.equal('key' in list[0], false);
+  assert.equal((await owner.call('PUT', `/v1/devices/${pedro.id}`, { status: 'approved' })).value.status, 'approved');
+  const mods = (await pedro.call('GET', '/v1/mods')).value.mods;
+  assert.deepEqual([mods[0].id, mods[0].version, mods[0].size, mods[0].sha256], ['ashley-remake', 5, zip.length, sha(zip)]);
+  const file = await pedro.call('GET', '/v1/mods/ashley-remake/file');
+  assert.equal(file.status, 200); assert.deepEqual(file.raw, zip); assert.equal(file.headers.get('x-sha256'), sha(zip));
+
+  // a player is no owner
+  refused(await pedro.call('GET', '/v1/devices'), 403, 'not-owner');
+  refused(await pedro.call('PUT', '/v1/mods/x?version=1&name=x', zip), 403, 'not-owner');
+  refused(await pedro.call('DELETE', '/v1/mods/ashley-remake'), 403, 'not-owner');
+  refused(await pedro.call('PUT', `/v1/devices/${owner.id}`, { status: 'blocked' }), 403, 'not-owner');
+
+  // an update takes the old file's place in the bucket
+  const zip6 = Buffer.from('PK six');
+  assert.equal((await owner.call('PUT', '/v1/mods/ashley-remake?version=6&name=Ashley%20Remake', zip6)).status, 200);
+  assert.deepEqual((await pedro.call('GET', '/v1/mods/ashley-remake/file')).raw, zip6);
+  assert.equal((await (await mf.getR2Bucket('MODS')).list()).objects.length, 1);
+
+  await owner.call('PUT', `/v1/devices/${pedro.id}`, { status: 'blocked' });
+  refused(await pedro.call('GET', '/v1/mods/ashley-remake/file'), 403, 'blocked');
+  assert.equal((await pedro.ask('Pedro otra vez')).value.status, 'blocked');  // asking anew opens nothing
+  refused(await owner.call('PUT', `/v1/devices/${owner.id}`, { status: 'blocked' }), 409, 'own-phone');
+  assert.equal((await owner.call('DELETE', '/v1/mods/ashley-remake')).status, 200);
+  refused(await owner.call('GET', '/v1/mods/ashley-remake/file'), 404, 'not-found');
+});
+
+test('signatures', async () => {
+  const a = new Phone(), b = new Phone();
+  await a.ask('A'); await b.ask('B');
+  refused(await b.call('GET', '/v1/devices/me', undefined, { id: a.id }), 401, 'signature');  // another's name on it
+  refused(await a.call('GET', '/v1/devices/me', undefined, { time: Math.floor(Date.now() / 1000) - 900 }), 401, 'clock');
+  refused(await a.call('GET', '/v1/devices/me', undefined, { signedPath: '/v1/mods' }), 401, 'signature');
+  refused(await a.call('GET', '/v1/devices/me', undefined, { sign: '00'.repeat(64) }), 401, 'signature');
+  refused(await a.call('GET', '/v1/devices/me', undefined, { sign: "' OR 1=1--" }), 401, 'signature');
+  refused(await a.call('POST', '/v1/owner', { key: 'x' }, { send: Buffer.from('{"key":"y"}') }), 401, 'signature');
+  const c = new Phone(); c.id = a.id;
+  refused(await c.ask('C'), 401, 'signature');
+  assert.equal((await a.call('GET', '/v1/devices/me')).value.name, 'A');
+});
+
+test('a damaged upload, bad names, limits', async () => {
+  const owner = new Phone('10.9.9.9'); await owner.ask('Owner');
+  await owner.call('POST', '/v1/owner', { key: OWNER_KEY });
+  const zip = Buffer.from('PK good');
+  refused(await owner.call('PUT', '/v1/mods/bad?version=1&name=Bad', zip, { send: Buffer.from('PK evil') }), 422, 'damaged');
+  refused(await owner.call('GET', '/v1/mods/bad/file'), 404, 'not-found');
+  refused(await owner.call('PUT', '/v1/mods/..%2Fx?version=1&name=x', zip), 400, 'bad-request');
+  refused(await owner.call('PUT', '/v1/mods/x?version=0&name=x', zip), 400, 'bad-request');
+  refused(await owner.call('PUT', `/v1/devices/${new Phone().id}`, { status: 'approved' }), 404, 'not-found');
+  refused(await owner.call('GET', '/v2/mods'), 404, 'not-found');
+  for (let i = 0; i < 4; i++) refused(await owner.call('POST', '/v1/owner', { key: 'guess' }), 403, 'wrong-key');
+  refused(await owner.call('POST', '/v1/owner', { key: OWNER_KEY }), 429, 'too-many');
+  const many = [];
+  for (let i = 0; i < 6; i++) many.push((await new Phone('10.8.8.8').ask(`P${i}`)).status);
+  assert.deepEqual(many, [201, 201, 201, 201, 201, 429]);
+});

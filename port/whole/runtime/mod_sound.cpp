@@ -10,6 +10,7 @@
 // over. The core's sound runs on the game's thread (the AI blocks come with the retraces, vi.cpp); the playing
 // position is atomic anyway. A sound replaced by another pack's stays in memory (a few hundred kB at most), so the
 // mixer never reads freed memory.
+#include "shop_file.h"
 #include "re4_runtime.h"
 
 #include <atomic>
@@ -50,7 +51,7 @@ unsigned le32(const unsigned char* p)
 // The WAV at `path` as 32 kHz stereo; NULL (and a log line) when it is not one this reads.
 int16_t* readWav(const char* path, unsigned* outFrames)
 {
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         re4_log("sound mod: %s cannot be read", path);
         return 0;

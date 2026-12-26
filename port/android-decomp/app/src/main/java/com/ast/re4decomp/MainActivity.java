@@ -49,7 +49,7 @@ public final class MainActivity extends Activity implements ImportManager.Listen
   private Button copyInstall;  // a whole installation from another folder (InstallCopy)
   private boolean folderPermissionAsked, folderBusy;
   private static boolean folderNoted;  // the note of a folder that cannot be used: once a start
-  private static final int REQUEST_TREE = 40, REQUEST_STORAGE = 41, REQUEST_COPY = 42;
+  private static final int REQUEST_TREE = 40, REQUEST_STORAGE = 41, REQUEST_COPY = 42, REQUEST_SHOP = 43;
   @Override public void onCreate(Bundle state) {
     super.onCreate(state); startupShown=state!=null&&state.getBoolean("startupShown",false); imports = ((Re4Application)getApplication()).imports;
     if (getIntent().getBooleanExtra(SHOW_LAUNCHER, false)) startupShown = true;
@@ -68,6 +68,8 @@ public final class MainActivity extends Activity implements ImportManager.Listen
       start = button(body, getString(R.string.core_start), this::startOriginalTitle);
       // the app and mods from phone to phone (DevJunior, 25.12.2026)
       button(body, getString(R.string.ingame_share), this::phoneToPhone);
+      // the mod shop (DevJunior, 26.12.2026)
+      if (ModShop.here()) button(body, getString(R.string.ingame_shop), this::modShop);
       // the flavour sideload (1.0, DataFolder): where the data go, before the discs are imported
       if (DataFolder.enabled) dataFolderSection(body);
       heading(body, getString(R.string.core_import_heading));
@@ -290,6 +292,20 @@ public final class MainActivity extends Activity implements ImportManager.Listen
     share = new PhoneShare(this, imports.root, () -> { if (!destroyed) changed(); });
     share.start();
   }
+  private ModShop shop;
+  private void modShop() {
+    if (loading || imports.busy || folderBusy) return;
+    newShop();
+    shop.start();
+  }
+  private void newShop() {
+    if (shop != null) shop.close();
+    if (imports.root != null) ModStore.dir(imports.root);  // (the packs of game/mods count too)
+    shop = new ModShop(this, () -> { if (!destroyed) changed(); },
+        () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/zip", "application/x-zip-compressed",
+                "application/octet-stream"}), REQUEST_SHOP));
+  }
   /** What the folder must hold, then the system's folder picker. */
   private void askCopy() {
     if (loading || imports.busy || folderBusy) return;
@@ -306,6 +322,7 @@ public final class MainActivity extends Activity implements ImportManager.Listen
   @Override protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
     if ((request == 1 || request == 2) && result == RESULT_OK && data != null && data.getData() != null) imports.start(data.getData(), request);
+    if (request == REQUEST_SHOP && result == RESULT_OK && data != null && data.getData() != null && ModShop.here()) { newShop(); shop.publish(data.getData()); }
     if (request == REQUEST_COPY && result == RESULT_OK && data != null && data.getData() != null) imports.startFolder(data.getData());
     if (request == REQUEST_TREE && result == RESULT_OK && data != null && data.getData() != null) folderChosen(data.getData());
   }
@@ -513,5 +530,5 @@ public final class MainActivity extends Activity implements ImportManager.Listen
           e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), InputDevice.SOURCE_DPAD));
     return super.dispatchKeyEvent(e);
   }
-  @Override protected void onDestroy() { destroyed = true; if (share != null) share.close(); if (warning != null) warning.dismiss(); if (credits != null) credits.dismiss(); worker.shutdownNow(); main.removeCallbacksAndMessages(null); super.onDestroy(); }
+  @Override protected void onDestroy() { destroyed = true; if (share != null) share.close(); if (shop != null) shop.close(); if (warning != null) warning.dismiss(); if (credits != null) credits.dismiss(); worker.shutdownNow(); main.removeCallbacksAndMessages(null); super.onDestroy(); }
 }

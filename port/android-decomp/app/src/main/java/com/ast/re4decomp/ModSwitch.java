@@ -85,7 +85,7 @@ final class ModSwitch {
 
   /** The model `rel` of a pack replaces the weapon `key` from now on ("" none): what was switched off elsewhere. */
   static List<String> assign(File mods, String name, String rel, String key, Maker maker) throws IOException {
-    File pack = new File(mods, name);
+    File pack = pack(mods, name);
     if (!pack.isDirectory()) throw new IOException("no mod " + name);
     rel = rel.toLowerCase(Locale.ROOT);
     String want = key.isEmpty() ? "" : fileFor(rel, key);
@@ -111,6 +111,33 @@ final class ModSwitch {
 
   private ModSwitch() {}
 
+  /** The packs from the app's shop (ModShop: in the app's internal folder, enciphered), beside game/mods; null none. Phone
+   *  to phone, the other player and the Studio read game/mods alone, so nothing of the shop's leaves by them. */
+  static volatile File shop;
+  /** game/mods as last asked for (ModStore.dir). */
+  static volatile File game;
+
+  /** Every folder of game/mods and of the shop's, whichever of the two `mods` is (null when neither can be read). */
+  static File[] all(File mods) {
+    File other = shop == null ? null : mods.equals(shop) ? game : shop;
+    File[] own = mods.listFiles(), more = other == null ? null : other.listFiles();
+    if (own == null || more == null) return own == null ? more : own;
+    File[] out = Arrays.copyOf(own, own.length + more.length);
+    System.arraycopy(more, 0, out, own.length, more.length);
+    // in the packs' name order, whichever folder they are in (as the core takes them)
+    Arrays.sort(out, (a, b) -> a.getName().compareTo(b.getName()));
+    return out;
+  }
+
+  /** The pack `name`, in the shop's folder or in `mods`. */
+  static File pack(File mods, String name) {
+    File f = shop == null ? null : new File(shop, name);
+    if (f != null && f.isDirectory()) return f;
+    return new File(shop != null && mods.equals(shop) && game != null ? game : mods, name);
+  }
+
+  static boolean fromShop(File pack) { return shop != null && shop.equals(pack.getParentFile()); }
+
   static boolean isOn(File pack) { return !new File(pack, OFF).exists(); }
 
   /** The disc paths a pack replaces, lower case ("em/pl08.das"); a pack may hold them in files/. */
@@ -123,7 +150,7 @@ final class ModSwitch {
 
   /** Whether a pack that is on holds this file ("melee/fists.dat"), wherever in its folder. */
   static boolean anyHolds(File mods, String rel) {
-    File[] all = mods.listFiles();
+    File[] all = all(mods);
     if (all == null) return false;
     for (File pack : all) {
       if (!pack.isDirectory() || pack.getName().startsWith(".") || !isOn(pack)) continue;
@@ -209,9 +236,9 @@ final class ModSwitch {
    *  a pack's own em/ before a folder's, of those the last pack; of folders the first). */
   static List<String[]> weaponSkins(File mods) {
     List<String[]> out = new ArrayList<>();
-    File[] all = mods.listFiles();
+    File[] all = all(mods);
     if (all == null) return out;
-    Arrays.sort(all);
+    Arrays.sort(all, (a, b) -> a.getName().compareTo(b.getName()));
     java.util.Map<String, String[]> used = new java.util.HashMap<>();
     for (File pack : all) {
       if (!pack.isDirectory() || pack.getName().startsWith(".")) continue;
@@ -239,7 +266,7 @@ final class ModSwitch {
    * in every other pack using it. Returns what was switched off ("pack" or "pack · wepNN.drs").
    */
   static List<String> setFile(File mods, String name, String rel, boolean on) throws IOException {
-    File pack = new File(mods, name);
+    File pack = pack(mods, name);
     if (!pack.isDirectory()) throw new IOException("no mod " + name);
     rel = rel.toLowerCase(Locale.ROOT);
     Set<String> off = offFiles(pack);
@@ -261,9 +288,9 @@ final class ModSwitch {
     for (String f : files(pack)) if (isWeapon(f) && weaponKey(f).equals(key)) off.add(f);
     off.remove(rel);
     writeOffFiles(pack, off);
-    File[] all = mods.listFiles();
+    File[] all = all(mods);
     if (all == null) return changed;
-    Arrays.sort(all);
+    Arrays.sort(all, (a, b) -> a.getName().compareTo(b.getName()));
     for (File other : all) {
       if (!other.isDirectory() || other.getName().startsWith(".") || other.getName().equals(name) || !isOn(other)) {
         continue;
@@ -286,7 +313,7 @@ final class ModSwitch {
    * of its files. Returns those, in name order.
    */
   static List<String> set(File mods, String name, boolean on) throws IOException {
-    File pack = new File(mods, name), marker = new File(pack, OFF);
+    File pack = pack(mods, name), marker = new File(pack, OFF);
     List<String> off = new ArrayList<>();
     if (!pack.isDirectory()) throw new IOException("no mod " + name);
     if (!on) {
@@ -310,9 +337,9 @@ final class ModSwitch {
     Set<String> mine = inUse(pack);
     Set<String> myWeapons = new HashSet<>();
     for (String f : mine) if (isWeapon(f)) myWeapons.add(weaponKey(f));
-    File[] all = mods.listFiles();
+    File[] all = all(mods);
     if (all == null) return off;
-    Arrays.sort(all);
+    Arrays.sort(all, (a, b) -> a.getName().compareTo(b.getName()));
     for (File other : all) {
       if (!other.isDirectory() || other.getName().startsWith(".") || other.getName().equals(name) || !isOn(other)) {
         continue;

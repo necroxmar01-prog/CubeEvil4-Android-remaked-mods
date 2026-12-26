@@ -11,6 +11,7 @@
 // The mixer adds up to kVoices of them to the AI's blocks (ai.cpp play, after the DSP; 32 kHz stereo), the oldest gives
 // way, at most kSame of one wave (the TMP). A wave is read at its first use and kept. SndCall and the AI blocks run on
 // the game's thread (the blocks come with the retraces, vi.cpp), so nothing here is locked. weapons.dat: see the tool.
+#include "shop_file.h"
 #include "re4_runtime.h"
 
 #include <stdint.h>
@@ -81,7 +82,7 @@ void readTables()
     if (!gPath[0]) {
         return;
     }
-    FILE* f = fopen(gPath, "rb");
+    FILE* f = re4_mod_fopen(gPath);
     unsigned char h[12];
     if (!f || fread(h, 1, 12, f) != 12 || memcmp(h, "WSD1", 4) != 0) {
         re4_log("weapon sounds: %s is not a weapons.dat", gPath);
@@ -135,7 +136,7 @@ const int16_t* wavePcm(Wave& w)
 {
     if (!w.pcm) {
         const size_t n = (size_t) w.frames * w.channels;
-        FILE* f = fopen(gRead, "rb");
+        FILE* f = re4_mod_fopen(gRead);
         int16_t* d = f ? (int16_t*) malloc(n * 2) : 0;  // little-endian, as every device the port runs on
         if (d && (fseek(f, (long) w.at, SEEK_SET) != 0 || fread(d, 2, n, f) != n)) {
             free(d);

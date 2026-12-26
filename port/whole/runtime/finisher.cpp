@@ -26,6 +26,7 @@
 // him plFinish; re4_melee_motion (patch 0904) hands Dm_NeckBreak the enemy's motion and sequence (Free 1 on the kill:
 // the game's crack and the weapon falling; 0x80 once the body is down: no foot IK). Both motions carry the PC pair's
 // root motion (joint kinds 1 / 0x40, played with MotionSetCore's flags bit 0), so they move on the floor together.
+#include "shop_file.h"
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -329,7 +330,7 @@ void loadArchive()
         release();
         return;
     }
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     long size = -1;
     if (f && fseek(f, 0, SEEK_END) == 0) {
         size = ftell(f);

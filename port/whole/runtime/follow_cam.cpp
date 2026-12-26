@@ -6,6 +6,7 @@
 // the free camera's turn (patch 0900), the wall check, the far camera (patch 0171) and the smoothing stay the game's.
 // The app's "Remake camera" (bit 10 of the third aim word, runtime/aim_options.cpp) switches it; a mod pack's
 // melee/camera.cfg (CubeEvil4 Studio writes it, Combat tab "Camera") shapes it, read again when it changes.
+#include "shop_file.h"
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -99,7 +100,7 @@ void tuning()
     gStamp = stamp;
     gTuneVersion++;
     re4cam::defaults(&gTune);
-    FILE* f = stamp != -1 ? fopen(gPath, "rb") : 0;
+    FILE* f = stamp != -1 ? re4_mod_fopen(gPath) : 0;
     if (f) {
         static char text[8 * 1024];
         const size_t n = fread(text, 1, sizeof(text) - 1, f);

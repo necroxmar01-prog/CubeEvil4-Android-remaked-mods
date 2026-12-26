@@ -110,7 +110,7 @@ final class ModPack {
   /** The installed packs that are a version of this one, the newest first. */
   private List<File> installed(File mods, String folder) {
     List<File> out = new ArrayList<>();
-    File[] all = mods.listFiles();
+    File[] all = ModSwitch.all(mods);
     if (all == null) return out;
     Arrays.sort(all);
     for (File f : all) {
@@ -152,7 +152,9 @@ final class ModPack {
     if (had && !aside.mkdirs()) throw new IOException("cannot create " + aside);
     List<String> removed = new ArrayList<>();
     IOException wrong = null;
+    List<File> elsewhere = new ArrayList<>();  // (a version in the other folder, of a .zip or of the shop: it goes at the end)
     for (File f : old) {
+      if (!mods.equals(f.getParentFile())) { elsewhere.add(f); continue; }
       if (!f.renameTo(new File(aside, f.getName()))) { wrong = new IOException("cannot replace " + f.getName()); break; }
       removed.add(f.getName());
     }
@@ -163,6 +165,7 @@ final class ModPack {
       throw wrong;
     }
     ModSwitch.delete(aside);
+    for (File f : elsewhere) { ModSwitch.delete(f); removed.add(f.getName()); }
     removed.remove(folder);
     return new Done(had ? Done.How.UPDATED : Done.How.ADDED, folder, p.version,
         on ? ModSwitch.set(mods, folder, true) : new ArrayList<>(), removed);
@@ -185,7 +188,7 @@ final class ModPack {
   /** No pack that is on replaces a file of this one. */
   private static boolean free(File mods, File in) {
     java.util.Set<String> mine = ModSwitch.files(in);
-    File[] all = mods.listFiles();
+    File[] all = ModSwitch.all(mods);
     if (all == null) return true;
     for (File f : all) {
       if (!f.isDirectory() || f.getName().startsWith(".") || !ModSwitch.isOn(f)) continue;

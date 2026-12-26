@@ -13,6 +13,7 @@
 // price, name and text are here. Worn, it is one more model of Leon's body (cModel::addModel, as his jacket), on his
 // skeleton: it moves with him in every frame, in the menus and the cutscenes. The weapon on the back lies under it
 // (runtime/wardrobe.cpp measures his back without it).
+#include "shop_file.h"
 #include "types.h"
 #include "global.h"
 #include "dvd.h"
@@ -66,7 +67,7 @@ u16 be16(const u8* p)
 
 void readFile(const char* path)
 {
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     long size = -1;
     if (f && fseek(f, 0, SEEK_END) == 0) {
         size = ftell(f);

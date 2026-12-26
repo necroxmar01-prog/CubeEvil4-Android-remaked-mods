@@ -25,11 +25,11 @@ final class ModStore {
 
   private ModStore() {}
 
-  static File dir(File gameRoot) { return new File(gameRoot, "mods"); }
+  static File dir(File gameRoot) { return ModSwitch.game = new File(gameRoot, "mods"); }
 
   /** The packs in name order (the order the core applies them; a later one wins), hidden folders left out. */
   static String[] packs(File gameRoot) {
-    File[] all = dir(gameRoot).listFiles();
+    File[] all = ModSwitch.all(dir(gameRoot));
     if (all == null) return new String[0];
     List<String> names = new ArrayList<>();
     for (File f : all) if (f.isDirectory() && !f.getName().startsWith(".")) names.add(f.getName());
@@ -61,11 +61,20 @@ final class ModStore {
     return b.length() == 0 ? "mod" : b.toString();
   }
 
-  static boolean removeAll(File gameRoot) { return delete(dir(gameRoot)); }
+  static boolean removeAll(File gameRoot) {
+    return delete(dir(gameRoot)) & (ModSwitch.shop == null || delete(ModSwitch.shop));
+  }
+
+  /** The packs in game/mods alone: those the other player may be offered (the shop's stay on this device). */
+  static String[] ownPacks(File gameRoot) {
+    List<String> out = new ArrayList<>();
+    for (String n : packs(gameRoot)) if (new File(dir(gameRoot), n).isDirectory()) out.add(n);
+    return out.toArray(new String[0]);
+  }
 
   /** One pack goes (Mods by DevParalax, 26.11.2026: "delete mods one by one"); false when it is not there. */
   static boolean remove(File gameRoot, String name) {
-    File pack = new File(dir(gameRoot), safeName(name));
+    File pack = ModSwitch.pack(dir(gameRoot), safeName(name));
     if (!pack.isDirectory() || !pack.getName().equals(name)) return false;
     return delete(pack);
   }
@@ -171,6 +180,7 @@ final class ModStore {
     }
     keepTuning(target, staging);
     delete(target);
+    if (ModSwitch.shop != null) delete(new File(ModSwitch.shop, name));  // (one pack of a name)
     if (!staging.renameTo(target)) {
       delete(staging);
       throw new IOException("cannot create " + target);
@@ -265,6 +275,7 @@ final class ModStore {
     File target = new File(mods, name);
     keepTuning(target, source);
     delete(target);
+    if (ModSwitch.shop != null) delete(new File(ModSwitch.shop, name));
     File moved = source == staging ? staging : new File(mods, ".incoming-pack");
     if (source != staging) {
       delete(moved);

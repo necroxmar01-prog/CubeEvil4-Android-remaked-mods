@@ -22,6 +22,7 @@
 // returned (os_thread.cpp re4_os_defer): the stream code marks the read busy
 // only after starting it. At the start the queue does not wait a frame
 // between its steps (patch 0085, re4_dvd_boot_fast below).
+#include "shop_file.h"
 #include "re4_runtime.h"
 
 #include <ctype.h>
@@ -170,7 +171,7 @@ u32 word(const Disc& d, u32 i, int k)
 
 unsigned char* readWhole(const char* path, u32* size)
 {
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         return 0;
     }
@@ -272,7 +273,7 @@ bool koreanOf(const char* root)
 {
     char path[1200];
     snprintf(path, sizeof(path), "%s/sys/main.dol", root);
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         return false;
     }
@@ -349,7 +350,7 @@ void packSetUp()
 
 long hostFileSize(const char* path)
 {
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         return -1;
     }
@@ -1054,7 +1055,7 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             }
         }
         errno = 0;
-        FILE* f = fopen(path, "rb");
+        FILE* f = re4_mod_fopen(path);
         const int openErr = f ? 0 : errno;
         long size = -1;
         if (f && fseek(f, 0, SEEK_END) == 0) {
@@ -1111,18 +1112,25 @@ void applyMods(Disc& d, int no)
     re4_parry_sound_path_set("");
     re4_item_aura_path_set(0);
     re4_mod_voice_reset();       // ... and its voices
-    char mods[1200];
-    snprintf(mods, sizeof(mods), "%s/mods", gDataDir);
-    int count = 0;
-    char** packs = listDir(mods, &count);
-    for (int k = 0; k < count; k++) {
+    // the packs of the data folder, and those from the app's shop in its internal folder (RE4_SHOP_DIR, ModShop.java;
+    // shop_file.h), together in name order; the app gives a name to one of them only
+    char mods[2][1200];
+    snprintf(mods[0], sizeof(mods[0]), "%s/mods", gDataDir);
+    const char* shop = getenv("RE4_SHOP_DIR");
+    snprintf(mods[1], sizeof(mods[1]), "%s", shop ? shop : "");
+    int count[2] = {}, at[2] = {};
+    char** packs[2] = {listDir(mods[0], &count[0]), shop && *shop ? listDir(mods[1], &count[1]) : 0};
+    while (at[0] < count[0] || at[1] < count[1]) {
+        const int w = at[0] >= count[0] ||
+                      (at[1] < count[1] && strcmp(packs[1][at[1]], packs[0][at[0]]) < 0) ? 1 : 0;
+        char* pack = packs[w][at[w]++];
         char full[1400];
-        snprintf(full, sizeof(full), "%s/%s", mods, packs[k]);
+        snprintf(full, sizeof(full), "%s/%s", mods[w], pack);
         char off[1500];
         snprintf(off, sizeof(off), "%s/.off", full);
         if (isDirectory(full) && access(off, F_OK) == 0) {
             // switched off in the app's menu (ModSwitch.java, wish of DevJunior, 09.11.2026: several skins kept)
-            re4_log("DVD: mod %s is switched off", packs[k]);
+            re4_log("DVD: mod %s is switched off", pack);
         } else if (isDirectory(full)) {
             char files[1500];
             snprintf(files, sizeof(files), "%s/files", full);
@@ -1130,12 +1138,13 @@ void applyMods(Disc& d, int no)
                 d.mod = (char**) calloc(d.count, sizeof(char*));
             }
             readModOff(full);
-            modFolder(d, packs[k], isDirectory(files) ? files : full, "", 0, no);
+            modFolder(d, pack, isDirectory(files) ? files : full, "", 0, no);
             readModOff(nullptr);
         }
-        free(packs[k]);
+        free(pack);
     }
-    free(packs);
+    free(packs[0]);
+    free(packs[1]);
     if (d.mods) {
         re4_log("DVD: disc %d: %u files from mods", no + 1, (unsigned) d.mods);
     }
@@ -1190,7 +1199,7 @@ s32 readFile(DVDFileInfo* fi, void* dst, s32 length, s32 offset)
     }
     char path[2048];
     filePath(*d, (u32) entry, path, sizeof(path));
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         re4_log("DVD: cannot open %s", path);
         noteProblem(*d, path, "missing on this device (it cannot be opened)");
@@ -1442,7 +1451,7 @@ static u32 bodySize(const char* name)
     char path[1400];
     filePath(*d, (u32) entry, path, sizeof(path));
     unsigned char head[0x440];
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     size_t got = f ? fread(head, 1, sizeof(head), f) : 0;
     if (f) {
         fclose(f);
@@ -2675,7 +2684,7 @@ int re4_studio_archive_table(const char* rel, Re4StudioEntry* out, int max)
     }
     char path[2048];
     filePath(*d, (u32) i, path, sizeof(path));
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         return 0;
     }
@@ -2768,7 +2777,7 @@ u32 fingerprint(const unsigned char* p, u32 n)
 
 long sizeOf(const char* path)
 {
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         return -1;
     }
@@ -2868,11 +2877,12 @@ void* re4_look_read(const char* stem, unsigned size, unsigned print, int* exact)
                 from = "the disc's";
             }
         }
-        if (!file) {
+        for (int w = 0; w < 2 && !file; w++) {
             char mods[1200];
-            snprintf(mods, sizeof(mods), "%s/mods", gDataDir);
+            const char* shop = getenv("RE4_SHOP_DIR");  // (the packs from the app's shop: applyMods)
+            snprintf(mods, sizeof(mods), w ? "%s" : "%s/mods", w ? shop ? shop : "" : gDataDir);
             int n = 0;
-            char** packs = listDir(mods, &n);
+            char** packs = *mods ? listDir(mods, &n) : 0;
             for (int k = 0; k < n; k++) {
                 if (!file) {
                     snprintf(path, sizeof(path), "%s/%s", mods, packs[k]);

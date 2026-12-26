@@ -27,6 +27,12 @@ final class MusicStore {
 
   private MusicStore() {}
 
+  /** The packs' folders, the shop's among them; null when there are none. */
+  private static File[] folders(File mods) {
+    File[] all = ModSwitch.all(mods);
+    return all == null ? null : java.util.Arrays.stream(all).filter(File::isDirectory).toArray(File[]::new);
+  }
+
   private static File pack(File mods) { return new File(mods, PACK); }
 
   private static String stem(String file) {
@@ -38,7 +44,7 @@ final class MusicStore {
    *  file and pack. */
   static Map<String, String> songs(File mods) {
     Map<String, String> out = new LinkedHashMap<>();
-    File[] packs = mods.listFiles(File::isDirectory);
+    File[] packs = folders(mods);
     if (packs != null) {
       for (File p : packs) {
         if (p.getName().equals(PACK) || !ModSwitch.isOn(p)) continue;
@@ -177,7 +183,7 @@ final class MusicStore {
    *  player's own songs and from the other packs' lists. */
   static void assign(File mods, String name, String file, String place, boolean on) throws IOException {
     if (!isPlace(place)) throw new IOException("place " + place);
-    File pack = new File(mods, name);
+    File pack = ModSwitch.pack(mods, name);
     if (!tracks(pack).contains(file)) throw new IOException(file);
     Map<String, String> now = places(pack);
     if (on) now.put(place, file); else now.remove(place, file);
@@ -190,7 +196,7 @@ final class MusicStore {
   /** Copies a song of the phone into a music pack (DevJunior, 23.12.2026: "que con el mod de música pudieras buscarla en tu
    *  dispositivo"); the name it got there. It plays nowhere until a place is picked: the pack's songs keep theirs. */
   static String add(File mods, String name, String called, InputStream in) throws IOException {
-    File pack = new File(mods, name), dir = music(pack);
+    File pack = ModSwitch.pack(mods, name), dir = music(pack);
     if (dir == null) throw new IOException(name);
     File part = new File(dir, ".part");
     try {
@@ -236,7 +242,7 @@ final class MusicStore {
 
   /** `place` taken out of the packs' lists, but for `except`. */
   private static void unlist(File mods, String place, String except) throws IOException {
-    File[] packs = mods.listFiles(File::isDirectory);
+    File[] packs = folders(mods);
     if (packs == null) return;
     for (File p : packs) {
       if (p.getName().equals(except) || p.getName().equals(PACK) || !listed(p)) continue;

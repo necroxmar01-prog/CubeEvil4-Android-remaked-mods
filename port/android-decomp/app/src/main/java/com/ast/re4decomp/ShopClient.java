@@ -1,0 +1,169 @@
+package com.ast.re4decomp;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** The shop's doorkeeper (port/shop/worker.js) as the app talks to it: every request signed by this phone's own key. */
+final class ShopClient {
+  /** The doorkeeper's "no": one of its words ("pending", "blocked", "wrong-key" ...). */
+  static final class Refused extends IOException {
+    final String type;
+    Refused(String type) { super(type); this.type = type; }
+  }
+
+  static final class Person {
+    final String id, name, model, status;
+    final boolean owner;
+    Person(JSONObject o) {
+      id = o.optString("id"); name = o.optString("name"); model = o.optString("model"); status = o.optString("status");
+      owner = o.optString("role").equals("owner");
+    }
+  }
+
+  static final class Mod {
+    final String id, name, sha;
+    final int version;
+    final long size;
+    Mod(JSONObject o) {
+      id = o.optString("id"); name = o.optString("name"); sha = o.optString("sha256"); version = o.optInt("version"); size = o.optLong("size");
+    }
+  }
+
+  private static final String EMPTY = ShopFile.hex(ShopPacks.sha256().digest());
+  private final String base;
+
+  ShopClient(String base) { this.base = base; }
+
+  private HttpURLConnection open(String method, String path, String bodySha) throws IOException {
+    HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
+    c.setRequestMethod(method);
+    c.setInstanceFollowRedirects(false);
+    c.setConnectTimeout(15000);
+    c.setReadTimeout(60000);
+    c.setUseCaches(false);
+    String time = String.valueOf(System.currentTimeMillis() / 1000);
+    c.setRequestProperty("X-Device", ShopKeys.phoneId());
+    c.setRequestProperty("X-Time", time);
+    c.setRequestProperty("X-Body", bodySha);
+    c.setRequestProperty("X-Sign", ShopKeys.sign((method + "\n" + path + "\n" + time + "\n" + bodySha).getBytes(StandardCharsets.UTF_8)));
+    return c;
+  }
+
+  private static String text(InputStream in) throws IOException {
+    if (in == null) return "";
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    byte[] b = new byte[8192];
+    for (int n; (n = in.read(b)) > 0 && out.size() < 1 << 20;) out.write(b, 0, n);
+    return new String(out.toByteArray(), StandardCharsets.UTF_8);
+  }
+
+  private static void check(HttpURLConnection c) throws IOException {
+    int code = c.getResponseCode();
+    if (code >= 200 && code < 300) return;
+    String type = "";
+    try { type = new JSONObject(text(c.getErrorStream())).optString("type"); } catch (JSONException e) { /* no word of the shop's */ }
+    c.disconnect();
+    throw new Refused(type.isEmpty() ? "http-" + code : type);
+  }
+
+  private JSONObject json(String method, String path, JSONObject body) throws IOException {
+    byte[] data = body == null ? null : body.toString().getBytes(StandardCharsets.UTF_8);
+    HttpURLConnection c = open(method, path, data == null ? EMPTY : ShopFile.hex(ShopPacks.sha256().digest(data)));
+    try {
+      if (data != null) {
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setFixedLengthStreamingMode(data.length);
+        try (OutputStream out = c.getOutputStream()) { out.write(data); }
+      }
+      check(c);
+      try (InputStream in = c.getInputStream()) { return new JSONObject(text(in)); }
+    } catch (JSONException e) {
+      throw new IOException("no answer of the shop", e);
+    } finally {
+      c.disconnect();
+    }
+  }
+
+  private static JSONObject with(String... pairs) throws IOException {
+    JSONObject o = new JSONObject();
+    try { for (int i = 0; i < pairs.length; i += 2) o.put(pairs[i], pairs[i + 1]); } catch (JSONException e) { throw new IOException(e); }
+    return o;
+  }
+
+  Person ask(String name, String model) throws IOException {
+    return new Person(json("POST", "/v1/devices", with("key", ShopKeys.publicKey(), "name", name, "model", model)));
+  }
+
+  /** null: this phone never asked. */
+  Person me() throws IOException {
+    try { return new Person(json("GET", "/v1/devices/me", null)); }
+    catch (Refused e) { if (e.type.equals("unknown-phone")) return null; throw e; }
+  }
+
+  Person own(String key) throws IOException { return new Person(json("POST", "/v1/owner", with("key", key))); }
+
+  List<Person> people() throws IOException {
+    JSONArray a = json("GET", "/v1/devices", null).optJSONArray("devices");
+    List<Person> out = new ArrayList<>();
+    for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(new Person(a.optJSONObject(i)));
+    return out;
+  }
+
+  void setStatus(String id, String status) throws IOException { json("PUT", "/v1/devices/" + id, with("status", status)); }
+  void forget(String id) throws IOException { json("DELETE", "/v1/devices/" + id, null); }
+  void withdraw(String mod) throws IOException { json("DELETE", "/v1/mods/" + mod, null); }
+
+  List<Mod> mods() throws IOException {
+    JSONArray a = json("GET", "/v1/mods", null).optJSONArray("mods");
+    List<Mod> out = new ArrayList<>();
+    for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(new Mod(a.optJSONObject(i)));
+    return out;
+  }
+
+  ModPack.Done download(Mod m, File shop, byte[] key, boolean gentle, ShopPacks.Progress progress) throws IOException {
+    HttpURLConnection c = open("GET", "/v1/mods/" + m.id + "/file", EMPTY);
+    try {
+      c.setRequestProperty("Accept-Encoding", "identity");
+      check(c);
+      try (InputStream in = c.getInputStream()) { return ShopPacks.install(in, m.sha, m.size, shop, key, gentle, progress); }
+    } finally {
+      c.disconnect();
+    }
+  }
+
+  void publish(ShopPacks.Ready r, ShopPacks.Progress progress) throws IOException {
+    HttpURLConnection c = open("PUT", "/v1/mods/" + r.id + "?version=" + r.version + "&name="
+        + URLEncoder.encode(r.name, "UTF-8").replace("+", "%20"), r.sha);
+    try {
+      c.setDoOutput(true);
+      c.setRequestProperty("Content-Type", "application/zip");
+      c.setReadTimeout(180000);
+      c.setFixedLengthStreamingMode(r.zip.length());
+      try (InputStream in = new FileInputStream(r.zip); OutputStream out = c.getOutputStream()) {
+        byte[] b = new byte[1 << 16];
+        long sent = 0;
+        for (int n; (n = in.read(b)) > 0;) {
+          out.write(b, 0, n);
+          if (!progress.at(sent += n)) throw new java.io.InterruptedIOException("stopped");
+        }
+      }
+      check(c);
+    } finally {
+      c.disconnect();
+    }
+  }
+}

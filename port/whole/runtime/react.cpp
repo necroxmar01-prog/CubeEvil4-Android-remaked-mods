@@ -25,6 +25,7 @@
 // zone in the game's place, its sequence made so the game's blow (Free 1, where it checks the hit) starts on the
 // clip's hit frame (re4ganado::makeAttackSequence). Only the plain weapon swing (motion 0x80: not the shield's, the
 // bosses' or the special weapons') and the chainsaw's; tuned in CubeEvil4 Studio like the reactions.
+#include "shop_file.h"
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -176,7 +177,7 @@ void tuning(const char* react)
     }
     gCfgStamp = stamp;
     re4ganado::defaults(&gTune);
-    FILE* f = stamp != -1 ? fopen(gCfgPath, "rb") : 0;
+    FILE* f = stamp != -1 ? re4_mod_fopen(gCfgPath) : 0;
     if (f) {
         static char text[32 * 1024];
         const size_t n = fread(text, 1, sizeof(text) - 1, f);
@@ -207,7 +208,7 @@ void load()
     if (!*path) {
         return;
     }
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     long size = -1;
     if (f && fseek(f, 0, SEEK_END) == 0) {
         size = ftell(f);

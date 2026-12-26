@@ -17,6 +17,7 @@
 // log line, the game's voice stays). Everything here runs on the game's thread (the stream requests, the sound driver's
 // frame and the AI blocks come with the retraces, vi.cpp). This part is the platform's (libre4_platform, as
 // mod_music.cpp); runtime/mod_voice_game.cpp asks the game's sound driver.
+#include "shop_file.h"
 #include "re4_runtime.h"
 
 #include <atomic>
@@ -73,7 +74,7 @@ uint32_t le32(const unsigned char* p)
 
 unsigned char* readAll(const char* path, size_t* size)
 {
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         return 0;
     }

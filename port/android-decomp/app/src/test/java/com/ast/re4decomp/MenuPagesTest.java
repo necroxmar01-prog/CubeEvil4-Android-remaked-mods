@@ -86,6 +86,37 @@ public class MenuPagesTest {
 
   @Test public void everyPage() throws Exception { open(false, 0, 9); }
 
+  /** The mod shop's list, with something new, an update and what is here (ModShop; the build has -Pre4.shop). */
+  @Test public void theModShop() throws Exception {
+    assertTrue(ModShop.here());
+    assertFalse("nobody gets into the app's folder", BuildConfig.DEBUG && (org.robolectric.RuntimeEnvironment.getApplication()
+        .getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
+    java.io.File dir = java.nio.file.Files.createTempDirectory("shop").toFile(), pack = new java.io.File(dir, "Ashley");
+    assertTrue(pack.mkdirs());
+    java.nio.file.Files.write(new java.io.File(pack, "ashley.cubemod").toPath(), "version=4\n".getBytes());
+    ModSwitch.shop = dir;
+    try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
+      ModShop shop = new ModShop(controller.get(), () -> { }, () -> { });
+      java.util.List<ShopClient.Mod> mods = new java.util.ArrayList<>();
+      for (String m : new String[] {"ashley", "bosque"}) mods.add(new ShopClient.Mod(new org.json.JSONObject().put("id", m).put("name", m)
+          .put("version", 5).put("size", 12_000_000)));
+      Method list = ModShop.class.getDeclaredMethod("list", java.util.List.class);
+      list.setAccessible(true);
+      list.invoke(shop, mods);
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+      assertEquals(2, d.getListView().getCount());
+      assertTrue(String.valueOf(d.getListView().getItemAtPosition(0)).contains("v4"));
+      Method ask = ModShop.class.getDeclaredMethod("askName");
+      ask.setAccessible(true);
+      ask.invoke(shop);
+      assertTrue(org.robolectric.shadows.ShadowDialog.getLatestDialog().isShowing());
+      shop.close();
+    } finally {
+      ModSwitch.shop = null;
+    }
+  }
+
   @Test public void theOtherPlayersMods() {
     TwoPlayers.Mods m = TwoPlayers.parseMods("1\t0\t700001\nMochila v1\t700001");
     assertEquals(TwoPlayers.MODS_ASK, m.phase);

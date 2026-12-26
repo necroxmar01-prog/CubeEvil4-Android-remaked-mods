@@ -748,6 +748,16 @@ final class CoreMenu extends Dialog {
     dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus());
     Immersive.show(dialog);
   }
+  /** The mod shop (ModShop) is on the start screen for the same reason. */
+  private void askShop() {
+    AlertDialog dialog = new AlertDialog.Builder(getContext())
+        .setTitle(R.string.ingame_shop)
+        .setMessage(R.string.ingame_shop_menu)
+        .setNegativeButton(R.string.ingame_cancel, null)
+        .setPositiveButton(R.string.ingame_start_screen, (d, w) -> host.importDiscs()).create();
+    dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus());
+    Immersive.show(dialog);
+  }
   /** The device's RAM in bytes (0: unknown). */
   /** "Clear shader cache": the game restarts for it (progress not saved is lost), so the menu asks first. */
   private void askClearShaders() {
@@ -3271,6 +3281,7 @@ final class CoreMenu extends Dialog {
     modsLine = text("", 15, false); modsLine.setPadding(dp(MenuLayout.GAP), 0, dp(MenuLayout.GAP), 0); body.addView(modsLine);
     modsBox = buttonsRow(body);
     MenuLayout.Buttons modButtons = buttonsRow(body);
+    if (ModShop.here()) cellAction(modButtons, s(R.string.ingame_shop), v -> askShop());
     cellAction(modButtons, s(R.string.ingame_mod_add), v -> host.addMod());
     cellAction(modButtons, s(R.string.ingame_mod_add_zip), v -> host.addModZip());
     cellAction(modButtons, s(R.string.ingame_mod_add_all), v -> host.addAllMods());

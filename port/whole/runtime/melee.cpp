@@ -53,6 +53,7 @@
 //    on a standing one to the moves drawn (with the mix off they go first); they play through the neck break's enemy
 //    routine (patch 0921).
 // Only Leon (pl_type 0); the other characters keep their moves.
+#include "shop_file.h"
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -370,7 +371,7 @@ void load()
         }
         return;
     }
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     long fileSize = -1;
     if (f && fseek(f, 0, SEEK_END) == 0) {
         fileSize = ftell(f);

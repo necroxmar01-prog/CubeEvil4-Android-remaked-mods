@@ -33,6 +33,7 @@
 // kCrouchPace of the game's walk; going down and getting up standing play the remake's switch (0xA6 / 0xA7), moving
 // the motions blend. Running, aiming, the knife, a dodge, a hit or an event get him up (the state ends); stealth
 // (runtime/finisher.cpp re4_stealth_unheard) hears him less (re4_move_crouched).
+#include "shop_file.h"
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -588,7 +589,7 @@ void load()
     if (!*path) {
         return;
     }
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     long size = -1;
     if (f && fseek(f, 0, SEEK_END) == 0) {
         size = ftell(f);

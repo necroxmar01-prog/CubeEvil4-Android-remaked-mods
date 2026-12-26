@@ -30,6 +30,7 @@
 // nearly every blow in the air) a blow starts kLead frames before its hit (fists_cfg.h startFrame, the RE6 wind-up
 // left out), at 150 % by default, and until the hit he closes in on the foe he turned to, up to kApproach mm a frame,
 // until it stands within the blow's reach (as RE6's melee draws Leon to his target).
+#include "shop_file.h"
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -442,7 +443,7 @@ void tuning(const char* dat)
     }
     gCfgStamp = stamp;
     re4fists::defaults(&gTune);
-    FILE* f = stamp != -1 ? fopen(gCfgPath, "rb") : 0;
+    FILE* f = stamp != -1 ? re4_mod_fopen(gCfgPath) : 0;
     if (f) {
         static char text[16 * 1024];
         const size_t n = fread(text, 1, sizeof(text) - 1, f);
@@ -483,7 +484,7 @@ void load()
     if (!*path) {
         return;
     }
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     long size = -1;
     if (f && fseek(f, 0, SEEK_END) == 0) {
         size = ftell(f);

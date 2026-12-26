@@ -1,0 +1,218 @@
+// The doorkeeper of the app's mod shop (DevJunior, 26.12.2026): a Cloudflare Worker in front of a private R2 bucket.
+// Nobody downloads without the owner's yes: a phone asks for access with its name, the owner approves it in the app.
+//
+// Every request is signed by a key that never leaves the phone (Android Keystore, ECDSA P-256):
+//   X-Device  SHA-256 of the public key, hex      X-Time  Unix seconds
+//   X-Body    SHA-256 of the body, hex            X-Sign  the signature (r and s, hex) over "METHOD\npath?query\ntime\nbody"
+//
+//   POST   /v1/devices            {key, name, model}  asks for access (again: only the name changes)
+//   GET    /v1/devices/me         this phone's role and status
+//   POST   /v1/owner              {key}  makes this phone the owner's (the secret OWNER_KEY)
+//   GET    /v1/devices            the owner: everybody
+//   PUT    /v1/devices/<id>       the owner: {status: approved | blocked}
+//   DELETE /v1/devices/<id>       the owner
+//   GET    /v1/mods               approved: the list
+//   GET    /v1/mods/<id>/file     approved: the .zip
+//   PUT    /v1/mods/<id>?version=&name=   the owner: the .zip as the body
+//   DELETE /v1/mods/<id>          the owner
+// Errors: application/problem+json {type, title, status}, `type` one of the words the app knows.
+
+const HOUR = 3600;
+const HEX64 = /^[0-9a-f]{64}$/;
+const MOD_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const MAX_MOD = 95 * 1024 * 1024;  // (a request body holds 100 MB on the free plan)
+const HEADERS = {
+  'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+  'strict-transport-security': 'max-age=31536000', 'content-security-policy': "default-src 'none'",
+};
+
+class Problem extends Error {
+  constructor(status, type) { super(type); this.status = status; this.type = type; }
+}
+
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, 'content-type': 'application/json' } });
+const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const bytes = (text) => new Uint8Array((text.match(/../g) || []).map((b) => parseInt(b, 16)));
+const sha256 = async (data) => hex(await crypto.subtle.digest('SHA-256', typeof data === 'string' ? new TextEncoder().encode(data) : data));
+const now = () => Math.floor(Date.now() / 1000);
+const isHex = (text, max) => typeof text === 'string' && text.length > 0 && text.length <= max && text.length % 2 === 0 && /^[0-9a-f]+$/.test(text);
+
+/** A line of a person's own text: no control or direction characters, at most `max` letters; '' when nothing is left. */
+function line(text, max) {
+  if (typeof text !== 'string') return '';
+  return [...text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
+}
+
+async function verified(request, url, publicKey) {
+  const time = request.headers.get('x-time') || '', body = request.headers.get('x-body') || '', sign = request.headers.get('x-sign') || '';
+  if (!/^\d{9,11}$/.test(time) || !HEX64.test(body) || !isHex(sign, 128) || sign.length !== 128) throw new Problem(401, 'signature');
+  if (Math.abs(now() - Number(time)) > 300) throw new Problem(401, 'clock');
+  let ok = false;
+  try {
+    const key = await crypto.subtle.importKey('spki', bytes(publicKey), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    const text = `${request.method}\n${url.pathname}${url.search}\n${time}\n${body}`;
+    ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, bytes(sign), new TextEncoder().encode(text));
+  } catch { ok = false; }
+  if (!ok) throw new Problem(401, 'signature');
+  return body;
+}
+
+/** The body as JSON, its hash the signed one. */
+async function readJson(request) {
+  if (Number(request.headers.get('content-length') || 0) > 4096) throw new Problem(413, 'too-large');
+  const text = await request.text();
+  if (text.length > 4096) throw new Problem(413, 'too-large');
+  if ((await sha256(text)) !== request.headers.get('x-body')) throw new Problem(401, 'signature');
+  try {
+    const value = JSON.parse(text);
+    if (value && typeof value === 'object') return value;
+  } catch { /* below */ }
+  throw new Problem(400, 'bad-request');
+}
+
+/** At most `each` of `what` an hour from one address and `total` from all. */
+async function limited(env, request, what, each, total) {
+  const who = (await sha256(`${env.OWNER_KEY || ''}|${request.headers.get('cf-connecting-ip') || ''}`)).slice(0, 32), at = now();
+  await env.DB.prepare('DELETE FROM tries WHERE at < ?').bind(at - HOUR).run();
+  const n = await env.DB.prepare('SELECT COUNT(*) AS n, SUM(who = ?2) AS mine FROM tries WHERE what = ?1').bind(what, who).first();
+  if (n.n >= total || (n.mine || 0) >= each) throw new Problem(429, 'too-many');
+  await env.DB.prepare('INSERT INTO tries (what, who, at) VALUES (?, ?, ?)').bind(what, who, at).run();
+}
+
+const view = (d) => ({ id: d.id, name: d.name, model: d.model, role: d.role, status: d.status, asked: d.asked, seen: d.seen });
+
+async function askAccess(request, env, url) {
+  // (the key comes with the request, so its signature is checked with the key itself)
+  const copy = request.clone();
+  const body = await readJson(request);
+  const name = line(body.name, 40), model = line(body.model, 60);
+  if (!isHex(body.key, 400) || !name) throw new Problem(400, 'bad-request');
+  const id = await sha256(bytes(body.key));
+  if (id !== request.headers.get('x-device')) throw new Problem(401, 'signature');
+  await verified(copy, url, body.key);
+  const old = await env.DB.prepare('SELECT * FROM devices WHERE id = ?').bind(id).first();
+  if (old) {
+    if (old.status === 'pending') await env.DB.prepare('UPDATE devices SET name = ?, model = ? WHERE id = ?').bind(name, model, id).run();
+    return json(view({ ...old, ...(old.status === 'pending' ? { name, model } : {}) }));
+  }
+  await limited(env, request, 'ask', 5, 60);
+  const waiting = await env.DB.prepare("SELECT COUNT(*) AS n FROM devices WHERE status = 'pending'").first();
+  if (waiting.n >= 100) throw new Problem(429, 'too-many');
+  const d = { id, key: body.key, name, model, role: 'player', status: 'pending', asked: now(), seen: now() };
+  await env.DB.prepare('INSERT INTO devices (id, key, name, model, role, status, asked, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(d.id, d.key, d.name, d.model, d.role, d.status, d.asked, d.seen).run();
+  return json(view(d), 201);
+}
+
+async function becomeOwner(request, env, device) {
+  const body = await readJson(request);
+  if (!env.OWNER_KEY || env.OWNER_KEY.length < 16) throw new Problem(503, 'no-owner-key');
+  await limited(env, request, 'owner', 5, 30);
+  // (hashes compared: the time taken says nothing about the key)
+  if ((await sha256(line(body.key, 200))) !== (await sha256(line(env.OWNER_KEY, 200)))) throw new Problem(403, 'wrong-key');
+  await env.DB.prepare("UPDATE devices SET role = 'owner', status = 'approved' WHERE id = ?").bind(device.id).run();
+  return json(view({ ...device, role: 'owner', status: 'approved' }));
+}
+
+async function changeDevice(request, env, device, id) {
+  if (!HEX64.test(id)) throw new Problem(404, 'not-found');
+  if (id === device.id) throw new Problem(409, 'own-phone');  // (the owner never locks himself out)
+  if (request.method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM devices WHERE id = ?').bind(id).run();
+    return json({ id });
+  }
+  const { status } = await readJson(request);
+  if (status !== 'approved' && status !== 'blocked') throw new Problem(400, 'bad-request');
+  // (a blocked owner's phone, lost or sold, is no owner's any more)
+  const d = await env.DB.prepare("UPDATE devices SET status = ?1, role = CASE WHEN ?1 = 'blocked' THEN 'player' ELSE role END WHERE id = ?2 RETURNING *").bind(status, id).first();
+  if (!d) throw new Problem(404, 'not-found');
+  return json(view(d));
+}
+
+async function putMod(request, env, url, id, bodyHash) {
+  const version = url.searchParams.get('version') || '', name = line(url.searchParams.get('name'), 64);
+  const size = Number(request.headers.get('content-length') || 0);
+  if (!MOD_ID.test(id) || !/^[1-9]\d{0,5}$/.test(version) || !name || !request.body) throw new Problem(400, 'bad-request');
+  if (!(size > 0)) throw new Problem(411, 'no-length');
+  if (size > MAX_MOD) throw new Problem(413, 'too-large');
+  const old = await env.DB.prepare('SELECT * FROM mods WHERE id = ?').bind(id).first();
+  const object = `${id}/${version}-${bodyHash.slice(0, 16)}.zip`;
+  let stored;
+  try {
+    // R2 refuses a body that is not the signed one
+    stored = await env.MODS.put(object, request.body, { sha256: bodyHash, httpMetadata: { contentType: 'application/zip' } });
+  } catch (e) {
+    console.log('put', id, String(e));
+    throw new Problem(422, 'damaged');
+  }
+  await env.DB.prepare(`INSERT INTO mods (id, name, version, size, sha256, object, updated) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET name = excluded.name, version = excluded.version, size = excluded.size,
+      sha256 = excluded.sha256, object = excluded.object, updated = excluded.updated`)
+    .bind(id, name, Number(version), stored.size, bodyHash, object, now()).run();
+  if (old && old.object !== object) await env.MODS.delete(old.object);
+  return json({ id, version: Number(version) }, old ? 200 : 201);
+}
+
+async function getFile(env, id) {
+  const mod = MOD_ID.test(id) ? await env.DB.prepare('SELECT * FROM mods WHERE id = ?').bind(id).first() : null;
+  const object = mod && (await env.MODS.get(mod.object));
+  if (!object) throw new Problem(404, 'not-found');
+  return new Response(object.body, { headers: { ...HEADERS, 'content-type': 'application/zip', 'content-length': String(object.size), 'x-sha256': mod.sha256 } });
+}
+
+async function route(request, env) {
+  const url = new URL(request.url), method = request.method;
+  const [v, what, id, more, extra] = url.pathname.split('/').slice(1);
+  if (v !== 'v1' || extra !== undefined) throw new Problem(404, 'not-found');
+  if (what === 'devices' && id === undefined && method === 'POST') return askAccess(request, env, url);
+
+  const device = HEX64.test(request.headers.get('x-device') || '')
+    ? await env.DB.prepare('SELECT * FROM devices WHERE id = ?').bind(request.headers.get('x-device')).first() : null;
+  if (!device) throw new Problem(401, 'unknown-phone');
+  const bodyHash = await verified(request, url, device.key);
+  if (now() - device.seen > HOUR) await env.DB.prepare('UPDATE devices SET seen = ? WHERE id = ?').bind(now(), device.id).run();
+
+  if (what === 'devices' && id === 'me' && more === undefined && method === 'GET') return json(view(device));
+  if (what === 'owner' && id === undefined && method === 'POST') return becomeOwner(request, env, device);
+
+  if (device.status !== 'approved') throw new Problem(403, device.status);
+  const owner = () => { if (device.role !== 'owner') throw new Problem(403, 'not-owner'); };
+  if (what === 'mods') {
+    if (id === undefined && method === 'GET') {
+      const { results } = await env.DB.prepare('SELECT id, name, version, size, sha256, updated FROM mods ORDER BY name COLLATE NOCASE LIMIT 500').all();
+      return json({ mods: results });
+    }
+    if (id !== undefined && more === 'file' && method === 'GET') return getFile(env, id);
+    if (id !== undefined && more === undefined && method === 'PUT') { owner(); return putMod(request, env, url, id, bodyHash); }
+    if (id !== undefined && more === undefined && method === 'DELETE') {
+      owner();
+      const gone = await env.DB.prepare('DELETE FROM mods WHERE id = ? RETURNING object').bind(id).first();
+      if (!gone) throw new Problem(404, 'not-found');
+      await env.MODS.delete(gone.object);
+      return json({ id });
+    }
+  }
+  if (what === 'devices') {
+    owner();
+    if (id === undefined && method === 'GET') {
+      const { results } = await env.DB.prepare("SELECT * FROM devices ORDER BY status = 'pending' DESC, asked DESC LIMIT 500").all();
+      return json({ devices: results.map(view) });
+    }
+    if (id !== undefined && more === undefined && (method === 'PUT' || method === 'DELETE')) return changeDevice(request, env, device, id);
+  }
+  throw new Problem(404, 'not-found');
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      return await route(request, env);
+    } catch (e) {
+      const known = e instanceof Problem;
+      if (!known) console.log('error', String(e && e.stack));
+      else if (e.status === 401 || e.type === 'wrong-key' || e.status === 429) console.log('refused', e.type, request.method);
+      const status = known ? e.status : 500, type = known ? e.type : 'server';
+      return new Response(JSON.stringify({ type, title: type, status }), { status, headers: { ...HEADERS, 'content-type': 'application/problem+json' } });
+    }
+  },
+};

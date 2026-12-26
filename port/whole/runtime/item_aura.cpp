@@ -10,6 +10,7 @@
 //     all = 1        also over items the room lays out without one (0: only the disc's; patch 1027)
 //
 // Read when the game starts. No file of the PC mod is used.
+#include "shop_file.h"
 #include "formats/formats.h"
 #include "re4_runtime.h"
 
@@ -144,7 +145,7 @@ extern "C" void re4_item_aura_path_set(const char* path)
     gGlow = 100;
     gAll = false;
     re4fmt::effectHook = nullptr;
-    FILE* const f = path ? fopen(path, "r") : nullptr;
+    FILE* const f = path ? re4_mod_fopen(path) : nullptr;
     if (!f) {
         return;
     }

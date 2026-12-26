@@ -44,7 +44,7 @@ jobs:
         # only this test: some of upstream's others no longer match the fork's interfaces
         run: |
           find app/src/test -name '*.java' ! -name MenuPagesTest.java ! -name PhoneShareTest.java -delete
-          bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' --tests '*PhoneShareTest*' -Pre4.modsBuild ||
+          bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' --tests '*PhoneShareTest*' -Pre4.modsBuild -Pre4.shop=https://shop.invalid ||
             { python3 -c "import glob,re;[print(open(f).read()[:12000]) for f in glob.glob('app/build/test-results/**/*.xml',recursive=True)]"; exit 1; }
 
   apk:
@@ -86,6 +86,8 @@ jobs:
           java -cp /tmp/jt com.ast.re4decomp.InstallCopyTests
           javac -d /tmp/jt $src/ModSwitch.java $src/ModPack.java $src/ShareLink.java port/android-decomp/tests/ShareLinkTests.java
           java -cp /tmp/jt com.ast.re4decomp.ShareLinkTests
+          javac -d /tmp/jt $src/ModSwitch.java $src/ModPack.java $src/ShareLink.java $src/ShopFile.java $src/ShopPacks.java port/android-decomp/tests/ShopTests.java
+          java -cp /tmp/jt com.ast.re4decomp.ShopTests
 
       - uses: actions/setup-java@v4
         with:
@@ -126,7 +128,13 @@ jobs:
 
       - name: App (core, debug)
         working-directory: port/android-decomp
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
+          # the mod shop's address (port/shop); without the secret the app has no shop
+          shop=""
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then shop=$(bash ../shop/deploy.sh address) || shop=""; fi
+          if [ -n "$shop" ]; then echo "::add-mask::$shop"; echo "with the mod shop"; else echo "without a mod shop"; fi
           mkdir -p ~/.android
           cp "$GITHUB_WORKSPACE/.github/ci/debug.keystore" ~/.android/debug.keystore
           sed -i 's|>CubeEvil4<|>CubeEvil4 Mods<|' app/src/core/res/values/flags.xml
@@ -149,7 +157,10 @@ jobs:
           sed -i "s|^distributionUrl=.*|distributionUrl=file\\://$zip|" $props
           # the game (core) and CubeEvil4 Studio, an APK of its own (flavour "studio", DevJunior 19.11.2026: only for him,
           # the players' APK without it); same debug key, so the Studio may read the game app's files
-          bash ./gradlew --no-daemon assembleCoreDebug assembleStudioDebug -Pre4.modsBuild -Pre4.build=${{ github.run_number }}
+          bash ./gradlew --no-daemon assembleCoreDebug assembleStudioDebug -Pre4.modsBuild ${shop:+"-Pre4.shop=$shop"} -Pre4.build=${{ github.run_number }}
+          # nobody gets into the app's folder with a cable: Android's flag "debuggable" must be off
+          aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          if "$aapt" dump badging app/build/outputs/apk/core/debug/*.apk | grep -q application-debuggable; then echo "the APK is debuggable"; exit 1; fi
           short=$(git rev-parse --short HEAD)
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp app/build/outputs/apk/core/debug/*.apk "$GITHUB_WORKSPACE/out/CubeEvil4-Mods-$short.apk"

@@ -106,6 +106,10 @@ android {
         buildConfigField 'boolean', 'CUSTOM_DATA_FOLDER', 'false'
         // CubeEvil4 Studio's own APK (the flavour "studio") reads the game app's files (StudioFiles)
         buildConfigField 'boolean', 'STUDIO_APP', 'false'
+        // the mods fork's builds (.github/workflows/build-apk.yml), and the address of its mod shop's doorkeeper
+        // (port/shop, -Pre4.shop=https://...; empty: the app has no shop)
+        buildConfigField 'boolean', 'MODS_BUILD', project.hasProperty('re4.modsBuild').toString()
+        buildConfigField 'String', 'SHOP_URL', '"' + (project.hasProperty('re4.shop') ? project.property('re4.shop').toString() : '') + '"'
     }
     buildFeatures { buildConfig true }
     // classic: the app's own game modules (arm64-v8a), as before; since
@@ -210,7 +214,11 @@ android {
     }
     externalNativeBuild { cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-    buildTypes { release { minifyEnabled false } }
+    buildTypes {
+        release { minifyEnabled false }
+        // the mods' builds: no debugger and no "run-as" into the app's folder (the shop's mods, DevJunior, 26.12.2026)
+        debug { debuggable !project.hasProperty('re4.modsBuild') }
+    }
     // the libraries extracted at installation (decision of the project owner, 20.10.2026): a 32-bit
     // device whose Java heap lies on MEM1 runs the core as a program of its own
     // (libre4_coreproc.so, port/docs/32bit-kernprozess.md), and Android runs programs only from

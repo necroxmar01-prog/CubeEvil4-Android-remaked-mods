@@ -18,6 +18,7 @@ public final class Re4Application extends Application {
       GameCubeDisc.retailAllowed = true;
       CoreBridge.load();
     }
+    ModSwitch.shop = ShopKeys.folder(this);  // the mods from the app's shop, beside game/mods
     imports = new ImportManager(this);
   }
 

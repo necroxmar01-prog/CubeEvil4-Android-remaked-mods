@@ -33,7 +33,7 @@ final class CodecPortraits {
     int n = 0;
     StringBuilder callers = new StringBuilder();
     for (String name : ModStore.packs(gameRoot)) {
-      File pack = new File(ModStore.dir(gameRoot), name);
+      File pack = ModSwitch.pack(ModStore.dir(gameRoot), name);
       if (!ModSwitch.isOn(pack)) continue;
       File[] files = new File(pack, "codec").listFiles();
       if (files == null) continue;

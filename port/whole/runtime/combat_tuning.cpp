@@ -1,6 +1,7 @@
 // The active mods pack's combat tuning, melee/combat.cfg (runtime/combat_cfg.h has its form): read when the pack
 // changes and again when the file does (CubeEvil4 Studio saves it while the game runs), looked at about twice a
 // second. No file: the defaults (as the game was before the file).
+#include "shop_file.h"
 #include "combat_cfg.h"
 
 #include <stdio.h>
@@ -28,7 +29,7 @@ void readFile()
     if (!*gPath) {
         return;
     }
-    FILE* f = fopen(gPath, "rb");
+    FILE* f = re4_mod_fopen(gPath);
     if (!f) {
         re4_log("combat tuning: %s: none (the defaults)", gPath);
         return;

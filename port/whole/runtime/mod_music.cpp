@@ -8,6 +8,7 @@
 // over kFadeSeconds. No file of the disc: without a music folder nothing plays and nothing of the game changes.
 // Everything here runs on the game's thread (the frame hook and the AI blocks with the retraces); the wanted track and
 // gain cross over atomics anyway.
+#include "shop_file.h"
 #include "re4_runtime.h"
 
 #include <atomic>
@@ -314,7 +315,7 @@ Media* mediaOpen(const char* path, const char** why)
 const char* sniff(const char* path, unsigned char* head, size_t n)
 {
     memset(head, 0, n);
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         return "unreadable";
     }
@@ -414,7 +415,7 @@ unsigned le32(const unsigned char* p) { return p[0] | (p[1] << 8) | (p[2] << 16)
 // A PCM 16-bit WAV's format and samples (the file's place)
 bool openWav(Deck& d, const char* path)
 {
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         return false;
     }
@@ -656,7 +657,7 @@ int re4_mod_music_pack_file(const char* path)
         return -1;
     }
     snprintf(cut, sizeof(list) - (size_t) (cut - list), "/.music-places");
-    FILE* f = fopen(list, "r");
+    FILE* f = re4_mod_fopen(list);
     if (!f) {
         return -1;
     }

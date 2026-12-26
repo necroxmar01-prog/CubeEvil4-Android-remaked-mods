@@ -1,0 +1,131 @@
+package com.ast.re4decomp;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.security.KeyPairGenerator;
+import java.security.Signature;
+import java.security.spec.ECGenParameterSpec;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/** The shop's files and packs on this device (ShopFile, ShopPacks), and the packs of both folders as one list (ModSwitch). */
+public final class ShopTests {
+  private static int checks;
+  private static void check(boolean ok, String what) { checks++; if (!ok) throw new AssertionError(what); }
+
+  private static byte[] zip(String... files) throws IOException {
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    try (ZipOutputStream z = new ZipOutputStream(out)) {
+      for (int i = 0; i < files.length; i += 2) { z.putNextEntry(new ZipEntry(files[i])); z.write(files[i + 1].getBytes("UTF-8")); z.closeEntry(); }
+    }
+    return out.toByteArray();
+  }
+  private static String sha(byte[] b) { return ShopFile.hex(ShopPacks.sha256().digest(b)); }
+  private static void put(File f, String text) throws IOException {
+    f.getParentFile().mkdirs();
+    try (FileOutputStream o = new FileOutputStream(f)) { o.write(text.getBytes("UTF-8")); }
+  }
+  private static ModPack.Done install(byte[] zip, File shop, byte[] key, boolean gentle) throws IOException {
+    return ShopPacks.install(new ByteArrayInputStream(zip), sha(zip), zip.length, shop, key, gentle, null);
+  }
+  private static String refused(byte[] zip, String sha, long size, File shop, byte[] key, ShopPacks.Progress p) {
+    try { ShopPacks.install(new ByteArrayInputStream(zip), sha, size, shop, key, true, p); return "taken"; } catch (IOException e) { return e.getMessage(); }
+  }
+
+  public static void main(String[] args) throws Exception {
+    // RFC 8439, 2.3.2 (block 1), the same numbers as port/whole/tests/runtime_tests.cpp testShopFile
+    byte[] key = new byte[32];
+    for (int i = 0; i < 32; i++) key[i] = (byte) i;
+    byte[] stream = new byte[128];
+    new ShopFile.Cipher(key, new byte[] {0, 0, 0, 9, 0, 0, 0, 0x4a, 0, 0, 0, 0}).apply(stream, 0, 128);
+    check(ShopFile.hex(Arrays.copyOfRange(stream, 64, 80)).equals("10f1e7e4d13b5915500fdd1fa32071c4") && stream[127] == 0x4e, "ChaCha20");
+
+    File top = Files.createTempDirectory("shop").toFile(), mods = new File(top, "mods"), shop = new File(top, "shop");
+    mods.mkdirs();
+    ModSwitch.game = mods;
+    ModSwitch.shop = shop;
+    byte[] v1 = zip("Ashley Remake/ashley-remake.cubemod", "name=Ashley Remake\nversion=1\n", "Ashley Remake/em/pl01.drs", "SECRET BODY",
+        "Ashley Remake/music/a.ogg", "OggS", "Ashley Remake/../evil", "x", "Ashley Remake/.off", "");
+    ModPack.Done d = install(v1, shop, key, false);
+    File pack = new File(shop, "Ashley Remake"), body = new File(pack, "em/pl01.drs");
+    check(d.how == ModPack.Done.How.ADDED && ModSwitch.isOn(pack), "added and on");
+    check(ShopFile.is(body) && !new String(Files.readAllBytes(body.toPath()), "ISO-8859-1").contains("SECRET"), "enciphered on the disk");
+    check(!ShopFile.is(new File(pack, "music/a.ogg")) && !new File(shop, "evil").exists() && !new File(shop, ".incoming").exists(), "music plain, nothing outside, no rest");
+    ByteArrayOutputStream plain = new ByteArrayOutputStream();
+    try (InputStream in = ShopFile.reading(body, key)) { ShopFile.copy(in, plain); }
+    check(plain.toString("UTF-8").equals("SECRET BODY"), "read back");
+    File a = new File(top, "a"), b = new File(top, "b");
+    ShopFile.decipher(body, a, key); ShopFile.encipher(a, b, key);
+    check(b.length() == body.length() && !Arrays.equals(Files.readAllBytes(b.toPath()), Files.readAllBytes(body.toPath())), "a nonce of its own each time");
+
+    // damaged, cut, stopped, no pack: nothing changes
+    byte[] v2 = zip("Ashley Remake/ashley-remake.cubemod", "name=Ashley Remake\nversion=2\n", "Ashley Remake/em/pl01.drs", "TWO");
+    check(refused(v2, sha(v1), v2.length, shop, key, null).equals("damaged download"), "another file's sum");
+    check(refused(v2, sha(v2), v2.length + 1, shop, key, null).equals("damaged download"), "too short");
+    check(refused(v2, sha(v2), 10, shop, key, null).equals("damaged download"), "too long");
+    byte[] none = zip("x/em/pl01.drs", "x");
+    check(refused(none, sha(none), none.length, shop, key, null).equals("no mod pack in it"), "no pack");
+    check(ModPack.read(pack).version == 1 && !new File(shop, ".incoming").exists(), "the old one stays");
+    // an update: off stays off
+    ModSwitch.set(shop, "Ashley Remake", false);
+    check(install(v2, shop, key, true).how == ModPack.Done.How.UPDATED && ModPack.read(pack).version == 2 && !ModSwitch.isOn(pack), "updated, still off");
+    check(install(v2, shop, key, true).how == ModPack.Done.How.SAME, "the same");
+
+    // both folders are one list: a skin of a .zip and the shop's never both on; one version of a pack in one place
+    put(new File(mods, "Zip Skin/em/pl01.drs"), "z");
+    check(ModSwitch.set(mods, "Ashley Remake", true).equals(Arrays.asList("Zip Skin")), "the shop's on: the .zip's off");
+    check(ModSwitch.set(mods, "Zip Skin", true).equals(Arrays.asList("Ashley Remake")) && !ModSwitch.isOn(pack), "and back");
+    check(String.join(",", ModStore_packs(mods)).equals("Ashley Remake,Zip Skin"), "one list, by name");
+    byte[] other = zip("Bosque/bosque.cubemod", "name=Bosque\nversion=3\nreplaces=Bosque Viejo\n", "Bosque/em/pl01.drs", "b");
+    put(new File(mods, "Bosque Viejo/em/x.drs"), "old");
+    d = install(other, shop, key, true);
+    check(d.how == ModPack.Done.How.UPDATED && !new File(mods, "Bosque Viejo").exists() && d.removed.contains("Bosque Viejo"), "takes the .zip version's place");
+    File in = new File(mods, ".incoming/Bosque");
+    put(new File(in, "bosque.cubemod"), "name=Bosque\nversion=4\n");
+    put(new File(in, "em/pl01.drs"), "four");
+    ModPack.install(mods, in, "Bosque", false);
+    check(!new File(shop, "Bosque").exists() && ModPack.read(ModSwitch.pack(mods, "Bosque")).version == 4, "and the other way round");
+
+    // the owner's .zip parted into packs
+    File picked = new File(top, "picked.zip"), work = new File(top, "work");
+    work.mkdirs();
+    Files.write(picked.toPath(), zip("One/one.cubemod", "name=Uno\nversion=7\n", "Two/two.cubemod", "version=1\n", "One/em/a.drs", "aa", "Two/em/b.drs", "b", "readme.txt", "r",
+        "Old/em/c.drs", "no version"));
+    Map<String, ModPack> packs = ShopPacks.packs(picked, work);
+    check(packs.size() == 2 && packs.get("One").id.equals("one") && packs.get("One").version == 7, "two packs with a version");
+    ShopPacks.Ready r = ShopPacks.part(picked, "One", packs.get("One"), work);
+    byte[] up = Files.readAllBytes(r.zip.toPath());
+    check(r.sha.equals(sha(up)) && r.name.equals("Uno"), "its sum");
+    check(install(up, shop, key, false).label().equals("One v7") && ShopFile.is(new File(shop, "One/em/a.drs")), "what goes up can be installed");
+
+    // the signature's two numbers, of 64 digits each whatever their size
+    KeyPairGenerator g = KeyPairGenerator.getInstance("EC");
+    g.initialize(new ECGenParameterSpec("secp256r1"));
+    java.security.KeyPair pair = g.generateKeyPair();
+    for (int i = 0; i < 600; i++) {
+      Signature s = Signature.getInstance("SHA256withECDSA");
+      s.initSign(pair.getPrivate());
+      s.update((byte) i);
+      byte[] der = s.sign();
+      String rs = ShopPacks.rs(der);
+      check(rs.length() == 128, "length " + rs.length());
+      Signature v = Signature.getInstance("SHA256withECDSAinP1363Format");
+      v.initVerify(pair.getPublic());
+      v.update((byte) i);
+      check(v.verify(ShopFile.unhex(rs)), "signature " + i);
+    }
+    ModSwitch.delete(top);
+    System.out.println("ShopTests: " + checks + " checks ok");
+  }
+
+  private static String[] ModStore_packs(File mods) {  // (ModStore itself needs Android)
+    return Arrays.stream(ModSwitch.all(mods)).map(File::getName).filter(n -> !n.startsWith(".")).toArray(String[]::new);
+  }
+}

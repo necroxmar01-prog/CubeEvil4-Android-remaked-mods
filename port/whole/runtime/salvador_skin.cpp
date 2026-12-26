@@ -7,6 +7,7 @@
 // an archive of the whole body as one model and its textures, on the Ganados' skeleton (the same in all of them). It is
 // read once into the mods' place and stands in for whatever archive the room has; the saw stays the room's. Without
 // the file, or when it does not fit: the game's own.
+#include "shop_file.h"
 #include "types.h"
 #include "global.h"
 #include "dvd.h"
@@ -50,7 +51,7 @@ void load()
     if (!*path) {
         return;
     }
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     long size = -1;
     if (f && fseek(f, 0, SEEK_END) == 0) {
         size = ftell(f);

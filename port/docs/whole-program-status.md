@@ -27245,3 +27245,19 @@ DevJunior, 26.12.2026: „tengo estos cuerpos para integrar a Ashley y ver si fu
   Hände und Finger auf ihre Gelenke; Rumpf nach der Kurve aus `skin_torso_weights.py`. Verdeckte Dreiecke weg, untere Schichten unter den Stoff geschoben, Ränder der Bilder aufgefüllt.
 - Test: 16 Haltungen der Kirchenszenen gerendert: Hosenbund, Beine und Hände besser als bei v5. Formatvergleich der neun Dateien: 0 abweichend. Offen: Falte an der Schulter bei starkem
   Aufstützen (wie v5), ein kleiner Hautfleck am Armband. Auf Geräten ungetestet.
+
+## 26.12.2026 (27): Mod-Shop in der App: Zugang auf Anfrage, verschlüsselte Mods
+
+DevJunior, 26.12.2026: „una tienda integrada en el juego ... solo para descargarlos por ahí“, „nadie tendría acceso a esos archivos dentro del dispositivo, a fuerzas sería todo a través de la app“; Zugang durch Anfrage und Freigabe.
+
+- **Server** (`port/shop`): Cloudflare Worker vor einem privaten R2-Speicher, Personen und Liste in D1. Jede Anfrage trägt die Unterschrift des Handys (P-256 aus Androids Keystore, höchstens
+  5 Minuten alt). Neue Handys warten auf die Freigabe des Besitzers; er weist sich einmal mit `SHOP_OWNER_KEY` aus. Begrenzte Versuche. `deploy.sh` und `.github/workflows/shop.yml` richten alles ein;
+  ohne die Geheimnisse laufen nur die Tests und die App hat keinen Shop (`-Pre4.shop`).
+- **App** (`ModShop`, `ShopClient`, `ShopPacks`, `ShopKeys`, `ShopFile`): Startbildschirm „Mods herunterladen“: anfragen, Liste, laden, aktualisieren; der Besitzer gibt frei, sperrt und veröffentlicht eine
+  .zip oder Sammlung (bis 95 MB je Mod). 11 Sprachen.
+- **Auf dem Gerät**: Die Shop-Mods liegen im internen Ordner der App (`noBackup/shop`), mit ChaCha20 und einem Schlüssel des Geräts verschlüsselt, auch während des Ladens nie offen auf dem Speicher. Der Kern
+  liest sie an Ort und Stelle (`runtime/shop_file.cpp`, `re4_mod_fopen` in allen Lesern von Mod-Dateien). Ausnahme: `music/` und `codec/` liegen offen im internen Ordner, weil Androids Abspieler sie lesen.
+  `ModSwitch.all` führt beide Ordner als eine Liste; „Von Handy zu Handy“, der andere Spieler und das Studio sehen nur `game/mods`. Der Schlüssel steht nicht im Protokoll.
+- **APK der Mods** ohne Androids Kennzeichen „debuggable“ (kein Zugriff per Kabel); gleicher Schlüssel, die CI prüft es.
+- Grenze: Wer Root-Rechte hat, kann die Dateien mit Aufwand aus dem laufenden Spiel holen.
+- Test: Server mit Miniflare (3 Abläufe), `ShopTests` (1221 Prüfungen), Kerntests „shop file“ und „dvd mods“ (verschlüsselter Pack im zweiten Ordner), Menütest. Noch ohne Cloudflare-Konto und auf Geräten ungetestet.

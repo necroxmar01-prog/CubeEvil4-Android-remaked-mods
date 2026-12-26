@@ -11,6 +11,7 @@
 // root's travel and turn are the game's (his position and facing), the clip's root is left out. Without clips: the
 // bind pose.
 
+#include "shop_file.h"
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -338,7 +339,7 @@ bool buildGx(Model& m)
 
 bool load(const char* path)
 {
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         re4_log("remake leon: %s does not open", path);
         return false;
@@ -584,7 +585,7 @@ Play gPlay;
 bool loadClips(const char* path)
 {
     gClips.clear();
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         re4_log("remake leon: %s does not open", path);
         return false;

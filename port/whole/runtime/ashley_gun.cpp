@@ -49,6 +49,7 @@
 //    heaps now reach), an event body (SetObj18) hung on her hand part (OyaSetObj18), hidden in events,
 //    sub screens and movies; never destroyed while it is shown (runtime/wardrobe.cpp: hidden, destroyed later).
 //  - Each step is logged ("ashley: ...").
+#include "shop_file.h"
 #include "types.h"
 #include "global.h"
 #include "main.h"

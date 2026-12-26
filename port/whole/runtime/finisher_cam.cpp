@@ -12,6 +12,7 @@
 //    the game's camera collision and its sight collision; the camera pulled in along that line to where it is free
 //    (bisection), and let out again slowly (kLetOut a frame). Pulled under kMinK in the first frames: the game's camera
 //    for this finisher (the mod: "sight blocked"); later under kMinK: out early.
+#include "shop_file.h"
 #include "types.h"
 #include "global.h"
 #include "main.h"
@@ -137,7 +138,7 @@ void load()
     if (!*path) {
         return;
     }
-    FILE* f = fopen(path, "rb");
+    FILE* f = re4_mod_fopen(path);
     if (!f) {
         re4_log("finisher camera: %s: none (the game's camera in the finishers)", path);
         return;

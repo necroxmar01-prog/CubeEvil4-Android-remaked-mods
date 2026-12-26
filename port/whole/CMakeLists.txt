@@ -217,7 +217,7 @@ add_library(re4_platform_obj OBJECT
     runtime/byte_order.cpp
     runtime/card_files.cpp
     runtime/dolphin_os.cpp
-    runtime/dvd.cpp
+    runtime/dvd.cpp runtime/shop_file.cpp
     runtime/game_window.cpp
     runtime/gci.cpp
     runtime/gx_fifo.cpp

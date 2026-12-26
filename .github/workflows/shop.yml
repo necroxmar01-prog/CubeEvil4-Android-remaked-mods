@@ -1,0 +1,38 @@
+# The app's mod shop (port/shop; DevJunior, 26.12.2026): tests its doorkeeper and puts it into his Cloudflare account.
+# Without the secrets CLOUDFLARE_API_TOKEN and SHOP_OWNER_KEY only the tests run. No mod files here: he publishes them
+# from the app.
+name: Mod shop
+
+on:
+  push:
+    branches: ['mods/**']
+    paths: ['port/shop/**', '.github/workflows/shop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shop
+
+jobs:
+  shop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The doorkeeper's tests
+        run: |
+          cp -r port/shop "$RUNNER_TEMP/shop" && cd "$RUNNER_TEMP/shop"
+          npm install --no-save --no-audit --no-fund miniflare@4
+          node --test test/shop.test.mjs
+      - name: Into the Cloudflare account
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SHOP_OWNER_KEY: ${{ secrets.SHOP_OWNER_KEY }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "no CLOUDFLARE_API_TOKEN: only tested"; exit 0; fi
+          bash port/shop/deploy.sh

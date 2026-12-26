@@ -62,7 +62,8 @@ final class OfficialBuild {
 
   /** A debug build (Android Studio's coreDebug: Android's flag "debuggable"; a signed release build has it not). */
   static boolean debuggable(Context c) {
-    return c != null
+    // (the mods fork's builds are Android's build type "debug" without the flag, so nobody gets into the app's folder)
+    return BuildConfig.MODS_BUILD || c != null
         && (c.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
   }
 

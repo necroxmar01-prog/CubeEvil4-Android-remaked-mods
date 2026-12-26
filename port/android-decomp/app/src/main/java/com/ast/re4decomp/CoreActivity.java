@@ -677,6 +677,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     String wiped = PlayerWipe.prepare(this, imports.root);
     if (!wiped.isEmpty()) Log.i(TAG, wiped);
     applyGraphics();
+    // the packs from the shop: their folder and this device's key for them (the last, after everything the log tells)
+    coreSettings += ShopKeys.coreSettings(this);
     CodecPortraits.load(imports.root);  // the radio box's portraits from the mods (before the core starts)
     startProblem = imports.root == null ? "No data folder"
         : CoreBridge.start(imports.root.getAbsolutePath(), coreSettings);
@@ -1926,28 +1928,29 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     @Override public String[] modPacks() {
       File root = gameRoot();
       ModPack.recover(ModStore.dir(root));
+      if (ModSwitch.shop != null) ModPack.recover(ModSwitch.shop);
       String[] packs = ModStore.packs(root);
       for (int i = 0; i < packs.length; i++) {
-        File pack = new File(ModStore.dir(root), packs[i]);
+        File pack = ModSwitch.pack(ModStore.dir(root), packs[i]);
         packs[i] = packs[i] + "\t" + ModStore.countFiles(pack) + "\t" + (ModSwitch.isOn(pack) ? 1 : 0);
       }
       return packs;
     }
 
     @Override public String modVersion(String name) {
-      ModPack p = ModPack.read(new File(ModStore.dir(gameRoot()), name));
+      ModPack p = ModPack.read(ModSwitch.pack(ModStore.dir(gameRoot()), name));
       return p == null || p.version <= 0 ? "" : "v" + p.version;
     }
 
     @Override public String[] modModels(String name) {
-      List<String[]> ms = ModSwitch.models(new File(ModStore.dir(gameRoot()), name));
+      List<String[]> ms = ModSwitch.models(ModSwitch.pack(ModStore.dir(gameRoot()), name));
       String[] out = new String[ms.size()];
       for (int i = 0; i < out.length; i++) out[i] = ms.get(i)[0] + "\t" + ms.get(i)[1];
       return out;
     }
 
     @Override public boolean modOnlyWeapons(String name) {
-      return ModSwitch.onlyWeapons(new File(ModStore.dir(gameRoot()), name));
+      return ModSwitch.onlyWeapons(ModSwitch.pack(ModStore.dir(gameRoot()), name));
     }
 
     @Override public java.util.Map<String, String> weaponsTaken() {
@@ -1966,8 +1969,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
             File disc = discWeapon(root, weapon);
             if (disc == null) throw new IOException(weapon + ": not on the imported disc");
             StudioBridge.load();
-            String why = StudioBridge.weaponTake(disc.getPath(), weapon, source.getPath(), out.getPath());
-            if (!why.isEmpty()) throw new IOException(why);
+            ShopKeys.withPlain(CoreActivity.this, source, out, (from, to) -> {  // (a model from the shop: enciphered)
+              String why = StudioBridge.weaponTake(disc.getPath(), weapon, from.getPath(), to.getPath());
+              if (!why.isEmpty()) throw new IOException(why);
+            });
           });
           Log.i(TAG, "menu: mod " + name + ": " + rel + " replaces " + (key.isEmpty() ? "nothing" : key)
               + (off.isEmpty() ? "" : ", switched off " + off));
@@ -2010,11 +2015,11 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     }
 
     @Override public int packSongs(String name) {
-      return name.equals(MusicStore.PACK) ? 0 : MusicStore.tracks(new File(ModStore.dir(gameRoot()), name)).size();
+      return name.equals(MusicStore.PACK) ? 0 : MusicStore.tracks(ModSwitch.pack(ModStore.dir(gameRoot()), name)).size();
     }
 
     @Override public String[][] packSongList(String name) {
-      File pack = new File(ModStore.dir(gameRoot()), name);
+      File pack = ModSwitch.pack(ModStore.dir(gameRoot()), name);
       java.util.Map<String, String> places = MusicStore.places(pack);
       List<String> files = MusicStore.tracks(pack);
       String[][] out = new String[files.size()][];
@@ -2054,7 +2059,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       final android.media.MediaPlayer p = new android.media.MediaPlayer();
       heard = p;
       try {
-        p.setDataSource(MusicStore.track(new File(ModStore.dir(gameRoot()), name), file).getPath());
+        p.setDataSource(MusicStore.track(ModSwitch.pack(ModStore.dir(gameRoot()), name), file).getPath());
         p.setLooping(true);
         p.setOnPreparedListener(q -> { if (heard == q) q.start(); });
         p.setOnErrorListener((q, what, extra) -> { if (heard == q) stopSong(); return true; });
@@ -2176,10 +2181,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       restartIntoGame("renderer " + (on ? "Vulkan" : "OpenGL ES"));
     }
 
-    @Override public String[] sharablePacks() { return ModStore.packs(gameRoot()); }
+    @Override public String[] sharablePacks() { return ModStore.ownPacks(gameRoot()); }
 
     @Override public void twoPlayersChanged(int mode, boolean internet) {
-      TwoPlayers.sendShared(getSharedPreferences(GAME_PREFS, MODE_PRIVATE), ModStore.packs(gameRoot()));
+      TwoPlayers.sendShared(getSharedPreferences(GAME_PREFS, MODE_PRIVATE), ModStore.ownPacks(gameRoot()));
       TwoPlayers.choose(mode, internet);
       keepWifiAwake(mode != TwoPlayers.OFF && !internet);
       Log.i(TAG, "two players: " + mode + (internet ? ", internet" : ", same Wi-Fi"));

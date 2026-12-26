@@ -23,6 +23,7 @@
 //          through PADRead, and the coverage log of GetDataExt (patch 0025)
 //   tasks  the game's own task scheduler (scheduler.cpp: TaskExec, TaskSleep,
 //          TaskExit, iTaskExec) on the OS thread emulation, plus VI retraces
+#include "../runtime/shop_file.h"
 #include "re4_cpu_info.h"
 #include "re4_gx_frame.h"
 #include "re4_runtime.h"
@@ -518,6 +519,25 @@ static void testDvdMods()
     CHECK(DVDOpen("wep11.drs", &fi) == 1 && fi.length == 0x440);  // larger than 0x70000: the mod's (patch 0987)
     CHECK(DVDOpen("wep12.drs", &fi) == 1 && fi.length == 0x440);  // fits: the mod's
     CHECK(DVDOpen("wep13.drs", &fi) == 1 && fi.length == 0x40);   // larger than 2 MB: the disc's
+    // (26.12.2026) a pack from the app's shop: in a folder of its own, enciphered, after the others by its name
+    {
+        unsigned char key[32] = {}, file[32 + 7] = {'C', 'E', '4', 'S', 'H', 'O', 'P', '1', 9, 8, 7};
+        memcpy(file + 32, "FROM IT", 7);
+        re4_shop_cipher(key, file + 8, 0, file + 32, 7);
+        CHECK(makeDirs(base + "/shop/bb") && writeFile(base + "/shop/bb/etc.dat", file, sizeof(file)) &&
+              makeDirs(base + "/shop/c") && writeFile(base + "/shop/c/etc.dat", "OFF", 3) &&
+              writeFile(base + "/shop/c/.off", "", 0));
+        setenv("RE4_SHOP_DIR", (base + "/shop").c_str(), 1);
+        setenv("RE4_SHOP_KEY", std::string(64, '0').c_str(), 1);
+        re4_set_data_dir(root);
+        CHECK(DVDOpen("etc.dat", &fi) == 1 && fi.length == 7);
+        CHECK(DVDReadAsyncPrio(&fi, buf, 32, 0, onRead, 2) == 1 && gReadResult == 32 && memcmp(buf, "FROM IT", 7) == 0);
+        CHECK(DVDOpen("em/pl09.das", &fi) == 1 && fi.length == 5);  // the other packs as before
+        unsetenv("RE4_SHOP_DIR");
+        unsetenv("RE4_SHOP_KEY");
+        re4_set_data_dir(root);
+        CHECK(DVDOpen("etc.dat", &fi) == 1 && fi.length == 3);
+    }
     // the weapon's place (patch 0987): the fixed one up to 0x70000, then one block of the mods' place, kept
     {
         void* wp = re4_wep_data_place("wep11.drs");
@@ -4721,6 +4741,70 @@ static void testLibraryGaps()
     report("library gaps", ok);
 }
 
+// The shop's enciphered mod files (runtime/shop_file.cpp; the app's ShopFileTests.java checks the same numbers)
+static void testShopFile()
+{
+    bool ok = true;
+    unsigned char key[32], s[64] = {};
+    for (int i = 0; i < 32; i++) {
+        key[i] = (unsigned char) i;
+    }
+    const unsigned char nonce[12] = {0, 0, 0, 9, 0, 0, 0, 0x4a, 0, 0, 0, 0};
+    const unsigned char want[16] = {0x10, 0xf1, 0xe7, 0xe4, 0xd1, 0x3b, 0x59, 0x15,
+                                    0x50, 0x0f, 0xdd, 0x1f, 0xa3, 0x20, 0x71, 0xc4};  // RFC 8439, 2.3.2 (block 1)
+    re4_shop_cipher(key, nonce, 64, s, sizeof(s));
+    CHECK(memcmp(s, want, sizeof(want)) == 0 && s[63] == 0x4e);
+    const char* path = "/tmp/re4-shop-test.dat";
+    const int n = 200000;
+    unsigned char* plain = (unsigned char*) malloc(n);
+    unsigned char* mixed = (unsigned char*) malloc(n);
+    for (int i = 0; i < n; i++) {
+        plain[i] = mixed[i] = (unsigned char) (i * 7 + i / 251);
+    }
+    unsigned char head[32] = {'C', 'E', '4', 'S', 'H', 'O', 'P', '1'};
+    memcpy(head + 8, nonce, 12);
+    re4_shop_cipher(key, nonce, 0, mixed, n);
+    FILE* w = fopen(path, "wb");
+    CHECK(w != 0);
+    if (w) {
+        fwrite(head, 1, sizeof(head), w);
+        fwrite(mixed, 1, n, w);
+        fclose(w);
+    }
+    unsetenv("RE4_SHOP_KEY");
+    CHECK(re4_mod_fopen(path) == 0);  // no key: not a word of it
+    setenv("RE4_SHOP_KEY", "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f", 1);
+    FILE* f = re4_mod_fopen(path);
+    CHECK(f != 0);
+    if (f) {
+        CHECK(fseek(f, 0, SEEK_END) == 0 && ftell(f) == n);
+        unsigned char part[5000];
+        const int at[] = {0, 1, 63, 64, 65, 4095, 65535, 65537, 131000, 199999, 7};
+        for (int a : at) {
+            const int len = n - a < (int) sizeof(part) ? n - a : (int) sizeof(part);
+            CHECK(fseek(f, a, SEEK_SET) == 0 && (int) fread(part, 1, sizeof(part), f) == len);
+            CHECK(memcmp(part, plain + a, len) == 0);
+        }
+        CHECK(fseek(f, 10, SEEK_SET) == 0 && fgetc(f) == plain[10] && fseek(f, 5, SEEK_CUR) == 0 && fgetc(f) == plain[16]);
+        fclose(f);
+    }
+    w = fopen(path, "wb");  // any other file as it is, a short one too
+    if (w) {
+        fwrite("em", 1, 2, w);
+        fclose(w);
+    }
+    f = re4_mod_fopen(path);
+    CHECK(f && fgetc(f) == 'e' && fgetc(f) == 'm' && fgetc(f) == EOF);
+    if (f) {
+        fclose(f);
+    }
+    unsetenv("RE4_SHOP_KEY");
+    remove(path);
+    free(plain);
+    free(mixed);
+    report("shop file", ok);
+}
+
 int re4_runtime_tests()
 {
     gFailures = 0;
@@ -4798,6 +4882,7 @@ int re4_runtime_tests()
     testViewFog();
     testVsync();
     testWatch();
+    testShopFile();
     re4_log("runtime-test: %d failed", gFailures);
     return gFailures;
 }
