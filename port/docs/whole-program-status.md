@@ -27199,3 +27199,17 @@ DevJunior, 26.12.2026: „Si por favor“ zu den Nachladebewegungen aus dem Mod 
 - **Schrotflinten**: Der Mod lädt vier Patronen auf einmal mit der linken Hand; DevJunior wollte am 23.12. „1 x 1“. Nicht ersetzt, Entscheidung offen.
 - Test: i686, x86_64, armhf 0 Baufehler, Laufzeittests 0 Fehler (armhf nur der bekannte Filmtest), i686 auch mit dem neuen Paket (12 Magazinwege gelesen); Hände, Waffe und Magazin am PC
   gerendert (wep02, wep06). Auf Geräten ungetestet.
+
+## 26.12.2026 (23): Die Szenen der Kirche (r117) mit glaubwürdigeren Bewegungen
+
+DevJunior, 26.12.2026: „recrees la animación de la iglesia de Ashley y leon y cheques las animaciones poco realistas“; die beiden Szenendateien kamen heute. Nur Werkzeuge, ein Test und ein
+Mod-Paket (nicht im Repository); kein neuer App-Code.
+
+- **Werkzeug** (`port/tools/scene_polish.py`): liest eine Szene (`.evd`), wertet die Bewegungen mit dem Code des Spiels aus und schreibt geänderte Teile als Schlüssel im selben Format
+  zurück; ohne Änderung kommt die Datei bytegleich heraus. Zeit dehnen, Füße festhalten, Atem, Kopf, Hand an einen Ort. `port/tools/church_scene.py`: was je Einstellung geschieht.
+- **Geändert**: Ashleys Sturz (hing fast eine Sekunde in der Hocke über nichts; fällt jetzt, stützt sich ab, eine Hand zittert abwehrend; Kamera 13 cm höher, sonst verdeckt das Knie den
+  Mund). Leon hilft ihr auf (die Hand hing daneben; hält jetzt ihren Arm). Füße, die rutschen, stehen (Sturz 390 → 150 mm, letzte Einstellung 335 → 132 mm). Während der Dialoge
+  standen beide wie Statuen: Atem, Gewicht von Fuß zu Fuß, Kopf. Rennen, Sprung und Rolle unverändert, ebenso Gesichter, Ton, Licht und Saddler.
+- Größe: r117s00 +49 KB, r117s10 −197 KB; r117 nimmt den Speicher nach der Größe von r117s10 (`EmReadSearch`), beide passen.
+- Test: `testEventFile` in `core_tests.cpp` (`RE4_TEST_EVD=Datei`): der Umwandler des Spiels nimmt jede Bewegung beider neuer Dateien. Alle Einstellungen am PC gemessen, die wichtigsten
+  gerendert. Auf Geräten ungetestet.

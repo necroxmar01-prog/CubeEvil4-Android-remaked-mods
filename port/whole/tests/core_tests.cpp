@@ -799,6 +799,52 @@ void testEvent()
     report("event", ok);
 }
 
+// A cutscene of a mod pack (port/tools/church_scene.py; RE4_TEST_EVD=file): the game's own conversion takes every motion of
+// it, frame for frame: the header, each part's key offset and every key's frame are the file's, turned to this machine's order.
+void testEventFile()
+{
+    const char* path = getenv("RE4_TEST_EVD");
+    if (!path) {
+        return;
+    }
+    bool ok = true;
+    static unsigned char raw[0x480000];
+    FILE* f = fopen(path, "rb");
+    const unsigned size = f ? (unsigned) fread(raw, 1, sizeof(raw), f) : 0;
+    if (f) {
+        fclose(f);
+    }
+    unsigned char* evd = (unsigned char*) (unsigned long) 0x82300000u;
+    memcpy(evd, raw, size);
+    Header h = { 0, size, 0, 0, 0, 0, 0, 0 };
+    re4_formats_part_loaded("Evd/r117s00.evd", 0, 0, &h, 0x82300000u);
+    auto b16 = [&](unsigned o) { return (unsigned) raw[o] << 8 | raw[o + 1]; };
+    auto b32 = [&](unsigned o) { return b16(o) << 16 | b16(o + 2); };
+    unsigned motions = 0, wrong = 0;
+    const unsigned n = size > 0x50 ? b32(0x48) : 0, tab = n ? b32(0x4C) : 0;
+    for (unsigned i = 0; i < n; i++) {
+        const unsigned at = b32(tab + i * 0x40 + 0x30);
+        const char* name = (const char*) raw + tab + i * 0x40;
+        if (!strstr(name, ".fcv") || strstr(name, "/face/")) {
+            continue;
+        }
+        motions++;
+        const unsigned joints = raw[at + 2], head = ((3 + 3 * joints + 3) & ~3u) + 4;
+        bool same = get16(evd + at) == b16(at) && evd[at + 2] == joints;
+        for (unsigned j = 0; same && j < joints; j++) {
+            const unsigned k = b32(at + head + j * 4);
+            same = get32(evd + at + head + j * 4) == k && get16(evd + at + k) == b16(at + k);
+            for (unsigned q = 0; same && q < b16(at + k); q++) {
+                same = get16(evd + at + k + 2 + q * 2) == b16(at + k + 2 + q * 2);
+            }
+        }
+        wrong += same ? 0 : 1;
+    }
+    printf("core-test event file: %s: %u bytes, %u motions, %u not as in the file\n", path, size, motions, wrong);
+    CHECK(motions > 0 && wrong == 0);
+    report("event file", ok);
+}
+
 // Empty tables the game never reads (the room tour, 22.10.2026): an event bundle without events
 // whose table offset is the tools' fill 0xCDCDCDCD (EventMgr::SetEvs; r101, r111, r400 ...) and an
 // item pack without items whose BIN and TPL table offsets are 0 (cItmSys::DataLoad; r215). The
@@ -1484,6 +1530,7 @@ int re4_core_tests()
     testSound();
     testCamera();
     testEvent();
+    testEventFile();
     testEmptyTables();
     testOneLanguageMdt();
     testEffectTextureMotion();
