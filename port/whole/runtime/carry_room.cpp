@@ -1,12 +1,13 @@
-// HUNK's hands with the TMP before his chest (DevJunior, 25.12.2026, picture 131164: "la de la tmp, la mano se mete en el torso").
-// The remake's carry (move.dat 0xE0 + k, runtime/locomotion.cpp heavyUpper) was made for Leon's slim chest; HUNK wears a vest with
-// pouches, and his forearms went through them. Compiled with the game's flags into libre4_main.
+// HUNK's hands and his gun before his chest (DevJunior, 25.12.2026, picture 131164: "la de la tmp, la mano se mete en el torso"; then
+// "sí por favor para hunk" for the shotgun, where hand and gun were in the vest). The packs' carries (move.dat 0xE0 + k the TMP's,
+// 0x2C + k and 0x98 + k the shotguns'; runtime/locomotion.cpp heavyUpper) were made for Leon's slim chest; HUNK wears a vest with
+// pouches. Compiled with the game's flags into libre4_main.
 //
-// After the pose of the frame is made (patch 0940's place in cPlayer::move, before the parts' world matrices) both hands go kAhead mm away
-// from the chest, turned as they were, so that the gun lies in them as before; each arm bends anew (two bones), the left elbow kOut
-// about the line from the shoulder to the hand, out past the pouch at his side. Drawn in and out over a few frames. The numbers were
-// measured against the skin "Commander" (port/docs/whole-program-status.md, 25.12.2026 (16)): of the arms' points that lay inside the
-// vest a third is left, none of them of the hands.
+// After the pose of the frame is made (patch 0940's place in cPlayer::move, before the parts' world matrices) both hands go kRoom mm
+// (up and ahead of the chest) further, turned as they were, so that the gun lies in them as before; each arm bends anew (two bones),
+// with the TMP the left elbow about the line from the shoulder to the hand, out past the pouch at his side. From one movement to the
+// next over a few frames. The numbers were measured against the skin "Commander" and, for the shotgun, a long modded gun
+// (port/docs/whole-program-status.md, 25.12.2026 (16) and (17)).
 #include "types.h"
 #include "global.h"
 #include "player.h"
@@ -17,17 +18,29 @@
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_plays_hunk(void);         // cheats.cpp
-extern "C" float re4_move_tmp_carried(void);  // locomotion.cpp
+extern "C" float re4_move_carried(int* kind, int* move);  // locomotion.cpp
 extern cPlayer* pPL;
 
 namespace {
 
-const f32 kAhead = 70.0f;               // mm
-const f32 kOut[2] = {0.0f, 0.96f};      // radians: right, left
+struct Room {
+    f32 up, ahead;  // mm
+    f32 out;        // radians: the left elbow
+};
+const Room kRoom[2][4] = {  // standing, walk, jog, back step
+    {{0.0f, 70.0f, 0.96f}, {0.0f, 70.0f, 0.96f}, {0.0f, 70.0f, 0.96f}, {0.0f, 70.0f, 0.96f}},       // the TMP
+    {{0.0f, 70.0f, 0.0f}, {30.0f, 110.0f, 0.0f}, {0.0f, 50.0f, 0.0f}, {60.0f, 150.0f, 0.0f}}};  // the shotguns
 const int kArm[2][4] = {{7, 8, 9, 10}, {13, 14, 15, 16}};  // upper arm, forearm, its turning half, hand
 const int kChest = 2;
-const f32 kIn = 1.0f / 6.0f;
-f32 gW;
+const f32 kStep[3] = {150.0f / 8.0f, 150.0f / 8.0f, 0.96f / 6.0f};  // at most a frame
+f32 gNow[3];  // up, ahead, out as they are
+
+// `now` a step towards `to`
+void nearer(f32* now, f32 to, f32 step)
+{
+    const f32 d = to - *now;
+    *now = d > step ? *now + step : d < -step ? *now - step : to;
+}
 
 Vec add(const Vec& a, const Vec& b, f32 s = 1.0f)
 {
@@ -116,9 +129,13 @@ extern "C" {
 // codec_call.cpp re4_codec_arm (patch 0940), every frame before the hand goes to the ear
 void re4_carry_room(cPlayer* pl)
 {
-    const f32 to = pl && pl == pPL && re4_plays_hunk() ? re4_move_tmp_carried() : 0.0f;
-    gW = gW < to ? (gW + kIn > to ? to : gW + kIn) : (gW - kIn < to ? to : gW - kIn);
-    if (gW <= 0.0f || !pl || !pl->pList) {
+    int kind = 0, move = 0;
+    const f32 w = pl && pl == pPL && re4_plays_hunk() ? re4_move_carried(&kind, &move) : 0.0f;
+    const Room& room = kRoom[kind == 1][move >= 0 && move < 4 ? move : 0];
+    nearer(&gNow[0], room.up * w, kStep[0]);
+    nearer(&gNow[1], room.ahead * w, kStep[1]);
+    nearer(&gNow[2], room.out * w, kStep[2]);
+    if ((gNow[0] <= 0.0f && gNow[1] <= 0.0f && gNow[2] <= 0.0f) || !pl || !pl->pList) {
         return;
     }
     cParts* const chest = pl->getPartsPtr(kChest);
@@ -135,16 +152,17 @@ void re4_carry_room(cPlayer* pl)
         return;
     }
     pl->partsWorldCalc();  // this frame's pose (the game computes it again after us)
-    const f32 w = gW * gW * (3.0f - 2.0f * gW);
-    const Vec by = {chest->mat[0][2] * kAhead * w, chest->mat[1][2] * kAhead * w, chest->mat[2][2] * kAhead * w};
-    static bool said;
-    for (int a = 0; a < 2; a++) {
-        const bool ok = bend(arm[a], arm[a][0]->pParent->mat, by, kOut[a] * w);
-        if (!said) {
-            said = a == 1;
-            re4_log("move: the TMP before HUNK's vest: the %s hand %.0f mm further ahead%s", a ? "left" : "right", (double) kAhead,
-                    ok ? "" : " (NOT: no arm)");
-        }
+    Vec by;
+    by.x = chest->mat[0][1] * gNow[0] + chest->mat[0][2] * gNow[1];
+    by.y = chest->mat[1][1] * gNow[0] + chest->mat[1][2] * gNow[1];
+    by.z = chest->mat[2][1] * gNow[0] + chest->mat[2][2] * gNow[1];
+    const bool right = bend(arm[0], arm[0][0]->pParent->mat, by, 0.0f);
+    const bool left = bend(arm[1], arm[1][0]->pParent->mat, by, gNow[2]);
+    static int said;
+    if (w > 0.0f && !(said & (1 << kind))) {
+        said |= 1 << kind;
+        re4_log("move: the %s before HUNK's vest: the hands up to %.0f mm further ahead%s%s", kind ? "shotgun" : "TMP",
+                (double) room.ahead, right ? "" : " (NOT the right one)", left ? "" : " (NOT the left one)");
     }
 }
 
@@ -192,6 +210,14 @@ int re4_carry_room_test(void)
             bad |= fabsf(p[i + 1]->l_mat[0][3] - kOffset[i + 2][0]) > 0.001f ? 8 : 0;
         }
     }
+    // from one movement's room to another's: no jump, and there in the end
+    f32 now = 0.0f;
+    for (int i = 0; i < 8; i++) {
+        const f32 was = now;
+        nearer(&now, kRoom[1][3].ahead, kStep[1]);
+        bad |= now < was || now - was > kStep[1] + 0.001f ? 16 : 0;
+    }
+    bad |= fabsf(now - kRoom[1][3].ahead) > 0.01f ? 32 : 0;
     re4_log("move: HUNK's arms round his vest: %s (0x%x)", bad ? "WRONG" : "right", (unsigned) bad);
     return bad;
 }

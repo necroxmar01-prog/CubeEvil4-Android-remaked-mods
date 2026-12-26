@@ -1375,7 +1375,9 @@ final class CoreMenu extends Dialog {
     });
     // character depth (24.12.2026, DevJunior): contact shadows and a rim light, only on what is near; the "Remake lighting" of
     // 27.11.2026 (the whole picture, light shafts) went the same day: stutters. Off until chosen
-    selector(figureRow, R.string.ingame_figure_depth, texts(bloomLabels), CoreBridge.lightFx(graphics), 0, next -> {
+    // (25.12.2026: the edge light of 24.12.2026 again, as a choice of its own)
+    final int[] depthLabels = {R.string.ingame_off, R.string.ingame_dof_light, R.string.ingame_dof_strong, R.string.ingame_tune_rim};
+    selector(figureRow, R.string.ingame_figure_depth, texts(depthLabels), CoreBridge.lightFx(graphics), 0, next -> {
       graphics.edit().putInt(CoreBridge.LIGHT_FX, next).apply();
       CoreBridge.setLightFx(next);
     });

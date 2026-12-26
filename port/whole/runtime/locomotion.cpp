@@ -1851,7 +1851,8 @@ extern "C" int re4_legs_overlay(void* pl, void* mot, void* seq, int start, float
                                 float sway, float shift, int upper);
 const f32 kHeavyFade = 0.25f;
 f32 gHeavyW;
-unsigned gTmpFrame;  // the last frame with the TMP's carry on his arms
+unsigned gCarryFrame;  // the last frame with a gun's carry on his arms
+int gCarryKind = -1;    // 0 the TMP's, 1 the shotguns', -1 another
 int gHeavyK = 1;
 
 // The share of its cycle where a game's sequence has its first right footstep (its sound 1, 3, 0xE; seqSeCtrl); -1 none
@@ -2095,9 +2096,8 @@ int heavyUpper(cPlayer* pl)
     const u64 bit = (u64) 1 << (w & 63);
     if ((shotgunLike || lset >= 0) && cm.mot && cm.last == mv.last) {
         f32 cat = loopFrame(pl, mv);
-        if (lset == 0) {
-            gTmpFrame = re4_pad_frame();
-        }
+        gCarryFrame = re4_pad_frame();
+        gCarryKind = lset == 0 ? 0 : shotgunLike ? 1 : -1;
         if (gLongSet && gClip[8].mot && gClip[8].last && (const void*) pl->Motion.pMot == (const void*) gClip[8].mot) {
             cat = (f32) pl->Motion.Seq.Frame / 64.0f * (f32) cm.last / (f32) gClip[8].last;  // RE6's sprint and jog: one gait
         }
@@ -2936,10 +2936,15 @@ float re4_move_arms_layered(void)
     return pPL && gApplied == 1 ? (gHurtW > gHeavyW ? gHurtW : gHeavyW) : 0.0f;
 }
 
-// runtime/carry_room.cpp: how much of the TMP's carry is on his arms this frame
-float re4_move_tmp_carried(void)
+// runtime/carry_room.cpp: how much of a gun's carry is on his arms this frame; *kind 0 the TMP's, 1 the shotguns', *move as gMove
+float re4_move_carried(int* kind, int* move)
 {
-    return gHeavyW > 0.0f && gHurtW <= 0.0f && re4_pad_frame() - gTmpFrame <= 1u ? gHeavyW : 0.0f;
+    if (gHeavyW <= 0.0f || gHurtW > 0.0f || gCarryKind < 0 || re4_pad_frame() - gCarryFrame > 1u) {
+        return 0.0f;
+    }
+    *kind = gCarryKind;
+    *move = gHeavyK;
+    return gHeavyW;
 }
 
 // runtime/remake_leon.cpp: what he holds: 0 nothing, 1 a weapon, 2 a handgun

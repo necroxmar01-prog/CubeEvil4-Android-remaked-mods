@@ -69,7 +69,7 @@
     <string name="ingame_figure_light">Lumière des personnages</string>
     <string name="ingame_figure_light_help">Lumière des personnages : la peau, les cheveux et les vêtements gardent leurs couleurs sous les lampes fortes au lieu de virer au blanc et au jaune. Les décors, le brouillard et les effets ne changent pas. Studio : lumière à chaque pixel pour donner du relief aux visages, cheveux et vêtements, avec des tons sobres ; demande plus à la puce graphique.</string>
     <string name="ingame_figure_depth">Profondeur des personnages</string>
-    <string name="ingame_figure_depth_help">Profondeur des personnages : des ombres douces là où les choses se touchent sur les personnages, uniquement près de la caméra. Demande un peu de puissance graphique ; à désactiver si le jeu saccade.</string>
+    <string name="ingame_figure_depth_help">Profondeur des personnages : des ombres douces là où les choses se touchent sur les personnages, uniquement près de la caméra. Demande un peu de puissance graphique ; à désactiver si le jeu saccade. Lumière de contour : l’ombre, plus une lumière froide venant de derrière sur la silhouette du personnage.</string>
     <string name="ingame_figure_studio">Studio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom\u00A0: les parties les plus claires (lampes, feu, soleil) rayonnent doucement\u00A0; l’affichage et les menus restent nets. Désactivé tant qu’un réglage du Mode Potato est actif.</string>

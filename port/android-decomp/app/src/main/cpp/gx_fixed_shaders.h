@@ -773,6 +773,83 @@ constexpr char kAtmosFs[] =
     "  o = vec4(acc.rgb / acc.a, acc.a);\n"
     "}\n";
 
+// The same with "Character depth: Edge light" (GxCore::lightFx 3; DevJunior, 25.12.2026, with pictures of the evening before: "podría
+// regresar este estilo gráfico? pero sin el fallo de cinemática"): the pass as it was on 24.12.2026 from 18:46 to 21:04, its shadow worked out
+// at the picture's full size and a cold light from behind on the figures' edge. Never in cutscenes (DepthFx: the dark copies of the
+// outlines on the helmet, the seat and the windscreen).
+constexpr char kAtmosRimFs[] =
+    "uniform vec4 haze;\nuniform vec4 shape;\n"
+    // fx = contact shadow, rim light, the shadow's size (1), the picture's scale (EFB pixels per GameCube pixel); lightCol = the rim's colour and
+    // its share (GxCore::lightFx, the menu's "Character depth")
+    "uniform vec4 fx;\nuniform vec4 lightCol;\nout vec4 o;\n"
+    // up to four figures: their places in the picture (x0, y0, x1, y1), their distances
+    "uniform vec4 fig0;\nuniform vec4 fig1;\nuniform vec4 fig2;\nuniform vec4 fig3;\nuniform vec4 figNear;\nuniform vec4 figFar;\n"
+    "float inBox(vec4 r, float n, float f, vec2 t, float d) {\n"
+    "  vec2 a = step(r.xy, t) * step(t, r.zw);\n"
+    "  return a.x * a.y * step(n, d) * step(d, f);\n"
+    "}\n"
+    "void over(inout vec4 acc, vec3 c, float a) {\n"
+    "  acc.rgb = c * a + acc.rgb * (1.0 - a);\n"
+    "  acc.a = a + acc.a * (1.0 - a);\n"
+    "}\n"
+    "void main() {\n"
+    "  vec2 t = gl_FragCoord.xy;\n"
+    "  float d = distanceAt(t);\n"
+    "  bool sky = d > 1.0e8;\n"
+    "  vec4 acc = vec4(0.0);\n"
+    "  float a = sky ? haze.a * shape.z : haze.a * (1.0 - exp(-max(d - shape.x, 0.0) / shape.y));\n"
+    "  if (a > 0.004) over(acc, haze.rgb, a);\n"
+    // depth of the figures (DevJunior, 24.12.2026: "que mejore la atmósfera y profundidad del personaje pero sin perder fps"; the
+    // first version of 27.11.2026, up to 20 reads in every pixel with its light shafts, stuttered). In the evening: only within
+    // the figures' boxes (GxCore::FigureNote), and right behind them. Until then everything near got it: folds of the ground
+    // turned into black blotches, and a line of one colour ran round figures, grass and trees ("no funciona mucho")
+    "  if (!sky && d < 7000.0 && fx.x + fx.y > 0.0) {\n"
+    "    float body = inBox(fig0, figNear.x, figFar.x, t, d) + inBox(fig1, figNear.y, figFar.y, t, d)\n"
+    "               + inBox(fig2, figNear.z, figFar.z, t, d) + inBox(fig3, figNear.w, figFar.w, t, d);\n"
+    "    float behind = inBox(fig0, figNear.x, figFar.x + 500.0, t, d) + inBox(fig1, figNear.y, figFar.y + 500.0, t, d)\n"
+    "                 + inBox(fig2, figNear.z, figFar.z + 500.0, t, d) + inBox(fig3, figNear.w, figFar.w + 500.0, t, d);\n"
+    "    body = min(body, 1.0);\n"
+    "    if (behind > 0.0) {\n"
+    "      float near = 1.0 - smoothstep(4500.0, 7000.0, d);\n"
+    // pairs of opposite depths: on anything flat, however steep it is seen, a pair's mean is the pixel's own distance; where it
+    // is less, the surface folds or something stands close in front (up to 25 cm, gone at 40: leaves far in front drew halos).
+    // Measured against the ring's own size (R, mm), so that a nose, a lip or a fringe counts as much as a wall's corner. Two
+    // pairs, four within 3 m (faces)
+    "      int pairs = d < 3000.0 ? 4 : 2;\n"
+    "      float ring = clamp(24000.0 / d, 2.0, 13.0) * fx.w * fx.z, occ = 0.0;\n"
+    "      for (int i = 0; i < pairs; ++i) {\n"
+    "        float an = 0.39 + float(i) * (pairs == 4 ? 0.785398 : 1.570796);\n"
+    "        float len = ring * (i == 0 ? 1.0 : i == 1 ? 0.55 : i == 2 ? 0.75 : 0.35);\n"
+    "        vec2 k = vec2(cos(an), sin(an)) * len;\n"
+    "        float R = len / fx.w * d / 600.0;\n"
+    "        float a1 = d - distanceAt(t + k), b1 = d - distanceAt(t - k);\n"
+    "        occ += clamp(((max(a1, -400.0) + max(b1, -400.0)) / (2.0 * R) - 0.04) * 1.35, 0.0, 1.0)\n"
+    "             * (1.0 - smoothstep(250.0, 400.0, max(a1, b1)));\n"
+    "      }\n"
+    "      over(acc, vec3(0.0), clamp(occ / float(pairs) * near * fx.x * mix(0.6, 1.0, body), 0.0, 0.85));\n"
+    // the rim: light from behind on what turns away from the eye, brighter the more it turns, from above and one side, and only
+    // where the figure really ends (far behind it that way): no line round it
+    "      if (body > 0.0 && d < 5000.0) {\n"
+    "        float e = 1.5 * fx.w, px = 1.5 * d / 600.0;\n"
+    "        float l1 = distanceAt(t - vec2(e, 0.0)) - d, r1 = distanceAt(t + vec2(e, 0.0)) - d;\n"
+    "        float u1 = distanceAt(t - vec2(0.0, e)) - d, d1 = distanceAt(t + vec2(0.0, e)) - d;\n"
+    "        vec2 g = vec2(abs(l1) < abs(r1) ? -l1 : r1, abs(u1) < abs(d1) ? -u1 : d1) / px;\n"
+    "        float s2 = dot(g, g);\n"
+    "        if (s2 > 0.08) {\n"
+    "          vec2 w = g / sqrt(s2);\n"
+    "          float turn = 1.0 - 1.0 / sqrt(1.0 + s2);\n"
+    "          float reach = clamp(16000.0 / d, 3.0, 12.0) * fx.w;\n"
+    "          float edge = 0.4 * step(d + 350.0, distanceAt(t + w * reach)) + 0.6 * step(d + 350.0, distanceAt(t + w * reach * 0.45));\n"
+    "          float side = clamp(dot(w, vec2(-0.55, -0.83)) * 0.6 + 0.4, 0.0, 1.0);\n"
+    "          over(acc, lightCol.rgb, smoothstep(0.12, 0.75, turn) * edge * side * fx.y * lightCol.a * 1.1);\n"
+    "        }\n"
+    "      }\n"
+    "    }\n"
+    "  }\n"
+    "  if (acc.a < 0.004) discard;\n"
+    "  o = vec4(acc.rgb / acc.a, acc.a);\n"
+    "}\n";
+
 // ---- Colour and CRT (wishes of the project owner, 11.11.2026; the mock-ups of 0.99.9 in numpy, the same maths) ----
 
 // Colour: the display copy as shown so far graded (mode 1 "Warm film": browns and golds stronger, cold colours a

@@ -375,7 +375,7 @@ public final class CoreBridge {
    *  ghosts only), 2 halos + lens flares (the glow and star at each light too; 0.99.6). */
   public static native void setFlares(int mode);
   /** "Character depth" (DevJunior, 24.12.2026): contact shadows and a rim light on what is near; 0 off (the default), 1 light,
-   *  2 strong. The "Remake lighting" of 27.11.2026 (key "lightFx", with light shafts) stuttered: its stored level is not read. */
+   *  2 strong, 3 edge light (25.12.2026: the look of 24.12.2026). The "Remake lighting" of 27.11.2026 (key "lightFx", with light shafts) stuttered: its stored level is not read. */
   public static native void setLightFx(int level);
   /** "Fine tuning" (DevJunior, 24.12.2026): value `index` in percent (GxCore::tune: the contact shadow, its size, the rim; sharpness,
    *  local contrast, contrast, saturation; dark tones, warmth; Requiem's palette in "Definition"). */
@@ -390,7 +390,7 @@ public final class CoreBridge {
   }
   static final String LIGHT_FX = "figureDepth";
   static int lightFx(android.content.SharedPreferences g) {
-    return Math.max(0, Math.min(2, g.getInt(LIGHT_FX, 0)));
+    return Math.max(0, Math.min(3, g.getInt(LIGHT_FX, 0)));
   }
   /** The Potato mode's "View distance" (0.99.6, patch 0223): percent of the room's distance fog and far plane. */
   public static native void setViewDistance(int percent);

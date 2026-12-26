@@ -4211,6 +4211,7 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   // side; another one turns away to its left before a far wall. Off: no pass; on: the wall is darker beside the first,
   // and nothing else (no line at the second's edge, no dark copy on what is 25 cm behind): not a thing of the room that stands before the same wall as the figure
   {
+    bool scenePlays = false;
     auto figure = [&](int level, int colour) {
       r.SetColour(colour, 2);
       r.SetLightFx(level);
@@ -4234,6 +4235,8 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
       b.Bp(0x40, 0);
       Quad(b, 500, 100, 540, 140, 0, kWall);
       DisplayCopy(b, false, kBlack);
+      if (scenePlays)
+        b.flags |= RE4_GX_CHUNK_EVENT;
       r.Run(b.Chunk());
       std::vector<int> v;
       for (int x : {100, 197, 250, 441, 400, 53, 48, 303})
@@ -4250,6 +4253,17 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
     std::snprintf(what, sizeof(what), "character depth (%s): only in a figure's folds, no line at its edge, not in the room", tag);
     Check(none && light[0] == off[0] && light[2] == off[2] && light[4] == off[4] && strong[0] == off[0] && strong[2] == off[2] &&
               strong[4] == off[4] && strong[5] == off[5] && strong[6] == off[6] && light[1] + 5 < off[1] && strong[1] + 5 < light[1] && std::abs(strong[3] - off[3]) <= 1 && std::abs(strong[7] - off[7]) <= 1,
+          what);
+    // "Edge light": the shadow and a light on the edge of the figure that turns away, the room as it was; in a cutscene nothing at all
+    const auto edge = figure(3, 0);
+    scenePlays = true;
+    const auto shown = figure(3, 0), shownStrong = figure(2, 0);
+    scenePlays = false;
+    std::fprintf(stderr, "  edge light (%s): wall %d, beside the figure %d, its edge %d, far %d, the room's %d %d; in a cutscene %d %d\n", tag, edge[0],
+                 edge[1], edge[3], edge[4], edge[5], edge[6], shown[1], shown[3]);
+    std::snprintf(what, sizeof(what), "edge light (%s): on the figure's edge, with its shadow, not in the room nor in a cutscene", tag);
+    Check(edge[3] > off[3] + 12 && edge[1] + 5 < off[1] && edge[0] == off[0] && edge[4] == off[4] && edge[5] == off[5] && edge[6] == off[6] &&
+              shown == off && shownStrong == off,
           what);
     std::snprintf(what, sizeof(what), "colour (%s): Definition keeps a middle grey's brightness", tag);
     Check(std::abs(sharp[2] - off[2]) <= 14, what);

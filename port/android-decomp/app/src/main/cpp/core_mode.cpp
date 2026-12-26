@@ -5300,11 +5300,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setCodecCall
 }
 
 // "Character depth" (the menu, DevJunior, 24.12.2026): contact shadows and a rim light on what is near (GxCore::SetLightFx); 0 off,
-// 1 light, 2 strong.
+// 1 light, 2 strong, 3 edge light.
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setLightFx(JNIEnv *, jclass, jint level) {
-  const int want = level < 0 ? 0 : level > 2 ? 2 : level;
+  const int want = level < 0 ? 0 : level > 3 ? 3 : level;
   if (optLightFx.exchange(want) != want)
-    LOG("character depth: %s", want == 2 ? "strong" : want == 1 ? "light" : "off");
+    LOG("character depth: %s", want == 3 ? "edge light" : want == 2 ? "strong" : want == 1 ? "light" : "off");
 }
 
 // "Fine tuning" (the menu, DevJunior, 24.12.2026: "que funcione como reshade"): value `index` of GxCore::tune in percent

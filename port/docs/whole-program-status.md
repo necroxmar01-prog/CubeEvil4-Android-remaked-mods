@@ -27122,3 +27122,16 @@ Berichte von DevJunior, 20:28 und 20:56 (HUNK, r100 und r101).
 - `locomotion.cpp` loopFrame: Während Anlaufen, Anhalten und Drehen lief die Armhaltung ab Bild 0 für sich und wurde erst mit der Schleife auf den Schritt der Beine gezogen. Jetzt steht
   sie so weit vor der Schleife wie der Übergang. Gilt für alle getragenen Waffen, auch Leons.
 - Test: Bau, Laufzeittests (neu: „carry room“, Übergabe an die Schleife), Haltungen am PC gezeichnet. Auf Geräten ungetestet.
+
+### 25.12.2026 (17): HUNK mit der Schrotflinte; „Luz de borde“ als vierte Stufe der Figurentiefe
+
+- DevJunior: „Si por favor para hunk“ (Schrotflinte in der Weste) und, mit drei Bildern vom Abend des 24.12.: „podría regresar este estilo gráfico? Pero sin el fallo de cinemática“.
+- **Schrotflinten** (Waffen 7, 8, 0xC, 0xE) im Tragen: `carry_room.cpp` hat je Waffenart und Gang einen eigenen Abstand vor der Brust (Stehen 70 mm, Gehen 110, Laufen 50,
+  Rückwärts 150), mit weichem Übergang. Am PC gemessen, Punkte in der Weste (Arme / Waffe): Gehen 1057 / 10411 → 38 / 120, Stehen 339 / 2272 → 12 / 10, Laufen
+  139 / 1886 → 26 / 18, Rückwärts 812 / 8050 → 77 / 343. Zielen und Nachladen unverändert, Leon auch.
+- **„Edge light“** (`GxCore::lightFx` 3, `kAtmosRimFs`): der Durchgang aus b183c68d (24.12., 18:46 bis 21:04), Schatten in voller Größe und Licht von hinten am Rand der Figur.
+  Eigenes Programm in OpenGL ES und Vulkan, nur gebaut, wenn gewählt; „Leicht“ und „Stark“ unverändert.
+- **Nie in Zwischensequenzen:** alle Stufen der Figurentiefe sind aus, wenn das Bild selbst die Kennung `RE4_GX_CHUNK_EVENT` trägt (vorher nur über den Zustand der App, der einige Bilder später kommt).
+- Bekannt: Der Rand kann nahes Gras neben der Figur streifen (deshalb am 24.12. entfernt), und die Stufe kostet mehr als „Stark“ (volle Größe).
+- Test: i686, x86_64, armhf 0 Baufehler, Laufzeittests 0 Fehler (armhf nur der bekannte Filmtest); `gx_gl_check` 0 Fehler mit OpenGL und Vulkan (lavapipe), neu: Rand auf der
+  Figur, nichts im Raum, nichts in einer Sequenz; Übersetzungen geprüft. Auf Geräten ungetestet.

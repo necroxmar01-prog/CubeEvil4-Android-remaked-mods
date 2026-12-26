@@ -353,6 +353,7 @@ struct GxCore {
   // (RE4_GX_CHUNK_EVENT) does not tell how dark the room is: the room's from before is kept, also for the pictures after it in
   // which the game leads its fog back. A room that begins with one has the cutscene's until it is over
   static constexpr unsigned kFogKept = 90;
+  bool eventNow = false;      // this picture is a cutscene's (RE4_GX_CHUNK_EVENT)
   unsigned fogKept = 0;       // pictures left in which the room's fog is kept
   bool fogOfEvent = false;    // what is seen is a cutscene's own (none was before)
   const float *SceneFog() const { return sceneFogSeen ? sceneFog : nullptr; }
@@ -759,7 +760,7 @@ struct GxCore {
   // and 2D pictures (no 3D draw), nor without the scene's perspective.
   bool atmosFailed = false, atmosDone = false;
   // the light effects (contact shadows, light shafts, rim light; wish of DevJunior, 27.11.2026; the menu's "Remake
-  // lighting"): 0 off, 1 light, 2 strong; drawn in the atmosphere pass (with or without its haze)
+  // lighting"): 0 off, 1 light, 2 strong, 3 edge light (kAtmosRimFs, 25.12.2026); drawn in the atmosphere pass (with or without its haze)
   int lightFx = 0;
   // the menu's "Fine tuning" (SetTune), percent: the figures' contact shadow, its size, their rim; sharpness, local contrast,
   // contrast, saturation; then dark tones and warmth, -100..100; Requiem's palette in "Definition"

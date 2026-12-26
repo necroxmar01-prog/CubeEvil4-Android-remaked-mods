@@ -533,6 +533,8 @@ struct VkRenderer final : GxCore {
   Image shadeImg;
   bool shadeFailed = false;
   Fixed atmosFx;  // the "Requiem" atmosphere (AtmospherePass)
+  Fixed rimFx;    // the same with "Edge light" (kAtmosRimFs)
+  bool rimFailed = false;
   VkRenderPass efbColorPass = VK_NULL_HANDLE;
   VkFramebuffer efbColorFb = VK_NULL_HANDLE;
   Fixed fxaaFx, sharpFx, psxFx;
@@ -2796,14 +2798,27 @@ struct VkRenderer final : GxCore {
     const float zFar = AsFloat(xfReg[0x1F]);
     const float size[2] = {static_cast<float>(Lo(kEfbWidth)), static_cast<float>(Lo(kEfbHeight))};
     const float zmap[4] = {perspA, perspB, zRange, zFar};
+    float fxv[4];
+    DepthFx(fxv, static_cast<float>(Lo(kEfbWidth)) / 640.0f);
+    int figures[4];
+    bool rim = fxv[1] > 0.0f && !rimFailed && FigureRegion(fxv[3], figures);
+    if (rim && !rimFx.pipeline) {
+      std::string error;
+      const VkColorComponentFlags rgb = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
+      const std::string fs = std::string(fixed::kDofHead) + fixed::kDofDistance + fixed::kAtmosRimFs;
+      if (!MakeFixed(rimFx, fixed::kDofQuadVs, fs, samples > 1 ? efbPass : efbColorPass, rgb, false, &error, false,
+                     nullptr, 2)) {
+        GXLOG("edge light shader (Vulkan): %s", error.c_str());
+        rimFailed = true;
+        rim = false;
+      }
+    }
     ResolveDepth();
     Begin();
     EndPass();
     VkCommandBuffer cb = F().draw;
     Transition(cb, efbDepth, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
-    float fxv[4];
-    DepthFx(fxv, static_cast<float>(Lo(kEfbWidth)) / 640.0f);
-    if (!FigureShade(fxv, size, zmap)) {
+    if (!rim && !FigureShade(fxv, size, zmap)) {
       fxv[0] = 0.0f;
       if (!shadeImg.image) {
         // (the shader names it even when it is not read)
@@ -2831,16 +2846,27 @@ struct VkRenderer final : GxCore {
     const VkRect2D sc{{region[0], region[1]}, {static_cast<std::uint32_t>(region[2]), static_cast<std::uint32_t>(region[3])}};
     vkCmdSetViewport(cb, 0, 1, &efbVp);
     vkCmdSetScissor(cb, 0, 1, &sc);
-    std::vector<std::uint8_t> pc(atmosFx.constants.bytes, 0);
-    Put(pc, atmosFx, "size", size);
-    Put(pc, atmosFx, "zmap", zmap);
+    Fixed &use = rim ? rimFx : atmosFx;
+    std::vector<std::uint8_t> pc(use.constants.bytes, 0);
+    Put(pc, use, "size", size);
+    Put(pc, use, "zmap", zmap);
     const fixed::RemakeZone &zone = fixed::RemakeZoneOf(room, SceneFog());  // 4 "Remake": the room's zone
     float rh[4];
     fixed::RemakeHaze(room, SceneFog(), rh);
-    Put(pc, atmosFx, "haze", colourMode >= 3 ? rh : fixed::kAtmosNone);  // Requiem: the zone's mist
-    Put(pc, atmosFx, "shape", colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
-    Put(pc, atmosFx, "fx", fxv);
-    BindFixedNamed(atmosFx, {{"depths", efbDepth.view, nearestClamp}, {"shade", shadeImg.view, linearClamp}}, pc);
+    Put(pc, use, "haze", colourMode >= 3 ? rh : fixed::kAtmosNone);  // Requiem: the zone's mist
+    Put(pc, use, "shape", colourMode >= 3 ? zone.shape : fixed::kAtmosShape);
+    Put(pc, use, "fx", fxv);
+    if (rim) {
+      float lc[4], fig[6][4];
+      fixed::LightFxColour(colourMode, room, SceneFog(), lc);
+      Put(pc, use, "lightCol", lc);
+      FigureUniforms(fig, fxv[3]);
+      static const char *const kFig[6] = {"fig0", "fig1", "fig2", "fig3", "figNear", "figFar"};
+      for (int i = 0; i < 6; i++)
+        Put(pc, use, kFig[i], fig[i]);
+      BindFixedNamed(use, {{"depths", efbDepth.view, nearestClamp}}, pc);
+    } else
+      BindFixedNamed(use, {{"depths", efbDepth.view, nearestClamp}, {"shade", shadeImg.view, linearClamp}}, pc);
     vkCmdDraw(cb, 4, 1, 0, 0);
     if (samples <= 1)
       EndPass();
@@ -5760,7 +5786,7 @@ struct VkRenderer final : GxCore {
     for (Fixed *f : {&colourFx, &crtLineFx, &crtGlowFx, &crtShotFx, &crtSwapFx})
       FreeFixed(*f);
     colourShown = crtReady = false;
-    for (Fixed *f : {&fxaaFx, &sharpFx, &psxFx, &flareVisFx, &flareFx, &focusFx, &blurFx, &halfFx, &mixFx, &dofBackFx, &atmosFx, &shadeFx})
+    for (Fixed *f : {&fxaaFx, &sharpFx, &psxFx, &flareVisFx, &flareFx, &focusFx, &blurFx, &halfFx, &mixFx, &dofBackFx, &atmosFx, &rimFx, &shadeFx})
       FreeFixed(*f);
     for (Fixed *f : {&bloomKeyFx, &bloomPickFx, &bloomBlurFx, &bloomAddFx})
       FreeFixed(*f);

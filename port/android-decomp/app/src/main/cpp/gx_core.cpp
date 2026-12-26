@@ -1471,17 +1471,18 @@ void GxCore::SetColour(int mode, int level) {
   this->colourStrength = level >= 2 ? 1.0f : 0.5f;
 }
 void GxCore::SetFlares(bool on) { this->flaresOn = on; }
-void GxCore::SetLightFx(int level) { this->lightFx = level < 0 ? 0 : level > 2 ? 2 : level; }
+void GxCore::SetLightFx(int level) { this->lightFx = level < 0 ? 0 : level > 3 ? 3 : level; }
 void GxCore::SetTune(const int *percent) {
   static const int most[kTunes] = {200, 200, 200, 200, 200, 150, 200, 100, 100, 100}, least[kTunes] = {0, 50, 0, 0, 0, 50, 0, -100, -100, 0};
   for (int i = 0; i < kTunes; i++)
     this->tune[i] = percent[i] < least[i] ? least[i] : percent[i] > most[i] ? most[i] : percent[i];
 }
 void GxCore::DepthFx(float out[4], float scale) const {
-  // the depth of the figures per level (1 light, 2 strong): the shadow in their folds
-  static const float look[3] = {0.0f, 0.6f, 1.0f};
-  out[0] = look[lightFx] * 0.01f * tune[0];
-  out[1] = 0.0f;
+  // the depth of the figures per level (1 light, 2 strong): the shadow in their folds; 3 with the light on their edge (out[1])
+  // (never in a cutscene, by the picture's own mark: the app hears of it some pictures later)
+  static const float look[4] = {0.0f, 0.6f, 1.0f, 1.0f};
+  out[0] = eventNow ? 0.0f : look[lightFx] * 0.01f * tune[0];
+  out[1] = lightFx == 3 && !eventNow ? 0.9f : 0.0f;
   out[2] = 0.01f * tune[1];
   out[3] = scale;
 }
@@ -2757,6 +2758,7 @@ void GxCore::Run(const Re4GxChunk &chunk) {
   m.Split(GxStats::kSplitVertices);
   // a new pass, the state other code of the app may have left, the uniform blocks, the GPU timer
   m.RunState();
+  m.eventNow = (chunk.flags & RE4_GX_CHUNK_EVENT) != 0;
   m.fogKept = chunk.flags & RE4_GX_CHUNK_EVENT ? kFogKept : m.fogKept ? m.fogKept - 1 : 0;
   m.ownerBase = 0;
   m.ownerLife = ~0u;

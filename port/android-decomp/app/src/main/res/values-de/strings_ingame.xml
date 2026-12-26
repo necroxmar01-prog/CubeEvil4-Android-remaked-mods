@@ -67,7 +67,7 @@
     <string name="ingame_figure_light">Figurenlicht</string>
     <string name="ingame_figure_light_help">Figurenlicht: Haut, Haare und Kleidung behalten unter starken Lampen ihre eigenen Farben, statt weiß und gelb auszubrennen. Räume, Nebel und Effekte bleiben, wie sie sind. Studio: Licht für jeden Bildpunkt gibt Gesichtern, Haaren und Kleidung Tiefe, mit gedämpften Tönen; braucht mehr Grafikleistung.</string>
     <string name="ingame_figure_depth">Figurentiefe</string>
-    <string name="ingame_figure_depth_help">Figurentiefe: weiche Schatten, wo sich Dinge berühren, nur bei Figuren nah an der Kamera. Kostet etwas Grafikleistung; bei Rucklern ausschalten.</string>
+    <string name="ingame_figure_depth_help">Figurentiefe: weiche Schatten, wo sich Dinge berühren, nur bei Figuren nah an der Kamera. Kostet etwas Grafikleistung; bei Rucklern ausschalten. Randlicht: der Schatten und dazu ein kaltes Licht von hinten am Umriss der Figur.</string>
     <string name="ingame_figure_studio">Studio</string>
     <string name="ingame_bloom">Bloom</string>
     <string name="ingame_bloom_help">Bloom: Die hellsten Stellen (Lampen, Feuer, Sonnenlicht) leuchten weich; Anzeigen und Menüs bleiben scharf. Aus, solange eine Einstellung des Potato-Modus an ist.</string>
