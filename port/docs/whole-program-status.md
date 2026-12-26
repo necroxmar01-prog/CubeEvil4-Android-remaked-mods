@@ -27282,3 +27282,7 @@ DevJunior, 14:15: „Baja el cuello aún se ve muy alto, crea un standar“.
 - `port/tools/skin_neck_standard.py` (`measure`, `apply`): Kinn auf 1602 über dem Boden (42 über dem Halsknochen; Maß der Requiem-Skin v25, die er zweimal hatte kürzen lassen). Ein vorn geschlossener Rollkragen, der bis ans Kinn reicht, geht vor (sonst verschwände das Kinn darin). Unter 7 Abweichung wird nichts verändert.
 - Angewendet: R.P.D. v7 (16 tiefer, Hemdkragen 12 höher), Mafia v3 (17 tiefer, Hut mit). Unverändert, weil der Kragen den Hals verdeckt: Musculoso, Chaqueta, Hound Wolf; Requiem liegt auf dem Maß.
 - Test: Formatvergleich ohne Abweichung, am PC gezeichnet. Auf Geräten ungetestet.
+
+## 26.12.2026 (30): Das Mod-Verzeichnis ist offen
+
+DevJunior hat Cloudflare-Konto, Token und Besitzerschlüssel angelegt (14:56). Der Ablauf „Mod shop“ hat Speicher, Datenbank und Türsteher in sein Konto gestellt; geprüft: Ein Unbekannter bekommt „unknown-phone“. Erste APK mit der Adresse: der Build zu diesem Stand. Anmelden als Besitzer, Veröffentlichen und Laden auf dem Gerät sind noch ungetestet.
