@@ -682,7 +682,13 @@ const StandInSet kStandInSet[4] = {
     {"em/em60.drs", {0x2B4, 0x2B5, 0x2B6, 0x2B7, 0x2B8, 0x2B9, 0x2BA, 0x2BB, 0x2BC, 0x2BD, 0}},
 };
 
-int gLeonCostume = -1;  // the costume of the archive at kLeonArcAddr, -1 none
+int gLeonCostume = -1;  // the costume of the archive at gLeonArc, -1 none
+u32 gLeonArc = kLeonArcAddr;  // where Leon's archive for a stand-in is: kLeonArcAddr, a large skin's in the mods' place
+u32 gLeonModPlace, gLeonModSize;  // that block, 0 none
+extern "C" int re4_mod_file_bytes(const char* name);  // runtime/dvd.cpp: 0 when no mod replaces it
+extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // runtime/mod_place.cpp
+extern "C" int re4_mod_em_release(const void* p);
+extern "C" int re4_mod_place_holds(const void* p, unsigned long size);
 int gSwitched;          // the type the cheat gave the story's player (0: none)
 int gCostumeGiven;      // 1 while the cheat gave the special costume (game_costume 1)
 
@@ -899,6 +905,28 @@ bool lacksRocket(int type)
 
 // Leon's archive for that costume to kLeonArcAddr, as ReadPlayerData reads his (on the game thread,
 // in a room's start: the read waits frame by frame)
+//
+// (25.12.2026, DevJunior's crash with HUNK chosen while Leon wore a skin of 6.5 MB: "se cierra") a skin's file is
+// larger than the disc's place of 1.1 MB. It was read there all the same, and only then found too large: it lay over
+// etc/core.das by then, the effects' data, and the room's start read that (EspDataLoad). Its size is known before the
+// read: such a file goes to a block of the mods' place (runtime/mod_place.cpp).
+
+u32 leonPlace(u32 modBytes)  // 0: no room
+{
+    if (modBytes <= kLeonArcMax) {
+        return kLeonArcAddr;
+    }
+    if (gLeonModPlace && gLeonModSize < modBytes) {
+        re4_mod_em_release((void*) (unsigned long) gLeonModPlace);
+        gLeonModPlace = 0;
+    }
+    if (!gLeonModPlace) {
+        gLeonModPlace = (u32) (unsigned long) re4_mod_place_alloc(modBytes, "Leon's skin for the stand-in's story");
+        gLeonModSize = gLeonModPlace ? modBytes : 0;
+    }
+    return gLeonModPlace;
+}
+
 void loadLeon(int costume)
 {
     static const char* const names[4] = {"em/pl00.drs", "em/pl08.drs", "em/pl09.drs", "em/pl10.drs"};
@@ -906,9 +934,16 @@ void loadLeon(int costume)
         return;
     }
     gLeonCostume = -1;
+    const u32 modBytes = (u32) re4_mod_file_bytes(names[costume]);
+    const u32 place = leonPlace(modBytes);
+    if (!place) {
+        re4_log("cheat: %s (%u bytes, a mod's): no place for it, the events show no Leon", names[costume], (unsigned) modBytes);
+        return;
+    }
+    gLeonArc = place;
     DVD_READINFO info;
     int ret;
-    int req = DvdReadN(names[costume], (void*) (unsigned long) kLeonArcAddr, 0, 0, 0, 0x8100, __FILE__, __LINE__);
+    int req = DvdReadN(names[costume], (void*) (unsigned long) place, 0, 0, 0, 0x8100, __FILE__, __LINE__);
     while ((ret = Dvd.ReadCheck(req, &info)) != 1) {
         if (ret < 0) {
             re4_log("cheat: %s not readable: the events show no Leon", names[costume]);
@@ -917,13 +952,14 @@ void loadLeon(int costume)
         TaskSleep(1);
     }
     u32 size = info.read_size[0][0] + info.read_size[0][1];
-    if (size > kLeonArcMax) {
-        re4_log("cheat: %s is %u bytes, more than its place (%u)", names[costume], (unsigned) size, (unsigned) kLeonArcMax);
+    const u32 max = place == kLeonArcAddr ? kLeonArcMax : gLeonModSize;
+    if (size > max) {
+        re4_log("cheat: %s is %u bytes, more than its place (%u)", names[costume], (unsigned) size, (unsigned) max);
         return;
     }
     gLeonCostume = costume;
     re4_log("cheat: Leon's archive %s (%u bytes) read to 0x%08x for the events and the Ganados' rocket", names[costume],
-            (unsigned) size, (unsigned) kLeonArcAddr);
+            (unsigned) size, (unsigned) place);
 }
 
 // The type re4_story_char_room gives the story's player in the next room (the current one when
@@ -978,6 +1014,10 @@ void loadAdaGrips()
 {
     for (int k = 0; k < 3; k++) {
         if (gAdaGrips & (1 << k)) {
+            continue;
+        }
+        if (re4_mod_file_bytes(kAdaGripFile[k]) > (int) kAdaGripMax) {  // (25.12.2026) known before the read, as Leon's
+            re4_log("cheat: %s is a mod's, larger than its place: Ada holds that weapon with her open hand", kAdaGripFile[k]);
             continue;
         }
         DVD_READINFO info;
@@ -2087,7 +2127,7 @@ int re4_story_char_stand_in(void)
 // Leon's player archive while a stand-in plays the story (0 otherwise, or when it could not be read)
 void* re4_story_char_leon(void)
 {
-    return standIn() && gLeonCostume >= 0 ? (void*) (unsigned long) kLeonArcAddr : 0;
+    return standIn() && gLeonCostume >= 0 ? (void*) (unsigned long) gLeonArc : 0;
 }
 
 // Patch 0211 (em10.cpp em10_R1_ShotRocket): the model (tpl 0) or texture (tpl 1) of the rocket a Ganado fires,
@@ -2102,14 +2142,14 @@ void* re4_ganado_rocket(int tpl)
     if (!lacksRocket(pG->pl_type) || gLeonCostume < 0) {
         return entry;
     }
-    const PlArc* leon = (const PlArc*) (unsigned long) kLeonArcAddr;
+    const PlArc* leon = (const PlArc*) (unsigned long) gLeonArc;
     static int logged;
     if (!logged) {
         logged = 1;
         re4_log("ganado rocket: %s's archive has no rocket, Leon's model and texture (patch 0211)",
                 kCharName[pG->pl_type & 7]);
     }
-    return (void*) (size_t) (leon->ofs[no] + kLeonArcAddr);
+    return (void*) (size_t) (leon->ofs[no] + gLeonArc);
 }
 
 // The mods' moves (runtime/locomotion.cpp, fists.cpp, dodge.cpp, finisher.cpp, parry.cpp ...) are made for Leon's
@@ -2160,6 +2200,15 @@ int re4_plays_test(void)
     bad |= re4_plays_as_leon() ? 0x20 : 0;
     pG = keep;
     gLeonCostume = costume;
+    // Leon's archive for them: the disc's in its place, a large skin in the mods' (not over etc/core.das)
+    const u32 skin = 0x645940;
+    bad |= leonPlace(0) != kLeonArcAddr || leonPlace(kLeonArcMax) != kLeonArcAddr ? 0x40 : 0;
+    const u32 large = leonPlace(skin);
+    bad |= !re4_mod_place_holds((void*) (unsigned long) large, skin) || leonPlace(skin - 0x1000) != large ? 0x80 : 0;
+    const u32 larger = leonPlace(skin + 0x200000);
+    bad |= !re4_mod_place_holds((void*) (unsigned long) larger, skin + 0x200000) ? 0x100 : 0;
+    re4_mod_em_release((void*) (unsigned long) larger);
+    gLeonModPlace = gLeonModSize = 0;
     re4_log("cheat: the moves' players: HUNK's own %d blows, %d ways with a handgun%s", blows, carried, bad ? ": WRONG" : "");
     return bad;
 }
@@ -2373,11 +2422,11 @@ void* re4_arc_stand_in(const void* arc, unsigned int no, unsigned int v)
         re4_log("cheat: %s plays: player archive index 0x%x from Leon's (%s)", kCharName[pG->pl_type & 7], no,
                 knife ? "the knife" : lacks ? "its own lacks it" : "a prop of his weapon");
     }
-    PlArc* leon = (PlArc*) (unsigned long) kLeonArcAddr;
+    PlArc* leon = (PlArc*) (unsigned long) gLeonArc;
     if (no - 4 >= leon->ofs[0]) {
         return fallback;
     }
-    return (void*) (size_t) (leon->ofs[no] + kLeonArcAddr);
+    return (void*) (size_t) (leon->ofs[no] + gLeonArc);
 }
 
 // Patch 0197 (player.h cPlayer::checkXbutton, pl_klauser.cpp): the X button of a stand-in while Ashley

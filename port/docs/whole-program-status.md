@@ -27082,3 +27082,11 @@ Wünsche von DevJunior (23.12.2026, 19:55 und 20:01).
 - `netplay.cpp`: Der zweite Spieler und die Ersatzfigur zeigen das Modell mit; ein leerer Teil gilt dort jetzt als fehlend (vorher zeigte er auf den nächsten).
 - Studio (`studio_convert.cpp`): Stoffbahnen, die an derselben Stelle liegen, gelten bei der Hüftrüstung als ein Stück. Vorher rissen Hosen beim Beugen auf.
 - Anlass: private Skin von DevJunior (Datei nicht im Repository). Test: Bau und Laufzeittests, Posen am PC gezeichnet. Auf Geräten ungetestet.
+
+### 25.12.2026 (14): Absturz als HUNK (und Ada, Krauser, Wesker), wenn Leon eine große Skin trägt
+
+- DevJunior: „se cierra“ (Bericht 20:06, Wechsel zu HUNK in r100, `EspDataLoad`). Für die Ersatzfiguren liest `cheats.cpp` auch Leons Archiv, an einen festen Platz
+  von 1,1 MB. Eine Skin mit 6,5 MB lief darüber hinaus in `etc/core.das` (Effektdaten); erst nach dem Lesen fiel auf, dass sie zu groß war.
+- Jetzt steht die Größe vor dem Lesen fest: Eine große Skin geht in einen Block des Mod-Platzes (`mod_place.cpp`), ohne Platz wird sie nicht gelesen. Damit haben die
+  Ersatzfiguren auch bei großen Leon-Skins sein Messer und seine Bewegungen (vorher fehlten sie dann). Dieselbe Prüfung vor dem Lesen für Adas Griffhände.
+- Test: neuer Laufzeittest für die Wahl des Platzes (`re4_plays_test`). Auf dem Gerät noch zu bestätigen.
