@@ -73,7 +73,7 @@ final class CoopScreen extends AppWindow {
 
     LinearLayout head = row();
     head.addView(button(s(R.string.ingame_return), 15, v -> dismiss()));
-    TextView title = text(s(R.string.ingame_coop_title), 18, CoreMenu.INK, true);
+    TextView title = text(s(R.string.ingame_coop_title) + " · CubeEvil4 by Andiweli&DevParalax", 17, CoreMenu.INK, true);
     title.setMaxLines(2);
     title.setPadding(dp(12), 0, dp(10), 0);
     head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
@@ -95,25 +95,30 @@ final class CoopScreen extends AppWindow {
         card(1, "🌐", R.string.ingame_two_internet, R.string.ingame_coop_far_line, v -> connection(true)));
     pair(card(2, "🏠", R.string.ingame_two_host, R.string.ingame_coop_host_line, v -> role(TwoPlayers.HOST)),
         card(3, "🔗", R.string.ingame_two_join, R.string.ingame_coop_join_line, v -> role(TwoPlayers.JOIN)));
-    codeBox = column();
+    codeBox = row();
     codeBox.setPadding(dp(12), dp(6), dp(12), dp(8));
     codeBox.setBackground(shape(0xff121614, CoreMenu.GOLD, 6));
     codeTitle = text("", 12, CoreMenu.MUTED, false);
-    code = text("", 30, CoreMenu.GOLD, true);
-    code.setGravity(Gravity.CENTER);
+    code = text("", 26, CoreMenu.GOLD, true);
+    code.setIncludeFontPadding(false);
     code.setLetterSpacing(.12f);
     code.setTextDirection(View.TEXT_DIRECTION_LTR);  // (it reads from left to right in every language)
     codeLine = text("", 12, CoreMenu.INK, false);
-    codeButtons = row();
+    codeButtons = column();
     share = button(s(R.string.ingame_two_code_share), 13, v -> give(false));
     copy = button(s(R.string.ingame_two_code_copy), 13, v -> give(true));
     type = button(s(R.string.ingame_coop_type_go), 13, v -> askCode());
     for (Button b : new Button[] {share, copy, type}) {
-      LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(0, -2, 1);
-      at.setMargins(dp(3), dp(4), dp(3), 0);
+      LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-1, -2);
+      if (b == copy) at.topMargin = dp(5);
       codeButtons.addView(b, at);
     }
-    codeBox.addView(codeTitle); codeBox.addView(code, new LinearLayout.LayoutParams(-1, -2)); codeBox.addView(codeLine); codeBox.addView(codeButtons);
+    LinearLayout said = column();
+    said.addView(codeTitle); said.addView(code, new LinearLayout.LayoutParams(-1, -2)); said.addView(codeLine);
+    LinearLayout.LayoutParams saidAt = new LinearLayout.LayoutParams(0, -2, 1);
+    saidAt.setMarginEnd(dp(10));
+    codeBox.addView(said, saidAt);
+    codeBox.addView(codeButtons, new LinearLayout.LayoutParams(-2, -2));
     left.addView(codeBox, below(6));
     mods = button("", 13, v -> host.chooseShared(this::countShared));
     Button more = button(s(R.string.ingame_coop_more), 13, v -> { tellCharacter(); dismiss(); host.more(); });
@@ -167,6 +172,7 @@ final class CoopScreen extends AppWindow {
 
     ScrollView scroll = new ScrollView(activity);
     scroll.setFocusable(false);
+    scroll.setVerticalScrollBarEnabled(false);
     scroll.addView(columns, new ScrollView.LayoutParams(-1, -2));
     root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
     line(root, 4, 4);
