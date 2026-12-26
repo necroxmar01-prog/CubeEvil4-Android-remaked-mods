@@ -132,6 +132,26 @@ public final class ShopTests {
     check(ShopPacks.find(picked, "a.zip", work).isEmpty(), "no mod in it");
     check(ShopPacks.id("模组").matches("mod-[0-9a-f]{12}") && ShopPacks.title("v2").equals("v2"), "names");
 
+    // the cards: a kind by the files, the picture beside the folders (not among the game's), the pack's own words
+    Files.write(picked.toPath(), zip("Mi Pistola/em/wep02.drs", "x", "Mi Pistola/screenshot.PNG", "png!", "Voces/sound/a.adp", "s", "Leon X/em/pl00.drs", "l", "Leon X/ss/a.dat", "l",
+        "Golpes/melee/fists.dat", "f", "Uno/uno.cubemod", "name=Uno\nversion=2\nauthor=Dev\nabout=Una prueba\nkind=play\n", "Uno/em/pl01.drs", "u", "Uno/uno.jpg", "jpg!", "Uno/a.jpg", "no"));
+    StringBuilder kinds = new StringBuilder();
+    for (ShopPacks.Found f : ShopPacks.find(picked, "a.zip", work)) kinds.append(f.folder).append('=').append(f.kind).append(' ');
+    check(kinds.toString().equals("Golpes=play Leon X=character Mi Pistola=weapon Uno=play Voces=sound "), kinds.toString());
+    packs = ShopPacks.find(picked, "a.zip", work);
+    check(new String(ShopPacks.picture(packs.get(2)), "UTF-8").equals("png!") && new String(ShopPacks.picture(packs.get(3)), "UTF-8").equals("jpg!") && ShopPacks.picture(packs.get(0)) == null, "pictures");
+    check(packs.get(3).pack.author.equals("Dev") && packs.get(3).pack.about.equals("Una prueba"), "the pack's words");
+    install(Files.readAllBytes(ShopPacks.part(packs.get(2), 1, work).zip.toPath()), shop, key, false);
+    check(new File(shop, "Mi Pistola/em/wep02.drs").isFile() && !new File(shop, "Mi Pistola/screenshot.PNG").exists(), "no picture among the files");
+    List<ShopCards.Card> all = Arrays.asList(card("a", "Leon Árbol", 2, 50, 9, "Pepe", "character", 4), card("b", "Bosque", 1, 10, 30, "Ana", "weapon", 9), card("c", "Voces", 3, 70, 20, "", "sound", 0));
+    java.util.Map<String, Integer> have = new java.util.HashMap<>();
+    check(ids(ShopCards.pick(all, 0, "", ShopCards.BY_DOWNLOADS, have)).equals("bac") && ids(ShopCards.pick(all, 0, "", ShopCards.BY_DATE, have)).equals("bca")
+        && ids(ShopCards.pick(all, 0, " ", ShopCards.BY_NAME, have)).equals("bac") && ids(ShopCards.pick(all, 0, "", ShopCards.BY_SIZE, have)).equals("bac"), "orders");
+    check(ids(ShopCards.pick(all, 0, "arbol PEPE", 0, have)).equals("a") && ids(ShopCards.pick(all, 4, "", 0, have)).equals("c") && ShopCards.pick(all, ShopCards.MINE, "", 0, have).isEmpty(), "search, tabs");
+    have.put("c", 2); have.put("a", 2);
+    check(ids(ShopCards.pick(all, 0, "", 0, have)).equals("cba") && ids(ShopCards.pick(all, ShopCards.MINE, "", 0, have)).equals("ca"), "an update first, mine");
+    check(ShopCards.popular(all).equals(new java.util.HashSet<>(Arrays.asList("a", "b"))), "popular: three people at least");
+
     // the signature's two numbers, of 64 digits each whatever their size
     KeyPairGenerator g = KeyPairGenerator.getInstance("EC");
     g.initialize(new ECGenParameterSpec("secp256r1"));
@@ -151,6 +171,11 @@ public final class ShopTests {
     ModSwitch.delete(top);
     System.out.println("ShopTests: " + checks + " checks ok");
   }
+
+  private static ShopCards.Card card(String id, String name, int version, long size, long updated, String author, String kind, int downloads) {
+    return new ShopCards.Card(id, name, version, size, "", updated, author, "", kind, "", downloads);
+  }
+  private static String ids(List<ShopCards.Card> l) { StringBuilder b = new StringBuilder(); for (ShopCards.Card c : l) b.append(c.id); return b.toString(); }
 
   private static String[] ModStore_packs(File mods) {  // (ModStore itself needs Android)
     return Arrays.stream(ModSwitch.all(mods)).map(File::getName).filter(n -> !n.startsWith(".")).toArray(String[]::new);

@@ -369,7 +369,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private static final int REQUEST_EXPORT_ALL = 2, REQUEST_IMPORT = 3, REQUEST_REPORT = 4, REQUEST_MOD = 5, REQUEST_TEXTURES = 6,
       REQUEST_EXPORT_ZIP = 7, REQUEST_MOD_ZIP = 8, REQUEST_MOD_ALL = 9, REQUEST_SONG = 40, REQUEST_PACK_SONG = 41,
       // upstream's language packs (1.2.0; merged 03.12.2026, after the mods' numbers)
-      REQUEST_LANGUAGE_FOLDER = 10, REQUEST_LANGUAGE_ZIP = 11;
+      REQUEST_LANGUAGE_FOLDER = 10, REQUEST_LANGUAGE_ZIP = 11, REQUEST_SHOP = 12, REQUEST_SHOP_PICTURE = 13;
   // "Import language pack" (Cheats & Mods, LanguagePacks): who hears the import, its cancel switch; the pack in use now
   private LanguagePacks.Listener languageListener;
   private final java.util.concurrent.atomic.AtomicBoolean languageCancel = new java.util.concurrent.atomic.AtomicBoolean();
@@ -1609,6 +1609,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     }
 
     @Override public void importDiscs() { openStartScreen("menu: import other discs"); }
+    @Override public void openShop() { newShop(); shop.start(); }
 
     @Override public void importTexturePack(TexturePacks.Listener listener) {
       textureListener = listener;
@@ -2436,9 +2437,31 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     Immersive.show(new AlertDialog.Builder(this).setMessage(text).setPositiveButton(android.R.string.ok, null).create());
   }
 
+  /** The mod library over the game (DevJunior, 26.12.2026): the menu stays below it, the game waits as in the menu. */
+  private ModShop shop;
+  private void newShop() {
+    if (shop != null) shop.close();
+    ModStore.dir(gameRoot());  // (the packs of game/mods count too)
+    shop = new ModShop(this, new ModShop.Host() {
+      @Override public void changed() { if (menu != null && !destroyed) menu.refreshMods(); }
+      @Override public void pickZips() { startForResult(MainActivity.pickMods(), REQUEST_SHOP); }
+      @Override public void pickPicture() { startForResult(MainActivity.pickImage(), REQUEST_SHOP_PICTURE); }
+      @Override public Runnable game() { return () -> { if (menu != null) menu.dismiss(); }; }
+      @Override public Runnable restart() { return () -> restartIntoGame("menu: the mod library"); }
+    });
+  }
+
   @Override
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (request == REQUEST_SHOP || request == REQUEST_SHOP_PICTURE) {
+      if (result != RESULT_OK || data == null || !ModShop.here()) return;
+      List<Uri> picked = MainActivity.picked(data);
+      if (picked.isEmpty()) return;
+      if (shop == null) newShop();
+      if (request == REQUEST_SHOP) shop.publish(picked); else shop.setPicture(picked.get(0));
+      return;
+    }
     if (request == REQUEST_SONG && (result != RESULT_OK || data == null || data.getData() == null)) {
       if (menu != null && songLeft != null) songLeft.run();
       return;
@@ -5436,6 +5459,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   @Override
   protected void onDestroy() {
     destroyed = true;
+    if (shop != null) shop.close();
     keepWifiAwake(false);
     if (thermal != null) thermal.stop();
     if (isFinishing()) CoreLog.stop();

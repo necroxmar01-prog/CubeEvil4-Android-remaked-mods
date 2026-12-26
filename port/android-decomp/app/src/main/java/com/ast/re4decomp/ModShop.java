@@ -33,19 +33,36 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * The start screen's mod shop (DevJunior, 26.12.2026: "una tienda integrada en el juego ... solo para descargarlos por ahí";
  * "a fuerzas sería todo a través de la app"; access by request and approval). A phone asks once with a name, the owner says
  * yes on his; then the list, downloads and updates. The packs go enciphered into the app's internal folder (ShopFile,
- * ShopKeys.folder). The owner's phone also has the people and the publishing of a .zip. The server: port/shop. On the start
- * screen, as the game must not read packs that are being replaced.
+ * ShopKeys.folder). The owner's phone also has the people and the publishing of a .zip. The server: port/shop. The list is a
+ * window of its own (ShopScreen), on the start screen and over the game; there a change counts from the next start, as
+ * every mod's does (the app asks).
  */
 final class ModShop {
   private static final String TAG = "RE4Shop";
 
   private final Activity activity;
-  private final Runnable changed, pick;
+  interface Host {
+    /** Mods came or went. */
+    void changed();
+    /** The file picker for publish(), for setPicture(). */
+    void pickZips();
+    void pickPicture();
+    /** Over the game: closes the menu, back to it; and the restart that lets mods count. null on the start screen. */
+    default Runnable game() { return null; }
+    default Runnable restart() { return null; }
+  }
+  private final Host host;
   private final ShopClient client = new ShopClient(BuildConfig.SHOP_URL);
   private final Handler main = new Handler(Looper.getMainLooper());
   private volatile boolean closed;
   private AtomicBoolean stop = new AtomicBoolean();
   private AlertDialog shown;
+  private ShopScreen screen;
+  private List<ShopCards.Card> cards = new ArrayList<>();
+  /** The mod whose picture the picker is out for (the activity may be a new one when it comes back). */
+  private static String pictureFor;
+  private int turned;
+  private boolean stayedOn, held;
   private ProgressBar bar;
   private TextView line;
   private ShopClient.Person me;
@@ -53,10 +70,7 @@ final class ModShop {
   /** This build knows a shop. */
   static boolean here() { return BuildConfig.SHOP_URL.startsWith("https://"); }
 
-  /** `pick` opens the file picker for publish(). */
-  ModShop(Activity activity, Runnable changed, Runnable pick) {
-    this.activity = activity; this.changed = changed; this.pick = pick;
-  }
+  ModShop(Activity activity, Host host) { this.activity = activity; this.host = host; }
 
   private String s(int id, Object... with) { return activity.getString(id, with); }
   private int dp(int v) { return Math.round(v * activity.getResources().getDisplayMetrics().density); }
@@ -68,22 +82,28 @@ final class ModShop {
     main.removeCallbacksAndMessages(null);
     if (shown != null) shown.dismiss();
     shown = null;
+    if (screen != null) screen.dismiss();
+    screen = null;
     awake(false);
   }
 
   /** The screen stays on and as it is turned (a turn would build the screen, and with it this shop, anew). */
   private void awake(boolean on) {
-    activity.setRequestedOrientation(on ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+    if (on == held) return;
+    held = on;
+    if (on) {
+      turned = activity.getRequestedOrientation();
+      stayedOn = (activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0;
+    }
+    activity.setRequestedOrientation(on ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED : turned);
     if (on) activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    else activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    else if (!stayedOn) activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   }
 
   private void show(AlertDialog.Builder b) {
     if (closed) return;
     if (shown != null) shown.dismiss();
-    shown = b.create();
-    shown.show();
+    shown = Immersive.show(b.create());
   }
 
   private AlertDialog.Builder box(int title) { return new AlertDialog.Builder(activity).setTitle(title); }
@@ -242,64 +262,106 @@ final class ModShop {
     run(s(R.string.ingame_shop_connecting), x -> { ModPack.recover(ModSwitch.shop); return client.mods(); }, this::list, null);
   }
 
-  private void list(List<ShopClient.Mod> mods) {
-    Map<String, Integer> have = installed();
-    List<ShopClient.Mod> todo = new ArrayList<>(), updates = new ArrayList<>();
-    String[] rows = new String[mods.size()];
-    for (int i = 0; i < rows.length; i++) {
-      ShopClient.Mod m = mods.get(i);
-      Integer v = have.get(m.id);
-      String state = v == null ? size(m.size) : v < m.version ? s(R.string.ingame_shop_update, v, m.version) : "✓ " + s(R.string.ingame_shop_here);
-      rows[i] = m.name + "  v" + m.version + "\n" + state;
-      if (v == null || v < m.version) todo.add(m);
-      if (v != null && v < m.version) updates.add(m);
-    }
-    AlertDialog.Builder b = new AlertDialog.Builder(activity).setTitle(updates.isEmpty() ? s(R.string.ingame_shop)
-        : s(R.string.ingame_shop_updates, updates.size())).setNegativeButton(android.R.string.cancel, null);
-    if (rows.length == 0) b.setMessage(R.string.ingame_shop_empty); else b.setItems(rows, (d, i) -> chosen(mods.get(i), have.get(mods.get(i).id), mods));
-    List<ShopClient.Mod> many = updates.isEmpty() ? todo : updates;
-    if (!many.isEmpty()) b.setPositiveButton(updates.isEmpty() ? R.string.ingame_shop_all : R.string.ingame_shop_update_all, (d, w) -> askMany(many, mods));
-    if (me != null && me.owner) b.setNeutralButton(R.string.ingame_shop_manage, (d, w) -> manage(mods));
-    show(b);
+  void list(List<ShopCards.Card> mods) {
+    if (closed) return;
+    cards = mods;
+    if (shown != null) shown.dismiss();
+    if (screen == null) screen = new ShopScreen(activity, version(), new ShopScreen.Host() {
+      @Override public void open(ShopCards.Card card) { chosen(card); }
+      @Override public void get(ShopCards.Card card) { List<ShopCards.Card> one = new ArrayList<>(); one.add(card); download(one); }
+      @Override public void getAll(List<ShopCards.Card> many) { askMany(many); }
+      @Override public void refresh() { list(); }
+      @Override public void manage() { ModShop.this.manage(); }
+      @Override public byte[] picture(ShopCards.Card card) throws IOException { return ModShop.this.picture(card); }
+      @Override public Runnable game() { return host.game(); }
+      @Override public void closed() { screen = null; }
+    });
+    File at = ModSwitch.shop == null ? activity.getFilesDir() : ModSwitch.shop.getParentFile();
+    screen.show(mods, installed(), me != null && me.owner, at.getUsableSpace());
   }
 
-  private void askMany(List<ShopClient.Mod> many, List<ShopClient.Mod> all) {
+  /** The screen as it was, with what is here now. */
+  private void again() { list(cards); }
+
+  private String version() {
+    try { return AppUpdate.plain(activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0).versionName); }
+    catch (android.content.pm.PackageManager.NameNotFoundException e) { return null; }
+  }
+
+  /** From the app's cache, else from the shop; the name in the bucket changes with the picture. */
+  private byte[] picture(ShopCards.Card c) throws IOException {
+    File dir = new File(activity.getCacheDir(), "shop-pictures"), f = new File(dir, c.picture.replaceAll("[^a-z0-9.-]", "_"));
+    if (f.isFile()) {
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      try (InputStream in = new java.io.FileInputStream(f)) { ShopFile.copy(in, out); }
+      return out.toByteArray();
+    }
+    byte[] data = client.picture(c.id);
+    if (dir.isDirectory() || dir.mkdirs()) {
+      File part = new File(dir, f.getName() + ".part");
+      try (OutputStream out = new FileOutputStream(part)) { out.write(data); }
+      if (!part.renameTo(f)) part.delete();
+    }
+    return data;
+  }
+
+  private void askMany(List<ShopCards.Card> many) {
+    if (many.isEmpty()) return;
     long n = 0;
-    for (ShopClient.Mod m : many) n += m.size;
+    for (ShopCards.Card m : many) n += m.size;
     show(box(R.string.ingame_shop).setMessage(s(R.string.ingame_shop_many, many.size(), size(n)))
         .setPositiveButton(R.string.ingame_shop_download, (d, w) -> download(many))
-        .setNegativeButton(android.R.string.cancel, (d, w) -> list(all)));
+        .setNegativeButton(android.R.string.cancel, null));
   }
 
-  private void chosen(ShopClient.Mod m, Integer have, List<ShopClient.Mod> all) {
-    AlertDialog.Builder b = new AlertDialog.Builder(activity).setTitle(m.name + " v" + m.version)
-        .setMessage(size(m.size) + (have == null ? "" : "\n" + s(R.string.ingame_shop_here) + ": v" + have))
-        .setNegativeButton(android.R.string.cancel, (d, w) -> list(all));
+  private void chosen(ShopCards.Card m) {
+    Integer have = installed().get(m.id);
+    StringBuilder text = new StringBuilder();
+    if (!m.about.isEmpty()) text.append(m.about).append("\n\n");
+    if (!m.author.isEmpty()) text.append(s(R.string.ingame_shop_by, m.author)).append("\n");
+    text.append(size(m.size)).append("  ·  ").append(s(R.string.ingame_shop_downloads, m.downloads));
+    if (have != null) text.append("\n").append(s(R.string.ingame_shop_here)).append(": v").append(have);
+    AlertDialog.Builder b = new AlertDialog.Builder(activity).setTitle(m.name + " v" + m.version).setMessage(text)
+        .setNegativeButton(android.R.string.cancel, null);
     if (have == null || have < m.version) {
-      List<ShopClient.Mod> one = new ArrayList<>();
+      List<ShopCards.Card> one = new ArrayList<>();
       one.add(m);
       b.setPositiveButton(R.string.ingame_shop_download, (d, w) -> download(one));
+    } else if (me != null && me.owner) {
+      b.setPositiveButton(R.string.ingame_shop_edit, (d, w) -> edit(m));
     }
-    if (have != null) b.setNeutralButton(R.string.ingame_shop_remove, (d, w) -> {
-      File[] packs = ModSwitch.all(ModSwitch.shop);
-      if (packs != null) for (File f : packs) {
-        ModPack p = f.isDirectory() && !f.getName().startsWith(".") ? ModPack.read(f) : null;
-        if (p != null && p.id.equals(m.id)) ModSwitch.delete(f);
-      }
-      changed.run();
-      list(all);
-    });
+    if (have != null) b.setNeutralButton(R.string.ingame_shop_remove, (d, w) -> remove(m));
+    else if (me != null && me.owner) b.setNeutralButton(R.string.ingame_shop_edit, (d, w) -> edit(m));
     show(b);
   }
 
-  private void download(List<ShopClient.Mod> many) {
+  private void remove(ShopCards.Card m) {
+    File[] packs = ModSwitch.all(ModSwitch.shop);
+    if (packs != null) for (File f : packs) {
+      ModPack p = f.isDirectory() && !f.getName().startsWith(".") ? ModPack.read(f) : null;
+      if (p != null && p.id.equals(m.id)) ModSwitch.delete(f);
+    }
+    host.changed();
+    again();
+    if (host.restart() != null) told(null);
+  }
+
+  /** What came or went counts from the next start: over the game with the question for it. */
+  private void told(String text) {
+    Runnable restart = host.restart();
+    if (restart == null) { note(text, null); return; }
+    show(box(R.string.ingame_shop).setMessage((text == null ? "" : text + "\n\n") + s(R.string.ingame_mods_changed)).setCancelable(false)
+        .setNegativeButton(R.string.ingame_later, null).setPositiveButton(R.string.ingame_restart, (d, w) -> restart.run()));
+  }
+
+  private void download(List<ShopCards.Card> many) {
     run(s(R.string.ingame_shop_connecting), x -> {
       byte[] key = ShopKeys.fileKey(activity);
       Map<String, Integer> have = installed();
       List<String> off = new ArrayList<>(), failed = new ArrayList<>();
       int done = 0;
       for (int i = 0; i < many.size() && !x.get(); i++) {
-        ShopClient.Mod m = many.get(i);
+        ShopCards.Card m = many.get(i);
         if (ModSwitch.shop.getParentFile().getUsableSpace() < m.size * 3 + (64 << 20)) throw new IOException(s(R.string.ingame_shop_no_room));
         final String text = (many.size() > 1 ? (i + 1) + "/" + many.size() + "  " : "") + m.name;
         final long[] last = {0};
@@ -328,22 +390,95 @@ final class ModShop {
       if (!off.isEmpty()) text += "\n\n" + s(R.string.ingame_shop_off, android.text.TextUtils.join(", ", off));
       if (!failed.isEmpty()) text += "\n\n" + s(R.string.ingame_failed, android.text.TextUtils.join("\n", failed));
       return text;
-    }, text -> { changed.run(); note(text, this::list); }, this::list);
+    }, text -> { host.changed(); again(); told(text); }, () -> { host.changed(); again(); });
   }
 
   // ---- the owner ----
 
-  private void manage(List<ShopClient.Mod> mods) {
+  private void manage() {
     show(box(R.string.ingame_shop_manage).setItems(new String[] {s(R.string.ingame_shop_people), s(R.string.ingame_shop_publish),
         s(R.string.ingame_shop_withdraw)}, (d, i) -> {
           if (i == 0) people();
           else if (i == 1) {
             show(box(R.string.ingame_shop_publish).setMessage(R.string.ingame_shop_publish_help)
-                .setPositiveButton(android.R.string.ok, (e, w) -> {
-                  try { pick.run(); } catch (ActivityNotFoundException x) { note(s(R.string.data_folder_no_picker), null); }
-                }).setNegativeButton(android.R.string.cancel, (e, w) -> list(mods)));
-          } else withdraw(mods);
-        }).setNegativeButton(android.R.string.cancel, (d, w) -> list(mods)));
+                .setPositiveButton(android.R.string.ok, (e, w) -> out(host::pickZips)).setNegativeButton(android.R.string.cancel, null));
+          } else withdraw(cards);
+        }).setNegativeButton(android.R.string.cancel, null));
+  }
+
+  private void out(Runnable picker) {
+    try { picker.run(); } catch (ActivityNotFoundException x) { note(s(R.string.data_folder_no_picker), null); }
+  }
+
+  /** The card's words and its picture. */
+  private void edit(ShopCards.Card m) {
+    LinearLayout col = new LinearLayout(activity);
+    col.setOrientation(LinearLayout.VERTICAL);
+    col.setPadding(dp(20), dp(4), dp(20), 0);
+    EditText author = field(R.string.ingame_shop_author, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS, 40);
+    EditText about = field(R.string.ingame_shop_about, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 200);
+    author.setText(m.author);
+    about.setText(m.about);
+    android.widget.Spinner kind = new android.widget.Spinner(activity);
+    kind.setAdapter(new android.widget.ArrayAdapter<>(activity, android.R.layout.simple_spinner_dropdown_item, new String[] {
+        s(R.string.ingame_shop_kind_character), s(R.string.ingame_shop_kind_weapon), s(R.string.ingame_shop_kind_play), s(R.string.ingame_shop_kind_sound)}));
+    kind.setSelection(Math.max(0, java.util.Arrays.asList(ShopCards.KINDS).indexOf(m.kind)));
+    col.addView(author); col.addView(about); col.addView(kind, new LinearLayout.LayoutParams(-1, dp(48)));
+    android.widget.ScrollView all = new android.widget.ScrollView(activity);
+    all.addView(col);
+    show(new AlertDialog.Builder(activity).setTitle(m.name).setView(all)
+        .setPositiveButton(R.string.ingame_shop_save, (d, w) -> run(s(R.string.ingame_shop_connecting), x -> {
+          client.words(m.id, author.getText().toString().trim(), about.getText().toString().trim(), ShopCards.KINDS[kind.getSelectedItemPosition()]);
+          return "";
+        }, x -> list(), null))
+        .setNeutralButton(R.string.ingame_shop_picture, (d, w) -> { pictureFor = m.id; out(host::pickPicture); })
+        .setNegativeButton(android.R.string.cancel, null));
+  }
+
+  /** The picked picture for the card edit() was open for. */
+  void setPicture(Uri uri) {
+    String id = pictureFor;
+    pictureFor = null;
+    if (id == null) return;
+    run(s(R.string.ingame_shop_connecting), x -> {
+      java.io.ByteArrayOutputStream raw = new java.io.ByteArrayOutputStream();
+      try (InputStream in = activity.getContentResolver().openInputStream(uri)) {
+        if (in == null) throw new IOException("the file cannot be read");
+        byte[] b = new byte[1 << 16];
+        for (int n; (n = in.read(b)) > 0;) { raw.write(b, 0, n); if (raw.size() > 24 << 20) throw new IOException("the picture is too large"); }
+      }
+      byte[] jpeg = jpeg(raw.toByteArray());
+      if (jpeg == null) throw new IOException("no picture");
+      if (me == null) me = client.me();
+      client.setPicture(id, jpeg);
+      return "";
+    }, x -> list(), null);
+  }
+
+  /** The middle of a picture, 256 by 256 at most, as a JPEG; null when it is none. */
+  static byte[] jpeg(byte[] data) {
+    android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+    o.inJustDecodeBounds = true;
+    android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
+    int side = Math.min(o.outWidth, o.outHeight);
+    if (side <= 0) return null;
+    o.inJustDecodeBounds = false;
+    for (o.inSampleSize = 1; side / (o.inSampleSize * 2) >= 256;) o.inSampleSize *= 2;
+    android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
+    if (b == null) return null;
+    side = Math.min(b.getWidth(), b.getHeight());
+    int to = Math.min(256, side);
+    // (a tall picture, a figure from head to feet: its upper part)
+    int top = b.getHeight() > b.getWidth() ? (b.getHeight() - side) / 5 : 0;
+    android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(to, to, android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Canvas c = new android.graphics.Canvas(out);
+    c.drawColor(0xff121614);
+    int left = (b.getWidth() - side) / 2;
+    c.drawBitmap(b, new android.graphics.Rect(left, top, left + side, top + side), new android.graphics.Rect(0, 0, to, to),
+        new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+    java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
+    out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, jpeg);
+    return jpeg.toByteArray();
   }
 
   private void people() {
@@ -355,8 +490,8 @@ final class ModShop {
             ? R.string.ingame_shop_state_in : p.status.equals("blocked") ? R.string.ingame_shop_state_out : R.string.ingame_shop_state_asks));
       }
       show(box(R.string.ingame_shop_people).setItems(rows, (d, i) -> person(all.get(i)))
-          .setNegativeButton(android.R.string.cancel, (d, w) -> list()));
-    }, this::list);
+          .setNegativeButton(android.R.string.cancel, null));
+    }, null);
   }
 
   private void person(ShopClient.Person p) {
@@ -372,7 +507,7 @@ final class ModShop {
     run(s(R.string.ingame_shop_connecting), x -> { client.setStatus(p.id, status); return ""; }, x -> people(), this::people);
   }
 
-  private void withdraw(List<ShopClient.Mod> mods) {
+  private void withdraw(List<ShopCards.Card> mods) {
     String[] rows = new String[mods.size()];
     boolean[] on = new boolean[rows.length];
     for (int i = 0; i < rows.length; i++) rows[i] = mods.get(i).name + " v" + mods.get(i).version;
@@ -380,11 +515,12 @@ final class ModShop {
         .setPositiveButton(R.string.ingame_shop_remove, (d, w) -> run(s(R.string.ingame_shop_connecting), x -> {
           for (int i = 0; i < on.length && !x.get(); i++) if (on[i]) client.withdraw(mods.get(i).id);
           return "";
-        }, x -> list(), this::list)).setNegativeButton(android.R.string.cancel, (d, w) -> list(mods)));
+        }, x -> list(), null)).setNegativeButton(android.R.string.cancel, null));
   }
 
   /** One row of what can go up: the pack, and the shop's version of it (0: none). */
   static final class Up {
+    ShopCards.Card card;  // the shop's one; null none
     final ShopPacks.Found found;
     final int there, version;
     Up(ShopPacks.Found found, int there) {
@@ -397,14 +533,15 @@ final class ModShop {
   void publish(List<Uri> uris) {
     File work = new File(activity.getNoBackupFilesDir(), "shop-publish");
     int[] same = {0};
+    List<Up> cardsOnly = new ArrayList<>();  // as here, but the shop's card lacks what the pack says
     run(s(R.string.ingame_shop_reading), x -> {
       ModSwitch.delete(work);
       if (!work.mkdirs()) throw new IOException("cannot create " + work);
       List<Up> up = new ArrayList<>();
       try {
         me = client.me();  // (the file picker may have closed the shop that asked for it)
-        Map<String, ShopClient.Mod> there = new HashMap<>();
-        for (ShopClient.Mod m : client.mods()) there.put(m.id, m);
+        Map<String, ShopCards.Card> there = new HashMap<>();
+        for (ShopCards.Card m : client.mods()) there.put(m.id, m);
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (int i = 0; i < uris.size() && !x.get(); i++) {
           File zip = new File(work, "picked" + i + ".zip");
@@ -415,28 +552,33 @@ final class ModShop {
           String name = ModStore.displayName(activity.getContentResolver(), uris.get(i));
           for (ShopPacks.Found f : ShopPacks.find(zip, name == null ? "Mod" : name, work)) {
             ShopPacks.Found g = f;
-            ShopClient.Mod m = there.get(f.pack.id);
+            ShopCards.Card m = there.get(f.pack.id);
             // a mod without a number that the shop knows by its name is a version of that one
-            if (f.plain && m == null) for (ShopClient.Mod o : there.values()) if (ShopPacks.id(o.name).equals(f.pack.id)) m = o;
-            if (f.plain && m != null) g = new ShopPacks.Found(f.zip, f.root, f.folder, ModPack.of(m.id, m.name, 0), true);
+            if (f.plain && m == null) for (ShopCards.Card o : there.values()) if (ShopPacks.id(o.name).equals(f.pack.id)) m = o;
+            if (f.plain && m != null) g = f.as(ModPack.of(m.id, m.name, 0));
             if (!seen.add(g.pack.id)) continue;
             boolean old = m != null && (f.plain ? ShopPacks.part(g, m.version, work).sha.equals(m.sha) : m.version >= f.pack.version);
-            if (old) same[0]++; else up.add(new Up(g, m == null ? 0 : m.version));
+            Up u = new Up(g, m == null ? 0 : m.version);
+            u.card = m;
+            if (!old) { up.add(u); continue; }
+            same[0]++;
+            if (m.kind.isEmpty() || m.picture.isEmpty() && g.picture != null) cardsOnly.add(u);
           }
         }
         if (up.isEmpty() && same[0] == 0) throw new IOException(s(R.string.ingame_shop_no_packs));
       } finally {
-        if (x.get() || closed || up.isEmpty()) ModSwitch.delete(work);
+        if (x.get() || closed || up.isEmpty() && cardsOnly.isEmpty()) ModSwitch.delete(work);
       }
       return up;
     }, up -> {
-      if (up.isEmpty()) note(s(R.string.ingame_shop_published, 0, same[0]), this::list);
-      else choose(up, same[0], work);
+      if (!up.isEmpty()) choose(up, cardsOnly, same[0], work);
+      else if (!cardsOnly.isEmpty()) send(up, cardsOnly, same[0], work);
+      else note(s(R.string.ingame_shop_published, 0, same[0]), this::list);
     }, this::list);
   }
 
   /** What goes up, with its version; what takes an older one's place says so. */
-  void choose(List<Up> up, int same, File work) {
+  void choose(List<Up> up, List<Up> cardsOnly, int same, File work) {
     String[] rows = new String[up.size()];
     boolean[] on = new boolean[rows.length];
     for (int i = 0; i < rows.length; i++) {
@@ -448,11 +590,11 @@ final class ModShop {
         .setPositiveButton(R.string.ingame_shop_publish_go, (d, w) -> {
           List<Up> go = new ArrayList<>();
           for (int i = 0; i < on.length; i++) if (on[i]) go.add(up.get(i));
-          send(go, same, work);
+          send(go, cardsOnly, same, work);
         }).setNegativeButton(android.R.string.cancel, (d, w) -> { ModSwitch.delete(work); list(); }));
   }
 
-  private void send(List<Up> go, int same, File work) {
+  private void send(List<Up> go, List<Up> cardsOnly, int same, File work) {
     run(s(R.string.ingame_shop_connecting), x -> {
       List<String> failed = new ArrayList<>();
       int done = 0;
@@ -466,6 +608,11 @@ final class ModShop {
           client.publish(r, at -> { progress(x, text + "\n" + size(at) + " / " + size(all), at, all); return !x.get(); });
           done++;
           Log.i(TAG, "shop: published " + r.id + " v" + r.version);
+          card(go.get(i), failed);
+        }
+        for (int i = 0; i < cardsOnly.size() && !x.get(); i++) {
+          progress(x, cardsOnly.get(i).found.pack.name, i, cardsOnly.size());
+          card(cardsOnly.get(i), failed);
         }
       } finally {
         ModSwitch.delete(work);
@@ -473,5 +620,22 @@ final class ModShop {
       String text = s(R.string.ingame_shop_published, done, same);
       return failed.isEmpty() ? text : text + "\n\n" + s(R.string.ingame_failed, android.text.TextUtils.join("\n", failed));
     }, text -> note(text, this::list), this::list);
+  }
+
+  /** The card of a pack that went up: the pack's own words and picture, else what the shop has, else the owner's name. */
+  private void card(Up u, List<String> failed) {
+    ShopPacks.Found f = u.found;
+    boolean fresh = u.card == null || u.card.kind.isEmpty();
+    try {
+      if (fresh || !f.pack.kind.isEmpty()) {
+        String author = !f.pack.author.isEmpty() ? f.pack.author : u.card != null && !u.card.author.isEmpty() ? u.card.author : f.plain && me != null ? me.name : "";
+        client.words(f.pack.id, author, !f.pack.about.isEmpty() ? f.pack.about : u.card == null ? "" : u.card.about, f.kind);
+      }
+      byte[] raw = ShopPacks.picture(f), jpeg = raw == null ? null : jpeg(raw);
+      if (jpeg != null) client.setPicture(f.pack.id, jpeg);
+    } catch (IOException | RuntimeException e) {
+      Log.w(TAG, "shop: the card of " + f.pack.id + ": " + e);
+      failed.add(f.pack.name + ": " + e.getMessage());
+    }
   }
 }

@@ -46,6 +46,9 @@ jobs:
           find app/src/test -name '*.java' ! -name MenuPagesTest.java ! -name PhoneShareTest.java -delete
           bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' --tests '*PhoneShareTest*' -Pre4.modsBuild -Pre4.shop=https://shop.invalid ||
             { python3 -c "import glob,re;[print(open(f).read()[:12000]) for f in glob.glob('app/build/test-results/**/*.xml',recursive=True)]"; exit 1; }
+      - name: The mod library as drawn (a picture in letters)
+        if: always()
+        run: f=$(find port/android-decomp -name library.jpg | head -1); [ -z "$f" ] || base64 -w 200 "$f"
 
   apk:
     runs-on: ubuntu-24.04
@@ -86,7 +89,7 @@ jobs:
           java -cp /tmp/jt com.ast.re4decomp.InstallCopyTests
           javac -d /tmp/jt $src/ModSwitch.java $src/ModPack.java $src/ShareLink.java port/android-decomp/tests/ShareLinkTests.java
           java -cp /tmp/jt com.ast.re4decomp.ShareLinkTests
-          javac -d /tmp/jt $src/ModSwitch.java $src/ModPack.java $src/ShareLink.java $src/ShopFile.java $src/ShopPacks.java port/android-decomp/tests/ShopTests.java
+          javac -d /tmp/jt $src/ModSwitch.java $src/ModPack.java $src/ShareLink.java $src/ShopFile.java $src/ShopPacks.java $src/ShopCards.java port/android-decomp/tests/ShopTests.java
           java -cp /tmp/jt com.ast.re4decomp.ShopTests
 
       - uses: actions/setup-java@v4

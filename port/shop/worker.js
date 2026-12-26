@@ -15,12 +15,17 @@
 //   GET    /v1/mods/<id>/file     approved: the .zip
 //   PUT    /v1/mods/<id>?version=&name=   the owner: the .zip as the body
 //   DELETE /v1/mods/<id>          the owner
+//   GET    /v1/mods/<id>/picture  approved: its picture (JPEG)
+//   PUT    /v1/mods/<id>/picture  the owner: the JPEG as the body
+//   PUT    /v1/mods/<id>/card     the owner: {author, about, kind}
 // Errors: application/problem+json {type, title, status}, `type` one of the words the app knows.
 
 const HOUR = 3600;
 const HEX64 = /^[0-9a-f]{64}$/;
 const MOD_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const MAX_MOD = 95 * 1024 * 1024;  // (a request body holds 100 MB on the free plan)
+const MAX_PICTURE = 256 * 1024;
+const KINDS = ['character', 'weapon', 'play', 'sound'];
 const HEADERS = {
   'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
   'strict-transport-security': 'max-age=31536000', 'content-security-policy': "default-src 'none'",
@@ -153,10 +158,50 @@ async function putMod(request, env, url, id, bodyHash) {
   return json({ id, version: Number(version) }, old ? 200 : 201);
 }
 
-async function getFile(env, id) {
+const LIST = `SELECT m.id, m.name, m.version, m.size, m.sha256, m.updated, COALESCE(c.author, '') AS author, COALESCE(c.about, '') AS about,
+    COALESCE(c.kind, '') AS kind, COALESCE(c.picture, '') AS picture, (SELECT COUNT(*) FROM taken t WHERE t.mod = m.id) AS downloads
+  FROM mods m LEFT JOIN cards c ON c.id = m.id ORDER BY m.name COLLATE NOCASE LIMIT 500`;
+
+async function known(env, id) {
+  if (!MOD_ID.test(id) || !(await env.DB.prepare('SELECT id FROM mods WHERE id = ?').bind(id).first())) throw new Problem(404, 'not-found');
+}
+
+async function putCard(request, env, id) {
+  const body = await readJson(request);
+  await known(env, id);
+  const card = [line(body.author, 40), line(body.about, 200), KINDS.includes(body.kind) ? body.kind : ''];
+  await env.DB.prepare(`INSERT INTO cards (id, author, about, kind) VALUES (?, ?, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET author = excluded.author, about = excluded.about, kind = excluded.kind`).bind(id, ...card).run();
+  return json({ id, author: card[0], about: card[1], kind: card[2] });
+}
+
+async function putPicture(request, env, id, bodyHash) {
+  await known(env, id);
+  if (Number(request.headers.get('content-length') || 0) > MAX_PICTURE) throw new Problem(413, 'too-large');
+  const data = new Uint8Array(await request.arrayBuffer());
+  if (data.length > MAX_PICTURE) throw new Problem(413, 'too-large');
+  if ((await sha256(data)) !== bodyHash) throw new Problem(422, 'damaged');
+  if (!(data.length > 100 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff)) throw new Problem(400, 'no-jpeg');
+  const old = await env.DB.prepare('SELECT picture FROM cards WHERE id = ?').bind(id).first();
+  const object = `${id}/${bodyHash.slice(0, 16)}.jpg`;
+  await env.MODS.put(object, data, { httpMetadata: { contentType: 'image/jpeg' } });
+  await env.DB.prepare('INSERT INTO cards (id, picture) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET picture = excluded.picture').bind(id, object).run();
+  if (old && old.picture && old.picture !== object) await env.MODS.delete(old.picture);
+  return json({ id, picture: object });
+}
+
+async function getPicture(env, id) {
+  const card = MOD_ID.test(id) ? await env.DB.prepare('SELECT picture FROM cards WHERE id = ?').bind(id).first() : null;
+  const object = card && card.picture && (await env.MODS.get(card.picture));
+  if (!object) throw new Problem(404, 'not-found');
+  return new Response(object.body, { headers: { ...HEADERS, 'content-type': 'image/jpeg', 'content-length': String(object.size) } });
+}
+
+async function getFile(env, id, device) {
   const mod = MOD_ID.test(id) ? await env.DB.prepare('SELECT * FROM mods WHERE id = ?').bind(id).first() : null;
   const object = mod && (await env.MODS.get(mod.object));
   if (!object) throw new Problem(404, 'not-found');
+  await env.DB.prepare('INSERT OR IGNORE INTO taken (mod, device) VALUES (?, ?)').bind(id, device.id).run();
   return new Response(object.body, { headers: { ...HEADERS, 'content-type': 'application/zip', 'content-length': String(object.size), 'x-sha256': mod.sha256 } });
 }
 
@@ -179,16 +224,22 @@ async function route(request, env) {
   const owner = () => { if (device.role !== 'owner') throw new Problem(403, 'not-owner'); };
   if (what === 'mods') {
     if (id === undefined && method === 'GET') {
-      const { results } = await env.DB.prepare('SELECT id, name, version, size, sha256, updated FROM mods ORDER BY name COLLATE NOCASE LIMIT 500').all();
+      const { results } = await env.DB.prepare(LIST).all();
       return json({ mods: results });
     }
-    if (id !== undefined && more === 'file' && method === 'GET') return getFile(env, id);
+    if (id !== undefined && more === 'file' && method === 'GET') return getFile(env, id, device);
+    if (id !== undefined && more === 'picture' && method === 'GET') return getPicture(env, id);
+    if (id !== undefined && more === 'picture' && method === 'PUT') { owner(); return putPicture(request, env, id, bodyHash); }
+    if (id !== undefined && more === 'card' && method === 'PUT') { owner(); return putCard(request, env, id); }
     if (id !== undefined && more === undefined && method === 'PUT') { owner(); return putMod(request, env, url, id, bodyHash); }
     if (id !== undefined && more === undefined && method === 'DELETE') {
       owner();
       const gone = await env.DB.prepare('DELETE FROM mods WHERE id = ? RETURNING object').bind(id).first();
       if (!gone) throw new Problem(404, 'not-found');
       await env.MODS.delete(gone.object);
+      const card = await env.DB.prepare('DELETE FROM cards WHERE id = ? RETURNING picture').bind(id).first();
+      if (card && card.picture) await env.MODS.delete(card.picture);
+      await env.DB.prepare('DELETE FROM taken WHERE mod = ?').bind(id).run();
       return json({ id });
     }
   }

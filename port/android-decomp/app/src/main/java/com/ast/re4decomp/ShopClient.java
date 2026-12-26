@@ -33,13 +33,9 @@ final class ShopClient {
     }
   }
 
-  static final class Mod {
-    final String id, name, sha;
-    final int version;
-    final long size;
-    Mod(JSONObject o) {
-      id = o.optString("id"); name = o.optString("name"); sha = o.optString("sha256"); version = o.optInt("version"); size = o.optLong("size");
-    }
+  private static ShopCards.Card card(JSONObject o) {
+    return new ShopCards.Card(o.optString("id"), o.optString("name"), o.optInt("version"), o.optLong("size"), o.optString("sha256"),
+        o.optLong("updated"), o.optString("author"), o.optString("about"), o.optString("kind"), o.optString("picture"), o.optInt("downloads"));
   }
 
   private static final String EMPTY = ShopFile.hex(ShopPacks.sha256().digest());
@@ -127,14 +123,14 @@ final class ShopClient {
   void forget(String id) throws IOException { json("DELETE", "/v1/devices/" + id, null); }
   void withdraw(String mod) throws IOException { json("DELETE", "/v1/mods/" + mod, null); }
 
-  List<Mod> mods() throws IOException {
+  List<ShopCards.Card> mods() throws IOException {
     JSONArray a = json("GET", "/v1/mods", null).optJSONArray("mods");
-    List<Mod> out = new ArrayList<>();
-    for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(new Mod(a.optJSONObject(i)));
+    List<ShopCards.Card> out = new ArrayList<>();
+    for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(card(a.optJSONObject(i)));
     return out;
   }
 
-  ModPack.Done download(Mod m, File shop, byte[] key, boolean gentle, ShopPacks.Progress progress) throws IOException {
+  ModPack.Done download(ShopCards.Card m, File shop, byte[] key, boolean gentle, ShopPacks.Progress progress) throws IOException {
     HttpURLConnection c = open("GET", "/v1/mods/" + m.id + "/file", EMPTY);
     try {
       c.setRequestProperty("Accept-Encoding", "identity");
@@ -162,6 +158,37 @@ final class ShopClient {
         }
       }
       check(c);
+    } finally {
+      c.disconnect();
+    }
+  }
+
+  /** The card's words (kind: ShopCards.KINDS or ""). */
+  void words(String id, String author, String about, String kind) throws IOException {
+    json("PUT", "/v1/mods/" + id + "/card", with("author", author, "about", about, "kind", kind));
+  }
+
+  void setPicture(String id, byte[] jpeg) throws IOException {
+    HttpURLConnection c = open("PUT", "/v1/mods/" + id + "/picture", ShopFile.hex(ShopPacks.sha256().digest(jpeg)));
+    try {
+      c.setDoOutput(true);
+      c.setRequestProperty("Content-Type", "image/jpeg");
+      c.setFixedLengthStreamingMode(jpeg.length);
+      try (OutputStream out = c.getOutputStream()) { out.write(jpeg); }
+      check(c);
+    } finally {
+      c.disconnect();
+    }
+  }
+
+  byte[] picture(String id) throws IOException {
+    HttpURLConnection c = open("GET", "/v1/mods/" + id + "/picture", EMPTY);
+    try {
+      check(c);
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      byte[] b = new byte[8192];
+      try (InputStream in = c.getInputStream()) { for (int n; (n = in.read(b)) > 0 && out.size() < 1 << 20;) out.write(b, 0, n); }
+      return out.toByteArray();
     } finally {
       c.disconnect();
     }

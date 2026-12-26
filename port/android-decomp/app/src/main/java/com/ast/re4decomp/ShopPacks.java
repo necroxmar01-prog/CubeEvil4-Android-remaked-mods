@@ -141,8 +141,16 @@ final class ShopPacks {
     /** Its own file's word, or (`plain`: it has none) an id and a name made from the folder's, version 0. */
     final ModPack pack;
     final boolean plain;
+    /** What it is by its files (ShopCards.kind), and the .zip's entry with its picture (null none). */
+    String kind = "", picture;
     Found(File zip, String root, String folder, ModPack pack, boolean plain) {
       this.zip = zip; this.root = root; this.folder = folder; this.pack = pack; this.plain = plain;
+    }
+    /** The same with another word on its id and name. */
+    Found as(ModPack p) {
+      Found f = new Found(zip, root, folder, p, plain);
+      f.kind = kind; f.picture = picture;
+      return f;
     }
   }
 
@@ -214,7 +222,38 @@ final class ShopPacks {
       if (out.containsKey(folder)) folder = title(root.isEmpty() ? whole + " 2" : root.replace('/', ' '));
       if (!out.containsKey(folder)) out.put(folder, new Found(zip, root, folder, ModPack.of(id(folder), folder, 0), true));
     }
+    for (Found f : out.values()) {
+      String below = f.root.isEmpty() ? "" : f.root + "/";
+      List<String> mine = new ArrayList<>();
+      for (String rel : files) {
+        if (!rel.startsWith(below)) continue;
+        String in = rel.substring(below.length());
+        if (!isPicture(in)) mine.add(in); else if (f.picture == null || in.toLowerCase(Locale.ROOT).startsWith(f.pack.id + ".")) f.picture = rel;
+      }
+      f.kind = f.pack.kind.isEmpty() ? ShopCards.kind(mine) : f.pack.kind;
+    }
     return new ArrayList<>(out.values());
+  }
+
+  /** A picture beside the pack's folders (a mod's screenshot): for the card, not a file of the game. */
+  static boolean isPicture(String rel) { return !rel.contains("/") && rel.toLowerCase(Locale.ROOT).matches(".*\\.(jpe?g|png|webp)"); }
+
+  /** The picture's bytes, null without one or with one too large. */
+  static byte[] picture(Found f) throws IOException {
+    if (f.picture == null) return null;
+    try (ZipFile z = new ZipFile(f.zip)) {
+      for (Enumeration<? extends ZipEntry> all = z.entries(); all.hasMoreElements();) {
+        ZipEntry e = all.nextElement();
+        if (e.isDirectory() || !f.picture.equals(safe(e.getName()))) continue;
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[1 << 16];
+        try (InputStream in = z.getInputStream(e)) {
+          for (int n; (n = in.read(b)) > 0;) { out.write(b, 0, n); if (out.size() > 24 << 20) return null; }
+        }
+        return out.toByteArray();
+      }
+    }
+    return null;
   }
 
   /** The pack `f` as a .zip of its own in `work`, as `version`: the same files give the same .zip. */
@@ -231,6 +270,7 @@ final class ShopPacks {
         String rel = e.isDirectory() ? null : safe(e.getName());
         if (rel == null || !rel.startsWith(below)) continue;
         rel = rel.substring(below.length());
+        if (isPicture(rel)) continue;
         if (f.plain && !rel.contains("/") && ModPack.isInfo(rel)) continue;  // (one without a version: ours takes its place)
         mine.put(rel, e);
       }

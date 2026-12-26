@@ -99,6 +99,37 @@ test('signatures', async () => {
   assert.equal((await a.call('GET', '/v1/devices/me')).value.name, 'A');
 });
 
+test('the cards: author, text, kind, picture, downloads', async () => {
+  const owner = new Phone('10.8.8.8'), ana = new Phone('10.8.8.9');
+  await owner.ask('Owner'); await owner.call('POST', '/v1/owner', { key: OWNER_KEY });
+  await ana.ask('Ana'); await owner.call('PUT', `/v1/devices/${ana.id}`, { status: 'approved' });
+  await owner.call('PUT', '/v1/mods/sg09?version=1&name=SG-09', Buffer.from('PK'));
+  const one = async (p) => (await p.call('GET', '/v1/mods')).value.mods.find((m) => m.id === 'sg09');
+  assert.deepEqual([(await one(ana)).author, (await one(ana)).picture, (await one(ana)).downloads], ['', '', 0]);
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(500, 7)]);
+  refused(await ana.call('PUT', '/v1/mods/sg09/card', { author: 'x' }), 403, 'not-owner');
+  refused(await ana.call('PUT', '/v1/mods/sg09/picture', jpg), 403, 'not-owner');
+  refused(await owner.call('PUT', '/v1/mods/nada/card', { author: 'x' }), 404, 'not-found');
+  refused(await owner.call('PUT', '/v1/mods/sg09/picture', Buffer.from('<svg onload=alert(1)>'.repeat(20))), 400, 'no-jpeg');
+  refused(await owner.call('PUT', '/v1/mods/sg09/picture', Buffer.concat([jpg, Buffer.alloc(300 * 1024)])), 413, 'too-large');
+  refused(await owner.call('PUT', '/v1/mods/sg09/picture', jpg, { send: Buffer.concat([jpg, jpg]) }), 422, 'damaged');
+  assert.equal((await owner.call('PUT', '/v1/mods/sg09/picture', jpg)).status, 200);
+  assert.deepEqual((await owner.call('PUT', '/v1/mods/sg09/card', { author: 'Dev\nParalax', about: 'La pistola', kind: 'otra' })).value.kind, '');
+  await owner.call('PUT', '/v1/mods/sg09/card', { author: 'DevParalax', about: 'La pistola', kind: 'weapon' });
+  const m = await one(ana);
+  assert.deepEqual([m.author, m.about, m.kind], ['DevParalax', 'La pistola', 'weapon']);
+  assert.ok(m.picture.startsWith('sg09/'));  // (the text keeps the picture)
+  assert.deepEqual((await ana.call('GET', '/v1/mods/sg09/picture')).raw, jpg);
+  refused(await new Phone().call('GET', '/v1/mods/sg09/picture'), 401, 'unknown-phone');
+  await ana.call('GET', '/v1/mods/sg09/file'); await ana.call('GET', '/v1/mods/sg09/file'); await owner.call('GET', '/v1/mods/sg09/file');
+  assert.equal((await one(ana)).downloads, 2);  // people, not taps
+  await owner.call('PUT', '/v1/mods/sg09?version=2&name=SG-09', Buffer.from('PK two'));
+  assert.deepEqual([(await one(ana)).version, (await one(ana)).author, (await one(ana)).downloads], [2, 'DevParalax', 2]);
+  await owner.call('DELETE', '/v1/mods/sg09');
+  refused(await owner.call('GET', '/v1/mods/sg09/picture'), 404, 'not-found');
+  assert.equal((await (await mf.getR2Bucket('MODS')).list({ prefix: 'sg09/' })).objects.length, 0);
+});
+
 test('a damaged upload, bad names, limits', async () => {
   const owner = new Phone('10.9.9.9'); await owner.ask('Owner');
   await owner.call('POST', '/v1/owner', { key: OWNER_KEY });

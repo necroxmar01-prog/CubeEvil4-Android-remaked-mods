@@ -96,17 +96,24 @@ public class MenuPagesTest {
     java.nio.file.Files.write(new java.io.File(pack, "ashley.cubemod").toPath(), "version=4\n".getBytes());
     ModSwitch.shop = dir;
     try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
-      ModShop shop = new ModShop(controller.get(), () -> { }, () -> { });
-      java.util.List<ShopClient.Mod> mods = new java.util.ArrayList<>();
-      for (String m : new String[] {"ashley", "bosque"}) mods.add(new ShopClient.Mod(new org.json.JSONObject().put("id", m).put("name", m)
-          .put("version", 5).put("size", 12_000_000)));
-      Method list = ModShop.class.getDeclaredMethod("list", java.util.List.class);
-      list.setAccessible(true);
-      list.invoke(shop, mods);
+      ModShop shop = new ModShop(controller.get(), new ModShop.Host() {
+        @Override public void changed() { }
+        @Override public void pickZips() { }
+        @Override public void pickPicture() { }
+        @Override public Runnable game() { return () -> { }; }
+      });
+      shop.list(someCards());
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      android.app.Dialog d0 = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+      assertTrue(d0 instanceof ShopScreen);
+      android.widget.GridView grid = grid(d0.getWindow().getDecorView());
+      assertEquals(4, grid.getAdapter().getCount());
+      android.view.View first = grid.getAdapter().getView(0, null, grid);  // (v4 here, v5 there: the update comes first)
+      assertTrue(texts(first).contains("Ashley Remake") && texts(first).contains("v4 → v5"));
+      grid.performItemClick(first, 0, 0);
       Shadows.shadowOf(Looper.getMainLooper()).idle();
       android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
-      assertEquals(2, d.getListView().getCount());
-      assertTrue(String.valueOf(d.getListView().getItemAtPosition(0)).contains("v4"));
+      assertTrue(d.isShowing());
       Method ask = ModShop.class.getDeclaredMethod("askName");
       ask.setAccessible(true);
       ask.invoke(shop);
@@ -115,7 +122,7 @@ public class MenuPagesTest {
       ShopPacks.Found plain = new ShopPacks.Found(null, "", "Mi Mod", ModPack.of("mi-mod", "Mi Mod", 0), true);
       up.add(new ModShop.Up(plain, 0));
       up.add(new ModShop.Up(plain, 3));
-      shop.choose(up, 0, dir);
+      shop.choose(up, new java.util.ArrayList<>(), 0, dir);
       Shadows.shadowOf(Looper.getMainLooper()).idle();
       d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
       assertEquals("Mi Mod v1", String.valueOf(d.getListView().getItemAtPosition(0)));
@@ -124,6 +131,66 @@ public class MenuPagesTest {
       shop.close();
     } finally {
       ModSwitch.shop = null;
+    }
+  }
+
+  private static java.util.List<ShopCards.Card> someCards() {
+    java.util.List<ShopCards.Card> l = new java.util.ArrayList<>();
+    l.add(new ShopCards.Card("leon-rpd", "Leon R.P.D. clásico", 7, 6_100_000, "", 9, "DevParalax", "Uniforme de Raccoon City con el rostro y el pelo de RE2.", "character", "", 12));
+    l.add(new ShopCards.Card("sg09", "SG-09", 2, 900_000, "", 8, "DevParalax", "La pistola del Remake en lugar de la inicial.", "weapon", "", 5));
+    l.add(new ShopCards.Card("ashley", "Ashley Remake", 5, 7_300_000, "", 7, "DevParalax", "Rostro, pelo y ropa del Remake.", "character", "", 8));
+    l.add(new ShopCards.Card("pueblo", "Pueblo Remake", 10, 21_000_000, "", 6, "", "", "weapon", "", 0));
+    return l;
+  }
+  private static android.widget.GridView grid(android.view.View v) {
+    if (v instanceof android.widget.GridView) return (android.widget.GridView) v;
+    if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) {
+      android.widget.GridView g = grid(((android.view.ViewGroup) v).getChildAt(i));
+      if (g != null) return g;
+    }
+    return null;
+  }
+  private static String texts(android.view.View v) {
+    if (v instanceof android.widget.TextView) return ((android.widget.TextView) v).getText() + "\n";
+    StringBuilder b = new StringBuilder();
+    if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) b.append(texts(((android.view.ViewGroup) v).getChildAt(i)));
+    return b.toString();
+  }
+
+  /** The library's window drawn as on a phone, for the eye (app/build/shots; the workflow shows it in its log). */
+  @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+  @org.robolectric.annotation.Config(sdk = 33, qualifiers = "es-w870dp-h392dp-land-xhdpi")
+  public void theLibraryDrawn() throws Exception {
+    try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
+      ShopScreen screen = new ShopScreen(controller.get(), "1.2.9", new ShopScreen.Host() {
+        @Override public void open(ShopCards.Card card) { }
+        @Override public void get(ShopCards.Card card) { }
+        @Override public void getAll(java.util.List<ShopCards.Card> cards) { }
+        @Override public void refresh() { }
+        @Override public void manage() { }
+        @Override public byte[] picture(ShopCards.Card card) { return null; }
+        @Override public Runnable game() { return () -> { }; }
+        @Override public void closed() { }
+      });
+      java.util.Map<String, Integer> have = new java.util.HashMap<>();
+      have.put("ashley", 4); have.put("sg09", 2);
+      screen.show(someCards(), have, true, 18_400_000_000L);
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      android.view.View root = ((android.view.ViewGroup) screen.findViewById(android.R.id.content)).getChildAt(0);
+      int w = Math.round(870 * 2 * .97f), h = Math.round(392 * 2 * .96f);
+      root.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY),
+          android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY));
+      root.layout(0, 0, w, h);
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      android.widget.GridView grid = grid(root);
+      assertTrue("cards to be seen", grid.getChildCount() >= 2);
+      assertTrue("two rows nearly fit", grid.getHeight() >= 2 * 80 * 2);
+      android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+      root.draw(new android.graphics.Canvas(b));
+      java.io.File out = new java.io.File("build/shots/library.jpg");
+      out.getParentFile().mkdirs();
+      try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
+      screen.dismiss();
     }
   }
 

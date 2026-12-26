@@ -17,5 +17,15 @@ CREATE TABLE IF NOT EXISTS mods (
   object TEXT NOT NULL,           -- its file's name in the bucket
   updated INTEGER NOT NULL
 );
+-- what a card of the list shows; a table of its own, so a shop from before needs no change
+CREATE TABLE IF NOT EXISTS cards (
+  id TEXT PRIMARY KEY,            -- the mod's
+  author TEXT NOT NULL DEFAULT '',
+  about TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT '',            -- character | weapon | play | sound
+  picture TEXT NOT NULL DEFAULT ''          -- its picture's name in the bucket
+);
+-- which phone took which mod: downloads count people, not taps
+CREATE TABLE IF NOT EXISTS taken (mod TEXT NOT NULL, device TEXT NOT NULL, PRIMARY KEY (mod, device)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS tries (what TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS tries_at ON tries (what, at);
