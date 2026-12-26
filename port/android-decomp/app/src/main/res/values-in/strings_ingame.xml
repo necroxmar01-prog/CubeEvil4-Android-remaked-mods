@@ -1037,7 +1037,8 @@
     <string name="ingame_shop_no_room">Ruang kosong tidak cukup.</string>
     <string name="ingame_shop_people">Orang</string>
     <string name="ingame_shop_publish">Terbitkan mod</string>
-    <string name="ingame_shop_publish_help">Pilih .zip berisi satu mod atau koleksi. Hanya yang lebih baru dari repositori yang diunggah.</string>
+    <string name="ingame_shop_publish_help">Pilih satu atau beberapa .zip, masing-masing berisi mod atau koleksi. Mod tanpa nomor versi diberi nomor oleh repositori.</string>
+    <string name="ingame_shop_publish_go">Terbitkan</string>
     <string name="ingame_shop_withdraw">Tarik mod</string>
     <string name="ingame_shop_state_in">Punya akses</string>
     <string name="ingame_shop_state_out">Tanpa akses</string>
@@ -1046,6 +1047,6 @@
     <string name="ingame_shop_reject">Tolak</string>
     <string name="ingame_shop_block">Cabut akses</string>
     <string name="ingame_shop_reading">Membaca file…</string>
-    <string name="ingame_shop_no_packs">File tidak berisi mod dengan versi.</string>
+    <string name="ingame_shop_no_packs">File tidak berisi mod.</string>
     <string name="ingame_shop_published">Diterbitkan: %1$d. Sudah terbaru: %2$d.</string>
 </resources>

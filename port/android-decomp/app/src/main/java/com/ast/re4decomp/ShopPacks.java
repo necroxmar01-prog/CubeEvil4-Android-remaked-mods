@@ -134,14 +134,54 @@ final class ShopPacks {
     }
   }
 
-  /** Every pack (a top folder with its .cubemod) of `zip`: folder to what its file says. */
-  static TreeMap<String, ModPack> packs(File zip, File work) throws IOException {
-    TreeMap<String, ModPack> out = new TreeMap<>();
+  /** A pack in a .zip of the owner's: the files below `root` ("" the whole .zip), called `folder` when it goes up. */
+  static final class Found {
+    final File zip;
+    final String root, folder;
+    /** Its own file's word, or (`plain`: it has none) an id and a name made from the folder's, version 0. */
+    final ModPack pack;
+    final boolean plain;
+    Found(File zip, String root, String folder, ModPack pack, boolean plain) {
+      this.zip = zip; this.root = root; this.folder = folder; this.pack = pack; this.plain = plain;
+    }
+  }
+
+  // the folders of the disc and of the app's own additions: what lies above one of them is a mod
+  private static boolean gameFolder(String part) {
+    String l = part.toLowerCase(Locale.ROOT);
+    return l.matches("st\\d|r\\d{3}|em|evd|event|etc|files|bio4|items|melee|mnt|movie|music|codec|snd|sound|ss|voice");
+  }
+
+  /** "Mi Mod_v3" is a version of "Mi Mod". */
+  static String title(String folder) {
+    String t = folder.replaceAll("(?i)[ _-]+v\\d+([._]\\d+)*$", "").replace('_', ' ').trim();
+    return t.isEmpty() ? folder : t.length() > 60 ? t.substring(0, 60).trim() : t;
+  }
+
+  /** The shop's id for a name: a-z, 0-9 and "-"; a name in another script gets its sum. */
+  static String id(String name) {
+    String t = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT)
+        .replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+    if (t.length() > 60) t = t.substring(0, 60).replaceAll("-+$", "");
+    if (t.length() > 1) return t;
+    return "mod-" + ShopFile.hex(sha256().digest(name.getBytes(java.nio.charset.StandardCharsets.UTF_8))).substring(0, 12);
+  }
+
+  /**
+   * Every mod of `zip` (picked under the name `zipName`), by folder. A folder at the top with its .cubemod is one, with the
+   * version it says. Any other mod needs no such file (DevJunior, 26.12.2026: "quiero subir mis mods que yo tengo"): the
+   * folder that holds the game's own (em, Evd, ss ...), however deep, or the whole .zip when they lie at its top.
+   */
+  static List<Found> find(File zip, String zipName, File work) throws IOException {
+    TreeMap<String, Found> out = new TreeMap<>();
+    List<String> files = new ArrayList<>();
     try (ZipFile z = new ZipFile(zip)) {
       for (Enumeration<? extends ZipEntry> all = z.entries(); all.hasMoreElements();) {
         ZipEntry e = all.nextElement();
         String rel = e.isDirectory() ? null : safe(e.getName());
-        int cut = rel == null ? -1 : rel.indexOf('/');
+        if (rel == null) continue;
+        files.add(rel);
+        int cut = rel.indexOf('/');
         if (cut < 0 || rel.indexOf('/', cut + 1) >= 0 || !ModPack.isInfo(rel) || e.getSize() > 1 << 16) continue;
         File dir = new File(work, ".info");
         ModSwitch.delete(dir);
@@ -151,32 +191,65 @@ final class ShopPacks {
         }
         ModPack p = ModPack.read(dir);
         ModSwitch.delete(dir);
-        if (p != null && p.version > 0) out.put(rel.substring(0, cut), p);
+        String folder = rel.substring(0, cut);
+        if (p != null && p.version > 0) out.put(folder, new Found(zip, folder, folder, p, false));
       }
     }
-    return out;
+    java.util.TreeSet<String> roots = new java.util.TreeSet<>();
+    for (String rel : files) {
+      int cut = rel.indexOf('/');
+      if (cut < 0 || out.containsKey(rel.substring(0, cut))) continue;
+      StringBuilder root = new StringBuilder();
+      String[] parts = rel.split("/");
+      for (int i = 0; i < parts.length - 1; i++) {
+        if (gameFolder(parts[i])) { roots.add(root.toString()); break; }
+        if (root.length() > 0) root.append('/');
+        root.append(parts[i]);
+      }
+    }
+    String whole = zipName.toLowerCase(Locale.ROOT).endsWith(".zip") ? zipName.substring(0, zipName.length() - 4) : zipName;
+    if (safe(whole) == null || whole.contains("/")) whole = "Mod";
+    for (String root : roots) {
+      String folder = title(root.isEmpty() ? whole : root.substring(root.lastIndexOf('/') + 1));
+      if (out.containsKey(folder)) folder = title(root.isEmpty() ? whole + " 2" : root.replace('/', ' '));
+      if (!out.containsKey(folder)) out.put(folder, new Found(zip, root, folder, ModPack.of(id(folder), folder, 0), true));
+    }
+    return new ArrayList<>(out.values());
   }
 
-  /** The folder `folder` of the owner's zip as a .zip of its own in `work`. */
-  static Ready part(File zip, String folder, ModPack p, File work) throws IOException {
+  /** The pack `f` as a .zip of its own in `work`, as `version`: the same files give the same .zip. */
+  static Ready part(Found f, int version, File work) throws IOException {
     File out = new File(work, "publish.zip");
     MessageDigest sum = sha256();
-    try (ZipFile z = new ZipFile(zip); ZipOutputStream o = new ZipOutputStream(new java.security.DigestOutputStream(
+    String below = f.root.isEmpty() ? "" : f.root + "/";
+    ModPack p = f.plain ? ModPack.of(f.pack.id, f.pack.name, version) : f.pack;
+    try (ZipFile z = new ZipFile(f.zip); ZipOutputStream o = new ZipOutputStream(new java.security.DigestOutputStream(
         new java.io.BufferedOutputStream(new FileOutputStream(out), 1 << 16), sum))) {
-      List<ZipEntry> mine = new ArrayList<>();
+      TreeMap<String, ZipEntry> mine = new TreeMap<>();
       for (Enumeration<? extends ZipEntry> all = z.entries(); all.hasMoreElements();) {
         ZipEntry e = all.nextElement();
         String rel = e.isDirectory() ? null : safe(e.getName());
-        if (rel != null && rel.startsWith(folder + "/")) mine.add(e);
+        if (rel == null || !rel.startsWith(below)) continue;
+        rel = rel.substring(below.length());
+        if (f.plain && !rel.contains("/") && ModPack.isInfo(rel)) continue;  // (one without a version: ours takes its place)
+        mine.put(rel, e);
       }
-      for (ZipEntry e : mine) {
-        ZipEntry to = new ZipEntry(safe(e.getName()));
-        to.setTime(e.getTime());
+      if (f.plain) {
+        ZipEntry to = new ZipEntry(f.folder + "/" + p.id + ModPack.EXT);
+        to.setTime(EPOCH);
         o.putNextEntry(to);
-        try (InputStream in = z.getInputStream(e)) { ShopFile.copy(in, o); }
+        o.write(p.text().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        o.closeEntry();
+      }
+      for (java.util.Map.Entry<String, ZipEntry> e : mine.entrySet()) {
+        ZipEntry to = new ZipEntry(f.folder + "/" + e.getKey());
+        to.setTime(f.plain ? EPOCH : e.getValue().getTime());
+        o.putNextEntry(to);
+        try (InputStream in = z.getInputStream(e.getValue())) { ShopFile.copy(in, o); }
         o.closeEntry();
       }
     }
     return new Ready(p.id, p.name, p.version, out, ShopFile.hex(sum.digest()));
   }
+  private static final long EPOCH = new java.util.GregorianCalendar(2026, 0, 1).getTimeInMillis();
 }

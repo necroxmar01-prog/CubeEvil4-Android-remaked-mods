@@ -11,7 +11,7 @@ import java.security.KeyPairGenerator;
 import java.security.Signature;
 import java.security.spec.ECGenParameterSpec;
 import java.util.Arrays;
-import java.util.Map;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -98,12 +98,39 @@ public final class ShopTests {
     work.mkdirs();
     Files.write(picked.toPath(), zip("One/one.cubemod", "name=Uno\nversion=7\n", "Two/two.cubemod", "version=1\n", "One/em/a.drs", "aa", "Two/em/b.drs", "b", "readme.txt", "r",
         "Old/em/c.drs", "no version"));
-    Map<String, ModPack> packs = ShopPacks.packs(picked, work);
-    check(packs.size() == 2 && packs.get("One").id.equals("one") && packs.get("One").version == 7, "two packs with a version");
-    ShopPacks.Ready r = ShopPacks.part(picked, "One", packs.get("One"), work);
+    List<ShopPacks.Found> packs = ShopPacks.find(picked, "picked.zip", work);
+    check(packs.size() == 3 && packs.get(1).folder.equals("One") && packs.get(1).pack.id.equals("one") && packs.get(1).pack.version == 7 && !packs.get(1).plain,
+        "two packs with a version");
+    check(packs.get(0).folder.equals("Old") && packs.get(0).plain, "and one without");
+    ShopPacks.Ready r = ShopPacks.part(packs.get(1), 7, work);
     byte[] up = Files.readAllBytes(r.zip.toPath());
     check(r.sha.equals(sha(up)) && r.name.equals("Uno"), "its sum");
     check(install(up, shop, key, false).label().equals("One v7") && ShopFile.is(new File(shop, "One/em/a.drs")), "what goes up can be installed");
+
+    // any mod of his, without a .cubemod: a folder (his own example), files at the top, several, deeper, nothing of the game
+    Files.write(picked.toPath(), zip("Escena Iglesia Ashley/Evd/r117s00.evd", "scene", "Escena Iglesia Ashley/leeme.txt", "t"));
+    packs = ShopPacks.find(picked, "a.zip", work);
+    check(packs.size() == 1 && packs.get(0).plain && packs.get(0).pack.id.equals("escena-iglesia-ashley") && packs.get(0).pack.name.equals("Escena Iglesia Ashley"), "a plain folder");
+    r = ShopPacks.part(packs.get(0), 1, work);
+    String first = r.sha;
+    up = Files.readAllBytes(r.zip.toPath());
+    check(install(up, shop, key, false).label().equals("Escena Iglesia Ashley v1") && ShopFile.is(new File(shop, "Escena Iglesia Ashley/Evd/r117s00.evd")), "gets its file and installs");
+    check(ShopPacks.part(packs.get(0), 1, work).sha.equals(first) && !ShopPacks.part(packs.get(0), 2, work).sha.equals(first), "the same files, the same sum");
+    up = Files.readAllBytes(ShopPacks.part(packs.get(0), 2, work).zip.toPath());
+    check(install(up, shop, key, true).how == ModPack.Done.How.UPDATED, "its next version is an update");
+    Files.write(picked.toPath(), zip("em/pl00.drs", "x", "ss/a.dat", "y"));
+    packs = ShopPacks.find(picked, "Cañón Ágil_v3.zip", work);
+    check(packs.size() == 1 && packs.get(0).pack.id.equals("canon-agil") && packs.get(0).folder.equals("Cañón Ágil"), "the whole .zip: " + packs.get(0).pack.id);
+    r = ShopPacks.part(packs.get(0), 1, work);
+    check(install(Files.readAllBytes(r.zip.toPath()), shop, key, false).label().equals("Cañón Ágil v1") && new File(shop, "Cañón Ágil/em/pl00.drs").isFile(), "installs too");
+    Files.write(picked.toPath(), zip("Mods/Uno/em/a.drs", "x", "Mods/Dos v2/files/em/b.drs", "y", "Mods/Dos v2/dos.cubemod", "name=Dos\n"));
+    packs = ShopPacks.find(picked, "a.zip", work);
+    check(packs.size() == 2 && packs.get(0).folder.equals("Dos") && packs.get(1).root.equals("Mods/Uno"), "deeper, several");
+    up = Files.readAllBytes(ShopPacks.part(packs.get(0), 5, work).zip.toPath());
+    check(install(up, shop, key, false).label().equals("Dos v5"), "a file without a version gives way");
+    Files.write(picked.toPath(), zip("fotos/a.jpg", "x", "b.txt", "y"));
+    check(ShopPacks.find(picked, "a.zip", work).isEmpty(), "no mod in it");
+    check(ShopPacks.id("模组").matches("mod-[0-9a-f]{12}") && ShopPacks.title("v2").equals("v2"), "names");
 
     // the signature's two numbers, of 64 digits each whatever their size
     KeyPairGenerator g = KeyPairGenerator.getInstance("EC");

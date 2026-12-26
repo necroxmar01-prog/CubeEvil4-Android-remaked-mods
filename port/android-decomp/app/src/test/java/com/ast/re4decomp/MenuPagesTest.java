@@ -111,6 +111,16 @@ public class MenuPagesTest {
       ask.setAccessible(true);
       ask.invoke(shop);
       assertTrue(org.robolectric.shadows.ShadowDialog.getLatestDialog().isShowing());
+      java.util.List<ModShop.Up> up = new java.util.ArrayList<>();
+      ShopPacks.Found plain = new ShopPacks.Found(null, "", "Mi Mod", ModPack.of("mi-mod", "Mi Mod", 0), true);
+      up.add(new ModShop.Up(plain, 0));
+      up.add(new ModShop.Up(plain, 3));
+      shop.choose(up, 0, dir);
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+      assertEquals("Mi Mod v1", String.valueOf(d.getListView().getItemAtPosition(0)));
+      assertTrue(String.valueOf(d.getListView().getItemAtPosition(1)).contains("v4"));
+      assertTrue(d.getListView().isItemChecked(1));
       shop.close();
     } finally {
       ModSwitch.shop = null;

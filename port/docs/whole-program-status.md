@@ -27286,3 +27286,11 @@ DevJunior, 14:15: „Baja el cuello aún se ve muy alto, crea un standar“.
 ## 26.12.2026 (30): Das Mod-Verzeichnis ist offen
 
 DevJunior hat Cloudflare-Konto, Token und Besitzerschlüssel angelegt (14:56). Der Ablauf „Mod shop“ hat Speicher, Datenbank und Türsteher in sein Konto gestellt; geprüft: Ein Unbekannter bekommt „unknown-phone“. Erste APK mit der Adresse: der Build zu diesem Stand. Anmelden als Besitzer, Veröffentlichen und Laden auf dem Gerät sind noch ungetestet.
+
+## 26.12.2026 (31): Jeder eigene Mod ins Mod-Verzeichnis
+
+DevJunior, 15:28: „quiero subir mis mods que yo tengo“ (Beispiel: eine .zip ohne `.cubemod`; die App wies sie ab).
+
+- `ShopPacks.find`: Mods ohne `.cubemod` werden erkannt (der Ordner über em, Evd, ss …, auch tiefer, oder die ganze .zip), bekommen Kennung und Namen aus dem Ordnernamen und die nächste Nummer des Verzeichnisses. Gleiche Dateien ergeben die gleiche .zip: nichts wird doppelt hochgeladen.
+- `ModShop.publish`: mehrere .zip auf einmal, danach eine Liste zum Ankreuzen („v1 → v2“, wenn etwas ersetzt wird). Ein Mod über 95 MB wird genannt und übersprungen, der Rest geht hoch.
+- Test: `ShopTests` (mit seinem Beispiel und echten Paketen), `MenuPagesTest.theModShop`. Auf Geräten ungetestet.

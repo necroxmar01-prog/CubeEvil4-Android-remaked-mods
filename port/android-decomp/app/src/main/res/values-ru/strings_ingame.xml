@@ -1053,7 +1053,8 @@
     <string name="ingame_shop_no_room">Недостаточно свободного места.</string>
     <string name="ingame_shop_people">Люди</string>
     <string name="ingame_shop_publish">Опубликовать моды</string>
-    <string name="ingame_shop_publish_help">Выберите .zip с одним модом или коллекцией. Загружается только то, что новее, чем в хранилище.</string>
+    <string name="ingame_shop_publish_help">Выберите один или несколько .zip, в каждом мод или коллекция. Моды без номера версии нумерует хранилище.</string>
+    <string name="ingame_shop_publish_go">Опубликовать</string>
     <string name="ingame_shop_withdraw">Отозвать моды</string>
     <string name="ingame_shop_state_in">Есть доступ</string>
     <string name="ingame_shop_state_out">Нет доступа</string>
@@ -1062,6 +1063,6 @@
     <string name="ingame_shop_reject">Отклонить</string>
     <string name="ingame_shop_block">Забрать доступ</string>
     <string name="ingame_shop_reading">Чтение файла…</string>
-    <string name="ingame_shop_no_packs">В файле нет модов с версией.</string>
+    <string name="ingame_shop_no_packs">В файле нет модов.</string>
     <string name="ingame_shop_published">Опубликовано: %1$d. Уже актуальны: %2$d.</string>
 </resources>

@@ -304,7 +304,7 @@ public final class MainActivity extends Activity implements ImportManager.Listen
     shop = new ModShop(this, () -> { if (!destroyed) changed(); },
         () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
             .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/zip", "application/x-zip-compressed",
-                "application/octet-stream"}), REQUEST_SHOP));
+                "application/octet-stream"}).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), REQUEST_SHOP));
   }
   /** What the folder must hold, then the system's folder picker. */
   private void askCopy() {
@@ -322,7 +322,13 @@ public final class MainActivity extends Activity implements ImportManager.Listen
   @Override protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
     if ((request == 1 || request == 2) && result == RESULT_OK && data != null && data.getData() != null) imports.start(data.getData(), request);
-    if (request == REQUEST_SHOP && result == RESULT_OK && data != null && data.getData() != null && ModShop.here()) { newShop(); shop.publish(data.getData()); }
+    if (request == REQUEST_SHOP && result == RESULT_OK && data != null && ModShop.here()) {
+      java.util.List<android.net.Uri> picked = new java.util.ArrayList<>();
+      android.content.ClipData many = data.getClipData();
+      for (int i = 0; many != null && i < many.getItemCount(); i++) if (many.getItemAt(i).getUri() != null) picked.add(many.getItemAt(i).getUri());
+      if (picked.isEmpty() && data.getData() != null) picked.add(data.getData());
+      if (!picked.isEmpty()) { newShop(); shop.publish(picked); }
+    }
     if (request == REQUEST_COPY && result == RESULT_OK && data != null && data.getData() != null) imports.startFolder(data.getData());
     if (request == REQUEST_TREE && result == RESULT_OK && data != null && data.getData() != null) folderChosen(data.getData());
   }

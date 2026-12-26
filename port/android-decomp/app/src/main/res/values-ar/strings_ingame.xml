@@ -1068,7 +1068,8 @@
     <string name="ingame_shop_no_room">لا توجد مساحة كافية.</string>
     <string name="ingame_shop_people">الأشخاص</string>
     <string name="ingame_shop_publish">نشر المودات</string>
-    <string name="ingame_shop_publish_help">اختر ملف .zip فيه مود واحد أو مجموعة. لا يُرفع إلا الأحدث مما في المستودع.</string>
+    <string name="ingame_shop_publish_help">اختر ملف .zip واحدًا أو أكثر، في كل منها مود أو مجموعة. المودات التي بلا رقم إصدار يرقّمها المستودع.</string>
+    <string name="ingame_shop_publish_go">نشر</string>
     <string name="ingame_shop_withdraw">سحب المودات</string>
     <string name="ingame_shop_state_in">لديه وصول</string>
     <string name="ingame_shop_state_out">بلا وصول</string>
@@ -1077,6 +1078,6 @@
     <string name="ingame_shop_reject">رفض</string>
     <string name="ingame_shop_block">سحب الوصول</string>
     <string name="ingame_shop_reading">جارٍ قراءة الملف…</string>
-    <string name="ingame_shop_no_packs">لا يحتوي الملف على مودات لها إصدار.</string>
+    <string name="ingame_shop_no_packs">لا يحتوي الملف على أي مود.</string>
     <string name="ingame_shop_published">نُشر: %1$d. محدَّث مسبقًا: %2$d.</string>
 </resources>

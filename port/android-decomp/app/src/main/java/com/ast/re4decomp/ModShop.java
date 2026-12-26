@@ -383,36 +383,95 @@ final class ModShop {
         }, x -> list(), this::list)).setNegativeButton(android.R.string.cancel, (d, w) -> list(mods)));
   }
 
-  /** The picked .zip (a pack or a collection): what is newer than the shop's goes up. */
-  void publish(Uri uri) {
+  /** One row of what can go up: the pack, and the shop's version of it (0: none). */
+  static final class Up {
+    final ShopPacks.Found found;
+    final int there, version;
+    Up(ShopPacks.Found found, int there) {
+      this.found = found; this.there = there; this.version = found.plain ? there + 1 : found.pack.version;
+    }
+  }
+  private static final long MAX_MOD = 95L << 20;  // (port/shop/worker.js)
+
+  /** The picked .zip files, each a mod or a collection: read, the owner says which go up. */
+  void publish(List<Uri> uris) {
+    File work = new File(activity.getNoBackupFilesDir(), "shop-publish");
+    int[] same = {0};
     run(s(R.string.ingame_shop_reading), x -> {
-      File work = new File(activity.getNoBackupFilesDir(), "shop-publish"), zip = new File(work, "picked.zip");
       ModSwitch.delete(work);
       if (!work.mkdirs()) throw new IOException("cannot create " + work);
+      List<Up> up = new ArrayList<>();
       try {
-        try (InputStream in = activity.getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(zip)) {
-          if (in == null) throw new IOException("the file cannot be read");
-          ShopFile.copy(in, out);
-        }
         me = client.me();  // (the file picker may have closed the shop that asked for it)
-        Map<String, Integer> there = new HashMap<>();
-        for (ShopClient.Mod m : client.mods()) there.put(m.id, m.version);
-        Map<String, ModPack> packs = ShopPacks.packs(zip, work);
-        if (packs.isEmpty()) throw new IOException(s(R.string.ingame_shop_no_packs));
-        List<String> up = new ArrayList<>();
-        for (Map.Entry<String, ModPack> e : packs.entrySet()) if (there.getOrDefault(e.getValue().id, 0) < e.getValue().version) up.add(e.getKey());
-        for (int i = 0; i < up.size(); i++) {
+        Map<String, ShopClient.Mod> there = new HashMap<>();
+        for (ShopClient.Mod m : client.mods()) there.put(m.id, m);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < uris.size() && !x.get(); i++) {
+          File zip = new File(work, "picked" + i + ".zip");
+          try (InputStream in = activity.getContentResolver().openInputStream(uris.get(i)); OutputStream out = new FileOutputStream(zip)) {
+            if (in == null) throw new IOException("the file cannot be read");
+            ShopFile.copy(in, out);
+          }
+          String name = ModStore.displayName(activity.getContentResolver(), uris.get(i));
+          for (ShopPacks.Found f : ShopPacks.find(zip, name == null ? "Mod" : name, work)) {
+            ShopPacks.Found g = f;
+            ShopClient.Mod m = there.get(f.pack.id);
+            // a mod without a number that the shop knows by its name is a version of that one
+            if (f.plain && m == null) for (ShopClient.Mod o : there.values()) if (ShopPacks.id(o.name).equals(f.pack.id)) m = o;
+            if (f.plain && m != null) g = new ShopPacks.Found(f.zip, f.root, f.folder, ModPack.of(m.id, m.name, 0), true);
+            if (!seen.add(g.pack.id)) continue;
+            boolean old = m != null && (f.plain ? ShopPacks.part(g, m.version, work).sha.equals(m.sha) : m.version >= f.pack.version);
+            if (old) same[0]++; else up.add(new Up(g, m == null ? 0 : m.version));
+          }
+        }
+        if (up.isEmpty() && same[0] == 0) throw new IOException(s(R.string.ingame_shop_no_packs));
+      } finally {
+        if (x.get() || closed || up.isEmpty()) ModSwitch.delete(work);
+      }
+      return up;
+    }, up -> {
+      if (up.isEmpty()) note(s(R.string.ingame_shop_published, 0, same[0]), this::list);
+      else choose(up, same[0], work);
+    }, this::list);
+  }
+
+  /** What goes up, with its version; what takes an older one's place says so. */
+  void choose(List<Up> up, int same, File work) {
+    String[] rows = new String[up.size()];
+    boolean[] on = new boolean[rows.length];
+    for (int i = 0; i < rows.length; i++) {
+      Up u = up.get(i);
+      rows[i] = u.found.pack.name + (u.there == 0 ? " v" + u.version : "\n" + s(R.string.ingame_shop_update, u.there, u.version));
+      on[i] = true;
+    }
+    show(box(R.string.ingame_shop_publish).setCancelable(false).setMultiChoiceItems(rows, on, (d, i, is) -> on[i] = is)
+        .setPositiveButton(R.string.ingame_shop_publish_go, (d, w) -> {
+          List<Up> go = new ArrayList<>();
+          for (int i = 0; i < on.length; i++) if (on[i]) go.add(up.get(i));
+          send(go, same, work);
+        }).setNegativeButton(android.R.string.cancel, (d, w) -> { ModSwitch.delete(work); list(); }));
+  }
+
+  private void send(List<Up> go, int same, File work) {
+    run(s(R.string.ingame_shop_connecting), x -> {
+      List<String> failed = new ArrayList<>();
+      int done = 0;
+      try {
+        for (int i = 0; i < go.size(); i++) {
           if (x.get()) return "";
-          ShopPacks.Ready r = ShopPacks.part(zip, up.get(i), packs.get(up.get(i)), work);
-          final String text = (i + 1) + "/" + up.size() + "  " + r.name + " v" + r.version;
+          ShopPacks.Ready r = ShopPacks.part(go.get(i).found, go.get(i).version, work);
+          final String text = (i + 1) + "/" + go.size() + "  " + r.name + " v" + r.version;
           final long all = r.zip.length();
+          if (all > MAX_MOD) { failed.add(r.name + ": " + size(all) + " > " + size(MAX_MOD)); continue; }
           client.publish(r, at -> { progress(x, text + "\n" + size(at) + " / " + size(all), at, all); return !x.get(); });
+          done++;
           Log.i(TAG, "shop: published " + r.id + " v" + r.version);
         }
-        return s(R.string.ingame_shop_published, up.size(), packs.size() - up.size());
       } finally {
         ModSwitch.delete(work);
       }
+      String text = s(R.string.ingame_shop_published, done, same);
+      return failed.isEmpty() ? text : text + "\n\n" + s(R.string.ingame_failed, android.text.TextUtils.join("\n", failed));
     }, text -> note(text, this::list), this::list);
   }
 }

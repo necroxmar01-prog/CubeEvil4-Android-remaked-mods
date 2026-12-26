@@ -1039,7 +1039,8 @@
     <string name="ingame_shop_no_room">可用空间不足。</string>
     <string name="ingame_shop_people">人员</string>
     <string name="ingame_shop_publish">发布模组</string>
-    <string name="ingame_shop_publish_help">选择包含一个模组或合集的 .zip。只上传比模组库更新的内容。</string>
+    <string name="ingame_shop_publish_help">选择一个或多个 .zip，每个包含一个模组或合集。没有版本号的模组由模组库编号。</string>
+    <string name="ingame_shop_publish_go">发布</string>
     <string name="ingame_shop_withdraw">撤下模组</string>
     <string name="ingame_shop_state_in">可访问</string>
     <string name="ingame_shop_state_out">无权访问</string>
@@ -1048,6 +1049,6 @@
     <string name="ingame_shop_reject">拒绝</string>
     <string name="ingame_shop_block">取消访问权</string>
     <string name="ingame_shop_reading">正在读取文件…</string>
-    <string name="ingame_shop_no_packs">文件中没有带版本号的模组。</string>
+    <string name="ingame_shop_no_packs">文件中没有模组。</string>
     <string name="ingame_shop_published">已发布：%1$d。已是最新：%2$d。</string>
 </resources>

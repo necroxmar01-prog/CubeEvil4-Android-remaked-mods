@@ -1048,7 +1048,8 @@
     <string name="ingame_shop_no_room">No hay espacio suficiente.</string>
     <string name="ingame_shop_people">Personas</string>
     <string name="ingame_shop_publish">Publicar mods</string>
-    <string name="ingame_shop_publish_help">Elige un .zip con un mod o una colección. Solo se sube lo que sea más nuevo que en el repositorio.</string>
+    <string name="ingame_shop_publish_help">Elige uno o varios .zip, cada uno con un mod o una colección. A los mods sin número de versión se lo pone el repositorio.</string>
+    <string name="ingame_shop_publish_go">Publicar</string>
     <string name="ingame_shop_withdraw">Retirar mods</string>
     <string name="ingame_shop_state_in">Con acceso</string>
     <string name="ingame_shop_state_out">Sin acceso</string>
@@ -1057,6 +1058,6 @@
     <string name="ingame_shop_reject">Rechazar</string>
     <string name="ingame_shop_block">Quitar acceso</string>
     <string name="ingame_shop_reading">Leyendo el archivo…</string>
-    <string name="ingame_shop_no_packs">El archivo no contiene mods con versión.</string>
+    <string name="ingame_shop_no_packs">El archivo no contiene ningún mod.</string>
     <string name="ingame_shop_published">Publicados: %1$d. Ya estaban al día: %2$d.</string>
 </resources>

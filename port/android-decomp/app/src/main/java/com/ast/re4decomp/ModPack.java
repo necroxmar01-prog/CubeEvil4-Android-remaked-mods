@@ -39,6 +39,12 @@ final class ModPack {
     this.id = id; this.name = name; this.version = version; this.startOff = startOff; this.replaces = replaces;
   }
 
+  /** A pack without the file, as the owner publishes it (ShopPacks): the id from its name, the version counted by the shop. */
+  static ModPack of(String id, String name, int version) { return new ModPack(id, name, version, false, new ArrayList<>()); }
+
+  /** What such a pack's file says. */
+  String text() { return "name=" + name.replace('\n', ' ').replace('\r', ' ') + "\nversion=" + version + "\n"; }
+
   /** What install() did. */
   static final class Done {
     enum How { ADDED, UPDATED, SAME }
