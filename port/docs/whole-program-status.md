@@ -27213,3 +27213,14 @@ Mod-Paket (nicht im Repository); kein neuer App-Code.
 - Größe: r117s00 +49 KB, r117s10 −197 KB; r117 nimmt den Speicher nach der Größe von r117s10 (`EmReadSearch`), beide passen.
 - Test: `testEventFile` in `core_tests.cpp` (`RE4_TEST_EVD=Datei`): der Umwandler des Spiels nimmt jede Bewegung beider neuer Dateien. Alle Einstellungen am PC gemessen, die wichtigsten
   gerendert. Auf Geräten ungetestet.
+
+## 26.12.2026 (24): Ashleys Skin: Haut durch den Pullover, geknickte Taille
+
+DevJunior, 26.12.2026: „No sé puede evitar las deformaciones y que la ropa sea atravesada“. Nur ein Werkzeug und ein Mod-Paket (nicht im Repository), kein neuer App-Code.
+
+- **Ursache**: Beim Umwandeln der fremden Skin hing der ganze Brustkorb am Halsknochen (Teil 3), die Haut darunter teils am Kopf (4), der untere Rücken (1) an nichts, die Shorts an den
+  Knochen des Faltenrocks der Disc. Jede Kopfdrehung bog die Brust, die Taille knickte an einem Gelenk, im Sitzen stand der Bund über dem Pullover.
+- **Werkzeug** (`port/tools/skin_torso_weights.py`): eine gemeinsame Kurve über die Höhe für alle Schichten (nach Ashleys Modell der Disc), Haut dicht unter dem Stoff bewegt sich mit ihm,
+  Shorts an Hüfte und Oberschenkel, Punkte am selben Ort bekommen dieselben Anteile. Nur Anteile; Punkte, Gesicht, Formen und Bilder unverändert. pl01, pl05, pl11.
+- Test: 16 Haltungen der Kirchenszenen vorher und nachher gerendert; Formatvergleich 84.832 Werte, 0 abweichend. Leons Requiem-Skin v25 geprüft: nicht betroffen. Offen: kleine Falte an der
+  Schulter, wenn sie sich stark aufstützt. Auf Geräten ungetestet.
