@@ -27272,4 +27272,5 @@ DevJunior, 26.12.2026, Video 131304: „a veces los ganados despues de ser derri
 - **Hundebiss** (Patch 1045, `runtime/dogs.cpp re4_dog_camera`): Das Bild des Spiels liegt 10 cm über dem Boden und dreht sich mit Leon, bis 1,5 s nach dem Biss. Jetzt bleibt es hinter und über ihm in der Richtung,
   in die der Spieler sah, und endet 8 Bilder nach dem Biss.
 - **R.P.D.-Leon v5** (Mod-Paket, nicht im Repository): der Hals neu geformt (3744 Dreiecke statt eines Rohrs aus 208), mit eigener Haut; die Halsteile im Modell der Kleidung (Eintrag 6).
+- **R.P.D.-Leon v6** (DevJunior, 14:06: „Le pusiste el rostro nuevo … en lugar del rostro clásico re2“): v4 und v5 waren aus v1 statt aus v3 gebaut und hatten Gesicht, Haare und Hals des RE2-Mods verloren. v6 = v3 mit dem breiteren Körper von v4; der neu geformte Hals aus v5 entfällt.
 - Test: neue Prüfungen in `finishers` und `dogs`, i686 und x86_64; Formatvergleich der drei Dateien. Auf Geräten ungetestet.
