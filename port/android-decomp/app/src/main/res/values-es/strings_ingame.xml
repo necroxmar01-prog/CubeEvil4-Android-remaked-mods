@@ -1026,7 +1026,7 @@
     <string name="ingame_shop_key_help">La clave que guardaste al crear el repositorio. Con ella, este teléfono aprueba a las personas y publica los mods.</string>
     <string name="ingame_shop_waiting">Tu solicitud ya se envió. Cuando el dueño la apruebe, los mods aparecerán aquí.</string>
     <string name="ingame_shop_check">Revisar otra vez</string>
-    <string name="ingame_shop_blocked">Este teléfono no tiene acceso a el repositorio.</string>
+    <string name="ingame_shop_blocked">Este teléfono no tiene acceso al repositorio.</string>
     <string name="ingame_shop_wrong_key">Esa clave no es correcta.</string>
     <string name="ingame_shop_later">Demasiados intentos. Prueba de nuevo en una hora.</string>
     <string name="ingame_shop_clock">La fecha u hora de este teléfono está mal. Ponla en automático e inténtalo de nuevo.</string>
