@@ -139,7 +139,13 @@ public final class ShopTests {
     for (ShopPacks.Found f : ShopPacks.find(picked, "a.zip", work)) kinds.append(f.folder).append('=').append(f.kind).append(' ');
     check(kinds.toString().equals("Golpes=play Leon X=character Mi Pistola=weapon Uno=play Voces=sound "), kinds.toString());
     packs = ShopPacks.find(picked, "a.zip", work);
-    check(new String(ShopPacks.picture(packs.get(2)), "UTF-8").equals("png!") && new String(ShopPacks.picture(packs.get(3)), "UTF-8").equals("jpg!") && ShopPacks.picture(packs.get(0)) == null, "pictures");
+    check(new String(ShopPacks.picture(packs.get(2), packs.get(2).picture), "UTF-8").equals("png!") && new String(ShopPacks.picture(packs.get(3), packs.get(3).picture), "UTF-8").equals("jpg!") && ShopPacks.picture(packs.get(0), packs.get(0).picture) == null, "pictures");
+    ShopCards.Card page = new ShopCards.Card("a", "A", 1, 1, "", 0, "", "Corto", "", "a/x.jpg", 0, "Largo\n- uno\n* dos", "1:a/1-b.jpg 3:a/3-c.jpg");
+    check(ShopCards.story(page).equals("Corto\n\nLargo\n  •  uno\n  •  dos"), "the page's text");
+    check(ShopCards.places(page).equals(java.util.Arrays.asList(1, 3)) && ShopCards.free(page) == 2 && ShopCards.picture(page, 3).equals("a/3-c.jpg")
+        && ShopCards.picture(page, 0).equals("a/x.jpg") && ShopCards.picture(page, 2).isEmpty(), "the page's pictures");
+    ShopCards.Card bare = new ShopCards.Card("b", "B", 1, 1, "", 0, "", "", "", "b/x.jpg", 0);
+    check(ShopCards.places(bare).equals(java.util.Arrays.asList(0)) && ShopCards.story(bare).isEmpty() && ShopCards.free(bare) == 1, "a card without a page");
     check(packs.get(3).pack.author.equals("Dev") && packs.get(3).pack.about.equals("Una prueba"), "the pack's words");
     install(Files.readAllBytes(ShopPacks.part(packs.get(2), 1, work).zip.toPath()), shop, key, false);
     check(new File(shop, "Mi Pistola/em/wep02.drs").isFile() && !new File(shop, "Mi Pistola/screenshot.PNG").exists(), "no picture among the files");

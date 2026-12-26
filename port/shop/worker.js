@@ -17,7 +17,8 @@
 //   DELETE /v1/mods/<id>          the owner
 //   GET    /v1/mods/<id>/picture  approved: its picture (JPEG)
 //   PUT    /v1/mods/<id>/picture  the owner: the JPEG as the body
-//   PUT    /v1/mods/<id>/card     the owner: {author, about, kind}
+//   PUT    /v1/mods/<id>/card     the owner: {author, about, kind, details}; without `details` the page's text stays
+//   GET    /v1/mods/<id>/picture/<1..4>  approved: a picture of its page; PUT, DELETE: the owner
 //
 // Two players meet by a code of six letters (any phone with the app that is not blocked; nothing of the mods opens by it):
 //   POST   /v1/rooms              {key, link}  opens one: {code}
@@ -32,6 +33,8 @@ const HEX64 = /^[0-9a-f]{64}$/;
 const MOD_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const MAX_MOD = 95 * 1024 * 1024;  // (a request body holds 100 MB on the free plan)
 const MAX_PICTURE = 256 * 1024;
+const MAX_DETAILS = 1500;
+const PLACE = /^[1-4]$/;
 const ROOM_LIFE = 600;
 const ROOM_LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ';  // (none that looks or sounds like another)
 const ROOM = /^[2-9A-HJKMNP-TV-Z]{6}$/;
@@ -74,10 +77,10 @@ async function verified(request, url, publicKey) {
 }
 
 /** The body as JSON, its hash the signed one. */
-async function readJson(request) {
-  if (Number(request.headers.get('content-length') || 0) > 4096) throw new Problem(413, 'too-large');
+async function readJson(request, most = 4096) {
+  if (Number(request.headers.get('content-length') || 0) > most) throw new Problem(413, 'too-large');
   const text = await request.text();
-  if (text.length > 4096) throw new Problem(413, 'too-large');
+  if (text.length > most) throw new Problem(413, 'too-large');
   if ((await sha256(text)) !== request.headers.get('x-body')) throw new Problem(401, 'signature');
   try {
     const value = JSON.parse(text);
@@ -170,39 +173,55 @@ async function putMod(request, env, url, id, bodyHash) {
 }
 
 const LIST = `SELECT m.id, m.name, m.version, m.size, m.sha256, m.updated, COALESCE(c.author, '') AS author, COALESCE(c.about, '') AS about,
-    COALESCE(c.kind, '') AS kind, COALESCE(c.picture, '') AS picture, (SELECT COUNT(*) FROM taken t WHERE t.mod = m.id) AS downloads
-  FROM mods m LEFT JOIN cards c ON c.id = m.id ORDER BY m.name COLLATE NOCASE LIMIT 500`;
+    COALESCE(c.kind, '') AS kind, COALESCE(c.picture, '') AS picture, (SELECT COUNT(*) FROM taken t WHERE t.mod = m.id) AS downloads,
+    COALESCE(p.details, '') AS details, COALESCE((SELECT GROUP_CONCAT(s.place || ':' || s.picture, ' ') FROM shots s WHERE s.mod = m.id), '') AS shots
+  FROM mods m LEFT JOIN cards c ON c.id = m.id LEFT JOIN pages p ON p.id = m.id ORDER BY m.name COLLATE NOCASE LIMIT 500`;
 
 async function known(env, id) {
   if (!MOD_ID.test(id) || !(await env.DB.prepare('SELECT id FROM mods WHERE id = ?').bind(id).first())) throw new Problem(404, 'not-found');
 }
 
 async function putCard(request, env, id) {
-  const body = await readJson(request);
+  const body = await readJson(request, 8192);
   await known(env, id);
   const card = [line(body.author, 40), line(body.about, 200), KINDS.includes(body.kind) ? body.kind : ''];
   await env.DB.prepare(`INSERT INTO cards (id, author, about, kind) VALUES (?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET author = excluded.author, about = excluded.about, kind = excluded.kind`).bind(id, ...card).run();
+  if (typeof body.details === 'string') {
+    const details = body.details.replace(/\r\n?/g, '\n').split('\n').map((l) => line(l, MAX_DETAILS)).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_DETAILS);
+    await env.DB.prepare('INSERT INTO pages (id, details) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET details = excluded.details').bind(id, details).run();
+  }
   return json({ id, author: card[0], about: card[1], kind: card[2] });
 }
 
-async function putPicture(request, env, id, bodyHash) {
+async function putPicture(request, env, id, bodyHash, place) {
   await known(env, id);
   if (Number(request.headers.get('content-length') || 0) > MAX_PICTURE) throw new Problem(413, 'too-large');
   const data = new Uint8Array(await request.arrayBuffer());
   if (data.length > MAX_PICTURE) throw new Problem(413, 'too-large');
   if ((await sha256(data)) !== bodyHash) throw new Problem(422, 'damaged');
   if (!(data.length > 100 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff)) throw new Problem(400, 'no-jpeg');
-  const old = await env.DB.prepare('SELECT picture FROM cards WHERE id = ?').bind(id).first();
-  const object = `${id}/${bodyHash.slice(0, 16)}.jpg`;
+  // (each place its own object: the same picture in two places goes from one alone)
+  const object = `${id}/${place ? `${place}-` : ''}${bodyHash.slice(0, 16)}.jpg`;
+  const old = await (place ? env.DB.prepare('SELECT picture FROM shots WHERE mod = ? AND place = ?').bind(id, place)
+    : env.DB.prepare('SELECT picture FROM cards WHERE id = ?').bind(id)).first();
   await env.MODS.put(object, data, { httpMetadata: { contentType: 'image/jpeg' } });
-  await env.DB.prepare('INSERT INTO cards (id, picture) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET picture = excluded.picture').bind(id, object).run();
+  await (place ? env.DB.prepare('INSERT INTO shots (mod, place, picture) VALUES (?, ?, ?) ON CONFLICT (mod, place) DO UPDATE SET picture = excluded.picture').bind(id, place, object)
+    : env.DB.prepare('INSERT INTO cards (id, picture) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET picture = excluded.picture').bind(id, object)).run();
   if (old && old.picture && old.picture !== object) await env.MODS.delete(old.picture);
   return json({ id, picture: object });
 }
 
-async function getPicture(env, id) {
-  const card = MOD_ID.test(id) ? await env.DB.prepare('SELECT picture FROM cards WHERE id = ?').bind(id).first() : null;
+async function dropPicture(env, id, place) {
+  const old = MOD_ID.test(id) ? await env.DB.prepare('DELETE FROM shots WHERE mod = ? AND place = ? RETURNING picture').bind(id, place).first() : null;
+  if (!old) throw new Problem(404, 'not-found');
+  await env.MODS.delete(old.picture);
+  return json({ id, place });
+}
+
+async function getPicture(env, id, place) {
+  const card = !MOD_ID.test(id) ? null : await (place ? env.DB.prepare('SELECT picture FROM shots WHERE mod = ? AND place = ?').bind(id, place)
+    : env.DB.prepare('SELECT picture FROM cards WHERE id = ?').bind(id)).first();
   const object = card && card.picture && (await env.MODS.get(card.picture));
   if (!object) throw new Problem(404, 'not-found');
   return new Response(object.body, { headers: { ...HEADERS, 'content-type': 'image/jpeg', 'content-length': String(object.size) } });
@@ -283,8 +302,9 @@ async function rooms(request, env, url, code) {
 
 async function route(request, env) {
   const url = new URL(request.url), method = request.method;
-  const [v, what, id, more, extra] = url.pathname.split('/').slice(1);
-  if (v !== 'v1' || extra !== undefined) throw new Problem(404, 'not-found');
+  const [v, what, id, more, extra, rest] = url.pathname.split('/').slice(1);
+  const place = extra !== undefined && what === 'mods' && more === 'picture' && PLACE.test(extra) ? Number(extra) : 0;
+  if (v !== 'v1' || rest !== undefined || (extra !== undefined && !place)) throw new Problem(404, 'not-found');
   if (what === 'devices' && id === undefined && method === 'POST') return askAccess(request, env, url);
   if (what === 'rooms' && more === undefined) return rooms(request, env, url, id);
 
@@ -305,8 +325,9 @@ async function route(request, env) {
       return json({ mods: results });
     }
     if (id !== undefined && more === 'file' && method === 'GET') return getFile(env, id, device);
-    if (id !== undefined && more === 'picture' && method === 'GET') return getPicture(env, id);
-    if (id !== undefined && more === 'picture' && method === 'PUT') { owner(); return putPicture(request, env, id, bodyHash); }
+    if (id !== undefined && more === 'picture' && method === 'GET') return getPicture(env, id, place);
+    if (id !== undefined && more === 'picture' && method === 'PUT') { owner(); return putPicture(request, env, id, bodyHash, place); }
+    if (id !== undefined && place && method === 'DELETE') { owner(); return dropPicture(env, id, place); }
     if (id !== undefined && more === 'card' && method === 'PUT') { owner(); return putCard(request, env, id); }
     if (id !== undefined && more === undefined && method === 'PUT') { owner(); return putMod(request, env, url, id, bodyHash); }
     if (id !== undefined && more === undefined && method === 'DELETE') {
@@ -316,6 +337,9 @@ async function route(request, env) {
       await env.MODS.delete(gone.object);
       const card = await env.DB.prepare('DELETE FROM cards WHERE id = ? RETURNING picture').bind(id).first();
       if (card && card.picture) await env.MODS.delete(card.picture);
+      const { results: shots } = await env.DB.prepare('DELETE FROM shots WHERE mod = ? RETURNING picture').bind(id).all();
+      for (const s of shots) await env.MODS.delete(s.picture);
+      await env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id).run();
       await env.DB.prepare('DELETE FROM taken WHERE mod = ?').bind(id).run();
       return json({ id });
     }

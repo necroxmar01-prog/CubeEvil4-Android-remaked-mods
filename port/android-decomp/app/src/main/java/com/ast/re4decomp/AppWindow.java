@@ -41,6 +41,8 @@ abstract class AppWindow extends Dialog {
   protected void fitted(int w) { }
   /** L1 (-1), R1 (1). */
   protected void shoulder(int step) { }
+  /** B: true when the window went back inside itself. */
+  protected boolean back() { return false; }
   /** START: true when the window did something with it. */
   protected boolean start() { return false; }
 
@@ -54,7 +56,6 @@ abstract class AppWindow extends Dialog {
     getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
     WindowManager.LayoutParams a = getWindow().getAttributes();
     a.dimAmount = .72f;
-    a.alpha = .96f;
     getWindow().setAttributes(a);
     fit();
     activity.getWindow().getDecorView().addOnLayoutChangeListener(window);
@@ -83,7 +84,7 @@ abstract class AppWindow extends Dialog {
     int key = e.getKeyCode();
     boolean down = e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0;
     if (key == KeyEvent.KEYCODE_BUTTON_B || key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_ESCAPE) {
-      if (down) dismiss();
+      if (down && !back()) dismiss();
       return true;
     }
     if (key == KeyEvent.KEYCODE_BUTTON_L1 || key == KeyEvent.KEYCODE_BUTTON_R1) {
@@ -127,7 +128,7 @@ abstract class AppWindow extends Dialog {
     d.addState(new int[0], shape(SURFACE, BORDER, radius));
     v.setBackground(d);
   }
-  protected void round(Button b, int radius) { look(b, radius); b.setPadding(dp(14), dp(4), dp(14), dp(4)); }
+  protected void round(Button b, int radius) { look(b, radius); b.setPadding(dp(11), dp(4), dp(11), dp(4)); }
   protected Button button(String label, int size, View.OnClickListener click) {
     Button b = new Button(activity);
     look(b, 6);

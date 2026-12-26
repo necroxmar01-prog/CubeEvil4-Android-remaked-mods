@@ -25,11 +25,48 @@ final class ShopCards {
     final String id, name, author, about, kind, picture, sha;
     final int version, downloads;
     final long size, updated;
+    /** The page's long text; the places (1 to SHOTS) of its pictures and their names in the bucket, in order. */
+    final String details;
+    final java.util.TreeMap<Integer, String> shots = new java.util.TreeMap<>();
     Card(String id, String name, int version, long size, String sha, long updated, String author, String about, String kind,
          String picture, int downloads) {
+      this(id, name, version, size, sha, updated, author, about, kind, picture, downloads, "", "");
+    }
+    /** `shots`: "1:name 2:name", as the shop lists them. */
+    Card(String id, String name, int version, long size, String sha, long updated, String author, String about, String kind,
+         String picture, int downloads, String details, String shots) {
+      this.details = details;
+      for (String s : shots.split(" ")) if (s.matches("[1-9]:.+")) this.shots.put(s.charAt(0) - '0', s.substring(2));
       this.id = id; this.name = name; this.version = version; this.size = size; this.sha = sha; this.updated = updated;
       this.author = author; this.about = about; this.kind = kind; this.picture = picture; this.downloads = downloads;
     }
+  }
+
+  static final int SHOTS = 4;
+
+  /** The pictures' places as the page shows them: its own, else the card's square one (0), else none. */
+  static List<Integer> places(Card c) {
+    List<Integer> out = new ArrayList<>(c.shots.keySet());
+    if (out.isEmpty() && !c.picture.isEmpty()) out.add(0);
+    return out;
+  }
+
+  static String picture(Card c, int place) { String s = place == 0 ? c.picture : c.shots.get(place); return s == null ? "" : s; }
+
+  /** The first place without a picture, 0 none. */
+  static int free(Card c) {
+    for (int i = 1; i <= SHOTS; i++) if (!c.shots.containsKey(i)) return i;
+    return 0;
+  }
+
+  /** What the page says about a mod: the short text, then the long one; "- " and "* " at a line's start are points. */
+  static String story(Card c) {
+    StringBuilder b = new StringBuilder(c.about.trim());
+    if (!c.details.trim().isEmpty()) {
+      if (b.length() > 0) b.append("\n\n");
+      for (String l : c.details.trim().split("\n", -1)) b.append(l.matches("\\s*[-*•]\\s+.*") ? "  •  " + l.replaceFirst("\\s*[-*•]\\s+", "") : l).append('\n');
+    }
+    return b.toString().trim();
   }
 
   private ShopCards() {}

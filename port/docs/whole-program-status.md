@@ -27313,3 +27313,14 @@ DevJunior, 16:41, mit zwei Bildern: „un cambio para la interfaz de multijugado
 - `CoopScreen` (Fenster wie das Mod-Verzeichnis; das Gemeinsame steht jetzt in `AppWindow`): Verbindung, Gastgeber oder Beitreten, Code, Mods zum Teilen, Figur (L1/R1), Spieler 2, Stand der Verbindung mit Verzögerung. „Mehrspieler“ im App-Menü öffnet es auch; die alte Seite bleibt unter „Weitere Optionen“ (Ashleys Aussehen, lange Codes, App weitergeben).
 - Kurzer Code: Der Server des Mod-Verzeichnisses ist nur Treffpunkt (`/v1/rooms`, Tabelle `rooms`): sechs Zeichen, höchstens zwei Geräte, nach zehn Minuten ohne Lebenszeichen samt Adressen gelöscht, 30 Versuche je Stunde und Adresse. `CoopRoom` tauscht darüber die langen Codes aus; verbunden wird wie bisher direkt. Jedes Gerät mit der App darf das, auch ohne Zugang zu den Mods, gesperrte nicht. Netze, die direkte Verbindungen sperren, gehen weiter nicht.
 - Test: Kern i686 und x86_64 ohne Fehler (neu „cooprow“ an einem nachgebauten Menü), Server 5/5, `CoopRoomTests` (28 Prüfungen), `MenuPagesTest.twoPlayersDrawn`. Die Zeile im echten Titelmenü (keine Disc-Daten in der Cloud) und zwei Geräte mit kurzem Code sind ungetestet.
+
+## 26.12.2026 (34): Seite für jeden Mod; „COOPERATIVO“ kam zu spät
+
+DevJunior, 17:35, mit Bildern: „no sale la opción de multijugador“, „una interfaz para cada mod, su descripción e imágen“, „que desaparezca ese pop up de descargar“, „quites la opción de cargar mods de dónde se importan los discos“.
+
+- Zeile „COOPERATIVO“ fehlte: Die App meldete sie 3 s nach dem Start (`coop:on`), mit „Skip intro“ steht das Titelmenü aber schon nach 2,4 s (seine Protokolle vom 24. und 25.12.). Jetzt gilt sie von Anfang an (`RE4_COOP_ROW` bei den Einstellungen des Kerns).
+- `ShopPage` im Fenster des Mod-Verzeichnisses: Bilder (bis vier, L1/R1), Autor, Größe, Datum, Downloads, Kurztext und langer Text mit Punkten, Knopf. Der Knopf (auch der auf der Karte) lädt sofort, zeigt den Fortschritt und hält an; das Ergebnis steht in der Zeile darunter, ein Neustart wird als Knopf angeboten. Geht mit geschlossenem Fenster weiter.
+- Der Besitzer schreibt den Text („Editar ficha“) und legt Bilder auf der Seite an oder weg. Pakete können `details=` (Zeilen mit `\n`) und mehrere Bilder mitbringen. Schon Veröffentlichtes bekommt sie beim nächsten Auswählen derselben .zip, ohne neues Hochladen.
+- Server: Tabellen `pages`, `shots`; `/picture/<1..4>`; ältere APKs gehen weiter.
+- Startbildschirm: „Mods herunterladen“ ist weg (nur noch im Menü des Spiels, Mods).
+- Test: Server 6/6, `ShopTests` (1243), `MenuPagesTest` (Seite, Laden im Knopf, gezeichnet), Kern i686. Auf Geräten ungetestet.

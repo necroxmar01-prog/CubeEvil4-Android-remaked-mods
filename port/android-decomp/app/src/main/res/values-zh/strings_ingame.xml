@@ -1106,4 +1106,13 @@
     <string name="ingame_coop_own">这是你自己的代码，应由对方输入。</string>
     <string name="ingame_coop_offline">服务器没有响应。请检查网络；正在继续尝试。</string>
     <string name="ingame_coop_denied">服务器拒绝了请求。请稍后再试。</string>
+    <string name="ingame_shop_page_back">返回列表</string>
+    <string name="ingame_shop_updated">更新：%1$s</string>
+    <string name="ingame_shop_story">模组介绍</string>
+    <string name="ingame_shop_no_story">暂无介绍。</string>
+    <string name="ingame_shop_details">完整介绍（以 - 开头的行会显示为要点）</string>
+    <string name="ingame_shop_next_start">重新启动游戏后生效。</string>
+    <string name="ingame_shop_absent">未安装</string>
+    <string name="ingame_shop_picture_add">添加图片</string>
+    <string name="ingame_shop_picture_drop">移除这张图片</string>
 </resources>

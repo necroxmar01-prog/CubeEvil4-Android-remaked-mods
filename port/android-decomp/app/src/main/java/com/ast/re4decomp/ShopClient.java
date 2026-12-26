@@ -35,7 +35,7 @@ final class ShopClient {
 
   private static ShopCards.Card card(JSONObject o) {
     return new ShopCards.Card(o.optString("id"), o.optString("name"), o.optInt("version"), o.optLong("size"), o.optString("sha256"),
-        o.optLong("updated"), o.optString("author"), o.optString("about"), o.optString("kind"), o.optString("picture"), o.optInt("downloads"));
+        o.optLong("updated"), o.optString("author"), o.optString("about"), o.optString("kind"), o.optString("picture"), o.optInt("downloads"), o.optString("details"), o.optString("shots"));
   }
 
   private static final String EMPTY = ShopFile.hex(ShopPacks.sha256().digest());
@@ -180,12 +180,17 @@ final class ShopClient {
   }
 
   /** The card's words (kind: ShopCards.KINDS or ""). */
-  void words(String id, String author, String about, String kind) throws IOException {
-    json("PUT", "/v1/mods/" + id + "/card", with("author", author, "about", about, "kind", kind));
+  void words(String id, String author, String about, String kind, String details) throws IOException {
+    json("PUT", "/v1/mods/" + id + "/card", with("author", author, "about", about, "kind", kind, "details", details));
   }
 
-  void setPicture(String id, byte[] jpeg) throws IOException {
-    HttpURLConnection c = open("PUT", "/v1/mods/" + id + "/picture", ShopFile.hex(ShopPacks.sha256().digest(jpeg)));
+  /** `place`: 0 the card's, 1 to ShopCards.SHOTS the page's. */
+  private static String picturePath(String id, int place) { return "/v1/mods/" + id + "/picture" + (place == 0 ? "" : "/" + place); }
+
+  void dropPicture(String id, int place) throws IOException { json("DELETE", picturePath(id, place), null); }
+
+  void setPicture(String id, int place, byte[] jpeg) throws IOException {
+    HttpURLConnection c = open("PUT", picturePath(id, place), ShopFile.hex(ShopPacks.sha256().digest(jpeg)));
     try {
       c.setDoOutput(true);
       c.setRequestProperty("Content-Type", "image/jpeg");
@@ -197,8 +202,8 @@ final class ShopClient {
     }
   }
 
-  byte[] picture(String id) throws IOException {
-    HttpURLConnection c = open("GET", "/v1/mods/" + id + "/picture", EMPTY);
+  byte[] picture(String id, int place) throws IOException {
+    HttpURLConnection c = open("GET", picturePath(id, place), EMPTY);
     try {
       check(c);
       ByteArrayOutputStream out = new ByteArrayOutputStream();

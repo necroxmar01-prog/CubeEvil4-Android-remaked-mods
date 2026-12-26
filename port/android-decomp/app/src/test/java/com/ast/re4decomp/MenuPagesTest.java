@@ -113,8 +113,12 @@ public class MenuPagesTest {
       assertTrue(texts(first).contains("Ashley Remake") && texts(first).contains("v4 → v5"));
       grid.performItemClick(first, 0, 0);
       Shadows.shadowOf(Looper.getMainLooper()).idle();
-      android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
-      assertTrue(d.isShowing());
+      // its page inside the window, no box over it; B goes back to the list
+      assertSame(d0, org.robolectric.shadows.ShadowDialog.getLatestDialog());
+      assertTrue(words(d0), words(d0).contains("v4 → v5") && words(d0).contains("Ashley Remake") && !words(d0).contains("SG-09"));
+      d0.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BUTTON_B));
+      assertTrue(d0.isShowing() && grid.getVisibility() == android.view.View.VISIBLE);
+      android.app.AlertDialog d;
       Method ask = ModShop.class.getDeclaredMethod("askName");
       ask.setAccessible(true);
       ask.invoke(shop);
@@ -163,13 +167,19 @@ public class MenuPagesTest {
   @org.robolectric.annotation.Config(sdk = 33, qualifiers = "es-w870dp-h392dp-land-xhdpi")
   public void theLibraryDrawn() throws Exception {
     try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
+      final boolean[] stopped = {false};
       ShopScreen screen = new ShopScreen(controller.get(), "1.2.9", new ShopScreen.Host() {
-        @Override public void open(ShopCards.Card card) { }
+        @Override public void stop() { stopped[0] = true; }
+        @Override public void remove(ShopCards.Card card) { }
+        @Override public void edit(ShopCards.Card card) { }
+        @Override public void addPicture(ShopCards.Card card) { }
+        @Override public void dropPicture(ShopCards.Card card, int place) { }
+        @Override public void restart() { }
         @Override public void get(ShopCards.Card card) { }
         @Override public void getAll(java.util.List<ShopCards.Card> cards) { }
         @Override public void refresh() { }
         @Override public void manage() { }
-        @Override public byte[] picture(ShopCards.Card card) { return null; }
+        @Override public byte[] picture(ShopCards.Card card, int place) { return null; }
         @Override public Runnable game() { return () -> { }; }
         @Override public void closed() { }
       });
@@ -191,6 +201,19 @@ public class MenuPagesTest {
       java.io.File out = new java.io.File("build/shots/library.jpg");
       out.getParentFile().mkdirs();
       try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
+      screen.open(new ShopCards.Card("iglesia", "Escena Iglesia Ashley", 1, 3_250_000, "", 1_766_700_000L, "DevParalax",
+          "Animaciones nuevas para la escena de Ashley y Leon en la iglesia.", "play", "", 3, "Texto de ejemplo.\n- Un punto\n- Otro punto",
+          "1:iglesia/1-a.jpg 2:iglesia/2-b.jpg"));
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      draw(screen, "page");
+      ShopCards.Card open = ((ShopPage) field(screen, "page")).card();
+      screen.loading("iglesia", 450, "Escena Iglesia Ashley  ·  1.4 MB / 3.1 MB");
+      assertTrue(words(screen), words(screen).contains("45 %") && words(screen).contains("1.4 MB / 3.1 MB"));
+      draw(screen, "loading");
+      screen.press(open);
+      assertTrue("the same button stops it", stopped[0]);
+      screen.tell("Listo", true);
+      assertTrue(words(screen).contains("Listo") && words(screen).contains("Reiniciar") && !words(screen).contains("45 %"));
       screen.dismiss();
     }
   }

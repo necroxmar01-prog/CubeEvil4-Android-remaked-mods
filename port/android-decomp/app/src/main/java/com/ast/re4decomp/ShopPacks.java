@@ -143,13 +143,15 @@ final class ShopPacks {
     final boolean plain;
     /** What it is by its files (ShopCards.kind), and the .zip's entry with its picture (null none). */
     String kind = "", picture;
+    /** All its pictures, in the order of their names: the page's. */
+    List<String> pictures = new ArrayList<>();
     Found(File zip, String root, String folder, ModPack pack, boolean plain) {
       this.zip = zip; this.root = root; this.folder = folder; this.pack = pack; this.plain = plain;
     }
     /** The same with another word on its id and name. */
     Found as(ModPack p) {
       Found f = new Found(zip, root, folder, p, plain);
-      f.kind = kind; f.picture = picture;
+      f.kind = kind; f.picture = picture; f.pictures = pictures;
       return f;
     }
   }
@@ -228,20 +230,23 @@ final class ShopPacks {
       for (String rel : files) {
         if (!rel.startsWith(below)) continue;
         String in = rel.substring(below.length());
-        if (!ModPack.isPicture(in)) mine.add(in); else if (f.picture == null || in.toLowerCase(Locale.ROOT).startsWith(f.pack.id + ".")) f.picture = rel;
+        if (!ModPack.isPicture(in)) mine.add(in); else f.pictures.add(rel);
+        if (ModPack.isPicture(in)) if (f.picture == null || in.toLowerCase(Locale.ROOT).startsWith(f.pack.id + ".")) f.picture = rel;
       }
+      java.util.Collections.sort(f.pictures);
+      if (f.picture != null) { f.pictures.remove(f.picture); f.pictures.add(0, f.picture); }  // (the card's first)
       f.kind = f.pack.kind.isEmpty() ? ShopCards.kind(mine) : f.pack.kind;
     }
     return new ArrayList<>(out.values());
   }
 
   /** The picture's bytes, null without one or with one too large. */
-  static byte[] picture(Found f) throws IOException {
-    if (f.picture == null) return null;
+  static byte[] picture(Found f, String picture) throws IOException {
+    if (picture == null) return null;
     try (ZipFile z = new ZipFile(f.zip)) {
       for (Enumeration<? extends ZipEntry> all = z.entries(); all.hasMoreElements();) {
         ZipEntry e = all.nextElement();
-        if (e.isDirectory() || !f.picture.equals(safe(e.getName()))) continue;
+        if (e.isDirectory() || !picture.equals(safe(e.getName()))) continue;
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         byte[] b = new byte[1 << 16];
         try (InputStream in = z.getInputStream(e)) {

@@ -1110,4 +1110,13 @@
     <string name="ingame_coop_own">यह आपका अपना कोड है। इसे दूसरा खिलाड़ी लिखेगा।</string>
     <string name="ingame_coop_offline">सर्वर जवाब नहीं दे रहा। इंटरनेट जाँचें; कोशिश जारी है।</string>
     <string name="ingame_coop_denied">सर्वर ने मना किया। बाद में कोशिश करें।</string>
+    <string name="ingame_shop_page_back">सूची पर वापस</string>
+    <string name="ingame_shop_updated">अपडेट: %1$s</string>
+    <string name="ingame_shop_story">इस मॉड के बारे में</string>
+    <string name="ingame_shop_no_story">अभी कोई विवरण नहीं है।</string>
+    <string name="ingame_shop_details">पूरा विवरण (- से शुरू होने वाली पंक्ति बिंदु बन जाती है)</string>
+    <string name="ingame_shop_next_start">गेम फिर से शुरू करने पर लागू होगा।</string>
+    <string name="ingame_shop_absent">इंस्टॉल नहीं है</string>
+    <string name="ingame_shop_picture_add">तस्वीर जोड़ें</string>
+    <string name="ingame_shop_picture_drop">यह तस्वीर हटाएँ</string>
 </resources>

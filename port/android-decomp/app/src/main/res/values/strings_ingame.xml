@@ -1128,4 +1128,13 @@
     <string name="ingame_coop_own">That is your own code. The other player has to enter it.</string>
     <string name="ingame_coop_offline">The server does not answer. Check your internet; it keeps trying.</string>
     <string name="ingame_coop_denied">The server refused. Try again later.</string>
+    <string name="ingame_shop_page_back">Back to the list</string>
+    <string name="ingame_shop_updated">Updated: %1$s</string>
+    <string name="ingame_shop_story">About this mod</string>
+    <string name="ingame_shop_no_story">No description yet.</string>
+    <string name="ingame_shop_details">Full description (a line that starts with - becomes a bullet)</string>
+    <string name="ingame_shop_next_start">Takes effect when the game restarts.</string>
+    <string name="ingame_shop_absent">Not installed</string>
+    <string name="ingame_shop_picture_add">Add a picture</string>
+    <string name="ingame_shop_picture_drop">Remove this picture</string>
 </resources>

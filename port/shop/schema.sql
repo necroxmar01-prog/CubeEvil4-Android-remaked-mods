@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS cards (
   kind TEXT NOT NULL DEFAULT '',            -- character | weapon | play | sound
   picture TEXT NOT NULL DEFAULT ''          -- its picture's name in the bucket
 );
+-- a mod's page: the long text, and up to four pictures (the card's square one is cards.picture)
+CREATE TABLE IF NOT EXISTS pages (id TEXT PRIMARY KEY, details TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS shots (mod TEXT NOT NULL, place INTEGER NOT NULL, picture TEXT NOT NULL, PRIMARY KEY (mod, place)) WITHOUT ROWID;
 -- which phone took which mod: downloads count people, not taps
 CREATE TABLE IF NOT EXISTS taken (mod TEXT NOT NULL, device TEXT NOT NULL, PRIMARY KEY (mod, device)) WITHOUT ROWID;
 -- two players meet by a short code: each one's link (its network address, runtime/net_link.cpp) for the other, for minutes

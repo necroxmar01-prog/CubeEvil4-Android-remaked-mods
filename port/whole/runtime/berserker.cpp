@@ -527,7 +527,7 @@ int re4_berserker_blood_rec(ESPSEQ_CONTROL* pSct, int id)
 // The row LOAD copied whole (the cursor's unit with what hangs on it, the arrow and the glow, and the light word), with
 // the port's own word as its picture, at LOAD's place; LOAD and what is below it go down by the rows' distance. Pressed,
 // it asks the app for its window (core_api.cpp "coop:asked"); the game stays in the menu. Only when the app says that it
-// has the window ("coop:on"), so another build of the core shows the menu as it was.
+// has the window (RE4_COOP_ROW), so another build of the core shows the menu as it was.
 
 extern "C" int re4_coop_on(void);    // core_api.cpp
 extern "C" void re4_coop_ask(void);  // core_api.cpp

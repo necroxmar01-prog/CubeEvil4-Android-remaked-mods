@@ -39,17 +39,25 @@ import java.util.concurrent.Executors;
 /**
  * The mod library as one window in the app menu's look, over the game or the start screen (DevJunior, 26.12.2026, his picture):
  * tabs, a search, an order, cards two a row with a picture and a button, the free space below. It only shows; ModShop does.
- * With a controller: the sticks and the pad move, A opens a card, B goes back, L1 / R1 change the tab.
+ * With a controller: the sticks and the pad move, A opens a card's page (ShopPage), B goes back, L1 / R1 change the tab or the
+ * page's picture. A download shows in the button itself and in the line below; nothing opens over the window for it.
  */
 final class ShopScreen extends AppWindow {
   interface Host {
-    void open(ShopCards.Card card);
+    /** The download that runs: stopped. */
+    void stop();
+    void remove(ShopCards.Card card);
+    void edit(ShopCards.Card card);
+    void addPicture(ShopCards.Card card);
+    void dropPicture(ShopCards.Card card, int place);
+    /** The game anew, so that what came or went counts. */
+    void restart();
     void get(ShopCards.Card card);
     void getAll(List<ShopCards.Card> cards);
     void refresh();
     void manage();
-    /** The card's picture, off the main thread; null none. */
-    byte[] picture(ShopCards.Card card) throws IOException;
+    /** A picture of the card, off the main thread; `place` as in ShopCards.places. */
+    byte[] picture(ShopCards.Card card, int place) throws IOException;
     /** "Back to the game": null on the start screen. */
     Runnable game();
     void closed();
@@ -57,12 +65,12 @@ final class ShopScreen extends AppWindow {
 
   private final Host host;
   private final ExecutorService pictures = Executors.newFixedThreadPool(2);
-  private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(8 << 20) {
+  private final LruCache<String, Bitmap> cache = new LruCache<String, Bitmap>(24 << 20) {
     @Override protected int sizeOf(String key, Bitmap b) { return b.getByteCount(); }
   };
   private final Set<String> asked = new HashSet<>();
   private final Button[] tabs = new Button[ShopCards.TABS];
-  private final Button sort, many, manage;
+  private final Button sort, many, manage, again;
   private final EditText search;
   private final TextView foot, empty;
   private final GridView grid;
@@ -72,6 +80,14 @@ final class ShopScreen extends AppWindow {
   private Map<String, Integer> have = new HashMap<>();
   private Set<String> popular = new HashSet<>();
   private int tab, by;
+  private final HorizontalScrollView side;
+  private final LinearLayout find;
+  private final ShopPage page;
+  private boolean owner;
+  // what goes on: the mod being loaded ("" none), its part of a thousand (-1 not known), the line for all of it
+  private String loading = "", told = "", free = "";
+  private int part;
+  private boolean restartDue;
 
   ShopScreen(Activity activity, String version, Host host) {
     super(activity);
@@ -81,7 +97,7 @@ final class ShopScreen extends AppWindow {
     root.setBackground(shape(PANEL, BORDER, 10));
 
     LinearLayout head = row();
-    Button back = button(s(R.string.ingame_return), 15, v -> dismiss());
+    Button back = button(s(R.string.ingame_return), 15, v -> { if (!back()) dismiss(); });
     head.addView(back);
     TextView title = text(s(R.string.ingame_shop_title), 18, CoreMenu.INK, true);
     title.setMaxLines(2);
@@ -108,12 +124,12 @@ final class ShopScreen extends AppWindow {
       at.setMarginEnd(dp(6));
       chips.addView(tabs[i], at);
     }
-    HorizontalScrollView side = new HorizontalScrollView(activity);
+    side = new HorizontalScrollView(activity);
     side.setHorizontalScrollBarEnabled(false);
     side.addView(chips);
     root.addView(side, new LinearLayout.LayoutParams(-1, -2));
 
-    LinearLayout find = row();
+    find = row();
     search = new EditText(activity);
     search.setHint("🔍  " + s(R.string.ingame_shop_search));
     search.setSingleLine(true);
@@ -152,22 +168,29 @@ final class ShopScreen extends AppWindow {
     grid.setSelector(ring);
     grid.setDrawSelectorOnTop(true);
     grid.setAdapter(adapter);
-    grid.setOnItemClickListener((p, v, i, id) -> host.open(shown.get(i)));
+    grid.setOnItemClickListener((p, v, i, id) -> open(shown.get(i)));
     grid.setId(View.generateViewId());
     middle.addView(grid, new FrameLayout.LayoutParams(-1, -1));
     empty = text("", 16, CoreMenu.MUTED, false);
     empty.setGravity(Gravity.CENTER);
     middle.addView(empty, new FrameLayout.LayoutParams(-1, -1));
+    page = new ShopPage(this, host);
+    page.root.setVisibility(View.GONE);
+    middle.addView(page.root, new FrameLayout.LayoutParams(-1, -1));
     root.addView(middle, new LinearLayout.LayoutParams(-1, 0, 1));
 
     line(root, 4, 4);
     LinearLayout bottom = row();
     foot = text("", 13, CoreMenu.MUTED, false);
     foot.setMaxLines(2);
+    foot.setEllipsize(TextUtils.TruncateAt.END);
+    foot.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    again = button(s(R.string.ingame_restart), 13, v -> host.restart());
+    again.setVisibility(View.GONE);
     bottom.addView(foot, new LinearLayout.LayoutParams(0, -2, 1));
     many = button("", 13, v -> host.getAll(todo()));
     manage = button(s(R.string.ingame_shop_manage), 13, v -> host.manage());
-    for (Button b : new Button[] {many, manage, button("⟳ " + s(R.string.ingame_shop_refresh), 13, v -> host.refresh())}) {
+    for (Button b : new Button[] {again, many, manage, button("⟳ " + s(R.string.ingame_shop_refresh), 13, v -> { if (!busy()) host.refresh(); })}) {
       LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-2, -2);
       at.setMarginStart(dp(8));
       bottom.addView(b, at);
@@ -183,17 +206,115 @@ final class ShopScreen extends AppWindow {
   void show(List<ShopCards.Card> cards, Map<String, Integer> have, boolean owner, long free) {
     all = cards;
     this.have = have;
+    this.owner = owner;
     popular = ShopCards.popular(cards);
     asked.clear();
+    ShopCards.Card open = page.card();
     int here = 0;
     for (ShopCards.Card c : cards) if (have.containsKey(c.id)) here++;
-    foot.setText(s(R.string.ingame_shop_foot, String.format(Locale.getDefault(), "%.1f GB", free / 1073741824.0), here));
+    this.free = s(R.string.ingame_shop_foot, String.format(Locale.getDefault(), "%.1f GB", free / 1073741824.0), here);
     manage.setVisibility(owner ? View.VISIBLE : View.GONE);
     List<ShopCards.Card> todo = todo();
     many.setVisibility(todo.isEmpty() ? View.GONE : View.VISIBLE);
     many.setText(todo.isEmpty() ? "" : ShopCards.isUpdate(todo.get(0), have) ? s(R.string.ingame_shop_updates, todo.size()) : s(R.string.ingame_shop_all));
     filter(false);
+    if (page.root.getVisibility() == View.VISIBLE && open != null) {
+      ShopCards.Card now = null;
+      for (ShopCards.Card c : cards) if (c.id.equals(open.id)) now = c;
+      if (now == null) closePage(); else page.show(now, have.get(now.id), owner);
+    }
+    works();
     if (!isShowing()) Immersive.show(this);
+  }
+
+  // ---- a mod's page ----
+
+  void open(ShopCards.Card c) {
+    if (loading.isEmpty() && !restartDue) told = "";
+    page.show(c, have.get(c.id), owner);
+    paged(true);
+    works();
+    (page.get.isEnabled() ? page.get : page.list).requestFocus();
+  }
+
+  void closePage() {
+    if (page.root.getVisibility() != View.VISIBLE) return;
+    paged(false);
+    works();
+    int i = shown.indexOf(page.card());
+    grid.requestFocus();
+    if (i >= 0) grid.setSelection(i);
+  }
+
+  private void paged(boolean on) {
+    page.root.setVisibility(on ? View.VISIBLE : View.GONE);
+    for (View v : new View[] {side, find, grid}) v.setVisibility(on ? View.GONE : View.VISIBLE);
+    empty.setVisibility(!on && shown.isEmpty() ? View.VISIBLE : View.GONE);
+  }
+
+  // ---- what goes on ----
+
+  /** `id` is being loaded, `thousandth` of it (-1 not known); `line` says it for all. */
+  void loading(String id, int thousandth, String line) {
+    loading = id;
+    part = thousandth;
+    told = line;
+    works();
+  }
+
+  /** What came of it ("" nothing to say); `restart` it counts from the next start. */
+  void tell(String text, boolean restart) {
+    loading = "";
+    told = text;
+    restartDue |= restart;
+    works();
+  }
+
+  /** Something counts from the next start, from before this window too. */
+  void due() { restartDue = true; works(); }
+
+  private void works() {
+    boolean paged = page.root.getVisibility() == View.VISIBLE;
+    foot.setText(told.isEmpty() || paged ? free : told);
+    foot.setTextColor(told.isEmpty() || paged ? CoreMenu.MUTED : CoreMenu.GOLD);
+    again.setVisibility(restartDue && !paged ? View.VISIBLE : View.GONE);
+    many.setEnabled(!busy());
+    manage.setEnabled(!busy());
+    if (paged) page.work(have.get(page.card().id));
+    // (only the buttons: a list drawn anew ten times a second would jump under the finger)
+    for (int i = 0; i < grid.getChildCount(); i++) {
+      Row r = (Row) grid.getChildAt(i).getTag();
+      if (r != null && r.card != null) buttonOf(r);
+    }
+  }
+
+  boolean busy() { return !loading.isEmpty(); }
+  boolean restartDue() { return restartDue; }
+  String said() { return told; }
+
+  /** On the button: load, bring up to date, how far it is, here already. */
+  String label(ShopCards.Card c, boolean wide) {
+    String gap = wide ? "  " : "\n";
+    if (loading.equals(c.id)) return (part < 0 ? "…" : part / 10 + " %") + gap + "✕ " + s(R.string.ingame_cancel);
+    Integer here = have.get(c.id);
+    return here == null ? (wide ? "⬇  " : "") + s(R.string.ingame_shop_download) + gap + (wide ? "(" + size(c.size) + ")" : size(c.size))
+        : here < c.version ? s(R.string.ingame_update) + gap + "v" + here + " → v" + c.version : "✓ " + s(R.string.ingame_shop_here);
+  }
+
+  boolean pressable(ShopCards.Card c) {
+    if (busy()) return loading.equals(c.id);
+    Integer here = have.get(c.id);
+    return here == null || here < c.version;
+  }
+
+  void press(ShopCards.Card c) {
+    if (!pressable(c)) return;
+    if (loading.equals(c.id)) host.stop(); else host.get(c);
+  }
+
+  private void buttonOf(Row r) {
+    r.get.setText(label(r.card, false));
+    r.get.setEnabled(pressable(r.card));
   }
 
   /** The updates, or without any what is not here yet. */
@@ -223,7 +344,7 @@ final class ShopScreen extends AppWindow {
     adapter.notifyDataSetChanged();
     if (top && !shown.isEmpty()) grid.setSelection(0);
     empty.setText(all.isEmpty() ? R.string.ingame_shop_empty : R.string.ingame_shop_none);
-    empty.setVisibility(shown.isEmpty() ? View.VISIBLE : View.GONE);
+    empty.setVisibility(shown.isEmpty() && page.root.getVisibility() != View.VISIBLE ? View.VISIBLE : View.GONE);
   }
 
   private static final class Row {
@@ -249,15 +370,11 @@ final class ShopScreen extends AppWindow {
       r.about.setVisibility(c.about.isEmpty() ? View.GONE : View.VISIBLE);
       r.badge.setVisibility(popular.contains(c.id) ? View.VISIBLE : View.GONE);
       r.about.setMaxLines(popular.contains(c.id) ? 1 : 2);
-      Integer here = have.get(c.id);
-      r.get.setText(here == null ? s(R.string.ingame_shop_download) + "\n" + size(c.size)
-          : here < c.version ? s(R.string.ingame_update) + "\nv" + here + " → v" + c.version : "✓ " + s(R.string.ingame_shop_here));
-      r.get.setEnabled(here == null || here < c.version);
+      buttonOf(r);
       r.letters.setText(letters(c.name));
-      Bitmap b = c.picture.isEmpty() ? null : cache.get(c.picture);
+      Bitmap b = bitmap(c, 0);
       r.picture.setImageBitmap(b);
       r.letters.setVisibility(b == null ? View.VISIBLE : View.GONE);
-      if (b == null && !c.picture.isEmpty()) load(c);
       v.setContentDescription(c.name + ", v" + c.version + ", " + size(c.size));
       return v;
     }
@@ -295,7 +412,7 @@ final class ShopScreen extends AppWindow {
       LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(0, -2, 1);
       at.setMargins(dp(10), 0, dp(8), 0);
       v.addView(col, at);
-      r.get = button("", 13, b -> host.get(r.card));
+      r.get = button("", 13, b -> press(r.card));
       r.get.setFocusable(false);  // (the controller's A opens the card, which has the same button)
       r.get.setMaxLines(2);
       r.get.setPadding(dp(8), dp(4), dp(8), dp(4));
@@ -310,18 +427,29 @@ final class ShopScreen extends AppWindow {
     }
   }
 
-  private void load(ShopCards.Card c) {
-    if (gone || !asked.add(c.picture)) return;
+  /** The picture if it is here; else null, and it is fetched and shown once it came. */
+  Bitmap bitmap(ShopCards.Card c, int place) {
+    String name = ShopCards.picture(c, place);
+    if (name.isEmpty()) return null;
+    Bitmap b = cache.get(name);
+    if (b == null) load(c, place, name);
+    return b;
+  }
+
+  private void load(ShopCards.Card c, int place, String name) {
+    if (gone || !asked.add(name)) return;
     pictures.execute(() -> {
       Bitmap b = null;
       try {
-        byte[] data = host.picture(c);
-        if (data != null) b = BitmapFactory.decodeByteArray(data, 0, data.length);
+        byte[] data = host.picture(c, place);
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inPreferredConfig = Bitmap.Config.RGB_565;  // (JPEGs: half the memory)
+        if (data != null) b = BitmapFactory.decodeByteArray(data, 0, data.length, o);
       } catch (IOException | RuntimeException e) {
         android.util.Log.w("RE4Shop", "shop: no picture of " + c.id + ": " + e);
       }
       final Bitmap got = b;
-      if (got != null) main.post(() -> { if (!gone) { cache.put(c.picture, got); adapter.notifyDataSetChanged(); } });
+      if (got != null) main.post(() -> { if (!gone) { cache.put(name, got); asked.remove(name); adapter.notifyDataSetChanged(); page.pictures(); } });
     });
   }
 
@@ -336,9 +464,15 @@ final class ShopScreen extends AppWindow {
 
   // ---- the window ----
 
+  @Override protected boolean back() {
+    if (page.root.getVisibility() != View.VISIBLE) return false;
+    closePage();
+    return true;
+  }
   @Override protected View first() { return tabs[tab]; }
-  @Override protected void fitted(int w) { grid.setNumColumns(w >= dp(640) ? 2 : 1); }
+  @Override protected void fitted(int w) { grid.setNumColumns(w >= dp(640) ? 2 : 1); page.fitted(w >= dp(600)); }
   @Override protected void shoulder(int step) {
+    if (page.root.getVisibility() == View.VISIBLE) { page.turn(step); return; }
     tab((tab + step + tabs.length) % tabs.length);
     tabs[tab].requestFocus();
   }

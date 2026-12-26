@@ -1117,4 +1117,13 @@
     <string name="ingame_coop_own">C\'est ton propre code. C\'est l\'autre joueur qui doit le saisir.</string>
     <string name="ingame_coop_offline">Le serveur ne répond pas. Vérifie ta connexion ; les essais continuent.</string>
     <string name="ingame_coop_denied">Le serveur a refusé. Réessaie plus tard.</string>
+    <string name="ingame_shop_page_back">Retour à la liste</string>
+    <string name="ingame_shop_updated">Mis à jour : %1$s</string>
+    <string name="ingame_shop_story">À propos de ce mod</string>
+    <string name="ingame_shop_no_story">Pas encore de description.</string>
+    <string name="ingame_shop_details">Description complète (une ligne qui commence par - devient une puce)</string>
+    <string name="ingame_shop_next_start">Pris en compte au redémarrage du jeu.</string>
+    <string name="ingame_shop_absent">Non installé</string>
+    <string name="ingame_shop_picture_add">Ajouter une image</string>
+    <string name="ingame_shop_picture_drop">Retirer cette image</string>
 </resources>

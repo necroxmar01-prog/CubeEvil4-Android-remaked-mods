@@ -1135,4 +1135,13 @@
     <string name="ingame_coop_own">هذا رمزك أنت. على اللاعب الآخر كتابته.</string>
     <string name="ingame_coop_offline">الخادم لا يستجيب. تحقق من الإنترنت؛ المحاولة مستمرة.</string>
     <string name="ingame_coop_denied">رفض الخادم الطلب. حاول لاحقًا.</string>
+    <string name="ingame_shop_page_back">العودة إلى القائمة</string>
+    <string name="ingame_shop_updated">آخر تحديث: %1$s</string>
+    <string name="ingame_shop_story">عن هذا المود</string>
+    <string name="ingame_shop_no_story">لا يوجد وصف بعد.</string>
+    <string name="ingame_shop_details">الوصف الكامل (السطر الذي يبدأ بـ - يصبح نقطة)</string>
+    <string name="ingame_shop_next_start">يسري عند إعادة تشغيل اللعبة.</string>
+    <string name="ingame_shop_absent">غير مثبّت</string>
+    <string name="ingame_shop_picture_add">إضافة صورة</string>
+    <string name="ingame_shop_picture_drop">إزالة هذه الصورة</string>
 </resources>

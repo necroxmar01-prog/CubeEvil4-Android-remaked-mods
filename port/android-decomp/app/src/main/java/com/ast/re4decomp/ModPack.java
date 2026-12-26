@@ -19,7 +19,7 @@ import java.util.Locale;
  *   name=Ashley Remake
  *   version=5
  *   start=off                         (optional: a new pack of a collection comes switched off)
- *   author=DevParalax                 (optional, for the mod library's card: author, about, kind; ShopCards)
+ *   author=DevParalax                 (optional, for the mod library's card: author, about, kind, details with \\n between lines; ShopCards)
  *   replaces=Old folder;Ashley_v*     (optional: folder names of versions from before; * at the end: any that begin so)
  *
  * install() puts it in place of every version of it: the same id, or a folder it names. The player's choices stay (on or
@@ -34,7 +34,7 @@ final class ModPack {
   final String id, name;
   final int version;
   final boolean startOff;
-  String author = "", about = "", kind = "";
+  String author = "", about = "", kind = "", details = "";
   final List<String> replaces;
 
   private ModPack(String id, String name, int version, boolean startOff, List<String> replaces) {
@@ -77,7 +77,7 @@ final class ModPack {
       int version = 0;
       boolean off = false;
       List<String> replaces = new ArrayList<>();
-      String author = "", about = "", kind = "";
+      String author = "", about = "", kind = "", details = "";
       try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
         for (String line; (line = r.readLine()) != null;) {
           int eq = line.indexOf('=');
@@ -86,6 +86,7 @@ final class ModPack {
           if (key.equals("name")) name = value;
           if (key.equals("author")) author = value;
           if (key.equals("about")) about = value;
+          if (key.equals("details")) details = value.replace("\\n", "\n");
           if (key.equals("kind")) kind = value.toLowerCase(Locale.ROOT);
           if (key.equals("start")) off = value.equalsIgnoreCase("off");
           if (key.equals("version") && value.matches("\\d{1,6}")) version = Integer.parseInt(value);
@@ -96,7 +97,7 @@ final class ModPack {
       }
       if (id.isEmpty()) continue;
       ModPack p = new ModPack(id, name.isEmpty() ? pack.getName() : name, version, off, replaces);
-      p.author = author; p.about = about; p.kind = kind;
+      p.author = author; p.about = about; p.kind = kind; p.details = details;
       return p;
     }
     return null;

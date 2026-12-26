@@ -670,6 +670,9 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       coreSettings += ";RE4_SKIP_INTRO=1";
       Log.i(TAG, "skip intro: on (the game's logos before the title menu are left out)");
     }
+    // the title's row for two players (runtime/berserker.cpp): from the start; told after 3 s it came too late with
+    // "Skip intro", whose title menu is there after 2.4 s (DevJunior's report of 26.12.2026)
+    if (!settings.contains("RE4_COOP_ROW=")) coreSettings += ";RE4_COOP_ROW=1";
     // the app's own folder (on the shared storage, else internal), where test switches write (RE4_AUDIO_WAV)
     AppStorage.base(this);
     // Management -> "Delete All Data" (0.99.15, PlayerWipe): the memory card and the instant save go before the core
@@ -908,10 +911,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       main.postDelayed(() -> {
         if (isFinishing()) return;
         TwoPlayers.sendAshleyLook(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
-        if (menuSupported) {
-          CoreBridge.netCodes("coop:on");  // (the title's menu has a row for two players: runtime/berserker.cpp)
-          coopRow = true;
-        }
+        coopRow = menuSupported;
         sendChallenge(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
       }, 3000);
       // the cheat "Leon's jacket" (1.0; a test script's RE4_LEON_JACKET wins)
@@ -1614,7 +1614,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     }
 
     @Override public void importDiscs() { openStartScreen("menu: import other discs"); }
-    @Override public void openShop() { newShop(); shop.start(); }
+    @Override public void openShop() { if (shop != null && shop.loading()) { shop.reopen(); return; } newShop(); shop.start(); }
     @Override public boolean openCoop() { CoreActivity.this.openCoop(false); return true; }
 
     @Override public void importTexturePack(TexturePacks.Listener listener) {

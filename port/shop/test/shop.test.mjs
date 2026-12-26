@@ -180,3 +180,29 @@ test('a damaged upload, bad names, limits', async () => {
   for (let i = 0; i < 6; i++) many.push((await new Phone('10.8.8.8').ask(`P${i}`)).status);
   assert.deepEqual(many, [201, 201, 201, 201, 201, 429]);
 });
+
+test('a mod\'s page: the long text and its pictures', async () => {
+  const owner = new Phone(), ana = new Phone(), jpg = (n) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, n)]);
+  await owner.ask('Jose'); await owner.call('POST', '/v1/owner', { key: OWNER_KEY });
+  await ana.ask('Ana'); await owner.call('PUT', `/v1/devices/${ana.id}`, { status: 'approved' });
+  await owner.call('PUT', '/v1/mods/iglesia?version=1&name=Iglesia', Buffer.from('PK iglesia'));
+  const one = async () => (await ana.call('GET', '/v1/mods')).value.mods.find((m) => m.id === 'iglesia');
+  assert.deepEqual([(await one()).details, (await one()).shots], ['', '']);
+  const details = 'Ashley y Leon.\r\n\r\n\r\n\r\n- Animación nueva\n- ' + 'á'.repeat(1000);
+  assert.equal((await owner.call('PUT', '/v1/mods/iglesia/card', { author: 'J', about: 'La escena', kind: 'play', details })).status, 200);
+  assert.ok((await one()).details.startsWith('Ashley y Leon.\n\n- Animación nueva\n- ááá'));
+  await owner.call('PUT', '/v1/mods/iglesia/card', { author: 'J', about: 'Otra', kind: 'play' });  // (an app from before)
+  assert.ok((await one()).details.length > 900);
+  refused(await ana.call('PUT', '/v1/mods/iglesia/picture/1', jpg(1)), 403, 'not-owner');
+  refused(await owner.call('PUT', '/v1/mods/iglesia/picture/5', jpg(1)), 404, 'not-found');
+  refused(await owner.call('GET', '/v1/mods/iglesia/file/1'), 404, 'not-found');
+  for (const n of [1, 2]) assert.equal((await owner.call('PUT', `/v1/mods/iglesia/picture/${n}`, jpg(7))).status, 200);
+  assert.match((await one()).shots, /^1:iglesia\/1-[0-9a-f]{16}\.jpg 2:iglesia\/2-[0-9a-f]{16}\.jpg$/);
+  assert.equal((await one()).picture, '');
+  refused(await ana.call('DELETE', '/v1/mods/iglesia/picture/1'), 403, 'not-owner');
+  assert.equal((await owner.call('DELETE', '/v1/mods/iglesia/picture/1')).status, 200);
+  refused(await ana.call('GET', '/v1/mods/iglesia/picture/1'), 404, 'not-found');
+  assert.deepEqual((await ana.call('GET', '/v1/mods/iglesia/picture/2')).raw, jpg(7));
+  assert.equal((await owner.call('DELETE', '/v1/mods/iglesia')).status, 200);
+  assert.equal((await (await mf.getR2Bucket('MODS')).list({ prefix: 'iglesia/' })).objects.length, 0);
+});

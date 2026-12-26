@@ -1104,4 +1104,13 @@
     <string name="ingame_coop_own">Itu kodemu sendiri. Pemain lain yang harus mengetiknya.</string>
     <string name="ingame_coop_offline">Server tidak menjawab. Periksa internetmu; masih terus dicoba.</string>
     <string name="ingame_coop_denied">Server menolak. Coba lagi nanti.</string>
+    <string name="ingame_shop_page_back">Kembali ke daftar</string>
+    <string name="ingame_shop_updated">Diperbarui: %1$s</string>
+    <string name="ingame_shop_story">Tentang mod ini</string>
+    <string name="ingame_shop_no_story">Belum ada deskripsi.</string>
+    <string name="ingame_shop_details">Deskripsi lengkap (baris yang diawali - menjadi poin)</string>
+    <string name="ingame_shop_next_start">Berlaku setelah permainan dimulai ulang.</string>
+    <string name="ingame_shop_absent">Belum terpasang</string>
+    <string name="ingame_shop_picture_add">Tambah gambar</string>
+    <string name="ingame_shop_picture_drop">Hapus gambar ini</string>
 </resources>

@@ -732,8 +732,8 @@ int re4_net_mods_text(const char* text, char* out, int size);  // runtime/net_mo
 static std::atomic<int> gCoopOn{0}, gCoopAsked{0};
 extern "C" int re4_coop_on(void)
 {
-    static const bool test = getenv("RE4_COOP_ROW") != nullptr;  // (the PC checks)
-    return gCoopOn.load() || test;
+    static const bool set = getenv("RE4_COOP_ROW") != nullptr;  // (the app's, before the core starts)
+    return gCoopOn.load() || set;
 }
 extern "C" void re4_coop_ask(void)
 {
