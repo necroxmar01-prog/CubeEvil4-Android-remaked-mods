@@ -27324,3 +27324,7 @@ DevJunior, 17:35, mit Bildern: „no sale la opción de multijugador“, „una 
 - Server: Tabellen `pages`, `shots`; `/picture/<1..4>`; ältere APKs gehen weiter.
 - Startbildschirm: „Mods herunterladen“ ist weg (nur noch im Menü des Spiels, Mods).
 - Test: Server 6/6, `ShopTests` (1243), `MenuPagesTest` (Seite, Laden im Knopf, gezeichnet), Kern i686. Auf Geräten ungetestet.
+
+## 26.12.2026 (35): Der Weg zum Besitzerschlüssel ist nicht mehr zu sehen
+
+DevJunior, 18:22: „Mejor al gesto“. Der Knopf „Dueño“ stand für jeden im Fenster, das nach dem Namen fragt, und beim Warten auf die Freigabe. Er ist weg; wer den Titel dieses Fensters drei Sekunden hält, wird nach dem Schlüssel gefragt (`ModShop.held`). Das versteckt nur: Schutz ist weiter der Server (Schlüssel, fünf Versuche je Stunde). Geprüft: `MenuPagesTest.theModShop` (Tippen tut nichts, Halten fragt). Auf Geräten ungetestet.

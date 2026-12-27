@@ -210,9 +210,8 @@ final class ModShop {
   private void askName() {
     EditText name = field(R.string.ingame_shop_name, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME
         | InputType.TYPE_TEXT_FLAG_CAP_WORDS, 40);
-    show(box(R.string.ingame_shop).setMessage(R.string.ingame_shop_ask).setView(framed(name))
+    show(held(() -> askOwnerKey(name.getText().toString().trim())).setMessage(R.string.ingame_shop_ask).setView(framed(name))
         .setPositiveButton(R.string.ingame_shop_request, (d, w) -> request(name.getText().toString().trim(), this::waiting))
-        .setNeutralButton(R.string.ingame_shop_owner, (d, w) -> askOwnerKey(name.getText().toString().trim()))
         .setNegativeButton(android.R.string.cancel, null));
   }
 
@@ -227,10 +226,29 @@ final class ModShop {
   }
 
   private void waiting() {
-    show(box(R.string.ingame_shop).setMessage(R.string.ingame_shop_waiting)
+    show(held(() -> askOwnerKey("")).setMessage(R.string.ingame_shop_waiting)
         .setPositiveButton(R.string.ingame_shop_check, (d, w) -> start())
-        .setNeutralButton(R.string.ingame_shop_owner, (d, w) -> askOwnerKey(""))
         .setNegativeButton(android.R.string.ok, null));
+  }
+
+  static final int HOLD_MS = 3000;
+
+  /** A box whose title, held for three seconds, leads to the owner's key: the others see no word of it (DevJunior,
+   *  26.12.2026). Only out of sight; what keeps them out is the server, which wants the key. */
+  @android.annotation.SuppressLint("ClickableViewAccessibility")
+  private AlertDialog.Builder held(Runnable then) {
+    TextView title = new TextView(activity);
+    title.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_DialogWindowTitle);
+    title.setText(R.string.ingame_shop);
+    title.setPadding(dp(24), dp(18), dp(24), dp(10));
+    final Runnable open = () -> { if (!closed && title.isAttachedToWindow()) then.run(); };
+    title.setOnTouchListener((v, e) -> {
+      int what = e.getActionMasked();
+      if (what == android.view.MotionEvent.ACTION_DOWN) main.postDelayed(open, HOLD_MS);
+      if (what == android.view.MotionEvent.ACTION_UP || what == android.view.MotionEvent.ACTION_CANCEL) main.removeCallbacks(open);
+      return true;
+    });
+    return new AlertDialog.Builder(activity).setCustomTitle(title);
   }
 
   private void askOwnerKey(String name) {

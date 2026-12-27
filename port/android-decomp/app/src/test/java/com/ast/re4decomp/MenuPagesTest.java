@@ -123,6 +123,21 @@ public class MenuPagesTest {
       ask.setAccessible(true);
       ask.invoke(shop);
       assertTrue(org.robolectric.shadows.ShadowDialog.getLatestDialog().isShowing());
+      // nothing tells of the owner; the title held for three seconds asks for his key, a tap does not
+      android.app.Dialog asks = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+      String owner = controller.get().getString(R.string.ingame_shop_owner), help = controller.get().getString(R.string.ingame_shop_key_help);
+      assertFalse(words(asks), words(asks).contains(owner + "\n"));
+      android.view.View title = titled(asks.getWindow().getDecorView(), controller.get().getString(R.string.ingame_shop));
+      assertNotNull(title);
+      long now = android.os.SystemClock.uptimeMillis();
+      title.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, 5, 5, 0));
+      Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000));
+      title.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now + 1000, android.view.MotionEvent.ACTION_UP, 5, 5, 0));
+      Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(4000));
+      assertSame(asks, org.robolectric.shadows.ShadowDialog.getLatestDialog());
+      title.dispatchTouchEvent(android.view.MotionEvent.obtain(now, now, android.view.MotionEvent.ACTION_DOWN, 5, 5, 0));
+      Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ModShop.HOLD_MS + 100));
+      assertTrue(texts(org.robolectric.shadows.ShadowDialog.getLatestDialog().getWindow().getDecorView()).contains(help));
       java.util.List<ModShop.Up> up = new java.util.ArrayList<>();
       ShopPacks.Found plain = new ShopPacks.Found(null, "", "Mi Mod", ModPack.of("mi-mod", "Mi Mod", 0), true);
       up.add(new ModShop.Up(plain, 0));
@@ -152,6 +167,14 @@ public class MenuPagesTest {
     if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) {
       android.widget.GridView g = grid(((android.view.ViewGroup) v).getChildAt(i));
       if (g != null) return g;
+    }
+    return null;
+  }
+  private static android.view.View titled(android.view.View v, String text) {
+    if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) return v;
+    if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) {
+      android.view.View f = titled(((android.view.ViewGroup) v).getChildAt(i), text);
+      if (f != null) return f;
     }
     return null;
   }
