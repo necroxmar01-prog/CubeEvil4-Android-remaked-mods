@@ -49,7 +49,7 @@ jobs:
       - name: The mod library as drawn (a picture in letters)
         if: always()
         run: |
-          for n in page loading coop start; do
+          for n in mods page loading coop start; do
             f=$(find port/android-decomp -name $n.jpg | head -1); [ -z "$f" ] || { echo "== $n"; base64 -w 200 "$f"; }
           done
 
@@ -94,6 +94,8 @@ jobs:
           java -cp /tmp/jt com.ast.re4decomp.ShareLinkTests
           javac -d /tmp/jt $src/ModSwitch.java $src/ModPack.java $src/ShareLink.java $src/ShopFile.java $src/ShopPacks.java $src/ShopCards.java $src/MusicStore.java port/android-decomp/tests/ShopTests.java
           java -cp /tmp/jt com.ast.re4decomp.ShopTests
+          javac -d /tmp/jt $src/ModSwitch.java $src/ModPack.java $src/ShareLink.java $src/ShopFile.java $src/ShopCards.java $src/MusicStore.java $src/ModList.java port/android-decomp/tests/ModListTests.java
+          java -cp /tmp/jt com.ast.re4decomp.ModListTests
           javac -d /tmp/jt $src/CoopRoom.java port/android-decomp/tests/CoopRoomTests.java
           java -cp /tmp/jt com.ast.re4decomp.CoopRoomTests
 

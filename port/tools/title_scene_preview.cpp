@@ -80,13 +80,17 @@ struct Screen {
                 if (i < 0 || j < 0 || k <= 0) continue;
                 const float u = a.u * i + b.u * j + c.u * k, v = a.v * i + b.v * j + c.v * k;
                 float m[4], n[4];
-                gPic[s.pic].at(u, v, s.pic == kMist, m);
+                gPic[s.pic].at(u, v, s.pic == kMist || s.pic == kGround, m);
                 float col[3] = {q8(a.c.r * i + b.c.r * j + c.c.r * k), q8(a.c.g * i + b.c.g * j + c.c.g * k), q8(a.c.b * i + b.c.b * j + c.c.b * k)};
                 float al = q8(a.c.a * i + b.c.a * j + c.c.a * k);
                 if (s.kind == kMask) {
                     al = q8(al * m[3]);
+                } else if (s.kind == kThing || s.kind == kFloor) {
+                    for (int q = 0; q < 3; q++) col[q] = q8(m[q] + (col[q] - m[q]) * al);
+                    al = 1.0f;
+                    if (s.kind == kThing) gPic[s.second].at(u, v, false, n), al = n[3];
                 } else {
-                    gPic[s.second].at(s.kind == kFarWood ? u * 0.5f + s.part : u, v, false, n);
+                    gPic[s.second].at(u, v, false, n);
                     for (int q = 0; q < 3; q++) col[q] = s.kind == kFarWood ? q8(q8(m[q] * col[q]) * n[q] * 2) : q8(m[q] * col[q]);
                     if (s.kind == kLayer) al = q8(al * n[3]);
                 }
@@ -126,7 +130,7 @@ int main(int argc, char** argv)
     for (int i = 0; i < atoi(argv[7]); i++) {
         gOut.assign((size_t) W * H * 3, 0.0f);
         Screen s;
-        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, 1, getenv("NO_LOGO") == nullptr};
+        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, getenv("NO_LOGO") == nullptr};
         view(&scene.left, &scene.right, &scene.top, &scene.bottom, (float) W / H, 0.0f, 0.0f);
         gK = W / (scene.right - scene.left), gLeft = scene.left, gTop = scene.top;
         gQuads = 0;

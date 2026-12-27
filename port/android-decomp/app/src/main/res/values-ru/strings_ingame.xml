@@ -802,12 +802,16 @@
     <string name="ingame_mods_changed">Изменения модов действуют после перезапуска. Прогресс с последнего сохранения будет потерян.</string>
     <string name="ingame_mods_others_off">Выключены, потому что заменяют те же файлы: %1$s</string>
     <string name="ingame_mods_none">Модов нет</string>
-    <plurals name="ingame_mod_line">
-        <item quantity="one">%1$s: %2$d файл</item>
-        <item quantity="few">%1$s: %2$d файла</item>
-        <item quantity="many">%1$s: %2$d файлов</item>
-        <item quantity="other">%1$s: файлов: %2$d</item>
-    </plurals>
+    <string name="ingame_mods_title">Mods by DevParalax</string>
+    <string name="ingame_mods_manage">Управление модами</string>
+    <string name="ingame_mods_tab_on">Включены</string>
+    <string name="ingame_mods_tab_off">Отключены</string>
+    <string name="ingame_mods_in_use">Модов в работе: %1$d из %2$d</string>
+    <string name="ingame_mods_filter">Фильтр: %1$s</string>
+    <string name="ingame_mods_configure">Настроить</string>
+    <string name="ingame_mods_details">Подробнее</string>
+    <string name="ingame_mods_add">Добавить моды</string>
+    <string name="ingame_mods_by_size">Самые большие</string>
     <string name="ingame_mod_add">Добавить папку мода</string>
     <string name="ingame_mod_add_zip">Добавить моды .zip (один или несколько)</string>
     <string name="ingame_mod_add_all">Добавить все моды из папки</string>

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Packs the title menu's forest (port/tools/title_forest.cpp, an own work of this project) for runtime/title_scene.cpp.
 
-  title_scene.py DIR_WITH_THE_BINS WIDTH HEIGHT OUT.bin LOGO.png      (the lettering: port/tools/title_logo.py)
+  title_scene.py DIR_WITH_THE_BINS OUT.bin LOGO.png      (the lettering: port/tools/title_logo.py)
 
 The file: "TSC2", the number of pictures (u32 little-endian), then per picture its GameCube texture format u16, width u16, height
 u16, 0 u16, the bytes u32, the packed bytes u32, and those: the texels as the graphics chip reads them, deflated. Pictures:
-  0, 1  the far wood's detail (CMPR), its left and right half: the picture through twice picture 2
-  2     the far wood without its detail (RGBA8): its soft light in fine steps
-  3, 4  the nearer trees' colour (CMPR), twice as bright as it is; 5, 6 how much they cover (I4)
-  7, 8, 9, 10  what stands before us, the same way
-  11, 12  the moonlight in the mist, two patterns (I8); 13 mist (I8), goes on at its edges
-  14, 15  the lettering's colour (CMPR) and shape (I4)
+  0     the far wood's detail (CMPR): the picture through twice picture 1
+  1     the far wood without its detail (RGBA8): its soft light in fine steps
+  2, 3  four trunks: their colour (CMPR), how much they cover (I4); 4, 5  crowns, bushes, fern, grass, the same way
+  6     the ground (CMPR), goes on along the path
+  7, 8  the moonlight in the mist, two patterns (I8); 9  mist (I8), goes on at its edges
+  10, 11  the lettering's colour (CMPR) and shape (I4)
 """
 import struct
 import sys
@@ -118,26 +118,28 @@ def noise(w, h, cells, octaves, seed):  # goes on at its edges
 
 
 def main():
-    d, w, h, name = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
-    load = lambda n, c, w=w, h=h: np.fromfile("%s/%s.bin" % (d, n), np.float32).reshape(h, w, c)
-    half = w // 2
+    d, name = sys.argv[1], sys.argv[2]
+    load = lambda n, h, w, c: np.fromfile("%s/%s.bin" % (d, n), np.float32).reshape(h, w, c)
     pics = []
-    far = tone(load("far", 3))
-    soft = cv2.resize(cv2.GaussianBlur(far, (0, 0), 7), (512, 208), interpolation=cv2.INTER_AREA)
+    far = tone(load("far", 424, 1024, 3) * 1.22)
+    soft = cv2.resize(cv2.GaussianBlur(far, (0, 0), 4), (512, 208), interpolation=cv2.INTER_AREA)
     soft = np.maximum(np.rint(soft * 255), 2) / 255
-    detail = far / (2 * np.maximum(cv2.resize(soft, (w, h), interpolation=cv2.INTER_LINEAR), 1e-3))
-    pics += [(0xE, detail[:, :half]), (0xE, detail[:, half:]), (6, soft)]
-    for n in ("mid", "near"):
-        m = load(n, 4)
-        c = spread(tone(m[..., :3]), m[..., 3:]) * 2
-        pics += [(0xE, c[:, :half]), (0xE, c[:, half:]), (0, m[:, :half, 3]), (0, m[:, half:, 3])]
+    pics += [(0xE, far / (2 * np.maximum(cv2.resize(soft, (1024, 424), interpolation=cv2.INTER_LINEAR), 1e-3))), (6, soft)]
+    for n, cells in (("stems", ((0, 1024),)), ("leaves", ((0, 512), (512, 256), (768, 256)))):
+        m = load(n, 1024, 1024, 4)
+        cover = m[..., 3:].copy()
+        for top, high in cells:  # the feet run out in the grass and the earth
+            cover[top + high - 26:top + high] *= np.linspace(1, 0, 26)[:, None, None]
+        cover[:3] = cover[:, :2] = cover[:, -2:] = 0
+        pics += [(0xE, spread(tone(m[..., :3] * 1.45), m[..., 3:])), (0, cover[..., 0])]
+    pics.append((0xE, tone(load("ground", 1024, 1024, 3) * .80)))
     for n in ("shaft0", "shaft1"):
-        s = load(n, 1, w // 4, h // 4)[..., 0]
-        s = np.clip(s - .78 * cv2.GaussianBlur(s, (0, 0), w / 36), 0, None)
+        s = load(n, 212, 512, 1)[..., 0]
+        s = np.clip(s - .78 * cv2.GaussianBlur(s, (0, 0), 57), 0, None)
         s = cv2.resize(cv2.GaussianBlur(s, (0, 0), 1.2), (512, 208), interpolation=cv2.INTER_CUBIC)
         pics.append((1, np.clip(s / np.percentile(s, 99.7), 0, 1)))
     pics.append((1, np.clip(noise(256, 128, (5, 6), 5, 40) * 1.35 - .15, 0, 1)))
-    logo = cv2.cvtColor(cv2.imread(sys.argv[5], cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA).astype(np.float32) / 255
+    logo = cv2.cvtColor(cv2.imread(sys.argv[3], cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA).astype(np.float32) / 255
     pics += [(0xE, logo[..., :3]), (0, logo[..., 3])]
     out = bytearray(b"TSC2" + struct.pack("<I", len(pics)))
     for f, m in pics:

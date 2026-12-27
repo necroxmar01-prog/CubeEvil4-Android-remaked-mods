@@ -242,6 +242,66 @@ public class MenuPagesTest {
     }
   }
 
+  /** The installed mods' window (DevJunior's picture of 26.12.2026): its rows, tabs, search and switches, and drawn. */
+  @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+  @Config(sdk = 33, application = Application.class, shadows = MenuPagesTest.Bridge.class, qualifiers = "es-w870dp-h392dp-land-xhdpi")
+  public void theModsDrawn() throws Exception {
+    java.io.File dir = java.nio.file.Files.createTempDirectory("mods").toFile();
+    final java.util.List<ModList.Row> rows = new java.util.ArrayList<>();
+    String[][] all = {{"Leon RE2 Remake", "character", "1", "1"}, {"Escena Iglesia Ashley", "play", "1", "1"}, {"Ashley Heather", "character", "0", "2"},
+        {"SG-09", "weapon", "1", "2"}, {"MusicMod", "sound", "1", "0"}, {"Remake Pueblo", "weapon", "1", "10"}, {"Mochila Combate", "character", "0", "1"}};
+    for (int i = 0; i < all.length; i++) {
+      ModList.Row r = new ModList.Row();
+      r.folder = r.name = all[i][0]; r.kind = all[i][1]; r.on = "1".equals(all[i][2]); r.version = Integer.parseInt(all[i][3]);
+      r.author = "DevParalax"; r.bytes = 3_200_000L * (i + 1); r.files = i + 1;
+      if (i == 3) { r.models = 2; r.used = 1; r.weapons = true; }
+      if (i == 4) r.songs = 4;
+      if (i != 4 && i != 6) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(384, 384, android.graphics.Bitmap.Config.ARGB_8888);
+        b.eraseColor(0xff304050 + i * 0x00201008);
+        r.picture = new java.io.File(dir, i + ".jpg");
+        try (java.io.FileOutputStream f = new java.io.FileOutputStream(r.picture)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
+      }
+      rows.add(r);
+    }
+    try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
+      final StringBuilder did = new StringBuilder();
+      ModsScreen screen = new ModsScreen(controller.get(), "1.2.9", new ModsScreen.Host() {
+        @Override public java.util.List<ModList.Row> rows() { return rows; }
+        @Override public long free() { return 56_900_000_000L; }
+        @Override public String[] turn(String folder, boolean on) { did.append(folder).append(on ? "+" : "-"); return new String[] {"Otra"}; }
+        @Override public void choose(ModList.Row row) { did.append("?").append(row.folder); }
+        @Override public boolean remove(String folder) { return true; }
+        @Override public void removeAll() { }
+        @Override public void add(int how) { }
+        @Override public void songs() { }
+        @Override public Runnable library() { return () -> { }; }
+        @Override public void restart() { did.append("!"); }
+        @Override public void game() { }
+        @Override public void closed() { did.append("."); }
+      });
+      Immersive.show(screen);
+      screen.refresh();
+      LinearLayout list = (LinearLayout) field(screen, "list");
+      for (int i = 0; i < 100 && list.getChildCount() < rows.size(); i++) { Thread.sleep(30); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
+      for (int i = 0; i < 20; i++) { Thread.sleep(20); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
+      assertEquals(7, list.getChildCount());
+      assertTrue(words(screen), words(screen).contains("Todos (7)") && words(screen).contains("Activados (5)") && words(screen).contains("Desactivados (2)"));
+      draw(screen, "mods");
+      assertTrue("three rows to be seen", ((android.view.View) list.getParent()).getHeight() >= 3 * 62 * 2);
+      list.getChildAt(0).performClick();  // by name: Ashley Heather, off until now
+      assertTrue(did.toString(), did.toString().startsWith("Ashley Heather+"));
+      for (int i = 0; i < 10; i++) { Thread.sleep(20); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
+      assertTrue(words(screen), words(screen).contains("Otra") && words(screen).contains("Reiniciar"));
+      screen.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BUTTON_L1));  // to the last tab
+      assertEquals("only what is off", 1, list.getChildCount());
+      ((android.widget.EditText) field(screen, "search")).setText("nada");
+      assertEquals(0, list.getChildCount());
+      screen.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BUTTON_B));
+      assertFalse(screen.isShowing());
+    }
+  }
+
   /** Two players' window: every state of it, and drawn as on a phone (DevJunior, 26.12.2026). */
   @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
   @Config(sdk = 33, application = Application.class, shadows = MenuPagesTest.Bridge.class, qualifiers = "es-w870dp-h392dp-land-xhdpi")

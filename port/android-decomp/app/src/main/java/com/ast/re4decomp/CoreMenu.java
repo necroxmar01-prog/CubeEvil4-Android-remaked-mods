@@ -265,6 +265,10 @@ final class CoreMenu extends Dialog {
     default boolean openCoop() { return false; }
     /** The mod library over the game (ModShop). */
     default void openShop() { }
+    /** The installed mods' own window (ModsScreen). */
+    default void openMods() { }
+    /** Something about the mods changed: that window reads them anew. */
+    default void modsChanged() { }
     /** Every mod pack goes (the menu asked first); the game restarts so the disc's files count again. */
     void removeMods();
     /** Every mod in a folder the player picks (ModStore.copyAll; Mods by DevParalax, 26.11.2026). */
@@ -360,8 +364,6 @@ final class CoreMenu extends Dialog {
   private int cheatBits;  // the cheat switches as the page sent them last (CoreActivity.CHEATS)
   private Button exportAll, exportZip, saveSlot, loadSlot;
   private TextView modsLine;
-  private MenuLayout.Buttons modsBox;
-  private Button modsRemove;
   private final View.OnLayoutChangeListener windowLayout = (v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
     if (r - l != oldR - oldL || b - t != oldB - oldT) resizeWindow();
   };
@@ -1005,7 +1007,7 @@ final class CoreMenu extends Dialog {
     if (working) return;
     scrollY[page] = scroll.getScrollY(); page = next; ++requestSerial;
     body.removeAllViews(); graphicsLine = null; above60Hint = null; cardLine = null; exportAll = null; modsLine = null;
-    modsRemove = null; modsBox = null; cheatStatus = null;
+    cheatStatus = null;
     hdStatus = null; hdImport = null;
     bindingButtons = null; controllerButton = null; mapStatus = null;
     if (next != CONTROLLER) { captureAction = -1; main.removeCallbacks(captureTimeout); }
@@ -3258,6 +3260,16 @@ final class CoreMenu extends Dialog {
    *  the remake's gameplay (from Controls), the melee moves, Leon's outfit and the weapon on his back (from Cheats)
    *  and the mod packs (from Management). The preference keys and the host's callbacks stay as they were. */
   private void mods() {
+    // mods: files that replace the disc's (character skins; wish of the project owner, 08.11.2026), in a window of their own
+    // since DevJunior's picture of it (26.12.2026: "Y mira interfaz para el menú de mods"; ModsScreen)
+    heading(R.string.ingame_mod_packs);
+    modsLine = text("", 15, false); modsLine.setPadding(dp(MenuLayout.GAP), 0, dp(MenuLayout.GAP), dp(4)); body.addView(modsLine);
+    MenuLayout.Buttons modButtons = buttonsRow(body);
+    cellAction(modButtons, s(R.string.ingame_mods_manage), v -> host.openMods());
+    if (ModShop.here()) cellAction(modButtons, s(R.string.ingame_shop), v -> host.openShop());
+    help(R.string.ingame_mods_help); help(R.string.ingame_mods_collection_help);
+    help(R.string.ingame_mod_weapons_help);
+    refreshMods();
     // "Free movement", "Move while aiming" (patch 0900, runtime/free_move.cpp), "D-pad quick slots"
     // (runtime/quick_slots.cpp) and "Knife parry" (runtime/parry.cpp), as in the remake
     heading(R.string.ingame_remake_gameplay);
@@ -3282,18 +3294,6 @@ final class CoreMenu extends Dialog {
     challenge();
     melee();
     wardrobe();
-    // mods: files that replace the disc's (character skins; wish of the project owner, 08.11.2026)
-    heading(R.string.ingame_mod_packs); help(R.string.ingame_mods_help); help(R.string.ingame_mods_collection_help);
-    help(R.string.ingame_mod_weapons_help);
-    modsLine = text("", 15, false); modsLine.setPadding(dp(MenuLayout.GAP), 0, dp(MenuLayout.GAP), 0); body.addView(modsLine);
-    modsBox = buttonsRow(body);
-    MenuLayout.Buttons modButtons = buttonsRow(body);
-    if (ModShop.here()) cellAction(modButtons, s(R.string.ingame_shop), v -> host.openShop());
-    cellAction(modButtons, s(R.string.ingame_mod_add), v -> host.addMod());
-    cellAction(modButtons, s(R.string.ingame_mod_add_zip), v -> host.addModZip());
-    cellAction(modButtons, s(R.string.ingame_mod_add_all), v -> host.addAllMods());
-    cellAction(modButtons, s(R.string.ingame_mus_songs), v -> { placing = null; songGroups(false); });
-    modsRemove = cellAction(modButtons, s(R.string.ingame_mods_remove), v -> askRemoveMods()); refreshMods();
   }
   /** "Leon's outfit" and "Weapon on the back" (wishes of DevJunior, 09.11.2026; runtime/wardrobe.cpp): the outfit
    *  the story gives him or always the first or the second, at once (the room starts again where he stands); the
@@ -3628,78 +3628,21 @@ final class CoreMenu extends Dialog {
     // Ready adds no information beyond the enabled buttons; keep useful progress/errors visible.
     slotStatus.setVisibility(message == R.string.ingame_instant_ready ? View.GONE : View.VISIBLE);
   }
-  /** Under "Mods": a switch per pack (its name and files, on or off), or "No mods". */
+  /** Under "Mods": how many packs there are and how many of them are on; the mods' window reads them anew. */
   void refreshMods() {
-    if (modsLine == null || modsRemove == null || modsBox == null) return;
+    host.modsChanged();
+    if (modsLine == null) return;
     String[] packs = host.modPacks();
-    modsBox.removeAllViews();
-    for (String row : packs) {
-      String[] p = row.split("\t", 3);
-      final String name = p[0];
-      int files = p.length > 1 ? Integer.parseInt(p[1]) : 0;
-      boolean on = p.length < 3 || !"0".equals(p[2]);
-      String version = host.modVersion(name);
-      final String shown = version.isEmpty() ? name : name + " " + version;
-      String label = getContext().getResources().getQuantityString(R.plurals.ingame_mod_line, files, shown, files);
-      // (Mods by DevParalax, 26.11.2026, DevJunior: "un icono de eliminación … como de basura color rojo") one row per
-      // pack: its switch, and beside it a square button with a red waste bin that removes it (askRemoveMod)
-      LinearLayout line = new LinearLayout(getContext());
-      line.setOrientation(LinearLayout.HORIZONTAL);
-      // (DevJunior, 23.12.2026: "tiene que aparecer como tal solito en el menú principal de mods ya sea paquete o arma
-      // solitaria, pero al hacer click te lleve a otro menú para escoger qué arma va a reemplazar el modelo") a pack with
-      // weapons opens its models; any other one is switched here
-      final String[] models = host.modModels(name);
-      final boolean guns = models != null && models.length > 0;
-      final int songs = guns ? 0 : host.packSongs(name);
-      Button b = button("", v -> {
-        if (guns) packModels(name, false);
-        else if (songs > 0) packSongs(name, false);
-        else switchMod(name, !v.isSelected());
-      });
-      b.setMinHeight(dp(64)); b.setMinimumHeight(dp(64));
-      line.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-      android.widget.ImageButton bin = new android.widget.ImageButton(getContext());
-      StateListDrawable binLook = new StateListDrawable();
-      binLook.addState(new int[] {android.R.attr.state_focused}, focused());
-      binLook.addState(new int[] {android.R.attr.state_pressed}, shape(ACTIVE, 0xffe5484d, 6));
-      binLook.addState(new int[0], shape(SURFACE, BORDER, 6));
-      bin.setBackground(binLook);
-      bin.setImageResource(R.drawable.ic_trash);
-      bin.setScaleType(android.widget.ImageView.ScaleType.CENTER);
-      bin.setContentDescription(getContext().getString(R.string.ingame_mod_remove_one, name));
-      bin.setFocusable(true);
-      bin.setId(View.generateViewId());
-      bin.setOnClickListener(v -> askRemoveMod(name));
-      LinearLayout.LayoutParams binLp = new LinearLayout.LayoutParams(dp(64), dp(64));
-      binLp.setMarginStart(dp(8));
-      binLp.gravity = Gravity.CENTER_VERTICAL;
-      line.addView(bin, binLp);
-      modsBox.addButton(line);
-      if (guns) {
-        int used = 0;
-        for (String m : models) if (!m.endsWith("\t")) used++;
-        b.setSelected(on && (used > 0 || !host.modOnlyWeapons(name)));
-        b.setText(twoLines(shown, models.length == 1 ? modelLine(models[0])
-            : getContext().getString(R.string.ingame_mod_weapon_count, used, models.length)));
-        continue;
-      }
-      b.setSelected(on);
-      if (songs > 0) {
-        b.setText(twoLines(shown, on ? getContext().getString(R.string.ingame_mus_pack_songs, songs) : s(R.string.ingame_off)));
-        continue;
-      }
-      b.setText(getContext().getString(R.string.ingame_toggle_value, label, s(on ? R.string.ingame_on : R.string.ingame_off)));
-      b.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-        @Override public void onInitializeAccessibilityNodeInfo(View view, AccessibilityNodeInfo info) {
-          super.onInitializeAccessibilityNodeInfo(view, info); info.setCheckable(true); info.setChecked(view.isSelected());
-        }
-      });
-    }
-    modsLine.setText(s(R.string.ingame_mods_none));
-    modsLine.setVisibility(packs.length == 0 ? View.VISIBLE : View.GONE);
-    modsBox.setVisibility(packs.length == 0 ? View.GONE : View.VISIBLE);
-    modsRemove.setEnabled(packs.length > 0);
+    int on = 0;
+    for (String row : packs) if (row.endsWith("\t1")) on++;
+    modsLine.setText(packs.length == 0 ? s(R.string.ingame_mods_none) : getContext().getString(R.string.ingame_mods_in_use, on, packs.length));
   }
+  /** A pack's weapons or songs, asked for in the mods' window. */
+  void chooseMod(String name) {
+    if (host.modModels(name).length > 0) packModels(name, false); else packSongs(name, false);
+  }
+  /** The songs by place, asked for there. */
+  void chooseSongs() { placing = null; songGroups(false); }
   /** A pack on or off (one pack per file: switching one on may switch others off); counts after a restart. */
   private void switchMod(String name, boolean on) {
     String[] off = host.setModOn(name, on);
@@ -4087,38 +4030,6 @@ final class CoreMenu extends Dialog {
         .setPositiveButton(R.string.ingame_restart, (d, w) -> { close(); host.restartForMods(); }).create();
     dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus());
     Immersive.show(dialog);
-  }
-  /** One pack removed: the game restarts for it, so the menu asks first. */
-  private void askRemoveMod(String name) {
-    AlertDialog dialog = new AlertDialog.Builder(getContext())
-        .setTitle(getContext().getString(R.string.ingame_mod_remove_one, name))
-        .setMessage(getContext().getString(R.string.ingame_mod_remove_one_text, name))
-        .setNegativeButton(R.string.ingame_cancel, null)
-        // (DevJunior, 26.11.2026: "deleting a mod and restarting every time is tedious, it should be possible to delete
-        // several") delete now and restart later, after more, or delete and restart at once
-        // (DevJunior, 26.11.2026: "a box that says restart or later, as when installing them") delete, then ask
-        .setPositiveButton(R.string.ingame_mod_delete, (d, w) -> {
-          host.removeMod(name, false);
-          refreshMods();
-          AlertDialog after = new AlertDialog.Builder(getContext())
-              .setMessage(s(R.string.ingame_mods_changed))
-              .setNegativeButton(R.string.ingame_later, null)
-              .setPositiveButton(R.string.ingame_restart, (d2, w2) -> { close(); host.restartForMods(); }).create();
-          after.setOnShowListener(d2 -> after.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus());
-          after.show();
-        }).create();
-    dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus());
-    dialog.show();
-  }
-  /** "Remove all mods": the game restarts for it, so the menu asks first. */
-  private void askRemoveMods() {
-    AlertDialog dialog = new AlertDialog.Builder(getContext())
-        .setTitle(R.string.ingame_mods_remove)
-        .setMessage(R.string.ingame_mods_remove_text)
-        .setNegativeButton(R.string.ingame_cancel, null)
-        .setPositiveButton(R.string.ingame_restart, (d, w) -> { close(); host.removeMods(); }).create();
-    dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus());
-    dialog.show();
   }
   void refreshCard() {
     if (cardLine == null || exportAll == null) return;

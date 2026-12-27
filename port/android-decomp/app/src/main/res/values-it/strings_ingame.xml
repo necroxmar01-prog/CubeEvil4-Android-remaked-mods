@@ -799,11 +799,16 @@
     <string name="ingame_mods_changed">Le modifiche alle mod valgono dopo un riavvio. I progressi dall\'ultimo salvataggio vanno persi.</string>
     <string name="ingame_mods_others_off">Disattivate perché sostituiscono gli stessi file: %1$s</string>
     <string name="ingame_mods_none">Nessuna mod</string>
-    <plurals name="ingame_mod_line">
-        <item quantity="one">%1$s: %2$d file</item>
-        <item quantity="many">%1$s: %2$d file</item>
-        <item quantity="other">%1$s: %2$d file</item>
-    </plurals>
+    <string name="ingame_mods_title">Mods by DevParalax</string>
+    <string name="ingame_mods_manage">Gestisci mod</string>
+    <string name="ingame_mods_tab_on">Attivi</string>
+    <string name="ingame_mods_tab_off">Disattivati</string>
+    <string name="ingame_mods_in_use">Mod in uso: %1$d di %2$d</string>
+    <string name="ingame_mods_filter">Filtra: %1$s</string>
+    <string name="ingame_mods_configure">Configura</string>
+    <string name="ingame_mods_details">Dettagli</string>
+    <string name="ingame_mods_add">Aggiungi mod</string>
+    <string name="ingame_mods_by_size">Più grandi</string>
     <string name="ingame_mod_add">Aggiungi cartella mod</string>
     <string name="ingame_mod_add_zip">Aggiungi mod .zip (una o più)</string>
     <string name="ingame_mod_add_all">Aggiungi tutte le mod di una cartella</string>

@@ -1623,6 +1623,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
     @Override public void importDiscs() { openStartScreen("menu: import other discs"); }
     @Override public void openShop() { if (shop != null && shop.loading()) { shop.reopen(); return; } newShop(); shop.start(); }
+    @Override public void openMods() { CoreActivity.this.openMods(); }
+    @Override public void modsChanged() { if (modsScreen != null) modsScreen.refresh(); }
     @Override public boolean openCoop() { CoreActivity.this.openCoop(false); return true; }
 
     @Override public void importTexturePack(TexturePacks.Listener listener) {
@@ -2525,6 +2527,37 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     });
     Log.i(TAG, "two players: the window" + (fromTitle ? " from the title" : ""));
     Immersive.show(coopScreen);
+  }
+
+  /** The installed mods over the menu (DevJunior's picture of 26.12.2026). */
+  private ModsScreen modsScreen;
+  private void openMods() {
+    if (destroyed || modsScreen != null) return;
+    final File root = gameRoot();
+    modsScreen = new ModsScreen(this, ModShop.version(this), new ModsScreen.Host() {
+      @Override public List<ModList.Row> rows() {
+        ModPack.recover(ModStore.dir(root));
+        if (ModSwitch.shop != null) ModPack.recover(ModSwitch.shop);
+        List<ModList.Row> out = new ArrayList<>();
+        for (String name : ModStore.packs(root)) out.add(ModList.row(ModSwitch.pack(ModStore.dir(root), name)));
+        return out;
+      }
+      @Override public long free() { return ModStore.dir(root).getParentFile().getUsableSpace(); }
+      @Override public String[] turn(String folder, boolean on) { return menuHost.setModOn(folder, on); }
+      @Override public void choose(ModList.Row row) { if (menu != null) menu.chooseMod(row.folder); }
+      @Override public boolean remove(String folder) { menuHost.removeMod(folder, false); return true; }
+      @Override public void removeAll() { menuHost.removeMods(); }
+      @Override public void add(int how) {
+        if (how == ModsScreen.ZIP) menuHost.addModZip(); else if (how == ModsScreen.FOLDER) menuHost.addMod(); else menuHost.addAllMods();
+      }
+      @Override public void songs() { if (menu != null) menu.chooseSongs(); }
+      @Override public Runnable library() { return ModShop.here() ? menuHost::openShop : null; }
+      @Override public void restart() { restartIntoGame("menu: mods switched"); }
+      @Override public void game() { if (menu != null) menu.dismiss(); }
+      @Override public void closed() { modsScreen = null; if (menu != null && !destroyed) menu.refreshMods(); }
+    });
+    Immersive.show(modsScreen);
+    modsScreen.refresh();
   }
 
   /** The mod library over the game (DevJunior, 26.12.2026): the menu stays below it, the game waits as in the menu. */

@@ -10,21 +10,17 @@
 namespace titlescene {
 
 // the pictures of data/title-scene.bin in their order, and one made here (kGlow: a soft round light, solid in its middle)
-enum {
-    kFar0, kFar1, kFarSoft, kMid0, kMid1, kMidShape0, kMidShape1, kNear0, kNear1, kNearShape0, kNearShape1, kShaft0, kShaft1, kMist, kLogo, kLogoShape,
-    kFilePics, kGlow = kFilePics, kPics
-};
+enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kPics };
 // What a quad is drawn with: a mask (its colour the corners', its alpha theirs times the mask's), the far wood (its detail times
-// twice its soft light, times the corners' colour) or a nearer layer (its colour times the corners', its own shape)
-enum { kMask, kFarWood, kLayer };
+// twice its soft light, times the corners' colour), a layer (its colour times the corners', its own shape), a thing in the wood
+// (its colour going over into the mist's, the corners' colour, by their alpha; its own shape) or the floor (the same, whole)
+enum { kMask, kFarWood, kLayer, kThing, kFloor };
 struct Stuff {
     unsigned char kind, pic, second;
-    float part;  // the far wood's soft light lies over both halves: this half begins at `part` of it
 };
-enum { kSFar0, kSFar1, kSMid0, kSMid1, kSNear0, kSNear1, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kStuffs };
-static const Stuff kStuff[kStuffs] = {
-    {kFarWood, kFar0, kFarSoft, 0.0f}, {kFarWood, kFar1, kFarSoft, 0.5f}, {kLayer, kMid0, kMidShape0, 0}, {kLayer, kMid1, kMidShape1, 0},
-    {kLayer, kNear0, kNearShape0, 0}, {kLayer, kNear1, kNearShape1, 0}, {kMask, kShaft0, 0, 0}, {kMask, kShaft1, 0, 0}, {kMask, kMist, 0, 0}, {kMask, kGlow, 0, 0}, {kLayer, kLogo, kLogoShape, 0}};
+enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kStuffs };
+static const Stuff kStuff[kStuffs] = {{kFarWood, kFar, kFarSoft}, {kThing, kStems, kStemShape}, {kThing, kLeaves, kLeafShape}, {kFloor, kGround, 0},
+    {kMask, kShaft0, 0}, {kMask, kShaft1, 0}, {kMask, kMist, 0}, {kMask, kGlow, 0}, {kLayer, kLogo, kLogoShape}};
 enum { kOver, kAdd };  // over what is there / added to it
 
 struct Rgba {
@@ -39,14 +35,12 @@ struct Corner {
 const float kWide = 1440.0f, kHigh = 592.0f;
 const float kTau = 6.2831853f;
 
-// The way ahead (DevJunior: "va avanzando hacia delante ligeramente"): the camera walks down the path, kStride metres in the
-// time of one walk; everything grows from the point it walks to (kAheadX, kAheadY) as much as its distance says. After kWalk
-// seconds the walk melts into the next one, from the start, for kMelt seconds: it never ends and never jumps.
-// (26.12.2026 22:56, "Se debe de aumentar la velocidad de avance": 1.05 m in 45 s until then, now 1.65 m in 24 s, three times
-// as fast; a longer way would bring the nearest leaves too close)
-const float kWalk = 19.0f, kMelt = 5.0f, kStride = 1.65f;
+// The way (DevJunior: "va avanzando hacia delante", "aumentar la velocidad", "casi no alcanza hacia delante"): the camera walks down
+// an endless path, kPace metres a second. Trees, bushes, grass and the ground are things at their own places in the wood; those that
+// pass behind are forgotten, new ones come out of the mist. A place in the wood shows at 893 / its distance pixels a metre from
+// the point the way goes to (kAheadX, kAheadY); from kReach metres on the far wood stands as one picture.
+const float kPace = 0.85f, kReach = 25.0f, kEye = 1.45f, kLens = 893.0f;
 const float kAheadX = 803.0f, kAheadY = 374.0f;
-const float kFarAway = 26.0f, kMidAway = 7.4f, kNearAway = 3.6f;  // metres: the far wood, the nearer trees, what is before us
 
 inline float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 inline float size(float v) { return v < 0.0f ? -v : v; }
@@ -92,7 +86,7 @@ template <class Sink>
 struct Scene {
     Sink& to;
     float left, right, top, bottom;  // what the screen shows of the design
-    float gone, share;               // metres walked; how far this walk has melted in (1: all)
+    float gone;                      // metres walked
     bool lettered;                   // with our lettering (false: the disc's own stands there)
 
     void rect(int stuff, int blend, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, Rgba a, Rgba b)
@@ -112,39 +106,98 @@ struct Scene {
         return swell * (0.70f * wave(t / 4.1f - x / 620.0f + y / 900.0f) + 0.30f * wave(t / 1.7f - x / 210.0f + y / 340.0f));
     }
 
-    // how much larger what is `away` metres off (on the ground: nearer, the lower it lies) looks after the way gone
-    float grown(float y, float away) const
+    // the mist's colour at a place of the picture: dim blue, bright where the path leads (title_forest.cpp mist, tone)
+    static Rgba haze(float x, float y, float how)
     {
-        const float low = y - kAheadY, floor = low > 1.0f ? 1295.0f / low : 1e6f;  // (the eye 1.45 m high, 893 px a metre at a metre)
-        const float z = floor < away ? floor : away;
-        return z / (z - gone);
+        const float dx = (x - kAheadX) / kLens, dy = (y - 350.0f) / kLens, d = sqrtf(dx * dx + dy * dy);
+        const float near = 0.55f * expf(-d / 0.10f), wide = 0.42f * expf(-d / 0.34f), up = 1.0f - 0.55f * clamp01((0.10f - dy) / 0.55f);
+        const float in[3] = {0.0030f * up + 0.030f * wide + 0.090f * near, 0.0105f * up + 0.115f * wide + 0.220f * near, 0.0270f * up + 0.240f * wide + 0.360f * near};
+        float out[3];
+        for (int i = 0; i < 3; i++) {
+            const float v = in[i] * 1.22f * 2.15f;
+            out[i] = powf(v / (1.0f + v * 0.55f), 0.588f);
+        }
+        const Rgba c = {out[0], out[1], out[2], how};
+        return c;
+    }
+    // how much of it lies before something z metres away; all of it where the far wood begins
+    static float thick(float z)
+    {
+        const float f = 1.0f - expf(-0.062f * (z > 1.5f ? z - 1.5f : 0.0f)), end = clamp01((z - 17.0f) / (kReach - 17.0f));
+        return f + (0.97f - f) * end * end;
+    }
+    // the path winds: where its middle lies at a place of the way
+    static float bend(float way) { return 0.85f * wave(way / 61.0f) + 0.45f * wave(way / 27.0f + 0.3f); }
+
+    // A thing with its feet at (x, `way`), `low` metres over the ground, w x h metres, its picture's part (u0, v0) to (u1, v1);
+    // `give`: how far its top goes with the wind, in metres
+    void thing(int stuff, float x, float way, float low, float w, float h, float u0, float v0, float u1, float v1, float give, float t)
+    {
+        const float z = way - gone, k = kLens / z, mid = kAheadX + (x + bend(way) - bend(gone)) * k;
+        const float x0 = mid - w * 0.5f * k, x1 = mid + w * 0.5f * k, y1 = kAheadY + (kEye - low) * k, y0 = y1 - h * k;
+        if (x1 < left - 20.0f || x0 > right + 20.0f || y1 < 0.0f || y0 > kHigh) {
+            return;
+        }
+        const float lean = give * k * wind(x * 90.0f + way * 40.0f, low * 200.0f, t), f = thick(z);
+        const Corner c[4] = {{x0 + lean, y0, u0, v0, haze(x0, y0, f)}, {x1 + lean, y0, u1, v0, haze(x1, y0, f)},
+                             {x1, y1, u1, v1, haze(x1, y1, f)}, {x0, y1, u0, v1, haze(x0, y1, f)}};
+        to.quad(stuff, kOver, c);
     }
 
-    // A layer over the whole design in its two halves, as a net: the leaves above and the bushes and the grass below give way to
-    // the wind, the trunks between them hardly. `away`: its distance, `dx`: where it stands, `most`: how far leaves go, `c`: its brightness
-    void wood(int stuff, float away, float dx, float most, float t, Rgba c)
+    // The ground: rows across the way, narrow ones near, each with the path's picture in its middle and more of its sides beyond
+    void floor()
     {
-        const int nx = most > 0.0f ? 18 : 1, ny = most > 0.0f ? 12 : 24;
-        for (int half = 0; half < 2; half++) {
-            for (int j = 0; j < ny; j++) {
-                for (int i = 0; i < nx; i++) {
-                    Corner q[4];
-                    for (int k = 0; k < 4; k++) {
-                        const float u = (float) (i + (k == 1 || k == 2)) / (float) nx, v = (float) (j + (k >= 2)) / (float) ny;
-                        const float x = kWide * 0.5f * ((float) half + u), y = -2.0f + 596.0f * v;
-                        const float crown = clamp01((0.46f - v) / 0.40f), low = clamp01((v - 0.52f) / 0.22f) * clamp01((1.10f - v) / 0.30f);
-                        const float give = 0.12f + 0.80f * crown + 1.05f * low;
-                        const float g = most > 0.0f ? away / (away - gone) : grown(y, away);
-                        q[k].x = kAheadX + (x - kAheadX) * g + dx + (most > 0.0f ? most * give * wind(x, y, t) : 0.0f);
-                        q[k].y = kAheadY + (y - kAheadY) * g + (most > 0.0f ? most * 0.28f * give * wind(x + 330.0f, y, t * 0.83f) : 0.0f);
-                        q[k].u = u;
-                        q[k].v = v;
-                        q[k].c = c;
-                        q[k].c.a = c.a * share;
-                    }
-                    to.quad(stuff + half, kOver, q);
-                }
+        static const float kAt[9] = {-26.0f, -11.2f, -7.6f, -4.0f, 0.0f, 4.0f, 7.6f, 11.2f, 26.0f}, kU[9] = {0.30f, 0.0f, 0.45f, 0.0f, 0.5f, 1.0f, 0.55f, 1.0f, 0.70f};
+        float z = kReach + 1.0f;
+        for (int j = 0; j < 30; j++) {
+            const float near = z * 0.905f;
+            const float za = z, zb = near;
+            z = near;
+            const float ya = kAheadY + kEye * kLens / za, yb = kAheadY + kEye * kLens / zb;
+            if (ya > kHigh + 4.0f) {
+                break;
             }
+            const float turns = floorf(gone / 12.0f), va = (gone + za) / 12.0f - turns, vb = (gone + zb) / 12.0f - turns;
+            const float ba = bend(gone + za) - bend(gone), bb = bend(gone + zb) - bend(gone), fa = thick(za), fb = thick(zb);
+            for (int i = 0; i < 8; i++) {
+                const float x0 = kAheadX + (kAt[i] + ba) * kLens / za, x1 = kAheadX + (kAt[i + 1] + ba) * kLens / za;
+                const float x2 = kAheadX + (kAt[i + 1] + bb) * kLens / zb, x3 = kAheadX + (kAt[i] + bb) * kLens / zb;
+                if ((x1 < left && x2 < left) || (x0 > right && x3 > right)) {
+                    continue;
+                }
+                const Corner c[4] = {{x0, ya, kU[i], va, haze(x0, ya, fa)}, {x1, ya, kU[i + 1], va, haze(x1, ya, fa)},
+                                     {x2, yb, kU[i + 1], vb, haze(x2, yb, fb)}, {x3, yb, kU[i], vb, haze(x3, yb, fb)}};
+                to.quad(kSGround, kOver, c);
+            }
+        }
+    }
+
+    // what stands in the half metre number `n` of the way, the same whenever one comes there
+    void strip(int n, float t)
+    {
+        const unsigned s = (unsigned) n * 97u;
+        const float way = 0.5f * (float) n;
+        for (unsigned j = 0; j < 3; j++) {  // trees
+            const float side = dice(s + j * 11 + 1) < 0.5f ? -1.0f : 1.0f, a = dice(s + j * 11 + 2), big = 0.85f + 0.45f * dice(s + j * 11 + 3);
+            const float x = side * (1.95f + 13.0f * a * sqrtf(a)), at = way + 0.5f * dice(s + j * 11 + 4);
+            const int kind = (int) (dice(s + j * 11 + 5) * 3.999f);
+            const bool turned = dice(s + j * 11 + 6) < 0.5f;
+            const float u0 = 0.25f * (float) (kind + (turned ? 1 : 0)), u1 = 0.25f * (float) (kind + (turned ? 0 : 1));
+            thing(kSStem, x, at, -0.06f, big, 4.0f * big, u0, 0.0f, u1, 1.0f, 0.004f, t);
+            for (int k = 0; k < 2; k++) {
+                const float cu = 0.5f * (float) ((kind + k) & 1), w = (4.4f + 1.3f * dice(s + j * 11 + 7)) * big, c0 = cu + (turned ? 0.5f : 0.0f), c1 = cu + (turned ? 0.0f : 0.5f);
+                thing(kSLeaf, x + (k ? 0.5f * side : 0.0f), at - 0.02f * (float) (k + 1), (k ? 5.6f : 2.9f) * big, w, w, c0, 0.0f, c1, 0.5f, 0.05f, t);
+            }
+        }
+        for (unsigned j = 0; j < 2; j++) {  // bushes, a fern
+            const float a = dice(s + j * 7 + 40), side = j ? 1.0f : -1.0f, big = 0.95f + 0.75f * dice(s + j * 7 + 41), at = way + 0.5f * dice(s + j * 7 + 42);
+            const float u = dice(s + j * 7 + 43) < 0.5f ? 0.0f : 0.5f, x = side * (1.75f + 0.45f * big + 9.0f * a * a);
+            if (dice(s + j * 7 + 44) < 0.86f) thing(kSLeaf, x, at, -0.10f, 2.0f * big, big, u, 0.5f, u + 0.5f, 0.75f, 0.035f, t);
+            if (dice(s + j * 7 + 45) < 0.40f) thing(kSLeaf, side * (1.45f + 4.0f * a), at - 0.1f, -0.06f, 1.7f, 0.85f, 0.0f, 0.75f, 0.5f, 1.0f, 0.012f, t);
+        }
+        for (unsigned j = 0; j < 4; j++) {  // grass, thickest along the path
+            const float a = dice(s + j * 5 + 70), side = (j & 1) ? 1.0f : -1.0f, big = 0.65f + 0.60f * dice(s + j * 5 + 71);
+            thing(kSLeaf, side * (1.10f + 0.55f * big + 7.0f * a * a), way + 0.125f * (float) j, -0.05f, 2.0f * big, big, 0.5f, 0.75f, 1.0f, 1.0f, 0.045f, t);
         }
     }
 
@@ -163,7 +216,7 @@ struct Scene {
                     q[k].y = -2.0f + 596.0f * v;
                     q[k].u = u;
                     q[k].v = v;
-                    const Rgba c = {0.150f, 0.400f, 0.660f, strength * share * leaves * (0.38f + 0.62f * turn)};
+                    const Rgba c = {0.150f, 0.400f, 0.660f, strength * leaves * (0.38f + 0.62f * turn)};
                     q[k].c = c;
                 }
                 to.quad(kSShaft0 + p, kAdd, q);
@@ -186,28 +239,11 @@ struct Scene {
                     q[k].u = x / 1300.0f + shift;
                     q[k].v = (y + b * s) / 520.0f;
                     q[k].c = c;
-                    q[k].c.a = c.a * share * expf(-b * b) * expf(-off * off);
+                    q[k].c.a = c.a * expf(-b * b) * expf(-off * off);
                 }
                 to.quad(kSMist, kOver, q);
             }
         }
-    }
-
-    // one walk down the path, `age` seconds after its start
-    void walk(float t, float age, float melted)
-    {
-        const float sway = wave(t / 37.0f);
-        const Rgba one = {1.0f, 1.0f, 1.0f, 1.0f}, half = {0.5f, 0.5f, 0.5f, 1.0f};
-        const Rgba haze = {0.115f, 0.265f, 0.420f, 0.34f}, low = {0.085f, 0.200f, 0.330f, 0.30f};
-        gone = kStride * age / (kWalk + kMelt);
-        share = melted;
-        wood(kSFar0, kFarAway, sway * 2.0f, 0.0f, t, one);
-        mist(372.0f, 70.0f, whole(t / 95.0f), 420.0f, haze);
-        shafts(0.98f, sway * 2.0f, t);
-        wood(kSMid0, kMidAway, sway * 6.0f, 2.3f, t, half);
-        mist(452.0f, 52.0f, -whole(t / 120.0f), 560.0f, low);
-        shafts(0.36f, sway * 6.0f, t + 40.0f);
-        wood(kSNear0, kNearAway, sway * 13.0f, 4.2f, t + 3.0f, half);
     }
 
     // The lettering in the upper part, a glint of the moon going over it now and then
@@ -240,16 +276,25 @@ struct Scene {
     {
         const Rgba black = {0.0f, 0.0f, 0.0f, 1.0f}, front = {0.060f, 0.145f, 0.245f, 0.20f};
         flat(kOver, left, top, right, bottom, black, black);
-        const float age = whole(t / kWalk) * kWalk;
-        if (age < kMelt) {  // the walk before still shows
-            const float m = age / kMelt;
-            walk(t, age + kWalk, 1.0f);
-            walk(t, age, m * m * (3.0f - 2.0f * m));
-        } else {
-            walk(t, age, 1.0f);
+        gone = kPace * t;
+        const float sway = 5.0f * wave(t / 23.0f);
+        const Rgba one = {1.0f, 1.0f, 1.0f, 1.0f}, haze1 = {0.115f, 0.265f, 0.420f, 0.30f}, low = {0.085f, 0.200f, 0.330f, 0.26f};
+        rect(kSFar, kOver, -14.0f + sway, -8.0f, kWide + 14.0f + sway, 600.0f, 0.0f, 0.0f, 1.0f, 1.0f, one, one);
+        floor();
+        mist(390.0f, 44.0f, whole(t / 95.0f), 520.0f, haze1);
+        // from the farthest to the nearest; the light in the mist lies between them
+        const int first = (int) ((gone + kReach) * 2.0f), last = (int) ((gone + 0.85f) * 2.0f) + 1;
+        const int far = (int) ((gone + 9.0f) * 2.0f), near = (int) ((gone + 3.6f) * 2.0f);
+        for (int n = first; n >= last; n--) {
+            strip(n, t);
+            if (n == far) {
+                shafts(0.80f, sway, t);
+            }
+            if (n == near) {
+                mist(452.0f, 52.0f, -whole(t / 120.0f), 560.0f, low);
+                shafts(0.42f, sway * 2.0f, t + 40.0f);
+            }
         }
-        gone = 0.0f;
-        share = 1.0f;
         // motes, brighter where the light falls
         for (unsigned i = 0; i < 54; i++) {
             const float speed = 0.6f + 0.9f * dice(i * 5 + 1), z = whole(dice(i * 5 + 2) + t * speed / 34.0f), ph = dice(i * 5 + 3);

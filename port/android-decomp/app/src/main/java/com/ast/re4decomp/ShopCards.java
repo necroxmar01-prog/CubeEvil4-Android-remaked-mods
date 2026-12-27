@@ -89,7 +89,7 @@ final class ShopCards {
     return sound ? KINDS[3] : KINDS[1];
   }
 
-  private static String plain(String s) {
+  static String plain(String s) {
     return Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
   }
 

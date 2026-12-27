@@ -2,10 +2,15 @@
 // from nothing but numbers (no picture or model of any game). Trunks, branches, leaves, ferns and grass stand in a real space
 // before a camera; moonlight falls through gaps in the roof of leaves, in the mist and on whatever it meets.
 //
-//   g++ -O3 -march=native -ffast-math -o title_forest title_forest.cpp && ./title_forest OUTDIR [SCALE]
+//   g++ -O3 -march=native -ffast-math -o title_forest title_forest.cpp && ./title_forest OUTDIR
 //
-// writes OUTDIR/far.bin (RGB), mid.bin, near.bin (RGBA: what stands nearer, by itself), shaft0.bin, shaft1.bin (one value: the
-// light in the mist); float32, W x H (x SCALE / 2). port/tools/title_scene.py packs them.
+// writes, float32:
+//   far.bin             1024 x 424 RGB: the wood from 22 m on, as it looks from the path
+//   shaft0.bin, shaft1.bin   512 x 212, one value: the moonlight in the mist
+//   stems.bin           1024 x 1024 RGBA: four trunks side by side, each 1 m of the wood wide and 4 m high
+//   leaves.bin          1024 x 1024 RGBA: two crowns (4.6 m), under them two bushes, a fern and grass (2 m wide, 1 m high)
+//   ground.bin          1024 x 1024 RGB: the path and its sides, 8 m wide (across), 12 m long, its end goes on in its start
+// The game walks through them (runtime/title_scene_draw.h). port/tools/title_scene.py packs them.
 #include <algorithm>
 #include <math.h>
 #include <stdint.h>
@@ -111,8 +116,15 @@ static V wayOf(float px, float py)
     const V d = {(px - W * 0.5f) / F, (H * 0.56f - py) / F, 1};
     return unit(V{d.x, d.y * cp + sp, -d.y * sp + cp});
 }
+// (one thing by itself, seen straight from the path, without mist: kFlat pixels a metre, its place's lower left corner at gX, gY)
+static float gFlat, gX, gY;
+static float scaleAt(float z) { return gFlat > 0 ? gFlat : F / z; }
 static bool project(V p, float& x, float& y, float& z)
 {
+    if (gFlat > 0) {
+        x = (p.x - gX) * gFlat, y = H - (p.y - gY) * gFlat, z = p.z + 10;
+        return true;
+    }
     const V c = toCam(p);
     if (c.z < 0.25f) return false;
     x = W * 0.5f + c.x / c.z * F, y = H * 0.56f - c.y / c.z * F, z = c.z;
@@ -120,6 +132,7 @@ static bool project(V p, float& x, float& y, float& z)
 }
 static V fogged(V c, V p)
 {
+    if (gFlat > 0) return c;
     V d = p - kEye;
     const float l = sqrtf(dot(d, d));
     const float t = expf(-kThick * std::max(0.0f, l - 2.0f));
@@ -152,7 +165,7 @@ static void limb(V a, V b, float ra, float rb, float seed, float along, bool bar
     if (!project(a, ax, ay, az) || !project(b, bx, by, bz)) return;
     const float zm = 0.5f * (az + bz);
     if (zm < gFrom || zm >= gTo) return;
-    const float wa = ra / az * F, wb = rb / bz * F;
+    const float wa = ra * scaleAt(az), wb = rb * scaleAt(bz);
     float dx = bx - ax, dy = by - ay;
     const float len = sqrtf(dx * dx + dy * dy);
     if (len < 0.01f) return;
@@ -160,7 +173,7 @@ static void limb(V a, V b, float ra, float rb, float seed, float along, bool bar
     const float m = std::max(wa, wb) + 1.5f;
     const int x0 = (int) std::max(0.0f, std::min(ax, bx) - m), x1 = (int) std::min(W - 1.0f, std::max(ax, bx) + m);
     const int y0 = (int) std::max(0.0f, std::min(ay, by) - m), y1 = (int) std::min(H - 1.0f, std::max(ay, by) + m);
-    const V axis = unit(b - a), view = unit(kEye - a), side = unit(cross(axis, view)), front = cross(side, axis);
+    const V axis = unit(b - a), view = gFlat > 0 ? V{0, 0, -1} : unit(kEye - a), side = unit(cross(axis, view)), front = cross(side, axis);
     const float L = sqrtf(dot(b - a, b - a));
     for (int y = y0; y <= y1; y++) {
         for (int x = x0; x <= x1; x++) {
@@ -200,7 +213,7 @@ static void leaf(V p, float size, V n, V along, V base, float through)
 {
     float px, py, z;
     if (!project(p, px, py, z) || z < gFrom || z >= gTo) return;
-    const float r = size / z * F;
+    const float r = size * scaleAt(z);
     if (px < -r || py < -r || px > W + r || py > H + r) return;
     const V a = along * size, b = unit(cross(n, along)) * (size * 0.42f);
     float ax, ay, bx, by, t;
@@ -238,7 +251,7 @@ static void blade(V p, V way, float h, float w, float bend, V base)
         const V next = p + V{way.x * bend * k * k, h * (k - 0.32f * bend / std::max(0.05f, h) * k * k * 0.6f), way.z * bend * k * k};
         float ax, ay, az, bx, by, bz;
         if (project(q, ax, ay, az) && project(next, bx, by, bz)) {
-            const float wa = std::max(0.45f, w * (1 - (k - 1.0f / n) * 0.9f) / az * F);
+            const float wa = std::max(0.45f, w * (1 - (k - 1.0f / n) * 0.9f) * scaleAt(az));
             const V nn = unit(V{way.x * 0.4f, 0.55f, way.z * 0.4f} + (kEye - p) * (0.35f / z));
             const V c = fogged(lit(base * (0.45f + 0.75f * k), next, nn, 0.9f), next);
             const float l = std::max(fabsf(bx - ax), fabsf(by - ay));
@@ -397,75 +410,181 @@ static void save(const char* name, const std::vector<float>& v)
     fclose(f);
 }
 
+static const int kFine = 2;  // pictures drawn that much larger
+
+// what was drawn, in a w x h part at (x0, y0) of a picture `wide` across; with how much it covers when `own`
+static void take(std::vector<float>& out, int wide, int x0, int y0, int w, int h, bool own)
+{
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            V c = {0, 0, 0};
+            float n = 0;
+            for (int j = 0; j < kFine; j++)
+                for (int i = 0; i < kFine; i++) {
+                    const size_t at = (size_t) (y * kFine + j) * W + x * kFine + i;
+                    if (!own || B.z[at] < 1e8f) c = c + B.c[at], n++;
+                }
+            float* o = &out[((size_t) (y0 + y) * wide + x0 + x) * (own ? 4 : 3)];
+            if (n > 0) c = c * (1 / n);
+            o[0] = c.x, o[1] = c.y, o[2] = c.z;
+            if (own) o[3] = n / (kFine * kFine);
+        }
+}
+
+// one thing by itself: `wide` metres and `w` x `h` pixels, its feet in the middle below
+static void alone(float wide, int w, int h, float x, float y)
+{
+    W = w * kFine, H = h * kFine;
+    gFlat = W / wide, gX = x - wide / 2, gY = y;
+    gFrom = -1e8f, gTo = 1e8f;
+    B.clear();
+}
+
+static void stem(Dice& d, float at, float r)
+{
+    const float seed = d.r(0, 60), lean = d.r(-0.05f, 0.05f), wave = d.r(0, 6), h = 4.3f;
+    const int n = 30;
+    V p = {at, -0.2f, 0};
+    float along = 0;
+    for (int i = 0; i < n; i++) {
+        const float k = (i + 1.0f) / n, y = -0.2f + (h + 0.2f) * k;
+        const float up = sinf(k * 3.1416f);  // (bent between its feet and its top, both in the middle)
+        const V next = {at + up * (lean + 0.018f * sinf(wave + k * 7)), y, up * 0.03f * sinf(wave * 2 + k * 5)};
+        const float ra = r * (1 - 0.24f * (k - 1.0f / n)) * (1 + 0.95f * expf(-(p.y + 0.2f) / 0.26f)), rb = r * (1 - 0.24f * k) * (1 + 0.95f * expf(-(y + 0.2f) / 0.26f));
+        limb(p, next, ra, rb, seed, along, true);
+        along += h / n;
+        p = next;
+        if (y > 1.3f && y < 3.9f && d.u() < 0.30f) {  // the stump of a branch, ivy
+            const float side = d.u() < 0.5f ? -1.0f : 1.0f;
+            V a = p, w = unit(V{side, d.r(0.1f, 0.8f), d.r(-0.6f, 0.2f)});
+            const float len = d.r(0.06f, 0.20f);
+            for (int q = 0; q < 3; q++) {
+                const V b = a + w * (len / 2 + r * 0.35f);
+                limb(a, b, r * (0.20f - q * 0.05f), r * (0.15f - q * 0.05f), seed + i, 0, true);
+                a = b, w = unit(w + V{d.n() * 0.2f, d.n() * 0.2f, 0});
+            }
+        }
+    }
+    for (int i = 0; i < 70; i++) {
+        const float y = 1.9f * powf(d.u(), 1.6f), x = d.n() * r * 0.8f;
+        const V nn = unit(V{d.n() * 0.5f, 0.7f, -0.6f});
+        leaf({at + x, y, -r * 0.9f}, d.r(0.016f, 0.034f), nn, unit(cross(nn, V{d.n(), d.n(), d.n()})), V{0.055f, 0.100f, 0.048f} * d.r(0.6f, 1.3f), 0.6f);
+    }
+}
+
+static void crown(Dice& d, float at)
+{
+    const float seed = d.r(0, 60);
+    V p = {at, -0.1f, 0};
+    float r = 0.105f, along = 0;
+    for (int i = 0; i < 16; i++) {
+        const V next = {at + 0.10f * sinf(i * 0.6f + seed), p.y + 0.27f, 0.05f * sinf(i * 0.9f)};
+        limb(p, next, r, r * 0.92f, seed, along, true);
+        r *= 0.92f, along += 0.27f, p = next;
+        const int n = 2 + (d.u() < 0.6f);
+        for (int b = 0; b < n; b++) {
+            const float a = d.r(0, 6.2832f), len = d.r(1.05f, 1.75f) * (1.0f - 0.40f * i / 16);
+            branch(d, p, unit(V{cosf(a) * 1.3f, d.r(0.0f, 0.6f), sinf(a)}), len, r * 0.42f, 2, 1.5f, seed + i);
+        }
+    }
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2) return 2;
     gDir = argv[1];
-    const int ss = 2, scale = argc > 2 ? atoi(argv[2]) : 2;  // (scale 1: half the size, for a look)
-    const int w = 1024 * scale, h = 424 * scale;
-    W = w * ss, H = h * ss, F = W * 0.62f;
-    for (int layer = 0; layer < 3; layer++) {
-        gFrom = layer == 0 ? 10.5f : layer == 1 ? 4.6f : 0.3f;
-        gTo = layer == 0 ? 1e8f : layer == 1 ? 10.5f : 4.6f;
+    {  // the wood far away
+        const int w = 1024, h = 424;
+        W = w * kFine, H = h * kFine, F = W * 0.62f;
+        gFrom = 22, gTo = 1e8f;
         B.clear();
-        if (layer == 0) groundPicture();
+        groundPicture();
         Dice d = {20261226u};
-        struct T { float x, z, r; };
-        std::vector<T> ts;
-        for (int k = 0; k < 20000 && ts.size() < 520; k++) {
-            const float z = 3.4f + 58 * powf(d.u(), 0.8f), x = d.r(-1, 1) * (3 + z * 0.95f), r = d.r(0.045f, 0.17f) * (d.u() < 0.14f ? 1.6f : 1);
-            if (fabsf(x - pathX(z)) < 1.55f + r + 0.02f * z) continue;
-            bool ok = true;
-            for (const T& t : ts) ok = ok && hypotf(t.x - x, t.z - z) > 0.50f + 1.8f * (r + t.r);
-            if (ok) ts.push_back({x, z, r});
-        }
-        for (size_t k = 0; k < ts.size(); k++) {
+        for (int k = 0; k < 420; k++) {
+            const float z = 22 + 45 * d.u(), x = d.r(-1, 1) * (3 + z * 0.95f), r = d.r(0.05f, 0.18f) * (d.u() < 0.14f ? 1.6f : 1);
+            if (fabsf(x - pathX(z)) < 1.9f + 0.02f * z) continue;
             Dice q = {hash(777 + (uint32_t) k)};
-            tree(q, ts[k].x, ts[k].z, ts[k].r, q.r(7.5f, 11), ts[k].z > 30 ? 0.9f : 1.5f);
+            tree(q, x, z, r, q.r(8, 12), z > 34 ? 0.8f : 1.3f);
         }
-        Dice g = {99};
-        for (int k = 0; k < 900; k++) {  // bushes and young trees between them
-            const float z = 3.3f + 40 * powf(g.u(), 1.2f), x = g.r(-1, 1) * (3 + z * 0.9f), off = fabsf(x - pathX(z));
-            const uint32_t s = hash(5000 + k);
-            if (off < 1.7f) continue;
-            Dice q = {s};
-            if (q.u() < 0.62f) fern(q, x, z, q.r(0.45f, 0.95f));
-            else {
-                V o = {x, ground(x, z), z};
-                for (int b = 0; b < 5; b++) branch(q, o, unit(V{q.n() * 0.6f, 1, q.n() * 0.6f}), q.r(0.5f, 1.4f), 0.010f, 1, 1.2f, 3);
-            }
-        }
-        for (int k = 0; k < 230000; k++) {
-            const float z = 2.1f + 34 * powf(g.u(), 1.5f), x = g.r(-1, 1) * (2.2f + z * 0.9f), off = fabsf(x - pathX(z));
-            const float a = g.r(0, 6.2832f), hh = g.r(0.10f, 0.42f), b = g.r(0.05f, 0.35f), tone = g.r(0.6f, 1.3f), thin = g.u();
-            const float grow = fbm(x * 0.5f + 60, z * 0.5f);
-            if (thin > ease(0.75f, 2.0f, off) * ease(0.36f, 0.62f, grow) * 1.15f) continue;
-            blade({x, ground(x, z), z}, {cosf(a), 0, sinf(a)}, hh * (0.5f + grow), 0.0075f, b, V{0.105f, 0.165f, 0.075f} * tone);
-        }
-        const bool own = layer > 0;
-        std::vector<float> out((size_t) w * h * (own ? 4 : 3));
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) {
-                V c = {0, 0, 0};
-                float n = 0;
-                for (int j = 0; j < ss; j++)
-                    for (int i = 0; i < ss; i++) {
-                        const size_t at = (size_t) (y * ss + j) * W + x * ss + i;
-                        if (!own || B.z[at] < 1e8f) c = c + B.c[at], n++;
-                    }
-                float* o = &out[((size_t) y * w + x) * (own ? 4 : 3)];
-                if (n > 0) c = c * (1 / n);
-                o[0] = c.x, o[1] = c.y, o[2] = c.z;
-                if (own) o[3] = n / (ss * ss);
-            }
-        save(layer == 0 ? "far.bin" : layer == 1 ? "mid.bin" : "near.bin", out);
-        if (layer == 0) {
-            std::vector<float> s;
-            shafts(s, w / 4, h / 4, 0, 24);
-            save("shaft0.bin", s);
-            shafts(s, w / 4, h / 4, 1, 24);
-            save("shaft1.bin", s);
+        std::vector<float> out((size_t) w * h * 3), s;
+        take(out, w, 0, 0, w, h, false);
+        save("far.bin", out);
+        for (int k = 0; k < 2; k++) {
+            shafts(s, w / 2, h / 2, k, 24);
+            save(k ? "shaft1.bin" : "shaft0.bin", s);
         }
     }
-    printf("%d %d\n", w, h);
+    {
+        std::vector<float> out((size_t) 1024 * 1024 * 4);
+        const float thick[4] = {0.115f, 0.165f, 0.085f, 0.205f};
+        for (int k = 0; k < 4; k++) {
+            const float at = 3.1f + 5.3f * k;
+            alone(1.0f, 256, 1024, at, 0);
+            Dice d = {hash(4100 + k)};
+            stem(d, at, thick[k]);
+            take(out, 1024, k * 256, 0, 256, 1024, true);
+        }
+        save("stems.bin", out);
+    }
+    {
+        std::vector<float> out((size_t) 1024 * 1024 * 4);
+        for (int k = 0; k < 2; k++) {
+            const float at = 4.0f + 7.1f * k;
+            alone(4.6f, 512, 512, at, 0);
+            Dice d = {hash(5200 + k)};
+            crown(d, at);
+            take(out, 1024, k * 512, 0, 512, 512, true);
+        }
+        for (int k = 0; k < 4; k++) {
+            const float at = 2.6f + 3.7f * k;
+            alone(2.0f, 512, 256, at, -0.03f);
+            Dice d = {hash(6300 + k)};
+            for (int i = 0; k < 2 && i < 9; i++) {  // (a bush: thin stems from the middle)
+                branch(d, {at + d.r(-0.35f, 0.35f), 0, d.r(-0.3f, 0.3f)}, unit(V{d.n() * 0.75f, 1.0f, d.n() * 0.5f}), d.r(0.45f, 0.72f), 0.010f, 1, 2.2f, 3);
+            }
+            if (k == 2) {
+                for (int f = 0; f < 3; f++) {
+                    gY = ground(at + (f - 1) * 0.38f, 0.1f * f) - 0.03f;  // (fern() stands on the wood's ground)
+                    fern(d, at + (f - 1) * 0.38f, 0.1f * f, f == 1 ? 0.62f : 0.46f);
+                }
+            }
+            for (int i = 0; i < (k == 3 ? 900 : 260); i++) {
+                const float x = d.n() * (k == 3 ? 0.46f : 0.40f), a = d.r(0, 6.2832f);
+                if (k == 2) break;
+                gY = -0.03f;
+                blade({at + x, 0, d.r(-0.3f, 0.3f)}, {cosf(a), 0, sinf(a)}, d.r(0.10f, 0.46f) * (1 - fabsf(x) * 0.6f), 0.0075f, d.r(0.04f, 0.30f), V{0.105f, 0.165f, 0.075f} * d.r(0.6f, 1.3f));
+            }
+            take(out, 1024, k % 2 * 512, 512 + k / 2 * 256, 512, 256, true);
+        }
+        save("leaves.bin", out);
+    }
+    {  // the ground from above; what its light and its stones were 12 m on melts into its start
+        const int n = 1024;
+        std::vector<float> out((size_t) n * n * 3);
+#pragma omp parallel for
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++) {
+                V sum = {0, 0, 0};
+                const float along = 12.0f * (y + 0.5f) / n, melt = ease(9.6f, 12.0f, along);
+                for (int k = 0; k < 2; k++) {
+                    const float share = k ? melt : 1 - melt;
+                    if (share <= 0) continue;
+                    const float z = 40 + along - 12.0f * k, off = 8.0f * ((x + 0.5f) / n - 0.5f);
+                    const V p = {off + pathX(z), 0, z};
+                    const float side = fabsf(off), way = ease(1.55f, 0.55f, side + 0.55f * (fbm(p.x * 1.3f, p.z * 1.3f) - 0.5f));
+                    const float litter = fbm(p.x * 11, p.z * 11, 0, 4), stone = fbm(p.x * 3.4f + 8, p.z * 3.4f, 0, 4), grit = fbm(p.x * 30, p.z * 30, 0, 3);
+                    const float e = 0.02f;
+                    auto up = [&](float a, float b) { return 0.055f * fbm(a * 9, b * 9, 0, 3) + 0.05f * fbm(a * 2.6f, b * 2.6f, 0, 3); };
+                    const V nn = unit(V{up(p.x - e, p.z) - up(p.x + e, p.z), 2 * e, up(p.x, p.z - e) - up(p.x, p.z + e)});
+                    V base = V{0.100f, 0.105f, 0.080f} * (0.30f + 0.95f * litter) * (1 - way) + V{0.170f, 0.165f, 0.150f} * (0.35f + 0.75f * stone + 0.35f * grit) * way;
+                    base = base * (1 - 0.40f * expf(-powf((side - 0.50f) / 0.15f, 2)) * way);
+                    const float moss = ease(0.48f, 0.66f, fbm(p.x * 0.9f + 3, p.z * 0.9f, 0, 3)) * (1 - way);
+                    base = base * (1 - 0.6f * moss) + V{0.050f, 0.100f, 0.045f} * (0.6f * moss * (0.5f + litter));
+                    sum = sum + lit(base, p, nn, 0) * share;
+                }
+                float* o = &out[((size_t) y * n + x) * 3];
+                o[0] = sum.x, o[1] = sum.y, o[2] = sum.z;
+            }
+        save("ground.bin", out);
+    }
 }

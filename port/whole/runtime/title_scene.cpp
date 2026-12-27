@@ -106,8 +106,8 @@ unsigned load(u8* to)
                     to[out + (y / 4 * 8 + x / 8) * 32 + (y & 3) * 8 + (x & 7)] = re4_title_glow(x, y);
                 }
             }
-            const int edge = i == kMist ? 1 : 0;  // GX_REPEAT / GX_CLAMP
-            GXInitTexObj(&m.tex, to + out, (u16) m.w, (u16) m.h, m.format, edge, edge, 0);
+            // GX_REPEAT where a picture goes on (the ground along the way), else GX_CLAMP
+            GXInitTexObj(&m.tex, to + out, (u16) m.w, (u16) m.h, m.format, i == kMist ? 1 : 0, i == kMist || i == kGround ? 1 : 0, 0);
             GXInitTexObjLOD(&m.tex, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);  // GX_LINEAR
         }
         at += packed;
@@ -222,11 +222,21 @@ struct ToGx {
     void setKind(int k)
     {
         kind = k;
-        GXSetNumTevStages(k == kMask ? 1 : 2);
+        GXSetNumTevStages(k == kMask || k == kFloor ? 1 : 2);
         GXSetTevOrder(0, 0, 0, 4);                          // the picture and GX_COLOR0A0
         if (k == kMask) {
             GXSetTevColorIn(0, 0xF, 0xF, 0xF, 0xA);         // the corners' colour
             GXSetTevAlphaIn(0, 7, 4, 5, 7);                 // the mask times their alpha
+        } else if (k == kFloor || k == kThing) {
+            GXSetTevColorIn(0, 8, 0xA, 0xB, 0xF);           // from the picture to the corners' colour by their alpha
+            GXSetTevAlphaIn(0, 7, 7, 7, 1);                 // (GX_TEVREG0: whole)
+            if (k == kThing) {
+                GXSetTevOrder(1, 1, 1, 4);
+                GXSetTevColorIn(1, 0xF, 0xF, 0xF, 0);
+                GXSetTevAlphaIn(1, 7, 7, 7, 4);             // its shape
+                GXSetTevColorOp(1, 0, 0, 0, 1, 0);
+                GXSetTevAlphaOp(1, 0, 0, 0, 1, 0);
+            }
         } else {
             GXSetTevColorIn(0, 0xF, 8, 0xA, 0xF);           // the picture times the corners' colour
             GXSetTevAlphaIn(0, 7, 7, 7, 5);                 // their alpha
@@ -256,15 +266,8 @@ struct ToGx {
                 setKind(s.kind);
             }
             GXLoadTexObj(&gPic[s.pic].tex, 0);
-            if (s.kind != kMask) {
+            if (s.kind != kMask && s.kind != kFloor) {
                 GXLoadTexObj(&gPic[s.second].tex, 1);
-                Mtx m;
-                PSMTXIdentity(m);
-                if (s.kind == kFarWood) {  // the soft light lies over both halves
-                    m[0][0] = 0.5f;
-                    m[0][3] = s.part;
-                }
-                GXLoadTexMtxImm(m, 0x21, 1);  // GX_TEXMTX1
             }
             loaded = stuff;
         }
@@ -300,7 +303,7 @@ ToGx gTo;
 // The scene over the whole picture; `shown` how far the units it stands for are faded in (0..1). The number of quads.
 int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown)
 {
-    Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, !discLogo()};
+    Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, !discLogo()};
     const float rows = (float) (rowBottom - rowTop);
     // `aspect` is the whole 448 rows' width to their height; the screen may show fewer of them
     view(&scene.left, &scene.right, &scene.top, &scene.bottom, aspect * 448.0f / rows, (float) rowTop / rows, (float) (448 - rowBottom) / rows);
@@ -326,6 +329,8 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown)
     GXSetNumIndStages(0);
     GXSetTevDirect(0);
     GXSetTevDirect(1);
+    GXColor whole = {0, 0, 0, 255};
+    GXSetTevColor(1, whole);                      // GX_TEVREG0
     GXClearVtxDesc();
     GXSetVtxDesc(9, 1);                           // GX_VA_POS, GX_DIRECT
     GXSetVtxDesc(0xB, 1);                         // GX_VA_CLR0

@@ -794,9 +794,16 @@
     <string name="ingame_mods_changed">模组更改在重启后生效。上次存档之后的进度将会丢失。</string>
     <string name="ingame_mods_others_off">已关闭，因为它们替换相同的文件：%1$s</string>
     <string name="ingame_mods_none">没有模组</string>
-    <plurals name="ingame_mod_line">
-        <item quantity="other">%1$s：%2$d 个文件</item>
-    </plurals>
+    <string name="ingame_mods_title">Mods by DevParalax</string>
+    <string name="ingame_mods_manage">管理模组</string>
+    <string name="ingame_mods_tab_on">已启用</string>
+    <string name="ingame_mods_tab_off">已停用</string>
+    <string name="ingame_mods_in_use">使用中的模组：%1$d / %2$d</string>
+    <string name="ingame_mods_filter">筛选：%1$s</string>
+    <string name="ingame_mods_configure">设置</string>
+    <string name="ingame_mods_details">详情</string>
+    <string name="ingame_mods_add">添加模组</string>
+    <string name="ingame_mods_by_size">最大</string>
     <string name="ingame_mod_add">添加模组文件夹</string>
     <string name="ingame_mod_add_zip">添加 .zip 模组（一个或多个）</string>
     <string name="ingame_mod_add_all">添加文件夹中的所有模组</string>
