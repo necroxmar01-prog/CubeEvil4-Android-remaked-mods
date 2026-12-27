@@ -63,14 +63,14 @@ public final class MainActivity extends Activity implements ImportManager.Listen
       centered(body, getString(R.string.core_title), 28, true, 0);
       centered(body, getString(R.string.core_author), 15, false, dp(4));
       // under the name (CubeEvil4 since 18.10.2026): own discs needed, not the original's maker
-      centered(body, getString(R.string.core_notice), 12, false, dp(2));
+      centered(body, getString(R.string.ingame_import_notice), 12, false, dp(2));
       line(body, dp(10));
-      start = button(body, getString(R.string.core_start), this::startOriginalTitle);
+      start = button(body, getString(R.string.ingame_import_start), this::startOriginalTitle);
       // the app and mods from phone to phone (DevJunior, 25.12.2026)
       button(body, getString(R.string.ingame_share), this::phoneToPhone);
       // the flavour sideload (1.0, DataFolder): where the data go, before the discs are imported
       if (DataFolder.enabled) dataFolderSection(body);
-      heading(body, getString(R.string.core_import_heading));
+      heading(body, getString(R.string.ingame_import_heading));
     } else {
       // the variant "classic" (own game modules): its name and real version, so it is not taken for
       // CubeEvil4 (the title said 0.37.0 for every version until 19.10.2026)
@@ -100,11 +100,11 @@ public final class MainActivity extends Activity implements ImportManager.Listen
       // the core launcher: each import button over the left half, its disc's state right of it
       discs.setVisibility(View.GONE); status.setGravity(Gravity.CENTER_HORIZONTAL);
       disc1State = new TextView(this); disc2State = new TextView(this);
-      disc1 = halfButton(importPanel, getString(R.string.import_disc1), () -> choose(1), disc1State);
-      disc2 = halfButton(importPanel, getString(R.string.import_disc2), () -> choose(2), disc2State);
+      disc1 = halfButton(importPanel, getString(R.string.ingame_import_button, 1), () -> choose(1), disc1State);
+      disc2 = halfButton(importPanel, getString(R.string.ingame_import_button, 2), () -> choose(2), disc2State);
       // phones whose Android folder is locked (DevJunior, 25.12.2026): the app itself brings the installation into its folder
       copyInstall = button(importPanel, getString(R.string.ingame_copy_install), this::askCopy);
-      cancel = halfButton(importPanel, getString(R.string.cancel_import), imports::cancel, null);
+      cancel = halfButton(importPanel, getString(R.string.ingame_import_cancel), imports::cancel, null);
     } else {
       disc1 = button(importPanel, getString(R.string.import_disc1), () -> choose(1));
       disc2 = button(importPanel, getString(R.string.import_disc2), () -> choose(2));
@@ -219,10 +219,10 @@ public final class MainActivity extends Activity implements ImportManager.Listen
     // debug build, European, US, Japanese or Korean discs)
     return discReady(1) && (!core || (discReady(2) && DiscInstaller.sameRelease(imports.root)));
   }
-  /** "ready (European release)" ... in the core launcher, "missing" without the disc. */
+  /** "Disc 1: ready (European release)" ... in the core launcher, "missing" without the disc. */
   private String discState(int number) {
-    if (!discReady(number)) return getString(R.string.missing);
-    return getString(R.string.core_disc_ready, ImportManager.releaseName(DiscInstaller.release(new File(imports.root, "disc" + number))));
+    if (!discReady(number)) return getString(R.string.ingame_import_missing, number);
+    return getString(R.string.ingame_import_ready, number, ImportText.release(this, DiscInstaller.release(new File(imports.root, "disc" + number))));
   }
   private boolean discReady(int number) {
     if (imports.root == null) return false;
@@ -504,8 +504,8 @@ public final class MainActivity extends Activity implements ImportManager.Listen
     if (core) {
       copyInstall.setEnabled(imports.root != null && !imports.busy && !loading && !folderBusy);
       cancel.setVisibility(imports.busy ? View.VISIBLE : View.GONE);  // the launcher's two buttons, Cancel while importing
-      disc1State.setText(getString(R.string.core_disc_state, 1, discState(1)));
-      disc2State.setText(getString(R.string.core_disc_state, 2, discState(2)));
+      disc1State.setText(discState(1));
+      disc2State.setText(discState(2));
       // two discs of different releases: say so, whatever the last import said
       String mixed = imports.busy ? null : imports.mixedReleases();
       if (mixed != null && !loading) status.setText(mixed);

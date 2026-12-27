@@ -49,7 +49,7 @@ jobs:
       - name: The mod library as drawn (a picture in letters)
         if: always()
         run: |
-          for n in page loading coop; do
+          for n in page loading coop start; do
             f=$(find port/android-decomp -name $n.jpg | head -1); [ -z "$f" ] || { echo "== $n"; base64 -w 200 "$f"; }
           done
 

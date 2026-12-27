@@ -37,7 +37,7 @@ public final class ImportManager {
       DiscInstaller.recover(root);
       status = installedWarning(status);
     } catch (IOException e) {
-      status = e.getMessage();
+      status = ImportText.failure(context, 1, e.getMessage());
     }
   }
   /** Imports of older versions never compared the room files with the verified disc: do it from their manifest. */
@@ -50,7 +50,7 @@ public final class ImportManager {
       if (!DiscInstaller.ready(disc, n))
         continue;
       try {
-        String warning = RoomFileCheck.verify(disc, roomCatalog(disc), n).warning(n);
+        String warning = changed(RoomFileCheck.verify(disc, roomCatalog(disc), n), n);
         if (warning != null)
           return warning;
       } catch (IOException | RuntimeException ignored) { /* the check is optional */
@@ -67,7 +67,7 @@ public final class ImportManager {
     return context.getAssets().open(GameCubeDisc.catalog(GameCubeDisc.importEverything ? "files" : "rooms",
         release == null ? GameCubeDisc.DEBUG : release));
   }
-  /** The name of a release for the launcher's texts. */
+  /** The name of a release for the error report (English; the start screen's: ImportText.release). */
   public static String releaseName(String release) {
     return GameCubeDisc.DEBUG.equals(release) || release == null ? "debug build" : GameCubeDisc.releaseTitle(release);
   }
@@ -78,8 +78,7 @@ public final class ImportManager {
     String one = DiscInstaller.release(new File(root, "disc1")), two = DiscInstaller.release(new File(root, "disc2"));
     if (one == null || two == null || one.equals(two))
       return null;
-    return "Disc 1 is the " + releaseName(one) + ", Disc 2 the " + releaseName(two)
-        + ": import both discs of one release.";
+    return context.getString(R.string.ingame_import_mixed, ImportText.release(context, one), ImportText.release(context, two));
   }
   public void attach(Listener l) {
     listener = l;
@@ -94,6 +93,18 @@ public final class ImportManager {
       if (listener != null)
         listener.changed();
     });
+  }
+  /** A message that is in the player's language already. */
+  private static final class Told extends IOException {
+    Told(String message) { super(message); }
+  }
+  /** The files that differ from the original disc, null when none does; the English line goes to the log. */
+  private String changed(RoomFileCheck rooms, int disc) {
+    String english = rooms.warning(disc);
+    if (english == null)
+      return null;
+    android.util.Log.w("RE4Import", english);
+    return context.getString(R.string.ingame_import_changed, disc, rooms.bad.size(), rooms.checked, rooms.bad.get(0));
   }
   public void cancel() { cancelled.set(true); }
   private void check() throws IOException {
@@ -122,16 +133,14 @@ public final class ImportManager {
       throw new IOException("The RVZ file is damaged or holds no GameCube disc");
     long need = RvzImage.storageNeeded(disc, rvzBytes) - staged, free = root.getUsableSpace();
     if (free < need)
-      throw new IOException("Import not possible: not enough free storage to unpack the RVZ file (needs about "
-          + RvzImage.gigabytes(need) + " free, " + RvzImage.gigabytes(free) + " are free). Free some storage and "
-          + "try again, or import the disc as an ISO/GCM file (the import copies it first and needs nearly as much).");
+      throw new Told(context.getString(R.string.ingame_import_space_rvz, RvzImage.gigabytes(need), RvzImage.gigabytes(free)));
   }
   public void start(Uri uri, int expectedDisc) {
     if (busy || root == null)
       return;
     busy = true;
     cancelled.set(false);
-    status = "Disc " + expectedDisc + ": Reading …";
+    status = context.getString(R.string.ingame_import_opening, expectedDisc);
     notifyUi();
     worker.execute(() -> {
       File incoming = new File(root, ".incoming");
@@ -180,7 +189,7 @@ public final class ImportManager {
                 long now = System.nanoTime();
                 if (now - last > 200_000_000L) {
                   last = now;
-                  status = "Reading disc: " + done / 1048576 + " MiB";
+                  status = context.getString(R.string.ingame_import_reading, expectedDisc, (int) (done / 1048576));
                   notifyUi();
                 }
               }
@@ -199,7 +208,7 @@ public final class ImportManager {
             long now = System.nanoTime();
             if (now - shown[0] > 200_000_000L || done == total) {
               shown[0] = now;
-              status = "Disc " + disc + ": unpacking RVZ: " + (total > 0 ? done * 100 / total : 0) + " %";
+              status = context.getString(R.string.ingame_import_unpacking, disc, (int) (total > 0 ? done * 100 / total : 0));
               notifyUi();
             }
             return true;
@@ -218,19 +227,17 @@ public final class ImportManager {
               long now = System.nanoTime();
               if (now - last[0] > 200_000_000L || done == total) {
                 last[0] = now;
-                status =
-                    phase + ": " + (total > 0 ? done * 100 / total : 0) + " %";
+                status = ImportText.step(context, expectedDisc, phase, (int) (total > 0 ? done * 100 / total : 0));
                 notifyUi();
               }
             });
         File imported = new File(root, "disc" + expectedDisc);
-        status = "Disc " + expectedDisc + " (" + releaseName(DiscInstaller.release(imported))
-            + ") verified and imported successfully.";
+        status = context.getString(R.string.ingame_import_done, expectedDisc, ImportText.release(context, DiscInstaller.release(imported)));
         // The code check covers the program only; a damaged image shows only when the game reads a
         // file that is wrong (St2/r222.das): every file against the catalog. Non-blocking: say it, do not refuse.
         try {
           RoomFileCheck rooms = RoomFileCheck.verify(imported, roomCatalog(imported), expectedDisc);
-          String warning = rooms.warning(expectedDisc);
+          String warning = changed(rooms, expectedDisc);
           if (warning != null) status = warning;
         } catch (IOException | RuntimeException ignored) { /* the check is optional */
         }
@@ -238,8 +245,8 @@ public final class ImportManager {
         String mixed = mixedReleases();
         if (mixed != null) status = mixed;
       } catch (IOException | RuntimeException e) {
-        status =
-            e.getMessage() == null ? "Import failed" : e.getMessage();
+        android.util.Log.w("RE4Import", "disc " + expectedDisc + ": " + e);
+        status = e instanceof Told ? e.getMessage() : ImportText.failure(context, expectedDisc, e.getMessage());
       } finally {
         try {
           DiscInstaller.delete(incoming);

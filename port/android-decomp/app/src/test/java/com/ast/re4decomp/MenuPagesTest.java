@@ -33,6 +33,7 @@ public class MenuPagesTest {
     @Implementation public static String setTexturePack(String path, boolean half, int budgetMb) { return ""; }
     @Implementation public static long[] texturePackUse() { return new long[] {87, 133, 12_000_000}; }
     /** The other player's packs on their way. */
+    @Implementation public static void load() { }
     @Implementation public static int cheatAction(int what) { return 1; }
     @Implementation public static String netCodes(String text) { return text.startsWith("mods:") ? "+2\t5242880\t10485760" : "+"; }
   }
@@ -352,5 +353,34 @@ public class MenuPagesTest {
     assertEquals(700001L, (long) m.sizes.get(0));
     assertEquals(0, TwoPlayers.parseMods("").phase);
     assertEquals(0, TwoPlayers.parseMods("x\ty\tz\n\t\nq").phase);
+  }
+
+  /** The start screen in the phone's language, and what an import says (DevJunior, 26.12.2026). */
+  @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+  @Config(sdk = 33, application = Re4Application.class, shadows = MenuPagesTest.Bridge.class, qualifiers = "es-w393dp-h800dp-port-xhdpi")
+  public void theStartScreenInSpanish() throws Exception {
+    try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+      MainActivity screen = controller.get();
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      android.view.View root = screen.findViewById(android.R.id.content);
+      String all = texts(root);
+      for (String s : new String[] {"Iniciar juego", "Importar disco 1", "Importar disco 2", "Disco 1: falta", "Elige los archivos ISO/GCM/RVZ"})
+        assertTrue(s + " in\n" + all, all.contains(s));
+      for (String s : new String[] {"Start game", "Import Disc", "missing", "Requires"}) assertFalse(s + " in\n" + all, all.contains(s));
+      assertTrue(ImportText.failure(screen, 2, "Please import Disc 2 selected").startsWith("Este no es el disco 2"));
+      assertTrue(ImportText.failure(screen, 1, "Truncated data field").endsWith("Truncated data field"));
+      assertEquals("Disco 1: verificando, 40 %", ImportText.step(screen, 1, "Verify European release", 40));
+      assertEquals("Disco 2: copiando los archivos, 7 %", ImportText.step(screen, 2, "Disc 2: Extracting", 7));
+      int w = 786, h = 1600;
+      root.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY),
+          android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY));
+      root.layout(0, 0, w, h);
+      android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+      b.eraseColor(0xff303030);
+      root.draw(new android.graphics.Canvas(b));
+      java.io.File out = new java.io.File("build/shots/start.jpg");
+      out.getParentFile().mkdirs();
+      try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
+    }
   }
 }

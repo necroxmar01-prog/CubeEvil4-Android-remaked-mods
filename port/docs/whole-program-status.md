@@ -27328,3 +27328,11 @@ DevJunior, 17:35, mit Bildern: „no sale la opción de multijugador“, „una 
 ## 26.12.2026 (35): Der Weg zum Besitzerschlüssel ist nicht mehr zu sehen
 
 DevJunior, 18:22: „Mejor al gesto“. Der Knopf „Dueño“ stand für jeden im Fenster, das nach dem Namen fragt, und beim Warten auf die Freigabe. Er ist weg; wer den Titel dieses Fensters drei Sekunden hält, wird nach dem Schlüssel gefragt (`ModShop.held`). Das versteckt nur: Schutz ist weiter der Server (Schlüssel, fünf Versuche je Stunde). Geprüft: `MenuPagesTest.theModShop` (Tippen tut nichts, Halten fragt). Auf Geräten ungetestet.
+
+## 26.12.2026 (36): Startbildschirm und Disc-Import in der Sprache des Handys
+
+DevJunior, 18:53, mit einem Bild (halb englisch, halb spanisch): „lo de la instalación previa que también este en los diferentes lennguajes“. Für die Mods-Fassung gilt damit: Der Startbildschirm folgt der Handy-Sprache (bisher nur das Menü im Spiel; Regel des Projektinhabers in CLAUDE.md, dort unverändert).
+
+- 29 Texte `ingame_import_*` in elf Sprachen: Hinweis, Start, Überschrift, Knöpfe, Zustand der Discs mit Fassung, Fortschritt (lesen, entpacken, prüfen, kopieren), Ergebnis und die Fehler, gegen die man etwas tun kann. Seltene technische Fehler stehen hinter „Import fehlgeschlagen:“ weiter auf Englisch (`ImportText`).
+- Protokoll und Fehlerbericht bleiben Englisch (`RE4Import`). Der alte „classic“-Modus und der Datenordner der Fassung „sideload“ (hier nicht gebaut) bleiben Englisch.
+- Geprüft: `check_translations.py`, `MenuPagesTest.theStartScreenInSpanish`. Auf Geräten ungetestet.

@@ -260,7 +260,7 @@ public class OfficialBuildTest {
       assertTrue("Back and B do not close it", dialog.isShowing());
       assertFalse(startedGame(screen));
       // the start screen's own button waits for it as well
-      Button start = (Button) withText(screen.findViewById(android.R.id.content), app.getString(R.string.core_start));
+      Button start = (Button) withText(screen.findViewById(android.R.id.content), app.getString(R.string.ingame_import_start));
       if (start != null) start.performClick();
       assertFalse("Start game waits too", startedGame(screen));
       // A on the focused button confirms it, and the game starts

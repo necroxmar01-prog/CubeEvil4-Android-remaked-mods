@@ -8,11 +8,9 @@
     <string name="core_title">CubeEvil4</string>
     <!-- only the project owner's handle, never the full name (the project owner's wish, 15.11.2026) -->
     <string name="core_author">By Andiweli</string>
-    <string name="core_notice">Requires your own game discs. Not affiliated with Capcom.</string>
     <!-- a release build signed with another key than the project owner's (OfficialBuild, 1.0.0): on the start
          screen and as one line in the error log -->
     <string name="core_unofficial">Unofficial build – the official CubeEvil4 is only available at github.com/Andiweli/CubeEvil4-Android</string>
-    <string name="core_start">Start game</string>
     <!-- the flavour "sideload" (1.0, DataFolder): a data folder of the player's choice on the start screen -->
     <string name="data_folder_heading">Data folder</string>
     <string name="data_folder_own">%1$s (the app\'s own folder)</string>
@@ -38,9 +36,6 @@
     <string name="data_folder_moved_of">%1$s of %2$s</string>
     <string name="data_folder_move_failed">Moving failed: %1$s. Nothing was changed; the data folder stays %2$s.</string>
     <string name="data_folder_restart">CubeEvil4 starts again with the new data folder.</string>
-    <string name="core_import_heading">Select ISO/GCM/RVZ files of the debug build, the European, the US or the Japanese release. RVZ files are unpacked first and need extra free storage (about 3 GB per disc).</string>
-    <string name="core_disc_state">Disc %1$d Data is %2$s</string>
-    <string name="core_disc_ready">ready (%1$s)</string>
     <string name="controller_prompt">Connect a controller and press a button.</string>
     <string name="controller_status">%1$s\n%2$s</string>
     <string name="disc_status">Disc 1: %1$s\nDisc 2: %2$s</string>
