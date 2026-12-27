@@ -499,6 +499,7 @@ final class TouchControls implements CoreTouch.Host {
   void setTitle(boolean on) { setTitle(on, false); }
   void setTitle(boolean on, boolean card) {
     if ((on == inTitle && (!on || card == withCard)) || editing) return;
+    if (on && inTitle) setTitle(false);  // (the few are taken from the player's whole layout, not from the other few)
     if (on) {
       if (!shown) return;
       List<RetroTouchControl> kept = new ArrayList<>();
