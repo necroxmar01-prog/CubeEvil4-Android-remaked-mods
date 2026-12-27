@@ -3273,6 +3273,18 @@ final class CoreMenu extends Dialog {
     // "Free movement", "Move while aiming" (patch 0900, runtime/free_move.cpp), "D-pad quick slots"
     // (runtime/quick_slots.cpp) and "Knife parry" (runtime/parry.cpp), as in the remake
     heading(R.string.ingame_remake_gameplay);
+    // (DevJunior, 27.12.2026: a new installation starts so, FirstSetup; one from before gets it with this)
+    final ActionMap likeRemake = ActionMap.remake(ActionMap.KIND_CONTROLLER);
+    ActionMap mapped = host.mapping(ActionMap.KIND_CONTROLLER);
+    if (!input.getBoolean(CoreActivity.FREE_MOVE, false) || !input.getBoolean(CoreActivity.AIM_MOVE, false) || !input.getBoolean(CoreActivity.QUICK_SLOTS, false)
+        || !input.getBoolean(CoreActivity.PARRY, false) || mapped != null && !mapped.isRemake()) {
+      cellAction(buttonsRow(body), s(R.string.ingame_recommended), v -> {
+        movement(true, true, true, true);
+        host.mappingChanged(likeRemake);
+        showPage(MODS, false);
+      });
+      help(R.string.ingame_recommended_help);
+    }
     MenuLayout.Buttons move = buttonsRow(body);
     toggle(move, R.string.ingame_free_move, input.getBoolean(CoreActivity.FREE_MOVE, false),
         on -> movement(on, null, null, null));

@@ -486,4 +486,56 @@ public class MenuPagesTest {
       try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
     }
   }
+
+  /** What a new installation starts with, and one from before keeps (DevJunior, 27.12.2026; FirstSetup). */
+  @Test public void theFirstSetup() throws Exception {
+    android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
+    android.content.SharedPreferences in = c.getSharedPreferences(CoreActivity.INPUT_PREFS, 0), g = c.getSharedPreferences(CoreActivity.GRAPHICS_PREFS, 0);
+    FirstSetup.apply(c);
+    assertTrue(in.getBoolean(CoreActivity.FREE_MOVE, false) && in.getBoolean(CoreActivity.AIM_MOVE, false)
+        && in.getBoolean(CoreActivity.QUICK_SLOTS, false) && in.getBoolean(CoreActivity.PARRY, false));
+    assertTrue(ActionMap.decode(ActionMap.KIND_CONTROLLER, in.getString(CoreActivity.BINDINGS_CONTROLLER, null)).isRemake());
+    assertTrue("the picture is the player's", g.getAll().isEmpty());
+    in.edit().clear().putBoolean(CoreActivity.FREE_MOVE, false).commit();
+    FirstSetup.apply(c);
+    assertFalse("only once", in.getBoolean(CoreActivity.FREE_MOVE, true));
+    // one in use before: every choice stays
+    c.getSharedPreferences("first_setup", 0).edit().clear().commit();
+    in.edit().clear().putBoolean(CoreActivity.AUTO_AIM, true).commit();
+    FirstSetup.apply(c);
+    assertFalse(in.contains(CoreActivity.FREE_MOVE));
+    // the animations' pack: due until one is there, also one that is switched off or has another name
+    java.io.File mods = new java.io.File(c.getCacheDir(), "first-mods"), pack = new java.io.File(mods, "My pack/melee");
+    assertTrue(FirstSetup.due(c, mods));
+    assertTrue(pack.mkdirs() && new java.io.File(pack, "fists.dat").createNewFile());
+    assertFalse(FirstSetup.due(c, mods));
+    assertEquals(FirstSetup.HERE, FirstSetup.state(c));
+  }
+
+  /** Asked for access at the first start: the dialog in Spanish, and "play without them" goes on into the game. */
+  @Test @Config(sdk = 33, application = Application.class, shadows = MenuPagesTest.Bridge.class, qualifiers = "es-w393dp-h800dp-port-xhdpi")
+  public void theEssentialsAsked() throws Exception {
+    try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
+      Activity a = controller.get();
+      ModShop shop = new ModShop(a, new ModShop.Host() {
+        @Override public void changed() { }
+        @Override public void pickZips() { }
+        @Override public void pickPicture() { }
+      });
+      int[] went = {0};
+      Method ask = ModShop.class.getDeclaredMethod("askForEssentials", Runnable.class);
+      ask.setAccessible(true);
+      ask.invoke(shop, (Runnable) () -> went[0]++);
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+      assertTrue(d.isShowing());
+      assertEquals("Jugar sin ellas", d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).getText().toString());
+      d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+      Shadows.shadowOf(Looper.getMainLooper()).idle();
+      assertEquals(1, went[0]);
+      assertEquals(FirstSetup.WITHOUT, FirstSetup.state(a));
+      assertFalse(FirstSetup.due(a, a.getCacheDir()));
+      shop.close();
+    }
+  }
 }

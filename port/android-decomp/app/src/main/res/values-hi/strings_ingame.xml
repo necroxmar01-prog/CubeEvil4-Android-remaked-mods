@@ -1159,4 +1159,9 @@
     <string name="ingame_import_stored">इस डिवाइस ने एक फ़ाइल ठीक से सेव नहीं की। जगह खाली करें, इसे फिर से चालू करें और डिस्क %1$d दोबारा आयात करें।</string>
     <string name="ingame_capture_shop">कैप्चर नहीं: इसमें संग्रह के मॉड कॉपी हो जाते। पहले उन्हें हटाएँ।</string>
     <string name="ingame_shop_publish_here">इस फ़ोन के मॉड प्रकाशित करें</string>
+    <string name="ingame_essentials_ask">यह खेल नए एनिमेशन के लिए बना है: वार, फ़िनिशर और चालें। पहुँच मिलते ही वे अपने आप डाउनलोड होते हैं। अपना नाम लिखें ताकि मालिक जाने कि कौन माँग रहा है; फ़ोन का मॉडल भी भेजा जाता है।</string>
+    <string name="ingame_essentials_wait">आपका अनुरोध भेज दिया गया है। मंज़ूर होने पर ऐप खोलते ही एनिमेशन अपने आप डाउनलोड होंगे। तब तक आप खेल सकते हैं।</string>
+    <string name="ingame_essentials_skip">इनके बिना खेलें</string>
+    <string name="ingame_recommended">खेलने का नया तरीका अपनाएँ</string>
+    <string name="ingame_recommended_help">मुक्त चाल, निशाना लगाते हुए चलना, शॉर्टकट क्रॉस और चाकू से बचाव चालू करता है और कंट्रोलर को रीमेक का लेआउट देता है। तस्वीर की सेटिंग वैसी ही रहती हैं।</string>
 </resources>

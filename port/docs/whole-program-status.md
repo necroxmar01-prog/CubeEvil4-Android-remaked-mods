@@ -27476,3 +27476,12 @@ Auslöser: DevJuniors Bilder vom Handy („no se ve igual al concepto y no da mu
 - **Kreuz im Koffer:** Unter den Befehlen einer Waffe steht eine eigene Zeile „Acceso rápido“ (hinunter und A, X oder antippen). Jede Waffe geht, auch eine, die die Liste nicht kennt (Patch 1053 neu).
 - **Namensgleichheit behoben:** `re4_card_list` gab es zweimal (Liste und Import/Export der App); unsere heißt `re4_saved_list`. Die Prüfungen „card“ und „pause“ des Kerntests schlugen dadurch fehl.
 - Test: i686, x86_64 und armhf (dort nur die bekannte Film-Prüfung), Bilder mit dem Renderer der App. Auf dem Gerät ungetestet.
+
+### 27.12.2026 (55): Neue Installation startet mit der neuen Spielweise
+
+DevJunior: „cuando lo descarguen ... ya debería ir configurado con la nueva forma de jugar, con los mods esenciales, que sería el de las animaciones pero no del Hud o skins“; „el apartado gráfico es consideración del jugador“.
+
+- `FirstSetup` schaltet einmal je neuer Installation freie Bewegung, Bewegen beim Zielen, Schnellwahlkreuz und Messerparade ein und gibt dem Controller die Belegung des Remakes. Bild, HUD und persönlicher Geschmack (Zielgeschwindigkeit, Zielhilfe, Blickfeld) bleiben, eine bestehende Installation auch. Dort gibt es auf der Mods-Seite „Usar la nueva forma de jugar“.
+- Das Animationspaket (`combate-clasico`) liegt nicht in der APK (fremde Animationen, öffentliches Repository, Wunsch „a fuerzas a través de la app“). `ModShop.essentials` fragt beim ersten Öffnen einmal nach dem Namen und lädt es nach der Freigabe vor dem Spielstart von selbst. „Jugar sin ellas“ beendet die Frage. Ohne Netz geht es ohne Hinweis weiter, beim nächsten Start wieder.
+- Die Kirchenszene (`escena-iglesia`) gehört noch nicht dazu: auf dem Gerät ungetestet. Liste: `FirstSetup.ESSENTIALS`.
+- Test: MenuPagesTest `theFirstSetup`, `theEssentialsAsked`. Auf dem Gerät ungetestet.

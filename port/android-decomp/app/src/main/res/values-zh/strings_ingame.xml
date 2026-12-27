@@ -1156,4 +1156,9 @@
     <string name="ingame_import_stored">此设备未能正确保存某个文件。请释放空间并重启，然后重新导入光盘 %1$d。</string>
     <string name="ingame_capture_shop">无法捕获：会复制模组库中的模组。请先移除它们。</string>
     <string name="ingame_shop_publish_here">发布此手机上的模组</string>
+    <string name="ingame_essentials_ask">本游戏为新动画而设计：攻击、终结技和动作。获得权限后会自动下载。请写下你的名字，让所有者知道是谁在申请；同时会发送手机型号。</string>
+    <string name="ingame_essentials_wait">申请已发送。通过后，打开应用时会自动下载动画。在此期间可以先玩。</string>
+    <string name="ingame_essentials_skip">不使用动画开始</string>
+    <string name="ingame_recommended">使用新的玩法</string>
+    <string name="ingame_recommended_help">开启自由移动、瞄准时移动、快捷十字键和小刀格挡，并让手柄使用重制版的布局。画面设置保持不变。</string>
 </resources>

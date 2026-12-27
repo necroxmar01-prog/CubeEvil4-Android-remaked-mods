@@ -1180,4 +1180,9 @@
     <string name="ingame_import_stored">لم يحفظ هذا الجهاز أحد الملفات بشكل صحيح. وفّر مساحة وأعد تشغيله ثم استورد القرص %1$d مجددًا.</string>
     <string name="ingame_capture_shop">لا يمكن الالتقاط: سينسخ مودات المكتبة. أزلها أولًا.</string>
     <string name="ingame_shop_publish_here">نشر المودات الموجودة على هذا الهاتف</string>
+    <string name="ingame_essentials_ask">اللعبة مصممة للحركات الجديدة: الضربات والإجهاز والتنقل. تُنزَّل تلقائيًا عند حصولك على الإذن. اكتب اسمك ليعرف المالك من يطلب، ويُرسل طراز هاتفك أيضًا.</string>
+    <string name="ingame_essentials_wait">تم إرسال طلبك. بعد الموافقة تُنزَّل الحركات تلقائيًا عند فتح التطبيق. يمكنك اللعب في هذه الأثناء.</string>
+    <string name="ingame_essentials_skip">اللعب بدونها</string>
+    <string name="ingame_recommended">استخدام أسلوب اللعب الجديد</string>
+    <string name="ingame_recommended_help">يفعّل الحركة الحرة والتحرك أثناء التصويب واختصارات الأسهم والصد بالسكين، ويمنح وحدة التحكم توزيع الريميك. إعدادات الصورة تبقى كما هي.</string>
 </resources>

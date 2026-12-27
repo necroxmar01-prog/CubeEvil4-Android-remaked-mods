@@ -1165,4 +1165,9 @@
     <string name="ingame_import_stored">Cet appareil n\'a pas bien enregistré un fichier. Libère de l\'espace, redémarre-le et importe à nouveau le disque %1$d.</string>
     <string name="ingame_capture_shop">Pas de capture : elle copierait les mods de la bibliothèque. Retire-les d\'abord.</string>
     <string name="ingame_shop_publish_here">Publier les mods de ce téléphone</string>
+    <string name="ingame_essentials_ask">Le jeu est fait pour les nouvelles animations\u00A0: coups, finitions et mouvements. Elles se téléchargent toutes seules dès que tu as accès. Écris ton nom pour que le propriétaire sache qui demande\u00A0; le modèle de ton téléphone est joint.</string>
+    <string name="ingame_essentials_wait">Ta demande est envoyée. Une fois acceptée, les animations se téléchargent toutes seules à l\'ouverture de l\'appli. Tu peux jouer en attendant.</string>
+    <string name="ingame_essentials_skip">Jouer sans elles</string>
+    <string name="ingame_recommended">Utiliser la nouvelle façon de jouer</string>
+    <string name="ingame_recommended_help">Active le mouvement libre, le déplacement en visant, la croix de raccourcis et la parade au couteau, et donne à la manette la disposition du remake. Tes réglages d\'image ne changent pas.</string>
 </resources>

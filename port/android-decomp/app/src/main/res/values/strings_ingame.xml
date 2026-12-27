@@ -1177,4 +1177,9 @@
     <string name="ingame_import_stored">This device did not store a file correctly. Free some storage, restart it and import disc %1$d again.</string>
     <string name="ingame_capture_shop">No capture: it would copy the mods of the mod library. Remove them first.</string>
     <string name="ingame_shop_publish_here">Publish the mods on this phone</string>
+    <string name="ingame_essentials_ask">The game is made for the new animations: blows, finishers and movements. They download by themselves once you have access. Write your name so the owner knows who is asking; your phone model is sent along.</string>
+    <string name="ingame_essentials_wait">Your request was sent. Once it is approved, the animations download by themselves when you open the app. You can play meanwhile.</string>
+    <string name="ingame_essentials_skip">Play without them</string>
+    <string name="ingame_recommended">Use the new way to play</string>
+    <string name="ingame_recommended_help">Turns on free movement, moving while aiming, the shortcut cross and the knife parry, and gives the controller the remake\'s layout. Your picture settings stay as they are.</string>
 </resources>

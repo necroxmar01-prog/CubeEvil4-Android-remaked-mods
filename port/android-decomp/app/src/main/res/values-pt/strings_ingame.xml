@@ -1164,4 +1164,9 @@
     <string name="ingame_import_stored">Este aparelho não salvou bem um arquivo. Libere espaço, reinicie-o e importe de novo o disco %1$d.</string>
     <string name="ingame_capture_shop">Sem captura: ela copiaria os mods do repositório. Remova-os primeiro.</string>
     <string name="ingame_shop_publish_here">Publicar os mods deste telefone</string>
+    <string name="ingame_essentials_ask">O jogo foi feito para as novas animações: golpes, finalizações e movimentos. Elas são baixadas sozinhas assim que você tiver acesso. Escreva seu nome para o dono saber quem pede; o modelo do celular também é enviado.</string>
+    <string name="ingame_essentials_wait">Seu pedido foi enviado. Quando for aprovado, as animações são baixadas sozinhas ao abrir o app. Enquanto isso, você pode jogar.</string>
+    <string name="ingame_essentials_skip">Jogar sem elas</string>
+    <string name="ingame_recommended">Usar o novo jeito de jogar</string>
+    <string name="ingame_recommended_help">Ativa o movimento livre, mover-se ao mirar, a cruz de atalhos e o parry com a faca, e deixa o controle com a disposição do remake. Seus ajustes de imagem não mudam.</string>
 </resources>

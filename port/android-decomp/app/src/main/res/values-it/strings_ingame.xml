@@ -1163,4 +1163,9 @@
     <string name="ingame_import_stored">Questo dispositivo non ha salvato bene un file. Libera spazio, riavvialo e importa di nuovo il disco %1$d.</string>
     <string name="ingame_capture_shop">Nessuna cattura: copierebbe i mod della raccolta. Prima rimuovili.</string>
     <string name="ingame_shop_publish_here">Pubblica i mod di questo telefono</string>
+    <string name="ingame_essentials_ask">Il gioco è fatto per le nuove animazioni: colpi, finali e movimenti. Si scaricano da sole appena hai accesso. Scrivi il tuo nome perché il proprietario sappia chi chiede; viene inviato anche il modello del telefono.</string>
+    <string name="ingame_essentials_wait">La richiesta è stata inviata. Quando sarà accettata, le animazioni si scaricano da sole all\'apertura dell\'app. Intanto puoi giocare.</string>
+    <string name="ingame_essentials_skip">Gioca senza</string>
+    <string name="ingame_recommended">Usa il nuovo modo di giocare</string>
+    <string name="ingame_recommended_help">Attiva il movimento libero, il muoversi mentre si mira, la croce delle scorciatoie e la parata col coltello, e dà al controller la disposizione del remake. Le impostazioni dell\'immagine non cambiano.</string>
 </resources>

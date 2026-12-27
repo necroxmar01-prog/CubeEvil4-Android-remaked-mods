@@ -1159,4 +1159,9 @@
     <string name="ingame_import_stored">Dieses Gerät hat eine Datei nicht richtig gespeichert. Gib Speicher frei, starte es neu und importiere Disc %1$d noch einmal.</string>
     <string name="ingame_capture_shop">Keine Aufnahme: Sie würde Mods aus dem Mod-Verzeichnis kopieren. Entferne sie zuerst.</string>
     <string name="ingame_shop_publish_here">Mods dieses Handys veröffentlichen</string>
+    <string name="ingame_essentials_ask">Das Spiel ist für die neuen Animationen gemacht: Schläge, Finisher und Bewegungen. Sie werden von selbst geladen, sobald du Zugang hast. Schreib deinen Namen, damit der Besitzer weiß, wer fragt; dein Handymodell wird mitgeschickt.</string>
+    <string name="ingame_essentials_wait">Deine Anfrage ist gesendet. Sobald sie angenommen ist, werden die Animationen beim Öffnen der App von selbst geladen. Du kannst solange spielen.</string>
+    <string name="ingame_essentials_skip">Ohne sie spielen</string>
+    <string name="ingame_recommended">Neue Spielweise verwenden</string>
+    <string name="ingame_recommended_help">Schaltet freie Bewegung, Bewegen beim Zielen, das Schnellwahlkreuz und die Messerparade ein und gibt dem Controller die Belegung des Remakes. Deine Bildeinstellungen bleiben.</string>
 </resources>

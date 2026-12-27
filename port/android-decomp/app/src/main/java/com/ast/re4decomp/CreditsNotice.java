@@ -36,6 +36,9 @@ final class CreditsNotice {
     return !p.getBoolean(SEEN, false) || p.getLong(SEEN_INSTALL, -1L) != installed(c);
   }
 
+  /** Nobody has accepted them on this phone: a new installation (FirstSetup). */
+  static boolean never(Context c) { return !prefs(c).getBoolean(SEEN, false); }
+
   /** When the app was installed or updated last (0 when not known: then only the first acceptance counts). */
   private static long installed(Context c) {
     try {

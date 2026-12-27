@@ -11,6 +11,7 @@ public final class Re4Application extends Application {
     // the process ":studiodata" (StudioDataProvider for CubeEvil4 Studio) only hands out files: no core there
     if (processName().endsWith(":studiodata")) return;
     if (getResources().getBoolean(R.bool.core_mode)) {
+      FirstSetup.apply(this);  // the new way to play, on a new installation
       // Core mode: complete imports, and the game core is loaded (and its
       // memory at 0x80000000 reserved) before any Activity or GL work.
       GameCubeDisc.importEverything = true;

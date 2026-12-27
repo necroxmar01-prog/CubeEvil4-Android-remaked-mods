@@ -247,11 +247,14 @@ final class ModShop {
         .setNegativeButton(android.R.string.cancel, null));
   }
 
+  private static String phone() {
+    String maker = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER, model = Build.MODEL == null ? "" : Build.MODEL;
+    return model.toLowerCase(Locale.ROOT).startsWith(maker.toLowerCase(Locale.ROOT)) ? model : maker + " " + model;
+  }
+
   private void request(String name, Runnable then) {
     if (name.isEmpty()) { askName(); return; }
-    String maker = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER, model = Build.MODEL == null ? "" : Build.MODEL;
-    String phone = model.toLowerCase(Locale.ROOT).startsWith(maker.toLowerCase(Locale.ROOT)) ? model : maker + " " + model;
-    run(s(R.string.ingame_shop_connecting), x -> client.ask(name, phone), p -> {
+    run(s(R.string.ingame_shop_connecting), x -> client.ask(name, phone()), p -> {
       me = p;
       if (p.status.equals("approved")) list(); else then.run();
     }, null);
@@ -292,6 +295,70 @@ final class ModShop {
           Runnable own = () -> run(s(R.string.ingame_shop_connecting), x -> client.own(k), p -> { me = p; list(); }, null);
           if (me != null) own.run(); else request(name.isEmpty() ? s(R.string.ingame_shop_owner) : name, own);
         }).setNegativeButton(android.R.string.cancel, null));
+  }
+
+  // ---- the essential packs at the app's start (FirstSetup) ----
+
+  /** Asks for access, or fetches what every player should have; then `go` (always, once). Offline: `go`, the next start again. */
+  void essentials(Runnable go) {
+    run(s(R.string.ingame_shop_connecting), x -> {
+      try { return new Object[] {client.me(), Boolean.TRUE}; }
+      catch (IOException e) { Log.i(TAG, "essentials: " + e); return new Object[] {null, Boolean.FALSE}; }
+    }, got -> {
+      if (got[1] == Boolean.FALSE) { left(go); return; }
+      me = (ShopClient.Person) got[0];
+      if (me == null) askForEssentials(go);
+      else if (me.status.equals("approved")) getEssentials(go);
+      else if (me.status.equals("blocked")) { FirstSetup.state(activity, FirstSetup.WITHOUT); left(go); }
+      else if (FirstSetup.state(activity) == FirstSetup.ASKED) left(go);
+      else asked(go);
+    }, () -> left(go));
+  }
+
+  private void left(Runnable go) {
+    if (shown != null) shown.dismiss();
+    shown = null;
+    go.run();
+  }
+
+  private void askForEssentials(Runnable go) {
+    EditText name = field(R.string.ingame_shop_name, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME
+        | InputType.TYPE_TEXT_FLAG_CAP_WORDS, 40);
+    show(new AlertDialog.Builder(activity).setTitle(R.string.app_label).setMessage(R.string.ingame_essentials_ask).setView(framed(name)).setCancelable(false)
+        .setPositiveButton(R.string.ingame_shop_request, (d, w) -> {
+          String who = name.getText().toString().trim();
+          if (who.isEmpty()) { askForEssentials(go); return; }
+          run(s(R.string.ingame_shop_connecting), x -> client.ask(who, phone()), p -> {
+            me = p;
+            if (p.status.equals("approved")) getEssentials(go); else asked(go);
+          }, () -> left(go));
+        })
+        .setNegativeButton(R.string.ingame_essentials_skip, (d, w) -> { FirstSetup.state(activity, FirstSetup.WITHOUT); left(go); }));
+  }
+
+  private void asked(Runnable go) {
+    FirstSetup.state(activity, FirstSetup.ASKED);
+    note(s(R.string.ingame_essentials_wait), () -> left(go));
+  }
+
+  private void getEssentials(Runnable go) {
+    FirstSetup.state(activity, FirstSetup.ASKED);
+    final int[] done = {0}, wanted = {0};
+    inBox = true;
+    run(s(R.string.ingame_shop_connecting), x -> {
+      ModPack.recover(ModSwitch.shop);
+      cards = client.mods();
+      List<ShopCards.Card> many = new ArrayList<>();
+      for (String id : FirstSetup.ESSENTIALS) for (ShopCards.Card c : cards) if (c.id.equals(id)) many.add(c);
+      wanted[0] = many.size();
+      return many.isEmpty() ? "" : fetch(many, x, done);
+    }, text -> {
+      inBox = false;
+      if (done[0] > 0 && done[0] == wanted[0]) FirstSetup.state(activity, FirstSetup.HERE);
+      if (done[0] > 0) host.changed();
+      Log.i(TAG, "essentials: " + done[0] + " of " + wanted[0]);
+      if (done[0] < wanted[0]) note(text, () -> left(go)); else left(go);  // (not published yet: the next start again)
+    }, () -> { inBox = false; left(go); });
   }
 
   // ---- the list ----
@@ -399,7 +466,11 @@ final class ModShop {
   void reopen() { again(); if (screen != null) screen.loading(lastId, -1, lastLine); }
   private String lastId = "";
 
+  /** The essential packs come behind the dialog with the bar, not in the library's window. */
+  private volatile boolean inBox;
+
   private void working(AtomicBoolean mine, String id, int thousandth, String text) {
+    if (inBox) { progress(mine, text, Math.max(0, thousandth), thousandth < 0 ? 0 : 1000); return; }
     main.post(() -> {
       if (loading != mine || mine.get() || closed) return;
       lastId = id;
