@@ -3,15 +3,11 @@
 // game.
 //
 // In the field (Leon's walk and aiming routines, no sub screen, event, scope or binoculars) a press of the D-pad
-// equips at once a weapon of the attache case by its kind, without opening the case:
-//   up     handguns and magnums     right  shotguns, the TMP, the Chicago Typewriter, the mine thrower, the
-//                                          rocket launcher
-//   down   rifles (and the bow)     left   grenades (hand, incendiary, flash)
-// Pressed again it takes the next one of that kind the case holds (the order of the lists below), round. A
-// direction held for kHolster frames instead puts the weapon away: bare hands (ItemMgr.arm(NULL), item 0x800,
+// equips at once what lies in that direction of the shortcut cross (runtime/shortcuts.cpp, 27.12.2026: eight places
+// as in the remake; until then the next weapon of a kind), without opening the case; pressed again the outer place. A
+// direction held for kHolster frames puts the weapon away instead: bare hands (ItemMgr.arm(NULL), item 0x800,
 // weapon 0, Leon's own files wep_data_leon[0]; the state the game itself goes to when the weapon in hand is sold),
-// so Leon walks without a weapon as in the remake; the knife (L) and his kicks stay. A tap equips when the
-// direction is let go, before kHolster frames. The
+// so Leon walks without a weapon as in the remake; the knife (L) and his kicks stay. The
 // change is the inventory's own (SubScreenExit, sscrn.cpp): ItemMgr.arm, the weapon's sounds stopped, then
 // weaponRelease / weaponLoad / weaponInit. weaponLoad reads the weapon's module from the disc and sleeps while it
 // does (ReadWepData: TaskSleep), so the change runs in a task of its own (slot 1, as the inventory; not while
@@ -43,33 +39,18 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_mod_sound_play(int volume);  // runtime/mod_sound.cpp: a mod pack's sound/quickslot.wav
 extern "C" int re4_sound_volume(int music);     // runtime/sound_volume.cpp
 
+extern "C" cItem* re4_shortcut_pick(int dir);  // runtime/shortcuts.cpp
+extern "C" void re4_shortcut_show(void);
 extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
 namespace {
 
-// the slots' item ids (cItem::id, item.cpp wep_info), in the order a repeated press goes through them
-const u16 kUp[] = {0x23, 0x24, 0x21, 0x22, 0x40, 0x25, 0x26, 0x27, 0x28, 0x03, 0x29, 0x2A, 0x2B, 0x37};
-const u16 kRight[] = {0x2C, 0x94, 0x2D, 0x30, 0x31, 0x32, 0x33, 0x3E, 0x34, 0x36, 0xAB, 0x35, 0x17, 0x6D};
-const u16 kDown[] = {0x2E, 0x6B, 0x99, 0x2F, 0x6C, 0x51, 0x52};
-const u16 kLeft[] = {0x01, 0x02, 0x0E};
-
-struct Slot {
-    const u16* ids;
-    int n;
-    const char* name;
-};
-const Slot kSlots[4] = {
-    {kUp, (int) (sizeof kUp / sizeof kUp[0]), "up"},
-    {kRight, (int) (sizeof kRight / sizeof kRight[0]), "right"},
-    {kDown, (int) (sizeof kDown / sizeof kDown[0]), "down"},
-    {kLeft, (int) (sizeof kLeft / sizeof kLeft[0]), "left"},
-};
+const char* const kNames[4] = {"up", "right", "down", "left"};
 
 const int kHolster = 15;  // game frames (half a second) a direction is held to put the weapon away
 
 u32 gDpadPrev = 0;
 int gHoldSlot = -1;     // the direction being held (slot 0..3), -1 none
 int gHoldFrames = 0;
-bool gHoldUsed = false; // the hold put the weapon away: its release equips nothing
 // the change the task makes (statics, not the task's argument: TaskExec_hook passes that as an int,
 // scheduler.cpp, which on LP64 is not a pointer): gSwapItem, or bare hands with gSwapBare
 cItem* gSwapItem = 0;
@@ -78,32 +59,6 @@ bool gSwapBare = false;
 bool gDry = false;
 int gLastRequest = 0;
 cItem* gLastItem = 0;
-
-// The weapon of a slot to equip: the next one of its kind in the case after the one held, else the first; NULL
-// when the case holds none of its kind, or only the one held.
-cItem* pick(int slot)
-{
-    const Slot& s = kSlots[slot];
-    cItem* held = ItemMgr.weapon();
-    cItem* found[16];
-    int n = 0;
-    int heldAt = -1;
-    for (int i = 0; i < s.n && n < 16; i++) {
-        cItem* p = ItemMgr.search(s.ids[i]);
-        if (!p || p->num == 0) {
-            continue;
-        }
-        if (p == held) {
-            heldAt = n;
-        }
-        found[n++] = p;
-    }
-    if (n == 0) {
-        return 0;
-    }
-    cItem* p = found[heldAt < 0 ? 0 : (heldAt + 1) % n];
-    return p == held ? 0 : p;
-}
 
 // The field: walk routines (0..4) and the weapon / knife routines (6, 0xB), nothing else running.
 bool field(cPlayer* pl)
@@ -307,35 +262,32 @@ void re4_quick_slots_input(cPlayer* pl)
     Joy[0].on &= ~0xFu;
     Joy[0].trg &= ~0xFu;
     static const u32 kBit[4] = {8, 2, 4, 1};  // up, right, down, left
-    if (gHoldSlot < 0) {
-        for (int i = 0; i < 4; i++) {
-            if (pressed & kBit[i]) {
-                gHoldSlot = i;
-                gHoldFrames = 0;
-                gHoldUsed = false;
-                break;
+    // (27.12.2026: at the press, not when it is let go, and another direction while one is still down)
+    for (int i = 0; i < 4; i++) {
+        if (pressed & kBit[i]) {
+            gHoldSlot = i;
+            gHoldFrames = 0;
+            cItem* p = re4_shortcut_pick(i);
+            if (!gDry) {
+                re4_shortcut_show();
             }
+            if (p) {
+                request(p, false, kNames[i]);
+            }
+            return;
         }
+    }
+    if (gHoldSlot < 0) {
         return;
     }
     if (dpad & kBit[gHoldSlot]) {
         // held: past kHolster frames the weapon goes away (once), when one is in hand
         if (++gHoldFrames == kHolster && ItemMgr.weapon()) {
-            gHoldUsed = true;
-            request(0, true, kSlots[gHoldSlot].name);
+            request(0, true, kNames[gHoldSlot]);
         }
         return;
     }
-    // let go: a tap equips the slot's next weapon
-    const int slot = gHoldSlot;
-    const bool used = gHoldUsed;
     gHoldSlot = -1;
-    if (!used) {
-        cItem* p = pick(slot);
-        if (p) {
-            request(p, false, kSlots[slot].name);
-        }
-    }
 }
 
 // runtime/free_move.cpp re4_player_after_routine, each frame: the switch's motion on his upper body; 1 while one plays
@@ -446,7 +398,7 @@ int re4_quick_slots_last(cItem** item)
 // For the runtime test: the item a press of slot 0..3 would equip (NULL: nothing to change).
 cItem* re4_quick_slot_pick(int slot)
 {
-    return slot >= 0 && slot < 4 ? pick(slot) : 0;
+    return slot >= 0 && slot < 4 ? re4_shortcut_pick(slot) : 0;
 }
 
 }  // extern "C"

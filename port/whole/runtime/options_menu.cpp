@@ -123,6 +123,7 @@ unsigned re4_option_words(unsigned char* to, int* w, int* h)
         gOptions.box = gBox;
         gOptions.wide = (float) *w;
         gOptions.high_ = (float) *h;
+        re4_cross_words(gBox, (float) *w, (float) *h, gOptions.rtl);
     }
     return bytes;
 }

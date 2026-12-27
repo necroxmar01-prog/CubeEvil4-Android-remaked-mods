@@ -27455,3 +27455,11 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - Touch: auf dieser Seite zusätzlich X und Y.
 - Wörter: `data/card-words.bin` in 11 Sprachen (`title_words.py`; Noto Serif, Roboto Condensed, Noto Sans: OFL 1.1).
 - Test: „saved games“ (Kopf, Kapitel, Tipps, Frage, Rollen), `CARDDeleteAsync` in „core-test card“, Bilder mit dem Renderer der App, `MenuPagesTest` für X/Y. Mit Disc-Daten und auf dem Gerät ungetestet: Löschen im echten Ablauf, die Aufnahme der Bilder.
+
+## 27.12.2026 (53): Schnellzugriffskreuz wie im Remake (Patch 1053)
+
+- DevJunior (04:07, mit den Bildern eines Mods): „meter la mecánica de la cruceta de objetos y armas de Resident Evil 4 remake“, „debe de ser igual que en el remake“. Der Schalter „D-pad quick slots“ hat jetzt acht Plätze, zwei je Richtung (`runtime/shortcuts.cpp`): einmal drücken der innere, nochmals der äußere; gewechselt wird beim Drücken, nicht mehr beim Loslassen. Das Kreuz erscheint rechts oben mit Umriss und Schuss jeder Waffe und verschwindet nach zwei Sekunden.
+- Neue Waffen und Granaten belegen freie Plätze, zuerst in der Richtung ihrer Art. Im Koffer: Waffe anwählen, X, Richtung (nochmals für außen), A; oder den Platz antippen. Was dort lag, tauscht den Platz. Gespeichert in `memcard/shortcuts.dat`, für alle Spielstände gemeinsam.
+- Halten (halbe Sekunde) steckt die Waffe weg wie bisher; Bewegung und Ton des Wechsels unverändert.
+- Umrisse: eigene, schlichte im Kern (`data/shortcut-icons.bin`); die des Mods nur im Paket (`ui/shortcuts.dat`, `port/tools/shortcut_icons.py`), nicht im Repository, weil sie nicht von uns sind.
+- Test: „quickslots“ (Plätze, Drücken, Halten), zwei Bilder mit dem Renderer der App. Auf dem Gerät und mit Disc-Daten ungetestet: das Zuweisen im Koffer.

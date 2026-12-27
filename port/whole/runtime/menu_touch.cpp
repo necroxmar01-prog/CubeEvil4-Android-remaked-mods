@@ -1288,6 +1288,7 @@ extern "C" void re4_core_swipe(int dir)
 extern "C" void re4_qte_tap(void);
 
 extern "C" void re4_title_menu_tap(float u, float v);
+extern "C" void re4_shortcut_tap(float u, float v);
 extern "C" void re4_core_touch(float u, float v)
 {
     // the quick-time prompts take any tap on the picture (qte_touch.cpp). Since 0.99.15 the app hands a finger over
@@ -1324,6 +1325,7 @@ extern "C" void re4_core_touch(float u, float v)
     if (!(u >= 0.0f && u <= 1.0f && v >= 0.0f && v <= 1.0f)) {
         return;
     }
+    re4_shortcut_tap(u, v);    // the shortcut cross in the case (runtime/shortcuts.cpp)
     re4_title_menu_tap(u, v);  // the title's own menu (runtime/title_menu.cpp)
     __atomic_store_n(&gTapU, bits(u), __ATOMIC_RELAXED);
     __atomic_store_n(&gTapV, bits(v), __ATOMIC_RELAXED);

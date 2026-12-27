@@ -11,7 +11,7 @@ namespace titlescene {
 
 // the pictures of data/title-scene.bin in their order, those made here (kGlow: a soft round light, solid in its middle; kRound: a
 // square with round corners, kRing: its rim; re4_title_made) and the menu's words (data/title-words.bin, the language's)
-enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kRound, kRing, kWords, kOptionWords, kCardWords, kShots, kPics };
+enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kRound, kRing, kWords, kOptionWords, kCardWords, kShots, kIcons, kPics };
 // What a quad is drawn with: a mask (its colour the corners', its alpha theirs times the mask's), the far wood (its detail times
 // twice its soft light, times the corners' colour), a layer (its colour times the corners', its own shape), a thing in the wood
 // (its colour going over into the mist's, the corners' colour, by their alpha; its own shape) or the floor (the same, whole)
@@ -19,11 +19,11 @@ enum { kMask, kFarWood, kLayer, kThing, kFloor };
 struct Stuff {
     unsigned char kind, pic, second;
 };
-enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kSRound, kSRing, kSWords, kSOptionWords, kSCardWords, kSShots, kStuffs };
+enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kSRound, kSRing, kSWords, kSOptionWords, kSCardWords, kSShots, kSIcons, kStuffs };
 static const Stuff kStuff[kStuffs] = {{kFarWood, kFar, kFarSoft}, {kThing, kStems, kStemShape}, {kThing, kLeaves, kLeafShape}, {kFloor, kGround, 0},
     {kMask, kShaft0, 0}, {kMask, kShaft1, 0}, {kMask, kMist, 0}, {kMask, kGlow, 0}, {kLayer, kLogo, kLogoShape},
     {kMask, kStemShape, 0}, {kMask, kLeafShape, 0},
-    {kMask, kRound, 0}, {kMask, kRing, 0}, {kMask, kWords, 0}, {kMask, kOptionWords, 0}, {kMask, kCardWords, 0}, {kFloor, kShots, 0}};
+    {kMask, kRound, 0}, {kMask, kRing, 0}, {kMask, kWords, 0}, {kMask, kOptionWords, 0}, {kMask, kCardWords, 0}, {kFloor, kShots, 0}, {kMask, kIcons, 0}};
 enum { kOver, kAdd };  // over what is there / added to it
 
 struct Rgba {
@@ -114,7 +114,7 @@ inline MenuPlace place(const Menu& m, float mid)
 // from the title and over the paused game; what they are, runtime/options_menu.cpp says. The words: data/option-words.bin
 enum { kOOptions, kORetryLoad, kORetry, kOLoad, kOPad, kOBright, kOSound, kOBack, kOToTitle, kOInvert, kOVibra, kOKnife, kOYes, kONo, kOType1,
        kOType2, kOStereo, kOMono, kODolby, kOMinus, kOPlus, kODigit, kOHelp = kODigit + 10, kOHRetryLoad = kOHelp, kOHPad, kOHBright, kOHSound,
-       kOHBack, kOHRetry, kOHLoad, kOHToTitle, kOHInvert, kOHVibra, kOHKnife, kOHLevel, kOHMode, kOAskRetry, kOAskToTitle, kOWordCount };
+       kOHBack, kOHRetry, kOHLoad, kOHToTitle, kOHInvert, kOHVibra, kOHKnife, kOHLevel, kOHMode, kOAskRetry, kOAskToTitle, kOShortcut, kOPick, kOAssign, kOWordCount };
 enum { kTopScreen, kRetryScreen, kPadScreen, kBrightScreen, kSoundScreen };
 struct Options {
     int screen;
@@ -201,6 +201,32 @@ inline CardPlace cardPlace(float left, float right)
 const int kHints = 4;
 const float kHintY = 556.0f;
 
+// The shortcut cross (DevJunior, 27.12.2026: "igual que en el remake"); runtime/shortcuts.cpp fills it. The shapes:
+// data/shortcut-icons.bin or a mod's: 8 x 4 cells of 128 x 64, the figures in cells 28 to 30
+struct Cross {
+    float shown;              // how far it is faded in
+    bool assign;              // large, with the weapon that is being put into a place
+    bool hint;                // only the line that says what X does
+    int chosen;               // the place in light, -1 none
+    short item;               // the shape of that weapon, -1 none
+    struct {
+        short cell, rounds;   // the shape and the rounds in it, -1 nothing there
+    } place[8];               // up, right, down, left: the inner and the outer one each
+    bool rtl;
+    float wide, high;         // the words' picture (data/option-words.bin)
+    const Box* box;
+};
+// the middle of place i, of the cross itself with 8, and its scale
+inline void crossPlace(bool assign, float left, float right, int i, float* x, float* y, float* k)
+{
+    const float w = right - left, s = assign ? 1.28f : 0.92f, cx = left + w * (assign ? 0.5f : 0.66f), cy = assign ? 310.0f : 215.0f;
+    const int dir = i / 2;
+    const float out = (i & 1) ? 1.0f : 0.0f, dx = (84.0f + 91.0f * out) * s, dy = (62.0f + 57.0f * out) * s;
+    *k = s;
+    *x = i > 7 ? cx : cx + (dir == 1 ? dx : dir == 3 ? -dx : 0.0f);
+    *y = i > 7 ? cy : cy + (dir == 0 ? -dy : dir == 2 ? dy : 0.0f);
+}
+
 // What of the design a screen `aspect` as wide as high shows: its whole height, the middle of its width; a wider screen than
 // the design comes nearer, a narrow one looks a little to the right, down the path. `above` and `below`: how much more than that
 // height the picture has (rows a letterbox covers), in shares of it.
@@ -224,7 +250,7 @@ inline void view(float* left, float* right, float* top, float* bottom, float asp
 // it finds a draw's place before by its owner, and corner by corner. So an owner has the same quads in the same order for as
 // long as it is there, also those outside the screen (DevJunior: "Es normal que los árboles parpadeen?": taken by their count
 // alone, a tree of one picture was paired with another one's of the next, and stood between the two for a sixtieth second).
-enum { kWhoBack = 1, kWhoFloor, kWhoMist, kWhoLow, kWhoFront, kWhoShaft, kWhoStrip, kWhoMotes, kWhoFalling, kWhoRim, kWhoLogo, kWhoGlint, kWhoCover, kWhoMenu, kWhoOptions, kWhoCard };
+enum { kWhoBack = 1, kWhoFloor, kWhoMist, kWhoLow, kWhoFront, kWhoShaft, kWhoStrip, kWhoMotes, kWhoFalling, kWhoRim, kWhoLogo, kWhoGlint, kWhoCover, kWhoMenu, kWhoOptions, kWhoCard, kWhoCross };
 inline int who(int what, int n = 0) { return what << 20 | (n & 0xFFFFF); }
 template <class Sink>
 struct Scene {
@@ -235,6 +261,7 @@ struct Scene {
     const Menu* menu;                // the title's own menu; 0: the game draws its own
     const Options* options;          // the options, 0: not open
     const CardList* saved;           // the saved games, 0: not shown
+    const Cross* shortcuts;          // the shortcut cross, 0: not shown
 
     void rect(int stuff, int blend, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, Rgba a, Rgba b)
     {
@@ -1080,6 +1107,115 @@ struct Scene {
                 line(l, x, y, 0.54f, -1, most, tones, 1.0f);
                 y += 24.0f;
             }
+        }
+    }
+
+    float crossWord(int which, float x, float y, float k, float most, Rgba c)
+    {
+        const Cross& m = *shortcuts;
+        const Box& b = m.box[which];
+        const float f = (float) b.w * k > most ? most / (float) b.w : k, w = (float) b.w * f, h = (float) b.h * f * 0.5f;
+        rect(kSOptionWords, kOver, x - w * 0.5f, y - h, x + w * 0.5f, y + h, (float) b.x / m.wide, (float) b.y / m.high, (float) (b.x + b.w) / m.wide, (float) (b.y + b.h) / m.high, c, c);
+        return w;
+    }
+    void shape(int cell, float x, float y, float w, float h, Rgba c)
+    {
+        const float u = (float) (cell % 8) / 8.0f, v = (float) (cell / 8) / 4.0f;
+        rect(kSIcons, kOver, x - w * 0.5f, y - h * 0.5f, x + w * 0.5f, y + h * 0.5f, u + 0.0005f, v + 0.002f, u + 0.1245f, v + 0.248f, c, c);
+    }
+    void cross()
+    {
+        const Cross& m = *shortcuts;
+        const float a = clamp01(m.shown);
+        const Rgba gold = {0.95f, 0.76f, 0.44f, a};
+        if (m.hint) {
+            if (!m.box) return;
+            to.owner(who(kWhoCross, 40));
+            const float mid = (left + right) * 0.5f, half = (float) m.box[kOAssign].w * 0.29f + 30.0f, y = 556.0f;
+            const Rgba back = {0.045f, 0.060f, 0.068f, 0.90f}, rim = {0.60f, 0.64f, 0.65f, 0.45f}, blue = {0.33f, 0.55f, 0.92f, 1.0f}, light = {0.92f, 0.92f, 0.90f, 0.97f};
+            rounded(kSRound, kOver, mid - half, y - 16.0f, mid + half, y + 16.0f, 14.0f, back, back);
+            rounded(kSRing, kOver, mid - half, y - 16.0f, mid + half, y + 16.0f, 14.0f, rim, rim);
+            // (the X as two strokes in its ring)
+            const float bx = mid - half + 20.0f;
+            rect(kSRing, kOver, bx - 9.5f, y - 9.5f, bx + 9.5f, y + 9.5f, 0.0f, 0.0f, 1.0f, 1.0f, blue, blue);
+            for (int i = 0; i < 2; i++) {
+                const float d = i ? -3.6f : 3.6f;
+                const Corner q[4] = {{bx - d - 1.0f, y - 4.4f, 0.5f, 0.5f, blue}, {bx - d + 1.0f, y - 4.4f, 0.5f, 0.5f, blue}, {bx + d + 1.0f, y + 4.4f, 0.5f, 0.5f, blue}, {bx + d - 1.0f, y + 4.4f, 0.5f, 0.5f, blue}};
+                to.quad(kSGlow, kOver, q);
+            }
+            crossWord(kOAssign, mid + 13.0f, y, 0.52f, half * 2.0f - 46.0f, light);
+            return;
+        }
+        float cx, cy, k;
+        crossPlace(m.assign, left, right, 8, &cx, &cy, &k);
+        if (m.assign) {
+            to.owner(who(kWhoCross, 41));
+            const Rgba dark = {0.0f, 0.004f, 0.008f, 0.74f}, light = {0.88f, 0.90f, 0.90f, 0.95f};
+            flat(kOver, left, top, right, bottom, dark, dark);
+            if (m.box) {
+                crossWord(kOShortcut, cx, 50.0f, 0.56f, 600.0f, gold);
+                crossWord(kOPick, cx, 556.0f, 0.58f, right - left - 60.0f, light);
+            }
+            if (m.item >= 0) shape(m.item, cx, 88.0f, 104.0f, 52.0f, light);
+        }
+        // the middle: the D-pad's four points, the chosen direction in white
+        to.owner(who(kWhoCross, 1));
+        const Rgba disc = {0.055f, 0.070f, 0.085f, 0.74f * a}, rim = {0.80f, 0.84f, 0.88f, 0.75f * a};
+        const float r = 29.0f * k;
+        rect(kSGlow, kOver, cx - r * 2.3f, cy - r * 2.3f, cx + r * 2.3f, cy + r * 2.3f, 0.0f, 0.0f, 1.0f, 1.0f, Rgba{0.0f, 0.0f, 0.0f, 0.45f * a}, Rgba{0.0f, 0.0f, 0.0f, 0.45f * a});
+        disk(cx, cy, r, rim);
+        disk(cx, cy, r - 1.6f, Rgba{disc.r, disc.g, disc.b, 0.96f * a});
+        for (int d = 0; d < 4; d++) {
+            const float sx = d == 1 ? 1.0f : d == 3 ? -1.0f : 0.0f, sy = d == 2 ? 1.0f : d == 0 ? -1.0f : 0.0f;
+            const bool on = m.chosen >= 0 && m.chosen / 2 == d;
+            const Rgba c = {1.0f, 1.0f, 1.0f, (on ? 1.0f : 0.38f) * a};
+            const float n = 7.0f * k, f = 18.0f * k, h = 4.6f * k;  // near, far, half wide: a five-cornered point towards the middle
+            const Corner q[4] = {{cx + sx * f - sy * h, cy + sy * f + sx * h, 0.5f, 0.5f, c}, {cx + sx * f + sy * h, cy + sy * f - sx * h, 0.5f, 0.5f, c},
+                                 {cx + sx * (n + h) + sy * h, cy + sy * (n + h) - sx * h, 0.5f, 0.5f, c}, {cx + sx * (n + h) - sy * h, cy + sy * (n + h) + sx * h, 0.5f, 0.5f, c}};
+            to.quad(kSGlow, kOver, q);
+            const Corner t[4] = {{cx + sx * (n + h) + sy * h, cy + sy * (n + h) - sx * h, 0.5f, 0.5f, c}, {cx + sx * (n + h) - sy * h, cy + sy * (n + h) + sx * h, 0.5f, 0.5f, c},
+                                 {cx + sx * n, cy + sy * n, 0.5f, 0.5f, c}, {cx + sx * n, cy + sy * n, 0.5f, 0.5f, c}};
+            to.quad(kSGlow, kOver, t);
+        }
+        for (int i = 0; i < 8; i++) {
+            float x, y, s;
+            crossPlace(m.assign, left, right, i, &x, &y, &s);
+            const bool here = i == m.chosen, some = m.place[i].cell >= 0 || m.place[i].rounds >= 0;
+            const float hw = 41.0f * s, hh = 25.0f * s;
+            to.owner(who(kWhoCross, 8 + i));
+            const Rgba fill = here ? Rgba{0.42f, 0.43f, 0.43f, 0.80f * a} : Rgba{0.045f, 0.058f, 0.072f, (some ? 0.70f : 0.42f) * a};
+            const Rgba edge = here ? Rgba{1.0f, 0.98f, 0.90f, a} : Rgba{0.72f, 0.76f, 0.80f, (some ? 0.55f : 0.25f) * a};
+            for (int g = 0; here && g < 2; g++) {
+                const float o = 3.0f + 3.5f * (float) g;
+                const Rgba glow = {1.0f, 0.96f, 0.84f, 0.16f * a};
+                rounded(kSRound, kAdd, x - hw - o, y - hh - o, x + hw + o, y + hh + o, 5.0f + o, glow, glow);
+            }
+            flat(kOver, x - hw, y - hh, x + hw, y + hh, fill, fill);
+            const float e = here ? 1.5f : 0.8f;
+            flat(kOver, x - hw, y - hh, x + hw, y - hh + e, edge, edge);
+            flat(kOver, x - hw, y + hh - e, x + hw, y + hh, edge, edge);
+            flat(kOver, x - hw, y - hh, x - hw + e, y + hh, edge, edge);
+            flat(kOver, x + hw - e, y - hh, x + hw, y + hh, edge, edge);
+            const int n = m.place[i].rounds;
+            const Rgba white = {1.0f, 1.0f, 1.0f, (here ? 1.0f : 0.80f) * a}, red = {0.92f, 0.22f, 0.20f, a};
+            if (m.place[i].cell >= 0) shape(m.place[i].cell, x, y - 4.0f * s, 74.0f * s, 37.0f * s, n == 0 && !here ? Rgba{0.60f, 0.62f, 0.64f, 0.70f * a} : white);
+            if (n >= 0) {
+                int digit[5], c = 0;
+                for (int v = n > 9999 ? 9999 : n; c < 5 && (v > 0 || c == 0); v /= 10) digit[c++] = v % 10;
+                for (int q = 0; q < c; q++) {
+                    const float dx = x + hw - (7.0f + 6.6f * (float) q) * s, dy = y + hh - 9.0f * s, u = (512.0f + 32.0f * (float) digit[q]) / 1024.0f, dw = 4.7f * s, dh = 9.4f * s;
+                    rect(kSIcons, kOver, dx - dw, dy - dh, dx + dw, dy + dh, u, 0.75f, u + 31.5f / 1024.0f, 0.998f, n ? white : red, n ? white : red);
+                }
+            }
+        }
+    }
+    // a round disc of one colour (the round corners' picture is too square for it)
+    void disk(float cx, float cy, float r, Rgba c)
+    {
+        for (int i = 0; i < 12; i++) {
+            const float a0 = kTau * (float) i / 12.0f, a1 = kTau * ((float) i + 0.5f) / 12.0f, a2 = kTau * ((float) i + 1.0f) / 12.0f;
+            const Corner q[4] = {{cx, cy, 0.5f, 0.5f, c}, {cx + cosf(a0) * r, cy + sinf(a0) * r, 0.5f, 0.5f, c}, {cx + cosf(a1) * r, cy + sinf(a1) * r, 0.5f, 0.5f, c}, {cx + cosf(a2) * r, cy + sinf(a2) * r, 0.5f, 0.5f, c}};
+            to.quad(kSGlow, kOver, q);
         }
     }
 

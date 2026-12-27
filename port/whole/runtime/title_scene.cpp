@@ -84,7 +84,7 @@ float gView[4] = {195.0f, 1245.0f, 0.0f, kHigh};  // what of the design the scre
 
 // the file's pictures and the soft light in the place `to` (0: only their size); the bytes, 0 when the file is not whole.
 // `set`: which pictures; the soft light and the round corners go with each
-enum { kPanel, kForest, kCard };
+enum { kPanel, kForest, kCard, kCrossOnly, kCrossSet };
 unsigned load(u8* to, int set = kForest)
 {
     unsigned size = 0;
@@ -97,7 +97,9 @@ unsigned load(u8* to, int set = kForest)
         Pic& m = gPic[i];
         unsigned bytes = 64 * 64, packed = 0;
         int ww = 8, wh = 8;
-        if ((set != kForest && (i < kFilePics || i == kWords)) || (set == kCard ? i == kOptionWords : i == kCardWords || i == kShots)) {
+        const bool cross = set == kCrossOnly || set == kCrossSet;
+        if ((set != kForest && (i < kFilePics || i == kWords)) || ((i == kCardWords || i == kShots) && set != kCard) ||
+            (i == kOptionWords && (set == kCard || set == kCrossOnly)) || (i == kIcons && !cross)) {
             continue;
         }
         if (i < kFilePics) {
@@ -128,6 +130,14 @@ unsigned load(u8* to, int set = kForest)
             m.h = wh;
             m.format = 0;
             bytes = bytes ? bytes : 32;
+        } else if (i == kIcons) {
+            m.w = 1024;
+            m.h = 256;
+            m.format = 0;
+            bytes = 1024 * 256 / 2;
+            if (to && !re4_shortcut_icons(to + out)) {
+                return 0;
+            }
         } else if (i == kShots) {  // (RGB565)
             m.w = 640;
             m.h = 440;
@@ -143,7 +153,7 @@ unsigned load(u8* to, int set = kForest)
                 if (!inflate(p + at, packed, to + out, bytes)) {
                     return 0;
                 }
-            } else if (i != kWords && i != kOptionWords && i != kCardWords && i != kShots) {
+            } else if (i != kWords && i != kOptionWords && i != kCardWords && i != kShots && i != kIcons) {
                 for (int k = 0; k < 64 * 64; k++) {  // blocks of 8 x 4
                     const int x = k % 64, y = k / 64;
                     to[out + (y / 4 * 8 + x / 8) * 32 + (y & 3) * 8 + (x & 7)] = re4_title_made(i, x, y);
@@ -218,8 +228,10 @@ void tellUnits()
     }
 }
 
+void hookFrames();
 bool ready(int set)
 {
+    hookFrames();
     if (gPlace && gSet == set) {
         return true;
     }
@@ -230,7 +242,7 @@ bool ready(int set)
         re4_mod_em_release(gPlace);
     }
     const unsigned size = switchedOff() ? 0 : load(0, set);
-    gPlace = size ? (u8*) re4_mod_place_alloc(size, set == kForest ? "the title's scene" : set == kCard ? "the saved games" : "the options' panel") : 0;
+    gPlace = size ? (u8*) re4_mod_place_alloc(size, set == kForest ? "the title's scene" : set == kCard ? "the saved games" : set >= kCrossOnly ? "the shortcuts" : "the options' panel") : 0;
     if (gPlace && !load(gPlace, set)) {
         re4_mod_em_release(gPlace);
         gPlace = 0;
@@ -244,7 +256,7 @@ bool ready(int set)
     if (gPlace) {
         GXInvalidateTexAll();
     }
-    re4_log("%s: %s (%u bytes)", set == kForest ? "title" : set == kCard ? "saved games" : "options", !gPlace ? "the game's own picture" : set == kForest ? "the forest behind the menu" : "ours", size);
+    re4_log("%s: %s (%u bytes)", set == kForest ? "title" : set == kCard ? "saved games" : set >= kCrossOnly ? "shortcuts" : "options", !gPlace ? "the game's own picture" : set == kForest ? "the forest behind the menu" : "ours", size);
     return gPlace != 0;
 }
 
@@ -374,7 +386,7 @@ ToGx gTo;
 
 // What is drawn: the scene with the title's lettering and menu, the scene behind the options, the options over the game's
 // picture, or the glass behind the card screen's words (its upper and lower edge: gGlass)
-enum { kTitle, kTitleOptions, kGameOptions, kCardGlass, kSavedGames };
+enum { kTitle, kTitleOptions, kGameOptions, kCardGlass, kSavedGames, kShortcuts };
 float gGlass[2];
 
 // The scene over the whole picture; `shown` how far the units it stands for are faded in (0..1). The number of quads.
@@ -382,7 +394,8 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int
 {
     Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, what == kTitle && !discLogo(), what != kTitle || discLogo() ? 0 : re4_title_menu(t),
                          what == kTitleOptions || what == kGameOptions ? re4_options(t) : 0,
-                         what == kSavedGames ? re4_card_saved(t) : 0};
+                         what == kSavedGames ? re4_card_saved(t) : 0,
+                         what == kShortcuts ? re4_cross() : 0};
     const float rows = (float) (rowBottom - rowTop);
     // `aspect` is the whole 448 rows' width to their height; the screen may show fewer of them
     view(&scene.left, &scene.right, &scene.top, &scene.bottom, aspect * 448.0f / rows, (float) rowTop / rows, (float) (448 - rowBottom) / rows);
@@ -426,6 +439,9 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int
         scene.glass(scene.left + edge, gGlass[0], scene.right - edge, gGlass[1], 0.86f * clamp01(shown));
         const Rgba gold = {0.93f, 0.74f, 0.41f, 0.70f * clamp01(shown)};
         scene.flat(kOver, scene.left + edge, gGlass[0] + 14.0f, scene.left + edge + 3.0f, gGlass[1] - 14.0f, gold, gold);
+        shown = 1.0f;
+    } else if (what == kShortcuts) {
+        scene.cross();
         shown = 1.0f;
     } else if (what == kSavedGames) {
         if (scene.saved) scene.savedGames(t);
@@ -528,6 +544,20 @@ int card(const ID_UNIT* u)
 }  // namespace
 
 extern "C" {
+
+// shortcuts.cpp, called by the order table: the cross in the field, or in the case with its words
+void re4_cross_draw(int assign)
+{
+    if (ready(assign ? kCrossSet : kCrossOnly)) {
+        drawNow(1.0f, kShortcuts);
+    }
+}
+
+// ... it shows anew: asked anew for a place
+void re4_cross_fresh(void)
+{
+    gRefused = false;
+}
 
 void re4_card_shots_changed(void)
 {
@@ -701,7 +731,7 @@ int re4_title_scene_test(int which)
         return had;
     }
     if (!place) {
-        const int set = which >= 16 && which < 20 ? kCard : kForest;
+        const int set = which >= 20 && which < 22 ? kCrossSet : which >= 16 && which < 20 ? kCard : kForest;
         const unsigned size = load(0, set);
         place = size ? (u8*) re4_mod_place_alloc(size, "the title's scene (test)") : 0;
         if (!place || load(place, set) != size) {
@@ -716,6 +746,10 @@ int re4_title_scene_test(int which)
         }
         re4_title_menu_frame((which - 100) / 14, 1);
         return drawScene(20.0f + (float) (which - 100) / 30.0f, 1.7778f, 0, 448, 1.0f);
+    }
+    if (which == 20 || which == 21) {  // the shortcut cross in the field, and in the case
+        re4_shortcut_try(which == 21);
+        return drawScene(14.0f, 1.7778f, 0, 448, 1.0f, kShortcuts);
     }
     if (which >= 17 && which < 20) {  // the saved games, with the question, with the details
         re4_card_list_test(which - 16);

@@ -226,20 +226,39 @@ int main(int argc, char** argv)
             fclose(shots);
         }
     }
+    // CROSS=1 | 2 (in the case), SHORTCUTS=shortcut-icons.bin or a mod's ui/shortcuts.dat: the shortcut cross
+    Cross cross = {};
+    if (const char* icons = getenv("SHORTCUTS")) {
+        FILE* w = fopen(icons, "rb");
+        uint32_t n2 = 0, packed = 0;
+        if (!w || fread(magic, 4, 1, w) != 1 || fread(&n2, 4, 1, w) != 1) return 1;
+        std::vector<uint16_t> t(n2 * 2);
+        if (fread(t.data(), 4, n2, w) != n2 || fread(&packed, 4, 1, w) != 1) return 1;
+        std::vector<uint8_t> d(packed), raw(1024 * 256 / 2);
+        if (fread(d.data(), packed, 1, w) != 1 || !inflate(d.data(), packed, raw.data(), raw.size())) return 1;
+        fclose(w);
+        gPic[kIcons].f = 0, gPic[kIcons].w = 1024, gPic[kIcons].h = 256;
+        gPic[kIcons].open(raw);
+        static const int kItem[8] = {0x25, 0x37, 0x2C, 0x30, 0x2E, 0x2F, 0x01, 0x0E}, kRounds[8] = {10, 6, 5, 30, 4, 0, 3, 1};
+        const auto cellOf = [&](int id) { for (uint32_t i = 0; i < n2; i++) if (t[i * 2] == id) return (short) t[i * 2 + 1]; return (short) -1; };
+        for (int i = 0; i < 8; i++) cross.place[i].cell = cellOf(kItem[i]), cross.place[i].rounds = (short) kRounds[i];
+        cross.shown = 1.0f, cross.assign = atoi(getenv("CROSS")) == 2, cross.chosen = cross.assign ? 5 : 2, cross.item = cellOf(0x2F);
+        cross.box = options.box, cross.wide = options.wide, cross.high = options.high_;
+    }
     W = atoi(argv[3]), H = atoi(argv[4]);
     const float t0 = atof(argv[5]), step = atof(argv[6]);
     for (int i = 0; i < atoi(argv[7]); i++) {
         gOut.assign((size_t) W * H * 3, 0.0f);
         Screen s;
-        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, getenv("NO_LOGO") == nullptr && !options.box, menu.which ? &menu : nullptr, options.box ? &options : nullptr, saved.box ? &saved : nullptr};
+        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, getenv("NO_LOGO") == nullptr && !options.box, menu.which ? &menu : nullptr, options.box ? &options : nullptr, saved.box ? &saved : nullptr, cross.shown > 0.0f ? &cross : nullptr};
         view(&scene.left, &scene.right, &scene.top, &scene.bottom, (float) W / H, 0.0f, 0.0f);
         gK = W / (scene.right - scene.left), gLeft = scene.left, gTop = scene.top;
         gQuads = 0;
-        if (saved.box) {
+        if (saved.box || cross.shown > 0.0f) {
             FILE* back = getenv("CARD_PICTURE") ? fopen(getenv("CARD_PICTURE"), "rb") : nullptr;
             for (size_t k = 0; back && k < gOut.size(); k++) gOut[k] = (float) fgetc(back) / 255.0f;
             if (back) fclose(back);
-            scene.savedGames(t0);
+            if (cross.shown > 0.0f) scene.cross(); else scene.savedGames(t0);
         } else scene.draw(t0 + step * i);
         char name[512];
         snprintf(name, sizeof(name), "%s%04d.ppm", argv[2], i);

@@ -1010,8 +1010,10 @@ void mate()
 
 }  // namespace
 
+extern "C" void re4_shortcut_frame(void);  // runtime/shortcuts.cpp
 void re4_health_bars_call()
 {
+    re4_shortcut_frame();
     re4_aim_sight_frame();
     mate();
     re4_challenge_hook();

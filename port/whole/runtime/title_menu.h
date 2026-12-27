@@ -24,6 +24,11 @@ extern "C" void re4_options_try(int screen, int ask);  // the runtime test's
 extern "C" const titlescene::CardList* re4_card_saved(float t);  // card_list.cpp: the saved games, 0: none
 extern "C" unsigned re4_card_words(unsigned char* to, int* w, int* h);  // card_list.cpp
 extern "C" int re4_card_list_test(int draw);
+extern "C" const titlescene::Cross* re4_cross(void);  // shortcuts.cpp
+extern "C" void re4_cross_words(const titlescene::Box* box, float wide, float high, bool rtl);
+extern "C" int re4_shortcut_icons(unsigned char* to);
+extern "C" void re4_shortcut_try(int assign);
+
 // The file with a menu's words in the app's languages (port/tools/title_words.py), the place of the app's one; 0 without
 const unsigned char* re4_words_language(const unsigned char* p, unsigned size, int words);
 // the words' picture into `to` (0: only its size), their places into `box`; the bytes, 0 when the file is not whole

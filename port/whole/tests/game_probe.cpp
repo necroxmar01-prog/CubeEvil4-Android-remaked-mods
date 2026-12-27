@@ -2553,6 +2553,7 @@ extern "C" int re4probe_free_move(void)
 // and the D-pad's bits out of Key and Joy[0] in the field while the stick's stay. 0: all right, else the failed
 // checks' bits.
 extern "C" cItem* re4_quick_slot_pick(int slot);
+extern "C" int re4_shortcut_test(int places);
 extern "C" void re4_quick_slots_dry(int on);
 extern "C" int re4_quick_slots_last(cItem** item);
 extern "C" int re4probe_quick_slots(void)
@@ -2593,6 +2594,7 @@ extern "C" int re4probe_quick_slots(void)
     }
     bad |= ItemMgr.search(0x23) != &items[0] ? 0x10000 : 0;
     ItemMgr.arm(&items[0]);  // the handgun
+    bad |= re4_shortcut_test(1) != 0 ? 0x20000 : 0;  // the places filled by the weapons' kinds
     bad |= re4_quick_slot_pick(0) != &items[1] ? 1 : 0;  // up: the Red9 next
     ItemMgr.arm(&items[1]);
     bad |= re4_quick_slot_pick(0) != &items[0] ? 2 : 0;  // and round to the handgun
@@ -2627,7 +2629,7 @@ extern "C" int re4probe_quick_slots(void)
     Key.on = 1;
     re4_player_input(pl);
     bad |= Key.on != 1 || (Joy[0].on & 0xF) != JOY_UP ? 0x200 : 0;
-    // a tap equips when let go, a hold of half a second puts the weapon away (requests only noted here)
+    // a press equips at once, a hold of half a second puts the weapon away (requests only noted here)
     pG->pl_type = 0;
     items[3].flags = 1;
     ItemMgr.m_array_num = 6;
@@ -2638,17 +2640,17 @@ extern "C" int re4probe_quick_slots(void)
     re4_player_input(pl);
     Joy[0].on = JOY_RIGHT;
     re4_player_input(pl);
-    bad |= re4_quick_slots_last(&got) != 0 ? 0x800 : 0;  // pressed: nothing yet
+    bad |= re4_quick_slots_last(&got) != 1 || got != &items[2] ? 0x800 : 0;  // pressed: the shotgun
     Joy[0].on = 0;
     re4_player_input(pl);
-    bad |= re4_quick_slots_last(&got) != 1 || got != &items[2] ? 0x1000 : 0;  // let go: the shotgun
+    bad |= re4_quick_slots_last(&got) != 0 ? 0x1000 : 0;  // let go: nothing more
     int bare = 0;
     for (int i = 0; i < 20; i++) {
         Joy[0].on = JOY_UP;  // held (PadRead fills it again every frame; the hook takes it out)
         re4_player_input(pl);
         const int r = re4_quick_slots_last(&got);
         bare += r == 2;
-        bad |= r == 1 ? 0x2000 : 0;
+        bad |= (r == 1) != (i == 0) || (r == 1 && got != &items[1]) ? 0x2000 : 0;  // (the press: the Red9)
     }
     Joy[0].on = 0;
     re4_player_input(pl);
@@ -2668,6 +2670,7 @@ extern "C" int re4probe_quick_slots(void)
     re4_player_input(pl);
     re4_quick_slots_last(&got);
     re4_quick_slots_dry(0);
+    re4_shortcut_test(0);
     ItemMgr.m_array_num = 0;
     // off: as the game
     Joy[0].on = JOY_UP;

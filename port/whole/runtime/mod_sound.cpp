@@ -154,6 +154,18 @@ void re4_mod_sound_path_set(const char* path)
     snprintf(gPath, sizeof(gPath), "%s", path ? path : "");
 }
 
+// ... and their shapes for the shortcut cross (runtime/shortcuts.cpp reads the file)
+static char gIconsPath[1200];
+void re4_shortcut_icons_path_set(const char* path)
+{
+    snprintf(gIconsPath, sizeof(gIconsPath), "%s", path ? path : "");
+}
+
+const char* re4_shortcut_icons_path(void)
+{
+    return gIconsPath;
+}
+
 const char* re4_mod_sound_path(void)
 {
     return gPath;

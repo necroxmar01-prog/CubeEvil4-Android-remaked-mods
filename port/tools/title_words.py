@@ -39,30 +39,30 @@ T = {
 # the options (runtime/options_menu.cpp): enum kO... in title_scene_draw.h has the same order. The long lines are small.
 OPTION_KEYS = ("options retryload retry load pad bright sound back totitle invert vibra knife yes no type1 type2 stereo mono dolby "
                "minus plus d0 d1 d2 d3 d4 d5 d6 d7 d8 d9 "
-               "hretryload hpad hbright hsound hback hretry hload htotitle hinvert hvibra hknife hlevel hmode qretry qtotitle").split()
+               "hretryload hpad hbright hsound hback hretry hload htotitle hinvert hvibra hknife hlevel hmode qretry qtotitle shortcut hpick hassign").split()
 O = {
     "en": """OPTIONS|RETRY / LOAD|RETRY|LOAD GAME|CONTROLLER|BRIGHTNESS|SOUND|BACK|QUIT TO TITLE|INVERT Y AXIS|VIBRATION|KNIFE ACCESS|YES|NO|TYPE I|TYPE II|STEREO|MONO|DOLBY PRO LOGIC II
-Go back to the last point or load a game.|Aiming, vibration and knife.|How bright the picture is.|How the sound is played.|Leave this screen.|Go back to the last point.|Load a game from the memory card.|End the game and return to the title.|Turns up and down round while you aim.|The controller shakes with the action.|How the knife is drawn.|Move left or right.|Press A to use it.|Go back to the last point?|End the game and return to the title?""",
+Go back to the last point or load a game.|Aiming, vibration and knife.|How bright the picture is.|How the sound is played.|Leave this screen.|Go back to the last point.|Load a game from the memory card.|End the game and return to the title.|Turns up and down round while you aim.|The controller shakes with the action.|How the knife is drawn.|Move left or right.|Press A to use it.|Go back to the last point?|End the game and return to the title?|SHORTCUT|Press a direction, again for the outer place. A sets it.|Set a shortcut""",
     "es": """OPCIONES|REANUDAR / CARGAR|REANUDAR|CARGAR PARTIDA|MANDO|BRILLO|SONIDO|VOLVER|SALIR AL TÍTULO|EJE Y INVERTIDO|VIBRACIÓN|ACCESO AL CUCHILLO|SÍ|NO|TIPO I|TIPO II|ESTÉREO|MONO|DOLBY PRO LOGIC II
-Vuelve al último punto o carga una partida.|Puntería, vibración y cuchillo.|Ajusta el brillo de la imagen.|Elige la modalidad de audio.|Salir de esta pantalla.|Vuelve al último punto de control.|Carga una partida de la Memory Card.|Termina la partida y vuelve al título.|Invierte arriba y abajo al apuntar.|El mando vibra con la acción.|Cómo se saca el cuchillo.|Mueve a izquierda o derecha.|Pulsa A para usarla.|¿Volver al último punto de control?|¿Terminar la partida y volver al título?""",
+Vuelve al último punto o carga una partida.|Puntería, vibración y cuchillo.|Ajusta el brillo de la imagen.|Elige la modalidad de audio.|Salir de esta pantalla.|Vuelve al último punto de control.|Carga una partida de la Memory Card.|Termina la partida y vuelve al título.|Invierte arriba y abajo al apuntar.|El mando vibra con la acción.|Cómo se saca el cuchillo.|Mueve a izquierda o derecha.|Pulsa A para usarla.|¿Volver al último punto de control?|¿Terminar la partida y volver al título?|ACCESO RÁPIDO|Pulsa una dirección, otra vez para el de afuera. A lo asigna.|Asignar acceso rápido""",
     "de": """OPTIONEN|NEUER VERSUCH / LADEN|NEUER VERSUCH|SPIEL LADEN|CONTROLLER|HELLIGKEIT|TON|ZURÜCK|ZUM TITEL|Y-ACHSE UMKEHREN|VIBRATION|MESSERZUGRIFF|JA|NEIN|TYP I|TYP II|STEREO|MONO|DOLBY PRO LOGIC II
-Zurück zum letzten Punkt oder ein Spiel laden.|Zielen, Vibration und Messer.|Wie hell das Bild ist.|Wie der Ton ausgegeben wird.|Diese Seite verlassen.|Zurück zum letzten Punkt.|Ein Spiel von der Speicherkarte laden.|Das Spiel beenden und zum Titel zurück.|Vertauscht oben und unten beim Zielen.|Der Controller vibriert mit.|Wie das Messer gezogen wird.|Nach links oder rechts bewegen.|Mit A übernehmen.|Zurück zum letzten Punkt?|Das Spiel beenden und zum Titel zurück?""",
+Zurück zum letzten Punkt oder ein Spiel laden.|Zielen, Vibration und Messer.|Wie hell das Bild ist.|Wie der Ton ausgegeben wird.|Diese Seite verlassen.|Zurück zum letzten Punkt.|Ein Spiel von der Speicherkarte laden.|Das Spiel beenden und zum Titel zurück.|Vertauscht oben und unten beim Zielen.|Der Controller vibriert mit.|Wie das Messer gezogen wird.|Nach links oder rechts bewegen.|Mit A übernehmen.|Zurück zum letzten Punkt?|Das Spiel beenden und zum Titel zurück?|SCHNELLZUGRIFF|Richtung drücken, nochmals für den äußeren Platz. A legt fest.|Schnellzugriff festlegen""",
     "fr": """OPTIONS|REPRENDRE / CHARGER|REPRENDRE|CHARGER|MANETTE|LUMINOSITÉ|SON|RETOUR|QUITTER VERS LE TITRE|AXE Y INVERSÉ|VIBRATION|ACCÈS AU COUTEAU|OUI|NON|TYPE I|TYPE II|STÉRÉO|MONO|DOLBY PRO LOGIC II
-Reprendre au dernier point ou charger une partie.|Visée, vibration et couteau.|Règle la luminosité de l'image.|Choisit la sortie du son.|Quitter cet écran.|Reprendre au dernier point.|Charger une partie de la carte mémoire.|Terminer la partie et revenir au titre.|Inverse haut et bas pendant la visée.|La manette vibre avec l'action.|Comment sortir le couteau.|Déplacez à gauche ou à droite.|Appuyez sur A pour l'utiliser.|Reprendre au dernier point ?|Terminer la partie et revenir au titre ?""",
+Reprendre au dernier point ou charger une partie.|Visée, vibration et couteau.|Règle la luminosité de l'image.|Choisit la sortie du son.|Quitter cet écran.|Reprendre au dernier point.|Charger une partie de la carte mémoire.|Terminer la partie et revenir au titre.|Inverse haut et bas pendant la visée.|La manette vibre avec l'action.|Comment sortir le couteau.|Déplacez à gauche ou à droite.|Appuyez sur A pour l'utiliser.|Reprendre au dernier point ?|Terminer la partie et revenir au titre ?|RACCOURCI|Appuyez sur une direction, deux fois pour l'extérieur. A valide.|Définir un raccourci""",
     "it": """OPZIONI|RIPROVA / CARICA|RIPROVA|CARICA PARTITA|CONTROLLER|LUMINOSITÀ|AUDIO|INDIETRO|TORNA AL TITOLO|ASSE Y INVERTITO|VIBRAZIONE|ACCESSO AL COLTELLO|SÌ|NO|TIPO I|TIPO II|STEREO|MONO|DOLBY PRO LOGIC II
-Torna all'ultimo punto o carica una partita.|Mira, vibrazione e coltello.|Regola la luminosità dell'immagine.|Scegli l'uscita audio.|Esci da questa schermata.|Torna all'ultimo punto.|Carica una partita dalla Memory Card.|Termina la partita e torna al titolo.|Inverte su e giù durante la mira.|Il controller vibra con l'azione.|Come si estrae il coltello.|Sposta a sinistra o a destra.|Premi A per usarla.|Tornare all'ultimo punto?|Terminare la partita e tornare al titolo?""",
+Torna all'ultimo punto o carica una partita.|Mira, vibrazione e coltello.|Regola la luminosità dell'immagine.|Scegli l'uscita audio.|Esci da questa schermata.|Torna all'ultimo punto.|Carica una partita dalla Memory Card.|Termina la partita e torna al titolo.|Inverte su e giù durante la mira.|Il controller vibra con l'azione.|Come si estrae il coltello.|Sposta a sinistra o a destra.|Premi A per usarla.|Tornare all'ultimo punto?|Terminare la partita e tornare al titolo?|SCORCIATOIA|Premi una direzione, di nuovo per quella esterna. A conferma.|Imposta scorciatoia""",
     "pt": """OPÇÕES|CONTINUAR / CARREGAR|CONTINUAR|CARREGAR JOGO|CONTROLE|BRILHO|SOM|VOLTAR|SAIR PARA O TÍTULO|EIXO Y INVERTIDO|VIBRAÇÃO|ACESSO À FACA|SIM|NÃO|TIPO I|TIPO II|ESTÉREO|MONO|DOLBY PRO LOGIC II
-Volta ao último ponto ou carrega um jogo.|Mira, vibração e faca.|Ajusta o brilho da imagem.|Escolhe a saída de som.|Sair desta tela.|Volta ao último ponto.|Carrega um jogo do Memory Card.|Termina o jogo e volta ao título.|Inverte cima e baixo ao mirar.|O controle vibra com a ação.|Como a faca é sacada.|Mova para a esquerda ou a direita.|Pressione A para usar.|Voltar ao último ponto?|Terminar o jogo e voltar ao título?""",
+Volta ao último ponto ou carrega um jogo.|Mira, vibração e faca.|Ajusta o brilho da imagem.|Escolhe a saída de som.|Sair desta tela.|Volta ao último ponto.|Carrega um jogo do Memory Card.|Termina o jogo e volta ao título.|Inverte cima e baixo ao mirar.|O controle vibra com a ação.|Como a faca é sacada.|Mova para a esquerda ou a direita.|Pressione A para usar.|Voltar ao último ponto?|Terminar o jogo e voltar ao título?|ATALHO|Pressione uma direção, de novo para o de fora. A define.|Definir atalho""",
     "ru": """НАСТРОЙКИ|ЗАНОВО / ЗАГРУЗИТЬ|ЗАНОВО|ЗАГРУЗИТЬ|УПРАВЛЕНИЕ|ЯРКОСТЬ|ЗВУК|НАЗАД|ВЫЙТИ В МЕНЮ|ИНВЕРСИЯ ОСИ Y|ВИБРАЦИЯ|ДОСТУП К НОЖУ|ДА|НЕТ|ТИП I|ТИП II|СТЕРЕО|МОНО|DOLBY PRO LOGIC II
-Вернуться к последней точке или загрузить игру.|Прицел, вибрация и нож.|Яркость изображения.|Режим вывода звука.|Выйти с этого экрана.|Вернуться к последней точке.|Загрузить игру с карты памяти.|Закончить игру и выйти в главное меню.|Меняет местами верх и низ при прицеливании.|Контроллер вибрирует во время действия.|Как достаётся нож.|Двигайте влево или вправо.|Нажмите A, чтобы выбрать.|Вернуться к последней точке?|Закончить игру и выйти в главное меню?""",
+Вернуться к последней точке или загрузить игру.|Прицел, вибрация и нож.|Яркость изображения.|Режим вывода звука.|Выйти с этого экрана.|Вернуться к последней точке.|Загрузить игру с карты памяти.|Закончить игру и выйти в главное меню.|Меняет местами верх и низ при прицеливании.|Контроллер вибрирует во время действия.|Как достаётся нож.|Двигайте влево или вправо.|Нажмите A, чтобы выбрать.|Вернуться к последней точке?|Закончить игру и выйти в главное меню?|БЫСТРЫЙ ДОСТУП|Нажмите направление, ещё раз для внешнего. A назначает.|Назначить быстрый доступ""",
     "in": """OPSI|ULANGI / MUAT|ULANGI|MUAT GAME|KONTROLER|KECERAHAN|SUARA|KEMBALI|KELUAR KE JUDUL|BALIK SUMBU Y|GETARAN|AKSES PISAU|YA|TIDAK|TIPE I|TIPE II|STEREO|MONO|DOLBY PRO LOGIC II
-Kembali ke titik terakhir atau muat game.|Bidikan, getaran, dan pisau.|Atur kecerahan gambar.|Pilih keluaran suara.|Keluar dari layar ini.|Kembali ke titik terakhir.|Muat game dari kartu memori.|Akhiri game dan kembali ke judul.|Membalik atas dan bawah saat membidik.|Kontroler bergetar mengikuti aksi.|Cara mengeluarkan pisau.|Geser ke kiri atau kanan.|Tekan A untuk memakainya.|Kembali ke titik terakhir?|Akhiri game dan kembali ke judul?""",
+Kembali ke titik terakhir atau muat game.|Bidikan, getaran, dan pisau.|Atur kecerahan gambar.|Pilih keluaran suara.|Keluar dari layar ini.|Kembali ke titik terakhir.|Muat game dari kartu memori.|Akhiri game dan kembali ke judul.|Membalik atas dan bawah saat membidik.|Kontroler bergetar mengikuti aksi.|Cara mengeluarkan pisau.|Geser ke kiri atau kanan.|Tekan A untuk memakainya.|Kembali ke titik terakhir?|Akhiri game dan kembali ke judul?|PINTASAN|Tekan satu arah, sekali lagi untuk yang luar. A menetapkan.|Atur pintasan""",
     "hi": """विकल्प|फिर से या लोड|फिर से|खेल लोड करें|कंट्रोलर|चमक|ध्वनि|वापस|टाइटल पर जाएँ|ऊपर नीचे उल्टा|कंपन|चाकू का तरीका|हाँ|नहीं|पहला|दूसरा|स्टीरियो|मोनो|DOLBY PRO LOGIC II
-पिछले पॉइंट पर लौटें या खेल लोड करें।|निशाना कंपन और चाकू।|तस्वीर की चमक बदलें।|ध्वनि का प्रकार चुनें।|इस स्क्रीन से बाहर जाएँ।|पिछले पॉइंट पर लौटें।|मेमोरी कार्ड से खेल लोड करें।|खेल खत्म करके टाइटल पर लौटें।|निशाना लगाते समय ऊपर और नीचे उलट जाते हैं।|कंट्रोलर एक्शन के साथ कंपन करता है।|चाकू कैसे निकाला जाता है।|बाएँ या दाएँ ले जाएँ।|चुनने के लिए पुष्टि बटन दबाएँ।|पिछले पॉइंट पर लौटें|खेल खत्म करके टाइटल पर लौटें""",
+पिछले पॉइंट पर लौटें या खेल लोड करें।|निशाना कंपन और चाकू।|तस्वीर की चमक बदलें।|ध्वनि का प्रकार चुनें।|इस स्क्रीन से बाहर जाएँ।|पिछले पॉइंट पर लौटें।|मेमोरी कार्ड से खेल लोड करें।|खेल खत्म करके टाइटल पर लौटें।|निशाना लगाते समय ऊपर और नीचे उलट जाते हैं।|कंट्रोलर एक्शन के साथ कंपन करता है।|चाकू कैसे निकाला जाता है।|बाएँ या दाएँ ले जाएँ।|चुनने के लिए पुष्टि बटन दबाएँ।|पिछले पॉइंट पर लौटें|खेल खत्म करके टाइटल पर लौटें|शॉर्टकट|दिशा दबाएँ और बाहरी जगह के लिए फिर से दबाएँ|शॉर्टकट सेट करें""",
     "zh": """选项|重试 / 读取|重试|读取存档|手柄|亮度|声音|返回|返回标题|Y轴反转|振动|小刀操作|是|否|类型 I|类型 II|立体声|单声道|DOLBY PRO LOGIC II
-返回上一个检查点或读取存档。|瞄准、振动和小刀。|调整画面亮度。|选择声音输出方式。|离开此画面。|返回上一个检查点。|从记忆卡读取存档。|结束游戏并返回标题。|瞄准时上下颠倒。|手柄随动作振动。|拔出小刀的方式。|向左或向右移动。|按 A 键使用。|返回上一个检查点？|结束游戏并返回标题？""",
+返回上一个检查点或读取存档。|瞄准、振动和小刀。|调整画面亮度。|选择声音输出方式。|离开此画面。|返回上一个检查点。|从记忆卡读取存档。|结束游戏并返回标题。|瞄准时上下颠倒。|手柄随动作振动。|拔出小刀的方式。|向左或向右移动。|按 A 键使用。|返回上一个检查点？|结束游戏并返回标题？|快捷栏|按方向键选择，再按一次选外侧。按 A 确定。|设置快捷栏""",
     "ar": """الخيارات|إعادة أو تحميل|إعادة|تحميل لعبة|وحدة التحكم|السطوع|الصوت|رجوع|الخروج إلى القائمة|عكس المحور الرأسي|الاهتزاز|استخدام السكين|نعم|لا|النوع الأول|النوع الثاني|ستيريو|أحادي|DOLBY PRO LOGIC II
-العودة إلى آخر نقطة أو تحميل لعبة|التصويب والاهتزاز والسكين|ضبط سطوع الصورة|اختيار طريقة إخراج الصوت|مغادرة هذه الشاشة|العودة إلى آخر نقطة|تحميل لعبة من بطاقة الذاكرة|إنهاء اللعبة والعودة إلى القائمة|يعكس الأعلى والأسفل أثناء التصويب|تهتز وحدة التحكم مع الحركة|طريقة إخراج السكين|حرّك يمينًا أو يسارًا|اضغط زر التأكيد للاستخدام|العودة إلى آخر نقطة؟|إنهاء اللعبة والعودة إلى القائمة؟""",
+العودة إلى آخر نقطة أو تحميل لعبة|التصويب والاهتزاز والسكين|ضبط سطوع الصورة|اختيار طريقة إخراج الصوت|مغادرة هذه الشاشة|العودة إلى آخر نقطة|تحميل لعبة من بطاقة الذاكرة|إنهاء اللعبة والعودة إلى القائمة|يعكس الأعلى والأسفل أثناء التصويب|تهتز وحدة التحكم مع الحركة|طريقة إخراج السكين|حرّك يمينًا أو يسارًا|اضغط زر التأكيد للاستخدام|العودة إلى آخر نقطة؟|إنهاء اللعبة والعودة إلى القائمة؟|اختصار|اضغط اتجاهًا ومرة أخرى للمكان الخارجي|تعيين اختصار""",
 }
 
 
@@ -192,7 +192,7 @@ def main():
         words = line.split("|")
         assert len(words) == len(keys), (lang, len(words))
         x = y = 0
-        boxes, put, row = [], [], 0
+        boxes, put, row, rows = [], [], 0, []
         for key, text in zip(keys, words):
             size, f = style(key, lang, text)
             high = int(size * 1.6) // 2 * 2
@@ -201,11 +201,18 @@ def main():
             if of_card and len(text) == 1 and key[0] in "NTS":  # (a figure keeps its own room, so a number is set as the font would)
                 x0, wide = 2, int(np.ceil(f.getlength(text)))
             assert wide <= W
-            if x + wide > W or high != row:
-                x, y, row = 0, y + row, high
-            boxes.append((x, y, wide, high))
-            put.append((x + 2 - x0, y + int(high * .72), text, f))
-            x += wide + 4
+            old = next((r for r in rows if r[2] == high and r[0] + wide <= W), None) if of_options else None
+            if old:  # (the options have so many words that a row's rest counts)
+                px, py = old[0], old[1]
+                old[0] += wide + 4
+            else:
+                if x + wide > W or high != row or of_options:
+                    x, y, row = 0, y + row, high
+                px, py = x, y
+                x += wide + 4
+                rows.append([x, y, high])
+            boxes.append((px, py, wide, high))
+            put.append((px + 2 - x0, py + int(high * .72), text, f))
         h = (y + row + 7) // 8 * 8
         im = Image.new("L", (W, h))
         d = ImageDraw.Draw(im)
