@@ -44,6 +44,8 @@ extern "C" int re4_hud_corner_rows(int* top, int* bottom);                     /
 extern "C" float re4_view_camera_aspect(void);
 extern "C" int re4_gx_wide_now(void);
 
+extern "C" int re4_card_screen_open(void);                                       // runtime/memcard.cpp
+
 extern "C" const unsigned char* re4_title_scene_data(unsigned* size);           // runtime/title_scene_file.cpp
 
 namespace {
@@ -58,7 +60,10 @@ struct Pic {
 };
 Pic gPic[kPics];
 u8* gPlace;
+bool gWhole;      // the forest too; false: only what the options over the game's picture and the card screen take
 bool gRefused;    // no place for it: the game's own picture
+int gHold;        // frames the scene still stands though titleMain does not run
+int gKeepOpen;    // frames the options or the card screen still count as shown
 int gLoop;        // frames the title's menu still counts as running
 int gIdle;        // frames since the last picture
 unsigned gFrame, gDrawn = ~0u;
@@ -69,12 +74,13 @@ unsigned word(const unsigned char* p)
     return p[0] | p[1] << 8 | p[2] << 16 | (unsigned) p[3] << 24;
 }
 
-bool gHaveWords;
+bool gHaveWords, gHaveOptions;
 float gAt;  // the scene's seconds as drawn last
 float gView[4] = {195.0f, 1245.0f, 0.0f, kHigh};  // what of the design the screen showed last
 
-// the file's pictures and the soft light in the place `to` (0: only their size); the bytes, 0 when the file is not whole
-unsigned load(u8* to)
+// the file's pictures and the soft light in the place `to` (0: only their size); the bytes, 0 when the file is not whole.
+// Not `forest`: the soft light, the round corners and the options' words alone
+unsigned load(u8* to, bool forest = true)
 {
     unsigned size = 0;
     const unsigned char* p = re4_title_scene_data(&size);
@@ -86,6 +92,9 @@ unsigned load(u8* to)
         Pic& m = gPic[i];
         unsigned bytes = 64 * 64, packed = 0;
         int ww = 8, wh = 8;
+        if (!forest && (i < kFilePics || i == kWords)) {
+            continue;
+        }
         if (i < kFilePics) {
             if (size - at < 16) {
                 return 0;
@@ -108,6 +117,13 @@ unsigned load(u8* to)
             m.h = wh;
             m.format = 0;
             bytes = bytes ? bytes : 32;
+        } else if (i == kOptionWords) {
+            bytes = re4_option_words(to ? to + out : 0, &ww, &wh);
+            gHaveOptions = bytes != 0;
+            m.w = ww;
+            m.h = wh;
+            m.format = 0;
+            bytes = bytes ? bytes : 32;
         } else {
             m.w = m.h = 64;
             m.format = 1;
@@ -117,7 +133,7 @@ unsigned load(u8* to)
                 if (!inflate(p + at, packed, to + out, bytes)) {
                     return 0;
                 }
-            } else if (i != kWords) {
+            } else if (i != kWords && i != kOptionWords) {
                 for (int k = 0; k < 64 * 64; k++) {  // blocks of 8 x 4
                     const int x = k % 64, y = k / 64;
                     to[out + (y / 4 * 8 + x / 8) * 32 + (y & 3) * 8 + (x & 7)] = re4_title_made(i, x, y);
@@ -192,22 +208,29 @@ void tellUnits()
     }
 }
 
-bool ready()
+bool ready(bool forest)
 {
-    if (gPlace || gRefused) {
-        return gPlace != 0;
+    if (gPlace && (gWhole || !forest)) {
+        return true;
     }
-    const unsigned size = switchedOff() ? 0 : load(0);
-    gPlace = size ? (u8*) re4_mod_place_alloc(size, "the title's scene") : 0;
-    if (gPlace && !load(gPlace)) {
+    if (gRefused) {
+        return false;
+    }
+    if (gPlace) {
+        re4_mod_em_release(gPlace);
+    }
+    const unsigned size = switchedOff() ? 0 : load(0, forest);
+    gPlace = size ? (u8*) re4_mod_place_alloc(size, forest ? "the title's scene" : "the options' panel") : 0;
+    if (gPlace && !load(gPlace, forest)) {
         re4_mod_em_release(gPlace);
         gPlace = 0;
     }
+    gWhole = forest;
     gRefused = gPlace == 0;
     if (gPlace) {
         GXInvalidateTexAll();
     }
-    re4_log("title: %s (%u bytes)", gPlace ? "the forest behind the menu" : "the game's own picture", size);
+    re4_log("%s: %s (%u bytes)", forest ? "title" : "options", !gPlace ? "the game's own picture" : forest ? "the forest behind the menu" : "our own panel", size);
     return gPlace != 0;
 }
 
@@ -215,10 +238,20 @@ void frameHook(unsigned)
 {
     gFrame++;
     re4_title_menu_tick();
-    if (gLoop > 0) {
+    if (re4_card_screen_open() && !(pG->CardStatus & 0x80)) {
+        gHold = 0;  // (the title's units are gone)
+        gKeepOpen = 60;
+        re4_title_menu_seen();
+    }
+    if (gHold > 0) {
+        gHold--;
+    } else if (gLoop > 0) {
         gLoop--;
     }
-    if (gPlace && ++gIdle > kKeep) {
+    if (gKeepOpen > 0 && --gKeepOpen == 0) {
+        gRefused = false;
+    }
+    if (gPlace && ++gIdle > kKeep && gKeepOpen == 0) {
         re4_mod_em_release(gPlace);
         gPlace = 0;
         re4_log("title: the forest put away");
@@ -325,10 +358,16 @@ struct ToGx {
 };
 ToGx gTo;
 
+// What is drawn: the scene with the title's lettering and menu, the scene behind the options, the options over the game's
+// picture, or the glass behind the card screen's words (its upper and lower edge: gGlass)
+enum { kTitle, kTitleOptions, kGameOptions, kCardGlass };
+float gGlass[2];
+
 // The scene over the whole picture; `shown` how far the units it stands for are faded in (0..1). The number of quads.
-int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown)
+int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int what = kTitle)
 {
-    Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, !discLogo(), discLogo() ? 0 : re4_title_menu(t)};
+    Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, what == kTitle && !discLogo(), what != kTitle || discLogo() ? 0 : re4_title_menu(t),
+                         what == kTitleOptions || what == kGameOptions ? re4_options(t) : 0};
     const float rows = (float) (rowBottom - rowTop);
     // `aspect` is the whole 448 rows' width to their height; the screen may show fewer of them
     view(&scene.left, &scene.right, &scene.top, &scene.bottom, aspect * 448.0f / rows, (float) rowTop / rows, (float) (448 - rowBottom) / rows);
@@ -366,7 +405,19 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown)
     GXSetVtxAttrFmt(0, 0xD, 1, 4, 0);             // GX_TEX_ST, GX_F32
     gTo.n = gTo.quads = 0;
     gTo.loaded = gTo.kind = gTo.mixed = -1;
-    scene.draw(t);
+    if (what == kCardGlass) {
+        const float edge = (scene.right - scene.left) * 0.035f;
+        gTo.owner(who(kWhoCard));
+        scene.glass(scene.left + edge, gGlass[0], scene.right - edge, gGlass[1], 0.86f * clamp01(shown));
+        const Rgba gold = {0.93f, 0.74f, 0.41f, 0.70f * clamp01(shown)};
+        scene.flat(kOver, scene.left + edge, gGlass[0] + 14.0f, scene.left + edge + 3.0f, gGlass[1] - 14.0f, gold, gold);
+        shown = 1.0f;
+    } else if (what == kGameOptions) {
+        scene.over(t, shown);
+        shown = 1.0f;
+    } else {
+        scene.draw(t);
+    }
     if (shown < 0.998f) {
         const Rgba dark = {0.0f, 0.0f, 0.0f, 1.0f - clamp01(shown)};
         scene.flat(kOver, scene.left, scene.top, scene.right, scene.bottom, dark, dark);
@@ -375,9 +426,91 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown)
     return gTo.quads;
 }
 
+// `what` over the picture as it shows now
+void drawNow(float shown, int what)
+{
+    gIdle = 0;
+    timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (!gStart) {
+        gStart = now.tv_sec;
+    }
+    CameraCurrentProjection();  // (as before every unit: a picture's first projection tells the renderer its shape)
+    int top = 0, bottom = 448;
+    re4_hud_corner_rows(&top, &bottom);
+    const float aspect = re4_gx_wide_now() == 1 ? re4_view_camera_aspect() : 4.0f / 3.0f;
+    const float t = (float) ((now.tv_sec - gStart) % 3600) + (float) now.tv_nsec * 1e-9f;
+    gAt = t;
+    drawScene(t, aspect > 1.0f && aspect < 5.0f ? aspect : 4.0f / 3.0f, top, bottom, shown, what);
+    GXSetNumTevStages(1);
+    GXSetNumTexGens(1);
+    LightMgr.setFog();
+}
+
+void hookFrames()
+{
+    static bool hooked;
+    if (!hooked) {
+        hooked = true;
+        re4_add_frame_hook(frameHook);
+    }
+}
+
+// The card screen (DevJunior, 27.12.2026: the same look, "solo mantener un poco el estilo de la máquina de escribir"): the
+// typewriter stays, in the night's colours, its list in warm paper white; our glass instead of the bars behind the words.
+// 1: the unit is drawn
+int card(const ID_UNIT* u)
+{
+    const int c = u->classNo;
+    if (c == IDC_SSCRN_NEAR_1 && u->markNo <= 1 && ready(false)) {
+        float y0 = 1e9f, y1 = -1e9f;
+        for (int i = 0; i < 4; i++) {
+            Vec at, corner = u->ver[i];
+            PSMTXMultVec(*(Mtx*) &u->mat, &corner, &at);
+            y0 = at.y < y0 ? at.y : y0;
+            y1 = at.y > y1 ? at.y : y1;
+        }
+        // (240 the upper edge of the 448 rows, -240 the lower one; the design is as high as they are)
+        const float a = kHigh * (0.5f - y1 / 480.0f), b = kHigh * (0.5f - y0 / 480.0f);
+        if (b - a < 60.0f) {
+            return 0;  // (not the bars we know)
+        }
+        gGlass[0] = a < 8.0f ? 8.0f : a;
+        gGlass[1] = b > kHigh - 8.0f ? kHigh - 8.0f : b;
+        drawNow(u->col[3] / 255.0f, kCardGlass);
+        return 1;
+    }
+    static const float kNight[3] = {0.66f, 0.78f, 0.94f}, kPaper[3] = {1.0f, 0.90f, 0.72f};
+    const float* by = c == IDC_SSCRN_NEAR_0 ? kNight : c == IDC_SSCRN_FAR_0 || (c >= IDC_NUM_00 && c < IDC_NUM_00 + 7) ? kPaper : 0;
+    if (by) {
+        for (int i = 0; i < 3; i++) {
+            ((ID_UNIT*) u)->col[i] *= by[i];  // (IDSystem::move works them out anew every frame)
+        }
+    }
+    return 0;
+}
+
 }  // namespace
 
 extern "C" {
+
+// options_menu.cpp, while the options are open: the panel's pictures stay, the few touch buttons show
+void re4_title_scene_keep(void)
+{
+    hookFrames();
+    gKeepOpen = 60;
+    re4_title_menu_seen();
+}
+
+// Patch 1051 (title.cpp: before the card screen, and as the title goes): titleMain does not run any more, and the title's units
+// are still drawn, until the next screen puts them away. Without this the disc's picture and menu showed for that moment
+// (DevJunior, 27.12.2026: "en cargar partida muestra un vistazo de la interfaz anterior").
+void re4_title_scene_hold(void)
+{
+    if (gLoop > 0) {
+        gHold = 900;
+    }
+}
 
 // Patch 1047 (title.cpp titleSet, titleMain): 1 when the title takes the layout with the moving picture though the game is not
 // finished yet, because the scene stands in for it
@@ -396,6 +529,12 @@ int re4_title_own_menu(void)
     return re4_title_scene_wanted() && gHaveWords && !gRefused && !discLogo();
 }
 
+// options_menu.cpp: the disc's own look is chosen
+int re4_title_classic(void)
+{
+    return discLogo();
+}
+
 void re4_title_view(float* left, float* right, float* top, float* bottom)
 {
     *left = gView[0], *right = gView[1], *top = gView[2], *bottom = gView[3];
@@ -404,11 +543,8 @@ void re4_title_view(float* left, float* right, float* top, float* bottom)
 // Patch 1047 (title.cpp titleSet, and titleMain every frame): the title with the moving picture is on the screen
 void re4_title_scene_loop(void)
 {
-    static bool hooked;
-    if (!hooked) {
-        hooked = true;
-        re4_add_frame_hook(frameHook);
-    }
+    hookFrames();
+    gHold = 0;
     if (gLoop == 0) {
         gRefused = false;  // the title comes anew: asked anew
     }
@@ -426,7 +562,22 @@ void re4_title_logo(int disc)
 // Patch 1047 (id_sys.cpp IdGeneralTrans, before a unit is drawn): 1 when the scene stands in for it
 int re4_title_scene(const ID_UNIT* u)
 {
-    if (gLoop <= 0 || (u->classNo != IDC_TITLE && u->classNo != IDC_TITLE_MENU) || !ready()) {
+    if (u->classNo != IDC_TITLE && re4_card_screen_open()) {
+        return (pG->CardStatus & 0x80) || discLogo() ? 0 : card(u);  // (0x80: a save without the screen)
+    }
+    const int options = re4_options_shown();  // 1 from the title, 2 over the game
+    if (options && (u->classNo == IDC_OPTION || u->classNo == IDC_OPTION_BG || (options == 1 && u->classNo == IDC_EVENT))) {
+        if (!ready(options == 1)) {
+            re4_options_refused();
+            return 0;
+        }
+        if (gDrawn != gFrame) {
+            gDrawn = gFrame;
+            drawNow(options == 1 ? 1.0f : re4_options_in(), options == 1 ? kTitleOptions : kGameOptions);
+        }
+        return 1;
+    }
+    if (gLoop <= 0 || (u->classNo != IDC_TITLE && u->classNo != IDC_TITLE_MENU) || !ready(true)) {
         return 0;
     }
     if (u->classNo == IDC_TITLE_MENU) {
@@ -441,21 +592,7 @@ int re4_title_scene(const ID_UNIT* u)
     }
     gDrawn = gFrame;
     tellUnits();
-    timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
-    if (!gStart) {
-        gStart = now.tv_sec;
-    }
-    CameraCurrentProjection();  // (as before every unit: a picture's first projection tells the renderer its shape)
-    int top = 0, bottom = 448;
-    re4_hud_corner_rows(&top, &bottom);
-    const float aspect = re4_gx_wide_now() == 1 ? re4_view_camera_aspect() : 4.0f / 3.0f;
-    const float t = (float) ((now.tv_sec - gStart) % 3600) + (float) now.tv_nsec * 1e-9f;
-    gAt = t;
-    drawScene(t, aspect > 1.0f && aspect < 5.0f ? aspect : 4.0f / 3.0f, top, bottom, u->col[3] / 255.0f);
-    GXSetNumTevStages(1);
-    GXSetNumTexGens(1);
-    LightMgr.setFog();
+    drawNow(u->col[3] / 255.0f, kTitle);
     return 1;
 }
 
@@ -528,6 +665,13 @@ int re4_title_scene_test(int which)
         }
         re4_title_menu_frame((which - 100) / 14, 1);
         return drawScene(20.0f + (float) (which - 100) / 30.0f, 1.7778f, 0, 448, 1.0f);
+    }
+    if (which >= 10 && which < 20) {  // the options: 10..14 from the title, 15 the question over the game's picture, 16 the card's glass
+        gGlass[0] = 318.0f, gGlass[1] = 580.0f;
+        re4_options_try(which < 15 ? which - 10 : 1, which == 15);
+        const int quads = drawScene(14.0f, 1.7778f, 0, 448, 1.0f, which < 15 ? kTitleOptions : which == 15 ? kGameOptions : kCardGlass);
+        re4_options_try(-1, 0);
+        return quads;
     }
     int load = 0;  // (pictures 1 and 3 with the title's own menu)
     if (which & 1) {

@@ -323,7 +323,7 @@ add_library(re4_gamehooks_obj OBJECT runtime/state_trace.cpp runtime/core_bridge
     runtime/quick_slots.cpp runtime/parry.cpp runtime/wardrobe.cpp runtime/melee.cpp runtime/finisher.cpp runtime/crawl.cpp runtime/finisher_cam.cpp runtime/salvador_skin.cpp runtime/mod_items.cpp runtime/breath.cpp runtime/challenge.cpp runtime/challenge_foes.cpp runtime/dogs.cpp runtime/lying.cpp runtime/shells.cpp runtime/mag_hand.cpp runtime/combat_tuning.cpp runtime/dodge.cpp runtime/locomotion.cpp runtime/react.cpp runtime/fists.cpp runtime/follow_cam.cpp runtime/scene_motion.cpp runtime/ashley_gun.cpp runtime/ashley_ladder.cpp runtime/case_arrange.cpp runtime/skin_hands.cpp runtime/coat_cloth.cpp runtime/quick_pickup.cpp runtime/codec_call.cpp runtime/carry_room.cpp runtime/music.cpp runtime/mod_voice_game.cpp runtime/weapon_sound_game.cpp runtime/studio_game.cpp
     runtime/lock_on.cpp runtime/cover.cpp runtime/locks.cpp runtime/blink.cpp runtime/wheel_zoom.cpp runtime/enemy_random.cpp runtime/rt_shadow.cpp
     runtime/ashley_catchup.cpp runtime/health_bars.cpp runtime/mouse_menu.cpp
-    runtime/title_skip.cpp runtime/title_scene.cpp runtime/title_menu.cpp runtime/berserker.cpp
+    runtime/title_skip.cpp runtime/title_scene.cpp runtime/title_menu.cpp runtime/options_menu.cpp runtime/berserker.cpp
     runtime/photo_mode.cpp
     # upstream 1.1.3 .. 1.2.4 (merged 03.12.2026; upstream's knife parry as parry_original.cpp, the mods' is parry.cpp)
     runtime/bloody.cpp runtime/rapid_fire.cpp runtime/parry_original.cpp runtime/move_aim.cpp runtime/move_aim_legs.cpp
@@ -360,8 +360,9 @@ set_source_files_properties(runtime/instant_store.cpp PROPERTIES OBJECT_DEPENDS 
 set(RE4_TITLE_SCENE "${CMAKE_CURRENT_SOURCE_DIR}/data/title-scene.bin")
 # ... and the words of its menu (runtime/title_menu.cpp; port/tools/title_words.py)
 set(RE4_TITLE_WORDS "${CMAKE_CURRENT_SOURCE_DIR}/data/title-words.bin")
-set_source_files_properties(runtime/title_scene_file.cpp PROPERTIES OBJECT_DEPENDS "${RE4_TITLE_SCENE};${RE4_TITLE_WORDS}"
-    COMPILE_DEFINITIONS "RE4_TITLE_SCENE=\"${RE4_TITLE_SCENE}\";RE4_TITLE_WORDS=\"${RE4_TITLE_WORDS}\"")
+set(RE4_OPTION_WORDS "${CMAKE_CURRENT_SOURCE_DIR}/data/option-words.bin")
+set_source_files_properties(runtime/title_scene_file.cpp PROPERTIES OBJECT_DEPENDS "${RE4_TITLE_SCENE};${RE4_TITLE_WORDS};${RE4_OPTION_WORDS}"
+    COMPILE_DEFINITIONS "RE4_TITLE_SCENE=\"${RE4_TITLE_SCENE}\";RE4_TITLE_WORDS=\"${RE4_TITLE_WORDS}\";RE4_OPTION_WORDS=\"${RE4_OPTION_WORDS}\"")
 string(APPEND RE4_LINK_OBJECTS "runtime=$<TARGET_OBJECTS:re4_glue_obj>\n")
 
 # Portable C parts of the Dolphin SDK (src/lib), compiled unchanged: the heap

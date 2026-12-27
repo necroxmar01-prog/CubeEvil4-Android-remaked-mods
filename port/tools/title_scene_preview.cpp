@@ -157,12 +157,45 @@ int main(int argc, char** argv)
         memcpy(menu.word, level ? kLevels : hard ? kHard : kMain, (size_t) menu.n);
         menu.cursor = level ? 2 : hard ? 5 : 0, menu.at = (float) menu.cursor, menu.news = !level;
     }
+    // OPTIONS=0..4 (the screen; ASK=1 with its question), OPTION_WORDS=option-words.bin: the options
+    static Box optionBoxes[kOWordCount];
+    Options options = {};
+    const char *screen = getenv("OPTIONS"), *optionWords = getenv("OPTION_WORDS");
+    if (screen && optionWords) {
+        FILE* w = fopen(optionWords, "rb");
+        uint32_t h[2];
+        if (!w || fread(magic, 4, 1, w) != 1 || fread(h, 8, 1, w) != 1 || h[1] != kOWordCount) return 1;
+        for (uint32_t i = 0; i < h[0]; i++) {
+            char code[5] = {};
+            uint16_t wh[2];
+            uint32_t len[3];
+            Box b[kOWordCount];
+            if (fread(code, 4, 1, w) != 1 || fread(wh, 4, 1, w) != 1 || fread(len, 12, 1, w) != 1 || fread(b, sizeof(b), 1, w) != 1) return 1;
+            std::vector<uint8_t> d(len[1]), raw(len[0]);
+            if (fread(d.data(), len[1], 1, w) != 1 || !inflate(d.data(), len[1], raw.data(), len[0])) return 1;
+            if (strcmp(code, lang)) continue;
+            memcpy(optionBoxes, b, sizeof(b));
+            gPic[kOptionWords].f = 0, gPic[kOptionWords].w = wh[0], gPic[kOptionWords].h = wh[1];
+            gPic[kOptionWords].open(raw);
+            options.rtl = len[2] != 0, options.wide = wh[0], options.high_ = wh[1], options.box = optionBoxes;
+        }
+        fclose(w);
+        static const struct { int n, cursor, help; unsigned char word[5]; signed char value[5]; } kScreens[5] = {
+            {4, 0, kOHPad, {kOPad, kOBright, kOSound, kOBack}, {-1, -1, -1, -1}}, {4, 0, kOHRetry, {kORetry, kOLoad, kOToTitle, kOBack}, {-1, -1, -1, -1}},
+            {4, 1, kOHVibra, {kOInvert, kOVibra, kOKnife, kOBack}, {1, 0, 0, -1}}, {2, 0, kOHLevel, {kOBright, kOBack}, {-1, -1}},
+            {4, 2, kOHMode, {kOStereo, kOMono, kODolby, kOBack}, {1, 0, 0, -1}}};
+        options.screen = atoi(screen);
+        const auto& k = kScreens[options.screen];
+        options.n = k.n, options.cursor = k.cursor, options.at = (float) k.cursor, options.help = k.help;
+        memcpy(options.word, k.word, 5), memcpy(options.value, k.value, 5);
+        options.level = 12, options.low = -30, options.high = 50, options.ask = getenv("ASK") ? kOAskToTitle : 0, options.yes = true;
+    }
     W = atoi(argv[3]), H = atoi(argv[4]);
     const float t0 = atof(argv[5]), step = atof(argv[6]);
     for (int i = 0; i < atoi(argv[7]); i++) {
         gOut.assign((size_t) W * H * 3, 0.0f);
         Screen s;
-        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, getenv("NO_LOGO") == nullptr, menu.which ? &menu : nullptr};
+        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, getenv("NO_LOGO") == nullptr && !options.box, menu.which ? &menu : nullptr, options.box ? &options : nullptr};
         view(&scene.left, &scene.right, &scene.top, &scene.bottom, (float) W / H, 0.0f, 0.0f);
         gK = W / (scene.right - scene.left), gLeft = scene.left, gTop = scene.top;
         gQuads = 0;

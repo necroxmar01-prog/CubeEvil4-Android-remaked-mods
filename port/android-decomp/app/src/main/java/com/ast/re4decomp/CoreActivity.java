@@ -1567,7 +1567,15 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     }
   };
 
-  private void openMenu() {
+  /**
+   * The app menu is open under a window of the title's menu (two players, the mods, the library): the title goes on behind
+   * it and its music plays (DevJunior, 27.12.2026: "que en las pantallas de jugar en linea y mods a elegir siga la música").
+   * Nothing reaches the game meanwhile: the window has the focus. The menu itself, from "more", holds it as ever.
+   */
+  private boolean titleGoesOn;
+
+  private void openMenu() { openMenu(false); }
+  private void openMenu(boolean fromTitle) {
     if (menu != null || destroyed || prepScreen != null) return;
     if (!menuSupported) {
       Toast.makeText(this, R.string.ingame_no_menu,
@@ -1576,16 +1584,18 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     }
     if (touchControls != null) touchControls.setTitle(false);  // (the menu edits the player's whole layout)
     releaseAll();
-    boolean paused = CoreBridge.pause(true, 800);
+    titleGoesOn = fromTitle;
+    boolean paused = !fromTitle && CoreBridge.pause(true, 800);
     keepGameAimInvert();
     keepGameVibration();
-    audio.stop();
+    if (!fromTitle) audio.stop();
     stopVibrator();
-    Log.i(TAG, "menu open" + (paused ? ", the game stands" : ", the game did not stop yet (loading?)")
+    Log.i(TAG, "menu open" + (fromTitle ? ", the title goes on" : paused ? ", the game stands" : ", the game did not stop yet (loading?)")
         + " (" + language() + ")");
     menu = new CoreMenu(this, menuHost, tools, surface.getWidth(), surface.getHeight());
     menu.setOnDismissListener(d -> {
       menu = null;
+      titleGoesOn = false;
       releaseAll();
       if (resumed && !touchEditing) {
         CoreBridge.pause(false, 0);
@@ -1598,6 +1608,23 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       main.post(this::updateMouseCapture);
     });
     Immersive.show(menu);
+    if (fromTitle) menuSeen(false);
+  }
+
+  /** The menu's own window, unseen while it only carries one of the title's. */
+  private void menuSeen(boolean seen) {
+    android.view.Window w = menu == null ? null : menu.getWindow();
+    if (w != null) w.getDecorView().setAlpha(seen ? 1 : 0);
+  }
+
+  /** From a window of the title into the menu itself: now the game stands, as with the menu's button. */
+  private void titleStands() {
+    menuSeen(true);
+    if (!titleGoesOn) return;
+    titleGoesOn = false;
+    CoreBridge.pause(true, 800);
+    audio.stop();
+    Log.i(TAG, "menu: the game stands");
   }
 
   private final CoreMenu.Host menuHost = new CoreMenu.Host() {
@@ -2078,6 +2105,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       if (file == null) return;
       final android.media.MediaPlayer p = new android.media.MediaPlayer();
       heard = p;
+      if (titleGoesOn) audio.stop();  // (not over the title's)
       try {
         p.setDataSource(MusicStore.track(ModSwitch.pack(ModStore.dir(gameRoot()), name), file).getPath());
         p.setLooping(true);
@@ -2518,7 +2546,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   /** Over the app menu, which holds the game; from the title's row it goes with the window. */
   private void openCoop(boolean fromTitle) {
     if (coopScreen != null || destroyed) return;
-    if (menu == null) openMenu();
+    if (menu == null) openMenu(fromTitle);
     if (menu == null) return;
     final SharedPreferences game = getSharedPreferences(GAME_PREFS, MODE_PRIVATE);
     final boolean[] stay = {!fromTitle};
@@ -2544,7 +2572,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         menuHost.cheatsChanged((game.getInt(CHEATS, 0) & ~CoreMenu.CHARACTER_BITS) | CoopScreen.CHARACTER_VALUES[index] << CoreMenu.CHARACTER_SHIFT);
       }
       @Override public void game() { if (menu != null) menu.dismiss(); }
-      @Override public void more() { stay[0] = true; if (menu != null) menu.showTwoPlayers(); }
+      @Override public void more() { stay[0] = true; titleStands(); if (menu != null) menu.showTwoPlayers(); }
       @Override public void closed() {
         coopScreen = null;
         // (more() comes right after it)
@@ -2561,7 +2589,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   /** From the title's menu the app's menu comes and goes with it: it holds the game. */
   private void openMods(boolean fromTitle) {
     if (destroyed || modsScreen != null) return;
-    if (menu == null) openMenu();
+    if (menu == null) openMenu(fromTitle);
     if (menu == null) return;
     final File root = gameRoot();
     modsScreen = new ModsScreen(this, ModShop.version(this), new ModsScreen.Host() {
@@ -2705,7 +2733,9 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private void stopSong() {
     android.media.MediaPlayer p = heard;
     heard = null;
-    if (p != null) p.release();
+    if (p == null) return;
+    p.release();
+    if (titleGoesOn && resumed) audio.start();  // (the title's own again)
   }
 
   /** "3:27", "" when the phone does not know the file. */
@@ -5533,7 +5563,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     picture.onResume();
     resumed = true;
     // the game runs again unless the menu or the touch editor is open (a file picker of the menu came back)
-    if (menuSupported && menu == null && !touchEditing) CoreBridge.pause(false, 0);
+    if (menuSupported && (menu == null || titleGoesOn) && !touchEditing) CoreBridge.pause(false, 0);
     startBeat();
     if (gyroAim != null) gyroAim.resume();
     InputManager im = (InputManager) getSystemService(Context.INPUT_SERVICE);
@@ -5543,6 +5573,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     if (menu == null && !touchEditing) {
       main.removeCallbacks(rumbleTick);
       main.post(rumbleTick);
+      audio.start();
+    } else if (titleGoesOn && !touchEditing) {
       audio.start();
     }
   }

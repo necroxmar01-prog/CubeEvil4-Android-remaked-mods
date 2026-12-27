@@ -2653,6 +2653,8 @@ static void testBulletTime()
 
 extern "C" int re4_title_scene_units_test(void);
 extern "C" int re4_title_menu_test(void);
+extern "C" int re4_options_test(void);
+extern "C" int re4_title_scene_test(int which);
 extern "C" int re4probe_title_scene(void* fifo, void* xfb, int which, int* quads, unsigned* unknown);
 // The title menu's night scene (patch 1047): its file, and its pictures as the graphics chip reads them.
 // RE4_TITLE_SCENE_DUMP=DIR: also as chunks for port/android-decomp/tools/gx_chunk_render.cpp
@@ -2672,6 +2674,17 @@ static void testTitleScene()
     const int menu = re4_title_menu_test();
     re4_log("runtime-test titlemenu: failed bits 0x%x", menu);
     report("titlemenu", menu == 0);
+    for (int i = 10; i < 17; i++) {  // the options' five screens, the question over the game, the card screen's glass
+        int quads = 0;
+        unsigned unknown = 0;
+        const int bad = re4probe_title_scene((void*) (unsigned long) 0x82800000u, (void*) (unsigned long) 0x82820000u, i, &quads, &unknown);
+        re4_log("runtime-test options: picture %d of %d quads, %u unknown commands, failed bits 0x%x", i, quads, unknown, bad);
+        ok = ok && (bad & ~1) == 0 && quads > 15;
+    }
+    re4_title_scene_test(-1);
+    const int options = re4_options_test();
+    re4_log("runtime-test options: failed bits 0x%x", options);
+    report("options", ok && options == 0);
 }
 
 extern "C" const char* re4_core_net_codes(const char* peer);

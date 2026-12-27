@@ -1,0 +1,184 @@
+# Patch 1051 (DevJunior, 27.12.2026: "falta mejorar la interfaz", "en cargar partida muestra un vistazo de la interfaz anterior").
+# Not a bug of the prototype: a feature of the mods. game/option.cpp: the options are drawn by runtime/options_menu.cpp in the
+# title menu's look (its rows, help lines and question; a tap on them); the cursors, sounds and settings stay the game's. On
+# the controller's screen a choice counts at once. game/title.cpp: our scene stands until the title's units are gone, also
+# while the card screen is read and while the title fades (titleMain does not run then, and the disc's picture showed).
+--- a/src/game/option.cpp
++++ b/src/game/option.cpp
+@@ -32,6 +32,13 @@
+ int brightness_menu(OptionScreen* o);
+ int audio_menu(OptionScreen* o);
+ void num(int val, int n, int mode, int base, u8 type, int reverse);
++/* port (patch 1051): the options in the title menu's look (runtime/options_menu.cpp) */
++extern "C" void re4_options_open(int title);
++extern "C" int re4_options_shown(void);
++extern "C" unsigned long long re4_options_frame(OptionScreen* s);
++extern "C" unsigned long long re4_options_change(const OptionScreen* s);
++extern "C" void re4_options_ask(int question, int yes);
++#define OPTION_HELP(...) do { if (re4_options_shown()) cMes.Delete(0); else cMes.MesSet(__VA_ARGS__); } while (0)
+ 
+ OptionScreen OptScrn;
+ 
+@@ -125,6 +132,7 @@
+     if (StaFlagChk(pG, STA_TITLE)) {
+         _rno1 = 1;
+     }
++    re4_options_open(type != 0); /* port (patch 1051) */
+     SndCall(0, 0x33, 0, 0, 0, 0);
+ }
+ 
+@@ -134,6 +142,7 @@
+ {
+     int ret = 0;
+ 
++    Key.trg |= re4_options_frame(this); /* port (patch 1051): a tap on our rows */
+     switch (_rno0) {
+     case 0:
+         ret = top_menu(this);
+@@ -165,6 +174,7 @@
+ extern "C" void re4_aim_options_closed(void); /* port (patch 0188): runtime/aim_options.cpp */
+ void OptionScreen::quit()
+ {
++    re4_options_open(-1); /* port (patch 1051) */
+     re4_aim_options_closed(); /* PORT (patch 0188): the game's "reverse" as the app's "Invert vertical" */
+     IdTexRelease(TEX_OWNER_ID_DEAD);
+     IdSys.kill(0xFF, IDC_OPTION_BG);
+@@ -310,7 +320,7 @@
+     {
+         u8 mes[5] = {0x81, 0x82, 0x83, 0x84, 0x85};
+ 
+-        cMes.MesSet(mes[pOpt->_rno1], x0, y0, pOpt->_msg_attr, 0, 0, 4);
++        OPTION_HELP(mes[pOpt->_rno1], x0, y0, pOpt->_msg_attr, 0, 0, 4);
+     }
+     return 0;
+ }
+@@ -360,8 +370,11 @@
+                 } else {
+                     no = 0x8A;
+                 }
+-                cMes.MesSet(no, x0, y0, (pOpt->_msg_attr | 0x40) & ~0x80, 0, 0, 4);
+-                cMes.SetCursor(0, 1);
++                if (!re4_options_shown()) { /* port (patch 1051): else our own question */
++                    cMes.MesSet(no, x0, y0, (pOpt->_msg_attr | 0x40) & ~0x80, 0, 0, 4);
++                    cMes.SetCursor(0, 1);
++                }
++                re4_options_ask(pOpt->_rno2 == 0 ? 1 : 2, 1);
+                 pOpt->_rno3 = 1;
+                 confirm = 1;
+                 yes = 1;
+@@ -421,7 +434,7 @@
+             static int y0 = 245;
+             u8 mes[4] = {0x87, 0x88, 0x89, 0x86};
+ 
+-            cMes.MesSet(mes[pOpt->_rno2], x0, y0, pOpt->_msg_attr, 0, 0, 4);
++            OPTION_HELP(mes[pOpt->_rno2], x0, y0, pOpt->_msg_attr, 0, 0, 4);
+         }
+         break;
+     case 1:
+@@ -430,7 +443,8 @@
+             cMes.Delete(0);
+             SndCall(0, 0x39, 0, 0, 0, 0);
+         } else {
+-            s8 res = cMes.GetSelectMessage(0);
++            /* port (patch 1051): our own question has no message to ask */
++            s8 res = !re4_options_shown() ? cMes.GetSelectMessage(0) : !(Key.trg & KEY_A) ? 0 : yes ? 1 : 2;
+ 
+             if (res != 0) {
+                 cMes.Delete(0);
+@@ -458,6 +472,7 @@
+                 if (Key.trg & (KEY_LEFT | KEY_RIGHT)) {
+                     SndCall(0, 0x34, 0, 0, 0, 0);
+                 }
++                re4_options_ask(pOpt->_rno2 == 0 ? 1 : 2, yes); /* port (patch 1051) */
+             }
+         }
+         break;
+@@ -511,6 +526,10 @@
+     int i;
+     int j;
+ 
++    /* port (patch 1051): on our screen A changes the choice, and a choice counts at once */
++    if (unsigned long long change = re4_options_change(pOpt)) {
++        Key.trg = change;
++    }
+     if (Key.trg & KEY_B) {
+         if (old == 3) {
+             back_to_top_menu(pOpt);
+@@ -587,6 +606,24 @@
+         }
+         if (old != now) {
+             SndCall(0, 0x35, 0, 0, 0, 0);
++            if (re4_options_shown()) { /* port (patch 1051) */
++                switch (no) {
++                case 0:
++                    if (now) CfgFlagOn(pSys, CFG_AIM_REVERSE); else CfgFlagOff(pSys, CFG_AIM_REVERSE);
++                    break;
++                case 1:
++                    if (now) {
++                        CfgFlagOn(pSys, CFG_VIBRATION);
++                        VibSet(vib_time, vib_level, 0, 4);
++                    } else {
++                        CfgFlagOff(pSys, CFG_VIBRATION);
++                    }
++                    break;
++                case 2:
++                    if (now) CfgFlagOn(pSys, CFG_KNIFE_MODE); else CfgFlagOff(pSys, CFG_KNIFE_MODE);
++                    break;
++                }
++            }
+         } else {
+         updown:
+             old = pOpt->_rno2;
+@@ -712,7 +749,7 @@
+     {
+         u8 mes[4] = {0x8B, 0x8C, 0x92, 0x86};
+ 
+-        cMes.MesSet(mes[pOpt->_rno2], x0, y0, pOpt->_msg_attr, 0, 0, 4);
++        OPTION_HELP(mes[pOpt->_rno2], x0, y0, pOpt->_msg_attr, 0, 0, 4);
+     }
+     return 0;
+ }
+@@ -864,7 +901,7 @@
+     {
+         u8 mes[2] = {0x8D, 0x86};
+ 
+-        cMes.MesSet(mes[pOpt->_rno2], x0, y0, pOpt->_msg_attr, 0, 0, 4);
++        OPTION_HELP(mes[pOpt->_rno2], x0, y0, pOpt->_msg_attr, 0, 0, 4);
+     }
+     return 0;
+ }
+@@ -962,7 +999,7 @@
+     {
+         u8 mes[4] = {0x8E, 0x8E, 0x8E, 0x86};
+ 
+-        cMes.MesSet(mes[pOpt->_rno2], x0, y0, pOpt->_msg_attr, 0, 0, 4);
++        OPTION_HELP(mes[pOpt->_rno2], x0, y0, pOpt->_msg_attr, 0, 0, 4);
+     }
+     return 0;
+ }
+--- a/src/game/title.cpp
++++ b/src/game/title.cpp
+@@ -93,6 +93,7 @@
+ extern "C" void re4_title_menu_level(int rows, int cursor);
+ extern "C" int re4_title_menu_frame(int cursor, int state);
+ extern "C" void re4_title_menu_off(void);
++extern "C" void re4_title_scene_hold(void); /* patch 1051 */
+ #define TITLE_ROWS(w) (re4_title_menu_rows() ? re4_title_menu_rows() : re4_coop_rows() ? re4_coop_rows() : (w)->p_menu)
+ void titleLoop(TITLE_WORK* w);
+ void id_color_copy(int src, int dst, u8 type);
+@@ -849,6 +850,7 @@
+         }
+         break;
+     case 3:
++        re4_title_scene_hold(); /* port (patch 1051): titleExit goes on without this function while the title fades */
+         w->Rno0 = 7;
+         break;
+     case 4:
+@@ -936,6 +938,7 @@
+         }
+         break;
+     case 7:
++        re4_title_scene_hold(); /* port (patch 1051): the title's units stay until the card screen is read */
+         if (CardLoad() == 1) {
+             w->Rno1 = 3;
+             SysFlagOn(pG, SYS_LOAD_GAME);

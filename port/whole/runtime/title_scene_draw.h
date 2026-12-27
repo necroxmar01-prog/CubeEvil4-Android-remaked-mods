@@ -11,7 +11,7 @@ namespace titlescene {
 
 // the pictures of data/title-scene.bin in their order, those made here (kGlow: a soft round light, solid in its middle; kRound: a
 // square with round corners, kRing: its rim; re4_title_made) and the menu's words (data/title-words.bin, the language's)
-enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kRound, kRing, kWords, kPics };
+enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kRound, kRing, kWords, kOptionWords, kPics };
 // What a quad is drawn with: a mask (its colour the corners', its alpha theirs times the mask's), the far wood (its detail times
 // twice its soft light, times the corners' colour), a layer (its colour times the corners', its own shape), a thing in the wood
 // (its colour going over into the mist's, the corners' colour, by their alpha; its own shape) or the floor (the same, whole)
@@ -19,11 +19,11 @@ enum { kMask, kFarWood, kLayer, kThing, kFloor };
 struct Stuff {
     unsigned char kind, pic, second;
 };
-enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kSRound, kSRing, kSWords, kStuffs };
+enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kSRound, kSRing, kSWords, kSOptionWords, kStuffs };
 static const Stuff kStuff[kStuffs] = {{kFarWood, kFar, kFarSoft}, {kThing, kStems, kStemShape}, {kThing, kLeaves, kLeafShape}, {kFloor, kGround, 0},
     {kMask, kShaft0, 0}, {kMask, kShaft1, 0}, {kMask, kMist, 0}, {kMask, kGlow, 0}, {kLayer, kLogo, kLogoShape},
     {kMask, kStemShape, 0}, {kMask, kLeafShape, 0},
-    {kMask, kRound, 0}, {kMask, kRing, 0}, {kMask, kWords, 0}};
+    {kMask, kRound, 0}, {kMask, kRing, 0}, {kMask, kWords, 0}, {kMask, kOptionWords, 0}};
 enum { kOver, kAdd };  // over what is there / added to it
 
 struct Rgba {
@@ -110,6 +110,41 @@ inline MenuPlace place(const Menu& m, float mid)
     return p;
 }
 
+// The options in the same look (DevJunior, 27.12.2026: "mejorar la interfaz", "que más o menos todas siguieran ese formato"),
+// from the title and over the paused game; what they are, runtime/options_menu.cpp says. The words: data/option-words.bin
+enum { kOOptions, kORetryLoad, kORetry, kOLoad, kOPad, kOBright, kOSound, kOBack, kOToTitle, kOInvert, kOVibra, kOKnife, kOYes, kONo, kOType1,
+       kOType2, kOStereo, kOMono, kODolby, kOMinus, kOPlus, kODigit, kOHelp = kODigit + 10, kOHRetryLoad = kOHelp, kOHPad, kOHBright, kOHSound,
+       kOHBack, kOHRetry, kOHLoad, kOHToTitle, kOHInvert, kOHVibra, kOHKnife, kOHLevel, kOHMode, kOAskRetry, kOAskToTitle, kOWordCount };
+enum { kTopScreen, kRetryScreen, kPadScreen, kBrightScreen, kSoundScreen };
+struct Options {
+    int screen;
+    int n;                    // its rows, as they are seen
+    unsigned char word[5];    // what each says
+    signed char value[5];     // of the controller's rows: 0 the left choice, 1 the right one; of the sound's: 1 in use; else -1
+    int cursor;               // the chosen one
+    float at;                 // where the light over it is on its way there
+    int help;                 // the line below
+    int level, low, high;     // the brightness and its ends
+    int ask;                  // the question before "yes" and "no", 0 none
+    bool yes;                 // "yes" is chosen
+    bool rtl;
+    float wide, high_;        // the words' picture, texels
+    const Box* box;
+};
+inline MenuPlace place(const Options& o, float mid)
+{
+    const float step = 44.0f, first = 128.0f + 74.0f + step * 0.5f, rows = o.ask ? 3.2f : o.screen == kBrightScreen ? 3.2f : (float) o.n;
+    const MenuPlace p = {mid - 300.0f, mid + 300.0f, 128.0f, 128.0f + 74.0f + step * rows + 14.0f, first, step};
+    return p;
+}
+// the middle of row i (or between two); the brightness' first is higher
+inline float rowAt(const Options& o, const MenuPlace& p, float i)
+{
+    return o.screen == kBrightScreen ? p.first + p.step * (0.55f + 1.65f * i) : p.first + p.step * i;
+}
+// the two answers' and the two choices' middles, from the panel's middle, and their half width
+const float kAnswer = 95.0f, kAnswerWide = 78.0f, kChoice0 = 92.0f, kChoice1 = 214.0f, kChoiceWide = 56.0f, kScale = 262.0f;
+
 // What of the design a screen `aspect` as wide as high shows: its whole height, the middle of its width; a wider screen than
 // the design comes nearer, a narrow one looks a little to the right, down the path. `above` and `below`: how much more than that
 // height the picture has (rows a letterbox covers), in shares of it.
@@ -133,7 +168,7 @@ inline void view(float* left, float* right, float* top, float* bottom, float asp
 // it finds a draw's place before by its owner, and corner by corner. So an owner has the same quads in the same order for as
 // long as it is there, also those outside the screen (DevJunior: "Es normal que los árboles parpadeen?": taken by their count
 // alone, a tree of one picture was paired with another one's of the next, and stood between the two for a sixtieth second).
-enum { kWhoBack = 1, kWhoFloor, kWhoMist, kWhoLow, kWhoFront, kWhoShaft, kWhoStrip, kWhoMotes, kWhoFalling, kWhoRim, kWhoLogo, kWhoGlint, kWhoCover, kWhoMenu };
+enum { kWhoBack = 1, kWhoFloor, kWhoMist, kWhoLow, kWhoFront, kWhoShaft, kWhoStrip, kWhoMotes, kWhoFalling, kWhoRim, kWhoLogo, kWhoGlint, kWhoCover, kWhoMenu, kWhoOptions, kWhoCard };
 inline int who(int what, int n = 0) { return what << 20 | (n & 0xFFFFF); }
 template <class Sink>
 struct Scene {
@@ -142,6 +177,7 @@ struct Scene {
     float gone;                      // metres walked
     bool lettered;                   // with our lettering (false: the disc's own stands there)
     const Menu* menu;                // the title's own menu; 0: the game draws its own
+    const Options* options;          // the options, 0: not open
 
     void rect(int stuff, int blend, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, Rgba a, Rgba b)
     {
@@ -380,6 +416,115 @@ struct Scene {
         return w * f;
     }
 
+    // one of the options' words: from x on, up to it (`where` 1) or round it (0)
+    float option(int which, float x, float y, int where, float most, Rgba c)
+    {
+        const Box& b = options->box[which];
+        const float k = which < kOHelp ? 0.46f : 0.58f, w = (float) b.w * k, f = w > most ? most / w : 1.0f, x0 = where < 0 ? x : where > 0 ? x - w * f : x - w * f * 0.5f, h = (float) b.h * k * f;
+        const float u0 = (float) b.x / options->wide, u1 = (float) (b.x + b.w) / options->wide, v0 = (float) b.y / options->high_, v1 = (float) (b.y + b.h) / options->high_;
+        rect(kSOptionWords, kOver, x0, y - h * 0.50f, x0 + w * f, y + h * 0.50f, u0, v0, u1, v1, c, c);
+        return w * f;
+    }
+    // the dark glass with its thin rim
+    void glass(float x0, float y0, float x1, float y1, float dark)
+    {
+        const Rgba dark0 = {0.030f, 0.050f, 0.075f, dark}, dark1 = {0.045f, 0.080f, 0.125f, dark - 0.12f}, rim0 = {0.55f, 0.68f, 0.80f, 0.34f}, rim1 = {0.55f, 0.68f, 0.80f, 0.20f};
+        rounded(kSRound, kOver, x0, y0, x1, y1, 13.0f, dark0, dark1);
+        rounded(kSRing, kOver, x0, y0, x1, y1, 13.0f, rim0, rim1);
+    }
+    // a choice: in gold when it is the one, brighter under the cursor
+    void choice(int which, float x, float y, float half, bool on, bool here)
+    {
+        const Rgba gold = {0.93f, 0.74f, 0.41f, 1.0f}, light = {0.88f, 0.91f, 0.93f, 0.90f}, quiet = {0.66f, 0.72f, 0.77f, 0.55f};
+        const Rgba back = {gold.r, gold.g, gold.b, on ? (here ? 0.34f : 0.15f) : 0.0f}, line = {on ? gold.r : 0.55f, on ? gold.g : 0.68f, on ? gold.b : 0.80f, on ? (here ? 0.95f : 0.60f) : 0.22f};
+        rounded(kSRound, kOver, x - half, y - 14.0f, x + half, y + 14.0f, 9.0f, back, back);
+        rounded(kSRing, kOver, x - half, y - 14.0f, x + half, y + 14.0f, 9.0f, line, line);
+        option(which, x, y, 0, half * 2.0f - 14.0f, on ? (here ? gold : light) : quiet);
+    }
+
+    void optionsPanel(float t)
+    {
+        const Options& o = *options;
+        const float mid = (left + right) * 0.5f, way = o.rtl ? -1.0f : 1.0f;
+        const MenuPlace p = place(o, mid);
+        const Rgba gold = {0.93f, 0.74f, 0.41f, 1.0f}, light = {0.88f, 0.91f, 0.93f, 0.94f}, quiet = {0.66f, 0.72f, 0.77f, 0.92f}, none = {gold.r, gold.g, gold.b, 0.0f};
+        const float a = p.x0 + 16.0f, b = p.x1 - 16.0f, start = o.rtl ? b : a, breath = 0.86f + 0.14f * wave(t / 3.2f);
+        const int from = o.rtl ? 1 : -1;
+        to.owner(who(kWhoOptions, o.screen * 64 + o.n * 2 + (o.ask ? 1 : 0)));
+        glass(p.x0, p.y0, p.x1, p.y1, 0.80f);
+        static const unsigned char kHead[5] = {kOOptions, kORetryLoad, kOPad, kOBright, kOSound};
+        option(kHead[o.screen], start + way * 14.0f, p.y0 + 34.0f, from, 500.0f, gold);
+        const Rgba lineIn = {gold.r, gold.g, gold.b, 0.75f};
+        for (int i = 0; i < 2; i++) {  // the line below the heading fades out
+            const float x0 = i ? mid : a + 14.0f, x1 = i ? b - 14.0f : mid;
+            const float f0 = (x0 - a) / (b - a), f1 = (x1 - a) / (b - a);
+            const Rgba c0 = {gold.r, gold.g, gold.b, lineIn.a * (o.rtl ? f0 : 1.0f - f0)}, c1 = {gold.r, gold.g, gold.b, lineIn.a * (o.rtl ? f1 : 1.0f - f1)};
+            const Corner q[4] = {{x0, p.y0 + 58.0f, 0.5f, 0.5f, c0}, {x1, p.y0 + 58.0f, 0.5f, 0.5f, c1}, {x1, p.y0 + 59.5f, 0.5f, 0.5f, c1}, {x0, p.y0 + 59.5f, 0.5f, 0.5f, c0}};
+            to.quad(kSGlow, kOver, q);
+        }
+        if (o.ask) {
+            option(o.ask, mid, p.first + 16.0f, 0, 540.0f, light);
+            const float y = p.first + p.step * 1.75f;
+            choice(kOYes, mid - way * kAnswer, y, kAnswerWide, o.yes, true);
+            choice(kONo, mid + way * kAnswer, y, kAnswerWide, !o.yes, true);
+            return;
+        }
+        // the light over the chosen row
+        const bool bright = o.screen == kBrightScreen;
+        const float y = rowAt(o, p, o.at), half = bright ? 18.0f + 24.0f * clamp01(1.0f - o.at) : 18.0f;
+        const Rgba in = {gold.r, gold.g, gold.b, 0.26f * breath}, out = {gold.r, gold.g, gold.b, 0.05f}, edge = {gold.r, gold.g, gold.b, 0.90f * breath}, thin = {gold.r, gold.g, gold.b, 0.26f};
+        rounded(kSRound, kOver, a, y - half, b, y + half, 6.0f, o.rtl ? out : in, o.rtl ? in : out);
+        rounded(kSRing, kOver, a, y - half, b, y + half, 6.0f, o.rtl ? thin : edge, o.rtl ? edge : thin);
+        const float bar = o.rtl ? b - 3.0f : a;
+        flat(kOver, bar, y - half + 2.0f, bar + 3.0f, y + half - 2.0f, gold, gold);
+        for (int i = 0; i < o.n; i++) {
+            const float near = clamp01(1.0f - size((float) i - o.at)), yi = rowAt(o, p, (float) i);
+            const Rgba c = {light.r + (gold.r - light.r) * near, light.g + (gold.g - light.g) * near, light.b + (gold.b - light.b) * near, light.a};
+            if (bright && i == 0) {
+                // steps from black to white, so the darkest ones tell where the picture drowns
+                for (int k = 0; k < 16; k++) {
+                    const float x0 = mid - kScale + kScale * 2.0f * (float) k / 16.0f, v = (float) k / 15.0f;
+                    const Rgba grey = {v, v, v, 1.0f};
+                    flat(kOver, x0, yi - 4.0f, x0 + kScale / 8.0f, yi + 26.0f, grey, grey);
+                }
+                const float x = mid - kScale + kScale * 2.0f * (float) (o.level - o.low) / (float) (o.high - o.low);
+                const Rgba black = {0.0f, 0.0f, 0.0f, 0.80f};
+                flat(kOver, x - 3.5f, yi - 9.0f, x + 3.5f, yi + 31.0f, black, black);
+                flat(kOver, x - 2.0f, yi - 9.0f, x + 2.0f, yi + 31.0f, gold, gold);
+                // the level: a sign and two figures
+                const int v = o.level < 0 ? -o.level : o.level;
+                const float n = x < mid - kScale + 24.0f ? mid - kScale + 24.0f : x > mid + kScale - 24.0f ? mid + kScale - 24.0f : x;
+                option(o.level < 0 ? kOMinus : kOPlus, n - 14.0f, yi - 23.0f, 0, 40.0f, o.level ? c : none);
+                option(kODigit + v / 10 % 10, n + (v > 9 ? 0.0f : -100.0f), yi - 23.0f, 0, 40.0f, v > 9 ? c : none);
+                option(kODigit + v % 10, n + (v > 9 ? 14.0f : 0.0f), yi - 23.0f, 0, 40.0f, c);
+                continue;
+            }
+            option(o.word[i], start + way * (18.0f + 8.0f * near), yi, from, o.screen == kPadScreen ? 300.0f : 500.0f, c);
+            if (o.screen == kPadScreen && o.value[i] >= 0) {
+                const bool knife = o.word[i] == kOKnife;
+                choice(knife ? kOType1 : kOYes, mid + way * kChoice0, yi, kChoiceWide, o.value[i] == 0, near > 0.5f);
+                choice(knife ? kOType2 : kONo, mid + way * kChoice1, yi, kChoiceWide, o.value[i] == 1, near > 0.5f);
+            }
+            if (o.screen == kSoundScreen && o.value[i] >= 0) {
+                const float x = o.rtl ? a + 24.0f : b - 24.0f;
+                const Rgba rim = {gold.r, gold.g, gold.b, o.value[i] ? 0.95f : 0.35f};
+                rect(kSRing, kOver, x - 9.0f, yi - 9.0f, x + 9.0f, yi + 9.0f, 0.0f, 0.0f, 1.0f, 1.0f, rim, rim);
+                rect(kSRound, kOver, x - 4.5f, yi - 4.5f, x + 4.5f, yi + 4.5f, 0.0f, 0.0f, 1.0f, 1.0f, o.value[i] ? gold : none, o.value[i] ? gold : none);
+            }
+        }
+        to.owner(who(kWhoOptions, 0x10000 + o.help));
+        option(o.help, start + way * 14.0f, p.y1 + 22.0f, from, 560.0f, quiet);
+    }
+
+    // the options over the game's picture, `shown` of the way in
+    void over(float t, float shown)
+    {
+        const Rgba dark = {0.004f, 0.012f, 0.026f, 0.66f * clamp01(shown)};
+        to.owner(who(kWhoBack));
+        flat(kOver, left, top, right, bottom, dark, dark);
+        if (options) optionsPanel(t);
+    }
+
     void panel(float t)
     {
         const Menu& m = *menu;
@@ -491,6 +636,7 @@ struct Scene {
         }
         if (lettered) lettering(t);
         if (menu) panel(t);
+        if (options) optionsPanel(t);
         to.owner(who(kWhoCover));
         if (top < 0.0f) flat(kOver, left, top, right, 0.0f, black, black);
         if (bottom > kHigh) flat(kOver, left, kHigh, right, bottom, black, black);

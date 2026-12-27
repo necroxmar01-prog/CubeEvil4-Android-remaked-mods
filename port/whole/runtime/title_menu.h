@@ -11,5 +11,19 @@ extern "C" void re4_title_view(float* left, float* right, float* top, float* bot
 // title_menu.cpp
 extern "C" const titlescene::Menu* re4_title_menu(float t);  // what to draw at `t` seconds, 0: the game's own units
 extern "C" unsigned re4_title_words(unsigned char* to, int* w, int* h);  // the language's words, I4; the bytes, 0 none
+extern "C" void re4_title_menu_seen(void);  // the options or the card screen show: the few touch buttons, as in the menu
+
+// options_menu.cpp
+extern "C" const titlescene::Options* re4_options(float t);  // what to draw at `t` seconds, 0: none
+extern "C" unsigned re4_option_words(unsigned char* to, int* w, int* h);  // as re4_title_words
+extern "C" int re4_options_shown(void);     // 1 opened from the title, 2 over the paused game, 0: none, or the game's own
+extern "C" float re4_options_in(void);      // how far the dark behind them has come (0..1)
+extern "C" void re4_options_refused(void);  // no place for the pictures: the game's own options
+extern "C" void re4_options_try(int screen, int ask);  // the runtime test's
+
+// The file with a menu's words in the app's languages (port/tools/title_words.py), the place of the app's one; 0 without
+const unsigned char* re4_words_language(const unsigned char* p, unsigned size, int words);
+// the words' picture into `to` (0: only its size), their places into `box`; the bytes, 0 when the file is not whole
+unsigned re4_words_open(const unsigned char* language, int words, unsigned char* to, int* w, int* h, titlescene::Box* box, bool* rtl);
 
 #endif

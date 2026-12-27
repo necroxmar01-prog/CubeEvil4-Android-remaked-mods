@@ -25,6 +25,7 @@ extern "C" void re4_coop_ask(void);               // core_api.cpp
 extern "C" int re4_disc_retail_eu(void);          // dvd.cpp
 extern "C" int re4_berserker_row(void);           // berserker.cpp
 extern "C" void re4_mouse_menu_point(float u, float v, int click);
+extern "C" int re4_options_hit(float u, float v);  // options_menu.cpp
 extern "C" const unsigned char* re4_title_words_data(unsigned* size);  // title_scene_file.cpp
 
 extern SYSTEM_SAVE_WORK* pSys;
@@ -43,18 +44,23 @@ float gAtTime;               // when `at` was moved last
 int gSeen;                   // frames the menu still counts as shown
 std::atomic<int> gNews(0), gAsked(0), gShown(0);
 
-// the app's language in the file: its head, 0 without one
-const unsigned char* language()
+void row(int word, int cursor)
 {
-    unsigned size = 0;
-    const unsigned char* p = re4_title_words_data(&size);
+    gMenu.word[gMenu.n] = (unsigned char) word;
+    gCursorOf[gMenu.n++] = (unsigned char) cursor;
+}
+
+}  // namespace
+
+const unsigned char* re4_words_language(const unsigned char* p, unsigned size, int words)
+{
     static const char* want = getenv("RE4_APP_LANG");
-    if (size < 12 || memcmp(p, "TSW1", 4) || (p[8] | p[9] << 8) != kWordCount) {
+    if (size < 12 || memcmp(p, "TSW1", 4) || (p[8] | p[9] << 8) != words) {
         return 0;
     }
     const unsigned char *at = p + 12, *english = 0;
     for (unsigned i = 0; i < p[4]; i++) {
-        if ((unsigned) (at - p) + 20 + kWordCount * 8 > size) {
+        if ((unsigned) (at - p) + 20 + (unsigned) words * 8 > size) {
             return 0;
         }
         char code[5] = {(char) at[0], (char) at[1], (char) at[2], (char) at[3], 0};
@@ -65,25 +71,13 @@ const unsigned char* language()
         if (strcmp(code, "en") == 0) {
             english = at;
         }
-        at += 20 + kWordCount * 8 + packed;
+        at += 20 + words * 8 + packed;
     }
     return english;
 }
 
-void row(int word, int cursor)
+unsigned re4_words_open(const unsigned char* p, int words, unsigned char* to, int* w, int* h, Box* box, bool* rtl)
 {
-    gMenu.word[gMenu.n] = (unsigned char) word;
-    gCursorOf[gMenu.n++] = (unsigned char) cursor;
-}
-
-}  // namespace
-
-extern "C" {
-
-// the words' picture into `to` (0: only its size)
-unsigned re4_title_words(unsigned char* to, int* w, int* h)
-{
-    const unsigned char* p = language();
     if (!p) {
         return 0;
     }
@@ -94,20 +88,33 @@ unsigned re4_title_words(unsigned char* to, int* w, int* h)
         return 0;
     }
     if (to) {
-        for (int i = 0; i < kWordCount; i++) {
+        for (int i = 0; i < words; i++) {
             const unsigned char* b = p + 20 + i * 8;
-            gBox[i].x = (unsigned short) (b[0] | b[1] << 8);
-            gBox[i].y = (unsigned short) (b[2] | b[3] << 8);
-            gBox[i].w = (unsigned short) (b[4] | b[5] << 8);
-            gBox[i].h = (unsigned short) (b[6] | b[7] << 8);
+            box[i].x = (unsigned short) (b[0] | b[1] << 8);
+            box[i].y = (unsigned short) (b[2] | b[3] << 8);
+            box[i].w = (unsigned short) (b[4] | b[5] << 8);
+            box[i].h = (unsigned short) (b[6] | b[7] << 8);
         }
+        *rtl = p[16] != 0;
+        if (!inflate(p + 20 + words * 8, packed, to, bytes)) {
+            return 0;
+        }
+    }
+    return bytes;
+}
+
+extern "C" {
+
+// the words' picture into `to` (0: only its size)
+unsigned re4_title_words(unsigned char* to, int* w, int* h)
+{
+    unsigned size = 0;
+    const unsigned char* p = re4_title_words_data(&size);
+    const unsigned bytes = re4_words_open(re4_words_language(p, size, kWordCount), kWordCount, to, w, h, gBox, &gMenu.rtl);
+    if (to && bytes) {
         gMenu.box = gBox;
         gMenu.wide = (float) *w;
         gMenu.high = (float) *h;
-        gMenu.rtl = p[16] != 0;
-        if (!inflate(p + 20 + kWordCount * 8, packed, to, bytes)) {
-            return 0;
-        }
     }
     return bytes;
 }
@@ -236,6 +243,13 @@ int re4_title_menu_frame(int cursor, int state)
     return state == 1 && (gMenu.which == 1) != (re4_title_own_menu() != 0);
 }
 
+// the options or the card screen show
+void re4_title_menu_seen(void)
+{
+    gSeen = 4;
+    gShown.store(1);
+}
+
 // Patch 1050, titleSet: the title comes anew (its logos, back from the options): no menu until the game builds one
 void re4_title_menu_off(void)
 {
@@ -253,6 +267,9 @@ void re4_title_menu_tick(void)
 // mouse_menu.cpp: the game's cursor for the row at (u, v) of the picture, -1 beside the rows, -2 the menu is not ours
 int re4_title_menu_hit(float u, float v)
 {
+    if (re4_options_shown()) {
+        return re4_options_hit(u, v);
+    }
     if (!gMenu.which || !gMenu.n) {
         return -2;
     }
@@ -267,7 +284,7 @@ int re4_title_menu_hit(float u, float v)
 // menu_touch.cpp re4_core_touch, any thread: a tap on the picture; on a row it chooses it
 void re4_title_menu_tap(float u, float v)
 {
-    if (gShown.load() && gMenu.which) {
+    if (gShown.load() && (gMenu.which || re4_options_shown())) {
         re4_mouse_menu_point(u, v, 1);
     }
 }

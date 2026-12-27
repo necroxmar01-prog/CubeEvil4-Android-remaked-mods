@@ -547,6 +547,13 @@ int re4_card_boot_message(void)
     return v && *v == '1';
 }
 
+static long long gScreenAt = -100000;
+// The load or save screen runs (title_scene.cpp: in the title menu's look)
+int re4_card_screen_open(void)
+{
+    return nowNs() / 1000000LL - __atomic_load_n(&gScreenAt, __ATOMIC_RELAXED) < 200;
+}
+
 // The game's card screen, every frame (patch 0058, cCard::MainLoop): its
 // steps into the log when they change. mode 0 load, 1 save, 2 the boot
 // check; rno0 the row of the MainLoop table, rno1 the step within it.
@@ -569,6 +576,9 @@ void re4_card_screen(int mode, int rno0, int rno1, int err, int saveNo, unsigned
     static unsigned lines;
     if (mode < 0 || mode > 2 || rno0 < 0 || rno0 > 8) {
         return;
+    }
+    if (mode != 2) {
+        __atomic_store_n(&gScreenAt, nowNs() / 1000000LL, __ATOMIC_RELAXED);
     }
     long long now = nowNs();
     bool open = mode != lastMode || now - lastCall > 1000000000LL;
