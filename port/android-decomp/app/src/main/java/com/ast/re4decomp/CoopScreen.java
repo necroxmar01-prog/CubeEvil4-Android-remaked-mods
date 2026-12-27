@@ -66,7 +66,7 @@ final class CoopScreen extends AppWindow {
   private final TextView codeTitle, code, codeLine, letters, who, second, secondLine, state, delay, info;
   private final Button share, copy, type, mods, go, begin;
   private final LinearLayout lobby;
-  private final TextView goLine;
+  private final TextView goLine, hints;
   private int character;
   private boolean warned, characterChanged;
 
@@ -137,17 +137,21 @@ final class CoopScreen extends AppWindow {
     left.addView(rest, below(6));
 
     // ---- ready, and off (DevJunior, 27.12.2026: "tengas el botón de iniciar partida cuando estés listo y los demás también") ----
-    lobby = column();
-    lobby.setPadding(dp(12), dp(8), dp(12), dp(8));
+    // (a bar of its own under the lists: below the code it was off the screen)
+    lobby = row();
+    lobby.setPadding(dp(12), dp(5), dp(6), dp(5));
     lobby.setBackground(shape(0xff121614, CoreMenu.GOLD, 6));
     go = button("", 17, v -> go());
     begin = button("", 13, v -> { host.beginNew(!host.beginNew()); if ((host.state() & TwoPlayers.READY) != 0) ready(); refresh(); });
     goLine = text("", 12, CoreMenu.MUTED, false);
-    goLine.setGravity(Gravity.CENTER);
-    lobby.addView(go, new LinearLayout.LayoutParams(-1, dp(48)));
-    lobby.addView(begin, below(6));
-    lobby.addView(goLine, below(4));
-    left.addView(lobby, below(6));
+    LinearLayout.LayoutParams lineAt = new LinearLayout.LayoutParams(0, -2, 1);
+    lineAt.setMarginEnd(dp(8));
+    lobby.addView(goLine, lineAt);
+    lobby.addView(begin, new LinearLayout.LayoutParams(-2, -2));
+    LinearLayout.LayoutParams goAt = new LinearLayout.LayoutParams(-2, dp(44));
+    goAt.setMarginStart(dp(6));
+    go.setMinWidth(dp(150));
+    lobby.addView(go, goAt);
 
     // ---- the players and the connection ----
     right.addView(heading(R.string.ingame_coop_players));
@@ -196,7 +200,8 @@ final class CoopScreen extends AppWindow {
     scroll.addView(columns, new ScrollView.LayoutParams(-1, -2));
     root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
     line(root, 4, 4);
-    TextView hints = text(s(R.string.ingame_coop_hints), 12, CoreMenu.MUTED, false);
+    root.addView(lobby, below(6));
+    hints = text(s(R.string.ingame_coop_hints), 12, CoreMenu.MUTED, false);
     hints.setGravity(Gravity.CENTER);
     root.addView(hints, new LinearLayout.LayoutParams(-1, -2));
     setContentView(root);
@@ -256,6 +261,9 @@ final class CoopScreen extends AppWindow {
         : his ? R.string.ingame_lobby_he_ready : R.string.ingame_lobby_he_not);
     secondLine.setTextColor(his || there ? GREEN_INK : CoreMenu.MUTED);
     lobby.setVisibility(role == TwoPlayers.OFF || here ? View.GONE : View.VISIBLE);
+    hints.setVisibility(lobby.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+    info.setVisibility(together ? View.GONE : View.VISIBLE);
+    if (together) codeBox.setVisibility(View.GONE);  // nobody else can come: the room for the rest
     go.setText(there ? R.string.ingame_lobby_enter : ready && his && hosts ? R.string.ingame_lobby_start : ready ? R.string.ingame_lobby_ready_on : R.string.ingame_lobby_ready);
     go.setSelected(ready);
     begin.setText(host.beginNew() ? R.string.ingame_lobby_with_new : R.string.ingame_lobby_with_last);

@@ -400,6 +400,9 @@ public class MenuPagesTest {
       screen.refresh();
       assertTrue(words(screen), words(screen).contains("K7M-4PX"));
       draw(screen, "coop");
+      android.view.View bar = (android.view.View) field(screen, "lobby");
+      assertTrue("the ready button is on the screen", bar.getVisibility() == android.view.View.VISIBLE && bar.getHeight() > 0
+          && bar.getBottom() <= ((android.view.View) bar.getParent()).getHeight());
       // the room before the game: ready, not any more, both off, or into the other one's game
       android.widget.Button go = (android.widget.Button) field(screen, "go");
       state[0] = 2 | 16;
@@ -412,7 +415,7 @@ public class MenuPagesTest {
       go.performClick();
       state[0] |= TwoPlayers.HIS_READY;
       screen.refresh();
-      draw(screen, "coop-ready");
+      draw(screen, "coopready");
       go.performClick();
       state[0] = 2 | 16 | TwoPlayers.THERE;
       screen.refresh();
