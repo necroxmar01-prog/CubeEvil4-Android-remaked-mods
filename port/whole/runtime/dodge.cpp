@@ -98,6 +98,7 @@
 extern GLOBAL_WK* pG;
 extern cPlayer* pPL;
 
+extern "C" void re4_achv_mod(int what, const void* em);  // runtime/achievements.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_pad_press(unsigned bit);  // runtime/pad.cpp
 extern "C" void* re4_move_dodge(int k, unsigned* last, unsigned* cancel, unsigned* safe);  // runtime/locomotion.cpp
@@ -1323,6 +1324,7 @@ void re4_dodge_through(const Vec* pos, f32 radius)
     }
     gPerfect = true;
     gPerfects++;
+    re4_achv_mod(1, 0);
     gBlurFrames = re4_follow_cam_dodge_blur();
     gBlurTop = 1.0f;
     if (re4_net_together()) {

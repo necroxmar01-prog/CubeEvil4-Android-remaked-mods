@@ -46,6 +46,7 @@
 
 extern cPlayer* pPL;
 extern "C" int re4_parry_on(void);  // runtime/aim_options.cpp
+extern "C" void re4_achv_mod(int what, const void* em);  // runtime/achievements.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_knife_tap_input(void* pl);  // runtime/melee.cpp: a tap of the knife key slashes (patch 0922)
 extern "C" void re4_knife_parry_mark(void);
@@ -478,6 +479,7 @@ int re4_parry_hit(Vec* pos)
         gGuard = kGuard;
         gSlash = kSlash;
         gParries++;
+        re4_achv_mod(2, 0);
         if (gAttacker && re4_plays_as_leon()) {
             gStunEm = gAttacker;
             gStunTimer = kStunAfter;
@@ -768,6 +770,7 @@ void* re4_csaw_clash_routine(void* em, void* orig)
     gSawFrames = 0;
     gWindow = 0;
     gParries++;
+    re4_achv_mod(3, 0);
     gClashEm = (cEm*) em;
     gClashSe = 0;
     gClashCut = false;

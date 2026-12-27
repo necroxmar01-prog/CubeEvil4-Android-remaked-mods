@@ -1,0 +1,13 @@
+# Patch 1056 (DevJunior, 27.12.2026: the mods' own achievements). Not a bug of the prototype: a feature of the mods. Every hit
+# tells runtime/achievements.cpp how it was made (a blow of the fists, from the floor, Ashley's shot): the death is counted
+# only once the enemy lies there. Nothing of the game's own behaviour changes. After patch 0280.
+--- a/src/game/em.cpp
++++ b/src/game/em.cpp
+@@ -440,6 +440,7 @@
+     m_Timer = timer;
+     m_Wep = wep;
+     m_Padding03 = 0; /* port (patch 0280): not Leon's own hit until PlWepHitCheck2 marks it (runtime/achievements.cpp) */
++    { void re4_achv_hit(const void*, int); re4_achv_hit(this, wep); } /* port (patch 1056) */
+     m_PosFrom = *pos;
+     m_Dist = dist;
+     m_pDamageYarare = pYarare;

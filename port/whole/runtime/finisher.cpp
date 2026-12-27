@@ -58,6 +58,7 @@
 #include "combat_cfg.h"
 
 extern "C" int re4_blow_sound(void);  // cheats.cpp
+extern "C" void re4_achv_mod(int what, const void* em);  // runtime/achievements.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_fists_lying(void* em);                     // runtime/fists.cpp: one lying, noted
@@ -905,6 +906,9 @@ void plFinish(cPlayer* pl)
                 em->hp = em->hp > kGroundDamage ? (s16) (em->hp - kGroundDamage) : 1;
                 re4_log("finisher: on the floor: the blow takes %d of %d life (the Ganado lives on)",
                         (int) (before - em->hp), (int) before);
+            }
+            if (!(gStab && gStab == em) && em) {
+                re4_achv_mod(t.kind == 4 ? 5 : 4, em);
             }
             if (!(t.flags & 2) && t.kind != 13 && t.kind != 15) {  // (13, 15: no blade)
                 Vec hand = pl->getPartsPtr(10)->world;

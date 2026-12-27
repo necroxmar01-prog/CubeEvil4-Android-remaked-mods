@@ -180,6 +180,7 @@ struct HerHit {
 HerHit gHits[16];
 int gNextHit = 0;
 int gShots = 0;
+bool gShooting = false;  // her shot is being worked out (achievements.cpp: its hits are hers)
 
 bool gLoaded = false;
 bool gLoadFailed = false;
@@ -867,7 +868,9 @@ void fire(cEm* a, const Vec& tp, cEm* em)
     }
     const s16 hp = a->hp;
     a->hp = 0;
+    gShooting = true;
     const u32 hits = PlWepHitCheck2(0, &muzzle, &to, wep, 2, 6000.0f);
+    gShooting = false;
     a->hp = hp;
     for (int k = 0; k < nb; k++) {
         if ((before[k]->dmg.m_Flag & 1) && before[k]->dmg.m_Wep == wep) {
@@ -1122,6 +1125,8 @@ extern "C" void re4_partner_shot_sound(int weapon)
 }
 
 extern "C" {
+
+int re4_ashley_shoots(void) { return gShooting ? 1 : 0; }
 
 // Patch 1015 (pl_npc.cpp cSubChar::moveCore, in place of her routine r_no_1; the game thread): 1 = she fights by her own
 // routine this frame (runtime/ashley_fight.h).

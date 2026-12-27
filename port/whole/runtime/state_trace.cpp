@@ -164,10 +164,11 @@
 //                          the debug start menu closes, before gameInit): with RE4_START_ROOM
 //                          0x400/402/403/404 and RE4_TEST_PLAYER (the tester's two clocks and
 //                          time texts, 31.10.2026)
-//   RE4_TEST_ITEM_USE="free+N:ID"  N frames after the player is free, item ID is used from
+//   RE4_TEST_ITEM_USE="free+N:ID[/A][,free+M:ID]..."  N frames after the player is free, item ID is used from
 //                          the case as its "use" line does (put into the case first if missing;
 //                          cItemMgr::use, only where the room allows it: with RE4_TEST_PLACE
-//                          area=N): r101's key 0x3B at the iron door, patch 0127
+//                          area=N): r101's key 0x3B at the iron door, patch 0127; up to eight, "/A" on
+//                          Ashley (the case's choice of whom to heal; "Limited Healing", 15.12.2026)
 //   RE4_TEST_ITEM_LOSE="free+N:ID[,free+M:ID]..."  N frames after the player is free, item ID leaves the
 //                          case (cItemMgr::erase): a save whose room marks an item as taken
 //                          that the case lacks (the r201 prison key, patch 0169, 01.11.2026)
@@ -210,6 +211,9 @@
 //                          Ganado, 0x10..0x20 without the trader, the "Random enemies" check);
 //                          "F:ID:head[/E/K]" leaves the first live one with life 1 and hits its
 //                          head with a handgun bullet (the head burst, patch 0212)
+//   RE4_TEST_EM_KILL_KIND=K, RE4_TEST_EM_KILL_PART=P  (1.3.0, the achievements' PC check) "head": the hit's
+//                          kind K (hex, cDmgInfo::m_Wep: 1 the handgun, 0x10 the knife, 0x13 a blast,
+//                          0x14 a kick ...) on the hit box of parts P (5 the head; -1 the model's first box)
 //   RE4_TEST_EM_SET="F:NO[,NO...]"  at game frame F the room's enemy list entries NO (hex) are set as a
 //                          room script sets them (cEmWrap::setEm, sent towards the player: r404_setEm)
 //   RE4_TEST_DOORS=1       a "door:" line whenever a door (id 0x41) changes: life, routine, broken
@@ -758,8 +762,8 @@ bool g_cardYes;              // RE4_TEST_CARD_YES
 int g_testPlayer = -1;       // RE4_TEST_PLAYER
 int g_testGameMode = -1;     // RE4_TEST_GAME_MODE
 int g_testMerc = 0;          // RE4_TEST_MERC
-long g_itemUseAfter = -1;    // RE4_TEST_ITEM_USE
-int g_itemUseId;
+long g_itemUseAfter[8] = {-1, -1, -1, -1, -1, -1, -1, -1};  // RE4_TEST_ITEM_USE (up to eight)
+int g_itemUseId[8], g_itemUseWhom[8];
 long g_itemLoseAfter[8] = {-1, -1, -1, -1, -1, -1, -1, -1};  // RE4_TEST_ITEM_LOSE (up to eight)
 long g_fillAfter = -1;       // RE4_TEST_FILL_CASE
 long g_itemGetAfter = -1;    // RE4_TEST_ITEM_GET
@@ -2059,15 +2063,22 @@ void frame(unsigned n)
             re4_log("run: scenario flag %d set (RE4_TEST_SCF) at frame %u", g_scf[i], n);
         }
     }
-    if (g_itemUseAfter >= 0 && g_freeAt >= 0 && (long) n >= g_freeAt + g_itemUseAfter) {
-        g_itemUseAfter = -1;
-        cItem* p = ItemMgr.search((u16) g_itemUseId);
-        if (p == 0 && ItemMgr.get((ITEM_ID) g_itemUseId, 1)) {
-            p = ItemMgr.search((u16) g_itemUseId);
+    for (int k = 0; k < 8; k++) {
+        if (g_itemUseAfter[k] < 0 || g_freeAt < 0 || (long) n < g_freeAt + g_itemUseAfter[k]) {
+            continue;
         }
+        g_itemUseAfter[k] = -1;
+        cItem* p = ItemMgr.search((u16) g_itemUseId[k]);
+        if (p == 0 && ItemMgr.get((ITEM_ID) g_itemUseId[k], 1)) {
+            p = ItemMgr.search((u16) g_itemUseId[k]);
+        }
+        ItemMgr.setToWhom(g_itemUseWhom[k]);
         const int used = ItemMgr.use(p);
-        re4_log("run: item 0x%02x %s from the case (RE4_TEST_ITEM_USE) at frame %u", g_itemUseId,
-                p == 0 ? "not in" : used ? "used" : "not usable here", n);
+        ItemMgr.setToWhom(0);
+        re4_log("run: item 0x%02x %s from the case%s (RE4_TEST_ITEM_USE) at frame %u (life %d/%d, Ashley %d/%d)",
+                g_itemUseId[k], p == 0 ? "not in" : used ? "used" : "not usable here",
+                g_itemUseWhom[k] ? " on Ashley" : "", n, (int) (s16) pG->pl_life, (int) (s16) pG->pl_life_max,
+                (int) (s16) pG->ashley_life, (int) (s16) pG->ashley_life_max);
     }
     // RE4_TEST_EM_DEAD="ROOM:NO" (hex both): while the room loads, list entry NO of the current enemy list is
     // noted as dead (an instant save after the kill: r224's second El Gigante 0xC9, patch 0181)
@@ -2222,6 +2233,11 @@ void frame(unsigned n)
         // "em: sN head lost"). Again every E frames, K times in all (the next live one each time).
         cEm* hit = 0;
         YARARE_INFO* head = 0;
+        // (1.3.0) RE4_TEST_EM_KILL_KIND / _PART: another kind of hit, another hit box
+        static const char* kindText = getenv("RE4_TEST_EM_KILL_KIND");
+        static const char* partText = getenv("RE4_TEST_EM_KILL_PART");
+        static const u8 kind = kindText ? (u8) strtoul(kindText, 0, 16) : 1;
+        static const int part = partText ? atoi(partText) : 5;
         for (u32 i = 0; i < EmMgr.getArrayNum() && !hit; i++) {
             cEm* e = EmMgr.fastAt(i);
             if (live(e) && e->isAlive() && e->id == g_killId && e->hp > 0 && !(e->dmg.m_Flag & 1)) {
@@ -2229,13 +2245,13 @@ void frame(unsigned n)
             }
         }
         for (YARARE_INFO* p = hit ? &hit->hitInfo : 0; p && !head; p = p->pList) {
-            if (p->parts_no == 5) {
+            if (part < 0 || p->parts_no == part) {
                 head = p;
             }
         }
         if (head) {
             hit->hp = 1;
-            hit->dmg.set(0, 10, 1, &pPL->pos, head->len, head);
+            hit->dmg.set(0, 10, kind, &pPL->pos, head->len, head);
         }
         re4_log("run: enemy 0x%02x %s at frame %u (RE4_TEST_EM_KILL head), at (%.0f %.0f %.0f)", g_killId,
                 !hit ? "not found" : head ? "shot in the head" : "has no head hit box", n,
@@ -3071,13 +3087,20 @@ void configure()
     g_testLoadFile = loadFile && *loadFile ? (int) strtol(loadFile, 0, 0) - 1 : -1;
     g_testGameMode = gameMode && *gameMode ? (int) strtol(gameMode, 0, 0) : -1;
     const char* itemUse = getenv("RE4_TEST_ITEM_USE");
-    if (itemUse && strncmp(itemUse, "free+", 5) == 0) {
+    for (int k = 0; k < 8 && itemUse && strncmp(itemUse, "free+", 5) == 0; k++) {
         char* end = 0;
-        g_itemUseAfter = strtol(itemUse + 5, &end, 10);
-        g_itemUseId = end && *end == ':' ? (int) strtol(end + 1, 0, 0) : -1;
-        if (g_itemUseId < 0) {
-            g_itemUseAfter = -1;
+        const long after = strtol(itemUse + 5, &end, 10);
+        const int id = end && *end == ':' ? (int) strtol(end + 1, &end, 0) : -1;
+        g_itemUseWhom[k] = end && strncmp(end, "/A", 2) == 0 ? 1 : 0;
+        if (g_itemUseWhom[k]) {
+            end += 2;
         }
+        if (id < 0) {
+            break;
+        }
+        g_itemUseAfter[k] = after;
+        g_itemUseId[k] = id;
+        itemUse = end && *end == ',' ? end + 1 : 0;
     }
     if (const char* bench = getenv("RE4_TEST_BENCH")) {
         const char* at = bench;

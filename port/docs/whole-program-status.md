@@ -27511,3 +27511,13 @@ DevJunior: „puedes checar si en la app original hay más cambios?“. Übernom
 - Abschütteln mit der Maus (b1c7d050), Runden der Schießbude von der eigenen Disc (a5c67b1d, Patch 0288), doppelte Gegenstände in den Hütten von r119 (Patch 0286) und eigene Tastenbelegung auf El Gigante (state_trace.cpp), beide aus 5eff7199.
 - Nicht übernommen: Weihnachtseffekte, Grim Mist, „Drops stay“ (0287), D-Pad-Hinweis, Laser-Stärke (0284), App-Symbole, Erfolge.
 - Test: i686, x86_64, armhf (dort nur die bekannte Film-Prüfung), CoreInputTests mit eigenem Fall. Auf dem Gerät ungetestet.
+
+### 27.12.2026 (59): Erfolge: die 30 von Andiweli und zehn eigene
+
+DevJunior: „si los logros por favor“ (auf die Frage: die von Andiweli und rund zehn eigene).
+
+- **Von Andiweli übernommen** (0268e07d, 789b97d6, eb3bd6d1, dd6efc3a, d0b2d3b3, 3c2e1194, 0ff3c18b, d7185d44; Patches 0279, 0280, 0282): 30 Erfolge, Einblendung, Liste im App-Menü, Sicherung im Datenexport, seine Regeln (Cheats halten sie an, einmalige Cheat-Knöpfe markieren den Spielstand).
+- **Eigene, 41..50** (32..40 bleiben für das Original frei): 25 perfekte Ausweicher, 30 Paraden, Kettensäge pariert, 50 mit Fäusten und Tritten, 30 mit Finishern, 10 lautlos, 10 vom Boden aus, 50 zu zweit, 15 durch Ashley, ein Kapitel mit der Herausforderung auf Albtraum. Gruppe „Mods“.
+- **Woran ein Treffer erkannt wird:** Der Tod zählt erst, wenn der Gegner liegt. Patch 1056 merkt sich deshalb bei jedem Treffer, wie er zustande kam (`re4_achv_hit`, `re4achv::Hits`). Faustschläge tragen die Waffennummer des Messers und zählen nicht mehr als Messer; Ashleys Treffer zählen nur für sie.
+- Der Aufruf der Erfolge zwischen App und Kernprozess hat hier Nummer 60 (59 ist `kNetCodes`).
+- Test: Zustandstest 79 Prüfungen, i686, x86_64, armhf (dort nur die bekannte Film-Prüfung), AchievementsTest läuft jetzt in der CI. Auf dem Gerät ungetestet.

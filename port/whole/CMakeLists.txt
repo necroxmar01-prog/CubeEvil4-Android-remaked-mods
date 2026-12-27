@@ -337,7 +337,9 @@ add_library(re4_gamehooks_obj OBJECT runtime/state_trace.cpp runtime/core_bridge
     # two players over the same Wi-Fi (24.12.2026, port/docs/multiplayer-plan.md; the connection: net_link.cpp)
     runtime/netplay.cpp
     # upstream 1.3.10 (27.12.2026): shaken off with the mouse, the shooting gallery's rounds from the disc (patch 0288)
-    runtime/struggle.cpp runtime/gallery_script.cpp)
+    runtime/struggle.cpp runtime/gallery_script.cpp
+    # the achievements (upstream 1.3.0 .. 1.3.5, patches 0279, 0280, 0282; the mods' ten: patch 1056)
+    runtime/achievements.cpp)
 target_link_libraries(re4_gamehooks_obj PRIVATE re4_game_flags)
 target_include_directories(re4_gamehooks_obj PRIVATE runtime)
 string(APPEND RE4_LINK_OBJECTS "main=$<TARGET_OBJECTS:re4_gamehooks_obj>\n")
@@ -651,6 +653,10 @@ if(NOT ANDROID)
     target_include_directories(re4_instant_store_test PRIVATE runtime)
     target_compile_definitions(re4_instant_store_test PRIVATE RE4_BENCH_PLACE=\"${RE4_BENCH_PLACE}\")
     target_compile_features(re4_instant_store_test PRIVATE cxx_std_17)
+    # the achievements' state without the game (1.3.0, runtime/achievements_state.h)
+    add_executable(re4_achievements_test tests/achievements_test.cpp)
+    target_include_directories(re4_achievements_test PRIVATE runtime)
+    target_compile_features(re4_achievements_test PRIVATE cxx_std_17)
     # tests/game_probe.cpp: checks that need the game's flags and headers
     add_library(re4_probe_obj OBJECT tests/game_probe.cpp tests/core_probe.cpp tests/stream_probe.cpp
         tests/gx_probe.cpp tests/movie_probe.cpp tests/card_probe.cpp tests/instant_game_probe.cpp)
