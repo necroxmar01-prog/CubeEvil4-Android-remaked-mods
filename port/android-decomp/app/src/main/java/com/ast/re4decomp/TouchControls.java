@@ -486,25 +486,29 @@ final class TouchControls implements CoreTouch.Host {
     if (change) host.send();
   }
 
-  private boolean inTitle;
+  private boolean inTitle, withCard;
   /** What the title's menu takes: the moves, A, B, START and the app's menu. */
   private static final java.util.List<String> TITLE = java.util.Arrays.asList(CoreTouch.A, CoreTouch.B, CoreTouch.START, CoreTouch.MENU);
+  /** The list of saved games takes two more: X deletes, Y tells more. */
+  private static final java.util.List<String> CARD = java.util.Arrays.asList(CoreTouch.A, CoreTouch.B, CoreTouch.X, CoreTouch.Y, CoreTouch.START, CoreTouch.MENU);
 
   /**
    * The title's menu shows (DevJunior, 27.12.2026): of the player's own layout only what it takes, where he put it; the
    * others come back with the game (RetroTouch's second layout, never saved by itself).
    */
-  void setTitle(boolean on) {
-    if (on == inTitle || editing) return;
+  void setTitle(boolean on) { setTitle(on, false); }
+  void setTitle(boolean on, boolean card) {
+    if ((on == inTitle && (!on || card == withCard)) || editing) return;
     if (on) {
       if (!shown) return;
       List<RetroTouchControl> kept = new ArrayList<>();
       for (RetroTouchControl c : view.getCurrentLayout().getControls()) {
-        if (c.getType() == RetroTouchControl.Type.BUTTON ? TITLE.contains(c.getActionId()) : c.getType() != RetroTouchControl.Type.LOOK_ZONE) kept.add(c.copy());
+        if (c.getType() == RetroTouchControl.Type.BUTTON ? (card ? CARD : TITLE).contains(c.getActionId()) : c.getType() != RetroTouchControl.Type.LOOK_ZONE) kept.add(c.copy());
       }
-      view.setNavigationLayout(new RetroTouchLayout(LAYOUT_ID + "title", kept));
+      view.setNavigationLayout(new RetroTouchLayout(LAYOUT_ID + (card ? "card" : "title"), kept));
     }
     inTitle = on;
+    withCard = card;
     view.setEditButtonVisible(!on);  // (its editor is for the whole layout)
     if (!shown) return;
     quietly(() -> view.setMode(on ? RetroTouchMode.NAVIGATION : RetroTouchMode.GAMEPLAY));

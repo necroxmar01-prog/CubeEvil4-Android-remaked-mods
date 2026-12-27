@@ -265,6 +265,11 @@ public class MenuPagesTest {
     boolean pad = false;
     for (com.ast.retrotouch.RetroTouchControl c : view.getCurrentLayout().getControls()) pad |= c.getType() == com.ast.retrotouch.RetroTouchControl.Type.D_PAD;
     assertTrue("the cross stays", pad);
+    t.setTitle(true, true);
+    java.util.List<String> card = actions(view);
+    assertTrue("the saved games take X and Y: " + card, card.contains(CoreTouch.X) && card.contains(CoreTouch.Y) && card.contains(CoreTouch.A) && !card.contains(CoreTouch.JOG));
+    t.setTitle(true, false);
+    assertEquals(few, actions(view));
     t.setTitle(false);
     assertEquals(all, actions(view));
     assertEquals("in", CoreActivity.titleLanguage("id"));

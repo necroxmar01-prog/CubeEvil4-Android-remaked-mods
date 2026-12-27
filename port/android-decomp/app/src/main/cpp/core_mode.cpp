@@ -1815,6 +1815,37 @@ void SaveShot(re4gx::GxRenderer &renderer, const char *path) {
 
 void SaveShot(const char *path) { SaveShot(*gx, path); }
 
+// The picture the core marked for its list of saved games (RE4_GX_CHUNK_SHOT, runtime/card_list.cpp): 160 x 88, RGB565, as
+// memcard/shots/new.565 of the game's folder (the core's process reads it there). `wide`: drawn for the whole screen, else 4:3.
+std::string shotRoot;
+void SaveCardShot(bool wide) {
+  if (shotRoot.empty()) return;
+  const int w = 320, h = 176, full = wide ? h : 240;
+  std::vector<std::uint8_t> px;
+  gx->SetOverlay(re4gx::GxOverlay());  // (the next picture's present sets it again)
+  if (!gx->ReadPresented(w, h, 0, (h - full) / 2, w, full, 0, 0, &px) || px.size() != static_cast<size_t>(w) * h * 4) return;
+  std::vector<unsigned char> out = {'S', 'H', 'T', '1'};
+  for (int y = 0; y < h; y += 2)
+    for (int x = 0; x < w; x += 2) {
+      int c[3];
+      for (int k = 0; k < 3; k++) {
+        const size_t at = (static_cast<size_t>(y) * w + x) * 4 + k;
+        c[k] = (px[at] + px[at + 4] + px[at + w * 4] + px[at + w * 4 + 4] + 2) / 4;
+      }
+      const unsigned v = static_cast<unsigned>((c[0] >> 3) << 11 | (c[1] >> 2) << 5 | c[2] >> 3);
+      out.push_back(static_cast<unsigned char>(v));
+      out.push_back(static_cast<unsigned char>(v >> 8));
+    }
+  const std::string dir = shotRoot + "/memcard/shots", part = dir + "/new.part", file = dir + "/new.565";
+  mkdir((shotRoot + "/memcard").c_str(), 0700);
+  mkdir(dir.c_str(), 0700);
+  if (FILE *f = std::fopen(part.c_str(), "wb")) {
+    const bool whole = std::fwrite(out.data(), 1, out.size(), f) == out.size();
+    if (std::fclose(f) == 0 && whole) std::rename(part.c_str(), file.c_str());
+    else std::remove(part.c_str());
+  }
+}
+
 // Diagnosis (RE4_GX_REPLAY: a folder with R3 series, gx-geraet-NN-KK.bin; the test script's
 // -GxReplay): the series drawn again on this device before the game's first picture, with the
 // options of each variant, the first one three times, each picture kept as this GPU drew it
@@ -3440,7 +3471,9 @@ bool drawGx() {
       }
     }
     if (!between) {
+      const unsigned chunkFlags = chunk->flags;
       gx->Run(*chunk);
+      if (chunkFlags & RE4_GX_CHUNK_SHOT) SaveCardShot((chunkFlags & RE4_GX_CHUNK_WIDE) != 0);
       picturesMade++;
       drewNew = true;
       NotePicture(std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count());
@@ -4329,6 +4362,7 @@ Java_com_ast_re4decomp_CoreBridge_start(JNIEnv *env, jclass, jstring gameRoot, j
   std::string problem = api.error;
   if (problem.empty() && api.state() == RE4_CORE_IDLE) {
     // the disc folders of the import: <root>/disc1, <root>/disc2
+    shotRoot = root;
     if (!api.reserve(root.c_str(), "") || !api.start()) problem = api.message();
   }
   if (problem.empty() && api.state() == RE4_CORE_FAILED) problem = api.message();

@@ -210,6 +210,8 @@ enum Re4GxChunkFlags {
                                      game refused (an event, a menu ...) */
     RE4_GX_CHUNK_TITLE = 1u << 11, /* the title picture shows (re4_gx_title, 26.12.2026): the app's colours and
                                      mist are the scenes', this is a painting */
+    RE4_GX_CHUNK_SHOT = 1u << 12, /* this picture is one for the list of saved games (re4_gx_shot, 27.12.2026): the
+                                     app writes it small to memcard/shots/new.565 */
     RE4_GX_CHUNK_EVENT = 1u << 10 /* a cutscene plays (re4_gx_event, 25.12.2026): its
                                      own fog is not the room's; the app keeps the
                                      room's colours (GxCore::sceneFog) */

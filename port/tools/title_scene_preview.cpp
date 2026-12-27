@@ -212,11 +212,19 @@ int main(int argc, char** argv)
             saved.rtl = len[2] != 0, saved.wide = wh[0], saved.high = wh[1], saved.box = cardBoxes;
         }
         fclose(w);
-        static const Saved kGames[] = {{1, 1, 1, 2, 0, 0, 1, 12, 26, 21, 5, 2026, 4, 1661, 1, 12400}, {1, 1, 2, 1, 0, 1, 1, 12, 26, 21, 40, 2026, 5, 1722, 1, 8650},
-            {1, 3, 2, 1, 1, 6, 2, 12, 27, 2, 10, 2026, 26, 32910, 2, 214200}, {1, 5, 3, 2, 2, 12, 3, 12, 20, 18, 9, 2026, 61, 61210, 1, 98000}, {0}, {2}};
-        const int first = getenv("SAVED") ? atoi(getenv("SAVED")) : 0;
-        for (int i = 0; i < 6; i++) saved.slot[i + first] = kGames[i];
-        saved.cursor = first + 1, saved.at = (float) saved.cursor, saved.from = (float) first, saved.last = first + 2;
+        static const Saved kGames[] = {{1, 1, 1, 2, 0, 5, 0, 1, 12, 26, 21, 5, true, 2026, 4, 1661, 1, 12400, 0, 1200, 1200}, {1, 1, 2, 1, 0, 2, 1, 1, 12, 26, 21, 40, true, 2026, 5, 1722, 1, 8650, 2, 700, 1200},
+            {1, 1, 2, 2, 0, 6, 1, 1, 12, 27, 2, 10, true, 2026, 6, 2910, 1, 14200, 0, 900, 1200}, {0}, {0}, {1, 3, 2, 1, 1, 10, 6, 2, 12, 27, 2, 10, false, 2026, 26, 32910, 2, 214200, 3, 900, 1600},
+            {1, 5, 3, 2, 2, 15, 12, 3, 12, 20, 18, 9, false, 2026, 61, 61210, 1, 98000, 0, 1, 2}, {2}, {1, 2, 2, 1, 0, 9, 4, 0, 12, 20, 18, 9, false, 2026, 61, 61210, 1, 98000, 0, 1, 2}};
+        const int first = getenv("SAVED") ? atoi(getenv("SAVED")) : 0, chosen = getenv("CHOSEN") ? atoi(getenv("CHOSEN")) : first;
+        for (int i = 0; i < 9 && i + first < kSlots; i++) saved.slot[i + first] = kGames[i];
+        saved.cursor = chosen, saved.at = (float) chosen, saved.from = cardTop(saved, first), saved.last = first;
+        saved.over = getenv("OVER") ? atoi(getenv("OVER")) : 0;
+        if (FILE* shots = getenv("SHOTS") ? fopen(getenv("SHOTS"), "rb") : nullptr) {  // (640 x 440, RGBA)
+            gPic[kShots].f = 6, gPic[kShots].w = 640, gPic[kShots].h = 440;
+            gPic[kShots].t.resize(640 * 440 * 4);
+            if (fread(gPic[kShots].t.data(), 1, 640 * 440 * 4, shots) != 640 * 440 * 4) return 1;
+            fclose(shots);
+        }
     }
     W = atoi(argv[3]), H = atoi(argv[4]);
     const float t0 = atof(argv[5]), step = atof(argv[6]);

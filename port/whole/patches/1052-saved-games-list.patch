@@ -1,37 +1,63 @@
-# Patch 1052 (DevJunior, 27.12.2026, with a picture: "te propongo esto para la máquina de escribir"). Not a bug of the prototype:
-# a feature of the mods. game/card.cpp: the load and save screen tells runtime/card_list.cpp what the files' heads hold, and the
-# list is drawn beside the typewriter in our look; a tap on a card chooses it. The game's steps, sounds and messages stay.
+# Patch 1052 (DevJunior, 27.12.2026, with a picture: "te propongo esto para la máquina de escribir", "agrega la función de borrar
+# partidas"). Not a bug of the prototype: a feature of the mods. game/card.cpp: the load and save screen tells runtime/card_list.cpp
+# what the files' heads hold, and the list is drawn beside the typewriter in our look; a tap on a card chooses it; X deletes a file
+# after our question, by the steps the game has for a damaged one. The game's own steps, sounds and messages stay.
 --- a/src/game/card.cpp
 +++ b/src/game/card.cpp
-@@ -40,6 +40,10 @@
+@@ -40,6 +40,12 @@
  u32 CRCCalc(u8* data, u32 len);
  int CRCVerify(u8* data, u32 len, u32 saved);
  void setMsgBG(int a, int flag);
 +/* port (patch 1052): the list of the saved games (runtime/card_list.cpp, runtime/title_scene.cpp) */
 +extern "C" void re4_card_list(int save, int step, int cursor, const u32* flags, u8* const* heads);
 +extern "C" void re4_card_list_queue(void);
-+extern "C" int re4_card_tapped(void);
++extern "C" int re4_card_keys(void);
++extern "C" void re4_card_deleted(int slot);
++extern "C" void re4_card_saving(int chapter);
  
  // Sub screen data archive (SndMem.sub_adr): offsets to its sub-files.
  // Archive header shared by the sub screen sound data (SndMem.sub_adr: [0] icon/banner TPL,
-@@ -501,6 +505,16 @@
+@@ -501,6 +507,31 @@
      case 1:
          if (g_id->getAction() != 0) {
              break;
 +        }
-+        {   /* port (patch 1052): a tap chooses a place, one on the chosen place is A */
-+            int tapped = re4_card_tapped();
-+            if (tapped == m_SaveNo) {
-+                Key.trg |= KEY_A;
-+            } else if (tapped >= 0) {
-+                m_SaveNo = (s8) tapped;
++        {   /* port (patch 1052): the list's own keys: a tap, the details, the question before a file is deleted */
++            int act = re4_card_keys();
++            if (act == 2 && m_SlotNo == 0) {
++                /* as fileDelete goes on after its question: the file goes, "deleting", "deleted", the card is read anew */
++                CoreSeCall(4, 0, 0, 0, 0);
++                sprintf(m_Name, "bh4_data%02d", m_SaveNo);
++                re4_card_deleted(m_SaveNo);
++                pG->CardLastSelNo = m_SaveNo;
++                pG->card_serial = m_Slot[m_SlotNo].serial;
++                setMsgWindow(0, 1);
++                m_Timer = 0;
++                m_Rno0 = 7;
++                m_Rno1 = 2;
++                m_Rno2 = 0;
++                m_Rno3 = 0;
++                CARDDeleteAsync(m_SlotNo, m_Name, 0);
++                break;
++            } else if (act >= 100) {
++                m_SaveNo = (s8) (act - 100);
 +                SndCall(0, 0x2C, 0, 0, 0, 0);
++                break;
++            } else if (act != 0) {
 +                break;
 +            }
          }
          if (Key.rep & (KEY_UP | KEY_DOWN)) {
              if (Key.rep & KEY_UP) {
-@@ -3057,6 +3071,8 @@
+@@ -2215,6 +2246,7 @@
+ // Starts the save screen (save slot `no` preselected, `f` the save flags) and waits for it.
+ void CardSave(int no, int f)
+ {
++    re4_card_saving(f & (2 | 0x10)); /* port (patch 1052): the game's picture for the list */
+     if (f & 2) {
+         pG->CardStatus |= 8;
+     }
+@@ -3057,6 +3089,8 @@
          g_id->move(this);
          g_id->m_IdSave.move();
          g_id->m_IdSave.trans();

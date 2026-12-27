@@ -27446,11 +27446,12 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - Touch: auf diesen Seiten nur Kreuz, Stick, A, B, START und App-Menü.
 - Test: „options“ (Zeilen, Tipps, Frage, sieben Bilder ohne unbekannte Befehle), Vorschau aller Seiten auf Spanisch, Arabisch, Russisch. Auf dem Gerät und mit Disc-Daten ungetestet, vor allem die Farben der Schreibmaschinen-Seite.
 
-## 27.12.2026 (52): Gespeicherte Spiele als Karten neben der Schreibmaschine
+## 27.12.2026 (52): Gespeicherte Spiele wie im Entwurf, Löschen, echte Bilder
 
-- DevJunior (03:09, mit Bild): „te propongo esto para la máquina de escribir“. Die Liste des Spiels ist durch Karten ersetzt (`runtime/card_list.cpp`, gezeichnet in `title_scene_draw.h` `savedGames`, Patch 1052): Nummer in Schreibmaschinenschrift, kleines Bild, Kapitel und Art, Auftrag, Ort, Datum, Speicherungen, Zeit, Runde, Schwierigkeit, Peseten; „zuletzt gespeichert“, leere und beschädigte Plätze, Rollbalken, Tastenleiste. Die Schreibmaschine der Disc bleibt links stehen.
-- Alle Angaben stehen im Dateikopf, den das Spiel ohnehin liest (0x200 Byte ab 0x2000 = Speicherblock ab pG 0x4F80); an den Dateien ändert sich nichts. Der Auftrag folgt dem Kapitel (eigene Texte). Die Bildchen sind Zeichnungen nach Ort (Dorf, Burg, Insel), keine Aufnahmen: eine Speicherdatei enthält keine.
-- Tippen wählt eine Karte, ein zweiter Tipp ist A. Fragen und Meldungen bleiben die des Spiels.
-- Nicht übernommen aus dem Vorschlag: Löschen mit X (die Löschfrage des Spiels spricht von beschädigten Daten) und Details mit Y (alles steht auf der Karte).
-- Wörter: `data/card-words.bin` in 11 Sprachen (`title_words.py`; Montserrat, Noto Sans OFL 1.1, Special Elite Apache 2.0).
-- Test: „saved games“ (Kopf, Kapitel, Auswahl, Tipp), Bild mit dem Renderer der App. Mit Disc-Daten und auf dem Gerät ungetestet.
+- DevJunior (03:09, mit Bild; 03:37 „que se vea igual al concepto“; 03:43 „agrega la función de borrar partidas“). Die Liste des Spiels ist durch Karten neben der Schreibmaschine ersetzt (`runtime/card_list.cpp`, gezeichnet in `title_scene_draw.h` `savedGames`, Patch 1052): Nummer, Bild, Kapitel, Auftrag, Ort, Speicherungen, Zeit, Runde, Schwierigkeit, Gold; oben belegte Plätze und letztes Speichern, leere Plätze gestrichelt, warmes Lampenlicht über der Schreibmaschine der Disc, Tastenleiste A/X/B/Y (auch antippbar).
+- Angaben: aus dem Dateikopf, den das Spiel ohnehin liest (0x200 Byte ab 0x2000 = Speicherblock ab pG 0x4F80). Der Auftrag folgt dem Kapitel (eigene Texte), der genaue Ort nur für Räume, die unsere Unterlagen benennen, sonst Dorf/Burg/Insel.
+- Bilder: der Kern markiert ein Bild (`RE4_GX_CHUNK_SHOT`), wenn die Speicherseite aufgeht und zwei Sekunden nach Betreten eines Raums; die App schreibt es klein (160 x 88) nach `memcard/shots/new.565`, nach dem Speichern heißt es wie die Prüfsumme des Dateikopfs. Ältere Spielstände bekommen ihres beim ersten Laden, bis dahin eine Zeichnung.
+- X löscht nach eigener Frage („Nein“ steht zuerst) auf dem Weg, den das Spiel für beschädigte Dateien hat (`cCard::fileDelete` ab Schritt 2); Y zeigt Einzelheiten (Datum, Gesundheit, Fortsetzungen).
+- Touch: auf dieser Seite zusätzlich X und Y.
+- Wörter: `data/card-words.bin` in 11 Sprachen (`title_words.py`; Noto Serif, Roboto Condensed, Noto Sans: OFL 1.1).
+- Test: „saved games“ (Kopf, Kapitel, Tipps, Frage, Rollen), `CARDDeleteAsync` in „core-test card“, Bilder mit dem Renderer der App, `MenuPagesTest` für X/Y. Mit Disc-Daten und auf dem Gerät ungetestet: Löschen im echten Ablauf, die Aufnahme der Bilder.

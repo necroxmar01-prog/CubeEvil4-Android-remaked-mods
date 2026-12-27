@@ -45,6 +45,7 @@ extern "C" int re4_hud_corner_rows(int* top, int* bottom);                     /
 extern "C" float re4_view_camera_aspect(void);
 extern "C" int re4_gx_wide_now(void);
 
+extern "C" void re4_card_shots(unsigned char* to);                               // runtime/card_list.cpp
 extern "C" int re4_card_screen_open(void);                                       // runtime/memcard.cpp
 
 extern "C" const unsigned char* re4_title_scene_data(unsigned* size);           // runtime/title_scene_file.cpp
@@ -61,7 +62,7 @@ struct Pic {
 };
 Pic gPic[kPics];
 u8* gPlace;
-bool gWhole;      // the forest too; false: only what the options over the game's picture and the card screen take
+int gSet;         // which pictures lie there: load's
 bool gRefused;    // no place for it: the game's own picture
 int gHold;        // frames the scene still stands though titleMain does not run
 int gKeepOpen;    // frames the options or the card screen still count as shown
@@ -76,12 +77,15 @@ unsigned word(const unsigned char* p)
 }
 
 bool gHaveWords;
+u8* gShots;       // the saved games' pictures, 0 without
+bool gShotsOld;   // they are to be read anew
 float gAt;  // the scene's seconds as drawn last
 float gView[4] = {195.0f, 1245.0f, 0.0f, kHigh};  // what of the design the screen showed last
 
 // the file's pictures and the soft light in the place `to` (0: only their size); the bytes, 0 when the file is not whole.
-// Not `forest`: the soft light, the round corners and the options' words alone
-unsigned load(u8* to, bool forest = true)
+// `set`: which pictures; the soft light and the round corners go with each
+enum { kPanel, kForest, kCard };
+unsigned load(u8* to, int set = kForest)
 {
     unsigned size = 0;
     const unsigned char* p = re4_title_scene_data(&size);
@@ -93,7 +97,7 @@ unsigned load(u8* to, bool forest = true)
         Pic& m = gPic[i];
         unsigned bytes = 64 * 64, packed = 0;
         int ww = 8, wh = 8;
-        if (!forest && (i < kFilePics || i == kWords)) {
+        if ((set != kForest && (i < kFilePics || i == kWords)) || (set == kCard ? i == kOptionWords : i == kCardWords || i == kShots)) {
             continue;
         }
         if (i < kFilePics) {
@@ -124,6 +128,12 @@ unsigned load(u8* to, bool forest = true)
             m.h = wh;
             m.format = 0;
             bytes = bytes ? bytes : 32;
+        } else if (i == kShots) {  // (RGB565)
+            m.w = 640;
+            m.h = 440;
+            m.format = 4;
+            bytes = 640 * 440 * 2;
+            if (to) gShots = to + out;
         } else {
             m.w = m.h = 64;
             m.format = 1;
@@ -133,7 +143,7 @@ unsigned load(u8* to, bool forest = true)
                 if (!inflate(p + at, packed, to + out, bytes)) {
                     return 0;
                 }
-            } else if (i != kWords && i != kOptionWords && i != kCardWords) {
+            } else if (i != kWords && i != kOptionWords && i != kCardWords && i != kShots) {
                 for (int k = 0; k < 64 * 64; k++) {  // blocks of 8 x 4
                     const int x = k % 64, y = k / 64;
                     to[out + (y / 4 * 8 + x / 8) * 32 + (y & 3) * 8 + (x & 7)] = re4_title_made(i, x, y);
@@ -208,9 +218,9 @@ void tellUnits()
     }
 }
 
-bool ready(bool forest)
+bool ready(int set)
 {
-    if (gPlace && (gWhole || !forest)) {
+    if (gPlace && gSet == set) {
         return true;
     }
     if (gRefused) {
@@ -219,18 +229,22 @@ bool ready(bool forest)
     if (gPlace) {
         re4_mod_em_release(gPlace);
     }
-    const unsigned size = switchedOff() ? 0 : load(0, forest);
-    gPlace = size ? (u8*) re4_mod_place_alloc(size, forest ? "the title's scene" : "the options' panel") : 0;
-    if (gPlace && !load(gPlace, forest)) {
+    const unsigned size = switchedOff() ? 0 : load(0, set);
+    gPlace = size ? (u8*) re4_mod_place_alloc(size, set == kForest ? "the title's scene" : set == kCard ? "the saved games" : "the options' panel") : 0;
+    if (gPlace && !load(gPlace, set)) {
         re4_mod_em_release(gPlace);
         gPlace = 0;
     }
-    gWhole = forest;
+    gSet = set;
+    gShotsOld = true;
+    if (!gPlace || set != kCard) {
+        gShots = 0;
+    }
     gRefused = gPlace == 0;
     if (gPlace) {
         GXInvalidateTexAll();
     }
-    re4_log("%s: %s (%u bytes)", forest ? "title" : "options", !gPlace ? "the game's own picture" : forest ? "the forest behind the menu" : "our own panel", size);
+    re4_log("%s: %s (%u bytes)", set == kForest ? "title" : set == kCard ? "saved games" : "options", !gPlace ? "the game's own picture" : set == kForest ? "the forest behind the menu" : "ours", size);
     return gPlace != 0;
 }
 
@@ -461,12 +475,17 @@ void hookFrames()
 }
 
 // The card screen (DevJunior, 27.12.2026: the same look, "solo mantener un poco el estilo de la máquina de escribir"): the
-// typewriter stays, a little cooler; beside it our list (card_list.cpp), our glass instead of the bars behind the words.
+// typewriter stays, in a lamp's warm light; beside it our list (card_list.cpp), our glass instead of the bars behind the words.
 // The list of the saved games (card_list.cpp) comes after the machine and before the glass, whichever of the two callers is first
 void savedGames()
 {
-    if (gDrawn != gFrame && !discLogo() && ready(false)) {
+    if (gDrawn != gFrame && !discLogo() && ready(kCard)) {
         gDrawn = gFrame;
+        if (gShots && gShotsOld) {
+            gShotsOld = false;
+            re4_card_shots(gShots);
+            GXInvalidateTexAll();
+        }
         drawNow(1.0f, kSavedGames);
     }
 }
@@ -475,7 +494,7 @@ void savedGames()
 int card(const ID_UNIT* u)
 {
     const int c = u->classNo;
-    if (c == IDC_SSCRN_NEAR_1 && u->markNo <= 1 && ready(false)) {
+    if (c == IDC_SSCRN_NEAR_1 && u->markNo <= 1 && ready(kCard)) {
         float y0 = 1e9f, y1 = -1e9f;
         for (int i = 0; i < 4; i++) {
             Vec at, corner = u->ver[i];
@@ -494,10 +513,10 @@ int card(const ID_UNIT* u)
         drawNow(u->col[3] / 255.0f, kCardGlass);
         return 1;
     }
-    if ((c == IDC_SSCRN_FAR_0 || (c >= IDC_NUM_00 && c < IDC_NUM_00 + 7)) && ready(false)) {
+    if ((c == IDC_SSCRN_FAR_0 || (c >= IDC_NUM_00 && c < IDC_NUM_00 + 7)) && ready(kCard)) {
         return 1;  // (the game's list: ours stands there)
     }
-    static const float by[3] = {0.80f, 0.84f, 0.92f};
+    static const float by[3] = {1.0f, 0.86f, 0.68f};
     if (c == IDC_SSCRN_NEAR_0) {
         for (int i = 0; i < 3; i++) {
             ((ID_UNIT*) u)->col[i] *= by[i];  // (IDSystem::move works them out anew every frame)
@@ -509,6 +528,11 @@ int card(const ID_UNIT* u)
 }  // namespace
 
 extern "C" {
+
+void re4_card_shots_changed(void)
+{
+    gShotsOld = true;
+}
 
 // Patch 1052 (card.cpp screenTrans): the order table's entry for the list, over the machine (type 0xF, number 2) and with the
 // bars behind the messages (number 1)
@@ -593,7 +617,7 @@ int re4_title_scene(const ID_UNIT* u)
     }
     const int options = re4_options_shown();  // 1 from the title, 2 over the game
     if (options && (u->classNo == IDC_OPTION || u->classNo == IDC_OPTION_BG || (options == 1 && u->classNo == IDC_EVENT))) {
-        if (!ready(options == 1)) {
+        if (!ready(options == 1 ? kForest : kPanel)) {
             re4_options_refused();
             return 0;
         }
@@ -603,7 +627,7 @@ int re4_title_scene(const ID_UNIT* u)
         }
         return 1;
     }
-    if (gLoop <= 0 || (u->classNo != IDC_TITLE && u->classNo != IDC_TITLE_MENU) || !ready(true)) {
+    if (gLoop <= 0 || (u->classNo != IDC_TITLE && u->classNo != IDC_TITLE_MENU) || !ready(kForest)) {
         return 0;
     }
     if (u->classNo == IDC_TITLE_MENU) {
@@ -677,9 +701,10 @@ int re4_title_scene_test(int which)
         return had;
     }
     if (!place) {
-        const unsigned size = load(0);
+        const int set = which >= 16 && which < 20 ? kCard : kForest;
+        const unsigned size = load(0, set);
         place = size ? (u8*) re4_mod_place_alloc(size, "the title's scene (test)") : 0;
-        if (!place || load(place) != size) {
+        if (!place || load(place, set) != size) {
             return size ? -2 : -1;
         }
         GXInvalidateTexAll();
@@ -692,8 +717,8 @@ int re4_title_scene_test(int which)
         re4_title_menu_frame((which - 100) / 14, 1);
         return drawScene(20.0f + (float) (which - 100) / 30.0f, 1.7778f, 0, 448, 1.0f);
     }
-    if (which == 17) {  // the saved games
-        re4_card_list_test(1);
+    if (which >= 17 && which < 20) {  // the saved games, with the question, with the details
+        re4_card_list_test(which - 16);
         const int quads = drawScene(14.0f, 1.7778f, 0, 448, 1.0f, kSavedGames);
         re4_card_list_test(0);
         return quads;

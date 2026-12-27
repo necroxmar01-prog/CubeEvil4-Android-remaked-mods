@@ -295,11 +295,12 @@ void re4_title_menu_tap(float u, float v)
     }
 }
 
-// core_api.cpp, any thread: "title:state" what was chosen since (2 the mods, 4 the way out) and 8 while the title's menu shows;
+// core_api.cpp, any thread: "title:state" what was chosen since (2 the mods, 4 the way out) and 8 while the title's menu, the options or the saved games
+// show, 16 with the last (it takes X and Y too);
 // "title:new" / "title:old": the library has something new
 int re4_title_menu_state(void)
 {
-    return gAsked.exchange(0) | (gShown.load() ? 8 : 0);
+    return gAsked.exchange(0) | (gShown.load() ? 8 : 0) | (re4_card_screen_open() ? 16 : 0);
 }
 
 void re4_title_menu_news(int on)

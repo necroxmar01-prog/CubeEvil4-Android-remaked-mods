@@ -2675,9 +2675,12 @@ static void testTitleScene()
     const int menu = re4_title_menu_test();
     re4_log("runtime-test titlemenu: failed bits 0x%x", menu);
     report("titlemenu", menu == 0);
-    for (int i = 10; i < 18; i++) {  // the options' five screens, the question over the game, the card screen's glass and its list
+    for (int i = 10; i < 20; i++) {  // the options' five screens, the question over the game, the card screen's glass and its list
         int quads = 0;
         unsigned unknown = 0;
+        if (i == 16) {
+            re4_title_scene_test(-1);  // (the saved games' pictures)
+        }
         const int bad = re4probe_title_scene((void*) (unsigned long) 0x82800000u, (void*) (unsigned long) 0x82820000u, i, &quads, &unknown);
         re4_log("runtime-test options: picture %d of %d quads, %u unknown commands, failed bits 0x%x", i, quads, unknown, bad);
         ok = ok && (bad & ~1) == 0 && quads > 15;

@@ -2510,10 +2510,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   static String titleLanguage(String language) { return language.equals("id") ? "in" : language; }
 
   /** What was chosen in the title's menu (bits of the core's "title:state"): two players, the mods, the way out; 8 it shows. */
-  private static final int TITLE_COOP = 1, TITLE_MODS = 2, TITLE_EXIT = 4, TITLE_SHOWN = 8;
+  private static final int TITLE_COOP = 1, TITLE_MODS = 2, TITLE_EXIT = 4, TITLE_SHOWN = 8, TITLE_CARD = 16;
   private void titleChosen(int state) {
     if (destroyed) return;
-    if (touchControls != null) touchControls.setTitle((state & TITLE_SHOWN) != 0 && menu == null);
+    if (touchControls != null) touchControls.setTitle((state & TITLE_SHOWN) != 0 && menu == null, (state & TITLE_CARD) != 0);
     if (menu != null || !resumed) return;
     if ((state & TITLE_COOP) != 0) openCoop(true);
     else if ((state & TITLE_MODS) != 0) openMods(true);

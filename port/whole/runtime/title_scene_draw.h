@@ -11,7 +11,7 @@ namespace titlescene {
 
 // the pictures of data/title-scene.bin in their order, those made here (kGlow: a soft round light, solid in its middle; kRound: a
 // square with round corners, kRing: its rim; re4_title_made) and the menu's words (data/title-words.bin, the language's)
-enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kRound, kRing, kWords, kOptionWords, kCardWords, kPics };
+enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kRound, kRing, kWords, kOptionWords, kCardWords, kShots, kPics };
 // What a quad is drawn with: a mask (its colour the corners', its alpha theirs times the mask's), the far wood (its detail times
 // twice its soft light, times the corners' colour), a layer (its colour times the corners', its own shape), a thing in the wood
 // (its colour going over into the mist's, the corners' colour, by their alpha; its own shape) or the floor (the same, whole)
@@ -19,11 +19,11 @@ enum { kMask, kFarWood, kLayer, kThing, kFloor };
 struct Stuff {
     unsigned char kind, pic, second;
 };
-enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kSRound, kSRing, kSWords, kSOptionWords, kSCardWords, kStuffs };
+enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kSRound, kSRing, kSWords, kSOptionWords, kSCardWords, kSShots, kStuffs };
 static const Stuff kStuff[kStuffs] = {{kFarWood, kFar, kFarSoft}, {kThing, kStems, kStemShape}, {kThing, kLeaves, kLeafShape}, {kFloor, kGround, 0},
     {kMask, kShaft0, 0}, {kMask, kShaft1, 0}, {kMask, kMist, 0}, {kMask, kGlow, 0}, {kLayer, kLogo, kLogoShape},
     {kMask, kStemShape, 0}, {kMask, kLeafShape, 0},
-    {kMask, kRound, 0}, {kMask, kRing, 0}, {kMask, kWords, 0}, {kMask, kOptionWords, 0}, {kMask, kCardWords, 0}};
+    {kMask, kRound, 0}, {kMask, kRing, 0}, {kMask, kWords, 0}, {kMask, kOptionWords, 0}, {kMask, kCardWords, 0}, {kFloor, kShots, 0}};
 enum { kOver, kAdd };  // over what is there / added to it
 
 struct Rgba {
@@ -146,41 +146,60 @@ inline float rowAt(const Options& o, const MenuPlace& p, float i)
 const float kAnswer = 95.0f, kAnswerWide = 78.0f, kChoice0 = 92.0f, kChoice1 = 214.0f, kChoiceWide = 56.0f, kScale = 262.0f;
 
 // The list of saved games beside the typewriter (DevJunior's picture of 27.12.2026: "te propongo esto para la máquina de
-// escribir"); runtime/card_list.cpp fills it from the files' heads. The words: data/card-words.bin
-enum { kCHead, kCBig, kCOpen = kCBig + 10, kCClose, kCChapter, kCFinal, kCEnded, kCTypewriter, kCCleared, kCTitle, kCDash = kCTitle + 10,
-       kCLoad, kCSave, kCMission, kCPlace, kCDate, kCSaves, kCTime, kCRound, kCLevel, kCGold, kCSlots, kCVillage, kCCastle, kCIsland, kCEasy,
-       kCNormal, kCPro, kCBerserker, kCLast, kCEmpty, kCBad, kCHintLoad, kCHintSave, kCHintBack, kCMissions, kCSmall = kCMissions + 14,
-       kCColon = kCSmall + 10, kCSlash, kCComma, kCDot, kCA, kCB, kCWordCount };
+// escribir", "que se vea igual al concepto"); runtime/card_list.cpp fills it from the files' heads. The words: data/card-words.bin
+enum { kCHead, kCBig, kCOpen = kCBig + 10, kCClose, kCChapter, kCFinal, kCEnded, kCTypewriter, kCCleared, kCTitle, kCDash = kCTitle + 10, kCTitleColon,
+       kCLoad, kCSave, kCMission, kCPlace, kCSaves, kCTime, kCRound, kCLevel, kCGold, kCSlots, kCLastSave, kCMode, kCVillage, kCCastle, kCIsland,
+       kCEasy, kCNormal, kCPro, kCBerserker, kCLast, kCEmpty, kCNoData, kCBad, kCHintLoad, kCHintSave, kCHintDelete, kCHintBack, kCHintDetails,
+       kCMissions, kCSpots = kCMissions + 14, kCDate = kCSpots + 16, kCContinues, kCHealth, kCAsk, kCGone, kCYes, kCNo, kCPtas, kCSmall,
+       kCColon = kCSmall + 10, kCSlash, kCComma, kCMinus, kCDot, kCOpenSmall, kCCloseSmall, kCA, kCB, kCX, kCY, kCMark, kCWordCount };
 const int kSlots = 20;
 struct Saved {
     signed char state;        // 0 empty, 1 a game, 2 damaged
     signed char chapter, section;  // (6: the final chapter)
     signed char kind;         // 1 at a typewriter, 2 the end of a chapter, 3 the game completed
     signed char place;        // 0 village, 1 castle, 2 island, -1 none of them
+    signed char spot;         // 0..15 where there, -1 not known
     signed char mission;      // 0..13, -1 none
     signed char level;        // 0 easy, 1 normal, 2 professional, 3 berserker, -1 another
     signed char month, day, hour, minute;
+    bool shot;                // a picture of the game is in the shots' picture, at the slot's place
     short year;
-    int saves, seconds, round, gold;
+    int saves, seconds, round, gold, continues, health, healthMost;
 };
 struct CardList {
     bool save;                // where to save, else what to load
     bool rtl;
     int cursor, last;         // the chosen slot; the newest game's, -1 none
-    float at, from;           // the light's and the list's upper edge's place, in slots
+    int over;                 // over the list: 0 nothing, 1 the question before a game is deleted, 2 the chapter's details
+    bool yes;                 // the question's answer as it stands
+    float at, from;           // the light's place in slots; how far the list is moved up
     float wide, high;
     const Box* box;
     Saved slot[kSlots];
 };
+// a game's card is as high as in his picture, an empty place lower; `top`: from the list's beginning
+const float kCardHigh = 85.0f, kEmptyHigh = 48.0f, kCardGap = 10.0f, kListTop = 123.0f, kListLow = 514.0f;
+inline float cardHigh(const CardList& l, int i) { return l.slot[i].state ? kCardHigh : kEmptyHigh; }
+inline float cardTop(const CardList& l, int i)
+{
+    float y = 0.0f;
+    for (int k = 0; k < i; k++) {
+        y += cardHigh(l, k) + kCardGap;
+    }
+    return y;
+}
 struct CardPlace {
-    float x0, x1, y0, step;
-    int rows;
+    float x0, x1, mid;
 };
 inline CardPlace cardPlace(float left, float right)
 {
-    const CardPlace p = {left + (right - left) * 0.180f, right - (right - left) * 0.155f, 106.0f, 100.0f, 4};
+    const float w = right - left;
+    const CardPlace p = {left + w * 0.1685f, left + w * 0.8315f, left + w * 0.5f};
     return p;
 }
+// the places on the line of what the buttons do: how many, and which of them (kCA, kCX, kCB, kCY)
+const int kHints = 4;
+const float kHintY = 556.0f;
 
 // What of the design a screen `aspect` as wide as high shows: its whole height, the middle of its width; a wider screen than
 // the design comes nearer, a narrow one looks a little to the right, down the path. `above` and `below`: how much more than that
@@ -625,7 +644,7 @@ struct Scene {
     }
 
     // a small night picture of where a game stands: a hut in the wood, a castle, the island's cliff
-    void glimpse(int where, float x0, float y0, float x1, float y1, float a, bool here)
+    void glimpse(int where, float x0, float y0, float x1, float y1, float a)
     {
         const float w = x1 - x0, h = y1 - y0;
         const Rgba high = {0.020f, 0.050f, 0.090f, a}, low = where == 1 ? Rgba{0.130f, 0.150f, 0.200f, a} : where == 2 ? Rgba{0.090f, 0.170f, 0.215f, a} : Rgba{0.085f, 0.190f, 0.270f, a};
@@ -651,8 +670,116 @@ struct Scene {
             const Corner q[4] = {{a0 + in, b0, 0.5f, 0.5f, c}, {a1 - in, b0, 0.5f, 0.5f, c}, {a1, b1, 0.5f, 0.5f, c}, {a0, b1, 0.5f, 0.5f, c}};
             to.quad(kSGlow, kOver, q);
         }
-        const Rgba rim = here ? Rgba{0.93f, 0.74f, 0.41f, 0.95f * a} : Rgba{0.55f, 0.68f, 0.80f, 0.40f * a};
-        rounded(kSRing, kOver, x0 - 1.5f, y0 - 1.5f, x1 + 1.5f, y1 + 1.5f, 5.0f, rim, rim);
+    }
+
+    void card(float x0, float y0, float x1, float y1, float a, float near, float breath)
+    {
+        const bool back = saved->rtl;
+        const Rgba plain = {0.060f, 0.082f, 0.092f, 0.86f * a}, plain1 = {0.075f, 0.095f, 0.104f, 0.80f * a}, warm = {0.335f, 0.245f, 0.120f, 0.95f * a}, warm1 = {0.115f, 0.100f, 0.075f, 0.93f * a};
+        const Rgba rim = {0.52f + 0.46f * near, 0.58f + 0.20f * near, 0.60f - 0.15f * near, (0.30f + 0.68f * near) * a};
+        for (int i = 0; i < 3; i++) {  // the light round the chosen one
+            const float out = 2.0f + 3.0f * (float) i;
+            const Rgba c = {1.0f, 0.74f, 0.36f, 0.115f * near * breath * a};
+            rounded(kSRound, kAdd, x0 - out, y0 - out, x1 + out, y1 + out, 9.0f + out, c, c);
+        }
+        const Rgba in = mix(plain, warm, near), out = mix(plain1, warm1, near);
+        rounded(kSRound, kOver, x0, y0, x1, y1, 7.0f, back ? out : in, back ? in : out);
+        rounded(kSRing, kOver, x0, y0, x1, y1, 7.0f, rim, rim);
+        rounded(kSRing, kOver, x0 + 0.6f, y0 + 0.6f, x1 - 0.6f, y1 - 0.6f, 7.0f, rim, rim);
+    }
+    static Rgba mix(Rgba a, Rgba b, float f)
+    {
+        const Rgba c = {a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, a.a + (b.a - a.a) * f};
+        return c;
+    }
+    // a place that is free: a dashed line round it
+    void dashed(float x0, float y0, float x1, float y1, float a, float near)
+    {
+        const Rgba fill = mix(Rgba{0.050f, 0.070f, 0.080f, 0.55f * a}, Rgba{0.200f, 0.150f, 0.080f, 0.85f * a}, near), c = mix(Rgba{0.55f, 0.60f, 0.62f, 0.42f * a}, Rgba{0.98f, 0.78f, 0.45f, 0.95f * a}, near);
+        rounded(kSRound, kOver, x0, y0, x1, y1, 7.0f, fill, fill);
+        const int n = 58;
+        const float step = (x1 - x0 - 10.0f) / (float) n;
+        for (int i = 0; i < n; i++) {
+            const float x = x0 + 5.0f + step * ((float) i + 0.2f);
+            flat(kOver, x, y0 - 0.5f, x + step * 0.6f, y0 + 0.6f, c, c);
+            flat(kOver, x, y1 - 0.6f, x + step * 0.6f, y1 + 0.5f, c, c);
+        }
+        for (int i = 0; i < 4; i++) {
+            const float y = y0 + 5.0f + (y1 - y0 - 10.0f) * ((float) i + 0.2f) / 4.0f, h = (y1 - y0 - 10.0f) * 0.15f;
+            flat(kOver, x0 - 0.5f, y, x0 + 0.6f, y + h, c, c);
+            flat(kOver, x1 - 0.6f, y, x1 + 0.5f, y + h, c, c);
+        }
+    }
+    // the game's own picture, or the drawn one
+    void sight(int slot, float x0, float y0, float x1, float y1, float a, float near)
+    {
+        const Saved& g = saved->slot[slot];
+        if (g.shot) {
+            const float u = (float) (slot % 4) / 4.0f, v = (float) (slot / 4) / 5.0f;
+            const Rgba c = {0.050f, 0.070f, 0.080f, 1.0f - a};
+            rect(kSShots, kOver, x0, y0, x1, y1, u + 0.001f, v + 0.001f, u + 0.249f, v + 0.199f, c, c);
+        } else {
+            glimpse(g.place, x0, y0, x1, y1, a);
+        }
+        const Rgba glow = {1.0f, 0.74f, 0.36f, 0.16f * near * a}, rim = mix(Rgba{0.60f, 0.64f, 0.65f, 0.55f * a}, Rgba{1.0f, 0.80f, 0.48f, a}, near);
+        rounded(kSRing, kAdd, x0 - 4.0f, y0 - 4.0f, x1 + 4.0f, y1 + 4.0f, 8.0f, glow, glow);
+        rounded(kSRing, kOver, x0 - 1.8f, y0 - 1.8f, x1 + 1.8f, y1 + 1.8f, 6.0f, rim, rim);
+        rounded(kSRing, kOver, x0 - 1.2f, y0 - 1.2f, x1 + 1.2f, y1 + 1.2f, 6.0f, rim, rim);
+    }
+    // a button's letter in its ring
+    void button(int which, float x, float y, float r, Rgba c)
+    {
+        rect(kSRing, kOver, x - r, y - r, x + r, y + r, 0.0f, 0.0f, 1.0f, 1.0f, c, c);
+        rect(kSRing, kOver, x - r + 0.5f, y - r + 0.5f, x + r - 0.5f, y + r - 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, c, c);
+        letters(which, x - (float) saved->box[which].w * 0.25f, y, 0.50f, c);
+    }
+
+    void titleOf(Line& l, const Saved& g, int tone)
+    {
+        l.n = l.parts = 0;
+        if (g.chapter >= 1 && g.chapter <= 5) {
+            say(l, kCChapter, tone, 0.0f);
+            figures(l, kCTitle, g.chapter, 1, tone, 5.0f);
+            more(l, kCDash, tone);
+            figures(l, kCTitle, g.section, 1, tone, 0.0f, true);
+            more(l, kCTitleColon, tone);
+        } else if (g.kind != 3) {
+            say(l, kCFinal, tone, 0.0f);
+            more(l, kCTitleColon, tone);
+        }
+        say(l, g.kind == 3 ? kCCleared : g.kind == 2 ? kCEnded : kCTypewriter, tone, l.n ? 6.0f : 0.0f);
+    }
+    void placeOf(Line& l, const Saved& g)
+    {
+        l.n = l.parts = 0;
+        if (g.place >= 0) {
+            say(l, kCPlace, 1, 0.0f);
+            say(l, kCVillage + g.place, 0, 4.0f);
+            if (g.spot >= 0) {
+                say(l, kCMinus, 0, 4.0f);
+                say(l, kCSpots + g.spot, 0, 4.0f);
+            }
+        }
+    }
+    void dateOf(Line& l, const Saved& g, int tone, float gap)
+    {
+        figures(l, kCSmall, g.day, 2, tone, gap);
+        more(l, kCSlash, tone);
+        figures(l, kCSmall, g.month, 2, tone, 0.0f, true);
+        more(l, kCSlash, tone);
+        figures(l, kCSmall, g.year, 4, tone, 0.0f, true);
+        figures(l, kCSmall, g.hour, 2, tone, 5.0f);
+        more(l, kCColon, tone);
+        figures(l, kCSmall, g.minute, 2, tone, 0.0f, true);
+    }
+    void timeOf(Line& l, const Saved& g)
+    {
+        say(l, kCTime, 2, l.n ? 7.0f : 0.0f);
+        figures(l, kCSmall, g.seconds / 3600, 2, 0, 4.0f);
+        more(l, kCColon, 0);
+        figures(l, kCSmall, g.seconds / 60 % 60, 2, 0, 0.0f, true);
+        more(l, kCColon, 0);
+        figures(l, kCSmall, g.seconds % 60, 2, 0, 0.0f, true);
     }
 
     // the saved games over the typewriter's picture
@@ -660,152 +787,300 @@ struct Scene {
     {
         const CardList& m = *saved;
         const CardPlace p = cardPlace(left, right);
-        // tones: 0 light, 1 gold, 2 quiet, 3 faint, 4 the A, 5 the B
-        static const Rgba kTone[6] = {{0.90f, 0.91f, 0.90f, 0.96f}, {0.93f, 0.74f, 0.41f, 1.0f}, {0.68f, 0.73f, 0.77f, 0.92f}, {0.60f, 0.66f, 0.71f, 0.62f}, {0.45f, 0.85f, 0.45f, 1.0f}, {0.93f, 0.42f, 0.38f, 1.0f}};
-        const Rgba& gold = kTone[1];
-        const float w = right - left, start = m.rtl ? p.x1 : p.x0, stop = m.rtl ? p.x0 : p.x1, way = m.rtl ? -1.0f : 1.0f, breath = 0.86f + 0.14f * wave(t / 3.2f);
-        // the machine stays at the left, the rest of the game's picture goes into the dark
+        // tones: 0 light, 1 gold, 2 quiet, 3 faint, 4 the A, 5 the B, 6 the heading's
+        static const Rgba kTone[7] = {{0.92f, 0.92f, 0.90f, 0.97f}, {0.90f, 0.70f, 0.38f, 1.0f}, {0.70f, 0.73f, 0.74f, 0.95f}, {0.62f, 0.66f, 0.67f, 0.80f}, {0.42f, 0.78f, 0.40f, 1.0f}, {0.86f, 0.33f, 0.31f, 1.0f}, {0.93f, 0.85f, 0.70f, 1.0f}};
+        static const Rgba kBlue = {0.33f, 0.55f, 0.92f, 1.0f}, kYellow = {0.93f, 0.74f, 0.30f, 1.0f};
+        const float w = right - left, start = m.rtl ? p.x1 : p.x0, stop = m.rtl ? p.x0 : p.x1, way = m.rtl ? -1.0f : 1.0f, breath = 0.88f + 0.12f * wave(t / 3.2f), all = p.x1 - p.x0;
+        // a lamp over the machine, wood below it; the rest of the game's picture goes into the dark
         to.owner(who(kWhoCard, 1));
-        const float edge[4] = {left, left + w * 0.10f, left + w * 0.27f, right}, deep[4] = {0.10f, 0.22f, 0.93f, 0.96f};
-        for (int i = 0; i < 3; i++) {
-            const Rgba a = {0.010f, 0.020f, 0.030f, deep[i]}, b = {0.010f, 0.020f, 0.030f, deep[i + 1]};
-            const Corner q[4] = {{edge[i], top, 0.5f, 0.5f, a}, {edge[i + 1], top, 0.5f, 0.5f, b}, {edge[i + 1], bottom, 0.5f, 0.5f, b}, {edge[i], bottom, 0.5f, 0.5f, a}};
+        const Rgba wood0 = {0.16f, 0.085f, 0.035f, 0.0f}, wood1 = {0.16f, 0.085f, 0.035f, 0.50f};
+        flat(kOver, left, kHigh * 0.45f, left + w * 0.40f, bottom, wood0, wood1);
+        const Rgba lamp = {1.0f, 0.58f, 0.24f, 0.40f}, core = {1.0f, 0.82f, 0.55f, 0.62f}, haze = {0.85f, 0.50f, 0.22f, 0.13f};
+        const float lx = left + w * 0.045f, ly = 14.0f;
+        rect(kSGlow, kAdd, lx - 520.0f, ly - 520.0f, lx + 520.0f, ly + 520.0f, 0.0f, 0.0f, 1.0f, 1.0f, haze, haze);
+        rect(kSGlow, kAdd, lx - 230.0f, ly - 170.0f, lx + 230.0f, ly + 170.0f, 0.0f, 0.0f, 1.0f, 1.0f, lamp, lamp);
+        rect(kSGlow, kAdd, lx - 100.0f, ly - 62.0f, lx + 100.0f, ly + 62.0f, 0.0f, 0.0f, 1.0f, 1.0f, core, core);
+        static const float kEdge[6] = {0.0f, 0.10f, 0.19f, 0.30f, 0.48f, 1.0f}, kDeep[6] = {0.0f, 0.06f, 0.42f, 0.80f, 0.92f, 0.95f};
+        for (int i = 0; i < 5; i++) {
+            const Rgba a = {0.022f, 0.036f, 0.042f, kDeep[i]}, b = {0.022f, 0.036f, 0.042f, kDeep[i + 1]};
+            const float x0 = left + w * kEdge[i], x1 = left + w * kEdge[i + 1];
+            const Corner q[4] = {{x0, top, 0.5f, 0.5f, a}, {x1, top, 0.5f, 0.5f, b}, {x1, bottom, 0.5f, 0.5f, b}, {x0, bottom, 0.5f, 0.5f, a}};
             to.quad(kSGlow, kOver, q);
         }
         Line l;
         l.n = l.parts = 0;
-        say(l, kCHead, 1, 0.0f);
-        line(l, start + way * 6.0f, 47.0f, 0.52f, -1, (p.x1 - p.x0) * 0.60f, kTone, 1.0f);
+        say(l, kCHead, 6, 0.0f);
+        line(l, start + way * 12.0f, 58.0f, 0.50f, -1, all * 0.50f, kTone, 1.0f);
         l.n = l.parts = 0;
         say(l, m.save ? kCSave : kCLoad, 2, 0.0f);
-        line(l, start + way * 6.0f, 76.0f, 0.46f, -1, (p.x1 - p.x0) * 0.60f, kTone, 1.0f);
-        const Rgba thread = {gold.r, gold.g, gold.b, 0.34f};
-        flat(kOver, p.x0, 93.0f, p.x1, 94.2f, thread, thread);
+        line(l, start + way * 12.0f, 87.0f, 0.46f, -1, all * 0.42f, kTone, 1.0f);
+        const Rgba thread = {0.62f, 0.62f, 0.58f, 0.30f};
+        flat(kOver, p.x0 + 12.0f, 100.4f, p.x1, 101.4f, thread, thread);
+        // how many places are taken, when the last game was saved and how hard it is
+        int taken = 0;
+        for (int i = 0; i < kSlots; i++) {
+            taken += m.slot[i].state != 0;
+        }
         to.owner(who(kWhoCard, 2));
         l.n = l.parts = 0;
         say(l, kCSlots, 1, 0.0f);
-        figures(l, kCSmall, m.cursor + 1, 2, 0, 6.0f);
-        more(l, kCSlash, 2);
-        figures(l, kCSmall, kSlots, 2, 2, 0.0f, true);
-        line(l, stop - way * 8.0f, 76.0f, 0.46f, 1, 300.0f, kTone, 1.0f);
+        figures(l, kCSmall, taken, 2, 0, 4.0f);
+        say(l, kCSlash, 2, 3.0f);
+        figures(l, kCSmall, kSlots, 2, 0, 3.0f);
+        if (m.last >= 0) {
+            say(l, kCDot, 1, 7.0f);
+            say(l, kCLastSave, 1, 7.0f);
+            dateOf(l, m.slot[m.last], 0, 4.0f);
+            if (m.slot[m.last].level >= 0) {
+                say(l, kCDot, 1, 7.0f);
+                say(l, kCMode, 1, 7.0f);
+                say(l, kCEasy + m.slot[m.last].level, 0, 4.0f);
+            }
+        }
+        const float beside = all - (float) m.box[kCHead].w * 0.50f - 56.0f, room = beside < all * 0.50f ? beside : all * 0.50f, k0 = 0.46f, need = lineWide(l, k0), pill = (need > room ? room : need) + 26.0f, px1 = m.rtl ? stop + pill : stop, px0 = px1 - pill;
+        const Rgba glass0 = {0.085f, 0.105f, 0.112f, 0.88f}, glassRim = {0.60f, 0.64f, 0.65f, 0.42f};
+        rounded(kSRound, kOver, px0, 61.0f, px1, 88.0f, 12.0f, glass0, glass0);
+        rounded(kSRing, kOver, px0, 61.0f, px1, 88.0f, 12.0f, glassRim, glassRim);
+        line(l, (px0 + px1) * 0.5f, 74.5f, k0, 0, room, kTone, 1.0f);
 
-        const float half = p.step * 0.5f - 5.0f, low = p.y0 + p.step * (float) p.rows;
-        const bool pictures = p.x1 - p.x0 > 620.0f;
+        const bool pictures = all > 620.0f;
         for (int i = 0; i < kSlots; i++) {
-            const float y = p.y0 + p.step * ((float) i - m.from + 0.5f), over = y < (p.y0 + low) * 0.5f ? p.y0 - (y - half) : (y + half) - low;
-            const float a = clamp01(1.0f - (over - 5.0f) / (p.step * 0.5f));
+            const Saved& g = m.slot[i];
+            const float high = cardHigh(m, i), y0 = kListTop + cardTop(m, i) - m.from, y1 = y0 + high, y = (y0 + y1) * 0.5f;
+            const float over = y < (kListTop + kListLow) * 0.5f ? kListTop - y0 : y1 - kListLow, a = clamp01(1.0f - (over - 2.0f) / (high * 0.65f));
             if (a <= 0.0f) {
                 continue;
             }
-            const Saved& g = m.slot[i];
             const float near = clamp01(1.0f - size((float) i - m.at));
             to.owner(who(kWhoCard, 16 + i));
-            const Rgba in = {0.055f + 0.16f * near, 0.080f + 0.09f * near, 0.105f, (g.state ? 0.90f : 0.55f) * a}, out = {0.050f + 0.05f * near, 0.070f + 0.03f * near, 0.090f, (g.state ? 0.86f : 0.45f) * a};
-            const Rgba rim = {0.55f + (gold.r - 0.55f) * near, 0.68f + (gold.g - 0.68f) * near, 0.80f + (gold.b - 0.80f) * near, (0.22f + 0.70f * near * breath) * a};
-            rounded(kSRound, kOver, p.x0, y - half, p.x1, y + half, 9.0f, m.rtl ? out : in, m.rtl ? in : out);
-            rounded(kSRing, kOver, p.x0, y - half, p.x1, y + half, 9.0f, rim, rim);
-            // the slot's number as the machine would strike it
-            l.n = l.parts = 0;
-            say(l, kCOpen, near > 0.5f ? 1 : 2, 0.0f);
-            figures(l, kCBig, i + 1, 2, near > 0.5f ? 1 : g.state ? 0 : 2, 3.0f, true);
-            more(l, kCClose, near > 0.5f ? 1 : 2);
-            line(l, start + way * 52.0f, y, 0.50f, 0, 90.0f, kTone, g.state ? a : 0.7f * a);
-            const Rgba bar = {rim.r, rim.g, rim.b, (0.22f + 0.4f * near) * a};
-            const float divide = start + way * 102.0f;
-            flat(kOver, divide - 0.7f, y - half + 10.0f, divide + 0.7f, y + half - 10.0f, bar, bar);
-            float x = start + way * 118.0f;
-            if (pictures && g.state == 1) {
-                const float far = x + way * 124.0f;
-                glimpse(g.place, x < far ? x : far, y - half + 9.0f, x < far ? far : x, y + half - 9.0f, a, near > 0.5f);
+            if (g.state) card(p.x0, y0, p.x1, y1, a, near, breath);
+            else dashed(p.x0, y0, p.x1, y1, a, near);
+            // the number, on a tab that points at the chosen game
+            if (g.state) {
+                const float tab = start + way * 107.0f, tip = start + way * 119.0f;
+                const Rgba c = {0.62f, 0.44f, 0.20f, 0.34f * near * a}, edge = {1.0f, 0.80f, 0.48f, 0.85f * near * a};
+                for (int k = 0; k < 2; k++) {
+                    const float ya = k ? y : y0 + 1.5f, yb = k ? y1 - 1.5f : y, xa = k ? tip : tab, xb = k ? tab : tip;
+                    const Corner q[4] = {{start + way * 2.0f, ya, 0.5f, 0.5f, c}, {xa, ya, 0.5f, 0.5f, c}, {xb, yb, 0.5f, 0.5f, c}, {start + way * 2.0f, yb, 0.5f, 0.5f, c}};
+                    to.quad(kSGlow, kOver, q);
+                    const Corner e[4] = {{xa - 0.9f, ya, 0.5f, 0.5f, edge}, {xa + 0.9f, ya, 0.5f, 0.5f, edge}, {xb + 0.9f, yb, 0.5f, 0.5f, edge}, {xb - 0.9f, yb, 0.5f, 0.5f, edge}};
+                    to.quad(kSGlow, kOver, e);
+                }
             }
-            if (pictures) x += way * 142.0f;
+            const Rgba bar = {0.60f, 0.64f, 0.65f, 0.40f * (1.0f - (g.state ? near : 0.0f)) * a};
+            flat(kOver, start + way * 114.0f - 0.6f, y0 + 7.0f, start + way * 114.0f + 0.6f, y1 - 7.0f, bar, bar);
+            l.n = l.parts = 0;
+            const int mark = near > 0.5f || g.state ? 1 : 3;
+            say(l, kCOpen, mark, 0.0f);
+            figures(l, kCBig, i + 1, 2, mark, 0.0f, true);
+            more(l, kCClose, mark);
+            // (a little room inside the brackets)
+            l.gap[1] = 5.0f, l.gap[l.n - 1] = 5.0f;
+            spaced(l, start + way * 57.0f, y, g.state ? 0.56f : 0.50f, kTone, near > 0.5f ? a : 0.86f * a);
+            float x = start + way * (pictures ? 285.0f : 130.0f);
             const float most = size(stop - x) - 14.0f;
             if (g.state != 1) {
                 l.n = l.parts = 0;
-                say(l, g.state ? kCBad : kCEmpty, g.state ? 5 : 3, 0.0f);
-                line(l, x, y, 0.50f, -1, most, kTone, a);
+                if (g.state) {
+                    say(l, kCBad, 5, 0.0f);
+                } else {
+                    say(l, kCOpenSmall, 2, 0.0f);
+                    say(l, kCEmpty, 2, 4.0f);
+                    say(l, kCCloseSmall, 2, 4.0f);
+                }
+                line(l, x, g.state ? y : y - 8.5f, 0.50f, -1, most, kTone, a);
+                if (!g.state) {
+                    l.n = l.parts = 0;
+                    say(l, kCNoData, 3, 0.0f);
+                    line(l, x, y + 9.0f, 0.47f, -1, most, kTone, a);
+                }
                 continue;
             }
-            l.n = l.parts = 0;
-            if (g.chapter >= 1 && g.chapter <= 5) {
-                say(l, kCChapter, 0, 0.0f);
-                figures(l, kCTitle, g.chapter, 1, 0, 7.0f);
-                more(l, kCDash, 0);
-                figures(l, kCTitle, g.section, 1, 0, 0.0f, true);
-            } else if (g.kind != 3) {
-                say(l, kCFinal, 0, 0.0f);
+            if (pictures) {
+                const float xa = start + way * 143.0f, xb = start + way * 268.0f;
+                sight(i, xa < xb ? xa : xb, y - 33.5f, xa < xb ? xb : xa, y + 33.5f, a, near);
             }
-            if (l.n) say(l, kCDot, 1, 7.0f);
-            say(l, g.kind == 3 ? kCCleared : g.kind == 2 ? kCEnded : kCTypewriter, near > 0.5f ? 1 : 0, l.n ? 7.0f : 0.0f);
-            line(l, x, y - 30.0f, 0.46f, -1, i == m.last ? most - 150.0f : most, kTone, a);
+            titleOf(l, g, 0);
+            line(l, x, y - 25.5f, 0.475f, -1, i == m.last ? most - 158.0f : most, kTone, a);
             if (i == m.last) {
                 l.n = l.parts = 0;
                 say(l, kCLast, 1, 0.0f);
-                line(l, stop - way * 14.0f, y - 30.0f, 0.42f, 1, 140.0f, kTone, a);
+                const float wide = lineWide(l, 0.46f), f = wide > 130.0f ? 130.0f : wide, sx = stop - way * (14.0f + f + 11.0f), sy = y - 25.5f;
+                line(l, stop - way * 14.0f, sy, 0.46f, 1, 130.0f, kTone, a);
+                Rgba c = kTone[1], ink = {0.10f, 0.07f, 0.03f, a};
+                c.a *= a;
+                const Corner q[4] = {{sx - 0.6f, sy - 6.0f, 0.5f, 0.5f, c}, {sx + 0.6f, sy - 6.0f, 0.5f, 0.5f, c}, {sx + 6.8f, sy + 5.2f, 0.5f, 0.5f, c}, {sx - 6.8f, sy + 5.2f, 0.5f, 0.5f, c}};
+                to.quad(kSGlow, kOver, q);
+                flat(kOver, sx - 0.7f, sy - 2.2f, sx + 0.7f, sy + 1.6f, ink, ink);
+                flat(kOver, sx - 0.7f, sy + 2.6f, sx + 0.7f, sy + 3.9f, ink, ink);
             }
             l.n = l.parts = 0;
             if (g.mission >= 0) {
                 say(l, kCMission, 1, 0.0f);
-                say(l, kCMissions + g.mission, 0, 5.0f);
-                line(l, x, y - 9.0f, 0.46f, -1, most, kTone, a);
+                say(l, kCMissions + g.mission, 0, 4.0f);
+                line(l, x, y - 6.5f, 0.50f, -1, most, kTone, a);
             }
+            placeOf(l, g);
+            line(l, x, y + 9.5f, 0.50f, -1, most, kTone, a);
             l.n = l.parts = 0;
-            if (g.place >= 0) {
-                say(l, kCPlace, 1, 0.0f);
-                say(l, kCVillage + g.place, 0, 5.0f);
-                say(l, kCDot, 2, 9.0f);
-            }
-            say(l, kCDate, 1, l.n ? 9.0f : 0.0f);
-            figures(l, kCSmall, g.day, 2, 0, 5.0f);
-            more(l, kCSlash, 0);
-            figures(l, kCSmall, g.month, 2, 0, 0.0f, true);
-            more(l, kCSlash, 0);
-            figures(l, kCSmall, g.year, 4, 0, 0.0f, true);
-            figures(l, kCSmall, g.hour, 2, 0, 7.0f);
-            more(l, kCColon, 0);
-            figures(l, kCSmall, g.minute, 2, 0, 0.0f, true);
-            line(l, x, y + 11.0f, 0.46f, -1, most, kTone, a);
-            l.n = l.parts = 0;
-            say(l, kCSaves, 2, 0.0f);
-            figures(l, kCSmall, g.saves, 1, 0, 5.0f);
-            say(l, kCDot, 2, 8.0f);
-            say(l, kCTime, 2, 8.0f);
-            figures(l, kCSmall, g.seconds / 3600, 2, 0, 5.0f);
-            more(l, kCColon, 0);
-            figures(l, kCSmall, g.seconds / 60 % 60, 2, 0, 0.0f, true);
-            more(l, kCColon, 0);
-            figures(l, kCSmall, g.seconds % 60, 2, 0, 0.0f, true);
-            say(l, kCDot, 2, 8.0f);
-            say(l, kCRound, 2, 8.0f);
-            figures(l, kCSmall, g.round, 1, 0, 5.0f);
+            figures(l, kCSmall, g.saves, 3, 2, 0.0f);
+            say(l, kCSaves, 2, 4.0f);
+            say(l, kCDot, 2, 7.0f);
+            timeOf(l, g);
+            say(l, kCDot, 2, 7.0f);
+            say(l, kCRound, 2, 7.0f);
+            figures(l, kCSmall, g.round, 2, 0, 4.0f);
             if (g.level >= 0) {
-                say(l, kCDot, 2, 8.0f);
-                say(l, kCLevel, 2, 8.0f);
-                say(l, kCEasy + g.level, 0, 5.0f);
+                say(l, kCDot, 2, 7.0f);
+                say(l, kCLevel, 2, 7.0f);
+                say(l, kCEasy + g.level, 0, 4.0f);
             }
-            say(l, kCDot, 2, 8.0f);
-            say(l, kCGold, 2, 8.0f);
-            figures(l, kCSmall, g.gold, 1, 0, 5.0f, false, true);
-            line(l, x, y + 31.0f, 0.44f, -1, most, kTone, a);
+            say(l, kCDot, 2, 7.0f);
+            say(l, kCGold, 2, 7.0f);
+            figures(l, kCSmall, g.gold, 1, 0, 4.0f, false, true);
+            say(l, kCPtas, 0, 4.0f);
+            line(l, x, y + 26.0f, 0.50f, -1, most, kTone, a);
         }
         // how far down the list is
         to.owner(who(kWhoCard, 3));
-        const float rail = stop + way * 13.0f, all = low - p.y0, y0 = p.y0 + all * m.from / (float) kSlots, y1 = y0 + all * (float) p.rows / (float) kSlots;
-        const Rgba faint = {0.55f, 0.68f, 0.80f, 0.16f}, bright = {gold.r, gold.g, gold.b, 0.75f};
-        flat(kOver, rail - 1.5f, p.y0, rail + 1.5f, low, faint, faint);
-        flat(kOver, rail - 1.5f, y0, rail + 1.5f, y1, bright, bright);
+        const float rail = stop + way * 14.5f, long_ = cardTop(m, kSlots), high = kListLow - kListTop, y0 = kListTop + high * m.from / long_, y1 = y0 + high * (long_ > high ? high / long_ : 1.0f);
+        const Rgba faint = {0.55f, 0.60f, 0.62f, 0.15f}, bright = {0.66f, 0.66f, 0.62f, 0.75f};
+        rounded(kSRound, kOver, rail - 2.0f, kListTop, rail + 2.0f, kListLow, 2.0f, faint, faint);
+        rounded(kSRound, kOver, rail - 2.0f, y0, rail + 2.0f, y1, 2.0f, bright, bright);
         // what the buttons do
         to.owner(who(kWhoCard, 4));
+        float hint[kHints + 1];
+        hints(hint);
+        const Rgba bar = {0.070f, 0.088f, 0.095f, 0.94f};
+        const float low = m.rtl ? hint[kHints] : hint[0], top_ = m.rtl ? hint[0] : hint[kHints];
+        rounded(kSRound, kOver, low, kHintY - 18.0f, top_, kHintY + 18.0f, 16.0f, bar, bar);
+        rounded(kSRing, kOver, low, kHintY - 18.0f, top_, kHintY + 18.0f, 16.0f, glassRim, glassRim);
+        static const unsigned char kLetter[kHints] = {kCA, kCX, kCB, kCY};
+        const Rgba kColour[kHints] = {kTone[4], kBlue, kTone[5], kYellow};
+        for (int i = 0; i < kHints; i++) {
+            const bool off = i == 0 ? !m.save && m.slot[m.cursor].state != 1 : i == 1 ? !m.slot[m.cursor].state : i == 3 && m.slot[m.cursor].state != 1;
+            Rgba c = kColour[i];
+            c.a = off ? 0.35f : 1.0f;
+            button(kLetter[i], hint[i] + way * 27.0f, kHintY, 9.5f, c);
+            l.n = l.parts = 0;
+            say(l, hintWord(i), 0, 0.0f);
+            line(l, hint[i] + way * 43.0f, kHintY, 0.52f, -1, 400.0f, kTone, off ? 0.40f : 1.0f);
+        }
+        if (m.over == 1) question(kTone, breath);
+        if (m.over == 2) details(kTone);
+    }
+    int hintWord(int i) const { return i == 0 ? (saved->save ? kCHintSave : kCHintLoad) : i == 1 ? kCHintDelete : i == 2 ? kCHintBack : kCHintDetails; }
+    // where each of them begins, and the last one ends
+    void hints(float* x) const
+    {
+        const CardPlace p = cardPlace(left, right);
+        const float way = saved->rtl ? -1.0f : 1.0f;
+        float all = 0.0f, wide[kHints];
+        for (int i = 0; i < kHints; i++) {
+            wide[i] = 43.0f + (float) saved->box[hintWord(i)].w * 0.52f + (i == kHints - 1 ? 20.0f : -6.0f);
+            all += wide[i];
+        }
+        x[0] = p.mid - way * all * 0.5f;
+        for (int i = 0; i < kHints; i++) {
+            x[i + 1] = x[i] + way * wide[i];
+        }
+    }
+    // a line whose gaps count also inside a part (the slot's number in its brackets), round x
+    void spaced(const Line& l, float x, float y, float k, const Rgba* tones, float a)
+    {
+        float at = x - lineWide(l, k) * 0.5f;
+        for (int i = 0; i < l.n; i++) {
+            Rgba c = tones[l.tone[i]];
+            c.a *= a;
+            at += l.gap[i];
+            letters(l.word[i], at, y, k, c);
+            at += (float) saved->box[l.word[i]].w * k;
+        }
+    }
+    void sheet(float x0, float y0, float x1, float y1)
+    {
+        const Rgba dark = {0.0f, 0.0f, 0.0f, 0.58f}, fill = {0.055f, 0.070f, 0.075f, 0.98f}, gold = {0.95f, 0.76f, 0.44f, 0.85f};
+        flat(kOver, left, top, right, bottom, dark, dark);
+        rounded(kSRound, kOver, x0, y0, x1, y1, 11.0f, fill, fill);
+        rounded(kSRing, kOver, x0, y0, x1, y1, 11.0f, gold, gold);
+    }
+    // "delete this game?"; "no" is chosen first
+    void question(const Rgba* tones, float breath)
+    {
+        const CardList& m = *saved;
+        const float mid = cardPlace(left, right).mid, way = m.rtl ? -1.0f : 1.0f;
+        to.owner(who(kWhoCard, 40));
+        sheet(mid - 230.0f, 196.0f, mid + 230.0f, 396.0f);
+        Line l;
         l.n = l.parts = 0;
-        say(l, kCA, 4, 0.0f);
-        say(l, m.save ? kCHintSave : kCHintLoad, 0, 8.0f);
-        say(l, kCB, 5, 30.0f);
-        say(l, kCHintBack, 0, 8.0f);
-        const float wide = lineWide(l, 0.48f) * 0.5f + 24.0f, mid = (p.x0 + p.x1) * 0.5f, foot = low + 34.0f;
-        const Rgba back = {0.045f, 0.065f, 0.085f, 0.92f}, line1 = {0.55f, 0.68f, 0.80f, 0.30f};
-        rounded(kSRound, kOver, mid - wide, foot - 17.0f, mid + wide, foot + 17.0f, 14.0f, back, back);
-        rounded(kSRing, kOver, mid - wide, foot - 17.0f, mid + wide, foot + 17.0f, 14.0f, line1, line1);
-        line(l, mid, foot, 0.48f, 0, 500.0f, kTone, 1.0f);
+        say(l, kCAsk, 6, 0.0f);
+        line(l, mid, 232.0f, 0.66f, 0, 420.0f, tones, 1.0f);
+        const Saved& g = m.slot[m.cursor];
+        if (g.state == 1) titleOf(l, g, 1);
+        else {
+            l.n = l.parts = 0;
+            say(l, kCBad, 5, 0.0f);
+        }
+        line(l, mid, 266.0f, g.state == 1 ? 0.44f : 0.52f, 0, 420.0f, tones, 1.0f);
+        l.n = l.parts = 0;
+        say(l, kCGone, 2, 0.0f);
+        line(l, mid, 294.0f, 0.50f, 0, 420.0f, tones, 1.0f);
+        for (int i = 0; i < 2; i++) {
+            const bool on = m.yes == (i == 0);
+            const float x = mid + way * (i ? 95.0f : -95.0f);
+            const Rgba c = i ? Rgba{0.93f, 0.74f, 0.41f, 1.0f} : Rgba{0.90f, 0.36f, 0.32f, 1.0f}, back = {c.r, c.g, c.b, on ? 0.30f * breath : 0.04f}, rim = {c.r, c.g, c.b, on ? 0.95f : 0.30f};
+            rounded(kSRound, kOver, x - 78.0f, 334.0f, x + 78.0f, 366.0f, 9.0f, back, back);
+            rounded(kSRing, kOver, x - 78.0f, 334.0f, x + 78.0f, 366.0f, 9.0f, rim, rim);
+            l.n = l.parts = 0;
+            say(l, i ? kCNo : kCYes, on ? 0 : 3, 0.0f);
+            line(l, x, 350.0f, 0.56f, 0, 140.0f, tones, 1.0f);
+        }
+    }
+    // the chosen game larger, with what has no room on its card
+    void details(const Rgba* tones)
+    {
+        const CardList& m = *saved;
+        const Saved& g = m.slot[m.cursor];
+        const float mid = cardPlace(left, right).mid, way = m.rtl ? -1.0f : 1.0f, half = (right - left) * 0.5f - 30.0f < 400.0f ? (right - left) * 0.5f - 30.0f : 400.0f;
+        const bool wide = half > 380.0f;
+        to.owner(who(kWhoCard, 41));
+        sheet(mid - half, 146.0f, mid + half, 446.0f);
+        float x = mid - way * (half - 28.0f);
+        Line l;
+        titleOf(l, g, 6);
+        line(l, x, 182.0f, 0.60f, -1, half * 2.0f - 56.0f, tones, 1.0f);
+        const Rgba thread = {0.90f, 0.70f, 0.38f, 0.45f};
+        flat(kOver, mid - half + 28.0f, 204.0f, mid + half - 28.0f, 205.2f, thread, thread);
+        if (wide) {
+            const float xb = x + way * 340.0f;
+            sight(m.cursor, x < xb ? x : xb, 224.0f, x < xb ? xb : x, 411.0f, 1.0f, 1.0f);
+            x += way * 364.0f;
+        }
+        const float most = size(mid + way * (half - 24.0f) - x);
+        float y = 234.0f;
+        for (int i = 0; i < 8; i++) {
+            l.n = l.parts = 0;
+            if (i == 0 && g.mission >= 0) say(l, kCMission, 1, 0.0f), say(l, kCMissions + g.mission, 0, 4.0f);
+            if (i == 1) placeOf(l, g);
+            if (i == 2) say(l, kCDate, 1, 0.0f), dateOf(l, g, 0, 4.0f);
+            if (i == 3) {
+                figures(l, kCSmall, g.saves, 3, 0, 0.0f);
+                say(l, kCSaves, 2, 4.0f);
+                say(l, kCDot, 2, 7.0f);
+                timeOf(l, g);
+            }
+            if (i == 4) {
+                say(l, kCRound, 1, 0.0f), figures(l, kCSmall, g.round, 2, 0, 4.0f);
+                if (g.level >= 0) say(l, kCDot, 2, 7.0f), say(l, kCLevel, 1, 7.0f), say(l, kCEasy + g.level, 0, 4.0f);
+            }
+            if (i == 5) say(l, kCGold, 1, 0.0f), figures(l, kCSmall, g.gold, 1, 0, 4.0f, false, true), say(l, kCPtas, 0, 4.0f);
+            if (i == 6) say(l, kCHealth, 1, 0.0f), figures(l, kCSmall, g.health, 1, 0, 4.0f), say(l, kCSlash, 2, 3.0f), figures(l, kCSmall, g.healthMost, 1, 0, 3.0f);
+            if (i == 7) say(l, kCContinues, 1, 0.0f), figures(l, kCSmall, g.continues, 1, 0, 4.0f);
+            if (l.n) {
+                line(l, x, y, 0.54f, -1, most, tones, 1.0f);
+                y += 24.0f;
+            }
+        }
     }
 
     // the options over the game's picture, `shown` of the way in

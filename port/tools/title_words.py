@@ -3,7 +3,7 @@
 languages, one picture a language: port/whole/data/title-words.bin; those of the options (runtime/options_menu.cpp) the same way:
 port/whole/data/option-words.bin, when OUT is called so; those of the saved games: card-words.bin.
 
-  title_words.py MONTSERRAT.ttf NOTO_CJK.ttc NOTO_DEVANAGARI.ttf NOTO_ARABIC.ttf OUT.bin [PREVIEW.png] [SPECIAL_ELITE.ttf]
+  title_words.py MONTSERRAT.ttf NOTO_CJK.ttc NOTO_DEVANAGARI.ttf NOTO_ARABIC.ttf OUT.bin [PREVIEW.png SERIF.ttf BOLD.ttf MEDIUM.ttf REGULAR.ttf]
 
 Fonts: Montserrat, Noto Sans (all SIL OFL 1.1); needs Pillow with raqm (Arabic and Hindi are joined by it). The file: "TSW1", the
 languages (u32 little-endian), the words a language (u32), then per language its code (4 bytes), the picture's width and height
@@ -71,53 +71,78 @@ def options(text):
     return "|".join([big, "\u2212|+|0|1|2|3|4|5|6|7|8|9", small])
 
 
-# the list of saved games (runtime/card_list.cpp; DevJunior's picture of 27.12.2026): enum kC... in title_scene_draw.h has the
-# same order. The heading and the slots' numbers in a typewriter's letters (Special Elite, Apache 2.0) where it has them.
-CARD_KEYS = ("head B0 B1 B2 B3 B4 B5 B6 B7 B8 B9 B[ B] "
-             "chapter final ended typewriter cleared T0 T1 T2 T3 T4 T5 T6 T7 T8 T9 T- "
-             "load save mission place date saves time round level gold slots village castle island easy normal pro berserker last empty bad "
-             "hload hsave hback m0 m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 S0 S1 S2 S3 S4 S5 S6 S7 S8 S9 S: S/ S, S\u00b7 SA SB").split()
+# the list of saved games (runtime/card_list.cpp; DevJunior's picture of 27.12.2026: "que se vea igual al concepto"): enum kC...
+# in title_scene_draw.h has the same order. Noto Serif for the heading, Roboto Condensed for the rest (both SIL OFL 1.1).
+CARD_KEYS = ("head N0 N1 N2 N3 N4 N5 N6 N7 N8 N9 N[ N] "
+             "chapter final ended typewriter cleared T0 T1 T2 T3 T4 T5 T6 T7 T8 T9 T- T: "
+             "load save mission place saves time round level gold slots lastsave mode village castle island easy normal pro berserker last empty "
+             "nodata bad hload hsave hdelete hback hdetails m0 m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 "
+             "p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15 date continues health ask gone yes no "
+             "ptas S0 S1 S2 S3 S4 S5 S6 S7 S8 S9 S: S/ S, S- S\u2022 S[ S] SA SB SX SY S!").split()
+CARD_GOLD = "mission place time round level gold slots lastsave mode date continues health".split()  # (names of what follows)
 C = {
     "en": """SAVED GAMES|CHAPTER|FINAL CHAPTER|END OF CHAPTER|TYPEWRITER|GAME COMPLETED
-Choose the game to load|Choose where to save|Mission:|Place:|Date:|Saves:|Time:|Round:|Difficulty:|Pesetas:|Slot:|Village|Castle|Island|EASY|NORMAL|PROFESSIONAL|BERSERKER|LATEST SAVE|Empty slot|Damaged file|LOAD|SAVE|BACK
-Search the village for Ashley|Cross the valley|Reach the church by the lake|Rescue Ashley from the church|Hold out in the cabin|Get out of the village|Get through the castle|Find Ashley|Cross the mines|Cross the ruins|Defeat Salazar|Escape with Ashley|Defeat Krauser|Defeat Saddler""",
-    "es": """PARTIDAS GUARDADAS|CAPÍTULO|CAPÍTULO FINAL|FIN DE CAPÍTULO|MÁQUINA DE ESCRIBIR|JUEGO COMPLETADO
-Elige la partida que quieres cargar|Elige dónde guardar|Misión:|Ubicación:|Fecha:|Guardados:|Tiempo:|Ronda:|Dificultad:|Pesetas:|Ranura:|Pueblo|Castillo|Isla|FÁCIL|NORMAL|PROFESIONAL|BERSERKER|ÚLTIMO GUARDADO|Ranura vacía|Archivo dañado|CARGAR|GUARDAR|VOLVER
-Buscar a Ashley en el pueblo|Cruzar el valle|Llegar a la iglesia junto al lago|Rescatar a Ashley de la iglesia|Resistir en la cabaña|Salir del pueblo|Atravesar el castillo|Encontrar a Ashley|Cruzar las minas|Cruzar las ruinas|Derrotar a Salazar|Escapar con Ashley|Derrotar a Krauser|Derrotar a Saddler""",
+TYPEWRITER \u2022 SELECT FILE|TYPEWRITER \u2022 SELECT SLOT|Mission:|Location:|Saves|Time:|Round:|Difficulty:|Gold:|Slots:|Last save:|Mode:|Village|Castle|Island|EASY|NORMAL|PROFESSIONAL|BERSERKER|LATEST SAVE|EMPTY SLOT \u2022 NEW SAVE|No saved data|Damaged file|LOAD GAME|SAVE GAME|DELETE|BACK|CHAPTER DETAILS
+Search the village for the president's daughter|Cross the valley to the chief's house|Reach the church by the lake|Rescue Ashley from the church|Hold out in the cabin with Luis|Get out of the village with Ashley|Get through the castle with Ashley|Find Ashley|Cross the mines|Cross the underground ruins|Defeat Salazar|Escape the island with Ashley|Defeat Krauser|Defeat Saddler and rescue Ashley
+Forest road|Village square|Farm|Fish farm|Cable car|Church|Cemetery|Quarry|Lake|Cabin|Courtyard|Halls|Catapults|Dragon hall|Mine railway|Cliff
+Date:|Continues:|Health:|Delete this saved game?|This cannot be undone.|YES|NO""",
+    "es": """PARTIDAS GUARDADAS|CAPÍTULO|CAPÍTULO FINAL|FIN CAPÍTULO|MÁQUINA DE ESCRIBIR|JUEGO COMPLETADO
+MÁQUINA DE ESCRIBIR \u2022 SELECCIONAR ARCHIVO|MÁQUINA DE ESCRIBIR \u2022 SELECCIONAR RANURA|Misión:|Ubicación:|Guardados|Tiempo:|Ronda:|Dificultad:|Oro:|Ranuras:|Último guardado:|Modo:|Pueblo|Castillo|Isla|FÁCIL|NORMAL|PROFESIONAL|BERSERKER|ÚLTIMO GUARDADO|RANURA VACÍA \u2022 NUEVO GUARDADO|Sin datos guardados|Archivo dañado|CARGAR PARTIDA|GUARDAR PARTIDA|ELIMINAR|VOLVER|DETALLES DE CAPÍTULO
+Buscar a la hija del presidente en el pueblo|Cruzar el valle hasta la casa del jefe|Llegar a la iglesia junto al lago|Rescatar a Ashley de la iglesia|Resistir en la cabaña con Luis|Salir del pueblo con Ashley|Atravesar el castillo con Ashley|Encontrar a Ashley|Cruzar las minas|Cruzar las ruinas subterráneas|Derrotar a Salazar|Escapar de la isla con Ashley|Derrotar a Krauser|Derrotar a Saddler y rescatar a Ashley
+Camino del bosque|Plaza del pueblo|Granja|Piscifactoría|Teleférico|Iglesia|Cementerio|Cantera|Lago|Cabaña|Patio|Salones|Catapultas|Salón del dragón|Vagonetas de la mina|Acantilado
+Fecha:|Continuaciones:|Vida:|¿Eliminar esta partida?|No se puede deshacer.|SÍ|NO""",
     "de": """GESPEICHERTE SPIELE|KAPITEL|LETZTES KAPITEL|KAPITELENDE|SCHREIBMASCHINE|SPIEL BEENDET
-Welches Spiel soll geladen werden?|Wo soll gespeichert werden?|Auftrag:|Ort:|Datum:|Gespeichert:|Zeit:|Runde:|Schwierigkeit:|Peseten:|Platz:|Dorf|Burg|Insel|LEICHT|NORMAL|PROFI|BERSERKER|ZULETZT GESPEICHERT|Leerer Platz|Beschädigte Datei|LADEN|SPEICHERN|ZURÜCK
-Ashley im Dorf suchen|Das Tal durchqueren|Die Kirche am See erreichen|Ashley aus der Kirche retten|In der Hütte standhalten|Das Dorf verlassen|Durch die Burg gelangen|Ashley finden|Die Minen durchqueren|Die Ruinen durchqueren|Salazar besiegen|Mit Ashley fliehen|Krauser besiegen|Saddler besiegen""",
+SCHREIBMASCHINE \u2022 DATEI WÄHLEN|SCHREIBMASCHINE \u2022 PLATZ WÄHLEN|Auftrag:|Ort:|Speicherungen|Zeit:|Runde:|Schwierigkeit:|Gold:|Plätze:|Zuletzt:|Modus:|Dorf|Burg|Insel|LEICHT|NORMAL|PROFI|BERSERKER|ZULETZT GESPEICHERT|LEERER PLATZ \u2022 NEUER SPIELSTAND|Keine Daten gespeichert|Beschädigte Datei|SPIEL LADEN|SPIEL SPEICHERN|LÖSCHEN|ZURÜCK|KAPITELDETAILS
+Die Tochter des Präsidenten im Dorf suchen|Durch das Tal zum Haus des Anführers|Die Kirche am See erreichen|Ashley aus der Kirche retten|Mit Luis in der Hütte standhalten|Mit Ashley das Dorf verlassen|Mit Ashley durch die Burg|Ashley finden|Die Minen durchqueren|Die unterirdischen Ruinen durchqueren|Salazar besiegen|Mit Ashley von der Insel fliehen|Krauser besiegen|Saddler besiegen und Ashley retten
+Waldweg|Dorfplatz|Bauernhof|Fischfarm|Seilbahn|Kirche|Friedhof|Steinbruch|See|Hütte|Burghof|Säle|Katapulte|Drachensaal|Grubenbahn|Klippe
+Datum:|Fortsetzungen:|Leben:|Diesen Spielstand löschen?|Das kann nicht rückgängig gemacht werden.|JA|NEIN""",
     "fr": """PARTIES SAUVEGARDÉES|CHAPITRE|CHAPITRE FINAL|FIN DU CHAPITRE|MACHINE À ÉCRIRE|JEU TERMINÉ
-Choisissez la partie à charger|Choisissez où sauvegarder|Mission :|Lieu :|Date :|Sauvegardes :|Temps :|Tour :|Difficulté :|Pesetas :|Emplacement :|Village|Château|Île|FACILE|NORMAL|PROFESSIONNEL|BERSERKER|DERNIÈRE SAUVEGARDE|Emplacement vide|Fichier endommagé|CHARGER|SAUVEGARDER|RETOUR
-Chercher Ashley au village|Traverser la vallée|Atteindre l'église près du lac|Sauver Ashley de l'église|Tenir bon dans la cabane|Quitter le village|Traverser le château|Retrouver Ashley|Traverser les mines|Traverser les ruines|Vaincre Salazar|S'échapper avec Ashley|Vaincre Krauser|Vaincre Saddler""",
+MACHINE À ÉCRIRE \u2022 CHOISIR UN FICHIER|MACHINE À ÉCRIRE \u2022 CHOISIR UN EMPLACEMENT|Mission :|Lieu :|Sauvegardes|Temps :|Tour :|Difficulté :|Or :|Emplacements :|Dernière :|Mode :|Village|Château|Île|FACILE|NORMAL|PROFESSIONNEL|BERSERKER|DERNIÈRE SAUVEGARDE|EMPLACEMENT VIDE \u2022 NOUVELLE SAUVEGARDE|Aucune donnée|Fichier endommagé|CHARGER|SAUVEGARDER|SUPPRIMER|RETOUR|DÉTAILS DU CHAPITRE
+Chercher la fille du président au village|Traverser la vallée vers la maison du chef|Atteindre l'église près du lac|Sauver Ashley de l'église|Tenir bon dans la cabane avec Luis|Quitter le village avec Ashley|Traverser le château avec Ashley|Retrouver Ashley|Traverser les mines|Traverser les ruines souterraines|Vaincre Salazar|Fuir l'île avec Ashley|Vaincre Krauser|Vaincre Saddler et sauver Ashley
+Chemin forestier|Place du village|Ferme|Pisciculture|Téléphérique|Église|Cimetière|Carrière|Lac|Cabane|Cour|Salles|Catapultes|Salle du dragon|Wagonnets de la mine|Falaise
+Date :|Continuations :|Santé :|Supprimer cette sauvegarde ?|Cette action est définitive.|OUI|NON""",
     "it": """PARTITE SALVATE|CAPITOLO|CAPITOLO FINALE|FINE CAPITOLO|MACCHINA DA SCRIVERE|GIOCO COMPLETATO
-Scegli la partita da caricare|Scegli dove salvare|Missione:|Luogo:|Data:|Salvataggi:|Tempo:|Round:|Difficoltà:|Pesetas:|Slot:|Villaggio|Castello|Isola|FACILE|NORMALE|PROFESSIONISTA|BERSERKER|ULTIMO SALVATAGGIO|Slot vuoto|File danneggiato|CARICA|SALVA|INDIETRO
-Cercare Ashley nel villaggio|Attraversare la valle|Raggiungere la chiesa sul lago|Salvare Ashley dalla chiesa|Resistere nella capanna|Lasciare il villaggio|Attraversare il castello|Trovare Ashley|Attraversare le miniere|Attraversare le rovine|Sconfiggere Salazar|Fuggire con Ashley|Sconfiggere Krauser|Sconfiggere Saddler""",
+MACCHINA DA SCRIVERE \u2022 SELEZIONA FILE|MACCHINA DA SCRIVERE \u2022 SELEZIONA SLOT|Missione:|Luogo:|Salvataggi|Tempo:|Round:|Difficoltà:|Oro:|Slot:|Ultimo:|Modalità:|Villaggio|Castello|Isola|FACILE|NORMALE|PROFESSIONISTA|BERSERKER|ULTIMO SALVATAGGIO|SLOT VUOTO \u2022 NUOVO SALVATAGGIO|Nessun dato salvato|File danneggiato|CARICA PARTITA|SALVA PARTITA|ELIMINA|INDIETRO|DETTAGLI CAPITOLO
+Cercare la figlia del presidente nel villaggio|Attraversare la valle fino alla casa del capo|Raggiungere la chiesa sul lago|Salvare Ashley dalla chiesa|Resistere nella capanna con Luis|Lasciare il villaggio con Ashley|Attraversare il castello con Ashley|Trovare Ashley|Attraversare le miniere|Attraversare le rovine sotterranee|Sconfiggere Salazar|Fuggire dall'isola con Ashley|Sconfiggere Krauser|Sconfiggere Saddler e salvare Ashley
+Strada nel bosco|Piazza del villaggio|Fattoria|Allevamento ittico|Funivia|Chiesa|Cimitero|Cava|Lago|Capanna|Cortile|Saloni|Catapulte|Sala del drago|Carrelli della miniera|Scogliera
+Data:|Continua usati:|Salute:|Eliminare questa partita?|Non si può annullare.|SÌ|NO""",
     "pt": """JOGOS SALVOS|CAPÍTULO|CAPÍTULO FINAL|FIM DO CAPÍTULO|MÁQUINA DE ESCREVER|JOGO CONCLUÍDO
-Escolha o jogo para carregar|Escolha onde salvar|Missão:|Local:|Data:|Salvos:|Tempo:|Rodada:|Dificuldade:|Pesetas:|Espaço:|Vila|Castelo|Ilha|FÁCIL|NORMAL|PROFISSIONAL|BERSERKER|ÚLTIMO SALVO|Espaço vazio|Arquivo danificado|CARREGAR|SALVAR|VOLTAR
-Procurar Ashley na vila|Atravessar o vale|Chegar à igreja junto ao lago|Resgatar Ashley da igreja|Resistir na cabana|Sair da vila|Atravessar o castelo|Encontrar Ashley|Atravessar as minas|Atravessar as ruínas|Derrotar Salazar|Escapar com Ashley|Derrotar Krauser|Derrotar Saddler""",
+MÁQUINA DE ESCREVER \u2022 SELECIONAR ARQUIVO|MÁQUINA DE ESCREVER \u2022 SELECIONAR ESPAÇO|Missão:|Local:|Salvos|Tempo:|Rodada:|Dificuldade:|Ouro:|Espaços:|Último salvo:|Modo:|Vila|Castelo|Ilha|FÁCIL|NORMAL|PROFISSIONAL|BERSERKER|ÚLTIMO SALVO|ESPAÇO VAZIO \u2022 NOVO SALVO|Sem dados salvos|Arquivo danificado|CARREGAR JOGO|SALVAR JOGO|APAGAR|VOLTAR|DETALHES DO CAPÍTULO
+Procurar a filha do presidente na vila|Atravessar o vale até a casa do chefe|Chegar à igreja junto ao lago|Resgatar Ashley da igreja|Resistir na cabana com Luis|Sair da vila com Ashley|Atravessar o castelo com Ashley|Encontrar Ashley|Atravessar as minas|Atravessar as ruínas subterrâneas|Derrotar Salazar|Escapar da ilha com Ashley|Derrotar Krauser|Derrotar Saddler e resgatar Ashley
+Estrada da floresta|Praça da vila|Fazenda|Piscicultura|Teleférico|Igreja|Cemitério|Pedreira|Lago|Cabana|Pátio|Salões|Catapultas|Salão do dragão|Vagonetes da mina|Penhasco
+Data:|Continuações:|Vida:|Apagar este jogo salvo?|Não pode ser desfeito.|SIM|NÃO""",
     "ru": """СОХРАНЕНИЯ|ГЛАВА|ПОСЛЕДНЯЯ ГЛАВА|КОНЕЦ ГЛАВЫ|ПИШУЩАЯ МАШИНКА|ИГРА ПРОЙДЕНА
-Выберите игру для загрузки|Выберите место для сохранения|Задача:|Место:|Дата:|Сохранений:|Время:|Раунд:|Сложность:|Песеты:|Ячейка:|Деревня|Замок|Остров|ЛЕГКО|НОРМАЛЬНО|ПРОФЕССИОНАЛ|БЕРСЕРК|ПОСЛЕДНЕЕ|Пустая ячейка|Файл повреждён|ЗАГРУЗИТЬ|СОХРАНИТЬ|НАЗАД
-Найти Эшли в деревне|Пересечь долину|Добраться до церкви у озера|Спасти Эшли из церкви|Продержаться в хижине|Выбраться из деревни|Пройти через замок|Найти Эшли|Пройти через шахты|Пройти через руины|Победить Салазара|Сбежать вместе с Эшли|Победить Краузера|Победить Сэддлера""",
+ПИШУЩАЯ МАШИНКА \u2022 ВЫБОР ФАЙЛА|ПИШУЩАЯ МАШИНКА \u2022 ВЫБОР ЯЧЕЙКИ|Задача:|Место:|Сохранений|Время:|Раунд:|Сложность:|Золото:|Ячейки:|Последнее:|Режим:|Деревня|Замок|Остров|ЛЕГКО|НОРМАЛЬНО|ПРОФЕССИОНАЛ|БЕРСЕРК|ПОСЛЕДНЕЕ|ПУСТАЯ ЯЧЕЙКА \u2022 НОВОЕ СОХРАНЕНИЕ|Нет данных|Файл повреждён|ЗАГРУЗИТЬ|СОХРАНИТЬ|УДАЛИТЬ|НАЗАД|О ГЛАВЕ
+Найти дочь президента в деревне|Пройти через долину к дому вождя|Добраться до церкви у озера|Спасти Эшли из церкви|Продержаться в хижине с Луисом|Выбраться из деревни вместе с Эшли|Пройти через замок вместе с Эшли|Найти Эшли|Пройти через шахты|Пройти через подземные руины|Победить Салазара|Сбежать с острова вместе с Эшли|Победить Краузера|Победить Сэддлера и спасти Эшли
+Лесная дорога|Площадь деревни|Ферма|Рыбная ферма|Канатная дорога|Церковь|Кладбище|Карьер|Озеро|Хижина|Двор|Залы|Катапульты|Зал дракона|Шахтная дорога|Утёс
+Дата:|Продолжений:|Здоровье:|Удалить это сохранение?|Это нельзя отменить.|ДА|НЕТ""",
     "in": """GAME TERSIMPAN|BAB|BAB TERAKHIR|AKHIR BAB|MESIN KETIK|GAME TAMAT
-Pilih game yang akan dimuat|Pilih tempat menyimpan|Misi:|Lokasi:|Tanggal:|Simpanan:|Waktu:|Ronde:|Kesulitan:|Peseta:|Slot:|Desa|Kastel|Pulau|MUDAH|NORMAL|PROFESIONAL|BERSERKER|SIMPANAN TERBARU|Slot kosong|Berkas rusak|MUAT|SIMPAN|KEMBALI
-Cari Ashley di desa|Seberangi lembah|Capai gereja di tepi danau|Selamatkan Ashley dari gereja|Bertahan di pondok|Tinggalkan desa|Lewati kastel|Temukan Ashley|Lewati tambang|Lewati reruntuhan|Kalahkan Salazar|Kabur bersama Ashley|Kalahkan Krauser|Kalahkan Saddler""",
+MESIN KETIK \u2022 PILIH BERKAS|MESIN KETIK \u2022 PILIH SLOT|Misi:|Lokasi:|Simpanan|Waktu:|Ronde:|Kesulitan:|Emas:|Slot:|Terakhir:|Mode:|Desa|Kastel|Pulau|MUDAH|NORMAL|PROFESIONAL|BERSERKER|SIMPANAN TERBARU|SLOT KOSONG \u2022 SIMPANAN BARU|Tidak ada data|Berkas rusak|MUAT GAME|SIMPAN GAME|HAPUS|KEMBALI|DETAIL BAB
+Cari putri presiden di desa|Lewati lembah ke rumah kepala desa|Capai gereja di tepi danau|Selamatkan Ashley dari gereja|Bertahan di pondok bersama Luis|Keluar dari desa bersama Ashley|Lewati kastel bersama Ashley|Temukan Ashley|Lewati tambang|Lewati reruntuhan bawah tanah|Kalahkan Salazar|Kabur dari pulau bersama Ashley|Kalahkan Krauser|Kalahkan Saddler dan selamatkan Ashley
+Jalan hutan|Alun-alun desa|Peternakan|Tambak ikan|Kereta gantung|Gereja|Pemakaman|Tambang batu|Danau|Pondok|Halaman|Aula|Katapel|Aula naga|Kereta tambang|Tebing
+Tanggal:|Lanjutan:|Kesehatan:|Hapus simpanan ini?|Tidak dapat dibatalkan.|YA|TIDAK""",
     "hi": """सहेजे गए खेल|अध्याय|अंतिम अध्याय|अध्याय समाप्त|टाइपराइटर|खेल पूरा हुआ
-लोड करने के लिए खेल चुनें|सहेजने की जगह चुनें|मिशन|स्थान|तारीख|सेव|समय|राउंड|कठिनाई|पेसेटा|स्लॉट|गाँव|किला|द्वीप|आसान|सामान्य|प्रोफ़ेशनल|बर्सर्कर|आखिरी सेव|खाली स्लॉट|खराब फ़ाइल|लोड करें|सहेजें|वापस
-गाँव में एश्ली को खोजें|घाटी पार करें|झील के पास के चर्च तक पहुँचें|चर्च से एश्ली को बचाएँ|झोपड़ी में डटे रहें|गाँव से निकलें|किले को पार करें|एश्ली को खोजें|खदानें पार करें|खंडहर पार करें|सालाज़ार को हराएँ|एश्ली के साथ भागें|क्राउज़र को हराएँ|सैडलर को हराएँ""",
+टाइपराइटर में फ़ाइल चुनें|टाइपराइटर में स्लॉट चुनें|मिशन|स्थान|सेव|समय|राउंड|कठिनाई|सोना|स्लॉट|आखिरी सेव|मोड|गाँव|किला|द्वीप|आसान|सामान्य|प्रोफ़ेशनल|बर्सर्कर|आखिरी सेव|खाली स्लॉट|कोई डेटा नहीं|खराब फ़ाइल|खेल लोड करें|खेल सहेजें|हटाएँ|वापस|अध्याय का विवरण
+गाँव में राष्ट्रपति की बेटी को खोजें|घाटी पार करके मुखिया के घर जाएँ|झील के पास के चर्च तक पहुँचें|चर्च से एश्ली को बचाएँ|लुइस के साथ झोपड़ी में डटे रहें|एश्ली के साथ गाँव से निकलें|एश्ली के साथ किला पार करें|एश्ली को खोजें|खदानें पार करें|भूमिगत खंडहर पार करें|सालाज़ार को हराएँ|एश्ली के साथ द्वीप से भागें|क्राउज़र को हराएँ|सैडलर को हराकर एश्ली को बचाएँ
+जंगल का रास्ता|गाँव का चौक|खेत|मछली फ़ार्म|केबल कार|चर्च|कब्रिस्तान|खदान|झील|झोपड़ी|आँगन|हॉल|गुलेल|ड्रैगन हॉल|खदान की रेल|चट्टान
+तारीख|कंटिन्यू|सेहत|यह सेव हटाएँ|इसे वापस नहीं लाया जा सकता|हाँ|नहीं""",
     "zh": """已保存的游戏|章节|最终章|章节结束|打字机|游戏通关
-选择要读取的存档|选择保存位置|任务：|地点：|日期：|保存次数：|时间：|周目：|难度：|比塞塔：|栏位：|村庄|城堡|岛屿|简单|普通|专业|狂战士|最近存档|空栏位|文件损坏|读取|保存|返回
-在村庄寻找阿什莉|穿过山谷|前往湖边的教堂|从教堂救出阿什莉|坚守小屋|离开村庄|穿过城堡|找到阿什莉|穿过矿坑|穿过遗迹|击败萨拉扎|与阿什莉一起逃离|击败克劳瑟|击败萨德勒""",
+打字机 \u2022 选择存档|打字机 \u2022 选择栏位|任务：|地点：|次保存|时间：|周目：|难度：|金币：|栏位：|最近保存：|模式：|村庄|城堡|岛屿|简单|普通|专业|狂战士|最近存档|空栏位 \u2022 新存档|没有存档数据|文件损坏|读取存档|保存游戏|删除|返回|章节详情
+在村庄寻找总统的女儿|穿过山谷前往村长家|前往湖边的教堂|从教堂救出阿什莉|与路易斯坚守小屋|与阿什莉离开村庄|与阿什莉穿过城堡|找到阿什莉|穿过矿坑|穿过地下遗迹|击败萨拉扎|与阿什莉逃离岛屿|击败克劳瑟|击败萨德勒并救出阿什莉
+林间小路|村庄广场|农场|养鱼场|缆车|教堂|墓地|采石场|湖泊|小屋|庭院|大厅|投石机|龙之厅|矿车轨道|悬崖
+日期：|续关次数：|生命：|删除这个存档？|此操作无法撤销。|是|否""",
     "ar": """الألعاب المحفوظة|الفصل|الفصل الأخير|نهاية الفصل|آلة كاتبة|اكتملت اللعبة
-اختر اللعبة المراد تحميلها|اختر مكان الحفظ|المهمة|المكان|التاريخ|مرات الحفظ|الوقت|الجولة|الصعوبة|بيزيتا|الخانة|القرية|القلعة|الجزيرة|سهل|عادي|محترف|بيرسيركر|آخر حفظ|خانة فارغة|ملف تالف|تحميل|حفظ|رجوع
-البحث عن آشلي في القرية|عبور الوادي|الوصول إلى الكنيسة قرب البحيرة|إنقاذ آشلي من الكنيسة|الصمود في الكوخ|مغادرة القرية|عبور القلعة|العثور على آشلي|عبور المناجم|عبور الأنقاض|هزيمة سالازار|الهروب مع آشلي|هزيمة كراوزر|هزيمة سادلر""",
+الآلة الكاتبة واختيار الملف|الآلة الكاتبة واختيار الخانة|المهمة|المكان|مرات الحفظ|الوقت|الجولة|الصعوبة|الذهب|الخانات|آخر حفظ|الوضع|القرية|القلعة|الجزيرة|سهل|عادي|محترف|بيرسيركر|آخر حفظ|خانة فارغة|لا توجد بيانات محفوظة|ملف تالف|تحميل اللعبة|حفظ اللعبة|حذف|رجوع|تفاصيل الفصل
+البحث عن ابنة الرئيس في القرية|عبور الوادي إلى منزل الزعيم|الوصول إلى الكنيسة قرب البحيرة|إنقاذ آشلي من الكنيسة|الصمود في الكوخ مع لويس|مغادرة القرية مع آشلي|عبور القلعة مع آشلي|العثور على آشلي|عبور المناجم|عبور الأنقاض تحت الأرض|هزيمة سالازار|الهروب من الجزيرة مع آشلي|هزيمة كراوزر|هزيمة سادلر وإنقاذ آشلي
+طريق الغابة|ساحة القرية|المزرعة|مزرعة الأسماك|التلفريك|الكنيسة|المقبرة|المحجر|البحيرة|الكوخ|الفناء|القاعات|المجانيق|قاعة التنين|عربات المنجم|الجرف
+التاريخ|مرات المتابعة|الصحة|هل تريد حذف هذه اللعبة|لا يمكن التراجع عن ذلك|نعم|لا""",
 }
 
 
 def card(text):
-    a, b, c = text.split("\n")
+    a, b, missions, places, d = text.split("\n")
     head, rest = a.split("|", 1)
-    return "|".join([head, *"0123456789[]", rest, *"0123456789-", b, c, *"0123456789:/,\u00b7AB"])
+    return "|".join([head, *"0123456789[]", rest, *"0123456789-:", b, missions, places, d, "PTAS", *"0123456789:/,-\u2022[]ABXY!"])
 
 
 W = 1024
@@ -137,15 +162,15 @@ def main():
         if not of_card:
             size = SMALL if key in smalls else BIG
             return size, font(lang, text, size)
-        if key == "head" or key[0] == "B":
-            old = ImageFont.truetype(sys.argv[7], 52)
-            has = TTFont(sys.argv[7]).getBestCmap()
-            return 52, old if all(ord(c) in has for c in text) else font(lang, text, 48)
-        size = 29 if keys.index(key) >= first_small else 38
-        f = font(lang, text, size)
-        if all(ord(c) < 0x530 for c in text):
-            f.set_variation_by_axes([600 if size == 38 or text.endswith(":") else 500])
-        return size, f
+        serif, bold, middle, plain = sys.argv[7:11]
+        latin = all(ord(c) < 0x530 or c == "\u2022" for c in text)
+        if key == "head":
+            return 50, ImageFont.truetype(serif, 50) if latin else font(lang, text, 48)
+        size = 46 if key[0] == "N" and len(key) == 2 else 29 if keys.index(key) >= first_small else 38
+        if size == 29 and lang == "zh" and not latin:
+            size = 27
+        name = bold if size > 29 or key in ("yes", "no", "last") else middle if key in CARD_GOLD or key[:1] == "h" and key != "health" else plain
+        return size, ImageFont.truetype(name, size) if latin else font(lang, text, size)
 
     smalls = [k for k in OPTION_KEYS if len(k) > 2 and k[0] in "hq"] if of_options else SMALLS
 
@@ -173,7 +198,7 @@ def main():
             high = int(size * 1.6) // 2 * 2
             x0, _, x1, _ = f.getbbox(text, anchor="ls")
             wide = x1 - x0 + 4
-            if of_card and len(text) == 1 and key[0] in "BTS":  # (a figure keeps its own room, so a number is set as the font would)
+            if of_card and len(text) == 1 and key[0] in "NTS":  # (a figure keeps its own room, so a number is set as the font would)
                 x0, wide = 2, int(np.ceil(f.getlength(text)))
             assert wide <= W
             if x + wide > W or high != row:
@@ -198,7 +223,7 @@ def main():
     data = b"TSW1" + struct.pack("<II", len(langs), len(keys)) + b"".join(langs)
     open(out, "wb").write(data)
     print(len(data), "bytes,", len(langs), "languages, up to", max(s.height for s in sheets), "rows")
-    if len(sys.argv) > 6:
+    if len(sys.argv) > 6 and sys.argv[6]:
         all_ = Image.new("L", (W, sum(s.height for s in sheets)))
         y = 0
         for s in sheets:
