@@ -44,7 +44,9 @@ extern "C" void re4_add_frame_hook(void (*hook)(unsigned));                   //
 extern "C" int re4_hud_corner_rows(int* top, int* bottom);                     // runtime/picture.cpp
 extern "C" float re4_view_camera_aspect(void);
 extern "C" int re4_gx_wide_now(void);
+extern "C" float re4_hud_stretch(void);                                         // runtime/picture.cpp
 
+extern "C" int re4_card_desk(unsigned char* to);                                 // runtime/card_list.cpp
 extern "C" void re4_card_shots(unsigned char* to);                               // runtime/card_list.cpp
 extern "C" int re4_card_screen_open(void);                                       // runtime/memcard.cpp
 
@@ -98,7 +100,7 @@ unsigned load(u8* to, int set = kForest)
         unsigned bytes = 64 * 64, packed = 0;
         int ww = 8, wh = 8;
         const bool cross = set == kCrossOnly || set == kCrossSet;
-        if ((set != kForest && (i < kFilePics || i == kWords)) || ((i == kCardWords || i == kShots) && set != kCard) ||
+        if ((set != kForest && (i < kFilePics || i == kWords)) || ((i == kCardWords || i == kShots || i == kDesk) && set != kCard) ||
             (i == kOptionWords && (set == kCard || set == kCrossOnly)) || (i == kIcons && !cross)) {
             continue;
         }
@@ -138,6 +140,14 @@ unsigned load(u8* to, int set = kForest)
             if (to && !re4_shortcut_icons(to + out)) {
                 return 0;
             }
+        } else if (i == kDesk) {
+            m.w = 1024;
+            m.h = 472;
+            m.format = 4;
+            bytes = 1024 * 472 * 2;
+            if (to && !re4_card_desk(to + out)) {
+                return 0;
+            }
         } else if (i == kShots) {  // (RGB565)
             m.w = 640;
             m.h = 440;
@@ -153,7 +163,7 @@ unsigned load(u8* to, int set = kForest)
                 if (!inflate(p + at, packed, to + out, bytes)) {
                     return 0;
                 }
-            } else if (i != kWords && i != kOptionWords && i != kCardWords && i != kShots && i != kIcons) {
+            } else if (i != kWords && i != kOptionWords && i != kCardWords && i != kShots && i != kIcons && i != kDesk) {
                 for (int k = 0; k < 64 * 64; k++) {  // blocks of 8 x 4
                     const int x = k % 64, y = k / 64;
                     to[out + (y / 4 * 8 + x / 8) * 32 + (y & 3) * 8 + (x & 7)] = re4_title_made(i, x, y);
@@ -436,7 +446,7 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int
     if (what == kCardGlass) {
         const float edge = (scene.right - scene.left) * 0.035f;
         gTo.owner(who(kWhoCard));
-        scene.glass(scene.left + edge, gGlass[0], scene.right - edge, gGlass[1], 0.86f * clamp01(shown));
+        scene.glass(scene.left + edge, gGlass[0], scene.right - edge, gGlass[1], 0.97f * clamp01(shown));
         const Rgba gold = {0.93f, 0.74f, 0.41f, 0.70f * clamp01(shown)};
         scene.flat(kOver, scene.left + edge, gGlass[0] + 14.0f, scene.left + edge + 3.0f, gGlass[1] - 14.0f, gold, gold);
         shown = 1.0f;
@@ -444,6 +454,7 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int
         scene.cross();
         shown = 1.0f;
     } else if (what == kSavedGames) {
+        scene.desk(t);
         if (scene.saved) scene.savedGames(t);
         shown = 1.0f;
     } else if (what == kGameOptions) {
@@ -472,7 +483,8 @@ void drawNow(float shown, int what)
     CameraCurrentProjection();  // (as before every unit: a picture's first projection tells the renderer its shape)
     int top = 0, bottom = 448;
     re4_hud_corner_rows(&top, &bottom);
-    const float aspect = re4_gx_wide_now() == 1 ? re4_view_camera_aspect() : 4.0f / 3.0f;
+    // (DevJunior's picture of 27.12.2026, "no se ve igual al concepto": with "Stretched" everything of ours stood 1.22 too wide)
+    const float aspect = (re4_gx_wide_now() == 1 ? re4_view_camera_aspect() : 4.0f / 3.0f) * re4_hud_stretch();
     const float t = (float) ((now.tv_sec - gStart) % 3600) + (float) now.tv_nsec * 1e-9f;
     gAt = t;
     drawScene(t, aspect > 1.0f && aspect < 5.0f ? aspect : 4.0f / 3.0f, top, bottom, shown, what);
@@ -731,7 +743,7 @@ int re4_title_scene_test(int which)
         return had;
     }
     if (!place) {
-        const int set = which >= 20 && which < 22 ? kCrossSet : which >= 16 && which < 20 ? kCard : kForest;
+        const int set = which >= 20 && which < 23 ? kCrossSet : (which >= 16 && which < 20) || which == 23 ? kCard : kForest;
         const unsigned size = load(0, set);
         place = size ? (u8*) re4_mod_place_alloc(size, "the title's scene (test)") : 0;
         if (!place || load(place, set) != size) {
@@ -747,12 +759,13 @@ int re4_title_scene_test(int which)
         re4_title_menu_frame((which - 100) / 14, 1);
         return drawScene(20.0f + (float) (which - 100) / 30.0f, 1.7778f, 0, 448, 1.0f);
     }
-    if (which == 20 || which == 21) {  // the shortcut cross in the field, and in the case
-        re4_shortcut_try(which == 21);
+    if (which >= 20 && which < 23) {  // the shortcut cross in the field, in the case, and its row beside the commands
+        re4_shortcut_try(which - 20);
         return drawScene(14.0f, 1.7778f, 0, 448, 1.0f, kShortcuts);
     }
-    if (which >= 17 && which < 20) {  // the saved games, with the question, with the details
-        re4_card_list_test(which - 16);
+    if ((which >= 17 && which < 20) || which == 23) {  // the saved games, with the question, with the details, with "load it?"
+        re4_card_list_test(which == 23 ? 4 : which - 16);
+        if (gShots) re4_card_shots(gShots);
         const int quads = drawScene(14.0f, 1.7778f, 0, 448, 1.0f, kSavedGames);
         re4_card_list_test(0);
         return quads;

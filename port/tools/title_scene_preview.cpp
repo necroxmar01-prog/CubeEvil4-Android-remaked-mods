@@ -212,12 +212,15 @@ int main(int argc, char** argv)
             saved.rtl = len[2] != 0, saved.wide = wh[0], saved.high = wh[1], saved.box = cardBoxes;
         }
         fclose(w);
-        static const Saved kGames[] = {{1, 1, 1, 2, 0, 5, 0, 1, 12, 26, 21, 5, true, 2026, 4, 1661, 1, 12400, 0, 1200, 1200}, {1, 1, 2, 1, 0, 2, 1, 1, 12, 26, 21, 40, true, 2026, 5, 1722, 1, 8650, 2, 700, 1200},
-            {1, 1, 2, 2, 0, 6, 1, 1, 12, 27, 2, 10, true, 2026, 6, 2910, 1, 14200, 0, 900, 1200}, {0}, {0}, {1, 3, 2, 1, 1, 10, 6, 2, 12, 27, 2, 10, false, 2026, 26, 32910, 2, 214200, 3, 900, 1600},
-            {1, 5, 3, 2, 2, 15, 12, 3, 12, 20, 18, 9, false, 2026, 61, 61210, 1, 98000, 0, 1, 2}, {2}, {1, 2, 2, 1, 0, 9, 4, 0, 12, 20, 18, 9, false, 2026, 61, 61210, 1, 98000, 0, 1, 2}};
+        // (state, chapter, section, kind, where, spot, task, level, month, day, hour, minute, threat, own picture, year, saves ...)
+        static const Saved kGames[] = {{1, 1, 1, 1, 0, 0, 0, 1, 12, 15, 22, 5, 3, true, 2026, 1, 168, 1, 1500, 0, 1200, 1200}, {1, 1, 1, 1, 0, 2, 14, 1, 12, 15, 23, 5, 4, true, 2026, 2, 918, 1, 14300, 0, 1000, 1200},
+            {1, 1, 1, 1, 0, 19, 15, 1, 12, 15, 23, 30, 5, true, 2026, 3, 1591, 1, 18100, 0, 900, 1200}, {1, 1, 1, 2, 0, 17, 16, 1, 12, 16, 0, 5, 5, true, 2026, 4, 1661, 1, 19100, 0, 1200, 1200},
+            {1, 1, 2, 1, 0, 17, 16, 1, 12, 16, 1, 40, 5, true, 2026, 5, 1722, 1, 19100, 2, 700, 1200}, {1, 1, 2, 2, 0, 18, 17, 1, 12, 16, 2, 32, 6, true, 2026, 6, 2918, 1, 11500, 0, 976, 1200},
+            {0}, {0}, {1, 3, 2, 1, 1, 10, 7, 2, 12, 27, 2, 10, 7, false, 2026, 26, 32910, 2, 214200, 3, 900, 1600, 600, 720},
+            {1, 5, 3, 2, 2, 27, 12, 3, 12, 20, 18, 9, 10, false, 2026, 61, 61210, 1, 98000, 0, 1, 2}, {2}, {1, 2, 2, 1, 0, 9, 4, 0, 12, 20, 18, 9, 2, false, 2026, 61, 61210, 1, 98000, 0, 1, 2}};
         const int first = getenv("SAVED") ? atoi(getenv("SAVED")) : 0, chosen = getenv("CHOSEN") ? atoi(getenv("CHOSEN")) : first;
-        for (int i = 0; i < 9 && i + first < kSlots; i++) saved.slot[i + first] = kGames[i];
-        saved.cursor = chosen, saved.at = (float) chosen, saved.from = cardTop(saved, first), saved.last = first;
+        for (int i = 0; i < 12 && i + first < kSlots; i++) saved.slot[i + first] = kGames[i];
+        saved.cursor = chosen, saved.at = (float) chosen, saved.from = cardTop(saved, getenv("FIRST") ? atoi(getenv("FIRST")) : first), saved.last = first + 5;
         saved.over = getenv("OVER") ? atoi(getenv("OVER")) : 0;
         if (FILE* shots = getenv("SHOTS") ? fopen(getenv("SHOTS"), "rb") : nullptr) {  // (640 x 440, RGBA)
             gPic[kShots].f = 6, gPic[kShots].w = 640, gPic[kShots].h = 440;
@@ -225,6 +228,22 @@ int main(int argc, char** argv)
             if (fread(gPic[kShots].t.data(), 1, 640 * 440 * 4, shots) != 640 * 440 * 4) return 1;
             fclose(shots);
         }
+    }
+    // CARD_SCENE=card-scene.bin: the desk behind that list
+    if (FILE* w = getenv("CARD_SCENE") ? fopen(getenv("CARD_SCENE"), "rb") : nullptr) {
+        uint32_t len;
+        if (fread(magic, 4, 1, w) != 1 || fread(&len, 4, 1, w) != 1) return 1;
+        std::vector<uint8_t> d(len), raw(1024 * 472 * 2);
+        if (fread(d.data(), len, 1, w) != 1 || !inflate(d.data(), len, raw.data(), (unsigned) raw.size())) return 1;
+        gPic[kDesk].f = 6, gPic[kDesk].w = 1024, gPic[kDesk].h = 472, gPic[kDesk].t.assign(1024 * 472 * 4, 255);
+        for (int y = 0; y < 472; y++)
+            for (int x = 0; x < 1024; x++) {
+                const uint8_t* q = &raw[(size_t) (y / 4 * 256 + x / 4) * 32 + (y % 4 * 4 + x % 4) * 2];
+                const int c = q[0] << 8 | q[1];
+                uint8_t* o = &gPic[kDesk].t[((size_t) y * 1024 + x) * 4];
+                o[0] = (uint8_t) ((c >> 11) * 255 / 31), o[1] = (uint8_t) ((c >> 5 & 63) * 255 / 63), o[2] = (uint8_t) ((c & 31) * 255 / 31);
+            }
+        fclose(w);
     }
     // CROSS=1 | 2 (in the case), SHORTCUTS=shortcut-icons.bin or a mod's ui/shortcuts.dat: the shortcut cross
     Cross cross = {};
@@ -258,7 +277,7 @@ int main(int argc, char** argv)
             FILE* back = getenv("CARD_PICTURE") ? fopen(getenv("CARD_PICTURE"), "rb") : nullptr;
             for (size_t k = 0; back && k < gOut.size(); k++) gOut[k] = (float) fgetc(back) / 255.0f;
             if (back) fclose(back);
-            if (cross.shown > 0.0f) scene.cross(); else scene.savedGames(t0);
+            if (cross.shown > 0.0f) scene.cross(); else scene.desk(t0), scene.savedGames(t0);
         } else scene.draw(t0 + step * i);
         char name[512];
         snprintf(name, sizeof(name), "%s%04d.ppm", argv[2], i);

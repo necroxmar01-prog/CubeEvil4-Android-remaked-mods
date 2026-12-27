@@ -2,26 +2,28 @@
 # partidas"). Not a bug of the prototype: a feature of the mods. game/card.cpp: the load and save screen tells runtime/card_list.cpp
 # what the files' heads hold, and the list is drawn beside the typewriter in our look; a tap on a card chooses it; X deletes a file
 # after our question, by the steps the game has for a damaged one. The game's own steps, sounds and messages stay.
+# Its questions (load, save, save over, leave) are ours too: re4_card_ask, re4_card_answer.
 --- a/src/game/card.cpp
 +++ b/src/game/card.cpp
-@@ -40,6 +40,12 @@
+@@ -40,6 +40,14 @@
  u32 CRCCalc(u8* data, u32 len);
  int CRCVerify(u8* data, u32 len, u32 saved);
  void setMsgBG(int a, int flag);
 +/* port (patch 1052): the list of the saved games (runtime/card_list.cpp, runtime/title_scene.cpp) */
-+extern "C" void re4_card_list(int save, int step, int cursor, const u32* flags, u8* const* heads);
++extern "C" void re4_saved_list(int save, int step, int cursor, const u32* flags, u8* const* heads);
 +extern "C" void re4_card_list_queue(void);
 +extern "C" int re4_card_keys(void);
++extern "C" int re4_card_ask(int what);
++extern "C" int re4_card_answer(void);
 +extern "C" void re4_card_deleted(int slot);
 +extern "C" void re4_card_saving(int chapter);
  
  // Sub screen data archive (SndMem.sub_adr): offsets to its sub-files.
  // Archive header shared by the sub screen sound data (SndMem.sub_adr: [0] icon/banner TPL,
-@@ -501,6 +507,31 @@
-     case 1:
+@@ -502,6 +510,31 @@
          if (g_id->getAction() != 0) {
              break;
-+        }
+         }
 +        {   /* port (patch 1052): the list's own keys: a tap, the details, the question before a file is deleted */
 +            int act = re4_card_keys();
 +            if (act == 2 && m_SlotNo == 0) {
@@ -46,10 +48,70 @@
 +            } else if (act != 0) {
 +                break;
 +            }
-         }
++        }
          if (Key.rep & (KEY_UP | KEY_DOWN)) {
              if (Key.rep & KEY_UP) {
-@@ -2215,6 +2246,7 @@
+                 m_SaveNo--;
+@@ -514,6 +547,8 @@
+             }
+             m_SaveNo = m_SaveNo < 0 ? 19 : (m_SaveNo > 19 ? 0 : m_SaveNo);
+             break;
++        } else if ((Key.trg & KEY_B) && re4_card_ask(6)) { /* port (patch 1052): our questions; the answer in step 6 */
++            m_Rno1 = 6;
+         } else if (Key.trg & KEY_B) {
+             /*BF:ds1b*/
+             m_Rno0 = 5;
+@@ -576,25 +611,48 @@
+         break;
+     }
+     case 3:
++        if (re4_card_ask(5)) { /* port (patch 1052) */
++            m_Rno1 = 6;
++            break;
++        }
+         setMsgWindow(1, 1);
+         cardMesSet(MES_OVERWRITE_CONFIRM, 0, 0);
+         cMes.SetCursor(0, 1);
+         m_Rno1 = 6;
+         break;
+     case 4:
++        if (re4_card_ask(4)) { /* port (patch 1052) */
++            m_Rno1 = 6;
++            break;
++        }
+         setMsgWindow(1, 1);
+         cardMesSet(MES_SAVEFILE_CONFIRM, 0, 0);
+         cMes.SetCursor(0, 1);
+         m_Rno1 = 6;
+         break;
+     case 5:
++        if (re4_card_ask(3)) { /* port (patch 1052) */
++            m_Rno1 = 6;
++            break;
++        }
+         setMsgWindow(1, 1);
+         cardMesSet(MES_LOADFILE_CONFIRM, 0, 0);
+         cMes.SetCursor(0, 1);
+         m_Rno1 = 6;
+         break;
+     case 6:
+-        if (Key.trg & KEY_B) {
++        sel = re4_card_answer(); /* port (patch 1052) */
++        if (sel == 9) {          /* leave: as errorDisp after its question */
++            CoreSeCall(5, 0, 0, 0, 0);
++            m_Rno0 = 4;
++            m_Rno1 = 0;
++            m_Rno2 = 0;
++            m_Rno3 = 0;
++            cMes.Clear();
++            break;
++        }
++        if (sel >= 0) {
++        } else if (Key.trg & KEY_B) {
+             sel = 2;
+         } else {
+             sel = cMes.GetSelectMessage(0);
+@@ -2215,6 +2273,7 @@
  // Starts the save screen (save slot `no` preselected, `f` the save flags) and waits for it.
  void CardSave(int no, int f)
  {
@@ -57,11 +119,11 @@
      if (f & 2) {
          pG->CardStatus |= 8;
      }
-@@ -3057,6 +3089,8 @@
+@@ -3057,6 +3116,8 @@
          g_id->move(this);
          g_id->m_IdSave.move();
          g_id->m_IdSave.trans();
-+        re4_card_list(m_aMode, m_Rno0, m_SaveNo, m_Slot[m_SlotNo].FileInfo, m_pSaveInfo); /* port (patch 1052) */
++        re4_saved_list(m_aMode, m_Rno0, m_SaveNo, m_Slot[m_SlotNo].FileInfo, m_pSaveInfo); /* port (patch 1052) */
 +        re4_card_list_queue();
      }
  }

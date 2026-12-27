@@ -193,6 +193,13 @@ int gBoxLeftE4 = -1, gBoxBottomE1 = -1;
 
 }  // namespace
 
+// How much wider than high the screen shows a unit of the picture ("Stretched": the screen's aspect / (16/9)); for what the
+// port draws itself over the whole picture (title_scene.cpp)
+extern "C" float re4_hud_stretch(void)
+{
+    return gHudTop >= 0 ? gHudStretch : 1.0f;
+}
+
 extern "C" void re4_core_set_hud_layout(int rows, int stretch_e4, int flags)
 {
     const int top = rows & 0xFFFF, bottom = (rows >> 16) & 0xFFFF;

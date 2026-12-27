@@ -41,6 +41,14 @@ __asm__(".section .rodata\n"
         ".global re4_shortcut_icons_end\n"
         ".hidden re4_shortcut_icons_end\n"
         "re4_shortcut_icons_end:\n"
+        ".balign 32\n"
+        ".global re4_card_scene_file\n"
+        ".hidden re4_card_scene_file\n"
+        "re4_card_scene_file:\n"
+        ".incbin \"" RE4_CARD_SCENE "\"\n"
+        ".global re4_card_scene_end\n"
+        ".hidden re4_card_scene_end\n"
+        "re4_card_scene_end:\n"
         ".previous\n");
 extern "C" const unsigned char re4_title_scene_file[], re4_title_scene_end[], re4_title_words_file[], re4_title_words_end[];
 
@@ -79,4 +87,12 @@ extern "C" const unsigned char* re4_shortcut_icons_data(unsigned* size)
 {
     *size = (unsigned) (re4_shortcut_icons_end - re4_shortcut_icons_file);
     return re4_shortcut_icons_file;
+}
+
+// the desk behind the saved games (runtime/card_list.cpp; RE4_CARD_SCENE: data/card-scene.bin)
+extern "C" const unsigned char re4_card_scene_file[], re4_card_scene_end[];
+extern "C" const unsigned char* re4_card_scene_data(unsigned* size)
+{
+    *size = (unsigned) (re4_card_scene_end - re4_card_scene_file);
+    return re4_card_scene_file;
 }

@@ -362,9 +362,11 @@ set(RE4_TITLE_SCENE "${CMAKE_CURRENT_SOURCE_DIR}/data/title-scene.bin")
 set(RE4_TITLE_WORDS "${CMAKE_CURRENT_SOURCE_DIR}/data/title-words.bin")
 set(RE4_OPTION_WORDS "${CMAKE_CURRENT_SOURCE_DIR}/data/option-words.bin")
 set(RE4_CARD_WORDS "${CMAKE_CURRENT_SOURCE_DIR}/data/card-words.bin")
+# ... the desk behind the saved games (runtime/card_list.cpp; port/tools/card_scene.py)
+set(RE4_CARD_SCENE "${CMAKE_CURRENT_SOURCE_DIR}/data/card-scene.bin")
 set(RE4_SHORTCUT_ICONS "${CMAKE_CURRENT_SOURCE_DIR}/data/shortcut-icons.bin")
-set_source_files_properties(runtime/title_scene_file.cpp PROPERTIES OBJECT_DEPENDS "${RE4_TITLE_SCENE};${RE4_TITLE_WORDS};${RE4_OPTION_WORDS};${RE4_CARD_WORDS};${RE4_SHORTCUT_ICONS}"
-    COMPILE_DEFINITIONS "RE4_TITLE_SCENE=\"${RE4_TITLE_SCENE}\";RE4_TITLE_WORDS=\"${RE4_TITLE_WORDS}\";RE4_OPTION_WORDS=\"${RE4_OPTION_WORDS}\";RE4_CARD_WORDS=\"${RE4_CARD_WORDS}\";RE4_SHORTCUT_ICONS=\"${RE4_SHORTCUT_ICONS}\"")
+set_source_files_properties(runtime/title_scene_file.cpp PROPERTIES OBJECT_DEPENDS "${RE4_TITLE_SCENE};${RE4_TITLE_WORDS};${RE4_OPTION_WORDS};${RE4_CARD_WORDS};${RE4_CARD_SCENE};${RE4_SHORTCUT_ICONS}"
+    COMPILE_DEFINITIONS "RE4_TITLE_SCENE=\"${RE4_TITLE_SCENE}\";RE4_TITLE_WORDS=\"${RE4_TITLE_WORDS}\";RE4_OPTION_WORDS=\"${RE4_OPTION_WORDS}\";RE4_CARD_WORDS=\"${RE4_CARD_WORDS}\";RE4_CARD_SCENE=\"${RE4_CARD_SCENE}\";RE4_SHORTCUT_ICONS=\"${RE4_SHORTCUT_ICONS}\"")
 string(APPEND RE4_LINK_OBJECTS "runtime=$<TARGET_OBJECTS:re4_glue_obj>\n")
 
 # Portable C parts of the Dolphin SDK (src/lib), compiled unchanged: the heap

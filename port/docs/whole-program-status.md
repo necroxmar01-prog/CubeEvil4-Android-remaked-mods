@@ -27463,3 +27463,16 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - Halten (halbe Sekunde) steckt die Waffe weg wie bisher; Bewegung und Ton des Wechsels unverändert.
 - Umrisse: eigene, schlichte im Kern (`data/shortcut-icons.bin`); die des Mods nur im Paket (`ui/shortcuts.dat`, `port/tools/shortcut_icons.py`), nicht im Repository, weil sie nicht von uns sind.
 - Test: „quickslots“ (Plätze, Drücken, Halten), zwei Bilder mit dem Renderer der App. Auf dem Gerät und mit Disc-Daten ungetestet: das Zuweisen im Koffer.
+
+### 27.12.2026 (54): Spielstände wie im Konzept, eigene Aufnahmen, Kreuz im Koffer als Menüzeile
+
+Auslöser: DevJuniors Bilder vom Handy („no se ve igual al concepto y no da mucha información, no hay fotos“), sein sauberes Hintergrundbild („Por si te sirve“), „estira un poco el menú a la derecha“ und „en el inventario permitir equipar un arma en ese lugar“.
+
+- **Schrift 1,22-mal zu breit:** Beim Bildformat „Gestreckt“ zeigte die App das 16:9-Bild über den ganzen Schirm, unsere Zeichnungen rechneten das nicht ein. `re4_hud_stretch()` (picture.cpp) gilt jetzt für alle eigenen Bilder (Titel, Optionen, Spielstände, Kreuz). Buchstaben der Liste ein Fünftel kleiner gespeichert, damit dünne Striche beim Verkleinern bleiben.
+- **Hintergrund:** sein Bild des Schreibtischs (`data/card-scene.bin`, `port/tools/card_scene.py`) deckt das Bild des Spiels ganz ab, also scheinen die alten Wörter nicht mehr durch. Karten bis 95 % der Breite.
+- **Auftrag und Ort je Raum** (`kRooms` in card_list.cpp, nach den Kopfzeilen von `src/st1..st3`): 30 Aufträge, 36 Orte, elf Sprachen. Einzelheiten zusätzlich: Ashleys Leben, Bedrohung 1–10.
+- **Eigene Fragen** statt der Schrift des Spiels über der Liste: laden, speichern, überschreiben, verlassen (Patch 1052, `re4_card_ask`/`re4_card_answer`).
+- **Aufnahmen:** Es zählt das Bild, das vor dem markierten auf dem Schirm stand (vorher konnte es schon abgeblendet sein); schwarze werden verworfen. Aufgenommen wird beim Speichern, vor dem Kapitelende (Patch 1054), nach Betreten eines Raums und nach Ereignissen. Je Raum bleibt das letzte Bild (`memcard/shots/room-XXX.565`) für Stände ohne eigenes; ohne beides ein leerer Rahmen mit Kamera, keine Zeichnungen mehr.
+- **Kreuz im Koffer:** Unter den Befehlen einer Waffe steht eine eigene Zeile „Acceso rápido“ (hinunter und A, X oder antippen). Jede Waffe geht, auch eine, die die Liste nicht kennt (Patch 1053 neu).
+- **Namensgleichheit behoben:** `re4_card_list` gab es zweimal (Liste und Import/Export der App); unsere heißt `re4_saved_list`. Die Prüfungen „card“ und „pause“ des Kerntests schlugen dadurch fehl.
+- Test: i686, x86_64 und armhf (dort nur die bekannte Film-Prüfung), Bilder mit dem Renderer der App. Auf dem Gerät ungetestet.

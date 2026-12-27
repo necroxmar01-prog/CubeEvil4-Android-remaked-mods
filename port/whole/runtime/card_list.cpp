@@ -1,16 +1,20 @@
 // The saved games beside the typewriter (DevJunior, 27.12.2026, with a picture: "te propongo esto para la máquina de escribir",
 // "que se vea igual al concepto", "agrega la función de borrar partidas"): a card for each of the 20 places with its number, a
 // picture of the game, the chapter, the task, the place, how often saved, the time, the round, the difficulty and the money;
-// X deletes the chosen one after a question (the game's own way to delete a file, cCard::fileDelete), Y shows it larger. Compiled with the game's flags into libre4_main; patch
-// 1052 (game/card.cpp) asks it.
+// X deletes the chosen one after a question (the game's own way to delete a file, cCard::fileDelete), Y shows it larger. Behind it
+// all stands his own picture of the desk ("Por si te sirve"). The questions (load, save, save over, leave) are ours too. Compiled
+// with the game's flags into libre4_main; patch 1052 (game/card.cpp) asks it.
 //
 // All of it stands in the file's head, which the game reads anyway (the first 0x200 bytes at 0x2000: the start of the save
-// block, pG 0x4F80 on); nothing is read or written besides. The task goes by the chapter (words of our own, data/card-words.bin).
+// block, pG 0x4F80 on); nothing is read or written besides. The place and the task go by
+// the room (kRooms), else the task by the chapter (words of our own, data/card-words.bin).
 // The game's code stays in charge: its cursor, sounds, questions and messages (in its own letters, over our glass). Drawn by
 //
 // The pictures: a file holds none, so the core marks a picture of the game (re4_gx_shot) as the save screen opens and two seconds
 // after a room was entered, the app writes it small to memcard/shots/new.565, and once a file is written it is named after the
-// checksum of that file's head. A game saved before gets its picture when it is loaded the first time. Without one: a drawing.
+// checksum of that file's head. A game saved before gets its picture when it is loaded the first time. Without one (his
+// "no hay fotos", the same day: all his games are older than that) the last picture of that room, which the port keeps of every
+// room played in, else an empty frame ("no pongas eso, mejor toma captura cada que vaya guardar": no drawings in their place).
 // title_scene.cpp draws the list in place of the game's; without room for the pictures, or with the disc's look chosen, the game's list.
 #include "types.h"
 #include "global.h"
@@ -20,6 +24,7 @@
 #include "pad.h"
 #include "player.h"
 #include "snd.h"
+#include "title_inflate.h"
 #include "title_menu.h"
 
 #include <atomic>
@@ -35,6 +40,7 @@ extern "C" int re4_title_classic(void);                    // title_scene.cpp
 extern "C" void re4_card_shots_changed(void);              // title_scene.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // pad.cpp
 extern "C" const unsigned char* re4_card_words_data(unsigned* size);  // title_scene_file.cpp
+extern "C" const unsigned char* re4_card_scene_data(unsigned* size);
 
 using namespace titlescene;
 
@@ -52,39 +58,52 @@ struct Head {
     u32 crc, magic;
     OSCalendarTime time;
     u32 kind;
-    u8 pad_34[9];
+    u8 pad_34[8];
+    u8 threat;                // pG->Game_level
     u8 mode, chapter, mark;
     u16 saves, cleared, continues;
     u8 terminal, country;
     u32 seconds, pesetas;
     u16 room;
     u8 pad_52[6];
-    u16 health, healthMost;
+    u16 health, healthMost, ashley, ashleyMost;
 };
 
 // what there is to do in a chapter, by its number of 0..18 (sce_com.cpp getChapterSection: 1-1 .. 5-4, then the last)
 const signed char kTask[19] = {0, 1, 2, 3, 4, 5, 6, 6, 7, 7, 7, 8, 9, 10, 7, 11, 12, 13, 13};
 const signed char kSections[5] = {3, 3, 4, 4, 4};
-// where a room is, as far as the port's notes name it (title_words.py: the places' order); else only the village, castle, island
+// where a room is and what is to do there (title_words.py: the places' and the tasks' order), by what the decompiled rooms do
+// (src/st1..st3: the head of each file) and the port's notes; -1: only the village, castle or island, the chapter's task
 const struct {
     u16 room;
-    signed char spot;
-} kSpot[] = {{0x100, 0}, {0x101, 1}, {0x103, 2}, {0x104, 3}, {0x107, 3}, {0x10B, 8}, {0x10F, 4}, {0x117, 5}, {0x118, 6}, {0x119, 7}, {0x11B, 8}, {0x11C, 9},
-             {0x201, 11}, {0x205, 10}, {0x20A, 11}, {0x214, 12}, {0x222, 13}, {0x223, 14}, {0x300, 15}};
-
+    signed char spot, mission;
+} kRooms[] = {
+    {0x100, 0, 0}, {0x101, 1, 0}, {0x102, 16, 14}, {0x103, 2, 14}, {0x104, 17, 16}, {0x105, 18, 17}, {0x106, 19, 15}, {0x107, 3, 20}, {0x108, 6, 18}, {0x109, 9, -1}, {0x10a, 19, 19}, {0x10b, 8, 20}, {0x10c, 20, 21}, {0x10e, 16, 19}, {0x10f, 4, 5},
+    {0x111, 1, 5}, {0x112, 16, 5}, {0x113, 2, 5}, {0x117, 5, 3}, {0x118, 6, 3}, {0x119, 7, 19}, {0x11a, 8, 20}, {0x11b, 8, 20}, {0x11c, 9, 4}, {0x11d, 17, 5}, {0x11e, 17, 5}, {0x11f, 21, 22}, {0x120, 0, 0},
+    {0x200, 22, 6}, {0x201, 11, 6}, {0x202, 12, 6}, {0x203, 11, 7}, {0x204, 11, 7}, {0x205, 10, 7}, {0x206, 11, 7}, {0x207, 11, 23}, {0x208, 10, 23}, {0x209, 23, 23}, {0x20a, 11, -1}, {0x20b, 11, 23}, {0x20c, 23, 7}, {0x20d, 11, 7}, {0x20e, 25, 23}, {0x20f, 26, 8},
+    {0x210, 26, 8}, {0x211, 11, 23}, {0x212, 26, 8}, {0x213, 10, 7}, {0x214, 12, 7}, {0x216, 11, 7}, {0x217, 28, 10}, {0x218, 11, 7}, {0x219, 14, 8}, {0x21a, 26, 8}, {0x21b, 14, 8}, {0x21d, 27, 9}, {0x220, 11, 7}, {0x221, 24, 24}, {0x222, 13, 7}, {0x223, 14, 8}, {0x224, 26, 8},
+    {0x225, 27, 9}, {0x226, 11, 10}, {0x227, 28, 10}, {0x228, 29, 10}, {0x229, 24, 7}, {0x22a, 26, 8}, {0x22b, 26, 8},
+    {0x300, 15, 25}, {0x301, 35, 25}, {0x303, 30, 26}, {0x304, 30, 26}, {0x305, 30, 26}, {0x306, 30, 26}, {0x307, 30, 26}, {0x308, 30, 26}, {0x309, 30, 26}, {0x30a, 30, 11}, {0x30b, 34, 11}, {0x30c, 31, 27}, {0x30d, 30, 11}, {0x30e, 30, 26}, {0x30f, 33, 11},
+    {0x310, -1, 11}, {0x311, 34, 11}, {0x312, 27, -1}, {0x315, 31, 7}, {0x316, 30, 7}, {0x317, 27, 12}, {0x318, 32, 7}, {0x31a, 32, 7}, {0x31b, -1, 28}, {0x31c, 27, 12}, {0x31d, 27, 12}, {0x320, 33, 29}, {0x321, 33, 29}, {0x325, 31, 7}, {0x326, 30, 26}, {0x327, 33, 7},
+    {0x329, 30, 13}, {0x330, 14, 11}, {0x331, 14, 11}, {0x332, 34, 13}, {0x333, 35, 11},
+};
 // the pictures
 const int kShotWide = 160, kShotHigh = 88, kShotBytes = kShotWide * kShotHigh * 2;
 u32 gName[kSlots];          // the checksum of each file's head, 0 none
 u32 gLoaded;                // the game that was loaded and has no picture yet
 bool gWaiting;              // a file is being saved: the next new head gets the new picture
-u16 gRoom;                  // the room whose picture was asked for last
+u16 gWhere[kSlots];         // the room each file was saved in
+u16 gRoom, gShotRoom;       // the room Leon is in; the one whose picture was asked for last
+int gSince = 300;           // frames since the last such picture
 int gPlayed, gAsked;        // frames played in it; frames since it was asked for
 
 void path(char* to, unsigned size, u32 name)
 {
-    if (name) snprintf(to, size, "%s/memcard/shots/%08x.565", re4_data_dir(), (unsigned) name);
+    if (name >> 16 == 0xFFFF) snprintf(to, size, "%s/memcard/shots/room-%03x.565", re4_data_dir(), (unsigned) name & 0xFFFF);
+    else if (name) snprintf(to, size, "%s/memcard/shots/%08x.565", re4_data_dir(), (unsigned) name);
     else snprintf(to, size, "%s/memcard/shots/new.565", re4_data_dir());
 }
+const u32 kRoomShot = 0xFFFF0000u;  // | the room: the last picture of it (a checksum like that would only share it)
 // into `to` as the graphics chip reads RGB565, blocks of 4 x 4, `stride` pixels a row of the whole; 0: only whether it is there
 bool shot(u32 name, u8* to, int stride)
 {
@@ -110,13 +129,23 @@ bool shot(u32 name, u8* to, int stride)
     }
     return true;
 }
+// the newest picture also under this name
 void give(u32 name)
 {
     char from[1200], to[1200];
     path(from, sizeof(from), 0);
     path(to, sizeof(to), name);
-    if (name && rename(from, to) == 0) {
-        re4_log("saved games: the picture of %08x", (unsigned) name);
+    static char all[4 + kShotBytes];
+    FILE* f = name ? fopen(from, "rb") : 0;
+    const bool read = f && fread(all, 1, sizeof(all), f) == sizeof(all) && memcmp(all, "SHT1", 4) == 0;
+    if (f) fclose(f);
+    if (!read) {
+        return;
+    }
+    if (FILE* o = fopen(to, "wb")) {
+        const bool whole = fwrite(all, 1, sizeof(all), o) == sizeof(all);
+        if (fclose(o) != 0 || !whole) unlink(to);
+        else if (name >> 16 != 0xFFFF) re4_log("saved games: the picture of %08x", (unsigned) name);
     }
 }
 
@@ -126,26 +155,37 @@ void sound(int no)
     if (!gQuiet) SndCall(0, (u16) no, 0, 0, 0, 0);
 }
 
-// two seconds after a room was entered: its picture, for a game saved at a chapter's end, or for one just loaded
+// The pictures of what matters on the way (DevJunior: "utiliza imágenes del gameplay que tomes de puntos importantes"): two
+// seconds after a room was entered, a second and a half after an event ended, never two within ten seconds; for the room's games
+// without their own, for one just loaded, and until the next one for a game saved at a chapter's end
 void frameHook(unsigned)
 {
+    gSince += gSince < 300;
     if (gAsked > 0 && ++gAsked > 60) {
         gAsked = 0;
+        give(kRoomShot | gShotRoom);
         if (gLoaded && shot(0, 0, 0)) {
             give(gLoaded);
         }
         gLoaded = 0;
     }
     if (!pG || !pPL || pG->Rno0 != 3 || StaFlagChk(pG, STA_TITLE) || StaFlagChk(pG, STA_EVENT) || StaFlagChk(pG, STA_SUB_SCRN) || StaFlagChk(pG, STA_MOVIE_ON)) {
+        if (pG && pG->Rno0 == 3 && StaFlagChk(pG, STA_EVENT) && gPlayed > 60) {
+            gPlayed = 15;
+        }
         return;
     }
     if (pG->room_id != gRoom) {
         gRoom = pG->room_id;
         gPlayed = 0;
     }
-    if (++gPlayed == 60) {
+    if (++gPlayed == 60 && gSince < 300 && !gLoaded) {
+        gPlayed = 59;
+    } else if (gPlayed == 60) {
+        gSince = 0;
         re4_gx_shot();
         gAsked = 1;
+        gShotRoom = gRoom;
     }
 }
 
@@ -174,8 +214,11 @@ Saved read(const Head& h, unsigned flags)
     }
     const int stage = h.room >> 8;
     s.place = (signed char) (stage >= 1 && stage <= 3 ? stage - 1 : -1);
-    for (unsigned i = 0; i < sizeof(kSpot) / sizeof(kSpot[0]); i++) {
-        if (kSpot[i].room == h.room) s.spot = kSpot[i].spot;
+    for (unsigned i = 0; i < sizeof(kRooms) / sizeof(kRooms[0]); i++) {
+        if (kRooms[i].room == h.room) {
+            s.spot = kRooms[i].spot;
+            if (s.mission >= 0 && kRooms[i].mission >= 0) s.mission = kRooms[i].mission;
+        }
     }
     if (s.place < 0) {
         s.mission = -1;  // (another game than Leon's)
@@ -193,6 +236,11 @@ Saved read(const Head& h, unsigned flags)
     s.continues = h.continues;
     s.health = h.health;
     s.healthMost = h.healthMost;
+    s.threat = (signed char) (h.threat >= 1 && h.threat <= 10 ? h.threat : 0);
+    if (h.chapter >= 4) {  // (from the church on)
+        s.ashley = h.ashley;
+        s.ashleyMost = h.ashleyMost;
+    }
     return s;
 }
 
@@ -215,7 +263,7 @@ unsigned re4_card_words(unsigned char* to, int* w, int* h)
 
 // Patch 1052, cCard::screenTrans, every frame of the load (0) and save (1) screen: the step it is in, the chosen place, the
 // files' flags and heads
-void re4_card_list(int save, int step, int cursor, const u32* flags, u8* const* heads)
+void re4_saved_list(int save, int step, int cursor, const u32* flags, u8* const* heads)
 {
     static bool hooked;
     if (!hooked) {
@@ -259,7 +307,7 @@ void re4_card_list(int save, int step, int cursor, const u32* flags, u8* const* 
                 }
             }
             gName[i] = name;
-            s.shot = name && shot(name, 0, 0);
+            gWhere[i] = s.state == 1 ? h->room : 0;
             re4_card_shots_changed();
         } else {
             s.shot = pictured;
@@ -272,7 +320,7 @@ void re4_card_list(int save, int step, int cursor, const u32* flags, u8* const* 
             }
         }
     }
-    if (step == 3 && !save && gName[gList.cursor] && !gList.slot[gList.cursor].shot) {
+    if (step == 3 && !save && gName[gList.cursor] && gLoaded != gName[gList.cursor] && !shot(gName[gList.cursor], 0, 0)) {
         gLoaded = gName[gList.cursor];  // (it is loaded: its picture comes with the first room)
         gRoom = 0;
     }
@@ -297,14 +345,30 @@ void re4_card_saving(int chapter)
     gWaiting = true;
 }
 
-// title_scene.cpp: the pictures of all places into `to` (640 x 440, RGB565)
+// Patch 1054, SceSetChapterEnd, before it fades: the last picture of the chapter
+void re4_card_chapter_end(void)
+{
+    re4_gx_shot();
+    gAsked = 1;
+    gShotRoom = pG->room_id;
+}
+
+// title_scene.cpp: the desk into `to` (1024 x 472, RGB565)
+int re4_card_desk(unsigned char* to)
+{
+    unsigned size = 0;
+    const unsigned char* p = re4_card_scene_data(&size);
+    return size > 8 && memcmp(p, "CSC2", 4) == 0 && (p[4] | p[5] << 8 | p[6] << 16 | (unsigned) p[7] << 24) == size - 8 && inflate(p + 8, size - 8, to, 1024 * 472 * 2);
+}
+
+// title_scene.cpp: the pictures of all games into `to` (640 x 440, RGB565): the game's own, else its room's
 void re4_card_shots(unsigned char* to)
 {
-    memset(to, 0, kShotWide * 4 * kShotHigh * 5 * 2);
+    const int stride = kShotWide * 4;
+    memset(to, 0, stride * kShotHigh * 5 * 2);
     for (int i = 0; i < kSlots; i++) {
-        if (gList.slot[i].shot) {
-            gList.slot[i].shot = shot(gName[i], to + (i / 4) * (kShotHigh / 4) * (kShotWide) * 32 + (i % 4) * (kShotWide / 4) * 32, kShotWide * 4);
-        }
+        u8* at = to + (i / 4) * (kShotHigh / 4) * (stride / 4) * 32 + (i % 4) * (kShotWide / 4) * 32;
+        gList.slot[i].shot = gList.slot[i].state == 1 && ((gName[i] && shot(gName[i], at, stride)) || shot(kRoomShot | gWhere[i], at, stride));
     }
 }
 
@@ -336,7 +400,7 @@ int re4_card_at(float u, float v)
     re4_title_view(&left, &right, &top, &bottom);
     const float x = left + (right - left) * u, y = top + (bottom - top) * v;
     const CardPlace p = cardPlace(left, right);
-    if (gList.over == 1) {
+    if (gList.over == 1 || gList.over > 2) {
         const float side = (gList.rtl ? -1.0f : 1.0f) * (x - p.mid);
         return size(y - 350.0f) > 24.0f || size(size(side) - 95.0f) > 80.0f ? -1 : side < 0.0f ? 200 : 201;
     }
@@ -419,6 +483,40 @@ int re4_card_keys(void)
     return 0;
 }
 
+// Patch 1052, cCard::dataSelect: ours instead of the game's question (3 load the chosen game? 4 save here? 5 save over it? 6 leave
+// the screen?); 0 the game asks itself
+int re4_card_ask(int what)
+{
+    if (!gReady || gAtTime < 0.0f || re4_title_classic()) {
+        return 0;
+    }
+    gList.over = what;
+    gList.yes = what != 5;
+    gTap.store(0);
+    return 1;
+}
+// ... every frame until it is answered: 0 not yet, 1 yes, 2 no, 9 yes to leaving; -1 the question is not ours
+int re4_card_answer(void)
+{
+    CardList& l = gList;
+    if (l.over < 3) {
+        return -1;
+    }
+    const unsigned tap = gTap.exchange(0);
+    const int at = tap ? re4_card_at((float) (tap & 0x7FFF) / 32767.0f, (float) (tap >> 15 & 0x7FFF) / 32767.0f) : -1;
+    const bool yes = at == 200 || ((Key.trg & KEY_A) && l.yes), no = at == 201 || (Key.trg & (KEY_A | KEY_B));
+    if (yes || no) {
+        const int what = l.over;
+        l.over = 0;
+        return yes ? (what == 6 ? 9 : 1) : 2;
+    }
+    if (Key.trg & (KEY_LEFT | KEY_RIGHT)) {
+        l.yes = !l.yes;
+        sound(0x34);
+    }
+    return 0;
+}
+
 // Patch 1052: the chosen file is being deleted; its picture goes with it
 void re4_card_deleted(int slot)
 {
@@ -449,18 +547,19 @@ int re4_card_list_test(int draw)
     h->time.year = 2026, h->time.mon = 11, h->time.mday = 26, h->time.hour = 21, h->time.min = 5;
     *(Head*) room[1] = *h;
     h = (Head*) room[1];
-    h->kind = 1, h->mode = 6, h->chapter = 16, h->room = 0x320, h->cleared = 1, h->time.mday = 27;
+    h->kind = 1, h->mode = 6, h->chapter = 16, h->room = 0x320, h->cleared = 1, h->time.mday = 27, h->threat = 7, h->ashley = 500, h->ashleyMost = 600;
     flags[0] = flags[1] = flags[2] = 1;
     flags[3] = 3;
-    re4_card_list(0, 1, 0, flags, heads);
+    re4_saved_list(0, 1, 0, flags, heads);
     bad |= re4_card_saved(1.0f) == 0 ? 0 : 2;
-    re4_card_list(0, 2, 1, flags, heads);
+    re4_saved_list(0, 2, 1, flags, heads);
     const Saved &a = gList.slot[0], &b = gList.slot[1];
-    bad |= a.state == 1 && a.chapter == 1 && a.section == 1 && a.kind == 2 && a.place == 0 && a.mission == 0 && a.level == 1 && a.month == 12 && a.gold == 12400 && a.round == 1 ? 0 : 4;
-    bad |= b.chapter == 5 && b.section == 3 && b.place == 2 && b.mission == 12 && b.level == 2 && b.round == 2 && gList.last == 1 ? 0 : 8;
+    bad |= a.state == 1 && a.chapter == 1 && a.section == 1 && a.kind == 2 && a.place == 0 && a.mission == 3 && a.level == 1 && a.month == 12 && a.gold == 12400 && a.round == 1 ? 0 : 4;
+    bad |= b.chapter == 5 && b.section == 3 && b.place == 2 && b.mission == 29 && b.spot == 33 && b.threat == 7 && b.ashley == 500 && a.ashleyMost == 0 && b.level == 2 && b.round == 2 && gList.last == 1 ? 0 : 8;
     bad |= gList.slot[2].state == 2 && gList.slot[3].state == 2 && gList.slot[4].state == 0 ? 0 : 0x10;
     if (draw) {
-        gList.over = draw - 1;
+        static const unsigned char kOver[4] = {0, 1, 2, 3};
+        gList.over = kOver[draw - 1 & 3];
         return bad;
     }
     bad |= a.spot == 5 && a.health == 0 && cardTop(gList, 2) == 2.0f * (kCardHigh + kCardGap) && cardTop(gList, 5) == 4.0f * (kCardHigh + kCardGap) + kEmptyHigh + kCardGap ? 0 : 0x20;
@@ -492,10 +591,23 @@ int re4_card_list_test(int draw)
     re4_card_keys();
     Key.trg = KEY_A;
     bad |= re4_card_keys() == 2 && gList.over == 0 ? 0 : 0x800;
+    // our questions: "load it?" stands on yes, "save over it?" on no, leaving answers 9; none open: the game's
     Key.trg = 0;
-    re4_card_list(0, 2, 19, flags, heads);
+    bad |= re4_card_answer() == -1 && re4_card_ask(3) && re4_card_answer() == 0 ? 0 : 0x4000;
+    Key.trg = KEY_A;
+    bad |= re4_card_answer() == 1 && re4_card_ask(5) && re4_card_answer() == 2 && re4_card_ask(6) && re4_card_answer() == 9 ? 0 : 0x8000;
+    Key.trg = KEY_B;
+    bad |= re4_card_ask(4) && re4_card_answer() == 2 && re4_card_answer() == -1 ? 0 : 0x10000;
+    Key.trg = 0;
+    // the desk is whole, the rooms in their order
+    static u8 big[1024 * 472 * 2];
+    bad |= re4_card_desk(big) ? 0 : 0x20000;
+    for (unsigned i = 0; i < sizeof(kRooms) / sizeof(kRooms[0]); i++) {
+        bad |= kRooms[i].spot < 36 && kRooms[i].mission < 30 && (i == 0 || kRooms[i].room > kRooms[i - 1].room) ? 0 : 0x80000;
+    }
+    re4_saved_list(0, 2, 19, flags, heads);
     bad |= size(gFrom - (cardTop(gList, 20) - kCardGap - kListLow + kListTop)) < 0.1f ? 0 : 0x1000;
-    re4_card_list(0, 0, 0, flags, heads);
+    re4_saved_list(0, 0, 0, flags, heads);
     memset(gList.slot, 0, sizeof(gList.slot));
     memset(gName, 0, sizeof(gName));
     gQuiet = false;

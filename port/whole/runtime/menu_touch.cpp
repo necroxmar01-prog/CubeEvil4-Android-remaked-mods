@@ -83,6 +83,7 @@ extern GLOBAL_WK* pG;
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_touch_item_keys(int curCol, int col, int n, int combine, u64* keys, int* count);
 extern "C" void re4_touch_file_keys(int mode, int cursor, int target, u64* keys, int* count);
+extern "C" int re4_shortcut_takes(float u, float v);  // runtime/shortcuts.cpp
 
 namespace {
 
@@ -207,6 +208,27 @@ extern "C" int re4_touch_unit_hit(const ID_UNIT* unit, f32 u, f32 v)
         }
     }
     return inQuad(qu, qv, u, v) ? 1 : 0;
+}
+
+// The upright box round an id unit as it is drawn: left, top, right, bottom of the picture, 0..1; 0 when it cannot be seen
+extern "C" int re4_touch_unit_box(const ID_UNIT* unit, f32* box)
+{
+    if (!unit || unit->be_flag == 0xFF) {
+        return 0;
+    }
+    Mtx m;
+    PSMTXConcat(IDSystem::m_scrn_mat, unit->mat, m);
+    for (int i = 0; i < 4; i++) {
+        f32 u, v;
+        if (!project(m, unit->ver[i].x, unit->ver[i].y, unit->ver[i].z, &u, &v)) {
+            return 0;
+        }
+        box[0] = i == 0 || u < box[0] ? u : box[0];
+        box[1] = i == 0 || v < box[1] ? v : box[1];
+        box[2] = i == 0 || u > box[2] ? u : box[2];
+        box[3] = i == 0 || v > box[3] ? v : box[3];
+    }
+    return 1;
 }
 
 // The cell of board b under (u, v): cells of kCell, x right, y down (local y negative), z 0, in
@@ -361,6 +383,9 @@ void caseScreen(SUB_SCREEN* wk, SsPzzlMain* main, f32 u, f32 v)
         pickCell(wk, pl, u, v, "combine");
     } else if (child == main->command) {
         int x, y;
+        if (re4_shortcut_takes(u, v)) {
+            return;  // (its own row, or its cross is open: runtime/shortcuts.cpp)
+        }
         commandMenu(wk, main->command, 6, false, cellAt(pl, u, v, &x, &y) != 0, u, v);
     }
 }

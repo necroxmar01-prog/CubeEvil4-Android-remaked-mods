@@ -6,8 +6,10 @@
 // to put the weapon away).
 //
 // What lies where: a weapon or grenade Leon gets goes to the first free place, of its kind's direction before the others; in the
-// case, with a weapon's commands open, X opens the cross and the player puts it where he wants (patch 1053, ss_pzzl.cpp
-// PieceCommand); what lay there takes its old place. A place whose weapon is gone is free again. Kept in memcard/shortcuts.dat,
+// case a weapon's commands have one more, "set a shortcut" (DevJunior, 27.12.2026, 13:16: "en el inventario permitir equipar un
+// arma en ese lugar para poder poner las armas especiales en la cruceta"; until then only X, which still does it): it opens the
+// cross and the player puts the weapon where he wants (patch 1053, ss_pzzl.cpp PieceCommand); what lay there takes its old place.
+// Whatever Leon can take in hand can lie there, also a weapon the list below does not know. A place whose weapon is gone is free again. Kept in memcard/shortcuts.dat,
 // one for all saved games.
 //
 // The shapes: data/shortcut-icons.bin, plain ones of our own; a mod's file ui/shortcuts.dat takes their place (dvd.cpp;
@@ -15,6 +17,7 @@
 #include "types.h"
 #include "global.h"
 #include "main.h"
+#include "id_sys.h"
 #include "item.h"
 #include "mes.h"
 #include "snd.h"
@@ -36,6 +39,7 @@ extern "C" void re4_cross_fresh(void);
 extern "C" int re4_quick_slots_on(void);                                    // aim_options.cpp
 extern "C" int re4_hud_off_now(void);                                       // health_bars.cpp
 extern "C" int re4_shortcut_at(float u, float v);
+extern "C" int re4_touch_unit_box(const ID_UNIT* unit, float* box);  // menu_touch.cpp
 extern MessageControl cMes;
 
 using namespace titlescene;
@@ -58,11 +62,19 @@ int gFrames;                // frames the cross still shows
 int gChosen = -1;
 u16 gSetting;               // the item that is being put into a place, 0 none
 int gSettingAt;
-bool gHint;                 // a weapon's commands are open: what X does
+bool gHint;                 // a weapon's commands are open: our row beside them
+bool gHere;                 // the cursor is on it
+float gRow[4];              // where it is: left, top, right, bottom, 0..1
+bool gQuiet;                // the runtime test: no sounds, nothing drawn
 Cross gCross;
 Box gWord[kOWordCount];
 std::atomic<unsigned> gTap(0);
 u16 gCell[256];             // an item's shape: cell + 1
+
+void sound(int no)
+{
+    if (!gQuiet) SndCall(0, (u16) no, 0, 0, 0, 0);
+}
 
 cItem* owned(u16 id)
 {
@@ -76,6 +88,13 @@ int kindOf(u16 id)
         if (kKind[i].id == id) return i;
     }
     return -1;
+}
+
+// Leon can take it in hand: a weapon or something to throw (cItemMgr::arm)
+bool fits(u16 id)
+{
+    const int type = id ? itemType((ITEM_ID) id) : 0;
+    return kindOf(id) >= 0 || type == 1 || type == 3;
 }
 
 int placeOf(u16 id)
@@ -105,7 +124,7 @@ void read()
     }
     for (int i = 0; i < 8; i++) {
         const u16 id = (u16) (b[4 + i * 2] | b[5 + i * 2] << 8);
-        gPlace[i] = kindOf(id) >= 0 && placeOf(id) < 0 ? id : 0;
+        gPlace[i] = fits(id) && placeOf(id) < 0 ? id : 0;
     }
 }
 
@@ -119,6 +138,7 @@ void write()
         b[5 + i * 2] = (u8) (gPlace[i] >> 8);
     }
     name(path, sizeof(path));
+    if (gQuiet) return;
     if (FILE* f = fopen(path, "wb")) {
         fwrite(b, 1, sizeof(b), f);
         fclose(f);
@@ -168,15 +188,48 @@ void look(float shown)
     c.shown = shown;
     c.assign = gSetting != 0;
     c.hint = gHint && !gSetting;
+    c.here = gHere;
+    memcpy(c.row, gRow, sizeof(c.row));
     c.chosen = gSetting ? gSettingAt : gChosen;
     c.item = gSetting && gSetting < 256 ? (short) (gCell[gSetting] - 1) : -1;
     for (int i = 0; i < 8; i++) {
         cItem* p = owned(gPlace[i]);
         c.place[i].cell = p && gPlace[i] < 256 ? (short) (gCell[gPlace[i]] - 1) : -1;
-        const int kind = p ? kindOf(gPlace[i]) : -1;
-        c.place[i].rounds = !p ? -1 : kKind[kind].dir == 3 || gPlace[i] == 0x35 || gPlace[i] == 0x17 || gPlace[i] == 0x6D ? p->num : ItemMgr.bulletNum(p);
+        c.place[i].rounds = !p ? -1 : itemType((ITEM_ID) gPlace[i]) != 1 || gPlace[i] == 0x35 || gPlace[i] == 0x17 || gPlace[i] == 0x6D ? p->num : ItemMgr.bulletNum(p);
     }
 }
+
+// our row under the window of the game's commands (above it where there is no room), as wide as it
+void rowPlace(ID_UNIT** id, int num)
+{
+    float all[4] = {}, bar[4] = {}, b[4];
+    bool any = false;
+    for (int i = 0; i < num * 2 + 6 && i < 16; i++) {
+        if (!re4_touch_unit_box(id[i], b)) {
+            continue;
+        }
+        for (int k = 0; k < 4; k++) {
+            all[k] = !any || (k < 2 ? b[k] < all[k] : b[k] > all[k]) ? b[k] : all[k];
+        }
+        any = true;
+    }
+    const bool rows = num > 0 && re4_touch_unit_box(id[6], bar);
+    float high = rows ? (bar[3] - bar[1]) * 1.25f : 0.0f;
+    if (!any || all[2] - all[0] < 0.05f || all[2] - all[0] > 0.7f || all[3] - all[1] > 0.8f) {  // (not a window we know)
+        all[0] = 0.36f, all[2] = 0.64f, all[1] = 0.80f, all[3] = 0.88f;
+    }
+    high = high < 0.062f ? 0.062f : high > 0.085f ? 0.085f : high;
+    float mid = (all[0] + all[2]) * 0.5f, half = (all[2] - all[0]) * 0.5f;
+    half = half < 0.125f ? 0.125f : half;
+    mid = mid < half + 0.01f ? half + 0.01f : mid > 0.99f - half ? 0.99f - half : mid;
+    const float under = all[3] + 0.010f;
+    gRow[0] = mid - half;
+    gRow[2] = mid + half;
+    gRow[1] = under + high < 0.97f ? under : all[1] - 0.010f - high < 0.02f ? 0.97f - high : all[1] - 0.010f - high;
+    gRow[3] = gRow[1] + high;
+}
+
+bool onRow(float u, float v) { return u >= gRow[0] && u <= gRow[2] && v >= gRow[1] && v <= gRow[3]; }
 
 void drawHud(void*) { re4_cross_draw(0); }
 void drawCase(void*) { re4_cross_draw(1); }
@@ -218,57 +271,95 @@ void re4_shortcut_frame(void)
     }
     const float in = (float) (kShow - gFrames + 1) / 4.0f, out = (float) gFrames / (float) kFade;
     gFrames--;
-    gHint = false;
+    gHint = gHere = false;
     gSetting = 0;
     look(clamp01(in < out ? in : out));
     AddOtDirect(0x13, &gCross, (void (*)()) drawHud, 0xFFFF, 0x1000, 0, 0.0f);
 }
 
-// Patch 1053, PieceCommand::move, every frame a piece's commands are open: X opens the cross for it. 1: the keys are ours
-int re4_shortcut_command(cItem* item)
+// Patch 1053, PieceCommand::init: the commands open anew
+void re4_shortcut_command_open(void)
 {
-    const int kind = item && re4_quick_slots_on() && pG->pl_type != 1 ? kindOf(item->id) : -1;
+    gHint = gHere = false;
+    gSetting = 0;
+    gTap.store(0);
+}
+
+// Patch 1053, PieceCommand::move, every frame a piece's commands are open: `id` the window's units (id[6 + 2 i] the light on
+// command i), `menu` the chosen one, `old` the one the light is on. Our row lies after the last one. 1: the keys were ours
+int re4_shortcut_command(cItem* item, ID_UNIT** id, int num, s8* menu, u8* old)
+{
     const unsigned tap = gTap.exchange(0);
-    if (kind < 0) {
-        gSetting = 0;
+    if (!item || (!re4_quick_slots_on() && !gQuiet) || pG->pl_type == 1 || !fits(item->id)) {
+        re4_shortcut_command_open();
         return 0;
     }
+    const float u = (float) (tap & 0x7FFF) / 32767.0f, v = (float) (tap >> 15 & 0x7FFF) / 32767.0f;
     int ours = 0;
     if (gSetting) {
         ours = 1;
         const int dir = Key.trg & KEY_UP ? 0 : Key.trg & KEY_RIGHT ? 1 : Key.trg & KEY_DOWN ? 2 : Key.trg & KEY_LEFT ? 3 : -1;
-        const int at = tap ? re4_shortcut_at((float) (tap & 0x7FFF) / 32767.0f, (float) (tap >> 15 & 0x7FFF) / 32767.0f) : -1;
-        if (at >= 0 && at == gSettingAt) {
-            put(gSetting, at);
-            gSetting = 0;
-            SndCall(0, 4, 0, 0, 0, 0);
-        } else if (at >= 0 || dir >= 0) {
-            gSettingAt = at >= 0 ? at : gSettingAt / 2 == dir ? gSettingAt ^ 1 : dir * 2;
-            SndCall(0, 6, 0, 0, 0, 0);
-        } else if (Key.trg & KEY_A) {
+        const int at = tap ? re4_shortcut_at(u, v) : -1;
+        if ((at >= 0 && at == gSettingAt) || (at < 0 && dir < 0 && (Key.trg & KEY_A))) {
             put(gSetting, gSettingAt);
             gSetting = 0;
-            SndCall(0, 4, 0, 0, 0, 0);
+            sound(4);
+        } else if (at >= 0 || dir >= 0) {
+            gSettingAt = at >= 0 ? at : gSettingAt / 2 == dir ? gSettingAt ^ 1 : dir * 2;
+            sound(6);
         } else if (Key.trg & (KEY_B | 0x00020000)) {
             gSetting = 0;
-            SndCall(0, 5, 0, 0, 0, 0);
+            sound(5);
         }
-    } else if (Key.trg & 0x00020000) {
-        fill();
-        gSetting = item->id;
-        gSettingAt = placeOf(item->id) >= 0 ? placeOf(item->id) : kKind[kind].dir * 2;
-        ours = 1;
-        SndCall(0, 0xC, 0, 0, 0, 0);
+    } else {
+        const bool open = (Key.trg & 0x00020000) || (gHere && (Key.trg & KEY_A)) || (tap && gHint && onRow(u, v));
+        if (open) {
+            fill();
+            const int kind = kindOf(item->id);
+            gSetting = item->id;
+            gSettingAt = placeOf(item->id) >= 0 ? placeOf(item->id) : kind >= 0 ? kKind[kind].dir * 2 : 2;
+            ours = 1;
+            sound(4);
+        } else if (gHere) {
+            // (a tap on one of the game's commands has already put the cursor there, menu_touch.cpp)
+            const bool up = (Key.rep & KEY_UP) != 0, down = (Key.rep & KEY_DOWN) != 0, tapped = *menu < num;
+            if (up || down || tapped) {
+                gHere = false;
+                if (!tapped) *menu = (s8) (up ? num - 1 : 0);
+                *old = 0xFF;  // (the game puts its light on again)
+                if (up || down) {
+                    sound(0xA);
+                    Key.rep &= ~(u64) (KEY_UP | KEY_DOWN);
+                }
+            } else {
+                ours = (Key.trg & KEY_B) ? 0 : 1;
+            }
+        } else if (((Key.rep & KEY_DOWN) && *menu == num - 1) || ((Key.rep & KEY_UP) && *menu == 0)) {
+            gHere = true;
+            *menu = (s8) num;
+            for (int i = 0; i < num; i++) {
+                id[6 + i * 2]->be_flag &= ~8;
+            }
+            sound(0xA);
+            ours = 1;
+        }
     }
     if (!gHint) {
         re4_cross_fresh();
+        re4_log("shortcuts: the row beside the commands of item 0x%x", (unsigned) item->id);
     }
     gHint = true;
+    rowPlace(id, num);
     look(1.0f);
-    const Message& like = *(const Message*) cMes.getWork();
-    AddOtDirect(like.m_ot_type, &gCross, (void (*)()) drawCase, like.m_ot_no, 0x1000, 0, 0.0f);
+    if (!gQuiet) {
+        const Message& like = *(const Message*) cMes.getWork();
+        AddOtDirect(like.m_ot_type, &gCross, (void (*)()) drawCase, like.m_ot_no, 0x1000, 0, 0.0f);
+    }
     return ours;
 }
+
+// menu_touch.cpp: a tap that is not for the game's commands
+int re4_shortcut_takes(float u, float v) { return gSetting || (gHint && onRow(u, v)) ? 1 : 0; }
 
 // menu_touch.cpp, any thread
 void re4_shortcut_tap(float u, float v)
@@ -366,23 +457,67 @@ int re4_shortcut_test(int places)
     int bad = gPlace[0] == 0x23 && gPlace[1] == 0x25 && gPlace[2] == 0x2C && gPlace[4] == 0x2E && gPlace[6] == 0x01 ? 0 : 1;
     gPlace[0] = 0x2C, gPlace[2] = 0x23;  // (as after `put`: the shotgun up, the handgun right)
     bad |= re4_shortcut_pick(1) == ItemMgr.search((ITEM_ID) 0x23) || ItemMgr.weapon() == ItemMgr.search((ITEM_ID) 0x23) ? 0 : 2;
+    // the row after a weapon's three commands: down from the last one onto it, up off it, A opens the cross; then the shotgun
+    // goes to the left, twice for the outer place, and what lay there takes its place
+    static ID_UNIT unit[12];
+    ID_UNIT* id[12];
+    for (int i = 0; i < 12; i++) {
+        memset((void*) &unit[i], 0, sizeof(ID_UNIT));
+        unit[i].be_flag = 0xFF;  // (not to be seen: the row takes its own place)
+        id[i] = &unit[i];
+    }
+    const KEY keep = Key;
+    s8 menu = 2;
+    u8 old = 2;
+    gQuiet = true;
+    re4_shortcut_command_open();
+    gPlace[7] = 0x02;
+    cItem* gun = ItemMgr.search((ITEM_ID) 0x2C);
+    const auto press = [&](u64 trg, u64 rep) {
+        Key.trg = trg;
+        Key.rep = rep;
+        return re4_shortcut_command(gun, id, 3, &menu, &old);
+    };
+    bad |= press(0, 0) == 0 && gHint && !gHere ? 0 : 4;
+    bad |= press(KEY_DOWN, KEY_DOWN) == 1 && gHere && menu == 3 ? 0 : 8;
+    bad |= press(KEY_UP, KEY_UP) == 0 && !gHere && menu == 2 && old == 0xFF ? 0 : 0x10;
+    press(KEY_DOWN, KEY_DOWN);
+    bad |= press(KEY_A, 0) == 1 && gSetting == 0x2C && gSettingAt == 0 && re4_shortcut_takes(0.5f, 0.5f) ? 0 : 0x20;
+    press(KEY_LEFT, KEY_LEFT);
+    press(KEY_LEFT, KEY_LEFT);
+    bad |= gSettingAt == 7 ? 0 : 0x40;
+    bad |= press(KEY_A, 0) == 1 && !gSetting && gPlace[7] == 0x2C && gPlace[0] == 0x02 ? 0 : 0x80;
+    menu = 0;  // a tap on the row
+    gHere = false;
+    re4_shortcut_tap((gRow[0] + gRow[2]) * 0.5f, (gRow[1] + gRow[3]) * 0.5f);
+    bad |= press(0, 0) == 1 && gSetting == 0x2C ? 0 : 0x100;
+    bad |= press(KEY_B, 0) == 1 && !gSetting ? 0 : 0x200;
+    bad |= fits(0x35) && fits(0x37) && fits(0x34) && fits(0x36) && fits(0x01) && !fits(0x04) && !fits(0x06) ? 0 : 0x400;
+    if (bad) re4_log("  shortcuts: failed checks 0x%x", bad);
+    re4_shortcut_command_open();
+    gQuiet = false;
+    Key = keep;
     memset(gPlace, 0, sizeof(gPlace));
     gChanged = false;
     return bad;
 }
 
 // title_scene.cpp's picture for the test: `assign` with a weapon being put into a place
+// 2: the row beside the commands
 void re4_shortcut_try(int assign)
 {
     Cross& c = gCross;
+    static const float kRow[4] = {0.40f, 0.55f, 0.66f, 0.62f};
     static const short kCells[8] = {0, 1, 2, 3, 6, -1, 9, 11}, kRounds[8] = {10, 6, 0, 30, 5, -1, 3, 1};
     for (int i = 0; i < 8; i++) {
         c.place[i].cell = kCells[i];
         c.place[i].rounds = kRounds[i];
     }
     c.shown = 1.0f;
-    c.assign = assign != 0;
-    c.hint = false;
+    c.assign = assign == 1;
+    c.hint = assign == 2;
+    c.here = true;
+    memcpy(c.row, kRow, sizeof(c.row));
     c.chosen = assign ? 5 : 2;
     c.item = 3;
 }

@@ -76,10 +76,11 @@ def options(text):
 CARD_KEYS = ("head N0 N1 N2 N3 N4 N5 N6 N7 N8 N9 N[ N] "
              "chapter final ended typewriter cleared T0 T1 T2 T3 T4 T5 T6 T7 T8 T9 T- T: "
              "load save mission place saves time round level gold slots lastsave mode village castle island easy normal pro berserker last empty "
-             "nodata bad hload hsave hdelete hback hdetails m0 m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 "
-             "p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 p15 date continues health ask gone yes no "
+             "nodata bad hload hsave hdelete hback hdetails m0 m1 m2 m3 m4 m5 m6 m7 m8 m9 " + " ".join("m%d" % i for i in range(10, 30)) + " "
+            
+             + " ".join("p%d" % i for i in range(36)) + " date continues health ask gone yes no ashley threat askload asksave askover askquit "
              "ptas S0 S1 S2 S3 S4 S5 S6 S7 S8 S9 S: S/ S, S- S\u2022 S[ S] SA SB SX SY S!").split()
-CARD_GOLD = "mission place time round level gold slots lastsave mode date continues health".split()  # (names of what follows)
+CARD_GOLD = "mission place time round level gold slots lastsave mode date continues health ashley threat".split()  # (names of what follows)
 C = {
     "en": """SAVED GAMES|CHAPTER|FINAL CHAPTER|END OF CHAPTER|TYPEWRITER|GAME COMPLETED
 TYPEWRITER \u2022 SELECT FILE|TYPEWRITER \u2022 SELECT SLOT|Mission:|Location:|Saves|Time:|Round:|Difficulty:|Gold:|Slots:|Last save:|Mode:|Village|Castle|Island|EASY|NORMAL|PROFESSIONAL|BERSERKER|LATEST SAVE|EMPTY SLOT \u2022 NEW SAVE|No saved data|Damaged file|LOAD GAME|SAVE GAME|DELETE|BACK|CHAPTER DETAILS
@@ -139,10 +140,51 @@ Tanggal:|Lanjutan:|Kesehatan:|Hapus simpanan ini?|Tidak dapat dibatalkan.|YA|TID
 }
 
 
-def card(text):
+# what there is to do and where, room by room (card_list.cpp's kRooms): the missions 14 to 29, the places 16 to 35 (the first ones stand in C),
+# then the case's owner, how hard the game is on him just now and the questions
+MORE = {
+    "en": """Cross the farm and follow the road|Get past the boulders and search the house|Bring the two halves of the emblem together|Find the key in the chief's house|Solve the riddle of the cemetery|Cross the quarry towards the lake|Defeat the monster of the lake|Recover the insignia at the dam|Defeat Chief Mendez|Gather the pieces of the crest|Survive the Verdugo|Get onto the island|Get the card for Ashley's cell|Free Ashley from the cell|Escape the caged creature|Advance with the helicopter's support
+Tunnel|Valley|Chief's house|Boulder road|Dam|Barn|Castle gate|Gallery|Sewers|Hedge maze|Mines|Ruins|Clock tower|Throne room|Laboratory|Cells|Laser corridor|Enemy camp|Crane|Dock
+Ashley:|Threat:|Load this game?|Save here?|Overwrite this game?|Leave this screen?""",
+    "es": """Cruzar la granja y seguir el camino|Esquivar las rocas y registrar la casa|Reunir las dos mitades del emblema|Encontrar la llave en la casa del jefe|Resolver el acertijo del cementerio|Cruzar la cantera hacia el lago|Derrotar al monstruo del lago|Recuperar la insignia de la presa|Derrotar al jefe Méndez|Reunir las piezas del escudo|Sobrevivir al Verdugo|Entrar en la isla|Conseguir la tarjeta de la celda de Ashley|Liberar a Ashley de la celda|Escapar de la criatura enjaulada|Avanzar con el apoyo del helicóptero
+Túnel|Valle|Casa del jefe|Camino de las rocas|Presa|Granero|Puerta del castillo|Galería|Alcantarillas|Laberinto|Minas|Ruinas|Torre del reloj|Salón del trono|Laboratorio|Celdas|Pasillo de láseres|Campamento enemigo|Grúa|Muelle
+Ashley:|Amenaza:|¿Cargar esta partida?|¿Guardar aquí?|¿Sobrescribir esta partida?|¿Salir de esta pantalla?""",
+    "de": """Den Bauernhof durchqueren und dem Weg folgen|An den Felsen vorbei das Haus durchsuchen|Die zwei Hälften des Emblems vereinen|Den Schlüssel im Haus des Anführers finden|Das Rätsel des Friedhofs lösen|Durch den Steinbruch zum See|Das Ungeheuer im See besiegen|Die Insignie am Damm holen|Häuptling Mendez besiegen|Die Teile des Wappens sammeln|Den Verdugo überleben|Auf die Insel gelangen|Die Karte für Ashleys Zelle holen|Ashley aus der Zelle befreien|Der Kreatur im Käfig entkommen|Mit Hilfe des Hubschraubers vorrücken
+Tunnel|Tal|Haus des Anführers|Felsenweg|Damm|Scheune|Burgtor|Galerie|Kanalisation|Heckenlabyrinth|Minen|Ruinen|Uhrturm|Thronsaal|Labor|Zellen|Lasergang|Feindlager|Kran|Anleger
+Ashley:|Bedrohung:|Diesen Spielstand laden?|Hier speichern?|Diesen Spielstand überschreiben?|Diesen Bildschirm verlassen?""",
+    "fr": """Traverser la ferme et suivre la route|Éviter les rochers et fouiller la maison|Réunir les deux moitiés de l'emblème|Trouver la clé dans la maison du chef|Résoudre l'énigme du cimetière|Traverser la carrière vers le lac|Vaincre le monstre du lac|Récupérer l'insigne au barrage|Vaincre le chef Mendez|Réunir les pièces du blason|Survivre au Verdugo|Entrer sur l'île|Obtenir la carte de la cellule d'Ashley|Libérer Ashley de la cellule|Échapper à la créature en cage|Avancer avec l'appui de l'hélicoptère
+Tunnel|Vallée|Maison du chef|Chemin des rochers|Barrage|Grange|Porte du château|Galerie|Égouts|Labyrinthe|Mines|Ruines|Tour de l'horloge|Salle du trône|Laboratoire|Cellules|Couloir des lasers|Camp ennemi|Grue|Quai
+Ashley :|Menace :|Charger cette partie ?|Sauvegarder ici ?|Écraser cette sauvegarde ?|Quitter cet écran ?""",
+    "it": """Attraversare la fattoria e seguire la strada|Evitare i massi e perquisire la casa|Riunire le due metà dell'emblema|Trovare la chiave nella casa del capo|Risolvere l'enigma del cimitero|Attraversare la cava verso il lago|Sconfiggere il mostro del lago|Recuperare l'insegna alla diga|Sconfiggere il capo Mendez|Raccogliere i pezzi dello stemma|Sopravvivere al Verdugo|Entrare nell'isola|Ottenere la tessera della cella di Ashley|Liberare Ashley dalla cella|Fuggire dalla creatura in gabbia|Avanzare con l'appoggio dell'elicottero
+Tunnel|Valle|Casa del capo|Strada dei massi|Diga|Fienile|Porta del castello|Galleria|Fogne|Labirinto|Miniere|Rovine|Torre dell'orologio|Sala del trono|Laboratorio|Celle|Corridoio laser|Campo nemico|Gru|Molo
+Ashley:|Minaccia:|Caricare questa partita?|Salvare qui?|Sovrascrivere questa partita?|Uscire da questa schermata?""",
+    "pt": """Atravessar a fazenda e seguir a estrada|Desviar das pedras e revistar a casa|Reunir as duas metades do emblema|Encontrar a chave na casa do chefe|Resolver o enigma do cemitério|Atravessar a pedreira até o lago|Derrotar o monstro do lago|Recuperar a insígnia na represa|Derrotar o chefe Mendez|Reunir as peças do brasão|Sobreviver ao Verdugo|Entrar na ilha|Obter o cartão da cela de Ashley|Libertar Ashley da cela|Escapar da criatura enjaulada|Avançar com o apoio do helicóptero
+Túnel|Vale|Casa do chefe|Estrada das pedras|Represa|Celeiro|Portão do castelo|Galeria|Esgotos|Labirinto|Minas|Ruínas|Torre do relógio|Sala do trono|Laboratório|Celas|Corredor de lasers|Acampamento inimigo|Guindaste|Cais
+Ashley:|Ameaça:|Carregar este jogo?|Salvar aqui?|Sobrescrever este jogo?|Sair desta tela?""",
+    "ru": """Пройти ферму и идти по дороге|Уйти от валунов и обыскать дом|Соединить две половины эмблемы|Найти ключ в доме вождя|Разгадать загадку кладбища|Пройти через карьер к озеру|Победить чудовище озера|Забрать знак у плотины|Победить вождя Мендеса|Собрать части герба|Выстоять против Вердуго|Попасть на остров|Добыть карту от камеры Эшли|Освободить Эшли из камеры|Уйти от твари в клетке|Наступать при поддержке вертолёта
+Туннель|Долина|Дом вождя|Дорога валунов|Плотина|Амбар|Ворота замка|Галерея|Канализация|Лабиринт|Шахты|Руины|Часовая башня|Тронный зал|Лаборатория|Камеры|Лазерный коридор|Лагерь врага|Кран|Причал
+Эшли:|Угроза:|Загрузить эту игру?|Сохранить здесь?|Перезаписать сохранение?|Выйти с этого экрана?""",
+    "in": """Lewati peternakan dan ikuti jalan|Hindari batu besar dan periksa rumah|Satukan dua belahan emblem|Temukan kunci di rumah kepala desa|Pecahkan teka-teki pemakaman|Lewati tambang batu ke danau|Kalahkan monster danau|Ambil lencana di bendungan|Kalahkan kepala desa Mendez|Kumpulkan bagian lambang|Bertahan dari Verdugo|Masuk ke pulau|Dapatkan kartu sel Ashley|Bebaskan Ashley dari sel|Kabur dari makhluk di kandang|Maju dengan bantuan helikopter
+Terowongan|Lembah|Rumah kepala desa|Jalan batu besar|Bendungan|Lumbung|Gerbang kastel|Galeri|Saluran bawah tanah|Labirin|Tambang|Reruntuhan|Menara jam|Ruang takhta|Laboratorium|Sel tahanan|Lorong laser|Kamp musuh|Derek|Dermaga
+Ashley:|Ancaman:|Muat game ini?|Simpan di sini?|Timpa simpanan ini?|Keluar dari layar ini?""",
+    "hi": """खेत पार करके रास्ते पर बढ़ें|चट्टानों से बचकर घर की तलाशी लें|चिह्न के दोनों हिस्से जोड़ें|मुखिया के घर में चाबी खोजें|कब्रिस्तान की पहेली सुलझाएँ|खदान पार करके झील तक जाएँ|झील के राक्षस को हराएँ|बाँध से निशान वापस लाएँ|मुखिया मेंडेज़ को हराएँ|ढाल के टुकड़े इकट्ठा करें|वर्दुगो से बचें|द्वीप में घुसें|एश्ली की कोठरी का कार्ड पाएँ|एश्ली को कोठरी से छुड़ाएँ|पिंजरे के जीव से भागें|हेलिकॉप्टर की मदद से आगे बढ़ें
+सुरंग|घाटी|मुखिया का घर|चट्टानों का रास्ता|बाँध|खलिहान|किले का द्वार|गैलरी|नाले|भूलभुलैया|खदानें|खंडहर|घंटाघर|सिंहासन कक्ष|प्रयोगशाला|कोठरियाँ|लेज़र गलियारा|दुश्मन का शिविर|क्रेन|घाट
+एश्ली|खतरा|यह खेल लोड करें|यहाँ सहेजें|इस सेव को बदलें|इस स्क्रीन से बाहर जाएँ""",
+    "zh": """穿过农场沿路前进|躲开巨石并搜查房屋|合并两半徽章|在村长家找到钥匙|解开墓地的谜题|穿过采石场前往湖边|击败湖中怪物|在水坝取回徽记|击败村长门德斯|收集纹章碎片|从行刑者手中活下来|潜入岛屿|取得阿什莉牢房的门卡|从牢房救出阿什莉|逃离笼中怪物|在直升机支援下推进
+隧道|山谷|村长家|巨石小路|水坝|谷仓|城堡大门|画廊|下水道|迷宫|矿坑|遗迹|钟楼|王座厅|实验室|牢房|激光走廊|敌人营地|起重机|码头
+阿什莉：|威胁：|读取这个存档？|在这里保存？|覆盖这个存档？|离开此画面？""",
+    "ar": """عبور المزرعة ومتابعة الطريق|تفادي الصخور وتفتيش المنزل|جمع نصفي الشعار|العثور على المفتاح في منزل الزعيم|حل لغز المقبرة|عبور المحجر نحو البحيرة|هزيمة وحش البحيرة|استعادة الشارة من السد|هزيمة الزعيم مينديز|جمع قطع الدرع|النجاة من فيردوغو|دخول الجزيرة|الحصول على بطاقة زنزانة آشلي|تحرير آشلي من الزنزانة|الهروب من المخلوق المحبوس|التقدم بدعم المروحية
+النفق|الوادي|منزل الزعيم|طريق الصخور|السد|الحظيرة|بوابة القلعة|المعرض|المجاري|المتاهة|المناجم|الأنقاض|برج الساعة|قاعة العرش|المختبر|الزنازين|ممر الليزر|معسكر العدو|الرافعة|الرصيف
+آشلي|الخطر|تحميل هذه اللعبة|الحفظ هنا|الكتابة فوق هذا الحفظ|مغادرة هذه الشاشة""",
+}
+
+
+def card(text, more):
     a, b, missions, places, d = text.split("\n")
+    m, p, q = more.split("\n")
+    assert (len(m.split("|")), len(p.split("|")), len(q.split("|"))) == (16, 20, 6), more
     head, rest = a.split("|", 1)
-    return "|".join([head, *"0123456789[]", rest, *"0123456789-:", b, missions, places, d, "PTAS", *"0123456789:/,-\u2022[]ABXY!"])
+    return "|".join([head, *"0123456789[]", rest, *"0123456789-:", b, missions, m, places, p, d, q, "PTAS", *"0123456789:/,-\u2022[]ABXY!"])
 
 
 W = 1024
@@ -154,7 +196,7 @@ def main():
     keys = OPTION_KEYS if of_options else KEYS
     texts = {k: options(v) for k, v in O.items()} if of_options else {k: v + "|" + BY for k, v in T.items()}
     if of_card:
-        keys, texts = CARD_KEYS, {k: card(v) for k, v in C.items()}
+        keys, texts = CARD_KEYS, {k: card(v, MORE[k]) for k, v in C.items()}
     first_small = CARD_KEYS.index("load")
 
     def style(key, lang, text):
@@ -164,12 +206,13 @@ def main():
             return size, font(lang, text, size)
         serif, bold, middle, plain = sys.argv[7:11]
         latin = all(ord(c) < 0x530 or c == "\u2022" for c in text)
+        # (a texel is 1.25 of the design's: kCardTexel in title_scene_draw.h; larger ones lost thin strokes when they were shrunk)
         if key == "head":
-            return 50, ImageFont.truetype(serif, 50) if latin else font(lang, text, 48)
-        size = 46 if key[0] == "N" and len(key) == 2 else 29 if keys.index(key) >= first_small else 38
-        if size == 29 and lang == "zh" and not latin:
-            size = 27
-        name = bold if size > 29 or key in ("yes", "no", "last") else middle if key in CARD_GOLD or key[:1] == "h" and key != "health" else plain
+            return 40, ImageFont.truetype(serif, 40) if latin else font(lang, text, 38)
+        size = 37 if key[0] == "N" and len(key) == 2 else 23 if keys.index(key) >= first_small else 30
+        if size == 23 and lang == "zh" and not latin:
+            size = 22
+        name = bold if size > 23 or key in ("yes", "no", "last") else middle if key in CARD_GOLD or key[:1] == "h" and key != "health" else plain
         return size, ImageFont.truetype(name, size) if latin else font(lang, text, size)
 
     smalls = [k for k in OPTION_KEYS if len(k) > 2 and k[0] in "hq"] if of_options else SMALLS
@@ -199,14 +242,14 @@ def main():
             x0, _, x1, _ = f.getbbox(text, anchor="ls")
             wide = x1 - x0 + 4
             if of_card and len(text) == 1 and key[0] in "NTS":  # (a figure keeps its own room, so a number is set as the font would)
-                x0, wide = 2, int(np.ceil(f.getlength(text)))
+                x0, wide = 2, int(round(f.getlength(text)))
             assert wide <= W
-            old = next((r for r in rows if r[2] == high and r[0] + wide <= W), None) if of_options else None
-            if old:  # (the options have so many words that a row's rest counts)
+            old = next((r for r in rows if r[2] == high and r[0] + wide <= W), None) if of_options or of_card else None
+            if old:  # (there are so many words that a row's rest counts)
                 px, py = old[0], old[1]
                 old[0] += wide + 4
             else:
-                if x + wide > W or high != row or of_options:
+                if x + wide > W or high != row or of_options or of_card:
                     x, y, row = 0, y + row, high
                 px, py = x, y
                 x += wide + 4

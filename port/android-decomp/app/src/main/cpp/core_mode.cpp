@@ -1824,6 +1824,12 @@ void SaveCardShot(bool wide) {
   std::vector<std::uint8_t> px;
   gx->SetOverlay(re4gx::GxOverlay());  // (the next picture's present sets it again)
   if (!gx->ReadPresented(w, h, 0, (h - full) / 2, w, full, 0, 0, &px) || px.size() != static_cast<size_t>(w) * h * 4) return;
+  unsigned long long light = 0;
+  for (size_t i = 0; i < px.size(); i += 4) light += px[i] + px[i + 1] + px[i + 2];
+  const double mean = static_cast<double>(light) / (3.0 * w * h);
+  static unsigned told;
+  if (++told <= 30) LOG("saved games: a picture of the game, mean light %.1f%s", mean, mean < 4.0 ? " (black: not kept)" : "");
+  if (mean < 4.0) return;  // (faded out: the one before stays)
   std::vector<unsigned char> out = {'S', 'H', 'T', '1'};
   for (int y = 0; y < h; y += 2)
     for (int x = 0; x < w; x += 2) {
@@ -3471,9 +3477,13 @@ bool drawGx() {
       }
     }
     if (!between) {
+      // the picture for the saved games: what stood on the screen before the marked one (that one may already be the fade
+      // before the save screen); of two marked in a row (one may be dropped) the first
+      static unsigned flagsBefore = 0;
       const unsigned chunkFlags = chunk->flags;
+      if ((chunkFlags & RE4_GX_CHUNK_SHOT) && !(flagsBefore & RE4_GX_CHUNK_SHOT)) SaveCardShot((flagsBefore & RE4_GX_CHUNK_WIDE) != 0);
+      flagsBefore = chunkFlags;
       gx->Run(*chunk);
-      if (chunkFlags & RE4_GX_CHUNK_SHOT) SaveCardShot((chunkFlags & RE4_GX_CHUNK_WIDE) != 0);
       picturesMade++;
       drewNew = true;
       NotePicture(std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch()).count());

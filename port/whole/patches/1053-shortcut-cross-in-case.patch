@@ -1,22 +1,28 @@
-# Patch 1053 (DevJunior, 27.12.2026: "meter la mecánica de la cruceta de objetos y armas de Resident Evil 4 remake"). Not a bug
-# of the prototype: a feature of the mods, with the app's "D-pad quick slots" on. Sscrn/ss_pzzl.cpp PieceCommand::move: while a
-# weapon's commands are open in the case, X opens the shortcut cross and the player puts the weapon into one of its places.
+# Patch 1053 (DevJunior, 27.12.2026: "meter la mecánica de la cruceta de objetos y armas de Resident Evil 4 remake"; "en el
+# inventario permitir equipar un arma en ese lugar"). Not a bug of the prototype: a feature of the mods, with the app's "D-pad
+# quick slots" on. Sscrn/ss_pzzl.cpp PieceCommand: a weapon's commands in the case have one more after the last (also X, also a
+# tap); it opens the shortcut cross and the player puts the weapon into one of its places.
 --- a/src/Sscrn/ss_pzzl.cpp
 +++ b/src/Sscrn/ss_pzzl.cpp
-@@ -2344,6 +2344,7 @@
- // in events: message 0x27), 1 reload, 2 combine -> PieceCombine, 3 detach the weapon part, 4 use
- // (with Ashley present: the "who" sub menu), 5 examine -> SsItemExamine, 6 discard -> yes/no), up/
- // down move the cursor; mode 1/2 the sub menu (yes/no or Leon/Ashley), mode 3 waits for a message.
-+extern "C" int re4_shortcut_command(cItem* item); /* port (patch 1053): runtime/shortcuts.cpp */
- void PieceCommand::move(SUB_SCREEN* wk)
+@@ -2295,8 +2295,12 @@
+ // Command menu open for pzzl_sel: picks the id set by itemCommandType and board (case / space),
+ // anchors it at the piece's cursor corner (below or above the piece by `lower`), cursor on the
+ // first command.
++/* port (patch 1053): runtime/shortcuts.cpp */
++extern "C" void re4_shortcut_command_open(void);
++extern "C" int re4_shortcut_command(cItem* item, ID_UNIT** id, int num, s8* menu, u8* old);
+ void PieceCommand::init(SUB_SCREEN* wk)
  {
++    re4_shortcut_command_open(); /* port (patch 1053) */
+     u8 type = itemCommandType(pzzl_sel->item);
+     pzlPlayer* pl = wk->puzzlePlayer;
      Vec pos;
-@@ -2362,6 +2363,10 @@
+@@ -2362,6 +2366,10 @@
      }
      switch (mode) {
      case 0:
-+        /* port (patch 1053): X puts the weapon into a place of the shortcut cross; meanwhile the keys are that cross' */
-+        if (re4_shortcut_command(pzzl_sel->item)) {
++        /* port (patch 1053): one more command after the last, "set a shortcut"; while its cross is open the keys are that */
++        if (re4_shortcut_command(pzzl_sel->item, id, num, &wk->cmd_menu_no, &cursorOld)) {
 +            break;
 +        }
          if (Key.trg & 0x40000000) {

@@ -1,0 +1,19 @@
+# Patch 1054 (DevJunior, 27.12.2026: "mejor toma captura cada que vaya guardar de la escena"). Not a bug of the prototype: a feature
+# of the mods. game/sce_com.cpp SceSetChapterEnd: before a chapter's end fades out, the picture on the screen is kept for the list
+# of saved games (runtime/card_list.cpp). At a typewriter CardSave does it (patch 1052).
+--- a/src/game/sce_com.cpp
++++ b/src/game/sce_com.cpp
+@@ -835,11 +835,13 @@
+ 
+ // Room: end of chapter `chapter` — fades to black, stops the music, and runs SceChapterEnd as an
+ // event (door area `doorAt` is taken afterwards, -1 = none).
++extern "C" void re4_card_chapter_end(void); /* port (patch 1054): runtime/card_list.cpp */
+ void SceSetChapterEnd(int ChapterNo, int door_at_no)
+ {
+     GXColor c0;
+     GXColor c1;
+ 
++    re4_card_chapter_end(); /* port (patch 1054) */
+     *(u32*) &c0 = 0;
+     *(u32*) &c1 = 0xFF;
+     FadeSet(0, &c0, &c1, 1, 0, 0);

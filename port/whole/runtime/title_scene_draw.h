@@ -11,7 +11,7 @@ namespace titlescene {
 
 // the pictures of data/title-scene.bin in their order, those made here (kGlow: a soft round light, solid in its middle; kRound: a
 // square with round corners, kRing: its rim; re4_title_made) and the menu's words (data/title-words.bin, the language's)
-enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kRound, kRing, kWords, kOptionWords, kCardWords, kShots, kIcons, kPics };
+enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kRound, kRing, kWords, kOptionWords, kCardWords, kShots, kIcons, kDesk, kPics };
 // What a quad is drawn with: a mask (its colour the corners', its alpha theirs times the mask's), the far wood (its detail times
 // twice its soft light, times the corners' colour), a layer (its colour times the corners', its own shape), a thing in the wood
 // (its colour going over into the mist's, the corners' colour, by their alpha; its own shape) or the floor (the same, whole)
@@ -19,11 +19,11 @@ enum { kMask, kFarWood, kLayer, kThing, kFloor };
 struct Stuff {
     unsigned char kind, pic, second;
 };
-enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kSRound, kSRing, kSWords, kSOptionWords, kSCardWords, kSShots, kSIcons, kStuffs };
+enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kSRound, kSRing, kSWords, kSOptionWords, kSCardWords, kSShots, kSIcons, kSDesk, kStuffs };
 static const Stuff kStuff[kStuffs] = {{kFarWood, kFar, kFarSoft}, {kThing, kStems, kStemShape}, {kThing, kLeaves, kLeafShape}, {kFloor, kGround, 0},
     {kMask, kShaft0, 0}, {kMask, kShaft1, 0}, {kMask, kMist, 0}, {kMask, kGlow, 0}, {kLayer, kLogo, kLogoShape},
     {kMask, kStemShape, 0}, {kMask, kLeafShape, 0},
-    {kMask, kRound, 0}, {kMask, kRing, 0}, {kMask, kWords, 0}, {kMask, kOptionWords, 0}, {kMask, kCardWords, 0}, {kFloor, kShots, 0}, {kMask, kIcons, 0}};
+    {kMask, kRound, 0}, {kMask, kRing, 0}, {kMask, kWords, 0}, {kMask, kOptionWords, 0}, {kMask, kCardWords, 0}, {kFloor, kShots, 0}, {kMask, kIcons, 0}, {kFloor, kDesk, 0}};
 enum { kOver, kAdd };  // over what is there / added to it
 
 struct Rgba {
@@ -150,7 +150,8 @@ const float kAnswer = 95.0f, kAnswerWide = 78.0f, kChoice0 = 92.0f, kChoice1 = 2
 enum { kCHead, kCBig, kCOpen = kCBig + 10, kCClose, kCChapter, kCFinal, kCEnded, kCTypewriter, kCCleared, kCTitle, kCDash = kCTitle + 10, kCTitleColon,
        kCLoad, kCSave, kCMission, kCPlace, kCSaves, kCTime, kCRound, kCLevel, kCGold, kCSlots, kCLastSave, kCMode, kCVillage, kCCastle, kCIsland,
        kCEasy, kCNormal, kCPro, kCBerserker, kCLast, kCEmpty, kCNoData, kCBad, kCHintLoad, kCHintSave, kCHintDelete, kCHintBack, kCHintDetails,
-       kCMissions, kCSpots = kCMissions + 14, kCDate = kCSpots + 16, kCContinues, kCHealth, kCAsk, kCGone, kCYes, kCNo, kCPtas, kCSmall,
+       kCMissions, kCSpots = kCMissions + 30, kCDate = kCSpots + 36, kCContinues, kCHealth, kCAsk, kCGone, kCYes, kCNo,
+       kCAshley, kCThreat, kCAskLoad, kCAskSave, kCAskOver, kCAskQuit, kCPtas, kCSmall,
        kCColon = kCSmall + 10, kCSlash, kCComma, kCMinus, kCDot, kCOpenSmall, kCCloseSmall, kCA, kCB, kCX, kCY, kCMark, kCWordCount };
 const int kSlots = 20;
 struct Saved {
@@ -158,19 +159,21 @@ struct Saved {
     signed char chapter, section;  // (6: the final chapter)
     signed char kind;         // 1 at a typewriter, 2 the end of a chapter, 3 the game completed
     signed char place;        // 0 village, 1 castle, 2 island, -1 none of them
-    signed char spot;         // 0..15 where there, -1 not known
-    signed char mission;      // 0..13, -1 none
+    signed char spot;         // 0..35 where there, -1 not known
+    signed char mission;      // 0..29, -1 none
     signed char level;        // 0 easy, 1 normal, 2 professional, 3 berserker, -1 another
     signed char month, day, hour, minute;
-    bool shot;                // a picture of the game is in the shots' picture, at the slot's place
+    signed char threat;       // how hard the game is on him just now, 1..10
+    bool shot;                // a picture of the game stands in the shots' picture, at the slot's place
     short year;
-    int saves, seconds, round, gold, continues, health, healthMost;
+    int saves, seconds, round, gold, continues, health, healthMost, ashley, ashleyMost;  // (ashleyMost 0: she is not with him yet)
 };
 struct CardList {
     bool save;                // where to save, else what to load
     bool rtl;
     int cursor, last;         // the chosen slot; the newest game's, -1 none
-    int over;                 // over the list: 0 nothing, 1 the question before a game is deleted, 2 the chapter's details
+    int over;                 // over the list: 0 nothing, 1 the question before a game is deleted, 2 the chapter's details,
+                              // 3 load it? 4 save here? 5 save over it? 6 leave?
     bool yes;                 // the question's answer as it stands
     float at, from;           // the light's place in slots; how far the list is moved up
     float wide, high;
@@ -189,12 +192,13 @@ inline float cardTop(const CardList& l, int i)
     return y;
 }
 struct CardPlace {
-    float x0, x1, mid;
+    float x0, x1, mid;  // the cards; the screen's middle
 };
+// (to the right nearly to the edge: DevJunior, 27.12.2026, 13:50; in his first picture they ended at 0.8315)
 inline CardPlace cardPlace(float left, float right)
 {
     const float w = right - left;
-    const CardPlace p = {left + w * 0.1685f, left + w * 0.8315f, left + w * 0.5f};
+    const CardPlace p = {left + w * 0.1685f, left + w * 0.9500f, left + w * 0.5f};
     return p;
 }
 // the places on the line of what the buttons do: how many, and which of them (kCA, kCX, kCB, kCY)
@@ -206,7 +210,9 @@ const float kHintY = 556.0f;
 struct Cross {
     float shown;              // how far it is faded in
     bool assign;              // large, with the weapon that is being put into a place
-    bool hint;                // only the line that says what X does
+    bool hint;                // only the row "set a shortcut" beside a weapon's commands in the case
+    bool here;                // the cursor is on that row
+    float row[4];             // where: left, top, right, bottom of the picture, 0..1
     int chosen;               // the place in light, -1 none
     short item;               // the shape of that weapon, -1 none
     struct {
@@ -630,18 +636,21 @@ struct Scene {
             if (thousands && i > 0 && i % 3 == 0) more(l, kCComma, tone);
         }
     }
+    // (the words' picture has a texel for 1.25 of what the scales below count in: title_words.py)
+    static constexpr float kCardTexel = 1.25f;
+    float wordWide(int which) const { return (float) saved->box[which].w * kCardTexel; }
     float lineWide(const Line& l, float k) const
     {
         float w = 0.0f;
         for (int i = 0; i < l.n; i++) {
-            w += (float) saved->box[l.word[i]].w * k + l.gap[i];
+            w += wordWide(l.word[i]) * k + l.gap[i];
         }
         return w;
     }
     void letters(int which, float x, float y, float k, Rgba c)
     {
         const Box& b = saved->box[which];
-        const float w = (float) b.w * k, h = (float) b.h * k * 0.5f;
+        const float w = (float) b.w * kCardTexel * k, h = (float) b.h * kCardTexel * k * 0.5f;
         rect(kSCardWords, kOver, x, y - h, x + w, y + h, (float) b.x / saved->wide, (float) b.y / saved->high, (float) (b.x + b.w) / saved->wide, (float) (b.y + b.h) / saved->high, c, c);
     }
     // `side`: -1 from x on in the direction one reads, 0 round x, 1 up to x
@@ -653,9 +662,9 @@ struct Scene {
         if (back) at += all * f;
         for (int i = 0; i < l.n;) {
             int end = i + 1;
-            float w = (float) saved->box[l.word[i]].w * k;
+            float w = wordWide(l.word[i]) * k;
             while (end < l.n && l.part[end] == l.part[i]) {
-                w += (float) saved->box[l.word[end++]].w * k;
+                w += wordWide(l.word[end++]) * k;
             }
             at += back ? -(l.gap[i] + w) * f : l.gap[i] * f;
             float in = at;
@@ -663,39 +672,10 @@ struct Scene {
                 Rgba c = tones[l.tone[j]];
                 c.a *= a;
                 letters(l.word[j], in, y, k * f, c);
-                in += (float) saved->box[l.word[j]].w * k * f;
+                in += wordWide(l.word[j]) * k * f;
             }
             if (!back) at += w * f;
             i = end;
-        }
-    }
-
-    // a small night picture of where a game stands: a hut in the wood, a castle, the island's cliff
-    void glimpse(int where, float x0, float y0, float x1, float y1, float a)
-    {
-        const float w = x1 - x0, h = y1 - y0;
-        const Rgba high = {0.020f, 0.050f, 0.090f, a}, low = where == 1 ? Rgba{0.130f, 0.150f, 0.200f, a} : where == 2 ? Rgba{0.090f, 0.170f, 0.215f, a} : Rgba{0.085f, 0.190f, 0.270f, a};
-        const Rgba dark = {0.012f, 0.022f, 0.034f, a}, dim = {0.030f, 0.058f, 0.085f, a}, moon = {0.62f, 0.76f, 0.88f, 0.75f * a}, lamp = {1.0f, 0.72f, 0.30f, 0.95f * a};
-        flat(kOver, x0, y0, x1, y1, high, low);
-        const float mx = x0 + w * (where == 1 ? 0.24f : 0.76f), my = y0 + h * 0.27f;
-        rect(kSGlow, kAdd, mx - h * 0.26f, my - h * 0.26f, mx + h * 0.26f, my + h * 0.26f, 0.0f, 0.0f, 1.0f, 1.0f, moon, moon);
-        // pieces in shares of the picture: x, y, wide, high, how far the top's corners come in, 1 dim / 2 lamp
-        static const float kPiece[3][14][6] = {
-            {{0.02f, 0.30f, 0.20f, 0.62f, 0.10f, 1}, {0.16f, 0.22f, 0.18f, 0.70f, 0.09f, 1}, {0.78f, 0.36f, 0.20f, 0.56f, 0.10f, 1}, {0.62f, 0.42f, 0.16f, 0.50f, 0.08f, 1},
-             {0.36f, 0.56f, 0.32f, 0.36f, 0.0f, 0}, {0.32f, 0.38f, 0.40f, 0.19f, 0.10f, 0}, {0.58f, 0.32f, 0.05f, 0.16f, 0.0f, 0}, {0.42f, 0.66f, 0.06f, 0.11f, 0.0f, 2},
-             {0.55f, 0.66f, 0.06f, 0.11f, 0.0f, 2}, {0.0f, 0.86f, 1.0f, 0.14f, 0.0f, 0}, {0.88f, 0.20f, 0.12f, 0.70f, 0.06f, 0}, {-0.0f, 0.44f, 0.09f, 0.45f, 0.045f, 0}, {0.20f, 0.78f, 0.12f, 0.10f, 0.02f, 0}, {0.70f, 0.78f, 0.14f, 0.10f, 0.02f, 0}},
-            {{0.30f, 0.34f, 0.14f, 0.60f, 0.0f, 1}, {0.29f, 0.24f, 0.16f, 0.11f, 0.08f, 1}, {0.60f, 0.42f, 0.12f, 0.52f, 0.0f, 1}, {0.59f, 0.34f, 0.14f, 0.09f, 0.07f, 1},
-             {0.44f, 0.30f, 0.15f, 0.62f, 0.0f, 0}, {0.43f, 0.14f, 0.17f, 0.17f, 0.085f, 0}, {0.74f, 0.54f, 0.16f, 0.40f, 0.0f, 0}, {0.73f, 0.42f, 0.18f, 0.13f, 0.09f, 0},
-             {0.10f, 0.64f, 0.82f, 0.30f, 0.0f, 0}, {0.50f, 0.42f, 0.03f, 0.09f, 0.0f, 2}, {0.80f, 0.64f, 0.03f, 0.08f, 0.0f, 2}, {0.35f, 0.72f, 0.03f, 0.08f, 0.0f, 2}, {0.0f, 0.90f, 1.0f, 0.10f, 0.0f, 0}, {0.45f, 0.76f, 0.12f, 0.16f, 0.02f, 1}},
-            {{0.0f, 0.66f, 1.0f, 0.34f, 0.0f, 1}, {0.08f, 0.46f, 0.62f, 0.26f, 0.14f, 0}, {0.18f, 0.34f, 0.26f, 0.20f, 0.08f, 0}, {0.50f, 0.18f, 0.018f, 0.34f, 0.0f, 0},
-             {0.47f, 0.24f, 0.08f, 0.02f, 0.0f, 0}, {0.48f, 0.32f, 0.06f, 0.02f, 0.0f, 0}, {0.26f, 0.42f, 0.03f, 0.05f, 0.0f, 2}, {0.36f, 0.50f, 0.03f, 0.05f, 0.0f, 2},
-             {0.505f, 0.16f, 0.012f, 0.03f, 0.0f, 2}, {0.0f, 0.78f, 0.30f, 0.012f, 0.0f, 0}, {0.55f, 0.82f, 0.36f, 0.012f, 0.0f, 0}, {0.20f, 0.90f, 0.40f, 0.012f, 0.0f, 0}, {0.86f, 0.56f, 0.14f, 0.16f, 0.05f, 0}, {0.60f, 0.56f, 0.10f, 0.12f, 0.02f, 0}}};
-        for (int i = 0; i < 14; i++) {
-            const float* k = kPiece[where < 0 || where > 2 ? 0 : where][i];
-            const Rgba c = k[5] > 1.5f ? lamp : k[5] > 0.5f ? dim : dark;
-            const float a0 = x0 + w * k[0], a1 = a0 + w * k[2], b0 = y0 + h * k[1], b1 = b0 + h * k[3], in = w * k[4];
-            const Corner q[4] = {{a0 + in, b0, 0.5f, 0.5f, c}, {a1 - in, b0, 0.5f, 0.5f, c}, {a1, b1, 0.5f, 0.5f, c}, {a0, b1, 0.5f, 0.5f, c}};
-            to.quad(kSGlow, kOver, q);
         }
     }
 
@@ -737,7 +717,7 @@ struct Scene {
             flat(kOver, x1 - 0.6f, y, x1 + 0.5f, y + h, c, c);
         }
     }
-    // the game's own picture, or the drawn one
+    // the game's own picture; a frame with a small camera without one
     void sight(int slot, float x0, float y0, float x1, float y1, float a, float near)
     {
         const Saved& g = saved->slot[slot];
@@ -746,7 +726,12 @@ struct Scene {
             const Rgba c = {0.050f, 0.070f, 0.080f, 1.0f - a};
             rect(kSShots, kOver, x0, y0, x1, y1, u + 0.001f, v + 0.001f, u + 0.249f, v + 0.199f, c, c);
         } else {
-            glimpse(g.place, x0, y0, x1, y1, a);
+            const Rgba fill = {0.030f, 0.042f, 0.048f, 0.92f * a}, low = {0.060f, 0.075f, 0.082f, 0.92f * a}, c = {0.62f, 0.66f, 0.67f, 0.38f * a};
+            flat(kOver, x0, y0, x1, y1, fill, low);
+            const float x = (x0 + x1) * 0.5f, y = (y0 + y1) * 0.5f, s = (y1 - y0) * 0.16f;
+            rounded(kSRing, kOver, x - s * 1.5f, y - s * 0.9f, x + s * 1.5f, y + s * 1.1f, s * 0.3f, c, c);
+            rect(kSRing, kOver, x - s * 0.62f, y - s * 0.52f, x + s * 0.62f, y + s * 0.72f, 0.0f, 0.0f, 1.0f, 1.0f, c, c);
+            flat(kOver, x - s * 0.5f, y - s * 1.2f, x + s * 0.5f, y - s * 0.9f, c, c);
         }
         const Rgba glow = {1.0f, 0.74f, 0.36f, 0.16f * near * a}, rim = mix(Rgba{0.60f, 0.64f, 0.65f, 0.55f * a}, Rgba{1.0f, 0.80f, 0.48f, a}, near);
         rounded(kSRing, kAdd, x0 - 4.0f, y0 - 4.0f, x1 + 4.0f, y1 + 4.0f, 8.0f, glow, glow);
@@ -758,7 +743,7 @@ struct Scene {
     {
         rect(kSRing, kOver, x - r, y - r, x + r, y + r, 0.0f, 0.0f, 1.0f, 1.0f, c, c);
         rect(kSRing, kOver, x - r + 0.5f, y - r + 0.5f, x + r - 0.5f, y + r - 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, c, c);
-        letters(which, x - (float) saved->box[which].w * 0.25f, y, 0.50f, c);
+        letters(which, x - wordWide(which) * 0.25f, y, 0.50f, c);
     }
 
     void titleOf(Line& l, const Saved& g, int tone)
@@ -809,7 +794,21 @@ struct Scene {
         figures(l, kCSmall, g.seconds % 60, 2, 0, 0.0f, true);
     }
 
-    // the saved games over the typewriter's picture
+    // the desk with the typewriter under its lamp (DevJunior's picture), whole over the game's, from the left; the lamp lives
+    void desk(float t)
+    {
+        const float w = right - left, wide = 1454.0f / 672.0f, high = w / wide > kHigh ? w / wide : kHigh, y0 = (kHigh - high) * 0.5f;
+        const Rgba dark = {0.018f, 0.026f, 0.030f, 1.0f}, none = {0.0f, 0.0f, 0.0f, 0.0f};
+        to.owner(who(kWhoCard, 1));
+        flat(kOver, left, top, right, bottom, dark, dark);
+        rect(kSDesk, kOver, left, y0, left + high * wide, y0 + high, 0.0f, 0.0f, 1.0f, 1.0f, none, none);
+        const float flick = 0.5f + 0.30f * wave(t / 4.7f) + 0.20f * wave(t / 1.3f), x = left + high * wide * 0.064f, y = y0 + 8.0f;
+        const Rgba c = {1.0f, 0.62f, 0.28f, 0.05f + 0.05f * flick}, far = {0.85f, 0.50f, 0.22f, 0.02f + 0.03f * flick};
+        rect(kSGlow, kAdd, x - 170.0f, y - 130.0f, x + 170.0f, y + 130.0f, 0.0f, 0.0f, 1.0f, 1.0f, c, c);
+        rect(kSGlow, kAdd, x - 480.0f, y - 420.0f, x + 480.0f, y + 420.0f, 0.0f, 0.0f, 1.0f, 1.0f, far, far);
+    }
+
+    // the saved games over it
     void savedGames(float t)
     {
         const CardList& m = *saved;
@@ -817,23 +816,7 @@ struct Scene {
         // tones: 0 light, 1 gold, 2 quiet, 3 faint, 4 the A, 5 the B, 6 the heading's
         static const Rgba kTone[7] = {{0.92f, 0.92f, 0.90f, 0.97f}, {0.90f, 0.70f, 0.38f, 1.0f}, {0.70f, 0.73f, 0.74f, 0.95f}, {0.62f, 0.66f, 0.67f, 0.80f}, {0.42f, 0.78f, 0.40f, 1.0f}, {0.86f, 0.33f, 0.31f, 1.0f}, {0.93f, 0.85f, 0.70f, 1.0f}};
         static const Rgba kBlue = {0.33f, 0.55f, 0.92f, 1.0f}, kYellow = {0.93f, 0.74f, 0.30f, 1.0f};
-        const float w = right - left, start = m.rtl ? p.x1 : p.x0, stop = m.rtl ? p.x0 : p.x1, way = m.rtl ? -1.0f : 1.0f, breath = 0.88f + 0.12f * wave(t / 3.2f), all = p.x1 - p.x0;
-        // a lamp over the machine, wood below it; the rest of the game's picture goes into the dark
-        to.owner(who(kWhoCard, 1));
-        const Rgba wood0 = {0.16f, 0.085f, 0.035f, 0.0f}, wood1 = {0.16f, 0.085f, 0.035f, 0.50f};
-        flat(kOver, left, kHigh * 0.45f, left + w * 0.40f, bottom, wood0, wood1);
-        const Rgba lamp = {1.0f, 0.58f, 0.24f, 0.40f}, core = {1.0f, 0.82f, 0.55f, 0.62f}, haze = {0.85f, 0.50f, 0.22f, 0.13f};
-        const float lx = left + w * 0.045f, ly = 14.0f;
-        rect(kSGlow, kAdd, lx - 520.0f, ly - 520.0f, lx + 520.0f, ly + 520.0f, 0.0f, 0.0f, 1.0f, 1.0f, haze, haze);
-        rect(kSGlow, kAdd, lx - 230.0f, ly - 170.0f, lx + 230.0f, ly + 170.0f, 0.0f, 0.0f, 1.0f, 1.0f, lamp, lamp);
-        rect(kSGlow, kAdd, lx - 100.0f, ly - 62.0f, lx + 100.0f, ly + 62.0f, 0.0f, 0.0f, 1.0f, 1.0f, core, core);
-        static const float kEdge[6] = {0.0f, 0.10f, 0.19f, 0.30f, 0.48f, 1.0f}, kDeep[6] = {0.0f, 0.06f, 0.42f, 0.80f, 0.92f, 0.95f};
-        for (int i = 0; i < 5; i++) {
-            const Rgba a = {0.022f, 0.036f, 0.042f, kDeep[i]}, b = {0.022f, 0.036f, 0.042f, kDeep[i + 1]};
-            const float x0 = left + w * kEdge[i], x1 = left + w * kEdge[i + 1];
-            const Corner q[4] = {{x0, top, 0.5f, 0.5f, a}, {x1, top, 0.5f, 0.5f, b}, {x1, bottom, 0.5f, 0.5f, b}, {x0, bottom, 0.5f, 0.5f, a}};
-            to.quad(kSGlow, kOver, q);
-        }
+        const float start = m.rtl ? p.x1 : p.x0, stop = m.rtl ? p.x0 : p.x1, way = m.rtl ? -1.0f : 1.0f, breath = 0.88f + 0.12f * wave(t / 3.2f), all = p.x1 - p.x0;
         Line l;
         l.n = l.parts = 0;
         say(l, kCHead, 6, 0.0f);
@@ -864,7 +847,7 @@ struct Scene {
                 say(l, kCEasy + m.slot[m.last].level, 0, 4.0f);
             }
         }
-        const float beside = all - (float) m.box[kCHead].w * 0.50f - 56.0f, room = beside < all * 0.50f ? beside : all * 0.50f, k0 = 0.46f, need = lineWide(l, k0), pill = (need > room ? room : need) + 26.0f, px1 = m.rtl ? stop + pill : stop, px0 = px1 - pill;
+        const float beside = all - wordWide(kCHead) * 0.50f - 56.0f, room = beside < all * 0.50f ? beside : all * 0.50f, k0 = 0.46f, need = lineWide(l, k0), pill = (need > room ? room : need) + 26.0f, px1 = m.rtl ? stop + pill : stop, px0 = px1 - pill;
         const Rgba glass0 = {0.085f, 0.105f, 0.112f, 0.88f}, glassRim = {0.60f, 0.64f, 0.65f, 0.42f};
         rounded(kSRound, kOver, px0, 61.0f, px1, 88.0f, 12.0f, glass0, glass0);
         rounded(kSRing, kOver, px0, 61.0f, px1, 88.0f, 12.0f, glassRim, glassRim);
@@ -993,7 +976,7 @@ struct Scene {
             say(l, hintWord(i), 0, 0.0f);
             line(l, hint[i] + way * 43.0f, kHintY, 0.52f, -1, 400.0f, kTone, off ? 0.40f : 1.0f);
         }
-        if (m.over == 1) question(kTone, breath);
+        if (m.over == 1 || m.over > 2) question(kTone, breath);
         if (m.over == 2) details(kTone);
     }
     int hintWord(int i) const { return i == 0 ? (saved->save ? kCHintSave : kCHintLoad) : i == 1 ? kCHintDelete : i == 2 ? kCHintBack : kCHintDetails; }
@@ -1004,10 +987,10 @@ struct Scene {
         const float way = saved->rtl ? -1.0f : 1.0f;
         float all = 0.0f, wide[kHints];
         for (int i = 0; i < kHints; i++) {
-            wide[i] = 43.0f + (float) saved->box[hintWord(i)].w * 0.52f + (i == kHints - 1 ? 20.0f : -6.0f);
+            wide[i] = 43.0f + wordWide(hintWord(i)) * 0.52f + (i == kHints - 1 ? 20.0f : -6.0f);
             all += wide[i];
         }
-        x[0] = p.mid - way * all * 0.5f;
+        x[0] = (p.x0 + p.x1) * 0.5f - way * all * 0.5f;
         for (int i = 0; i < kHints; i++) {
             x[i + 1] = x[i] + way * wide[i];
         }
@@ -1021,7 +1004,7 @@ struct Scene {
             c.a *= a;
             at += l.gap[i];
             letters(l.word[i], at, y, k, c);
-            at += (float) saved->box[l.word[i]].w * k;
+            at += wordWide(l.word[i]) * k;
         }
     }
     void sheet(float x0, float y0, float x1, float y1)
@@ -1031,31 +1014,36 @@ struct Scene {
         rounded(kSRound, kOver, x0, y0, x1, y1, 11.0f, fill, fill);
         rounded(kSRing, kOver, x0, y0, x1, y1, 11.0f, gold, gold);
     }
-    // "delete this game?"; "no" is chosen first
+    // "delete this game?", "load this game?" ...
     void question(const Rgba* tones, float breath)
     {
         const CardList& m = *saved;
         const float mid = cardPlace(left, right).mid, way = m.rtl ? -1.0f : 1.0f;
+        const bool grave = m.over == 1 || m.over == 5;  // (a game is lost)
+        static const unsigned char kAsks[7] = {kCAsk, kCAsk, kCAsk, kCAskLoad, kCAskSave, kCAskOver, kCAskQuit};
         to.owner(who(kWhoCard, 40));
         sheet(mid - 230.0f, 196.0f, mid + 230.0f, 396.0f);
         Line l;
         l.n = l.parts = 0;
-        say(l, kCAsk, 6, 0.0f);
-        line(l, mid, 232.0f, 0.66f, 0, 420.0f, tones, 1.0f);
+        say(l, kAsks[m.over], 6, 0.0f);
+        line(l, mid, m.over == 6 ? 266.0f : 232.0f, 0.66f, 0, 420.0f, tones, 1.0f);
         const Saved& g = m.slot[m.cursor];
-        if (g.state == 1) titleOf(l, g, 1);
-        else {
+        if (m.over != 6) {
+            if (g.state == 1) titleOf(l, g, 1);
+            else {
+                l.n = l.parts = 0;
+                say(l, g.state ? kCBad : kCEmpty, g.state ? 5 : 2, 0.0f);
+            }
+            line(l, mid, 266.0f, g.state == 1 ? 0.44f : 0.52f, 0, 420.0f, tones, 1.0f);
             l.n = l.parts = 0;
-            say(l, kCBad, 5, 0.0f);
+            if (grave) say(l, kCGone, 2, 0.0f);
+            else if (g.state == 1) placeOf(l, g);
+            line(l, mid, 294.0f, 0.50f, 0, 420.0f, tones, 1.0f);
         }
-        line(l, mid, 266.0f, g.state == 1 ? 0.44f : 0.52f, 0, 420.0f, tones, 1.0f);
-        l.n = l.parts = 0;
-        say(l, kCGone, 2, 0.0f);
-        line(l, mid, 294.0f, 0.50f, 0, 420.0f, tones, 1.0f);
         for (int i = 0; i < 2; i++) {
             const bool on = m.yes == (i == 0);
             const float x = mid + way * (i ? 95.0f : -95.0f);
-            const Rgba c = i ? Rgba{0.93f, 0.74f, 0.41f, 1.0f} : Rgba{0.90f, 0.36f, 0.32f, 1.0f}, back = {c.r, c.g, c.b, on ? 0.30f * breath : 0.04f}, rim = {c.r, c.g, c.b, on ? 0.95f : 0.30f};
+            const Rgba c = (i == 0) == grave ? (grave ? Rgba{0.90f, 0.36f, 0.32f, 1.0f} : Rgba{0.62f, 0.68f, 0.70f, 1.0f}) : Rgba{0.93f, 0.74f, 0.41f, 1.0f}, back = {c.r, c.g, c.b, on ? 0.30f * breath : 0.04f}, rim = {c.r, c.g, c.b, on ? 0.95f : 0.30f};
             rounded(kSRound, kOver, x - 78.0f, 334.0f, x + 78.0f, 366.0f, 9.0f, back, back);
             rounded(kSRing, kOver, x - 78.0f, 334.0f, x + 78.0f, 366.0f, 9.0f, rim, rim);
             l.n = l.parts = 0;
@@ -1101,8 +1089,14 @@ struct Scene {
                 if (g.level >= 0) say(l, kCDot, 2, 7.0f), say(l, kCLevel, 1, 7.0f), say(l, kCEasy + g.level, 0, 4.0f);
             }
             if (i == 5) say(l, kCGold, 1, 0.0f), figures(l, kCSmall, g.gold, 1, 0, 4.0f, false, true), say(l, kCPtas, 0, 4.0f);
-            if (i == 6) say(l, kCHealth, 1, 0.0f), figures(l, kCSmall, g.health, 1, 0, 4.0f), say(l, kCSlash, 2, 3.0f), figures(l, kCSmall, g.healthMost, 1, 0, 3.0f);
-            if (i == 7) say(l, kCContinues, 1, 0.0f), figures(l, kCSmall, g.continues, 1, 0, 4.0f);
+            if (i == 6) {
+                say(l, kCHealth, 1, 0.0f), figures(l, kCSmall, g.health, 1, 0, 4.0f), say(l, kCSlash, 2, 3.0f), figures(l, kCSmall, g.healthMost, 1, 0, 3.0f);
+                if (g.ashleyMost > 0) say(l, kCDot, 2, 7.0f), say(l, kCAshley, 1, 7.0f), figures(l, kCSmall, g.ashley, 1, 0, 4.0f), say(l, kCSlash, 2, 3.0f), figures(l, kCSmall, g.ashleyMost, 1, 0, 3.0f);
+            }
+            if (i == 7) {
+                say(l, kCContinues, 1, 0.0f), figures(l, kCSmall, g.continues, 1, 0, 4.0f);
+                if (g.threat > 0) say(l, kCDot, 2, 7.0f), say(l, kCThreat, 1, 7.0f), figures(l, kCSmall, g.threat, 1, 0, 4.0f), say(l, kCSlash, 2, 3.0f), figures(l, kCSmall, 10, 2, 0, 3.0f);
+            }
             if (l.n) {
                 line(l, x, y, 0.54f, -1, most, tones, 1.0f);
                 y += 24.0f;
@@ -1131,19 +1125,21 @@ struct Scene {
         if (m.hint) {
             if (!m.box) return;
             to.owner(who(kWhoCross, 40));
-            const float mid = (left + right) * 0.5f, half = (float) m.box[kOAssign].w * 0.29f + 30.0f, y = 556.0f;
-            const Rgba back = {0.045f, 0.060f, 0.068f, 0.90f}, rim = {0.60f, 0.64f, 0.65f, 0.45f}, blue = {0.33f, 0.55f, 0.92f, 1.0f}, light = {0.92f, 0.92f, 0.90f, 0.97f};
-            rounded(kSRound, kOver, mid - half, y - 16.0f, mid + half, y + 16.0f, 14.0f, back, back);
-            rounded(kSRing, kOver, mid - half, y - 16.0f, mid + half, y + 16.0f, 14.0f, rim, rim);
+            const float x0 = left + (right - left) * m.row[0], x1 = left + (right - left) * m.row[2], y0 = top + (bottom - top) * m.row[1], y1 = top + (bottom - top) * m.row[3];
+            const float y = (y0 + y1) * 0.5f, half = (y1 - y0) * 0.5f;
+            const Rgba back = {0.045f, 0.060f, 0.068f, 0.95f}, on = {0.42f, 0.30f, 0.12f, 0.97f}, rim = {gold.r, gold.g, gold.b, m.here ? 1.0f : 0.70f}, blue = {0.40f, 0.62f, 0.98f, 1.0f}, light = {0.95f, 0.94f, 0.90f, 1.0f};
+            rounded(kSRound, kOver, x0, y0, x1, y1, 6.0f, m.here ? on : back, back);
+            rounded(kSRing, kOver, x0, y0, x1, y1, 6.0f, rim, rim);
             // (the X as two strokes in its ring)
-            const float bx = mid - half + 20.0f;
-            rect(kSRing, kOver, bx - 9.5f, y - 9.5f, bx + 9.5f, y + 9.5f, 0.0f, 0.0f, 1.0f, 1.0f, blue, blue);
+            const float r = half * 0.60f, bx = x0 + half + 2.0f, d0 = r * 0.38f, h0 = r * 0.46f;
+            rect(kSRing, kOver, bx - r, y - r, bx + r, y + r, 0.0f, 0.0f, 1.0f, 1.0f, blue, blue);
             for (int i = 0; i < 2; i++) {
-                const float d = i ? -3.6f : 3.6f;
-                const Corner q[4] = {{bx - d - 1.0f, y - 4.4f, 0.5f, 0.5f, blue}, {bx - d + 1.0f, y - 4.4f, 0.5f, 0.5f, blue}, {bx + d + 1.0f, y + 4.4f, 0.5f, 0.5f, blue}, {bx + d - 1.0f, y + 4.4f, 0.5f, 0.5f, blue}};
+                const float d = i ? -d0 : d0;
+                const Corner q[4] = {{bx - d - 1.1f, y - h0, 0.5f, 0.5f, blue}, {bx - d + 1.1f, y - h0, 0.5f, 0.5f, blue}, {bx + d + 1.1f, y + h0, 0.5f, 0.5f, blue}, {bx + d - 1.1f, y + h0, 0.5f, 0.5f, blue}};
                 to.quad(kSGlow, kOver, q);
             }
-            crossWord(kOAssign, mid + 13.0f, y, 0.52f, half * 2.0f - 46.0f, light);
+            const float from = bx + r + 6.0f;
+            crossWord(kOAssign, (from + x1 - 8.0f) * 0.5f, y, half * 0.032f, x1 - 8.0f - from, m.here ? gold : light);
             return;
         }
         float cx, cy, k;
