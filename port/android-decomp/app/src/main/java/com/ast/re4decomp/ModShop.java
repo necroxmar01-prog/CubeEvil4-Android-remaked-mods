@@ -77,8 +77,24 @@ final class ModShop {
       try {
         ShopClient.Person p = new ShopClient(BuildConfig.SHOP_URL).me();
         if (p != null) ShopKeys.revoked(app, p.status.equals("blocked"));
+        if (p != null && !p.status.equals("blocked") && !p.status.equals("pending")) {
+          List<ShopCards.Card> cards = new ShopClient(BuildConfig.SHOP_URL).mods();
+          boolean fresh = ShopCards.news(cards, ShopPacks.have(cards, ModSwitch.shop == null ? null : ModSwitch.all(ModSwitch.shop)), seen(app));
+          CoreBridge.netCodes(fresh ? "title:new" : "title:old");
+        }
       } catch (IOException | RuntimeException e) { Log.i(TAG, "shop: access not asked: " + e); }
     }, "mod-shop-access").start();
+  }
+
+  /** The newest mod of the library the player has seen in its window (the server's time); -1 never opened. */
+  private static long seen(android.content.Context c) { return c.getSharedPreferences(SEEN, 0).getLong(SEEN, -1); }
+  private static final String SEEN = "shop-seen";
+  private void sawAll() {
+    long last = 0;
+    for (ShopCards.Card c : cards) last = Math.max(last, c.updated);
+    activity.getSharedPreferences(SEEN, 0).edit().putLong(SEEN, last).apply();
+    final boolean fresh = ShopCards.news(cards, installed(), last);
+    new Thread(() -> CoreBridge.netCodes(fresh ? "title:new" : "title:old"), "mod-shop-news").start();
   }
 
   /** This build knows a shop. */
@@ -315,6 +331,7 @@ final class ModShop {
     File at = ModSwitch.shop == null ? activity.getFilesDir() : ModSwitch.shop.getParentFile();
     screen.show(mods, installed(), me != null && me.owner, at.getUsableSpace());
     if (due && host.restart() != null) screen.due();
+    if (host.game() != null) sawAll();
   }
 
   /** The screen as it was, with what is here now. */

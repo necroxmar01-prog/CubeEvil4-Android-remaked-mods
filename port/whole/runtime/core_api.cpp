@@ -736,6 +736,8 @@ extern "C" int re4_coop_on(void)
     return gCoopOn.load() || set;
 }
 extern "C" void re4_title_logo(int disc);  // title_scene.cpp
+extern "C" int re4_title_menu_state(void);  // title_menu.cpp
+extern "C" void re4_title_menu_news(int on);
 extern "C" void re4_coop_ask(void)
 {
     re4_log("coop: chosen in the title's menu");
@@ -751,7 +753,12 @@ const char* re4_core_net_codes(const char* peer)
         return text;
     }
     if (peer && strncmp(peer, "title:", 6) == 0) {  // "title:disc" the disc's lettering in the title menu, "title:own" ours
-        re4_title_logo(strcmp(peer, "title:disc") == 0);
+        if (strcmp(peer, "title:state") == 0) {  // what was chosen in the title's menu: 1 two players, 2 the mods, 4 the way out; 8 it shows
+            snprintf(text, sizeof text, "+%d", re4_title_menu_state() | (gCoopAsked.exchange(0) ? 1 : 0));
+            return text;
+        }
+        if (strcmp(peer, "title:new") == 0 || strcmp(peer, "title:old") == 0) re4_title_menu_news(peer[6] == 'n');
+        else re4_title_logo(strcmp(peer, "title:disc") == 0);
         return "+1";
     }
     if (re4_net_mods_text(peer, text + 1, sizeof text - 1)) {  // "mods:...": the packs shared with the other player

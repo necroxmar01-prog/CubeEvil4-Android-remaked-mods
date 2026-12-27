@@ -210,6 +210,10 @@ public final class ShopTests {
     ModPack.Done up2 = ShopPacks.install(new ByteArrayInputStream(herbs), sha(herbs), herbs.length, store, lock, true, null, ShopPacks.versions(cards.get(0), cards, ModSwitch.all(store)));
     check(up2.how == ModPack.Done.How.UPDATED && !new File(hand, "Remake_Hierbas").exists() && ModSwitch.isOn(new File(store, "Hierbas Nuevas")), "the update takes the old one's place, on as it was");
     check(ShopPacks.have(cards, ModSwitch.all(store)).get("hierbas") == 2 && new File(hand, "Dante").isDirectory(), "up to date, the others untouched");
+    // "new" beside the title's mods
+    List<ShopCards.Card> two = Arrays.asList(card("a", "A", 2, 1, 100, "", "", 0), card("b", "B", 1, 1, 200, "", "", 0));
+    check(ShopCards.news(two, java.util.Map.of(), -1) && ShopCards.news(two, java.util.Map.of(), 150) && !ShopCards.news(two, java.util.Map.of(), 200), "news since the last look");
+    check(ShopCards.news(two, java.util.Map.of("a", 1), 200) && !ShopCards.news(two, java.util.Map.of("a", 2, "b", 1), -1), "an update is news, what is here is not");
     ModSwitch.shop = null; ModSwitch.game = null;
     ModSwitch.delete(hand); ModSwitch.delete(store);
 

@@ -680,6 +680,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     // the title's row for two players (runtime/berserker.cpp): from the start; told after 3 s it came too late with
     // "Skip intro", whose title menu is there after 2.4 s (DevJunior's report of 26.12.2026)
     if (!settings.contains("RE4_COOP_ROW=")) coreSettings += ";RE4_COOP_ROW=1";
+    // the title's own menu speaks the app's language (runtime/title_menu.cpp, data/title-words.bin)
+    if (!settings.contains("RE4_APP_LANG=")) coreSettings += ";RE4_APP_LANG=" + titleLanguage(getResources().getConfiguration().locale.getLanguage());
     // the app's own folder (on the shared storage, else internal), where test switches write (RE4_AUDIO_WAV)
     AppStorage.base(this);
     // Management -> "Delete All Data" (0.99.15, PlayerWipe): the memory card and the instant save go before the core
@@ -1572,6 +1574,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
           Toast.LENGTH_SHORT).show();
       return;
     }
+    if (touchControls != null) touchControls.setTitle(false);  // (the menu edits the player's whole layout)
     releaseAll();
     boolean paused = CoreBridge.pause(true, 800);
     keepGameAimInvert();
@@ -2475,16 +2478,39 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     return coopRoom;
   }
 
+  /** The code data/title-words.bin has a language under (Android's old and new names of Indonesian). */
+  static String titleLanguage(String language) { return language.equals("id") ? "in" : language; }
+
+  /** What was chosen in the title's menu (bits of the core's "title:state"): two players, the mods, the way out; 8 it shows. */
+  private static final int TITLE_COOP = 1, TITLE_MODS = 2, TITLE_EXIT = 4, TITLE_SHOWN = 8;
+  private void titleChosen(int state) {
+    if (destroyed) return;
+    if (touchControls != null) touchControls.setTitle((state & TITLE_SHOWN) != 0 && menu == null);
+    if (menu != null || !resumed) return;
+    if ((state & TITLE_COOP) != 0) openCoop(true);
+    else if ((state & TITLE_MODS) != 0) openMods(true);
+    else if ((state & TITLE_EXIT) != 0) askExit();
+    // in the title's menu a choice is answered at once, not with the next half second's tick
+    else if ((state & TITLE_SHOWN) != 0) main.postDelayed(this::askTitle, 120);
+  }
+
   private void coopTick() {
     if (coopRoom != null) coopRoom.tick(SystemClock.elapsedRealtime());
-    // was the title's row chosen? (asked off the main thread: the core answers from its own process)
+    askTitle();
+  }
+
+  /** Off the main thread: the core answers from its own process. */
+  private void askTitle() {
     if (!coopRow || coopAsking || menu != null || !resumed) return;
     coopAsking = true;
     coopWorker.execute(() -> {
-      final boolean asked = "+1".equals(CoreBridge.netCodes("coop:asked"));
+      final String said = CoreBridge.netCodes("title:state");
+      int bits = 0;
+      try { if (said != null && said.startsWith("+")) bits = Integer.parseInt(said.substring(1)); } catch (NumberFormatException e) { /* an older core */ }
+      final int state = bits;
       main.post(() -> {
         coopAsking = false;
-        if (asked && menu == null && !destroyed) openCoop(true);
+        titleChosen(state);
       });
     });
   }
@@ -2531,8 +2557,12 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
   /** The installed mods over the menu (DevJunior's picture of 26.12.2026). */
   private ModsScreen modsScreen;
-  private void openMods() {
+  private void openMods() { openMods(false); }
+  /** From the title's menu the app's menu comes and goes with it: it holds the game. */
+  private void openMods(boolean fromTitle) {
     if (destroyed || modsScreen != null) return;
+    if (menu == null) openMenu();
+    if (menu == null) return;
     final File root = gameRoot();
     modsScreen = new ModsScreen(this, ModShop.version(this), new ModsScreen.Host() {
       @Override public List<ModList.Row> rows() {
@@ -2554,7 +2584,11 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       @Override public Runnable library() { return ModShop.here() ? menuHost::openShop : null; }
       @Override public void restart() { restartIntoGame("menu: mods switched"); }
       @Override public void game() { if (menu != null) menu.dismiss(); }
-      @Override public void closed() { modsScreen = null; if (menu != null && !destroyed) menu.refreshMods(); }
+      @Override public void closed() {
+        modsScreen = null;
+        if (menu == null || destroyed) return;
+        if (fromTitle) menu.dismiss(); else menu.refreshMods();
+      }
     });
     Immersive.show(modsScreen);
     modsScreen.refresh();

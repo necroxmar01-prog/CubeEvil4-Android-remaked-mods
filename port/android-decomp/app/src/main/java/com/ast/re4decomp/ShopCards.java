@@ -122,6 +122,12 @@ final class ShopCards {
     return v != null && v < c.version;
   }
 
+  /** "New" beside the title's mods: an update for one that is here, or a mod that came or changed since `seen` (-1: any). */
+  static boolean news(List<Card> cards, Map<String, Integer> have, long seen) {
+    for (Card c : cards) if (isUpdate(c, have) || c.updated > seen && !have.containsKey(c.id)) return true;
+    return false;
+  }
+
   /** The three most taken, by three people at least. */
   static Set<String> popular(List<Card> all) {
     List<Card> by = new ArrayList<>(all);

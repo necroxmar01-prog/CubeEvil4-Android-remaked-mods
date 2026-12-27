@@ -192,7 +192,7 @@ public class MenuPagesTest {
   public void theLibraryDrawn() throws Exception {
     try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
       final boolean[] stopped = {false};
-      ShopScreen screen = new ShopScreen(controller.get(), "1.2.9", new ShopScreen.Host() {
+      ShopScreen screen = new ShopScreen(controller.get(), "1.3.0", new ShopScreen.Host() {
         @Override public void stop() { stopped[0] = true; }
         @Override public void remove(ShopCards.Card card) { }
         @Override public void edit(ShopCards.Card card) { }
@@ -242,6 +242,42 @@ public class MenuPagesTest {
     }
   }
 
+  /** In the title's menu only the touch buttons it takes, where the player has them; the game gets all of them back. */
+  @Test public void theTitlesTouchButtons() {
+    TouchControls t = new TouchControls(org.robolectric.RuntimeEnvironment.getApplication(), new CoreInput(), TouchShowRule.FORCE, new TouchControls.Host() {
+      @Override public void select(boolean down, boolean finger) { }
+      @Override public void editing(boolean on) { }
+      @Override public void send() { }
+      @Override public void r3(boolean down) { }
+      @Override public void dodge(boolean down) { }
+      @Override public void melee() { }
+      @Override public void crouch() { }
+      @Override public void zoom(int direction, boolean down) { }
+    });
+    t.update();
+    com.ast.retrotouch.RetroTouchView view = (com.ast.retrotouch.RetroTouchView) t.view();
+    java.util.List<String> all = actions(view);
+    assertTrue(all.toString(), all.contains(CoreTouch.JOG) && all.contains(CoreTouch.A) && all.contains(CoreTouch.L));
+    t.setTitle(true);
+    java.util.List<String> few = actions(view);
+    assertTrue(few.toString(), few.contains(CoreTouch.A) && few.contains(CoreTouch.B) && few.contains(CoreTouch.START) && few.contains(CoreTouch.MENU));
+    assertFalse(few.toString(), few.contains(CoreTouch.JOG) || few.contains(CoreTouch.L) || few.contains(CoreTouch.MELEE) || few.contains(CoreTouch.X));
+    boolean pad = false;
+    for (com.ast.retrotouch.RetroTouchControl c : view.getCurrentLayout().getControls()) pad |= c.getType() == com.ast.retrotouch.RetroTouchControl.Type.D_PAD;
+    assertTrue("the cross stays", pad);
+    t.setTitle(false);
+    assertEquals(all, actions(view));
+    assertEquals("in", CoreActivity.titleLanguage("id"));
+    assertEquals("es", CoreActivity.titleLanguage("es"));
+  }
+  private static java.util.List<String> actions(com.ast.retrotouch.RetroTouchView view) {
+    java.util.List<String> out = new java.util.ArrayList<>();
+    for (com.ast.retrotouch.RetroTouchControl c : view.getCurrentLayout().getControls()) {
+      if (c.getType() == com.ast.retrotouch.RetroTouchControl.Type.BUTTON) out.add(c.getActionId());
+    }
+    return out;
+  }
+
   /** The installed mods' window (DevJunior's picture of 26.12.2026): its rows, tabs, search and switches, and drawn. */
   @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
   @Config(sdk = 33, application = Application.class, shadows = MenuPagesTest.Bridge.class, qualifiers = "es-w870dp-h392dp-land-xhdpi")
@@ -266,7 +302,7 @@ public class MenuPagesTest {
     }
     try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
       final StringBuilder did = new StringBuilder();
-      ModsScreen screen = new ModsScreen(controller.get(), "1.2.9", new ModsScreen.Host() {
+      ModsScreen screen = new ModsScreen(controller.get(), "1.3.0", new ModsScreen.Host() {
         @Override public java.util.List<ModList.Row> rows() { return rows; }
         @Override public long free() { return 56_900_000_000L; }
         @Override public String[] turn(String folder, boolean on) { did.append(folder).append(on ? "+" : "-"); return new String[] {"Otra"}; }
@@ -322,7 +358,7 @@ public class MenuPagesTest {
         @Override public boolean call(String link) { return true; }
         @Override public boolean together() { return false; }
       }, Runnable::run, Runnable::run);
-      CoopScreen screen = new CoopScreen(controller.get(), "1.2.9", new CoopScreen.Host() {
+      CoopScreen screen = new CoopScreen(controller.get(), "1.3.0", new CoopScreen.Host() {
         @Override public boolean internet() { return far[0]; }
         @Override public void choose(int role, boolean internet) {
           far[0] = internet;

@@ -9,11 +9,26 @@ __asm__(".section .rodata\n"
         ".global re4_title_scene_end\n"
         ".hidden re4_title_scene_end\n"
         "re4_title_scene_end:\n"
+        ".balign 32\n"
+        ".global re4_title_words_file\n"
+        ".hidden re4_title_words_file\n"
+        "re4_title_words_file:\n"
+        ".incbin \"" RE4_TITLE_WORDS "\"\n"
+        ".global re4_title_words_end\n"
+        ".hidden re4_title_words_end\n"
+        "re4_title_words_end:\n"
         ".previous\n");
-extern "C" const unsigned char re4_title_scene_file[], re4_title_scene_end[];
+extern "C" const unsigned char re4_title_scene_file[], re4_title_scene_end[], re4_title_words_file[], re4_title_words_end[];
 
 extern "C" const unsigned char* re4_title_scene_data(unsigned* size)
 {
     *size = (unsigned) (re4_title_scene_end - re4_title_scene_file);
     return re4_title_scene_file;
+}
+
+// the words of the title's own menu (runtime/title_menu.cpp; RE4_TITLE_WORDS: data/title-words.bin)
+extern "C" const unsigned char* re4_title_words_data(unsigned* size)
+{
+    *size = (unsigned) (re4_title_words_end - re4_title_words_file);
+    return re4_title_words_file;
 }

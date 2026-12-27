@@ -25,6 +25,7 @@
 #include "camera.h"
 #include "title_inflate.h"
 #include "title_scene_draw.h"
+#include "title_menu.h"
 
 #include <atomic>
 #include <stdlib.h>
@@ -32,6 +33,10 @@
 #include <time.h>
 
 extern "C" void re4_log(const char* fmt, ...);
+extern "C" void re4_title_menu_tick(void);  // title_menu.cpp
+extern "C" void re4_title_menu_off(void);
+extern "C" int re4_title_menu_main(int hard, int* load);
+extern "C" int re4_title_menu_frame(int cursor, int state);
 extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // runtime/mod_place.cpp
 extern "C" int re4_mod_em_release(const void* p);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));                   // runtime/pad.cpp
@@ -64,6 +69,10 @@ unsigned word(const unsigned char* p)
     return p[0] | p[1] << 8 | p[2] << 16 | (unsigned) p[3] << 24;
 }
 
+bool gHaveWords;
+float gAt;  // the scene's seconds as drawn last
+float gView[4] = {195.0f, 1245.0f, 0.0f, kHigh};  // what of the design the screen showed last
+
 // the file's pictures and the soft light in the place `to` (0: only their size); the bytes, 0 when the file is not whole
 unsigned load(u8* to)
 {
@@ -76,6 +85,7 @@ unsigned load(u8* to)
     for (int i = 0; i < kPics; i++) {
         Pic& m = gPic[i];
         unsigned bytes = 64 * 64, packed = 0;
+        int ww = 8, wh = 8;
         if (i < kFilePics) {
             if (size - at < 16) {
                 return 0;
@@ -91,6 +101,13 @@ unsigned load(u8* to)
             if (m.w <= 0 || m.w > 1024 || m.h <= 0 || m.h > 1024 || (m.w & 7) || (m.h & 7) || !want || bytes != want || packed > size - at) {
                 return 0;
             }
+        } else if (i == kWords) {  // (without them a corner of nothing, and the game's own menu)
+            bytes = re4_title_words(to ? to + out : 0, &ww, &wh);
+            gHaveWords = bytes != 0;
+            m.w = ww;
+            m.h = wh;
+            m.format = 0;
+            bytes = bytes ? bytes : 32;
         } else {
             m.w = m.h = 64;
             m.format = 1;
@@ -100,10 +117,10 @@ unsigned load(u8* to)
                 if (!inflate(p + at, packed, to + out, bytes)) {
                     return 0;
                 }
-            } else {
+            } else if (i != kWords) {
                 for (int k = 0; k < 64 * 64; k++) {  // blocks of 8 x 4
                     const int x = k % 64, y = k / 64;
-                    to[out + (y / 4 * 8 + x / 8) * 32 + (y & 3) * 8 + (x & 7)] = re4_title_glow(x, y);
+                    to[out + (y / 4 * 8 + x / 8) * 32 + (y & 3) * 8 + (x & 7)] = re4_title_made(i, x, y);
                 }
             }
             // GX_REPEAT where a picture goes on (the ground along the way), else GX_CLAMP
@@ -197,6 +214,7 @@ bool ready()
 void frameHook(unsigned)
 {
     gFrame++;
+    re4_title_menu_tick();
     if (gLoop > 0) {
         gLoop--;
     }
@@ -310,10 +328,11 @@ ToGx gTo;
 // The scene over the whole picture; `shown` how far the units it stands for are faded in (0..1). The number of quads.
 int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown)
 {
-    Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, !discLogo()};
+    Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, !discLogo(), discLogo() ? 0 : re4_title_menu(t)};
     const float rows = (float) (rowBottom - rowTop);
     // `aspect` is the whole 448 rows' width to their height; the screen may show fewer of them
     view(&scene.left, &scene.right, &scene.top, &scene.bottom, aspect * 448.0f / rows, (float) rowTop / rows, (float) (448 - rowBottom) / rows);
+    gView[0] = scene.left, gView[1] = scene.right, gView[2] = scene.top, gView[3] = scene.bottom;
     Mtx44 proj;
     Mtx m;
     C_MTXOrtho(proj, scene.top, scene.bottom, scene.left, scene.right, 0.0f, -100.0f);
@@ -371,6 +390,17 @@ int re4_title_scene_wanted(void)
     return wanted;
 }
 
+// title_menu.cpp: the scene shows with our lettering, so the menu can be ours
+int re4_title_own_menu(void)
+{
+    return re4_title_scene_wanted() && gHaveWords && !gRefused && !discLogo();
+}
+
+void re4_title_view(float* left, float* right, float* top, float* bottom)
+{
+    *left = gView[0], *right = gView[1], *top = gView[2], *bottom = gView[3];
+}
+
 // Patch 1047 (title.cpp titleSet, and titleMain every frame): the title with the moving picture is on the screen
 void re4_title_scene_loop(void)
 {
@@ -396,8 +426,11 @@ void re4_title_logo(int disc)
 // Patch 1047 (id_sys.cpp IdGeneralTrans, before a unit is drawn): 1 when the scene stands in for it
 int re4_title_scene(const ID_UNIT* u)
 {
-    if (gLoop <= 0 || u->classNo != IDC_TITLE || !ready()) {
+    if (gLoop <= 0 || (u->classNo != IDC_TITLE && u->classNo != IDC_TITLE_MENU) || !ready()) {
         return 0;
+    }
+    if (u->classNo == IDC_TITLE_MENU) {
+        return re4_title_own_menu() && re4_title_menu(gAt) != 0;  // ours stands in for the game's words
     }
     if (u->markNo < 1 || u->markNo > 5) {
         return discsLogo(u);  // the scene has its own lettering
@@ -418,6 +451,7 @@ int re4_title_scene(const ID_UNIT* u)
     re4_hud_corner_rows(&top, &bottom);
     const float aspect = re4_gx_wide_now() == 1 ? re4_view_camera_aspect() : 4.0f / 3.0f;
     const float t = (float) ((now.tv_sec - gStart) % 3600) + (float) now.tv_nsec * 1e-9f;
+    gAt = t;
     drawScene(t, aspect > 1.0f && aspect < 5.0f ? aspect : 4.0f / 3.0f, top, bottom, u->col[3] / 255.0f);
     GXSetNumTevStages(1);
     GXSetNumTexGens(1);
@@ -487,9 +521,21 @@ int re4_title_scene_test(int which)
         }
         GXInvalidateTexAll();
     }
-    if (which >= 100) {  // (a series, 1/30 s apart)
+    if (which >= 100) {  // (a series, 1/30 s apart, the title's own menu with its light on the way down)
+        int first = 0;
+        if (which == 100) {
+            re4_title_menu_main(0, &first);
+        }
+        re4_title_menu_frame((which - 100) / 14, 1);
         return drawScene(20.0f + (float) (which - 100) / 30.0f, 1.7778f, 0, 448, 1.0f);
     }
+    int load = 0;  // (pictures 1 and 3 with the title's own menu)
+    if (which & 1) {
+        re4_title_menu_main(which == 3, &load);
+    }
+    struct Off {
+        ~Off() { re4_title_menu_off(); }
+    } off;
     static const float kShape[4][3] = {{4.0f / 3.0f, 0, 448}, {4.0f / 3.0f, 56, 392}, {1.6667f, 56, 392}, {1.6667f, 56, 392}};
     const float* s = kShape[which & 3];
     return drawScene(3.0f + 61.7f * (float) which, s[0], (int) s[1], (int) s[2], which == 3 ? 0.5f : 1.0f);

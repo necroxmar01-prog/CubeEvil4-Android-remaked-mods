@@ -123,15 +123,46 @@ int main(int argc, char** argv)
         gPic[i].f = s[0], gPic[i].w = s[1], gPic[i].h = s[2];
         gPic[i].open(raw);
     }
-    Pic& g = gPic[kGlow];
-    g.w = g.h = 64;
-    for (int i = 0; i < 64 * 64 * 4; i++) g.t.push_back(re4_title_glow(i / 4 % 64, i / 256));
+    for (int k = kGlow; k <= kRing; k++) {
+        gPic[k].w = gPic[k].h = 64;
+        for (int i = 0; i < 64 * 64 * 4; i++) gPic[k].t.push_back(re4_title_made(k, i / 4 % 64, i / 256));
+    }
+    // MENU=main | hard | level, MENU_LANG=es, MENU_WORDS=title-words.bin: with the title's own menu
+    static Box boxes[kWordCount];
+    Menu menu = {};
+    const char *kindOf = getenv("MENU"), *lang = getenv("MENU_LANG") ? getenv("MENU_LANG") : "es", *words = getenv("MENU_WORDS");
+    if (kindOf && words) {
+        FILE* w = fopen(words, "rb");
+        uint32_t h[2];
+        if (!w || fread(magic, 4, 1, w) != 1 || fread(h, 8, 1, w) != 1 || h[1] != kWordCount) return 1;
+        for (uint32_t i = 0; i < h[0]; i++) {
+            char code[5] = {};
+            uint16_t wh[2];
+            uint32_t len[3];
+            Box b[kWordCount];
+            if (fread(code, 4, 1, w) != 1 || fread(wh, 4, 1, w) != 1 || fread(len, 12, 1, w) != 1 || fread(b, sizeof(b), 1, w) != 1) return 1;
+            std::vector<uint8_t> d(len[1]), raw(len[0]);
+            if (fread(d.data(), len[1], 1, w) != 1 || !inflate(d.data(), len[1], raw.data(), len[0])) return 1;
+            if (strcmp(code, lang)) continue;
+            memcpy(boxes, b, sizeof(b));
+            gPic[kWords].f = 0, gPic[kWords].w = wh[0], gPic[kWords].h = wh[1];
+            gPic[kWords].open(raw);
+            menu.rtl = len[2] != 0, menu.wide = wh[0], menu.high = wh[1], menu.box = boxes;
+        }
+        fclose(w);
+        static const unsigned char kMain[] = {kNew, kCoop, kLoad, kMods, kOptions, kExit}, kHard[] = {kNew, kCoop, kAda, kMercs, kLoad, kMods, kOptions, kExit},
+            kLevels[] = {kBerserker, kPro, kNormal, kEasy};
+        const bool hard = !strcmp(kindOf, "hard"), level = !strcmp(kindOf, "level");
+        menu.which = level ? 2 : 1, menu.n = level ? 4 : hard ? 8 : 6;
+        memcpy(menu.word, level ? kLevels : hard ? kHard : kMain, (size_t) menu.n);
+        menu.cursor = level ? 2 : hard ? 5 : 0, menu.at = (float) menu.cursor, menu.news = !level;
+    }
     W = atoi(argv[3]), H = atoi(argv[4]);
     const float t0 = atof(argv[5]), step = atof(argv[6]);
     for (int i = 0; i < atoi(argv[7]); i++) {
         gOut.assign((size_t) W * H * 3, 0.0f);
         Screen s;
-        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, getenv("NO_LOGO") == nullptr};
+        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, getenv("NO_LOGO") == nullptr, menu.which ? &menu : nullptr};
         view(&scene.left, &scene.right, &scene.top, &scene.bottom, (float) W / H, 0.0f, 0.0f);
         gK = W / (scene.right - scene.left), gLeft = scene.left, gTop = scene.top;
         gQuads = 0;

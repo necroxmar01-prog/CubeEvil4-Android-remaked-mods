@@ -25,6 +25,7 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_touch_unit_hit(const ID_UNIT* unit, f32 u, f32 v);  // runtime/menu_touch.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));             // runtime/pad.cpp
 extern "C" void re4_mouse_menu_point(float u, float v, int click);
+extern "C" int re4_title_menu_hit(float u, float v);  // runtime/title_menu.cpp
 
 namespace {
 
@@ -133,6 +134,11 @@ unsigned long long re4_mouse_menu_keys(ID_UNIT** units, int n, int first, int cu
         // on the entry, else a little above or below it (the gaps between the rows of words)
         static const f32 kNear[3] = {0.0f, -0.012f, 0.012f};
         for (int k = 0; k < 3 && under < 0; k++) {
+            const int own = re4_title_menu_hit(u, v);  // the title's own menu (title_menu.cpp)
+            if (own != -2) {
+                under = own >= first && own < n ? own : -1;
+                break;
+            }
             for (int i = first; i < n && under < 0; i++) {
                 if (units[i] && re4_touch_unit_hit(units[i], u, v + kNear[k])) {
                     under = i;

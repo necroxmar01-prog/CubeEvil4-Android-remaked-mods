@@ -9,8 +9,9 @@
 
 namespace titlescene {
 
-// the pictures of data/title-scene.bin in their order, and one made here (kGlow: a soft round light, solid in its middle)
-enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kPics };
+// the pictures of data/title-scene.bin in their order, those made here (kGlow: a soft round light, solid in its middle; kRound: a
+// square with round corners, kRing: its rim; re4_title_made) and the menu's words (data/title-words.bin, the language's)
+enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kRound, kRing, kWords, kPics };
 // What a quad is drawn with: a mask (its colour the corners', its alpha theirs times the mask's), the far wood (its detail times
 // twice its soft light, times the corners' colour), a layer (its colour times the corners', its own shape), a thing in the wood
 // (its colour going over into the mist's, the corners' colour, by their alpha; its own shape) or the floor (the same, whole)
@@ -18,10 +19,11 @@ enum { kMask, kFarWood, kLayer, kThing, kFloor };
 struct Stuff {
     unsigned char kind, pic, second;
 };
-enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kStuffs };
+enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kSRound, kSRing, kSWords, kStuffs };
 static const Stuff kStuff[kStuffs] = {{kFarWood, kFar, kFarSoft}, {kThing, kStems, kStemShape}, {kThing, kLeaves, kLeafShape}, {kFloor, kGround, 0},
     {kMask, kShaft0, 0}, {kMask, kShaft1, 0}, {kMask, kMist, 0}, {kMask, kGlow, 0}, {kLayer, kLogo, kLogoShape},
-    {kMask, kStemShape, 0}, {kMask, kLeafShape, 0}};
+    {kMask, kStemShape, 0}, {kMask, kLeafShape, 0},
+    {kMask, kRound, 0}, {kMask, kRing, 0}, {kMask, kWords, 0}};
 enum { kOver, kAdd };  // over what is there / added to it
 
 struct Rgba {
@@ -69,6 +71,45 @@ inline unsigned char re4_title_glow(int x, int y)
     return (unsigned char) (clamp01(v) * 255.0f + 0.5f);
 }
 
+// the texel (x, y) of 64 x 64 of a picture made here; the square's corners are round by 26 texels, its rim 3 wide
+inline unsigned char re4_title_made(int pic, int x, int y)
+{
+    if (pic == kGlow) {
+        return re4_title_glow(x, y);
+    }
+    const float ax = size((float) x - 31.5f) - 5.0f, ay = size((float) y - 31.5f) - 5.0f;
+    const float px = ax > 0.0f ? ax : 0.0f, py = ay > 0.0f ? ay : 0.0f, d = 26.0f - sqrtf(px * px + py * py);  // from the edge inwards
+    return (unsigned char) (clamp01(pic == kRound ? d + 0.5f : (d < 1.5f ? d + 0.5f : 3.5f - d)) * 255.0f + 0.5f);
+}
+
+// The title's own menu (DevJunior, 27.12.2026, with a picture: a panel under the lettering, the chosen row in gold; port/tools/
+// title_words.py has the words). What the game's menu is, runtime/title_menu.cpp says.
+enum { kNew, kCoop, kAda, kMercs, kLoad, kMods, kOptions, kExit, kBerserker, kPro, kNormal, kEasy, kBadge, kLevel, kBy, kWordCount };
+struct Box {
+    unsigned short x, y, w, h;
+};
+struct Menu {
+    int which;                // 0 none, 1 the main menu, 2 the difficulty
+    int n;                    // its rows, as they are seen
+    unsigned char word[9];    // what each says
+    int cursor;               // the chosen one
+    float at;                 // where the light over it is on its way there
+    bool news;                // "new" beside the mods
+    bool rtl;                 // from right to left
+    float wide, high;         // the words' picture, texels
+    const Box* box;           // their places in it
+};
+// where a row lies: its middle's height and the rows' distance; the panel's edges
+struct MenuPlace {
+    float x0, x1, y0, y1, first, step;
+};
+inline MenuPlace place(const Menu& m, float mid)
+{
+    const float head = m.which == 2 ? 34.0f : 0.0f, room = 512.0f - 226.0f - 22.0f - head, step = room / (float) m.n < 41.0f ? room / (float) m.n : 41.0f;
+    const MenuPlace p = {mid - 192.0f, mid + 192.0f, 226.0f, 226.0f + 22.0f + head + step * (float) m.n, 226.0f + 11.0f + head + step * 0.5f, step};
+    return p;
+}
+
 // What of the design a screen `aspect` as wide as high shows: its whole height, the middle of its width; a wider screen than
 // the design comes nearer, a narrow one looks a little to the right, down the path. `above` and `below`: how much more than that
 // height the picture has (rows a letterbox covers), in shares of it.
@@ -92,7 +133,7 @@ inline void view(float* left, float* right, float* top, float* bottom, float asp
 // it finds a draw's place before by its owner, and corner by corner. So an owner has the same quads in the same order for as
 // long as it is there, also those outside the screen (DevJunior: "Es normal que los árboles parpadeen?": taken by their count
 // alone, a tree of one picture was paired with another one's of the next, and stood between the two for a sixtieth second).
-enum { kWhoBack = 1, kWhoFloor, kWhoMist, kWhoLow, kWhoFront, kWhoShaft, kWhoStrip, kWhoMotes, kWhoFalling, kWhoRim, kWhoLogo, kWhoGlint, kWhoCover };
+enum { kWhoBack = 1, kWhoFloor, kWhoMist, kWhoLow, kWhoFront, kWhoShaft, kWhoStrip, kWhoMotes, kWhoFalling, kWhoRim, kWhoLogo, kWhoGlint, kWhoCover, kWhoMenu };
 inline int who(int what, int n = 0) { return what << 20 | (n & 0xFFFFF); }
 template <class Sink>
 struct Scene {
@@ -100,6 +141,7 @@ struct Scene {
     float left, right, top, bottom;  // what the screen shows of the design
     float gone;                      // metres walked
     bool lettered;                   // with our lettering (false: the disc's own stands there)
+    const Menu* menu;                // the title's own menu; 0: the game draws its own
 
     void rect(int stuff, int blend, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, Rgba a, Rgba b)
     {
@@ -283,7 +325,8 @@ struct Scene {
     // The lettering in the upper part, a glint of the moon going over it now and then
     void lettering(float t)
     {
-        const float wide = (right - left) * 0.60f, w = wide < 770.0f ? wide : 770.0f, h = w * 0.25f, x0 = (left + right) * 0.5f - w * 0.5f, y0 = 196.0f - h * 0.5f;
+        const float wide = (right - left) * 0.60f, w = menu ? 432.0f : wide < 770.0f ? wide : 770.0f, h = w * 0.25f;
+        const float x0 = (left + right) * 0.5f - w * 0.5f, y0 = (menu ? 142.0f : 196.0f) - h * 0.5f;
         const Rgba one = {1.0f, 1.0f, 1.0f, 1.0f};
         to.owner(who(kWhoLogo));
         rect(kSLogo, kOver, x0, y0, x0 + w, y0 + h, 0.0f, 0.0f, 1.0f, 1.0f, one, one);
@@ -305,6 +348,79 @@ struct Scene {
             }
             to.quad(kSLogo, kAdd, q);
         }
+    }
+
+    // a picture with round corners of `c` over a rectangle, its colours from the left to the right
+    void rounded(int stuff, int blend, float x0, float y0, float x1, float y1, float c, Rgba a, Rgba b)
+    {
+        const float x[4] = {x0, x0 + c, x1 - c, x1}, y[4] = {y0, y0 + c, y1 - c, y1}, k[4] = {0.0f, 0.5f, 0.5f, 1.0f};
+        for (int j = 0; j < 3; j++) {
+            for (int i = 0; i < 3; i++) {
+                Corner q[4];
+                for (int n = 0; n < 4; n++) {
+                    const int u = i + (n == 1 || n == 2), v = j + (n >= 2);
+                    const float f = (x[u] - x0) / (x1 - x0);
+                    const Rgba m = {a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, a.a + (b.a - a.a) * f};
+                    const Corner p = {x[u], y[v], k[u], k[v], m};
+                    q[n] = p;
+                }
+                to.quad(stuff, blend, q);
+            }
+        }
+    }
+
+    // a word of the menu, its line's middle at y, from x on (`end`: up to x); at most `most` wide
+    float word(int which, float x, float y, bool end, float most, Rgba c)
+    {
+        const Box& b = menu->box[which];
+        const float k = 0.46f, w = (float) b.w * k, f = w > most ? most / w : 1.0f, x0 = end ? x - w * f : x, h = (float) b.h * k * f;
+        const float u0 = (float) b.x / menu->wide, u1 = (float) (b.x + b.w) / menu->wide, v0 = (float) b.y / menu->high, v1 = (float) (b.y + b.h) / menu->high;
+        // (the baseline lies at 0.72 of the box, a capital is 0.44 of it high: its middle at 0.50)
+        rect(kSWords, kOver, x0, y - h * 0.50f, x0 + w * f, y + h * 0.50f, u0, v0, u1, v1, c, c);
+        return w * f;
+    }
+
+    void panel(float t)
+    {
+        const Menu& m = *menu;
+        const float mid = (left + right) * 0.5f;
+        const MenuPlace p = place(m, mid);
+        const Rgba gold = {0.93f, 0.74f, 0.41f, 1.0f}, light = {0.88f, 0.91f, 0.93f, 0.94f}, quiet = {0.66f, 0.72f, 0.77f, 0.85f};
+        // one owner a menu: its quads stay the same while it is there
+        to.owner(who(kWhoMenu, m.which * 64 + m.n * 2 + (m.news ? 1 : 0)));
+        word(kBy, m.rtl ? p.x1 - 6.0f : p.x0 + 6.0f, 207.0f, m.rtl, 370.0f, quiet);
+        const Rgba dark0 = {0.030f, 0.050f, 0.075f, 0.70f}, dark1 = {0.045f, 0.080f, 0.125f, 0.58f}, rim0 = {0.55f, 0.68f, 0.80f, 0.34f}, rim1 = {0.55f, 0.68f, 0.80f, 0.20f};
+        rounded(kSRound, kOver, p.x0, p.y0, p.x1, p.y1, 13.0f, dark0, dark1);
+        rounded(kSRing, kOver, p.x0, p.y0, p.x1, p.y1, 13.0f, rim0, rim1);
+        if (m.which == 2) {
+            word(kLevel, m.rtl ? p.x1 - 24.0f : p.x0 + 24.0f, p.y0 + 26.0f, m.rtl, 330.0f, quiet);
+        }
+        // the light over the chosen row
+        const float y = p.first + p.step * m.at, half = p.step * 0.44f < 17.0f ? p.step * 0.44f : 17.0f, a = p.x0 + 13.0f, b = p.x1 - 13.0f, breath = 0.86f + 0.14f * wave(t / 3.2f);
+        const Rgba in = {gold.r, gold.g, gold.b, 0.30f * breath}, out = {gold.r, gold.g, gold.b, 0.07f}, edge = {gold.r, gold.g, gold.b, 0.92f * breath}, thin = {gold.r, gold.g, gold.b, 0.30f};
+        rounded(kSRound, kOver, a, y - half, b, y + half, 6.0f, m.rtl ? out : in, m.rtl ? in : out);
+        rounded(kSRing, kOver, a, y - half, b, y + half, 6.0f, m.rtl ? thin : edge, m.rtl ? edge : thin);
+        const Rgba glow = {gold.r, gold.g, gold.b, 0.20f * breath};
+        rect(kSGlow, kAdd, m.rtl ? b - 170.0f : a - 30.0f, y - half * 1.9f, m.rtl ? b + 30.0f : a + 170.0f, y + half * 1.9f, 0.0f, 0.0f, 1.0f, 1.0f, glow, glow);
+        const float bar = m.rtl ? b - 3.0f : a;
+        flat(kOver, bar, y - half + 2.0f, bar + 3.0f, y + half - 2.0f, gold, gold);
+        // the words; the chosen one steps aside for its dash
+        for (int i = 0; i < m.n; i++) {
+            const float near = clamp01(1.0f - size((float) i - m.at)), step = 12.0f + 18.0f * near, yi = p.first + p.step * (float) i;
+            const Rgba c = {light.r + (gold.r - light.r) * near, light.g + (gold.g - light.g) * near, light.b + (gold.b - light.b) * near, light.a};
+            word(m.word[i], m.rtl ? b - step : a + step, yi, m.rtl, 300.0f, c);
+            if (m.news && m.word[i] == kMods) {
+                const float w = (float) m.box[kBadge].w * 0.46f + 32.0f, x1 = m.rtl ? a + 10.0f + w : b - 10.0f, x0 = x1 - w;
+                const Rgba back = {gold.r, gold.g, gold.b, 0.16f}, line = {gold.r, gold.g, gold.b, 0.75f};
+                rounded(kSRound, kOver, x0, yi - 10.0f, x1, yi + 10.0f, 9.0f, back, back);
+                rounded(kSRing, kOver, x0, yi - 10.0f, x1, yi + 10.0f, 9.0f, line, line);
+                const float dot = m.rtl ? x1 - 13.0f : x0 + 13.0f;
+                rect(kSRound, kOver, dot - 3.5f, yi - 3.5f, dot + 3.5f, yi + 3.5f, 0.0f, 0.0f, 1.0f, 1.0f, gold, gold);
+                word(kBadge, m.rtl ? dot - 8.0f : dot + 8.0f, yi, m.rtl, w - 26.0f, gold);
+            }
+        }
+        const float dash = m.rtl ? b - 23.0f : a + 11.0f;
+        flat(kOver, dash, y - 1.0f, dash + 12.0f, y + 1.0f, gold, gold);
     }
 
     // the scene `t` seconds on
@@ -374,6 +490,7 @@ struct Scene {
             }
         }
         if (lettered) lettering(t);
+        if (menu) panel(t);
         to.owner(who(kWhoCover));
         if (top < 0.0f) flat(kOver, left, top, right, 0.0f, black, black);
         if (bottom > kHigh) flat(kOver, left, kHigh, right, bottom, black, black);
