@@ -43,13 +43,27 @@ jobs:
           # (by itself only the default branch writes the cache: every run fetched everything anew until Maven refused, 429;
           # only this job, which knows no key and no address, writes it, the APK's job reads it)
           cache-read-only: false
+      # what Robolectric fetches by itself while the tests run
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ hashFiles('port/android-decomp/app/build.gradle*') }}
       - name: Every page of the menu opens
         working-directory: port/android-decomp
         # only this test: some of upstream's others no longer match the fork's interfaces
+        shell: bash  # (with pipefail)
         run: |
           find app/src/test -name '*.java' ! -name MenuPagesTest.java ! -name PhoneShareTest.java -delete
-          for i in 1 2 3; do bash ./gradlew --no-daemon testCoreDebugUnitTest -Pre4.modsBuild -Pre4.shop=https://shop.invalid --tests 'nothing' > /tmp/fetch.log 2>&1 || true; grep -q '429\|Could not resolve\|Could not GET' /tmp/fetch.log || break; sleep 60; done
-          bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' --tests '*PhoneShareTest*' -Pre4.modsBuild -Pre4.shop=https://shop.invalid ||
+          run() { bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' --tests '*PhoneShareTest*' -Pre4.modsBuild -Pre4.shop=https://shop.invalid; }
+          refused() { grep -rqs 'MavenArtifactFetcher\|Too Many Requests\|Could not GET' /tmp/run.log app/build/test-results; }
+          ok=
+          for i in 1 2 3 4; do
+            rm -rf app/build/test-results
+            if run 2>&1 | tee /tmp/run.log; then ok=1; break; fi
+            refused || break  # (a real failure: said at once; Maven's refusal: again in a while)
+            sleep 90
+          done
+          [ -n "$ok" ] ||
             { python3 -c "import glob,re;[print(open(f).read()[:12000]) for f in glob.glob('app/build/test-results/**/*.xml',recursive=True)]"; exit 1; }
       - name: The mod library as drawn (a picture in letters)
         if: always()
