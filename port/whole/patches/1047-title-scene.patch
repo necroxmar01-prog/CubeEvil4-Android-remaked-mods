@@ -1,0 +1,32 @@
+# Patch 1047 (wish of DevJunior, 26.12.2026: the title menu with a living picture of its own, "un gift interminable que
+# abarque ser un Remaster"; the scene shown to him, "Me parece bien"). Not a bug of the prototype: a feature of the mods.
+# game/title.cpp titleLoop tells runtime/title_scene.cpp that the painted picture behind the menu is moving;
+# game/id_sys.cpp IdGeneralTrans asks it before a unit is drawn: the first of the picture's five copies draws the night
+# scene, the others nothing. Without the scene (no room, RE4_TITLE_SCENE=0) the game's own picture as before.
+--- a/src/game/title.cpp
++++ b/src/game/title.cpp
+@@ -951,8 +951,10 @@
+ 
+ // The scrolling title background: drifts left at scroll_add, the stick / d-pad take over its
+ // speed (C-stick up / down changes the layer), wrapping at twice the width.
++extern "C" void re4_title_scene_loop(void); /* port (patch 1047): runtime/title_scene.cpp */
+ void titleLoop(TITLE_WORK* w)
+ {
++    re4_title_scene_loop(); /* port (patch 1047) */
+     static f32 width = 900.0f;
+     static f32 zoom_in_limit = 170.0f;
+     ID_UNIT* u;
+--- a/src/game/id_sys.cpp
++++ b/src/game/id_sys.cpp
+@@ -1068,9 +1068,11 @@
+ 
+ // OT callback: draws the unit by trans_type (0 common quad, 1 negative with pow <= 1, 2 negative
+ // mode 2, 3.. shimmer), or a plain colour quad when it has no texture.
++extern "C" int re4_title_scene(const ID_UNIT* u); /* port (patch 1047): runtime/title_scene.cpp */
+ void IdGeneralTrans(ID_UNIT* u)
+ {
+     u->be_flag &= ~0x10;
++    if (re4_title_scene(u)) return; /* port (patch 1047): the title's own scene */
+     if (u->texId == 0xFF) {
+         return;
+     }

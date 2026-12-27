@@ -1846,6 +1846,7 @@ int re4_dogs_test(void);
 int re4_fists_armed_count(void);
 int re4_move_shotgun_clips(int check);
 void re4_bullet_time(int* every, float* plSpeed);
+int re4_bullet_test(int* every, float* plSpeed);
 int re4_weapon_step_test(int every);
 float re4_bullet_share(void);
 void re4_mod_fists_path_set(const char* path);
@@ -2581,6 +2582,34 @@ static void testBerserker()
     const int bad = re4probe_berserker(line, sizeof line);
     re4_log("runtime-test berserker hits: %s (failed bits 0x%x)", line, bad);
     report("berserker", bad == 0);
+}
+
+// (26.12.2026) In the bullet time only the others are slow: Leon keeps his full pace (no device connected here)
+static void testBulletTime()
+{
+    int every = 0, usual = 0;
+    float leon = 0.0f, slow = 0.0f;
+    const int together = re4_bullet_test(&every, &leon);
+    re4_bullet_time(&usual, &slow);  // outside it the game's own slow mode, as the disc has it
+    re4_log("runtime-test bullet time: the others every %d. frame, Leon at %.0f %%, connected %d; outside it %d / %.1f", every,
+            (double) (leon * 100.0f), together, usual, (double) slow);
+    report("bullet time", together == 0 && every >= 2 && leon == 1.0f && usual == 3 && slow == 0.6f && re4_bullet_share() == 1.0f);
+}
+
+extern "C" int re4probe_title_scene(void* fifo, void* xfb, int which, int* quads, unsigned* unknown);
+// The title menu's night scene (patch 1047): its file, and its pictures as the graphics chip reads them.
+// RE4_TITLE_SCENE_DUMP=DIR: also as chunks for port/android-decomp/tools/gx_chunk_render.cpp
+static void testTitleScene()
+{
+    bool ok = true;
+    for (int i = 0; i < 4; i++) {
+        int quads = 0;
+        unsigned unknown = 0;
+        const int bad = re4probe_title_scene((void*) (unsigned long) 0x82800000u, (void*) (unsigned long) 0x82820000u, i, &quads, &unknown);
+        re4_log("runtime-test titlescene: picture %d of %d quads, %u unknown commands, failed bits 0x%x", i, quads, unknown, bad);
+        ok = ok && bad == 0;
+    }
+    report("titlescene", ok);
 }
 
 extern "C" const char* re4_core_net_codes(const char* peer);
@@ -4923,6 +4952,8 @@ int re4_runtime_tests()
     testPartnerDamage();
     testBerserker();
     testCoopRow();
+    testTitleScene();
+    testBulletTime();
     testCaseFreePlace();
     testQuickWeaponParts();
     testStackCombine();

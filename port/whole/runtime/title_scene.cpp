@@ -1,0 +1,364 @@
+// The title menu's living picture (DevJunior, 26.12.2026: "quitar este efecto del menú, quiero que se parezca al remake, pero sin
+// serlo, un gift interminable que abarque ser un Remaster"; the scene shown to him as a film the same day: "Me parece
+// bien"), compiled with the game's flags into libre4_main; patch 1047 asks it.
+//
+// Behind the title's logo and menu the game moves five copies of one painted picture sideways (title.cpp titleLoop: the
+// units 1..5 of the class IDC_TITLE, unit 6 what they hang on). While titleLoop runs, the first of them to be drawn draws a
+// night scene instead (runtime/title_scene_draw.h: a wood, a chapel, a lantern, mist, clouds, crows; an own work, its
+// silhouettes from port/tools/title_scene.py in data/title-scene.bin) and the others nothing. The logo, the menu, the
+// copyright line and the logos before them stay the disc's. It fades with the units it stands for.
+//
+// The masks (2 MB as the graphics chip reads them) lie in the mods' place (runtime/mod_place.cpp) from the title's first
+// picture until kKeep frames after its last. Without room there the title shows the game's own picture.
+//   RE4_TITLE_SCENE=0   the game's own picture
+#include "types.h"
+#include "global.h"
+#include "id_sys.h"
+#include "light.h"
+#include "gx.h"
+#include "camera.h"
+#include "title_scene_draw.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+extern "C" void re4_log(const char* fmt, ...);
+extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // runtime/mod_place.cpp
+extern "C" int re4_mod_em_release(const void* p);
+extern "C" void re4_add_frame_hook(void (*hook)(unsigned));                   // runtime/pad.cpp
+extern "C" int re4_hud_corner_rows(int* top, int* bottom);                     // runtime/picture.cpp
+extern "C" float re4_view_camera_aspect(void);
+extern "C" int re4_gx_wide_now(void);
+
+extern "C" const unsigned char* re4_title_scene_data(unsigned* size);           // runtime/title_scene_file.cpp
+
+namespace {
+
+using namespace titlescene;
+
+const int kKeep = 60;  // frames the masks stay after the last picture (the graphics thread may still read them)
+const int kI4 = 0, kI8 = 1;
+
+struct Mask {
+    int w, h, format;
+    GXTexObj tex;
+};
+Mask gMask[kPics];
+u8* gPlace;
+bool gRefused;    // no place for it: the game's own picture
+int gLoop;        // frames titleLoop still counts as running
+int gIdle;        // frames since the last picture
+unsigned gFrame, gDrawn = ~0u;
+time_t gStart;
+
+unsigned word(const unsigned char* p)
+{
+    return p[0] | p[1] << 8 | p[2] << 16 | (unsigned) p[3] << 24;
+}
+
+int bytesOf(int w, int h, int format)
+{
+    return format == kI4 ? w * h / 2 : w * h;
+}
+
+// texel (x, y) of a mask in the graphics chip's order: blocks of 8 x 8 (4 bits) or 8 x 4 (8 bits)
+inline void put(u8* to, int w, int format, int x, int y, int v)
+{
+    if (format == kI4) {
+        u8& b = to[(y / 8 * (w / 8) + x / 8) * 32 + (y & 7) * 4 + (x & 7) / 2];
+        b = (u8) (x & 1 ? (b & 0xF0) | v : (b & 0x0F) | v << 4);
+    } else {
+        to[(y / 4 * (w / 8) + x / 8) * 32 + (y & 3) * 8 + (x & 7)] = (u8) v;
+    }
+}
+
+// a picture of the file into `to`; false when it is not as its head says
+bool unpack(const unsigned char* p, unsigned len, int w, int h, int format, u8* to)
+{
+    const int all = w * h;
+    int n = 0;
+    if (format == kI8) {
+        for (; n < all; n++) {
+            put(to, w, format, n % w, n / w, p[n]);
+        }
+        return true;
+    }
+    int x = 0, y = 0;
+    for (unsigned i = 0; i < len;) {
+        const int v = p[i] & 15;
+        int run = (p[i++] >> 4) + 1;
+        if (run == 16) {
+            int more;
+            do {
+                if (i >= len) {
+                    return false;
+                }
+                more = p[i++];
+                run += more;
+            } while (more == 255);
+        }
+        n += run;
+        if (n > all) {
+            return false;
+        }
+        for (; run > 0; run--) {
+            put(to, w, format, x, y, v);
+            if (++x == w) {
+                x = 0;
+                y++;
+            }
+        }
+    }
+    return n == all;
+}
+
+// the file's masks and the soft light in the place `to` (0: only their size); the bytes, 0 when the file is not whole
+unsigned load(u8* to)
+{
+    unsigned size = 0;
+    const unsigned char* p = re4_title_scene_data(&size);
+    if (size < 8 || memcmp(p, "TSC1", 4) || word(p + 4) != kFilePics) {
+        return 0;
+    }
+    unsigned at = 8, out = 0;
+    for (int i = 0; i < kPics; i++) {
+        Mask& m = gMask[i];
+        unsigned len = 0;
+        if (i < kFilePics) {
+            if (at + 8 > size) {
+                return 0;
+            }
+            m.w = p[at] | p[at + 1] << 8;
+            m.h = p[at + 2] | p[at + 3] << 8;
+            len = word(p + at + 4);
+            at += 8;
+            if (m.w <= 0 || m.w > 1024 || m.h <= 0 || m.h > 1024 || (m.w & 7) || (m.h & 7) || len > size - at) {
+                return 0;
+            }
+            m.format = len == (unsigned) (m.w * m.h) ? kI8 : kI4;
+        } else {
+            m.w = m.h = 128;
+            m.format = kI8;
+        }
+        if (to) {
+            if (i < kFilePics) {
+                if (!unpack(p + at, len, m.w, m.h, m.format, to + out)) {
+                    return 0;
+                }
+            } else {
+                for (int k = 0; k < m.w * m.h; k++) {
+                    put(to + out, m.w, m.format, k % m.w, k / m.w, re4_title_glow(k % m.w, k / m.w));
+                }
+            }
+            const bool goesOn = i == kCloud || i == kMist;
+            GXInitTexObj(&m.tex, to + out, (u16) m.w, (u16) m.h, m.format, goesOn ? 1 : 0, goesOn ? 1 : 0, 0);  // GX_REPEAT / GX_CLAMP
+            GXInitTexObjLOD(&m.tex, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);                                          // GX_LINEAR
+        }
+        at += len;
+        out += (unsigned) bytesOf(m.w, m.h, m.format);
+    }
+    return out;
+}
+
+bool ready()
+{
+    if (gPlace || gRefused) {
+        return gPlace != 0;
+    }
+    const char* v = getenv("RE4_TITLE_SCENE");
+    const unsigned size = v && v[0] == '0' ? 0 : load(0);
+    gPlace = size ? (u8*) re4_mod_place_alloc(size, "the title's scene") : 0;
+    if (gPlace && !load(gPlace)) {
+        re4_mod_em_release(gPlace);
+        gPlace = 0;
+    }
+    gRefused = gPlace == 0;
+    if (gPlace) {
+        GXInvalidateTexAll();
+    }
+    re4_log("title: %s (%u bytes)", gPlace ? "the night scene behind the menu" : "the game's own picture", size);
+    return gPlace != 0;
+}
+
+void frameHook(unsigned)
+{
+    gFrame++;
+    if (gLoop > 0) {
+        gLoop--;
+    }
+    if (gPlace && ++gIdle > kKeep) {
+        re4_mod_em_release(gPlace);
+        gPlace = 0;
+        re4_log("title: the night scene put away");
+    }
+}
+
+u8 byteOf(f32 v)
+{
+    return (u8) (clamp01(v) * 255.0f + 0.5f);
+}
+
+// the quads to the graphics chip, those of one picture and blending together
+struct ToGx {
+    enum { kMost = 128 };
+    Corner c[kMost][4];
+    int n, pic, blend, loaded, mixed, quads;
+
+    void flush()
+    {
+        if (!n) {
+            return;
+        }
+        if (pic != loaded) {
+            GXLoadTexObj(&gMask[pic].tex, 0);
+            loaded = pic;
+        }
+        if (blend != mixed) {
+            GXSetBlendMode(1, 4, blend == kAdd ? 1 : 5, 0);  // GX_BL_SRCALPHA with GX_BL_ONE / GX_BL_INVSRCALPHA
+            mixed = blend;
+        }
+        GXBegin(0x80, 0, (u16) (n * 4));  // GX_QUADS
+        for (int i = 0; i < n; i++) {
+            for (int k = 0; k < 4; k++) {
+                const Corner& a = c[i][k];
+                re4_gx_put_f32(a.x);
+                re4_gx_put_f32(a.y);
+                GXColor4u8(byteOf(a.c.r), byteOf(a.c.g), byteOf(a.c.b), byteOf(a.c.a));
+                GXTexCoord2f32(a.u, a.v);
+            }
+        }
+        quads += n;
+        n = 0;
+    }
+    void quad(int p, int b, const Corner q[4])
+    {
+        if (n == kMost || (n && (p != pic || b != blend))) {
+            flush();
+        }
+        pic = p;
+        blend = b;
+        memcpy(c[n++], q, sizeof(c[0]));
+    }
+};
+ToGx gTo;
+
+// The scene over the whole picture; `shown` how far the units it stands for are faded in (0..1). The number of quads.
+int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown)
+{
+    Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f};
+    const float rows = (float) (rowBottom - rowTop);
+    // `aspect` is the whole 448 rows' width to their height; the screen may show fewer of them
+    view(&scene.left, &scene.right, &scene.top, &scene.bottom, aspect * 448.0f / rows, (float) rowTop / rows, (float) (448 - rowBottom) / rows);
+    Mtx44 proj;
+    Mtx m;
+    C_MTXOrtho(proj, scene.top, scene.bottom, scene.left, scene.right, 0.0f, -100.0f);
+    GXSetProjection(proj, 1);                     // GX_ORTHOGRAPHIC
+    PSMTXIdentity(m);
+    GXLoadPosMtxImm(m, 0);                        // GX_PNMTX0
+    GXSetCurrentMtx(0);
+    GXSetAlphaCompare(7, 0, 1, 7, 0);             // GX_ALWAYS
+    GXSetZMode(0, 7, 0);                          // no depth test, no depth write
+    GXSetColorUpdate(1);
+    GXSetCullMode(0);                             // GX_CULL_NONE
+    GXSetNumChans(1);
+    GXSetChanCtrl(4, 0, 0, 1, 0, 0, 2);           // GX_COLOR0A0 from the vertex colour
+    PSMTXIdentity(m);
+    GXLoadTexMtxImm(m, 0x1E, 1);                  // GX_TEXMTX0, GX_MTX2x4
+    GXSetNumTexGens(1);
+    GXSetTexCoordGen(0, 1, 4, 0x1E);              // GX_TG_MTX2x4 of GX_TG_TEX0
+    GXSetNumIndStages(0);
+    GXSetTevDirect(0);
+    GXSetNumTevStages(1);
+    GXSetTevOrder(0, 0, 0, 4);                    // the picture and GX_COLOR0A0
+    GXSetTevColorIn(0, 0xF, 0xF, 0xF, 0xA);       // the colour: the corners'
+    GXSetTevColorOp(0, 0, 0, 0, 1, 0);
+    GXSetTevAlphaIn(0, 7, 4, 5, 7);               // the alpha: the mask times theirs
+    GXSetTevAlphaOp(0, 0, 0, 0, 1, 0);
+    GXClearVtxDesc();
+    GXSetVtxDesc(9, 1);                           // GX_VA_POS, GX_DIRECT
+    GXSetVtxDesc(0xB, 1);                         // GX_VA_CLR0
+    GXSetVtxDesc(0xD, 1);                         // GX_VA_TEX0
+    GXSetVtxAttrFmt(0, 9, 0, 4, 0);               // GX_POS_XY, GX_F32
+    GXSetVtxAttrFmt(0, 0xB, 1, 5, 0);             // GX_CLR_RGBA, GX_RGBA8
+    GXSetVtxAttrFmt(0, 0xD, 1, 4, 0);             // GX_TEX_ST, GX_F32
+    gTo.n = gTo.quads = 0;
+    gTo.loaded = gTo.mixed = -1;
+    scene.draw(t);
+    if (shown < 0.998f) {
+        const Rgba dark = {0.0f, 0.0f, 0.0f, 1.0f - clamp01(shown)};
+        scene.flat(kOver, scene.left, scene.top, scene.right, scene.bottom, dark, dark);
+    }
+    gTo.flush();
+    return gTo.quads;
+}
+
+}  // namespace
+
+extern "C" {
+
+// Patch 1047 (title.cpp titleLoop, every frame the title moves its painted picture)
+void re4_title_scene_loop(void)
+{
+    static bool hooked;
+    if (!hooked) {
+        hooked = true;
+        re4_add_frame_hook(frameHook);
+    }
+    if (gLoop == 0) {
+        gRefused = false;  // the title comes anew: asked anew
+    }
+    gLoop = 4;
+}
+
+// Patch 1047 (id_sys.cpp IdGeneralTrans, before a unit is drawn): 1 when the scene stands in for it
+int re4_title_scene(const ID_UNIT* u)
+{
+    if (gLoop <= 0 || u->classNo != IDC_TITLE || u->markNo < 1 || u->markNo > 5 || !ready()) {
+        return 0;
+    }
+    gIdle = 0;
+    if (gDrawn == gFrame) {
+        return 1;  // another copy of the painted picture
+    }
+    gDrawn = gFrame;
+    timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (!gStart) {
+        gStart = now.tv_sec;
+    }
+    CameraCurrentProjection();  // (as before every unit: a picture's first projection tells the renderer its shape)
+    int top = 0, bottom = 448;
+    re4_hud_corner_rows(&top, &bottom);
+    const float aspect = re4_gx_wide_now() == 1 ? re4_view_camera_aspect() : 4.0f / 3.0f;
+    const float t = (float) ((now.tv_sec - gStart) % 3600) + (float) now.tv_nsec * 1e-9f;
+    drawScene(t, aspect > 1.0f && aspect < 5.0f ? aspect : 4.0f / 3.0f, top, bottom, u->col[3] / 255.0f);
+    LightMgr.setFog();
+    return 1;
+}
+
+// The runtime test (tests/gx_probe.cpp): picture `which` (0..3: several times and shapes) drawn, its quads; the masks are
+// unpacked with the first and put away with -1. -1 the file is not whole, -2 no place for it.
+int re4_title_scene_test(int which)
+{
+    static u8* place;
+    if (which < 0) {
+        const int had = place != 0;
+        re4_mod_em_release(place);
+        place = 0;
+        return had;
+    }
+    if (!place) {
+        const unsigned size = load(0);
+        place = size ? (u8*) re4_mod_place_alloc(size, "the title's scene (test)") : 0;
+        if (!place || load(place) != size) {
+            return size ? -2 : -1;
+        }
+        GXInvalidateTexAll();
+    }
+    static const float kShape[4][3] = {{4.0f / 3.0f, 0, 448}, {4.0f / 3.0f, 56, 392}, {1.6667f, 56, 392}, {1.6667f, 56, 392}};
+    const float* s = kShape[which & 3];
+    return drawScene(3.0f + 61.7f * (float) which, s[0], (int) s[1], (int) s[2], which == 3 ? 0.5f : 1.0f);
+}
+
+}  // extern "C"

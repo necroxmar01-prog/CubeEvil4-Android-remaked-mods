@@ -8,6 +8,10 @@
 #include "types.h"
 #include "gx.h"
 
+#define RE4_GX_FRAME_IO_WRITE_ONLY
+#include "../runtime/re4_gx_frame_io.h"
+
+#include <stdlib.h>
 #include <string.h>
 
 extern "C" {
@@ -318,6 +322,56 @@ void triangle()
 }
 
 }  // namespace
+
+extern "C" int re4_title_scene_test(int which);  // runtime/title_scene.cpp
+
+// Picture `which` of the title's scene through the FIFO into a chunk; its quads and unknown commands. Bits: 1 no quads, 2
+// unknown commands, 4 no chunk, 8 too few triangles or (the first) no textures in it, 0x10 the masks not put away after the last.
+extern "C" int re4probe_title_scene(void* fifo, void* xfb, int which, int* quads, unsigned* unknown)
+{
+    int failed = 0;
+    unsigned s0[11], s1[11];
+    GXInit(fifo, 0x10000);
+    for (int i = 0; i < 2; i++) {  // attached; the chunk starts at this frame's end, what was before it is taken away
+        const Re4GxChunk* c = re4_core_gx_acquire();
+        if (c) {
+            re4_core_gx_release(c);
+        }
+        if (i == 0) {
+            copyDisp(xfb);
+        }
+    }
+    stats(s0);
+    GXSetViewport(0.0f, 0.0f, 640.0f, 448.0f, 0.0f, 1.0f);
+    GXSetScissor(0, 0, 640, 448);
+    GXSetPixelFmt(0, 0);
+    *quads = re4_title_scene_test(which);
+    copyDisp(xfb);
+    GXFlush();
+    stats(s1);
+    *unknown = s1[kUnknown] - s0[kUnknown];
+    failed |= *quads > 100 ? 0 : 1;
+    failed |= *unknown == 0 ? 0 : 2;
+    const Re4GxChunk* c = re4_core_gx_acquire();
+    if (!c) {
+        failed |= 4;
+    } else {
+        failed |= c->indexCount >= (unsigned) *quads * 6 && (which > 0 || c->textureBytes > 0) ? 0 : 8;
+        if (const char* dir = getenv("RE4_TITLE_SCENE_DUMP")) {
+            char path[512];
+            snprintf(path, sizeof(path), "%s/gx-titel-%d.bin", dir, which);
+            if (FILE* f = fopen(path, "wb")) {
+                re4gxio::Write(f, *c, 0);
+                fclose(f);
+            }
+        }
+        re4_core_gx_release(c);
+    }
+    if (which == 3) {
+        failed |= re4_title_scene_test(-1) == 1 ? 0 : 0x10;
+    }
+    return failed;
+}
 
 // `mem`: 64 KB of 32-byte aligned MEM1 scratch memory, `fifo`: 64 KB for the
 // GX FIFO. A synthetic frame through the SDK's GX library; returns a bit mask

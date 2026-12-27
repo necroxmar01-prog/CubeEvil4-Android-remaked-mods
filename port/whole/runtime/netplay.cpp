@@ -2287,6 +2287,12 @@ int re4_net_em(cEm* em)
     return 1;
 }
 
+// runtime/dodge.cpp: 1 while the two players' devices are connected
+int re4_net_together(void)
+{
+    return gLink && re4_net_state(gLink) == kNetTogether ? 1 : 0;
+}
+
 // runtime/enemy_random.cpp, as a room sets its enemies out: with two players connected the seed for more of them (both devices
 // take the same, so the same villagers get the same numbers), 0 none. Whoever comes to a room the other one is in already does
 // as he did there: villagers of one device alone would be neither seen nor hit on the other.

@@ -110,6 +110,7 @@ extern "C" float re4_move_tune(int i);  // runtime/follow_cam.cpp: camera.cfg [m
 extern "C" void re4_move_aim_stick(float* x, float* y);  // runtime/move_aim.cpp: "Move and aim"'s left stick
 void objMove(cObj* pObj);  // src/game/obj.cpp
 extern "C" float re4_bullet_share(void);  // below
+extern "C" int re4_net_together(void);     // runtime/netplay.cpp
 extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // runtime/fists.cpp
 extern "C" int re4_move_gait(void);         // runtime/locomotion.cpp: 3 the sprint's key held, 2 the jog, 1 the walk, -1 none
 extern "C" int re4_fists_long_gun(void);  // runtime/locomotion.cpp
@@ -167,7 +168,8 @@ const f32 kFlipRoom = 2100.0f;    // mm free behind him
 f32 gSlipYaw, gSlipBack;          // the heading past him, the one after it
 cEm* gSlipFoe;
 
-const f32 kBulletPace = 0.8f;      // Leon's pace in the bullet time (the game's slow mode: 0.6)
+const f32 kBulletPace = 1.0f;      // Leon's pace in the bullet time (the game's slow mode: 0.6; 0.8 until DevJunior's
+                                   // "nos afecta el tiempo bala, nos alenta", 26.12.2026: only the others are slow)
 const int kBulletAfterHit = 14;    // game frames of bullet time left after the counter kick lands
 const int kBulletAfterMelee = 12;  // ... after the game's melee (the kick, a finisher) starts
 const f32 kTargetReach = 2200.0f;  // mm from the blow within which its Ganado is looked for
@@ -846,10 +848,19 @@ void bulletFrame(cPlayer* pl)
         }
     }
     meleeSeen = melee;
-    if (!StaFlagChk(pG, STA_SLOW)) {
-        StaFlagOn(pG, STA_SLOW);
+    // With two players connected nothing is slowed (26.12.2026): the slow mode is this device's alone, so the villagers and the
+    // other player went slow here and on at full pace there. The prompt and the counter kick stay, for the same time.
+    if (re4_net_together()) {
+        if (gOurSlow) {
+            StaFlagOff(pG, STA_SLOW);
+            gOurSlow = false;
+        }
+    } else {
+        if (!StaFlagChk(pG, STA_SLOW)) {
+            StaFlagOn(pG, STA_SLOW);
+        }
+        gOurSlow = true;
     }
-    gOurSlow = true;
     gBullet--;
 }
 
@@ -925,6 +936,16 @@ void re4_bullet_time(int* every, float* plSpeed)
         *every = 3;
         *plSpeed = 0.6f;
     }
+}
+
+// The runtime test: what the bullet time gives while it runs; whether two players are connected
+int re4_bullet_test(int* every, float* plSpeed)
+{
+    const bool was = gOurSlow;
+    gOurSlow = true;
+    re4_bullet_time(every, plSpeed);
+    gOurSlow = was;
+    return re4_net_together();
 }
 
 // Patch 1018 (game.cpp gameMainLoop, in a frame the slow mode leaves the objects out; DevJunior, 23.12.2026: "en el tiempo bala a
