@@ -1,0 +1,32 @@
+# Patch 1049 (DevJunior, 27.12.2026, with a video of the title: "Quiero que dure más y pues la canción que le puse no
+# suena"). Not a bug of the prototype: a feature of the mods. game/title.cpp titleMain tells runtime/music.cpp every frame
+# that the title's menu is shown (its song, music/title.<type>, was asked for only once the game played music of its own);
+# with such a song or the moving picture the menu stays: the demo movie after 600 idle frames is left out.
+--- a/src/game/title.cpp
++++ b/src/game/title.cpp
+@@ -689,6 +689,7 @@
+     return 0;
+ }
+ 
++extern "C" int re4_title_music(void); /* port (patch 1049): runtime/music.cpp */
+ // State 5, the main menu, which leads to the game, the omake screens, the card, the options or the
+ // difficulty select. The demo movies play after 600 idle frames.
+ void titleMain(TITLE_WORK* w)
+@@ -699,6 +700,8 @@
+ 
+     pRK->logo_skip_enable = 1;
+     re4_title_scene_loop(); /* port (patch 1047): also while a loaded game fades the title out */
++    /* port (patch 1049): the player's song for the title; with it or our scene the menu stays, no demo movie after 20 s */
++    int stays = re4_title_music() | re4_title_scene_wanted();
+     if (!SysFlagChk(pG, SYS_LOAD_GAME) && (ExtFlagChk(pSys, EXT_HARD_MODE) || re4_title_scene_wanted())) { /* port (patch 1047) */
+         titleLoop(w);
+     }
+@@ -776,7 +779,7 @@
+             SndCall(0, 0x33, 0, 0, 0, 0);
+             break;
+         }
+-        if (w->Rno1 == 1 && !SysFlagChk(pG, SYS_PUBLICITY_VER)) {
++        if (w->Rno1 == 1 && !SysFlagChk(pG, SYS_PUBLICITY_VER) && !stays) {
+             if (Key.trg & (KEY_UP | KEY_DOWN)) {
+                 demo_loop_cnt = 600;
+             }

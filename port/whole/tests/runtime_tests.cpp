@@ -3101,6 +3101,7 @@ static void testShutMusic()
     report("shut music", ok);
 }
 
+extern "C" void re4probe_title_music(int menu, int n);  // runtime/music.cpp
 static void testModMusic()
 {
     bool ok = true;
@@ -3178,6 +3179,18 @@ static void testModMusic()
     CHECK(re4_mod_music_level() == 0 && lr[0] == 0 && lr[1] == 0);
     re4_mod_music_want(re4_mod_music_find("broken"), 256);  // not 16-bit PCM: nothing plays
     run(50);
+    CHECK(re4_mod_music_level() == 0 && lr[0] == 0);
+    // (27.12.2026) the title's song: heard while the title's menu is shown, gone after it
+    re4_mod_music_add("title.wav", (base + "/battle.wav").c_str());
+    auto title = [&](int menu, int frames) {
+        for (int i = 0; i < frames; i++) {
+            re4probe_title_music(menu, 1);
+            run(7);  // (1/30 s)
+        }
+    };
+    title(1, 70);
+    CHECK(re4_mod_music_level() == 256 && lr[0] < -2000);
+    title(0, 70);
     CHECK(re4_mod_music_level() == 0 && lr[0] == 0);
     for (const char* env : {"RE4_TEST_MUSIC_OGG", "RE4_TEST_MUSIC_MP3"}) {
         const char* file = getenv(env);

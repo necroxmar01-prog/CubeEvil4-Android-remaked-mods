@@ -27407,3 +27407,10 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - Ab 14 m (`kPale`) ist ein Ding nur noch sein Umriss in der Nebelfarbe und kommt bis 25 m aus dem Nichts (rund 12 s Weg; `kSStemFar`, `kSLeafFar` als Masken). Die Lichtschichten teilen sich um den Baum, der gerade durchgeht (`farPart`, `nearPart`), je Schicht ein Muster statt zwei: gleich viele Flächen.
 - Dunkler: Nebel, ferner Wald und Mondlicht auf 56 % (`kMoon`), dazu 22 % Dunkel über alles außer dem Schriftzug (`kDark`).
 - Messung (120 Bilder zu 1/30 s, Bildmitte): Sprünge von Bild zu Bild vorher bis zum 2,2-fachen des Üblichen, jetzt höchstens 1,25-fach. Auf dem Gerät ungetestet.
+
+## 27.12.2026 (47): Titel: eigenes Lied zu hören, das Menü bleibt stehen (Patch 1049)
+
+- DevJunior (00:30, mit Video): „Quiero que dure más y pues la canción que le puse no suena“.
+- Lied: die Auswahl der Mod-Musik (`runtime/music.cpp`) lief erst, wenn das Spiel selbst Musik spielte (`re4_music_duck`). Mit „Intro überspringen“ spielt der Titel vorher keine, also fragte niemand nach `music/title.*`. Jetzt meldet `titleMain` jedes Bild, dass das Menü zu sehen ist (`re4_title_music`), und hängt die Auswahl ein; das Lied läuft auch in den Optionen weiter und blendet aus, sobald ein Spiel beginnt. Hängt nicht mehr davon ab, dass keine Spielfigur da ist (Rückkehr zum Titel).
+- Dauer: nach 600 Bildern (20 s) ohne Eingabe wechselte der Titel zum Demo-Film. Mit unserer Szene oder einem eigenen Lied bleibt das Menü stehen.
+- Test: „mod music“ prüft das Lied im Titelmenü und danach die Stille; sein MP3 (nicht im Repository) wird dekodiert. Auf dem Gerät ungetestet.

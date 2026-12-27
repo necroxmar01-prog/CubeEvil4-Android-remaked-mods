@@ -73,6 +73,8 @@ int gQuietFrames;
 const int kQuiet = 60;
 int gTrack = -1;
 int gBlocked;
+// (DevJunior, 27.12.2026: "la canción que le puse no suena", on the title) frames the title's menu still counts as shown
+int gTitle;
 const f32 kBossNear = 40000.0f;
 const f32 kMerchant = 9000.0f;
 
@@ -266,15 +268,19 @@ bool gSaw;          // ... a chainsaw Ganado in it
 
 void frame(unsigned)
 {
+    const bool menu = gTitle > 0;
+    gTitle -= menu ? 1 : 0;
     if (re4_mod_music_count() == 0) {
         return;
     }
     int want = -1;
+    // the title's menu, its options too; not under a movie
+    const bool title = menu && !(pG && StaFlagChk(pG, STA_MOVIE_ON));
     // a remake radio call: the mod's music stops dead (no crossfade), the fight state stays as it was
     const bool call = re4_codec_active() != 0;
     re4_mod_music_cut(call ? 1 : 0);
     const bool mercs = pG && (pG->room_id >> 8) == 4;
-    const bool hard = call || !pG || !pPL || (pG->pl_type != 0 && !mercs) || StaFlagChk(pG, STA_MOVIE_ON) || StaFlagChk(pG, STA_DIEDEMO);
+    const bool hard = title || call || !pG || !pPL || (pG->pl_type != 0 && !mercs) || StaFlagChk(pG, STA_MOVIE_ON) || StaFlagChk(pG, STA_DIEDEMO);
     // (Mods, 21.11.2026) only while the room's main loop runs (Rno0 3): not while a room is loaded or torn down
     const bool soft = !hard && (pG->Rno0 != 3 || StaFlagChk(pG, STA_EVENT) || StaFlagChk(pG, STA_SUSPEND));
     gBlocked = hard || soft ? gBlocked + 1 : 0;
@@ -285,10 +291,10 @@ void frame(unsigned)
         re4_log("music: the battle ends (death, movie or another player)");
     }
     if (hard && !call) {
-        if (pG && pPL && StaFlagChk(pG, STA_DIEDEMO) && !StaFlagChk(pG, STA_MOVIE_ON)) {
-            want = re4_mod_music_find("gameover");
-        } else if (!pPL && pG && !StaFlagChk(pG, STA_MOVIE_ON) && IdSys.setCk(IDC_TITLE)) {
+        if (title) {
             want = re4_mod_music_find("title");
+        } else if (pG && pPL && StaFlagChk(pG, STA_DIEDEMO) && !StaFlagChk(pG, STA_MOVIE_ON)) {
+            want = re4_mod_music_find("gameover");
         }
     }
     if (soft && gTrack >= 0 && gBlocked < kHold) {
@@ -385,6 +391,15 @@ void frame(unsigned)
     }
 }
 
+void hookFrames()
+{
+    static bool hooked = false;
+    if (!hooked) {
+        hooked = true;
+        re4_add_frame_hook(frame);
+    }
+}
+
 }  // namespace
 
 extern "C" {
@@ -393,12 +408,29 @@ extern "C" {
 // first music the game starts) hooks the choice into the frames.
 int re4_music_duck(void)
 {
-    static bool hooked = false;
-    if (!hooked) {
-        hooked = true;
-        re4_add_frame_hook(frame);
-    }
+    hookFrames();
     return gDuck.load();
+}
+
+// Patch 1049 (title.cpp titleMain, every frame of the title's menu): its song may play. The choice is hooked in here as
+// well: with the logos skipped the title plays no music of the game's before this, so nothing had asked for the share
+// above and a song for the title stayed silent until a game was loaded. 1: there is one
+int re4_title_music(void)
+{
+    hookFrames();
+    gTitle = 4;
+    return re4_mod_music_find("title") >= 0;
+}
+
+// tests/runtime_tests.cpp: n frames of the choice without the game, the menu shown in them or not
+void re4probe_title_music(int menu, int n)
+{
+    for (int i = 0; i < n; i++) {
+        if (menu) {
+            gTitle = 4;
+        }
+        frame(0);
+    }
 }
 
 // Patch 0929 (snd_str4.cpp Snd_str_work_calc_ax_vol): the streams' share, 0..256: the music streams (str_type not 2)
