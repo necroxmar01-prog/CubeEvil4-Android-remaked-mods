@@ -18,9 +18,10 @@ enum { kMask, kFarWood, kLayer, kThing, kFloor };
 struct Stuff {
     unsigned char kind, pic, second;
 };
-enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kStuffs };
+enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kStuffs };
 static const Stuff kStuff[kStuffs] = {{kFarWood, kFar, kFarSoft}, {kThing, kStems, kStemShape}, {kThing, kLeaves, kLeafShape}, {kFloor, kGround, 0},
-    {kMask, kShaft0, 0}, {kMask, kShaft1, 0}, {kMask, kMist, 0}, {kMask, kGlow, 0}, {kLayer, kLogo, kLogoShape}};
+    {kMask, kShaft0, 0}, {kMask, kShaft1, 0}, {kMask, kMist, 0}, {kMask, kGlow, 0}, {kLayer, kLogo, kLogoShape},
+    {kMask, kStemShape, 0}, {kMask, kLeafShape, 0}};
 enum { kOver, kAdd };  // over what is there / added to it
 
 struct Rgba {
@@ -40,6 +41,11 @@ const float kTau = 6.2831853f;
 // pass behind are forgotten, new ones come out of the mist. A place in the wood shows at 893 / its distance pixels a metre from
 // the point the way goes to (kAheadX, kAheadY); from kReach metres on the far wood stands as one picture.
 const float kPace = 0.85f, kReach = 25.0f, kEye = 1.45f, kLens = 893.0f;
+// Deep in the mist, from kPale metres on, a thing is nothing but its shape in the mist's colour, and that shape comes out of
+// nothing over kPale .. kReach (DevJunior: "se ve feo como van apareciendo los árboles"): some twelve seconds of walking.
+const float kPale = 14.0f;
+// How much of the moon's light is left ("hazlo más de noche"): of the mist and the far wood, and what the dark takes of all of it.
+const float kMoon = 0.56f, kDark = 0.22f;
 const float kAheadX = 803.0f, kAheadY = 374.0f;
 
 inline float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
@@ -115,16 +121,16 @@ struct Scene {
         float out[3];
         for (int i = 0; i < 3; i++) {
             const float v = in[i] * 1.22f * 2.15f;
-            out[i] = powf(v / (1.0f + v * 0.55f), 0.588f);
+            out[i] = kMoon * powf(v / (1.0f + v * 0.55f), 0.588f);
         }
         const Rgba c = {out[0], out[1], out[2], how};
         return c;
     }
-    // how much of it lies before something z metres away; all of it where the far wood begins
+    // how much of it lies before something z metres away; all of it from kPale on
     static float thick(float z)
     {
-        const float f = 1.0f - expf(-0.062f * (z > 1.5f ? z - 1.5f : 0.0f)), end = clamp01((z - 17.0f) / (kReach - 17.0f));
-        return f + (0.97f - f) * end * end;
+        const float f = 1.0f - expf(-0.062f * (z > 1.5f ? z - 1.5f : 0.0f)), end = clamp01((z - 6.0f) / (kPale - 6.0f));
+        return f + (1.0f - f) * end * end * (3.0f - 2.0f * end);
     }
     // the path winds: where its middle lies at a place of the way
     static float bend(float way) { return 0.85f * wave(way / 61.0f) + 0.45f * wave(way / 27.0f + 0.3f); }
@@ -138,7 +144,16 @@ struct Scene {
         if (x1 < left - 20.0f || x0 > right + 20.0f || y1 < 0.0f || y0 > kHigh) {
             return;
         }
-        const float lean = give * k * wind(x * 90.0f + way * 40.0f, low * 200.0f, t), f = thick(z);
+        const float lean = give * k * wind(x * 90.0f + way * 40.0f, low * 200.0f, t);
+        float f = thick(z);
+        if (z > kPale) {  // (its shape alone, thinner the farther)
+            const float come = clamp01((kReach - z) / (kReach - kPale));
+            f = come * come * (3.0f - 2.0f * come);
+            if (f < 0.004f) {
+                return;
+            }
+            stuff = stuff == kSStem ? kSStemFar : kSLeafFar;
+        }
         const Corner c[4] = {{x0 + lean, y0, u0, v0, haze(x0, y0, f)}, {x1 + lean, y0, u1, v0, haze(x1, y0, f)},
                              {x1, y1, u1, v1, haze(x1, y1, f)}, {x0, y1, u0, v1, haze(x0, y1, f)}};
         to.quad(stuff, kOver, c);
@@ -201,10 +216,10 @@ struct Scene {
         }
     }
 
-    // The moonlight in the mist: two patterns that take turns, each brighter and dimmer as leaves pass above
-    void shafts(float strength, float dx, float t)
+    // The moonlight in the mist, pattern p of two that take turns, brighter and dimmer as leaves pass above
+    void shafts(int p, float strength, float dx, float t)
     {
-        for (int p = 0; p < 2; p++) {
+        {
             const float turn = 0.5f + 0.5f * wave(t / 21.0f + 0.5f * (float) p), slide = 9.0f * wave(t / 27.0f + 0.3f * (float) p);
             for (int i = 0; i < 16; i++) {
                 Corner q[4];
@@ -246,6 +261,14 @@ struct Scene {
         }
     }
 
+    // the low mist and the second light, near the camera
+    void veil(float part, float sway, float t)
+    {
+        const Rgba low = {0.085f * kMoon, 0.200f * kMoon, 0.330f * kMoon, 0.26f * part};
+        mist(452.0f, 52.0f, -whole(t / 120.0f), 560.0f, low);
+        shafts(1, 0.65f * kMoon * part, sway * 2.0f, t + 40.0f);
+    }
+
     // The lettering in the upper part, a glint of the moon going over it now and then
     void lettering(float t)
     {
@@ -274,26 +297,25 @@ struct Scene {
     // the scene `t` seconds on
     void draw(float t)
     {
-        const Rgba black = {0.0f, 0.0f, 0.0f, 1.0f}, front = {0.060f, 0.145f, 0.245f, 0.20f};
+        const Rgba black = {0.0f, 0.0f, 0.0f, 1.0f}, front = {0.060f * kMoon, 0.145f * kMoon, 0.245f * kMoon, 0.20f}, night = {0.0f, 0.004f, 0.016f, kDark};
         flat(kOver, left, top, right, bottom, black, black);
         gone = kPace * t;
         const float sway = 5.0f * wave(t / 23.0f);
-        const Rgba one = {1.0f, 1.0f, 1.0f, 1.0f}, haze1 = {0.115f, 0.265f, 0.420f, 0.30f}, low = {0.085f, 0.200f, 0.330f, 0.26f};
-        rect(kSFar, kOver, -14.0f + sway, -8.0f, kWide + 14.0f + sway, 600.0f, 0.0f, 0.0f, 1.0f, 1.0f, one, one);
+        const Rgba moon = {kMoon, kMoon, kMoon, 1.0f}, haze1 = {0.115f * kMoon, 0.265f * kMoon, 0.420f * kMoon, 0.30f};
+        rect(kSFar, kOver, -14.0f + sway, -8.0f, kWide + 14.0f + sway, 600.0f, 0.0f, 0.0f, 1.0f, 1.0f, moon, moon);
         floor();
         mist(390.0f, 44.0f, whole(t / 95.0f), 520.0f, haze1);
         // from the farthest to the nearest; the light in the mist lies between them
         const int first = (int) ((gone + kReach) * 2.0f), last = (int) ((gone + 0.85f) * 2.0f) + 1;
         const int far = (int) ((gone + 9.0f) * 2.0f), near = (int) ((gone + 3.6f) * 2.0f);
+        const float farPart = whole((gone + 9.0f) * 2.0f), nearPart = whole((gone + 3.6f) * 2.0f);
         for (int n = first; n >= last; n--) {
+            // what passes a layer of light comes out of it bit by bit: a part of the light before it, the rest behind
+            if (n == far) shafts(0, 1.25f * kMoon * farPart, sway, t);
+            if (n == near) veil(nearPart, sway, t);
             strip(n, t);
-            if (n == far) {
-                shafts(0.80f, sway, t);
-            }
-            if (n == near) {
-                mist(452.0f, 52.0f, -whole(t / 120.0f), 560.0f, low);
-                shafts(0.42f, sway * 2.0f, t + 40.0f);
-            }
+            if (n == far) shafts(0, 1.25f * kMoon * (1.0f - farPart), sway, t);
+            if (n == near) veil(1.0f - nearPart, sway, t);
         }
         // motes, brighter where the light falls
         for (unsigned i = 0; i < 54; i++) {
@@ -317,6 +339,7 @@ struct Scene {
             to.quad(kSGlow, kOver, q);
         }
         mist(560.0f, 60.0f, whole(t / 80.0f + 0.4f), 700.0f, front);
+        flat(kOver, left, 0.0f, right, kHigh, night, night);
         // darker towards the picture's edges
         const float cx = (left + right) * 0.5f + (right - left) * 0.03f, hw = (right - left) * 0.5f;
         for (int j = 0; j < 10; j++) {

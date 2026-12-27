@@ -27400,3 +27400,10 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - „Se podrá con la tipografía de nuestro logo?“, „Pon Cube Evil 4 no le hagas saldo de línea“: Schriftzug in einer Zeile nach dem Symbol der App (Bebas Neue, OFL 1.1; `port/tools/title_logo.py`).
 - „Y mira interfaz para el menú de mods“ (mit Bild): die installierten Mods haben ein eigenes Fenster (`ModsScreen.java`, Daten in `ModList.java`): Reiter mit Anzahl (alle, aktiv, ausgeschaltet), Suche, Art, Reihenfolge, je Mod Bild, Zustand, Schalter, „Einrichten“ (Waffen, Lieder) oder „Details“, Papierkorb; unten freier Speicher, Hinzufügen, Lieder, alles entfernen, Bibliothek. Umschalten fragt nichts mehr, „Neu starten“ wartet unten. Im App-Menü steht dafür „Mods verwalten“ mit der Anzahl.
 - Test: `ModListTests` (15 Prüfungen, neu im Ablauf), `MenuPagesTest.theModsDrawn` (Zeilen, Reiter, Suche, Schalter, Tasten, gezeichnet); die Titelszene mit dem GX-Renderer der App gezeichnet. Auf dem Gerät ungetestet.
+
+## 26.12.2026 (46): Titel: tiefere Nacht, Bäume kommen aus dem Nebel statt aufzutauchen
+
+- DevJunior (23:50): „hazlo más de noche por favor, es que se ve feo como van apareciendo los árboles“. Zwei Ursachen: neue Bäume standen bei 25 m sofort ganz da; und ein Baum sprang aus dem Mondlicht, wenn er eine Lichtschicht durchquerte.
+- Ab 14 m (`kPale`) ist ein Ding nur noch sein Umriss in der Nebelfarbe und kommt bis 25 m aus dem Nichts (rund 12 s Weg; `kSStemFar`, `kSLeafFar` als Masken). Die Lichtschichten teilen sich um den Baum, der gerade durchgeht (`farPart`, `nearPart`), je Schicht ein Muster statt zwei: gleich viele Flächen.
+- Dunkler: Nebel, ferner Wald und Mondlicht auf 56 % (`kMoon`), dazu 22 % Dunkel über alles außer dem Schriftzug (`kDark`).
+- Messung (120 Bilder zu 1/30 s, Bildmitte): Sprünge von Bild zu Bild vorher bis zum 2,2-fachen des Üblichen, jetzt höchstens 1,25-fach. Auf dem Gerät ungetestet.
