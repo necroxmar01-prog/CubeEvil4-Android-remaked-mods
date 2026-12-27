@@ -310,6 +310,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   static final String GRAPHICS_PREFS = "core_graphics";
   /** "Skip intro" (1.1.0, GRAPHICS_PREFS): the game's logos before the title menu are left out (RE4_SKIP_INTRO=1). */
   static final String SKIP_INTRO = "skipIntro";
+  /** "Title logo" (Mods, 26.12.2026, GRAPHICS_PREFS): false the app's lettering, true the game disc's (RE4_TITLE_LOGO=disc). */
+  static final String TITLE_LOGO_DISC = "titleLogoDisc";
   /** "Photo mode" (1.1.0, GRAPHICS_PREFS): a double press of SELECT (F1, the touch controls' MENU) starts it (PhotoMode). */
   static final String PHOTO_MODE = "photoMode";
   /** "Prepare shaders at start" (1.1.0, GRAPHICS_PREFS, off by default; ShaderPrepScreen). */
@@ -670,6 +672,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         && getSharedPreferences(GRAPHICS_PREFS, MODE_PRIVATE).getBoolean(SKIP_INTRO, false)) {
       coreSettings += ";RE4_SKIP_INTRO=1";
       Log.i(TAG, "skip intro: on (the game's logos before the title menu are left out)");
+    }
+    if (!settings.contains("RE4_TITLE_LOGO=")
+        && getSharedPreferences(GRAPHICS_PREFS, MODE_PRIVATE).getBoolean(TITLE_LOGO_DISC, false)) {
+      coreSettings += ";RE4_TITLE_LOGO=disc";
     }
     // the title's row for two players (runtime/berserker.cpp): from the start; told after 3 s it came too late with
     // "Skip intro", whose title menu is there after 2.4 s (DevJunior's report of 26.12.2026)

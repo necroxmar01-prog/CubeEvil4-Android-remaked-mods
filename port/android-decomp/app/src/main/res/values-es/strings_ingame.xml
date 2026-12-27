@@ -87,6 +87,9 @@
     <string name="ingame_hud_temperature_help">Temperatura: la del procesador (CPU) donde Android deja que las apps la lean; si no, la de la batería («Batería»). Amarilla y roja cuando Android indica que el dispositivo se calienta.</string>
     <string name="ingame_skip_intro">Saltar la intro</string>
     <string name="ingame_skip_intro_help">Saltar la intro: al iniciar, el juego va directamente a su menú principal, sin los logotipos ni el aviso de salud (desde el próximo inicio).</string>
+    <string name="ingame_title_logo">Logo del título</string>
+    <string name="ingame_title_logo_disc">De tu disco</string>
+    <string name="ingame_title_logo_help">Logo del título: las letras del menú principal, CubeEvil 4 o las de tu disco del juego.</string>
     <string name="ingame_photo_mode">Modo foto</string>
     <string name="ingame_photo_mode_help">Modo foto: L3 (pulsar el stick izquierdo) en el mando, P en el teclado o el botón «Modo foto» arriba en este menú congela el juego y libera la cámara; recorre toda la sala y se detiene en las paredes. El HUD, Leon, Ashley y los enemigos se pueden ocultar uno a uno; L y R cambian los efectos de cámara. En el modo foto, SELECT abre este menú para filtros y efectos. Con esto activado, L3 y P son del modo foto. No en escenas, películas, menús ni al guardar. Haz la foto con la captura de pantalla de tu dispositivo.</string>
     <string name="ingame_recording_mode">Modo grabación</string>

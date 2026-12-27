@@ -88,6 +88,9 @@
     <string name="ingame_hud_temperature_help">温度：在 Android 允许应用读取时显示处理器（CPU）的温度，否则显示电池的温度（“电池”）。当 Android 提示设备发热时变为黄色和红色。</string>
     <string name="ingame_skip_intro">跳过开场</string>
     <string name="ingame_skip_intro_help">跳过开场：启动时游戏直接进入标题菜单，不显示标志和健康警告（下次启动起生效）。</string>
+    <string name="ingame_title_logo">标题标志</string>
+    <string name="ingame_title_logo_disc">来自你的光盘</string>
+    <string name="ingame_title_logo_help">标题标志：标题菜单中的文字，CubeEvil 4 或你的游戏光盘上的标志。</string>
     <string name="ingame_photo_mode">拍照模式</string>
     <string name="ingame_photo_mode_help">拍照模式：按下手柄的 L3（按压左摇杆）、键盘的 P 或本菜单顶部的“拍照模式”按钮即可冻结游戏并自由移动镜头；镜头可在整个房间内移动，遇墙停下。HUD、里昂、阿什莉和敌人可分别隐藏，L 和 R 切换镜头效果。拍照模式中按 SELECT 打开本菜单调整滤镜和效果。开启此项后，L3 和 P 归拍照模式使用。过场动画、影片、菜单和存档时不可用。请用设备自带的截图功能拍照。</string>
     <string name="ingame_recording_mode">录制模式</string>

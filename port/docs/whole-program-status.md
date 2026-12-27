@@ -27387,3 +27387,9 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - DevJunior (22:25): „El menú va avanzando hacia delante ligeramente y hay que rediseñar las letras del logo“. Die Kamera geht langsam den Weg entlang (1 m in 45 s, jede Ebene nach ihrer Entfernung), der nächste Gang blendet sich 7 s lang ein: kein Ende, kein Sprung.
 - Schriftzug: eigener Entwurf mit dem Namen der App, CubeEvil4 (`port/tools/title_logo.py`; Buchstabenformen der freien Schrift Cinzel, OFL 1.1), nicht der eines Spiels. Der Schriftzug der Disc (alle Teile des Titels in der Bildmitte) wird im Titel ausgelassen, die Copyright-Zeile bleibt (`discsLogo`).
 - Test: i686 und x86_64 ohne Fehler, armhf bis auf den bekannten Filmtest; „titlescene“ prüft auch, was von der Disc wegbleibt. Mit dem GX-Renderer der App gezeichnet. Auf dem Gerät ungetestet.
+
+## 26.12.2026 (44): Titel-Logo zur Wahl
+
+- DevJunior (22:55, „Me va la 3“): im App-Menü bei „Intro überspringen“ die Wahl „Titel-Logo“: CubeEvil 4 (von sich aus) oder der Schriftzug von der Disc des Spielers, sofort wirksam (`title:disc` / `title:own`, beim Start `RE4_TITLE_LOGO=disc`). Der Schriftzug des Spiels von 2023 wird nicht nachgebildet, auch nicht mit unserem Namen.
+- „Se debe de aumentar la velocidad de avance del menú“: 1,65 m in 24 s statt 1,05 m in 45 s, dreimal so schnell; das Überblenden 5 s.
+- Test: i686 und x86_64 ohne Fehler, armhf bis auf den bekannten Filmtest; Übersetzungen vollständig. Auf dem Gerät ungetestet.

@@ -735,6 +735,7 @@ extern "C" int re4_coop_on(void)
     static const bool set = getenv("RE4_COOP_ROW") != nullptr;  // (the app's, before the core starts)
     return gCoopOn.load() || set;
 }
+extern "C" void re4_title_logo(int disc);  // title_scene.cpp
 extern "C" void re4_coop_ask(void)
 {
     re4_log("coop: chosen in the title's menu");
@@ -748,6 +749,10 @@ const char* re4_core_net_codes(const char* peer)
         if (strcmp(peer, "coop:on") == 0) gCoopOn = 1;
         snprintf(text, sizeof text, "+%d", strcmp(peer, "coop:asked") == 0 ? gCoopAsked.exchange(0) : 1);
         return text;
+    }
+    if (peer && strncmp(peer, "title:", 6) == 0) {  // "title:disc" the disc's lettering in the title menu, "title:own" ours
+        re4_title_logo(strcmp(peer, "title:disc") == 0);
+        return "+1";
     }
     if (re4_net_mods_text(peer, text + 1, sizeof text - 1)) {  // "mods:...": the packs shared with the other player
         text[0] = '+';

@@ -1543,6 +1543,12 @@ final class CoreMenu extends Dialog {
     // werden sondern sofort das Menu"): the game's logos before the title menu, from the next start (RE4_SKIP_INTRO)
     toggle(hudRow, R.string.ingame_skip_intro,
         graphics.getBoolean(CoreActivity.SKIP_INTRO, false), on -> graphics.edit().putBoolean(CoreActivity.SKIP_INTRO, on).apply());
+    // "Title logo" (Mods, 26.12.2026, DevJunior): the app's own lettering or the one on the player's disc, at once
+    selector(hudRow, R.string.ingame_title_logo, new String[] {"CubeEvil 4", s(R.string.ingame_title_logo_disc)},
+        graphics.getBoolean(CoreActivity.TITLE_LOGO_DISC, false) ? 1 : 0, 0, next -> {
+          graphics.edit().putBoolean(CoreActivity.TITLE_LOGO_DISC, next == 1).apply();
+          CoreBridge.netCodes(next == 1 ? "title:disc" : "title:own");
+        });
     hud.addView(parts, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     hudBox(parts, R.string.ingame_hud_fps, InfoHud.FPS);
     hudBox(parts, R.string.ingame_hud_hz, InfoHud.HZ);
@@ -1556,6 +1562,7 @@ final class CoreMenu extends Dialog {
     hudHelp.setVisibility(fpsNow != 0 ? View.VISIBLE : View.GONE);
     help(R.string.ingame_minimap_pickups_help);
     help(R.string.ingame_skip_intro_help);
+    help(R.string.ingame_title_logo_help);
     help(R.string.ingame_photo_mode_help);
     help(R.string.ingame_recording_mode_help);
   }

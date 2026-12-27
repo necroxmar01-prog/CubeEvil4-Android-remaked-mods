@@ -42,7 +42,9 @@ const float kTau = 6.2831853f;
 // The way ahead (DevJunior: "va avanzando hacia delante ligeramente"): the camera walks down the path, kStride metres in the
 // time of one walk; everything grows from the point it walks to (kAheadX, kAheadY) as much as its distance says. After kWalk
 // seconds the walk melts into the next one, from the start, for kMelt seconds: it never ends and never jumps.
-const float kWalk = 38.0f, kMelt = 7.0f, kStride = 1.05f;
+// (26.12.2026 22:56, "Se debe de aumentar la velocidad de avance": 1.05 m in 45 s until then, now 1.65 m in 24 s, three times
+// as fast; a longer way would bring the nearest leaves too close)
+const float kWalk = 19.0f, kMelt = 5.0f, kStride = 1.65f;
 const float kAheadX = 803.0f, kAheadY = 374.0f;
 const float kFarAway = 26.0f, kMidAway = 7.4f, kNearAway = 3.6f;  // metres: the far wood, the nearer trees, what is before us
 
@@ -91,6 +93,7 @@ struct Scene {
     Sink& to;
     float left, right, top, bottom;  // what the screen shows of the design
     float gone, share;               // metres walked; how far this walk has melted in (1: all)
+    bool lettered;                   // with our lettering (false: the disc's own stands there)
 
     void rect(int stuff, int blend, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, Rgba a, Rgba b)
     {
@@ -285,7 +288,7 @@ struct Scene {
                 to.quad(kSGlow, kOver, q);
             }
         }
-        lettering(t);
+        if (lettered) lettering(t);
         if (top < 0.0f) flat(kOver, left, top, right, 0.0f, black, black);
         if (bottom > kHigh) flat(kOver, left, kHigh, right, bottom, black, black);
     }

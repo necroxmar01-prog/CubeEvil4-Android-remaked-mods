@@ -26,6 +26,7 @@
 #include "title_inflate.h"
 #include "title_scene_draw.h"
 
+#include <atomic>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -119,8 +120,25 @@ unsigned load(u8* to)
 // in the picture; 1 for the lettering. The place is the drawn one: 0 the middle, 240 the upper edge of the 448 rows.
 const float kCopyright = -125.0f;
 
+// The app's "Title logo" (DevJunior, 26.12.2026: both, to choose from): 1 the disc's own lettering, 0 ours; -1 not told yet
+// (RE4_TITLE_LOGO=disc from the start)
+std::atomic<int> gDiscLogo(-1);
+
+bool discLogo()
+{
+    const int now = gDiscLogo.load();
+    if (now >= 0) {
+        return now != 0;
+    }
+    static const char* v = getenv("RE4_TITLE_LOGO");
+    return v && strcmp(v, "disc") == 0;
+}
+
 int discsLogo(const ID_UNIT* u)
 {
+    if (discLogo()) {
+        return 0;
+    }
     float y = 0.0f;
     for (int i = 0; i < 4; i++) {
         Vec at, corner = u->ver[i];
@@ -282,7 +300,7 @@ ToGx gTo;
 // The scene over the whole picture; `shown` how far the units it stands for are faded in (0..1). The number of quads.
 int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown)
 {
-    Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+    Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, !discLogo()};
     const float rows = (float) (rowBottom - rowTop);
     // `aspect` is the whole 448 rows' width to their height; the screen may show fewer of them
     view(&scene.left, &scene.right, &scene.top, &scene.bottom, aspect * 448.0f / rows, (float) rowTop / rows, (float) (448 - rowBottom) / rows);
@@ -355,6 +373,14 @@ void re4_title_scene_loop(void)
     gLoop = 4;
 }
 
+// core_api.cpp "title:disc" / "title:own", any thread
+void re4_title_logo(int disc)
+{
+    if (gDiscLogo.exchange(disc ? 1 : 0) != (disc ? 1 : 0)) {
+        re4_log("title: the lettering %s", disc ? "of the disc" : "CubeEvil 4");
+    }
+}
+
 // Patch 1047 (id_sys.cpp IdGeneralTrans, before a unit is drawn): 1 when the scene stands in for it
 int re4_title_scene(const ID_UNIT* u)
 {
@@ -388,7 +414,8 @@ int re4_title_scene(const ID_UNIT* u)
 }
 
 // The runtime test: the title's units as the game hands them over; bits: 1 the scene not wanted, 2 taken before the title
-// loops, 4 the picture's copies (1..5) or the disc's lettering not taken, 8 the copyright line or another class taken
+// loops, 4 the picture's copies (1..5) or the disc's lettering not taken, 8 the copyright line or another class taken,
+// 0x10 the disc's lettering taken though it is chosen
 int re4_title_scene_units_test(void)
 {
     int bad = re4_title_scene_wanted() ? 0 : 1;
@@ -403,6 +430,12 @@ int re4_title_scene_units_test(void)
     re4_title_scene_loop();
     gDrawn = gFrame;  // (drawn already: nothing goes to the graphics chip here)
     PSMTXIdentity(u.mat);
+    const int was = gDiscLogo.exchange(1);  // (the disc's lettering chosen: only the picture's copies are taken)
+    for (int i = 0; i < 12; i++) {
+        u.markNo = (u8) i;
+        bad |= (re4_title_scene(&u) != 0) == (i >= 1 && i <= 5) ? 0 : 0x10;
+    }
+    gDiscLogo = 0;
     for (int i = 0; i < 12; i++) {
         u.markNo = (u8) i;
         u.mat[1][3] = -20.0f;
@@ -410,6 +443,7 @@ int re4_title_scene_units_test(void)
         u.mat[1][3] = -168.0f;  // where the copyright line stands (his picture of 26.12.2026)
         bad |= (re4_title_scene(&u) != 0) == (i >= 1 && i <= 5) ? 0 : 8;
     }
+    gDiscLogo = was;
     u.markNo = 1;
     u.classNo = IDC_TITLE_MENU;
     bad |= re4_title_scene(&u) ? 8 : 0;
