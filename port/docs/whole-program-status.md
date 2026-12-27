@@ -27414,3 +27414,10 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - Lied: die Auswahl der Mod-Musik (`runtime/music.cpp`) lief erst, wenn das Spiel selbst Musik spielte (`re4_music_duck`). Mit „Intro überspringen“ spielt der Titel vorher keine, also fragte niemand nach `music/title.*`. Jetzt meldet `titleMain` jedes Bild, dass das Menü zu sehen ist (`re4_title_music`), und hängt die Auswahl ein; das Lied läuft auch in den Optionen weiter und blendet aus, sobald ein Spiel beginnt. Hängt nicht mehr davon ab, dass keine Spielfigur da ist (Rückkehr zum Titel).
 - Dauer: nach 600 Bildern (20 s) ohne Eingabe wechselte der Titel zum Demo-Film. Mit unserer Szene oder einem eigenen Lied bleibt das Menü stehen.
 - Test: „mod music“ prüft das Lied im Titelmenü und danach die Stille; sein MP3 (nicht im Repository) wird dekodiert. Auf dem Gerät ungetestet.
+
+## 27.12.2026 (48): Bibliothek erkennt auch von Hand installierte Mods
+
+- DevJunior (00:45): „no detecta mis mods instalados actualmente para actualizar“. Die Bibliothek erkannte nur Mods mit `.cubemod` und derselben Kennung; seine meisten kamen vorher als .zip ohne diese Datei (`Remake_Hierbas`, `Mochila_Combate`, `Leon_Clasico_Musculoso_v67`), andere tragen eine andere Kennung als im Repository.
+- `ShopPacks.versions`: erst die Kennung, sonst der Name (ohne Unterstriche, Akzente, „_v67“); trägt ein Mod die Kennung einer anderen Karte, gehört er zu jener. Version: aus der Datei, sonst die Zahl am Ordnernamen, sonst unbekannt (gilt als älter: „Actualizar → v2“). Eine Aktualisierung ersetzt den alten Ordner und behält an/aus und die Waffenwahl.
+- „Quitar“ fragt nach, wenn der Mod von Hand installiert wurde.
+- Test: `ShopTests` mit den Ordnernamen aus seinem Bericht, `ModPackTests`. Auf dem Gerät ungetestet.

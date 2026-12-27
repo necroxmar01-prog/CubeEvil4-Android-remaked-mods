@@ -96,6 +96,52 @@ final class ShopPacks {
   /** `gentle` as ModPack.install takes it (several at once): a new one comes on only where it takes nothing from another.
    *  The pack in the .zip `raw` (one folder with its .cubemod) into the shop's folder; the zip must be the one named. */
   static ModPack.Done install(InputStream raw, String sha, long size, File shop, byte[] key, boolean gentle, Progress progress) throws IOException {
+    return install(raw, sha, size, shop, key, gentle, progress, null);
+  }
+
+  // ---- which of the installed packs is which mod of the shop ----
+
+  /**
+   * The installed packs that are a version of the card's mod (DevJunior, 27.12.2026: "no detecta mis mods instalados
+   * actualmente para actualizar"): those with its id, and those that came by hand before packs had an id, or under another
+   * one, by their name ("Remake_Hierbas_v2" is "Remake Hierbas"). One that carries the id of another card is that one's.
+   */
+  static List<File> versions(ShopCards.Card c, List<ShopCards.Card> cards, File[] packs) {
+    List<File> out = new ArrayList<>();
+    if (packs == null) return out;
+    String name = id(c.name);
+    for (File f : packs) {
+      if (!f.isDirectory() || f.getName().startsWith(".")) continue;
+      ModPack p = ModPack.read(f);
+      if (p != null && p.id.equals(c.id)) { out.add(f); continue; }
+      boolean others = false;
+      if (p != null) for (ShopCards.Card o : cards) others |= o.id.equals(p.id);
+      if (others) continue;
+      String folder = f.getName().equals("Z9JKLY5RU0JKH0ZKRIJIB7VRJ FBX") ? "ashley-remake" : id(title(f.getName()));  // (Ashley Remake v1 to v3 came so)
+      String own = p == null ? folder : id(title(p.name));
+      if (folder.equals(name) || folder.equals(c.id) || own.equals(name) || own.equals(c.id)) out.add(f);
+    }
+    return out;
+  }
+
+  /** A pack's version: what it says, else the number at its folder's end ("..._v67"), else 0. */
+  static int version(File pack) {
+    ModPack p = ModPack.read(pack);
+    if (p != null && p.version > 0) return p.version;
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)[ _-]v(\\d{1,6})$").matcher(pack.getName());
+    return m.find() ? Integer.parseInt(m.group(1)) : 0;
+  }
+
+  /** The cards that are installed: the id to the newest version here, 0 one that says none. */
+  static java.util.Map<String, Integer> have(List<ShopCards.Card> cards, File[] packs) {
+    java.util.Map<String, Integer> out = new java.util.HashMap<>();
+    for (ShopCards.Card c : cards) for (File f : versions(c, cards, packs)) out.merge(c.id, version(f), Math::max);
+    return out;
+  }
+
+  /** `also` as ModPack.install takes it. */
+  static ModPack.Done install(InputStream raw, String sha, long size, File shop, byte[] key, boolean gentle, Progress progress, List<File> also)
+      throws IOException {
     if (!shop.isDirectory() && !shop.mkdirs()) throw new IOException("cannot create " + shop);
     File staging = new File(shop, ".incoming");
     ModSwitch.delete(staging);
@@ -137,7 +183,7 @@ final class ShopPacks {
       if (read[0] != size || !ShopFile.hex(in.getMessageDigest().digest()).equals(sha)) throw new IOException("damaged download");
       File[] top = staging.listFiles();
       if (top == null || top.length != 1 || !top[0].isDirectory() || ModPack.read(top[0]) == null) throw new IOException("no mod pack in it");
-      return ModPack.install(shop, top[0], top[0].getName(), gentle);
+      return ModPack.install(shop, top[0], top[0].getName(), gentle, also);
     } finally {
       ModSwitch.delete(staging);
     }

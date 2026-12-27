@@ -181,8 +181,8 @@ final class ShopClient {
     catch (InterruptedException e) { throw new java.io.InterruptedIOException("stopped"); }
   }
 
-  ModPack.Done download(ShopCards.Card m, File shop, byte[] key, boolean gentle, ShopPacks.Progress progress) throws IOException {
-    try (InputStream in = new Download(m)) { return ShopPacks.install(in, m.sha, m.size, shop, key, gentle, progress); }
+  ModPack.Done download(ShopCards.Card m, File shop, byte[] key, boolean gentle, ShopPacks.Progress progress, java.util.List<File> also) throws IOException {
+    try (InputStream in = new Download(m)) { return ShopPacks.install(in, m.sha, m.size, shop, key, gentle, progress, also); }
   }
 
   /** One request holds this much of a mod; a larger one goes up in parts (a request on Cloudflare's free plan: 100 MB). */

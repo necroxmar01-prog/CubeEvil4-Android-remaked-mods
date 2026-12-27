@@ -280,18 +280,8 @@ final class ModShop {
 
   // ---- the list ----
 
-  /** The versions here: the pack's id to its version (game/mods and the shop's). */
-  private static Map<String, Integer> installed() {
-    Map<String, Integer> out = new HashMap<>();
-    File shop = ModSwitch.shop;
-    File[] all = shop == null ? null : ModSwitch.all(shop);
-    if (all != null) for (File f : all) {
-      if (!f.isDirectory() || f.getName().startsWith(".")) continue;
-      ModPack p = ModPack.read(f);
-      if (p != null) out.merge(p.id, p.version, Math::max);
-    }
-    return out;
-  }
+  /** The versions here, by the cards' ids: what came from the shop and what was installed by hand (ShopPacks.versions). */
+  private Map<String, Integer> installed() { return ShopPacks.have(cards, ModSwitch.shop == null ? null : ModSwitch.all(ModSwitch.shop)); }
 
   private void list() {
     run(s(R.string.ingame_shop_connecting), x -> { ModPack.recover(ModSwitch.shop); return client.mods(); }, this::list, null);
@@ -363,11 +353,17 @@ final class ModShop {
   }
 
   private void remove(ShopCards.Card m) {
-    File[] packs = ModSwitch.all(ModSwitch.shop);
-    if (packs != null) for (File f : packs) {
-      ModPack p = f.isDirectory() && !f.getName().startsWith(".") ? ModPack.read(f) : null;
-      if (p != null && p.id.equals(m.id)) ModSwitch.delete(f);
-    }
+    List<File> here = ShopPacks.versions(m, cards, ModSwitch.all(ModSwitch.shop));
+    boolean own = false;
+    for (File f : here) own |= !ModSwitch.fromShop(f);
+    if (!own) { remove(here); return; }
+    // (one installed by hand may be the player's only copy)
+    show(box(R.string.ingame_shop).setMessage(s(R.string.ingame_mod_remove_one_text, m.name))
+        .setPositiveButton(R.string.ingame_mod_delete, (d, w) -> remove(here)).setNegativeButton(android.R.string.cancel, null));
+  }
+
+  private void remove(List<File> here) {
+    for (File f : here) ModSwitch.delete(f);
     due = true;
     host.changed();
     again();
@@ -439,7 +435,7 @@ final class ModShop {
           long now = SystemClock.uptimeMillis();
           if (now - last[0] > 150) { last[0] = now; working(x, m.id, (int) (at * 1000 / Math.max(1, m.size)), text + "  ·  " + size(at) + " / " + size(m.size)); }
           return !x.get();
-        });
+        }, ShopPacks.versions(m, cards, ModSwitch.all(ModSwitch.shop)));
         done[0]++;
         off.addAll(d.switchedOff);
         if (d.how == ModPack.Done.How.ADDED && !ModSwitch.isOn(ModSwitch.pack(ModSwitch.shop, d.name))) off.add(d.name);

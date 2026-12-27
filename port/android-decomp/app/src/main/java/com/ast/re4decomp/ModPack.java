@@ -148,10 +148,15 @@ final class ModPack {
    * `gentle` (a collection): the same or a newer version there stays, an update stays on or off as it was, and a new pack
    * comes on only where it takes no file from one that is on. Otherwise it is switched on.
    */
-  static Done install(File mods, File in, String folder, boolean gentle) throws IOException {
+  static Done install(File mods, File in, String folder, boolean gentle) throws IOException { return install(mods, in, folder, gentle, null); }
+
+  /** `also`: installed packs known to be versions of it as well (ShopPacks.versions); null none. */
+  static Done install(File mods, File in, String folder, boolean gentle, List<File> also) throws IOException {
     ModPack p = read(in);
     if (p == null) throw new IOException("no " + EXT + " file");
     List<File> old = p.installed(mods, folder);
+    if (also != null) for (File f : also) if (f.isDirectory() && !old.contains(f)) old.add(f);
+    old.sort((a, b) -> version(b) - version(a));
     if (gentle && !old.isEmpty() && read(old.get(0)) != null && version(old.get(0)) >= p.version) {
       return new Done(Done.How.SAME, old.get(0).getName(), version(old.get(0)), new ArrayList<>(), new ArrayList<>());
     }

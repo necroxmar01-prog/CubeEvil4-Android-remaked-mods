@@ -150,7 +150,7 @@ final class ShopPage {
     letters.setText(ShopScreen.letters(c.name));
     remove.setVisibility(have != null ? View.VISIBLE : View.GONE);
     edit.setVisibility(owner ? View.VISIBLE : View.GONE);
-    state.setText(have == null ? w.s(R.string.ingame_shop_absent) : w.s(R.string.ingame_shop_here) + " (v" + have + ")");
+    state.setText(have == null ? w.s(R.string.ingame_shop_absent) : w.s(R.string.ingame_shop_here) + (have > 0 ? " (v" + have + ")" : ""));
     pictures();
     work(have);
   }

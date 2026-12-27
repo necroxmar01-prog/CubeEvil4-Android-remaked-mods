@@ -187,6 +187,32 @@ public final class ShopTests {
     check(ids(ShopCards.pick(all, 0, "", 0, have)).equals("cba") && ids(ShopCards.pick(all, ShopCards.MINE, "", 0, have)).equals("ca"), "an update first, mine");
     check(ShopCards.popular(all).equals(new java.util.HashSet<>(Arrays.asList("a", "b"))), "popular: three people at least");
 
+    // mods installed by hand, without an id or under another one (DevJunior, 27.12.2026: "no detecta mis mods instalados")
+    File hand = dir(), store = dir();
+    ModSwitch.shop = store; ModSwitch.game = hand;
+    put(new File(hand, "Remake_Hierbas/em/a.drs"), "old");
+    put(new File(hand, "Leon_Clasico_Musculoso_v67/em/pl00.drs"), "x");
+    put(new File(hand, "Leon_Clasico_Musculoso_v67/.off"), "");
+    put(new File(hand, "Z9JKLY5RU0JKH0ZKRIJIB7VRJ FBX/em/pl01.drs"), "x");
+    put(new File(hand, "Escena Iglesia Ashley/Evd/a.evd"), "x");
+    put(new File(hand, "Escena Iglesia Ashley/escena-iglesia.cubemod"), "name=Escena Iglesia Ashley\nversion=1\n");
+    put(new File(hand, "Halo SMG/em/w.drs"), "x");
+    put(new File(hand, "Halo SMG/other.cubemod"), "name=Halo SMG\nversion=9\n");
+    put(new File(hand, "Dante/em/b.drs"), "x");
+    List<ShopCards.Card> cards = Arrays.asList(card("hierbas", "Remake Hierbas", 2, 1, 0, "", "", 0), card("leon-musculoso", "Leon Clasico Musculoso", 67, 1, 0, "", "", 0),
+        card("ashley-remake", "Ashley Remake", 5, 1, 0, "", "", 0), card("escena-iglesia-ashley", "Escena Iglesia Ashley", 1, 1, 0, "", "", 0),
+        card("halo-smg", "Halo SMG", 3, 1, 0, "", "", 0), card("other", "Otro", 9, 1, 0, "", "", 0), card("sg09", "SG-09", 2, 1, 0, "", "", 0));
+    java.util.Map<String, Integer> found = ShopPacks.have(cards, ModSwitch.all(store));
+    check(found.equals(java.util.Map.of("hierbas", 0, "leon-musculoso", 67, "ashley-remake", 0, "escena-iglesia-ashley", 1, "other", 9)), "installed by hand: " + found);
+    check(ShopCards.isUpdate(cards.get(0), found) && !ShopCards.isUpdate(cards.get(1), found) && ShopCards.isUpdate(cards.get(2), found) && !ShopCards.isUpdate(cards.get(3), found), "what is an update");
+    byte[] herbs = zip("Hierbas Nuevas/hierbas.cubemod", "name=Remake Hierbas\nversion=2\n", "Hierbas Nuevas/em/a.drs", "new");
+    byte[] lock = new byte[32];
+    ModPack.Done up2 = ShopPacks.install(new ByteArrayInputStream(herbs), sha(herbs), herbs.length, store, lock, true, null, ShopPacks.versions(cards.get(0), cards, ModSwitch.all(store)));
+    check(up2.how == ModPack.Done.How.UPDATED && !new File(hand, "Remake_Hierbas").exists() && ModSwitch.isOn(new File(store, "Hierbas Nuevas")), "the update takes the old one's place, on as it was");
+    check(ShopPacks.have(cards, ModSwitch.all(store)).get("hierbas") == 2 && new File(hand, "Dante").isDirectory(), "up to date, the others untouched");
+    ModSwitch.shop = null; ModSwitch.game = null;
+    ModSwitch.delete(hand); ModSwitch.delete(store);
+
     // the signature's two numbers, of 64 digits each whatever their size
     KeyPairGenerator g = KeyPairGenerator.getInstance("EC");
     g.initialize(new ECGenParameterSpec("secp256r1"));

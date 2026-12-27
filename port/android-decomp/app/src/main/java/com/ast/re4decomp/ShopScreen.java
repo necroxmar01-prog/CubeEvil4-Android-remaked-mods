@@ -298,7 +298,7 @@ final class ShopScreen extends AppWindow {
     if (loading.equals(c.id)) return (part < 0 ? "…" : part / 10 + " %") + gap + "✕ " + s(R.string.ingame_cancel);
     Integer here = have.get(c.id);
     return here == null ? (wide ? "⬇  " : "") + s(R.string.ingame_shop_download) + gap + (wide ? "(" + size(c.size) + ")" : size(c.size))
-        : here < c.version ? s(R.string.ingame_update) + gap + "v" + here + " → v" + c.version : "✓ " + s(R.string.ingame_shop_here);
+        : here < c.version ? s(R.string.ingame_update) + gap + (here > 0 ? "v" + here + " " : "") + "→ v" + c.version : "✓ " + s(R.string.ingame_shop_here);
   }
 
   boolean pressable(ShopCards.Card c) {
