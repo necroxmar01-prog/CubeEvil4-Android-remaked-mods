@@ -190,16 +190,49 @@ int main(int argc, char** argv)
         memcpy(options.word, k.word, 5), memcpy(options.value, k.value, 5);
         options.level = 12, options.low = -30, options.high = 50, options.ask = getenv("ASK") ? kOAskToTitle : 0, options.yes = true;
     }
+    // SAVED=1, CARD_WORDS=card-words.bin: the list of saved games, over CARD_PICTURE (a raw picture as large as this one)
+    static Box cardBoxes[kCWordCount];
+    CardList saved = {};
+    if (const char* cardWords = getenv("CARD_WORDS")) {
+        FILE* w = fopen(cardWords, "rb");
+        uint32_t h[2];
+        if (!w || fread(magic, 4, 1, w) != 1 || fread(h, 8, 1, w) != 1 || h[1] != kCWordCount) return 1;
+        for (uint32_t i = 0; i < h[0]; i++) {
+            char code[5] = {};
+            uint16_t wh[2];
+            uint32_t len[3];
+            Box b[kCWordCount];
+            if (fread(code, 4, 1, w) != 1 || fread(wh, 4, 1, w) != 1 || fread(len, 12, 1, w) != 1 || fread(b, sizeof(b), 1, w) != 1) return 1;
+            std::vector<uint8_t> d(len[1]), raw(len[0]);
+            if (fread(d.data(), len[1], 1, w) != 1 || !inflate(d.data(), len[1], raw.data(), len[0])) return 1;
+            if (strcmp(code, lang)) continue;
+            memcpy(cardBoxes, b, sizeof(b));
+            gPic[kCardWords].f = 0, gPic[kCardWords].w = wh[0], gPic[kCardWords].h = wh[1];
+            gPic[kCardWords].open(raw);
+            saved.rtl = len[2] != 0, saved.wide = wh[0], saved.high = wh[1], saved.box = cardBoxes;
+        }
+        fclose(w);
+        static const Saved kGames[] = {{1, 1, 1, 2, 0, 0, 1, 12, 26, 21, 5, 2026, 4, 1661, 1, 12400}, {1, 1, 2, 1, 0, 1, 1, 12, 26, 21, 40, 2026, 5, 1722, 1, 8650},
+            {1, 3, 2, 1, 1, 6, 2, 12, 27, 2, 10, 2026, 26, 32910, 2, 214200}, {1, 5, 3, 2, 2, 12, 3, 12, 20, 18, 9, 2026, 61, 61210, 1, 98000}, {0}, {2}};
+        const int first = getenv("SAVED") ? atoi(getenv("SAVED")) : 0;
+        for (int i = 0; i < 6; i++) saved.slot[i + first] = kGames[i];
+        saved.cursor = first + 1, saved.at = (float) saved.cursor, saved.from = (float) first, saved.last = first + 2;
+    }
     W = atoi(argv[3]), H = atoi(argv[4]);
     const float t0 = atof(argv[5]), step = atof(argv[6]);
     for (int i = 0; i < atoi(argv[7]); i++) {
         gOut.assign((size_t) W * H * 3, 0.0f);
         Screen s;
-        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, getenv("NO_LOGO") == nullptr && !options.box, menu.which ? &menu : nullptr, options.box ? &options : nullptr};
+        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, getenv("NO_LOGO") == nullptr && !options.box, menu.which ? &menu : nullptr, options.box ? &options : nullptr, saved.box ? &saved : nullptr};
         view(&scene.left, &scene.right, &scene.top, &scene.bottom, (float) W / H, 0.0f, 0.0f);
         gK = W / (scene.right - scene.left), gLeft = scene.left, gTop = scene.top;
         gQuads = 0;
-        scene.draw(t0 + step * i);
+        if (saved.box) {
+            FILE* back = getenv("CARD_PICTURE") ? fopen(getenv("CARD_PICTURE"), "rb") : nullptr;
+            for (size_t k = 0; back && k < gOut.size(); k++) gOut[k] = (float) fgetc(back) / 255.0f;
+            if (back) fclose(back);
+            scene.savedGames(t0);
+        } else scene.draw(t0 + step * i);
         char name[512];
         snprintf(name, sizeof(name), "%s%04d.ppm", argv[2], i);
         FILE* o = fopen(name, "wb");

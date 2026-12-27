@@ -27445,3 +27445,12 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - Musik: von den Titelzeilen „Kooperativ“ und „Mods“ aus hält die App das Spiel nicht mehr an (`titleGoesOn`); das App-Menü darunter ist unsichtbar. „Weitere Optionen“ hält es an wie bisher. Beim Probehören eines Lieds schweigt der Titel.
 - Touch: auf diesen Seiten nur Kreuz, Stick, A, B, START und App-Menü.
 - Test: „options“ (Zeilen, Tipps, Frage, sieben Bilder ohne unbekannte Befehle), Vorschau aller Seiten auf Spanisch, Arabisch, Russisch. Auf dem Gerät und mit Disc-Daten ungetestet, vor allem die Farben der Schreibmaschinen-Seite.
+
+## 27.12.2026 (52): Gespeicherte Spiele als Karten neben der Schreibmaschine
+
+- DevJunior (03:09, mit Bild): „te propongo esto para la máquina de escribir“. Die Liste des Spiels ist durch Karten ersetzt (`runtime/card_list.cpp`, gezeichnet in `title_scene_draw.h` `savedGames`, Patch 1052): Nummer in Schreibmaschinenschrift, kleines Bild, Kapitel und Art, Auftrag, Ort, Datum, Speicherungen, Zeit, Runde, Schwierigkeit, Peseten; „zuletzt gespeichert“, leere und beschädigte Plätze, Rollbalken, Tastenleiste. Die Schreibmaschine der Disc bleibt links stehen.
+- Alle Angaben stehen im Dateikopf, den das Spiel ohnehin liest (0x200 Byte ab 0x2000 = Speicherblock ab pG 0x4F80); an den Dateien ändert sich nichts. Der Auftrag folgt dem Kapitel (eigene Texte). Die Bildchen sind Zeichnungen nach Ort (Dorf, Burg, Insel), keine Aufnahmen: eine Speicherdatei enthält keine.
+- Tippen wählt eine Karte, ein zweiter Tipp ist A. Fragen und Meldungen bleiben die des Spiels.
+- Nicht übernommen aus dem Vorschlag: Löschen mit X (die Löschfrage des Spiels spricht von beschädigten Daten) und Details mit Y (alles steht auf der Karte).
+- Wörter: `data/card-words.bin` in 11 Sprachen (`title_words.py`; Montserrat, Noto Sans OFL 1.1, Special Elite Apache 2.0).
+- Test: „saved games“ (Kopf, Kapitel, Auswahl, Tipp), Bild mit dem Renderer der App. Mit Disc-Daten und auf dem Gerät ungetestet.

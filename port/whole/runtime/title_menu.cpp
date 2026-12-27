@@ -25,6 +25,8 @@ extern "C" void re4_coop_ask(void);               // core_api.cpp
 extern "C" int re4_disc_retail_eu(void);          // dvd.cpp
 extern "C" int re4_berserker_row(void);           // berserker.cpp
 extern "C" void re4_mouse_menu_point(float u, float v, int click);
+extern "C" int re4_card_screen_open(void);          // memcard.cpp
+extern "C" void re4_card_tap(float u, float v);     // card_list.cpp
 extern "C" int re4_options_hit(float u, float v);  // options_menu.cpp
 extern "C" const unsigned char* re4_title_words_data(unsigned* size);  // title_scene_file.cpp
 
@@ -284,6 +286,10 @@ int re4_title_menu_hit(float u, float v)
 // menu_touch.cpp re4_core_touch, any thread: a tap on the picture; on a row it chooses it
 void re4_title_menu_tap(float u, float v)
 {
+    if (re4_card_screen_open()) {
+        re4_card_tap(u, v);
+        return;
+    }
     if (gShown.load() && (gMenu.which || re4_options_shown())) {
         re4_mouse_menu_point(u, v, 1);
     }

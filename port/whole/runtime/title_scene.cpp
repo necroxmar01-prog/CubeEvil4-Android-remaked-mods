@@ -23,6 +23,7 @@
 #include "light.h"
 #include "gx.h"
 #include "camera.h"
+#include "trans_ot.h"
 #include "title_inflate.h"
 #include "title_scene_draw.h"
 #include "title_menu.h"
@@ -74,7 +75,7 @@ unsigned word(const unsigned char* p)
     return p[0] | p[1] << 8 | p[2] << 16 | (unsigned) p[3] << 24;
 }
 
-bool gHaveWords, gHaveOptions;
+bool gHaveWords;
 float gAt;  // the scene's seconds as drawn last
 float gView[4] = {195.0f, 1245.0f, 0.0f, kHigh};  // what of the design the screen showed last
 
@@ -117,9 +118,8 @@ unsigned load(u8* to, bool forest = true)
             m.h = wh;
             m.format = 0;
             bytes = bytes ? bytes : 32;
-        } else if (i == kOptionWords) {
-            bytes = re4_option_words(to ? to + out : 0, &ww, &wh);
-            gHaveOptions = bytes != 0;
+        } else if (i == kOptionWords || i == kCardWords) {
+            bytes = (i == kCardWords ? re4_card_words : re4_option_words)(to ? to + out : 0, &ww, &wh);
             m.w = ww;
             m.h = wh;
             m.format = 0;
@@ -133,7 +133,7 @@ unsigned load(u8* to, bool forest = true)
                 if (!inflate(p + at, packed, to + out, bytes)) {
                     return 0;
                 }
-            } else if (i != kWords && i != kOptionWords) {
+            } else if (i != kWords && i != kOptionWords && i != kCardWords) {
                 for (int k = 0; k < 64 * 64; k++) {  // blocks of 8 x 4
                     const int x = k % 64, y = k / 64;
                     to[out + (y / 4 * 8 + x / 8) * 32 + (y & 3) * 8 + (x & 7)] = re4_title_made(i, x, y);
@@ -360,14 +360,15 @@ ToGx gTo;
 
 // What is drawn: the scene with the title's lettering and menu, the scene behind the options, the options over the game's
 // picture, or the glass behind the card screen's words (its upper and lower edge: gGlass)
-enum { kTitle, kTitleOptions, kGameOptions, kCardGlass };
+enum { kTitle, kTitleOptions, kGameOptions, kCardGlass, kSavedGames };
 float gGlass[2];
 
 // The scene over the whole picture; `shown` how far the units it stands for are faded in (0..1). The number of quads.
 int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int what = kTitle)
 {
     Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, what == kTitle && !discLogo(), what != kTitle || discLogo() ? 0 : re4_title_menu(t),
-                         what == kTitleOptions || what == kGameOptions ? re4_options(t) : 0};
+                         what == kTitleOptions || what == kGameOptions ? re4_options(t) : 0,
+                         what == kSavedGames ? re4_card_saved(t) : 0};
     const float rows = (float) (rowBottom - rowTop);
     // `aspect` is the whole 448 rows' width to their height; the screen may show fewer of them
     view(&scene.left, &scene.right, &scene.top, &scene.bottom, aspect * 448.0f / rows, (float) rowTop / rows, (float) (448 - rowBottom) / rows);
@@ -411,6 +412,9 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int
         scene.glass(scene.left + edge, gGlass[0], scene.right - edge, gGlass[1], 0.86f * clamp01(shown));
         const Rgba gold = {0.93f, 0.74f, 0.41f, 0.70f * clamp01(shown)};
         scene.flat(kOver, scene.left + edge, gGlass[0] + 14.0f, scene.left + edge + 3.0f, gGlass[1] - 14.0f, gold, gold);
+        shown = 1.0f;
+    } else if (what == kSavedGames) {
+        if (scene.saved) scene.savedGames(t);
         shown = 1.0f;
     } else if (what == kGameOptions) {
         scene.over(t, shown);
@@ -457,7 +461,16 @@ void hookFrames()
 }
 
 // The card screen (DevJunior, 27.12.2026: the same look, "solo mantener un poco el estilo de la máquina de escribir"): the
-// typewriter stays, in the night's colours, its list in warm paper white; our glass instead of the bars behind the words.
+// typewriter stays, a little cooler; beside it our list (card_list.cpp), our glass instead of the bars behind the words.
+// The list of the saved games (card_list.cpp) comes after the machine and before the glass, whichever of the two callers is first
+void savedGames()
+{
+    if (gDrawn != gFrame && !discLogo() && ready(false)) {
+        gDrawn = gFrame;
+        drawNow(1.0f, kSavedGames);
+    }
+}
+
 // 1: the unit is drawn
 int card(const ID_UNIT* u)
 {
@@ -475,14 +488,17 @@ int card(const ID_UNIT* u)
         if (b - a < 60.0f) {
             return 0;  // (not the bars we know)
         }
+        savedGames();
         gGlass[0] = a < 8.0f ? 8.0f : a;
         gGlass[1] = b > kHigh - 8.0f ? kHigh - 8.0f : b;
         drawNow(u->col[3] / 255.0f, kCardGlass);
         return 1;
     }
-    static const float kNight[3] = {0.66f, 0.78f, 0.94f}, kPaper[3] = {1.0f, 0.90f, 0.72f};
-    const float* by = c == IDC_SSCRN_NEAR_0 ? kNight : c == IDC_SSCRN_FAR_0 || (c >= IDC_NUM_00 && c < IDC_NUM_00 + 7) ? kPaper : 0;
-    if (by) {
+    if ((c == IDC_SSCRN_FAR_0 || (c >= IDC_NUM_00 && c < IDC_NUM_00 + 7)) && ready(false)) {
+        return 1;  // (the game's list: ours stands there)
+    }
+    static const float by[3] = {0.80f, 0.84f, 0.92f};
+    if (c == IDC_SSCRN_NEAR_0) {
         for (int i = 0; i < 3; i++) {
             ((ID_UNIT*) u)->col[i] *= by[i];  // (IDSystem::move works them out anew every frame)
         }
@@ -493,6 +509,16 @@ int card(const ID_UNIT* u)
 }  // namespace
 
 extern "C" {
+
+// Patch 1052 (card.cpp screenTrans): the order table's entry for the list, over the machine (type 0xF, number 2) and with the
+// bars behind the messages (number 1)
+void re4_card_list_queue(void)
+{
+    static int none;
+    if (!discLogo()) {
+        AddOtDirect(0xF, &none, (void (*)()) savedGames, 1, 0x1000, 0, 0.0f);
+    }
+}
 
 // options_menu.cpp, while the options are open: the panel's pictures stay, the few touch buttons show
 void re4_title_scene_keep(void)
@@ -665,6 +691,12 @@ int re4_title_scene_test(int which)
         }
         re4_title_menu_frame((which - 100) / 14, 1);
         return drawScene(20.0f + (float) (which - 100) / 30.0f, 1.7778f, 0, 448, 1.0f);
+    }
+    if (which == 17) {  // the saved games
+        re4_card_list_test(1);
+        const int quads = drawScene(14.0f, 1.7778f, 0, 448, 1.0f, kSavedGames);
+        re4_card_list_test(0);
+        return quads;
     }
     if (which >= 10 && which < 20) {  // the options: 10..14 from the title, 15 the question over the game's picture, 16 the card's glass
         gGlass[0] = 318.0f, gGlass[1] = 580.0f;

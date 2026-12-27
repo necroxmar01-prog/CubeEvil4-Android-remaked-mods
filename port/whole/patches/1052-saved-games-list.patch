@@ -1,0 +1,42 @@
+# Patch 1052 (DevJunior, 27.12.2026, with a picture: "te propongo esto para la máquina de escribir"). Not a bug of the prototype:
+# a feature of the mods. game/card.cpp: the load and save screen tells runtime/card_list.cpp what the files' heads hold, and the
+# list is drawn beside the typewriter in our look; a tap on a card chooses it. The game's steps, sounds and messages stay.
+--- a/src/game/card.cpp
++++ b/src/game/card.cpp
+@@ -40,6 +40,10 @@
+ u32 CRCCalc(u8* data, u32 len);
+ int CRCVerify(u8* data, u32 len, u32 saved);
+ void setMsgBG(int a, int flag);
++/* port (patch 1052): the list of the saved games (runtime/card_list.cpp, runtime/title_scene.cpp) */
++extern "C" void re4_card_list(int save, int step, int cursor, const u32* flags, u8* const* heads);
++extern "C" void re4_card_list_queue(void);
++extern "C" int re4_card_tapped(void);
+ 
+ // Sub screen data archive (SndMem.sub_adr): offsets to its sub-files.
+ // Archive header shared by the sub screen sound data (SndMem.sub_adr: [0] icon/banner TPL,
+@@ -501,6 +505,16 @@
+     case 1:
+         if (g_id->getAction() != 0) {
+             break;
++        }
++        {   /* port (patch 1052): a tap chooses a place, one on the chosen place is A */
++            int tapped = re4_card_tapped();
++            if (tapped == m_SaveNo) {
++                Key.trg |= KEY_A;
++            } else if (tapped >= 0) {
++                m_SaveNo = (s8) tapped;
++                SndCall(0, 0x2C, 0, 0, 0, 0);
++                break;
++            }
+         }
+         if (Key.rep & (KEY_UP | KEY_DOWN)) {
+             if (Key.rep & KEY_UP) {
+@@ -3057,6 +3071,8 @@
+         g_id->move(this);
+         g_id->m_IdSave.move();
+         g_id->m_IdSave.trans();
++        re4_card_list(m_aMode, m_Rno0, m_SaveNo, m_Slot[m_SlotNo].FileInfo, m_pSaveInfo); /* port (patch 1052) */
++        re4_card_list_queue();
+     }
+ }
+ 

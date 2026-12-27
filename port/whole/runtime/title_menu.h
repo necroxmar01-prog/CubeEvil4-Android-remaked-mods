@@ -21,6 +21,9 @@ extern "C" float re4_options_in(void);      // how far the dark behind them has 
 extern "C" void re4_options_refused(void);  // no place for the pictures: the game's own options
 extern "C" void re4_options_try(int screen, int ask);  // the runtime test's
 
+extern "C" const titlescene::CardList* re4_card_saved(float t);  // card_list.cpp: the saved games, 0: none
+extern "C" unsigned re4_card_words(unsigned char* to, int* w, int* h);  // card_list.cpp
+extern "C" int re4_card_list_test(int draw);
 // The file with a menu's words in the app's languages (port/tools/title_words.py), the place of the app's one; 0 without
 const unsigned char* re4_words_language(const unsigned char* p, unsigned size, int words);
 // the words' picture into `to` (0: only its size), their places into `box`; the bytes, 0 when the file is not whole

@@ -25,6 +25,14 @@ __asm__(".section .rodata\n"
         ".global re4_option_words_end\n"
         ".hidden re4_option_words_end\n"
         "re4_option_words_end:\n"
+        ".balign 32\n"
+        ".global re4_card_words_file\n"
+        ".hidden re4_card_words_file\n"
+        "re4_card_words_file:\n"
+        ".incbin \"" RE4_CARD_WORDS "\"\n"
+        ".global re4_card_words_end\n"
+        ".hidden re4_card_words_end\n"
+        "re4_card_words_end:\n"
         ".previous\n");
 extern "C" const unsigned char re4_title_scene_file[], re4_title_scene_end[], re4_title_words_file[], re4_title_words_end[];
 
@@ -47,4 +55,12 @@ extern "C" const unsigned char* re4_option_words_data(unsigned* size)
 {
     *size = (unsigned) (re4_option_words_end - re4_option_words_file);
     return re4_option_words_file;
+}
+
+// the words of the saved games' list (runtime/card_list.cpp; RE4_CARD_WORDS: data/card-words.bin)
+extern "C" const unsigned char re4_card_words_file[], re4_card_words_end[];
+extern "C" const unsigned char* re4_card_words_data(unsigned* size)
+{
+    *size = (unsigned) (re4_card_words_end - re4_card_words_file);
+    return re4_card_words_file;
 }

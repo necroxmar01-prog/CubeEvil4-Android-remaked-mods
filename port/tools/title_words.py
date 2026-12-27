@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The words of the title's own menu (runtime/title_menu.cpp, title_scene_draw.h; DevJunior's picture of 27.12.2026) in the app's
 languages, one picture a language: port/whole/data/title-words.bin; those of the options (runtime/options_menu.cpp) the same way:
-port/whole/data/option-words.bin, when OUT is called so.
+port/whole/data/option-words.bin, when OUT is called so; those of the saved games: card-words.bin.
 
-  title_words.py MONTSERRAT.ttf NOTO_CJK.ttc NOTO_DEVANAGARI.ttf NOTO_ARABIC.ttf OUT.bin [PREVIEW.png]
+  title_words.py MONTSERRAT.ttf NOTO_CJK.ttc NOTO_DEVANAGARI.ttf NOTO_ARABIC.ttf OUT.bin [PREVIEW.png] [SPECIAL_ELITE.ttf]
 
 Fonts: Montserrat, Noto Sans (all SIL OFL 1.1); needs Pillow with raqm (Arabic and Hindi are joined by it). The file: "TSW1", the
 languages (u32 little-endian), the words a language (u32), then per language its code (4 bytes), the picture's width and height
@@ -71,14 +71,82 @@ def options(text):
     return "|".join([big, "\u2212|+|0|1|2|3|4|5|6|7|8|9", small])
 
 
+# the list of saved games (runtime/card_list.cpp; DevJunior's picture of 27.12.2026): enum kC... in title_scene_draw.h has the
+# same order. The heading and the slots' numbers in a typewriter's letters (Special Elite, Apache 2.0) where it has them.
+CARD_KEYS = ("head B0 B1 B2 B3 B4 B5 B6 B7 B8 B9 B[ B] "
+             "chapter final ended typewriter cleared T0 T1 T2 T3 T4 T5 T6 T7 T8 T9 T- "
+             "load save mission place date saves time round level gold slots village castle island easy normal pro berserker last empty bad "
+             "hload hsave hback m0 m1 m2 m3 m4 m5 m6 m7 m8 m9 m10 m11 m12 m13 S0 S1 S2 S3 S4 S5 S6 S7 S8 S9 S: S/ S, S\u00b7 SA SB").split()
+C = {
+    "en": """SAVED GAMES|CHAPTER|FINAL CHAPTER|END OF CHAPTER|TYPEWRITER|GAME COMPLETED
+Choose the game to load|Choose where to save|Mission:|Place:|Date:|Saves:|Time:|Round:|Difficulty:|Pesetas:|Slot:|Village|Castle|Island|EASY|NORMAL|PROFESSIONAL|BERSERKER|LATEST SAVE|Empty slot|Damaged file|LOAD|SAVE|BACK
+Search the village for Ashley|Cross the valley|Reach the church by the lake|Rescue Ashley from the church|Hold out in the cabin|Get out of the village|Get through the castle|Find Ashley|Cross the mines|Cross the ruins|Defeat Salazar|Escape with Ashley|Defeat Krauser|Defeat Saddler""",
+    "es": """PARTIDAS GUARDADAS|CAPÍTULO|CAPÍTULO FINAL|FIN DE CAPÍTULO|MÁQUINA DE ESCRIBIR|JUEGO COMPLETADO
+Elige la partida que quieres cargar|Elige dónde guardar|Misión:|Ubicación:|Fecha:|Guardados:|Tiempo:|Ronda:|Dificultad:|Pesetas:|Ranura:|Pueblo|Castillo|Isla|FÁCIL|NORMAL|PROFESIONAL|BERSERKER|ÚLTIMO GUARDADO|Ranura vacía|Archivo dañado|CARGAR|GUARDAR|VOLVER
+Buscar a Ashley en el pueblo|Cruzar el valle|Llegar a la iglesia junto al lago|Rescatar a Ashley de la iglesia|Resistir en la cabaña|Salir del pueblo|Atravesar el castillo|Encontrar a Ashley|Cruzar las minas|Cruzar las ruinas|Derrotar a Salazar|Escapar con Ashley|Derrotar a Krauser|Derrotar a Saddler""",
+    "de": """GESPEICHERTE SPIELE|KAPITEL|LETZTES KAPITEL|KAPITELENDE|SCHREIBMASCHINE|SPIEL BEENDET
+Welches Spiel soll geladen werden?|Wo soll gespeichert werden?|Auftrag:|Ort:|Datum:|Gespeichert:|Zeit:|Runde:|Schwierigkeit:|Peseten:|Platz:|Dorf|Burg|Insel|LEICHT|NORMAL|PROFI|BERSERKER|ZULETZT GESPEICHERT|Leerer Platz|Beschädigte Datei|LADEN|SPEICHERN|ZURÜCK
+Ashley im Dorf suchen|Das Tal durchqueren|Die Kirche am See erreichen|Ashley aus der Kirche retten|In der Hütte standhalten|Das Dorf verlassen|Durch die Burg gelangen|Ashley finden|Die Minen durchqueren|Die Ruinen durchqueren|Salazar besiegen|Mit Ashley fliehen|Krauser besiegen|Saddler besiegen""",
+    "fr": """PARTIES SAUVEGARDÉES|CHAPITRE|CHAPITRE FINAL|FIN DU CHAPITRE|MACHINE À ÉCRIRE|JEU TERMINÉ
+Choisissez la partie à charger|Choisissez où sauvegarder|Mission :|Lieu :|Date :|Sauvegardes :|Temps :|Tour :|Difficulté :|Pesetas :|Emplacement :|Village|Château|Île|FACILE|NORMAL|PROFESSIONNEL|BERSERKER|DERNIÈRE SAUVEGARDE|Emplacement vide|Fichier endommagé|CHARGER|SAUVEGARDER|RETOUR
+Chercher Ashley au village|Traverser la vallée|Atteindre l'église près du lac|Sauver Ashley de l'église|Tenir bon dans la cabane|Quitter le village|Traverser le château|Retrouver Ashley|Traverser les mines|Traverser les ruines|Vaincre Salazar|S'échapper avec Ashley|Vaincre Krauser|Vaincre Saddler""",
+    "it": """PARTITE SALVATE|CAPITOLO|CAPITOLO FINALE|FINE CAPITOLO|MACCHINA DA SCRIVERE|GIOCO COMPLETATO
+Scegli la partita da caricare|Scegli dove salvare|Missione:|Luogo:|Data:|Salvataggi:|Tempo:|Round:|Difficoltà:|Pesetas:|Slot:|Villaggio|Castello|Isola|FACILE|NORMALE|PROFESSIONISTA|BERSERKER|ULTIMO SALVATAGGIO|Slot vuoto|File danneggiato|CARICA|SALVA|INDIETRO
+Cercare Ashley nel villaggio|Attraversare la valle|Raggiungere la chiesa sul lago|Salvare Ashley dalla chiesa|Resistere nella capanna|Lasciare il villaggio|Attraversare il castello|Trovare Ashley|Attraversare le miniere|Attraversare le rovine|Sconfiggere Salazar|Fuggire con Ashley|Sconfiggere Krauser|Sconfiggere Saddler""",
+    "pt": """JOGOS SALVOS|CAPÍTULO|CAPÍTULO FINAL|FIM DO CAPÍTULO|MÁQUINA DE ESCREVER|JOGO CONCLUÍDO
+Escolha o jogo para carregar|Escolha onde salvar|Missão:|Local:|Data:|Salvos:|Tempo:|Rodada:|Dificuldade:|Pesetas:|Espaço:|Vila|Castelo|Ilha|FÁCIL|NORMAL|PROFISSIONAL|BERSERKER|ÚLTIMO SALVO|Espaço vazio|Arquivo danificado|CARREGAR|SALVAR|VOLTAR
+Procurar Ashley na vila|Atravessar o vale|Chegar à igreja junto ao lago|Resgatar Ashley da igreja|Resistir na cabana|Sair da vila|Atravessar o castelo|Encontrar Ashley|Atravessar as minas|Atravessar as ruínas|Derrotar Salazar|Escapar com Ashley|Derrotar Krauser|Derrotar Saddler""",
+    "ru": """СОХРАНЕНИЯ|ГЛАВА|ПОСЛЕДНЯЯ ГЛАВА|КОНЕЦ ГЛАВЫ|ПИШУЩАЯ МАШИНКА|ИГРА ПРОЙДЕНА
+Выберите игру для загрузки|Выберите место для сохранения|Задача:|Место:|Дата:|Сохранений:|Время:|Раунд:|Сложность:|Песеты:|Ячейка:|Деревня|Замок|Остров|ЛЕГКО|НОРМАЛЬНО|ПРОФЕССИОНАЛ|БЕРСЕРК|ПОСЛЕДНЕЕ|Пустая ячейка|Файл повреждён|ЗАГРУЗИТЬ|СОХРАНИТЬ|НАЗАД
+Найти Эшли в деревне|Пересечь долину|Добраться до церкви у озера|Спасти Эшли из церкви|Продержаться в хижине|Выбраться из деревни|Пройти через замок|Найти Эшли|Пройти через шахты|Пройти через руины|Победить Салазара|Сбежать вместе с Эшли|Победить Краузера|Победить Сэддлера""",
+    "in": """GAME TERSIMPAN|BAB|BAB TERAKHIR|AKHIR BAB|MESIN KETIK|GAME TAMAT
+Pilih game yang akan dimuat|Pilih tempat menyimpan|Misi:|Lokasi:|Tanggal:|Simpanan:|Waktu:|Ronde:|Kesulitan:|Peseta:|Slot:|Desa|Kastel|Pulau|MUDAH|NORMAL|PROFESIONAL|BERSERKER|SIMPANAN TERBARU|Slot kosong|Berkas rusak|MUAT|SIMPAN|KEMBALI
+Cari Ashley di desa|Seberangi lembah|Capai gereja di tepi danau|Selamatkan Ashley dari gereja|Bertahan di pondok|Tinggalkan desa|Lewati kastel|Temukan Ashley|Lewati tambang|Lewati reruntuhan|Kalahkan Salazar|Kabur bersama Ashley|Kalahkan Krauser|Kalahkan Saddler""",
+    "hi": """सहेजे गए खेल|अध्याय|अंतिम अध्याय|अध्याय समाप्त|टाइपराइटर|खेल पूरा हुआ
+लोड करने के लिए खेल चुनें|सहेजने की जगह चुनें|मिशन|स्थान|तारीख|सेव|समय|राउंड|कठिनाई|पेसेटा|स्लॉट|गाँव|किला|द्वीप|आसान|सामान्य|प्रोफ़ेशनल|बर्सर्कर|आखिरी सेव|खाली स्लॉट|खराब फ़ाइल|लोड करें|सहेजें|वापस
+गाँव में एश्ली को खोजें|घाटी पार करें|झील के पास के चर्च तक पहुँचें|चर्च से एश्ली को बचाएँ|झोपड़ी में डटे रहें|गाँव से निकलें|किले को पार करें|एश्ली को खोजें|खदानें पार करें|खंडहर पार करें|सालाज़ार को हराएँ|एश्ली के साथ भागें|क्राउज़र को हराएँ|सैडलर को हराएँ""",
+    "zh": """已保存的游戏|章节|最终章|章节结束|打字机|游戏通关
+选择要读取的存档|选择保存位置|任务：|地点：|日期：|保存次数：|时间：|周目：|难度：|比塞塔：|栏位：|村庄|城堡|岛屿|简单|普通|专业|狂战士|最近存档|空栏位|文件损坏|读取|保存|返回
+在村庄寻找阿什莉|穿过山谷|前往湖边的教堂|从教堂救出阿什莉|坚守小屋|离开村庄|穿过城堡|找到阿什莉|穿过矿坑|穿过遗迹|击败萨拉扎|与阿什莉一起逃离|击败克劳瑟|击败萨德勒""",
+    "ar": """الألعاب المحفوظة|الفصل|الفصل الأخير|نهاية الفصل|آلة كاتبة|اكتملت اللعبة
+اختر اللعبة المراد تحميلها|اختر مكان الحفظ|المهمة|المكان|التاريخ|مرات الحفظ|الوقت|الجولة|الصعوبة|بيزيتا|الخانة|القرية|القلعة|الجزيرة|سهل|عادي|محترف|بيرسيركر|آخر حفظ|خانة فارغة|ملف تالف|تحميل|حفظ|رجوع
+البحث عن آشلي في القرية|عبور الوادي|الوصول إلى الكنيسة قرب البحيرة|إنقاذ آشلي من الكنيسة|الصمود في الكوخ|مغادرة القرية|عبور القلعة|العثور على آشلي|عبور المناجم|عبور الأنقاض|هزيمة سالازار|الهروب مع آشلي|هزيمة كراوزر|هزيمة سادلر""",
+}
+
+
+def card(text):
+    a, b, c = text.split("\n")
+    head, rest = a.split("|", 1)
+    return "|".join([head, *"0123456789[]", rest, *"0123456789-", b, c, *"0123456789:/,\u00b7AB"])
+
+
 W = 1024
 
 
 def main():
     mont, cjk, deva, arab, out = sys.argv[1:6]
-    of_options = "option-words" in out
+    of_options, of_card = "option-words" in out, "card-words" in out
     keys = OPTION_KEYS if of_options else KEYS
     texts = {k: options(v) for k, v in O.items()} if of_options else {k: v + "|" + BY for k, v in T.items()}
+    if of_card:
+        keys, texts = CARD_KEYS, {k: card(v) for k, v in C.items()}
+    first_small = CARD_KEYS.index("load")
+
+    def style(key, lang, text):
+        """pixels an em, and the font: the card's three kinds of letters"""
+        if not of_card:
+            size = SMALL if key in smalls else BIG
+            return size, font(lang, text, size)
+        if key == "head" or key[0] == "B":
+            old = ImageFont.truetype(sys.argv[7], 52)
+            has = TTFont(sys.argv[7]).getBestCmap()
+            return 52, old if all(ord(c) in has for c in text) else font(lang, text, 48)
+        size = 29 if keys.index(key) >= first_small else 38
+        f = font(lang, text, size)
+        if all(ord(c) < 0x530 for c in text):
+            f.set_variation_by_axes([600 if size == 38 or text.endswith(":") else 500])
+        return size, f
+
     smalls = [k for k in OPTION_KEYS if len(k) > 2 and k[0] in "hq"] if of_options else SMALLS
 
     def font(lang, text, size):
@@ -101,11 +169,12 @@ def main():
         x = y = 0
         boxes, put, row = [], [], 0
         for key, text in zip(keys, words):
-            size = SMALL if key in smalls else BIG
-            f = font(lang, text, size)
+            size, f = style(key, lang, text)
             high = int(size * 1.6) // 2 * 2
             x0, _, x1, _ = f.getbbox(text, anchor="ls")
             wide = x1 - x0 + 4
+            if of_card and len(text) == 1 and key[0] in "BTS":  # (a figure keeps its own room, so a number is set as the font would)
+                x0, wide = 2, int(np.ceil(f.getlength(text)))
             assert wide <= W
             if x + wide > W or high != row:
                 x, y, row = 0, y + row, high
