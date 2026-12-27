@@ -1,21 +1,42 @@
 # Patch 1047 (wish of DevJunior, 26.12.2026: the title menu with a living picture of its own, "un gift interminable que
 # abarque ser un Remaster"; the scene shown to him, "Me parece bien"). Not a bug of the prototype: a feature of the mods.
-# game/title.cpp titleLoop tells runtime/title_scene.cpp that the painted picture behind the menu is moving;
+# game/title.cpp titleMain and titleSet tell runtime/title_scene.cpp that the painted picture behind the menu is moving;
 # game/id_sys.cpp IdGeneralTrans asks it before a unit is drawn: the first of the picture's five copies draws the night
 # scene, the others nothing. Without the scene (no room, RE4_TITLE_SCENE=0) the game's own picture as before.
+# (26.12.2026, later) titleSet and titleMain: the layout with the moving picture (title.dat 7) also before the game is
+# finished, when the scene stands in for that picture; the other layout's picture is still and its units are not named.
 --- a/src/game/title.cpp
 +++ b/src/game/title.cpp
-@@ -951,8 +951,10 @@
+@@ -146,15 +146,18 @@
  
- // The scrolling title background: drifts left at scroll_add, the stick / d-pad take over its
- // speed (C-stick up / down changes the layer), wrapping at twice the width.
+ // Shows the title logo / background id layout (the alternate one once everything is unlocked,
+ // unlock_flg 0x40000000) at animation time `time`.
 +extern "C" void re4_title_scene_loop(void); /* port (patch 1047): runtime/title_scene.cpp */
- void titleLoop(TITLE_WORK* w)
++extern "C" int re4_title_scene_wanted(void);
+ void titleSet(TITLE_WORK* w, int counter)
  {
-+    re4_title_scene_loop(); /* port (patch 1047) */
-     static f32 width = 900.0f;
-     static f32 zoom_in_limit = 170.0f;
-     ID_UNIT* u;
+     IdSys.kill(0xFF, IDC_TITLE);
+-    if (!ExtFlagChk(pSys, EXT_HARD_MODE)) {
++    if (!ExtFlagChk(pSys, EXT_HARD_MODE) && !re4_title_scene_wanted()) { /* port (patch 1047): the layout with the moving picture */
+         IdSys.set((ID_FILE_HEADER*) TITLE_ARC_PTR(w->pIdDat, 6), 0xFF, IDC_TITLE, 0x13, 6, 0);
+     } else {
+         IdSys.set((ID_FILE_HEADER*) TITLE_ARC_PTR(w->pIdDat, 7), 0xFF, IDC_TITLE, 0x13, 6, 0);
+     }
+     IdSys.setTime(IdSys.unitPtr(0, IDC_TITLE), (s16) counter);
++    re4_title_scene_loop(); /* port (patch 1047): from its first picture on */
+ }
+ 
+ // State 1: waits for the memory card check and the sound bank, loads "SS/<lang>/title.dat" and its
+@@ -695,7 +698,8 @@
+     FadeColor c1;
+ 
+     pRK->logo_skip_enable = 1;
+-    if (!SysFlagChk(pG, SYS_LOAD_GAME) && (ExtFlagChk(pSys, EXT_HARD_MODE))) {
++    re4_title_scene_loop(); /* port (patch 1047): also while a loaded game fades the title out */
++    if (!SysFlagChk(pG, SYS_LOAD_GAME) && (ExtFlagChk(pSys, EXT_HARD_MODE) || re4_title_scene_wanted())) { /* port (patch 1047) */
+         titleLoop(w);
+     }
+     switch (w->Rno1) {
 --- a/src/game/id_sys.cpp
 +++ b/src/game/id_sys.cpp
 @@ -1068,9 +1068,11 @@

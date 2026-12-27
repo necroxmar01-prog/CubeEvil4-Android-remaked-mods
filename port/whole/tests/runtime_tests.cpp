@@ -2611,6 +2611,7 @@ static void testBulletTime()
     report("bullet time", together == 0 && every >= 2 && leon == 1.0f && usual == 3 && slow == 0.6f && re4_bullet_share() == 1.0f);
 }
 
+extern "C" int re4_title_scene_units_test(void);
 extern "C" int re4probe_title_scene(void* fifo, void* xfb, int which, int* quads, unsigned* unknown);
 // The title menu's night scene (patch 1047): its file, and its pictures as the graphics chip reads them.
 // RE4_TITLE_SCENE_DUMP=DIR: also as chunks for port/android-decomp/tools/gx_chunk_render.cpp
@@ -2624,7 +2625,9 @@ static void testTitleScene()
         re4_log("runtime-test titlescene: picture %d of %d quads, %u unknown commands, failed bits 0x%x", i, quads, unknown, bad);
         ok = ok && bad == 0;
     }
-    report("titlescene", ok);
+    const int units = re4_title_scene_units_test();
+    re4_log("runtime-test titlescene: the title's units, failed bits 0x%x", units);
+    report("titlescene", ok && units == 0);
 }
 
 extern "C" const char* re4_core_net_codes(const char* peer);

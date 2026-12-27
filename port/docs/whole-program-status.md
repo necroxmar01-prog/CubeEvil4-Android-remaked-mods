@@ -27369,3 +27369,9 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - DevJunior (Video 131420): „algunas patadas se hacen lentas“. Die Tritte aus `melee.dat` auf einen betäubten Ganado (`plem10Kick`) liefen als einzige im Eigentempo ihrer Bewegung: 46 bis 51 Bilder (1,6 s), das Bein nach dem Treffer noch eine halbe Sekunde oben, vorher keine andere Taste. Kombo und Abschlüsse hatten ihr Tempo schon.
 - Patch 1048 / `re4_melee_kick_pace`: 1,25 bis zum Treffer, 1,85 danach; die Zähler des Spiels laufen mit, der Treffer bleibt auf dem Kontaktbild. Der Tritt des Spiels selbst bleibt unverändert.
 - Test: i686 und x86_64 ohne Fehler, armhf bis auf den bekannten Filmtest, neu „kick pace“. Auf dem Gerät ungetestet.
+
+## 26.12.2026 (41): Das lebende Titelbild erscheint auch vor dem ersten Durchspielen
+
+- DevJunior (Bericht 20261226-213203): „no aparece el menú nuevo“. Das wandernde Titelbild, an dem die Szene hing, gibt es nur nach dem Durchspielen (`EXT_HARD_MODE`, Anordnung 7 der `title.dat`); vorher zeigt der Titel Anordnung 6 mit einem stehenden Bild, `titleLoop` läuft nie. Im Eintrag (39) übersehen.
+- Patch 1047: Mit der Szene nimmt der Titel immer Anordnung 7 (`re4_title_scene_wanted`); sie gilt, solange das Hauptmenü läuft, auch beim Ausblenden nach dem Laden. Ins Protokoll kommt einmal, woraus der Titel besteht („title: unit …“).
+- Test: i686, x86_64 und armhf ohne Fehler (armhf bis auf den bekannten Filmtest), „titlescene“ prüft jetzt auch, welche Teile des Titels die Szene übernimmt. Mit der echten `title.dat` ungetestet: ob Anordnung 7 weitere Figuren enthält, zeigt erst das Gerät.

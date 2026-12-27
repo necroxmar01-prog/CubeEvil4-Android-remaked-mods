@@ -3,10 +3,15 @@
 // bien"), compiled with the game's flags into libre4_main; patch 1047 asks it.
 //
 // Behind the title's logo and menu the game moves five copies of one painted picture sideways (title.cpp titleLoop: the
-// units 1..5 of the class IDC_TITLE, unit 6 what they hang on). While titleLoop runs, the first of them to be drawn draws a
+// units 1..5 of the class IDC_TITLE, unit 6 what they hang on). While the main menu runs (titleMain), the first of them to be drawn draws a
 // night scene instead (runtime/title_scene_draw.h: a wood, a chapel, a lantern, mist, clouds, crows; an own work, its
 // silhouettes from port/tools/title_scene.py in data/title-scene.bin) and the others nothing. The logo, the menu, the
 // copyright line and the logos before them stay the disc's. It fades with the units it stands for.
+//
+// (26.12.2026, his report: "no aparece el menú nuevo") That moving picture is the title of who has finished the game
+// (EXT_HARD_MODE: title.dat's layout 7); before, the title has another layout (6) with a still picture, whose units the code
+// does not name, and titleLoop never runs. With the scene the title always takes layout 7 (re4_title_scene_wanted). The
+// title's units are told to the log once, with what each shows.
 //
 // The masks (2 MB as the graphics chip reads them) lie in the mods' place (runtime/mod_place.cpp) from the title's first
 // picture until kKeep frames after its last. Without room there the title shows the game's own picture.
@@ -47,7 +52,7 @@ struct Mask {
 Mask gMask[kPics];
 u8* gPlace;
 bool gRefused;    // no place for it: the game's own picture
-int gLoop;        // frames titleLoop still counts as running
+int gLoop;        // frames the title's menu still counts as running
 int gIdle;        // frames since the last picture
 unsigned gFrame, gDrawn = ~0u;
 time_t gStart;
@@ -161,13 +166,39 @@ unsigned load(u8* to)
     return out;
 }
 
+bool switchedOff()
+{
+    const char* v = getenv("RE4_TITLE_SCENE");
+    return v && v[0] == '0';
+}
+
+// what the title is made of, for the reports (once)
+void tellUnits()
+{
+    static bool told;
+    if (told) {
+        return;
+    }
+    told = true;
+    const int max = *(const s32*) &IdSys;  // m_maxId (private, the first word)
+    for (int i = 0, n = 0; i < max && IdSys.m_IdUnit && n < 40; i++) {
+        const ID_UNIT& u = IdSys.m_IdUnit[i];
+        if (u.be_flag == 0xFF || u.classNo != IDC_TITLE) {
+            continue;
+        }
+        n++;
+        re4_log("title: unit %d type %d parent %d flags %02x picture %02x/%d mask %02x way %d/%d %.0fx%.0f at %.0f %.0f %.0f alpha %.0f", u.markNo, u.type,
+                u.pParent ? u.pParent->markNo : -1, u.be_flag, u.texId, u.texNo, u.tex_flag & 1 ? u.maskId : 0xFF, u.trans_type, u.blend_type,
+                (double) u.size_W, (double) u.size_H, (double) u.pos.x, (double) u.pos.y, (double) u.pos.z, (double) u.col[3]);
+    }
+}
+
 bool ready()
 {
     if (gPlace || gRefused) {
         return gPlace != 0;
     }
-    const char* v = getenv("RE4_TITLE_SCENE");
-    const unsigned size = v && v[0] == '0' ? 0 : load(0);
+    const unsigned size = switchedOff() ? 0 : load(0);
     gPlace = size ? (u8*) re4_mod_place_alloc(size, "the title's scene") : 0;
     if (gPlace && !load(gPlace)) {
         re4_mod_em_release(gPlace);
@@ -297,7 +328,18 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown)
 
 extern "C" {
 
-// Patch 1047 (title.cpp titleLoop, every frame the title moves its painted picture)
+// Patch 1047 (title.cpp titleSet, titleMain): 1 when the title takes the layout with the moving picture though the game is not
+// finished yet, because the scene stands in for it
+int re4_title_scene_wanted(void)
+{
+    static int wanted = -1;
+    if (wanted < 0) {
+        wanted = !switchedOff() && load(0) > 0;
+    }
+    return wanted;
+}
+
+// Patch 1047 (title.cpp titleSet, and titleMain every frame): the title with the moving picture is on the screen
 void re4_title_scene_loop(void)
 {
     static bool hooked;
@@ -322,6 +364,7 @@ int re4_title_scene(const ID_UNIT* u)
         return 1;  // another copy of the painted picture
     }
     gDrawn = gFrame;
+    tellUnits();
     timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     if (!gStart) {
@@ -335,6 +378,37 @@ int re4_title_scene(const ID_UNIT* u)
     drawScene(t, aspect > 1.0f && aspect < 5.0f ? aspect : 4.0f / 3.0f, top, bottom, u->col[3] / 255.0f);
     LightMgr.setFog();
     return 1;
+}
+
+// The runtime test: the title's units as the game hands them over; bits: 1 the scene not wanted, 2 taken before the title
+// loops, 4 the picture's copies (1..5) not taken, 8 another unit (the logo, the group, another class) taken
+int re4_title_scene_units_test(void)
+{
+    int bad = re4_title_scene_wanted() ? 0 : 1;
+    ID_UNIT u;
+    memset(&u, 0, sizeof(u));
+    u.be_flag = 1;
+    u.classNo = IDC_TITLE;
+    u.markNo = 1;
+    u.col[3] = 255.0f;
+    gLoop = 0;
+    bad |= re4_title_scene(&u) ? 2 : 0;
+    re4_title_scene_loop();
+    gDrawn = gFrame;  // (drawn already: nothing goes to the graphics chip here)
+    for (int i = 0; i < 12; i++) {
+        u.markNo = (u8) i;
+        bad |= (re4_title_scene(&u) != 0) == (i >= 1 && i <= 5) ? 0 : i >= 1 && i <= 5 ? 4 : 8;
+    }
+    u.markNo = 1;
+    u.classNo = IDC_TITLE_MENU;
+    bad |= re4_title_scene(&u) ? 8 : 0;
+    gLoop = 0;
+    gDrawn = ~0u;
+    if (gPlace) {
+        re4_mod_em_release(gPlace);
+        gPlace = 0;
+    }
+    return bad;
 }
 
 // The runtime test (tests/gx_probe.cpp): picture `which` (0..3: several times and shapes) drawn, its quads; the masks are
