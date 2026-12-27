@@ -39,11 +39,16 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          # (by itself only the default branch writes the cache: every run fetched everything anew until Maven refused, 429;
+          # only this job, which knows no key and no address, writes it, the APK's job reads it)
+          cache-read-only: false
       - name: Every page of the menu opens
         working-directory: port/android-decomp
         # only this test: some of upstream's others no longer match the fork's interfaces
         run: |
           find app/src/test -name '*.java' ! -name MenuPagesTest.java ! -name PhoneShareTest.java -delete
+          for i in 1 2 3; do bash ./gradlew --no-daemon testCoreDebugUnitTest -Pre4.modsBuild -Pre4.shop=https://shop.invalid --tests 'nothing' > /tmp/fetch.log 2>&1 || true; grep -q '429\|Could not resolve\|Could not GET' /tmp/fetch.log || break; sleep 60; done
           bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' --tests '*PhoneShareTest*' -Pre4.modsBuild -Pre4.shop=https://shop.invalid ||
             { python3 -c "import glob,re;[print(open(f).read()[:12000]) for f in glob.glob('app/build/test-results/**/*.xml',recursive=True)]"; exit 1; }
       - name: The mod library as drawn (a picture in letters)
