@@ -288,6 +288,13 @@ struct ToGx {
         quads += n;
         n = 0;
     }
+    // the quads that follow are this owner's (titlescene::kWho; patch 0137's tag, as the game's own objects carry one); its life
+    // word says "an effect", so one that was not there in the picture before is drawn where it is
+    void owner(int what)
+    {
+        flush();
+        re4_gx_put_owner((unsigned) what, 0x43453454u, 0, what ? 0x7FFF0002u : ~0u);
+    }
     void quad(int s, int b, const Corner q[4])
     {
         if (n == kMost || (n && (s != stuff || b != blend))) {
@@ -345,7 +352,7 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown)
         const Rgba dark = {0.0f, 0.0f, 0.0f, 1.0f - clamp01(shown)};
         scene.flat(kOver, scene.left, scene.top, scene.right, scene.bottom, dark, dark);
     }
-    gTo.flush();
+    gTo.owner(0);  // (nobody's from here on)
     return gTo.quads;
 }
 
@@ -479,6 +486,9 @@ int re4_title_scene_test(int which)
             return size ? -2 : -1;
         }
         GXInvalidateTexAll();
+    }
+    if (which >= 100) {  // (a series, 1/30 s apart)
+        return drawScene(20.0f + (float) (which - 100) / 30.0f, 1.7778f, 0, 448, 1.0f);
     }
     static const float kShape[4][3] = {{4.0f / 3.0f, 0, 448}, {4.0f / 3.0f, 56, 392}, {1.6667f, 56, 392}, {1.6667f, 56, 392}};
     const float* s = kShape[which & 3];

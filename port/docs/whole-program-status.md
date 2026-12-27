@@ -27421,3 +27421,9 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - `ShopPacks.versions`: erst die Kennung, sonst der Name (ohne Unterstriche, Akzente, „_v67“); trägt ein Mod die Kennung einer anderen Karte, gehört er zu jener. Version: aus der Datei, sonst die Zahl am Ordnernamen, sonst unbekannt (gilt als älter: „Actualizar → v2“). Eine Aktualisierung ersetzt den alten Ordner und behält an/aus und die Waffenwahl.
 - „Quitar“ fragt nach, wenn der Mod von Hand installiert wurde.
 - Test: `ShopTests` mit den Ordnernamen aus seinem Bericht, `ModPackTests`. Auf dem Gerät ungetestet.
+
+## 27.12.2026 (49): Titel: Bäume flackern nicht mehr bei 60 FPS
+
+- DevJunior (01:06, mit Video): „Es normal que los árboles parpadeen?“. Nein: in einzelnen Bildern stand ein Stamm woanders. Die App zeichnet bei 60 FPS ein Bild zwischen zwei des Spiels und paart dafür die Ecken zweier Zeichenaufträge der Reihe nach; unsere Aufträge enthielten von Bild zu Bild andere Bäume in gleicher Zahl.
+- Jeder Teil der Szene (jeder halbe Meter Wald, jede Nebel- und Lichtschicht) trägt jetzt eine Besitzermarke wie die Objekte des Spiels (Patch 0137, `re4_gx_put_owner`) und behält Zahl und Reihenfolge seiner Vierecke, auch außerhalb des Bildschirms (`kWho`). Der Renderer bleibt unverändert.
+- Test: `RE4_TITLE_SCENE_SERIES=DIR` schreibt 90 Bilder am Stück für `gx_chunk_render` mit `RE4_GX_INTERP=1`. Zwischenbilder, die von beiden Nachbarn abweichen: vorher 28 von 89, jetzt 0; Zeichenaufträge 191 → 115. Auf dem Gerät ungetestet.

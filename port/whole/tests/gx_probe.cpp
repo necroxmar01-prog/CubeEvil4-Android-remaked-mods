@@ -367,6 +367,35 @@ extern "C" int re4probe_title_scene(void* fifo, void* xfb, int which, int* quads
         }
         re4_core_gx_release(c);
     }
+    // RE4_TITLE_SCENE_SERIES=DIR: 90 pictures of the game in a row, for the pictures between them (RE4_GX_INTERP=1)
+    const char* series = which == 0 ? getenv("RE4_TITLE_SCENE_SERIES") : 0;
+    for (int i = 0; series && i < 90; i++) {
+        // (a triangle in perspective: without one the app takes the picture for a still menu)
+        f32 proj[4][4] = {{2.4f, 0, 0, 0}, {0, 2.4f, 0, 0}, {0, 0, -0.001f, -1.0f}, {0, 0, -1.0f, 0}};
+        f32 m[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};
+        GXSetProjection(proj, 0);
+        GXLoadPosMtxImm(m, 0);
+        GXSetCurrentMtx(0);
+        GXClearVtxDesc();
+        GXSetVtxDesc(9, 1);
+        GXSetVtxAttrFmt(0, 9, 1, 4, 0);
+        GXBegin(0x90, 0, 3);
+        for (int k = 0; k < 9; k++) {
+            re4_gx_put_f32(k % 3 == 2 ? -10.0f : (float) k * 0.01f);
+        }
+        re4_title_scene_test(100 + i);
+        copyDisp(xfb);
+        GXFlush();
+        if (const Re4GxChunk* one = re4_core_gx_acquire()) {
+            char path[512];
+            snprintf(path, sizeof(path), "%s/s%03d.bin", series, i);
+            if (FILE* f = fopen(path, "wb")) {
+                re4gxio::Write(f, *one, (uint32_t) i + 1);
+                fclose(f);
+            }
+            re4_core_gx_release(one);
+        }
+    }
     if (which == 3) {
         failed |= re4_title_scene_test(-1) == 1 ? 0 : 0x10;
     }

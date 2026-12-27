@@ -98,6 +98,7 @@ struct Screen {
                 for (int q = 0; q < 3; q++) o[q] = q8(col[q] * al + o[q] * (blend == kAdd ? 1.0f : 1.0f - al));
             }
     }
+    void owner(int) {}
     void quad(int stuff, int blend, const Corner c[4])
     {
         gQuads++;
