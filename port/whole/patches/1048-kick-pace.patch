@@ -1,0 +1,24 @@
+# Patch 1048 (report of DevJunior, 26.12.2026, a video: "algunas patadas se hacen lentas"). Not a bug of the prototype: a
+# feature of the mods. em10/em10.cpp plem10Kick: before the counters of a kick on a stunned Ganado run, runtime/melee.cpp
+# sets its pace when it is one of a mod pack's (1.25 to the blow, 1.85 after it) and takes the counters along. The game's
+# own kick stays as it is. Line numbers kept.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -24342,7 +24342,7 @@
+         pSUB->dmg.set(0, 0x1E);
+     }
+ }
+-
++extern "C" void re4_melee_kick_pace(void* pl); /* port (patch 1048): runtime/melee.cpp */
+ // Player routine of the roundhouse kick (Leon / Ada / HUNK / Wesker variants from the player or
+ // character archive): turns to the Ganado and on the hit frames sweeps the foot (PlWepHitCheck3 kind
+ // 0x14 = the hand weapon 0x14 damage) 1200 units around, scoring a critical; kick camera by r_no_3.
+@@ -24395,7 +24395,7 @@
+         GameAddPoint(LVADD_CRITICALHIT);
+         pl->r_no_3 = Rnd() & 3;
+         pl->r_no_2++;
+-    case 1:
++    case 1: re4_melee_kick_pace(pl); /* port: patch 1048 */
+         if (pl->m_Work1) {
+             pl->m_Work1--;
+             pl->ang.y += Muku(&pl->pos, &pl->pEmCatch->pos, pl->ang.y, 0.19634955f);

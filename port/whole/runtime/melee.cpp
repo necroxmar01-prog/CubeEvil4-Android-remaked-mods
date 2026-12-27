@@ -80,6 +80,7 @@
 #include <string.h>
 
 extern "C" int re4_blow_sound(void);  // cheats.cpp
+extern "C" float re4_bullet_share(void);  // dodge.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void* re4_melee_hunk_entry(unsigned no);  // runtime/cheats.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
@@ -482,6 +483,43 @@ void load()
     }
     re4_log("melee: %s read to 0x%08x: %d moves on a standing enemy, %d on a kneeling one", path,
             (unsigned) (unsigned long) base, gMods[0], gMods[1]);
+}
+
+// (DevJunior, 26.12.2026, a video: "algunas patadas se hacen lentas") the packs' kicks on a stunned Ganado ran at their
+// clips' own pace: 46 to 51 frames, the leg held out for half a second after the blow, and no key ends them before the 34th.
+// The way in a little quicker, the way back much; the game's counters (the blow, the turn, the frames held) go with it, so the
+// blow still falls on the clip's contact frame (17, port/tools/re6_combat_pack.py)
+const f32 kKickIn = 1.25f, kKickBack = 1.85f, kKickContact = 17.0f;
+const void* gKickMotNow;
+f32 gKickPace, gKickOver;
+
+template <class T>
+f32 kickTick(f32 frame, f32* over, u32* hit, T* turn, u32* held)
+{
+    const f32 pace = frame < kKickContact ? kKickIn : kKickBack;
+    for (*over += pace - 1.0f; *over >= 1.0f; *over -= 1.0f) {
+        if (*hit > 1) {  // (their last step is the game's: the blow, the sound)
+            --*hit;
+        }
+        if (*turn > 1) {
+            --*turn;
+        }
+        if (*held > 0) {
+            --*held;
+        }
+    }
+    return pace;
+}
+
+void kickWatch(unsigned)
+{
+    cPlayer* pl = pPL;
+    if (gKickMotNow && pl && (const void*) pl->Motion.pMot != gKickMotNow) {
+        if (pl->Motion.Seq_speed == gKickPace) {
+            pl->Motion.Seq_speed = 1.0f;  // the next motion at its own
+        }
+        gKickMotNow = 0;
+    }
 }
 
 bool leon()
@@ -1700,6 +1738,62 @@ void* re4_melee_execute(void)
     }
     gExecSwing = false;
     return (void*) plAxeExec;
+}
+
+// Patch 1048 (em10.cpp plem10Kick, every frame of a kick on a stunned Ganado before its counters run): the packs' kicks at
+// the pace of the combo's (kickTick), the game's own as they are.
+void re4_melee_kick_pace(void* p)
+{
+    cPlayer* pl = (cPlayer*) p;
+    const void* mot = pl->Motion.pMot;
+    bool ours = false;
+    for (int k = 0; k < 2; k++) {
+        for (int v = 0; v < kVariants; v++) {
+            ours = ours || (mot && gMod[k][v] == mot);
+        }
+    }
+    if (!ours || !leon()) {
+        return;
+    }
+    static bool hooked;
+    if (!hooked) {
+        hooked = true;
+        re4_add_frame_hook(kickWatch);
+    }
+    if (gKickMotNow != mot || pl->Motion.Seq_frame < 0.5f) {
+        gKickOver = 0.0f;
+    }
+    gKickMotNow = mot;
+    gKickPace = kickTick(pl->Motion.Seq_frame, &gKickOver, &pl->m_Work0, &pl->m_Work1, &pl->m_Work2) * re4_bullet_share();
+    pl->Motion.Seq_speed = gKickPace;
+}
+
+// The runtime test: a kick of `frames` clip frames played as plem10Kick counts it: the clip frame of the blow, the game frame
+// from which another key ends it, the game frames in all
+void re4_melee_kick_test(int frames, float* contact, int* free, int* all)
+{
+    u32 hit = 0x11, turn = 0xA, held = 0x21;
+    f32 at = 0.0f, over = 0.0f;
+    *contact = 0.0f;
+    *free = 0;
+    for (*all = 1; *all < 300; ++*all) {
+        const f32 pace = kickTick(at, &over, &hit, &turn, &held);
+        if (turn) {
+            turn--;
+        }
+        if (hit && --hit == 0) {
+            *contact = at;
+        }
+        at += pace;
+        if (at >= (f32) frames) {
+            break;
+        }
+        if (held) {
+            held--;
+        } else if (!*free) {
+            *free = *all;
+        }
+    }
 }
 
 // The runtime test's (game_probe.cpp re4probe_melee): the next draws start over

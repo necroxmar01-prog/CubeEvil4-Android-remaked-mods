@@ -2584,6 +2584,21 @@ static void testBerserker()
     report("berserker", bad == 0);
 }
 
+extern "C" void re4_melee_kick_test(int frames, float* contact, int* free, int* all);
+// (26.12.2026, patch 1048) the packs' kicks: about a second in all, the blow on the clip's contact
+static void testKickPace()
+{
+    bool ok = true;
+    for (int frames = 41; frames <= 51; frames += 5) {
+        float contact = 0.0f;
+        int free = 0, all = 0;
+        re4_melee_kick_test(frames, &contact, &free, &all);
+        re4_log("runtime-test kick pace: %d frames of clip in %d, the blow on clip frame %.1f, another key from %d", frames, all, (double) contact, free);
+        ok = ok && all <= 34 && contact >= 15.0f && contact <= 18.0f && free > 14 && free <= 25;
+    }
+    report("kick pace", ok);
+}
+
 // (26.12.2026) In the bullet time only the others are slow: Leon keeps his full pace (no device connected here)
 static void testBulletTime()
 {
@@ -4954,6 +4969,7 @@ int re4_runtime_tests()
     testCoopRow();
     testTitleScene();
     testBulletTime();
+    testKickPace();
     testCaseFreePlace();
     testQuickWeaponParts();
     testStackCombine();
