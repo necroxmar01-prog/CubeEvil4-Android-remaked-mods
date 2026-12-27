@@ -27494,3 +27494,11 @@ DevJunior: „cuando regreso de la pantalla de cargar ahora tarda un poco“, �
 - **Zu zweit ausweichen:** Zeitlupe gibt es dort seit 26.12. nicht. Neu: jedes Ausweichen 18 % schneller mit leichtem Weichzeichner; ein perfektes läuft danach 1,55-mal so schnell weiter, und die Ganados bis 3 m taumeln, auch die vom anderen Gerät gespielten (Nachricht 11, `re4_net_stagger`, `re4_breath_stagger`). Der andere sieht das Tempo, weil er die Haltung bekommt; ein Nachbild gibt es nicht.
 - **Musik:** „Más opciones“ des Zwei-Spieler-Fensters hielt vom Titel aus das Spiel an. Jetzt erst eine andere Menüseite (`pageOpens`).
 - Test: i686, x86_64, armhf (dort nur die bekannte Film-Prüfung). Das Ausweichen zu zweit und die Zeiten auf dem Gerät sind ungetestet.
+
+### 27.12.2026 (57): Raum vor dem Spiel zu zweit, Rückkehr aus der Ladeliste ohne Neustart
+
+DevJunior: „en el apartado multijugador tengas el botón de iniciar partida cuando estés listo y los demás también“; „cuando regreso de la pantalla de cargar ahora tarda un poco“.
+
+- **Raum:** großer Knopf im Zwei-Spieler-Fenster. „Bereit“ auf jedem Gerät, dann startet der Gastgeber beide; spielt der andere schon, geht man sofort in sein Spiel. Je Gerät wählbar: letzter Spielstand oder neues Spiel (Normal). Netz: zwei neue Bits (`kTellReady`, `kTellStart`), Befehle 36..39, Zustand Bits 28..30 (netplay.cpp `together`). Titelmenü, Schwierigkeit und Ladeliste antworten sich dann selbst (`re4_title_go`, nach einer Minute aufgegeben). Ohne Spielstand beginnt ein neues Spiel.
+- **Patch 1055:** Wird die Ladeliste ohne Laden verlassen, setzte sich das ganze Spiel zurück. Jetzt werden nur Texturen und Einheiten des Titels neu aufgebaut. Wurde etwas gelesen, geschrieben oder gelöscht, bleibt es beim Neustart, ebenso beim Verlassen eines laufenden Spiels.
+- Test: i686, x86_64, armhf (dort nur die bekannte Film-Prüfung), Selbsttests für Raum, Titelmenü und Ladeliste, MenuPagesTest `twoPlayersDrawn`. Patch 1055 braucht echte Disc-Daten und ist wie der gemeinsame Start auf dem Gerät ungetestet.

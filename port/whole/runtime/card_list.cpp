@@ -37,6 +37,8 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_data_dir(void);                 // dvd.cpp
 extern "C" void re4_gx_shot(void);                         // gx_decode.cpp
 extern "C" int re4_title_classic(void);                    // title_scene.cpp
+extern "C" int re4_title_going(void);                      // title_menu.cpp: two players start with 1 the latest save, 2 a new game
+extern "C" void re4_title_go(int how);
 extern "C" void re4_card_shots_changed(void);              // title_scene.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // pad.cpp
 extern "C" const unsigned char* re4_card_words_data(unsigned* size);  // title_scene_file.cpp
@@ -49,6 +51,7 @@ namespace {
 CardList gList;
 Box gBox[kCWordCount];
 bool gReady;                // the files' heads are read
+bool gLeft;                 // the screen was left by our question, nothing read or written since it opened
 float gFrom;                // how far the list is to be moved up
 float gAtTime = -1.0f;
 std::atomic<unsigned> gTap(0);  // a tap: 1 << 31 | v | u, 15 bits each
@@ -271,7 +274,11 @@ void re4_saved_list(int save, int step, int cursor, const u32* flags, u8* const*
         re4_add_frame_hook(frameHook);
     }
     const bool was = gReady;
+    if (step == 3 || step == 6 || step == 7) {
+        gLeft = false;
+    }
     if (step == 0 || step == 1) {
+        gLeft = false;
         gReady = false;  // (the card is read)
     } else if (step == 2) {
         gReady = true;
@@ -436,6 +443,16 @@ int re4_card_keys(void)
     if (!gReady || gAtTime < 0.0f || re4_title_classic()) {
         return 0;
     }
+    if (const int go = l.save || l.over ? 0 : re4_title_going()) {
+        if (go == 1 && l.last >= 0) {
+            if (l.cursor != l.last) return 100 + l.last;
+            Key.trg |= KEY_A;
+        } else {  // nothing to load: a new game
+            re4_title_go(2);
+            Key.trg |= KEY_B;
+        }
+        return 0;
+    }
     const int at = tap ? re4_card_at((float) (tap & 0x7FFF) / 32767.0f, (float) (tap >> 15 & 0x7FFF) / 32767.0f) : -1;
     const int state = l.slot[l.cursor].state;
     const bool x = (Joy[0].trg & 0x400) || at == 101, y = (Joy[0].trg & 0x800) || at == 103;
@@ -504,10 +521,13 @@ int re4_card_answer(void)
     }
     const unsigned tap = gTap.exchange(0);
     const int at = tap ? re4_card_at((float) (tap & 0x7FFF) / 32767.0f, (float) (tap >> 15 & 0x7FFF) / 32767.0f) : -1;
-    const bool yes = at == 200 || ((Key.trg & KEY_A) && l.yes), no = at == 201 || (Key.trg & (KEY_A | KEY_B));
+    const int go = l.save ? 0 : re4_title_going();
+    const bool yes = at == 200 || ((Key.trg & KEY_A) && l.yes) || (go == 1 && l.over == 3) || (go == 2 && l.over == 6), no = at == 201 || (Key.trg & (KEY_A | KEY_B));
     if (yes || no) {
         const int what = l.over;
         l.over = 0;
+        if (yes && what == 3) re4_title_go(0);
+        gLeft = yes && what == 6;
         return yes ? (what == 6 ? 9 : 1) : 2;
     }
     if (Key.trg & (KEY_LEFT | KEY_RIGHT)) {
@@ -515,6 +535,14 @@ int re4_card_answer(void)
         sound(0x34);
     }
     return 0;
+}
+
+// Patch 1055, title.cpp, back from the load screen without a game: 1 the title can go on where it was (asked once)
+int re4_card_left(void)
+{
+    const bool left = gLeft;
+    gLeft = false;
+    return left;
 }
 
 // Patch 1052: the chosen file is being deleted; its picture goes with it
@@ -598,7 +626,23 @@ int re4_card_list_test(int draw)
     bad |= re4_card_answer() == 1 && re4_card_ask(5) && re4_card_answer() == 2 && re4_card_ask(6) && re4_card_answer() == 9 ? 0 : 0x8000;
     Key.trg = KEY_B;
     bad |= re4_card_ask(4) && re4_card_answer() == 2 && re4_card_answer() == -1 ? 0 : 0x10000;
+    // two players start: the latest save is gone to, chosen and taken by itself; without one the screen is left
     Key.trg = 0;
+    re4_card_left();
+    re4_title_go(1);
+    re4_saved_list(0, 2, 0, flags, heads);
+    re4_card_saved(1.05f);
+    bad |= re4_card_keys() == 101 ? 0 : 0x100000;
+    re4_saved_list(0, 2, 1, flags, heads);
+    bad |= re4_card_keys() == 0 && (Key.trg & KEY_A) && re4_card_ask(3) ? 0 : 0x200000;
+    Key.trg = 0;
+    bad |= re4_card_answer() == 1 && re4_title_going() == 0 && !re4_card_left() ? 0 : 0x400000;
+    re4_title_go(1);
+    gList.last = -1;
+    bad |= re4_card_keys() == 0 && (Key.trg & KEY_B) && re4_card_ask(6) ? 0 : 0x800000;
+    Key.trg = 0;
+    bad |= re4_card_answer() == 9 && re4_title_going() == 2 && re4_card_left() && !re4_card_left() ? 0 : 0x1000000;
+    re4_title_go(0);
     // the desk is whole, the rooms in their order
     static u8 big[1024 * 472 * 2];
     bad |= re4_card_desk(big) ? 0 : 0x20000;

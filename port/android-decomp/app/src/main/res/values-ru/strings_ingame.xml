@@ -1172,4 +1172,18 @@
     <string name="ingame_essentials_skip">Играть без них</string>
     <string name="ingame_recommended">Включить новый стиль игры</string>
     <string name="ingame_recommended_help">Включает свободное движение, движение при прицеливании, крестовину быстрого выбора и парирование ножом, а контроллеру даёт раскладку ремейка. Настройки изображения не меняются.</string>
+    <string name="ingame_lobby_ready">Я готов</string>
+    <string name="ingame_lobby_ready_on">Готов ✓</string>
+    <string name="ingame_lobby_start">Начать игру</string>
+    <string name="ingame_lobby_enter">Войти в его игру</string>
+    <string name="ingame_lobby_with_last">Начать с последнего сохранения</string>
+    <string name="ingame_lobby_with_new">Начать с новой игры</string>
+    <string name="ingame_lobby_line">Когда оба готовы, хозяин начинает игру.</string>
+    <string name="ingame_lobby_wait_other">Ждём, пока второй игрок будет готов.</string>
+    <string name="ingame_lobby_wait_host">Оба готовы. Хозяин начинает игру.</string>
+    <string name="ingame_lobby_both">Оба готовы.</string>
+    <string name="ingame_lobby_enter_line">Второй игрок уже играет. Можно войти сейчас.</string>
+    <string name="ingame_lobby_he_ready">Готов</string>
+    <string name="ingame_lobby_he_not">Ещё не готов</string>
+    <string name="ingame_lobby_he_plays">Уже играет</string>
 </resources>

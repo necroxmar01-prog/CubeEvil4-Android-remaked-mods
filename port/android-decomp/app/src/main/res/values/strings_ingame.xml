@@ -1182,4 +1182,18 @@
     <string name="ingame_essentials_skip">Play without them</string>
     <string name="ingame_recommended">Use the new way to play</string>
     <string name="ingame_recommended_help">Turns on free movement, moving while aiming, the shortcut cross and the knife parry, and gives the controller the remake\'s layout. Your picture settings stay as they are.</string>
+    <string name="ingame_lobby_ready">I\'m ready</string>
+    <string name="ingame_lobby_ready_on">Ready ✓</string>
+    <string name="ingame_lobby_start">Start game</string>
+    <string name="ingame_lobby_enter">Enter their game</string>
+    <string name="ingame_lobby_with_last">Begin with: latest save</string>
+    <string name="ingame_lobby_with_new">Begin with: new game</string>
+    <string name="ingame_lobby_line">Once you are both ready, the host starts the game.</string>
+    <string name="ingame_lobby_wait_other">Waiting until the other player is ready.</string>
+    <string name="ingame_lobby_wait_host">Both are ready. The host starts the game.</string>
+    <string name="ingame_lobby_both">Both are ready.</string>
+    <string name="ingame_lobby_enter_line">The other player is already playing. You can enter now.</string>
+    <string name="ingame_lobby_he_ready">Ready</string>
+    <string name="ingame_lobby_he_not">Not ready yet</string>
+    <string name="ingame_lobby_he_plays">Already playing</string>
 </resources>

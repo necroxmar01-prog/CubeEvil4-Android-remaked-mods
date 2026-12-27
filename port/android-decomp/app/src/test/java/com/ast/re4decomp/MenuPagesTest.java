@@ -350,6 +350,8 @@ public class MenuPagesTest {
     try (var controller = Robolectric.buildActivity(Activity.class).setup()) {
       final boolean[] far = {false}, server = {true}, left = {false};
       final int[] told = {-1}, state = {0};
+      final java.util.List<Integer> lobby = new java.util.ArrayList<>();
+      final boolean[] fresh = {false};
       final CoopRoom room = new CoopRoom(new CoopRoom.Server() {
         @Override public String open(String link) { return "K7M4PX"; }
         @Override public String enter(String code, String link) throws java.io.IOException {
@@ -372,6 +374,9 @@ public class MenuPagesTest {
         }
         @Override public CoopRoom room() { return server[0] ? room : null; }
         @Override public int state() { return state[0]; }
+        @Override public void room(int command) { lobby.add(command); }
+        @Override public boolean beginNew() { return fresh[0]; }
+        @Override public void beginNew(boolean on) { fresh[0] = on; }
         @Override public TwoPlayers.Mods mods() { return null; }
         @Override public int shared() { return 2; }
         @Override public void chooseShared(Runnable then) { then.run(); }
@@ -395,6 +400,26 @@ public class MenuPagesTest {
       screen.refresh();
       assertTrue(words(screen), words(screen).contains("K7M-4PX"));
       draw(screen, "coop");
+      // the room before the game: ready, not any more, both off, or into the other one's game
+      android.widget.Button go = (android.widget.Button) field(screen, "go");
+      state[0] = 2 | 16;
+      screen.refresh();
+      go.performClick();
+      ((android.view.View) field(screen, "begin")).performClick();
+      go.performClick();
+      state[0] = 2 | 16 | TwoPlayers.READY;
+      screen.refresh();
+      go.performClick();
+      state[0] |= TwoPlayers.HIS_READY;
+      screen.refresh();
+      draw(screen, "coop-ready");
+      go.performClick();
+      state[0] = 2 | 16 | TwoPlayers.THERE;
+      screen.refresh();
+      go.performClick();
+      assertEquals(java.util.Arrays.asList(TwoPlayers.READY_LAST, TwoPlayers.READY_NEW, TwoPlayers.READY_OFF, TwoPlayers.START,
+          TwoPlayers.READY_NEW, TwoPlayers.START), lobby);
+      assertTrue("nobody has left yet", screen.isShowing());
       state[0] = 2 | 16 | 32 | 64 | 128 | 38 << 8;
       screen.refresh();
       assertTrue(words(screen), words(screen).contains("38 ms"));

@@ -66,6 +66,8 @@ extern "C" int re4_look_selftest(void);
 extern "C" cObj* re4_ashley_pistol(int* hand);        // runtime/ashley_gun.cpp
 extern "C" int re4_leon_outfit(int costume);         // runtime/wardrobe.cpp
 extern "C" int re4_dog_made(int no, const float* pos);  // runtime/dogs.cpp
+extern "C" void re4_title_go(int how);                 // runtime/title_menu.cpp
+extern "C" int re4_title_going(void);
 extern "C" int re4_breath_stagger(const Vec* at, f32 radius);  // runtime/breath.cpp
 void re4_net_mods_link(Re4NetLink* l);               // net_mods.cpp
 unsigned re4_net_mods_arrived(void);
@@ -510,7 +512,7 @@ enum Msg { kMsgLeon = 1, kMsgFoes = 2, kMsgHit = 3, kMsgDead = 4, kMsgWay = 5, k
            kMsgLook = 7, kMsgBoat = 8, kMsgSpear = 9, kMsgBossDead = 10, kMsgReel = 11 };
 
 // (more: his room has the two players' extra villagers; tiller: he has the lake boat's; spear: a harpoon in his hand)
-enum { kTellPlays = 1, kTellBusy = 2, kTellMore = 4, kTellTiller = 8, kTellSpear = 16 };
+enum { kTellPlays = 1, kTellBusy = 2, kTellMore = 4, kTellTiller = 8, kTellSpear = 16, kTellReady = 32, kTellStart = 64 };
 
 // What a figure is made of: the character's file and its models in it
 struct LookPart {
@@ -566,6 +568,11 @@ std::atomic<Re4NetLink*> gCurrent(0);  // as the menu chose last (any thread; al
 std::atomic<bool> gBoth(false);  // gShared, for the menu
 std::atomic<bool> gHere{false}, gThere{false};  // a game runs here, on the other device (the menu)
 std::atomic<int> gHisRoom(0);
+// Before the game (DevJunior, 27.12.2026: "que ... tengas el botón de iniciar partida cuando estés listo y los demás también"):
+// each says at the title that he is ready, and whether with his latest save (1) or a new game (2); the host starts both, or
+// one goes into the running game of the other. The title's menu then does it by itself (title_menu.cpp re4_title_go)
+std::atomic<int> gReady(0), gStarts(0);
+std::atomic<bool> gHisReady(false), gHisStart(false);
 std::atomic<bool> gHooked(false);
 
 Re4NetLink* gLink;               // gCurrent as this frame uses it
@@ -1366,7 +1373,7 @@ void tellLeon()
     o.u16_((unsigned) gNow & 0xFFFFu);
     o.u8_((plays() ? kTellPlays : 0) | (inGame() && StaFlagChk(pG, STA_PL_CATCHED) ? kTellBusy : 0) |
           (inGame() && gMoreIn == G_ROOM_ID ? kTellMore : 0) | (gTiller ? kTellTiller : 0) |
-          (boat && pPL->m_pSpear ? kTellSpear : 0));
+          (boat && pPL->m_pSpear ? kTellSpear : 0) | (gReady.load() ? kTellReady : 0) | (gStarts.load() ? kTellStart : 0));
     o.u16_(inGame() ? G_ROOM_ID : 0);
     o.u32_(gWay);
     o.u32_(gRoomTime);
@@ -2147,6 +2154,39 @@ void foes()
     }
 }
 
+// the room before the game
+void together()
+{
+    const bool there = gSession && gOther.any && gOther.silent < 90;
+    gHisReady = there && (gOther.flags & kTellReady);
+    const bool his = there && (gOther.flags & kTellStart);
+    const bool started = his && !gHisStart.load();
+    gHisStart = his;
+    if (inGame()) {
+        if (gStarts.load() || gReady.load()) re4_title_go(0);
+        gStarts = 0;
+        gReady = 0;
+        return;
+    }
+    static int asked, waits;
+    waits = gStarts.load() ? waits + 1 : 0;
+    if (waits > 2700) {  // a minute and a half and still at the title: over, the room is as it was
+        gStarts = 0;
+        gReady = 0;
+        waits = 0;
+    }
+    const int ready = gReady.load();
+    if (started && ready && !gStarts.load()) {
+        gStarts = 1;  // (he waits for nobody who is not ready: his button asks for it)
+    }
+    const int now = gStarts.load() ? ready ? ready : 1 : 0;
+    if (now != asked) {
+        asked = now;
+        re4_title_go(now);
+        re4_log("net: the room: %s", now == 0 ? "nothing to start" : now == 1 ? "both start, this one with its latest save" : "both start, this one with a new game");
+    }
+}
+
 void status()
 {
     gHere = inGame();
@@ -2198,6 +2238,7 @@ void frame(unsigned)
         }
     }
     if (!gLink) {
+        together();
         status();
         gTiller = false;
         if (gLeon.body.obj && inGame()) showOther();  // off: out of sight
@@ -2227,6 +2268,7 @@ void frame(unsigned)
         tellLook();
         tellPace();
     }
+    together();
     status();
 }
 
@@ -2375,10 +2417,18 @@ void re4_net_room(void)
 }
 
 // The app's menu (re4_core_cheat_action): 30 off, 31 host, 32 join, 34 and 35 the same over the internet, 33 the state: bits 0..3 Re4NetState, 4 host, 5 both
-// play in the same room, 6 this device's game runs, 7 the other one's (as last heard), 8..15 the delay in ms, 16..27 the other one's room. Any thread.
+// play in the same room, 6 this device's game runs, 7 the other one's (as last heard), 8..15 the delay in ms, 16..27 the other one's room, 28 this one
+// is ready, 29 the other one is, 30 they start (36..39 below). Any thread.
 int re4_net_command(int what)
 {
+    if (what >= 36 && what <= 39) {  // 36 ready with the latest save, 39 with a new game, 37 not ready, 38 off we go
+        if (what == 38) gStarts = 1;
+        else if (what == 37) gReady = 0, gStarts = 0;
+        else gReady = what == 36 ? 1 : 2;
+        return 1;
+    }
     if (what != 33) {
+        gReady = gStarts = 0;
         const char* only = getenv("RE4_NET_PEER");  // (tests: "1", this device alone)
         Re4NetLink* const l = what == 31 || what == 32 ? re4_net_open(what == 31, kNetPort, only && *only ? 0x7F000001u : 0u)
                               : what == 34 || what == 35 ? re4_net_open_far(what == 34, 0, 0) : 0;
@@ -2394,7 +2444,7 @@ int re4_net_command(int what)
     const int s = re4_net_state(l);
     const int ms = re4_net_delay_ms(l);
     return s | (re4_net_host(l) ? 0x10 : 0) | (gBoth.load() ? 0x20 : 0) | (gHere.load() ? 0x40 : 0) | (gThere.load() ? 0x80 : 0) | (ms < 0 ? 0 : ms > 255 ? 255 : ms) << 8 |
-           (s == kNetTogether ? gHisRoom.load() : 0) << 16;
+           (s == kNetTogether ? gHisRoom.load() : 0) << 16 | (gReady.load() ? 1 << 28 : 0) | (gHisReady.load() ? 1 << 29 : 0) | (gStarts.load() ? 1 << 30 : 0);
 }
 
 // ---- the lake: re4_net_boat.h (patches 1031, 1032) ----
@@ -2627,6 +2677,29 @@ int re4_net_selftest(void)
     wearPose(m[1], tall, kParts, ship);
     if (fabsf(m[1]->pos.x - 2400.0f) > 0.5f || fabsf(m[1]->pos.z + 2000.0f) > 0.5f || fabsf(m[1]->mat[0][2] - 1.0f) > 0.001f) bad |= 2048;
     if (re4_look_selftest()) bad |= 4096;
+    if (!inGame()) {  // the room before the game: nothing starts before one is ready; then his word starts this one too
+        const bool session = gSession, any = gOther.any;
+        const int silent = gOther.silent;
+        const auto flags = gOther.flags;
+        gSession = true, gOther.any = true, gOther.silent = 0;
+        gReady = gStarts = 0, gHisStart = false;
+        gOther.flags = kTellReady | kTellStart;
+        together();
+        if (gStarts.load() || !gHisReady.load() || re4_title_going()) bad |= 1 << 20;
+        gOther.flags = kTellReady;
+        together();
+        re4_net_command(39);
+        together();
+        if (gStarts.load() || re4_title_going()) bad |= 1 << 20;
+        gOther.flags = kTellReady | kTellStart;
+        together();
+        if (!gStarts.load() || re4_title_going() != 2) bad |= 1 << 21;
+        re4_net_command(37);
+        together();
+        if (re4_title_going() || gReady.load()) bad |= 1 << 22;
+        gHisReady = gHisStart = false;
+        gSession = session, gOther.any = any, gOther.silent = silent, gOther.flags = flags;
+    }
     buf[18] = 255;  // more parts than there is room for
     In many(buf, o.n);
     if (readPose(many, b)) bad |= 16;

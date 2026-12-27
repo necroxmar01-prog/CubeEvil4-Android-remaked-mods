@@ -776,7 +776,8 @@ int re4_core_cheat_action(int what)
     // 25: the game's play time in seconds for the app's Information HUD, -1 outside a game (0.99.11), any thread
     if (what == 25) return re4_instant_play_seconds();
     // 30..35: two players (24.12.2026, runtime/netplay.cpp re4_net_command), any thread
-    if (what >= 30 && what <= 35) return re4_net_command(what);
+    // (36..39 the room before the game, 27.12.2026)
+    if (what >= 30 && what <= 39) return re4_net_command(what);
     // 40..45: who is seen in Ashley's part (24.12.2026, runtime/netplay.cpp), any thread
     if (what >= 40 && what <= 45) return re4_double_choose(what - 40);
     // 50..53: "Enemy challenge" (25.12.2026, runtime/challenge.cpp), any thread

@@ -1169,4 +1169,18 @@
     <string name="ingame_essentials_skip">Jogar sem elas</string>
     <string name="ingame_recommended">Usar o novo jeito de jogar</string>
     <string name="ingame_recommended_help">Ativa o movimento livre, mover-se ao mirar, a cruz de atalhos e o parry com a faca, e deixa o controle com a disposição do remake. Seus ajustes de imagem não mudam.</string>
+    <string name="ingame_lobby_ready">Estou pronto</string>
+    <string name="ingame_lobby_ready_on">Pronto ✓</string>
+    <string name="ingame_lobby_start">Iniciar jogo</string>
+    <string name="ingame_lobby_enter">Entrar no jogo dele</string>
+    <string name="ingame_lobby_with_last">Começar com: último salvo</string>
+    <string name="ingame_lobby_with_new">Começar com: novo jogo</string>
+    <string name="ingame_lobby_line">Quando os dois estiverem prontos, o anfitrião inicia o jogo.</string>
+    <string name="ingame_lobby_wait_other">Esperando o outro jogador ficar pronto.</string>
+    <string name="ingame_lobby_wait_host">Os dois estão prontos. O anfitrião inicia o jogo.</string>
+    <string name="ingame_lobby_both">Os dois estão prontos.</string>
+    <string name="ingame_lobby_enter_line">O outro jogador já está jogando. Você pode entrar agora.</string>
+    <string name="ingame_lobby_he_ready">Pronto</string>
+    <string name="ingame_lobby_he_not">Ainda não está pronto</string>
+    <string name="ingame_lobby_he_plays">Já está jogando</string>
 </resources>

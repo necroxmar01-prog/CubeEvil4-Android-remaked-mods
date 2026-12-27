@@ -1185,4 +1185,18 @@
     <string name="ingame_essentials_skip">اللعب بدونها</string>
     <string name="ingame_recommended">استخدام أسلوب اللعب الجديد</string>
     <string name="ingame_recommended_help">يفعّل الحركة الحرة والتحرك أثناء التصويب واختصارات الأسهم والصد بالسكين، ويمنح وحدة التحكم توزيع الريميك. إعدادات الصورة تبقى كما هي.</string>
+    <string name="ingame_lobby_ready">أنا جاهز</string>
+    <string name="ingame_lobby_ready_on">جاهز ✓</string>
+    <string name="ingame_lobby_start">بدء اللعبة</string>
+    <string name="ingame_lobby_enter">الدخول إلى لعبته</string>
+    <string name="ingame_lobby_with_last">البدء بآخر حفظ</string>
+    <string name="ingame_lobby_with_new">البدء بلعبة جديدة</string>
+    <string name="ingame_lobby_line">عندما تكونان جاهزين يبدأ المضيف اللعبة.</string>
+    <string name="ingame_lobby_wait_other">في انتظار أن يصبح اللاعب الآخر جاهزًا.</string>
+    <string name="ingame_lobby_wait_host">كلاكما جاهز. المضيف يبدأ اللعبة.</string>
+    <string name="ingame_lobby_both">كلاكما جاهز.</string>
+    <string name="ingame_lobby_enter_line">اللاعب الآخر يلعب بالفعل. يمكنك الدخول الآن.</string>
+    <string name="ingame_lobby_he_ready">جاهز</string>
+    <string name="ingame_lobby_he_not">ليس جاهزًا بعد</string>
+    <string name="ingame_lobby_he_plays">يلعب بالفعل</string>
 </resources>

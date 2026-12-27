@@ -1159,4 +1159,18 @@
     <string name="ingame_essentials_skip">Main tanpa animasi</string>
     <string name="ingame_recommended">Pakai cara main baru</string>
     <string name="ingame_recommended_help">Menyalakan gerakan bebas, bergerak sambil membidik, tombol pintas arah, dan tangkisan pisau, serta memberi kontroler tata letak remake. Pengaturan gambarmu tidak berubah.</string>
+    <string name="ingame_lobby_ready">Saya siap</string>
+    <string name="ingame_lobby_ready_on">Siap ✓</string>
+    <string name="ingame_lobby_start">Mulai game</string>
+    <string name="ingame_lobby_enter">Masuk ke game-nya</string>
+    <string name="ingame_lobby_with_last">Mulai dengan: simpanan terbaru</string>
+    <string name="ingame_lobby_with_new">Mulai dengan: game baru</string>
+    <string name="ingame_lobby_line">Setelah kalian berdua siap, tuan rumah memulai game.</string>
+    <string name="ingame_lobby_wait_other">Menunggu pemain lain siap.</string>
+    <string name="ingame_lobby_wait_host">Keduanya siap. Tuan rumah memulai game.</string>
+    <string name="ingame_lobby_both">Keduanya siap.</string>
+    <string name="ingame_lobby_enter_line">Pemain lain sudah bermain. Kamu bisa masuk sekarang.</string>
+    <string name="ingame_lobby_he_ready">Siap</string>
+    <string name="ingame_lobby_he_not">Belum siap</string>
+    <string name="ingame_lobby_he_plays">Sudah bermain</string>
 </resources>

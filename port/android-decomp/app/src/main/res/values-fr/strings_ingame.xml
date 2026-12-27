@@ -1170,4 +1170,18 @@
     <string name="ingame_essentials_skip">Jouer sans elles</string>
     <string name="ingame_recommended">Utiliser la nouvelle façon de jouer</string>
     <string name="ingame_recommended_help">Active le mouvement libre, le déplacement en visant, la croix de raccourcis et la parade au couteau, et donne à la manette la disposition du remake. Tes réglages d\'image ne changent pas.</string>
+    <string name="ingame_lobby_ready">Je suis prêt</string>
+    <string name="ingame_lobby_ready_on">Prêt ✓</string>
+    <string name="ingame_lobby_start">Lancer la partie</string>
+    <string name="ingame_lobby_enter">Rejoindre sa partie</string>
+    <string name="ingame_lobby_with_last">Commencer avec\u00A0: dernière sauvegarde</string>
+    <string name="ingame_lobby_with_new">Commencer avec\u00A0: nouvelle partie</string>
+    <string name="ingame_lobby_line">Quand vous êtes prêts tous les deux, l\'hôte lance la partie.</string>
+    <string name="ingame_lobby_wait_other">En attente que l\'autre joueur soit prêt.</string>
+    <string name="ingame_lobby_wait_host">Vous êtes prêts tous les deux. L\'hôte lance la partie.</string>
+    <string name="ingame_lobby_both">Vous êtes prêts tous les deux.</string>
+    <string name="ingame_lobby_enter_line">L\'autre joueur joue déjà. Tu peux le rejoindre maintenant.</string>
+    <string name="ingame_lobby_he_ready">Prêt</string>
+    <string name="ingame_lobby_he_not">Pas encore prêt</string>
+    <string name="ingame_lobby_he_plays">Joue déjà</string>
 </resources>

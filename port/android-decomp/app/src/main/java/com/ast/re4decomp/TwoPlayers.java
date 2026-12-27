@@ -103,6 +103,13 @@ final class TwoPlayers {
   static String own(String answer) { return answer == null || answer.length() < 2 ? "" : answer.substring(1); }
 
   /** Bits 0..3 the connection, 4 this device hosts, 5 both play in the same room, 6 a game runs here, 7 one on the other device, 8..15 the delay in ms. */
+  /** The room before the game: ready with the latest save or a new game, not ready, off we go (netplay.cpp re4_net_command). */
+  static final int READY_LAST = 36, READY_OFF = 37, START = 38, READY_NEW = 39;
+  /** In state(): this game runs, the other one's does; who is ready; both are starting. */
+  static final int HERE = 0x40, THERE = 0x80, READY = 1 << 28, HIS_READY = 1 << 29, STARTS = 1 << 30;
+  /** The preference of what one begins with: a new game instead of the latest save. */
+  static final String BEGIN_NEW = "two_players_new_game";
+
   static int state() { return chosen == OFF ? 0 : CoreBridge.cheatAction(STATE); }
 
   static boolean together(int state) {

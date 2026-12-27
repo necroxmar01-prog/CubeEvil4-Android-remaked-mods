@@ -1164,4 +1164,18 @@
     <string name="ingame_essentials_skip">इनके बिना खेलें</string>
     <string name="ingame_recommended">खेलने का नया तरीका अपनाएँ</string>
     <string name="ingame_recommended_help">मुक्त चाल, निशाना लगाते हुए चलना, शॉर्टकट क्रॉस और चाकू से बचाव चालू करता है और कंट्रोलर को रीमेक का लेआउट देता है। तस्वीर की सेटिंग वैसी ही रहती हैं।</string>
+    <string name="ingame_lobby_ready">मैं तैयार हूँ</string>
+    <string name="ingame_lobby_ready_on">तैयार ✓</string>
+    <string name="ingame_lobby_start">खेल शुरू करें</string>
+    <string name="ingame_lobby_enter">उसके खेल में जाएँ</string>
+    <string name="ingame_lobby_with_last">शुरुआत: आखिरी सेव से</string>
+    <string name="ingame_lobby_with_new">शुरुआत: नए खेल से</string>
+    <string name="ingame_lobby_line">दोनों के तैयार होने पर होस्ट खेल शुरू करता है।</string>
+    <string name="ingame_lobby_wait_other">दूसरे खिलाड़ी के तैयार होने का इंतज़ार है।</string>
+    <string name="ingame_lobby_wait_host">दोनों तैयार हैं। होस्ट खेल शुरू करता है।</string>
+    <string name="ingame_lobby_both">दोनों तैयार हैं।</string>
+    <string name="ingame_lobby_enter_line">दूसरा खिलाड़ी पहले से खेल रहा है। आप अभी आ सकते हैं।</string>
+    <string name="ingame_lobby_he_ready">तैयार</string>
+    <string name="ingame_lobby_he_not">अभी तैयार नहीं</string>
+    <string name="ingame_lobby_he_plays">पहले से खेल रहा है</string>
 </resources>

@@ -42,6 +42,11 @@ final class CoopScreen extends AppWindow {
     /** The character's place in CHARACTERS. */
     int character();
     void character(int index);
+    /** TwoPlayers.READY_LAST ... START. */
+    void room(int command);
+    /** Whether one begins with a new game instead of the latest save. */
+    boolean beginNew();
+    void beginNew(boolean on);
     /** Back to the game, the app menu too. */
     void game();
     /** The app menu's page with the rest. */
@@ -59,7 +64,9 @@ final class CoopScreen extends AppWindow {
   private final LinearLayout[] cards = new LinearLayout[4];
   private final TextView[] ticks = new TextView[4];
   private final TextView codeTitle, code, codeLine, letters, who, second, secondLine, state, delay, info;
-  private final Button share, copy, type, mods;
+  private final Button share, copy, type, mods, go, begin;
+  private final LinearLayout lobby;
+  private final TextView goLine;
   private int character;
   private boolean warned, characterChanged;
 
@@ -129,6 +136,19 @@ final class CoopScreen extends AppWindow {
     rest.addView(more, new LinearLayout.LayoutParams(-2, -2));
     left.addView(rest, below(6));
 
+    // ---- ready, and off (DevJunior, 27.12.2026: "tengas el botón de iniciar partida cuando estés listo y los demás también") ----
+    lobby = column();
+    lobby.setPadding(dp(12), dp(8), dp(12), dp(8));
+    lobby.setBackground(shape(0xff121614, CoreMenu.GOLD, 6));
+    go = button("", 17, v -> go());
+    begin = button("", 13, v -> { host.beginNew(!host.beginNew()); if ((host.state() & TwoPlayers.READY) != 0) ready(); refresh(); });
+    goLine = text("", 12, CoreMenu.MUTED, false);
+    goLine.setGravity(Gravity.CENTER);
+    lobby.addView(go, new LinearLayout.LayoutParams(-1, dp(48)));
+    lobby.addView(begin, below(6));
+    lobby.addView(goLine, below(4));
+    left.addView(lobby, below(6));
+
     // ---- the players and the connection ----
     right.addView(heading(R.string.ingame_coop_players));
     LinearLayout me = row();
@@ -193,7 +213,7 @@ final class CoopScreen extends AppWindow {
       @Override public void run() {
         if (gone) return;
         refresh();
-        main.postDelayed(this, 1000);
+        main.postDelayed(this, TwoPlayers.together(host.state()) ? 400 : 1000);
       }
     }, 1000);
   }
@@ -230,7 +250,18 @@ final class CoopScreen extends AppWindow {
     letters.setText(ShopScreen.letters(CHARACTERS[character]));
     second.setText(together ? R.string.ingame_coop_here : role == TwoPlayers.OFF ? R.string.ingame_coop_nobody : R.string.ingame_coop_waiting);
     second.setTextColor(together ? GREEN_INK : CoreMenu.INK);
-    secondLine.setText(R.string.ingame_coop_second_line);
+    final boolean here = (now & TwoPlayers.HERE) != 0, there = together && (now & TwoPlayers.THERE) != 0;
+    final boolean ready = (now & TwoPlayers.READY) != 0, his = together && (now & TwoPlayers.HIS_READY) != 0;
+    secondLine.setText(!together ? R.string.ingame_coop_second_line : there ? R.string.ingame_lobby_he_plays
+        : his ? R.string.ingame_lobby_he_ready : R.string.ingame_lobby_he_not);
+    secondLine.setTextColor(his || there ? GREEN_INK : CoreMenu.MUTED);
+    lobby.setVisibility(role == TwoPlayers.OFF || here ? View.GONE : View.VISIBLE);
+    go.setText(there ? R.string.ingame_lobby_enter : ready && his && hosts ? R.string.ingame_lobby_start : ready ? R.string.ingame_lobby_ready_on : R.string.ingame_lobby_ready);
+    go.setSelected(ready);
+    begin.setText(host.beginNew() ? R.string.ingame_lobby_with_new : R.string.ingame_lobby_with_last);
+    goLine.setText(there ? R.string.ingame_lobby_enter_line : !ready ? R.string.ingame_lobby_line : !his ? R.string.ingame_lobby_wait_other
+        : hosts ? R.string.ingame_lobby_both : R.string.ingame_lobby_wait_host);
+    if ((now & TwoPlayers.STARTS) != 0 && !here) { toGame(); return; }  // (the title's menu does the rest by itself)
     state.setText(told(role, far, now, room));
     final TwoPlayers.Mods m = host.mods();
     final String ms = TwoPlayers.delay(now);
@@ -344,6 +375,19 @@ final class CoopScreen extends AppWindow {
   private void tellCharacter() {
     if (characterChanged) host.character(character);
     characterChanged = false;
+  }
+
+  private void ready() { host.room(host.beginNew() ? TwoPlayers.READY_NEW : TwoPlayers.READY_LAST); }
+
+  /** The large button: ready, not any more, both off, or into the other one's running game. */
+  private void go() {
+    int now = host.state();
+    boolean together = TwoPlayers.together(now), ready = (now & TwoPlayers.READY) != 0;
+    if (together && (now & TwoPlayers.THERE) != 0) { ready(); host.room(TwoPlayers.START); }
+    else if (!ready) ready();
+    else if (together && (now & TwoPlayers.HIS_READY) != 0 && TwoPlayers.chosen() == TwoPlayers.HOST) host.room(TwoPlayers.START);
+    else host.room(TwoPlayers.READY_OFF);
+    refresh();
   }
 
   private void toGame() { tellCharacter(); dismiss(); host.game(); }

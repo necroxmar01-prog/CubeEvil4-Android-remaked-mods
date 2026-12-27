@@ -2560,6 +2560,9 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         if (role != TwoPlayers.chosen() || was != internet) menuHost.twoPlayersChanged(role, internet);
       }
       @Override public CoopRoom room() { return coopRoom(); }
+      @Override public void room(int command) { CoreBridge.cheatAction(command); }
+      @Override public boolean beginNew() { return game.getBoolean(TwoPlayers.BEGIN_NEW, false); }
+      @Override public void beginNew(boolean on) { game.edit().putBoolean(TwoPlayers.BEGIN_NEW, on).apply(); }
       @Override public int state() { return TwoPlayers.state(); }
       @Override public TwoPlayers.Mods mods() { return TwoPlayers.chosen() == TwoPlayers.OFF ? null : TwoPlayers.mods(); }
       @Override public int shared() { return TwoPlayers.shared(game, menuHost.sharablePacks()).size(); }

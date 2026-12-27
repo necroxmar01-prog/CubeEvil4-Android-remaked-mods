@@ -1161,4 +1161,18 @@
     <string name="ingame_essentials_skip">不使用动画开始</string>
     <string name="ingame_recommended">使用新的玩法</string>
     <string name="ingame_recommended_help">开启自由移动、瞄准时移动、快捷十字键和小刀格挡，并让手柄使用重制版的布局。画面设置保持不变。</string>
+    <string name="ingame_lobby_ready">我准备好了</string>
+    <string name="ingame_lobby_ready_on">已准备 ✓</string>
+    <string name="ingame_lobby_start">开始游戏</string>
+    <string name="ingame_lobby_enter">进入对方的游戏</string>
+    <string name="ingame_lobby_with_last">开始方式：最近存档</string>
+    <string name="ingame_lobby_with_new">开始方式：新游戏</string>
+    <string name="ingame_lobby_line">两人都准备好后，由主机开始游戏。</string>
+    <string name="ingame_lobby_wait_other">等待另一位玩家准备。</string>
+    <string name="ingame_lobby_wait_host">两人都已准备好，由主机开始游戏。</string>
+    <string name="ingame_lobby_both">两人都已准备好。</string>
+    <string name="ingame_lobby_enter_line">另一位玩家已在游戏中，你现在可以进入。</string>
+    <string name="ingame_lobby_he_ready">已准备</string>
+    <string name="ingame_lobby_he_not">尚未准备</string>
+    <string name="ingame_lobby_he_plays">正在游戏</string>
 </resources>

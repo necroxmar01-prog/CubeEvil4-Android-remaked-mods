@@ -11,6 +11,8 @@
 // The words: data/title-words.bin, in the app's language (RE4_APP_LANG, CoreActivity; English else).
 #include "types.h"
 #include "global.h"
+#include "main.h"
+#include "pad.h"
 #include "id_sys.h"
 #include "title_inflate.h"
 #include "title_menu.h"
@@ -176,13 +178,25 @@ ID_UNIT** re4_title_menu_rows(void)
     return gMainRows ? gUnits : 0;
 }
 
+// Two players start together (netplay.cpp): 1 the latest save, 2 a new game, 0 no more. The menu, the difficulty (Normal, where
+// the cursor stands) and the saved games' list (card_list.cpp) then answer themselves; given up after a minute
+static std::atomic<int> gGo(0);
+static int gGoes;
+void re4_title_go(int how)
+{
+    gGo = how;
+    gGoes = 0;
+}
+int re4_title_going(void) { return gGo.load(); }
+
 // Patch 1050, titleMenuSelect, A pressed: what the row means to the game; 0: the app has been asked
 int re4_title_menu_pick(int cursor)
 {
     if (cursor < 0 || cursor >= gMainRows) {
         return 0;
     }
-    switch (gMenu.word[cursor]) {
+    const int go = gGo.load();
+    switch (go == 1 ? kLoad : go == 2 ? kNew : gMenu.word[cursor]) {
     case kNew:
         return ExtFlagChk(pSys, EXT_HARD_MODE) ? 6 : 1;
     case kAda:
@@ -238,6 +252,11 @@ void re4_title_menu_level(int rows, int cursor)
 int re4_title_menu_frame(int cursor, int state)
 {
     gSeen = 4;
+    const int go = gGo.load();
+    if (go && gMenu.which == state && (state == 1 || (state == 2 && go == 2))) {
+        Key.trg |= KEY_A;
+        if (state == 2) gGo = 0;
+    }
     for (int i = 0; i < gMenu.n; i++) {
         if (gCursorOf[i] == cursor && gMenu.cursor != i) gMenu.cursor = i;
     }
@@ -261,6 +280,9 @@ void re4_title_menu_off(void)
 // title_scene.cpp, each frame of the game: the title's menu is gone when nobody spoke of it for a while
 void re4_title_menu_tick(void)
 {
+    if (gGo.load() && ++gGoes > 1800) {
+        gGo = 0;
+    }
     if (gSeen > 0 && --gSeen == 0) {
         gShown.store(0);
     }
@@ -330,6 +352,19 @@ int re4_title_menu_test(void)
         bad |= re4_title_menu_hit(0.5f, (p.first + p.step * (float) i - t) / (b - t)) == i ? 0 : 0x20;
     }
     bad |= re4_title_menu_hit(0.02f, 0.5f) == -1 && p.y1 < 515.0f ? 0 : 0x40;
+    // two players start: the rows answer themselves, whatever the cursor is on; not once it is over
+    const u64 keys = Key.trg;
+    for (int how = 1; how <= 2; how++) {
+        re4_title_go(how);
+        Key.trg = 0;
+        re4_title_menu_frame(gMenu.n - 1, 1);
+        bad |= (Key.trg & KEY_A) && re4_title_menu_pick(gMenu.n - 1) == (how == 1 ? 4 : ExtFlagChk(pSys, EXT_HARD_MODE) ? 6 : 1) ? 0 : 0x200;
+    }
+    re4_title_go(0);
+    Key.trg = 0;
+    re4_title_menu_frame(0, 1);
+    bad |= Key.trg == 0 ? 0 : 0x400;
+    Key.trg = keys;
     re4_title_menu_level(3, 1);
     bad |= gMenu.which == 2 && gMenu.word[gMenu.cursor] == kNormal && !re4_title_menu_rows() ? 0 : 0x80;
     re4_title_menu_off();

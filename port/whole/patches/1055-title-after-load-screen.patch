@@ -1,0 +1,29 @@
+# Patch 1055 (DevJunior, 27.12.2026: "cuando regreso de la pantalla de cargar ahora tarda un poco"). Not a bug of the prototype: a
+# feature of the mods. game/title.cpp titleMain: the load screen left without a game made the whole game reset itself (all heaps
+# cleared, core data, sounds and title read anew). Left by our own question, with nothing read or written (runtime/card_list.cpp
+# re4_card_left), the title's units are set up again instead, as titleWait does; otherwise the reset as before.
+--- a/src/game/title.cpp
++++ b/src/game/title.cpp
+@@ -94,6 +94,7 @@
+ extern "C" int re4_title_menu_frame(int cursor, int state);
+ extern "C" void re4_title_menu_off(void);
+ extern "C" void re4_title_scene_hold(void); /* patch 1051 */
++extern "C" int re4_card_left(void); /* patch 1055 */
+ #define TITLE_ROWS(w) (re4_title_menu_rows() ? re4_title_menu_rows() : re4_coop_rows() ? re4_coop_rows() : (w)->p_menu)
+ void titleLoop(TITLE_WORK* w);
+ void id_color_copy(int src, int dst, u8 type);
+@@ -942,6 +943,14 @@
+         if (CardLoad() == 1) {
+             w->Rno1 = 3;
+             SysFlagOn(pG, SYS_LOAD_GAME);
++        } else if (re4_card_left()) {
++            /* port (patch 1055): nothing was loaded: the title's textures and units anew, as titleWait does after a reset */
++            IdTexRoomInit();
++            IdSys.roomInit();
++            IdTexDataLoad(TITLE_ARC_PTR(w->pIdDat, 4), TEX_OWNER_ID_TITLE);
++            w->Rno1 = 0;
++            w->counter = TTL_START_BIO4;
++            titleSet(w, TTL_START_BIO4);
+         } else {
+             SysFlagOn(pG, SYS_SOFT_RESET);
+             return;
