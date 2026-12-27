@@ -335,7 +335,9 @@ add_library(re4_gamehooks_obj OBJECT runtime/state_trace.cpp runtime/core_bridge
     # the remake branch's Leon on his own skeleton (20.12.2026, port/docs/remake-leon-plan.md)
     runtime/remake_leon.cpp
     # two players over the same Wi-Fi (24.12.2026, port/docs/multiplayer-plan.md; the connection: net_link.cpp)
-    runtime/netplay.cpp)
+    runtime/netplay.cpp
+    # upstream 1.3.10 (27.12.2026): shaken off with the mouse, the shooting gallery's rounds from the disc (patch 0288)
+    runtime/struggle.cpp runtime/gallery_script.cpp)
 target_link_libraries(re4_gamehooks_obj PRIVATE re4_game_flags)
 target_include_directories(re4_gamehooks_obj PRIVATE runtime)
 string(APPEND RE4_LINK_OBJECTS "main=$<TARGET_OBJECTS:re4_gamehooks_obj>\n")

@@ -27502,3 +27502,12 @@ DevJunior: „en el apartado multijugador tengas el botón de iniciar partida cu
 - **Raum:** großer Knopf im Zwei-Spieler-Fenster. „Bereit“ auf jedem Gerät, dann startet der Gastgeber beide; spielt der andere schon, geht man sofort in sein Spiel. Je Gerät wählbar: letzter Spielstand oder neues Spiel (Normal). Netz: zwei neue Bits (`kTellReady`, `kTellStart`), Befehle 36..39, Zustand Bits 28..30 (netplay.cpp `together`). Titelmenü, Schwierigkeit und Ladeliste antworten sich dann selbst (`re4_title_go`, nach einer Minute aufgegeben). Ohne Spielstand beginnt ein neues Spiel.
 - **Patch 1055:** Wird die Ladeliste ohne Laden verlassen, setzte sich das ganze Spiel zurück. Jetzt werden nur Texturen und Einheiten des Titels neu aufgebaut. Wurde etwas gelesen, geschrieben oder gelöscht, bleibt es beim Neustart, ebenso beim Verlassen eines laufenden Spiels.
 - Test: i686, x86_64, armhf (dort nur die bekannte Film-Prüfung), Selbsttests für Raum, Titelmenü und Ladeliste, MenuPagesTest `twoPlayersDrawn`. Patch 1055 braucht echte Disc-Daten und ist wie der gemeinsame Start auf dem Gerät ungetestet.
+
+### 27.12.2026 (58): Korrekturen aus Andiwelis 1.3.9 und 1.3.10
+
+DevJunior: „puedes checar si en la app original hay más cambios?“. Übernommen sind nur Fehlerkorrekturen, einzeln, kein voller Zusammenschluss.
+
+- Festgehalten beim Zielen (4adf03c2): der linke Stick befreit auch bei gehaltenem R; hier zusätzlich für „Move while aiming“ (`swapSticks`), das neue Installationen eingeschaltet haben.
+- Abschütteln mit der Maus (b1c7d050), Runden der Schießbude von der eigenen Disc (a5c67b1d, Patch 0288), doppelte Gegenstände in den Hütten von r119 (Patch 0286) und eigene Tastenbelegung auf El Gigante (state_trace.cpp), beide aus 5eff7199.
+- Nicht übernommen: Weihnachtseffekte, Grim Mist, „Drops stay“ (0287), D-Pad-Hinweis, Laser-Stärke (0284), App-Symbole, Erfolge.
+- Test: i686, x86_64, armhf (dort nur die bekannte Film-Prüfung), CoreInputTests mit eigenem Fall. Auf dem Gerät ungetestet.

@@ -3385,13 +3385,17 @@ extern "C" void re4_trace_snd_look(int reset, unsigned out[3])
 // test as until 1.2.4 (the PC comparison).
 extern "C" int re4_picture_still(void);  // runtime/picture.cpp
 namespace {
+// (upstream 1.3.9) The action button writes its label ("Climb", "Rapidly") into slot 1 (act_btn.cpp disp): no message of the
+// room, else the player's own mapping went off during the prompts on El Gigante's back and in his grip
+const int kActionLabelSlot = 1;
+
 bool roomMessageShown(GLOBAL_WK* g)
 {
     if (!StaFlagChk(g, STA_SUSPEND) || StaFlagChk(g, STA_EVENT)) {
         return false;
     }
     for (int i = 0; i < 16; i++) {
-        if (cMes.GetMesStatus(i) & 1u) {
+        if (i != kActionLabelSlot && (cMes.GetMesStatus(i) & 1u)) {
             return true;
         }
     }
