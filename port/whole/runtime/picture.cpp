@@ -17,6 +17,7 @@ extern GLOBAL_WK* pG;
 
 extern "C" int re4_letterbox_off(void);
 extern "C" void re4_log(const char* fmt, ...);
+extern "C" void re4_gx_title(int on);
 extern "C" void re4_gx_still(int on);                      // runtime/gx_decode.cpp
 extern "C" void re4_gx_event(int on);                      // runtime/gx_decode.cpp
 extern "C" void re4_gx_movie(int on);                      // runtime/gx_decode.cpp
@@ -334,6 +335,7 @@ void stillHook(unsigned)
     }
     last = still;
     re4_gx_still(still);
+    re4_gx_title(pG && IdSys.setCk(IDC_TITLE) ? 1 : 0);
     re4_gx_event(pG && StaFlagChk(pG, STA_EVENT) ? 1 : 0);
     re4_gx_movie(re4_movie_playing());  // the app's "Sharpen" leaves a movie's pictures as they are
     re4_letterbox_frame();

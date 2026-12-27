@@ -1154,4 +1154,5 @@
     <string name="ingame_import_changed">Disco %1$d importado, pero %2$d de %3$d archivos son distintos del disco original (el primero: %4$s). La imagen está dañada o modificada, y el juego puede cerrarse o comportarse distinto. Lo mejor es importar una copia de tu disco original.</string>
     <string name="ingame_import_stored">Este equipo no guardó bien un archivo. Libera espacio, reinícialo e importa otra vez el disco %1$d.</string>
     <string name="ingame_capture_shop">Sin captura: copiaría los mods del repositorio. Quítalos primero.</string>
+    <string name="ingame_shop_publish_here">Publicar los mods de este teléfono</string>
 </resources>

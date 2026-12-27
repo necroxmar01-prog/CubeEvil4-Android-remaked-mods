@@ -353,6 +353,7 @@ struct GxCore {
   // (RE4_GX_CHUNK_EVENT) does not tell how dark the room is: the room's from before is kept, also for the pictures after it in
   // which the game leads its fog back. A room that begins with one has the cutscene's until it is over
   static constexpr unsigned kFogKept = 90;
+  bool titleNow = false;      // this picture is the title's (RE4_GX_CHUNK_TITLE): no colours and no mist of the scenes over it
   bool eventNow = false;      // this picture is a cutscene's (RE4_GX_CHUNK_EVENT)
   unsigned fogKept = 0;       // pictures left in which the room's fog is kept
   bool fogOfEvent = false;    // what is seen is a cutscene's own (none was before)
@@ -773,7 +774,7 @@ struct GxCore {
     return false;
   }
   // the colour pass's look: the menu's, 5 "the fine tuning alone", 0 none
-  int ColourLook() const { return colourMode > 0 ? colourMode : PictureTuned() ? 5 : 0; }
+  int ColourLook() const { return titleNow ? 0 : colourMode > 0 ? colourMode : PictureTuned() ? 5 : 0; }
   void DepthFx(float out[4], float scale) const;       // kAtmosFs fx
   // where the figures' bodies are in this picture (RE4_GX_OWNER_BODY), for kAtmosFs: a box a body, in the picture (GameCube
   // pixels) and in distance, from some of its vertices with their matrices (the in-between picture: the blended ones)

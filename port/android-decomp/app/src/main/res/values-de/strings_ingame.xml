@@ -1149,4 +1149,5 @@
     <string name="ingame_import_changed">Disc %1$d importiert, aber %2$d von %3$d Dateien weichen von der Original-Disc ab (zuerst: %4$s). Das Abbild ist beschädigt oder verändert, das Spiel kann abbrechen oder sich anders verhalten. Am besten eine Kopie deiner eigenen Original-Disc importieren.</string>
     <string name="ingame_import_stored">Dieses Gerät hat eine Datei nicht richtig gespeichert. Gib Speicher frei, starte es neu und importiere Disc %1$d noch einmal.</string>
     <string name="ingame_capture_shop">Keine Aufnahme: Sie würde Mods aus dem Mod-Verzeichnis kopieren. Entferne sie zuerst.</string>
+    <string name="ingame_shop_publish_here">Mods dieses Handys veröffentlichen</string>
 </resources>

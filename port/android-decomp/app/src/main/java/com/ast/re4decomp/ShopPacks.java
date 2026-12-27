@@ -26,7 +26,7 @@ import java.util.zip.ZipOutputStream;
  * java.io, so the tests run without Android (tests/ShopTests.java).
  */
 final class ShopPacks {
-  private static final long MAX_BYTES = 1L << 30;
+  private static final long MAX_BYTES = 5L << 30;
 
   interface Progress { /** Bytes so far; false: stop. */ boolean at(long bytes); }
 
@@ -127,7 +127,7 @@ final class ShopPacks {
         try (OutputStream file = new FileOutputStream(out)) {
           OutputStream o = plain(rel) ? file : ShopFile.writing(file, key);
           for (int n; (n = zip.read(buf)) > 0;) {
-            if ((bytes += n) > MAX_BYTES) throw new IOException("the mod is larger than 1 GB");
+            if ((bytes += n) > MAX_BYTES) throw new IOException("the mod is larger than 5 GB");
             o.write(buf, 0, n);
           }
           o.flush();
@@ -154,9 +154,59 @@ final class ShopPacks {
     }
   }
 
+  /** The files of a .zip, or of a pack's folder on this phone; the names as safe() makes them. */
+  private static final class Files implements java.io.Closeable {
+    private final ZipFile zip;
+    final TreeMap<String, Object> all = new TreeMap<>();
+    long bytes;
+    Files(File f) throws IOException {
+      zip = f.isDirectory() ? null : new ZipFile(f);
+      if (zip == null) { walk(f, ""); return; }
+      for (Enumeration<? extends ZipEntry> es = zip.entries(); es.hasMoreElements();) {
+        ZipEntry e = es.nextElement();
+        String rel = e.isDirectory() ? null : safe(e.getName());
+        if (rel != null) { all.put(rel, e); bytes += Math.max(0, e.getSize()); }
+      }
+    }
+    private void walk(File dir, String below) {
+      File[] files = dir.listFiles();
+      if (files != null) for (File f : files) {
+        String rel = safe(below + f.getName());
+        // (hidden: the app's own notes; "as <model>": made here for another weapon, ModSwitch.assign)
+        if (rel == null || f.isDirectory() && below.isEmpty() && f.getName().startsWith("as ")) continue;
+        if (f.isDirectory()) walk(f, rel + "/"); else { all.put(rel, f); bytes += f.length(); }
+      }
+    }
+    InputStream open(String rel) throws IOException {
+      Object o = all.get(rel);
+      return zip == null ? new BufferedInputStream(new java.io.FileInputStream((File) o), 1 << 16) : zip.getInputStream((ZipEntry) o);
+    }
+    long time(String rel) { Object o = all.get(rel); return zip == null ? ((File) o).lastModified() : ((ZipEntry) o).getTime(); }
+    @Override public void close() throws IOException { if (zip != null) zip.close(); }
+  }
+
+  /** A mod that is installed on this phone (a folder of game/mods), as one to publish; null: nothing of the game in it. */
+  static Found of(File pack) throws IOException {
+    ModPack p = ModPack.read(pack);
+    boolean plain = p == null || p.version <= 0;
+    String name = title(pack.getName());
+    Found f = new Found(pack, "", plain ? name : pack.getName(), plain ? ModPack.of(id(name), name, 0) : p, plain);
+    try (Files files = new Files(pack)) {
+      boolean any = false;
+      for (String rel : files.all.keySet()) any |= rel.contains("/");
+      if (!any) return null;
+      look(f, new ArrayList<>(files.all.keySet()));
+      f.bytes = files.bytes;
+    }
+    return f;
+  }
+
   /** A pack in a .zip of the owner's: the files below `root` ("" the whole .zip), called `folder` when it goes up. */
   static final class Found {
+    /** The .zip, or the pack's folder on this phone. */
     final File zip;
+    /** What it takes unpacked, 0 not known. */
+    long bytes;
     final String root, folder;
     /** Its own file's word, or (`plain`: it has none) an id and a name made from the folder's, version 0. */
     final ModPack pack;
@@ -171,7 +221,7 @@ final class ShopPacks {
     /** The same with another word on its id and name. */
     Found as(ModPack p) {
       Found f = new Found(zip, root, folder, p, plain);
-      f.kind = kind; f.picture = picture; f.pictures = pictures;
+      f.kind = kind; f.picture = picture; f.pictures = pictures; f.bytes = bytes;
       return f;
     }
   }
@@ -244,38 +294,38 @@ final class ShopPacks {
       if (out.containsKey(folder)) folder = title(root.isEmpty() ? whole + " 2" : root.replace('/', ' '));
       if (!out.containsKey(folder)) out.put(folder, new Found(zip, root, folder, ModPack.of(id(folder), folder, 0), true));
     }
-    for (Found f : out.values()) {
-      String below = f.root.isEmpty() ? "" : f.root + "/";
-      List<String> mine = new ArrayList<>();
-      for (String rel : files) {
-        if (!rel.startsWith(below)) continue;
-        String in = rel.substring(below.length());
-        if (!ModPack.isPicture(in)) mine.add(in); else f.pictures.add(rel);
-        if (ModPack.isPicture(in)) if (f.picture == null || in.toLowerCase(Locale.ROOT).startsWith(f.pack.id + ".")) f.picture = rel;
-      }
-      java.util.Collections.sort(f.pictures);
-      if (f.picture != null) { f.pictures.remove(f.picture); f.pictures.add(0, f.picture); }  // (the card's first)
-      f.kind = f.pack.kind.isEmpty() ? ShopCards.kind(mine) : f.pack.kind;
-    }
+    for (Found f : out.values()) look(f, files);
     return new ArrayList<>(out.values());
+  }
+
+  /** Its pictures and its kind, from the names of all files. */
+  private static void look(Found f, List<String> files) {
+    String below = f.root.isEmpty() ? "" : f.root + "/";
+    List<String> mine = new ArrayList<>();
+    for (String rel : files) {
+      if (!rel.startsWith(below)) continue;
+      String in = rel.substring(below.length());
+      if (!ModPack.isPicture(in)) { mine.add(in); continue; }
+      f.pictures.add(rel);
+      if (f.picture == null || in.toLowerCase(Locale.ROOT).startsWith(f.pack.id + ".")) f.picture = rel;
+    }
+    java.util.Collections.sort(f.pictures);
+    if (f.picture != null) { f.pictures.remove(f.picture); f.pictures.add(0, f.picture); }  // (the card's first)
+    f.kind = f.pack.kind.isEmpty() ? ShopCards.kind(mine) : f.pack.kind;
   }
 
   /** The picture's bytes, null without one or with one too large. */
   static byte[] picture(Found f, String picture) throws IOException {
     if (picture == null) return null;
-    try (ZipFile z = new ZipFile(f.zip)) {
-      for (Enumeration<? extends ZipEntry> all = z.entries(); all.hasMoreElements();) {
-        ZipEntry e = all.nextElement();
-        if (e.isDirectory() || !picture.equals(safe(e.getName()))) continue;
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        byte[] b = new byte[1 << 16];
-        try (InputStream in = z.getInputStream(e)) {
-          for (int n; (n = in.read(b)) > 0;) { out.write(b, 0, n); if (out.size() > 24 << 20) return null; }
-        }
-        return out.toByteArray();
+    try (Files z = new Files(f.zip)) {
+      if (!z.all.containsKey(picture)) return null;
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] b = new byte[1 << 16];
+      try (InputStream in = z.open(picture)) {
+        for (int n; (n = in.read(b)) > 0;) { out.write(b, 0, n); if (out.size() > 24 << 20) return null; }
       }
+      return out.toByteArray();
     }
-    return null;
   }
 
   /** The pack `f` as a .zip of its own in `work`, as `version`: the same files give the same .zip. */
@@ -284,17 +334,15 @@ final class ShopPacks {
     MessageDigest sum = sha256();
     String below = f.root.isEmpty() ? "" : f.root + "/";
     ModPack p = f.plain ? ModPack.of(f.pack.id, f.pack.name, version) : f.pack;
-    try (ZipFile z = new ZipFile(f.zip); ZipOutputStream o = new ZipOutputStream(new java.security.DigestOutputStream(
+    try (Files z = new Files(f.zip); ZipOutputStream o = new ZipOutputStream(new java.security.DigestOutputStream(
         new java.io.BufferedOutputStream(new FileOutputStream(out), 1 << 16), sum))) {
-      TreeMap<String, ZipEntry> mine = new TreeMap<>();
-      for (Enumeration<? extends ZipEntry> all = z.entries(); all.hasMoreElements();) {
-        ZipEntry e = all.nextElement();
-        String rel = e.isDirectory() ? null : safe(e.getName());
-        if (rel == null || !rel.startsWith(below)) continue;
-        rel = rel.substring(below.length());
+      TreeMap<String, String> mine = new TreeMap<>();
+      for (String full : z.all.keySet()) {
+        if (!full.startsWith(below)) continue;
+        String rel = full.substring(below.length());
         if (ModPack.isPicture(rel)) continue;
         if (f.plain && !rel.contains("/") && ModPack.isInfo(rel)) continue;  // (one without a version: ours takes its place)
-        mine.put(rel, e);
+        mine.put(rel, full);
       }
       if (f.plain) {
         ZipEntry to = new ZipEntry(f.folder + "/" + p.id + ModPack.EXT);
@@ -303,11 +351,11 @@ final class ShopPacks {
         o.write(p.text().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         o.closeEntry();
       }
-      for (java.util.Map.Entry<String, ZipEntry> e : mine.entrySet()) {
+      for (java.util.Map.Entry<String, String> e : mine.entrySet()) {
         ZipEntry to = new ZipEntry(f.folder + "/" + e.getKey());
-        to.setTime(f.plain ? EPOCH : e.getValue().getTime());
+        to.setTime(f.plain ? EPOCH : z.time(e.getValue()));
         o.putNextEntry(to);
-        try (InputStream in = z.getInputStream(e.getValue())) { ShopFile.copy(in, o); }
+        try (InputStream in = z.open(e.getValue())) { ShopFile.copy(in, o); }
         o.closeEntry();
       }
     }

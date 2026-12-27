@@ -18,6 +18,7 @@ import java.util.zip.ZipOutputStream;
 
 /** The shop's files and packs on this device (ShopFile, ShopPacks), and the packs of both folders as one list (ModSwitch). */
 public final class ShopTests {
+  private static File dir() throws IOException { return java.nio.file.Files.createTempDirectory("shop").toFile(); }
   private static int checks;
   private static void check(boolean ok, String what) { checks++; if (!ok) throw new AssertionError(what); }
 
@@ -151,6 +152,23 @@ public final class ShopTests {
     check(kinds.toString().equals("Golpes=play Leon X=character Mi Pistola=weapon Uno=play Voces=sound "), kinds.toString());
     packs = ShopPacks.find(picked, "a.zip", work);
     check(new String(ShopPacks.picture(packs.get(2), packs.get(2).picture), "UTF-8").equals("png!") && new String(ShopPacks.picture(packs.get(3), packs.get(3).picture), "UTF-8").equals("jpg!") && ShopPacks.picture(packs.get(0), packs.get(0).picture) == null, "pictures");
+    // the same mod from its folder on the phone gives the very same .zip as from a .zip
+    File inst = new File(dir(), "Mi Doblaje_v2");
+    for (String[] f : new String[][] {{"voice/bio4evt.xwb", "WAVES"}, {"em/pl00.drs", "BODY"}, {".off", ""}, {"as wep01/em/wep01.drs", "MADE HERE"}, {"foto.jpg", "jpg!"}}) {
+      File to = new File(inst, f[0]);
+      to.getParentFile().mkdirs();
+      try (OutputStream o = new FileOutputStream(to)) { o.write(f[1].getBytes("UTF-8")); }
+    }
+    ShopPacks.Found here = ShopPacks.of(inst);
+    check(here.plain && here.pack.id.equals("mi-doblaje") && here.folder.equals("Mi Doblaje") && here.pictures.size() == 1 && here.bytes == 13, "an installed mod: " + here.pack.id + " " + here.bytes);
+    File w1 = dir(), w2 = dir(), z = new File(w1, "Mi Doblaje.zip");
+    try (java.util.zip.ZipOutputStream o = new java.util.zip.ZipOutputStream(new FileOutputStream(z))) {
+      for (String[] f : new String[][] {{"em/pl00.drs", "BODY"}, {"voice/bio4evt.xwb", "WAVES"}, {"foto.jpg", "jpg!"}}) { o.putNextEntry(new java.util.zip.ZipEntry(f[0])); o.write(f[1].getBytes("UTF-8")); }
+    }
+    ShopPacks.Found zipped = ShopPacks.find(z, "Mi Doblaje.zip", w1).get(0);
+    check(ShopPacks.part(here, 3, w2).sha.equals(ShopPacks.part(zipped, 3, w1).sha) && new String(ShopPacks.picture(here, here.picture), "UTF-8").equals("jpg!"), "folder and .zip the same");
+    File bare0 = new File(dir(), "Nada"); bare0.mkdirs();
+    check(ShopPacks.of(bare0) == null, "an empty one is none");
     ShopCards.Card page = new ShopCards.Card("a", "A", 1, 1, "", 0, "", "Corto", "", "a/x.jpg", 0, "Largo\n- uno\n* dos", "1:a/1-b.jpg 3:a/3-c.jpg");
     check(ShopCards.story(page).equals("Corto\n\nLargo\n  •  uno\n  •  dos"), "the page's text");
     check(ShopCards.places(page).equals(java.util.Arrays.asList(1, 3)) && ShopCards.free(page) == 2 && ShopCards.picture(page, 3).equals("a/3-c.jpg")

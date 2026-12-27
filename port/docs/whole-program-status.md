@@ -27347,3 +27347,13 @@ DevJunior, 19:24: „quiero que los mods se encripten después de descargarse de
 - Der Ort der Pakete steht nicht mehr im Protokoll. Schon vorher ausgeschlossen: „Von Handy zu Handy“, Mods teilen im Mehrspieler, das Studio, Sicherungen; der Schnellspeicher enthält nur den Spielstand.
 - Grenze: Auf einem Gerät mit Root lässt sich die laufende App auslesen.
 - Test: `ShopTests` (1246), Kern i686 und x86_64 („shut music“: WAV, OGG und MP3 klingen verschlüsselt gleich). Androids Dekoder mit verschlüsselten Dateien und Geräte ungetestet.
+
+## 26.12.2026 (38): Titel ohne Schleier; Zugang entzogen heißt Mods weg; große Mods und die des Handys veröffentlichen
+
+DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
+
+- Grauer Schleier über dem Titel: unser eigener Farbfilter („Requiem“/„Definición“) legte seinen Nebel für die Ferne über das gemalte Titelbild samt Schrift. Neu `RE4_GX_CHUNK_TITLE` (`re4_gx_title`): Im Titel weder Nebel noch Farben der Szenen (OpenGL und Vulkan).
+- Gesperrte Geräte: Sagt der Server „blocked“ (beim Öffnen des Verzeichnisses oder bei der stillen Nachfrage 3 s nach Spielstart, nur wenn Pakete da sind), gehen die geladenen Pakete beim nächsten Start (`ShopKeys.revoked`). Ohne Antwort geschieht nichts.
+- Große Mods: über 32 MB in Teilen (`/upload`, R2 Multipart), bis 4 GB; ein Teil wird bis zu sechsmal wiederholt. Eine abgebrochene Übertragung zum Gerät geht an der Stelle weiter (`Range`). Beim Laden braucht es das Doppelte des Mods an Platz (vorher das Dreifache).
+- „Publicar los mods de este teléfono“: die von Hand installierten Pakete (`game/mods`) ohne Umweg über .zip (`ShopPacks.of`); derselbe Mod aus Ordner und .zip ergibt dieselbe Datei. Scheitert einer, kommen die anderen trotzdem dran.
+- Test: Server 7/7, `ShopTests` (1249), Kern i686. Auf Geräten und mit wirklich großen Dateien gegen Cloudflare ungetestet.

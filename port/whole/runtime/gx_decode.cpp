@@ -268,6 +268,7 @@ u32 gViNext;        // physical address of the XFB the VI shows next (0: never s
 bool gViBlack;      // the VI outputs black (VISetBlack, from VIFlush on): RE4_GX_CHUNK_BLACK
 std::atomic<bool> gStill(false);  // a menu screen of the game (re4_gx_still): RE4_GX_CHUNK_STILL
 std::atomic<bool> gEvent(false);  // a cutscene plays (re4_gx_event): RE4_GX_CHUNK_EVENT
+std::atomic<bool> gTitle(false);  // the title picture shows (re4_gx_title): RE4_GX_CHUNK_TITLE
 std::atomic<bool> gMovie(false);  // a movie plays (re4_gx_movie): RE4_GX_CHUNK_MOVIE
 std::atomic<bool> gPhoto(false);  // photo mode is on (re4_gx_photo, 1.1.0): RE4_GX_CHUNK_PHOTO
 std::atomic<bool> gPhotoRefused(false);  // a request for it was refused: the next chunk RE4_GX_CHUNK_PHOTO_REFUSED
@@ -729,6 +730,9 @@ void chunkBoundary(u32 xfb, u32 width, u32 height)
         }
         if (gEvent.load()) {
             v.flags |= RE4_GX_CHUNK_EVENT;
+        }
+        if (gTitle.load()) {
+            v.flags |= RE4_GX_CHUNK_TITLE;
         }
         if (gMovie.load()) {
             v.flags |= RE4_GX_CHUNK_MOVIE;
@@ -2853,6 +2857,11 @@ void re4_gx_mark(void)
         c->view.flags |= RE4_GX_CHUNK_MARK;
     }
     gNeedReset = true;
+}
+
+void re4_gx_title(int on)
+{
+    gTitle = on != 0;
 }
 
 void re4_gx_still(int on)

@@ -2759,6 +2759,7 @@ void GxCore::Run(const Re4GxChunk &chunk) {
   // a new pass, the state other code of the app may have left, the uniform blocks, the GPU timer
   m.RunState();
   m.eventNow = (chunk.flags & RE4_GX_CHUNK_EVENT) != 0;
+  m.titleNow = (chunk.flags & RE4_GX_CHUNK_TITLE) != 0;
   m.fogKept = chunk.flags & RE4_GX_CHUNK_EVENT ? kFogKept : m.fogKept ? m.fogKept - 1 : 0;
   m.ownerBase = 0;
   m.ownerLife = ~0u;
@@ -2779,7 +2780,7 @@ void GxCore::Run(const Re4GxChunk &chunk) {
   m.bloomDone = false;
   // the "Requiem" atmosphere (colour mode 3): at the same place, before the bloom
   // (the scene's perspective is asked when the pass comes: AtmospherePass)
-  m.atmosAfter = (m.colourMode >= 3 || m.lightFx > 0) && !m.atmosFailed && !m.skipDraws && !(chunk.flags & RE4_GX_CHUNK_STILL)
+  m.atmosAfter = !m.titleNow && (m.colourMode >= 3 || m.lightFx > 0) && !m.atmosFailed && !m.skipDraws && !(chunk.flags & RE4_GX_CHUNK_STILL)
                      ? (m.bloomAfter ? m.bloomAfter : m.flaresOn ? m.flareAfter : m.FlareScan(chunk))
                      : 0;
   m.atmosDone = false;

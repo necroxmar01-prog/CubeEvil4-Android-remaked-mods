@@ -15,6 +15,7 @@
 //   GET    /v1/mods/<id>/file     approved: the .zip
 //   PUT    /v1/mods/<id>?version=&name=   the owner: the .zip as the body
 //   DELETE /v1/mods/<id>          the owner
+//   ...    /v1/mods/<id>/upload...  the owner: a mod of up to 4 GB in parts (parts())
 //   GET    /v1/mods/<id>/picture  approved: its picture (JPEG)
 //   PUT    /v1/mods/<id>/picture  the owner: the JPEG as the body
 //   PUT    /v1/mods/<id>/card     the owner: {author, about, kind, details}; without `details` the page's text stays
@@ -32,6 +33,7 @@ const HOUR = 3600;
 const HEX64 = /^[0-9a-f]{64}$/;
 const MOD_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const MAX_MOD = 95 * 1024 * 1024;  // (a request body holds 100 MB on the free plan)
+const MAX_BIG = 4 * 1024 * 1024 * 1024;  // (in parts)
 const MAX_PICTURE = 256 * 1024;
 const MAX_DETAILS = 1500;
 const PLACE = /^[1-4]$/;
@@ -154,7 +156,6 @@ async function putMod(request, env, url, id, bodyHash) {
   if (!MOD_ID.test(id) || !/^[1-9]\d{0,5}$/.test(version) || !name || !request.body) throw new Problem(400, 'bad-request');
   if (!(size > 0)) throw new Problem(411, 'no-length');
   if (size > MAX_MOD) throw new Problem(413, 'too-large');
-  const old = await env.DB.prepare('SELECT * FROM mods WHERE id = ?').bind(id).first();
   const object = `${id}/${version}-${bodyHash.slice(0, 16)}.zip`;
   let stored;
   try {
@@ -164,12 +165,59 @@ async function putMod(request, env, url, id, bodyHash) {
     console.log('put', id, String(e));
     throw new Problem(422, 'damaged');
   }
+  return kept(env, id, name, version, stored.size, bodyHash, object);
+}
+
+/** The mod's new file is in the bucket: the list names it, the one before goes. */
+async function kept(env, id, name, version, size, sha, object) {
+  const old = await env.DB.prepare('SELECT * FROM mods WHERE id = ?').bind(id).first();
   await env.DB.prepare(`INSERT INTO mods (id, name, version, size, sha256, object, updated) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET name = excluded.name, version = excluded.version, size = excluded.size,
       sha256 = excluded.sha256, object = excluded.object, updated = excluded.updated`)
-    .bind(id, name, Number(version), stored.size, bodyHash, object, now()).run();
+    .bind(id, name, Number(version), size, sha, object, now()).run();
   if (old && old.object !== object) await env.MODS.delete(old.object);
   return json({ id, version: Number(version) }, old ? 200 : 201);
+}
+
+/**
+ * A mod too large for one request (the free plan takes 100 MB), in parts of MIN_PART to MAX_MOD, all but the last of one size:
+ * POST .../upload {version, sha256} -> {upload}; PUT .../upload/<n>?u=&version=&sha256= -> {etag}; POST .../upload/done
+ * {upload, version, name, sha256, size, parts}; DELETE .../upload?u=&version=&sha256= gives it up. The whole file's sum is the
+ * signed word of the owner's phone; every phone that downloads it checks it.
+ */
+async function parts(request, env, url, id, part) {
+  const q = url.searchParams, body = request.method === 'POST' ? await readJson(request, 1 << 16) : {};
+  const word = (n) => String(body[n] ?? q.get(n) ?? '');
+  const version = word('version'), sha = word('sha256'), upload = word('upload') || q.get('u') || '';
+  if (!MOD_ID.test(id) || !/^[1-9]\d{0,5}$/.test(version) || !HEX64.test(sha)) throw new Problem(400, 'bad-request');
+  const object = `${id}/${version}-${sha.slice(0, 16)}.zip`;
+  if (request.method === 'POST' && part === undefined) {
+    const u = await env.MODS.createMultipartUpload(object, { httpMetadata: { contentType: 'application/zip' } });
+    return json({ upload: u.uploadId }, 201);
+  }
+  if (!upload || upload.length > 1024) throw new Problem(400, 'bad-request');
+  const u = env.MODS.resumeMultipartUpload(object, upload);
+  try {
+    if (request.method === 'PUT' && /^[1-9]\d{0,3}$/.test(part || '')) {
+      const size = Number(request.headers.get('content-length') || 0);
+      if (!(size > 0) || !request.body) throw new Problem(411, 'no-length');
+      if (size > MAX_MOD) throw new Problem(413, 'too-large');
+      return json({ etag: (await u.uploadPart(Number(part), request.body)).etag });
+    }
+    if (request.method === 'DELETE' && part === undefined) { await u.abort(); return json({ id }); }
+    if (request.method === 'POST' && part === 'done') {
+      const name = line(body.name, 64), all = Array.isArray(body.parts) ? body.parts : [];
+      if (!name || !all.length || all.some((p) => !Number.isInteger(p.partNumber) || typeof p.etag !== 'string')) throw new Problem(400, 'bad-request');
+      const stored = await u.complete(all.map((p) => ({ partNumber: p.partNumber, etag: p.etag })));
+      if (stored.size !== body.size || stored.size > MAX_BIG) { await env.MODS.delete(object); throw new Problem(422, 'damaged'); }
+      return kept(env, id, name, version, stored.size, sha, object);
+    }
+  } catch (e) {
+    if (e instanceof Problem) throw e;
+    console.log('upload', id, String(e));
+    throw new Problem(422, 'damaged');
+  }
+  throw new Problem(404, 'not-found');
 }
 
 const LIST = `SELECT m.id, m.name, m.version, m.size, m.sha256, m.updated, COALESCE(c.author, '') AS author, COALESCE(c.about, '') AS about,
@@ -227,12 +275,16 @@ async function getPicture(env, id, place) {
   return new Response(object.body, { headers: { ...HEADERS, 'content-type': 'image/jpeg', 'content-length': String(object.size) } });
 }
 
-async function getFile(env, id, device) {
+/** From the start, or on from where a download broke off (Range: bytes=N-). */
+async function getFile(request, env, id, device) {
   const mod = MOD_ID.test(id) ? await env.DB.prepare('SELECT * FROM mods WHERE id = ?').bind(id).first() : null;
-  const object = mod && (await env.MODS.get(mod.object));
+  const from = Number((/^bytes=(\d{1,12})-$/.exec(request.headers.get('range') || '') || [0, 0])[1]);
+  if (mod && from >= mod.size) throw new Problem(416, 'range');
+  const object = mod && (await env.MODS.get(mod.object, from ? { range: { offset: from } } : undefined));
   if (!object) throw new Problem(404, 'not-found');
-  await env.DB.prepare('INSERT OR IGNORE INTO taken (mod, device) VALUES (?, ?)').bind(id, device.id).run();
-  return new Response(object.body, { headers: { ...HEADERS, 'content-type': 'application/zip', 'content-length': String(object.size), 'x-sha256': mod.sha256 } });
+  if (!from) await env.DB.prepare('INSERT OR IGNORE INTO taken (mod, device) VALUES (?, ?)').bind(id, device.id).run();
+  return new Response(object.body, { status: from ? 206 : 200, headers: { ...HEADERS, 'content-type': 'application/zip',
+    'content-length': String(object.size - from), 'x-sha256': mod.sha256, ...(from ? { 'content-range': `bytes ${from}-${object.size - 1}/${object.size}` } : {}) } });
 }
 
 /** A request signed by a key that comes with it (a phone that never asked for access has none here). */
@@ -303,8 +355,9 @@ async function rooms(request, env, url, code) {
 async function route(request, env) {
   const url = new URL(request.url), method = request.method;
   const [v, what, id, more, extra, rest] = url.pathname.split('/').slice(1);
+  const part = what === 'mods' && more === 'upload' && extra !== undefined ? extra : undefined;
   const place = extra !== undefined && what === 'mods' && more === 'picture' && PLACE.test(extra) ? Number(extra) : 0;
-  if (v !== 'v1' || rest !== undefined || (extra !== undefined && !place)) throw new Problem(404, 'not-found');
+  if (v !== 'v1' || rest !== undefined || (extra !== undefined && !place && part === undefined)) throw new Problem(404, 'not-found');
   if (what === 'devices' && id === undefined && method === 'POST') return askAccess(request, env, url);
   if (what === 'rooms' && more === undefined) return rooms(request, env, url, id);
 
@@ -324,10 +377,11 @@ async function route(request, env) {
       const { results } = await env.DB.prepare(LIST).all();
       return json({ mods: results });
     }
-    if (id !== undefined && more === 'file' && method === 'GET') return getFile(env, id, device);
+    if (id !== undefined && more === 'file' && method === 'GET') return getFile(request, env, id, device);
     if (id !== undefined && more === 'picture' && method === 'GET') return getPicture(env, id, place);
     if (id !== undefined && more === 'picture' && method === 'PUT') { owner(); return putPicture(request, env, id, bodyHash, place); }
     if (id !== undefined && place && method === 'DELETE') { owner(); return dropPicture(env, id, place); }
+    if (id !== undefined && more === 'upload') { owner(); return parts(request, env, url, id, part); }
     if (id !== undefined && more === 'card' && method === 'PUT') { owner(); return putCard(request, env, id); }
     if (id !== undefined && more === undefined && method === 'PUT') { owner(); return putMod(request, env, url, id, bodyHash); }
     if (id !== undefined && more === undefined && method === 'DELETE') {

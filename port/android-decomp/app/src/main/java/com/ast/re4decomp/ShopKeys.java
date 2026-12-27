@@ -77,6 +77,11 @@ final class ShopKeys {
 
   /** For the core's start: where the shop's packs lie and their key; "" when there are none. */
   static String coreSettings(Context c) {
+    if (mark(c).exists()) {
+      boolean gone = ModSwitch.delete(folder(c));
+      Log.i(TAG, "no access any more: the shop's packs go" + (gone ? "" : " (not all)"));
+      if (gone) mark(c).delete();
+    }
     File[] packs = folder(c).listFiles();
     if (packs == null || packs.length == 0) return "";
     try {
@@ -89,6 +94,17 @@ final class ShopKeys {
       Log.w(TAG, "the shop's packs cannot be used: " + e.getMessage());
       return "";
     }
+  }
+
+  private static File mark(Context c) { return new File(c.getNoBackupFilesDir(), "shop-revoked"); }
+
+  /** The owner took this phone's access away (`on`; only on the server's own word for it), or gave it back: the shop's packs go
+   *  at the next start, before the core opens any of them (DevJunior, 26.12.2026). */
+  static void revoked(Context c, boolean on) {
+    if (!on) { mark(c).delete(); return; }
+    if (!here(c)) return;
+    try { if (mark(c).createNewFile()) Log.i(TAG, "no access any more: the shop's packs go at the next start"); }
+    catch (IOException e) { Log.w(TAG, "the mark: " + e); }
   }
 
   /** Mods of the shop are on this device. */

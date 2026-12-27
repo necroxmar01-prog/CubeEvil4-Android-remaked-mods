@@ -23,7 +23,7 @@ class Phone {
     const s = signIt('sha256', Buffer.from(`${method}\n${change.signedPath ?? path}\n${time}\n${hash}`), { key: this.secret, dsaEncoding: 'ieee-p1363' }).toString('hex');
     const r = await mf.dispatchFetch(`http://shop${path}`, { method, body: body === undefined ? undefined : change.send ?? data,
       headers: { 'x-device': change.id ?? this.id, 'x-time': time, 'x-body': hash, 'x-sign': change.sign ?? s, 'cf-connecting-ip': this.ip,
-        ...(body === undefined ? {} : { 'content-length': String((change.send ?? data).length) }) } });
+        ...(change.headers || {}), ...(body === undefined ? {} : { 'content-length': String((change.send ?? data).length) }) } });
     const raw = Buffer.from(await r.arrayBuffer());
     let value = null; try { value = JSON.parse(raw.toString()); } catch { /* a file */ }
     return { status: r.status, raw, value, headers: r.headers };
@@ -205,4 +205,38 @@ test('a mod\'s page: the long text and its pictures', async () => {
   assert.deepEqual((await ana.call('GET', '/v1/mods/iglesia/picture/2')).raw, jpg(7));
   assert.equal((await owner.call('DELETE', '/v1/mods/iglesia')).status, 200);
   assert.equal((await (await mf.getR2Bucket('MODS')).list({ prefix: 'iglesia/' })).objects.length, 0);
+});
+
+test('a mod in parts, and a download that goes on', async () => {
+  const owner = new Phone(), ana = new Phone();
+  await owner.ask('Jose'); await owner.call('POST', '/v1/owner', { key: OWNER_KEY });
+  await ana.ask('Ana'); await owner.call('PUT', `/v1/devices/${ana.id}`, { status: 'approved' });
+  const PART = 5 * 1024 * 1024, whole = Buffer.alloc(PART * 2 + 777); for (let i = 0; i < whole.length; i += 97) whole[i] = i % 251;
+  const sha256 = sha(whole), at = '/v1/mods/doblaje/upload';
+  refused(await ana.call('POST', at, { version: 1, sha256 }), 403, 'not-owner');
+  refused(await owner.call('POST', at, { version: 0, sha256 }), 400, 'bad-request');
+  const upload = (await owner.call('POST', at, { version: 1, sha256 })).value.upload, q = `?u=${encodeURIComponent(upload)}&version=1&sha256=${sha256}`;
+  assert.ok(upload);
+  const parts = [];
+  for (let n = 1; n <= 3; n++) {
+    const r = await owner.call('PUT', `${at}/${n}${q}`, whole.subarray((n - 1) * PART, n * PART));
+    assert.equal(r.status, 200); parts.push({ partNumber: n, etag: r.value.etag });
+  }
+  refused(await ana.call('PUT', `${at}/1${q}`, Buffer.from('x')), 403, 'not-owner');
+  assert.ok(!(await owner.call('GET', '/v1/mods')).value.mods.some((m) => m.id === 'doblaje'));
+  assert.equal((await owner.call('POST', `${at}/done`, { upload, version: 1, name: 'Doblaje', sha256, size: whole.length, parts })).status, 201);
+  const m = (await ana.call('GET', '/v1/mods')).value.mods.find((x) => x.id === 'doblaje');
+  assert.deepEqual([m.size, m.sha256, m.version], [whole.length, sha256, 1]);
+  const first = await ana.call('GET', '/v1/mods/doblaje/file');
+  assert.equal(sha(first.raw), sha256);
+  const rest = await ana.call('GET', '/v1/mods/doblaje/file', undefined, { headers: { range: `bytes=${PART + 5}-` } });
+  assert.equal(rest.status, 206); assert.ok(rest.raw.equals(whole.subarray(PART + 5)));
+  refused(await ana.call('GET', '/v1/mods/doblaje/file', undefined, { headers: { range: `bytes=${whole.length}-` } }), 416, 'range');
+  // a wrong size: not kept, the one before stays; one given up
+  const u2 = (await owner.call('POST', at, { version: 2, sha256 })).value.upload, q2 = `?u=${encodeURIComponent(u2)}&version=2&sha256=${sha256}`;
+  const e2 = (await owner.call('PUT', `${at}/1${q2}`, Buffer.from('short'))).value.etag;
+  refused(await owner.call('POST', `${at}/done`, { upload: u2, version: 2, name: 'Doblaje', sha256, size: 6, parts: [{ partNumber: 1, etag: e2 }] }), 422, 'damaged');
+  assert.equal((await ana.call('GET', '/v1/mods')).value.mods.find((x) => x.id === 'doblaje').version, 1);
+  const u3 = (await owner.call('POST', at, { version: 3, sha256 })).value.upload;
+  assert.equal((await owner.call('DELETE', `${at}?u=${encodeURIComponent(u3)}&version=3&sha256=${sha256}`)).status, 200);
 });

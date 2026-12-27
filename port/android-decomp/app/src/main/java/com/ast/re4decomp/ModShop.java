@@ -47,6 +47,8 @@ final class ModShop {
     /** The file picker for publish(), for setPicture(). */
     void pickZips();
     void pickPicture();
+    /** The mods installed by hand (game/mods). */
+    default File mods() { return null; }
     /** Over the game: closes the menu, back to it; and the restart that lets mods count. null on the start screen. */
     default Runnable game() { return null; }
     default Runnable restart() { return null; }
@@ -66,6 +68,18 @@ final class ModShop {
   private ProgressBar bar;
   private TextView line;
   private ShopClient.Person me;
+
+  /** At the game's start, with mods of the shop here: does this phone still have access? Without an answer nothing happens. */
+  static void check(android.content.Context c) {
+    if (!here() || !ShopKeys.here(c)) return;
+    final android.content.Context app = c.getApplicationContext();
+    new Thread(() -> {
+      try {
+        ShopClient.Person p = new ShopClient(BuildConfig.SHOP_URL).me();
+        if (p != null) ShopKeys.revoked(app, p.status.equals("blocked"));
+      } catch (IOException | RuntimeException e) { Log.i(TAG, "shop: access not asked: " + e); }
+    }, "mod-shop-access").start();
+  }
 
   /** This build knows a shop. */
   static boolean here() { return BuildConfig.SHOP_URL.startsWith("https://"); }
@@ -162,6 +176,7 @@ final class ModShop {
   }
 
   private String reason(Exception e) {
+    if (e instanceof ShopClient.Refused && ((ShopClient.Refused) e).type.equals("blocked")) ShopKeys.revoked(activity, true);
     if (e instanceof ShopClient.Refused) {
       switch (((ShopClient.Refused) e).type) {
         case "pending": return s(R.string.ingame_shop_waiting);
@@ -184,6 +199,7 @@ final class ModShop {
   void start() {
     run(s(R.string.ingame_shop_connecting), x -> { ShopClient.Person p = client.me(); return new ShopClient.Person[] {p}; }, got -> {
       me = got[0];
+      if (me != null) ShopKeys.revoked(activity, me.status.equals("blocked"));
       if (me == null) askName();
       else if (me.status.equals("approved")) list();
       else if (me.status.equals("blocked")) note(s(R.string.ingame_shop_blocked), null);
@@ -414,7 +430,7 @@ final class ModShop {
     List<String> off = new ArrayList<>(), failed = new ArrayList<>();
     for (int i = 0; i < many.size() && !x.get(); i++) {
       ShopCards.Card m = many.get(i);
-      if (ModSwitch.shop.getParentFile().getUsableSpace() < m.size * 3 + (64 << 20)) throw new IOException(s(R.string.ingame_shop_no_room));
+      if (ModSwitch.shop.getParentFile().getUsableSpace() < m.size * 2 + (64 << 20)) throw new IOException(s(R.string.ingame_shop_no_room));
       final String text = (many.size() > 1 ? (i + 1) + "/" + many.size() + "  " : "") + m.name;
       final long[] last = {0};
       working(x, m.id, -1, text);
@@ -449,12 +465,13 @@ final class ModShop {
 
   private void manage() {
     show(box(R.string.ingame_shop_manage).setItems(new String[] {s(R.string.ingame_shop_people), s(R.string.ingame_shop_publish),
-        s(R.string.ingame_shop_withdraw)}, (d, i) -> {
+        s(R.string.ingame_shop_publish_here), s(R.string.ingame_shop_withdraw)}, (d, i) -> {
           if (i == 0) people();
           else if (i == 1) {
             show(box(R.string.ingame_shop_publish).setMessage(R.string.ingame_shop_publish_help)
                 .setPositiveButton(android.R.string.ok, (e, w) -> out(host::pickZips)).setNegativeButton(android.R.string.cancel, null));
-          } else withdraw(cards);
+          } else if (i == 2) publishHere();
+          else withdraw(cards);
         }).setNegativeButton(android.R.string.cancel, null));
   }
 
@@ -613,10 +630,50 @@ final class ModShop {
       this.found = found; this.there = there; this.version = found.plain ? there + 1 : found.pack.version;
     }
   }
-  private static final long MAX_MOD = 95L << 20;  // (port/shop/worker.js)
+  private static final long MAX_MOD = 4L << 30;  // (port/shop/worker.js)
+
+  /** What to look through for mods, one after the other. */
+  private interface Finder { int count(); String name(int i); List<ShopPacks.Found> at(int i, File work) throws IOException; }
 
   /** The picked .zip files, each a mod or a collection: read, the owner says which go up. */
   void publish(List<Uri> uris) {
+    gather(new Finder() {
+      @Override public int count() { return uris.size(); }
+      @Override public String name(int i) { String n = ModStore.displayName(activity.getContentResolver(), uris.get(i)); return n == null ? "Mod" : n; }
+      @Override public List<ShopPacks.Found> at(int i, File work) throws IOException {
+        File zip = new File(work, "picked" + i + ".zip");
+        try (InputStream in = activity.getContentResolver().openInputStream(uris.get(i)); OutputStream out = new FileOutputStream(zip)) {
+          if (in == null) throw new IOException("the file cannot be read");
+          ShopFile.copy(in, out);
+        }
+        return ShopPacks.find(zip, name(i), work);
+      }
+    });
+  }
+
+  /** The mods installed by hand on this phone (DevJunior, 26.12.2026: "todos los mods que tengo en mi teléfono"). */
+  void publishHere() {
+    File mods = host.mods();
+    final List<File> packs = new ArrayList<>();
+    File[] all = mods == null ? null : mods.listFiles();
+    if (all != null) {
+      java.util.Arrays.sort(all);
+      for (File f : all) if (f.isDirectory() && !f.getName().startsWith(".")) packs.add(f);
+    }
+    if (packs.isEmpty()) { note(s(R.string.ingame_two_mods_none), null); return; }
+    gather(new Finder() {
+      @Override public int count() { return packs.size(); }
+      @Override public String name(int i) { return packs.get(i).getName(); }
+      @Override public List<ShopPacks.Found> at(int i, File work) throws IOException {
+        List<ShopPacks.Found> one = new ArrayList<>();
+        ShopPacks.Found f = ShopPacks.of(packs.get(i));
+        if (f != null) one.add(f);
+        return one;
+      }
+    });
+  }
+
+  private void gather(Finder finder) {
     File work = new File(activity.getNoBackupFilesDir(), "shop-publish");
     int[] same = {0};
     List<Up> cardsOnly = new ArrayList<>();  // as here, but the shop's card lacks what the pack says
@@ -629,14 +686,9 @@ final class ModShop {
         Map<String, ShopCards.Card> there = new HashMap<>();
         for (ShopCards.Card m : client.mods()) there.put(m.id, m);
         java.util.Set<String> seen = new java.util.HashSet<>();
-        for (int i = 0; i < uris.size() && !x.get(); i++) {
-          File zip = new File(work, "picked" + i + ".zip");
-          try (InputStream in = activity.getContentResolver().openInputStream(uris.get(i)); OutputStream out = new FileOutputStream(zip)) {
-            if (in == null) throw new IOException("the file cannot be read");
-            ShopFile.copy(in, out);
-          }
-          String name = ModStore.displayName(activity.getContentResolver(), uris.get(i));
-          for (ShopPacks.Found f : ShopPacks.find(zip, name == null ? "Mod" : name, work)) {
+        for (int i = 0; i < finder.count() && !x.get(); i++) {
+          progress(x, s(R.string.ingame_shop_reading) + "\n" + finder.name(i), i, finder.count());
+          for (ShopPacks.Found f : finder.at(i, work)) {
             ShopPacks.Found g = f;
             ShopCards.Card m = there.get(f.pack.id);
             // a mod without a number that the shop knows by its name is a version of that one
@@ -669,7 +721,8 @@ final class ModShop {
     boolean[] on = new boolean[rows.length];
     for (int i = 0; i < rows.length; i++) {
       Up u = up.get(i);
-      rows[i] = u.found.pack.name + (u.there == 0 ? " v" + u.version : "\n" + s(R.string.ingame_shop_update, u.there, u.version));
+      rows[i] = u.found.pack.name + (u.there == 0 ? " v" + u.version : "\n" + s(R.string.ingame_shop_update, u.there, u.version))
+          + (u.found.bytes > 0 ? "  ·  " + size(u.found.bytes) : "");
       on[i] = true;
     }
     show(box(R.string.ingame_shop_publish).setCancelable(false).setMultiChoiceItems(rows, on, (d, i, is) -> on[i] = is)
@@ -687,11 +740,22 @@ final class ModShop {
       try {
         for (int i = 0; i < go.size(); i++) {
           if (x.get()) return "";
+          progress(x, (i + 1) + "/" + go.size() + "  " + go.get(i).found.pack.name, 0, 0);
           ShopPacks.Ready r = ShopPacks.part(go.get(i).found, go.get(i).version, work);
           final String text = (i + 1) + "/" + go.size() + "  " + r.name + " v" + r.version;
           final long all = r.zip.length();
           if (all > MAX_MOD) { failed.add(r.name + ": " + size(all) + " > " + size(MAX_MOD)); continue; }
-          client.publish(r, at -> { progress(x, text + "\n" + size(at) + " / " + size(all), at, all); return !x.get(); });
+          try {
+            client.publish(r, at -> { progress(x, text + "\n" + size(at) + " / " + size(all), at, all); return !x.get(); });
+          } catch (ShopClient.Refused e) {
+            throw e;
+          } catch (IOException e) {  // (one that did not go up leaves the others their turn)
+            if (x.get()) return "";
+            Log.w(TAG, "shop: " + r.id + ": " + e);
+            failed.add(r.name + ": " + e.getMessage());
+            if (failed.size() > 2) break;
+            continue;
+          }
           done++;
           Log.i(TAG, "shop: published " + r.id + " v" + r.version);
           card(go.get(i), failed);

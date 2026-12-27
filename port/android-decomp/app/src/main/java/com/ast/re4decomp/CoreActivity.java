@@ -913,6 +913,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         if (isFinishing()) return;
         TwoPlayers.sendAshleyLook(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
         coopRow = menuSupported;
+        ModShop.check(CoreActivity.this);
         sendChallenge(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
       }, 3000);
       // the cheat "Leon's jacket" (1.0; a test script's RE4_LEON_JACKET wins)
@@ -2527,6 +2528,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     ModStore.dir(gameRoot());  // (the packs of game/mods count too)
     shop = new ModShop(this, new ModShop.Host() {
       @Override public void changed() { if (menu != null && !destroyed) menu.refreshMods(); }
+      @Override public File mods() { return ModStore.dir(gameRoot()); }
       @Override public void pickZips() { startForResult(MainActivity.pickMods(), REQUEST_SHOP); }
       @Override public void pickPicture() { startForResult(MainActivity.pickImage(), REQUEST_SHOP_PICTURE); }
       @Override public Runnable game() { return () -> { if (menu != null) menu.dismiss(); }; }

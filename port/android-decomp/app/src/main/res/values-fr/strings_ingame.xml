@@ -1156,4 +1156,5 @@
     <string name="ingame_import_changed">Disque %1$d importé, mais %2$d fichiers sur %3$d diffèrent du disque original (le premier : %4$s). L\'image est endommagée ou modifiée, et le jeu peut s\'arrêter ou se comporter autrement. Mieux vaut importer une copie de ton disque original.</string>
     <string name="ingame_import_stored">Cet appareil n\'a pas bien enregistré un fichier. Libère de l\'espace, redémarre-le et importe à nouveau le disque %1$d.</string>
     <string name="ingame_capture_shop">Pas de capture : elle copierait les mods de la bibliothèque. Retire-les d\'abord.</string>
+    <string name="ingame_shop_publish_here">Publier les mods de ce téléphone</string>
 </resources>

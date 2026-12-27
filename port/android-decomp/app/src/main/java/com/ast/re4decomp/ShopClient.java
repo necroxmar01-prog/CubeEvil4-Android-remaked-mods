@@ -130,18 +130,66 @@ final class ShopClient {
     return out;
   }
 
-  ModPack.Done download(ShopCards.Card m, File shop, byte[] key, boolean gentle, ShopPacks.Progress progress) throws IOException {
-    HttpURLConnection c = open("GET", "/v1/mods/" + m.id + "/file", EMPTY);
-    try {
+  /** The mod's file as one stream; when the connection breaks it goes on from there (Range), a few times. */
+  private final class Download extends InputStream {
+    private final ShopCards.Card m;
+    private HttpURLConnection c;
+    private InputStream in;
+    private long at;
+    private int broken;
+    Download(ShopCards.Card m) throws IOException { this.m = m; connect(); }
+    private void connect() throws IOException {
+      c = open("GET", "/v1/mods/" + m.id + "/file", EMPTY);
       c.setRequestProperty("Accept-Encoding", "identity");
+      if (at > 0) c.setRequestProperty("Range", "bytes=" + at + "-");
       check(c);
-      try (InputStream in = c.getInputStream()) { return ShopPacks.install(in, m.sha, m.size, shop, key, gentle, progress); }
-    } finally {
-      c.disconnect();
+      if (at > 0 && c.getResponseCode() != 206) throw new Refused("range");
+      in = c.getInputStream();
     }
+    private void again(IOException why) throws IOException {
+      while (true) {
+        c.disconnect();
+        if (++broken > RETRIES) throw why;
+        android.util.Log.i("RE4Shop", "shop: " + m.id + " broke off at " + at + " (" + why + "), on from there");
+        rest(broken);
+        try { connect(); return; }
+        catch (Refused e) { throw e; }
+        catch (IOException e) { why = e; }
+      }
+    }
+    @Override public int read() throws IOException { byte[] b = new byte[1]; return read(b, 0, 1) < 1 ? -1 : b[0] & 255; }
+    @Override public int read(byte[] b, int off, int len) throws IOException {
+      while (true) {
+        try {
+          int n = in.read(b, off, len);
+          if (n > 0) { at += n; if (at % (8 << 20) < n) broken = 0; return n; }
+          if (at >= m.size) return -1;
+          again(new java.io.EOFException("the connection ended"));
+        } catch (Refused | java.io.InterruptedIOException e) {
+          if (!(e instanceof java.net.SocketTimeoutException)) throw e;
+          again(e);
+        } catch (IOException e) {
+          again(e);
+        }
+      }
+    }
+    @Override public void close() { c.disconnect(); }
+  }
+  private static final int RETRIES = 6;
+  private static void rest(int times) throws IOException {
+    try { Thread.sleep(Math.min(20_000, 1500L << Math.min(times, 4))); }
+    catch (InterruptedException e) { throw new java.io.InterruptedIOException("stopped"); }
   }
 
+  ModPack.Done download(ShopCards.Card m, File shop, byte[] key, boolean gentle, ShopPacks.Progress progress) throws IOException {
+    try (InputStream in = new Download(m)) { return ShopPacks.install(in, m.sha, m.size, shop, key, gentle, progress); }
+  }
+
+  /** One request holds this much of a mod; a larger one goes up in parts (a request on Cloudflare's free plan: 100 MB). */
+  private static final long PART = 32L << 20;
+
   void publish(ShopPacks.Ready r, ShopPacks.Progress progress) throws IOException {
+    if (r.zip.length() > PART) { publishInParts(r, progress); return; }
     HttpURLConnection c = open("PUT", "/v1/mods/" + r.id + "?version=" + r.version + "&name="
         + URLEncoder.encode(r.name, "UTF-8").replace("+", "%20"), r.sha);
     try {
@@ -160,6 +208,66 @@ final class ShopClient {
       check(c);
     } finally {
       c.disconnect();
+    }
+  }
+
+  private void publishInParts(ShopPacks.Ready r, ShopPacks.Progress progress) throws IOException {
+    final String path = "/v1/mods/" + r.id + "/upload", version = String.valueOf(r.version);
+    final String upload = json("POST", path, with("version", version, "sha256", r.sha)).optString("upload");
+    if (upload.isEmpty()) throw new IOException("no upload");
+    final String query = "?u=" + URLEncoder.encode(upload, "UTF-8") + "&version=" + version + "&sha256=" + r.sha;
+    final long size = r.zip.length();
+    boolean done = false;
+    try {
+      JSONArray parts = new JSONArray();
+      for (int n = 1; (n - 1) * PART < size; n++) {
+        String etag = null;
+        for (int times = 1; etag == null; times++) {
+          try { etag = part(path + "/" + n + query, r.zip, (n - 1) * PART, Math.min(PART, size - (n - 1) * PART), progress); }
+          catch (Refused e) { if (!e.type.equals("server") && !e.type.startsWith("http-5") || times >= RETRIES) throw e; rest(times); }
+          catch (java.net.SocketTimeoutException e) { if (times >= RETRIES) throw e; rest(times); }
+          catch (java.io.InterruptedIOException e) { throw e; }
+          catch (IOException e) { if (times >= RETRIES) throw e; rest(times); }
+        }
+        parts.put(new JSONObject().put("partNumber", n).put("etag", etag));
+      }
+      json("POST", path + "/done", with("upload", upload, "version", version, "name", r.name, "sha256", r.sha).put("size", size).put("parts", parts));
+      done = true;
+    } catch (JSONException e) {
+      throw new IOException(e);
+    } finally {
+      if (!done) try { json("DELETE", path + query, null); } catch (IOException e) { /* the bucket drops it after a week */ }
+    }
+  }
+
+  private String part(String path, File zip, long from, long size, ShopPacks.Progress progress) throws IOException {
+    byte[] b = new byte[1 << 16];
+    java.security.MessageDigest sum = ShopPacks.sha256();
+    try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(zip, "r")) {
+      f.seek(from);
+      for (long left = size; left > 0;) { int n = f.read(b, 0, (int) Math.min(b.length, left)); if (n <= 0) throw new IOException("short file"); sum.update(b, 0, n); left -= n; }
+      HttpURLConnection c = open("PUT", path, ShopFile.hex(sum.digest()));
+      try {
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/zip");
+        c.setReadTimeout(180000);
+        c.setFixedLengthStreamingMode(size);
+        f.seek(from);
+        try (OutputStream out = c.getOutputStream()) {
+          for (long left = size; left > 0;) {
+            int n = f.read(b, 0, (int) Math.min(b.length, left));
+            if (n <= 0) throw new IOException("short file");
+            out.write(b, 0, n);
+            left -= n;
+            if (!progress.at(from + size - left)) throw new java.io.InterruptedIOException("stopped");
+          }
+        }
+        check(c);
+        try (InputStream in = c.getInputStream()) { return new JSONObject(text(in)).optString("etag"); }
+        catch (JSONException e) { throw new IOException("no answer of the shop", e); }
+      } finally {
+        c.disconnect();
+      }
     }
   }
 
