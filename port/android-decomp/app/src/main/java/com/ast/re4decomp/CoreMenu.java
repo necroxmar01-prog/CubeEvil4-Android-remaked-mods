@@ -83,6 +83,8 @@ final class CoreMenu extends Dialog {
     void alternateChanged(boolean on);
     /** The button mapping of the controller or the keyboard (ActionMap.kind); the host keeps it. */
     void mappingChanged(ActionMap map);
+    /** A page is about to show; `coop`: the two players' one, under which the title's menu may go on. */
+    default void pageOpens(boolean coop) { }
     /** The button mapping in use for ActionMap.KIND_CONTROLLER or KIND_KEYBOARD. */
     ActionMap mapping(int kind);
     /** A controller's key as its label (CoreInput.faceLabel: "swap A/B and X/Y"). */
@@ -1005,6 +1007,7 @@ final class CoreMenu extends Dialog {
 
   private void showPage(int next, boolean focus) {
     if (working) return;
+    if (host != null) host.pageOpens(next == TWO_PLAYERS);
     scrollY[page] = scroll.getScrollY(); page = next; ++requestSerial;
     body.removeAllViews(); graphicsLine = null; above60Hint = null; cardLine = null; exportAll = null; modsLine = null;
     cheatStatus = null;

@@ -66,6 +66,7 @@ extern "C" int re4_look_selftest(void);
 extern "C" cObj* re4_ashley_pistol(int* hand);        // runtime/ashley_gun.cpp
 extern "C" int re4_leon_outfit(int costume);         // runtime/wardrobe.cpp
 extern "C" int re4_dog_made(int no, const float* pos);  // runtime/dogs.cpp
+extern "C" int re4_breath_stagger(const Vec* at, f32 radius);  // runtime/breath.cpp
 void re4_net_mods_link(Re4NetLink* l);               // net_mods.cpp
 unsigned re4_net_mods_arrived(void);
 void PlSelect(int type);                             // pl_sub.cpp
@@ -506,7 +507,7 @@ s64 gHisTime;                 // of the message being read
 // ---- what is known of the other device ---------------------------------------------------------------------------
 
 enum Msg { kMsgLeon = 1, kMsgFoes = 2, kMsgHit = 3, kMsgDead = 4, kMsgWay = 5, kMsgTake = 6,
-           kMsgLook = 7, kMsgBoat = 8, kMsgSpear = 9, kMsgBossDead = 10 };
+           kMsgLook = 7, kMsgBoat = 8, kMsgSpear = 9, kMsgBossDead = 10, kMsgReel = 11 };
 
 // (more: his room has the two players' extra villagers; tiller: he has the lake boat's; spear: a harpoon in his hand)
 enum { kTellPlays = 1, kTellBusy = 2, kTellMore = 4, kTellTiller = 8, kTellSpear = 16 };
@@ -1910,6 +1911,18 @@ void hearWay(In& in)
     gTo = w;
 }
 
+// the other one's perfect dodge: the villagers played here reel round him
+void hearReel(In& in)
+{
+    const unsigned room = in.u16_();
+    Vec at;
+    at.x = in.f(), at.y = in.f(), at.z = in.f();
+    const float radius = (float) in.u16_();
+    if (in.ok && inGame() && gShared && room == G_ROOM_ID && radius > 0.0f && radius <= 6000.0f) {
+        re4_breath_stagger(&at, radius);
+    }
+}
+
 void message(const u8* b, int n)
 {
     In in(b, n);
@@ -1929,6 +1942,7 @@ void message(const u8* b, int n)
     case kMsgLook: hearLook(in); break;
     case kMsgBoat: hearBoat(in); break;
     case kMsgSpear: hearSpear(in); break;
+    case kMsgReel: hearReel(in); break;
     case kMsgBossDead: gBossDead = !alone() && in.u16_() == G_ROOM_ID; break;
     default: break;
     }
@@ -2291,6 +2305,32 @@ int re4_net_em(cEm* em)
 int re4_net_together(void)
 {
     return gLink && re4_net_state(gLink) == kNetTogether ? 1 : 0;
+}
+
+// runtime/breath.cpp: this device plays the villager (alone it plays them all)
+int re4_net_plays(cEm* em) { return !gShared || !isFoe(em) || (gFoes[em->emset_no].mine && !gFoes[em->emset_no].dead) ? 1 : 0; }
+
+// runtime/dodge.cpp, a perfect dodge with two players: the Ganados round `at` reel, those the other device plays as well
+void re4_net_stagger(const Vec* at, f32 radius)
+{
+    const int n = re4_breath_stagger(at, radius);
+    static int said;
+    if (said < 12) {
+        said++;
+        re4_log("net: a perfect dodge: %d Ganados played here reel", n);
+    }
+    if (!gShared || !inGame()) {
+        return;
+    }
+    u8 b[32];
+    Out o(b, sizeof b);
+    o.u8_(kMsgReel);
+    o.u16_(G_ROOM_ID);
+    o.f(at->x), o.f(at->y), o.f(at->z);
+    o.u16_((unsigned) radius);
+    if (o.ok) {
+        re4_net_send_sure(gLink, b, o.n);
+    }
 }
 
 // runtime/enemy_random.cpp, as a room sets its enemies out: with two players connected the seed for more of them (both devices

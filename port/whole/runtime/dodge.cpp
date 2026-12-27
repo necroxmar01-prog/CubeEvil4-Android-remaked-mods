@@ -111,6 +111,7 @@ extern "C" void re4_move_aim_stick(float* x, float* y);  // runtime/move_aim.cpp
 void objMove(cObj* pObj);  // src/game/obj.cpp
 extern "C" float re4_bullet_share(void);  // below
 extern "C" int re4_net_together(void);     // runtime/netplay.cpp
+extern "C" void re4_net_stagger(const Vec* at, f32 radius);
 extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel);  // runtime/fists.cpp
 extern "C" int re4_move_gait(void);         // runtime/locomotion.cpp: 3 the sprint's key held, 2 the jog, 1 the walk, -1 none
 extern "C" int re4_fists_long_gun(void);  // runtime/locomotion.cpp
@@ -212,6 +213,13 @@ unsigned gBullets;
 bool gPerfect;          // this dodge was a perfect one already
 u32 gBlurAt;            // pG->Frame_cnt of the last perfect dodge
 f32 gBlurFrames;        // its blur's length (0: none)
+f32 gBlurTop = 1.0f;    // how strong it begins
+// With two players there is no slow time (DevJunior, 27.12.2026: "si no hay tiempo bala para el online, que cuando esquive se
+// haga un blur leve en la cámara y se vea como que se movió rápido el jugador a ojos del otro y permita el aturdimiento de los
+// enemigos"): each dodge is quicker, which the other one sees as it is (his pose goes over the net), with a light blur; a
+// perfect one goes on quicker still, blurs a little more and the Ganados round him reel, on both devices
+const f32 kNetPace = 1.18f, kNetBurst = 1.55f, kNetStagger = 3000.0f;
+bool gBurst;
 unsigned gPerfects;
 void* gMot;
 unsigned gLast, gCancel, gSafe;
@@ -503,11 +511,12 @@ void plDodge(cPlayer* pl)
         pl->dmg.set(0, (int) ((f32) gSafe / gPace) + 1);  // not hurt over the dodge's fast part
         gFrame = 0;
         gPerfect = false;
+        gBurst = false;
         gUp = gUpMoves = false;
         pl->r_no_2 = 1;
         break;
     case 1: {
-        pl->Motion.Seq_speed = gPaceSet = gPace * re4_bullet_share();  // (the game's slow mode sets it every frame)
+        pl->Motion.Seq_speed = gPaceSet = gPace * re4_bullet_share() * (gBurst ? kNetBurst : 1.0f);  // (the game's slow mode sets it every frame)
         // no foot IK on the floor (ik.cpp InverseKinematics puts a foot within the leg's reach on the floor: a step's or a roll's feet
         // was pulled down, the leg bent wrong; DevJunior, 03.12.2026: "algunas piernas se buguean"); player.cpp clears it
         // every frame
@@ -798,6 +807,10 @@ void bulletFrame(cPlayer* pl)
     if (gTargetDue) {
         gTargetDue = false;
         gTarget = targetOf(&gTargetAt);
+        if (re4_net_together()) {
+            re4_net_stagger(&pl->pos, kNetStagger);
+            pl->dmg.set(0, 14);  // (the blows of the same moment)
+        }
         gMeleeReady = gTarget != 0 && gKickAction != 0;
         if (gSaid < 24) {
             gSaid++;
@@ -1228,6 +1241,12 @@ void re4_dodge_input(cPlayer* pl)
     gKind = kind;
     gFromAim = aiming;
     gPace = kPace * re4_move_tune(4);
+    if (re4_net_together()) {
+        gPace *= kNetPace;
+        gBlurFrames = 8.0f;
+        gBlurTop = 0.35f;
+        gBlurAt = pG->Frame_cnt;
+    }
     pl->ang.y = face;
     SetPlDamage(0, plDodge);
     if (run) {
@@ -1305,6 +1324,11 @@ void re4_dodge_through(const Vec* pos, f32 radius)
     gPerfect = true;
     gPerfects++;
     gBlurFrames = re4_follow_cam_dodge_blur();
+    gBlurTop = 1.0f;
+    if (re4_net_together()) {
+        gBurst = true;
+        gBlurTop = 0.6f;
+    }
     gBlurAt = pG->Frame_cnt;
     const int bullet = (int) re4_move_tune(8);
     if (bullet > 0 && gBullet <= 0) {
@@ -1338,7 +1362,7 @@ float re4_dodge_blur(void)
         gBlurFrames = 0.0f;
         return 0.0f;
     }
-    return 1.0f - t * t;
+    return gBlurTop * (1.0f - t * t);
 }
 
 }  // extern "C"

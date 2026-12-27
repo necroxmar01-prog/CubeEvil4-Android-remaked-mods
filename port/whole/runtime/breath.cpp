@@ -22,6 +22,8 @@
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_finish_live(void);  // finisher.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned frame));
+extern "C" int re4_ganado_level_strike(const void* em);  // react.cpp
+extern "C" int re4_net_plays(cEm* em);                    // netplay.cpp
 
 extern cPlayer* pPL;
 
@@ -82,10 +84,11 @@ void hook()
 
 // The game's own flinch, without hurt: only one on his feet in his walk or about to strike (routines 0x10..0x17, his weapon's
 // swings from 0x20), no parasite, no shield, no chainsaw, nobody on a ladder or climbing
-bool reel(cEm* m, const Vec& from)
+// `striking`: also one in the middle of his swing
+bool reel(cEm* m, const Vec& from, bool striking = false)
 {
     FREE_EM10* w = EM10_WK(m);
-    const bool up = m->r_no_0 == 1 && ((m->r_no_1 >= 0x10 && m->r_no_1 <= 0x17) || m->r_no_1 == 0x1B);
+    const bool up = m->r_no_0 == 1 && ((m->r_no_1 >= 0x10 && m->r_no_1 <= 0x17) || m->r_no_1 == 0x1B || (striking && re4_ganado_level_strike(m)));
     if (!up || w->pCore || w->pParasite || w->pShield || w->Wep_type == 4 || (w->Be_flg & 0x80) || m->dmg.isDamage()) {
         return false;
     }
@@ -182,6 +185,23 @@ void re4_release_breath(void* p)
         said++;
         re4_log("breath: Leon is free: %d Ganados hold back for %d frames, %d of them flinch", waits, kWait, flinch);
     }
+}
+
+// runtime/netplay.cpp re4_net_stagger: the Ganados this device plays within `radius` of `at` reel and hold their next blow back
+int re4_breath_stagger(const Vec* at, f32 radius)
+{
+    static Vec from;  // (dmg keeps it)
+    from = *at;
+    int n = 0;
+    for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
+        const f32 dx = m->pos.x - at->x, dz = m->pos.z - at->z;
+        if (!ganado(m) || fabsf(m->pos.y - at->y) > 1200.0f || dx * dx + dz * dz > radius * radius || !re4_net_plays(m)) {
+            continue;
+        }
+        re4_breath_one(m, kWait);
+        n += reel(m, from, true) ? 1 : 0;
+    }
+    return n;
 }
 
 // The impact of an enemy slammed to the floor or thrown off (DevJunior, 23.12.2026: "al hacer ejecuciones que tengan un azote ... no

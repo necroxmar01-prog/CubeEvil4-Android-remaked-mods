@@ -28,7 +28,9 @@ struct Bits {
 };
 
 struct Codes {
+    enum { kBits = 10 };
     unsigned short count[16], symbol[288];
+    unsigned short quick[1 << kBits];  // a short code as it lies in the stream: symbol << 4 | its length, 0 a longer one
     void make(const unsigned char* lengths, int n)
     {
         for (int i = 0; i < 16; i++) count[i] = 0;
@@ -40,9 +42,30 @@ struct Codes {
         for (int i = 0; i < n; i++) {
             if (lengths[i]) symbol[from[lengths[i]]++] = (unsigned short) i;
         }
+        for (int i = 0; i < 1 << kBits; i++) quick[i] = 0;
+        unsigned code = 0;
+        for (int len = 1, at = 0; len <= kBits; len++, code <<= 1) {
+            for (int k = 0; k < count[len]; k++, code++, at++) {
+                unsigned turned = 0;
+                for (int b = 0; b < len; b++) turned |= (code >> b & 1) << (len - 1 - b);
+                if (code >> len) return;  // (more codes than there are: the slow way says so)
+                for (unsigned i = turned; i < 1u << kBits; i += 1u << len) quick[i] = (unsigned short) (symbol[at] << 4 | len);
+            }
+        }
     }
     int next(Bits& b) const
     {
+        while (b.count < kBits && b.at < b.n) {
+            b.held |= (unsigned) b.p[b.at++] << b.count;
+            b.count += 8;
+        }
+        const unsigned q = quick[b.held & ((1u << kBits) - 1)];
+        const int size = (int) (q & 15);
+        if (q && size <= b.count) {
+            b.held >>= size;
+            b.count -= size;
+            return (int) (q >> 4);
+        }
         int code = 0, first = 0, index = 0;
         for (int len = 1; len <= 15; len++) {
             code |= (int) b.take(1);
@@ -70,6 +93,7 @@ inline bool inflate(const unsigned char* in, unsigned inBytes, unsigned char* ou
         const unsigned type = b.take(2);
         if (b.bad || type == 3) return false;
         if (type == 0) {
+            b.at -= (unsigned) b.count >> 3;  // (whole bytes read ahead go back)
             b.held = 0;
             b.count = 0;
             if (b.at + 4 > b.n) return false;

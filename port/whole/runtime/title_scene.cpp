@@ -62,14 +62,20 @@ struct Pic {
     int w, h, format;
     GXTexObj tex;
 };
-Pic gPic[kPics];
-u8* gPlace;
-int gSet;         // which pictures lie there: load's
-bool gRefused;    // no place for it: the game's own picture
+// The forest lies apart from the other screens' pictures (DevJunior, 27.12.2026: "cuando regreso de la pantalla de cargar ahora
+// tarda un poco"): with one place for both, each change unpacked all of it anew, twice a frame while both were still drawn
+struct Place {
+    u8* at;
+    int set;          // which pictures lie there: load's
+    bool refused;     // no place for it: the game's own picture
+    int idle;         // frames since its last picture
+    Pic pic[kPics];
+} gPlaces[2];         // the forest's; the others'
+Place& placeOf(int set);
+Pic* gPic = gPlaces[0].pic;   // of the pictures loaded or drawn now
 int gHold;        // frames the scene still stands though titleMain does not run
 int gKeepOpen;    // frames the options or the card screen still count as shown
 int gLoop;        // frames the title's menu still counts as running
-int gIdle;        // frames since the last picture
 unsigned gFrame, gDrawn = ~0u;
 time_t gStart;
 
@@ -87,8 +93,10 @@ float gView[4] = {195.0f, 1245.0f, 0.0f, kHigh};  // what of the design the scre
 // the file's pictures and the soft light in the place `to` (0: only their size); the bytes, 0 when the file is not whole.
 // `set`: which pictures; the soft light and the round corners go with each
 enum { kPanel, kForest, kCard, kCrossOnly, kCrossSet };
+Place& placeOf(int set) { return gPlaces[set == kForest ? 0 : 1]; }
 unsigned load(u8* to, int set = kForest)
 {
+    gPic = placeOf(set).pic;
     unsigned size = 0;
     const unsigned char* p = re4_title_scene_data(&size);
     if (size < 8 || memcmp(p, "TSC2", 4) || word(p + 4) != kFilePics) {
@@ -242,32 +250,46 @@ void hookFrames();
 bool ready(int set)
 {
     hookFrames();
-    if (gPlace && gSet == set) {
+    Place& p = placeOf(set);
+    gPic = p.pic;
+    if (p.at && p.set == set) {
         return true;
     }
-    if (gRefused) {
+    if (p.refused) {
         return false;
     }
-    if (gPlace) {
-        re4_mod_em_release(gPlace);
+    if (p.at) {
+        re4_mod_em_release(p.at);
     }
+    timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
     const unsigned size = switchedOff() ? 0 : load(0, set);
-    gPlace = size ? (u8*) re4_mod_place_alloc(size, set == kForest ? "the title's scene" : set == kCard ? "the saved games" : set >= kCrossOnly ? "the shortcuts" : "the options' panel") : 0;
-    if (gPlace && !load(gPlace, set)) {
-        re4_mod_em_release(gPlace);
-        gPlace = 0;
+    const char* const what = set == kForest ? "the title's scene" : set == kCard ? "the saved games" : set >= kCrossOnly ? "the shortcuts" : "the options' panel";
+    p.at = size ? (u8*) re4_mod_place_alloc(size, what) : 0;
+    Place& other = gPlaces[&p == gPlaces ? 1 : 0];
+    if (size && !p.at && other.at) {  // (no room for both)
+        re4_mod_em_release(other.at);
+        other.at = 0;
+        p.at = (u8*) re4_mod_place_alloc(size, what);
     }
-    gSet = set;
+    if (p.at && !load(p.at, set)) {
+        re4_mod_em_release(p.at);
+        p.at = 0;
+    }
+    p.set = set;
+    p.idle = 0;
     gShotsOld = true;
-    if (!gPlace || set != kCard) {
+    if (!gPlaces[1].at || gPlaces[1].set != kCard) {
         gShots = 0;
     }
-    gRefused = gPlace == 0;
-    if (gPlace) {
+    p.refused = p.at == 0;
+    if (p.at) {
         GXInvalidateTexAll();
     }
-    re4_log("%s: %s (%u bytes)", set == kForest ? "title" : set == kCard ? "saved games" : set >= kCrossOnly ? "shortcuts" : "options", !gPlace ? "the game's own picture" : set == kForest ? "the forest behind the menu" : "ours", size);
-    return gPlace != 0;
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    re4_log("%s: %s (%u bytes, %d ms)", set == kForest ? "title" : set == kCard ? "saved games" : set >= kCrossOnly ? "shortcuts" : "options", !p.at ? "the game's own picture" : set == kForest ? "the forest behind the menu" : "ours", size,
+            (int) ((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000));
+    return p.at != 0;
 }
 
 void frameHook(unsigned)
@@ -285,11 +307,18 @@ void frameHook(unsigned)
         gLoop--;
     }
     if (gKeepOpen > 0 && --gKeepOpen == 0) {
-        gRefused = false;
+        gPlaces[0].refused = gPlaces[1].refused = false;
     }
-    if (gPlace && ++gIdle > kKeep && gKeepOpen == 0) {
-        re4_mod_em_release(gPlace);
-        gPlace = 0;
+    for (Place& p : gPlaces) {
+        if (!p.at || ++p.idle <= kKeep || gKeepOpen != 0) {
+            continue;
+        }
+        re4_mod_em_release(p.at);
+        p.at = 0;
+        if (&p != gPlaces) {
+            gShots = 0;
+            continue;
+        }
         re4_log("title: the forest put away");
     }
 }
@@ -474,7 +503,7 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int
 // `what` over the picture as it shows now
 void drawNow(float shown, int what)
 {
-    gIdle = 0;
+    gPlaces[what == kTitle || what == kTitleOptions ? 0 : 1].idle = 0;
     timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     if (!gStart) {
@@ -568,7 +597,7 @@ void re4_cross_draw(int assign)
 // ... it shows anew: asked anew for a place
 void re4_cross_fresh(void)
 {
-    gRefused = false;
+    gPlaces[1].refused = false;
 }
 
 void re4_card_shots_changed(void)
@@ -618,7 +647,7 @@ int re4_title_scene_wanted(void)
 // title_menu.cpp: the scene shows with our lettering, so the menu can be ours
 int re4_title_own_menu(void)
 {
-    return re4_title_scene_wanted() && gHaveWords && !gRefused && !discLogo();
+    return re4_title_scene_wanted() && gHaveWords && !gPlaces[0].refused && !discLogo();
 }
 
 // options_menu.cpp: the disc's own look is chosen
@@ -638,7 +667,7 @@ void re4_title_scene_loop(void)
     hookFrames();
     gHold = 0;
     if (gLoop == 0) {
-        gRefused = false;  // the title comes anew: asked anew
+        gPlaces[0].refused = false;  // the title comes anew: asked anew
     }
     gLoop = 4;
 }
@@ -678,7 +707,7 @@ int re4_title_scene(const ID_UNIT* u)
     if (u->markNo < 1 || u->markNo > 5) {
         return discsLogo(u);  // the scene has its own lettering
     }
-    gIdle = 0;
+    gPlaces[0].idle = 0;
     if (gDrawn == gFrame) {
         return 1;  // another copy of the painted picture
     }
@@ -724,9 +753,17 @@ int re4_title_scene_units_test(void)
     bad |= re4_title_scene(&u) ? 8 : 0;
     gLoop = 0;
     gDrawn = ~0u;
-    if (gPlace) {
-        re4_mod_em_release(gPlace);
-        gPlace = 0;
+    // the forest stays while the saved games are drawn, and back: nothing is unpacked again
+    gLoop = 4;
+    const bool both = ready(kForest) && ready(kCard);
+    const u8* const at[2] = {gPlaces[0].at, gPlaces[1].at};
+    bad |= !both || (ready(kForest) && ready(kCard) && at[0] == gPlaces[0].at && at[1] == gPlaces[1].at && gPic == gPlaces[1].pic) ? 0 : 0x20;
+    gLoop = 0;
+    gShots = 0;
+    for (Place& p : gPlaces) {
+        if (p.at) re4_mod_em_release(p.at);
+        p.at = 0;
+        p.refused = false;
     }
     return bad;
 }

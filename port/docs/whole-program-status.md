@@ -27485,3 +27485,12 @@ DevJunior: „cuando lo descarguen ... ya debería ir configurado con la nueva f
 - Das Animationspaket (`combate-clasico`) liegt nicht in der APK (fremde Animationen, öffentliches Repository, Wunsch „a fuerzas a través de la app“). `ModShop.essentials` fragt beim ersten Öffnen einmal nach dem Namen und lädt es nach der Freigabe vor dem Spielstart von selbst. „Jugar sin ellas“ beendet die Frage. Ohne Netz geht es ohne Hinweis weiter, beim nächsten Start wieder.
 - Die Kirchenszene (`escena-iglesia`) gehört noch nicht dazu: auf dem Gerät ungetestet. Liste: `FirstSetup.ESSENTIALS`.
 - Test: MenuPagesTest `theFirstSetup`, `theEssentialsAsked`. Auf dem Gerät ungetestet.
+
+### 27.12.2026 (56): Titel ohne Wartezeit, Ausweichen zu zweit, Musik unter „Más opciones“
+
+DevJunior: „cuando regreso de la pantalla de cargar ahora tarda un poco“, „también al salir de una partida“; „si no hay tiempo bala para el online, que cuando esquive se haga un blur leve en la cámara y se vea como que se movió rápido el jugador a ojos del otro y permita el aturdimiento de los enemigos“; „en algunas opciones del online paran la música“.
+
+- **Wartezeit:** Wald (4,3 MB) und Spielstände (2 MB) teilten sich einen Platz; bei jedem Wechsel wurde alles neu entpackt, solange beide noch gezeichnet wurden zweimal je Bild. Jetzt zwei Plätze (`gPlaces` in title_scene.cpp), der Wald bleibt unter der Liste liegen. Fehlt der Raum für beide, weicht der andere. Das Entpacken selbst ist fast doppelt so schnell (Tabelle für kurze Codes, title_inflate.h; 3000 Zufallsströme gegen zlib und mit Speicherprüfung). Das Protokoll nennt die Millisekunden.
+- **Zu zweit ausweichen:** Zeitlupe gibt es dort seit 26.12. nicht. Neu: jedes Ausweichen 18 % schneller mit leichtem Weichzeichner; ein perfektes läuft danach 1,55-mal so schnell weiter, und die Ganados bis 3 m taumeln, auch die vom anderen Gerät gespielten (Nachricht 11, `re4_net_stagger`, `re4_breath_stagger`). Der andere sieht das Tempo, weil er die Haltung bekommt; ein Nachbild gibt es nicht.
+- **Musik:** „Más opciones“ des Zwei-Spieler-Fensters hielt vom Titel aus das Spiel an. Jetzt erst eine andere Menüseite (`pageOpens`).
+- Test: i686, x86_64, armhf (dort nur die bekannte Film-Prüfung). Das Ausweichen zu zweit und die Zeiten auf dem Gerät sind ungetestet.

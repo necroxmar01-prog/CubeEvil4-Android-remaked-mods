@@ -1628,6 +1628,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   }
 
   private final CoreMenu.Host menuHost = new CoreMenu.Host() {
+    @Override public void pageOpens(boolean coop) { if (!coop && menu != null) titleStands(); }
+
     @Override public void graphicsChanged() { applyGraphics(); }
 
     @Override public void exportAll() {
@@ -2572,7 +2574,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         menuHost.cheatsChanged((game.getInt(CHEATS, 0) & ~CoreMenu.CHARACTER_BITS) | CoopScreen.CHARACTER_VALUES[index] << CoreMenu.CHARACTER_SHIFT);
       }
       @Override public void game() { if (menu != null) menu.dismiss(); }
-      @Override public void more() { stay[0] = true; titleStands(); if (menu != null) menu.showTwoPlayers(); }
+      // (DevJunior, 27.12.2026: "en algunas opciones del online paran la música") the title goes on under this page too
+      @Override public void more() { stay[0] = true; menuSeen(true); if (menu != null) menu.showTwoPlayers(); }
       @Override public void closed() {
         coopScreen = null;
         // (more() comes right after it)
