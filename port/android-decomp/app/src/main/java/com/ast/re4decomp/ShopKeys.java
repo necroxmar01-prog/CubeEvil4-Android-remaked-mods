@@ -52,7 +52,7 @@ final class ShopKeys {
           byte[] b = ShopFile.unhex(kept);
           Cipher open = Cipher.getInstance("AES/GCM/NoPadding");
           open.init(Cipher.DECRYPT_MODE, (SecretKey) s.getKey(WRAP, null), new GCMParameterSpec(128, b, 0, 12));
-          return fileKey = open.doFinal(b, 12, b.length - 12);
+          return fileKey = ShopFile.key = open.doFinal(b, 12, b.length - 12);
         } catch (GeneralSecurityException | RuntimeException e) {
           Log.w(TAG, "the shop's key is lost, its packs go: " + e);
         }
@@ -69,7 +69,7 @@ final class ShopKeys {
       if (shut.getIV().length != 12) throw new GeneralSecurityException("iv");
       String text = ShopFile.hex(shut.getIV()) + ShopFile.hex(shut.doFinal(key));
       if (!p.edit().putString(FILE_KEY, text).commit()) throw new IOException("the key cannot be kept");
-      return fileKey = key;
+      return fileKey = ShopFile.key = key;
     } catch (GeneralSecurityException | RuntimeException e) {
       throw new IOException("Android's Keystore: " + e, e);
     }
@@ -82,11 +82,19 @@ final class ShopKeys {
     try {
       byte[] key = fileKey(c);
       Log.i(TAG, packs.length + " packs of the shop");
+      int shut = ShopPacks.shut(folder(c), key);  // (what older versions left plain)
+      if (shut > 0) Log.i(TAG, shut + " files of the shop's packs enciphered");
       return ";RE4_SHOP_DIR=" + folder(c).getAbsolutePath() + ";RE4_SHOP_KEY=" + ShopFile.hex(key);
     } catch (IOException e) {
       Log.w(TAG, "the shop's packs cannot be used: " + e.getMessage());
       return "";
     }
+  }
+
+  /** Mods of the shop are on this device. */
+  static boolean here(Context c) {
+    File[] packs = folder(c).listFiles();
+    return packs != null && packs.length > 0;
   }
 
   private static KeyStore.PrivateKeyEntry phone() throws IOException {

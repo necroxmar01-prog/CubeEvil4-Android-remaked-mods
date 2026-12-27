@@ -20,7 +20,7 @@ final class CodecPortraits {
   private CodecPortraits() {}
 
   private static String read(File f) throws java.io.IOException {
-    try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+    try (java.io.InputStream in = ShopFile.open(f)) {
       java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
       byte[] buf = new byte[4096];
       for (int n; (n = in.read(buf)) > 0 && out.size() < 65536;) out.write(buf, 0, n);
@@ -52,7 +52,12 @@ final class CodecPortraits {
         if (dot <= 0 || !(low.endsWith(".png") || low.endsWith(".jpg") || low.endsWith(".jpeg") || low.endsWith(".webp"))) {
           continue;
         }
-        Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath());
+        Bitmap b = null;
+        try (java.io.InputStream in = ShopFile.open(f)) {
+          b = BitmapFactory.decodeStream(new java.io.BufferedInputStream(in));
+        } catch (java.io.IOException e) {
+          Log.w(TAG, f.getName() + ": " + e);
+        }
         if (b == null) {
           Log.w(TAG, f + ": not an image");
           continue;

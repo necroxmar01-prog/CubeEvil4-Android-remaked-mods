@@ -1142,4 +1142,5 @@
     <string name="ingame_import_rvz_bad">File RVZ rusak atau tidak berisi disk GameCube.</string>
     <string name="ingame_import_changed">Disk %1$d diimpor, tetapi %2$d dari %3$d file berbeda dari disk asli (yang pertama: %4$s). Image rusak atau diubah, dan game bisa berhenti atau berjalan berbeda. Sebaiknya impor salinan disk aslimu.</string>
     <string name="ingame_import_stored">Perangkat ini tidak menyimpan sebuah file dengan benar. Kosongkan ruang, mulai ulang, lalu impor disk %1$d lagi.</string>
+    <string name="ingame_capture_shop">Tidak bisa merekam: mod dari pustaka akan ikut tersalin. Hapus dulu.</string>
 </resources>

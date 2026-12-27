@@ -48,6 +48,14 @@ struct Ndk {
     bool tried = false, ok = false;
     void* (*exNew)();
     int (*exSetFd)(void*, int, int64_t, int64_t);
+    // (Android 9 on; without them an enciphered file only plays as OGG, MP3 or WAV)
+    void* (*srcNew)() = 0;
+    void (*srcDelete)(void*) = 0;
+    void (*srcUser)(void*, void*) = 0;
+    void (*srcRead)(void*, ssize_t (*)(void*, off64_t, void*, size_t)) = 0;
+    void (*srcSize)(void*, ssize_t (*)(void*)) = 0;
+    void (*srcClose)(void*, void (*)(void*)) = 0;
+    int (*exSetSource)(void*, void*) = 0;
     size_t (*exTracks)(void*);
     void* (*exFormat)(void*, size_t);
     int (*exSelect)(void*, size_t);
@@ -117,7 +125,18 @@ bool ndkLoad()
     get(gNdk.codecRelease, "AMediaCodec_releaseOutputBuffer");
     get(gNdk.codecOutFormat, "AMediaCodec_getOutputFormat");
     gNdk.ok = all;
-    return all;
+    all = true;
+    get(gNdk.srcNew, "AMediaDataSource_new");
+    get(gNdk.srcDelete, "AMediaDataSource_delete");
+    get(gNdk.srcUser, "AMediaDataSource_setUserdata");
+    get(gNdk.srcRead, "AMediaDataSource_setReadAt");
+    get(gNdk.srcSize, "AMediaDataSource_setGetSize");
+    get(gNdk.srcClose, "AMediaDataSource_setClose");
+    get(gNdk.exSetSource, "AMediaExtractor_setDataSourceCustom");
+    if (!all) {
+        gNdk.exSetSource = 0;
+    }
+    return gNdk.ok;
 }
 
 const unsigned kRing = 1u << 16;  // frames (stereo) decoded ahead by Android's decoder: about 1.4 s at 48 kHz
@@ -125,6 +144,10 @@ const unsigned kRing = 1u << 16;  // frames (stereo) decoded ahead by Android's 
 // one file through Android's decoder: its thread fills the ring, the mixer takes from it
 struct Media {
     int fd = -1;
+    FILE* shut = 0;      // an enciphered file (shop_file.h), read through `source`
+    long shutSize = 0;
+    pthread_mutex_t shutLock = PTHREAD_MUTEX_INITIALIZER;
+    void* source = 0;
     void* ex = 0;
     void* codec = 0;
     pthread_t thread;
@@ -136,6 +159,28 @@ struct Media {
     std::atomic<int> encoding{2};  // 2 PCM 16-bit, 4 float
     int16_t ring[kRing * 2];
 };
+
+// the extractor's reads of an enciphered file, from any of its threads
+ssize_t shutRead(void* user, off64_t at, void* to, size_t n)
+{
+    Media& m = *(Media*) user;
+    if (at < 0 || at >= m.shutSize) {
+        return -1;
+    }
+    pthread_mutex_lock(&m.shutLock);
+    const size_t got = fseek(m.shut, (long) at, SEEK_SET) == 0 ? fread(to, 1, n, m.shut) : 0;
+    pthread_mutex_unlock(&m.shutLock);
+    return got ? (ssize_t) got : -1;
+}
+
+ssize_t shutSize(void* user)
+{
+    return (ssize_t) ((Media*) user)->shutSize;
+}
+
+void shutClose(void*)
+{
+}
 
 void* mediaThread(void* arg)
 {
@@ -244,6 +289,12 @@ void mediaClose(Media*& m)
     if (m->ex) {
         gNdk.exDelete(m->ex);
     }
+    if (m->source) {
+        gNdk.srcDelete(m->source);
+    }
+    if (m->shut) {
+        fclose(m->shut);
+    }
     if (m->fd >= 0) {
         ::close(m->fd);
     }
@@ -260,14 +311,34 @@ Media* mediaOpen(const char* path, const char** why)
     }
     Media* m = new Media();
     struct stat st;
-    m->fd = ::open(path, O_RDONLY);
-    if (m->fd < 0 || fstat(m->fd, &st) != 0) {
-        *why = "it cannot be opened";
-        mediaClose(m);
-        return 0;
+    int set = -1;
+    if (re4_mod_shut(path)) {
+        m->shut = gNdk.exSetSource ? re4_mod_fopen(path) : 0;
+        if (!m->shut || fseek(m->shut, 0, SEEK_END) != 0 || (m->shutSize = ftell(m->shut)) <= 0) {
+            *why = gNdk.exSetSource ? "it cannot be opened" : "this Android is too old for it";
+            mediaClose(m);
+            return 0;
+        }
+        m->source = gNdk.srcNew();
+        m->ex = gNdk.exNew();
+        if (m->source && m->ex) {
+            gNdk.srcUser(m->source, m);
+            gNdk.srcRead(m->source, shutRead);
+            gNdk.srcSize(m->source, shutSize);
+            gNdk.srcClose(m->source, shutClose);
+            set = gNdk.exSetSource(m->ex, m->source);
+        }
+    } else {
+        m->fd = ::open(path, O_RDONLY);
+        if (m->fd < 0 || fstat(m->fd, &st) != 0) {
+            *why = "it cannot be opened";
+            mediaClose(m);
+            return 0;
+        }
+        m->ex = gNdk.exNew();
+        set = m->ex ? gNdk.exSetFd(m->ex, m->fd, 0, (int64_t) st.st_size) : -1;
     }
-    m->ex = gNdk.exNew();
-    if (!m->ex || gNdk.exSetFd(m->ex, m->fd, 0, (int64_t) st.st_size) != 0) {
+    if (set != 0) {
         *why = "Android does not know its container";
         mediaClose(m);
         return 0;
@@ -366,6 +437,8 @@ struct Deck {
     Media* media = 0;
     stb_vorbis* ogg = 0;
     mp3dec_ex_t* mp3 = 0;
+    FILE* mp3File = 0;          // an enciphered one, read through mp3Io
+    mp3dec_io_t mp3Io = {};
     FILE* wav = 0;
     long wavData = 0;           // the WAV's samples: their place and size
     long wavBytes = 0;
@@ -395,12 +468,16 @@ void close(Deck& d)
         mp3dec_ex_close(d.mp3);
         free(d.mp3);
     }
+    if (d.mp3File) {
+        fclose(d.mp3File);
+    }
     if (d.wav) {
         fclose(d.wav);
     }
     mediaClose(d.media);
     d.ogg = 0;
     d.mp3 = 0;
+    d.mp3File = 0;
     d.wav = 0;
     d.track = -1;
     d.kind = 0;
@@ -470,6 +547,32 @@ bool hasType(const char* path, const char* type)
     return n > t && strcasecmp(path + n - t, type) == 0;
 }
 
+size_t mp3Read(void* to, size_t n, void* user)
+{
+    return fread(to, 1, n, (FILE*) user);
+}
+
+int mp3Seek(uint64_t at, void* user)
+{
+    return fseek((FILE*) user, (long) at, SEEK_SET);
+}
+
+// an MP3 by its path, an enciphered one (shop_file.h) through its plain stream
+int mp3Open(Deck& d, const char* path)
+{
+    if (!re4_mod_shut(path)) {
+        return mp3dec_ex_open(d.mp3, path, MP3D_SEEK_TO_SAMPLE);
+    }
+    d.mp3File = re4_mod_fopen(path);
+    if (!d.mp3File) {
+        return MP3D_E_IOERROR;
+    }
+    d.mp3Io.read = mp3Read;
+    d.mp3Io.seek = mp3Seek;
+    d.mp3Io.read_data = d.mp3Io.seek_data = d.mp3File;
+    return mp3dec_ex_open_cb(d.mp3, &d.mp3Io, MP3D_SEEK_TO_SAMPLE);
+}
+
 bool open(Deck& d, int track)
 {
     close(d);
@@ -483,7 +586,8 @@ bool open(Deck& d, int track)
     int mp3err = 0;
     if (strcmp(type, "ogg") == 0) {
         int err = 0;
-        d.ogg = stb_vorbis_open_filename(path, &err, 0);
+        FILE* f = re4_mod_fopen(path);
+        d.ogg = f ? stb_vorbis_open_file(f, 1, &err, 0) : 0;  // (closes it, also when it fails)
         if (d.ogg) {
             const stb_vorbis_info info = stb_vorbis_get_info(d.ogg);
             d.channels = (unsigned) info.channels;
@@ -492,13 +596,17 @@ bool open(Deck& d, int track)
         }
     } else if (strcmp(type, "mp3") == 0) {
         d.mp3 = (mp3dec_ex_t*) calloc(1, sizeof(mp3dec_ex_t));
-        if (d.mp3 && (mp3err = mp3dec_ex_open(d.mp3, path, MP3D_SEEK_TO_SAMPLE)) == 0) {
+        if (d.mp3 && (mp3err = mp3Open(d, path)) == 0) {
             d.channels = (unsigned) d.mp3->info.channels;
             d.rate = (unsigned) d.mp3->info.hz;
             d.kind = 2;
         } else {
             free(d.mp3);
             d.mp3 = 0;
+            if (d.mp3File) {
+                fclose(d.mp3File);
+                d.mp3File = 0;
+            }
         }
     } else if (strcmp(type, "wav") == 0 && openWav(d, path)) {
         d.kind = 3;

@@ -2986,6 +2986,74 @@ static void testWeaponSound()
 
 // A music mod (runtime/mod_music.cpp): its tracks by name, the crossfade in and out, the loop, the level the game's
 // music gives way by. RE4_TEST_MUSIC_OGG / RE4_TEST_MUSIC_MP3: a file of that type decodes to sound as well.
+// `from` enciphered to `to` as the app does it (ShopFile.java), under the key of zeros
+static void shutFile(const std::string& from, const std::string& to)
+{
+    std::vector<unsigned char> b(32, 0);
+    memcpy(&b[0], "CE4SHOP1", 8);
+    b[8] = 7;
+    if (FILE* f = fopen(from.c_str(), "rb")) {
+        unsigned char part[4096];
+        for (size_t n; (n = fread(part, 1, sizeof part, f)) > 0;) b.insert(b.end(), part, part + n);
+        fclose(f);
+    }
+    const unsigned char key[32] = {0};
+    re4_shop_cipher(key, &b[8], 0, &b[32], b.size() - 32);
+    if (FILE* f = fopen(to.c_str(), "wb")) {
+        fwrite(&b[0], 1, b.size(), f);
+        fclose(f);
+    }
+}
+
+// The songs of the app's shop are enciphered: they sound like the plain ones. RE4_TEST_SONGS=DIR: with DIR/song.ogg and
+// DIR/song.mp3 too.
+static void testShutMusic()
+{
+    char tmpl[] = "/tmp/re4-shut-test-XXXXXX";
+    const std::string base = mkdtemp(tmpl) ? tmpl : "/tmp";
+    std::vector<short> tone(16000);
+    for (size_t i = 0; i < tone.size(); i++) tone[i] = (short) ((i * 37 % 200) * 60 - 6000);
+    wavFile(base + "/song.wav", 1, 1, 16000, 16, tone);
+    const char* songs = getenv("RE4_TEST_SONGS");
+    const std::string from[3] = {base + "/song.wav", songs ? std::string(songs) + "/song.ogg" : "", songs ? std::string(songs) + "/song.mp3" : ""};
+    setenv("RE4_SHOP_KEY", std::string(64, '0').c_str(), 1);
+    bool ok = true;
+    for (int i = 0; i < 3; i++) {
+        if (from[i].empty()) continue;
+        const std::string shut = base + "/shut" + std::to_string(i);
+        shutFile(from[i], shut);
+        ok = ok && re4_mod_shut(shut.c_str()) && !re4_mod_shut(from[i].c_str());
+        const std::string names[2] = {"plain" + std::to_string(i) + ".x", "shut" + std::to_string(i) + ".x"};
+        re4_mod_music_add(names[0].c_str(), from[i].c_str());
+        re4_mod_music_add(names[1].c_str(), shut.c_str());
+        std::vector<short> heard[2];
+        for (int k = 0; k < 2; k++) {
+            re4_mod_music_cut(1);
+            re4_mod_music_want(-1, 256);
+            short lr[320] = {0};
+            re4_mod_music_mix(lr, 160);
+            re4_mod_music_cut(0);
+            re4_mod_music_want(re4_mod_music_find(names[k].substr(0, names[k].size() - 2).c_str()), 256);
+            for (int b = 0; b < 1500; b++) {  // (7.5 s: past the end of it, from its start again)
+                memset(lr, 0, sizeof lr);
+                re4_mod_music_mix(lr, 160);
+                heard[k].insert(heard[k].end(), lr, lr + 320);
+            }
+        }
+        int loud = 0;
+        for (short v : heard[0]) loud = std::max(loud, abs(v));
+        const bool same = heard[0] == heard[1] && loud > 1000;
+        if (!same || songs) re4_log("runtime-test shut music: %s: %s, loudest %d", from[i].c_str(), same ? "the same" : "DIFFERENT", loud);
+        ok = ok && same;
+        remove(shut.c_str());
+    }
+    re4_mod_music_want(-1, 256);
+    unsetenv("RE4_SHOP_KEY");
+    remove((base + "/song.wav").c_str());
+    rmdir(base.c_str());
+    report("shut music", ok);
+}
+
 static void testModMusic()
 {
     bool ok = true;
@@ -4866,6 +4934,7 @@ int re4_runtime_tests()
     testModSound();
     testWeaponSound();
     testModMusic();
+    testShutMusic();
     testLockOn();
     testParry();
     testWardrobe();

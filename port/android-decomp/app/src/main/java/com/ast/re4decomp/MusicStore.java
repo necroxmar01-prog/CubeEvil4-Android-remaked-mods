@@ -129,7 +129,7 @@ final class MusicStore {
   static boolean isSong(File f) {
     if (f.getName().startsWith(".") || !f.isFile()) return false;
     byte[] b = new byte[12];
-    try (InputStream in = new java.io.FileInputStream(f)) {
+    try (InputStream in = ShopFile.open(f)) {
       if (in.read(b) < 12) return false;
     } catch (IOException e) {
       return false;

@@ -596,7 +596,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     ImportManager imports = ((Re4Application) getApplication()).imports;
     // test switches of the core (port/scripts/test-core-app.ps1 passes them)
     settings = getIntent().getStringExtra("coreSettings");
-    if (settings == null) settings = "";
+    // (a build anybody may have takes none from outside: with them a computer could have the mods' pictures written out)
+    if (settings == null || (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) settings = "";
     // the error log of this run (the one before is kept for the report)
     CoreLog.start(this, settings);
     // how hot the device is: at the start, at each change, the headroom every 10 s (ThermalWatch; only told)
@@ -2405,6 +2406,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
   private void capture() {
     if (!tools) return;
+    // (a capture holds the picture's models and textures, the shop's mods among them)
+    if (ShopKeys.here(this)) { gameToast(R.string.ingame_capture_shop, Toast.LENGTH_LONG); return; }
     File dir = AppStorage.base(this);
     CoreBridge.gxDump(new File(dir, "gx-dumps").getAbsolutePath());
     gameToast(R.string.ingame_capture_saved, Toast.LENGTH_SHORT);

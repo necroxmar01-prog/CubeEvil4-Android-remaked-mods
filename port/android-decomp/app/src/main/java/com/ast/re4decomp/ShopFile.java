@@ -125,6 +125,17 @@ final class ShopFile {
     };
   }
 
+  /** This device's key once ShopKeys has it: for the readers that have no Context. */
+  static volatile byte[] key;
+
+  /** The contents of a mod's file, enciphered or not. */
+  static InputStream open(File f) throws IOException {
+    if (!is(f)) return new FileInputStream(f);
+    byte[] k = key;
+    if (k == null) throw new IOException("no key for " + f.getName());
+    return reading(f, k);
+  }
+
   static void copy(InputStream in, OutputStream out) throws IOException {
     byte[] b = new byte[1 << 16];
     for (int n; (n = in.read(b)) > 0;) out.write(b, 0, n);

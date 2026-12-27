@@ -1173,4 +1173,5 @@
     <string name="ingame_import_rvz_bad">ملف RVZ تالف أو لا يحتوي على قرص GameCube.</string>
     <string name="ingame_import_changed">تم استيراد القرص %1$d، لكن %2$d من %3$d ملفات تختلف عن القرص الأصلي (أولها: %4$s). الصورة تالفة أو معدّلة، وقد تتوقف اللعبة أو تتصرف بشكل مختلف. الأفضل استيراد نسخة من قرصك الأصلي.</string>
     <string name="ingame_import_stored">لم يحفظ هذا الجهاز أحد الملفات بشكل صحيح. وفّر مساحة وأعد تشغيله ثم استورد القرص %1$d مجددًا.</string>
+    <string name="ingame_capture_shop">لا يمكن الالتقاط: سينسخ مودات المكتبة. أزلها أولًا.</string>
 </resources>

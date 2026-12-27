@@ -27,8 +27,6 @@ import java.util.zip.ZipOutputStream;
  */
 final class ShopPacks {
   private static final long MAX_BYTES = 1L << 30;
-  /** What the app's own players read (Android's decoders take no enciphered file): plain, in the app's internal folder. */
-  private static final String[] PLAIN = {"music/", "codec/"};
 
   interface Progress { /** Bytes so far; false: stop. */ boolean at(long bytes); }
 
@@ -66,10 +64,32 @@ final class ShopPacks {
     return rel.length() == 0 ? null : rel.toString();
   }
 
+  /** Every file of the packs in `shop` that is still plain is enciphered in place (music and radio portraits were plain until
+   *  26.12.2026); not the .cubemod and the app's own hidden notes. How many. */
+  static int shut(File shop, byte[] key) throws IOException {
+    int n = 0;
+    File[] packs = shop.listFiles(File::isDirectory);
+    if (packs != null) for (File p : packs) if (!p.getName().startsWith(".")) n += shut(p, true, key);
+    return n;
+  }
+  private static int shut(File dir, boolean top, byte[] key) throws IOException {
+    int n = 0;
+    File[] all = dir.listFiles();
+    if (all != null) for (File f : all) {
+      if (f.getName().startsWith(".")) continue;
+      if (f.isDirectory()) { n += shut(f, false, key); continue; }
+      if (top && ModPack.isInfo(f.getName()) || ShopFile.is(f)) continue;
+      File part = new File(dir, "." + f.getName() + ".part");
+      ShopFile.encipher(f, part, key);
+      if (!part.renameTo(f)) { part.delete(); throw new IOException("cannot replace " + f.getName()); }
+      n++;
+    }
+    return n;
+  }
+
+  /** The .cubemod alone: name and number for the menu. */
   private static boolean plain(String rel) {
     String in = rel.substring(rel.indexOf('/') + 1).toLowerCase(Locale.ROOT);
-    if (in.startsWith("files/")) in = in.substring(6);
-    for (String p : PLAIN) if (in.startsWith(p)) return true;
     return !in.contains("/") && ModPack.isInfo(in);
   }
 

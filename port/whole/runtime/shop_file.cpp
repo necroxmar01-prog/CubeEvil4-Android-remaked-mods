@@ -183,6 +183,17 @@ void re4_shop_cipher(const unsigned char key[32], const unsigned char nonce[12],
     }
 }
 
+bool re4_mod_shut(const char* path)
+{
+    FILE* f = fopen(path, "rb");
+    unsigned char head[8];
+    const bool shut = f && fread(head, 1, sizeof(head), f) == sizeof(head) && memcmp(head, kMagic, 8) == 0;
+    if (f) {
+        fclose(f);
+    }
+    return shut;
+}
+
 FILE* re4_mod_fopen(const char* path)
 {
     FILE* f = fopen(path, "rb");

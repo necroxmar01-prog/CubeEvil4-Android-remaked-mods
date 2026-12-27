@@ -6,6 +6,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
@@ -57,7 +58,17 @@ public final class ShopTests {
     File pack = new File(shop, "Ashley Remake"), body = new File(pack, "em/pl01.drs");
     check(d.how == ModPack.Done.How.ADDED && ModSwitch.isOn(pack), "added and on");
     check(ShopFile.is(body) && !new String(Files.readAllBytes(body.toPath()), "ISO-8859-1").contains("SECRET"), "enciphered on the disk");
-    check(!ShopFile.is(new File(pack, "music/a.ogg")) && !new File(shop, "evil").exists() && !new File(shop, ".incoming").exists(), "music plain, nothing outside, no rest");
+    check(ShopFile.is(new File(pack, "music/a.ogg")) && !new File(shop, "evil").exists() && !new File(shop, ".incoming").exists(), "music enciphered too, nothing outside, no rest");
+    // a pack from before: its plain music is enciphered in place, once; the .cubemod and the app's notes stay
+    try (OutputStream o = new FileOutputStream(new File(pack, "music/old.mp3"))) { o.write("ID3 an old song".getBytes("UTF-8")); }
+    try (OutputStream o = new FileOutputStream(new File(pack, ".note"))) { o.write('x'); }
+    check(ShopPacks.shut(shop, key) == 1 && ShopPacks.shut(shop, key) == 0 && ShopFile.is(new File(pack, "music/old.mp3")) && !ShopFile.is(new File(pack, ".note"))
+        && ModPack.read(pack) != null, "the old plain ones enciphered");
+    ShopFile.key = key;
+    check(MusicStore.isSong(new File(pack, "music/old.mp3")) && MusicStore.isSong(new File(pack, "music/a.ogg")) == false, "a song read through its cipher");
+    ShopFile.key = null;
+    check(!MusicStore.isSong(new File(pack, "music/old.mp3")), "without the key nothing");
+    new File(pack, "music/old.mp3").delete(); new File(pack, ".note").delete();
     ByteArrayOutputStream plain = new ByteArrayOutputStream();
     try (InputStream in = ShopFile.reading(body, key)) { ShopFile.copy(in, plain); }
     check(plain.toString("UTF-8").equals("SECRET BODY"), "read back");

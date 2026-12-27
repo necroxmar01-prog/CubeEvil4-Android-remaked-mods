@@ -4311,8 +4311,8 @@ Java_com_ast_re4decomp_CoreBridge_start(JNIEnv *env, jclass, jstring gameRoot, j
       const auto eq = item.find('=');
       if (eq != std::string::npos && eq > 0 && item.compare(0, 4, "RE4_") == 0) {
         setenv(item.substr(0, eq).c_str(), item.substr(eq + 1).c_str(), 1);
-        // (the key of the shop's mod files stays out of the log, and so out of an error report)
-        LOG("setting %s", item.compare(0, 13, "RE4_SHOP_KEY=") == 0 ? "RE4_SHOP_KEY" : item.c_str());
+        // (the key and the place of the shop's mod files stay out of the log, and so out of an error report)
+        LOG("setting %s", item.compare(0, 9, "RE4_SHOP_") == 0 ? item.substr(0, eq).c_str() : item.c_str());
       }
       pos = end + 1;
     }

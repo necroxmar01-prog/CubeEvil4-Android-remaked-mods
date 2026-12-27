@@ -7,6 +7,9 @@
 // as it is; null when it cannot be opened or its key is not here.
 FILE* re4_mod_fopen(const char* path);
 
+// whether the file is one of them (enciphered)
+bool re4_mod_shut(const char* path);
+
 // ChaCha20 (RFC 8439) with the 32-bit block counter starting at offset / 64: n bytes of the stream from `offset` on,
 // XORed onto p
 void re4_shop_cipher(const unsigned char key[32], const unsigned char nonce[12], unsigned long long offset,

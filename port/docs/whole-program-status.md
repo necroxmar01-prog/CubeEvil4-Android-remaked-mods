@@ -27336,3 +27336,14 @@ DevJunior, 18:53, mit einem Bild (halb englisch, halb spanisch): „lo de la ins
 - 29 Texte `ingame_import_*` in elf Sprachen: Hinweis, Start, Überschrift, Knöpfe, Zustand der Discs mit Fassung, Fortschritt (lesen, entpacken, prüfen, kopieren), Ergebnis und die Fehler, gegen die man etwas tun kann. Seltene technische Fehler stehen hinter „Import fehlgeschlagen:“ weiter auf Englisch (`ImportText`).
 - Protokoll und Fehlerbericht bleiben Englisch (`RE4Import`). Der alte „classic“-Modus und der Datenordner der Fassung „sideload“ (hier nicht gebaut) bleiben Englisch.
 - Geprüft: `check_translations.py`, `MenuPagesTest.theStartScreenInSpanish`. Auf Geräten ungetestet.
+
+## 26.12.2026 (37): Mods aus dem Verzeichnis: nichts liegt mehr offen
+
+DevJunior, 19:24: „quiero que los mods se encripten después de descargarse del servidor, no quisiera fuga de datos y también que no se puedan encontrar fácilmente desde la app“. Die Pakete lagen schon verschlüsselt (ChaCha20, Schlüssel je Gerät hinter Androids Keystore) im inneren Ordner der App. Offen waren noch:
+
+- Musik und Funkbilder (`music/`, `codec/`): jetzt auch verschlüsselt. OGG, MP3 und WAV liest der Kern über `re4_mod_fopen`, anderes Androids Dekoder über eine eigene Datenquelle (ab Android 9). Schon Geladenes wird beim nächsten Start an Ort und Stelle verschlüsselt (`ShopPacks.shut`). Offen bleibt nur die `.cubemod` (Name, Nummer, Text).
+- Die Grafikaufnahme (R3) schrieb Modelle und Texturen in den gemeinsamen Ordner: Mit Mods aus dem Verzeichnis auf dem Gerät gibt es keine.
+- Prüfschalter des Kerns (`coreSettings`) ließen sich von einem Computer aus mitgeben, auch die Aufnahme: Eine nicht debugfähige App (alle Mods-Fassungen) nimmt keine mehr an.
+- Der Ort der Pakete steht nicht mehr im Protokoll. Schon vorher ausgeschlossen: „Von Handy zu Handy“, Mods teilen im Mehrspieler, das Studio, Sicherungen; der Schnellspeicher enthält nur den Spielstand.
+- Grenze: Auf einem Gerät mit Root lässt sich die laufende App auslesen.
+- Test: `ShopTests` (1246), Kern i686 und x86_64 („shut music“: WAV, OGG und MP3 klingen verschlüsselt gleich). Androids Dekoder mit verschlüsselten Dateien und Geräte ungetestet.
