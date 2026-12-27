@@ -243,7 +243,9 @@ final class ModsScreen extends AppWindow {
         if (gone) return;
         pictures.put(key, b);
         View v = list.findViewWithTag(key);
-        if (v instanceof ImageView) ((ImageView) v).setImageBitmap(b);
+        if (!(v instanceof ImageView)) return;
+        ((ImageView) v).setImageBitmap(b);
+        ((ViewGroup) v.getParent()).getChildAt(0).setVisibility(View.GONE);  // the letters below it
       });
     });
   }
@@ -318,6 +320,7 @@ final class ModsScreen extends AppWindow {
       p.setTag(key(r));
       p.setImageBitmap(pictures.get(key(r)));
       p.setAlpha(active ? 1f : .55f);
+      if (pictures.get(key(r)) != null) letters.setVisibility(View.GONE);
       frame.addView(p, new FrameLayout.LayoutParams(-1, -1));
     }
     v.addView(frame, new LinearLayout.LayoutParams(dp(84), dp(48)));
@@ -346,8 +349,12 @@ final class ModsScreen extends AppWindow {
       Switch turn = new Switch(activity);
       int[][] states = {new int[] {android.R.attr.state_checked}, new int[0]};
       turn.setThumbTintList(new ColorStateList(states, new int[] {0xfff6efdf, 0xff9aa5a9}));
-      turn.setTrackTintList(new ColorStateList(states, new int[] {GOLD, 0xff4a555a}));
-      turn.setTrackTintMode(android.graphics.PorterDuff.Mode.SRC_IN);
+      // (the theme's own track is three quarters transparent: on or off would hardly show)
+      StateListDrawable track = new StateListDrawable();
+      track.addState(states[0], track(GOLD));
+      track.addState(states[1], track(0xff3a4449));
+      turn.setTrackTintList(null);
+      turn.setTrackDrawable(track);
       turn.setChecked(r.on);
       StateListDrawable d = new StateListDrawable();
       d.addState(new int[] {android.R.attr.state_focused}, ring(0));
@@ -360,7 +367,7 @@ final class ModsScreen extends AppWindow {
       turn.setOnCheckedChangeListener((b, on) -> turn(r, on));
       v.addView(turn, after(new LinearLayout.LayoutParams(-2, dp(36)), 0));
     }
-    Button set = plain("⚙  " + s(r.choices() ? R.string.ingame_mods_configure : R.string.ingame_mods_details), 12, x -> { if (r.choices()) host.choose(r); else details(r); });
+    Button set = plain(r.choices() ? "⚙  " + s(R.string.ingame_mods_configure) : s(R.string.ingame_mods_details), 12, x -> { if (r.choices()) host.choose(r); else details(r); });
     set.setTag(R.id.mods_row, r.folder + "|set");
     v.addView(set, after(new LinearLayout.LayoutParams(-2, -2), 8));
     ImageButton bin = new ImageButton(activity);
@@ -455,6 +462,7 @@ final class ModsScreen extends AppWindow {
     d.setStroke(dp(2), GOLD);
     return d;
   }
+  private GradientDrawable track(int fill) { GradientDrawable d = shape(fill, fill, 10); d.setSize(dp(40), dp(20)); return d; }
   private Button plain(String label, int size, View.OnClickListener click) { return tinted(label, size, 0xff1b2225, 0xff39444a, CoreMenu.INK, click); }
   private Button golden(String label, int size, View.OnClickListener click) { return tinted(label, size, GOLD, 0xffe0bd7a, DARK, click); }
   private Button red(String label, int size, View.OnClickListener click) { return tinted(label, size, RED_FILL, RED_EDGE, RED_INK, click); }
