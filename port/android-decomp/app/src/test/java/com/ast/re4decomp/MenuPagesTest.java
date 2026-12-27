@@ -320,10 +320,12 @@ public class MenuPagesTest {
     }
   }
 
-  private static String words(android.app.Dialog d) {
+  private static String words(android.app.Dialog d) { return words((android.view.View) d.findViewById(android.R.id.content)); }
+  /** What is to be seen. */
+  private static String words(android.view.View root) {
     StringBuilder b = new StringBuilder();
     java.util.ArrayDeque<android.view.View> all = new java.util.ArrayDeque<>();
-    all.add(d.findViewById(android.R.id.content));
+    all.add(root);
     while (!all.isEmpty()) {
       android.view.View v = all.poll();
       if (v.getVisibility() != android.view.View.VISIBLE) continue;
@@ -363,7 +365,7 @@ public class MenuPagesTest {
       MainActivity screen = controller.get();
       Shadows.shadowOf(Looper.getMainLooper()).idle();
       android.view.View root = screen.findViewById(android.R.id.content);
-      String all = texts(root);
+      String all = words(root);
       for (String s : new String[] {"Iniciar juego", "Importar disco 1", "Importar disco 2", "Disco 1: falta", "Elige los archivos ISO/GCM/RVZ"})
         assertTrue(s + " in\n" + all, all.contains(s));
       for (String s : new String[] {"Start game", "Import Disc", "missing", "Requires"}) assertFalse(s + " in\n" + all, all.contains(s));
