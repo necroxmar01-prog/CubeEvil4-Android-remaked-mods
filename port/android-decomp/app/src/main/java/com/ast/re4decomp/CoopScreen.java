@@ -270,7 +270,7 @@ final class CoopScreen extends AppWindow {
     goLine.setText(there ? R.string.ingame_lobby_enter_line : !ready ? R.string.ingame_lobby_line : !his ? R.string.ingame_lobby_wait_other
         : hosts ? R.string.ingame_lobby_both : R.string.ingame_lobby_wait_host);
     if ((now & TwoPlayers.STARTS) != 0 && !here) { toGame(); return; }  // (the title's menu does the rest by itself)
-    state.setText(told(role, far, now, room));
+    state.setText(together && !here ? s(R.string.ingame_coop_here) : told(role, far, now, room));
     final TwoPlayers.Mods m = host.mods();
     final String ms = TwoPlayers.delay(now);
     delay.setText(m != null && m.phase == TwoPlayers.MODS_LOADING
