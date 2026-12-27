@@ -126,7 +126,7 @@ int main(int argc, char** argv)
     for (int i = 0; i < atoi(argv[7]); i++) {
         gOut.assign((size_t) W * H * 3, 0.0f);
         Screen s;
-        Scene<Screen> scene = {s, 0, 0, 0, 0};
+        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, 1};
         view(&scene.left, &scene.right, &scene.top, &scene.bottom, (float) W / H, 0.0f, 0.0f);
         gK = W / (scene.right - scene.left), gLeft = scene.left, gTop = scene.top;
         gQuads = 0;

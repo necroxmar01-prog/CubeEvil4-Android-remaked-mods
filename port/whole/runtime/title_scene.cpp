@@ -6,7 +6,7 @@
 // units 1..5 of the class IDC_TITLE, unit 6 what they hang on). While the main menu runs (titleMain), the first of them to be drawn draws a
 // forest at night instead (runtime/title_scene_draw.h: a path between trees, moonlight in the mist, leaves and grass in the wind;
 // an own work, made by port/tools/title_forest.cpp and title_scene.py, in data/title-scene.bin) and the others nothing. (Until his
-// "es muy diferente" the same evening flat shapes in brown: a chapel, a lantern, crows.) The logo, the menu, the
+// "es muy diferente" the same evening flat shapes in brown: a chapel, a lantern, crows.) The menu, the
 // copyright line and the logos before them stay the disc's. It fades with the units it stands for.
 //
 // (26.12.2026, his report: "no aparece el menú nuevo") That moving picture is the title of who has finished the game
@@ -113,6 +113,21 @@ unsigned load(u8* to)
         out += (bytes + 31) & ~31u;
     }
     return out;
+}
+
+// The title's other units: the disc's lettering (the figure, the words, their glow) lies in the middle, the copyright line low
+// in the picture; 1 for the lettering. The place is the drawn one: 0 the middle, 240 the upper edge of the 448 rows.
+const float kCopyright = -125.0f;
+
+int discsLogo(const ID_UNIT* u)
+{
+    float y = 0.0f;
+    for (int i = 0; i < 4; i++) {
+        Vec at, corner = u->ver[i];
+        PSMTXMultVec(*(Mtx*) &u->mat, &corner, &at);
+        y += at.y * 0.25f;
+    }
+    return y > kCopyright ? 1 : 0;
 }
 
 bool switchedOff()
@@ -267,7 +282,7 @@ ToGx gTo;
 // The scene over the whole picture; `shown` how far the units it stands for are faded in (0..1). The number of quads.
 int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown)
 {
-    Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f};
+    Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
     const float rows = (float) (rowBottom - rowTop);
     // `aspect` is the whole 448 rows' width to their height; the screen may show fewer of them
     view(&scene.left, &scene.right, &scene.top, &scene.bottom, aspect * 448.0f / rows, (float) rowTop / rows, (float) (448 - rowBottom) / rows);
@@ -343,8 +358,11 @@ void re4_title_scene_loop(void)
 // Patch 1047 (id_sys.cpp IdGeneralTrans, before a unit is drawn): 1 when the scene stands in for it
 int re4_title_scene(const ID_UNIT* u)
 {
-    if (gLoop <= 0 || u->classNo != IDC_TITLE || u->markNo < 1 || u->markNo > 5 || !ready()) {
+    if (gLoop <= 0 || u->classNo != IDC_TITLE || !ready()) {
         return 0;
+    }
+    if (u->markNo < 1 || u->markNo > 5) {
+        return discsLogo(u);  // the scene has its own lettering
     }
     gIdle = 0;
     if (gDrawn == gFrame) {
@@ -370,7 +388,7 @@ int re4_title_scene(const ID_UNIT* u)
 }
 
 // The runtime test: the title's units as the game hands them over; bits: 1 the scene not wanted, 2 taken before the title
-// loops, 4 the picture's copies (1..5) not taken, 8 another unit (the logo, the group, another class) taken
+// loops, 4 the picture's copies (1..5) or the disc's lettering not taken, 8 the copyright line or another class taken
 int re4_title_scene_units_test(void)
 {
     int bad = re4_title_scene_wanted() ? 0 : 1;
@@ -384,9 +402,13 @@ int re4_title_scene_units_test(void)
     bad |= re4_title_scene(&u) ? 2 : 0;
     re4_title_scene_loop();
     gDrawn = gFrame;  // (drawn already: nothing goes to the graphics chip here)
+    PSMTXIdentity(u.mat);
     for (int i = 0; i < 12; i++) {
         u.markNo = (u8) i;
-        bad |= (re4_title_scene(&u) != 0) == (i >= 1 && i <= 5) ? 0 : i >= 1 && i <= 5 ? 4 : 8;
+        u.mat[1][3] = -20.0f;
+        bad |= re4_title_scene(&u) ? 0 : 4;
+        u.mat[1][3] = -168.0f;  // where the copyright line stands (his picture of 26.12.2026)
+        bad |= (re4_title_scene(&u) != 0) == (i >= 1 && i <= 5) ? 0 : 8;
     }
     u.markNo = 1;
     u.classNo = IDC_TITLE_MENU;

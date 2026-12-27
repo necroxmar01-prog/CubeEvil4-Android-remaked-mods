@@ -27381,3 +27381,9 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - DevJunior: „Ya aparece pero mira es muy diferente“, „Quiero algo inspirado en ese“ (Video des Titels von 2023, nur für die Stimmung). Statt der flachen braunen Formen ein blauer Wald bei Nacht: Weg, Stämme, Laub, Gras, Mondlicht im Dunst. Eigene Arbeit, räumlich gerechnet (`port/tools/title_forest.cpp`), kein Bild und kein Modell eines Spiels, auch nicht dessen Schriftzug oder Bildaufbau.
 - Drei Ebenen mit eigener Form (CMPR + I4), die ferne mit weichem Licht in feinen Stufen (RGBA8); Laub und Gras geben dem Wind nach, die Lichtbahnen wechseln, dazu Dunst, Schwebeteilchen, fallende Blätter. `data/title-scene.bin` 2,0 MB gepackt (`title_inflate.h`), im Speicher 4 MB, nur im Titel.
 - Test: i686 und x86_64 ohne Fehler, armhf bis auf den bekannten Filmtest; mit dem GX-Renderer der App (OpenGL) gezeichnet, gleich der Vorschau, 17 Zeichenaufträge. Der Aufbau davor (41) lief auf seinem Telefon; dieser ist auf Geräten und mit Vulkan ungetestet.
+
+## 26.12.2026 (43): Titel: Gang den Weg entlang, eigener Schriftzug
+
+- DevJunior (22:25): „El menú va avanzando hacia delante ligeramente y hay que rediseñar las letras del logo“. Die Kamera geht langsam den Weg entlang (1 m in 45 s, jede Ebene nach ihrer Entfernung), der nächste Gang blendet sich 7 s lang ein: kein Ende, kein Sprung.
+- Schriftzug: eigener Entwurf mit dem Namen der App, CubeEvil4 (`port/tools/title_logo.py`; Buchstabenformen der freien Schrift Cinzel, OFL 1.1), nicht der eines Spiels. Der Schriftzug der Disc (alle Teile des Titels in der Bildmitte) wird im Titel ausgelassen, die Copyright-Zeile bleibt (`discsLogo`).
+- Test: i686 und x86_64 ohne Fehler, armhf bis auf den bekannten Filmtest; „titlescene“ prüft auch, was von der Disc wegbleibt. Mit dem GX-Renderer der App gezeichnet. Auf dem Gerät ungetestet.

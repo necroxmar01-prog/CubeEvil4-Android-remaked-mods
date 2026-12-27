@@ -11,7 +11,7 @@ namespace titlescene {
 
 // the pictures of data/title-scene.bin in their order, and one made here (kGlow: a soft round light, solid in its middle)
 enum {
-    kFar0, kFar1, kFarSoft, kMid0, kMid1, kMidShape0, kMidShape1, kNear0, kNear1, kNearShape0, kNearShape1, kShaft0, kShaft1, kMist,
+    kFar0, kFar1, kFarSoft, kMid0, kMid1, kMidShape0, kMidShape1, kNear0, kNear1, kNearShape0, kNearShape1, kShaft0, kShaft1, kMist, kLogo, kLogoShape,
     kFilePics, kGlow = kFilePics, kPics
 };
 // What a quad is drawn with: a mask (its colour the corners', its alpha theirs times the mask's), the far wood (its detail times
@@ -21,10 +21,10 @@ struct Stuff {
     unsigned char kind, pic, second;
     float part;  // the far wood's soft light lies over both halves: this half begins at `part` of it
 };
-enum { kSFar0, kSFar1, kSMid0, kSMid1, kSNear0, kSNear1, kSShaft0, kSShaft1, kSMist, kSGlow, kStuffs };
+enum { kSFar0, kSFar1, kSMid0, kSMid1, kSNear0, kSNear1, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kStuffs };
 static const Stuff kStuff[kStuffs] = {
     {kFarWood, kFar0, kFarSoft, 0.0f}, {kFarWood, kFar1, kFarSoft, 0.5f}, {kLayer, kMid0, kMidShape0, 0}, {kLayer, kMid1, kMidShape1, 0},
-    {kLayer, kNear0, kNearShape0, 0}, {kLayer, kNear1, kNearShape1, 0}, {kMask, kShaft0, 0, 0}, {kMask, kShaft1, 0, 0}, {kMask, kMist, 0, 0}, {kMask, kGlow, 0, 0}};
+    {kLayer, kNear0, kNearShape0, 0}, {kLayer, kNear1, kNearShape1, 0}, {kMask, kShaft0, 0, 0}, {kMask, kShaft1, 0, 0}, {kMask, kMist, 0, 0}, {kMask, kGlow, 0, 0}, {kLayer, kLogo, kLogoShape, 0}};
 enum { kOver, kAdd };  // over what is there / added to it
 
 struct Rgba {
@@ -38,6 +38,13 @@ struct Corner {
 
 const float kWide = 1440.0f, kHigh = 592.0f;
 const float kTau = 6.2831853f;
+
+// The way ahead (DevJunior: "va avanzando hacia delante ligeramente"): the camera walks down the path, kStride metres in the
+// time of one walk; everything grows from the point it walks to (kAheadX, kAheadY) as much as its distance says. After kWalk
+// seconds the walk melts into the next one, from the start, for kMelt seconds: it never ends and never jumps.
+const float kWalk = 38.0f, kMelt = 7.0f, kStride = 1.05f;
+const float kAheadX = 803.0f, kAheadY = 374.0f;
+const float kFarAway = 26.0f, kMidAway = 7.4f, kNearAway = 3.6f;  // metres: the far wood, the nearer trees, what is before us
 
 inline float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 inline float size(float v) { return v < 0.0f ? -v : v; }
@@ -83,6 +90,7 @@ template <class Sink>
 struct Scene {
     Sink& to;
     float left, right, top, bottom;  // what the screen shows of the design
+    float gone, share;               // metres walked; how far this walk has melted in (1: all)
 
     void rect(int stuff, int blend, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, Rgba a, Rgba b)
     {
@@ -101,11 +109,19 @@ struct Scene {
         return swell * (0.70f * wave(t / 4.1f - x / 620.0f + y / 900.0f) + 0.30f * wave(t / 1.7f - x / 210.0f + y / 340.0f));
     }
 
-    // A layer over the whole design in its two halves, as a net: the leaves above and the bushes and the grass below give way to
-    // the wind, the trunks between them hardly. `dx`: where it stands, `most`: how far leaves go, `c`: its brightness
-    void wood(int stuff, float dx, float most, float t, Rgba c)
+    // how much larger what is `away` metres off (on the ground: nearer, the lower it lies) looks after the way gone
+    float grown(float y, float away) const
     {
-        const int nx = most > 0.0f ? 18 : 1, ny = most > 0.0f ? 12 : 1;
+        const float low = y - kAheadY, floor = low > 1.0f ? 1295.0f / low : 1e6f;  // (the eye 1.45 m high, 893 px a metre at a metre)
+        const float z = floor < away ? floor : away;
+        return z / (z - gone);
+    }
+
+    // A layer over the whole design in its two halves, as a net: the leaves above and the bushes and the grass below give way to
+    // the wind, the trunks between them hardly. `away`: its distance, `dx`: where it stands, `most`: how far leaves go, `c`: its brightness
+    void wood(int stuff, float away, float dx, float most, float t, Rgba c)
+    {
+        const int nx = most > 0.0f ? 18 : 1, ny = most > 0.0f ? 12 : 24;
         for (int half = 0; half < 2; half++) {
             for (int j = 0; j < ny; j++) {
                 for (int i = 0; i < nx; i++) {
@@ -115,11 +131,13 @@ struct Scene {
                         const float x = kWide * 0.5f * ((float) half + u), y = -2.0f + 596.0f * v;
                         const float crown = clamp01((0.46f - v) / 0.40f), low = clamp01((v - 0.52f) / 0.22f) * clamp01((1.10f - v) / 0.30f);
                         const float give = 0.12f + 0.80f * crown + 1.05f * low;
-                        q[k].x = x + dx + (most > 0.0f ? most * give * wind(x, y, t) : 0.0f);
-                        q[k].y = y + (most > 0.0f ? most * 0.28f * give * wind(x + 330.0f, y, t * 0.83f) : 0.0f);
+                        const float g = most > 0.0f ? away / (away - gone) : grown(y, away);
+                        q[k].x = kAheadX + (x - kAheadX) * g + dx + (most > 0.0f ? most * give * wind(x, y, t) : 0.0f);
+                        q[k].y = kAheadY + (y - kAheadY) * g + (most > 0.0f ? most * 0.28f * give * wind(x + 330.0f, y, t * 0.83f) : 0.0f);
                         q[k].u = u;
                         q[k].v = v;
                         q[k].c = c;
+                        q[k].c.a = c.a * share;
                     }
                     to.quad(stuff + half, kOver, q);
                 }
@@ -128,7 +146,7 @@ struct Scene {
     }
 
     // The moonlight in the mist: two patterns that take turns, each brighter and dimmer as leaves pass above
-    void shafts(float share, float dx, float t)
+    void shafts(float strength, float dx, float t)
     {
         for (int p = 0; p < 2; p++) {
             const float turn = 0.5f + 0.5f * wave(t / 21.0f + 0.5f * (float) p), slide = 9.0f * wave(t / 27.0f + 0.3f * (float) p);
@@ -142,7 +160,7 @@ struct Scene {
                     q[k].y = -2.0f + 596.0f * v;
                     q[k].u = u;
                     q[k].v = v;
-                    const Rgba c = {0.150f, 0.400f, 0.660f, share * leaves * (0.38f + 0.62f * turn)};
+                    const Rgba c = {0.150f, 0.400f, 0.660f, strength * share * leaves * (0.38f + 0.62f * turn)};
                     q[k].c = c;
                 }
                 to.quad(kSShaft0 + p, kAdd, q);
@@ -165,26 +183,70 @@ struct Scene {
                     q[k].u = x / 1300.0f + shift;
                     q[k].v = (y + b * s) / 520.0f;
                     q[k].c = c;
-                    q[k].c.a = c.a * expf(-b * b) * expf(-off * off);
+                    q[k].c.a = c.a * share * expf(-b * b) * expf(-off * off);
                 }
                 to.quad(kSMist, kOver, q);
             }
         }
     }
 
+    // one walk down the path, `age` seconds after its start
+    void walk(float t, float age, float melted)
+    {
+        const float sway = wave(t / 37.0f);
+        const Rgba one = {1.0f, 1.0f, 1.0f, 1.0f}, half = {0.5f, 0.5f, 0.5f, 1.0f};
+        const Rgba haze = {0.115f, 0.265f, 0.420f, 0.34f}, low = {0.085f, 0.200f, 0.330f, 0.30f};
+        gone = kStride * age / (kWalk + kMelt);
+        share = melted;
+        wood(kSFar0, kFarAway, sway * 2.0f, 0.0f, t, one);
+        mist(372.0f, 70.0f, whole(t / 95.0f), 420.0f, haze);
+        shafts(0.98f, sway * 2.0f, t);
+        wood(kSMid0, kMidAway, sway * 6.0f, 2.3f, t, half);
+        mist(452.0f, 52.0f, -whole(t / 120.0f), 560.0f, low);
+        shafts(0.36f, sway * 6.0f, t + 40.0f);
+        wood(kSNear0, kNearAway, sway * 13.0f, 4.2f, t + 3.0f, half);
+    }
+
+    // The lettering in the upper part, a glint of the moon going over it now and then
+    void lettering(float t)
+    {
+        const float wide = (right - left) * 0.60f, w = wide < 770.0f ? wide : 770.0f, h = w * 0.25f, x0 = (left + right) * 0.5f - w * 0.5f, y0 = 196.0f - h * 0.5f;
+        const Rgba one = {1.0f, 1.0f, 1.0f, 1.0f};
+        rect(kSLogo, kOver, x0, y0, x0 + w, y0 + h, 0.0f, 0.0f, 1.0f, 1.0f, one, one);
+        const float at = whole(t / 11.0f) * 3.2f - 0.4f;  // (over it in a third of the time)
+        if (at > 1.4f) {
+            return;
+        }
+        for (int i = 0; i < 24; i++) {
+            Corner q[4];
+            for (int k = 0; k < 4; k++) {
+                const float u = (float) (i + (k == 1 || k == 2)) / 24.0f, v = k >= 2 ? 1.0f : 0.0f, off = (u + 0.10f * v - at) / 0.085f;
+                const Rgba c = {0.75f, 0.88f, 1.0f, 0.55f * expf(-off * off)};
+                q[k].x = x0 + w * u;
+                q[k].y = y0 + h * v;
+                q[k].u = u;
+                q[k].v = v;
+                q[k].c = c;
+            }
+            to.quad(kSLogo, kAdd, q);
+        }
+    }
+
     // the scene `t` seconds on
     void draw(float t)
     {
-        const float sway = wave(t / 37.0f);
-        const Rgba black = {0.0f, 0.0f, 0.0f, 1.0f}, one = {1.0f, 1.0f, 1.0f, 1.0f}, half = {0.5f, 0.5f, 0.5f, 1.0f};
+        const Rgba black = {0.0f, 0.0f, 0.0f, 1.0f}, front = {0.060f, 0.145f, 0.245f, 0.20f};
         flat(kOver, left, top, right, bottom, black, black);
-        const Rgba haze = {0.115f, 0.265f, 0.420f, 0.34f}, low = {0.085f, 0.200f, 0.330f, 0.30f}, front = {0.060f, 0.145f, 0.245f, 0.20f};
-        wood(kSFar0, sway * 2.0f, 0.0f, t, one);
-        mist(372.0f, 70.0f, whole(t / 95.0f), 420.0f, haze);
-        shafts(0.98f, sway * 2.0f, t);
-        wood(kSMid0, sway * 6.0f, 2.3f, t, half);
-        mist(452.0f, 52.0f, -whole(t / 120.0f), 560.0f, low);
-        shafts(0.36f, sway * 6.0f, t + 40.0f);
+        const float age = whole(t / kWalk) * kWalk;
+        if (age < kMelt) {  // the walk before still shows
+            const float m = age / kMelt;
+            walk(t, age + kWalk, 1.0f);
+            walk(t, age, m * m * (3.0f - 2.0f * m));
+        } else {
+            walk(t, age, 1.0f);
+        }
+        gone = 0.0f;
+        share = 1.0f;
         // motes, brighter where the light falls
         for (unsigned i = 0; i < 54; i++) {
             const float speed = 0.6f + 0.9f * dice(i * 5 + 1), z = whole(dice(i * 5 + 2) + t * speed / 34.0f), ph = dice(i * 5 + 3);
@@ -194,7 +256,6 @@ struct Scene {
             const Rgba c = {0.40f, 0.62f, 0.78f, clamp01(a)};
             rect(kSGlow, kAdd, x - r, y - r, x + r, y + r, 0.2f, 0.2f, 0.8f, 0.8f, c, c);
         }
-        wood(kSNear0, sway * 13.0f, 4.2f, t + 3.0f, half);
         // leaves coming down, turning
         for (unsigned i = 0; i < 16; i++) {
             const float near = dice(i * 7 + 501), z = whole(dice(i * 7 + 502) + t * (0.034f + 0.034f * near)), ph = dice(i * 7 + 503);
@@ -224,6 +285,7 @@ struct Scene {
                 to.quad(kSGlow, kOver, q);
             }
         }
+        lettering(t);
         if (top < 0.0f) flat(kOver, left, top, right, 0.0f, black, black);
         if (bottom > kHigh) flat(kOver, left, kHigh, right, bottom, black, black);
     }

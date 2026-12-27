@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Packs the title menu's forest (port/tools/title_forest.cpp, an own work of this project) for runtime/title_scene.cpp.
 
-  title_scene.py DIR_WITH_THE_BINS WIDTH HEIGHT OUT.bin
+  title_scene.py DIR_WITH_THE_BINS WIDTH HEIGHT OUT.bin LOGO.png      (the lettering: port/tools/title_logo.py)
 
 The file: "TSC2", the number of pictures (u32 little-endian), then per picture its GameCube texture format u16, width u16, height
 u16, 0 u16, the bytes u32, the packed bytes u32, and those: the texels as the graphics chip reads them, deflated. Pictures:
@@ -10,6 +10,7 @@ u16, 0 u16, the bytes u32, the packed bytes u32, and those: the texels as the gr
   3, 4  the nearer trees' colour (CMPR), twice as bright as it is; 5, 6 how much they cover (I4)
   7, 8, 9, 10  what stands before us, the same way
   11, 12  the moonlight in the mist, two patterns (I8); 13 mist (I8), goes on at its edges
+  14, 15  the lettering's colour (CMPR) and shape (I4)
 """
 import struct
 import sys
@@ -136,6 +137,8 @@ def main():
         s = cv2.resize(cv2.GaussianBlur(s, (0, 0), 1.2), (512, 208), interpolation=cv2.INTER_CUBIC)
         pics.append((1, np.clip(s / np.percentile(s, 99.7), 0, 1)))
     pics.append((1, np.clip(noise(256, 128, (5, 6), 5, 40) * 1.35 - .15, 0, 1)))
+    logo = cv2.cvtColor(cv2.imread(sys.argv[5], cv2.IMREAD_UNCHANGED), cv2.COLOR_BGRA2RGBA).astype(np.float32) / 255
+    pics += [(0xE, logo[..., :3]), (0, logo[..., 3])]
     out = bytearray(b"TSC2" + struct.pack("<I", len(pics)))
     for f, m in pics:
         raw = {0: i4, 1: i8, 6: rgba8, 0xE: cmpr}[f](m)
