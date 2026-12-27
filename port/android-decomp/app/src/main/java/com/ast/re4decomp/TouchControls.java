@@ -502,7 +502,7 @@ final class TouchControls implements CoreTouch.Host {
       for (RetroTouchControl c : view.getCurrentLayout().getControls()) {
         if (c.getType() == RetroTouchControl.Type.BUTTON ? TITLE.contains(c.getActionId()) : c.getType() != RetroTouchControl.Type.LOOK_ZONE) kept.add(c.copy());
       }
-      view.setNavigationLayout(new RetroTouchLayout(LAYOUT_ID + "-title", kept));
+      view.setNavigationLayout(new RetroTouchLayout(LAYOUT_ID + "title", kept));
     }
     inTitle = on;
     view.setEditButtonVisible(!on);  // (its editor is for the whole layout)
