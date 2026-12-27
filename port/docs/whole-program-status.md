@@ -27375,3 +27375,9 @@ DevJunior, 19:50 und 19:51 („COOPERATIVO“ ist auf seinem Handy zu sehen).
 - DevJunior (Bericht 20261226-213203): „no aparece el menú nuevo“. Das wandernde Titelbild, an dem die Szene hing, gibt es nur nach dem Durchspielen (`EXT_HARD_MODE`, Anordnung 7 der `title.dat`); vorher zeigt der Titel Anordnung 6 mit einem stehenden Bild, `titleLoop` läuft nie. Im Eintrag (39) übersehen.
 - Patch 1047: Mit der Szene nimmt der Titel immer Anordnung 7 (`re4_title_scene_wanted`); sie gilt, solange das Hauptmenü läuft, auch beim Ausblenden nach dem Laden. Ins Protokoll kommt einmal, woraus der Titel besteht („title: unit …“).
 - Test: i686, x86_64 und armhf ohne Fehler (armhf bis auf den bekannten Filmtest), „titlescene“ prüft jetzt auch, welche Teile des Titels die Szene übernimmt. Mit der echten `title.dat` ungetestet: ob Anordnung 7 weitere Figuren enthält, zeigt erst das Gerät.
+
+## 26.12.2026 (42): Titelbild als nächtlicher Wald
+
+- DevJunior: „Ya aparece pero mira es muy diferente“, „Quiero algo inspirado en ese“ (Video des Titels von 2023, nur für die Stimmung). Statt der flachen braunen Formen ein blauer Wald bei Nacht: Weg, Stämme, Laub, Gras, Mondlicht im Dunst. Eigene Arbeit, räumlich gerechnet (`port/tools/title_forest.cpp`), kein Bild und kein Modell eines Spiels, auch nicht dessen Schriftzug oder Bildaufbau.
+- Drei Ebenen mit eigener Form (CMPR + I4), die ferne mit weichem Licht in feinen Stufen (RGBA8); Laub und Gras geben dem Wind nach, die Lichtbahnen wechseln, dazu Dunst, Schwebeteilchen, fallende Blätter. `data/title-scene.bin` 2,0 MB gepackt (`title_inflate.h`), im Speicher 4 MB, nur im Titel.
+- Test: i686 und x86_64 ohne Fehler, armhf bis auf den bekannten Filmtest; mit dem GX-Renderer der App (OpenGL) gezeichnet, gleich der Vorschau, 17 Zeichenaufträge. Der Aufbau davor (41) lief auf seinem Telefon; dieser ist auf Geräten und mit Vulkan ungetestet.
