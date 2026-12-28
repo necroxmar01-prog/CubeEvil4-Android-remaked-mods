@@ -178,6 +178,13 @@ public final class ShopTests {
     check(packs.get(3).pack.author.equals("Dev") && packs.get(3).pack.about.equals("Una prueba"), "the pack's words");
     install(Files.readAllBytes(ShopPacks.part(packs.get(2), 1, work).zip.toPath()), shop, key, false);
     check(new File(shop, "Mi Pistola/em/wep02.drs").isFile() && !new File(shop, "Mi Pistola/screenshot.PNG").exists(), "no picture among the files");
+    // a modest phone gets the light version where there is one, not over the mod it has, each once
+    List<ShopCards.Card> modest = Arrays.asList(card("pueblo", "Pueblo", 1, 1, 1, "", "", 0), card("voces", "Voces", 1, 1, 1, "", "", 0), card("pueblo-ligero", "Pueblo (ligero)", 1, 1, 1, "", "", 0));
+    java.util.Set<String> own = new java.util.HashSet<>(Arrays.asList("pueblo"));
+    List<ShopCards.Card> got = ShopCards.light(modest, modest, new java.util.HashSet<>());
+    check(got.size() == 2 && got.get(0).id.equals("pueblo-ligero") && got.get(1).id.equals("voces"), "the light version");
+    check(ShopCards.light(modest.subList(0, 1), modest, own).get(0).id.equals("pueblo"), "the mod it has is updated");
+
     List<ShopCards.Card> all = Arrays.asList(card("a", "Leon Árbol", 2, 50, 9, "Pepe", "character", 4), card("b", "Bosque", 1, 10, 30, "Ana", "weapon", 9), card("c", "Voces", 3, 70, 20, "", "sound", 0));
     java.util.Map<String, Integer> have = new java.util.HashMap<>();
     check(ids(ShopCards.pick(all, 0, "", ShopCards.BY_DOWNLOADS, have)).equals("bac") && ids(ShopCards.pick(all, 0, "", ShopCards.BY_DATE, have)).equals("bca")

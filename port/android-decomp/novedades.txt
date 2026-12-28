@@ -2,6 +2,7 @@
 - Versión 1.4.1.
 - Equipos modestos: una instalación nueva empieza ya con ajustes ligeros, y hay resolución 0,75×.
 - Opción nueva para todos: aligerar enemigos lejanos.
+- Biblioteca de mods: los equipos modestos reciben la versión ligera de cada mod cuando existe.
 - Leon sin arma camina con un ritmo más tranquilo.
 - Apuntado táctil: la mira se queda donde la dejas y se afina con el dedo lento.
 - Leon herido camina y trota como en Resident Evil 6, con o sin arma, y sano camina así cuando no lleva arma (pide el paquete de combate v26).
@@ -22,6 +23,7 @@
 - Version 1.4.1.
 - Modest devices: a new installation starts with light settings, and there is a 0.75× resolution.
 - New option for everyone: spare far enemies.
+- Mod library: modest devices get a mod's light version where there is one.
 - Leon walks at a calmer pace with empty hands.
 - Touch aiming: the aim stays where you leave it, and a slow finger aims finely.
 - A hurt Leon walks and jogs as in Resident Evil 6, armed or not, and unhurt he walks that way with empty hands (needs the combat pack v26).

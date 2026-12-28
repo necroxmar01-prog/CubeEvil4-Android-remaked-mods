@@ -27677,3 +27677,9 @@ DevJunior: „¿qué más podemos optimizar para teléfonos gama baja?“ … �
 DevJunior mit Film: „las animaciones de re6 de caminar a veces van aceleradas o el ritmo es muy rápido“. Am Film gemessen: 2,14 Schritte je Sekunde (mit Waffe 1,71). Der Ablauf lief mit 0,97, aber RE6s Schritte sind kürzer als die des Spieltempos. `kBarePace` 0,88 und der Ablauf um den ganzen Rest langsamer statt um die Wurzel (Füße gleiten nicht): rund 1,8. Test: `finishers` mit dem Paket.
 
 `room_village_build.py --light`: zwei Fünftel der Pflanzen, Blätter und Schwaden, keine plastischen Ziegel: 225 Tsd. Eckpunkte wie das Dorf der Disc (Paket v10: 266 Tsd.); ohne die Option Byte für Byte v10.
+
+### 28.12.2026 (82): Leichte Fassungen der Mods
+
+- `port/tools/skin_light.py`: ein Skin-Paket mit rund 40 bis 60 % weniger Eckpunkten (Haare und Körper, `skin_slim.reduce_model` mit Gewicht auf den Normalen); Gesichter unverändert. Requiem 76 auf 48 Tsd., RPD 58 auf 33 Tsd., Ashley Remake 60 auf 25 Tsd.: diese Punkte biegt der Prozessor in jedem Bild an die Knochen.
+- Kennung mit `-ligero`: Auf Geräten mit dem Profil „Niedrig“ lädt der Mod-Laden statt des Mods seine leichte Fassung (`ShopCards.light`), außer der Mod ist schon da.
+- Test: ShopTests, Bilder am PC (Studio-Ansicht). Auf dem Gerät ungetestet.

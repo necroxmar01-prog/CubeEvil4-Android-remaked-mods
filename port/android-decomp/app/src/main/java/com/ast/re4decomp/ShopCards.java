@@ -44,6 +44,21 @@ final class ShopCards {
 
   static final int SHOTS = 4;
 
+  /** A mod's version for modest phones is a card of its own, by this ending of its id. */
+  static final String LIGHT = "-ligero";
+
+  /** What a phone with the profile "Low" gets for the cards asked for (DevJunior, 28.12.2026): the light version where there
+   *  is one, the mod itself where it is here already (`have`: its update) or asked for with the light one. */
+  static List<Card> light(List<Card> many, List<Card> all, java.util.Set<String> have) {
+    final java.util.Map<String, Card> by = new java.util.LinkedHashMap<>();
+    for (Card c : many) {
+      Card take = c;
+      if (!have.contains(c.id)) for (Card o : all) if (o.id.equals(c.id + LIGHT)) take = o;
+      by.put(take.id, take);
+    }
+    return new ArrayList<>(by.values());
+  }
+
   /** The pictures' places as the page shows them: its own, else the card's square one (0), else none. */
   static List<Integer> places(Card c) {
     List<Integer> out = new ArrayList<>(c.shots.keySet());

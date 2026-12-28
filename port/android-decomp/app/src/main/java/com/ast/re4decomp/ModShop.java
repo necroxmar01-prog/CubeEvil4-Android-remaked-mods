@@ -492,8 +492,10 @@ final class ModShop {
     screen.tell(text, came && host.restart() != null);
   }
 
-  private void download(List<ShopCards.Card> many) {
+  private void download(List<ShopCards.Card> wanted) {
     if (loading()) return;
+    final boolean modest = PerfProfile.active(activity.getSharedPreferences(CoreActivity.GRAPHICS_PREFS, android.content.Context.MODE_PRIVATE)) == PerfProfile.LOW;
+    final List<ShopCards.Card> many = modest ? ShopCards.light(wanted, cards, installed().keySet()) : wanted;
     final AtomicBoolean x = loading = new AtomicBoolean();
     awake(true);
     lastId = many.get(0).id;

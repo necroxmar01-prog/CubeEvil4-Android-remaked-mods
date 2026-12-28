@@ -281,12 +281,19 @@ def meshopt():
     return _MESHOPT
 
 
-def reduce_model(b, share, error=0.01):
+def reduce_model(b, share, error=0.01, shading=0.0, still=None):
     """The model with about `share` of its triangles: each part simplified on its own (its corners: the index records,
-    so a corner with another normal or texture coordinate is another vertex and the seams stay)."""
+    so a corner with another normal or texture coordinate is another vertex and the seams stay). `shading`: how much a
+    turned normal counts beside the shape (0: not at all). `still`: positions (a mask) that stay as they are."""
     import ctypes
     lib = meshopt()
     P = G.positions(b).astype(np.float32)
+    N = None
+    if shading > 0:
+        o, n = sections(b)["nrm"]
+        rs = record_sizes(b)[0]["nrm"]
+        N = np.frombuffer(b[o:o + n // rs * rs], ">i1" if rs == 4 else ">i2").reshape(-1, 4)[:, :3].astype(np.float32)
+        N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)
     # the positions a face shape moves (blink, mouth) stay: their lids and lips keep their rows
     moving = set()
     sec = sections(b)
@@ -317,10 +324,14 @@ def reduce_model(b, share, error=0.01):
         V = np.ascontiguousarray(P[[r[0] for r in verts]], dtype=np.float32)
         I = np.ascontiguousarray(idx, dtype=np.uint32)
         out = np.zeros_like(I)
+        if N is not None:
+            A = np.ascontiguousarray(N[[r[1] for r in verts]], dtype=np.float32)
+            W = np.ascontiguousarray([shading] * 3, dtype=np.float32)
         target = max(3, int(len(I) * share) // 3 * 3)
-        L = np.ascontiguousarray([1 if r[0] in moving else 0 for r in verts], dtype=np.uint8)
+        L = np.ascontiguousarray([1 if r[0] in moving or (still is not None and still[r[0]]) else 0 for r in verts], dtype=np.uint8)
         n = lib.meshopt_simplifyWithAttributes(out.ctypes.data, I.ctypes.data, len(I), V.ctypes.data, len(V), 12,
-                                               None, 0, None, 0, L.ctypes.data, target, ctypes.c_float(error), 0,
+                                               A.ctypes.data if N is not None else None, 12 if N is not None else 0,
+                                               W.ctypes.data if N is not None else None, 3 if N is not None else 0, L.ctypes.data, target, ctypes.c_float(error), 0,
                                                None)
         new = [(verts[out[k]], verts[out[k + 1]], verts[out[k + 2]]) for k in range(0, n, 3)]
         kept.append(new)
