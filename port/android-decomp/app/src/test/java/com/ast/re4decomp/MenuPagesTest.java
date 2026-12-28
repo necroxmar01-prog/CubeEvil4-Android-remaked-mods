@@ -258,17 +258,17 @@ public class MenuPagesTest {
     t.update();
     com.ast.retrotouch.RetroTouchView view = (com.ast.retrotouch.RetroTouchView) t.view();
     java.util.List<String> all = actions(view);
-    assertTrue(all.toString(), all.contains(CoreTouch.JOG) && all.contains(CoreTouch.A) && all.contains(CoreTouch.L));
+    assertTrue(all.toString(), all.contains(CoreTouch.RELOAD) && all.contains(CoreTouch.A) && all.contains(CoreTouch.L));
     t.setTitle(true);
     java.util.List<String> few = actions(view);
     assertTrue(few.toString(), few.contains(CoreTouch.A) && few.contains(CoreTouch.B) && few.contains(CoreTouch.START) && few.contains(CoreTouch.MENU));
-    assertFalse(few.toString(), few.contains(CoreTouch.JOG) || few.contains(CoreTouch.L) || few.contains(CoreTouch.MELEE) || few.contains(CoreTouch.X));
+    assertFalse(few.toString(), few.contains(CoreTouch.RELOAD) || few.contains(CoreTouch.L) || few.contains(CoreTouch.MELEE) || few.contains(CoreTouch.X));
     boolean pad = false;
     for (com.ast.retrotouch.RetroTouchControl c : view.getCurrentLayout().getControls()) pad |= c.getType() == com.ast.retrotouch.RetroTouchControl.Type.D_PAD;
     assertTrue("the cross stays", pad);
     t.setTitle(true, true);
     java.util.List<String> card = actions(view);
-    assertTrue("the saved games take X and Y: " + card, card.contains(CoreTouch.X) && card.contains(CoreTouch.Y) && card.contains(CoreTouch.A) && !card.contains(CoreTouch.JOG));
+    assertTrue("the saved games take X and Y: " + card, card.contains(CoreTouch.X) && card.contains(CoreTouch.Y) && card.contains(CoreTouch.A) && !card.contains(CoreTouch.RELOAD));
     t.setTitle(true, false);
     assertEquals(few, actions(view));
     t.setTitle(false);
@@ -561,6 +561,63 @@ public class MenuPagesTest {
       out.getParentFile().mkdirs();
       try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
     }
+  }
+
+  /** The CUBE style of the touch controls (DevJunior's drawing, 27.12.2026): drawn, its layout apart from the others'. */
+  @Test @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+  @Config(sdk = 33, application = Re4Application.class, shadows = MenuPagesTest.Bridge.class, qualifiers = "es-w914dp-h411dp-land-xhdpi")
+  public void theTouchButtonsOfGlass() throws Exception {
+    android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
+    android.content.SharedPreferences p = c.getSharedPreferences(TouchLayoutFile.PREFS, 0);
+    TouchControls.Host host = new TouchControls.Host() {
+      @Override public void select(boolean down, boolean finger) { }
+      @Override public void editing(boolean on) { }
+      @Override public void send() { }
+      @Override public void r3(boolean down) { }
+      @Override public void dodge(boolean down) { }
+      @Override public void melee() { }
+      @Override public void crouch() { }
+      @Override public void zoom(int direction, boolean down) { }
+    };
+    TouchControls t = new TouchControls(c, new CoreInput(), TouchShowRule.FORCE, host);
+    assertEquals(TouchStyle.CUBE, t.look());
+    java.io.File cuts = java.io.File.createTempFile("cuts", "dat");
+    try (java.io.FileOutputStream f = new java.io.FileOutputStream(cuts)) {
+      f.write(new byte[] {'S', 'C', 'T', '1', 0x23, 0, 0, 0, 0, 0, 0x2C, 0, 0x2E, 0, 0, 0, 1, 0, 0, 0});
+    }
+    t.setShortcuts(cuts, () -> true);
+    final int w = 1828, h = 822;
+    for (android.view.View v : new android.view.View[] {t.view(), t.glass()}) v.layout(0, 0, w, h);
+    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+    b.eraseColor(0xff3c4238);
+    android.graphics.Canvas canvas = new android.graphics.Canvas(b);
+    assertEquals("RetroTouch only takes the fingers", 0f, t.view().getAlpha(), 0f);
+    assertEquals(1f, t.glass().getAlpha(), 0f);
+    t.glass().draw(canvas);
+    assertNotEquals("FIRE", 0xff3c4238, b.getPixel((int) (0.795f * w), (int) (0.60f * h)));
+    java.io.File out = new java.io.File("build/shots/touch.jpg");
+    out.getParentFile().mkdirs();
+    try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
+    // another style and back: each its own layout, the player's kept
+    p.edit().putString(TouchLayoutFile.KEY, "{\"mine\":1}").commit();
+    assertTrue(TouchControls.swapSet(p, false));
+    assertNull(p.getString(TouchLayoutFile.KEY, null));
+    p.edit().putString(TouchLayoutFile.KEY, "{\"old\":1}").commit();
+    assertTrue(TouchControls.swapSet(p, true));
+    assertEquals("{\"mine\":1}", p.getString(TouchLayoutFile.KEY, null));
+    assertFalse(TouchControls.swapSet(p, true));
+    assertTrue(TouchControls.swapSet(p, false));
+    assertEquals("{\"old\":1}", p.getString(TouchLayoutFile.KEY, null));
+    p.edit().clear().commit();
+    t.setLook(TouchStyle.RE);
+    assertEquals(0f, t.glass().getAlpha(), 0f);
+    assertEquals(1f, t.view().getAlpha(), 0f);
+    t.setLook(TouchStyle.CUBE);
+    assertEquals(0f, t.view().getAlpha(), 0f);
+    // buttons arranged before there was CUBE, no style chosen: RE as before
+    p.edit().clear().putString(TouchLayoutFile.KEY, TouchControls.defaultLayout().toJson()).commit();
+    assertEquals(TouchStyle.RE, new TouchControls(c, new CoreInput(), TouchShowRule.FORCE, host).look());
+    p.edit().clear().commit();
   }
 
   /** What a new installation starts with, and one from before keeps (DevJunior, 27.12.2026; FirstSetup). */

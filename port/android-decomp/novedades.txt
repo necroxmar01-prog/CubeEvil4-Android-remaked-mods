@@ -1,4 +1,5 @@
 [es]
+- Controles táctiles nuevos, estilo CUBE: botones de cristal con su nombre; disparar e interactuar van por separado.
 - Apuntado automático nuevo: salta al enemigo, lo sigue sin rebotar y ayuda también con los controles táctiles.
 - Forma de juego: elige Original o Mejorada en el menú.
 - Cooperativo: sala con "Estoy listo" e "Iniciar partida"; en la misma Wi-Fi los equipos se encuentran en más redes.
@@ -8,6 +9,7 @@
 - Cruceta de accesos rápidos como en el remake.
 - La app se actualiza sola desde aquí.
 [en]
+- New touch controls, CUBE style: glass buttons with their names; fire and interact are separate.
 - New auto aim: snaps to the enemy, follows without bouncing, and helps with touch controls too.
 - Way to play: choose Original or Improved in the menu.
 - Co-op: a lobby with "I'm ready" and "Start game"; devices on the same Wi-Fi find each other on more networks.

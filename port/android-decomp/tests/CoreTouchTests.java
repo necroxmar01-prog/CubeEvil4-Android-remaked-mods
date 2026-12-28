@@ -426,6 +426,7 @@ public final class CoreTouchTests {
 
     aimSticks(in, t);
     layout();
+    glass();
     System.out.println("CoreTouchTests: " + checks + " checks passed");
   }
 
@@ -604,7 +605,7 @@ public final class CoreTouchTests {
       check(CoreTouch.label(a).equals(CoreTouch.LABELS[i]));
       boolean noButton = a.equals(CoreTouch.MENU) || a.equals(CoreTouch.R3) || a.equals(CoreTouch.RELOAD)
           || a.equals(CoreTouch.JOG) || a.equals(CoreTouch.DODGE) || a.equals(CoreTouch.MELEE)
-          || a.equals(CoreTouch.SLASH) || a.equals(CoreTouch.CROUCH) || CoreTouch.isStick(a) || CoreTouch.isZoom(a);  // app / C stick / zoom actions
+          || a.equals(CoreTouch.SLASH) || a.equals(CoreTouch.CROUCH) || a.equals(CoreTouch.FIRE) || CoreTouch.isStick(a) || CoreTouch.isZoom(a);  // app / C stick / zoom actions
       check(noButton ? CoreTouch.gcButton(a) == 0 : CoreTouch.gcButton(a) != 0);
     }
     Set<String> ids = new HashSet<>(), used = new HashSet<>();
@@ -626,6 +627,7 @@ public final class CoreTouchTests {
     // RetroTouch's limits (RetroTouchLayout.validate), with room for R3
     Set<String> placed = new HashSet<>(registered);
     placed.remove(CoreTouch.R3);
+    placed.remove(CoreTouch.FIRE);  // (the CUBE style's, glass())
     placed.remove(CoreTouch.C_STICK);
     placed.remove(CoreTouch.ZOOM_IN);
     placed.remove(CoreTouch.ZOOM_OUT);
@@ -661,6 +663,54 @@ public final class CoreTouchTests {
     CoreTouch.Control look = CoreTouch.LAYOUT[0];
     check(look.kind == CoreTouch.LOOK && look.x - look.width / 2 == 0.5f && look.x + look.width / 2 == 1f
         && look.height == 1f);
+  }
+
+  /** The CUBE style's layout: every button once, inside the screen, apart from each other from 4:3 to 20:9; FIRE and A. */
+  static void glass() {
+    Set<String> used = new HashSet<>();
+    int buttons = 0;
+    float k = (float) Math.sqrt(1.15);
+    for (float aspect : new float[] {4f / 3, 16f / 9, 20f / 9}) {
+      used.clear();
+      buttons = 0;
+      for (CoreTouch.Control a : CoreTouch.GLASS_LAYOUT) {
+        if (a.kind == CoreTouch.LOOK) continue;
+        if (a.kind == CoreTouch.BUTTON) buttons++;
+        check(used.add(a.id));
+        float half = a.height / 2;
+        check(a.x * aspect - half >= 0 && a.x * aspect + half <= aspect && a.y - half >= 0 && a.y + half <= 1);
+        for (CoreTouch.Control b : CoreTouch.GLASS_LAYOUT) {
+          if (b == a || b.kind == CoreTouch.LOOK || a.kind == CoreTouch.DPAD) continue;
+          double way;
+          if (b.kind == CoreTouch.DPAD) {
+            float h = b.height / 2, bx = b.x * aspect, ax = a.x * aspect;
+            way = Math.hypot(ax - Math.max(bx - h, Math.min(ax, bx + h)), a.y - Math.max(b.y - h, Math.min(a.y, b.y + h)));
+            check(way >= a.height / 2 * k);
+          } else {
+            way = Math.hypot((a.x - b.x) * aspect, a.y - b.y);
+            check(way >= (a.height + b.height) / 2 * k);
+          }
+        }
+      }
+    }
+    check(buttons <= 16 && used.contains(CoreTouch.FIRE) && used.contains(CoreTouch.A));
+    // FIRE: A with a gun or the knife up, also when the aim is let go first; else a blow; A's own button holds on
+    CoreInput in = new CoreInput();
+    CoreTouch t = new CoreTouch(in, new Host());
+    CoreInput.fistsOn = true;
+    t.action(CoreTouch.FIRE, true);
+    check((in.pad()[0] & CoreInput.GC_A) == 0);
+    t.action(CoreTouch.FIRE, false);
+    t.action(CoreTouch.R, true);
+    t.action(CoreTouch.FIRE, true);
+    check((in.pad()[0] & CoreInput.GC_A) != 0);
+    t.action(CoreTouch.R, false);
+    t.action(CoreTouch.A, true);
+    t.action(CoreTouch.FIRE, false);
+    check((in.pad()[0] & CoreInput.GC_A) != 0);
+    t.action(CoreTouch.A, false);
+    check((in.pad()[0] & CoreInput.GC_A) == 0);
+    CoreInput.fistsOn = false;
   }
 
   static boolean overlap(CoreTouch.Control a, CoreTouch.Control b) {

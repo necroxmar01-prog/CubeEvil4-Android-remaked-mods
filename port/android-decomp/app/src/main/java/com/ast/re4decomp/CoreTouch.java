@@ -65,6 +65,9 @@ final class CoreTouch {
       // HIT the fists' next blow (a kick, the shoulder charge while running, the stomp on one lying; CoreBridge.fistsPress),
       // SLASH a tap of L, the knife's or the hatchet's combo and the parry, DUCK the crouch at once
       MELEE = "melee", SLASH = "slash", CROUCH = "crouch",
+      // the CUBE style's large button (DevJunior's drawing, 27.12.2026: FIRE and INTERACT apart): A while a gun or the
+      // knife is up, else HIT's blow; A stays what it is, the game's action
+      FIRE = "fire",
       // the C stick as an analog stick the editor adds (RetroTouch's stick action, registerStickAction)
       C_STICK = "cstick",
       // the aim stick (R held, its tilt aims) and the knife stick (L held), sticks the editor adds (1.0)
@@ -84,9 +87,9 @@ final class CoreTouch {
    * graphics capture for error reports, as on a controller; not in the default layout, the editor
    * adds it.
    */
-  static final String[] ACTIONS = {A, B, RELOAD, JOG, DODGE, MELEE, SLASH, CROUCH, X, Y, Z, L, R, START, MENU, R3, C_STICK, ZOOM_IN, ZOOM_OUT, AIM_STICK,
+  static final String[] ACTIONS = {A, B, RELOAD, JOG, DODGE, MELEE, SLASH, CROUCH, FIRE, X, Y, Z, L, R, START, MENU, R3, C_STICK, ZOOM_IN, ZOOM_OUT, AIM_STICK,
       KNIFE_STICK};
-  static final String[] LABELS = {"A", "B", "RLOAD", "JOG", "ROLL", "HIT", "SLASH", "DUCK", "X", "Y", "Z", "L", "R", "START", "MENU", "R3", "C", "+", "\u2212",
+  static final String[] LABELS = {"A", "B", "RLOAD", "JOG", "ROLL", "HIT", "SLASH", "DUCK", "FIRE", "X", "Y", "Z", "L", "R", "START", "MENU", "R3", "C", "+", "\u2212",
       "AIM", "KNIFE"};
   // the GameCube's official colours (the project owner's palette, 19.10.2026): A green, B red,
   // Z purple, the C stick yellow, the others grey (RetroTouch writes dark labels on the light grey
@@ -95,7 +98,7 @@ final class CoreTouch {
       GC_GREY = rgb(0xDD, 0xDD, 0xDD), GC_YELLOW = rgb(0xF7, 0xC8, 0x1E);
   /** The border of every button (wish of the project owner, 03.11.2026). */
   static final int BORDER = 0xFF3E3C29;
-  static final int[] COLOURS = {GC_GREEN, GC_RED, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_PURPLE, GC_GREY, GC_GREY, GC_GREY, GC_GREY,
+  static final int[] COLOURS = {GC_GREEN, GC_RED, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_GREY, GC_PURPLE, GC_GREY, GC_GREY, GC_GREY, GC_GREY,
       GC_GREY, GC_YELLOW, GC_GREY, GC_GREY, GC_GREY, GC_GREY};
 
   /** Whether an action zooms (the editor's + and -), not a GameCube button. */
@@ -159,6 +162,26 @@ final class CoreTouch {
       Control.button(CROUCH, 0.585f, 0.74f, 0.08f),
       Control.button(MENU, 0.42f, 0.08f, 0.085f),
       Control.button(START, 0.58f, 0.08f, 0.085f),
+  };
+
+  /** The CUBE style's layout, after DevJunior's drawing (27.12.2026); X (Ashley) is ours, beside the case. */
+  static final Control[] GLASS_LAYOUT = {
+      new Control(LOOK, "look", "", 0.75f, 0.50f, 0.50f, 1.00f),
+      new Control(STICK, "stick", "", 0.132f, 0.485f, 0.295f, 0.295f),
+      new Control(DPAD, "dpad", "", 0.238f, 0.805f, 0.270f, 0.270f),
+      Control.button(Z, 0.050f, 0.088f, 0.085f),
+      Control.button(Y, 0.127f, 0.088f, 0.085f),
+      Control.button(X, 0.204f, 0.088f, 0.085f),
+      Control.button(B, 0.258f, 0.315f, 0.085f),
+      Control.button(SLASH, 0.070f, 0.835f, 0.110f),
+      Control.button(MENU, 0.812f, 0.088f, 0.085f),
+      Control.button(START, 0.888f, 0.088f, 0.085f),
+      Control.button(R, 0.814f, 0.360f, 0.115f),
+      Control.button(L, 0.925f, 0.540f, 0.125f),
+      Control.button(FIRE, 0.795f, 0.640f, 0.205f),
+      Control.button(RELOAD, 0.672f, 0.690f, 0.110f),
+      Control.button(DODGE, 0.740f, 0.850f, 0.110f),
+      Control.button(A, 0.565f, 0.850f, 0.110f),
   };
 
   interface Host {
@@ -266,6 +289,14 @@ final class CoreTouch {
       host.dodge(down);
     } else if (MELEE.equals(action) && CoreInput.fistsOn) {
       if (down) host.melee();
+    } else if (FIRE.equals(action) && (fire || down && input.touchHeld(CoreInput.GC_L | CoreInput.GC_R))) {
+      fire = down;
+      input.touchButton(CoreInput.GC_A, fire || aButton);
+    } else if (FIRE.equals(action)) {
+      if (down) action(MELEE, true);
+    } else if (A.equals(action)) {
+      aButton = down;
+      input.touchButton(CoreInput.GC_A, fire || aButton);
     } else if (MELEE.equals(action) || SLASH.equals(action)) {  // (HIT with "Fists and kicks" off: the blade)
       if (!down || slashing) return;
       slashing = true;
@@ -294,6 +325,7 @@ final class CoreTouch {
     }
   }
 
+  private boolean aButton, fire;  // A held by its own button, and by FIRE with a gun or the knife up
   private boolean slashing;  // SLASH's tap of L runs
 
   /** SLASH's tap of L is over (TouchControls, SLASH_MS after it went down). */
@@ -504,7 +536,7 @@ final class CoreTouch {
     l = false;
     r = false;
     b = false;
-    lButton = rButton = slashing = false;
+    lButton = rButton = slashing = aButton = fire = false;
     aim.release();
     knife.release();
     moveX = moveY = 0;

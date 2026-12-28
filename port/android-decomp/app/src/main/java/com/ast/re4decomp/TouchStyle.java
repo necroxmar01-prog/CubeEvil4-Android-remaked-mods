@@ -33,12 +33,15 @@ final class TouchStyle {
   static final RetroTouchButtonStyle DEFAULT_BUTTON_STYLE = RetroTouchButtonStyle.ICONS;
 
   /** The skins, in the order of the app menu and of the editor's style button. */
-  static final int RE = 0, GC = 1, PS2 = 2, XBOX = 3, LOOKS = 4;
+  static final int RE = 0, GC = 1, PS2 = 2, XBOX = 3,
+      // DevJunior's own drawing (27.12.2026), with a layout of its own (CoreTouch.GLASS_LAYOUT); GlassScene draws it, the
+      // look here is the editor's
+      CUBE = 4, LOOKS = 5;
   /** Their IDs (RetroTouch saves the chosen one) and names (the menu's buttons, the editor's style button). */
-  static final String[] IDS = {"re", "gc", "ps2", "xbox"};
-  static final String[] NAMES = {"RE", "GC", "PS2", "XBOX"};
+  static final String[] IDS = {"re", "gc", "ps2", "xbox", "cube"};
+  static final String[] NAMES = {"RE", "GC", "PS2", "XBOX", "CUBE"};
   /** A new player's skin. */
-  static final int DEFAULT_LOOK = RE;
+  static final int DEFAULT_LOOK = CUBE;
 
   /** The skin number of a skin ID, the default for an unknown one. */
   static int look(String id) {
@@ -173,9 +176,25 @@ final class TouchStyle {
     return look.withShape(RetroTouchButtonShape.CAPSULE).withAspect(CAPSULE_ASPECT);
   }
 
-  /** The four skins for L's and R's width over height on this screen (shoulderAspect). */
+  static final RetroTouchColors GLASS = colours(0xFF1B1E22, 0xFFD6DADD, 0xFFF2F2F0, 0xFF4A4F55, 0xFFFFFFFF, 0xFFFFFFFF,
+      0xFF2A2D31, 0xFFE3B878, 0xFFFFFFFF);
+
+  /** CUBE in the editor: round dark buttons with a light edge. */
+  static RetroTouchSkin cube() {
+    RetroTouchSkin skin = new RetroTouchSkin(IDS[CUBE], NAMES[CUBE], RetroTouchButtonStyle.ICONS).setDefaultColors(GLASS)
+        .setDpadColors(GLASS);
+    for (String action : CoreTouch.ACTIONS) {
+      if (CoreTouch.isStick(action)) continue;
+      RetroTouchLook look = look().withColors(GLASS).withShape(RetroTouchButtonShape.ROUND).withAspect(1f);
+      RetroTouchIcon icon = icon(action);
+      skin.setLook(action, icon != null ? look.withIcon(icon) : look.withLabel(CoreTouch.label(action)));
+    }
+    return skin;
+  }
+
+  /** The skins for L's and R's width over height on this screen (shoulderAspect). */
   static RetroTouchSkin[] skins(float shoulder) {
-    return new RetroTouchSkin[] {re(shoulder), gc(shoulder), ps2(), xbox()};
+    return new RetroTouchSkin[] {re(shoulder), gc(shoulder), ps2(), xbox(), cube()};
   }
 
   /** RE: as before (ICONS: the actions' icons and labels, one colour set, L and R and the capsules as wide as before). */

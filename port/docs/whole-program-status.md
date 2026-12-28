@@ -27579,3 +27579,12 @@ DevJunior: „Necesito el sistema de auto apuntado del remake, el que tenemos ta
 - **Eigenes Zielen (Stick, Finger, Maus):** auf einem Gegner halb so schnell, nach oben und unten kaum gebremst; lässt die Hand los, hält die Waffe das Angezielte: ab 40 % des Weges zum Kopf den Kopf (Gelenk 4), sonst diese Höhe.
 - **Zielwahl:** bis 4 m rundum, bis 10 m 60°, bis 25 m 35° zur Blickrichtung; die Abweichung zählt mehr. Der Höhenschritt aus 0932 entfällt, 0993 dreht bei gefundenem Ziel nicht mehr.
 - Test: `lockaim` (geschlossener Regelkreis: 0,9 bis 8 m, bewegtes Ziel, Kopf, Beine), `lockon` mit der echten Spielfunktion; i686 und x86_64 0 Fehler, armhf nur die bekannte Film-Prüfung. Auf dem Gerät ungetestet.
+
+### 27.12.2026 (66): Touch-Stil CUBE nach DevJuniors Zeichnung
+
+DevJunior (Bild 131631): „así se me ocurrieron los controles para que combinen con el estilo del menú“.
+
+- **Zeichnung (`GlassPainter`, `GlassScene`):** Glasscheiben mit hellem Rand, eigene Symbole, Name darunter (11 Sprachen), Stick mit goldenen Pfeilen, rundes Kreuz mit den Waffen der inneren Plätze aus `memcard/shortcuts.dat`. RetroTouch liegt unsichtbar darüber und nimmt weiter die Finger; im Editor zeichnet es selbst.
+- **Eigene Anordnung (`CoreTouch.GLASS_LAYOUT`):** getrennt von der der anderen Stile, jede bleibt, wie der Spieler sie verließ (`TouchControls.swapSet`). Vorgabe für neue Spieler; wer schon eine eigene Anordnung und keinen Stil gewählt hat, behält RE.
+- **FIRE:** mit gezogener Waffe oder Messer A, sonst der Schlag (HIT); Symbol und Name wechseln. A („Interagieren“) ist ein eigener Knopf. Ashley (X) ergänzt.
+- Test: CoreTouchTests (Abstände 4:3 bis 20:9, FIRE), MenuPagesTest `theTouchButtonsOfGlass`. Auf dem Gerät ungetestet.

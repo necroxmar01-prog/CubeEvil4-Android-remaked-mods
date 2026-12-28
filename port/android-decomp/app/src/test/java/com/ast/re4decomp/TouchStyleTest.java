@@ -63,12 +63,12 @@ public class TouchStyleTest {
     m.invoke(view);
   }
 
-  @Test public void newPlayerGetsRe() {
+  @Test public void newPlayerGetsCube() {
     TouchControls t = controls();
     RetroTouchView view = (RetroTouchView) t.view();
     assertEquals(Arrays.asList(TouchStyle.IDS), view.getSkins());
-    assertEquals("re", view.getSkin());
-    assertEquals(TouchStyle.RE, t.look());
+    assertEquals("cube", view.getSkin());
+    assertEquals(TouchStyle.CUBE, t.look());
     assertEquals(RetroTouchButtonStyle.ICONS, view.getButtonStyle());
     // the actions carry RE's icons and labels (the skins set their own on top)
     assertSame(RetroTouchIcon.HAND, action(view, CoreTouch.A).getIcon());
@@ -99,13 +99,13 @@ public class TouchStyleTest {
     assertEquals("ps2", ((RetroTouchView) t.view()).getSkin());
     assertEquals(TouchStyle.PS2, controls().look());
     t.setLook(17);  // nonsense: the default
-    assertEquals(TouchStyle.RE, t.look());
+    assertEquals(TouchStyle.CUBE, t.look());
   }
 
   @Test public void editorStyleButtonGoesRound() throws Exception {
     TouchControls t = controls();
     RetroTouchView view = (RetroTouchView) t.view();
-    for (int want : new int[] {TouchStyle.GC, TouchStyle.PS2, TouchStyle.XBOX, TouchStyle.RE}) {
+    for (int want : new int[] {TouchStyle.RE, TouchStyle.GC, TouchStyle.PS2, TouchStyle.XBOX, TouchStyle.CUBE}) {
       tapStyleButton(view);
       assertEquals(want, t.look());
       assertEquals(TouchStyle.IDS[want], prefs().getString(TouchControls.SKIN_KEY, null));
@@ -123,10 +123,10 @@ public class TouchStyleTest {
     prefs().edit().remove(TouchControls.SKIN_KEY).commit();
     t.reloadSaved();
     assertEquals(TouchStyle.GC, t.look());
-    // neither: RE
+    // neither: CUBE
     prefs().edit().clear().commit();
     t.reloadSaved();
-    assertEquals(TouchStyle.RE, t.look());
+    assertEquals(TouchStyle.CUBE, t.look());
   }
 
   /** Every skin but RE sets every action's content (a label or an icon) and colours; RE keeps the actions' own. */
@@ -210,7 +210,7 @@ public class TouchStyleTest {
 
   @Test public void layoutKeepsPositionsAndSizes() {
     RetroTouchView view = (RetroTouchView) controls().view();
-    for (CoreTouch.Control c : CoreTouch.LAYOUT) {
+    for (CoreTouch.Control c : CoreTouch.GLASS_LAYOUT) {
       RetroTouchControl r = null;
       for (RetroTouchControl k : view.getCurrentLayout().getControls()) if (k.getId().equals(c.id)) r = k;
       assertNotNull(c.id, r);

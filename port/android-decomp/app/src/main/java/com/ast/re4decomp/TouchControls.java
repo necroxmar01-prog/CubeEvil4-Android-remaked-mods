@@ -29,6 +29,8 @@ import java.util.Locale;
  * RetroTouch's gear at the top right opens its editor (move, resize, save the
  * layout); the game stands meanwhile. Everything here runs on the UI thread.
  *
+ * CUBE (DevJunior, 27.12.2026) is drawn by the app itself (GlassScene) and has a layout of its own (swapSet).
+ *
  * Four skins (TouchStyle: RE, GC, PS2, XBOX; wish of the project owner, 17.11.2026; RetroTouch 1.0.0-beta.13's
  * RetroTouchSkin): the editor's style button goes through them and shows their names, the app menu (Controls ->
  * Button style) offers all four (look(), setLook); RetroTouch keeps the choice (button_skin_cubeevil4, in the player's
@@ -60,6 +62,13 @@ final class TouchControls implements CoreTouch.Host {
   static final String STYLE_KEY = "button_style_" + LAYOUT_ID, SKIN_KEY = "button_skin_" + LAYOUT_ID;
 
   private final RetroTouchView view;
+  // the CUBE style's drawing over it (RetroTouch, unseen, still takes the fingers; its editor shows itself)
+  private final GlassScene scene = new GlassScene();
+  private final View glass;
+  private float alpha = 1f;
+  private java.io.File shortcuts;
+  private java.util.function.BooleanSupplier slots;
+  private long shortcutsAt = -1;
   private final CoreTouch touch;
   private final CoreInput input;
   private final Host host;
@@ -88,6 +97,11 @@ final class TouchControls implements CoreTouch.Host {
     rule.setMode(mode);
     touch = new CoreTouch(input, this);
     view = new RetroTouchView(context);
+    glass = new View(context) {
+      @Override protected void onDraw(android.graphics.Canvas c) { drawGlass(c); }
+    };
+    glass.setFocusable(false);
+    glass.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     // the game's surface keeps the focus (the controller's keys)
     view.setFocusable(false);
     // shown by the controllers present, not hidden for a while by their keys
@@ -109,10 +123,13 @@ final class TouchControls implements CoreTouch.Host {
     view.setDefaultSkin(TouchStyle.IDS[TouchStyle.DEFAULT_LOOK]);
     // the old GC style becomes the GC skin (before the layout: RetroTouch reads the saved skin with it)
     migrateOldGc(prefs());
-    addMoves(prefs());
-    view.setGameplayLayout(layout(shoulder));
+    firstLook(prefs());
+    swapSet(prefs(), cube());
+    if (!cube()) addMoves(prefs());
+    view.setGameplayLayout(layout(defaults(), shoulder));
     Log.i(CoreActivity.TAG, "touch controls: skin " + view.getSkin());
     view.setSkinListener(skin -> Log.i(CoreActivity.TAG, "touch controls: skin " + skin + " (editor)"));
+    glassState();
     // L and R as wide as the screen has room for next to the gear (4:3); the layouts for the view's size (TouchFrame)
     view.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
       float aspect = TouchStyle.shoulderAspect(right - left, bottom - top, v.getResources().getDisplayMetrics().density);
@@ -144,11 +161,16 @@ final class TouchControls implements CoreTouch.Host {
 
       @Override public void onAction(String action, boolean pressed) {
         touch.action(action, pressed);
+        if (pressed) scene.held.add(action); else scene.held.remove(action);
+        glass.invalidate();
         host.send();
       }
 
       @Override public void onMove(float x, float y) {
         touch.move(x, y);
+        scene.stickX = x;
+        scene.stickY = y;
+        glass.invalidate();
         host.send();
       }
 
@@ -166,7 +188,8 @@ final class TouchControls implements CoreTouch.Host {
           final String what = TouchFrame.afterEditor(prefs(), windowDefaults().toJson());
           if (!what.isEmpty()) Log.i(CoreActivity.TAG, "touch controls: " + what);
         }
-        if (!on && reshape) reshape();
+        if (!on && (swapSet(prefs(), cube()) || reshape)) reshape();  // (its style button may have changed the style)
+        glassState();
         Log.i(CoreActivity.TAG, "touch controls: editor " + (on ? "open, the game stands" : "closed"));
         host.editing(on);
         host.send();
@@ -196,12 +219,182 @@ final class TouchControls implements CoreTouch.Host {
     return true;
   }
 
+  // ------------------------------------------------------------------ the CUBE style (DevJunior's drawing, 27.12.2026)
+
+  /** Whose layout RetroTouch's keys hold: "cube" the CUBE style's, else that of the other styles. */
+  static final String SET_KEY = TouchLayoutFile.KEY + "_set";
+  private static final String[] SET = {TouchLayoutFile.KEY, TouchLayoutFile.EDITOR_KEY, TouchFrame.SAFE, TouchFrame.SAFE_EDITOR,
+      TouchFrame.WROTE, TouchFrame.WROTE_EDITOR};
+
+  /** The CUBE style is chosen. */
+  private boolean cube() {
+    return TouchStyle.look(prefs().getString(SKIN_KEY, TouchStyle.IDS[TouchStyle.DEFAULT_LOOK])) == TouchStyle.CUBE;
+  }
+
+  /** Who arranged his buttons before there was CUBE and never chose a style keeps RE and his arrangement. */
+  static void firstLook(android.content.SharedPreferences p) {
+    if (p.contains(SKIN_KEY) || p.contains(SET_KEY) || p.getString(TouchLayoutFile.KEY, null) == null) return;
+    p.edit().putString(SKIN_KEY, TouchStyle.IDS[TouchStyle.RE]).commit();
+  }
+
+  /**
+   * CUBE has other buttons at other places: its layout and that of the other styles are kept apart, each comes back as the
+   * player left it. True when they changed places (RetroTouch must read its layout again).
+   */
+  static boolean swapSet(android.content.SharedPreferences p, boolean cube) {
+    final String was = p.getString(SET_KEY, ""), is = cube ? "cube" : "";
+    if (was.equals(is)) return false;
+    final android.content.SharedPreferences.Editor e = p.edit().putString(SET_KEY, is);
+    for (String key : SET) {
+      final String mine = p.getString(key, null), other = p.getString(key + "_of_" + is, null);
+      if (mine != null) e.putString(key + "_of_" + was, mine); else e.remove(key + "_of_" + was);
+      if (other != null) e.putString(key, other); else e.remove(key);
+      e.remove(key + "_of_" + is);
+    }
+    e.commit();
+    Log.i(CoreActivity.TAG, "touch controls: the layout of " + (cube ? "the CUBE style" : "the other styles"));
+    return true;
+  }
+
+  /** The default layout of the style chosen. */
+  private CoreTouch.Control[] defaults() { return cube() ? CoreTouch.GLASS_LAYOUT : CoreTouch.LAYOUT; }
+
+  /** What CUBE is drawn on, over view() (CoreActivity). */
+  View glass() { return glass; }
+
+  /** The recording mode: nothing drawn, the fingers still taken. */
+  void setAlpha(float a) {
+    alpha = a;
+    glassState();
+  }
+
+  /** Photo mode: nothing there. */
+  void setHidden(boolean hidden) {
+    view.setVisibility(hidden ? View.GONE : View.VISIBLE);
+    glass.setVisibility(hidden ? View.GONE : View.VISIBLE);
+  }
+
+  /** The core's file of the shortcut cross and whether the cross is on: its weapons on the D-pad. */
+  void setShortcuts(java.io.File file, java.util.function.BooleanSupplier on) {
+    shortcuts = file;
+    slots = on;
+    shortcutsAt = -1;
+    readShortcuts();
+  }
+
+  private void glassState() {
+    final boolean on = shown && !editing && TouchStyle.look(view.getSkin()) == TouchStyle.CUBE;
+    view.setAlpha(on ? 0f : alpha);
+    glass.setAlpha(on ? alpha : 0f);
+    glass.invalidate();
+  }
+
+  /** The inner places of the cross (runtime/shortcuts.cpp: "SCT1", then eight item numbers, two a direction). */
+  static String[] weapons(byte[] b) {
+    if (b == null || b.length != 20 || b[0] != 'S' || b[1] != 'C' || b[2] != 'T' || b[3] != '1') return null;
+    final String[] out = new String[4];
+    for (int i = 0; i < 4; i++) {
+      for (int k = 1; k >= 0; k--) {  // (the inner one counts, else the outer)
+        final int at = 4 + (i * 2 + k) * 2, id = b[at] & 0xFF | (b[at + 1] & 0xFF) << 8;
+        final String shape = GlassPainter.weapon(id);
+        if (id != 0) out[i] = shape;
+      }
+    }
+    return out;
+  }
+
+  private void readShortcuts() {
+    if (shortcuts == null || TouchStyle.look(view.getSkin()) != TouchStyle.CUBE) return;
+    final boolean on = slots.getAsBoolean();
+    final long at = on ? shortcuts.lastModified() : 0;
+    if (at == shortcutsAt) return;
+    shortcutsAt = at;
+    byte[] b = null;
+    if (at != 0) {
+      try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(shortcuts))) {
+        b = new byte[20];
+        in.readFully(b);
+      } catch (java.io.IOException e) {
+        b = null;  // (being written: the next look finds it)
+        shortcutsAt = -1;
+      }
+    }
+    scene.weapons = weapons(b);
+    glass.invalidate();
+  }
+
+  private void drawGlass(android.graphics.Canvas c) {
+    final int w = view.getWidth(), h = view.getHeight();
+    if (w <= 0 || h <= 0 || !shown || editing) return;
+    scene.spots.clear();
+    for (RetroTouchControl k : view.getCurrentLayout().getControls()) {
+      if (k.getType() == RetroTouchControl.Type.LOOK_ZONE) continue;
+      final boolean pad = k.getType() == RetroTouchControl.Type.D_PAD, button = k.getType() == RetroTouchControl.Type.BUTTON;
+      final String action = k.getActionId() == null || !button && !CoreTouch.isStick(k.getActionId()) ? "" : k.getActionId();
+      final int kind = pad ? CoreTouch.DPAD : !button || CoreTouch.isStick(action) ? CoreTouch.STICK : CoreTouch.BUTTON;
+      scene.spots.add(new GlassScene.Spot(kind, action, k.getX() * w, k.getY() * h,
+          Math.min(k.getWidth() * w, k.getHeight() * h) * 0.5f, k.getOpacity() / (kind == CoreTouch.STICK ? 0.45f : 0.58f)));
+    }
+    scene.aiming = input.touchHeld(CoreInput.GC_L | CoreInput.GC_R);
+    scene.title = inTitle;
+    gear(w, h);
+    scene.draw(c, h, this::glassName);
+  }
+
+  /** Where RetroTouch has its gear (RetroTouchView.gearRect). */
+  private void gear(int w, int h) {
+    scene.gearR = 0;
+    if (inTitle) return;
+    final float dp = view.getResources().getDisplayMetrics().density;
+    double x = Double.NaN, y = Double.NaN, scale = 0.75;
+    try {
+      final org.json.JSONObject e = new org.json.JSONObject(prefs().getString(TouchLayoutFile.EDITOR_KEY, "{}"));
+      x = e.optDouble("settings_x");
+      y = e.optDouble("settings_y");
+      scale = e.optDouble("settings_scale", scale);
+    } catch (org.json.JSONException damaged) {
+      // (RetroTouch's defaults too)
+    }
+    final float size = (float) (Math.max(38f * dp, Math.min(52f * dp, Math.min(w, h) * 0.105f)) * scale);
+    scene.gearX = Double.isNaN(x) ? w - safe[2] - 10f * dp - size / 2 : (float) x * w;
+    scene.gearY = Double.isNaN(y) ? safe[1] + 10f * dp + size / 2 : (float) y * h;
+    scene.gearR = size / 2;
+  }
+
+  private String glassName(String action, boolean aiming) {
+    final int id;
+    switch (action) {
+      case CoreTouch.A: id = R.string.ingame_glass_act; break;
+      case CoreTouch.B: id = R.string.ingame_glass_run; break;
+      case CoreTouch.X: return "ASHLEY";
+      case CoreTouch.Y: id = R.string.ingame_glass_case; break;
+      case CoreTouch.Z: id = R.string.ingame_glass_map; break;
+      case CoreTouch.L: id = R.string.ingame_glass_knife; break;
+      case CoreTouch.R: id = R.string.ingame_glass_aim; break;
+      case CoreTouch.FIRE: id = aiming ? R.string.ingame_glass_fire : R.string.ingame_glass_hit; break;
+      case CoreTouch.MELEE: id = R.string.ingame_glass_hit; break;
+      case CoreTouch.SLASH: id = R.string.ingame_glass_parry; break;
+      case CoreTouch.RELOAD: id = R.string.ingame_glass_reload; break;
+      case CoreTouch.DODGE: id = R.string.ingame_glass_dodge; break;
+      case CoreTouch.CROUCH: id = R.string.ingame_glass_duck; break;
+      case CoreTouch.JOG: id = R.string.ingame_glass_jog; break;
+      case CoreTouch.START: id = R.string.ingame_glass_pause; break;
+      case CoreTouch.MENU: id = R.string.ingame_glass_menu; break;
+      default: return "";
+    }
+    return view.getContext().getString(id);
+  }
+
   /** The skin shown (TouchStyle.RE .. XBOX; the app menu's "Button style"). */
   int look() { return TouchStyle.look(view.getSkin()); }
 
   /** The app menu's "Button style": a skin at once (RetroTouch saves the choice). */
   void setLook(int which) {
     view.setSkin(TouchStyle.IDS[TouchStyle.valid(which)]);
+    if (swapSet(prefs(), cube())) reshape();
+    shortcutsAt = -1;
+    readShortcuts();
+    glassState();
     Log.i(CoreActivity.TAG, "touch controls: skin " + view.getSkin() + " (app menu)");
   }
 
@@ -209,7 +402,7 @@ final class TouchControls implements CoreTouch.Host {
   private void reshape() {
     reshape = false;
     frame();
-    quietly(() -> view.setGameplayLayout(layout(shoulder, width, height, safe)));
+    quietly(() -> view.setGameplayLayout(windowDefaults()));
     registerSkins();
     touch.reset();
     Log.i(CoreActivity.TAG, "touch controls: L and R " + shoulder + " times as wide as high (RE, GC)");
@@ -248,7 +441,7 @@ final class TouchControls implements CoreTouch.Host {
       for (Added a : ADDED) e.remove(a.key);
       e.apply();
     }
-    addMoves(p);
+    if (!cube()) addMoves(p);
   }
 
   /** A button of the mods that a layout of the player's own gets once: `key` is set when it was put in (taken out in the
@@ -328,13 +521,17 @@ final class TouchControls implements CoreTouch.Host {
   }
 
   /** The default layout of this window: laid into the safe area of the camera's side now (what RESET gives). */
-  RetroTouchLayout windowDefaults() { return layout(shoulder, width, height, safe); }
+  RetroTouchLayout windowDefaults() { return layout(defaults(), shoulder, width, height, safe); }
 
   /** The default layout in a safe area (the whole layout without insets): the centres move with the safe area. */
   static RetroTouchLayout layout(float shoulder, int width, int height, int[] safe) {
-    if (!TouchFrame.moves(width, height, safe)) return layout(shoulder);
+    return layout(CoreTouch.LAYOUT, shoulder, width, height, safe);
+  }
+
+  private static RetroTouchLayout layout(CoreTouch.Control[] all, float shoulder, int width, int height, int[] safe) {
+    if (!TouchFrame.moves(width, height, safe)) return layout(all, shoulder);
     List<RetroTouchControl> controls = new ArrayList<>();
-    for (CoreTouch.Control c : CoreTouch.LAYOUT) {
+    for (CoreTouch.Control c : all) {
       final float x = (float) TouchFrame.place(c.x, width, safe[0], safe[2]);
       final float y = (float) TouchFrame.place(c.y, height, safe[1], safe[3]);
       if (c.kind == CoreTouch.LOOK) {
@@ -355,9 +552,9 @@ final class TouchControls implements CoreTouch.Host {
    * (its skin's counts). Shape and aspect are not part of
    * a saved layout: RetroTouch takes them from here by the control's id at every load.
    */
-  private static RetroTouchLayout layout(float shoulder) {
+  private static RetroTouchLayout layout(CoreTouch.Control[] all, float shoulder) {
     List<RetroTouchControl> controls = new ArrayList<>();
-    for (CoreTouch.Control c : CoreTouch.LAYOUT) {
+    for (CoreTouch.Control c : all) {
       if (c.kind == CoreTouch.LOOK) controls.add(RetroTouchControl.lookZone(c.id, c.x, c.y, c.width, c.height));
       else controls.add(control(c, c.x, c.y, shoulder));
     }
@@ -378,7 +575,7 @@ final class TouchControls implements CoreTouch.Host {
   }
 
   /** The app's own layout, RetroTouch's "reset" (TouchLayoutFile: is the saved one the player's own?). */
-  static RetroTouchLayout defaultLayout() { return layout(TouchStyle.SHOULDER_ASPECT); }
+  static RetroTouchLayout defaultLayout() { return layout(CoreTouch.LAYOUT, TouchStyle.SHOULDER_ASPECT); }
 
   /**
    * The saved layout again (after an import, TouchLayoutFile.apply): RetroTouch reads it from its preferences when it
@@ -386,11 +583,14 @@ final class TouchControls implements CoreTouch.Host {
    */
   void reloadSaved() {
     frame();
-    quietly(() -> view.setGameplayLayout(layout(shoulder, width, height, safe)));
+    quietly(() -> view.setGameplayLayout(windowDefaults()));
     // the skin again too (a settings import brings the player's skin, or the style of a backup of before skins)
     final android.content.SharedPreferences p = prefs();
     migrateOldGc(p);
+    firstLook(p);
     view.setSkin(p.getString(SKIN_KEY, TouchStyle.IDS[TouchStyle.DEFAULT_LOOK]));
+    if (swapSet(p, cube())) reshape();
+    glassState();
     touch.reset();
     Log.i(CoreActivity.TAG, "touch controls: the saved layout read again (" + (shown ? "shown" : "hidden") + ")");
   }
@@ -464,6 +664,7 @@ final class TouchControls implements CoreTouch.Host {
    */
   void update() {
     meleeButton();
+    readShortcuts();
     String pads = controllerDevices();
     // (1.1.1) with "Suppress" a keyboard, a mouse or a Chromebook count too (TouchShowRule.counts)
     String others = rule.mode() == TouchShowRule.SUPPRESS ? keyboardMouseDevices() : "";
@@ -477,6 +678,7 @@ final class TouchControls implements CoreTouch.Host {
     if (change) {
       shown = want;
       quietly(() -> view.setMode(want ? inTitle ? RetroTouchMode.NAVIGATION : RetroTouchMode.GAMEPLAY : RetroTouchMode.OFF));
+      glassState();
       touch.reset();
     }
     String why = TouchShowRule.name(rule.mode()) + ", " + (!controller ? "no controller"
@@ -513,6 +715,7 @@ final class TouchControls implements CoreTouch.Host {
     view.setEditButtonVisible(!on);  // (its editor is for the whole layout)
     if (!shown) return;
     quietly(() -> view.setMode(on ? RetroTouchMode.NAVIGATION : RetroTouchMode.GAMEPLAY));
+    glassState();
     touch.reset();
     host.send();
   }
@@ -527,6 +730,9 @@ final class TouchControls implements CoreTouch.Host {
     drags.clear();
     touch.reset();
     quietly(view::resetInputState);
+    scene.held.clear();
+    scene.stickX = scene.stickY = 0;
+    glass.invalidate();
   }
 
   private void quietly(Runnable r) {
@@ -540,7 +746,11 @@ final class TouchControls implements CoreTouch.Host {
 
   @Override public void select(boolean down) { host.select(down, !quiet); }
 
-  @Override public void latched(String action, boolean on) { view.setActionLatched(action, on); }
+  @Override public void latched(String action, boolean on) {
+    view.setActionLatched(action, on);
+    if (on) scene.latched.add(action); else scene.latched.remove(action);
+    glass.invalidate();
+  }
 
   @Override public void r3(boolean down) { host.r3(down); }
 
@@ -565,7 +775,7 @@ final class TouchControls implements CoreTouch.Host {
   private void meleeButton() {
     boolean has = false;
     if (shown) {
-      for (RetroTouchControl c : view.getCurrentLayout().getControls()) has |= CoreTouch.MELEE.equals(c.getActionId());
+      for (RetroTouchControl c : view.getCurrentLayout().getControls()) has |= CoreTouch.MELEE.equals(c.getActionId()) || CoreTouch.FIRE.equals(c.getActionId());
     }
     input.touchMelee(has);
   }
