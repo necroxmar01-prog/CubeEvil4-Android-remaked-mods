@@ -1600,6 +1600,10 @@ void GxCore::FigureNote(const Re4GxDraw &d, const Re4GxChunk &chunk) {
     }
   if (figureBoxes.size() < 64)
     figureBoxes.push_back(b);
+  if (figureBoxes.size() == 1) {  // (one speaks for all: the game has one ambient light for them)
+    const std::uint32_t c = xfReg[0x0A];
+    figuresWarm = (c >> 24) > ((c >> 8) & 255) + 2;
+  }
 }
 void GxCore::FigureUniforms(float out[6][4], float scale) const {
   const FigureBox *four[4] = {};
@@ -2640,17 +2644,21 @@ float GxCore::MaxAnisotropy() const { return this->deviceAnisotropy; }
 bool GxCore::Invalidates() const { return this->options.invalidate; }
 bool GxCore::HalfDof() const { return this->options.halfDof; }
 const fixed::RemakeLook &GxCore::Look() {
-  const fixed::RemakeLook to = fixed::RemakeLookOf(colourMode, room, SceneFog());
+  fixed::RemakeLook to = fixed::RemakeLookOf(colourMode, room, SceneFog());
+  if (figuresWarm && fixed::IsForestNight(room, SceneFog()))
+    std::memcpy(to.light, fixed::kHouseLight, sizeof(to.light));
   if (!lookValid || lookMode != colourMode) {
     look = to;
     lookValid = sceneFogSeen;
     lookMode = colourMode;
     lookAge = lookAt = lookLong = 0;
+    lookWarm = figuresWarm;
   } else if (lookDue) {
     if (look.zone.name != to.zone.name)
       GXLOG("the room's look: %s -> %s, r%03x, fog %.2f %.2f %.2f", look.zone.name, to.zone.name, room, sceneFog[0], sceneFog[1],
             sceneFog[2]);
-    if (look.zone.name != to.zone.name) {
+    if (look.zone.name != to.zone.name || lookWarm != figuresWarm) {
+      lookWarm = figuresWarm;
       lookFrom = look;  // (from what is shown now, a change under way too)
       lookAt = 0;
       lookLong = lookAge < 30 ? kLookFirst : kLookLong;

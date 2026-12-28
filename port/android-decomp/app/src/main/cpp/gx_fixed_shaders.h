@@ -686,6 +686,8 @@ inline void RemakeHaze(unsigned room, const float *fog, float out[4]) {
   for (int i = 0; i < 3 && (&z == &kZoneForestNight || &z == &kZoneVillageDusk); ++i)
     out[i] = fog[i] > out[i] ? fog[i] : out[i];  // the night's own
 }
+constexpr float kHouseLight[4] = {1.0f, 0.86f, 0.66f, 0.45f};  // in a house of the night's forest (GxCore::figuresWarm)
+inline bool IsForestNight(unsigned room, const float *fog) { return &RemakeZoneOf(room, fog) == &kZoneForestNight; }
 // what the passes take of a room's zone: its values, the mist's colour, the rim light's
 struct RemakeLook {
   RemakeZone zone;

@@ -1,5 +1,7 @@
 [es]
 - Versión 1.4.1.
+- Corregido: SALTAR aparece también en las escenas hechas por el propio cuarto, como la de la persiana.
+- Dentro de la casa del bosque, los personajes ya no se ven azulados (pide Remake Bosque Noche v12).
 - Corregido: la luz del bosque ya no cambia de golpe; los cambios de ambiente y de niebla son suaves, de unos cuatro segundos.
 - Equipos modestos: una instalación nueva empieza ya con ajustes ligeros, y hay resolución 0,75×.
 - Opción nueva para todos: aligerar enemigos lejanos.
@@ -24,6 +26,8 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- Fixed: SKIP also shows in scenes a room plays itself, such as the look through the blinds.
+- In the forest's house the characters no longer look blue (needs Remake Bosque Noche v12).
 - Fixed: the forest's light no longer jumps; changes of ambience and fog are gentle, about four seconds.
 - Modest devices: a new installation starts with light settings, and there is a 0.75× resolution.
 - New option for everyone: spare far enemies.

@@ -27720,3 +27720,12 @@ DevJunior: „Quisiera más bien esas transiciones más suaves“ und eine HUNK-
 - Patch 1060 (`light.cpp` `cLightMgr::setEnv`, `runtime/fog_ease.cpp`): der Nebel geht zwischen zwei Bereichen eines Raums in 2,4-facher Zeit über (50 auf 120 Bilder), ein neuer Raum beginnt mit seinem eigenen statt mit dem des vorigen. Nur mit „Free movement“; was die Disc sofort umschaltet und Zwischensequenzen bleiben. Lampen schaltet das Spiel weiter mit dem Bereich um.
 - `port/tools/skin_remaster.py`: Licht über die Nähte einer alten Skin geglättet, ihre Bilder aus größeren Fassungen (Farben und Flecken der Skin bleiben, höchstens 1024). Paket „HUNK Ghost“ v1, nur für den Projektinhaber gebaut, keine Dateien im Repository.
 - Test: i686 und x86_64 `fogease`, `gx_gl_check` (Verlauf in halben Sekunden). Auf dem Gerät ungetestet.
+
+### 28.12.2026 (88): Überspringen am Fensterladen, Figuren im Haus nicht mehr blau
+
+DevJunior mit Film: „No puedo saltar la escena de la persiana y los personajes se ven azulados dentro de la casa“.
+
+- `touch_scene.cpp`: Szenen, die ein Raumskript selbst spielt (`SceSetEventCancel`, 158 Aufrufe), meldeten sich als nicht überspringbar; die Taste SKIP fehlte, START hätte gewirkt. Jetzt zählt `SceSys.event_cancel_enable`.
+- `room_look.py` `indoors`: in den Ausschnitten 4 und 11 (Haus) beleuchtet der Mond nur noch die Landschaft, die Figuren bekommen ein eigenes warmes Licht aus der Richtung der Disc-Sonne und warmes Grundlicht (auch Ausschnitt 10, Blick durch den Laden). Pakete „Remake Bosque Noche“ und „Clara“ v12.
+- `GxCore::Look`: das Kantenlicht der Figuren ist im Nachtwald nur draußen das des Mondes; ist ihr Grundlicht warm, das des Hauses.
+- Test: `touchscene`, `gx_gl_check` (Kantenlicht draußen und im Haus). Auf dem Gerät ungetestet.

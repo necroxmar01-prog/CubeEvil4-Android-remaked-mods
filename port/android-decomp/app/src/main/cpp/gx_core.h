@@ -371,6 +371,9 @@ struct GxCore {
   bool lookValid = false;
   bool lookDue = false;       // a picture began since the last step
   int lookMode = 0;
+  // the people are lit warmer than cold (their channel's ambient light: a room mod's house at night): the light on their edge
+  // is the house's, not the moon's (DevJunior, 28.12.2026: "los personajes se ven azulados dentro de la casa")
+  bool figuresWarm = false, lookWarm = false;
   unsigned lookAge = 0;       // pictures since the look began anew
   const fixed::RemakeLook &Look();
   std::unordered_set<ShaderKey, KeyHash, KeyEqual> roomUsed;

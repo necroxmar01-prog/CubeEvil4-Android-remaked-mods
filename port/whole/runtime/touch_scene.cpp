@@ -9,6 +9,7 @@
 #include "cam_ctrl.h"
 #include "mes.h"
 #include "sscrn.h"
+#include "sce_sys.h"
 #include "re4_core.h"
 
 extern GLOBAL_WK* pG;
@@ -21,10 +22,15 @@ extern "C" int re4probe_touch_scene(void);
 
 namespace {
 
-// A cutscene runs: 2 START ends it (event.cpp EventMgr::Run), 1 it does not listen; 0 none (a room's script alone)
+// A cutscene runs: 2 START ends it (event.cpp EventMgr::Run), 1 it does not listen; 0 none (a room's script alone). A script may
+// listen itself (sce_sys.cpp scenarioCheckEventCancel; the look through the blinds in r100: DevJunior, 28.12.2026, "no puedo
+// saltar la escena de la persiana": it had no button)
 int cutscene()
 {
     int found = 0;
+    if (SceSys.event_cancel_enable == 1) {
+        return 2;
+    }
     if (re4_room_gone()) {
         return 0;
     }
@@ -127,6 +133,10 @@ extern "C" int re4probe_touch_scene(void)
     StaFlagOn(pG, STA_EVENT);
     const int scene = re4_touch_scene();
     bad |= scene != RE4_TOUCH_SCENE_KEPT && scene != RE4_TOUCH_ASK ? 64 : 0;
+    const u8 cancel = SceSys.event_cancel_enable;
+    SceSys.event_cancel_enable = 1;
+    bad |= re4_touch_scene() != RE4_TOUCH_SCENE ? 128 : 0;
+    SceSys.event_cancel_enable = cancel;
     StaFlagOff(pG, STA_EVENT);
     StaFlagOff(pG, STA_BINOCULAR);
     CamCtrl.r0 = camera;

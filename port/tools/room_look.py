@@ -248,6 +248,34 @@ def light(lit, fog, reach, sun, ambient, moon):
     return bytes(out)
 
 
+INDOORS = (4, 11)  # r100's cuts for the first house: its rooms' own lights shine only in them, their fog begins further away
+WINDOW = 10  # the look out through its blinds
+
+
+def indoors(lit, disc):
+    """The people in the house without the moon (DevJunior, 28.12.2026: "los personajes se ven azulados dentro de la casa"): the
+    cut's sun lit the trees outside and everybody alike. Outside it stays the moon; the people get a light of their own in a
+    slot the cut leaves empty: where the disc's sun stands, as warm as the walls. `lit` made by light(), `disc` the player's."""
+    out = bytearray(lit)
+    for c in INDOORS + (WINDOW,):
+        p, d = cuts(lit)[c], cuts(disc)[c]
+        out[p + 0xFC:p + 0xFF] = bytes((30, 28, 24) if c != WINDOW else (23, 22, 19))
+        if c == WINDOW:
+            continue
+        at = [p + 0x104 + 0x12C * i for i in range(struct.unpack_from(">I", lit, p + 4)[0])]
+        sun = next(q for q in at if lit[q] & 2 and lit[q + 1] == 5 and lit[q + 3] == 0x51)
+        free = next(q for q in at[:31] if lit[q] == 5 and lit[q + 1] == 0 and not any(lit[q + 4:q + 0x18]))
+        out[free:free + 0x12C] = disc[d + (sun - p):d + (sun - p) + 0x12C]
+        out[free + 3] = 0x41  # the figures
+        out[free + 0x14:free + 0x17] = bytes((152, 137, 112))
+        struct.pack_into(">f", out, free + 0x18, 1.0)
+        out[sun + 3] = 0x10   # the scenery
+        for q in at:
+            if q != sun and lit[q] & 2 and lit[q + 1] == 5:  # the weak ones that only fill
+                out[q + 0x14:q + 0x17] = bytes((36, 33, 28) if lit[q + 3] == 0x47 else (27, 26, 24))
+    return bytes(out)
+
+
 def scenery(smd, table=R100):
     """The room's common scenery with the made-over textures (its last part is the one texture palette)."""
     at = struct.unpack_from(">I", smd, 8)[0]
@@ -276,7 +304,10 @@ def main():
     assert os.path.basename(o.das).lower() == "r100.das" and len(smd) == 2, "only r100 has a recipe"
     for i, t in enumerate(tags):
         if t == b"LIT\0":
-            entries[i] = light(entries[i], *NIGHTS[o.night])
+            disc = entries[i]
+            entries[i] = light(disc, *NIGHTS[o.night])
+            if len(cuts(disc)) == 16:
+                entries[i] = indoors(entries[i], disc)
     entries[smd[1]] = scenery(entries[smd[1]])
     new = Y.build_archive(body, entries)
     back = Y.archive(new)[0]

@@ -4271,12 +4271,21 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   // and nothing else (no line at the second's edge, no dark copy on what is 25 cm behind): not a thing of the room that stands before the same wall as the figure
   {
     bool scenePlays = false;
+    std::uint32_t nightAmbient = 0;
     auto figure = [&](int level, int colour) {
       r.SetColour(colour, 2);
       r.SetLightFx(level);
       Builder b;
       Baseline(b);
       DisplayCopy(b, true, kBlack);
+      if (nightAmbient) {  // the night's fog, the figures' ambient light
+        b.Bp(0xEE, 0);
+        b.Bp(0xEF, 0);
+        b.Bp(0xF0, 0);
+        b.Bp(0xF1, 2u << 21);
+        b.Bp(0xF2, 0x20313D);
+        b.Xf(0x100A, {nightAmbient});
+      }
       const float n = 100.0f, f = 1000000.0f;
       b.XfF(0x1020, {1.0f, 0.0f, 1.0f, 0.0f, -n / (f - n), -f * n / (f - n)});
       b.Xf(0x1026, {0});
@@ -4370,6 +4379,21 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
                  definition[0], definition[1], definition[2], plain[0], plain[1], plain[2]);
     std::snprintf(what, sizeof(what), "colour (%s): Definition has Requiem's palette, at 0 %% the scene's own", tag);
     Check(close(requiem, definition) && definition[2] > definition[0] + 20 && plain[2] < plain[0] + 8, what);
+    // the night's forest: the light on the edge is the moon's outside; in a house (the people's ambient light warm) the house's
+    r.SetRoom(0x100);
+    auto edgeIn = [&](std::uint32_t ambient) {
+      nightAmbient = ambient;
+      for (int i = 0; i < 130; i++)
+        figure(3, 0);
+      const auto on = ReadPixel(r, 441 * s, 300 * s);
+      return int(on[0]) - int(on[2]);
+    };
+    const int moon = edgeIn(0x191A1CFF), house = edgeIn(0x1E1C18FF), again = edgeIn(0x191A1CFF);
+    nightAmbient = 0;
+    r.SetRoom(~0u);
+    std::fprintf(stderr, "  edge light at night (%s): red over blue %d outside, %d in the house, %d outside again\n", tag, moon, house, again);
+    std::snprintf(what, sizeof(what), "edge light (%s): the moon's outside, the house's inside", tag);
+    Check(moon < -3 && house > 3 && std::abs(again - moon) <= 2, what);
     r.SetLightFx(0);
   }
   const unsigned beforeOther = r.Stats().atmosPasses;
