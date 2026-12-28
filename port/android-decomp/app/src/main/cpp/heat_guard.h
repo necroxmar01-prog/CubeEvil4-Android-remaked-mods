@@ -2,7 +2,9 @@
 // mapas"; again 28.12.2026: "se sigue calentando mucho mucho al jugar"). Until 27.12. two steps with limits (68 and 74
 // degrees) that his Poco F7 never reached in ten minutes of play, while the phone was hot in the hand: the guard never acted.
 //
-// Step 1: half a level less resolution. Step 2: the real-time shadows off too. Step 3: no in-between pictures (30 a second).
+// Step 1: half a level less resolution. Step 2: the real-time shadows and the figures' depth off too. Step 3: another half a
+// level less and no blur of the distance. 60 pictures a second stay (DevJunior, 28.12.2026: "limita a 30 fps y se ven
+// trabados"; until then step 3 dropped them): from 2.5x to 1.5x leaves 36 % of the pixels, more than half the pictures would save.
 // Each comes and goes for the session only, the menu's settings stay. What counts:
 // - the processor's hottest sensor, smoothed over kSmooth seconds (it jumps by 15 degrees within a second; one peak is no heat),
 // - the battery's temperature: slow, but what the hand feels,
@@ -70,13 +72,13 @@ struct HeatGuard {
 
   // The renderer's level (in halves, 2: 1x) for the one the menu or Dynamic wants: half a level less from step 1 on, counted
   // from what the screen shows (`shown`) where the wanted one is above it; not below 1.5x unless that was wanted
-  // `spared`: how many of steps 2 and 3 have nothing else to take off here (a modest device draws no real-time shadows and
-  // no in-between pictures anyway: DevJunior, 28.12.2026: "que vaya bien en dispositivos algo recortados"): half a level
-  // more for each, down to 1x
-  static int Level(int step, int wanted, int shown, int spared = 0) {
+  // `spared`: step 2 has nothing else to take off here (a modest device draws no real-time shadows anyway: DevJunior,
+  // 28.12.2026: "que vaya bien en dispositivos algo recortados"): half a level more, down to 1x
+  static int Level(int step, int wanted, int shown, bool spared = false) {
     if (step < 1)
       return wanted;
-    return std::min(wanted, std::max(spared > 0 ? 2 : 3, std::min(wanted, std::max(shown, 2)) - 1 - spared));
+    const int less = 1 + (step >= 3 ? 1 : 0) + (spared ? 1 : 0);
+    return std::min(wanted, std::max(spared ? 2 : 3, std::min(wanted, std::max(shown, 2)) - less));
   }
 
 private:

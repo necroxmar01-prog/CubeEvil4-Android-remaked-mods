@@ -158,6 +158,22 @@ typedef struct Re4CorePart {
                                        (CamCtrl) instead of the sub screen's own */
 #define RE4_CORE_SCREEN_EVENT 2     /* an event (cutscene) runs */
 #define RE4_CORE_SCREEN_DEBUGCAM 4  /* the debug camera (pad 2) is on */
+/* bits 12..15 of `screen` (28.12.2026): what the touch controls are for now (runtime/touch_scene.cpp; the app's
+ * CoreTouch.SCENES in the same order) */
+#define RE4_CORE_SCREEN_TOUCH_SHIFT 12
+enum {
+    RE4_TOUCH_PLAY,
+    RE4_TOUCH_CASE,
+    RE4_TOUCH_MAP,
+    RE4_TOUCH_SHOP,
+    RE4_TOUCH_LIST,       /* key items, files, a list with its way back */
+    RE4_TOUCH_RADIO,
+    RE4_TOUCH_ASK,        /* a message, a question, the options */
+    RE4_TOUCH_CARD,       /* the typewriter */
+    RE4_TOUCH_SCENE,      /* a cutscene or a film START ends */
+    RE4_TOUCH_SCENE_KEPT, /* one that goes on */
+    RE4_TOUCH_BINOCULARS
+};
 #define RE4_CORE_SCREEN_NOHUD 8     /* 1.1.0: no HUD of ours now (re4_hud_off_now, health_bars.cpp: a cutscene, a
                                        film, the title and its movies, a menu, a door scene ...): no minimap */
 #define RE4_CORE_MAX_PARTS 8192

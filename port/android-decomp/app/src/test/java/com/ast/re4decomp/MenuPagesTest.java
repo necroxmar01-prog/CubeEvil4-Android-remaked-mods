@@ -611,6 +611,33 @@ public class MenuPagesTest {
     java.io.File out = new java.io.File("build/shots/touch.jpg");
     out.getParentFile().mkdirs();
     try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
+    // what the game shows: its own few buttons, whole in the menus, faint in a film; the player's own come back
+    b.eraseColor(0xff3c4238);
+    canvas = new android.graphics.Canvas(b);
+    t.setScene(CoreTouch.CASE, 0);
+    place.run();
+    assertEquals(9, panes.getChildCount());
+    for (int k = 0; k < 9; k++) assertEquals(1f, panes.getChildAt(k).getAlpha(), 0.001f);
+    t.glass().draw(canvas);
+    canvas.translate(0, h);
+    t.setScene(CoreTouch.BINOCULARS, 0);
+    place.run();
+    assertEquals(5, panes.getChildCount());
+    t.glass().draw(canvas);
+    try (java.io.FileOutputStream f = new java.io.FileOutputStream(new java.io.File("build/shots/touchscene.jpg"))) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
+    t.setScene(CoreTouch.SCENE, 0);
+    place.run();
+    assertEquals(3, panes.getChildCount());
+    assertEquals(GlassFade.REST, panes.getChildAt(0).getAlpha(), 0.001f);
+    t.setScene(CoreTouch.SCENE, CoreInput.GC_L | CoreInput.GC_R);
+    place.run();
+    assertEquals(3, panes.getChildCount());
+    assertEquals(1f, panes.getChildAt(0).getAlpha(), 0.001f);
+    assertEquals("SALIR", c.getString(TouchControls.sceneName(CoreTouch.BINOCULARS, 0, CoreTouch.B)));
+    assertEquals("VOLVER", c.getString(TouchControls.sceneName(CoreTouch.SHOP, 0, CoreTouch.B)));
+    t.setScene(CoreTouch.PLAY, 0);
+    place.run();
+    assertEquals(all, panes.getChildCount());
     // another style and back: each its own layout, the player's kept
     p.edit().putString(TouchLayoutFile.KEY, "{\"mine\":1}").commit();
     assertTrue(TouchControls.swapSet(p, false));

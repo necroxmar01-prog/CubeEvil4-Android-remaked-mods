@@ -36,6 +36,8 @@ public final class CoreBridge {
   /** (1.2.5) The GameCube buttons of the quick-time prompt shown now (A+B, L+R, a mash ...), 0 for none (the plain A of
    *  doors and ladders, the stick prompts): the button mapping lets the keys that show them press them. */
   public static native int qtePrompt();
+  /** What the touch controls are for now: CoreTouch.PLAY .. BINOCULARS (runtime/touch_scene.cpp). */
+  public static native int touchScene();
   /**
    * The game's sound: `frames` stereo frames (left, right) at 32 kHz into
    * `pcm` (silence while there is none); returns the frames from the game.

@@ -313,7 +313,7 @@ struct GxCore {
   std::unordered_map<std::uint64_t, Texture> paletted; // copies read through a palette
   bool dofStrong = false;
   // the menu's depth of field "Static" (1.1.8): the focus a fixed distance from the camera (StaticFocus), not measured
-  bool dofStatic = false, dofStaticBefore = false;
+  bool dofStatic = false, dofStaticBefore = false, dofOff = false;
   bool autofocusFailed = false;
   // the last perspective projection (XF 0x1024/0x1025, type 0 at 0x1026):
   // the scene's, for the distances behind the depths
@@ -1094,6 +1094,7 @@ struct GxCore {
   void SetFigureLight(int level);
   void SetDofStrong(bool on);
   void SetDofStatic(bool on);
+  void SetDofOff(bool on);  // the heat guard: the autofocus's passes left out, the perfect dodge's blur stays
   // the focus of "Static" (game units, mm), 0 with "Dynamic"; `restart`: set when the mode changed since the last
   // autofocus (the measurements start anew)
   float StaticFocus(bool &restart);

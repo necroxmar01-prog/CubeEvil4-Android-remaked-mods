@@ -38,6 +38,7 @@ public final class CoreTouchTests {
 
   public static void main(String[] args) {
     fades();
+    scenes();
     CoreInput in = new CoreInput();
     Host host = new Host();
     CoreTouch t = new CoreTouch(in, host);
@@ -214,6 +215,17 @@ public final class CoreTouchTests {
     t.action(CoreTouch.B, true);
     t.reset();
     check(in.pad()[0] == 0 && !t.latched(CoreTouch.B) && host.calls.equals(List.of("b true", "b false")));
+    // in the shop, the case ... (setPlain) one tap of B is one press, and what ran is let go of
+    host.calls.clear();
+    t.action(CoreTouch.B, true);
+    t.action(CoreTouch.B, false);
+    t.setPlain(true);
+    check(in.pad()[0] == 0 && !t.latched(CoreTouch.B));
+    t.action(CoreTouch.B, true);
+    check(in.pad()[0] == CoreInput.GC_B && !t.latched(CoreTouch.B));
+    t.action(CoreTouch.B, false);
+    check(in.pad()[0] == 0);
+    t.setPlain(false);
     t.setLatchB(false);
     host.calls.clear();
 
@@ -728,6 +740,34 @@ public final class CoreTouchTests {
     check(GlassFade.of(false, false, GlassFade.FAINT) >= 0.3f && GlassFade.of(false, false, GlassFade.FAINT) <= 0.5f);
     check(GlassFade.of(true, false, GlassFade.FAINT) == 1f);
     check(GlassFade.of(false, true, GlassFade.FAINT) == 1f && GlassFade.of(false, false, GlassFade.ALL) == 1f);
+  }
+
+  /** The buttons for what the game shows: on the screen, apart, with a way out of each. */
+  static void scenes() {
+    check(CoreTouch.scene(CoreTouch.PLAY, 0) == null && CoreTouch.scene(CoreTouch.PLAY, CoreInput.GC_A) == null && CoreTouch.scene(15, 0) == null);
+    final int[] prompts = {0, CoreInput.GC_L | CoreInput.GC_R, CoreInput.GC_A | CoreInput.GC_B, CoreInput.GC_A, CoreInput.GC_X};
+    for (int n = CoreTouch.CASE; n <= CoreTouch.BINOCULARS; n++) {
+      for (int prompt : prompts) {
+        final CoreTouch.Control[] all = CoreTouch.scene(n, prompt);
+        int keys = 0;
+        boolean menu = false;
+        for (CoreTouch.Control c : all) {
+          keys |= CoreTouch.gcButton(c.action);
+          menu |= CoreTouch.MENU.equals(c.action);
+          check(c.y - c.height / 2 >= 0 && c.y + c.height / 2 <= 1);
+          for (float wide : new float[] {4f / 3f, 16f / 9f, 20f / 9f}) {
+            check(c.x * wide - c.width / 2 >= 0 && c.x * wide + c.width / 2 <= wide);
+            for (CoreTouch.Control o : all) if (o != c) check(Math.hypot((c.x - o.x) * wide, c.y - o.y) >= (c.width + o.width) / 2);
+          }
+        }
+        check(menu);
+        final boolean film = n == CoreTouch.SCENE || n == CoreTouch.SCENE_KEPT;
+        if (film && prompt != 0) check(keys == prompt);
+        else if (n == CoreTouch.SCENE || n == CoreTouch.RADIO) check((keys & CoreInput.GC_START) != 0);
+        else if (!film) check((keys & CoreInput.GC_B) != 0);
+        check(CoreTouch.read(n, prompt) == (!film || prompt != 0));
+      }
+    }
   }
 
   static boolean overlap(CoreTouch.Control a, CoreTouch.Control b) {

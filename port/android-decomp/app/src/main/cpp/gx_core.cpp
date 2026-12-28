@@ -2582,6 +2582,7 @@ void GxCore::BloomHalos(float out[8][4]) const {
 }
 void GxCore::SetDofStrong(bool on) { this->dofStrong = on; }
 void GxCore::SetDofStatic(bool on) { this->dofStatic = on; }
+void GxCore::SetDofOff(bool on) { this->dofOff = on; }
 // "Static" depth of field (wish of the project owner, 28.11.2026): no autofocus, everything well beyond a fixed
 // distance from the camera gets soft. kStaticFocus is that focus at the game's own shoulder camera (the blur starts a
 // quarter further, 12.5 m, and is full from twice the distance, 20 m: Leon, the enemies near him and the near room stay
@@ -3651,7 +3652,8 @@ void GxCore::BpWrite(std::uint32_t word, bool action) {
       dodgePulse = static_cast<float>((depth >> 19) & 15u) / 15.0f;
       depth &= 0x7FFFFu;
     }
-    Autofocus(depth);
+    if (!dofOff || dodgePulse > 0.0f)
+      Autofocus(depth);
     stats.copyCount[GxStats::kCopyFocus]++;
     if (focusTime) {
       GpuFinish();

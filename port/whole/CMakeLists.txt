@@ -305,7 +305,8 @@ string(APPEND RE4_LINK_OBJECTS "runtime=$<TARGET_OBJECTS:re4_formats_obj>\n")
 # app's minimap (runtime/minimap.cpp), the laser sight's colour (runtime/laser_colour.cpp), the benchmark
 # (runtime/benchmark.cpp), the glows' test of the light itself (runtime/glow_check.cpp, patch 0213), the
 # game's own frame skip (runtime/cpu_skip.cpp, patch 0227) and the free
-# movement / moving while aiming (runtime/free_move.cpp, patch 0900), the D-pad quick slots (runtime/quick_slots.cpp)
+# movement / moving while aiming (runtime/free_move.cpp, patch 0900), the D-pad quick slots (runtime/quick_slots.cpp),
+# what the touch controls are for (runtime/touch_scene.cpp)
 # and Leon's outfit / the weapon on his back (runtime/wardrobe.cpp, patch 0902), Leon's melee moves (runtime/melee.cpp, patch 0904),
 # the finishers (runtime/finisher.cpp, patch 0921; their cameras runtime/finisher_cam.cpp, patch 0963; their tuning runtime/combat_tuning.cpp, melee/combat.cfg),
 # Ashley's pistol (runtime/ashley_gun.cpp, patch 0911), her own way down ladders (runtime/ashley_ladder.cpp, patch 0936), the mouse wheel's zoom (runtime/wheel_zoom.cpp) and the
@@ -320,7 +321,8 @@ add_library(re4_gamehooks_obj OBJECT runtime/state_trace.cpp runtime/core_bridge
     runtime/gx_owner.cpp runtime/potato.cpp runtime/aim_options.cpp
     runtime/sound_volume.cpp runtime/minimap.cpp runtime/laser_colour.cpp runtime/benchmark.cpp
     runtime/glow_check.cpp runtime/view_distance.cpp runtime/cpu_skip.cpp runtime/free_move.cpp
-    runtime/quick_slots.cpp runtime/parry.cpp runtime/wardrobe.cpp runtime/melee.cpp runtime/finisher.cpp runtime/crawl.cpp runtime/finisher_cam.cpp runtime/salvador_skin.cpp runtime/mod_items.cpp runtime/breath.cpp runtime/challenge.cpp runtime/challenge_foes.cpp runtime/dogs.cpp runtime/lying.cpp runtime/shells.cpp runtime/mag_hand.cpp runtime/combat_tuning.cpp runtime/dodge.cpp runtime/locomotion.cpp runtime/react.cpp runtime/fists.cpp runtime/follow_cam.cpp runtime/scene_motion.cpp runtime/ashley_gun.cpp runtime/ashley_ladder.cpp runtime/case_arrange.cpp runtime/skin_hands.cpp runtime/coat_cloth.cpp runtime/quick_pickup.cpp runtime/codec_call.cpp runtime/carry_room.cpp runtime/music.cpp runtime/mod_voice_game.cpp runtime/weapon_sound_game.cpp runtime/studio_game.cpp
+    runtime/quick_slots.cpp
+    runtime/touch_scene.cpp runtime/parry.cpp runtime/wardrobe.cpp runtime/melee.cpp runtime/finisher.cpp runtime/crawl.cpp runtime/finisher_cam.cpp runtime/salvador_skin.cpp runtime/mod_items.cpp runtime/breath.cpp runtime/challenge.cpp runtime/challenge_foes.cpp runtime/dogs.cpp runtime/lying.cpp runtime/shells.cpp runtime/mag_hand.cpp runtime/combat_tuning.cpp runtime/dodge.cpp runtime/locomotion.cpp runtime/react.cpp runtime/fists.cpp runtime/follow_cam.cpp runtime/scene_motion.cpp runtime/ashley_gun.cpp runtime/ashley_ladder.cpp runtime/case_arrange.cpp runtime/skin_hands.cpp runtime/coat_cloth.cpp runtime/quick_pickup.cpp runtime/codec_call.cpp runtime/carry_room.cpp runtime/music.cpp runtime/mod_voice_game.cpp runtime/weapon_sound_game.cpp runtime/studio_game.cpp
     runtime/lock_on.cpp runtime/cover.cpp runtime/locks.cpp runtime/blink.cpp runtime/wheel_zoom.cpp runtime/enemy_random.cpp runtime/rt_shadow.cpp
     runtime/ashley_catchup.cpp runtime/health_bars.cpp runtime/mouse_menu.cpp
     runtime/title_skip.cpp runtime/title_scene.cpp runtime/title_menu.cpp runtime/options_menu.cpp runtime/card_list.cpp runtime/shortcuts.cpp runtime/berserker.cpp

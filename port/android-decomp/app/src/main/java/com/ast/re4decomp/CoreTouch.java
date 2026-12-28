@@ -187,6 +187,54 @@ final class CoreTouch {
       Control.button(A, 0.565f, 0.850f, 0.110f),
   };
 
+  // What the game shows (runtime/touch_scene.cpp, re4_core.h RE4_TOUCH_...): the CUBE style has a few buttons of its own for
+  // each (DevJunior, 28.12.2026: "el diseño de botones para interfaz de inventario y cinemáticas es poco intuitivo, como
+  // también salir de los binoculares y menú de compra")
+  static final int PLAY = 0, CASE = 1, MAP = 2, SHOP = 3, LIST = 4, RADIO = 5, ASK = 6, CARD = 7, SCENE = 8, SCENE_KEPT = 9,
+      BINOCULARS = 10;
+
+  private static final Control CROSS = new Control(DPAD, "dpad", "", 0.118f, 0.760f, 0.300f, 0.300f),
+      YES = Control.button(A, 0.925f, 0.770f, 0.165f), NO = Control.button(B, 0.925f, 0.480f, 0.140f),
+      APP = Control.button(MENU, 0.812f, 0.088f, 0.085f), SKIP = Control.button(START, 0.925f, 0.120f, 0.120f);
+
+  /**
+   * The controls for what the game shows, null for play: the player's own. `prompt`: the GameCube buttons of a quick-time
+   * prompt (0 none), which a scene shows alone and large, a pair one under each thumb.
+   */
+  static Control[] scene(int scene, int prompt) {
+    if (scene <= PLAY || scene > BINOCULARS) return null;
+    if ((scene == SCENE || scene == SCENE_KEPT) && prompt != 0) {
+      final java.util.List<Control> all = new java.util.ArrayList<>();
+      all.add(APP);
+      final float[][] at = {{0.895f, 0.700f}, {0.105f, 0.700f}, {0.895f, 0.370f}, {0.105f, 0.370f}};
+      int n = 0;
+      for (String b : new String[] {R, A, L, B, X, Y, Z})
+        if ((prompt & gcButton(b)) != 0 && n < at.length) all.add(Control.button(b, at[n][0], at[n++][1], 0.200f));
+      if (n > 0) return all.toArray(new Control[0]);
+    }
+    switch (scene) {
+      case CASE:
+        return new Control[] {CROSS, YES, NO, Control.button(X, 0.805f, 0.850f, 0.120f), Control.button(Y, 0.925f, 0.235f, 0.110f),
+            Control.button(L, 0.060f, 0.440f, 0.105f), Control.button(R, 0.150f, 0.440f, 0.105f),
+            Control.button(Z, 0.060f, 0.220f, 0.105f), APP};
+      case MAP: return new Control[] {CROSS, YES, NO, Control.button(X, 0.805f, 0.850f, 0.120f), APP};
+      case CARD:
+        return new Control[] {CROSS, YES, NO, Control.button(X, 0.805f, 0.850f, 0.120f), Control.button(Y, 0.925f, 0.235f, 0.110f), APP};
+      case RADIO: return new Control[] {YES, SKIP, APP};
+      case SCENE: return new Control[] {Control.button(A, 0.925f, 0.800f, 0.110f), SKIP, APP};
+      case SCENE_KEPT: return new Control[] {Control.button(A, 0.925f, 0.800f, 0.110f), APP};
+      case BINOCULARS:
+        return new Control[] {new Control(STICK, "stick", "", 0.132f, 0.640f, 0.300f, 0.300f), Control.button(B, 0.925f, 0.770f, 0.165f),
+            Control.button(ZOOM_IN, 0.925f, 0.300f, 0.120f), Control.button(ZOOM_OUT, 0.925f, 0.520f, 0.120f), APP};
+      default: return new Control[] {CROSS, YES, NO, APP};
+    }
+  }
+
+  /** Whether the buttons of a scene have to be read (menus); a film's stay faint. */
+  static boolean read(int scene, int prompt) {
+    return scene != PLAY && (prompt != 0 || scene != SCENE && scene != SCENE_KEPT);
+  }
+
   interface Host {
     /** MENU went down or up: the app's SELECT. */
     void select(boolean down);
@@ -216,6 +264,7 @@ final class CoreTouch {
   private boolean latch;
   private boolean b;     // latched (only with latchB)
   private boolean latchB;
+  private boolean plain;  // no latches now (setPlain)
   // the way the looking fingers went since the first of them went down (shares of the shorter side)
   private float lookX, lookY;
   private final Set<Integer> lookFingers = new HashSet<>();
@@ -309,7 +358,7 @@ final class CoreTouch {
       if (down) host.crouch();
     } else if (isZoom(action)) {
       host.zoom(ZOOM_IN.equals(action) ? 1 : -1, down);
-    } else if (latch && (L.equals(action) || R.equals(action))) {
+    } else if (latch && !plain && (L.equals(action) || R.equals(action))) {
       if (!down) return;
       boolean on = L.equals(action) ? (l = !l) : (r = !r);
       applyLR();  // (an aim or knife stick under a finger keeps R or L held)
@@ -317,7 +366,7 @@ final class CoreTouch {
     } else if (L.equals(action) || R.equals(action)) {
       if (L.equals(action)) lButton = down; else rButton = down;
       applyLR();
-    } else if (latchB && B.equals(action)) {
+    } else if (latchB && !plain && B.equals(action)) {
       if (!down) return;
       b = !b;
       input.touchButton(CoreInput.GC_B, b);
@@ -503,6 +552,14 @@ final class CoreTouch {
   }
 
   boolean latchB() { return latchB; }
+
+  /** Outside of play no button latches: with "Latch B" on, the first tap of B in the shop only let go of the B that ran, or
+   *  kept it pressed, and the shop stayed (28.12.2026). */
+  void setPlain(boolean on) {
+    if (on == plain) return;
+    reset();
+    plain = on;
+  }
 
   private void releaseB() {
     if (b) host.latched(B, false);

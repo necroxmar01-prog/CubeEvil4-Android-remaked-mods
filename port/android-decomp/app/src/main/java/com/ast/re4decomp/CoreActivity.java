@@ -1597,6 +1597,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
           Toast.LENGTH_SHORT).show();
       return;
     }
+    if (touchControls != null) touchControls.setScene(CoreTouch.PLAY, 0);
     if (touchControls != null) touchControls.setTitle(false);  // (the menu edits the player's whole layout)
     releaseAll();
     titleGoesOn = fromTitle;
@@ -5198,6 +5199,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     rumbleLevel = 0;
   }
 
+  private int touchShows, touchShowsFor;  // CoreBridge.touchScene and the prompt, and for how many looks
+
   /**
    * About every 16 ms while the game is in front: the motor of the last four
    * game frames (the game pulses it for weaker rumble) as the vibrator's
@@ -5226,6 +5229,12 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
               ? ": the keys that show it press it, the others keep the mapping" : ""));
         }
         send();
+      }
+      // what the touch controls are for (28.12.2026): once it stood for three looks, so that nothing flickers
+      if (touchControls != null && menu == null) {
+        final int shows = CoreBridge.touchScene() | (qte & 0xFFFF) << 8;
+        if (shows != touchShows) { touchShows = shows; touchShowsFor = 0; }
+        if (++touchShowsFor == 3 || touchShowsFor % 30 == 0) touchControls.setScene(shows & 0xFF, shows >>> 8);
       }
       // the scope or the binoculars (bit 6, cores since 12.11.2026): the mouse's movement keeps off the C stick
       setZoomView((r & 0x40) != 0);

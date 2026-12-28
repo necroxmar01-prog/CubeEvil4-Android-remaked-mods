@@ -45,6 +45,7 @@ final class GlassPainter {
   static final String[] PAUSE = {"f M 6.6 4.6 H 10.2 V 19.4 H 6.6 Z", "f M 13.8 4.6 H 17.4 V 19.4 H 13.8 Z"};
   static final String[] GEAR = {"s2.6 O 12 12 5.2", "s2.6 M 12 2.6 V 6", "s2.6 M 12 18 V 21.4", "s2.6 M 2.6 12 H 6", "s2.6 M 18 12 H 21.4",
       "s2.6 M 5.4 5.4 L 7.7 7.7", "s2.6 M 16.3 16.3 L 18.6 18.6", "s2.6 M 18.6 5.4 L 16.3 7.7", "s2.6 M 7.7 16.3 L 5.4 18.6"};
+  static final String[] SKIP = {"f M 3 5 L 11 12 L 3 19 Z", "f M 11 5 L 19 12 L 11 19 Z", "f M 19.2 5 H 21.6 V 19 H 19.2 Z"};
   static final String[] PLUS = {"s2.4 M 12 5 V 19", "s2.4 M 5 12 H 19"}, MINUS = {"s2.4 M 5 12 H 19"};
 
   /** A symbol's part as a path (without its first word). */

@@ -27652,3 +27652,12 @@ DevJunior: „también quiero la animación de caminata de re6 que usa para no e
 ### 28.12.2026 (78): Touch-Tasten blass statt verborgen; Version 1.4.0
 
 DevJunior: „desaparecen los controles, mejor solo hazlos más tenues hasta que se usen se iluminen“. Alle Tasten des Stils CUBE bleiben sichtbar (40 %), mit Namen, und leuchten bei Benutzung ganz auf (0,8 s danach zurück). „Tasten auf dem Schirm“: Blass (Vorgabe, auch für wer „Wenige“ hatte) oder Voll. Die Hinweise des Kerns zur Lage (`frame.screen` 0x100 bis 0x1000, `touchHints`) sind wieder ausgebaut. Version der App: 1.4.0 (versionCode 201), Wunsch von DevJunior. Test: CoreTouchTests, MenuPagesTest, Kern-Builds.
+
+### 28.12.2026 (79): Wärmeschutz behält 60 FPS; Touch-Tasten je nach Bildschirm
+
+DevJunior: „el modo fresco limita a 30 fps y se ven trabados … ¿hay alguna otra forma de optimizar?“; „el diseño de botones para interfaz de inventario y cinemáticas es poco intuitivo, como también algunas veces salir de los binoculares y menú de compra“.
+
+- Wärmeschutz nimmt 60 FPS nie mehr weg. Stufe 1: eine halbe Auflösungsstufe weniger; Stufe 2: keine Echtzeitschatten, keine Figurentiefe; Stufe 3: noch eine halbe Stufe weniger, keine Tiefenschärfe (`GxCore::SetDofOff`). Wo ohnehin keine Schatten gezeichnet werden, eine halbe Stufe mehr (bis 1x). „Immer kühl“ = Stufe 3 von Anfang an.
+- `runtime/touch_scene.cpp`: was der Bildschirm zeigt (Koffer, Karte, Händler, Listen, Funk, Frage, Schreibmaschine, Szene, Fernglas), in Bits 12 bis 15 von `Re4CoreSnapshot.screen`. Im Stil CUBE zeigt die App dafür wenige eigene Tasten mit Buchstabe und Namen (`CoreTouch.scene`, `TouchControls.setScene`); im Spiel wieder die des Spielers, unverändert.
+- Ursache von „no puedo salir“: B hieß auch im Laden und am Fernglas „RENNEN“, und mit „B einrasten“ ließ der erste Tipp B nur los. Außerhalb des Spiels rastet jetzt nichts ein (`CoreTouch.setPlain`, alle Stile).
+- Test: `touchscene`, CoreTouchTests (`scenes`, auch 4:3 und 20:9), `TestHeatGuard`, MenuPagesTest mit Bild. Auf dem Gerät ungetestet.

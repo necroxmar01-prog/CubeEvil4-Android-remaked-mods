@@ -1436,11 +1436,9 @@ LevelBench levelBench;
 constexpr double kBenchLimit = 360.0;  // seconds for the whole benchmark at most (the way there and back included)
 // The benchmark sets the level and the 60 FPS itself (mode 0 measuring); the check (mode 1) leaves them to Dynamic
 bool benchForcing() { return levelBench.active && levelBench.mode.load() == 0; }
-bool heatPauses60() { return heatGuard.step >= 3 && !benchForcing(); }
-// steps of the heat guard with nothing to take off on this device (HeatGuard::Level)
-int heatSpared() {
-  return (heatGuard.step >= 2 && optShadows.load() == 0 ? 1 : 0) + (heatGuard.step >= 3 && optSmooth.load() == 0 ? 1 : 0);
-}
+bool heatLess(int step) { return heatGuard.step >= step && !benchForcing(); }
+// step 2 has nothing to take off on this device (HeatGuard::Level)
+bool heatSpared() { return heatGuard.step >= 2 && optShadows.load() == 0; }
 int aimSent = -1;  // what the core was told last (-1: nothing yet)
 int backPlaceSent = -1;  // the weapon on the back's placement the core was told last (-1: nothing yet)
 // the menu's "Knife aim speed" in percent (CoreBridge.setKnifeSpeed; 0 as the "Aim speed"), sent as a third aim word
@@ -3144,7 +3142,7 @@ bool drawGx() {
       smoothScreenOff = off;
     }
   }
-  const bool smoothOn = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60();
+  const bool smoothOn = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff;
   gx->SetRecording(smoothOn);
   gx->SetFxaa(optFxaa.load() != 0);
   static const int sharpenEnv = getenv("RE4_GX_SHARPEN") ? atoi(getenv("RE4_GX_SHARPEN")) : 0;
@@ -3234,7 +3232,7 @@ bool drawGx() {
   gx->SetFlares(optFlares.load() != 0 || flaresEnv);
   // (not in cutscenes: the shadow comes after everything see-through, so it lay on the police car's windscreen as black lines;
   // DevJunior's pictures of 24.12.2026)
-  gx->SetLightFx((frame.valid && (frame.screen & RE4_CORE_SCREEN_EVENT)) || heatPauses60() ? 0 : optLightFx.load());
+  gx->SetLightFx((frame.valid && (frame.screen & RE4_CORE_SCREEN_EVENT)) || heatLess(2) ? 0 : optLightFx.load());
   {
     int tune[10];
     for (int i = 0; i < 10; i++)
@@ -3243,6 +3241,7 @@ bool drawGx() {
   }
   gx->SetFlareHalos(optFlares.load() != 1);
   gx->SetDofStrong(optDof.load() == 2);
+  gx->SetDofOff(heatLess(3));
   gx->SetDofStatic(optDofStatic.load() != 0);
   static const bool mergeEnv = getenv("RE4_GX_MERGE") && *getenv("RE4_GX_MERGE") == '1';
   // not with Vulkan (question of the project owner, 09.11.2026): its draw calls are cheap, merging only adds pipelines
@@ -3784,11 +3783,11 @@ bool drawGx() {
                          warmBattery.load() * 0.1f, thermalStatus.load(), h, optHeatCare.load()))
         LOG("heat: step %d -> %d (the processor %.0f degrees over the last while, now %.0f%s): %s", was, heatGuard.step,
             heatGuard.mean, c * 0.1, heatText().c_str(),
-            heatGuard.step >= 3   ? "less resolution, no real-time shadows, no in-between pictures for now"
-            : heatGuard.step == 2 ? "less resolution, no real-time shadows for now"
+            heatGuard.step >= 3   ? "less resolution twice, no real-time shadows, no depth effects for now"
+            : heatGuard.step == 2 ? "less resolution, no real-time shadows, no figure depth for now"
             : heatGuard.step == 1 ? "less resolution for now"
                                   : "everything as the menu has it again");
-      const bool sixty = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60();
+      const bool sixty = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff;
       dynShadowStep(ms, sixty);
       dynViewStep(ms, sixty);
     }
@@ -3811,7 +3810,7 @@ bool drawGx() {
       sample.loadUs = st.loadUs;    // HD textures, shaders and pipelines made on this thread
       sample.pauses = smoothPacer.Offs();
       // (60 FPS given up for this renderer, smoothTooSlow: judged as 30 a second, as it then runs)
-      sample.sixty = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60();
+      sample.sixty = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff;
       // 60 FPS making in-between pictures now: a step up by them, not the fences
       sample.smooth = sample.sixty && !smoothPacer.Off();
       // a game menu (no in-between pictures by design), the game's own 60 a second (movies, the title)
@@ -3903,7 +3902,7 @@ bool drawGx() {
             "vertices=%.1f programs=%.1f textures=%.1f copies=%.1f xf=%.1f shadow=%.1f effects=%.1f blend=%.1f rest=%.1f "
             "buffers=%.1f cpu_c=%.1f battery_c=%.1f charging=%d headroom=%.2f",
             gx->Api() == re4gx::GxApi::kVulkan ? "vulkan" : "opengl", static_cast<unsigned>(frame.room), gx->Halves() / 2.0,
-            optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60() ? 1 : 0, optShadows.load(), optLightFx.load(),
+            optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff ? 1 : 0, optShadows.load(), optLightFx.load(),
             optColour.load() / 4, optBloom.load(), optDof.load(), optFigureLight.load(), seconds > 0 ? n / seconds : 0.0,
             seconds > 0 ? gxFrames / seconds : 0.0, gxRunMs / n, gxRunCpuNs / 1e6 / n,
             timed ? (s.gpuMicros - gxWork.gpuMicros) / 1000.0 / timed : -1.0, (s.draws - gxDraws) / n,
@@ -4482,6 +4481,12 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ast_re4decomp_CoreBridge_qtePrompt(JN
   return api.qteButtons ? static_cast<jint>(api.qteButtons()) : 0;
 }
 
+// What the touch controls are for now (re4_core.h RE4_TOUCH_PLAY .. BINOCULARS), of the last frame drawn.
+static std::atomic<int> touchScene{0};
+extern "C" JNIEXPORT jint JNICALL Java_com_ast_re4decomp_CoreBridge_touchScene(JNIEnv *, jclass) {
+  return touchScene.load();
+}
+
 // The game's sound for the app's audio thread (CoreAudio): `frames` stereo
 // frames at 32 kHz into `pcm`; the frames that came from the game.
 extern "C" JNIEXPORT jint JNICALL Java_com_ast_re4decomp_CoreBridge_audio(JNIEnv *env, jclass,
@@ -4684,6 +4689,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_draw(JNIEnv 
   if (api.acquire) {
     if (const Re4CoreSnapshot *snapshot = api.acquire()) {
       re4::CopyCoreFrame(*snapshot, frame);
+      touchScene.store(static_cast<int>(snapshot->screen >> RE4_CORE_SCREEN_TOUCH_SHIFT & 0xFu));
       api.release(snapshot);
     }
   }
@@ -4700,7 +4706,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_draw(JNIEnv 
   const long long began = displayVsyncAt.load();
   if (gxVulkan()) {
     // Vulkan presents itself in drawGx: the drawing's vsync before, its present times in the renderer's hook (1.1.0)
-    present::vkBefore(began, optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60(), gxBetweenDropped);
+    present::vkBefore(began, optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff, gxBetweenDropped);
     static const void *hooked = nullptr;
     static bool told = false;
     if (gx && gx.get() != hooked) {
@@ -4714,7 +4720,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_draw(JNIEnv 
   if (drawGx()) {
     // OpenGL ES: the swap comes after this (GLSurfaceView); Vulkan presents itself
     if (!gxVulkan())
-      present::beforeSwap(began, optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60(), gxBetweenDropped);
+      present::beforeSwap(began, optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff, gxBetweenDropped);
     return;
   }
   if (gxVulkan() && !glContextLive) return;  // the Vulkan surface: no GL context for the bridge

@@ -1986,9 +1986,9 @@ void TestHeatGuard() {
   // the report of 28.12.: 55 to 73 degrees, the battery 33 to 37: the guard of 25.12. never acted
   HeatGuard poco;
   play(poco, t, 300, [](double s) { return 64.0f + 9.0f * static_cast<float>(std::sin(s)); }, 36.0f, 0, 50);
-  Check(poco.step == 2, "heat: what the Poco F7 reported: resolution and shadows, 60 FPS stays");
+  Check(poco.step == 2, "heat: what the Poco F7 reported: resolution and shadows");
   play(poco, t, 300, at(75.0f), 36.0f, 0, 50);
-  Check(poco.step == 3, "heat: 75 degrees for minutes: 60 FPS off too");
+  Check(poco.step == 3, "heat: 75 degrees for minutes: all three");
   Check(play(poco, t, 600, at(65.0f), 36.0f, 0, 50) == 0, "heat: between the limits nothing swings");
   play(poco, t, 260, at(60.0f), 36.0f, 0, 50);
   Check(poco.step == 2, "heat: cooler for two minutes: one step back");
@@ -2007,8 +2007,9 @@ void TestHeatGuard() {
         "heat: switched off in the menu: everything back at once and kept");
   Check(play(told, t, 1, at(40.0f), 30.0f, 0, 20, HeatGuard::kAlways) == 1 && told.step == 3, "heat: always cool: at once");
   Check(HeatGuard::Level(0, 5, 5) == 5 && HeatGuard::Level(1, 5, 5) == 4 && HeatGuard::Level(1, 8, 5) == 4 &&
-            HeatGuard::Level(3, 3, 5) == 3 && HeatGuard::Level(1, 2, 5) == 2 && HeatGuard::Level(2, 6, 7) == 5 &&
-            HeatGuard::Level(3, 5, 5, 2) == 2 && HeatGuard::Level(2, 4, 5, 1) == 2 && HeatGuard::Level(3, 2, 5, 2) == 2,
+            HeatGuard::Level(3, 5, 5) == 3 && HeatGuard::Level(3, 3, 5) == 3 && HeatGuard::Level(1, 2, 5) == 2 &&
+            HeatGuard::Level(2, 6, 7) == 5 && HeatGuard::Level(3, 5, 5, true) == 2 && HeatGuard::Level(2, 4, 5, true) == 2 &&
+            HeatGuard::Level(3, 2, 5, true) == 2,
         "heat: half a level less than wanted or shown, 1x and 1.5x stay");
 }
 

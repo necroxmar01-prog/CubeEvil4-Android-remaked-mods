@@ -381,10 +381,12 @@ final class TouchControls implements CoreTouch.Host {
     if (panes.isEmpty()) return;
     scene.aiming = input.touchHeld(CoreInput.GC_L | CoreInput.GC_R);
     scene.title = inTitle;
+    scene.scene = shows;
+    final boolean read = inTitle || CoreTouch.read(shows, prompt);
     final long now = android.os.SystemClock.uptimeMillis();
     for (Pane p : panes) {
       if (p.spot == null) {
-        fade(p, GlassFade.of(false, inTitle, level), false);
+        fade(p, GlassFade.of(false, read, level), false);
         continue;
       }
       final String action = p.spot.action, state = scene.state(p.spot);
@@ -394,7 +396,7 @@ final class TouchControls implements CoreTouch.Host {
       }
       final boolean touched = p.spot.kind == CoreTouch.DPAD ? touched(CoreTouch.UP, now) || touched(CoreTouch.DOWN, now) || touched(CoreTouch.LEFT, now) || touched(CoreTouch.RIGHT, now)
           : action.isEmpty() ? scene.stickX != 0 || scene.stickY != 0 || touched("", now) : touched(action, now);
-      fade(p, GlassFade.of(touched || scene.latched.contains(action), inTitle, level), touched);
+      fade(p, GlassFade.of(touched || scene.latched.contains(action), read, level), touched);
     }
   }
 
@@ -414,7 +416,7 @@ final class TouchControls implements CoreTouch.Host {
   /** Where RetroTouch has its gear (RetroTouchView.gearRect). */
   private void gear(int w, int h) {
     scene.gearR = 0;
-    if (inTitle) return;
+    if (inTitle || shows != CoreTouch.PLAY) return;
     final float dp = view.getResources().getDisplayMetrics().density;
     double x = Double.NaN, y = Double.NaN, scale = 0.75;
     try {
@@ -431,8 +433,28 @@ final class TouchControls implements CoreTouch.Host {
     scene.gearR = size / 2;
   }
 
+  /** What a button does in what the game shows (CoreTouch.scene); 0: its letter says it (a prompt). */
+  static int sceneName(int scene, int prompt, String action) {
+    if (CoreTouch.MENU.equals(action)) return R.string.ingame_glass_menu;
+    if (prompt != 0 && CoreTouch.read(scene, prompt) && !CoreTouch.read(scene, 0)) return 0;
+    switch (action) {
+      case CoreTouch.A: return scene == CoreTouch.MAP ? R.string.ingame_glass_zoom : scene == CoreTouch.RADIO ? R.string.ingame_glass_next : R.string.ingame_glass_accept;
+      case CoreTouch.B: return scene == CoreTouch.BINOCULARS ? R.string.ingame_glass_leave : R.string.ingame_glass_back;
+      case CoreTouch.X: return scene == CoreTouch.MAP ? R.string.ingame_glass_marks : scene == CoreTouch.CARD ? R.string.ingame_glass_delete : R.string.ingame_glass_move;
+      case CoreTouch.Y: return scene == CoreTouch.CARD ? R.string.ingame_glass_details : R.string.ingame_glass_close;
+      case CoreTouch.L: case CoreTouch.R: return R.string.ingame_glass_rotate;
+      case CoreTouch.Z: return R.string.ingame_glass_sort;
+      case CoreTouch.START: return R.string.ingame_glass_skip;
+      default: return 0;
+    }
+  }
+
   private String glassName(String action, boolean aiming) {
     final int id;
+    if (shows != CoreTouch.PLAY) {
+      id = sceneName(shows, prompt, action);
+      return id == 0 ? "" : view.getContext().getString(id);
+    }
     switch (action) {
       case CoreTouch.A: id = R.string.ingame_glass_act; break;
       case CoreTouch.B: id = R.string.ingame_glass_run; break;
@@ -746,7 +768,7 @@ final class TouchControls implements CoreTouch.Host {
     devices = now;
     if (change) {
       shown = want;
-      quietly(() -> view.setMode(want ? inTitle ? RetroTouchMode.NAVIGATION : RetroTouchMode.GAMEPLAY : RetroTouchMode.OFF));
+      quietly(() -> view.setMode(want ? inTitle || laid ? RetroTouchMode.NAVIGATION : RetroTouchMode.GAMEPLAY : RetroTouchMode.OFF));
       glassState();
       touch.reset();
     }
@@ -770,6 +792,7 @@ final class TouchControls implements CoreTouch.Host {
   void setTitle(boolean on) { setTitle(on, false); }
   void setTitle(boolean on, boolean card) {
     if ((on == inTitle && (!on || card == withCard)) || editing) return;
+    if (on) setScene(CoreTouch.PLAY, 0);
     if (on && inTitle) setTitle(false);  // (the few are taken from the player's whole layout, not from the other few)
     if (on) {
       if (!shown) return;
@@ -786,6 +809,41 @@ final class TouchControls implements CoreTouch.Host {
     quietly(() -> view.setMode(on ? RetroTouchMode.NAVIGATION : RetroTouchMode.GAMEPLAY));
     glassState();
     touch.reset();
+    host.send();
+  }
+
+  // what the game shows, its prompt, and whether the buttons for it are laid out (the CUBE style only)
+  private int told, shows, prompt;
+  private boolean laid;
+
+  /**
+   * What the game shows now (CoreBridge.touchScene; `asked` the GameCube buttons of a quick-time prompt): the CUBE style's
+   * few buttons for it, named by what they do, in place of the player's own, which come back with the play as they were. The
+   * other styles keep theirs, whose letters are those the game names. No style latches a button meanwhile.
+   */
+  void setScene(int now, int asked) {
+    if (editing || inTitle || now == told && asked == prompt) return;
+    final CoreTouch.Control[] own = cube() && width > 0 ? CoreTouch.scene(now, asked) : null;
+    final boolean same = own == null && !laid || own != null && laid && now == told && !(now == CoreTouch.SCENE || now == CoreTouch.SCENE_KEPT);
+    if (now != told) Log.i(CoreActivity.TAG, "touch controls: for " + now + (own != null ? ", its own buttons" : ""));
+    touch.setPlain(now != CoreTouch.PLAY);
+    prompt = asked;
+    shows = own != null ? now : CoreTouch.PLAY;
+    told = now;
+    if (same) return;
+    if (own != null) view.setNavigationLayout(new RetroTouchLayout(LAYOUT_ID + "scene", layout(own, shoulder, width, height, safe).getControls()));
+    laid = own != null;
+    view.setEditButtonVisible(!laid);  // (its editor is for the player's own layout)
+    if (!shown) return;
+    quietly(() -> {
+      if (laid) view.setMode(RetroTouchMode.GAMEPLAY);  // (from one of them to the next)
+      view.setMode(laid ? RetroTouchMode.NAVIGATION : RetroTouchMode.GAMEPLAY);
+    });
+    scene.held.clear();
+    scene.stickX = scene.stickY = 0;
+    until.clear();
+    touch.reset();
+    glassState();
     host.send();
   }
 
