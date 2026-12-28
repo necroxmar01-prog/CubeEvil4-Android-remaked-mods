@@ -4316,6 +4316,13 @@ static void testNetplay()
     Re4NetLink* guest = re4_net_open(0, port, here);
     if (!netUntil(host, kNetTogether) || !netUntil(guest, kNetTogether)) bad |= 0x1000;
     if (re4_net_session(host) == 0 || re4_net_session(host) != re4_net_session(guest)) bad |= 0x2000;
+    // the byte that is always up to date, without any frame of the game (the room before the game)
+    re4_net_say(host, 5);
+    for (int i = 0; i < 200 && re4_net_heard(guest) != 5; i++) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    if (re4_net_heard(guest) != 5 || re4_net_heard(host) != 0) bad |= 0x80;
+    re4_net_say(host, 0);
+    for (int i = 0; i < 200 && re4_net_heard(guest) != 0; i++) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    if (re4_net_heard(guest) != 0) bad |= 0x80;
     re4_net_lose(host, 3);
     re4_net_lose(guest, 3);
     Re4NetLink* third = re4_net_open(0, port, here);
@@ -4362,7 +4369,7 @@ static void testNetplay()
         sockaddr_in a{};
         a.sin_family = AF_INET;
         a.sin_addr.s_addr = htonl(0x7F000002u);
-        const uint32_t ask[4] = {0x4D324543u, 5u, 4711u, 0u};
+        const uint32_t ask[4] = {0x4D324543u, 6u, 4711u, 0u};
         if (bind(s, (sockaddr*) &a, sizeof a) != 0) bad |= 0x10000000;
         a.sin_addr.s_addr = htonl(here);
         a.sin_port = htons((uint16_t) (port + 1));

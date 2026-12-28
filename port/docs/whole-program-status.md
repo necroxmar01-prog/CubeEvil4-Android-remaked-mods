@@ -27521,3 +27521,11 @@ DevJunior: „si los logros por favor“ (auf die Frage: die von Andiweli und ru
 - **Woran ein Treffer erkannt wird:** Der Tod zählt erst, wenn der Gegner liegt. Patch 1056 merkt sich deshalb bei jedem Treffer, wie er zustande kam (`re4_achv_hit`, `re4achv::Hits`). Faustschläge tragen die Waffennummer des Messers und zählen nicht mehr als Messer; Ashleys Treffer zählen nur für sie.
 - Der Aufruf der Erfolge zwischen App und Kernprozess hat hier Nummer 60 (59 ist `kNetCodes`).
 - Test: Zustandstest 79 Prüfungen, i686, x86_64, armhf (dort nur die bekannte Film-Prüfung), AchievementsTest läuft jetzt in der CI. Auf dem Gerät ungetestet.
+
+### 27.12.2026 (60): Raum zu zweit auch bei angehaltenem Spiel
+
+DevJunior: „no funciona el cooperativo de Lan“ (ohne Bericht; im Code gefunden).
+
+- **Fehler aus (57):** „Bereit“ und „Start“ reisten mit der Figur, also nur, wenn das Spiel Bilder rechnet. Über das App-Menü geöffnet steht es: beide verbunden, keiner hörte vom anderen. Jetzt trägt der eigene Faden der Verbindung ein Byte (`re4_net_say`, `re4_net_heard`; bei jeder Änderung und zweimal je Sekunde), und die Frage der App rechnet den Raum mit (`lobbyNow`).
+- **Version der Verbindung 6:** (56) und (57) hatten Nachrichten geändert, ohne sie zu erhöhen. Verschiedene APKs verbanden sich und verstanden sich nicht; jetzt sagt das Fenster, dass die Versionen verschieden sind.
+- Test: zwei Verbindungen auf einem Rechner hören das Byte ohne ein Bild des Spiels; Raum mit Aufgeben und Start; i686, x86_64, armhf (dort nur die bekannte Film-Prüfung). Mit zwei Geräten ungetestet; ob es sein Fehler war, ist offen.

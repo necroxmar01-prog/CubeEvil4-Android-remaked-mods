@@ -53,6 +53,10 @@ unsigned re4_net_session(Re4NetLink* l);  // another number for every meeting; 0
 int re4_net_delay_ms(Re4NetLink* l);      // there and back; -1 unknown
 void re4_net_send(Re4NetLink* l, const void* data, int size);       // may be lost
 bool re4_net_send_sure(Re4NetLink* l, const void* data, int size);  // false: too many wait already
+// a byte that is always up to date on the other side, told at every change and twice a second by the connection's own thread: also
+// while the game stands (the app's menu). heard: the other one's, 0 while alone
+void re4_net_say(Re4NetLink* l, uint8_t what);
+uint8_t re4_net_heard(Re4NetLink* l);
 // the next message (its size; 0 none), out at least kNetMaxData bytes
 int re4_net_receive(Re4NetLink* l, void* out);
 // pieces of the mods (net_mods.cpp), a way of their own beside the game's: may be lost; size up to kNetMaxSure. receive waits up

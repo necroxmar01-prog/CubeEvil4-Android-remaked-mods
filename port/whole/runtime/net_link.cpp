@@ -29,7 +29,7 @@
 namespace {
 
 constexpr uint32_t kMagic = 0x4D324543;  // "CE2M"
-constexpr uint16_t kVersion = 5;         // raised with every change of the messages (here or in netplay.cpp)
+constexpr uint16_t kVersion = 6;         // raised with every change of the messages (here or in netplay.cpp)
 constexpr long long kAskEvery = 500, kSweepEvery = 3000, kCallEvery = 300, kLifeEvery = 500, kAgainAfter = 80;
 constexpr long long kSilentAfter = 3000, kGoneAfter = 180000, kGoneFar = 45000;  // (far: then both call each other again)
 // one who was let in and never says a word, or falls silent, must not keep the others out (reports of 25.12.2026: three minutes)
@@ -228,6 +228,7 @@ struct Re4NetLink {
     std::atomic<int> state{kNetLooking};
     std::atomic<int> delay{-1};
     std::atomic<int> lose{0};
+    std::atomic<uint8_t> says{0}, heardSay{0};  // re4_net_say, re4_net_heard
     std::atomic<bool> stop{false};
 
     std::mutex m;  // everything below
@@ -310,6 +311,7 @@ struct Re4NetLink {
         session = number;
         heard = since = now;
         proved = false;
+        heardSay = 0;
         dataOut = dataIn = sureIn = 0;
         sureFront = 1;
         flying = 0;
@@ -324,6 +326,7 @@ struct Re4NetLink {
     {
         if (session) re4_log("net: alone again (%s)", why);
         session = 0;
+        heardSay = 0;
         asked = newNumber();
         sure.clear();
         in.clear();
@@ -539,6 +542,7 @@ struct Re4NetLink {
         if (state == kNetSilent) state = kNetTogether;
         switch (h.kind) {
         case kLife:
+            if (n > 0) heardSay = data[0];
             put(peer, kLifeBack, h.number, nullptr, 0);
             break;
         case kLifeBack:
@@ -709,6 +713,13 @@ struct Re4NetLink {
         state = kNetOff;
     }
 
+    void tellLife(long long now)
+    {
+        const uint8_t what = says.load();
+        life = now;
+        put(peer, kLife, static_cast<uint32_t>(now), &what, 1);
+    }
+
     void tick(long long now)
     {
         if (!session) {
@@ -733,8 +744,7 @@ struct Re4NetLink {
             return;
         }
         if (now - life >= kLifeEvery) {
-            life = now;
-            put(peer, kLife, static_cast<uint32_t>(now), nullptr, 0);
+            tellLife(now);
         }
         if (flying && now - sureSent >= std::max(kAgainAfter, std::min(1000LL, 2LL * delay.load()))) {
             flying = 0;
@@ -839,6 +849,15 @@ unsigned re4_net_session(Re4NetLink* l)
     std::lock_guard<std::mutex> g(l->m);
     return l->session;
 }
+
+void re4_net_say(Re4NetLink* l, uint8_t what)
+{
+    if (!l || l->says.exchange(what) == what) return;
+    std::lock_guard<std::mutex> g(l->m);
+    if (l->session) l->tellLife(nowMs());
+}
+
+uint8_t re4_net_heard(Re4NetLink* l) { return l && !l->stop ? l->heardSay.load() : 0; }
 
 void re4_net_send(Re4NetLink* l, const void* data, int size)
 {

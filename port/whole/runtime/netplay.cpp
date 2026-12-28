@@ -512,7 +512,7 @@ enum Msg { kMsgLeon = 1, kMsgFoes = 2, kMsgHit = 3, kMsgDead = 4, kMsgWay = 5, k
            kMsgLook = 7, kMsgBoat = 8, kMsgSpear = 9, kMsgBossDead = 10, kMsgReel = 11 };
 
 // (more: his room has the two players' extra villagers; tiller: he has the lake boat's; spear: a harpoon in his hand)
-enum { kTellPlays = 1, kTellBusy = 2, kTellMore = 4, kTellTiller = 8, kTellSpear = 16, kTellReady = 32, kTellStart = 64 };
+enum { kTellPlays = 1, kTellBusy = 2, kTellMore = 4, kTellTiller = 8, kTellSpear = 16 };
 
 // What a figure is made of: the character's file and its models in it
 struct LookPart {
@@ -1373,7 +1373,7 @@ void tellLeon()
     o.u16_((unsigned) gNow & 0xFFFFu);
     o.u8_((plays() ? kTellPlays : 0) | (inGame() && StaFlagChk(pG, STA_PL_CATCHED) ? kTellBusy : 0) |
           (inGame() && gMoreIn == G_ROOM_ID ? kTellMore : 0) | (gTiller ? kTellTiller : 0) |
-          (boat && pPL->m_pSpear ? kTellSpear : 0) | (gReady.load() ? kTellReady : 0) | (gStarts.load() ? kTellStart : 0));
+          (boat && pPL->m_pSpear ? kTellSpear : 0));
     o.u16_(inGame() ? G_ROOM_ID : 0);
     o.u32_(gWay);
     o.u32_(gRoomTime);
@@ -2154,37 +2154,68 @@ void foes()
     }
 }
 
-// the room before the game
-void together()
+s64 clockMs()
 {
-    const bool there = gSession && gOther.any && gOther.silent < 90;
-    gHisReady = there && (gOther.flags & kTellReady);
-    const bool his = there && (gOther.flags & kTellStart);
-    const bool started = his && !gHisStart.load();
-    gHisStart = his;
-    if (inGame()) {
-        if (gStarts.load() || gReady.load()) re4_title_go(0);
+    timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (s64) t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+// The room before the game. Called every frame and with every question of the app (another thread): with the app's menu open the
+// game stands, and the two must still hear of each other (DevJunior, 27.12.2026: "no funciona el cooperativo de Lan"), so it
+// goes by the connection's own thread (re4_net_say)
+enum { kSayReady = 1, kSayStart = 2, kSayPlays = 4 };
+void lobby(int heard, bool here, s64 now)
+{
+    gHisReady = (heard & kSayReady) != 0;
+    const bool his = (heard & kSayStart) != 0;
+    const bool started = his && !gHisStart.exchange(his);
+    if (!his) gHisStart = false;
+    static int asked;
+    static s64 since;
+    if (here) {
+        if (gStarts.load() || gReady.load()) {
+            re4_title_go(0);
+            re4_log("net: the room: this one plays");
+        }
         gStarts = 0;
         gReady = 0;
+        asked = 0;
+        since = 0;
         return;
-    }
-    static int asked, waits;
-    waits = gStarts.load() ? waits + 1 : 0;
-    if (waits > 2700) {  // a minute and a half and still at the title: over, the room is as it was
-        gStarts = 0;
-        gReady = 0;
-        waits = 0;
     }
     const int ready = gReady.load();
     if (started && ready && !gStarts.load()) {
         gStarts = 1;  // (he waits for nobody who is not ready: his button asks for it)
     }
-    const int now = gStarts.load() ? ready ? ready : 1 : 0;
-    if (now != asked) {
-        asked = now;
-        re4_title_go(now);
-        re4_log("net: the room: %s", now == 0 ? "nothing to start" : now == 1 ? "both start, this one with its latest save" : "both start, this one with a new game");
+    if (!gStarts.load()) {
+        since = 0;
+    } else if (!since) {
+        since = now;
+    } else if (now - since > 90000) {  // a minute and a half and still at the title: over, the room is as it was
+        gStarts = 0;
+        gReady = 0;
+        since = 0;
     }
+    const int what = gStarts.load() ? ready ? ready : 1 : 0;
+    if (what != asked) {
+        asked = what;
+        re4_title_go(what);
+        re4_log("net: the room: %s", what == 0 ? "nothing to start" : what == 1 ? "both start, this one with its latest save" : "both start, this one with a new game");
+    }
+}
+
+void lobbyNow()
+{
+    static std::atomic_flag busy = ATOMIC_FLAG_INIT;
+    if (busy.test_and_set()) {
+        return;  // (the other thread does it)
+    }
+    Re4NetLink* const l = gCurrent.load();
+    const int state = re4_net_state(l);
+    lobby(state == kNetTogether ? re4_net_heard(l) : 0, gHere.load(), clockMs());
+    re4_net_say(l, (uint8_t) ((gReady.load() ? kSayReady : 0) | (gStarts.load() ? kSayStart : 0) | (gHere.load() ? kSayPlays : 0)));
+    busy.clear();
 }
 
 void status()
@@ -2193,13 +2224,6 @@ void status()
     gThere = gOther.any && gOther.room != 0;
     gBoth = gShared;
     gHisRoom = gOther.any ? gOther.room & 0xFFF : 0;
-}
-
-s64 clockMs()
-{
-    timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (s64) t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
 // how evenly the other one is shown, for the reports
@@ -2238,8 +2262,8 @@ void frame(unsigned)
         }
     }
     if (!gLink) {
-        together();
         status();
+        lobbyNow();
         gTiller = false;
         if (gLeon.body.obj && inGame()) showOther();  // off: out of sight
         return;
@@ -2268,8 +2292,8 @@ void frame(unsigned)
         tellLook();
         tellPace();
     }
-    together();
     status();
+    lobbyNow();
 }
 
 }  // namespace
@@ -2440,10 +2464,12 @@ int re4_net_command(int what)
         }
         return 1;
     }
+    lobbyNow();
     Re4NetLink* const l = gCurrent.load();
     const int s = re4_net_state(l);
+    const bool there = gThere.load() || (re4_net_heard(l) & kSayPlays);
     const int ms = re4_net_delay_ms(l);
-    return s | (re4_net_host(l) ? 0x10 : 0) | (gBoth.load() ? 0x20 : 0) | (gHere.load() ? 0x40 : 0) | (gThere.load() ? 0x80 : 0) | (ms < 0 ? 0 : ms > 255 ? 255 : ms) << 8 |
+    return s | (re4_net_host(l) ? 0x10 : 0) | (gBoth.load() ? 0x20 : 0) | (gHere.load() ? 0x40 : 0) | (there ? 0x80 : 0) | (ms < 0 ? 0 : ms > 255 ? 255 : ms) << 8 |
            (s == kNetTogether ? gHisRoom.load() : 0) << 16 | (gReady.load() ? 1 << 28 : 0) | (gHisReady.load() ? 1 << 29 : 0) | (gStarts.load() ? 1 << 30 : 0);
 }
 
@@ -2677,28 +2703,27 @@ int re4_net_selftest(void)
     wearPose(m[1], tall, kParts, ship);
     if (fabsf(m[1]->pos.x - 2400.0f) > 0.5f || fabsf(m[1]->pos.z + 2000.0f) > 0.5f || fabsf(m[1]->mat[0][2] - 1.0f) > 0.001f) bad |= 2048;
     if (re4_look_selftest()) bad |= 4096;
-    if (!inGame()) {  // the room before the game: nothing starts before one is ready; then his word starts this one too
-        const bool session = gSession, any = gOther.any;
-        const int silent = gOther.silent;
-        const auto flags = gOther.flags;
-        gSession = true, gOther.any = true, gOther.silent = 0;
+    {  // the room before the game: nothing starts before one is ready; then his word starts this one too
         gReady = gStarts = 0, gHisStart = false;
-        gOther.flags = kTellReady | kTellStart;
-        together();
+        lobby(kSayReady | kSayStart, false, 1000);
         if (gStarts.load() || !gHisReady.load() || re4_title_going()) bad |= 1 << 20;
-        gOther.flags = kTellReady;
-        together();
+        lobby(kSayReady, false, 1000);
         re4_net_command(39);
-        together();
+        lobby(kSayReady, false, 1000);
         if (gStarts.load() || re4_title_going()) bad |= 1 << 20;
-        gOther.flags = kTellReady | kTellStart;
-        together();
+        lobby(kSayReady | kSayStart, false, 2000);
         if (!gStarts.load() || re4_title_going() != 2) bad |= 1 << 21;
-        re4_net_command(37);
-        together();
-        if (re4_title_going() || gReady.load()) bad |= 1 << 22;
-        gHisReady = gHisStart = false;
-        gSession = session, gOther.any = any, gOther.silent = silent, gOther.flags = flags;
+        lobby(kSayReady | kSayStart, false, 80000);
+        if (!gStarts.load()) bad |= 1 << 21;
+        lobby(kSayReady | kSayStart, false, 92001);  // still at the title: given up
+        if (gStarts.load() || gReady.load() || re4_title_going()) bad |= 1 << 22;
+        re4_net_command(36);
+        re4_net_command(38);
+        lobby(0, false, 100000);
+        if (re4_title_going() != 1) bad |= 1 << 22;
+        lobby(kSayPlays, true, 100001);  // in the game
+        if (re4_title_going() || gReady.load() || gStarts.load()) bad |= 1 << 22;
+        lobby(0, false, 100002);
     }
     buf[18] = 255;  // more parts than there is room for
     In many(buf, o.n);
