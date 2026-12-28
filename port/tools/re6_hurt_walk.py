@@ -6,7 +6,7 @@ tocan las de correr"): bent over, the left hand on his ribs, the right arm with 
     re6_hurt_walk.py IN/move.dat OUT/move.dat --leon pl00.drs --re6 PlayerBase.arc --re6-model uPl00LeonUsa.arc
                      uPl00HandRightLeonUsa.arc uPl00HandLeftLeonUsa.arc
 
-RE6 keeps them as upper bodies (pl0000InA: 5 standing, 15 walking, 49 jogging, looking ahead) over the legs of its plain
+RE6 keeps them as upper bodies (pl0000InA: 1 standing, 11 walking, 45 jogging) over the legs of its plain
 movements (pl0000BhA 4, 14, 48, 60 frames a second). move.dat gets rows 0x71, second byte set * 4 + k: the set 0 empty
 hands, 1 a handgun, 2 a long gun; k 0 stand, 1 walk, 2 jog, 3 back step. Each has the frames of the movement it lies over
 (the long guns' own set where the pack has one), in step with its right foot: the trunk and the arms RE6's, the gun's
@@ -35,15 +35,15 @@ from pistol_original_carry import strikes  # noqa: E402
 from tools.motion import fcv, modelbin  # noqa: E402
 
 CODE = 0x71
-MOVES = [((0x00, 0x10), 4, 5), ((0x02, 0x12), 14, 15), ((0x06, 0x16), 48, 49), ((0x08, 0x18), 14, 15)]
+# each in five: looking ahead, a little and far to the right (3, 7 / 13, 17 / 47, 51), to the left (5, 9 / 15, 19 / 49, 53): the game
+# mixes them by where he looks. Until later on 28.12.2026 those to the left were taken for the ones ahead (DevJunior: "creo que
+# agarraste la animación de herido cuando mira hacia atrás o de lado porque se curva"): the trunk leant and turned to his left
+MOVES = [((0x00, 0x10), 4, 1), ((0x02, 0x12), 14, 11), ((0x06, 0x16), 48, 45), ((0x08, 0x18), 14, 11)]
 ARMS = range(5, 17)
 # the hand holds the gun as in his plain walk (its turn against the forearm there), then the barrel is brought at most so many
 # degrees towards (under the horizon, outward from straight ahead); None: the bare hand. Until 28.12.2026 the hand was turned to
 # the barrel alone: the wrist bent by 35 to 59 degrees (DevJunior: "la mano no se ve bien con el arma")
 BARREL = [None, (62.0, 8.0, 12.0), (46.0, 8.0, 24.0)]
-# RE6 turns the head by its own look-at, its clip alone looks 72 to 103 degrees to his left (DevJunior: "está volteada la cabeza en
-# lugar de hacia enfrente"): ahead, this far down, and this share of the clip's own sway
-HEAD_DOWN, NECK_DOWN, SWAY = 12.0, 24.0, 0.25
 # the left hand's place against RE6's, the elbow (the skins' vests are wider than RE6's Leon): mm ahead, mm left, rad out
 ROOM = (5.0, 20.0, 0.25)
 RIGHT_OUT = (40.0, 40.0, 50.0)  # mm: the right hand further from the leg, per set
@@ -70,18 +70,6 @@ def bend(model, rot, pos, chain, by, out):
     rot[chain[1]] = b @ rot[chain[1]]
     rot[chain[2]] = b @ rot[chain[2]]
     return rot
-
-
-def level(turn):
-    """(yaw to his left, pitch down, roll) of a world turn, radians."""
-    yaw, pitch = math.atan2(turn[0, 2], turn[2, 2]), math.asin(max(-1.0, min(1.0, -turn[1, 2])))
-    rest = looking(yaw, pitch, 0.0).T @ turn
-    return yaw, pitch, math.atan2(rest[1, 0], rest[0, 0])
-
-
-def looking(yaw, pitch, roll):
-    x, y, z = (np.array(v) for v in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)))
-    return P.rot_axis(y, yaw) @ P.rot_axis(x, pitch) @ P.rot_axis(z, roll)
 
 
 def main():
@@ -122,13 +110,6 @@ def main():
         return cache[(up, f)]
 
     plain = T.locals_of(model, have[0x02], 0, False)[0][10]  # the hand on the forearm in his plain walk
-    ways = {}
-    for up in clips:  # how the head and neck stand in RE6's clip on average: only their sway about it is kept
-        n = fcv.parse(clips[up]).max_frame
-        turns = [P.fk(model, re6_pose(up, f))[0] for f in range(n)]
-        for q in (3, 4):
-            ways[up, q] = np.mean([level(t[q]) for t in turns], axis=0)
-
     new = []
     for s in range(3):
         for k, (codes, _lo, up) in enumerate(MOVES):
@@ -160,10 +141,6 @@ def main():
                 want, _p = P.fk(model, (src, ha))
                 for q in range(1, 5):  # the trunk, neck and head as RE6's in the world
                     rot, _p = P.fk(model, (loc, hip))
-                    if q > 2:
-                        sway = (np.array(level(want[q])) - ways[up, q]) * SWAY
-                        down = math.radians(HEAD_DOWN if q == 4 else NECK_DOWN)
-                        want[q] = looking(sway[0], down + sway[1], sway[2])
                     loc[q] = rot[par[q]].T @ want[q]
                 for q in ARMS:
                     loc[q] = src[q]

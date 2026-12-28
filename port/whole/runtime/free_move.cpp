@@ -91,6 +91,7 @@ extern "C" void re4_dodge_input(cPlayer* pl);         // runtime/dodge.cpp
 extern "C" void re4_dodge_counter_input(cPlayer* pl); // runtime/dodge.cpp: the bullet time, the counter kick
 extern "C" void re4_fists_pre(cPlayer* pl);           // runtime/fists.cpp
 extern "C" void re4_fists_input(cPlayer* pl);         // runtime/fists.cpp
+extern "C" void re4_quick_shot_input(cPlayer* pl);    // runtime/quick_shot.cpp
 extern "C" int re4_ashley_reload_ask(cPlayer* pl);             // runtime/ashley_gun.cpp
 extern "C" int re4_ashley_gun_input(cPlayer* pl, int freeCam);  // runtime/ashley_gun.cpp (patch 0913)
 extern "C" int re4_cover_steer(void* pl, int pushed, float* target);  // runtime/cover.cpp
@@ -1421,6 +1422,7 @@ void re4_player_input(cPlayer* pl)
     re4_dodge_counter_input(pl);  // the bullet time and its counter kick: before the parry takes the knife key
     re4_parry_input(pl);
     re4_fists_input(pl);  // a tap of the knife key: a blow with fists or feet (the app's "Fists and kicks")
+    re4_quick_shot_input(pl);  // the aim and the fire key together
     re4_dodge_input(pl);  // after the parry (the knife key), before the reload's and the camera's own uses of B
     reloadInput(pl);  // before the camera: a reload started now keeps the free camera
     if (re4_free_move_on()) {

@@ -155,6 +155,37 @@ float re4_lock_score(void* character, void* at, int checkWalls)
     return score;
 }
 
+// runtime/quick_shot.cpp: the nearest enemy in sight within `reach` of Leon, all round; `ahead` (a yaw) only decides between two
+// about as near, one lying counts as twice as far. Its aim point in `at`; 0 none
+void* re4_lock_quick(void* player, float reach, float ahead, float* at)
+{
+    cPlayer* pl = (cPlayer*) player;
+    Vec eye = pl->getPartsPtr(3)->world;
+    cEm* best = 0;
+    f32 least = 0.0f;
+    for (u32 i = 0; i < EmMgr.getArrayNum(); i++) {
+        cEm* em = EmMgr.fastAt(i);
+        if (!em || !enemy(em->id) || !(em->be_flag & 0x20) || !em->isAlive() || em->hp <= 0 || !em->getPartsPtr(em->lockParts & 7)) {
+            continue;
+        }
+        Vec v;
+        lockPoint(em, &v);
+        const f32 d = sqrtf(GetDistance(&eye, &v));
+        if (d > reach || lockEmCk(em, &eye) == 0) {
+            continue;
+        }
+        const f32 score = d * (1.0f + 0.15f * fabsf(GetXZAngleLocal(&pl->pos, &v, ahead))) * (v.y - em->pos.y < kDown ? 2.0f : 1.0f);
+        if (!best || score < least) {
+            best = em;
+            least = score;
+            at[0] = v.x;
+            at[1] = v.y;
+            at[2] = v.z;
+        }
+    }
+    return best;
+}
+
 // Patch 0918 (SearchLockEm with the lock-on on): the best target from `pos`, 0 none.
 void* re4_lock_search(void* at, void* now)
 {

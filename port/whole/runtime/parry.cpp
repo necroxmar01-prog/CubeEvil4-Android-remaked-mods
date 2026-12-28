@@ -189,7 +189,7 @@ void stunStep()
     re4_elite_open(em);
     em->dmg.m_PosFrom = pPL->pos;
     em->setRno(2, 1, 0, 0);
-    re4_log("parry: the parried villager (id 0x%x) stunned: the melee prompt is his", (unsigned) em->id);
+    re4_log("parry: the villager (id 0x%x) stunned: the melee prompt is his", (unsigned) em->id);
 }
 
 void noteAttacker(Vec* pos)
@@ -241,6 +241,13 @@ void clash(Vec* pos)
 }  // namespace
 
 extern "C" {
+
+// runtime/quick_shot.cpp: the one its bullet hit reels, as a parried one
+void re4_stun_villager(void* em)
+{
+    gStunEm = (cEm*) em;
+    gStunTimer = 3;
+}
 
 // Patch 0900's hook (re4_player_input, cPlayer::keyConfig, before the routines read the keys).
 void re4_parry_input(cPlayer* pl)

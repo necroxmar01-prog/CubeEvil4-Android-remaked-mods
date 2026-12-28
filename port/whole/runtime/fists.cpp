@@ -199,6 +199,8 @@ bool gHit, gHidden;
 bool gFirst;        // the blow's first frame (its start frame's root offset is not a move)
 u32 gSaid;
 unsigned gStrikes;
+unsigned gBegan;     // the pad's frame when the first blow of a row began
+bool gFresh;         // no other blow since
 
 u32 be32At(const u8* p)
 {
@@ -253,8 +255,9 @@ int armNow()
         set = set || gTune.strikes[k].set;
     }
     // (DevJunior, 22.12.2026, video 130054: "cuando está desarmado ponle el mismo combo que cuando tiene pistola")
-    // with nothing in his hands the handgun's blows too
-    return (holds == 2 || holds == 0) && !set && gArmRow[1][0] >= 0 ? 2 : 0;
+    // with nothing in his hands the handgun's blows too; no longer since 28.12.2026 ("el combo de golpes sin arma es otro y no las
+    // patadas"): with nothing in his hands RE6's fists, the combo (right, left, right, the kick at the end)
+    return (holds == 2 || (holds == 0 && gUsed == 0)) && !set && gArmRow[1][0] >= 0 ? 2 : 0;
 }
 
 // The library's row and the tuning of the combo's place `slot` (or the counter's, the ground's) with what he holds
@@ -1066,6 +1069,7 @@ void plFist(cPlayer* pl)
             if (next >= 0) {
                 gQueued = 0;
                 gSlot = next;
+                gFresh = false;
                 gRowNow = rowOf(next);
                 gStrikes++;
                 pl->r_no_2 = 0;
@@ -1191,6 +1195,8 @@ void start(cPlayer* pl, int slot)
         re4_add_play_hook(watch);
     }
     pl->interrupt();
+    gBegan = re4_pad_frame();
+    gFresh = true;
     gSlot = slot;
     if (slot == re4fists::kGround) {
         drawGround();
@@ -1388,6 +1394,27 @@ void re4_fists_input(cPlayer* pl)
 
 // runtime/dodge.cpp: a clip of the library by its name (the dives, getting up; port/tools/re6_moves_pack.py), its last
 // frame, the frame until which he is not hurt and the one from which it may end; 0 none
+// runtime/quick_shot.cpp: whether the blows are on, and a pack has them
+int re4_fists_on(void)
+{
+    return active() ? 1 : 0;
+}
+
+// runtime/quick_shot.cpp: the fire key went down a moment before the aim key and began a blow: one at most `age` frames old, that
+// struck nobody yet, ends for the shot
+int re4_fists_drop(void* player, int age)
+{
+    cPlayer* pl = (cPlayer*) player;
+    if (!pl || !striking(pl) || gHit || !gFresh || re4_pad_frame() - gBegan > (unsigned) age) {
+        return 0;
+    }
+    showWeapon(pl);
+    normalPace(pl);
+    gSlot = gRowNow = -1;
+    gQueued = 0;
+    return 1;
+}
+
 void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe, unsigned* cancel)
 {
     load();

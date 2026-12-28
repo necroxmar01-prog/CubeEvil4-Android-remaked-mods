@@ -3332,6 +3332,12 @@ static void testFarPose()
         printf("  fogease: 0x%x\n", wrong);
     }
     report("fogease", wrong == 0);
+    int (*quick)(void) = (int (*)(void)) dlsym(RTLD_DEFAULT, "re4probe_quick_shot");
+    const int off = quick ? quick() : -1;
+    if (off) {
+        printf("  quickshot: 0x%x\n", off);
+    }
+    report("quickshot", off == 0);
 }
 
 // The auto aim's steering in a closed loop (runtime/lock_aim.h, patch 1057): the gun hand 55 cm before him and 12 cm to

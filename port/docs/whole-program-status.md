@@ -27733,3 +27733,14 @@ DevJunior mit Film: „No puedo saltar la escena de la persiana y los personajes
 ### 28.12.2026 (89): Eine HUNK-Skin auf Leon
 
 DevJunior: „Puedes hacer la skin de Ghost también para Leon“. `port/tools/skin_to_leon.py`: Körper und Kopf gehen unverändert über (gleiches Skelett), die acht Hände behalten Leons Formen und bekommen HUNKs Handschuhe (dieselben Netze), der abfallende Kopf (Eintrag 8) wird aus demselben Kopf gemacht. Paket „Leon Ghost“ v1 (`pl00`, `pl08`, `pl09`), nicht im Repository. Formatvergleich ohne Abweichung, Bilder in vier Posen; auf dem Gerät ungetestet.
+
+### 28.12.2026 (90): Schneller Schuss wie in RE6, frühere Pistolen-Nachladung, verletzt gehen gerade, Fäuste ohne Waffe
+
+DevJunior (Bericht, Film): die neuen Nachladebewegungen der Pistolen „quedaron mal … mejor las anteriores“, „¿podemos añadir la mecánica de disparo rápido del 6?“, „la temperatura estaba alta“, verletzt „agarraste la animación … cuando mira hacia atrás o de lado porque se curva“, „el combo de golpes sin arma es otro y no las patadas“.
+
+- **Schneller Schuss** (`runtime/quick_shot.cpp`): Zielen und Schuss höchstens 4 Bilder auseinander, mit Pistole oder Magnum; dreht zum nächsten sichtbaren Gegner bis 10 m (vorn, links, rechts, hinten: RE6s vier Clips `qs_*`), ein Schuss der Waffe selbst, ein Dorfbewohner bis 6 m wankt (wie nach dem Parieren). Drei Ladungen, alle 2,5 s eine zurück. An mit „Fists and kicks“ und den Clips. Kommt die Schusstaste zuerst, weicht der eben begonnene Schlag. Lange Waffen noch nicht.
+- **Nachladen**: `port/tools/reloads_back.py` setzt die Bewegungen des Pakets v24 (RE6) wieder ein; der Code für Magazinwege bleibt, ohne Daten wirkt er nicht.
+- **Verletzt**: `re6_hurt_walk.py` nahm die Fassungen mit Blick nach links (5, 15, 49); geradeaus sind 1, 11, 45 (gemessen: Kopf −5 statt 72 bis 86 Grad). Die Korrektur des Kopfes ist damit überflüssig und entfernt.
+- **Ohne Waffe** wieder die Faustkombination (069, 069m, 067, 121).
+- **Wärme**: im Bericht stand „heat care: off“; Akku 26 auf 35 °C in 15 Minuten. Automatisch greift ab 35, 37, 40 °C (vorher 37,5, 39,5, 41,5).
+- Paket „Remake Combat Clasico“ v28 (`fists.dat`: 94 Schläge, fünf ungenutzte RE6-Schläge mit Waffe weg). Test: `quickshot`, Laufzeittests mit den neuen Dateien, Lauf der Waffe im Schussbild geradeaus. Auf dem Gerät ungetestet.

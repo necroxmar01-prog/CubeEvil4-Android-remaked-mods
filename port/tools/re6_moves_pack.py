@@ -84,6 +84,14 @@ BLOWS = [("gu_up", "get_up", 0, 36), ("mv_tackle", "melee_tackle", 28, 54), ("mv
          ("id_b", "idle_b", 0, 180), ("id_c", "idle_c", 0, 180), ("id_d", "idle_d", 0, 180)]
 
 
+# --quick: the quick shot (runtime/quick_shot.cpp; DevJunior, 28.12.2026: "la mecánica de disparo rápido del 6"): ahead and turning
+# to the left, the right and behind him; "hit" is the frame of the shot (profile.json actions)
+QUICK = [("qs_f", "quick_shot", None, 8, 30), ("qs_l", "quick_shot_left", None, 10, 40), ("qs_r", "quick_shot_right", None, 9, 40),
+         ("qs_b", "quick_shot_back", None, 14, 45)]
+# their places: moves with a weapon in RE6 that no combo of the pack uses
+QUICK_FOR = ("re6_AcA_001", "re6_AcA_005", "re6_AcA_011", "re6_AcA_013", "re6_AcA_017")
+
+
 # --ground: (row, clip, the clip its upper body comes from, unhurt until, cancel)
 GROUND = [("la_aim", "lying_aim", None, 0, 0), ("la_aim_ar", "lying_aim_ar", None, 0, 0)] + \
          [("la_%s%s" % (k, s), "lying_move_" + c, "lying_aim" + s, 0, 0) for s in ("", "_ar")
@@ -93,17 +101,19 @@ GROUND = [("la_aim", "lying_aim", None, 0, 0), ("la_aim_ar", "lying_aim_ar", Non
           ("gr_b", "ground_roll_b", None, 36, 50)]
 
 
-def fists(lib, model, tol, src, dst, ground=False):
+def fists(lib, model, tol, src, dst, ground=False, quick=False):
     raw = Path(src).read_bytes()
     cnt = struct.unpack_from(">I", raw)[0]
     at = list(struct.unpack_from(">%dI" % cnt, raw, 16)) + [len(raw)]
     ents = [raw[at[i]:at[i + 1]] for i in range(cnt)]
     n = struct.unpack_from(">I", ents[0], 4)[0]
     rows = [ents[0][8 + 48 * i:56 + 48 * i] for i in range(n)]
+    if quick:
+        rows = [r for r in rows if r[16:].rstrip(b"\0").decode() not in QUICK_FOR]
     where = {r[16:].rstrip(b"\0").decode(): i for i, r in enumerate(rows)}
     jobs = [(a + s, c + s, None, h, k) for a, c, h, k in DIVES + UPS for s in ("", "_ar")] + \
         [(a, c, None, h, k) for a, c, h, k in BLOWS]
-    for name, clip, under, hit, cancel in GROUND if ground else jobs:
+    for name, clip, under, hit, cancel in QUICK if quick else GROUND if ground else jobs:
         fit, data = solo(lib, model, clip, tol, under)
         last = len(fit.rows) - 1
         h, c = min(hit // 2, last), min(cancel // 2, last)
@@ -128,6 +138,10 @@ def fists(lib, model, tol, src, dst, ground=False):
             name, clip, part, last, h, c, len(data), way[0], way[2], math.degrees(way[3])))
     if len(rows) > 96:
         raise SystemExit("%d rows: runtime/fists.cpp takes 96" % len(rows))
+    if quick:  # only what a row plays
+        used = sorted({struct.unpack_from(">H", r, 2)[0] for r in rows})
+        ents = [ents[0]] + [ents[k] for k in used]
+        rows = [r[:2] + struct.pack(">H", 1 + used.index(struct.unpack_from(">H", r, 2)[0])) + r[4:] for r in rows]
     ents[0] = b"FST1" + struct.pack(">I", len(rows)) + b"".join(rows)
     body = U.build_body(ents, [b"FST\x00"] + [b"FCV\x00"] * (len(ents) - 1))
     Path(dst).write_bytes(body)
@@ -290,6 +304,7 @@ def main():
         ap.add_argument(x, required=True)
     ap.add_argument("--fists", nargs=2, metavar=("IN", "OUT"))
     ap.add_argument("--ground", nargs=2, metavar=("IN", "OUT"))
+    ap.add_argument("--quick", nargs=2, metavar=("IN", "OUT"))
     ap.add_argument("--finish", nargs=2, metavar=("IN", "OUT"))
     ap.add_argument("--tolerance", type=float, default=0.004)
     a = ap.parse_args()
@@ -308,6 +323,8 @@ def main():
         fists(leon, lm, a.tolerance, *a.fists)
     if a.ground:
         fists(leon, lm, a.tolerance, *a.ground, ground=True)
+    if a.quick:
+        fists(leon, lm, a.tolerance, *a.quick, quick=True)
     if a.finish:
         gm, garc = model_of(a.ganado)
         finish(leon, M.Library(Path(a.re6) / "enemies/ch1c0z0", gen[0]), lm, gm,
