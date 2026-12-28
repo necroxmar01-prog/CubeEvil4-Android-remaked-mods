@@ -190,10 +190,9 @@
     <string name="ingame_glass_menu">MENU</string>
     <string name="ingame_button_style_help">CUBE: glass buttons with the name of what each does, with a layout of their own (the default). RE: symbols. GC, PS2 and XBOX: the buttons of those controllers. The style button in the editor (the gear at the top right) goes through all of them.</string>
     <string name="ingame_touch_clean">Buttons on screen</string>
-    <string name="ingame_touch_few">Few</string>
     <string name="ingame_touch_faint">Faint</string>
-    <string name="ingame_touch_all">All</string>
-    <string name="ingame_touch_clean_help">Buttons on screen (CUBE style). Few: only what serves in this moment; walking, that is the stick, aim, fire and run; the fighting buttons come with an enemy near, the map, the case and the menu when you stand still. Faint: the rest stays, weakly drawn. All: every button. A hidden button still answers where you put it.</string>
+    <string name="ingame_touch_all">Full</string>
+    <string name="ingame_touch_clean_help">Buttons on screen (CUBE style). Faint: all of them stay in place, weakly drawn, and light up while you use them. Full: always drawn whole.</string>
     <string name="ingame_comfort">Comfort Controls</string>
     <string name="ingame_gyro">Gyro-Aiming</string>
     <string name="ingame_gyro_none">Gyro-Aiming (no gyroscope)</string>

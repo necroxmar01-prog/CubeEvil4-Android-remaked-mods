@@ -180,10 +180,9 @@
     <string name="ingame_glass_menu">MENU</string>
     <string name="ingame_button_style_help">CUBE: tombol kaca dengan nama fungsinya dan tata letak sendiri (bawaan). RE: simbol. GC, PS2, dan XBOX: tombol kontroler tersebut. Tombol gaya di editor (roda gigi di kanan atas) berganti di antara semuanya.</string>
     <string name="ingame_touch_clean">Tombol di layar</string>
-    <string name="ingame_touch_few">Sedikit</string>
     <string name="ingame_touch_faint">Samar</string>
-    <string name="ingame_touch_all">Semua</string>
-    <string name="ingame_touch_clean_help">Tombol di layar (gaya CUBE). Sedikit: hanya yang berguna saat itu; saat berjalan ada stik, bidik, tembak, dan lari; tombol tempur muncul saat musuh dekat, peta, koper, dan menu saat Anda diam. Samar: sisanya tetap ada, redup. Semua: setiap tombol. Tombol tersembunyi tetap merespons di tempat Anda meletakkannya.</string>
+    <string name="ingame_touch_all">Penuh</string>
+    <string name="ingame_touch_clean_help">Tombol di layar (gaya CUBE). Samar: semuanya tetap di tempatnya, redup, dan menyala saat Anda memakainya. Penuh: selalu terlihat jelas.</string>
     <string name="ingame_comfort">Kontrol Nyaman</string>
     <string name="ingame_gyro">Bidik Giroskop</string>
     <string name="ingame_gyro_none">Bidik Giroskop (tanpa giroskop)</string>

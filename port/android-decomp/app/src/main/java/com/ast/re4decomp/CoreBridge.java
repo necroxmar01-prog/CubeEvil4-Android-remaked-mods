@@ -312,8 +312,6 @@ public final class CoreBridge {
   public static native void setSmooth(boolean on);
   /** The menu's "Heat care": 0 off, 1 automatic, 2 always cool (heat_guard.h). */
   public static native void setHeatCare(int mode);
-  /** What the game shows now, for the touch controls (re4_core.h RE4_CORE_SCREEN_*; GlassFade); 0 unknown. */
-  public static native int touchHints();
   /**
    * Merged draw calls (experimental): draws in a row that differ only in their matrices go to the
    * graphics driver as one call (gx_gl.cpp); for phones whose driver is slow per call. Without

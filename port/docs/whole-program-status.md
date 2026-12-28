@@ -27648,3 +27648,7 @@ DevJunior: „la interfaz se siente muy llena de botones aún“; „quisiera qu
 ### 28.12.2026 (77): Gehen ohne Waffe wie in Resident Evil 6
 
 DevJunior: „también quiero la animación de caminata de re6 que usa para no estar herido cuando no tiene arma“. `port/tools/re6_bare_walk.py`: RE6s Gehen, Anlaufen und Anhalten, ganzer Körper (move.dat 0x78..0x7A); `locomotion.cpp` (`chooseSet`, `swapBare`) nimmt sie, solange Leon nichts hält (nicht HUNK). Stehen, Traben, Rennen und alles mit Waffe bleiben. Verletzt liegt darüber der Oberkörper aus (75). Gleiches Paket v26 (1,99 MB, Platz 2 MB). Test: `finishers` mit dem Paket (leer, Pistole, Schrotflinte und zurück). Auf dem Gerät ungetestet.
+
+### 28.12.2026 (78): Touch-Tasten blass statt verborgen; Version 1.4.0
+
+DevJunior: „desaparecen los controles, mejor solo hazlos más tenues hasta que se usen se iluminen“. Alle Tasten des Stils CUBE bleiben sichtbar (40 %), mit Namen, und leuchten bei Benutzung ganz auf (0,8 s danach zurück). „Tasten auf dem Schirm“: Blass (Vorgabe, auch für wer „Wenige“ hatte) oder Voll. Die Hinweise des Kerns zur Lage (`frame.screen` 0x100 bis 0x1000, `touchHints`) sind wieder ausgebaut. Version der App: 1.4.0 (versionCode 201), Wunsch von DevJunior. Test: CoreTouchTests, MenuPagesTest, Kern-Builds.

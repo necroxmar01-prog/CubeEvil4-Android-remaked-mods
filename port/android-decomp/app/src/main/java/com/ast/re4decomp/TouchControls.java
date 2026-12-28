@@ -69,10 +69,8 @@ final class TouchControls implements CoreTouch.Host {
   private final android.widget.FrameLayout glass;
   private final List<Pane> panes = new ArrayList<>();
   private final java.util.Map<String, Long> until = new java.util.HashMap<>();
-  private long namesFrom = -1;
-  private int level = GlassFade.FEW;
+  private int level = GlassFade.FAINT;
   private boolean ticking;
-  private long moved;  // when a control was touched last, or he last walked by the stick
   private float alpha = 1f;
   private final CoreTouch touch;
   private final CoreInput input;
@@ -196,7 +194,6 @@ final class TouchControls implements CoreTouch.Host {
           if (!what.isEmpty()) Log.i(CoreActivity.TAG, "touch controls: " + what);
         }
         if (!on && (swapSet(prefs(), cube()) || reshape)) reshape();  // (its style button may have changed the style)
-        namesFrom = -1;  // (the names again for a while)
         glassState();
         Log.i(CoreActivity.TAG, "touch controls: editor " + (on ? "open, the game stands" : "closed"));
         host.editing(on);
@@ -282,17 +279,15 @@ final class TouchControls implements CoreTouch.Host {
     glass.setVisibility(hidden ? View.GONE : View.VISIBLE);
   }
 
-  /** The menu's "Buttons on screen" (GlassFade.ALL, FAINT, FEW); before 28.12.2026 a switch, "touchClean". */
+  /** The menu's "Buttons on screen" (GlassFade.ALL, FAINT; 2 was "Few" for a few hours); before 28.12.2026 a switch. */
   static final String LEVEL = "touchButtons", CLEAN = "touchClean";
 
   static int level(android.content.SharedPreferences p) {
-    return p.getInt(LEVEL, p.getBoolean(CLEAN, true) ? GlassFade.FEW : GlassFade.ALL);
+    return p.getInt(LEVEL, p.getBoolean(CLEAN, true) ? GlassFade.FAINT : GlassFade.ALL) == GlassFade.ALL ? GlassFade.ALL : GlassFade.FAINT;
   }
 
-  void setLevel(int to) { setLevel(to, true); }
-  void setLevel(int to, boolean names) {
+  void setLevel(int to) {
     level = to;
-    namesFrom = names ? -1 : 0;
     build();
   }
 
@@ -311,7 +306,7 @@ final class TouchControls implements CoreTouch.Host {
   }
 
   private static final long TICK = 150;
-  /** What the core tells of the situation, seven times a second while the controls show. */
+  /** Lets the controls go faint again a while after their use, seven times a second while they show. */
   private final Runnable tick = new Runnable() {
     @Override public void run() {
       ticking = glassOn() && glass.isAttachedToWindow();
@@ -327,7 +322,6 @@ final class TouchControls implements CoreTouch.Host {
     final float left, top, size;
     String state = "";
     float to = 1f;
-    boolean named;
 
     Pane(Context context, GlassScene.Spot spot, float x, float y, float r, float size) {
       super(context);
@@ -348,7 +342,7 @@ final class TouchControls implements CoreTouch.Host {
     @Override protected void onDraw(android.graphics.Canvas c) {
       c.translate(-left, -top);
       if (spot == null) scene.drawGear(c);
-      else scene.draw(c, spot, size, named ? TouchControls.this::glassName : null);
+      else scene.draw(c, spot, size, TouchControls.this::glassName);
     }
   }
 
@@ -388,27 +382,19 @@ final class TouchControls implements CoreTouch.Host {
     scene.aiming = input.touchHeld(CoreInput.GC_L | CoreInput.GC_R);
     scene.title = inTitle;
     final long now = android.os.SystemClock.uptimeMillis();
-    final int hints = level != GlassFade.ALL && !inTitle ? hints() : 0;
-    if (scene.stickX != 0 || scene.stickY != 0 || !scene.held.isEmpty()) moved = now;
-    final boolean rest = testRest || now - moved > GlassFade.REST;
-    if (namesFrom < 0 && (hints & GlassFade.KNOWN) != 0) namesFrom = now;
-    final boolean named = level == GlassFade.ALL || namesFrom < 0 || now - namesFrom < GlassFade.NAMES;
     for (Pane p : panes) {
       if (p.spot == null) {
-        fade(p, GlassFade.of(CoreTouch.BUTTON, "gear", hints, scene.aiming, false, inTitle, level, rest), false);
+        fade(p, GlassFade.of(false, inTitle, level), false);
         continue;
       }
-      final String action = p.spot.action, state = scene.state(p.spot, named);
+      final String action = p.spot.action, state = scene.state(p.spot);
       if (!state.equals(p.state)) {
         p.state = state;
-        p.named = named;
         p.invalidate();
       }
       final boolean touched = p.spot.kind == CoreTouch.DPAD ? touched(CoreTouch.UP, now) || touched(CoreTouch.DOWN, now) || touched(CoreTouch.LEFT, now) || touched(CoreTouch.RIGHT, now)
           : action.isEmpty() ? scene.stickX != 0 || scene.stickY != 0 || touched("", now) : touched(action, now);
-      final float own = GlassFade.of(p.spot.kind, action, hints, scene.aiming, scene.latched.contains(action), inTitle, level, rest);
-      // under the finger whole; the big stick not quite, he holds it all the time
-      fade(p, !touched ? own : level != GlassFade.ALL && p.spot.kind == CoreTouch.STICK ? Math.max(own, 0.6f) : 1f, touched);
+      fade(p, GlassFade.of(touched || scene.latched.contains(action), inTitle, level), touched);
     }
   }
 
@@ -423,20 +409,6 @@ final class TouchControls implements CoreTouch.Host {
     p.animate().cancel();
     if (now || built) p.setAlpha(to);
     else p.animate().alpha(to).setDuration(180).start();
-  }
-
-  /** A test's own situation, -1: the core's. */
-  static int testHints = -1;
-  static boolean testRest;
-  private static boolean noHints;
-  private static int hints() {
-    if (testHints >= 0 || noHints) return Math.max(testHints, 0);
-    try {
-      return CoreBridge.touchHints();
-    } catch (UnsatisfiedLinkError e) {  // (an older core, a test)
-      noHints = true;
-      return 0;
-    }
   }
 
   /** Where RetroTouch has its gear (RetroTouchView.gearRect). */

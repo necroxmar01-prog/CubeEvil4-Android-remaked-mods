@@ -181,10 +181,9 @@
     <string name="ingame_glass_menu">MENU</string>
     <string name="ingame_button_style_help">CUBE\u00A0: des boutons de verre avec le nom de leur action et leur propre disposition (par défaut). RE\u00A0: des symboles. GC, PS2 et XBOX\u00A0: les boutons de ces manettes. Le bouton de style de l’éditeur (la roue dentée en haut à droite) les passe tous.</string>
     <string name="ingame_touch_clean">Boutons à l\'écran</string>
-    <string name="ingame_touch_few">Peu</string>
     <string name="ingame_touch_faint">Discrets</string>
-    <string name="ingame_touch_all">Tous</string>
-    <string name="ingame_touch_clean_help">Boutons à l\'écran (style CUBE). Peu\u00A0: seulement ce qui sert sur le moment\u00A0; en marchant, le stick, viser, tirer et courir\u00A0; les boutons de combat viennent avec un ennemi proche, la carte, la mallette et le menu quand tu t\'arrêtes. Discrets\u00A0: les autres restent, estompés. Tous\u00A0: chaque bouton. Un bouton caché répond toujours là où tu l\'as placé.</string>
+    <string name="ingame_touch_all">Complets</string>
+    <string name="ingame_touch_clean_help">Boutons à l\'écran (style CUBE). Discrets\u00A0: tous restent à leur place, estompés, et s\'illuminent quand tu les utilises. Complets\u00A0: toujours bien visibles.</string>
     <string name="ingame_comfort">Commandes de confort</string>
     <string name="ingame_gyro">Visée gyroscopique</string>
     <string name="ingame_gyro_none">Visée gyroscopique (pas de gyroscope)</string>

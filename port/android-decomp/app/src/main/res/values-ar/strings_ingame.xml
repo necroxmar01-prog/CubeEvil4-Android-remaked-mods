@@ -183,10 +183,9 @@
     <string name="ingame_glass_menu">‏القائمة</string>
     <string name="ingame_button_style_help">‏CUBE: أزرار زجاجية تحمل اسم ما يفعله كل منها ولها توزيعها الخاص (الافتراضي). RE: رموز. GC وPS2 وXBOX: أزرار وحدات التحكم هذه. وزر النمط في المحرر (الترس أعلى اليمين) يتنقل بينها جميعًا.</string>
     <string name="ingame_touch_clean">‏الأزرار على الشاشة</string>
-    <string name="ingame_touch_few">‏قليلة</string>
     <string name="ingame_touch_faint">‏باهتة</string>
-    <string name="ingame_touch_all">‏الكل</string>
-    <string name="ingame_touch_clean_help">‏الأزرار على الشاشة (نمط CUBE). قليلة: ما يفيد في هذه اللحظة فقط؛ عند المشي العصا والتصويب والإطلاق والركض، وتظهر أزرار القتال عند اقتراب عدو، والخريطة والحقيبة والقائمة عندما تتوقف. باهتة: يبقى الباقي خافتًا. الكل: جميع الأزرار. الزر المخفي يستجيب حيث وضعته.</string>
+    <string name="ingame_touch_all">‏كاملة</string>
+    <string name="ingame_touch_clean_help">‏الأزرار على الشاشة (نمط CUBE). باهتة: تبقى كلها في مكانها خافتة وتضيء عند استخدامها. كاملة: تظهر دائمًا بوضوح.</string>
     <string name="ingame_comfort">تحكم مريح</string>
     <string name="ingame_gyro">التصويب بالجيروسكوب</string>
     <string name="ingame_gyro_none">التصويب بالجيروسكوب (لا يوجد جيروسكوب)</string>

@@ -723,37 +723,11 @@ public final class CoreTouchTests {
     CoreInput.fistsOn = false;
   }
 
-  static float faint(String a, int hints) { return GlassFade.of(CoreTouch.BUTTON, a, hints, false, false, false, GlassFade.FAINT, false); }
-  static float few(String a, int hints, boolean rest) { return GlassFade.of(CoreTouch.BUTTON, a, hints, false, false, false, GlassFade.FEW, rest); }
-
-  /** The CUBE style's buttons (GlassFade): what matters now stands out, with FEW the others are gone. */
+  /** The CUBE style's buttons (GlassFade): always to be seen, lit while they are used. */
   static void fades() {
-    final int play = GlassFade.KNOWN;
-    check(faint(CoreTouch.RELOAD, play) == 0f && faint(CoreTouch.RELOAD, play | GlassFade.RELOAD) > 0.7f);
-    check(faint(CoreTouch.X, play) == 0f && faint(CoreTouch.X, play | GlassFade.PARTNER) > 0.4f);
-    check(faint(CoreTouch.A, play | GlassFade.ACTION) == 1f && few(CoreTouch.A, play | GlassFade.ACTION, false) == 1f);
-    for (int level = GlassFade.ALL; level <= GlassFade.FEW; level++) {
-      int walking = 0, resting = 0, fighting = 0;
-      for (CoreTouch.Control c : CoreTouch.GLASS_LAYOUT) {
-        final String a = c.action == null ? "" : c.action;
-        final float calm = GlassFade.of(c.kind, a, play, false, false, false, level, false);
-        final float still = GlassFade.of(c.kind, a, play, false, false, false, level, true);
-        final float fight = GlassFade.of(c.kind, a, play | GlassFade.ENEMY | GlassFade.RELOAD, false, false, false, level, false);
-        if (c.kind != CoreTouch.LOOK) {
-          walking += calm > 0 ? 1 : 0;
-          resting += still > 0 ? 1 : 0;
-          fighting += fight > 0 ? 1 : 0;
-        }
-        check(level == GlassFade.ALL ? calm == 1f : calm <= 0.5f);  // nobody near: nothing stands out
-        check(GlassFade.of(c.kind, a, GlassFade.SUB, false, false, false, level, false) > 0.8f);  // the case needs them all
-        check(level == GlassFade.ALL || GlassFade.of(c.kind, a, GlassFade.EVENT, false, false, false, level, false) < 0.2f);
-        check(GlassFade.of(c.kind, a, 0, false, false, false, level, false) > 0.5f);  // nothing known: never unseen
-        check(GlassFade.of(c.kind, a, 0, false, false, true, level, false) == 1f);
-        // every control is to be seen in some situation
-        check(calm > 0 || still > 0 || fight > 0 || a.equals(CoreTouch.A) || a.equals(CoreTouch.X));
-      }
-      if (level == GlassFade.FEW) check(walking == 5 && resting < 10 && fighting < 10);  // the stick, FIRE, AIM, RUN, JOG
-    }
+    check(GlassFade.of(false, false, GlassFade.FAINT) >= 0.3f && GlassFade.of(false, false, GlassFade.FAINT) <= 0.5f);
+    check(GlassFade.of(true, false, GlassFade.FAINT) == 1f);
+    check(GlassFade.of(false, true, GlassFade.FAINT) == 1f && GlassFade.of(false, false, GlassFade.ALL) == 1f);
   }
 
   static boolean overlap(CoreTouch.Control a, CoreTouch.Control b) {

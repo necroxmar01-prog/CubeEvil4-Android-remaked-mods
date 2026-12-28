@@ -158,13 +158,6 @@ typedef struct Re4CorePart {
                                        (CamCtrl) instead of the sub screen's own */
 #define RE4_CORE_SCREEN_EVENT 2     /* an event (cutscene) runs */
 #define RE4_CORE_SCREEN_DEBUGCAM 4  /* the debug camera (pad 2) is on */
-/* 28.12.2026, for the touch controls (which of them matter now): KNOWN a core that says so; the gun takes rounds and Leon has
- * some; Ashley (or another partner) is with him; an enemy within 9 m; a prompt for A shows */
-#define RE4_CORE_SCREEN_KNOWN 0x100
-#define RE4_CORE_SCREEN_RELOAD 0x200
-#define RE4_CORE_SCREEN_PARTNER 0x400
-#define RE4_CORE_SCREEN_ENEMY 0x800
-#define RE4_CORE_SCREEN_ACTION 0x1000
 #define RE4_CORE_SCREEN_NOHUD 8     /* 1.1.0: no HUD of ours now (re4_hud_off_now, health_bars.cpp: a cutscene, a
                                        film, the title and its movies, a menu, a door scene ...): no minimap */
 #define RE4_CORE_MAX_PARTS 8192

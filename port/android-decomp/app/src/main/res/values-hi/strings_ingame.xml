@@ -179,10 +179,9 @@
     <string name="ingame_glass_menu">मेनू</string>
     <string name="ingame_button_style_help">CUBE: काँच जैसे बटन, हर एक के काम के नाम और अपने लेआउट के साथ (डिफ़ॉल्ट)। RE: आइकन। GC, PS2 और XBOX: उन कंट्रोलरों के बटन। एडिटर (ऊपर दाईं ओर गियर) का शैली बटन सभी को बारी-बारी से दिखाता है।</string>
     <string name="ingame_touch_clean">स्क्रीन पर बटन</string>
-    <string name="ingame_touch_few">कम</string>
     <string name="ingame_touch_faint">हल्के</string>
-    <string name="ingame_touch_all">सभी</string>
-    <string name="ingame_touch_clean_help">स्क्रीन पर बटन (CUBE शैली)। कम: केवल वही जो इस समय काम आए; चलते समय स्टिक, निशाना, फ़ायर और दौड़; लड़ाई के बटन दुश्मन पास होने पर, नक्शा, सूटकेस और मेन्यू रुकने पर दिखते हैं। हल्के: बाकी धुंधले रहते हैं। सभी: हर बटन। छिपा बटन भी वहीं काम करता है जहाँ आपने उसे रखा है।</string>
+    <string name="ingame_touch_all">पूरे</string>
+    <string name="ingame_touch_clean_help">स्क्रीन पर बटन (CUBE शैली)। हल्के: सभी अपनी जगह धुंधले रहते हैं और इस्तेमाल करने पर चमक उठते हैं। पूरे: हमेशा साफ़ दिखते हैं।</string>
     <string name="ingame_comfort">आसान नियंत्रण</string>
     <string name="ingame_gyro">जाइरो से निशाना लगाएँ</string>
     <string name="ingame_gyro_none">जाइरो से निशाना लगाएँ (जाइरोस्कोप नहीं है)</string>

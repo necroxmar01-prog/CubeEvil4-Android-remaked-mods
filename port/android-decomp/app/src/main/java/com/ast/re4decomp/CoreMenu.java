@@ -1870,9 +1870,9 @@ final class CoreMenu extends Dialog {
         host == null ? TouchStyle.DEFAULT_LOOK : host.touchLook(), Integer.MAX_VALUE, look -> host.touchLookChanged(look));
     help(R.string.ingame_touch_help);
     help(R.string.ingame_button_style_help);
-    // (DevJunior, 28.12.2026) the CUBE style's buttons step back while they do nothing
-    choices(R.string.ingame_touch_clean, new String[] {s(R.string.ingame_touch_few), s(R.string.ingame_touch_faint), s(R.string.ingame_touch_all)},
-        new int[] {GlassFade.FEW, GlassFade.FAINT, GlassFade.ALL}, TouchControls.level(input), Integer.MAX_VALUE, level -> host.touchButtonsChanged(level));
+    // (DevJunior, 28.12.2026) the CUBE style's buttons are faint until they are used
+    choices(R.string.ingame_touch_clean, new String[] {s(R.string.ingame_touch_faint), s(R.string.ingame_touch_all)},
+        new int[] {GlassFade.FAINT, GlassFade.ALL}, TouchControls.level(input), Integer.MAX_VALUE, level -> host.touchButtonsChanged(level));
     help(R.string.ingame_touch_clean_help);
     // the gyro in a section of its own, above the comfort controls (wishes of the project owner, 30.10.2026)
     heading(R.string.ingame_motion);

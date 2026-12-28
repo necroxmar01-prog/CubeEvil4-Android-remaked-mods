@@ -179,10 +179,9 @@
     <string name="ingame_glass_menu">МЕНЮ</string>
     <string name="ingame_button_style_help">CUBE: стеклянные кнопки с названием действия и своим расположением (по умолчанию). RE: значки. GC, PS2 и XBOX: кнопки этих контроллеров. Кнопка стиля в редакторе (шестерёнка справа вверху) переключает все.</string>
     <string name="ingame_touch_clean">Кнопки на экране</string>
-    <string name="ingame_touch_few">Минимум</string>
     <string name="ingame_touch_faint">Бледные</string>
-    <string name="ingame_touch_all">Все</string>
-    <string name="ingame_touch_clean_help">Кнопки на экране (стиль CUBE). Минимум: только то, что нужно сейчас; при ходьбе — стик, прицел, огонь и бег; боевые кнопки появляются рядом с врагом, карта, кейс и меню — когда вы стоите. Бледные: остальные видны, но слабо. Все: каждая кнопка. Скрытая кнопка по-прежнему срабатывает там, где вы её разместили.</string>
+    <string name="ingame_touch_all">Полные</string>
+    <string name="ingame_touch_clean_help">Кнопки на экране (стиль CUBE). Бледные: все остаются на месте, видны слабо и загораются при использовании. Полные: всегда видны полностью.</string>
     <string name="ingame_comfort">Удобное управление</string>
     <string name="ingame_gyro">Прицеливание гироскопом</string>
     <string name="ingame_gyro_none">Прицеливание гироскопом (нет гироскопа)</string>

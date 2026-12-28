@@ -828,7 +828,6 @@ std::atomic<std::uint64_t> texPackBytes{0};
 // the Mods page's "Costumes" / "Weapons" at "Original" (CoreBridge.setTextureGroups; re4gx::TextureGroup bits)
 std::atomic<unsigned> texPackKeep{0};
 std::atomic<int> optTvFilter{0};  // the menu's original TV filter (CoreBridge.setTvFilter; or RE4_GX_TV_FILTER=1)
-std::atomic<int> screenNow{0};   // the core's frame.screen (CoreBridge.touchHints)
 std::atomic<int> optHeatCare{1};  // the menu's "Heat care" (heat_guard.h Mode; CoreBridge.setHeatCare)
 std::atomic<int> optSmooth{0};  // the menu's 60 FPS from in-between pictures (CoreBridge.setSmooth)
 std::atomic<int> optMerge{0};   // the menu's merged draw calls (CoreBridge.setMerge; or RE4_GX_MERGE=1)
@@ -4685,7 +4684,6 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_draw(JNIEnv 
   if (api.acquire) {
     if (const Re4CoreSnapshot *snapshot = api.acquire()) {
       re4::CopyCoreFrame(*snapshot, frame);
-      screenNow.store(static_cast<int>(frame.screen));
       api.release(snapshot);
     }
   }
@@ -5494,9 +5492,6 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setSmooth(JN
     if (optScale.load() == 0 && optCap30.load() != optCap60.load()) optSerial++;
   }
 }
-
-// What the game shows now, for the touch controls (re4_core.h RE4_CORE_SCREEN_*).
-extern "C" JNIEXPORT jint JNICALL Java_com_ast_re4decomp_CoreBridge_touchHints(JNIEnv *, jclass) { return screenNow.load(); }
 
 // The menu's "Heat care": 0 off, 1 automatic, 2 always cool (heat_guard.h).
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setHeatCare(JNIEnv *, jclass, jint mode) {

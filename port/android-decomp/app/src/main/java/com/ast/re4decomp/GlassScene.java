@@ -66,10 +66,10 @@ final class GlassScene {
   }
 
   /** How the spot looks now, as a word: the same word, the same picture (its view need not be drawn again). */
-  String state(Spot s, boolean named) {
+  String state(Spot s) {
     if (s.kind == CoreTouch.STICK) return s.action.isEmpty() ? stickX + "," + stickY : "" + aiming;
     if (s.kind == CoreTouch.DPAD) return "" + way();
-    return (held.contains(s.action) ? "h" : "") + (latched.contains(s.action) ? "l" : "") + (title ? "t" : "") + (named ? "n" : "")
+    return (held.contains(s.action) ? "h" : "") + (latched.contains(s.action) ? "l" : "") + (title ? "t" : "")
         + (CoreTouch.FIRE.equals(s.action) && aiming ? "a" : "");
   }
 
