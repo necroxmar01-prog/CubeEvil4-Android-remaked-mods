@@ -27620,3 +27620,27 @@ DevJunior: „Los controles sobresaturan la pantalla“. Was gerade nichts bewir
 ### 28.12.2026 (73): Leons linker Ellbogen mit der TMP
 
 DevJunior (fünf Bilder, Skin „Leon R.P.D.“): „le atraviesa el cuerpo el codo“. Nachgemessen am Modell: bis 104 mm in der Weste, in allen vier Bewegungen. `carry_room.cpp` (bisher nur HUNK) gibt Leon mit der TMP 45 mm nach vorn und dreht den Ellbogen 0,8 rad nach außen: höchstens 13 mm, in den Falten des Stoffs. Die Schrotflinten bleiben, wie sie waren. HUNK unverändert. Test: `carry room`; Vergleichsbilder am PC. Auf dem Gerät ungetestet.
+
+### 28.12.2026 (74): Zielen mit Touch: es bleibt stehen, wo der Finger steht
+
+DevJunior: „es difícil apuntar en táctil, se mueve mucho al presionar el botón de mira y no se queda quieto para ajustarlo“.
+
+- **Ursache:** Mit „Bewegen beim Zielen“ war die rechte Fläche ein Stick (Vorgabe „Bewegungsstick“): solange der Finger neben seinem Anfang lag, drehte das Ziel weiter, auch beim Daumen, der auf dem Zielknopf rutscht. Jetzt gilt dort das Wischen (`CoreInput.touchAimNow`); langsames Wischen ist feiner (bis 0,4), schnelles ganz. Der Daumen auf einem Knopf zielt erst ab 8 % der Schirmhöhe (vorher 5 %).
+- **Auto-Zielen (`lock_aim.h`):** ein Schwanken des Gegners bis 60 mm bewegt nichts, darüber geht es einmal zur Mitte zurück; neben der Mitte bleibt das Ziel, wo der Spieler es ließ (bis 120 mm, am Kopf 50); die laufende Lasermessung verschiebt ein ruhendes Ziel nicht mehr. Der Sprung am Anfang nur noch rundum bis 3 m, dann 45°, 28° (ab 7 m) und 18° (ab 14 m).
+- Test: CoreInputTests, CoreTouchTests, `lockaim`, `lockon`. Auf dem Gerät ungetestet.
+
+### 28.12.2026 (75): Verletzt gehen wie in Resident Evil 6
+
+DevJunior: „quisiera sus animaciones de dañado/poca vida … incluso con armas largas … solo afecta si caminan o trotan e incluso sin arma, pero no tocan las de correr“.
+
+- Aus seinen eigenen RE6-Dateien: `pl0000InA` (Oberkörper 5, 15, 49) über den Beinen von `pl0000BhA` (4, 14, 48). `port/tools/re6_hurt_walk.py` legt sie im Schritt über die Bewegungen des Pakets: move.dat 0x71, zweites Byte Satz·4 + Bewegung (bloße Hände, Pistole, lange Waffe; Stehen, Gehen, Traben, zurück). Die linke Hand an den Rippen, der Lauf nach vorn unten neben dem Bein.
+- `locomotion.cpp hurtUpper` nimmt sie statt der Haltung des Spiels, sobald das Spiel ihn verletzt nennt (unter zwei Dritteln). Nicht beim Rennen, geduckt, beim Zielen; der Raketenwerfer behält die des Spiels. Pakete ohne 0x71: wie bisher.
+- Paket „Remake Combat Clasico“ v26. Test: `finishers` mit dem Paket, Bilder am PC. Auf dem Gerät ungetestet.
+
+### 28.12.2026 (76): Weniger Tasten auf dem Schirm, Wärmeschutz für bescheidene Geräte
+
+DevJunior: „la interfaz se siente muy llena de botones aún“; „quisiera que vaya bien en dispositivos algo recortados“.
+
+- „Tasten auf dem Schirm“: Wenige (Vorgabe), Blass, Alle (statt des Schalters vom selben Tag). Wenige: im Gehen fünf (Stick, Zielen, Schießen, Rennen, Traben), Kampftasten mit einem Gegner nahe, Karte, Koffer, Menü und Pause, wenn er 1,2 s steht, in Szenen keine.
+- Wärmeschutz: Wo Echtzeitschatten und 60 FPS ohnehin aus sind, nehmen die Stufen 2 und 3 je eine halbe Auflösungsstufe mehr (bis 1x); Stufe 3 lässt auch die Figurentiefe weg.
+- Test: CoreTouchTests, `TestHeatGuard`. Auf dem Gerät ungetestet.

@@ -245,14 +245,19 @@ public final class CoreInputTests {
     check(a[2] == 101 && a[3] == 92);
     in.touchClear();
     // "Move while aiming" on the touch controls: with R held the move stick walks (as the C stick), the look
-    // zone aims (as the control stick); with the swipe aiming the control stick rests
+    // zone aims by swipes, whatever "Touch aiming" says but the C stick
     in.motion(1, 0, 0, 0, 0, 0, 0, 0, 0);  // the controller's trigger from above let go
     in.setAimMove(true);
     in.touchButton(CoreInput.GC_R, true);
     in.touchStick(false, 0.5f, -1);
     in.touchLook(0.3f, 0, 0, 0);
     a = in.pad();
-    check(a[1] == Math.round(0.3f * 101) && a[2] == 0 && a[3] == Math.round(0.5f * 92) && a[4] == 92);
+    check(a[1] == 0 && a[2] == 0 && a[3] == Math.round(0.5f * 92) && a[4] == 92);  // (28.12.2026: no stick that keeps turning)
+    check(in.touchSwipe(0.02f, 0) && in.takeAimSwipe() != null && in.takeAimSwipe() == null);  // it stops with the finger
+    in.touchLook(0.3f, 0, 0.4f, 0);  // the touch C stick aims as a stick
+    check(in.pad()[1] == Math.round(0.4f * 101));
+    in.touchLook(0.3f, 0, 0, 0);
+    check(CoreInput.swipeGain(0.05f) == 0.4f && CoreInput.swipeGain(2f) == 1f && CoreInput.swipeGain(0.5f) > 0.6f);
     in.setTouchAim(1);  // AIM_LOOK
     a = in.pad();
     check(a[1] == 0 && a[2] == 0 && a[3] == Math.round(0.5f * 92) && a[4] == 92);

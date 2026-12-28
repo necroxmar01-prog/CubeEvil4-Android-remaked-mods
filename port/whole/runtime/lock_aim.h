@@ -65,6 +65,15 @@ const float kDragReach = 1.5f * kDeg;
 const float kHead = 130.0f;         // half a head
 const float kToHead = 0.4f;         // from this share of the way up from the lock point the head is meant
 const int kSnapMost = 14;           // frames
+const float kStill = 60.0f;         // a target's sway within this (mm) moves nothing (DevJunior, 28.12.2026: "no se queda
+                                    // quieto para ajustarlo correctamente")
+
+// kStill as an angle at a distance, 0.3 to 1.2 degrees
+inline float still(float d)
+{
+    const float a = atan2f(kStill, d < 300.0f ? 300.0f : d);
+    return a > 1.2f * kDeg ? 1.2f * kDeg : a < 0.3f * kDeg ? 0.3f * kDeg : a;
+}
 
 struct Steer {
     Phase phase;
@@ -77,14 +86,26 @@ struct Steer {
     bool holds;       // his hand at rest on a body: what he aims at is held
     bool onHead;      // the head, else the height `hold` over the lock point
     float hold;
+    float beside_;    // and how far beside its middle (mm at the target, positive left of it)
+    bool goes;        // it left the free room: on its way back to the middle of it
+    Line kept;        // the laser as it was measured then: its measuring goes on and must not move an aim at rest
 
     void start(bool locked, float chest)
     {
         phase = locked ? kSnap : kOwn;
         frames = rest = quiet = 0;
         startChest = chest;
-        haveBear = holds = onHead = false;
+        haveBear = holds = onHead = goes = false;
         hold = 0.0f;
+    }
+
+    // whether an error is to be made good: once it is more than the free room, until next to nothing is left of it (a room
+    // alone would leave the aim at its edge)
+    bool go(float ey, float ep, float d)
+    {
+        const float most = fabsf(ey) > fabsf(ep) ? fabsf(ey) : fabsf(ep);
+        goes = goes ? most > 0.2f * kDeg : most > still(d);
+        return goes;
     }
 
     // the player's yaw and pitch that lay the laser on a point
@@ -174,6 +195,12 @@ struct Steer {
             + tanf(in.pitch + (l.seen ? l.pitchOff : 0.0f)) * (d < 300.0f ? 300.0f : d) - in.ty;
         onHead = in.head && height > (in.hy - in.ty) * kToHead;
         hold = height > in.above ? in.above : height < -in.below ? -in.below : height;
+        kept = l;
+        goes = false;
+        // beside its middle he may stay where he is, as long as that hits it
+        float wy, wp;
+        want(l, in, startChest, in.tx, in.ty, in.tz, &wy, &wp);
+        beside_ = limit(tanf(limit(wrap(in.yaw - wy), 45.0f * kDeg)) * (d < 300.0f ? 300.0f : d), onHead ? 50.0f : 120.0f);
         holds = true;
     }
 
@@ -205,9 +232,11 @@ struct Steer {
                     frames = 0;
                 }
             } else if (phase == kFollow) {
-                // with it; its breathing within a third of a degree moves nothing
-                o.yaw = limit(outside(ey, 0.3f * kDeg) * 0.4f + limit(went, 3.0f * kDeg) * 0.5f, 6.0f * kDeg);
-                o.pitch = limit(outside(ep, 0.3f * kDeg) * 0.3f, 3.0f * kDeg);
+                // with it; its breathing within `still` moves nothing
+                if (go(ey, ep, sqrtf((in.tx - in.px) * (in.tx - in.px) + (in.tz - in.pz) * (in.tz - in.pz)))) {
+                    o.yaw = limit(ey * 0.4f + limit(went, 3.0f * kDeg) * 0.5f, 6.0f * kDeg);
+                    o.pitch = limit(ep * 0.3f, 3.0f * kDeg);
+                }
             } else if (in.gun) {
                 // the player's own aim (DevJunior, 27.12.2026: "no deja modificar comodamente la mira para disparos a la
                 // cabeza"): near a body it goes along with it; his hand at rest, it takes what he aims at, the head if
@@ -221,13 +250,17 @@ struct Steer {
                     if (!holds) {
                         take(l, in);
                     }
+                    const float d = sqrtf((in.tx - in.px) * (in.tx - in.px) + (in.tz - in.pz) * (in.tz - in.pz));
                     if (onHead && in.head) {
-                        want(l, in, startChest, in.hx, in.hy, in.hz, &wy, &wp);
+                        want(kept, in, startChest, in.hx, in.hy, in.hz, &wy, &wp);
                     } else {
-                        want(l, in, startChest, in.tx, in.ty + hold, in.tz, &wy, &wp);
+                        want(kept, in, startChest, in.tx, in.ty + hold, in.tz, &wy, &wp);
                     }
-                    o.yaw = limit(outside(wrap(wy - in.yaw), 0.2f * kDeg) * 0.3f, 3.0f * kDeg);
-                    o.pitch = limit(outside(wp - in.pitch, 0.2f * kDeg) * 0.3f, 2.0f * kDeg);
+                    wy += atan2f(beside_, d < 300.0f ? 300.0f : d);
+                    if (go(wrap(wy - in.yaw), wp - in.pitch, d)) {
+                        o.yaw = limit(wrap(wy - in.yaw) * 0.3f, 3.0f * kDeg);
+                        o.pitch = limit((wp - in.pitch) * 0.3f, 2.0f * kDeg);
+                    }
                 }
             }
         }

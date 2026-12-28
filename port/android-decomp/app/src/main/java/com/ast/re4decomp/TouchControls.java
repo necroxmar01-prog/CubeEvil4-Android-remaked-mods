@@ -70,7 +70,9 @@ final class TouchControls implements CoreTouch.Host {
   private final List<Pane> panes = new ArrayList<>();
   private final java.util.Map<String, Long> until = new java.util.HashMap<>();
   private long namesFrom = -1;
-  private boolean clean = true, ticking;
+  private int level = GlassFade.FEW;
+  private boolean ticking;
+  private long moved;  // when a control was touched last, or he last walked by the stick
   private float alpha = 1f;
   private final CoreTouch touch;
   private final CoreInput input;
@@ -102,7 +104,7 @@ final class TouchControls implements CoreTouch.Host {
     view = new RetroTouchView(context);
     glass = new android.widget.FrameLayout(context);
     glass.setClipChildren(false);
-    clean = context.getSharedPreferences(CoreActivity.INPUT_PREFS, Context.MODE_PRIVATE).getBoolean(CLEAN, true);
+    level = level(context.getSharedPreferences(CoreActivity.INPUT_PREFS, Context.MODE_PRIVATE));
     glass.setFocusable(false);
     glass.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     // the game's surface keeps the focus (the controller's keys)
@@ -280,12 +282,16 @@ final class TouchControls implements CoreTouch.Host {
     glass.setVisibility(hidden ? View.GONE : View.VISIBLE);
   }
 
-  /** Whether what does nothing now steps back (the menu's "Clean buttons"; GlassFade). */
-  static final String CLEAN = "touchClean";
+  /** The menu's "Buttons on screen" (GlassFade.ALL, FAINT, FEW); before 28.12.2026 a switch, "touchClean". */
+  static final String LEVEL = "touchButtons", CLEAN = "touchClean";
 
-  void setClean(boolean on) { setClean(on, true); }
-  void setClean(boolean on, boolean names) {
-    clean = on;
+  static int level(android.content.SharedPreferences p) {
+    return p.getInt(LEVEL, p.getBoolean(CLEAN, true) ? GlassFade.FEW : GlassFade.ALL);
+  }
+
+  void setLevel(int to) { setLevel(to, true); }
+  void setLevel(int to, boolean names) {
+    level = to;
     namesFrom = names ? -1 : 0;
     build();
   }
@@ -382,12 +388,14 @@ final class TouchControls implements CoreTouch.Host {
     scene.aiming = input.touchHeld(CoreInput.GC_L | CoreInput.GC_R);
     scene.title = inTitle;
     final long now = android.os.SystemClock.uptimeMillis();
-    final int hints = clean && !inTitle ? hints() : 0;
+    final int hints = level != GlassFade.ALL && !inTitle ? hints() : 0;
+    if (scene.stickX != 0 || scene.stickY != 0 || !scene.held.isEmpty()) moved = now;
+    final boolean rest = testRest || now - moved > GlassFade.REST;
     if (namesFrom < 0 && (hints & GlassFade.KNOWN) != 0) namesFrom = now;
-    final boolean named = !clean || namesFrom < 0 || now - namesFrom < GlassFade.NAMES;
+    final boolean named = level == GlassFade.ALL || namesFrom < 0 || now - namesFrom < GlassFade.NAMES;
     for (Pane p : panes) {
       if (p.spot == null) {
-        fade(p, clean && !inTitle ? 0.5f : 1f, false);
+        fade(p, GlassFade.of(CoreTouch.BUTTON, "gear", hints, scene.aiming, false, inTitle, level, rest), false);
         continue;
       }
       final String action = p.spot.action, state = scene.state(p.spot, named);
@@ -396,13 +404,11 @@ final class TouchControls implements CoreTouch.Host {
         p.named = named;
         p.invalidate();
       }
-      if (!clean) {
-        fade(p, 1f, false);
-        continue;
-      }
       final boolean touched = p.spot.kind == CoreTouch.DPAD ? touched(CoreTouch.UP, now) || touched(CoreTouch.DOWN, now) || touched(CoreTouch.LEFT, now) || touched(CoreTouch.RIGHT, now)
           : action.isEmpty() ? scene.stickX != 0 || scene.stickY != 0 || touched("", now) : touched(action, now);
-      fade(p, touched ? 1f : GlassFade.of(p.spot.kind, action, hints, scene.aiming, scene.latched.contains(action), inTitle), touched);
+      final float own = GlassFade.of(p.spot.kind, action, hints, scene.aiming, scene.latched.contains(action), inTitle, level, rest);
+      // under the finger whole; the big stick not quite, he holds it all the time
+      fade(p, !touched ? own : level != GlassFade.ALL && p.spot.kind == CoreTouch.STICK ? Math.max(own, 0.6f) : 1f, touched);
     }
   }
 
@@ -421,6 +427,7 @@ final class TouchControls implements CoreTouch.Host {
 
   /** A test's own situation, -1: the core's. */
   static int testHints = -1;
+  static boolean testRest;
   private static boolean noHints;
   private static int hints() {
     if (testHints >= 0 || noHints) return Math.max(testHints, 0);
@@ -913,7 +920,7 @@ final class TouchControls implements CoreTouch.Host {
   // the fingers holding a button in the look zone: where each was last (window pixels) and whether it looks already
   private final android.util.SparseArray<float[]> drags = new android.util.SparseArray<>();
   /** This way of a finger on a button (share of the view's shorter side) before it looks too: a tap never does. */
-  private static final float DRAG_SLOP = 0.05f;
+  private static final float DRAG_SLOP = 0.08f;  // (0.05 until 28.12.2026: the thumb that presses the aim rolled past it)
 
   /** The fingers that hold a button and slide: they turn the camera or the aim as in the look zone (CoreTouch.dragLook). */
   private void drag(MotionEvent e) {

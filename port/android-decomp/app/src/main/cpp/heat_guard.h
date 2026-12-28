@@ -70,10 +70,13 @@ struct HeatGuard {
 
   // The renderer's level (in halves, 2: 1x) for the one the menu or Dynamic wants: half a level less from step 1 on, counted
   // from what the screen shows (`shown`) where the wanted one is above it; not below 1.5x unless that was wanted
-  static int Level(int step, int wanted, int shown) {
+  // `spared`: how many of steps 2 and 3 have nothing else to take off here (a modest device draws no real-time shadows and
+  // no in-between pictures anyway: DevJunior, 28.12.2026: "que vaya bien en dispositivos algo recortados"): half a level
+  // more for each, down to 1x
+  static int Level(int step, int wanted, int shown, int spared = 0) {
     if (step < 1)
       return wanted;
-    return std::min(wanted, std::max(3, std::min(wanted, std::max(shown, 2)) - 1));
+    return std::min(wanted, std::max(spared > 0 ? 2 : 3, std::min(wanted, std::max(shown, 2)) - 1 - spared));
   }
 
 private:

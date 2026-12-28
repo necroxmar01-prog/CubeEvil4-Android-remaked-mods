@@ -237,6 +237,11 @@ Dodge gDodge[kDodges];
 Move gPistolCarry[kMoves];
 // HUNK's own way with a handgun (move.dat 0x74 + k, port/tools/hunk_pack.py, 25.12.2026): low at his side, the other arm free
 Move gHunkCarry[kMoves];
+// (DevJunior, 28.12.2026: "quisiera sus animaciones de danado / poca vida [RE6] donde caminan esteticamente, se ven
+// geniales incluso con armas largas ... solo afecta si caminan o trotan e incluso sin arma, pero no tocan las de correr")
+// hurt (dmMotCk: under two thirds of his life) as in RE6 (move.dat 0x71, second byte set * 4 + k, port/tools/re6_hurt_walk.py): from the waist up over the
+// movement that plays; the sets: bare hands, a handgun, a long gun
+Move gHurtWalk[3][kMoves];
 const Move* handgunCarry()
 {
     return gHunkCarry[0].mot && re4_plays_hunk() ? gHunkCarry : gPistolCarry;
@@ -639,6 +644,8 @@ void load()
     u16 carryLast[kMoves] = {};
     u8* pcarry[2][kMoves] = {};  // Leon's, HUNK's
     u16 pcarryLast[2][kMoves] = {};
+    u8* hurtWalk[3 * kMoves] = {};
+    u16 hurtWalkLast[3 * kMoves] = {};
     u16 reloadLast[3] = {0, 0, 0};
     u8* pick[3] = {0, 0, 0};
     u8* gren[6] = {0, 0, 0, 0, 0, 0};
@@ -704,6 +711,10 @@ void load()
         if (r[0] >= 0x74 && r[0] < 0x74 + kMoves && last <= kSeqMax) {
             pcarry[1][r[0] - 0x74] = base + at[entry];
             pcarryLast[1][r[0] - 0x74] = last;
+        }
+        if (r[0] == 0x71 && r[1] < 3 * kMoves && last <= kSeqMax) {
+            hurtWalk[r[1]] = base + at[entry];
+            hurtWalkLast[r[1]] = last;
         }
         if (r[0] >= 0x98 && r[0] < 0x98 + kMoves && last <= kSeqMax) {
             carry[r[0] - 0x98] = base + at[entry];
@@ -958,13 +969,13 @@ void load()
                     gMove[2].last, gMove[3].last);
         }
     }
-    for (int who = 0; who < 2; who++) {
+    for (int who = 0; who < 5; who++) {
         int have = 0;
         for (int i = 0; i < kMoves; i++) {
-            Move& m = who ? gHunkCarry[i] : gPistolCarry[i];
+            Move& m = who > 1 ? gHurtWalk[who - 2][i] : who ? gHunkCarry[i] : gPistolCarry[i];
             memset(&m, 0, sizeof(m));
-            m.mot = pcarry[who][i];
-            m.last = pcarryLast[who][i];
+            m.mot = who > 1 ? hurtWalk[(who - 2) * kMoves + i] : pcarry[who][i];
+            m.last = who > 1 ? hurtWalkLast[(who - 2) * kMoves + i] : pcarryLast[who][i];
             m.scale = m.time = 1.0f;
             if (m.mot) {
                 have++;
@@ -976,7 +987,13 @@ void load()
             }
         }
         if (have) {
-            re4_log("move: %s: %s, %d movements", path, who ? "HUNK's handgun at his side" : "the handguns' classic stance", have);
+            re4_log("move: %s: %s, %d movements", path,
+                    who == 4   ? "RE6's hurt walk with a long gun"
+                    : who == 3 ? "RE6's hurt walk with a handgun"
+                    : who == 2 ? "RE6's hurt walk, bare hands"
+                    : who      ? "HUNK's handgun at his side"
+                               : "the handguns' classic stance",
+                    have);
         }
     }
     memcpy(gGren, gren, sizeof gGren);
@@ -1995,12 +2012,25 @@ int heavy(cPlayer* pl)
 // (DevJunior, 25.12.2026: "no se respeta el estado dañado al cambiar de armas y a veces de lugar") hurt (the game's own
 // measure, dmMotCk): the movement whose hurt upper body of the game's (the hand on his wound) goes over the remake's
 // legs, whatever he holds and wherever he is; -1 none: whole, crouched, sprinting, another action
+const Move* hurtWalk(int k)
+{
+    const int w = pG->weapon_no;
+    if (w == 0xD) {
+        return 0;  // the rocket launcher rests on his shoulder: the game's
+    }
+    const Move& m = gHurtWalk[w == 0 || w == 0x10 ? 0 : pistolLike(w) || throwable(w) ? 1 : 2][k];
+    return m.mot && m.last ? &m : 0;
+}
+
 int hurtMove(cPlayer* pl)
 {
     if (!plainRoutine(pl) || dmMotCk() || gCrouched || !re4_plays_as_leon() || sprinting(pl)) {
         return -1;
     }
     const int k = playedMove(pl);
+    if (k >= 0 && hurtWalk(k)) {
+        return k;
+    }
     return k >= 0 && gMove[k].origH && gMove[k].origHSeq && gMove[k].origH != (void*) gMove[k].mot ? k : -1;
 }
 
@@ -2040,15 +2070,23 @@ int hurtUpper(cPlayer* pl)
     gHurtW += k >= 0 ? kHeavyFade : -kHeavyFade;
     gHurtW = gHurtW > 1.0f ? 1.0f : gHurtW < 0.0f ? 0.0f : gHurtW;
     const Move& mv = gMove[gHurtK];
-    if (gHurtW <= 0.0f || !pl->pList || !mv.origH || !mv.origHSeq) {
+    const Move* const re6 = hurtWalk(gHurtK);
+    if (gHurtW <= 0.0f || !pl->pList || (!re6 && (!mv.origH || !mv.origHSeq))) {
         gHurtW = 0.0f;
         return 0;
     }
     static int said = -1;
     if (k >= 0 && said != (int) pG->weapon_no) {
         said = pG->weapon_no;
-        re4_log("move: hurt (life %d), the game's hurt upper body over the %s, weapon %d, r%03x", (int) pG->pl_life,
-                kNames[k], (int) pG->weapon_no, pG->room_id);
+        re4_log("move: hurt (life %d), %s hurt upper body over the %s, weapon %d, r%03x", (int) pG->pl_life,
+                re6 ? "RE6's" : "the game's", kNames[k], (int) pG->weapon_no, pG->room_id);
+    }
+    if (re6) {
+        f32 cat = loopFrame(pl, mv);
+        if (cat >= 0.0f && mv.last) {
+            cat *= (f32) re6->last / (f32) mv.last;
+        }
+        return re4_legs_overlay(pl, re6->mot, (void*) re6->seq, 0, 1.0f, cat, gHurtW, 0.0f, 0.0f, 1);
     }
     return re4_legs_overlay(pl, mv.origH, mv.origHSeq, 0, 1.0f, inStep(pl, k, mv, mv.origHSeq), gHurtW, 0.0f, 0.0f, 1);
 }
@@ -3111,6 +3149,24 @@ int re4_move_set_test(void)
             found = found && hurtMove(pl) == 1;
             g->pl_life = 1200;
             found = found && hurtMove(pl) == -1;
+        }
+        // RE6's set by the weapon, the rocket launcher the game's; none loaded: the game's for all
+        {
+            static Move was[3][kMoves];
+            memcpy(was, gHurtWalk, sizeof(was));
+            memset(gHurtWalk, 0, sizeof(gHurtWalk));
+            g->weapon_no = 7;
+            found = found && !hurtWalk(1);
+            for (int i = 0; i < 3; i++) {
+                gHurtWalk[i][1].mot = a;
+                gHurtWalk[i][1].last = 30;
+            }
+            static const int kSet[][2] = {{0, 0}, {0x10, 0}, {2, 1}, {5, 1}, {0x13, 1}, {7, 2}, {9, 2}, {0xB, 2}, {0xD, -1}};
+            for (unsigned i = 0; i < sizeof(kSet) / sizeof(kSet[0]); i++) {
+                g->weapon_no = (u8) kSet[i][0];
+                found = found && hurtWalk(1) == (kSet[i][1] < 0 ? 0 : &gHurtWalk[kSet[i][1]][1]);
+            }
+            memcpy(gHurtWalk, was, sizeof(was));
         }
         g->pl_life = 200;
         pl->r_no_0 = 9;

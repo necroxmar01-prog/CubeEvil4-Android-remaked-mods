@@ -178,8 +178,11 @@
     <string name="ingame_glass_pause">PAUSA</string>
     <string name="ingame_glass_menu">MENÚ</string>
     <string name="ingame_button_style_help">CUBE: botones de cristal con el nombre de lo que hace cada uno y su propia distribución (por defecto). RE: símbolos. GC, PS2 y XBOX: los botones de esos mandos. El botón de estilo del editor (el engranaje arriba a la derecha) pasa por todos.</string>
-    <string name="ingame_touch_clean">Botones limpios</string>
-    <string name="ingame_touch_clean_help">Botones limpios (estilo CUBE): lo que no sirve en ese momento se atenúa y lo que necesitas resalta. Los botones siguen respondiendo donde los pusiste.</string>
+    <string name="ingame_touch_clean">Botones en pantalla</string>
+    <string name="ingame_touch_few">Mínimos</string>
+    <string name="ingame_touch_faint">Tenues</string>
+    <string name="ingame_touch_all">Todos</string>
+    <string name="ingame_touch_clean_help">Botones en pantalla (estilo CUBE). Mínimos: solo lo que sirve en ese momento; al caminar quedan el stick, apuntar, disparar y correr; los de combate salen con un enemigo cerca, y el mapa, el maletín y el menú cuando te quedas quieto. Tenues: los demás siguen, pero apagados. Todos: siempre completos. Un botón oculto sigue respondiendo donde lo pusiste.</string>
     <string name="ingame_comfort">Controles de comodidad</string>
     <string name="ingame_gyro">Apuntar con giroscopio</string>
     <string name="ingame_gyro_none">Apuntar con giroscopio (sin giroscopio)</string>

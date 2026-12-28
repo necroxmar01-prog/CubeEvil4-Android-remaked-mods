@@ -178,8 +178,11 @@
     <string name="ingame_glass_pause">PAUSE</string>
     <string name="ingame_glass_menu">MENÜ</string>
     <string name="ingame_button_style_help">CUBE: Glasknöpfe mit dem Namen dessen, was jeder tut, und eigener Anordnung (Standard). RE: Symbole. GC, PS2 und XBOX: die Tasten dieser Controller. Der Stil-Knopf im Editor (Zahnrad oben rechts) schaltet durch alle.</string>
-    <string name="ingame_touch_clean">Aufgeräumte Tasten</string>
-    <string name="ingame_touch_clean_help">Aufgeräumte Tasten (Stil CUBE): Was gerade nichts bewirkt, tritt zurück; was du in dem Moment brauchst, tritt hervor. Die Tasten reagieren weiterhin dort, wo du sie hingelegt hast.</string>
+    <string name="ingame_touch_clean">Tasten auf dem Schirm</string>
+    <string name="ingame_touch_few">Wenige</string>
+    <string name="ingame_touch_faint">Blass</string>
+    <string name="ingame_touch_all">Alle</string>
+    <string name="ingame_touch_clean_help">Tasten auf dem Schirm (Stil CUBE). Wenige: nur, was in dem Moment nützt; beim Gehen Stick, Zielen, Schießen und Rennen; die Kampftasten kommen mit einem Gegner in der Nähe, Karte, Koffer und Menü, wenn du stehst. Blass: Der Rest bleibt, schwach gezeichnet. Alle: jede Taste. Eine verborgene Taste reagiert weiterhin dort, wo du sie hingelegt hast.</string>
     <string name="ingame_comfort">Komfortsteuerung</string>
     <string name="ingame_gyro">Gyro-Zielen</string>
     <string name="ingame_gyro_none">Gyro-Zielen (kein Gyroskop)</string>

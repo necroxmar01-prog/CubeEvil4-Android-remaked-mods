@@ -357,6 +357,14 @@ public final class CoreInput {
   public int touchAim() { return touchAim; }
 
   /**
+   * How the touch controls aim now. (DevJunior, 28.12.2026: "es difícil apuntar en táctil, se mueve mucho al presionar el
+   * botón de mira y no se queda quieto") with "Move while aiming" the move stick walks, so the aim cannot be its: until
+   * then the look zone was a stick, which kept turning as long as the finger lay away from where it went down, that of
+   * the aim's button too. Now it aims by swipes, as with "Touch Area": it stops with the finger.
+   */
+  private int touchAimNow() { return touchAim == AIM_MOVE_STICK && aimMove ? AIM_LOOK : touchAim; }
+
+  /**
    * "Controller aim with" (1.1.5, wish of the project owner, 26.11.2026; the menu's AIMING): the stick a controller
    * aims with while L or R holds a weapon ready. CONTROLLER_AIM_LEFT, the default: the left stick as on the GameCube;
    * CONTROLLER_AIM_RIGHT: the right stick, as the alternate controls do (the left stick's up and down then zooms the
@@ -455,7 +463,7 @@ public final class CoreInput {
    * the swipe (AIM_LOOK while L or R is held, as the last pad() found), then it does not look.
    */
   public boolean touchSwipe(float dx, float dy) {
-    if (touchAim != AIM_LOOK || !touchAiming) return false;
+    if (touchAimNow() != AIM_LOOK || !touchAiming) return false;
     swipeX += dx;
     swipeY += dy;
     return true;
@@ -503,9 +511,21 @@ public final class CoreInput {
   }
 
   /** The swipe since the last call as the core's yaw and pitch (radians, left and up positive); null: none. */
-  public float[] takeAimSwipe() {
+  public float[] takeAimSwipe() { return takeAimSwipe(System.nanoTime()); }
+
+  private long swipeAt;
+
+  /** The turn's share for a finger's speed (shorter sides a second): slow and small for the head, a flick whole. */
+  public static float swipeGain(float speed) {
+    return Math.max(0.4f, Math.min(1f, 0.4f + (speed - 0.12f) * 0.75f));
+  }
+
+  float[] takeAimSwipe(long now) {
     if (swipeX == 0 && swipeY == 0) return null;
-    float[] turn = {-swipeX * SWIPE_RADIANS, -swipeY * SWIPE_RADIANS};
+    final float seconds = Math.max(0.004f, Math.min(0.05f, (now - swipeAt) / 1e9f));
+    swipeAt = now;
+    final float k = SWIPE_RADIANS * swipeGain((float) Math.hypot(swipeX, swipeY) / seconds);
+    float[] turn = {-swipeX * k, -swipeY * k};
     swipeX = swipeY = 0;
     return turn;
   }
@@ -1046,7 +1066,7 @@ public final class CoreInput {
     Device touchDevice = devices.get(TOUCH);
     boolean touchHeld = touchDevice != null && (touchDevice.l2Key || touchDevice.r2Key)
         || Math.round(padL * 255f) >= TRIGGER_PRESSED || Math.round(padR * 255f) >= TRIGGER_PRESSED;
-    boolean touchAiming = touchAim != AIM_MOVE_STICK && touchHeld;
+    boolean touchAiming = touchAimNow() != AIM_MOVE_STICK && touchHeld;
     if (!touchAiming) swipeX = swipeY = 0;  // a swipe left over from the aim before turns nothing
     // L or R held (a weapon or the knife ready): the touch move stick keeps its plain way (touchWalk)
     boolean weaponReady = !struggling && (touchDevice != null && (touchDevice.l2Key || touchDevice.r2Key)
@@ -1160,18 +1180,11 @@ public final class CoreInput {
         // "Move while aiming" on the touch controls (user report, 08.11.2026: the look zone moved Leon, the
         // move stick aimed): the move stick walks (the C stick to the game, runtime/free_move.cpp), and the
         // aim comes from the right: by swipes (AIM_LOOK, takeAimSwipe), from the touch C stick (AIM_C_STICK)
-        // or, by default, from the look zone and the touch C stick as a stick (whichever tilts further)
         cX = d.lx;
         cY = d.ly;
-        if (touchAim == AIM_LOOK) {
-          mainX = mainY = 0;
-        } else if (touchAim == AIM_C_STICK) {
-          mainX = d.cStickX;
-          mainY = d.cStickY;
-        } else {
-          mainX = d.rx;
-          mainY = d.ry;
-        }
+        // (the touch C stick in both)
+        mainX = d.cStickX;
+        mainY = d.cStickY;
       } else if (moving && touch) {
         // "Move and aim": the move stick walks Leon; only the touch C stick aims as a stick (the touch area by swipes)
         if (d.lx * d.lx + d.ly * d.ly > mvX * mvX + mvY * mvY) {

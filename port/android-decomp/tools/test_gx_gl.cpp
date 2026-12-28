@@ -2007,7 +2007,8 @@ void TestHeatGuard() {
         "heat: switched off in the menu: everything back at once and kept");
   Check(play(told, t, 1, at(40.0f), 30.0f, 0, 20, HeatGuard::kAlways) == 1 && told.step == 3, "heat: always cool: at once");
   Check(HeatGuard::Level(0, 5, 5) == 5 && HeatGuard::Level(1, 5, 5) == 4 && HeatGuard::Level(1, 8, 5) == 4 &&
-            HeatGuard::Level(3, 3, 5) == 3 && HeatGuard::Level(1, 2, 5) == 2 && HeatGuard::Level(2, 6, 7) == 5,
+            HeatGuard::Level(3, 3, 5) == 3 && HeatGuard::Level(1, 2, 5) == 2 && HeatGuard::Level(2, 6, 7) == 5 &&
+            HeatGuard::Level(3, 5, 5, 2) == 2 && HeatGuard::Level(2, 4, 5, 1) == 2 && HeatGuard::Level(3, 2, 5, 2) == 2,
         "heat: half a level less than wanted or shown, 1x and 1.5x stay");
 }
 

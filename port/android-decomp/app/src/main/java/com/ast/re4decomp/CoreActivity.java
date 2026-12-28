@@ -1715,9 +1715,9 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     @Override public int touchLook() { return touchControls.look(); }
 
     @Override public void touchLookChanged(int look) { touchControls.setLook(look); }
-    @Override public void touchCleanChanged(boolean on) {
-      getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putBoolean(TouchControls.CLEAN, on).apply();
-      touchControls.setClean(on);
+    @Override public void touchButtonsChanged(int level) {
+      getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putInt(TouchControls.LEVEL, level).apply();
+      touchControls.setLevel(level);
     }
 
     @Override public void gyroChanged(boolean on) {

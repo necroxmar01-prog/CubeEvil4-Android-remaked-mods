@@ -88,7 +88,8 @@ void lockPoint(cEm* em, Vec* v)
 // back; one far off beside the view is not what he means)
 bool reachable(f32 d, f32 a)
 {
-    return d < 4000.0f || a < (d < 10000.0f ? 60.0f : 35.0f) * kRad;
+    // (28.12.2026: "se mueve mucho al presionar el boton de mira"; 4 m all around, 60 and 35 degrees before)
+    return d < 3000.0f || a < (d < 7000.0f ? 45.0f : d < 14000.0f ? 28.0f : 18.0f) * kRad;
 }
 
 // the enemy nearest to where he aims now, for his own aim: beside its body by a few degrees at most, seen

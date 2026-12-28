@@ -1,6 +1,8 @@
 [es]
+- Apuntado táctil: la mira se queda donde la dejas y se afina con el dedo lento.
+- Leon herido camina y trota como en Resident Evil 6, con o sin arma (pide el paquete de combate v26).
 - Menos calor: "Cuidar temperatura" baja la carga por pasos cuando el equipo se calienta.
-- Botones táctiles limpios: se atenúan los que no hacen falta y resalta lo que necesitas.
+- Botones en pantalla: Mínimos, Tenues o Todos.
 - Corregido un cierre al cambiar de zona, la foto de las partidas nuevas y el codo de Leon con la TMP.
 - Controles táctiles nuevos, estilo CUBE: botones de cristal con su nombre; disparar e interactuar van por separado.
 - Apuntado automático nuevo: salta al enemigo, lo sigue sin rebotar y ayuda también con los controles táctiles.
@@ -12,8 +14,10 @@
 - Cruceta de accesos rápidos como en el remake.
 - La app se actualiza sola desde aquí.
 [en]
+- Touch aiming: the aim stays where you leave it, and a slow finger aims finely.
+- A hurt Leon walks and jogs as in Resident Evil 6, armed or not (needs the combat pack v26).
 - Less heat: "Heat care" takes load off step by step when the device gets hot.
-- Clean touch buttons: what you do not need fades, what you need stands out.
+- Buttons on screen: Few, Faint or All.
 - Fixed a crash when changing areas, the picture of new saved games, and Leon's elbow with the TMP.
 - New touch controls, CUBE style: glass buttons with their names; fire and interact are separate.
 - New auto aim: snaps to the enemy, follows without bouncing, and helps with touch controls too.

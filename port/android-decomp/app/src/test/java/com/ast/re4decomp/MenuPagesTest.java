@@ -589,7 +589,7 @@ public class MenuPagesTest {
         v.layout(0, 0, w, h);
       }
     };
-    t.setClean(false);
+    t.setLevel(GlassFade.ALL);
     place.run();
     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, 3 * h, android.graphics.Bitmap.Config.ARGB_8888);
     b.eraseColor(0xff3c4238);
@@ -598,14 +598,15 @@ public class MenuPagesTest {
     assertEquals(1f, t.glass().getAlpha(), 0f);
     t.glass().draw(canvas);
     assertNotEquals("FIRE", 0xff3c4238, b.getPixel((int) (0.795f * w), (int) (0.60f * h)));
-    // the clean buttons, the names gone: nobody near, then an enemy near and an empty magazine
+    // the few buttons (the default): he walks and nobody is near, then an enemy near and an empty magazine
     final android.view.ViewGroup panes = (android.view.ViewGroup) t.glass();
     final int all = panes.getChildCount();
     assertTrue("a view for each control", all > 12);
     final int[] seen = new int[2];
     for (int i = 0; i < 2; i++) {
       TouchControls.testHints = i == 0 ? GlassFade.KNOWN : GlassFade.KNOWN | GlassFade.ENEMY | GlassFade.RELOAD | GlassFade.ACTION;
-      t.setClean(true, false);
+      t.setLevel(GlassFade.FEW, false);
+      if (i == 0) assertEquals("walking", 0f, panes.getChildCount() > 0 ? GlassFade.of(CoreTouch.BUTTON, CoreTouch.Y, GlassFade.KNOWN, false, false, false, GlassFade.FEW, false) : 1f, 0f);
       place.run();
       assertEquals(all, panes.getChildCount());
       for (int k = 0; k < all; k++) if (panes.getChildAt(k).getAlpha() > 0.55f) seen[i]++;

@@ -1438,6 +1438,10 @@ constexpr double kBenchLimit = 360.0;  // seconds for the whole benchmark at mos
 // The benchmark sets the level and the 60 FPS itself (mode 0 measuring); the check (mode 1) leaves them to Dynamic
 bool benchForcing() { return levelBench.active && levelBench.mode.load() == 0; }
 bool heatPauses60() { return heatGuard.step >= 3 && !benchForcing(); }
+// steps of the heat guard with nothing to take off on this device (HeatGuard::Level)
+int heatSpared() {
+  return (heatGuard.step >= 2 && optShadows.load() == 0 ? 1 : 0) + (heatGuard.step >= 3 && optSmooth.load() == 0 ? 1 : 0);
+}
 int aimSent = -1;  // what the core was told last (-1: nothing yet)
 int backPlaceSent = -1;  // the weapon on the back's placement the core was told last (-1: nothing yet)
 // the menu's "Knife aim speed" in percent (CoreBridge.setKnifeSpeed; 0 as the "Aim speed"), sent as a third aim word
@@ -2930,7 +2934,7 @@ bool drawGx() {
     heatWanted = benchForcing() ? 0 : scale;
     heatShown = std::max(2, (2 * std::min(height, width * 9 / 16) + 335) / 336);
     if (!benchForcing())
-      scale = re4gx::HeatGuard::Level(heatGuard.step, scale, heatShown);
+      scale = re4gx::HeatGuard::Level(heatGuard.step, scale, heatShown, heatSpared());
     replayGx(scale);
     const bool vulkan = gxVulkan() && !vulkanFailed;
     if (vulkan && !vkWindow)
@@ -3231,7 +3235,7 @@ bool drawGx() {
   gx->SetFlares(optFlares.load() != 0 || flaresEnv);
   // (not in cutscenes: the shadow comes after everything see-through, so it lay on the police car's windscreen as black lines;
   // DevJunior's pictures of 24.12.2026)
-  gx->SetLightFx(frame.valid && (frame.screen & RE4_CORE_SCREEN_EVENT) ? 0 : optLightFx.load());
+  gx->SetLightFx((frame.valid && (frame.screen & RE4_CORE_SCREEN_EVENT)) || heatPauses60() ? 0 : optLightFx.load());
   {
     int tune[10];
     for (int i = 0; i < 10; i++)
@@ -3826,7 +3830,7 @@ bool drawGx() {
     }
     // the level the menu or Dynamic wants, less the heat's share
     if (!between && !benchForcing() && heatWanted > 0) {
-      const int level = re4gx::HeatGuard::Level(heatGuard.step, heatWanted, heatShown);
+      const int level = re4gx::HeatGuard::Level(heatGuard.step, heatWanted, heatShown, heatSpared());
       if (level != gx->Halves()) {
         // no in-between picture across the change (a chunk taken ahead, skipNext, is not run yet:
         // it stays and is drawn at the next refresh; the core sends only what changed)

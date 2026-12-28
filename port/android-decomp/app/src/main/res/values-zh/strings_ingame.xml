@@ -179,8 +179,11 @@
     <string name="ingame_glass_pause">暂停</string>
     <string name="ingame_glass_menu">菜单</string>
     <string name="ingame_button_style_help">CUBE：玻璃质感按钮，标有各自的功能，并有自己的布局（默认）。RE：图标。GC、PS2 和 XBOX：这些手柄的按钮。编辑器（右上角的齿轮）里的样式按钮依次切换所有样式。</string>
-    <string name="ingame_touch_clean">简洁按钮</string>
-    <string name="ingame_touch_clean_help">简洁按钮（CUBE 风格）：当前用不到的按钮会变淡，此刻需要的会突出显示。按钮仍在您放置的位置响应。</string>
+    <string name="ingame_touch_clean">屏幕按钮</string>
+    <string name="ingame_touch_few">最少</string>
+    <string name="ingame_touch_faint">淡化</string>
+    <string name="ingame_touch_all">全部</string>
+    <string name="ingame_touch_clean_help">屏幕按钮（CUBE 风格）。最少：只显示此刻有用的；行走时为摇杆、瞄准、射击和奔跑；敌人靠近时出现战斗按钮，站定时出现地图、手提箱和菜单。淡化：其余按钮仍在，但变淡。全部：显示每个按钮。隐藏的按钮仍在您放置的位置响应。</string>
     <string name="ingame_comfort">便捷操作</string>
     <string name="ingame_gyro">陀螺仪瞄准</string>
     <string name="ingame_gyro_none">陀螺仪瞄准（无陀螺仪）</string>

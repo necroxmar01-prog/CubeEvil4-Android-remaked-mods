@@ -75,7 +75,7 @@ final class CoreMenu extends Dialog {
     int touchLook();
     /** The choice "Button style": a look, at once. */
     void touchLookChanged(int look);
-    void touchCleanChanged(boolean on);
+    void touchButtonsChanged(int level);
     /** The switch "Use Gyro-Aiming" (the preferences hold it). */
     void gyroChanged(boolean on);
     /** "Gyro from" (1.1.0): GyroAim.SOURCE_AUTO / _DEVICE / _CONTROLLER (the preferences hold it). */
@@ -1871,7 +1871,8 @@ final class CoreMenu extends Dialog {
     help(R.string.ingame_touch_help);
     help(R.string.ingame_button_style_help);
     // (DevJunior, 28.12.2026) the CUBE style's buttons step back while they do nothing
-    toggle(plainRow(), R.string.ingame_touch_clean, input.getBoolean(TouchControls.CLEAN, true), on -> host.touchCleanChanged(on));
+    choices(R.string.ingame_touch_clean, new String[] {s(R.string.ingame_touch_few), s(R.string.ingame_touch_faint), s(R.string.ingame_touch_all)},
+        new int[] {GlassFade.FEW, GlassFade.FAINT, GlassFade.ALL}, TouchControls.level(input), Integer.MAX_VALUE, level -> host.touchButtonsChanged(level));
     help(R.string.ingame_touch_clean_help);
     // the gyro in a section of its own, above the comfort controls (wishes of the project owner, 30.10.2026)
     heading(R.string.ingame_motion);
