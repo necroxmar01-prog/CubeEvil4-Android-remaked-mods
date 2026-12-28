@@ -27729,3 +27729,7 @@ DevJunior mit Film: „No puedo saltar la escena de la persiana y los personajes
 - `room_look.py` `indoors`: in den Ausschnitten 4 und 11 (Haus) beleuchtet der Mond nur noch die Landschaft, die Figuren bekommen ein eigenes warmes Licht aus der Richtung der Disc-Sonne und warmes Grundlicht (auch Ausschnitt 10, Blick durch den Laden). Pakete „Remake Bosque Noche“ und „Clara“ v12.
 - `GxCore::Look`: das Kantenlicht der Figuren ist im Nachtwald nur draußen das des Mondes; ist ihr Grundlicht warm, das des Hauses.
 - Test: `touchscene`, `gx_gl_check` (Kantenlicht draußen und im Haus). Auf dem Gerät ungetestet.
+
+### 28.12.2026 (89): Eine HUNK-Skin auf Leon
+
+DevJunior: „Puedes hacer la skin de Ghost también para Leon“. `port/tools/skin_to_leon.py`: Körper und Kopf gehen unverändert über (gleiches Skelett), die acht Hände behalten Leons Formen und bekommen HUNKs Handschuhe (dieselben Netze), der abfallende Kopf (Eintrag 8) wird aus demselben Kopf gemacht. Paket „Leon Ghost“ v1 (`pl00`, `pl08`, `pl09`), nicht im Repository. Formatvergleich ohne Abweichung, Bilder in vier Posen; auf dem Gerät ungetestet.

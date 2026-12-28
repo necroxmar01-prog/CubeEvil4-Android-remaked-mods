@@ -18,6 +18,7 @@
  "hunk-ghost": {"name": "HUNK Ghost", "start": "off", "kind": "character", "about": "HUNK con pasamontañas de calavera y camuflaje; skin de la comunidad, remasterizada."},
  "hunk-commander": {"name": "HUNK Commander RE9", "author": "DevParalax", "kind": "character", "about": "HUNK con máscara y equipo de comandante."},
  "leon-chaqueta": {"name": "Leon Clasico Chaqueta Remake", "replaces": "Leon_Clasico_Chaqueta_Remake_v*", "start": "off", "author": "DevParalax", "kind": "character", "about": "Leon clásico con la chaqueta del Remake."},
+ "leon-ghost": {"name": "Leon Ghost", "start": "off", "kind": "character", "about": "Leon con pasamontañas de calavera y camuflaje, en sus tres trajes; skin de la comunidad, remasterizada."},
  "leon-hound-wolf": {"name": "Hound Wolf Canine", "start": "off", "author": "DevParalax", "kind": "character", "about": "Traje táctico Hound Wolf con casco. Basado en el mod de SirReDeX."},
  "leon-mafia": {"name": "Leon Mafia Clasico", "start": "off", "author": "DevParalax", "kind": "character", "about": "Traje de mafioso con sombrero y bufanda. Basado en el mod de Rqsp."},
  "leon-musculoso": {"name": "Leon Clasico Musculoso", "replaces": "Leon_Clasico_Musculoso_v*", "start": "off", "author": "DevParalax", "kind": "character", "about": "Leon clásico más fornido, con rostro y pelo nuevos."},
