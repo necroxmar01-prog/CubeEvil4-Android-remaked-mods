@@ -686,6 +686,34 @@ inline void RemakeHaze(unsigned room, const float *fog, float out[4]) {
   for (int i = 0; i < 3 && (&z == &kZoneForestNight || &z == &kZoneVillageDusk); ++i)
     out[i] = fog[i] > out[i] ? fog[i] : out[i];  // the night's own
 }
+// what the passes take of a room's zone: its values, the mist's colour, the rim light's
+struct RemakeLook {
+  RemakeZone zone;
+  float haze[4];
+  float light[4];
+};
+inline RemakeLook RemakeLookOf(int colourMode, unsigned room, const float *fog) {
+  RemakeLook l{RemakeZoneOf(room, fog), {}, {}};
+  RemakeHaze(room, fog, l.haze);
+  LightFxColour(colourMode, room, fog, l.light);
+  return l;
+}
+// `to`, the part `k` (0..1) of the way from `l` (GxCore::Look)
+inline void RemakeLookTowards(RemakeLook &l, const RemakeLook &to, float k) {
+  const auto go = [k](float *a, const float *b) {
+    for (int i = 0; i < 4; ++i)
+      a[i] += (b[i] - a[i]) * k;
+  };
+  go(l.zone.haze, to.zone.haze);
+  go(l.zone.shape, to.zone.shape);
+  go(l.zone.lo, to.zone.lo);
+  go(l.zone.hi, to.zone.hi);
+  go(l.zone.grade, to.zone.grade);
+  go(l.haze, to.haze);
+  go(l.light, to.light);
+  l.zone.storm += (to.zone.storm - l.zone.storm) * k;
+  l.zone.name = to.zone.name;
+}
 // a lightning flash's light (0..1) at picture `n` (about 60 a second): every 7..16 s two quick pulses
 inline float StormFlash(unsigned n) {
   const unsigned period = 600;

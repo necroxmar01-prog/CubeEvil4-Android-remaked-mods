@@ -713,7 +713,9 @@ void GxCore::FillPixel(const ShaderKey &k) {
   // what is cut out by its alpha, the room's (leaves, reeds, fences), right before the camera is dissolved (GxFragmentShader;
   // DevJunior, 25.12.2026: twigs magnified to black blots over the figure)
   px.fog[1][3] = !k.orthographic && ownerWords[2] == 0xFF && !psxOn ? 1.0f : 0.0f;
-  if (((bp[0xF1] >> 21) & 7) != 0 && !k.orthographic && !(bp[0x41] & 1) &&  // (what is blended in may fade to black)
+  if (((bp[0xF1] >> 21) & 7) != 0 && !k.orthographic && (bp[0x41] & 0xE1) != 0x21 &&  // (what is added to the picture may
+      // fade to black. Until 28.12.2026 no blended draw counted, and the game blends nearly every model (trans.cpp): the fog
+      // seen was one from long ago until something solid came by, and the picture's colours jumped)
       (!fogKept || !sceneFogSeen || fogOfEvent)) {
     for (int i = 0; i < 3; i++)
       sceneFog[i] = px.fog[1][i] / 255.0f;
@@ -2637,6 +2639,23 @@ float GxCore::Anisotropy() const { return this->anisotropy; }
 float GxCore::MaxAnisotropy() const { return this->deviceAnisotropy; }
 bool GxCore::Invalidates() const { return this->options.invalidate; }
 bool GxCore::HalfDof() const { return this->options.halfDof; }
+const fixed::RemakeLook &GxCore::Look() {
+  const fixed::RemakeLook to = fixed::RemakeLookOf(colourMode, room, SceneFog());
+  if (!lookValid || lookMode != colourMode) {
+    look = to;
+    lookValid = sceneFogSeen;
+    lookMode = colourMode;
+    lookAge = 0;
+  } else if (lookDue) {
+    if (look.zone.name != to.zone.name)
+      GXLOG("the room's look: %s -> %s, r%03x, fog %.2f %.2f %.2f", look.zone.name, to.zone.name, room, sceneFog[0], sceneFog[1],
+            sceneFog[2]);
+    fixed::RemakeLookTowards(look, to, lookAge < 30 ? kLookFirst : kLookStep);
+    lookAge++;
+  }
+  lookDue = false;
+  return look;
+}
 int GxCore::Scale() const { return this->halves / 2; }
 int GxCore::Halves() const { return this->halves; }
 const GxStats &GxCore::Stats() const { return this->stats; }
@@ -2648,7 +2667,7 @@ void GxCore::SetRoom(unsigned room) {
   if (m.roomDirty)
     m.SaveRoom();
   m.room = room;
-  m.sceneFogSeen = m.fogOfEvent = false;  // the new room's own
+  m.sceneFogSeen = m.fogOfEvent = m.lookValid = false;  // the new room's own
   m.roomUsed.clear();
   m.aheadRead = false;  // Prewarm reads the new room's list
 }
@@ -2818,6 +2837,7 @@ void GxCore::Run(const Re4GxChunk &chunk) {
   // a new pass, the state other code of the app may have left, the uniform blocks, the GPU timer
   m.RunState();
   m.eventNow = (chunk.flags & RE4_GX_CHUNK_EVENT) != 0;
+  m.lookDue = m.lookDue || !m.interpPass;
   m.titleNow = (chunk.flags & RE4_GX_CHUNK_TITLE) != 0;
   m.fogKept = chunk.flags & RE4_GX_CHUNK_EVENT ? kFogKept : m.fogKept ? m.fogKept - 1 : 0;
   m.ownerBase = 0;

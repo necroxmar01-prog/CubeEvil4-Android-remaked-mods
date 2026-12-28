@@ -4,6 +4,7 @@
 // logic) moves into this class, once for both APIs, and the API classes keep only what talks to the GPU.
 #pragma once
 
+#include "gx_fixed_shaders.h"
 #include "gx_gl.h"
 #include "gx_gl_shader.h"
 #include "re4_gx_frame.h"
@@ -349,7 +350,7 @@ struct GxCore {
   static constexpr std::size_t kMaxPrograms = 3000, kMaxMerged = 1000;
   std::size_t maxPrograms = kMaxPrograms, maxMerged = kMaxMerged;  // RE4_GX_MAX_PROGRAMS (tests)
   unsigned room = ~0u;
-  // the fog's colour (0..1) of the scene's last solid 3D draw with fog: whether the room is dark (fixed::RemakeZoneOf)
+  // the fog's colour (0..1) of the scene's last 3D draw with fog that is not added to the picture: whether the room is dark (fixed::RemakeZoneOf)
   float sceneFog[3] = {};
   bool sceneFogSeen = false;
   // (DevJunior, 25.12.2026: "la iluminación de las cinemáticas en la primera misión no va bien y cambia") a cutscene's own fog
@@ -361,6 +362,16 @@ struct GxCore {
   unsigned fogKept = 0;       // pictures left in which the room's fog is kept
   bool fogOfEvent = false;    // what is seen is a cutscene's own (none was before)
   const float *SceneFog() const { return sceneFogSeen ? sceneFog : nullptr; }
+  // (DevJunior, 28.12.2026: "la iluminación cambia de repente y de golpe") the zone's look as this picture shows it: another
+  // zone in the same room (its fog crossed the line) comes in over about a second, never from one picture to the next. A new
+  // room and another colour mode begin with their own
+  static constexpr float kLookStep = 0.08f, kLookFirst = 0.25f;  // of the way a picture of the game; in a room's first second
+  fixed::RemakeLook look = {};
+  bool lookValid = false;
+  bool lookDue = false;       // a picture began since the last step
+  int lookMode = 0;
+  unsigned lookAge = 0;       // pictures since the look began anew
+  const fixed::RemakeLook &Look();
   std::unordered_set<ShaderKey, KeyHash, KeyEqual> roomUsed;
   bool roomDirty = false;
   unsigned roomSaved = 0;  // stats.chunks at the last write of the room's list

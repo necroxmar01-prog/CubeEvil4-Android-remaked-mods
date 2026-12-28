@@ -4083,7 +4083,7 @@ std::vector<std::uint8_t> ReadPixel(re4gx::GxRenderer &r, int x, int y) {
 void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   const std::uint8_t kWall[4] = {128, 128, 128, 255};
   bool eventNow = false;
-  auto scene = [&](bool still, std::uint32_t fog = 0, bool blend = false) {
+  auto scene = [&](bool still, std::uint32_t fog = 0, int blend = 0) {  // 1 as the game's models, 2 added to the picture
     Builder b;
     Baseline(b);
     DisplayCopy(b, true, kBlack);
@@ -4095,7 +4095,7 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
       b.Bp(0xF2, fog);
     }
     if (blend)
-      b.Bp(0x41, 1u | 4u << 8 | 5u << 5 | 3u << 3);
+      b.Bp(0x41, 1u | (blend == 2 ? 1u : 4u) << 8 | (blend == 2 ? 1u : 5u) << 5 | 3u << 3);
     const float n = 100.0f, f = 1000000.0f;
     b.XfF(0x1020, {1.0f, 0.0f, 1.0f, 0.0f, -n / (f - n), -f * n / (f - n)});
     b.Xf(0x1026, {0});
@@ -4142,14 +4142,35 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
                stillNear[1], stillNear[2], at(300, 300)[0], at(300, 300)[1], at(300, 300)[2]);
   Check(r.Stats().atmosPasses == beforeStill && close(at(300, 300), stillNear), what);
   // the forest (r100): the disc's beige fog keeps its dark mist; a room mod's night (its own dark fog, 24.12.2026) gets a
-  // mist of its fog's colour, lighter than that, and a lighter grade; what is blended in does not tell a night
+  // mist of its fog's colour, lighter than that, and a lighter grade; what is added to the picture does not tell a night,
+  // what is blended as the game's models are does (28.12.2026: the look jumped when a solid thing came by at last)
   r.SetRoom(0x100);
   scene(false, 0x8D8775);
   const auto dayNear = at(100, 300), dayFar = at(300, 300);
-  scene(false, 0x20313D);
+  int most = 0;
+  auto last = dayFar;
+  for (int i = 0; i < 120; i++) {
+    scene(false, 0x20313D, 1);
+    const auto now = at(300, 300);
+    for (int k = 0; k < 3 && i >= 40; k++)
+      most = std::max(most, std::abs(int(now[k]) - int(last[k])));
+    last = now;
+  }
   const auto nightNear = at(100, 300), nightFar = at(300, 300);
-  scene(false, 0x8D8775);
-  scene(false, 0x010101, true);
+  int turn = 0, moved = 0;  // back to the day, long after the room began: no picture jumps
+  for (int i = 0; i < 90; i++) {
+    scene(false, 0x8D8775, 1);
+    const auto now = at(300, 300);
+    turn = std::max(turn, std::abs(int(now[1]) - int(last[1])));
+    if (i == 0)
+      moved = std::abs(int(now[1]) - int(nightFar[1]));
+    last = now;
+  }
+  std::fprintf(stderr, "  the look's change (%s): %d of %d steps at most in one picture (the grain alone %d), %d in the first\n", tag, turn,
+               std::abs(int(nightFar[1]) - int(last[1])), most, moved);
+  std::snprintf(what, sizeof(what), "atmosphere (%s): another look in the same room comes in gradually", tag);
+  Check(close(last, dayFar) && std::abs(int(nightFar[1]) - int(last[1])) > 20 && turn < 25 && moved < 20, what);
+  scene(false, 0x010101, 2);
   const auto blendFar = at(300, 300);
   std::fprintf(stderr, "  forest (%s): day near %d %d %d far %d %d %d, night near %d %d %d far %d %d %d\n", tag, dayNear[0],
                dayNear[1], dayNear[2], dayFar[0], dayFar[1], dayFar[2], nightNear[0], nightNear[1], nightNear[2], nightFar[0],
@@ -4200,7 +4221,8 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   }
   // a cutscene in the night's forest with a bright fog of its own (RE4_GX_CHUNK_EVENT) keeps the night's colours, also the
   // pictures right after it; long after it the room's fog counts again; another room starts anew
-  scene(false, 0x20313D);
+  for (int i = 0; i < 120; i++)
+    scene(false, 0x20313D);
   const auto night = at(300, 300);
   eventNow = true;
   scene(false, 0x8D8775);
@@ -4208,7 +4230,7 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   eventNow = false;
   scene(false, 0x8D8775);
   const auto after = at(300, 300);
-  for (int i = 0; i < 95; i++)
+  for (int i = 0; i < 180; i++)
     scene(false, 0x8D8775);
   const auto later = at(300, 300);
   std::fprintf(stderr, "  cutscene's fog (%s): before %d %d %d, during %d %d %d, after %d %d %d, later %d %d %d\n", tag, night[0], night[1],
@@ -4219,7 +4241,8 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   r.SetRoom(0x101);
   scene(false, 0x716C5A);
   const auto villageNear = at(100, 300), villageFar = at(300, 300);
-  scene(false, 0x686154);
+  for (int i = 0; i < 90; i++)
+    scene(false, 0x686154);
   const auto duskNear = at(100, 300), duskFar = at(300, 300);
   std::fprintf(stderr, "  village (%s): day near %d %d %d far %d %d %d, dusk near %d %d %d far %d %d %d\n", tag, villageNear[0],
                villageNear[1], villageNear[2], villageFar[0], villageFar[1], villageFar[2], duskNear[0], duskNear[1], duskNear[2],

@@ -27703,3 +27703,11 @@ DevJunior mit Film: „la animación de dañado caminando está volteada la cabe
 
 - `re6_hurt_walk.py`: Kopf und Hals nach vorn, ein Viertel des Schwankens bleibt; die Hand hält wie im gesunden Gehen am Unterarm, der Lauf wird höchstens 12 (Pistole) und 24 Grad (lange Waffe) angehoben.
 - Paket „Remake Combat Clasico“ v27, nur `move.dat`. Test: `finishers` mit dem Paket, Bilder mit der W870. Auf dem Gerät ungetestet.
+
+### 28.12.2026 (86): Das Licht im Wald sprang auf einen Schlag um
+
+DevJunior mit Film und Bericht: „la iluminación cambia de repente y de golpe“. Gemessen: bei 11,54 s wechselt in einem einzigen Bild der ganze Farbton (Rot 8 auf 27 von 255), kurz vor der Hütte in r100; die Nebelfarbe des Raums ist in allen 16 Ausschnitten dieselbe.
+
+- Ursache: Die Filter „Requiem“ und „Remake“ wählen Tag- oder Nachtwald nach der Nebelfarbe, gelesen wurde sie nur bei Zeichnungen ohne Mischen. Das Spiel mischt aber fast jedes Modell (`trans.cpp`); so galt die helle Farbe vom Raumbeginn weiter, bis zum ersten Mal etwas Undurchsichtiges kam. Jetzt zählt jede Zeichnung mit Nebel, die nicht auf das Bild addiert wird.
+- `GxCore::Look`: Wechselt der Ton im selben Raum, geht er in etwa einer Sekunde über (Dunst, Farben, Kantenlicht), nie von Bild zu Bild; ein neuer Raum beginnt mit seinem eigenen. Der Wechsel steht im Protokoll („the room's look“).
+- Test: `gx_gl_check` (Wechsel mit gemischten Modellen, größter Schritt je Bild); mit dem alten Code schlägt er fehl. Vulkan nur übersetzt. Auf dem Gerät ungetestet.

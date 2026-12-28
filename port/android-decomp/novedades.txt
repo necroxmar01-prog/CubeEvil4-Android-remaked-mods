@@ -1,5 +1,6 @@
 [es]
 - Versión 1.4.1.
+- Corregido: la luz del bosque ya no cambia de golpe; los cambios de ambiente son graduales.
 - Equipos modestos: una instalación nueva empieza ya con ajustes ligeros, y hay resolución 0,75×.
 - Opción nueva para todos: aligerar enemigos lejanos.
 - Corregido: "Cuidar temperatura" en Automático no veía cómo cambiaba la temperatura.
@@ -23,6 +24,7 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- Fixed: the forest's light no longer jumps; changes of ambience are gradual.
 - Modest devices: a new installation starts with light settings, and there is a 0.75× resolution.
 - New option for everyone: spare far enemies.
 - Fixed: "Heat care" on Automatic did not see the temperature change.
