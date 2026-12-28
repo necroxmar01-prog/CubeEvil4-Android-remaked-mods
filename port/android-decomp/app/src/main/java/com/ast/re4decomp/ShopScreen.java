@@ -56,6 +56,8 @@ final class ShopScreen extends AppWindow {
     void getAll(List<ShopCards.Card> cards);
     void refresh();
     void manage();
+    /** The title held for three seconds: the owner's key (an open library asks nobody anything, so there is no other place). */
+    void owner();
     /** A picture of the card, off the main thread; `place` as in ShopCards.places. */
     byte[] picture(ShopCards.Card card, int place) throws IOException;
     /** "Back to the game": null on the start screen. */
@@ -103,6 +105,13 @@ final class ShopScreen extends AppWindow {
     title.setMaxLines(2);
     title.setEllipsize(TextUtils.TruncateAt.END);
     title.setPadding(dp(12), 0, dp(10), 0);
+    final Runnable key = () -> { if (title.isAttachedToWindow()) host.owner(); };
+    title.setOnTouchListener((v, e) -> {
+      int what = e.getActionMasked();
+      if (what == android.view.MotionEvent.ACTION_DOWN) main.postDelayed(key, ModShop.HOLD_MS);
+      if (what == android.view.MotionEvent.ACTION_UP || what == android.view.MotionEvent.ACTION_CANCEL) main.removeCallbacks(key);
+      return true;
+    });
     head.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
     if (version != null) head.addView(text("v" + version, 13, CoreMenu.MUTED, false));
     if (host.game() != null) {

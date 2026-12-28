@@ -1293,4 +1293,9 @@
     <string name="ingame_two_here">Este equipo: %1$s</string>
     <string name="ingame_two_not_found">Aún no aparece nadie. Los primeros números de «Este equipo» deben coincidir en los dos. Si no, conéctenlos a la misma Wi-Fi y apaguen la VPN. También pueden usar Internet con código; sirve en la misma Wi-Fi.</string>
     <string name="ingame_shop_approve_all">Aprobar a todos los pendientes (%1$d)</string>
+    <string name="ingame_shop_access">Quién puede entrar</string>
+    <string name="ingame_shop_access_open">Abrir a todos</string>
+    <string name="ingame_shop_access_ask">Pedir aprobación</string>
+    <string name="ingame_shop_access_is_open">Ahora: abierto a todos. Quien tenga la app ve y descarga los mods sin pedir permiso.\n\nSi vuelves a pedir aprobación, los que ya entraron conservan su acceso.</string>
+    <string name="ingame_shop_access_is_asked">Ahora: con solicitud. Tú apruebas a cada persona.\n\nSi lo abres, quien tenga la app podrá ver y descargar los mods sin pedir permiso. Los que están esperando también entran. Puedes regresarlo cuando quieras.</string>
 </resources>

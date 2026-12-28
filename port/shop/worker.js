@@ -11,6 +11,8 @@
 //   GET    /v1/devices            the owner: everybody
 //   PUT    /v1/devices/<id>       the owner: {status: approved | blocked}
 //   DELETE /v1/devices/<id>       the owner
+//   GET    /v1/access             anybody: {open}; open, whoever asks is in at once (DevJunior, 27.12.2026: "será público")
+//   PUT    /v1/access             the owner: {open: true | false}; opened, those who wait are in as well
 //   GET    /v1/mods               approved: the list
 //   GET    /v1/mods/<id>/file     approved: the .zip
 //   PUT    /v1/mods/<id>?version=&name=   the owner: the .zip as the body
@@ -102,6 +104,16 @@ async function limited(env, request, what, each, total) {
 
 const view = (d) => ({ id: d.id, name: d.name, model: d.model, role: d.role, status: d.status, asked: d.asked, seen: d.seen });
 
+const isOpen = async (env) => (await env.DB.prepare("SELECT value FROM settings WHERE name = 'open'").first())?.value === '1';
+
+async function setAccess(request, env) {
+  const { open } = await readJson(request);
+  if (typeof open !== 'boolean') throw new Problem(400, 'bad-request');
+  await env.DB.prepare("INSERT INTO settings (name, value) VALUES ('open', ?1) ON CONFLICT (name) DO UPDATE SET value = ?1").bind(open ? '1' : '0').run();
+  if (open) await env.DB.prepare("UPDATE devices SET status = 'approved' WHERE status = 'pending'").run();
+  return json({ open });
+}
+
 async function askAccess(request, env, url) {
   // (the key comes with the request, so its signature is checked with the key itself)
   const copy = request.clone();
@@ -112,14 +124,20 @@ async function askAccess(request, env, url) {
   if (id !== request.headers.get('x-device')) throw new Problem(401, 'signature');
   await verified(copy, url, body.key);
   const old = await env.DB.prepare('SELECT * FROM devices WHERE id = ?').bind(id).first();
+  const open = await isOpen(env);
   if (old) {
+    if (open && old.status === 'pending') {
+      await env.DB.prepare("UPDATE devices SET status = 'approved' WHERE id = ? AND status = 'pending'").bind(id).run();
+      return json(view({ ...old, status: 'approved' }));
+    }
     if (old.status === 'pending') await env.DB.prepare('UPDATE devices SET name = ?, model = ? WHERE id = ?').bind(name, model, id).run();
     return json(view({ ...old, ...(old.status === 'pending' ? { name, model } : {}) }));
   }
-  await limited(env, request, 'ask', 5, 60);
+  // (open: one mobile network's address stands for many people)
+  await limited(env, request, 'ask', open ? 60 : 5, open ? 3000 : 60);
   const waiting = await env.DB.prepare("SELECT COUNT(*) AS n FROM devices WHERE status = 'pending'").first();
-  if (waiting.n >= 100) throw new Problem(429, 'too-many');
-  const d = { id, key: body.key, name, model, role: 'player', status: 'pending', asked: now(), seen: now() };
+  if (!open && waiting.n >= 100) throw new Problem(429, 'too-many');
+  const d = { id, key: body.key, name, model, role: 'player', status: open ? 'approved' : 'pending', asked: now(), seen: now() };
   await env.DB.prepare('INSERT INTO devices (id, key, name, model, role, status, asked, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(d.id, d.key, d.name, d.model, d.role, d.status, d.asked, d.seen).run();
   return json(view(d), 201);
@@ -359,6 +377,7 @@ async function route(request, env) {
   const place = extra !== undefined && what === 'mods' && more === 'picture' && PLACE.test(extra) ? Number(extra) : 0;
   if (v !== 'v1' || rest !== undefined || (extra !== undefined && !place && part === undefined)) throw new Problem(404, 'not-found');
   if (what === 'devices' && id === undefined && method === 'POST') return askAccess(request, env, url);
+  if (what === 'access' && id === undefined && method === 'GET') return json({ open: await isOpen(env) });
   if (what === 'rooms' && more === undefined) return rooms(request, env, url, id);
 
   const device = HEX64.test(request.headers.get('x-device') || '')
@@ -398,6 +417,7 @@ async function route(request, env) {
       return json({ id });
     }
   }
+  if (what === 'access' && id === undefined && method === 'PUT') { owner(); return setAccess(request, env); }
   if (what === 'devices') {
     owner();
     if (id === undefined && method === 'GET') {

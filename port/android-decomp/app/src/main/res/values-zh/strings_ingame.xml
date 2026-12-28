@@ -1286,4 +1286,9 @@
     <string name="ingame_two_here">本设备：%1$s</string>
     <string name="ingame_two_not_found">还没有找到对方。两台设备上“本设备”的前几个数字应当相同；如果不同，请连接同一个 Wi-Fi 并关闭 VPN。也可以使用互联网加代码，在同一 Wi-Fi 下同样可用。</string>
     <string name="ingame_shop_approve_all">批准所有待处理的人（%1$d）</string>
+    <string name="ingame_shop_access">谁可以进入</string>
+    <string name="ingame_shop_access_open">向所有人开放</string>
+    <string name="ingame_shop_access_ask">需要批准</string>
+    <string name="ingame_shop_access_is_open">当前：向所有人开放。有本应用的人无需申请即可查看和下载模组。\n\n如果重新要求批准，已进入的人保留访问权限。</string>
+    <string name="ingame_shop_access_is_asked">当前：需要申请。由你批准每个人。\n\n开放后，有本应用的人无需申请即可查看和下载模组，正在等待的人也会进入。你可以随时改回来。</string>
 </resources>

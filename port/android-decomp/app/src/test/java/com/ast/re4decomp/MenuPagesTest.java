@@ -203,6 +203,7 @@ public class MenuPagesTest {
         @Override public void getAll(java.util.List<ShopCards.Card> cards) { }
         @Override public void refresh() { }
         @Override public void manage() { }
+        @Override public void owner() { }
         @Override public byte[] picture(ShopCards.Card card, int place) { return null; }
         @Override public Runnable game() { return () -> { }; }
         @Override public void closed() { }

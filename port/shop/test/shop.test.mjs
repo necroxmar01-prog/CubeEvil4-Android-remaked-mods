@@ -240,3 +240,29 @@ test('a mod in parts, and a download that goes on', async () => {
   const u3 = (await owner.call('POST', at, { version: 3, sha256 })).value.upload;
   assert.equal((await owner.call('DELETE', `${at}?u=${encodeURIComponent(u3)}&version=3&sha256=${sha256}`)).status, 200);
 });
+
+test('open to everybody, and by request again', async () => {
+  const owner = new Phone('10.7.7.7'), waits = new Phone('10.7.7.8'), bad = new Phone('10.7.7.9'), anna = new Phone('10.7.7.10');
+  await owner.ask('Owner');
+  const db = await mf.getD1Database('DB');
+  await db.prepare('DELETE FROM tries').run();
+  await owner.call('POST', '/v1/owner', { key: OWNER_KEY });
+  await waits.ask('Waits'); await bad.ask('Bad');
+  await owner.call('PUT', `/v1/devices/${bad.id}`, { status: 'blocked' });
+  assert.deepEqual((await anna.call('GET', '/v1/access')).value, { open: false });  // no phone of ours yet
+  refused(await waits.call('PUT', '/v1/access', { open: true }), 403, 'pending');
+  refused(await owner.call('PUT', '/v1/access', { open: 'yes' }), 400, 'bad-request');
+  assert.deepEqual((await owner.call('PUT', '/v1/access', { open: true })).value, { open: true });
+  assert.equal((await waits.call('GET', '/v1/mods')).status, 200);  // who waited is in
+  refused(await waits.call('PUT', '/v1/access', { open: false }), 403, 'not-owner');
+  refused(await bad.call('GET', '/v1/mods'), 403, 'blocked');
+  assert.equal((await bad.ask('Bad')).value.status, 'blocked');
+  assert.deepEqual((await anna.call('GET', '/v1/access')).value, { open: true });
+  assert.deepEqual([(await anna.ask('Player', '')).value.status, (await anna.call('GET', '/v1/mods')).status], ['approved', 200]);
+  const many = [];
+  for (let i = 0; i < 12; i++) many.push((await new Phone('10.7.8.8').ask('Player', '')).value.status);
+  assert.ok(many.every((x) => x === 'approved'));  // one address, many people
+  await owner.call('PUT', '/v1/access', { open: false });
+  assert.equal((await new Phone('10.7.7.11').ask('Late')).value.status, 'pending');
+  assert.equal((await anna.call('GET', '/v1/mods')).status, 200);  // who is in stays
+});

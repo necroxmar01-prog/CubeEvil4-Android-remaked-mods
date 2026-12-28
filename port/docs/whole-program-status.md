@@ -27541,3 +27541,12 @@ DevJunior: „le ponía en lan y nunca se encontraban, seguían buscando“. Mit
 - **Fenster:** eigene Adresse; nach 15 Sekunden, woran es liegen kann. App: `MulticastLock` (Berechtigung ohne Nachfrage).
 - Test: /24, /22, /20, /16, /30, ohne Rundruf, anderer Weg bevorzugt, beide Gastgeber, beide beigetreten; i686, x86_64, armhf (dort nur die bekannte Film-Prüfung). Welcher Fall seiner war, ist offen; mit zwei Geräten ungetestet. Ein Router, der Geräte voneinander trennt, bleibt ein Hindernis.
 - Bibliothek (DevJunior: „administrar el acceso 1 x 1 será muy mal para mí“): „Alle Wartenden freigeben“ in der Personenliste, ab zwei Wartenden.
+
+### 27.12.2026 (62): Die Mod-Bibliothek kann für alle offen sein
+
+DevJunior: „lo que pasa es que será público“. Verwalten → „Wer hineinkommt“: offen für alle oder auf Anfrage (Vorgabe bleibt auf Anfrage, bis er umstellt).
+
+- Türsteher: `GET /v1/access` für jeden, `PUT` nur der Besitzer; offen ist jeder, der fragt, sofort drin, die Wartenden mit ihm, Gesperrte nicht. Grenze je Adresse dann 60 statt 5 in der Stunde (ein Mobilfunknetz steht für viele).
+- App: ist sie offen, keine Frage nach dem Namen; Name und Modell gehen nicht mit. Der Schlüssel des Besitzers: Titel der Bibliothek drei Sekunden halten.
+- Grenze: Wer gesperrt ist und die App neu installiert, kommt bei offener Bibliothek wieder hinein.
+- Test: shop.test.mjs in der CI. Mit Geräten ungetestet.

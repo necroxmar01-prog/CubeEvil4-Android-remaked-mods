@@ -1289,4 +1289,9 @@
     <string name="ingame_two_here">Dieses Gerät: %1$s</string>
     <string name="ingame_two_not_found">Noch niemand gefunden. Die ersten Zahlen bei „Dieses Gerät“ sollten auf beiden gleich sein. Sonst beide ins selbe WLAN bringen und VPN ausschalten. Internet mit Code geht auch im selben WLAN.</string>
     <string name="ingame_shop_approve_all">Alle Wartenden freigeben (%1$d)</string>
+    <string name="ingame_shop_access">Wer hineinkommt</string>
+    <string name="ingame_shop_access_open">Für alle öffnen</string>
+    <string name="ingame_shop_access_ask">Freigabe verlangen</string>
+    <string name="ingame_shop_access_is_open">Jetzt: offen für alle. Wer die App hat, sieht und lädt die Mods, ohne zu fragen.\n\nVerlangst du wieder eine Freigabe, behalten alle, die schon drin sind, ihren Zugang.</string>
+    <string name="ingame_shop_access_is_asked">Jetzt: auf Anfrage. Du gibst jede Person frei.\n\nÖffnest du sie, kann jeder mit der App die Mods sehen und laden, ohne zu fragen. Auch die Wartenden kommen hinein. Du kannst das jederzeit zurückstellen.</string>
 </resources>

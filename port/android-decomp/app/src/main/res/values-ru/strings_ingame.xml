@@ -1297,4 +1297,9 @@
     <string name="ingame_two_here">Это устройство: %1$s</string>
     <string name="ingame_two_not_found">Пока никого. Первые числа в строке «Это устройство» должны совпадать на обоих. Если нет, подключите оба к одной сети Wi-Fi и выключите VPN. Интернет с кодом работает и в одной сети Wi-Fi.</string>
     <string name="ingame_shop_approve_all">Одобрить всех ожидающих (%1$d)</string>
+    <string name="ingame_shop_access">Кто может войти</string>
+    <string name="ingame_shop_access_open">Открыть для всех</string>
+    <string name="ingame_shop_access_ask">Требовать одобрения</string>
+    <string name="ingame_shop_access_is_open">Сейчас: открыто для всех. Любой, у кого есть приложение, видит и скачивает моды без запроса.\n\nЕсли снова требовать одобрения, те, кто уже вошёл, сохранят доступ.</string>
+    <string name="ingame_shop_access_is_asked">Сейчас: по запросу. Вы одобряете каждого.\n\nЕсли открыть, любой, у кого есть приложение, сможет видеть и скачивать моды без запроса. Ожидающие тоже войдут. Вернуть можно в любой момент.</string>
 </resources>

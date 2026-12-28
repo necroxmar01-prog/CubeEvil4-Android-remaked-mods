@@ -1284,4 +1284,9 @@
     <string name="ingame_two_here">Perangkat ini: %1$s</string>
     <string name="ingame_two_not_found">Belum ada yang ditemukan. Angka awal “Perangkat ini” harus sama di keduanya. Jika tidak, sambungkan ke Wi-Fi yang sama dan matikan VPN. Internet dengan kode juga bisa dipakai di Wi-Fi yang sama.</string>
     <string name="ingame_shop_approve_all">Setujui semua yang menunggu (%1$d)</string>
+    <string name="ingame_shop_access">Siapa yang boleh masuk</string>
+    <string name="ingame_shop_access_open">Buka untuk semua</string>
+    <string name="ingame_shop_access_ask">Wajib persetujuan</string>
+    <string name="ingame_shop_access_is_open">Sekarang: terbuka untuk semua. Siapa pun yang punya aplikasi melihat dan mengunduh mod tanpa meminta.\n\nJika persetujuan diwajibkan lagi, yang sudah masuk tetap punya akses.</string>
+    <string name="ingame_shop_access_is_asked">Sekarang: dengan permintaan. Anda menyetujui setiap orang.\n\nJika dibuka, siapa pun yang punya aplikasi bisa melihat dan mengunduh mod tanpa meminta. Yang menunggu juga masuk. Anda bisa mengembalikannya kapan saja.</string>
 </resources>

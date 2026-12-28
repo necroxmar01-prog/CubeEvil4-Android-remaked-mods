@@ -1295,4 +1295,9 @@
     <string name="ingame_two_here">Cet appareil\u00A0: %1$s</string>
     <string name="ingame_two_not_found">Personne pour l\'instant. Les premiers nombres de «\u00A0Cet appareil\u00A0» doivent être les mêmes sur les deux. Sinon, connectez-les au même Wi-Fi et coupez le VPN. Internet avec un code marche aussi sur le même Wi-Fi.</string>
     <string name="ingame_shop_approve_all">Approuver toutes les demandes (%1$d)</string>
+    <string name="ingame_shop_access">Qui peut entrer</string>
+    <string name="ingame_shop_access_open">Ouvrir à tous</string>
+    <string name="ingame_shop_access_ask">Exiger une approbation</string>
+    <string name="ingame_shop_access_is_open">Actuellement\u00A0: ouvert à tous. Toute personne ayant l\'app voit et télécharge les mods sans demander.\n\nSi vous exigez à nouveau une approbation, ceux qui sont déjà entrés gardent leur accès.</string>
+    <string name="ingame_shop_access_is_asked">Actuellement\u00A0: sur demande. Vous approuvez chaque personne.\n\nSi vous l\'ouvrez, toute personne ayant l\'app pourra voir et télécharger les mods sans demander. Ceux qui attendent entrent aussi. Vous pouvez revenir en arrière à tout moment.</string>
 </resources>

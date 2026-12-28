@@ -213,7 +213,7 @@ final class ModShop {
   // ---- access ----
 
   void start() {
-    run(s(R.string.ingame_shop_connecting), x -> { ShopClient.Person p = client.me(); return new ShopClient.Person[] {p}; }, got -> {
+    run(s(R.string.ingame_shop_connecting), x -> { ShopClient.Person p = client.meOrIn(); return new ShopClient.Person[] {p}; }, got -> {
       me = got[0];
       if (me != null) ShopKeys.revoked(activity, me.status.equals("blocked"));
       if (me == null) askName();
@@ -302,7 +302,7 @@ final class ModShop {
   /** Asks for access, or fetches what every player should have; then `go` (always, once). Offline: `go`, the next start again. */
   void essentials(Runnable go) {
     run(s(R.string.ingame_shop_connecting), x -> {
-      try { return new Object[] {client.me(), Boolean.TRUE}; }
+      try { return new Object[] {client.meOrIn(), Boolean.TRUE}; }
       catch (IOException e) { Log.i(TAG, "essentials: " + e); return new Object[] {null, Boolean.FALSE}; }
     }, got -> {
       if (got[1] == Boolean.FALSE) { left(go); return; }
@@ -391,6 +391,7 @@ final class ModShop {
       @Override public void getAll(List<ShopCards.Card> many) { askMany(many); }
       @Override public void refresh() { list(); }
       @Override public void manage() { ModShop.this.manage(); }
+      @Override public void owner() { if (me != null && !me.owner) askOwnerKey(""); }
       @Override public byte[] picture(ShopCards.Card card, int place) throws IOException { return ModShop.this.picture(card, place); }
       @Override public Runnable game() { return host.game(); }
       @Override public void closed() { screen = null; }
@@ -549,8 +550,9 @@ final class ModShop {
 
   private void manage() {
     show(box(R.string.ingame_shop_manage).setItems(new String[] {s(R.string.ingame_shop_people), s(R.string.ingame_shop_publish),
-        s(R.string.ingame_shop_publish_here), s(R.string.ingame_shop_withdraw)}, (d, i) -> {
+        s(R.string.ingame_shop_publish_here), s(R.string.ingame_shop_withdraw), s(R.string.ingame_shop_access)}, (d, i) -> {
           if (i == 0) people();
+          else if (i == 4) access();
           else if (i == 1) {
             show(box(R.string.ingame_shop_publish).setMessage(R.string.ingame_shop_publish_help)
                 .setPositiveButton(android.R.string.ok, (e, w) -> out(host::pickZips)).setNegativeButton(android.R.string.cancel, null));
@@ -666,6 +668,17 @@ final class ModShop {
       if (jpeg.size() <= 250 << 10) return jpeg.toByteArray();
       if (quality <= 50) by *= .8f;
     }
+  }
+
+  /** Open to everybody, or by request (DevJunior, 27.12.2026: "será público"). */
+  private void access() {
+    run(s(R.string.ingame_shop_connecting), x -> client.open(), open -> {
+      final boolean to = !open;
+      show(box(R.string.ingame_shop_access).setMessage(open ? R.string.ingame_shop_access_is_open : R.string.ingame_shop_access_is_asked)
+          .setPositiveButton(to ? R.string.ingame_shop_access_open : R.string.ingame_shop_access_ask, (d, w) ->
+              run(s(R.string.ingame_shop_connecting), x -> client.open(to), x -> access(), null))
+          .setNegativeButton(android.R.string.cancel, null));
+    }, null);
   }
 
   private void people() {

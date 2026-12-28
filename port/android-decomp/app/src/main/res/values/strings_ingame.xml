@@ -1308,4 +1308,9 @@
     <string name="ingame_two_here">This device: %1$s</string>
     <string name="ingame_two_not_found">Nobody found yet. The first numbers of “This device” should match on both. If not, connect both to the same Wi-Fi and turn off any VPN. You can also use Internet with a code; it works on the same Wi-Fi too.</string>
     <string name="ingame_shop_approve_all">Approve everyone waiting (%1$d)</string>
+    <string name="ingame_shop_access">Who gets in</string>
+    <string name="ingame_shop_access_open">Open to everyone</string>
+    <string name="ingame_shop_access_ask">Require approval</string>
+    <string name="ingame_shop_access_is_open">Now: open to everyone. Whoever has the app sees and downloads the mods without asking.\n\nIf you require approval again, those already in keep their access.</string>
+    <string name="ingame_shop_access_is_asked">Now: by request. You approve each person.\n\nOpen it, and whoever has the app can see and download the mods without asking. Those who are waiting get in as well. You can change it back whenever you like.</string>
 </resources>

@@ -110,6 +110,18 @@ final class ShopClient {
     catch (Refused e) { if (e.type.equals("unknown-phone")) return null; throw e; }
   }
 
+  /** Whether anybody may in without being approved (the owner's switch). */
+  boolean open() throws IOException { return json("GET", "/v1/access", null).optBoolean("open"); }
+  boolean open(boolean on) throws IOException {
+    try { return json("PUT", "/v1/access", new JSONObject().put("open", on)).optBoolean("open"); } catch (JSONException e) { throw new IOException(e); }
+  }
+
+  /** This phone, let in at once where the library is open to everybody: no question, and neither name nor model told. */
+  Person meOrIn() throws IOException {
+    Person p = me();
+    return p == null && open() ? ask("Player", "") : p;
+  }
+
   Person own(String key) throws IOException { return new Person(json("POST", "/v1/owner", with("key", key))); }
 
   List<Person> people() throws IOException {
