@@ -1162,8 +1162,6 @@
     <string name="ingame_essentials_ask">यह खेल नए एनिमेशन के लिए बना है: वार, फ़िनिशर और चालें। पहुँच मिलते ही वे अपने आप डाउनलोड होते हैं। अपना नाम लिखें ताकि मालिक जाने कि कौन माँग रहा है; फ़ोन का मॉडल भी भेजा जाता है।</string>
     <string name="ingame_essentials_wait">आपका अनुरोध भेज दिया गया है। मंज़ूर होने पर ऐप खोलते ही एनिमेशन अपने आप डाउनलोड होंगे। तब तक आप खेल सकते हैं।</string>
     <string name="ingame_essentials_skip">इनके बिना खेलें</string>
-    <string name="ingame_recommended">खेलने का नया तरीका अपनाएँ</string>
-    <string name="ingame_recommended_help">मुक्त चाल, निशाना लगाते हुए चलना, शॉर्टकट क्रॉस और चाकू से बचाव चालू करता है और कंट्रोलर को रीमेक का लेआउट देता है। तस्वीर की सेटिंग वैसी ही रहती हैं।</string>
     <string name="ingame_lobby_ready">मैं तैयार हूँ</string>
     <string name="ingame_lobby_ready_on">तैयार ✓</string>
     <string name="ingame_lobby_start">खेल शुरू करें</string>
@@ -1301,4 +1299,9 @@
     <string name="ingame_news_all_ask">बिल्ड %1$d। “सबके लिए जारी करें” इसे ऐप वाले सभी लोगों को देता है; पहले अपने फ़ोन पर आज़माएँ। “इंस्टॉल” सिर्फ़ इस फ़ोन के लिए है।</string>
     <string name="ingame_news_public">सबके लिए</string>
     <string name="ingame_news_none">अभी कोई बिल्ड नहीं।</string>
+    <string name="ingame_way">खेलने का तरीका</string>
+    <string name="ingame_way_original">मूल</string>
+    <string name="ingame_way_improved">बेहतर</string>
+    <string name="ingame_way_help">मूल GameCube जैसा चलता है। बेहतर में मुक्त चाल, निशाना लगाते हुए चलना, रीमेक का कैमरा, मुक्के, फ़िनिशर, पैरी, बचाव, शॉर्टकट क्रॉस और ज़्यादा दबाव डालने वाले दुश्मन जुड़ते हैं। बदलाव तुरंत होता है और ग्राफ़िक्स नहीं बदलते। मूल पर जाकर लौटने पर आपकी अपनी सेटिंग वापस मिलती है।</string>
+    <string name="ingame_way_ready">एनिमेशन आ गए हैं। ये खेल के अगले स्टार्ट से चलेंगे। पिछली सेव के बाद की प्रगति खो जाएगी।</string>
 </resources>

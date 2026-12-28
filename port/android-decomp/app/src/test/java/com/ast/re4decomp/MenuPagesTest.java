@@ -488,6 +488,35 @@ public class MenuPagesTest {
     try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
   }
 
+  @Test public void theWayToPlay() throws Exception {
+    android.content.Context c = org.robolectric.RuntimeEnvironment.getApplication();
+    android.content.SharedPreferences in = c.getSharedPreferences(CoreActivity.INPUT_PREFS, 0), g = c.getSharedPreferences(CoreActivity.GAME_PREFS, 0);
+    in.edit().clear().commit(); g.edit().clear().commit();
+    assertEquals(PlayWay.MIXED, PlayWay.now(in, true));  // (one from before: the pack on, no free movement)
+    PlayWay.choose(c, true, false);
+    assertEquals(PlayWay.IMPROVED, PlayWay.now(in, false));  // the pack still to come
+    assertEquals(PlayWay.IMPROVED, PlayWay.now(in, true));
+    assertEquals(1, CoreActivity.challenge(g));
+    // a choice of his own, there and back
+    in.edit().putInt(CoreActivity.FOV_OFFSET, 7).putBoolean(CoreActivity.AUTO_AIM, false).putFloat(CoreActivity.AIM_SPEED, 2f).commit();
+    g.edit().putInt(CoreActivity.CHALLENGE, 3).commit();
+    PlayWay.choose(c, false, true);
+    assertEquals(PlayWay.ORIGINAL, PlayWay.now(in, true));
+    assertEquals(0, CoreActivity.challenge(g));
+    assertEquals(0, CoreActivity.fovOffset(in));
+    assertFalse(in.contains(CoreActivity.BINDINGS_CONTROLLER));
+    PlayWay.choose(c, false, false);  // (again: what is kept stays)
+    PlayWay.choose(c, true, false);
+    assertEquals(PlayWay.IMPROVED, PlayWay.now(in, true));
+    assertEquals(3, CoreActivity.challenge(g));
+    assertEquals(7, CoreActivity.fovOffset(in));
+    assertFalse(in.getBoolean(CoreActivity.AUTO_AIM, true));
+    assertEquals(2f, in.getFloat(CoreActivity.AIM_SPEED, 0), 0);
+    assertTrue(ActionMap.decode(ActionMap.KIND_CONTROLLER, in.getString(CoreActivity.BINDINGS_CONTROLLER, null)).isRemake());
+    in.edit().putBoolean(CoreActivity.FREE_MOVE, false).commit();
+    assertEquals(PlayWay.MIXED, PlayWay.now(in, true));
+  }
+
   @Test public void theAppsNews() {
     String text = "[es]\n- Uno\n- Dos [x]\n[en]\n- One\n";
     assertEquals("- Uno\n- Dos [x]", AppNews.notes(text, "es"));

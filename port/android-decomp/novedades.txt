@@ -1,4 +1,5 @@
 [es]
+- Forma de juego: elige Original o Mejorada en el menú.
 - Cooperativo: sala con "Estoy listo" e "Iniciar partida"; en la misma Wi-Fi los equipos se encuentran en más redes.
 - 40 logros, 10 de ellos de los mods.
 - Al salir de la pantalla de cargar, el título vuelve sin esperar.
@@ -6,6 +7,7 @@
 - Cruceta de accesos rápidos como en el remake.
 - La app se actualiza sola desde aquí.
 [en]
+- Way to play: choose Original or Improved in the menu.
 - Co-op: a lobby with "I'm ready" and "Start game"; devices on the same Wi-Fi find each other on more networks.
 - 40 achievements, 10 of them for the mods.
 - Leaving the load screen takes you back to the title at once.

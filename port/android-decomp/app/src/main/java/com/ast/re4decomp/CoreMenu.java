@@ -85,6 +85,8 @@ final class CoreMenu extends Dialog {
     void mappingChanged(ActionMap map);
     /** A page is about to show; `coop`: the two players' one, under which the title's menu may go on. */
     default void pageOpens(boolean coop) { }
+    /** The original's way to play or the improved one: the settings, and the game at once (PlayWay). */
+    default void playWay(boolean improved) { }
     /** The button mapping in use for ActionMap.KIND_CONTROLLER or KIND_KEYBOARD. */
     ActionMap mapping(int kind);
     /** A controller's key as its label (CoreInput.faceLabel: "swap A/B and X/Y"). */
@@ -1100,6 +1102,7 @@ final class CoreMenu extends Dialog {
     slotStatus.setPadding(dp(MenuLayout.GAP), dp(6), dp(MenuLayout.GAP), dp(6));
     slotStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); body.addView(slotStatus);
     // (1.3.0, the project owner's decision of 11.12.2026) ACHIEVEMENTS between the instant save and the profile
+    playWay();
     achievementsSection();
     profileRow();
     heading(R.string.ingame_settings);
@@ -1330,6 +1333,24 @@ final class CoreMenu extends Dialog {
    *  row (the project owner after the Retroid test, 11.11.2026), the active profile lit, the benchmark's suggestion
    *  marked; under them the last measurement and the help over the whole width. A hand change of a profile's setting
    *  makes Custom active (PerfProfile.sync, each time the start page is shown). */
+  /** "Way to play": Original | Improved (PlayWay; DevJunior, 27.12.2026). Neither is marked with a mixture of his own. */
+  private void playWay() {
+    heading(R.string.ingame_way);
+    final MenuLayout.Buttons row = buttonsRow(body);
+    final int now = PlayWay.now(input, CoreInput.fistsOn);
+    for (final boolean improved : new boolean[] {false, true}) {
+      Button b = cellAction(row, s(improved ? R.string.ingame_way_improved : R.string.ingame_way_original), v -> {
+        if (host == null) return;
+        host.playWay(improved);
+        showPage(HOME, false);
+      });
+      boolean on = now == (improved ? PlayWay.IMPROVED : PlayWay.ORIGINAL);
+      b.setSelected(on);
+      b.setContentDescription(b.getText() + ", " + s(on ? R.string.ingame_on : R.string.ingame_off));
+    }
+    help(R.string.ingame_way_help);
+  }
+
   private void profileRow() {
     heading(R.string.ingame_profile);
     final int active = PerfProfile.sync(graphics);
@@ -3500,18 +3521,6 @@ final class CoreMenu extends Dialog {
     // "Free movement", "Move while aiming" (patch 0900, runtime/free_move.cpp), "D-pad quick slots"
     // (runtime/quick_slots.cpp) and "Knife parry" (runtime/parry.cpp), as in the remake
     heading(R.string.ingame_remake_gameplay);
-    // (DevJunior, 27.12.2026: a new installation starts so, FirstSetup; one from before gets it with this)
-    final ActionMap likeRemake = ActionMap.remake(ActionMap.KIND_CONTROLLER);
-    ActionMap mapped = host.mapping(ActionMap.KIND_CONTROLLER);
-    if (!input.getBoolean(CoreActivity.FREE_MOVE, false) || !input.getBoolean(CoreActivity.AIM_MOVE, false) || !input.getBoolean(CoreActivity.QUICK_SLOTS, false)
-        || !input.getBoolean(CoreActivity.PARRY, false) || mapped != null && !mapped.isRemake()) {
-      cellAction(buttonsRow(body), s(R.string.ingame_recommended), v -> {
-        movement(true, true, true, true);
-        host.mappingChanged(likeRemake);
-        showPage(MODS, false);
-      });
-      help(R.string.ingame_recommended_help);
-    }
     MenuLayout.Buttons move = buttonsRow(body);
     toggle(move, R.string.ingame_free_move, input.getBoolean(CoreActivity.FREE_MOVE, false),
         on -> movement(on, null, null, null));

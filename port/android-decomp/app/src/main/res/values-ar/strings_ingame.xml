@@ -1183,8 +1183,6 @@
     <string name="ingame_essentials_ask">اللعبة مصممة للحركات الجديدة: الضربات والإجهاز والتنقل. تُنزَّل تلقائيًا عند حصولك على الإذن. اكتب اسمك ليعرف المالك من يطلب، ويُرسل طراز هاتفك أيضًا.</string>
     <string name="ingame_essentials_wait">تم إرسال طلبك. بعد الموافقة تُنزَّل الحركات تلقائيًا عند فتح التطبيق. يمكنك اللعب في هذه الأثناء.</string>
     <string name="ingame_essentials_skip">اللعب بدونها</string>
-    <string name="ingame_recommended">استخدام أسلوب اللعب الجديد</string>
-    <string name="ingame_recommended_help">يفعّل الحركة الحرة والتحرك أثناء التصويب واختصارات الأسهم والصد بالسكين، ويمنح وحدة التحكم توزيع الريميك. إعدادات الصورة تبقى كما هي.</string>
     <string name="ingame_lobby_ready">أنا جاهز</string>
     <string name="ingame_lobby_ready_on">جاهز ✓</string>
     <string name="ingame_lobby_start">بدء اللعبة</string>
@@ -1322,4 +1320,9 @@
     <string name="ingame_news_all_ask">البنية %1$d. «النشر للجميع» يعرضها على كل من لديه التطبيق؛ جرّبها على هاتفك أولًا. «تثبيت» لهذا الهاتف فقط.</string>
     <string name="ingame_news_public">للجميع</string>
     <string name="ingame_news_none">لا توجد بنيات بعد.</string>
+    <string name="ingame_way">أسلوب اللعب</string>
+    <string name="ingame_way_original">الأصلي</string>
+    <string name="ingame_way_improved">المحسّن</string>
+    <string name="ingame_way_help">الأصلي يُلعب كما على GameCube. المحسّن يضيف الحركة الحرة والتحرك أثناء التصويب وكاميرا الريميك واللكمات والإجهاز والصد والمراوغة وصليب الاختصارات وأعداءً أكثر ضغطًا. يتغير فورًا ولا يمس إعدادات الصورة. إذا انتقلت إلى الأصلي ثم عدت فستجد إعداداتك الخاصة.</string>
+    <string name="ingame_way_ready">الحركات جاهزة. تُستخدم من التشغيل التالي للعبة. سيُفقد التقدم منذ آخر حفظ.</string>
 </resources>

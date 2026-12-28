@@ -1162,8 +1162,6 @@
     <string name="ingame_essentials_ask">Das Spiel ist für die neuen Animationen gemacht: Schläge, Finisher und Bewegungen. Sie werden von selbst geladen, sobald du Zugang hast. Schreib deinen Namen, damit der Besitzer weiß, wer fragt; dein Handymodell wird mitgeschickt.</string>
     <string name="ingame_essentials_wait">Deine Anfrage ist gesendet. Sobald sie angenommen ist, werden die Animationen beim Öffnen der App von selbst geladen. Du kannst solange spielen.</string>
     <string name="ingame_essentials_skip">Ohne sie spielen</string>
-    <string name="ingame_recommended">Neue Spielweise verwenden</string>
-    <string name="ingame_recommended_help">Schaltet freie Bewegung, Bewegen beim Zielen, das Schnellwahlkreuz und die Messerparade ein und gibt dem Controller die Belegung des Remakes. Deine Bildeinstellungen bleiben.</string>
     <string name="ingame_lobby_ready">Ich bin bereit</string>
     <string name="ingame_lobby_ready_on">Bereit ✓</string>
     <string name="ingame_lobby_start">Spiel starten</string>
@@ -1301,4 +1299,9 @@
     <string name="ingame_news_all_ask">Build %1$d. „An alle geben“ bietet ihn allen an, die die App haben; probiere ihn vorher auf deinem Handy. „Installieren“ gilt nur für dieses Handy.</string>
     <string name="ingame_news_public">für alle</string>
     <string name="ingame_news_none">Noch keine Builds.</string>
+    <string name="ingame_way">Spielweise</string>
+    <string name="ingame_way_original">Original</string>
+    <string name="ingame_way_improved">Verbessert</string>
+    <string name="ingame_way_help">Original spielt sich wie auf dem GameCube. Verbessert bringt freie Bewegung, Gehen beim Zielen, die Kamera des Remakes, Schläge, Finisher, Parieren, Ausweichen, das Schnellwahl-Kreuz und Gegner, die mehr Druck machen. Es gilt sofort; deine Bildeinstellungen bleiben. Wechselst du zu Original und zurück, sind deine eigenen Einstellungen wieder da.</string>
+    <string name="ingame_way_ready">Die Animationen sind da. Sie gelten ab dem nächsten Start des Spiels. Fortschritt seit dem letzten Speichern geht verloren.</string>
 </resources>

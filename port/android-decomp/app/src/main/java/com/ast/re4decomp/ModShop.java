@@ -349,7 +349,8 @@ final class ModShop {
       ModPack.recover(ModSwitch.shop);
       cards = client.mods();
       List<ShopCards.Card> many = new ArrayList<>();
-      for (String id : FirstSetup.ESSENTIALS) for (ShopCards.Card c : cards) if (c.id.equals(id)) many.add(c);
+      ShopCards.Card pack = FirstSetup.essential(cards);
+      if (pack != null) many.add(pack);
       wanted[0] = many.size();
       return many.isEmpty() ? "" : fetch(many, x, done);
     }, text -> {

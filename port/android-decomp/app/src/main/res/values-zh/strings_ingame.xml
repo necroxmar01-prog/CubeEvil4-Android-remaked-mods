@@ -1159,8 +1159,6 @@
     <string name="ingame_essentials_ask">本游戏为新动画而设计：攻击、终结技和动作。获得权限后会自动下载。请写下你的名字，让所有者知道是谁在申请；同时会发送手机型号。</string>
     <string name="ingame_essentials_wait">申请已发送。通过后，打开应用时会自动下载动画。在此期间可以先玩。</string>
     <string name="ingame_essentials_skip">不使用动画开始</string>
-    <string name="ingame_recommended">使用新的玩法</string>
-    <string name="ingame_recommended_help">开启自由移动、瞄准时移动、快捷十字键和小刀格挡，并让手柄使用重制版的布局。画面设置保持不变。</string>
     <string name="ingame_lobby_ready">我准备好了</string>
     <string name="ingame_lobby_ready_on">已准备 ✓</string>
     <string name="ingame_lobby_start">开始游戏</string>
@@ -1298,4 +1296,9 @@
     <string name="ingame_news_all_ask">构建 %1$d。“发布给所有人”会提供给所有拥有本应用的人；请先在自己的手机上试用。“安装”只装到这台手机。</string>
     <string name="ingame_news_public">面向所有人</string>
     <string name="ingame_news_none">还没有构建。</string>
+    <string name="ingame_way">游玩方式</string>
+    <string name="ingame_way_original">原版</string>
+    <string name="ingame_way_improved">改进版</string>
+    <string name="ingame_way_help">原版与 GameCube 一致。改进版加入自由移动、瞄准时移动、重制版镜头、拳脚、终结技、格挡、闪避、快捷十字键，以及更有压迫感的敌人。立即生效，不改变画面设置。切到原版再切回来，你自己的设置会恢复。</string>
+    <string name="ingame_way_ready">动画已就绪，将从下次启动游戏起生效。上次存档之后的进度会丢失。</string>
 </resources>

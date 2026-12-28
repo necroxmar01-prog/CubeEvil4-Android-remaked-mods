@@ -1166,8 +1166,6 @@
     <string name="ingame_essentials_ask">El juego está pensado para las animaciones nuevas: golpes, remates y movimientos. Se descargan solas en cuanto tengas acceso. Escribe tu nombre para que el dueño sepa quién lo pide; también se envía el modelo de tu teléfono.</string>
     <string name="ingame_essentials_wait">Tu solicitud ya se envió. Cuando la aprueben, las animaciones se descargan solas al abrir la app. Mientras tanto puedes jugar.</string>
     <string name="ingame_essentials_skip">Jugar sin ellas</string>
-    <string name="ingame_recommended">Usar la nueva forma de jugar</string>
-    <string name="ingame_recommended_help">Activa el movimiento libre, moverse al apuntar, la cruceta de accesos rápidos y el parry con cuchillo, y pone el mando con la distribución del remake. Tus ajustes de imagen no cambian.</string>
     <string name="ingame_lobby_ready">Estoy listo</string>
     <string name="ingame_lobby_ready_on">Listo ✓</string>
     <string name="ingame_lobby_start">Iniciar partida</string>
@@ -1305,4 +1303,9 @@
     <string name="ingame_news_all_ask">Compilación %1$d. «Publicar para todos» la ofrece a quienes tengan la app; pruébala antes en tu teléfono. «Instalar» la pone solo en este.</string>
     <string name="ingame_news_public">para todos</string>
     <string name="ingame_news_none">Aún no hay compilaciones.</string>
+    <string name="ingame_way">Forma de juego</string>
+    <string name="ingame_way_original">Original</string>
+    <string name="ingame_way_improved">Mejorada</string>
+    <string name="ingame_way_help">Original se juega como en GameCube. Mejorada añade movimiento libre, moverse al apuntar, cámara del remake, golpes, remates, parry, esquives, cruceta de accesos rápidos y enemigos que presionan más. Cambia al momento y no toca tus gráficos. Si pasas a Original y vuelves, recuperas tus propios ajustes.</string>
+    <string name="ingame_way_ready">Ya están las animaciones. Se usan desde el próximo inicio del juego. Se pierde el progreso desde la última vez que guardaste.</string>
 </resources>

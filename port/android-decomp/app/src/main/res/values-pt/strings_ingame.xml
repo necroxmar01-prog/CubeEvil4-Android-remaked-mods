@@ -1167,8 +1167,6 @@
     <string name="ingame_essentials_ask">O jogo foi feito para as novas animações: golpes, finalizações e movimentos. Elas são baixadas sozinhas assim que você tiver acesso. Escreva seu nome para o dono saber quem pede; o modelo do celular também é enviado.</string>
     <string name="ingame_essentials_wait">Seu pedido foi enviado. Quando for aprovado, as animações são baixadas sozinhas ao abrir o app. Enquanto isso, você pode jogar.</string>
     <string name="ingame_essentials_skip">Jogar sem elas</string>
-    <string name="ingame_recommended">Usar o novo jeito de jogar</string>
-    <string name="ingame_recommended_help">Ativa o movimento livre, mover-se ao mirar, a cruz de atalhos e o parry com a faca, e deixa o controle com a disposição do remake. Seus ajustes de imagem não mudam.</string>
     <string name="ingame_lobby_ready">Estou pronto</string>
     <string name="ingame_lobby_ready_on">Pronto ✓</string>
     <string name="ingame_lobby_start">Iniciar jogo</string>
@@ -1306,4 +1304,9 @@
     <string name="ingame_news_all_ask">Build %1$d. “Publicar para todos” oferece a quem tem o app; teste antes no seu celular. “Instalar” vale só para este.</string>
     <string name="ingame_news_public">para todos</string>
     <string name="ingame_news_none">Ainda não há builds.</string>
+    <string name="ingame_way">Modo de jogar</string>
+    <string name="ingame_way_original">Original</string>
+    <string name="ingame_way_improved">Melhorado</string>
+    <string name="ingame_way_help">Original joga como no GameCube. Melhorado traz movimento livre, andar mirando, a câmera do remake, golpes, finalizações, aparar, esquivas, a cruz de atalhos e inimigos que pressionam mais. Muda na hora e não mexe nos gráficos. Se for para Original e voltar, seus próprios ajustes retornam.</string>
+    <string name="ingame_way_ready">As animações chegaram. Valem a partir do próximo início do jogo. O progresso desde o último salvamento é perdido.</string>
 </resources>

@@ -27560,3 +27560,12 @@ DevJunior: „deberías hacer una rama para todos y otra para nosotros 2 solitos
 - **App (`AppNews`):** fragt im Titel einmal, zeigt die Neuigkeiten (`port/android-decomp/novedades.txt`, spanisch und englisch) und lädt nach dem Ja; geprüft werden SHA-256, Paket und Buildnummer, die Signatur prüft Android. Knopf „Aktualisieren“ im Menü.
 - **Grenze:** Das Repository ist ein öffentlicher Fork; der Quelltext beider Zweige ist zu sehen, die APKs nicht.
 - Test: Türsteher 9 von 9, MenuPagesTest `theAppsNews`. Laden und Installieren auf dem Gerät ungetestet.
+
+### 27.12.2026 (64): Spielweise Original oder Verbessert, Animationen nach dem Start
+
+DevJunior: „Forma de juego: Original / Mejorada ... 2 botones que activarían lo necesario“; „después de iniciar el juego se debe de descargar el paquete de combate v25“.
+
+- **Zwei Knöpfe auf der Hauptseite (`PlayWay`):** Verbessert ist, was sein Bericht vom 27.12., 19:29 zeigte (freie Bewegung, Gehen beim Zielen, Kreuz, Parade, Remake-Kamera, -Bewegung, -Reaktionen, Fäuste, Finisher, Ashleys Pistole, Waffe auf dem Rücken, Auto-Zielen, Sichtfeld +15, Herausforderung normal, Belegung des Remakes), ohne sein Zieltempo und ohne „Steady aim“ (Cheat, hält die Erfolge an). Original schaltet alles aus. Beim Wechsel zu Original werden die eigenen Werte gemerkt und beim Rückweg wiederhergestellt. Neue Installationen beginnen verbessert; der Knopf „Neue Spielweise“ auf der Mods-Seite entfällt.
+- **Animationspaket:** nicht mehr vor dem Spielstart, sondern im Titel, danach die Frage nach dem Neustart. Gefunden wird es über die Kennung oder den Namen („Remake Combat …“).
+- **Bericht:** die Erfahrung zu zweit über das Internet: Raum startete beide (17:50:35), im selben Raum, 180 bis 196 ms.
+- Test: MenuPagesTest `theWayToPlay`, `theFirstSetup`. Auf dem Gerät ungetestet.

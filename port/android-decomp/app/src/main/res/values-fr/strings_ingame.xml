@@ -1168,8 +1168,6 @@
     <string name="ingame_essentials_ask">Le jeu est fait pour les nouvelles animations\u00A0: coups, finitions et mouvements. Elles se téléchargent toutes seules dès que tu as accès. Écris ton nom pour que le propriétaire sache qui demande\u00A0; le modèle de ton téléphone est joint.</string>
     <string name="ingame_essentials_wait">Ta demande est envoyée. Une fois acceptée, les animations se téléchargent toutes seules à l\'ouverture de l\'appli. Tu peux jouer en attendant.</string>
     <string name="ingame_essentials_skip">Jouer sans elles</string>
-    <string name="ingame_recommended">Utiliser la nouvelle façon de jouer</string>
-    <string name="ingame_recommended_help">Active le mouvement libre, le déplacement en visant, la croix de raccourcis et la parade au couteau, et donne à la manette la disposition du remake. Tes réglages d\'image ne changent pas.</string>
     <string name="ingame_lobby_ready">Je suis prêt</string>
     <string name="ingame_lobby_ready_on">Prêt ✓</string>
     <string name="ingame_lobby_start">Lancer la partie</string>
@@ -1307,4 +1305,9 @@
     <string name="ingame_news_all_ask">Build %1$d. «\u00A0Donner à tous\u00A0» le propose à tous ceux qui ont l\'app\u00A0; essayez-le d\'abord sur votre téléphone. «\u00A0Installer\u00A0» ne concerne que ce téléphone.</string>
     <string name="ingame_news_public">pour tous</string>
     <string name="ingame_news_none">Pas encore de build.</string>
+    <string name="ingame_way">Façon de jouer</string>
+    <string name="ingame_way_original">Original</string>
+    <string name="ingame_way_improved">Améliorée</string>
+    <string name="ingame_way_help">Original se joue comme sur GameCube. Améliorée ajoute le déplacement libre, marcher en visant, la caméra du remake, les coups, les exécutions, la parade, les esquives, la croix de raccourcis et des ennemis plus pressants. Le changement est immédiat et vos réglages d\'image restent. En passant à Original puis en revenant, vous retrouvez vos propres réglages.</string>
+    <string name="ingame_way_ready">Les animations sont là. Elles comptent au prochain démarrage du jeu. La progression depuis la dernière sauvegarde est perdue.</string>
 </resources>

@@ -1180,8 +1180,6 @@
     <string name="ingame_essentials_ask">The game is made for the new animations: blows, finishers and movements. They download by themselves once you have access. Write your name so the owner knows who is asking; your phone model is sent along.</string>
     <string name="ingame_essentials_wait">Your request was sent. Once it is approved, the animations download by themselves when you open the app. You can play meanwhile.</string>
     <string name="ingame_essentials_skip">Play without them</string>
-    <string name="ingame_recommended">Use the new way to play</string>
-    <string name="ingame_recommended_help">Turns on free movement, moving while aiming, the shortcut cross and the knife parry, and gives the controller the remake\'s layout. Your picture settings stay as they are.</string>
     <string name="ingame_lobby_ready">I\'m ready</string>
     <string name="ingame_lobby_ready_on">Ready ✓</string>
     <string name="ingame_lobby_start">Start game</string>
@@ -1320,4 +1318,9 @@
     <string name="ingame_news_all_ask">Build %1$d. “Give to everyone” offers it to all who have the app; try it on your own phone first. “Install” puts it on this phone only.</string>
     <string name="ingame_news_public">for everyone</string>
     <string name="ingame_news_none">No builds yet.</string>
+    <string name="ingame_way">Way to play</string>
+    <string name="ingame_way_original">Original</string>
+    <string name="ingame_way_improved">Improved</string>
+    <string name="ingame_way_help">Original plays as the GameCube game. Improved adds free movement, moving while you aim, the remake\'s camera, punches, finishers, parry, dodges, the shortcut cross and enemies that press harder. It changes at once; your picture settings stay. Go to Original and back and you find your own choices again.</string>
+    <string name="ingame_way_ready">The animations are here. They count from the next start of the game. Progress since your last save is lost.</string>
 </resources>

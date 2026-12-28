@@ -1166,8 +1166,6 @@
     <string name="ingame_essentials_ask">Il gioco è fatto per le nuove animazioni: colpi, finali e movimenti. Si scaricano da sole appena hai accesso. Scrivi il tuo nome perché il proprietario sappia chi chiede; viene inviato anche il modello del telefono.</string>
     <string name="ingame_essentials_wait">La richiesta è stata inviata. Quando sarà accettata, le animazioni si scaricano da sole all\'apertura dell\'app. Intanto puoi giocare.</string>
     <string name="ingame_essentials_skip">Gioca senza</string>
-    <string name="ingame_recommended">Usa il nuovo modo di giocare</string>
-    <string name="ingame_recommended_help">Attiva il movimento libero, il muoversi mentre si mira, la croce delle scorciatoie e la parata col coltello, e dà al controller la disposizione del remake. Le impostazioni dell\'immagine non cambiano.</string>
     <string name="ingame_lobby_ready">Sono pronto</string>
     <string name="ingame_lobby_ready_on">Pronto ✓</string>
     <string name="ingame_lobby_start">Inizia partita</string>
@@ -1305,4 +1303,9 @@
     <string name="ingame_news_all_ask">Build %1$d. “Pubblica per tutti” la offre a chi ha l\'app; provala prima sul tuo telefono. “Installa” vale solo per questo.</string>
     <string name="ingame_news_public">per tutti</string>
     <string name="ingame_news_none">Ancora nessuna build.</string>
+    <string name="ingame_way">Modo di giocare</string>
+    <string name="ingame_way_original">Originale</string>
+    <string name="ingame_way_improved">Migliorato</string>
+    <string name="ingame_way_help">Originale si gioca come su GameCube. Migliorato aggiunge movimento libero, muoversi mentre miri, la telecamera del remake, colpi, esecuzioni, parata, schivate, la croce rapida e nemici più aggressivi. Cambia subito e non tocca la grafica. Se passi a Originale e torni, ritrovi le tue impostazioni.</string>
+    <string name="ingame_way_ready">Le animazioni ci sono. Valgono dal prossimo avvio del gioco. I progressi dall\'ultimo salvataggio vanno persi.</string>
 </resources>

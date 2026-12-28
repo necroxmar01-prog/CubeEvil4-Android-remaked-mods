@@ -1170,8 +1170,6 @@
     <string name="ingame_essentials_ask">Игра рассчитана на новые анимации: удары, добивания и движения. Они загрузятся сами, как только у вас будет доступ. Напишите имя, чтобы владелец знал, кто просит; модель телефона тоже отправляется.</string>
     <string name="ingame_essentials_wait">Запрос отправлен. Когда его одобрят, анимации загрузятся сами при открытии приложения. А пока можно играть.</string>
     <string name="ingame_essentials_skip">Играть без них</string>
-    <string name="ingame_recommended">Включить новый стиль игры</string>
-    <string name="ingame_recommended_help">Включает свободное движение, движение при прицеливании, крестовину быстрого выбора и парирование ножом, а контроллеру даёт раскладку ремейка. Настройки изображения не меняются.</string>
     <string name="ingame_lobby_ready">Я готов</string>
     <string name="ingame_lobby_ready_on">Готов ✓</string>
     <string name="ingame_lobby_start">Начать игру</string>
@@ -1309,4 +1307,9 @@
     <string name="ingame_news_all_ask">Сборка %1$d. «Выдать всем» предложит её всем, у кого есть приложение; сначала проверьте на своём телефоне. «Установить» — только на этот телефон.</string>
     <string name="ingame_news_public">для всех</string>
     <string name="ingame_news_none">Сборок пока нет.</string>
+    <string name="ingame_way">Стиль игры</string>
+    <string name="ingame_way_original">Оригинал</string>
+    <string name="ingame_way_improved">Улучшенный</string>
+    <string name="ingame_way_help">Оригинал играется как на GameCube. Улучшенный добавляет свободное движение, ходьбу при прицеливании, камеру ремейка, удары, добивания, парирование, уклонения, крест быстрого выбора и более настойчивых врагов. Меняется сразу, настройки графики остаются. Вернувшись с оригинала, вы найдёте свои настройки.</string>
+    <string name="ingame_way_ready">Анимации загружены. Они заработают со следующего запуска игры. Прогресс с последнего сохранения будет потерян.</string>
 </resources>

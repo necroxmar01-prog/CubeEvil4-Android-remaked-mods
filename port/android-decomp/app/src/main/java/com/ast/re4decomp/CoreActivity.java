@@ -1820,6 +1820,15 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       CoreBridge.setMovement(freeMove, aimMove, quickSlots, parry);
     }
 
+    @Override public void playWay(boolean improved) {
+      PlayWay.choose(CoreActivity.this, improved, CoreInput.fistsOn);
+      Log.i(TAG, "way to play: " + (improved ? "improved" : "original"));
+      playWayChanged();
+      if (!improved || !ModShop.here() || shop != null && shop.loading()) return;
+      if (FirstSetup.state(CoreActivity.this) == FirstSetup.WITHOUT) FirstSetup.state(CoreActivity.this, FirstSetup.NEW);
+      if (FirstSetup.due(CoreActivity.this, ModStore.dir(gameRoot()))) fetchEssentials();
+    }
+
     @Override public void wardrobeChanged(int outfit, boolean backWeapon) {
       getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putInt(LEON_OUTFIT, outfit)
           .putBoolean(BACK_WEAPON, backWeapon).apply();
@@ -2540,9 +2549,59 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     // in the title's menu a choice is answered at once, not with the next half second's tick
     else if ((state & TITLE_SHOWN) != 0) {
       if (!newsAsked) { newsAsked = true; AppNews.check(this, x -> { }); }
-      if ((state & TITLE_CARD) == 0) AppNews.tell(this);
+      if ((state & TITLE_CARD) == 0 && !essentials()) AppNews.tell(this);
       main.postDelayed(this::askTitle, 120);
     }
+  }
+
+  private boolean essentialsLooked;
+  /** The animations' pack of the improved way to play, once a start in the title (DevJunior, 27.12.2026: "después de iniciar el
+   *  juego se debe de descargar el paquete de combate"). True while it is on the screen. */
+  private boolean essentials() {
+    if (essentialsLooked) return fetchingEssentials;
+    essentialsLooked = true;
+    if (!ModShop.here() || PlayWay.now(getSharedPreferences(INPUT_PREFS, MODE_PRIVATE), CoreInput.fistsOn) == PlayWay.ORIGINAL
+        || !FirstSetup.due(this, ModStore.dir(gameRoot())) || shop != null && shop.loading()) return false;
+    fetchEssentials();
+    return true;
+  }
+
+  private boolean fetchingEssentials;
+  private void fetchEssentials() {
+    fetchingEssentials = true;
+    newShop();
+    shop.essentials(() -> {
+      fetchingEssentials = false;
+      if (destroyed) return;
+      if (FirstSetup.state(this) == FirstSetup.HERE) {  // (a pack counts from the game's next start)
+        Immersive.show(new AlertDialog.Builder(this).setMessage(R.string.ingame_way_ready).setNegativeButton(R.string.ingame_later, null)
+            .setPositiveButton(R.string.ingame_restart, (d, w) -> restartIntoGame("the animations' pack is here")).create());
+      }
+    });
+  }
+
+  /** The settings of PlayWay as they stand, told to the running game. */
+  private void playWayChanged() {
+    SharedPreferences p = getSharedPreferences(INPUT_PREFS, MODE_PRIVATE);
+    input.setAimMove(p.getBoolean(AIM_MOVE, false));
+    CoreBridge.setMovement(p.getBoolean(FREE_MOVE, false), p.getBoolean(AIM_MOVE, false), p.getBoolean(QUICK_SLOTS, false), p.getBoolean(PARRY, false));
+    input.setControllerMap(ActionMap.decode(ActionMap.KIND_CONTROLLER, p.getString(BINDINGS_CONTROLLER, null)));
+    sendCaseKey();
+    CoreBridge.setBoxStrike(p.getBoolean(BOX_STRIKE, true));
+    CoreBridge.setFinishers(p.getBoolean(FINISHERS, true));
+    CoreBridge.setRemakeMove(p.getBoolean(REMAKE_MOVE, true));
+    CoreBridge.setRemakeReact(p.getBoolean(REMAKE_REACT, true));
+    CoreInput.fistsOn = p.contains(FISTS) ? p.getBoolean(FISTS, false) : ModSwitch.anyHolds(ModStore.dir(gameRoot()), "melee/fists.dat");
+    CoreBridge.setFists(CoreInput.fistsOn);
+    CoreBridge.setRemakeCamera(p.getBoolean(REMAKE_CAMERA, true));
+    CoreBridge.setWardrobe(p.getInt(LEON_OUTFIT, 0), p.getBoolean(BACK_WEAPON, false));
+    CoreBridge.setBackPlacement(backPlacement(p));
+    CoreBridge.setFov(fovOffset(p));
+    autoAim = p.getBoolean(AUTO_AIM, false);
+    CoreBridge.setAim(aimInvert, aimSpeed, autoAim, alwaysRun);
+    sendChallenge(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
+    send();
+    logLayout();
   }
 
   private void coopTick() {

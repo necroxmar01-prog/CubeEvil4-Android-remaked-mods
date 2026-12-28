@@ -128,31 +128,7 @@ public final class MainActivity extends Activity implements ImportManager.Listen
     return true;
   }
   private ModShop shop;
-  private boolean essentialsLooked;
-  /** The essential packs (FirstSetup) before the game starts, and at the first opening while the discs are still to come, so
-   *  the owner's yes can be there by then. True while it is on the screen; startOriginalTitle follows it. */
-  private boolean essentials() {
-    if (shop != null) return true;
-    if (essentialsLooked || !core || !ModShop.here() || imports.root == null || getIntent().getStringExtra("coreSettings") != null
-        || !FirstSetup.due(this, ModStore.dir(imports.root))) return false;
-    if (!gameReady() && FirstSetup.state(this) != FirstSetup.NEW) return false;
-    final boolean ready = gameReady();
-    shop = new ModShop(this, new ModShop.Host() {
-      @Override public void changed() { }
-      @Override public void pickZips() { }
-      @Override public void pickPicture() { }
-    });
-    shop.essentials(() -> {
-      ModShop was = shop;
-      shop = null;
-      if (was != null) was.close();
-      if (destroyed) return;
-      essentialsLooked = ready;  // (asked during the import: looked once more before the game)
-      if (ready) startOriginalTitle(); else changed();
-    });
-    return true;
-  }
-  private void startOriginalTitle(){if(warnFirst())return;if(!loading&&!imports.busy&&gameReady()){if(essentials())return;startupShown=true;Intent start=new Intent(this,core?CoreActivity.class:StartupActivity.class);if(core)start.putExtra("coreSettings",getIntent().getStringExtra("coreSettings"));startActivity(start);}else importPanel.setVisibility(View.VISIBLE);}
+  private void startOriginalTitle(){if(warnFirst())return;if(!loading&&!imports.busy&&gameReady()){startupShown=true;Intent start=new Intent(this,core?CoreActivity.class:StartupActivity.class);if(core)start.putExtra("coreSettings",getIntent().getStringExtra("coreSettings"));startActivity(start);}else importPanel.setVisibility(View.VISIBLE);}
   @Override protected void onSaveInstanceState(Bundle state){state.putBoolean("startupShown",startupShown);super.onSaveInstanceState(state);}
   private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
   private String versionName() {
@@ -309,7 +285,6 @@ public final class MainActivity extends Activity implements ImportManager.Listen
     }).show();
   }
   private PhoneShare share;
-  private boolean earlyAsked;
   private void phoneToPhone() {
     if (loading || imports.busy || folderBusy) return;
     if (share != null) share.close();
@@ -544,8 +519,6 @@ public final class MainActivity extends Activity implements ImportManager.Listen
     if (imports.busy || loading) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     updateOpenState();
     if(!startupShown&&gameReady()&&!imports.busy&&!loading)startOriginalTitle();
-    else if (core && !gameReady() && !imports.busy && !loading && !folderBusy && FirstSetup.state(this) == FirstSetup.NEW && !earlyAsked
-        && !CreditsNotice.due(this) && !OfficialBuild.mustWarn(this)) { earlyAsked = true; essentials(); }
   }
   @Override public boolean dispatchKeyEvent(KeyEvent e) {
     if ((e.getSource() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD &&

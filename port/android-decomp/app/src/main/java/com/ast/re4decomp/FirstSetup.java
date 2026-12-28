@@ -9,17 +9,24 @@ import java.io.File;
  * What a new installation starts with (DevJunior, 27.12.2026: "cuando lo descarguen al menos en cuestión de gameplay ya
  * debería ir configurado con la nueva forma de jugar, con los mods esenciales, que sería el de las animaciones pero no del
  * Hud o skins"): the mods' way to play switched on and the controller in the remake's layout. Nothing of the picture ("el
- * apartado gráfico es consideración del jugador"), of the HUD, and no taste of anybody's (aim speed, auto aim, field of view).
- * Fists, finishers, the remake's camera, movements and reactions are on by themselves (CoreActivity's defaults), the
- * challenge stands on normal. The animations' pack itself holds other makers' motions and so never lies in the APK or the
- * repository: ModShop.essentials fetches it.
+ * apartado gráfico es consideración del jugador"), of the HUD. Which switches: PlayWay. The animations' pack itself holds other makers' motions and so never lies in the APK or the
+ * repository: ModShop.essentials fetches it, once the game has started (his word of the same day), in the title.
  */
 final class FirstSetup {
   private FirstSetup() {}
 
   private static final String TAG = "RE4Input", PREFS = "first_setup", LOOKED = "looked", PACK = "essentials";
   /** The packs every player should have, by their ids in the library (.cubemod's name). */
-  static final String[] ESSENTIALS = {"combate-clasico"};
+  private static final String ESSENTIAL = "combate-clasico", ESSENTIAL_NAME = "remakecombat";
+  /** The animations' pack in the library: by its id, else by its name (published without a .cubemod it has another id). */
+  static ShopCards.Card essential(java.util.List<ShopCards.Card> cards) {
+    ShopCards.Card found = null;
+    for (ShopCards.Card c : cards) {
+      if (c.id.equals(ESSENTIAL)) return c;
+      if (found == null && c.name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "").startsWith(ESSENTIAL_NAME)) found = c;
+    }
+    return found;
+  }
   /** What that pack brings, whoever installed it and however it is called. */
   private static final String SIGN = "melee/fists.dat";
 
@@ -29,15 +36,8 @@ final class FirstSetup {
     if (p.getBoolean(LOOKED, false)) return;
     p.edit().putBoolean(LOOKED, true).apply();
     if (!CreditsNotice.never(c) || !c.getSharedPreferences(CoreActivity.INPUT_PREFS, Context.MODE_PRIVATE).getAll().isEmpty()) return;
-    newWay(c);
-    Log.i(TAG, "first setup: free movement, move while aiming, D-pad quick slots, knife parry, the remake's controller layout");
-  }
-
-  private static void newWay(Context c) {
-    c.getSharedPreferences(CoreActivity.INPUT_PREFS, Context.MODE_PRIVATE).edit()
-        .putBoolean(CoreActivity.FREE_MOVE, true).putBoolean(CoreActivity.AIM_MOVE, true)
-        .putBoolean(CoreActivity.QUICK_SLOTS, true).putBoolean(CoreActivity.PARRY, true)
-        .putString(CoreActivity.BINDINGS_CONTROLLER, ActionMap.remake(ActionMap.KIND_CONTROLLER).encode()).apply();
+    PlayWay.choose(c, true, false);
+    Log.i(TAG, "first setup: the improved way to play");
   }
 
   // ---- the essential packs: not looked yet, access asked for, here (or given), not wanted ----

@@ -1157,8 +1157,6 @@
     <string name="ingame_essentials_ask">Game ini dibuat untuk animasi baru: pukulan, serangan akhir, dan gerakan. Semuanya diunduh sendiri begitu kamu punya akses. Tulis namamu agar pemilik tahu siapa yang meminta; model ponselmu ikut dikirim.</string>
     <string name="ingame_essentials_wait">Permintaanmu sudah dikirim. Setelah disetujui, animasi diunduh sendiri saat aplikasi dibuka. Sementara itu kamu bisa bermain.</string>
     <string name="ingame_essentials_skip">Main tanpa animasi</string>
-    <string name="ingame_recommended">Pakai cara main baru</string>
-    <string name="ingame_recommended_help">Menyalakan gerakan bebas, bergerak sambil membidik, tombol pintas arah, dan tangkisan pisau, serta memberi kontroler tata letak remake. Pengaturan gambarmu tidak berubah.</string>
     <string name="ingame_lobby_ready">Saya siap</string>
     <string name="ingame_lobby_ready_on">Siap ✓</string>
     <string name="ingame_lobby_start">Mulai game</string>
@@ -1296,4 +1294,9 @@
     <string name="ingame_news_all_ask">Build %1$d. “Bagikan ke semua” menawarkannya kepada semua pemilik aplikasi; coba dulu di ponsel Anda. “Instal” hanya untuk ponsel ini.</string>
     <string name="ingame_news_public">untuk semua</string>
     <string name="ingame_news_none">Belum ada build.</string>
+    <string name="ingame_way">Cara bermain</string>
+    <string name="ingame_way_original">Asli</string>
+    <string name="ingame_way_improved">Ditingkatkan</string>
+    <string name="ingame_way_help">Asli dimainkan seperti di GameCube. Ditingkatkan menambah gerak bebas, bergerak sambil membidik, kamera remake, pukulan, jurus penghabisan, tangkisan, hindaran, silang pintasan, dan musuh yang lebih menekan. Berubah seketika dan tidak menyentuh grafis. Pindah ke Asli lalu kembali, pengaturan Anda sendiri kembali.</string>
+    <string name="ingame_way_ready">Animasi sudah ada. Berlaku mulai game dijalankan berikutnya. Progres sejak penyimpanan terakhir hilang.</string>
 </resources>
