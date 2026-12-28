@@ -27744,3 +27744,7 @@ DevJunior (Bericht, Film): die neuen Nachladebewegungen der Pistolen „quedaron
 - **Ohne Waffe** wieder die Faustkombination (069, 069m, 067, 121).
 - **Wärme**: im Bericht stand „heat care: off“; Akku 26 auf 35 °C in 15 Minuten. Automatisch greift ab 35, 37, 40 °C (vorher 37,5, 39,5, 41,5).
 - Paket „Remake Combat Clasico“ v28 (`fists.dat`: 94 Schläge, fünf ungenutzte RE6-Schläge mit Waffe weg). Test: `quickshot`, Laufzeittests mit den neuen Dateien, Lauf der Waffe im Schussbild geradeaus. Auf dem Gerät ungetestet.
+
+### 28.12.2026 (91): Nur Tritte, auch ohne Waffe
+
+DevJunior: „Quería las puras patadas también para estar sin arma“ (90 hatte ihn umgekehrt verstanden). Die Fäuste kamen, wenn er weder „keine Waffe“ (0) noch Pistole trug: Messer allein (0x10), Granaten, Werfer. Jetzt gelten die Tritte der Pistole für alles außer langen Waffen und TMP; am Boden Stampfen und tiefer Tritt, kein Fausthieb. Eine Kombination aus dem Studio geht weiter vor. Auf dem Gerät ungetestet.

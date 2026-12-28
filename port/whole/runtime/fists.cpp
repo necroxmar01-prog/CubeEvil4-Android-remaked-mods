@@ -255,9 +255,9 @@ int armNow()
         set = set || gTune.strikes[k].set;
     }
     // (DevJunior, 22.12.2026, video 130054: "cuando está desarmado ponle el mismo combo que cuando tiene pistola")
-    // with nothing in his hands the handgun's blows too; no longer since 28.12.2026 ("el combo de golpes sin arma es otro y no las
-    // patadas"): with nothing in his hands RE6's fists, the combo (right, left, right, the kick at the end)
-    return (holds == 2 || (holds == 0 && gUsed == 0)) && !set && gArmRow[1][0] >= 0 ? 2 : 0;
+    // with nothing in his hands the handgun's blows too. (28.12.2026: "quería las puras patadas también para estar sin arma":
+    // the fists still came with the knife alone (0x10), a grenade or a launcher, which are neither no weapon nor a handgun)
+    return !set && gArmRow[1][0] >= 0 ? 2 : 0;
 }
 
 // The library's row and the tuning of the combo's place `slot` (or the counter's, the ground's) with what he holds
@@ -1128,7 +1128,7 @@ void drawGround()
     int c[kGroundMore + 1], n = 0;
     c[n++] = -1;
     for (int k = 0; k < kGroundMore; k++) {
-        if (gGroundMore[k] >= 0 && (k != 2 || re4_move_holds() == 0)) {
+        if (gGroundMore[k] >= 0 && k != 2) {  // (the fist only by the Studio's choice: "las puras patadas")
             c[n++] = gGroundMore[k];
         }
     }

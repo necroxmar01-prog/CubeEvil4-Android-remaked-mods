@@ -2,7 +2,7 @@
 - Versión 1.4.1.
 - Disparo rápido de Resident Evil 6: con pistola o magnum, pulsa apuntar y disparar casi a la vez; Leon gira hacia el enemigo más cercano, también detrás (pide el paquete de combate v28 y "Puños y patadas").
 - Leon herido camina derecho; las pistolas recuperan la recarga anterior (paquete v28).
-- Sin arma, el combo vuelve a ser de puños.
+- Sin arma, con cuchillo o con granadas, Leon da las mismas patadas que con pistola.
 - "Cuidar temperatura" en Automático actúa antes: desde 35 °C de batería.
 - Corregido: SALTAR aparece también en las escenas hechas por el propio cuarto, como la de la persiana.
 - Dentro de la casa del bosque, los personajes ya no se ven azulados (pide Remake Bosque Noche v12).
@@ -32,7 +32,7 @@
 - Version 1.4.1.
 - Resident Evil 6's quick shot: with a handgun or magnum press aim and fire almost together; Leon turns to the nearest enemy, also behind him (needs the combat pack v28 and "Fists and kicks").
 - Leon hurt walks straight; the handguns have their former reload again (pack v28).
-- With empty hands the combo is fists again.
+- With empty hands, the knife or grenades Leon kicks as with a handgun.
 - "Heat care" on automatic acts sooner: from a battery of 35 °C.
 - Fixed: SKIP also shows in scenes a room plays itself, such as the look through the blinds.
 - In the forest's house the characters no longer look blue (needs Remake Bosque Noche v12).
