@@ -66,9 +66,6 @@ final class TouchControls implements CoreTouch.Host {
   private final GlassScene scene = new GlassScene();
   private final View glass;
   private float alpha = 1f;
-  private java.io.File shortcuts;
-  private java.util.function.BooleanSupplier slots;
-  private long shortcutsAt = -1;
   private final CoreTouch touch;
   private final CoreInput input;
   private final Host host;
@@ -274,52 +271,10 @@ final class TouchControls implements CoreTouch.Host {
     glass.setVisibility(hidden ? View.GONE : View.VISIBLE);
   }
 
-  /** The core's file of the shortcut cross and whether the cross is on: its weapons on the D-pad. */
-  void setShortcuts(java.io.File file, java.util.function.BooleanSupplier on) {
-    shortcuts = file;
-    slots = on;
-    shortcutsAt = -1;
-    readShortcuts();
-  }
-
   private void glassState() {
     final boolean on = shown && !editing && TouchStyle.look(view.getSkin()) == TouchStyle.CUBE;
     view.setAlpha(on ? 0f : alpha);
     glass.setAlpha(on ? alpha : 0f);
-    glass.invalidate();
-  }
-
-  /** The inner places of the cross (runtime/shortcuts.cpp: "SCT1", then eight item numbers, two a direction). */
-  static String[] weapons(byte[] b) {
-    if (b == null || b.length != 20 || b[0] != 'S' || b[1] != 'C' || b[2] != 'T' || b[3] != '1') return null;
-    final String[] out = new String[4];
-    for (int i = 0; i < 4; i++) {
-      for (int k = 1; k >= 0; k--) {  // (the inner one counts, else the outer)
-        final int at = 4 + (i * 2 + k) * 2, id = b[at] & 0xFF | (b[at + 1] & 0xFF) << 8;
-        final String shape = GlassPainter.weapon(id);
-        if (id != 0) out[i] = shape;
-      }
-    }
-    return out;
-  }
-
-  private void readShortcuts() {
-    if (shortcuts == null || TouchStyle.look(view.getSkin()) != TouchStyle.CUBE) return;
-    final boolean on = slots.getAsBoolean();
-    final long at = on ? shortcuts.lastModified() : 0;
-    if (at == shortcutsAt) return;
-    shortcutsAt = at;
-    byte[] b = null;
-    if (at != 0) {
-      try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(shortcuts))) {
-        b = new byte[20];
-        in.readFully(b);
-      } catch (java.io.IOException e) {
-        b = null;  // (being written: the next look finds it)
-        shortcutsAt = -1;
-      }
-    }
-    scene.weapons = weapons(b);
     glass.invalidate();
   }
 
@@ -392,8 +347,6 @@ final class TouchControls implements CoreTouch.Host {
   void setLook(int which) {
     view.setSkin(TouchStyle.IDS[TouchStyle.valid(which)]);
     if (swapSet(prefs(), cube())) reshape();
-    shortcutsAt = -1;
-    readShortcuts();
     glassState();
     Log.i(CoreActivity.TAG, "touch controls: skin " + view.getSkin() + " (app menu)");
   }
@@ -664,7 +617,6 @@ final class TouchControls implements CoreTouch.Host {
    */
   void update() {
     meleeButton();
-    readShortcuts();
     String pads = controllerDevices();
     // (1.1.1) with "Suppress" a keyboard, a mouse or a Chromebook count too (TouchShowRule.counts)
     String others = rule.mode() == TouchShowRule.SUPPRESS ? keyboardMouseDevices() : "";

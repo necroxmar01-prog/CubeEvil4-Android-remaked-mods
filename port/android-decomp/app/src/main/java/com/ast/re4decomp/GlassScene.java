@@ -37,8 +37,6 @@ final class GlassScene {
   boolean aiming;
   /** The title's menu or its lists: the letters its own hints name. */
   boolean title;
-  /** The weapons of the shortcuts' inner places (up, right, down, left; GlassPainter's shapes), null: arrows. */
-  String[] weapons;
   /** RetroTouch's gear (its editor), 0 wide: not shown. */
   float gearX, gearY, gearR;
 
@@ -81,7 +79,7 @@ final class GlassScene {
       if (s.kind == CoreTouch.DPAD) {
         final int way = held.contains(CoreTouch.UP) ? 0 : held.contains(CoreTouch.RIGHT) ? 1 : held.contains(CoreTouch.DOWN) ? 2
             : held.contains(CoreTouch.LEFT) ? 3 : -1;
-        p.cross(c, s.x, s.y, s.r, way, title ? null : weapons);
+        p.cross(c, s.x, s.y, s.r, way);
         continue;
       }
       final boolean down = held.contains(s.action), fire = CoreTouch.FIRE.equals(s.action);

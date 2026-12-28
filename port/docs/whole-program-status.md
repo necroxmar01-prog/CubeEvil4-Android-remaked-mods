@@ -27588,3 +27588,7 @@ DevJunior (Bild 131631): „así se me ocurrieron los controles para que combine
 - **Eigene Anordnung (`CoreTouch.GLASS_LAYOUT`):** getrennt von der der anderen Stile, jede bleibt, wie der Spieler sie verließ (`TouchControls.swapSet`). Vorgabe für neue Spieler; wer schon eine eigene Anordnung und keinen Stil gewählt hat, behält RE.
 - **FIRE:** mit gezogener Waffe oder Messer A, sonst der Schlag (HIT); Symbol und Name wechseln. A („Interagieren“) ist ein eigener Knopf. Ashley (X) ergänzt.
 - Test: CoreTouchTests (Abstände 4:3 bis 20:9, FIRE), MenuPagesTest `theTouchButtonsOfGlass`. Auf dem Gerät ungetestet.
+
+### 27.12.2026 (67): Das Kreuz des Stils CUBE ohne Waffen
+
+DevJunior: „La cruceta cámbiala a un diseño genérico de cruceta vacía porque el orden de las armas puede cambiar de accesos rápidos“. Vier leere Felder mit kleinen goldenen Pfeilen; `memcard/shortcuts.dat` liest die App nicht mehr. Auf dem Gerät ungetestet.

@@ -10,7 +10,7 @@ import java.util.Map;
 /**
  * The CUBE style of the touch controls (DevJunior's own drawing, 27.12.2026: "así se me ocurrieron los controles para que
  * combinen con el estilo del menú"): discs of dark glass with a thin light edge, white symbols, the name under each, a round
- * cross with the weapons of the shortcuts. Only the drawing (GlassTouch says where and in what state); the symbols are our own.
+ * empty cross. Only the drawing (GlassTouch says where and in what state); the symbols are our own.
  */
 final class GlassPainter {
   static final int WHITE = 0xFFF2F2F0, GOLD = 0xFFE3B878, DARK = 0xFF0B0D10;
@@ -47,38 +47,6 @@ final class GlassPainter {
       "s2.6 M 5.4 5.4 L 7.7 7.7", "s2.6 M 16.3 16.3 L 18.6 18.6", "s2.6 M 18.6 5.4 L 16.3 7.7", "s2.6 M 7.7 16.3 L 5.4 18.6"};
   static final String[] PLUS = {"s2.4 M 12 5 V 19", "s2.4 M 5 12 H 19"}, MINUS = {"s2.4 M 5 12 H 19"};
 
-  // the weapons of the cross, in a field of 128 x 64 (port/tools/shortcut_icons.py, the plain shapes of our own)
-  static final String W_PISTOL = "36 14 96 14 96 28 62 28 58 56 40 56 46 28 36 26|62 30 74 30 74 38 62 38",
-      W_REVOLVER = "26 22 52 16 58 14 108 14 108 21 72 21 70 31 48 31 38 56 22 52 32 30|50 32 62 32 60 40 50 40",
-      W_SHOTGUN = "8 28 34 22 120 22 120 28 92 29 92 35 66 35 66 30 44 32 38 44 28 44 30 32 10 42",
-      W_SMG = "22 20 90 20 90 24 108 24 108 28 90 28 90 34 72 34 70 56 58 56 58 34 46 34 42 46 30 46 34 34 22 32",
-      W_MINE = "16 24 60 20 62 14 84 14 84 20 104 22 118 30 104 38 84 40 60 40 56 52 44 52 46 38 16 40",
-      W_ROCKET = "4 24 20 28 90 28 104 22 124 32 104 42 90 36 62 36 58 50 48 50 50 36 20 36 4 40|54 18 72 18 72 27 54 27",
-      W_RIFLE = "6 32 38 26 124 26 124 30 76 31 60 36 46 36 40 44 32 42 34 36 8 44|44 16 82 16 82 23 44 23|56 22 62 22 62 27 56 27",
-      W_AUTO = "6 28 36 24 92 24 92 28 124 28 124 32 92 32 92 36 74 36 72 52 62 52 62 36 48 36 44 48 34 48 38 36 24 36 8 44|40 12 84 12 84 20 40 20|56 19 64 19 64 25 56 25",
-      W_BOW = "14 34 46 30 112 30 112 34 52 36 44 48 34 46 38 38 16 44|88 6 100 16 104 32 100 48 88 58 85 55 95 45 98 32 95 19 85 9",
-      W_GRENADE = "53 12 75 12 79 18 86 40 81 41 75 22 71 23 77 28 80 35 80 47 77 54 71 59 63 61 55 59 49 54 46 47 46 35 49 28 55 23 53 22",
-      W_CAN = "52 8 74 8 80 30 75 30 71 16 52 16|50 19 76 19 76 58 50 58", W_EGG = "63 14 72 20 78 34 76 46 70 54 63 56 56 54 50 46 48 34 54 20";
-
-  /** The shape of a weapon by its item number (shortcut_icons.py KIND), null for one we have none for. */
-  static String weapon(int item) {
-    switch (item) {
-      case 0x23: case 0x24: case 0x21: case 0x22: case 0x40: case 0x25: case 0x26: case 0x27: case 0x28: case 0x03: return W_PISTOL;
-      case 0x29: case 0x2A: case 0x2B: case 0x37: case 0x41: return W_REVOLVER;
-      case 0x2C: case 0x94: case 0x2D: case 0x47: return W_SHOTGUN;
-      case 0x30: case 0x31: case 0x32: case 0x33: case 0x53: case 0x3E: case 0x34: return W_SMG;
-      case 0x36: case 0xAB: return W_MINE;
-      case 0x35: case 0x17: case 0x6D: return W_ROCKET;
-      case 0x2E: case 0x6B: case 0x99: return W_RIFLE;
-      case 0x2F: case 0x6C: case 0x51: return W_AUTO;
-      case 0x52: case 0x10: return W_BOW;
-      case 0x01: return W_GRENADE;
-      case 0x02: case 0x0E: return W_CAN;
-      case 0x08: case 0x09: case 0x0A: return W_EGG;
-      default: return null;
-    }
-  }
-
   /** A symbol's part as a path (without its first word). */
   static Path parse(String part) {
     final String[] w = part.trim().split(" +");
@@ -106,16 +74,6 @@ final class GlassPainter {
   }
 
   private static float f(String s) { return Float.parseFloat(s); }
-
-  private static Path polygons(String shape) {
-    final Path p = new Path();
-    for (String part : shape.split("\\|")) {
-      final String[] n = part.split(" ");
-      for (int i = 0; i + 1 < n.length; i += 2) if (i == 0) p.moveTo(f(n[0]), f(n[1])); else p.lineTo(f(n[i]), f(n[i + 1]));
-      p.close();
-    }
-    return p;
-  }
 
   private int tint(int colour, float a) {
     final int own = colour >>> 24;
@@ -166,19 +124,6 @@ final class GlassPainter {
       else line(colour, a, f(part.substring(1, part.indexOf(' '))));
       c.drawPath(p, paint);
     }
-    c.restore();
-  }
-
-  /** A weapon of the cross with its middle at x, y, `width` wide. */
-  void weapon(Canvas c, String shape, float x, float y, float width, float a) {
-    Path p = paths.get(shape);
-    if (p == null) paths.put(shape, p = polygons(shape));
-    c.save();
-    c.translate(x, y);
-    c.scale(width / 128f, width / 128f);
-    c.translate(-64, -34);
-    fill(WHITE, a);
-    c.drawPath(p, paint);
     c.restore();
   }
 
@@ -251,8 +196,8 @@ final class GlassPainter {
     c.drawPath(arrow, paint);
   }
 
-  /** The cross: a disc with four fields, in each its weapon or an arrow. `held`: 0 up, 1 right, 2 down, 3 left, -1 none. */
-  void cross(Canvas c, float x, float y, float r, int held, String[] weapons) {
+  /** The cross: a disc with four fields, in each a small arrow (no weapons: DevJunior, 27.12.2026, the shortcuts' order may change). `held`: 0 up, 1 right, 2 down, 3 left, -1 none. */
+  void cross(Canvas c, float x, float y, float r, int held) {
     disc(c, x, y, r, false, false);
     for (int i = 0; i < 4; i++) {
       final double t = Math.PI / 4 + i * Math.PI / 2;
@@ -277,10 +222,7 @@ final class GlassPainter {
       line(0xFFE9ECEE, held == i ? 0.95f : 0.4f, Math.max(1.5f, r * 0.018f));
       c.drawPath(arrow, paint);
       c.restore();
-      final float mx = x + (i == 1 ? 1 : i == 3 ? -1 : 0) * r * 0.60f, my = y + (i == 2 ? 1 : i == 0 ? -1 : 0) * r * 0.60f;
-      final String w = weapons == null ? null : weapons[i];
-      if (w != null) weapon(c, w, mx, my, r * 0.60f, 1f);
-      else arrow(c, x, y, i == 1 ? 1 : i == 3 ? -1 : 0, i == 2 ? 1 : i == 0 ? -1 : 0, r * 0.56f, r * 0.11f, true, 0.85f);
+      arrow(c, x, y, i == 1 ? 1 : i == 3 ? -1 : 0, i == 2 ? 1 : i == 0 ? -1 : 0, r * 0.60f, r * 0.10f, true, held == i ? 1f : 0.8f);
     }
   }
 }

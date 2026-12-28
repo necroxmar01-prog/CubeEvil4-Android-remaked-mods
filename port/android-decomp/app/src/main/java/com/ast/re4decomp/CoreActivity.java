@@ -784,8 +784,6 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     showFps(fpsPlace(getSharedPreferences(GRAPHICS_PREFS, MODE_PRIVATE)));
     // the touch controls above everything
     touchControls = new TouchControls(this, input, touchMode(inputPrefs), touchHost);
-    touchControls.setShortcuts(new File(gameRoot(), "memcard/shortcuts.dat"),
-        () -> getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).getBoolean(QUICK_SLOTS, false));
     touchControls.setLatch(inputPrefs.getBoolean(TOUCH_LATCH, false));
     touchControls.setLatchB(inputPrefs.getBoolean(TOUCH_LATCH_B, false));
     gyroAim = new GyroAim(this, main);

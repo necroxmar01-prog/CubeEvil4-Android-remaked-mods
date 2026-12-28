@@ -581,11 +581,6 @@ public class MenuPagesTest {
     };
     TouchControls t = new TouchControls(c, new CoreInput(), TouchShowRule.FORCE, host);
     assertEquals(TouchStyle.CUBE, t.look());
-    java.io.File cuts = java.io.File.createTempFile("cuts", "dat");
-    try (java.io.FileOutputStream f = new java.io.FileOutputStream(cuts)) {
-      f.write(new byte[] {'S', 'C', 'T', '1', 0x23, 0, 0, 0, 0, 0, 0x2C, 0, 0x2E, 0, 0, 0, 1, 0, 0, 0});
-    }
-    t.setShortcuts(cuts, () -> true);
     final int w = 1828, h = 822;
     for (android.view.View v : new android.view.View[] {t.view(), t.glass()}) v.layout(0, 0, w, h);
     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
