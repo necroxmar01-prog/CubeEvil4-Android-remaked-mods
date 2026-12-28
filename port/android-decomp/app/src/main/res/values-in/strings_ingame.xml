@@ -1289,4 +1289,11 @@
     <string name="ingame_shop_access_ask">Wajib persetujuan</string>
     <string name="ingame_shop_access_is_open">Sekarang: terbuka untuk semua. Siapa pun yang punya aplikasi melihat dan mengunduh mod tanpa meminta.\n\nJika persetujuan diwajibkan lagi, yang sudah masuk tetap punya akses.</string>
     <string name="ingame_shop_access_is_asked">Sekarang: dengan permintaan. Anda menyetujui setiap orang.\n\nJika dibuka, siapa pun yang punya aplikasi bisa melihat dan mengunduh mod tanpa meminta. Yang menunggu juga masuk. Anda bisa mengembalikannya kapan saja.</string>
+    <string name="ingame_news_title">Versi baru CubeEvil4</string>
+    <string name="ingame_news_line">Versi %1$s, build %2$d · %3$s</string>
+    <string name="ingame_news_builds">Versi aplikasi</string>
+    <string name="ingame_news_all">Bagikan ke semua</string>
+    <string name="ingame_news_all_ask">Build %1$d. “Bagikan ke semua” menawarkannya kepada semua pemilik aplikasi; coba dulu di ponsel Anda. “Instal” hanya untuk ponsel ini.</string>
+    <string name="ingame_news_public">untuk semua</string>
+    <string name="ingame_news_none">Belum ada build.</string>
 </resources>

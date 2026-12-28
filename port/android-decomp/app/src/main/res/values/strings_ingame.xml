@@ -1313,4 +1313,11 @@
     <string name="ingame_shop_access_ask">Require approval</string>
     <string name="ingame_shop_access_is_open">Now: open to everyone. Whoever has the app sees and downloads the mods without asking.\n\nIf you require approval again, those already in keep their access.</string>
     <string name="ingame_shop_access_is_asked">Now: by request. You approve each person.\n\nOpen it, and whoever has the app can see and download the mods without asking. Those who are waiting get in as well. You can change it back whenever you like.</string>
+    <string name="ingame_news_title">New version of CubeEvil4</string>
+    <string name="ingame_news_line">Version %1$s, build %2$d · %3$s</string>
+    <string name="ingame_news_builds">App versions</string>
+    <string name="ingame_news_all">Give to everyone</string>
+    <string name="ingame_news_all_ask">Build %1$d. “Give to everyone” offers it to all who have the app; try it on your own phone first. “Install” puts it on this phone only.</string>
+    <string name="ingame_news_public">for everyone</string>
+    <string name="ingame_news_none">No builds yet.</string>
 </resources>

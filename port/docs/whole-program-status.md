@@ -27550,3 +27550,13 @@ DevJunior: „lo que pasa es que será público“. Verwalten → „Wer hineink
 - App: ist sie offen, keine Frage nach dem Namen; Name und Modell gehen nicht mit. Der Schlüssel des Besitzers: Titel der Bibliothek drei Sekunden halten.
 - Grenze: Wer gesperrt ist und die App neu installiert, kommt bei offener Bibliothek wieder hinein.
 - Test: shop.test.mjs in der CI. Mit Geräten ungetestet.
+
+### 27.12.2026 (63): Zwei Zweige, und die App aktualisiert sich selbst
+
+DevJunior: „deberías hacer una rama para todos y otra para nosotros 2 solitos“, „hay que hacerla actualizable la app“.
+
+- **Zweige:** `mods/free-movement` bleibt der unsere, `mods/publica` ist der für alle. Beide baut die CI, jeder mit eigenem Entwurf (`mods-latest`, `latest-mods-publica`). Der Türsteher der Bibliothek kommt nur von unserem Zweig.
+- **Aktualisierung:** Jeder signierte Build geht in den privaten Speicher der Bibliothek (`port/shop/app_build.sh`, Tabelle `builds`, je Zweig die neuesten fünf). `GET /v1/app` nennt den Telefonen des Besitzers den neuesten Build unseres Zweigs, allen anderen nur den, den er freigegeben hat (Verwalten → „App-Versionen“). Einen anderen Build bekommt niemand, auch nicht mit seiner Nummer.
+- **App (`AppNews`):** fragt im Titel einmal, zeigt die Neuigkeiten (`port/android-decomp/novedades.txt`, spanisch und englisch) und lädt nach dem Ja; geprüft werden SHA-256, Paket und Buildnummer, die Signatur prüft Android. Knopf „Aktualisieren“ im Menü.
+- **Grenze:** Das Repository ist ein öffentlicher Fork; der Quelltext beider Zweige ist zu sehen, die APKs nicht.
+- Test: Türsteher 9 von 9, MenuPagesTest `theAppsNews`. Laden und Installieren auf dem Gerät ungetestet.

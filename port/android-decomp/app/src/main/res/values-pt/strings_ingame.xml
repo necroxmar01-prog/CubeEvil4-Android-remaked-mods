@@ -1299,4 +1299,11 @@
     <string name="ingame_shop_access_ask">Exigir aprovação</string>
     <string name="ingame_shop_access_is_open">Agora: aberto para todos. Quem tem o app vê e baixa os mods sem pedir.\n\nSe voltar a exigir aprovação, quem já entrou mantém o acesso.</string>
     <string name="ingame_shop_access_is_asked">Agora: por solicitação. Você aprova cada pessoa.\n\nSe abrir, quem tiver o app poderá ver e baixar os mods sem pedir. Quem está esperando também entra. Você pode voltar atrás quando quiser.</string>
+    <string name="ingame_news_title">Nova versão do CubeEvil4</string>
+    <string name="ingame_news_line">Versão %1$s, build %2$d · %3$s</string>
+    <string name="ingame_news_builds">Versões do app</string>
+    <string name="ingame_news_all">Publicar para todos</string>
+    <string name="ingame_news_all_ask">Build %1$d. “Publicar para todos” oferece a quem tem o app; teste antes no seu celular. “Instalar” vale só para este.</string>
+    <string name="ingame_news_public">para todos</string>
+    <string name="ingame_news_none">Ainda não há builds.</string>
 </resources>

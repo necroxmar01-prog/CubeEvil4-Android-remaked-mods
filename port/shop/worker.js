@@ -13,6 +13,11 @@
 //   DELETE /v1/devices/<id>       the owner
 //   GET    /v1/access             anybody: {open}; open, whoever asks is in at once (DevJunior, 27.12.2026: "será público")
 //   PUT    /v1/access             the owner: {open: true | false}; opened, those who wait are in as well
+//   GET    /v1/app                any phone that is not blocked: the newest app for it, {build, version, size, sha256, notes}; build 0: none.
+//                                 The owner's phones get our own branch, everybody else what the owner gave out
+//   GET    /v1/app/file?build=N   that APK (the owner: any)
+//   GET    /v1/app/builds         the owner: all that are kept, and which one is public
+//   PUT    /v1/app/public         the owner: {build}; 0 none
 //   GET    /v1/mods               approved: the list
 //   GET    /v1/mods/<id>/file     approved: the .zip
 //   PUT    /v1/mods/<id>?version=&name=   the owner: the .zip as the body
@@ -103,6 +108,43 @@ async function limited(env, request, what, each, total) {
 }
 
 const view = (d) => ({ id: d.id, name: d.name, model: d.model, role: d.role, status: d.status, asked: d.asked, seen: d.seen });
+
+const OURS = 'mods/free-movement';  // (DevJunior, 27.12.2026: "una rama para todos y otra para nosotros 2 solitos")
+const APP = 'build, branch, commit_id, version, size, sha256, notes, made';
+
+async function appFor(env, device) {
+  return env.DB.prepare(`SELECT ${APP}, object FROM builds WHERE build = (SELECT CAST(value AS INTEGER) FROM settings WHERE name = 'public')
+      OR (?1 = 'owner' AND branch = ?2) ORDER BY build DESC LIMIT 1`).bind(device.role, OURS).first();
+}
+
+async function app(request, env, url, device, id) {
+  const method = request.method, owner = device.role === 'owner';
+  if (device.status === 'blocked') throw new Problem(403, 'blocked');
+  if (id === undefined && method === 'GET') {
+    const b = await appFor(env, device);
+    return json(b ? { build: b.build, version: b.version, size: b.size, sha256: b.sha256, notes: b.notes } : { build: 0 });
+  }
+  if (id === 'file' && method === 'GET') {
+    const n = Number(url.searchParams.get('build'));
+    const b = owner ? await env.DB.prepare('SELECT * FROM builds WHERE build = ?').bind(Number.isSafeInteger(n) ? n : 0).first() : await appFor(env, device);
+    if (!b || b.build !== n) throw new Problem(404, 'not-found');
+    return ranged(request, env, b, 'application/vnd.android.package-archive');
+  }
+  if (!owner) throw new Problem(403, 'not-owner');
+  if (id === 'builds' && method === 'GET') {
+    const { results } = await env.DB.prepare(`SELECT ${APP} FROM builds ORDER BY build DESC LIMIT 50`).all();
+    const p = await env.DB.prepare("SELECT value FROM settings WHERE name = 'public'").first();
+    return json({ builds: results, public: Number(p?.value || 0) });
+  }
+  if (id === 'public' && method === 'PUT') {
+    const { build } = await readJson(request);
+    if (!Number.isSafeInteger(build) || build < 0) throw new Problem(400, 'bad-request');
+    if (build && !(await env.DB.prepare('SELECT 1 FROM builds WHERE build = ?').bind(build).first())) throw new Problem(404, 'not-found');
+    await env.DB.prepare("INSERT INTO settings (name, value) VALUES ('public', ?1) ON CONFLICT (name) DO UPDATE SET value = ?1").bind(String(build)).run();
+    return json({ public: build });
+  }
+  throw new Problem(404, 'not-found');
+}
 
 const isOpen = async (env) => (await env.DB.prepare("SELECT value FROM settings WHERE name = 'open'").first())?.value === '1';
 
@@ -296,13 +338,20 @@ async function getPicture(env, id, place) {
 /** From the start, or on from where a download broke off (Range: bytes=N-). */
 async function getFile(request, env, id, device) {
   const mod = MOD_ID.test(id) ? await env.DB.prepare('SELECT * FROM mods WHERE id = ?').bind(id).first() : null;
+  if (!mod) throw new Problem(404, 'not-found');
+  const answer = await ranged(request, env, mod, 'application/zip');
+  if (answer.status === 200) await env.DB.prepare('INSERT OR IGNORE INTO taken (mod, device) VALUES (?, ?)').bind(id, device.id).run();
+  return answer;
+}
+
+/** A file of the bucket (a row with object, size, sha256), from "Range: bytes=n-" on where that is asked. */
+async function ranged(request, env, row, type) {
   const from = Number((/^bytes=(\d{1,12})-$/.exec(request.headers.get('range') || '') || [0, 0])[1]);
-  if (mod && from >= mod.size) throw new Problem(416, 'range');
-  const object = mod && (await env.MODS.get(mod.object, from ? { range: { offset: from } } : undefined));
+  if (from >= row.size) throw new Problem(416, 'range');
+  const object = await env.MODS.get(row.object, from ? { range: { offset: from } } : undefined);
   if (!object) throw new Problem(404, 'not-found');
-  if (!from) await env.DB.prepare('INSERT OR IGNORE INTO taken (mod, device) VALUES (?, ?)').bind(id, device.id).run();
-  return new Response(object.body, { status: from ? 206 : 200, headers: { ...HEADERS, 'content-type': 'application/zip',
-    'content-length': String(object.size - from), 'x-sha256': mod.sha256, ...(from ? { 'content-range': `bytes ${from}-${object.size - 1}/${object.size}` } : {}) } });
+  return new Response(object.body, { status: from ? 206 : 200, headers: { ...HEADERS, 'content-type': type,
+    'content-length': String(object.size - from), 'x-sha256': row.sha256, ...(from ? { 'content-range': `bytes ${from}-${object.size - 1}/${object.size}` } : {}) } });
 }
 
 /** A request signed by a key that comes with it (a phone that never asked for access has none here). */
@@ -387,6 +436,7 @@ async function route(request, env) {
   if (now() - device.seen > HOUR) await env.DB.prepare('UPDATE devices SET seen = ? WHERE id = ?').bind(now(), device.id).run();
 
   if (what === 'devices' && id === 'me' && more === undefined && method === 'GET') return json(view(device));
+  if (what === 'app' && more === undefined) return app(request, env, url, device, id);
   if (what === 'owner' && id === undefined && method === 'POST') return becomeOwner(request, env, device);
 
   if (device.status !== 'approved') throw new Problem(403, device.status);

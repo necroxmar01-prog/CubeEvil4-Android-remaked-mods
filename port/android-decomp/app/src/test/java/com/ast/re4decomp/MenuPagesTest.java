@@ -488,6 +488,14 @@ public class MenuPagesTest {
     try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
   }
 
+  @Test public void theAppsNews() {
+    String text = "[es]\n- Uno\n- Dos [x]\n[en]\n- One\n";
+    assertEquals("- Uno\n- Dos [x]", AppNews.notes(text, "es"));
+    assertEquals("- One", AppNews.notes(text, "de"));
+    assertEquals("plain", AppNews.notes("plain\n", "es"));
+    assertEquals("", AppNews.notes("", "es"));
+  }
+
   @Test public void theOtherPlayersMods() {
     TwoPlayers.Mods m = TwoPlayers.parseMods("1\t0\t700001\nMochila v1\t700001");
     assertEquals(TwoPlayers.MODS_ASK, m.phase);

@@ -1291,4 +1291,11 @@
     <string name="ingame_shop_access_ask">需要批准</string>
     <string name="ingame_shop_access_is_open">当前：向所有人开放。有本应用的人无需申请即可查看和下载模组。\n\n如果重新要求批准，已进入的人保留访问权限。</string>
     <string name="ingame_shop_access_is_asked">当前：需要申请。由你批准每个人。\n\n开放后，有本应用的人无需申请即可查看和下载模组，正在等待的人也会进入。你可以随时改回来。</string>
+    <string name="ingame_news_title">CubeEvil4 新版本</string>
+    <string name="ingame_news_line">版本 %1$s，构建 %2$d · %3$s</string>
+    <string name="ingame_news_builds">应用版本</string>
+    <string name="ingame_news_all">发布给所有人</string>
+    <string name="ingame_news_all_ask">构建 %1$d。“发布给所有人”会提供给所有拥有本应用的人；请先在自己的手机上试用。“安装”只装到这台手机。</string>
+    <string name="ingame_news_public">面向所有人</string>
+    <string name="ingame_news_none">还没有构建。</string>
 </resources>

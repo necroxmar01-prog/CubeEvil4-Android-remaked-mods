@@ -266,3 +266,38 @@ test('open to everybody, and by request again', async () => {
   assert.equal((await new Phone('10.7.7.11').ask('Late')).value.status, 'pending');
   assert.equal((await anna.call('GET', '/v1/mods')).status, 200);  // who is in stays
 });
+
+test('the app: ours for the owner, the public one for everybody else', async () => {
+  const owner = new Phone('10.6.6.1'), anna = new Phone('10.6.6.2'), bad = new Phone('10.6.6.3');
+  const db = await mf.getD1Database('DB'), bucket = await mf.getR2Bucket('MODS');
+  await db.prepare('DELETE FROM tries').run();
+  await owner.ask('Owner'); await owner.call('POST', '/v1/owner', { key: OWNER_KEY });
+  await anna.ask('Anna'); await bad.ask('Bad'); await owner.call('PUT', `/v1/devices/${bad.id}`, { status: 'blocked' });
+  assert.deepEqual((await owner.call('GET', '/v1/app')).value, { build: 0 });
+  const apk = {};
+  for (const [n, branch] of [[701, 'mods/free-movement'], [702, 'mods/publica'], [703, 'mods/free-movement'], [704, 'mods/publica']]) {
+    apk[n] = Buffer.from(`APK ${n} `.repeat(3000));
+    await bucket.put(`app-${n}.apk`, apk[n]);
+    await db.prepare('INSERT INTO builds (build, branch, commit_id, version, size, sha256, object, notes, made) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(n, branch, 'abc', '1.3.0', apk[n].length, sha(apk[n]), `app-${n}.apk`, `[es]\nN${n}`, 5).run();
+  }
+  assert.deepEqual((await anna.call('GET', '/v1/app')).value, { build: 0 });  // nothing given out yet (and she still waits)
+  assert.equal((await owner.call('GET', '/v1/app')).value.build, 703);  // (704 is the other branch's)
+  refused(await anna.call('GET', '/v1/app/file?build=703'), 404, 'not-found');
+  refused(await anna.call('GET', '/v1/app/builds'), 403, 'not-owner');
+  refused(await anna.call('PUT', '/v1/app/public', { build: 703 }), 403, 'not-owner');
+  refused(await owner.call('PUT', '/v1/app/public', { build: 999 }), 404, 'not-found');
+  assert.equal((await owner.call('PUT', '/v1/app/public', { build: 702 })).value.public, 702);
+  const got = (await anna.call('GET', '/v1/app')).value;
+  assert.deepEqual([got.build, got.size, got.sha256, 'branch' in got], [702, apk[702].length, sha(apk[702]), false]);
+  assert.deepEqual((await anna.call('GET', '/v1/app/file?build=702')).raw, apk[702]);
+  const rest = await anna.call('GET', '/v1/app/file?build=702', undefined, { headers: { range: 'bytes=100-' } });
+  assert.equal(rest.status, 206); assert.deepEqual(rest.raw, apk[702].subarray(100));
+  refused(await anna.call('GET', '/v1/app/file?build=703'), 404, 'not-found');  // ours stays ours
+  refused(await bad.call('GET', '/v1/app'), 403, 'blocked');
+  assert.deepEqual((await owner.call('GET', '/v1/app/file?build=701')).raw, apk[701]);
+  const all = (await owner.call('GET', '/v1/app/builds')).value;
+  assert.deepEqual([all.builds.map((b) => b.build), all.public], [[704, 703, 702, 701], 702]);
+  await owner.call('PUT', '/v1/app/public', { build: 0 });
+  assert.deepEqual((await anna.call('GET', '/v1/app')).value, { build: 0 });
+});

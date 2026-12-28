@@ -1294,4 +1294,11 @@
     <string name="ingame_shop_access_ask">Freigabe verlangen</string>
     <string name="ingame_shop_access_is_open">Jetzt: offen für alle. Wer die App hat, sieht und lädt die Mods, ohne zu fragen.\n\nVerlangst du wieder eine Freigabe, behalten alle, die schon drin sind, ihren Zugang.</string>
     <string name="ingame_shop_access_is_asked">Jetzt: auf Anfrage. Du gibst jede Person frei.\n\nÖffnest du sie, kann jeder mit der App die Mods sehen und laden, ohne zu fragen. Auch die Wartenden kommen hinein. Du kannst das jederzeit zurückstellen.</string>
+    <string name="ingame_news_title">Neue Version von CubeEvil4</string>
+    <string name="ingame_news_line">Version %1$s, Build %2$d · %3$s</string>
+    <string name="ingame_news_builds">App-Versionen</string>
+    <string name="ingame_news_all">An alle geben</string>
+    <string name="ingame_news_all_ask">Build %1$d. „An alle geben“ bietet ihn allen an, die die App haben; probiere ihn vorher auf deinem Handy. „Installieren“ gilt nur für dieses Handy.</string>
+    <string name="ingame_news_public">für alle</string>
+    <string name="ingame_news_none">Noch keine Builds.</string>
 </resources>

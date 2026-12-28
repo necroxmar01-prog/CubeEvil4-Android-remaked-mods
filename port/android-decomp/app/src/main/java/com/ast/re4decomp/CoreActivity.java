@@ -1786,6 +1786,11 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     }
 
     @Override public void checkUpdate(AppUpdate.Listener listener) {
+      if (BuildConfig.MODS_BUILD) {  // our own builds, not the original's releases
+        listener.checked(AppUpdate.UNKNOWN);
+        AppNews.check(CoreActivity.this, listener);
+        return;
+      }
       // the car flavor comes from Google Play, which updates it: no button (UNKNOWN hides it)
       if (!getResources().getBoolean(R.bool.app_update)) {
         listener.checked(AppUpdate.UNKNOWN);
@@ -1794,7 +1799,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       AppUpdate.check(CoreActivity.this, listener);
     }
 
-    @Override public void openUpdate() { AppUpdate.open(CoreActivity.this); }
+    @Override public void openUpdate() { if (BuildConfig.MODS_BUILD) AppNews.open(CoreActivity.this); else AppUpdate.open(CoreActivity.this); }
 
     @Override public void aimInvertChanged(boolean on) {
       getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putBoolean(AIM_INVERT_V, on).apply();
@@ -2506,7 +2511,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private final ExecutorService coopWorker = Executors.newSingleThreadExecutor();
   private CoopRoom coopRoom;
   private CoopScreen coopScreen;
-  private boolean coopRow, coopAsking;
+  private boolean coopRow, coopAsking, newsAsked;
 
   /** Goes on with the window closed (coopTick); null: this build knows no server, the long codes are left. */
   private CoopRoom coopRoom() {
@@ -2533,7 +2538,11 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     else if ((state & TITLE_MODS) != 0) openMods(true);
     else if ((state & TITLE_EXIT) != 0) askExit();
     // in the title's menu a choice is answered at once, not with the next half second's tick
-    else if ((state & TITLE_SHOWN) != 0) main.postDelayed(this::askTitle, 120);
+    else if ((state & TITLE_SHOWN) != 0) {
+      if (!newsAsked) { newsAsked = true; AppNews.check(this, x -> { }); }
+      if ((state & TITLE_CARD) == 0) AppNews.tell(this);
+      main.postDelayed(this::askTitle, 120);
+    }
   }
 
   private void coopTick() {

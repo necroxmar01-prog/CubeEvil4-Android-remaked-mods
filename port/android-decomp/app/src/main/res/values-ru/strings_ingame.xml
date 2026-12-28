@@ -1302,4 +1302,11 @@
     <string name="ingame_shop_access_ask">Требовать одобрения</string>
     <string name="ingame_shop_access_is_open">Сейчас: открыто для всех. Любой, у кого есть приложение, видит и скачивает моды без запроса.\n\nЕсли снова требовать одобрения, те, кто уже вошёл, сохранят доступ.</string>
     <string name="ingame_shop_access_is_asked">Сейчас: по запросу. Вы одобряете каждого.\n\nЕсли открыть, любой, у кого есть приложение, сможет видеть и скачивать моды без запроса. Ожидающие тоже войдут. Вернуть можно в любой момент.</string>
+    <string name="ingame_news_title">Новая версия CubeEvil4</string>
+    <string name="ingame_news_line">Версия %1$s, сборка %2$d · %3$s</string>
+    <string name="ingame_news_builds">Версии приложения</string>
+    <string name="ingame_news_all">Выдать всем</string>
+    <string name="ingame_news_all_ask">Сборка %1$d. «Выдать всем» предложит её всем, у кого есть приложение; сначала проверьте на своём телефоне. «Установить» — только на этот телефон.</string>
+    <string name="ingame_news_public">для всех</string>
+    <string name="ingame_news_none">Сборок пока нет.</string>
 </resources>

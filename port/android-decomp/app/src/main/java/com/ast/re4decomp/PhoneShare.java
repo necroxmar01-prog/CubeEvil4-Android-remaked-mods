@@ -34,7 +34,7 @@ import java.util.Locale;
 final class PhoneShare {
   /** The APK's build number (the manifest's meta-data, -Pre4.build), 0 for a local build. */
   private static final String BUILD = "re4.build";
-  private static final String APK = "CubeEvil4-update.apk";
+  static final String APK = "CubeEvil4-update.apk";
 
   private final Activity activity;
   private final File mods;
@@ -253,12 +253,7 @@ final class PhoneShare {
     return false;
   }
 
-  private void install(File apk) {
-    Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(ReportProvider.uri(activity, apk), ReportProvider.APK_TYPE)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-    try { activity.startActivity(i); }
-    catch (ActivityNotFoundException | SecurityException e) { Toast.makeText(activity, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
-  }
+  private void install(File apk) { AppNews.install(activity, apk); }
 
   // ---- work and its progress ----
 

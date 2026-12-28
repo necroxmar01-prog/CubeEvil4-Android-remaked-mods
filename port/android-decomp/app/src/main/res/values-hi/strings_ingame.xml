@@ -1294,4 +1294,11 @@
     <string name="ingame_shop_access_ask">मंज़ूरी ज़रूरी करें</string>
     <string name="ingame_shop_access_is_open">अभी: सबके लिए खुला। जिसके पास ऐप है, वह बिना पूछे मॉड देखता और डाउनलोड करता है।\n\nफिर से मंज़ूरी ज़रूरी करने पर, जो पहले से अंदर हैं उनकी पहुँच बनी रहती है।</string>
     <string name="ingame_shop_access_is_asked">अभी: अनुरोध पर। आप हर व्यक्ति को मंज़ूरी देते हैं।\n\nखोलने पर, जिसके पास ऐप है वह बिना पूछे मॉड देख और डाउनलोड कर सकेगा। इंतज़ार करने वाले भी अंदर आ जाएँगे। आप इसे कभी भी वापस बदल सकते हैं।</string>
+    <string name="ingame_news_title">CubeEvil4 का नया संस्करण</string>
+    <string name="ingame_news_line">संस्करण %1$s, बिल्ड %2$d · %3$s</string>
+    <string name="ingame_news_builds">ऐप के संस्करण</string>
+    <string name="ingame_news_all">सबके लिए जारी करें</string>
+    <string name="ingame_news_all_ask">बिल्ड %1$d। “सबके लिए जारी करें” इसे ऐप वाले सभी लोगों को देता है; पहले अपने फ़ोन पर आज़माएँ। “इंस्टॉल” सिर्फ़ इस फ़ोन के लिए है।</string>
+    <string name="ingame_news_public">सबके लिए</string>
+    <string name="ingame_news_none">अभी कोई बिल्ड नहीं।</string>
 </resources>

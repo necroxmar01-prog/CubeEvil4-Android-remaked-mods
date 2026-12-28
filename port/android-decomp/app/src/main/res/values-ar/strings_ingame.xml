@@ -1315,4 +1315,11 @@
     <string name="ingame_shop_access_ask">طلب الموافقة</string>
     <string name="ingame_shop_access_is_open">الآن: مفتوح للجميع. كل من لديه التطبيق يرى المودات وينزّلها دون طلب.\n\nإذا عدت إلى طلب الموافقة، يحتفظ من دخل بالفعل بوصوله.</string>
     <string name="ingame_shop_access_is_asked">الآن: بالطلب. أنت توافق على كل شخص.\n\nإذا فتحته، يمكن لكل من لديه التطبيق رؤية المودات وتنزيلها دون طلب. ويدخل المنتظرون أيضًا. يمكنك التراجع متى شئت.</string>
+    <string name="ingame_news_title">إصدار جديد من CubeEvil4</string>
+    <string name="ingame_news_line">الإصدار %1$s، البنية %2$d · %3$s</string>
+    <string name="ingame_news_builds">إصدارات التطبيق</string>
+    <string name="ingame_news_all">النشر للجميع</string>
+    <string name="ingame_news_all_ask">البنية %1$d. «النشر للجميع» يعرضها على كل من لديه التطبيق؛ جرّبها على هاتفك أولًا. «تثبيت» لهذا الهاتف فقط.</string>
+    <string name="ingame_news_public">للجميع</string>
+    <string name="ingame_news_none">لا توجد بنيات بعد.</string>
 </resources>

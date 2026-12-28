@@ -122,6 +122,53 @@ final class ShopClient {
     return p == null && open() ? ask("Player", "") : p;
   }
 
+  /** A build of the app itself (port/shop/app_build.sh). */
+  static final class Build {
+    final int build;
+    final String version, sha, notes, branch, commit;
+    final long size, made;
+    Build(JSONObject o) {
+      build = o.optInt("build"); version = o.optString("version"); sha = o.optString("sha256"); notes = o.optString("notes");
+      branch = o.optString("branch"); commit = o.optString("commit_id"); size = o.optLong("size"); made = o.optLong("made");
+    }
+  }
+  /** The newest app for this phone; null: none, or this phone is not known there. */
+  Build app() throws IOException {
+    if (meOrIn() == null) return null;
+    Build b = new Build(json("GET", "/v1/app", null));
+    return b.build > 0 && b.size > 0 && b.sha.length() == 64 ? b : null;
+  }
+  /** The owner's list; `open[0]` is the build everybody gets. */
+  List<Build> builds(int[] open) throws IOException {
+    JSONObject o = json("GET", "/v1/app/builds", null);
+    JSONArray a = o.optJSONArray("builds");
+    open[0] = o.optInt("public");
+    List<Build> out = new ArrayList<>();
+    for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(new Build(a.optJSONObject(i)));
+    return out;
+  }
+  void giveOut(int build) throws IOException {
+    try { json("PUT", "/v1/app/public", new JSONObject().put("build", build)); } catch (JSONException e) { throw new IOException(e); }
+  }
+  /** The build's APK into `to`, checked; a damaged or stopped one is gone. */
+  void app(Build b, File to, ShopPacks.Progress progress) throws IOException {
+    boolean good = false;
+    java.security.MessageDigest sum = ShopPacks.sha256();
+    try (InputStream in = new Download("/v1/app/file?build=" + b.build, "app", b.size); OutputStream out = new java.io.FileOutputStream(to)) {
+      byte[] buffer = new byte[1 << 16];
+      long at = 0;
+      for (int n; (n = in.read(buffer)) > 0;) {
+        out.write(buffer, 0, n);
+        sum.update(buffer, 0, n);
+        if (!progress.at(at += n)) throw new java.io.InterruptedIOException("stopped");
+      }
+      if (at != b.size || !ShopFile.hex(sum.digest()).equals(b.sha)) throw new Refused("damaged");
+      good = true;
+    } finally {
+      if (!good) to.delete();
+    }
+  }
+
   Person own(String key) throws IOException { return new Person(json("POST", "/v1/owner", with("key", key))); }
 
   List<Person> people() throws IOException {
@@ -144,14 +191,15 @@ final class ShopClient {
 
   /** The mod's file as one stream; when the connection breaks it goes on from there (Range), a few times. */
   private final class Download extends InputStream {
-    private final ShopCards.Card m;
+    private final String path, id;
+    private final long size;
     private HttpURLConnection c;
     private InputStream in;
     private long at;
     private int broken;
-    Download(ShopCards.Card m) throws IOException { this.m = m; connect(); }
+    Download(String path, String id, long size) throws IOException { this.path = path; this.id = id; this.size = size; connect(); }
     private void connect() throws IOException {
-      c = open("GET", "/v1/mods/" + m.id + "/file", EMPTY);
+      c = open("GET", path, EMPTY);
       c.setRequestProperty("Accept-Encoding", "identity");
       if (at > 0) c.setRequestProperty("Range", "bytes=" + at + "-");
       check(c);
@@ -162,7 +210,7 @@ final class ShopClient {
       while (true) {
         c.disconnect();
         if (++broken > RETRIES) throw why;
-        android.util.Log.i("RE4Shop", "shop: " + m.id + " broke off at " + at + " (" + why + "), on from there");
+        android.util.Log.i("RE4Shop", "shop: " + id + " broke off at " + at + " (" + why + "), on from there");
         rest(broken);
         try { connect(); return; }
         catch (Refused e) { throw e; }
@@ -175,7 +223,7 @@ final class ShopClient {
         try {
           int n = in.read(b, off, len);
           if (n > 0) { at += n; if (at % (8 << 20) < n) broken = 0; return n; }
-          if (at >= m.size) return -1;
+          if (at >= size) return -1;
           again(new java.io.EOFException("the connection ended"));
         } catch (Refused | java.io.InterruptedIOException e) {
           if (!(e instanceof java.net.SocketTimeoutException)) throw e;
@@ -194,7 +242,7 @@ final class ShopClient {
   }
 
   ModPack.Done download(ShopCards.Card m, File shop, byte[] key, boolean gentle, ShopPacks.Progress progress, java.util.List<File> also) throws IOException {
-    try (InputStream in = new Download(m)) { return ShopPacks.install(in, m.sha, m.size, shop, key, gentle, progress, also); }
+    try (InputStream in = new Download("/v1/mods/" + m.id + "/file", m.id, m.size)) { return ShopPacks.install(in, m.sha, m.size, shop, key, gentle, progress, also); }
   }
 
   /** One request holds this much of a mod; a larger one goes up in parts (a request on Cloudflare's free plan: 100 MB). */

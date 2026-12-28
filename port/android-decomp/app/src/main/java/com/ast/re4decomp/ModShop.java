@@ -550,9 +550,10 @@ final class ModShop {
 
   private void manage() {
     show(box(R.string.ingame_shop_manage).setItems(new String[] {s(R.string.ingame_shop_people), s(R.string.ingame_shop_publish),
-        s(R.string.ingame_shop_publish_here), s(R.string.ingame_shop_withdraw), s(R.string.ingame_shop_access)}, (d, i) -> {
+        s(R.string.ingame_shop_publish_here), s(R.string.ingame_shop_withdraw), s(R.string.ingame_shop_access), s(R.string.ingame_news_builds)}, (d, i) -> {
           if (i == 0) people();
           else if (i == 4) access();
+          else if (i == 5) builds();
           else if (i == 1) {
             show(box(R.string.ingame_shop_publish).setMessage(R.string.ingame_shop_publish_help)
                 .setPositiveButton(android.R.string.ok, (e, w) -> out(host::pickZips)).setNegativeButton(android.R.string.cancel, null));
@@ -678,6 +679,31 @@ final class ModShop {
           .setPositiveButton(to ? R.string.ingame_shop_access_open : R.string.ingame_shop_access_ask, (d, w) ->
               run(s(R.string.ingame_shop_connecting), x -> client.open(to), x -> access(), null))
           .setNegativeButton(android.R.string.cancel, null));
+    }, null);
+  }
+
+  /** The app's own builds: ours come to the owner's phones by themselves, one of them he gives to everybody. */
+  private void builds() {
+    final int[] open = {0};
+    run(s(R.string.ingame_shop_connecting), x -> client.builds(open), all -> {
+      if (all.isEmpty()) { note(s(R.string.ingame_news_none), null); return; }
+      java.text.DateFormat when = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
+      String[] rows = new String[all.size()];
+      for (int i = 0; i < rows.length; i++) {
+        ShopClient.Build b = all.get(i);
+        rows[i] = b.build + "  ·  " + b.branch + "  ·  " + b.commit + (b.build == open[0] ? "  ·  " + s(R.string.ingame_news_public) : "")
+            + "\n" + when.format(new java.util.Date(b.made * 1000));
+      }
+      show(box(R.string.ingame_news_builds).setItems(rows, (d, i) -> {
+        ShopClient.Build b = all.get(i);
+        AlertDialog.Builder box = box(R.string.ingame_news_builds).setMessage(s(R.string.ingame_news_all_ask, b.build)
+            + "\n\n" + AppNews.notes(b.notes, Locale.getDefault().getLanguage()))
+            .setNegativeButton(android.R.string.cancel, (e, w) -> builds())
+            .setNeutralButton(R.string.ingame_share_install, (e, w) -> AppNews.fetch(activity, b));
+        if (b.build != open[0]) box.setPositiveButton(R.string.ingame_news_all, (e, w) ->
+            run(s(R.string.ingame_shop_connecting), x -> { client.giveOut(b.build); return ""; }, x -> builds(), null));
+        show(box);
+      }).setNegativeButton(android.R.string.cancel, null));
     }, null);
   }
 

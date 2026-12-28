@@ -5,7 +5,7 @@ name: Mod shop
 
 on:
   push:
-    branches: ['mods/**']
+    branches: ['mods/free-movement']  # (not the public branch: its older doorkeeper must not take the newer one's place)
     paths: ['port/shop/**', '.github/workflows/shop.yml']
   workflow_dispatch:
 

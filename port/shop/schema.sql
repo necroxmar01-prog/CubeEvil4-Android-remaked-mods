@@ -41,3 +41,9 @@ CREATE TABLE IF NOT EXISTS tries (what TEXT NOT NULL, who TEXT NOT NULL, at INTE
 CREATE INDEX IF NOT EXISTS tries_at ON tries (what, at);
 -- 'open' = '1': whoever asks for access is in at once
 CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+-- the app's own builds (app_build.sh, from GitHub Actions); settings 'public': the build everybody gets
+CREATE TABLE IF NOT EXISTS builds (
+  build INTEGER PRIMARY KEY,      -- the run's number, in the APK as re4.build
+  branch TEXT NOT NULL, commit_id TEXT NOT NULL, version TEXT NOT NULL,
+  size INTEGER NOT NULL, sha256 TEXT NOT NULL, object TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', made INTEGER NOT NULL
+);
