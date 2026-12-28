@@ -164,7 +164,8 @@ final class CoreTouch {
       Control.button(START, 0.58f, 0.08f, 0.085f),
   };
 
-  /** The CUBE style's layout, after DevJunior's drawing (27.12.2026); X (Ashley) is ours, beside the case. */
+  /** The CUBE style's layout, after DevJunior's drawing (27.12.2026); X (Ashley), JOG and DUCK besides, so that
+   *  nothing of the other layout is missing. The minimap (bottom left) and the weapon's ring (bottom right) stay free. */
   static final Control[] GLASS_LAYOUT = {
       new Control(LOOK, "look", "", 0.75f, 0.50f, 0.50f, 1.00f),
       new Control(STICK, "stick", "", 0.132f, 0.485f, 0.295f, 0.295f),
@@ -173,7 +174,8 @@ final class CoreTouch {
       Control.button(Y, 0.127f, 0.088f, 0.085f),
       Control.button(X, 0.204f, 0.088f, 0.085f),
       Control.button(B, 0.258f, 0.315f, 0.085f),
-      Control.button(SLASH, 0.070f, 0.835f, 0.110f),
+      Control.button(JOG, 0.337f, 0.315f, 0.085f),
+      Control.button(SLASH, 0.297f, 0.535f, 0.110f),
       Control.button(MENU, 0.812f, 0.088f, 0.085f),
       Control.button(START, 0.888f, 0.088f, 0.085f),
       Control.button(R, 0.814f, 0.360f, 0.115f),
@@ -181,6 +183,7 @@ final class CoreTouch {
       Control.button(FIRE, 0.795f, 0.640f, 0.205f),
       Control.button(RELOAD, 0.672f, 0.690f, 0.110f),
       Control.button(DODGE, 0.740f, 0.850f, 0.110f),
+      Control.button(CROUCH, 0.654f, 0.862f, 0.085f),
       Control.button(A, 0.565f, 0.850f, 0.110f),
   };
 

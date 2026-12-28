@@ -173,7 +173,7 @@
     <string name="ingame_glass_parry">PARAR</string>
     <string name="ingame_glass_reload">RECARGAR</string>
     <string name="ingame_glass_dodge">ESQUIVAR</string>
-    <string name="ingame_glass_duck">AGACHARSE</string>
+    <string name="ingame_glass_duck">AGACHAR</string>
     <string name="ingame_glass_jog">TROTAR</string>
     <string name="ingame_glass_pause">PAUSA</string>
     <string name="ingame_glass_menu">MENÚ</string>

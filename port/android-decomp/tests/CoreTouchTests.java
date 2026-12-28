@@ -694,6 +694,15 @@ public final class CoreTouchTests {
       }
     }
     check(buttons <= 16 && used.contains(CoreTouch.FIRE) && used.contains(CoreTouch.A));
+    // whatever the other layout can do (HIT: FIRE without a gun up)
+    for (CoreTouch.Control c : CoreTouch.LAYOUT) check(c.kind == CoreTouch.LOOK || used.contains(c.id) || c.id.equals(CoreTouch.MELEE));
+    // clear of the minimap and the weapon's ring (DevJunior's screen, 2576 x 1189)
+    for (CoreTouch.Control c : CoreTouch.GLASS_LAYOUT) {
+      if (c.kind == CoreTouch.LOOK) continue;
+      float wide = 2576f / 1189f;
+      check(Math.hypot((c.x - 0.080f) * wide, c.y - 0.826f) > c.height / 2 + 0.134f);
+      check(Math.hypot((c.x - 0.860f) * wide, c.y - 0.850f) > c.height / 2 + 0.110f);
+    }
     // FIRE: A with a gun or the knife up, also when the aim is let go first; else a blow; A's own button holds on
     CoreInput in = new CoreInput();
     CoreTouch t = new CoreTouch(in, new Host());

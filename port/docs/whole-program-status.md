@@ -27592,3 +27592,7 @@ DevJunior (Bild 131631): „así se me ocurrieron los controles para que combine
 ### 27.12.2026 (67): Das Kreuz des Stils CUBE ohne Waffen
 
 DevJunior: „La cruceta cámbiala a un diseño genérico de cruceta vacía porque el orden de las armas puede cambiar de accesos rápidos“. Vier leere Felder mit kleinen goldenen Pfeilen; `memcard/shortcuts.dat` liest die App nicht mehr. Auf dem Gerät ungetestet.
+
+### 27.12.2026 (68): Stil CUBE mit JOG und DUCK, Minimap frei
+
+DevJunior: „Y faltó el botón de trotar“; „Recuerda que estás modificando esto“ (Bild 131602, sein Schirm mit XBOX-Stil, Minimap und Waffenring). JOG neben B, DUCK neben ROLL; SLASH lag auf der Minimap und sitzt jetzt neben dem Stick. Test: jede Aktion der alten Anordnung ist da (HIT: FIRE ohne Waffe), Minimap und Waffenring bleiben frei (CoreTouchTests). Auf dem Gerät ungetestet.
