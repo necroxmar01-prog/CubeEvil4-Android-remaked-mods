@@ -814,6 +814,17 @@ final class CoreMenu extends Dialog {
       graphics.edit().putInt(key, value).apply(); host.graphicsChanged(); showGraphics();
     });
   }
+  /** What "Heat care" may take off, greyed out while it is off. */
+  private final java.util.List<View> heatParts = new java.util.ArrayList<>();
+  private void heatPart(MenuLayout.Buttons row, int label, int bit) {
+    heatParts.add(toggle(row, label, (CoreBridge.heatKeep(graphics) & bit) != 0,
+        on -> heatKeep(on ? CoreBridge.heatKeep(graphics) | bit : CoreBridge.heatKeep(graphics) & ~bit)));
+  }
+  private void heatKeep(int keep) {
+    graphics.edit().putInt(CoreBridge.HEAT_KEEP, keep).apply();
+    CoreBridge.setHeatKeep(keep);
+  }
+
   private Button toggle(MenuLayout.Buttons parent, int label, boolean on, Changed<Boolean> changed) {
     Button b = cellAction(parent, "", v -> {
       Button pressed = (Button) v; boolean next = !pressed.isSelected();
@@ -2649,10 +2660,25 @@ final class CoreMenu extends Dialog {
     choices(R.string.ingame_heat_care, new String[] {s(R.string.ingame_heat_auto), s(R.string.ingame_heat_always), s(R.string.ingame_off)},
         new int[] {1, 2, 0}, heatCare(graphics), Integer.MAX_VALUE, mode -> {
       graphics.edit().putInt(HEAT_CARE, mode).apply(); CoreBridge.setHeatCare(mode);
+      for (View v : heatParts) v.setEnabled(mode != 0);
     });
+    // (DevJunior, 28.12.2026: "que a pesar del modo siempre fresco se pueda configurar para darle más calidad") what it may
+    // take off: the resolution by how much, the others each kept or not
+    heatParts.clear();
+    final int[] cuts = {2, 1, 0};
+    heatParts.add(selector(buttonsRow(options), R.string.ingame_heat_resolution, new String[] {s(R.string.ingame_heat_res_low),
+        s(R.string.ingame_heat_res_mid), s(R.string.ingame_heat_res_full)}, stepOf(cuts, CoreBridge.heatKeep(graphics) >> 4 & 3), 0,
+        i -> heatKeep(CoreBridge.heatKeep(graphics) & 15 | cuts[i] << 4)));
+    MenuLayout.Buttons keepA = buttonsRow(options), keepB = buttonsRow(options);
+    heatPart(keepA, R.string.ingame_heat_keep_shadows, CoreBridge.HEAT_SHADOWS);
+    heatPart(keepA, R.string.ingame_heat_keep_figure, CoreBridge.HEAT_FIGURE);
+    heatPart(keepB, R.string.ingame_heat_keep_blur, CoreBridge.HEAT_BLUR);
+    heatPart(keepB, R.string.ingame_heat_keep_far, CoreBridge.HEAT_FAR);
+    for (View v : heatParts) v.setEnabled(heatCare(graphics) != 0);
     indentedView(unevenHint);
     showHint.run();
     help(R.string.ingame_heat_care_help);
+    help(R.string.ingame_heat_keep_help);
     help(R.string.ingame_skip_normal_help);
     help(R.string.ingame_skip_aggressive_help);
     help(R.string.ingame_skip_auto_help);

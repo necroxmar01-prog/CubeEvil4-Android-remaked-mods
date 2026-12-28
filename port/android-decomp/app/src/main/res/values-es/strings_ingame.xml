@@ -519,6 +519,15 @@
     <string name="ingame_heat_auto">Automático</string>
     <string name="ingame_heat_always">Siempre fresco</string>
     <string name="ingame_heat_care_help">Cuidar temperatura: cuando el teléfono se calienta, la app primero dibuja con un poco menos de resolución, después quita las sombras en tiempo real y al final baja otro poco la resolución y quita el desenfoque del fondo. Los 60 FPS se mantienen y todo vuelve cuando se enfría. «Siempre fresco» lo aplica todo desde el inicio. Jugar mientras carga añade mucho calor.</string>
+    <string name="ingame_heat_resolution">Resolución al enfriar</string>
+    <string name="ingame_heat_res_low">Más baja</string>
+    <string name="ingame_heat_res_mid">Un poco más baja</string>
+    <string name="ingame_heat_res_full">La elegida</string>
+    <string name="ingame_heat_keep_shadows">Conservar sombras</string>
+    <string name="ingame_heat_keep_figure">Conservar profundidad</string>
+    <string name="ingame_heat_keep_blur">Conservar desenfoque</string>
+    <string name="ingame_heat_keep_far">Conservar enemigos lejanos</string>
+    <string name="ingame_heat_keep_help">Estos ajustes deciden qué puede quitar «Cuidar temperatura», tanto en Automático como en Siempre fresco. «La elegida» dibuja a la resolución del menú, aunque supere la de la pantalla. Lo que conserves sigue activo mientras se enfría; cuanto más conserves, más se calienta el teléfono.</string>
     <string name="ingame_vk_bandwidth_help">Solo Vulkan: ahorra ancho de banda de memoria en chips Mali y Adreno; la imagen no cambia.</string>
     <string name="ingame_skip_or_smooth">El salto de fotogramas y los 60 FPS se excluyen: al activar uno se desactiva el otro.</string>
     <string name="ingame_merge_help">Agrupa varios objetos en una sola llamada al controlador gráfico. Puede ayudar en móviles con un controlador lento (p. ej., GPU Mali); sin efecto con 60 FPS.</string>

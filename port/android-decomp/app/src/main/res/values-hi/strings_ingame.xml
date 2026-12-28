@@ -516,6 +516,15 @@
     <string name="ingame_heat_auto">स्वचालित</string>
     <string name="ingame_heat_always">हमेशा ठंडा</string>
     <string name="ingame_heat_care_help">तापमान नियंत्रण: फ़ोन गर्म होने पर ऐप पहले रिज़ॉल्यूशन थोड़ा घटाता है, फिर रियल-टाइम छायाएँ हटाता है और अंत में रिज़ॉल्यूशन थोड़ा और घटाकर दूर का धुंधलापन हटाता है। 60 FPS चालू रहते हैं और ठंडा होने पर सब लौट आता है। \"हमेशा ठंडा\" शुरू से ही सब करता है। चार्ज करते हुए खेलने से बहुत गर्मी बढ़ती है।</string>
+    <string name="ingame_heat_resolution">ठंडा करते समय रिज़ॉल्यूशन</string>
+    <string name="ingame_heat_res_low">कम</string>
+    <string name="ingame_heat_res_mid">थोड़ा कम</string>
+    <string name="ingame_heat_res_full">चुना हुआ</string>
+    <string name="ingame_heat_keep_shadows">छायाएँ रखें</string>
+    <string name="ingame_heat_keep_figure">गहराई रखें</string>
+    <string name="ingame_heat_keep_blur">दूर का धुंधलापन रखें</string>
+    <string name="ingame_heat_keep_far">दूर के दुश्मन पूरे रखें</string>
+    <string name="ingame_heat_keep_help">ये सेटिंग तय करती हैं कि तापमान नियंत्रण क्या हटा सकता है, स्वचालित और हमेशा ठंडा दोनों में। “चुना हुआ” मेन्यू के रिज़ॉल्यूशन पर चित्र बनाता है, चाहे वह स्क्रीन से ज़्यादा हो। जो आप रखते हैं वह ठंडा करते समय भी चालू रहता है; जितना ज़्यादा रखेंगे, फ़ोन उतना गर्म होगा।</string>
     <string name="ingame_vk_bandwidth_help">केवल Vulkan: Mali और Adreno चिप पर मेमोरी बैंडविड्थ बचाता है; चित्र वैसा ही रहता है।</string>
     <string name="ingame_skip_or_smooth">फ़्रेम स्किप और 60 FPS साथ नहीं चलते: एक को चालू करने पर दूसरा बंद हो जाता है।</string>
     <string name="ingame_merge_help">कई वस्तुओं को ग्राफ़िक्स ड्राइवर की एक ही कॉल में मिलाता है। धीमे ड्राइवर वाले फ़ोन (जैसे Mali GPU) पर मदद कर सकता है; 60 FPS के साथ कोई असर नहीं।</string>

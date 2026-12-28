@@ -534,6 +534,15 @@
     <string name="ingame_heat_auto">Automatic</string>
     <string name="ingame_heat_always">Always cool</string>
     <string name="ingame_heat_care_help">Heat care: when the phone gets hot, the app first draws at a little less resolution, then leaves out the real-time shadows, then lowers the resolution once more and leaves out the blur of the distance. 60 FPS stay on, and everything comes back once it has cooled down. \"Always cool\" does all of it from the start. Charging while you play adds a lot of heat.</string>
+    <string name="ingame_heat_resolution">Resolution while cooling</string>
+    <string name="ingame_heat_res_low">Lower</string>
+    <string name="ingame_heat_res_mid">A little lower</string>
+    <string name="ingame_heat_res_full">As chosen</string>
+    <string name="ingame_heat_keep_shadows">Keep shadows</string>
+    <string name="ingame_heat_keep_figure">Keep figure depth</string>
+    <string name="ingame_heat_keep_blur">Keep distance blur</string>
+    <string name="ingame_heat_keep_far">Keep far enemies whole</string>
+    <string name="ingame_heat_keep_help">These settings say what Heat care may take off, with Automatic and with Always cool. As chosen draws at the resolution of the menu, also above the screen\'s own. What you keep stays on while the phone is cooled; the more you keep, the warmer it gets.</string>
     <string name="ingame_vk_bandwidth_help">Vulkan only: saves memory bandwidth on Mali and Adreno chips; the picture stays the same.</string>
     <string name="ingame_skip_or_smooth">Frame skip and 60 FPS exclude each other: switching one on switches the other off.</string>
     <string name="ingame_merge_help">Merges several objects into one call to the graphics driver. Can help phones with a slow driver (e.g. Mali GPUs); no effect with 60 FPS.</string>

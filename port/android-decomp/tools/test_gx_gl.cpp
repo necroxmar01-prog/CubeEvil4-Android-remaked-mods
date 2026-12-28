@@ -2011,7 +2011,9 @@ void TestHeatGuard() {
   Check(HeatGuard::Level(0, 5, 5) == 5 && HeatGuard::Level(1, 5, 5) == 4 && HeatGuard::Level(1, 8, 5) == 4 &&
             HeatGuard::Level(3, 5, 5) == 3 && HeatGuard::Level(3, 3, 5) == 3 && HeatGuard::Level(1, 2, 5) == 2 &&
             HeatGuard::Level(2, 6, 7) == 5 && HeatGuard::Level(3, 5, 5, true) == 2 && HeatGuard::Level(2, 4, 5, true) == 2 &&
-            HeatGuard::Level(3, 2, 5, true) == 2,
+            HeatGuard::Level(3, 2, 5, true) == 2 && HeatGuard::Level(3, 8, 5, true, 0) == 8 && HeatGuard::Level(3, 5, 5, false, 1) == 4 &&
+            HeatGuard::Level(3, 5, 5, true, 1) == 4 && re4gx::HeatKeep::Most(re4gx::HeatKeep::kDefault) == 9 &&
+            re4gx::HeatKeep::Most(15) == 0 && re4gx::HeatKeep::Most(16) == 1,
         "heat: half a level less than wanted or shown, 1x and 1.5x stay");
 }
 

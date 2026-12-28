@@ -314,6 +314,12 @@ public final class CoreBridge {
   public static native void setSmooth(boolean on);
   /** The menu's "Heat care": 0 off, 1 automatic, 2 always cool (heat_guard.h). */
   public static native void setHeatCare(int mode);
+  /** What "Heat care" leaves as the menu has it (HEAT_SHADOWS .. HEAT_FAR) and, in bits 4 and 5, how many halves of a level of
+   *  resolution it may take: 0 none, 1 one, 2 as its steps say (the default; heat_guard.h HeatKeep). */
+  static final int HEAT_SHADOWS = 1, HEAT_FIGURE = 2, HEAT_BLUR = 4, HEAT_FAR = 8, HEAT_KEEP_DEFAULT = 32;
+  static final String HEAT_KEEP = "heatKeep";
+  static int heatKeep(android.content.SharedPreferences g) { return g.getInt(HEAT_KEEP, HEAT_KEEP_DEFAULT); }
+  public static native void setHeatKeep(int keep);
   /**
    * Merged draw calls (experimental): draws in a row that differ only in their matrices go to the
    * graphics driver as one call (gx_gl.cpp); for phones whose driver is slow per call. Without

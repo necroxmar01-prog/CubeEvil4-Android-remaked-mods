@@ -240,6 +240,12 @@ public class CoreMenuLayoutTest {
       res.step(-1);
       assertEquals(0, CoreMenu.scaleHalves(g)); assertTrue(res.isSelected());
       assertEquals(7, changed[0]);
+      // "Heat care": what it may take off (28.12.2026); all of it by default, greyed out while it is off
+      assertEquals(CoreBridge.HEAT_KEEP_DEFAULT, CoreBridge.heatKeep(g));
+      ArrowSelector cut = selectorNamed(root, activity.getString(R.string.ingame_heat_resolution));
+      assertNotNull(cut); assertTrue(cut.isEnabled());
+      cut.step(1); assertEquals(1 << 4, CoreBridge.heatKeep(g));
+      cut.step(1); assertEquals("as chosen", 0, CoreBridge.heatKeep(g));
     }
   }
 

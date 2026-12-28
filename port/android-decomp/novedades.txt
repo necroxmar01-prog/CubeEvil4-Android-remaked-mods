@@ -2,6 +2,7 @@
 - Versión 1.4.1.
 - Equipos modestos: una instalación nueva empieza ya con ajustes ligeros, y hay resolución 0,75×.
 - Opción nueva para todos: aligerar enemigos lejanos.
+- "Cuidar temperatura": ahora eliges qué conservar (resolución, sombras, profundidad, desenfoque), también en Siempre fresco.
 - Biblioteca de mods: los equipos modestos reciben la versión ligera de cada mod cuando existe.
 - Leon sin arma camina con un ritmo más tranquilo.
 - Apuntado táctil: la mira se queda donde la dejas y se afina con el dedo lento.
@@ -23,6 +24,7 @@
 - Version 1.4.1.
 - Modest devices: a new installation starts with light settings, and there is a 0.75× resolution.
 - New option for everyone: spare far enemies.
+- "Heat care": you choose what stays (resolution, shadows, depth, blur), in Always cool too.
 - Mod library: modest devices get a mod's light version where there is one.
 - Leon walks at a calmer pace with empty hands.
 - Touch aiming: the aim stays where you leave it, and a slow finger aims finely.

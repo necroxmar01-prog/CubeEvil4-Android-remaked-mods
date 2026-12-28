@@ -514,6 +514,15 @@
     <string name="ingame_heat_auto">自动</string>
     <string name="ingame_heat_always">始终凉爽</string>
     <string name="ingame_heat_care_help">温度保护：手机发热时，应用会先稍微降低分辨率，再关闭实时阴影，最后再次降低分辨率并关闭远景模糊。60 FPS 保持开启，降温后全部恢复。“始终凉爽”从一开始就全部启用。边充电边玩会明显增加发热。</string>
+    <string name="ingame_heat_resolution">降温时的分辨率</string>
+    <string name="ingame_heat_res_low">较低</string>
+    <string name="ingame_heat_res_mid">略低</string>
+    <string name="ingame_heat_res_full">按所选</string>
+    <string name="ingame_heat_keep_shadows">保留阴影</string>
+    <string name="ingame_heat_keep_figure">保留人物立体感</string>
+    <string name="ingame_heat_keep_blur">保留远景模糊</string>
+    <string name="ingame_heat_keep_far">保留远处敌人</string>
+    <string name="ingame_heat_keep_help">这些设置决定温度保护可以减少哪些内容，对“自动”和“始终凉爽”都有效。“按所选”使用菜单中的分辨率，即使高于屏幕分辨率。保留的内容在降温时仍然开启；保留得越多，手机越热。</string>
     <string name="ingame_vk_bandwidth_help">仅限 Vulkan：在 Mali 和 Adreno 芯片上节省显存带宽；画面保持不变。</string>
     <string name="ingame_skip_or_smooth">跳帧与 60 帧互斥：开启其中一个会关闭另一个。</string>
     <string name="ingame_merge_help">将多个物体合并为一次图形驱动调用。可能对驱动较慢的手机（如 Mali GPU）有帮助；开启 60 帧时不起作用。</string>

@@ -533,6 +533,15 @@
     <string name="ingame_heat_auto">‏تلقائي</string>
     <string name="ingame_heat_always">‏بارد دائمًا</string>
     <string name="ingame_heat_care_help">‏التحكم بالحرارة: عندما يسخن الهاتف يخفض التطبيق الدقة قليلًا أولًا، ثم يوقف الظلال الفورية، ثم يخفض الدقة مرة أخرى ويزيل ضبابية الخلفية. يبقى 60 FPS مفعّلًا ويعود كل شيء بعد أن يبرد. خيار «بارد دائمًا» يفعل ذلك كله من البداية. اللعب أثناء الشحن يزيد الحرارة كثيرًا.</string>
+    <string name="ingame_heat_resolution">‏الدقة أثناء التبريد</string>
+    <string name="ingame_heat_res_low">‏أقل</string>
+    <string name="ingame_heat_res_mid">‏أقل قليلًا</string>
+    <string name="ingame_heat_res_full">‏كما اخترتها</string>
+    <string name="ingame_heat_keep_shadows">‏إبقاء الظلال</string>
+    <string name="ingame_heat_keep_figure">‏إبقاء عمق الشخصيات</string>
+    <string name="ingame_heat_keep_blur">‏إبقاء ضبابية الخلفية</string>
+    <string name="ingame_heat_keep_far">‏إبقاء الأعداء البعيدين</string>
+    <string name="ingame_heat_keep_help">‏تحدد هذه الإعدادات ما يمكن للتحكم بالحرارة إزالته في وضعي «تلقائي» و«بارد دائمًا». خيار «كما اخترتها» يرسم بدقة القائمة حتى لو تجاوزت دقة الشاشة. ما تبقيه يظل مفعّلًا أثناء التبريد، وكلما أبقيت أكثر زادت سخونة الهاتف.</string>
     <string name="ingame_vk_bandwidth_help">مع Vulkan فقط: يوفر عرض نطاق الذاكرة في شرائح Mali وAdreno؛ وتبقى الصورة كما هي.</string>
     <string name="ingame_skip_or_smooth">‏تخطي الإطارات و60 إطارًا في الثانية لا يعملان معًا: تشغيل أحدهما يوقف الآخر.</string>
     <string name="ingame_merge_help">يدمج عدة أجسام في استدعاء واحد لبرنامج تشغيل الرسوميات. قد يفيد الهواتف ذات برنامج تشغيل بطيء (مثل وحدات Mali)؛ ولا يعمل مع 60 FPS.</string>

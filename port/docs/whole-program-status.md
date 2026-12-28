@@ -27683,3 +27683,10 @@ DevJunior mit Film: „las animaciones de re6 de caminar a veces van aceleradas 
 - `port/tools/skin_light.py`: ein Skin-Paket mit rund 40 bis 60 % weniger Eckpunkten (Haare und Körper, `skin_slim.reduce_model` mit Gewicht auf den Normalen); Gesichter unverändert. Requiem 76 auf 48 Tsd., RPD 58 auf 33 Tsd., Ashley Remake 60 auf 25 Tsd.: diese Punkte biegt der Prozessor in jedem Bild an die Knochen.
 - Kennung mit `-ligero`: Auf Geräten mit dem Profil „Niedrig“ lädt der Mod-Laden statt des Mods seine leichte Fassung (`ShopCards.light`), außer der Mod ist schon da.
 - Test: ShopTests, Bilder am PC (Studio-Ansicht). Auf dem Gerät ungetestet.
+
+### 28.12.2026 (83): Wärmeschutz mit wählbarer Qualität
+
+DevJunior mit Bericht: „quiero que a pesar del modo siempre fresco, se pueda configurar para darle más calidad“. Im Bericht (r100, Poco F7): 1,5x statt 2,5x, GPU 9,0 statt 9,9 ms, 60 FPS hielten mit beiden. Die Stufen rechneten von der Auflösung der Ausgabe aus nach unten, eine höhere Wahl im Menü änderte nichts.
+
+- Unter „Wärmeschutz“: „Auflösung beim Kühlen“ (niedriger, etwas niedriger, wie gewählt) und vier Schalter „behalten“ (Schatten, Figurentiefe, Fernunschärfe, ferne Gegner), für Automatisch und Immer kühl. `HeatKeep` in `heat_guard.h`, `CoreBridge.setHeatKeep`, Einstellung `heatKeep` (Vorgabe wie bisher).
+- Test: `TestHeatGuard`, `gx_gl_check` 0 Fehler, CoreMenuLayoutTest. Auf dem Gerät ungetestet.

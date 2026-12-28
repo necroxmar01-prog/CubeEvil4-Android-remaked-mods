@@ -11,6 +11,7 @@
 // - Android's own word: its status from moderate on or a headroom near 1 (the point where it slows the device down).
 // A step up waits kHotter seconds after the last change (what was taken off has to show first), a step down needs kCooler seconds
 // in a row well under the limit of the step it is on, so that it does not swing.
+// What a step takes off is the player's to choose (HeatKeep below): each part may stay as the menu has it.
 // The menu's "Heat care": automatic, always cool (step 3 from the start) or off.
 #pragma once
 
@@ -18,6 +19,13 @@
 #include <cmath>
 
 namespace re4gx {
+
+// CoreBridge.setHeatKeep: what stays while the guard is on (bits), and in bits 4..5 how many halves of resolution it may take
+// (kAllSteps: all of them)
+struct HeatKeep {
+  static constexpr int kShadows = 1, kFigure = 2, kBlur = 4, kFar = 8, kAllSteps = 2, kDefault = kAllSteps << 4;
+  static constexpr int Most(int keep) { return (keep >> 4 & 3) >= kAllSteps ? 9 : keep >> 4 & 3; }
+};
 
 struct HeatGuard {
   enum Mode { kOff = 0, kAuto = 1, kAlways = 2 };
@@ -74,10 +82,12 @@ struct HeatGuard {
   // from what the screen shows (`shown`) where the wanted one is above it; not below 1.5x unless that was wanted
   // `spared`: step 2 has nothing else to take off here (a modest device draws no real-time shadows anyway: DevJunior,
   // 28.12.2026: "que vaya bien en dispositivos algo recortados"): half a level more, down to 1x
-  static int Level(int step, int wanted, int shown, bool spared = false) {
-    if (step < 1)
+  // `most`: at most so many halves less (the player's "Resolution while cooling", DevJunior, 28.12.2026: "que a pesar del modo
+  // siempre fresco se pueda configurar para darle más calidad"); 0: the wanted level, also above what the screen shows
+  static int Level(int step, int wanted, int shown, bool spared = false, int most = 9) {
+    if (step < 1 || most < 1)
       return wanted;
-    const int less = 1 + (step >= 3 ? 1 : 0) + (spared ? 1 : 0);
+    const int less = std::min(most, 1 + (step >= 3 ? 1 : 0) + (spared ? 1 : 0));
     return std::min(wanted, std::max(spared ? 2 : 3, std::min(wanted, std::max(shown, 2)) - less));
   }
 

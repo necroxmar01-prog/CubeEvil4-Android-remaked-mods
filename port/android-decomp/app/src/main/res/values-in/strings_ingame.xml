@@ -513,6 +513,15 @@
     <string name="ingame_heat_auto">Otomatis</string>
     <string name="ingame_heat_always">Selalu sejuk</string>
     <string name="ingame_heat_care_help">Jaga suhu: saat ponsel panas, aplikasi lebih dulu menurunkan sedikit resolusi, lalu mematikan bayangan waktu nyata, lalu menurunkan resolusi lagi dan menghilangkan buram latar jauh. 60 FPS tetap menyala dan semuanya kembali setelah dingin. \"Selalu sejuk\" melakukan semuanya sejak awal. Bermain sambil mengisi daya menambah banyak panas.</string>
+    <string name="ingame_heat_resolution">Resolusi saat mendinginkan</string>
+    <string name="ingame_heat_res_low">Lebih rendah</string>
+    <string name="ingame_heat_res_mid">Sedikit lebih rendah</string>
+    <string name="ingame_heat_res_full">Sesuai pilihan</string>
+    <string name="ingame_heat_keep_shadows">Pertahankan bayangan</string>
+    <string name="ingame_heat_keep_figure">Pertahankan kedalaman</string>
+    <string name="ingame_heat_keep_blur">Pertahankan buram jauh</string>
+    <string name="ingame_heat_keep_far">Pertahankan musuh jauh</string>
+    <string name="ingame_heat_keep_help">Pengaturan ini menentukan apa yang boleh dikurangi oleh Jaga suhu, baik pada Otomatis maupun Selalu sejuk. \"Sesuai pilihan\" menggambar pada resolusi menu, juga di atas resolusi layar. Yang Anda pertahankan tetap aktif saat pendinginan; makin banyak, makin hangat ponselnya.</string>
     <string name="ingame_vk_bandwidth_help">Hanya Vulkan: menghemat bandwidth memori pada chip Mali dan Adreno; gambar tetap sama.</string>
     <string name="ingame_skip_or_smooth">Lewati frame dan 60 FPS tidak bisa aktif bersamaan: mengaktifkan yang satu menonaktifkan yang lain.</string>
     <string name="ingame_merge_help">Menggabungkan beberapa objek menjadi satu panggilan ke driver grafis. Dapat membantu ponsel dengan driver lambat (mis. GPU Mali); tidak berpengaruh dengan 60 FPS.</string>

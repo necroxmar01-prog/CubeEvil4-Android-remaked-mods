@@ -521,6 +521,15 @@
     <string name="ingame_heat_auto">Automatique</string>
     <string name="ingame_heat_always">Toujours frais</string>
     <string name="ingame_heat_care_help">Gestion de la chaleur\u00A0: quand le téléphone chauffe, l\'application dessine d\'abord avec un peu moins de résolution, puis retire les ombres en temps réel, puis baisse encore la résolution et retire le flou du lointain. Les 60 FPS restent actifs et tout revient une fois refroidi. «\u00A0Toujours frais\u00A0» applique le tout dès le début. Jouer pendant la charge ajoute beaucoup de chaleur.</string>
+    <string name="ingame_heat_resolution">Résolution en refroidissement</string>
+    <string name="ingame_heat_res_low">Plus basse</string>
+    <string name="ingame_heat_res_mid">Un peu plus basse</string>
+    <string name="ingame_heat_res_full">Celle choisie</string>
+    <string name="ingame_heat_keep_shadows">Garder les ombres</string>
+    <string name="ingame_heat_keep_figure">Garder la profondeur</string>
+    <string name="ingame_heat_keep_blur">Garder le flou lointain</string>
+    <string name="ingame_heat_keep_far">Garder les ennemis lointains</string>
+    <string name="ingame_heat_keep_help">Ces réglages décident de ce que la gestion de la chaleur peut retirer, en Automatique comme en Toujours frais. «\u00A0Celle choisie\u00A0» dessine à la résolution du menu, même au-dessus de celle de l\'écran. Ce que tu gardes reste actif pendant le refroidissement\u00A0; plus tu gardes, plus le téléphone chauffe.</string>
     <string name="ingame_vk_bandwidth_help">Vulkan uniquement\u00A0: économise de la bande passante mémoire sur les puces Mali et Adreno\u00A0; l’image reste identique.</string>
     <string name="ingame_skip_or_smooth">Le saut d’images et les 60 FPS s’excluent : activer l’un désactive l’autre.</string>
     <string name="ingame_merge_help">Regroupe plusieurs objets en un seul appel au pilote graphique. Peut aider les téléphones au pilote lent (p. ex. GPU Mali)\u00A0; sans effet avec les 60 FPS.</string>

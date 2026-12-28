@@ -520,6 +520,15 @@
     <string name="ingame_heat_auto">Automático</string>
     <string name="ingame_heat_always">Sempre fresco</string>
     <string name="ingame_heat_care_help">Controle de calor: quando o celular esquenta, o app primeiro desenha com um pouco menos de resolução, depois tira as sombras em tempo real e por fim baixa mais um pouco a resolução e tira o desfoque do fundo. Os 60 FPS continuam e tudo volta quando ele esfria. «Sempre fresco» faz tudo desde o início. Jogar carregando adiciona muito calor.</string>
+    <string name="ingame_heat_resolution">Resolução ao resfriar</string>
+    <string name="ingame_heat_res_low">Mais baixa</string>
+    <string name="ingame_heat_res_mid">Um pouco mais baixa</string>
+    <string name="ingame_heat_res_full">A escolhida</string>
+    <string name="ingame_heat_keep_shadows">Manter sombras</string>
+    <string name="ingame_heat_keep_figure">Manter profundidade</string>
+    <string name="ingame_heat_keep_blur">Manter desfoque</string>
+    <string name="ingame_heat_keep_far">Manter inimigos distantes</string>
+    <string name="ingame_heat_keep_help">Estes ajustes decidem o que o controle de calor pode tirar, tanto em Automático quanto em Sempre fresco. «A escolhida» desenha na resolução do menu, mesmo acima da resolução da tela. O que você mantém continua ativo durante o resfriamento; quanto mais mantiver, mais o celular esquenta.</string>
     <string name="ingame_vk_bandwidth_help">Só Vulkan: economiza largura de banda de memória em chips Mali e Adreno; a imagem continua igual.</string>
     <string name="ingame_skip_or_smooth">Salto de quadros e 60 FPS se excluem: ativar um desativa o outro.</string>
     <string name="ingame_merge_help">Agrupa vários objetos em uma só chamada ao driver gráfico. Pode ajudar celulares com driver lento (ex.: GPUs Mali); sem efeito com 60 FPS.</string>

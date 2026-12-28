@@ -830,6 +830,7 @@ std::atomic<std::uint64_t> texPackBytes{0};
 // the Mods page's "Costumes" / "Weapons" at "Original" (CoreBridge.setTextureGroups; re4gx::TextureGroup bits)
 std::atomic<unsigned> texPackKeep{0};
 std::atomic<int> optTvFilter{0};  // the menu's original TV filter (CoreBridge.setTvFilter; or RE4_GX_TV_FILTER=1)
+std::atomic<int> optHeatKeep{re4gx::HeatKeep::kDefault};  // what stays meanwhile (CoreBridge.setHeatKeep)
 std::atomic<int> optHeatCare{1};  // the menu's "Heat care" (heat_guard.h Mode; CoreBridge.setHeatCare)
 std::atomic<int> optSmooth{0};  // the menu's 60 FPS from in-between pictures (CoreBridge.setSmooth)
 std::atomic<int> optMerge{0};   // the menu's merged draw calls (CoreBridge.setMerge; or RE4_GX_MERGE=1)
@@ -1442,7 +1443,8 @@ LevelBench levelBench;
 constexpr double kBenchLimit = 360.0;  // seconds for the whole benchmark at most (the way there and back included)
 // The benchmark sets the level and the 60 FPS itself (mode 0 measuring); the check (mode 1) leaves them to Dynamic
 bool benchForcing() { return levelBench.active && levelBench.mode.load() == 0; }
-bool heatLess(int step) { return heatGuard.step >= step && !benchForcing(); }
+// `keep`: the player's switch for this part (HeatKeep), set: it stays
+bool heatLess(int step, int keep) { return heatGuard.step >= step && !benchForcing() && !(optHeatKeep.load() & keep); }
 // step 2 has nothing to take off on this device (HeatGuard::Level)
 bool heatSpared() { return heatGuard.step >= 2 && optShadows.load() == 0; }
 int aimSent = -1;  // what the core was told last (-1: nothing yet)
@@ -2940,7 +2942,7 @@ bool drawGx() {
     heatWanted = benchForcing() ? 0 : scale;
     heatShown = std::max(2, (2 * std::min(height, width * 9 / 16) + 335) / 336);
     if (!benchForcing())
-      scale = re4gx::HeatGuard::Level(heatGuard.step, scale, heatShown, heatSpared());
+      scale = re4gx::HeatGuard::Level(heatGuard.step, scale, heatShown, heatSpared(), re4gx::HeatKeep::Most(optHeatKeep.load()));
     replayGx(scale);
     const bool vulkan = gxVulkan() && !vulkanFailed;
     if (vulkan && !vkWindow)
@@ -3210,7 +3212,7 @@ bool drawGx() {
   // real-time shadows (every build since 16.11.2026; Off: 0, nothing of them runs)
   static const int shadowsEnv = getenv("RE4_GX_SHADOWS") ? atoi(getenv("RE4_GX_SHADOWS")) : -1;
   const int shadowsChosen = shadowsEnv >= 0 ? shadowsEnv : optShadows.load();
-  const int shadowsWanted = shadowsEnv >= 0 ? shadowsEnv : heatGuard.step >= 2 && !benchForcing() ? 0 : std::min(shadowsChosen, dynShadowCap.load());
+  const int shadowsWanted = shadowsEnv >= 0 ? shadowsEnv : heatLess(2, re4gx::HeatKeep::kShadows) ? 0 : std::min(shadowsChosen, dynShadowCap.load());
   gx->SetShadows(shadowsWanted);
   // the core's part of them, asked once while they are wanted and the core runs (16.11.2026: on the device the menu
   // said "on" and nothing changed, and nothing in the log said why): a core built before them, or one that knows
@@ -3241,7 +3243,7 @@ bool drawGx() {
   gx->SetFlares(optFlares.load() != 0 || flaresEnv);
   // (not in cutscenes: the shadow comes after everything see-through, so it lay on the police car's windscreen as black lines;
   // DevJunior's pictures of 24.12.2026)
-  gx->SetLightFx((frame.valid && (frame.screen & RE4_CORE_SCREEN_EVENT)) || heatLess(2) ? 0 : optLightFx.load());
+  gx->SetLightFx((frame.valid && (frame.screen & RE4_CORE_SCREEN_EVENT)) || heatLess(2, re4gx::HeatKeep::kFigure) ? 0 : optLightFx.load());
   {
     int tune[10];
     for (int i = 0; i < 10; i++)
@@ -3250,7 +3252,7 @@ bool drawGx() {
   }
   gx->SetFlareHalos(optFlares.load() != 1);
   gx->SetDofStrong(optDof.load() == 2);
-  gx->SetDofOff(heatLess(3));
+  gx->SetDofOff(heatLess(3, re4gx::HeatKeep::kBlur));
   gx->SetDofStatic(optDofStatic.load() != 0);
   static const bool mergeEnv = getenv("RE4_GX_MERGE") && *getenv("RE4_GX_MERGE") == '1';
   // not with Vulkan (question of the project owner, 09.11.2026): its draw calls are cheap, merging only adds pipelines
@@ -3570,7 +3572,7 @@ bool drawGx() {
     // Snapdragon 460: Auto felt as choppy as Aggressive); its own line says when, so no line here for it)
     const bool autoOn = optSkipAuto.load() != 0 && autoSkip.on;
     const int cpuSkip = smoothOn ? 0 : optCpuSkip.load() != 0 ? 1 : autoOn && autoSkip.cpu ? 2 : 0;
-    const int farPoses = optFarPoses.load() != 0 || heatLess(1) ? 1 : 0;
+    const int farPoses = optFarPoses.load() != 0 || heatLess(1, re4gx::HeatKeep::kFar) ? 1 : 0;
     if (api.setFarPoses && farPoses != farPosesSent) {
       api.setFarPoses(farPoses);
       farPosesSent = farPoses;
@@ -3797,6 +3799,7 @@ bool drawGx() {
                          warmBattery.load() * 0.1f, thermalStatus.load(), h, optHeatCare.load()))
         LOG("heat: step %d -> %d (the processor %.0f degrees over the last while, now %.0f%s): %s", was, heatGuard.step,
             heatGuard.mean, c * 0.1, heatText().c_str(),
+            // (less what the menu keeps: setHeatKeep's line)
             heatGuard.step >= 3   ? "less resolution twice, no real-time shadows, no depth effects for now"
             : heatGuard.step == 2 ? "less resolution, no real-time shadows, no figure depth for now"
             : heatGuard.step == 1 ? "less resolution for now"
@@ -3842,7 +3845,7 @@ bool drawGx() {
     }
     // the level the menu or Dynamic wants, less the heat's share
     if (!between && !benchForcing() && heatWanted > 0) {
-      const int level = re4gx::HeatGuard::Level(heatGuard.step, heatWanted, heatShown, heatSpared());
+      const int level = re4gx::HeatGuard::Level(heatGuard.step, heatWanted, heatShown, heatSpared(), re4gx::HeatKeep::Most(optHeatKeep.load()));
       if (level != gx->Halves()) {
         // no in-between picture across the change (a chunk taken ahead, skipNext, is not run yet:
         // it stays and is drawn at the next refresh; the core sends only what changed)
@@ -5525,6 +5528,18 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setHeatCare(
   const int want = mode >= 0 && mode <= 2 ? mode : 1;
   if (optHeatCare.exchange(want) != want)
     LOG("heat care: %s", want == 0 ? "off" : want == 1 ? "automatic" : "always cool");
+}
+
+// What "Heat care" leaves alone (HeatKeep's bits and the halves of resolution it may take): the menu.
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setHeatKeep(JNIEnv *, jclass, jint keep) {
+  using re4gx::HeatKeep;
+  if (optHeatKeep.exchange(keep) == keep)
+    return;
+  const int most = HeatKeep::Most(keep);
+  LOG("heat care: resolution %s; kept: shadows %s, figure depth %s, blur %s, far enemies %s",
+      most == 0 ? "as chosen" : most == 1 ? "half a level less at most" : "as the steps say",
+      keep & HeatKeep::kShadows ? "yes" : "no", keep & HeatKeep::kFigure ? "yes" : "no",
+      keep & HeatKeep::kBlur ? "yes" : "no", keep & HeatKeep::kFar ? "yes" : "no");
 }
 
 // Merged draw calls (experimental): draws that differ only in their matrices in one call (drawGx).

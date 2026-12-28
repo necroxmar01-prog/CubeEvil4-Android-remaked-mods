@@ -522,6 +522,15 @@
     <string name="ingame_heat_auto">Автоматически</string>
     <string name="ingame_heat_always">Всегда прохладно</string>
     <string name="ingame_heat_care_help">Защита от нагрева: когда телефон нагревается, приложение сначала немного снижает разрешение, затем отключает тени в реальном времени и, наконец, ещё раз снижает разрешение и убирает размытие дали. 60 FPS остаются, после остывания всё возвращается. «Всегда прохладно» включает всё сразу. Игра во время зарядки сильно добавляет тепла.</string>
+    <string name="ingame_heat_resolution">Разрешение при охлаждении</string>
+    <string name="ingame_heat_res_low">Ниже</string>
+    <string name="ingame_heat_res_mid">Немного ниже</string>
+    <string name="ingame_heat_res_full">Выбранное</string>
+    <string name="ingame_heat_keep_shadows">Оставить тени</string>
+    <string name="ingame_heat_keep_figure">Оставить глубину фигур</string>
+    <string name="ingame_heat_keep_blur">Оставить размытие дали</string>
+    <string name="ingame_heat_keep_far">Оставить дальних врагов</string>
+    <string name="ingame_heat_keep_help">Здесь выбирается, что может отключать защита от нагрева в режимах «Автоматически» и «Всегда прохладно». «Выбранное» рисует в разрешении из меню, даже выше разрешения экрана. Оставленное работает и при охлаждении; чем больше оставлено, тем сильнее греется телефон.</string>
     <string name="ingame_vk_bandwidth_help">Только Vulkan: экономит пропускную способность памяти на чипах Mali и Adreno; изображение не меняется.</string>
     <string name="ingame_skip_or_smooth">Пропуск кадров и 60 FPS исключают друг друга: включение одного выключает другое.</string>
     <string name="ingame_merge_help">Объединяет несколько объектов в один вызов графического драйвера. Может помочь телефонам с медленным драйвером (например, GPU Mali); не действует при 60 FPS.</string>
