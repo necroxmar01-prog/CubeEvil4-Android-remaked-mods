@@ -258,9 +258,12 @@ final class CoopScreen extends AppWindow {
     second.setTextColor(together ? GREEN_INK : CoreMenu.INK);
     final boolean here = (now & TwoPlayers.HERE) != 0, there = together && (now & TwoPlayers.THERE) != 0;
     final boolean ready = (now & TwoPlayers.READY) != 0, his = together && (now & TwoPlayers.HIS_READY) != 0;
-    secondLine.setText(!together ? R.string.ingame_coop_second_line : there ? R.string.ingame_lobby_he_plays
+    // (looking on the same Wi-Fi: this device's address, above the long texts that scroll)
+    final String at = together || far || role == TwoPlayers.OFF ? "" : TwoPlayers.here();
+    if (!at.isEmpty()) secondLine.setText(s(R.string.ingame_two_here, at));
+    else secondLine.setText(!together ? R.string.ingame_coop_second_line : there ? R.string.ingame_lobby_he_plays
         : his ? R.string.ingame_lobby_he_ready : R.string.ingame_lobby_he_not);
-    secondLine.setTextColor(his || there ? GREEN_INK : CoreMenu.MUTED);
+    secondLine.setTextColor(his || there ? GREEN_INK : at.isEmpty() ? CoreMenu.MUTED : CoreMenu.INK);
     lobby.setVisibility(role == TwoPlayers.OFF || here ? View.GONE : View.VISIBLE);
     hints.setVisibility(lobby.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
     info.setVisibility(together ? View.GONE : View.VISIBLE);
@@ -277,10 +280,10 @@ final class CoopScreen extends AppWindow {
     final boolean late = lookingSince != 0 && android.os.SystemClock.uptimeMillis() - lookingSince > 15000;
     state.setText(together && !here ? s(R.string.ingame_coop_here) : late ? s(R.string.ingame_two_not_found) : told(role, far, now, room));
     final TwoPlayers.Mods m = host.mods();
-    final String ms = TwoPlayers.delay(now), at = together || far || role == TwoPlayers.OFF ? "" : TwoPlayers.here();
+    final String ms = TwoPlayers.delay(now);
     delay.setText(m != null && m.phase == TwoPlayers.MODS_LOADING
         ? s(R.string.ingame_two_mods_loading, TwoPlayers.megabytes(m.done), TwoPlayers.megabytes(m.total))
-        : at.isEmpty() ? s(R.string.ingame_coop_delay, ms.isEmpty() ? "--" : ms) : s(R.string.ingame_two_here, at));
+        : s(R.string.ingame_coop_delay, ms.isEmpty() ? "--" : ms));
   }
 
   private String told(int role, boolean far, int now, CoopRoom room) {
