@@ -62,6 +62,7 @@ void GxRenderer::SetFigureLight(int level) { impl_->SetFigureLight(level); }
 void GxRenderer::SetShadows(int level) { impl_->SetShadows(level); }
 void GxRenderer::SetDofStrong(bool on) { impl_->SetDofStrong(on); }
 void GxRenderer::SetDofStatic(bool on) { impl_->SetDofStatic(on); }
+void GxRenderer::SetDofOff(bool on) { impl_->SetDofOff(on); }
 void GxRenderer::SetTexturePackKeep(unsigned groups) { impl_->SetTexturePackKeep(groups); }
 void GxRenderer::SetTexturePack(std::shared_ptr<const TexPack> pack, unsigned firstLevel, std::size_t budgetBytes) {
   impl_->SetTexturePack(std::move(pack), firstLevel, budgetBytes);
