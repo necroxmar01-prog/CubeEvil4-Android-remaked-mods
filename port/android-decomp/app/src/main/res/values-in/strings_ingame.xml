@@ -1280,4 +1280,8 @@
     <string name="ingame_achv_49_text">Biarkan Ashley mengalahkan 15 musuh dengan pistolnya</string>
     <string name="ingame_achv_50">Tanpa Ampun</string>
     <string name="ingame_achv_50_text">Selesaikan satu bab dengan tantangan musuh di Mimpi buruk</string>
+    <string name="ingame_two_same_role">Keduanya memilih hal yang sama: satu harus jadi tuan rumah, satunya bergabung.</string>
+    <string name="ingame_two_here">Perangkat ini: %1$s</string>
+    <string name="ingame_two_not_found">Belum ada yang ditemukan. Angka awal “Perangkat ini” harus sama di keduanya. Jika tidak, sambungkan ke Wi-Fi yang sama dan matikan VPN. Internet dengan kode juga bisa dipakai di Wi-Fi yang sama.</string>
+    <string name="ingame_shop_approve_all">Setujui semua yang menunggu (%1$d)</string>
 </resources>

@@ -35,7 +35,7 @@ public class MenuPagesTest {
     /** The other player's packs on their way. */
     @Implementation public static void load() { }
     @Implementation public static int cheatAction(int what) { return 1; }
-    @Implementation public static String netCodes(String text) { return text.startsWith("mods:") ? "+2\t5242880\t10485760" : "+"; }
+    @Implementation public static String netCodes(String text) { return text.startsWith("mods:") ? "+2\t5242880\t10485760" : text.equals("net:here") ? "+192.168.1.23" : "+"; }
   }
 
   private static Object field(Object owner, String name) throws Exception {
@@ -394,6 +394,16 @@ public class MenuPagesTest {
       cards[2].performClick();  // host over the Wi-Fi: no code
       assertEquals(TwoPlayers.HOST, TwoPlayers.chosen());
       assertEquals(android.view.View.GONE, ((android.view.View) field(screen, "codeBox")).getVisibility());
+      state[0] = 1 | 16;
+      screen.refresh();
+      Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(17));
+      screen.refresh();
+      assertTrue(words(screen), words(screen).contains("192.168.1.23") && words(screen).contains(screen.getContext().getString(R.string.ingame_two_not_found)));
+      draw(screen, "cooplan");
+      state[0] = 8 | 16;
+      screen.refresh();
+      assertTrue(words(screen), words(screen).contains(screen.getContext().getString(R.string.ingame_two_same_role)));
+      state[0] = 0;
       cards[1].performClick();  // over the internet: the room's letters
       state[0] = 6 | 16;
       room.tick(1000);

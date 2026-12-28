@@ -1289,4 +1289,8 @@
     <string name="ingame_achv_49_text">Haz que Ashley derrote a 15 enemigos con su pistola</string>
     <string name="ingame_achv_50">Sin piedad</string>
     <string name="ingame_achv_50_text">Termina un capítulo con el reto de enemigos en Pesadilla</string>
+    <string name="ingame_two_same_role">Los dos eligieron lo mismo: uno debe ser Anfitrión y el otro Unirse.</string>
+    <string name="ingame_two_here">Este equipo: %1$s</string>
+    <string name="ingame_two_not_found">Aún no aparece nadie. Los primeros números de «Este equipo» deben coincidir en los dos. Si no, conéctenlos a la misma Wi-Fi y apaguen la VPN. También pueden usar Internet con código; sirve en la misma Wi-Fi.</string>
+    <string name="ingame_shop_approve_all">Aprobar a todos los pendientes (%1$d)</string>
 </resources>

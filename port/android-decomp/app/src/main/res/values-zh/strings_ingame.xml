@@ -1282,4 +1282,8 @@
     <string name="ingame_achv_49_text">让 Ashley 用手枪击败 15 名敌人</string>
     <string name="ingame_achv_50">毫不留情</string>
     <string name="ingame_achv_50_text">在敌人挑战为噩梦时完成一个章节</string>
+    <string name="ingame_two_same_role">两台设备选择了相同的角色：一台要当主机，另一台要加入。</string>
+    <string name="ingame_two_here">本设备：%1$s</string>
+    <string name="ingame_two_not_found">还没有找到对方。两台设备上“本设备”的前几个数字应当相同；如果不同，请连接同一个 Wi-Fi 并关闭 VPN。也可以使用互联网加代码，在同一 Wi-Fi 下同样可用。</string>
+    <string name="ingame_shop_approve_all">批准所有待处理的人（%1$d）</string>
 </resources>

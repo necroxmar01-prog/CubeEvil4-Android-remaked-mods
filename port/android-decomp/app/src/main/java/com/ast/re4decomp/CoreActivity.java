@@ -401,6 +401,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     }
   };
   private android.net.wifi.WifiManager.WifiLock wifiAwake;
+  private android.net.wifi.WifiManager.MulticastLock wifiAll;
   /** While two play over Wi-Fi it must not doze: answers came seconds late or not at all (reports of 25.12.2026). */
   private void keepWifiAwake(boolean on) {
     try {
@@ -411,8 +412,12 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         wifiAwake = wifi.createWifiLock(android.os.Build.VERSION.SDK_INT >= 29 ? android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
             : android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "CubeEvil4:players");
         wifiAwake.setReferenceCounted(false);
+        // (without it many phones drop what is sent to the whole network: the search, 27.12.2026)
+        wifiAll = wifi.createMulticastLock("CubeEvil4:players");
+        wifiAll.setReferenceCounted(false);
       }
       if (on) wifiAwake.acquire(); else wifiAwake.release();
+      if (on) wifiAll.acquire(); else wifiAll.release();
     } catch (RuntimeException e) {
       Log.w(TAG, "keeping the Wi-Fi awake: " + e);
     }

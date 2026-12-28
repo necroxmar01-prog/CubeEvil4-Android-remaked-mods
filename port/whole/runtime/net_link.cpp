@@ -30,11 +30,12 @@ namespace {
 
 constexpr uint32_t kMagic = 0x4D324543;  // "CE2M"
 constexpr uint16_t kVersion = 6;         // raised with every change of the messages (here or in netplay.cpp)
-constexpr long long kAskEvery = 500, kSweepEvery = 3000, kCallEvery = 300, kLifeEvery = 500, kAgainAfter = 80;
+constexpr long long kAskEvery = 500, kRoleFor = 4000, kCallEvery = 300, kLifeEvery = 500, kAgainAfter = 80;
 constexpr long long kSilentAfter = 3000, kGoneAfter = 180000, kGoneFar = 45000;  // (far: then both call each other again)
 // one who was let in and never says a word, or falls silent, must not keep the others out (reports of 25.12.2026: three minutes)
 constexpr long long kProveIn = 8000, kStrangerAfter = 5000;
 constexpr long long kStunFirst = 700, kStunRest = 15000, kStunWait = 6000, kNoWayAfter = 40000;
+constexpr uint32_t kSweepStep = 64;  // addresses asked one by one with every asking (all at once drowned the answers in address questions)
 constexpr size_t kMaxWaiting = 256, kMaxIn = 512, kFlying = 8;
 
 enum Kind : uint8_t { kAsk, kWelcome, kOtherVersion, kLife, kLifeBack, kData, kSure, kGot, kBye, kCall, kBulk };
@@ -88,6 +89,7 @@ bool privateAddress(uint32_t a)
 struct Place {
     uint8_t ip[16] = {};
     uint16_t port = 0;  // host byte order
+    int via = 0;        // the interface it came by or shall leave by, 0 any (no part of the address)
 
     static Place v4(uint32_t a, unsigned port)
     {
@@ -237,7 +239,7 @@ struct Re4NetLink {
     Place peer;
     uint32_t session = 0;  // 0: alone
     uint32_t asked = 0;    // the joining device's number for its next session
-    long long heard = 0, since = 0, swept = -100000;  // (since: together; swept: every address asked)
+    long long heard = 0, since = 0, sameRole = -100000;  // (since: together; sameRole: last heard of one with this device's role)
     bool proved = false;   // something of this session came from the other one
     long long asks = 0, life = 0, sureSent = 0;
     uint32_t dataOut = 0, dataIn = 0;
@@ -255,6 +257,11 @@ struct Re4NetLink {
     uint8_t stunId[12] = {};
     long long stunAsked = -100000, opened = 0, calling = 0;
     bool stunAnswered = false;
+    // the local network
+    uint32_t sweepAt = 0, here = 0;
+    long long lookSaid = -100000;
+    int foundNets = -1;
+    unsigned strange = 0;  // messages of ours heard while looking
 
     void rawTo(const Place& to, const void* b, size_t n)
     {
@@ -270,6 +277,25 @@ struct Re4NetLink {
             a.sin_family = AF_INET;
             a.sin_port = htons(to.port);
             a.sin_addr.s_addr = htonl(to.v4Address());
+            if (to.via > 0) {
+                iovec part{const_cast<void*>(b), n};
+                alignas(cmsghdr) char room[CMSG_SPACE(sizeof(in_pktinfo))] = {};
+                msghdr m{};
+                m.msg_name = &a;
+                m.msg_namelen = sizeof a;
+                m.msg_iov = &part;
+                m.msg_iovlen = 1;
+                m.msg_control = room;
+                m.msg_controllen = sizeof room;
+                cmsghdr* c = CMSG_FIRSTHDR(&m);
+                c->cmsg_level = IPPROTO_IP;
+                c->cmsg_type = IP_PKTINFO;
+                c->cmsg_len = CMSG_LEN(sizeof(in_pktinfo));
+                in_pktinfo way{};
+                way.ipi_ifindex = to.via;
+                memcpy(CMSG_DATA(c), &way, sizeof way);
+                if (sendmsg(fd, &m, 0) >= 0) return;  // (else as the system wants)
+            }
             (void) sendto(fd, b, n, 0, reinterpret_cast<const sockaddr*>(&a), sizeof a);
         }
     }
@@ -351,32 +377,62 @@ struct Re4NetLink {
         return false;
     }
 
-    // The whole network at once, and now and then every address by itself (some access points swallow the first kind; all of them
-    // each second drowned the answers in address questions)
-    void ask()
+    // The joining one asks, the host calls (he is asked then). Every network this device is on: the whole of it at once, and
+    // kSweepStep of its addresses by themselves (some access points swallow the first kind), the next ones the next time
+    void look()
     {
+        const Kind kind = host ? kCall : kAsk;
         if (onlyPeer) {
-            put(Place::v4(onlyPeer, port), kAsk, 0, nullptr, 0);
+            if (!host) put(Place::v4(onlyPeer, port), kAsk, 0, nullptr, 0);
             return;
         }
-        const bool sweep = asks - swept >= kSweepEvery;
-        if (sweep) swept = asks;
-        ifreq list[16];
+        ifreq list[64];
         ifconf c{};
         c.ifc_len = sizeof list;
         c.ifc_req = list;
         if (ioctl(fd, SIOCGIFCONF, &c) < 0) return;
+        int nets = 0;
+        uint32_t steps = 0;
+        const uint32_t first = here;
+        here = 0;
         for (int i = 0; i < c.ifc_len / static_cast<int>(sizeof(ifreq)); i++) {
             const uint32_t own = ntohl(reinterpret_cast<const sockaddr_in*>(&list[i].ifr_addr)->sin_addr.s_addr);
-            ifreq f = list[i];
+            ifreq f = list[i], m = list[i], x = list[i];
             if (!privateAddress(own) || ioctl(fd, SIOCGIFFLAGS, &f) < 0 || !(f.ifr_flags & IFF_UP) ||
                 !(f.ifr_flags & IFF_BROADCAST)) {
                 continue;  // (the mobile network's is point to point)
             }
-            for (uint32_t k = sweep ? 1 : 255; k <= 255; k++) {
-                const uint32_t a = (own & 0xFFFFFF00u) | k;
-                if (a != own) put(Place::v4(a, port), kAsk, 0, nullptr, 0);
+            uint32_t mask = 0xFFFFFF00u;
+            if (ioctl(fd, SIOCGIFNETMASK, &m) == 0) {
+                const uint32_t got = ntohl(reinterpret_cast<const sockaddr_in*>(&m.ifr_addr)->sin_addr.s_addr);
+                if (got && got != 0xFFFFFFFFu) mask = got;
             }
+            const int via = ioctl(fd, SIOCGIFINDEX, &x) == 0 ? x.ifr_ifindex : 0;
+            nets++;
+            if (!here || strncmp(list[i].ifr_name, "wlan0", 6) == 0) here = own;
+            auto to = [&](uint32_t a) {
+                Place p = Place::v4(a, port);
+                p.via = via;
+                put(p, kind, 0, nullptr, 0);
+            };
+            to(own | ~mask);
+            if ((own | 0xFFu) != (own | ~mask)) to(own | 0xFFu);  // (harmless where it is one device's address)
+            // a larger network than 1022 addresses: the part this device is in
+            const uint32_t part = mask < 0xFFFFFC00u ? 0xFFFFFC00u : mask, size = ~part + 1;
+            steps = std::max(steps, size);
+            for (uint32_t k = 0; k < std::min(kSweepStep, size); k++) {
+                const uint32_t a = (own & part) | ((sweepAt + k) & ~part);
+                if (a != own && (a & ~mask) != 0 && a != (own | ~mask)) to(a);
+            }
+        }
+        sweepAt = steps && sweepAt + kSweepStep < steps ? sweepAt + kSweepStep : 0;
+        if (state == kNetLooking && !nets) state = kNetNoNetwork;
+        if (state == kNetNoNetwork && nets) state = kNetLooking;
+        if (nets != foundNets || here != first || asks - lookSaid >= 15000) {
+            foundNets = nets;
+            lookSaid = asks;
+            re4_log("net: %s on %d network%s, this device %u.%u.%u.%u, a network of %u addresses, %u of ours heard", host ? "calling" : "asking", nets,
+                    nets == 1 ? "" : "s", here >> 24, here >> 16 & 255, here >> 8 & 255, here & 255, steps, strange);
         }
     }
 
@@ -511,6 +567,20 @@ struct Re4NetLink {
             }
             return;
         }
+        if (!far && !session && !onlyPeer && (h.kind == kAsk || h.kind == kCall)) {
+            if (ownAddress(from)) return;  // (its own broadcast)
+            strange++;
+            if ((h.kind == kAsk) != (host != 0)) {  // he looks for what this one looks for
+                if (state == kNetLooking) re4_log("net: another device %s as well", host ? "hosts" : "wants to join");
+                sameRole = now;
+                state = kNetSameRole;
+                return;
+            }
+            if (h.kind == kCall) {
+                putKeyed(from, kAsk);
+                return;
+            }
+        }
         if (h.kind == kAsk) {
             if (!host || !keyed(data, n)) return;
             if (h.session != session && ownAddress(from)) return;
@@ -600,9 +670,12 @@ struct Re4NetLink {
     bool openSocket()
     {
         const bool lone = onlyPeer == INADDR_LOOPBACK || stunOnly == INADDR_LOOPBACK;
-        const unsigned at = host && !far ? port : 0;
+        // both at the same port, so that either can call the other; one device with both (tests) or with the old one still
+        // open: the joining one at any
+        unsigned at = !far && (host || !onlyPeer) ? port : 0;
         int s = -1;
         bool both = false;
+        const int one = 1;
         if (far && !lone) {
             s = socket(AF_INET6, SOCK_DGRAM | SOCK_CLOEXEC, 0);
             int off = 0;
@@ -621,10 +694,16 @@ struct Re4NetLink {
             a.sin_family = AF_INET;
             a.sin_port = htons(static_cast<uint16_t>(at));
             a.sin_addr.s_addr = htonl(lone ? INADDR_LOOPBACK : INADDR_ANY);
-            if (s < 0 || bind(s, reinterpret_cast<sockaddr*>(&a), sizeof a) < 0) {
+            bool bound = s >= 0 && bind(s, reinterpret_cast<sockaddr*>(&a), sizeof a) == 0;
+            if (!bound && s >= 0 && !host && at) {
+                a.sin_port = 0;
+                bound = bind(s, reinterpret_cast<sockaddr*>(&a), sizeof a) == 0;
+            }
+            if (!bound) {
                 if (s >= 0) close(s);
                 return false;
             }
+            if (!far) (void) setsockopt(s, IPPROTO_IP, IP_PKTINFO, &one, sizeof one);
         }
         int on = 1, room = 512 * 1024;
         (void) setsockopt(s, SOL_SOCKET, SO_BROADCAST, &on, sizeof on);
@@ -687,8 +766,16 @@ struct Re4NetLink {
             std::lock_guard<std::mutex> g(m);
             for (int k = 0; got > 0 && k < 64; k++) {
                 sockaddr_storage raw{};
-                socklen_t fl = sizeof raw;
-                const ssize_t n = recvfrom(fd, b.data(), b.size(), MSG_DONTWAIT, reinterpret_cast<sockaddr*>(&raw), &fl);
+                iovec part{b.data(), b.size()};
+                alignas(cmsghdr) char room[128];
+                msghdr came{};
+                came.msg_name = &raw;
+                came.msg_namelen = sizeof raw;
+                came.msg_iov = &part;
+                came.msg_iovlen = 1;
+                came.msg_control = room;
+                came.msg_controllen = sizeof room;
+                const ssize_t n = recvmsg(fd, &came, MSG_DONTWAIT);
                 if (n < 0) break;
                 Place from;
                 if (raw.ss_family == AF_INET6) {
@@ -698,6 +785,12 @@ struct Re4NetLink {
                 } else {
                     const auto* a = reinterpret_cast<const sockaddr_in*>(&raw);
                     from = Place::v4(ntohl(a->sin_addr.s_addr), ntohs(a->sin_port));
+                    for (cmsghdr* c = CMSG_FIRSTHDR(&came); !far && !onlyPeer && c; c = CMSG_NXTHDR(&came, c)) {
+                        if (c->cmsg_level != IPPROTO_IP || c->cmsg_type != IP_PKTINFO) continue;
+                        in_pktinfo way{};
+                        memcpy(&way, CMSG_DATA(c), sizeof way);
+                        from.via = way.ipi_ifindex;  // the answer leaves where this came in
+                    }
                 }
                 take(b.data(), static_cast<int>(n), from);
             }
@@ -737,9 +830,10 @@ struct Re4NetLink {
                         re4_log("net: no way to the other device yet: nothing from it in %lld s", kNoWayAfter / 1000);
                     }
                 }
-            } else if (!host && now - asks >= kAskEvery) {
+            } else if (now - asks >= kAskEvery) {
                 asks = now;
-                ask();
+                if (state == kNetSameRole && now - sameRole >= kRoleFor) state = kNetLooking;
+                look();
             }
             return;
         }
@@ -855,6 +949,14 @@ void re4_net_say(Re4NetLink* l, uint8_t what)
     if (!l || l->says.exchange(what) == what) return;
     std::lock_guard<std::mutex> g(l->m);
     if (l->session) l->tellLife(nowMs());
+}
+
+void re4_net_here(Re4NetLink* l, char* out)
+{
+    out[0] = 0;
+    if (!l || l->stop) return;
+    std::lock_guard<std::mutex> g(l->m);
+    if (const uint32_t a = l->here) snprintf(out, 16, "%u.%u.%u.%u", a >> 24, a >> 16 & 255, a >> 8 & 255, a & 255);
 }
 
 uint8_t re4_net_heard(Re4NetLink* l) { return l && !l->stop ? l->heardSay.load() : 0; }

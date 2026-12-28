@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- two players over Wi-Fi: it stays awake meanwhile (CoreActivity.keepWifiAwake) -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- two players on the same Wi-Fi: hear what is sent to the whole network -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- largeHeap: on 64 bit the core takes MEM1 from ART's large object space
          (core_mode.cpp holdMem1InLargeObjectSpace), for a moment with up to
          about 250 MB of arrays that count as Java memory -->

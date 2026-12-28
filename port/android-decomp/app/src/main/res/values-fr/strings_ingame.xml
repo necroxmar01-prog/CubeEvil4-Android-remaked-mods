@@ -1291,4 +1291,8 @@
     <string name="ingame_achv_49_text">Laissez Ashley vaincre 15 ennemis avec son pistolet</string>
     <string name="ingame_achv_50">Sans pitié</string>
     <string name="ingame_achv_50_text">Terminez un chapitre avec le défi des ennemis sur Cauchemar</string>
+    <string name="ingame_two_same_role">Vous avez choisi la même chose\u00A0: l\'un doit héberger, l\'autre rejoindre.</string>
+    <string name="ingame_two_here">Cet appareil\u00A0: %1$s</string>
+    <string name="ingame_two_not_found">Personne pour l\'instant. Les premiers nombres de «\u00A0Cet appareil\u00A0» doivent être les mêmes sur les deux. Sinon, connectez-les au même Wi-Fi et coupez le VPN. Internet avec un code marche aussi sur le même Wi-Fi.</string>
+    <string name="ingame_shop_approve_all">Approuver toutes les demandes (%1$d)</string>
 </resources>

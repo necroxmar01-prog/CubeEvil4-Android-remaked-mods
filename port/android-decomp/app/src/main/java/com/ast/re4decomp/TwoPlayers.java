@@ -7,7 +7,7 @@ package com.ast.re4decomp;
 final class TwoPlayers {
   static final int OFF = 0, HOST = 1, JOIN = 2;
   private static final int COMMAND = 30, STATE = 33, FAR = 33;  // (FAR + HOST, FAR + JOIN)
-  private static final int LOOKING = 1, TOGETHER = 2, SILENT = 3, VERSION = 4, NO_NETWORK = 5, NEED_CODE = 6, NO_WAY = 7;
+  private static final int LOOKING = 1, TOGETHER = 2, SILENT = 3, VERSION = 4, NO_NETWORK = 5, NEED_CODE = 6, NO_WAY = 7, SAME_ROLE = 8;
   /** The connection's kind, kept (CoreActivity.GAME_PREFS): true the internet. */
   static final String INTERNET = "two_players_internet";
 
@@ -97,6 +97,12 @@ final class TwoPlayers {
   /** This device's code for the internet, "" while it is not known. */
   static String code() { return own(CoreBridge.netCodes("")); }
 
+  /** This device's address on the local network, "" none: with it two players see whether they are on the same one. */
+  static String here() { return own(CoreBridge.netCodes("net:here")); }
+
+  /** On the same Wi-Fi, and still looking. */
+  static boolean looksHere(int state) { return !internet && (state & 15) == LOOKING; }
+
   /** The other one's code, anywhere in a pasted message; false: none in it that can be used. */
   static boolean enter(String text) { return CoreBridge.netCodes(text == null ? "" : text).startsWith("+"); }
 
@@ -131,6 +137,7 @@ final class TwoPlayers {
       case NO_NETWORK: return R.string.ingame_two_no_network;
       case NEED_CODE: return R.string.ingame_two_need_code;
       case NO_WAY: return R.string.ingame_two_no_way;
+      case SAME_ROLE: return R.string.ingame_two_same_role;
       default: return 0;
     }
   }

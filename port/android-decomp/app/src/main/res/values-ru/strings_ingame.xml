@@ -1293,4 +1293,8 @@
     <string name="ingame_achv_49_text">Пусть Эшли победит 15 врагов из своего пистолета</string>
     <string name="ingame_achv_50">Без пощады</string>
     <string name="ingame_achv_50_text">Завершите главу с испытанием врагов на уровне «Кошмар»</string>
+    <string name="ingame_two_same_role">Оба выбрали одно и то же: один должен быть хозяином, другой — присоединиться.</string>
+    <string name="ingame_two_here">Это устройство: %1$s</string>
+    <string name="ingame_two_not_found">Пока никого. Первые числа в строке «Это устройство» должны совпадать на обоих. Если нет, подключите оба к одной сети Wi-Fi и выключите VPN. Интернет с кодом работает и в одной сети Wi-Fi.</string>
+    <string name="ingame_shop_approve_all">Одобрить всех ожидающих (%1$d)</string>
 </resources>

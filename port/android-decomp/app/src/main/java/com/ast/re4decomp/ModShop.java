@@ -676,8 +676,17 @@ final class ModShop {
         rows[i] = p.name + "  ·  " + p.model + "\n" + (p.owner ? s(R.string.ingame_shop_owner) : s(p.status.equals("approved")
             ? R.string.ingame_shop_state_in : p.status.equals("blocked") ? R.string.ingame_shop_state_out : R.string.ingame_shop_state_asks));
       }
-      show(box(R.string.ingame_shop_people).setItems(rows, (d, i) -> person(all.get(i)))
-          .setNegativeButton(android.R.string.cancel, null));
+      AlertDialog.Builder b = box(R.string.ingame_shop_people).setItems(rows, (d, i) -> person(all.get(i)))
+          .setNegativeButton(android.R.string.cancel, null);
+      // (DevJunior, 27.12.2026: "administrar el acceso 1 x 1 será muy mal para mí")
+      final List<ShopClient.Person> wait = new java.util.ArrayList<>();
+      for (ShopClient.Person p : all) if (!p.owner && p.status.equals("pending")) wait.add(p);
+      if (wait.size() > 1) b.setPositiveButton(s(R.string.ingame_shop_approve_all, wait.size()), (d, w) ->
+          run(s(R.string.ingame_shop_connecting), x -> {
+            for (ShopClient.Person p : wait) { if (x.get()) break; client.setStatus(p.id, "approved"); }
+            return "";
+          }, x -> people(), this::people));
+      show(b);
     }, null);
   }
 

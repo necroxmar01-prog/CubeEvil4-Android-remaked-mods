@@ -1285,4 +1285,8 @@
     <string name="ingame_achv_49_text">Ashley से उसकी पिस्तौल से 15 दुश्मनों को हरवाएँ</string>
     <string name="ingame_achv_50">कोई रहम नहीं</string>
     <string name="ingame_achv_50_text">दुश्मन चुनौती को दुःस्वप्न पर रखकर एक अध्याय पूरा करें</string>
+    <string name="ingame_two_same_role">दोनों ने एक ही चुना: एक को होस्ट बनना है और दूसरे को जुड़ना है।</string>
+    <string name="ingame_two_here">यह डिवाइस: %1$s</string>
+    <string name="ingame_two_not_found">अभी कोई नहीं मिला। “यह डिवाइस” के शुरुआती अंक दोनों पर एक जैसे होने चाहिए। नहीं तो दोनों को एक ही Wi-Fi से जोड़ें और VPN बंद करें। कोड के साथ इंटरनेट भी उसी Wi-Fi पर चलता है।</string>
+    <string name="ingame_shop_approve_all">सभी लंबित को मंज़ूरी दें (%1$d)</string>
 </resources>

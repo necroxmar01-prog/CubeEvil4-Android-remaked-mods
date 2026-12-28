@@ -2612,6 +2612,10 @@ int re4_net_mate(Vec* head, f32* left)
 int re4_net_codes(const char* peer, char* out)
 {
     Re4NetLink* const l = gCurrent.load();
+    if (peer && strcmp(peer, "net:here") == 0) {  // this device's address on the local network
+        re4_net_here(l, out);
+        return 1;
+    }
     const int ok = !peer || !*peer || re4_net_peer_code(l, peer);
     re4_net_code(l, out);
     return ok;

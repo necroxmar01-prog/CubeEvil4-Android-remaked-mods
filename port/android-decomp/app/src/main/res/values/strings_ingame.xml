@@ -1304,4 +1304,8 @@
     <string name="ingame_achv_49_text">Let Ashley defeat 15 enemies with her pistol</string>
     <string name="ingame_achv_50">No Mercy</string>
     <string name="ingame_achv_50_text">Finish a chapter with the enemy challenge on Nightmare</string>
+    <string name="ingame_two_same_role">Both devices chose the same: one must host and the other must join.</string>
+    <string name="ingame_two_here">This device: %1$s</string>
+    <string name="ingame_two_not_found">Nobody found yet. The first numbers of “This device” should match on both. If not, connect both to the same Wi-Fi and turn off any VPN. You can also use Internet with a code; it works on the same Wi-Fi too.</string>
+    <string name="ingame_shop_approve_all">Approve everyone waiting (%1$d)</string>
 </resources>

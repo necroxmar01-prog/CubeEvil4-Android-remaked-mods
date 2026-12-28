@@ -1289,4 +1289,8 @@
     <string name="ingame_achv_49_text">Fai sconfiggere ad Ashley 15 nemici con la sua pistola</string>
     <string name="ingame_achv_50">Nessuna pietà</string>
     <string name="ingame_achv_50_text">Completa un capitolo con la sfida dei nemici su Incubo</string>
+    <string name="ingame_two_same_role">Avete scelto la stessa cosa: uno deve ospitare e l\'altro unirsi.</string>
+    <string name="ingame_two_here">Questo dispositivo: %1$s</string>
+    <string name="ingame_two_not_found">Ancora nessuno. I primi numeri di “Questo dispositivo” devono coincidere su entrambi. Altrimenti collegateli allo stesso Wi-Fi e spegnete la VPN. Internet con un codice funziona anche sullo stesso Wi-Fi.</string>
+    <string name="ingame_shop_approve_all">Approva tutte le richieste (%1$d)</string>
 </resources>

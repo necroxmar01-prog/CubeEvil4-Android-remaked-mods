@@ -27529,3 +27529,15 @@ DevJunior: „no funciona el cooperativo de Lan“ (ohne Bericht; im Code gefund
 - **Fehler aus (57):** „Bereit“ und „Start“ reisten mit der Figur, also nur, wenn das Spiel Bilder rechnet. Über das App-Menü geöffnet steht es: beide verbunden, keiner hörte vom anderen. Jetzt trägt der eigene Faden der Verbindung ein Byte (`re4_net_say`, `re4_net_heard`; bei jeder Änderung und zweimal je Sekunde), und die Frage der App rechnet den Raum mit (`lobbyNow`).
 - **Version der Verbindung 6:** (56) und (57) hatten Nachrichten geändert, ohne sie zu erhöhen. Verschiedene APKs verbanden sich und verstanden sich nicht; jetzt sagt das Fenster, dass die Versionen verschieden sind.
 - Test: zwei Verbindungen auf einem Rechner hören das Byte ohne ein Bild des Spiels; Raum mit Aufgeben und Start; i686, x86_64, armhf (dort nur die bekannte Film-Prüfung). Mit zwei Geräten ungetestet; ob es sein Fehler war, ist offen.
+
+### 27.12.2026 (61): Suche im selben WLAN
+
+DevJunior: „le ponía en lan y nunca se encontraban, seguían buscando“. Mit zwei Netz-Namensräumen auf einem Rechner nachgestellt (alte und neue Fassung):
+
+- **Netze größer als /24** (Mesh: 192.168.68.x und 192.168.70.x in einem Netz): gesucht wurde nur im eigenen /24. Jetzt gilt die Netzmaske, der Rundruf des ganzen Netzes und bis zu 1022 Adressen einzeln, je 64 alle halbe Sekunde.
+- **Anderer Weg bevorzugt** (mobile Daten, VPN): Das Handy schickte die Suche dorthin. Jetzt verlässt jede Nachricht das Gerät über die Schnittstelle, für die sie gedacht ist (`IP_PKTINFO`), Antworten dort, wo die Frage kam.
+- **Beide Seiten suchen:** Der Gastgeber ruft auch (`kCall`), beide am selben Port.
+- **Beide dieselbe Rolle:** neuer Zustand `kNetSameRole`, das Fenster sagt es.
+- **Fenster:** eigene Adresse; nach 15 Sekunden, woran es liegen kann. App: `MulticastLock` (Berechtigung ohne Nachfrage).
+- Test: /24, /22, /20, /16, /30, ohne Rundruf, anderer Weg bevorzugt, beide Gastgeber, beide beigetreten; i686, x86_64, armhf (dort nur die bekannte Film-Prüfung). Welcher Fall seiner war, ist offen; mit zwei Geräten ungetestet. Ein Router, der Geräte voneinander trennt, bleibt ein Hindernis.
+- Bibliothek (DevJunior: „administrar el acceso 1 x 1 será muy mal para mí“): „Alle Wartenden freigeben“ in der Personenliste, ab zwei Wartenden.

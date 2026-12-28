@@ -1290,4 +1290,8 @@
     <string name="ingame_achv_49_text">Faça Ashley derrotar 15 inimigos com a pistola dela</string>
     <string name="ingame_achv_50">Sem piedade</string>
     <string name="ingame_achv_50_text">Termine um capítulo com o desafio de inimigos em Pesadelo</string>
+    <string name="ingame_two_same_role">Os dois escolheram o mesmo: um deve ser anfitrião e o outro entrar.</string>
+    <string name="ingame_two_here">Este aparelho: %1$s</string>
+    <string name="ingame_two_not_found">Ninguém apareceu ainda. Os primeiros números de “Este aparelho” devem ser iguais nos dois. Se não, conectem os dois ao mesmo Wi-Fi e desliguem a VPN. Internet com código também funciona no mesmo Wi-Fi.</string>
+    <string name="ingame_shop_approve_all">Aprovar todos os pendentes (%1$d)</string>
 </resources>

@@ -67,6 +67,7 @@ final class CoopScreen extends AppWindow {
   private final Button share, copy, type, mods, go, begin;
   private final LinearLayout lobby;
   private final TextView goLine, hints;
+  private long lookingSince;
   private int character;
   private boolean warned, characterChanged;
 
@@ -270,12 +271,16 @@ final class CoopScreen extends AppWindow {
     goLine.setText(there ? R.string.ingame_lobby_enter_line : !ready ? R.string.ingame_lobby_line : !his ? R.string.ingame_lobby_wait_other
         : hosts ? R.string.ingame_lobby_both : R.string.ingame_lobby_wait_host);
     if ((now & TwoPlayers.STARTS) != 0 && !here) { toGame(); return; }  // (the title's menu does the rest by itself)
-    state.setText(together && !here ? s(R.string.ingame_coop_here) : told(role, far, now, room));
+    // (DevJunior, 27.12.2026: "nunca se encontraban, seguían buscando") after a while what to look at, and this device's address
+    if (role == TwoPlayers.OFF || far || !TwoPlayers.looksHere(now)) lookingSince = 0;
+    else if (lookingSince == 0) lookingSince = android.os.SystemClock.uptimeMillis();
+    final boolean late = lookingSince != 0 && android.os.SystemClock.uptimeMillis() - lookingSince > 15000;
+    state.setText(together && !here ? s(R.string.ingame_coop_here) : late ? s(R.string.ingame_two_not_found) : told(role, far, now, room));
     final TwoPlayers.Mods m = host.mods();
-    final String ms = TwoPlayers.delay(now);
+    final String ms = TwoPlayers.delay(now), at = together || far || role == TwoPlayers.OFF ? "" : TwoPlayers.here();
     delay.setText(m != null && m.phase == TwoPlayers.MODS_LOADING
         ? s(R.string.ingame_two_mods_loading, TwoPlayers.megabytes(m.done), TwoPlayers.megabytes(m.total))
-        : s(R.string.ingame_coop_delay, ms.isEmpty() ? "--" : ms));
+        : at.isEmpty() ? s(R.string.ingame_coop_delay, ms.isEmpty() ? "--" : ms) : s(R.string.ingame_two_here, at));
   }
 
   private String told(int role, boolean far, int now, CoopRoom room) {

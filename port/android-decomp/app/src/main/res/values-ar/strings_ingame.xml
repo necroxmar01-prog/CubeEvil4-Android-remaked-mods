@@ -1306,4 +1306,8 @@
     <string name="ingame_achv_49_text">دع آشلي تهزم 15 عدوًا بمسدسها</string>
     <string name="ingame_achv_50">بلا رحمة</string>
     <string name="ingame_achv_50_text">أنهِ فصلًا وتحدي الأعداء على مستوى كابوس</string>
+    <string name="ingame_two_same_role">اختار الجهازان الشيء نفسه: يجب أن يستضيف أحدهما وينضم الآخر.</string>
+    <string name="ingame_two_here">هذا الجهاز: \u200E%1$s</string>
+    <string name="ingame_two_not_found">لم يظهر أحد بعد. يجب أن تتطابق الأرقام الأولى في «هذا الجهاز» على الجهازين. إن لم تتطابق، صِلهما بشبكة Wi-Fi نفسها وأوقف VPN. يمكنكما أيضًا استخدام الإنترنت برمز، ويعمل على شبكة Wi-Fi نفسها.</string>
+    <string name="ingame_shop_approve_all">الموافقة على كل المنتظرين (%1$d)</string>
 </resources>

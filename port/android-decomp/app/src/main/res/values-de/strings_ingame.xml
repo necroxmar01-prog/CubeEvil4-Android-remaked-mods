@@ -1285,4 +1285,8 @@
     <string name="ingame_achv_49_text">Lass Ashley 15 Gegner mit ihrer Pistole besiegen</string>
     <string name="ingame_achv_50">Keine Gnade</string>
     <string name="ingame_achv_50_text">Schließe ein Kapitel mit der Gegner-Herausforderung auf Albtraum ab</string>
+    <string name="ingame_two_same_role">Beide haben dasselbe gewählt: Einer muss Gastgeber sein, der andere beitreten.</string>
+    <string name="ingame_two_here">Dieses Gerät: %1$s</string>
+    <string name="ingame_two_not_found">Noch niemand gefunden. Die ersten Zahlen bei „Dieses Gerät“ sollten auf beiden gleich sein. Sonst beide ins selbe WLAN bringen und VPN ausschalten. Internet mit Code geht auch im selben WLAN.</string>
+    <string name="ingame_shop_approve_all">Alle Wartenden freigeben (%1$d)</string>
 </resources>

@@ -2,8 +2,11 @@
 // de 2 jugadores simple", the same Wi-Fi). One device hosts, one joins; UDP, either on the local network or over the
 // internet ("o con datos", the same evening).
 //
-//  - Finding: the joining device asks every private IPv4 network it is on (a broadcast, and every address of its /24:
-//    phones often do not get broadcasts). The host answers the first one that asks and nobody else until that one is gone.
+//  - Finding: both look, the joining device asks and the host calls, on every private IPv4 network they are on: its broadcast,
+//    and one address after the other (phones often do not get broadcasts; up to 1022 of them: a mesh Wi-Fi hands out
+//    192.168.68.x and 192.168.70.x in one network, DevJunior, 27.12.2026: "nunca se encontraban"). Each message leaves by
+//    the interface it is meant for: with mobile data as the way out, the phone would send it there. The host takes the
+//    first one that asks and nobody else until that one is gone.
 //  - Over the internet (Wi-Fi or mobile data) nobody can be asked without knowing where he is. Each device learns its own
 //    address as seen from outside from a public STUN server (RFC 5389: a question of 20 bytes, no account, nothing of the
 //    game in it) and puts it with its local ones and a random key into a code. The players send each other their codes (any
@@ -30,6 +33,7 @@ enum Re4NetState {
     kNetNoNetwork = 5,  // no socket (no Wi-Fi, the port in use)
     kNetNoCode = 6,     // over the internet: the other one's code is not in yet
     kNetNoWay = 7,      // both codes are there, but the two networks let nothing through
+    kNetSameRole = 8,   // the same Wi-Fi: the other one is there, but both host or both join
 };
 
 enum { kNetPort = 27404, kNetMaxData = 4000, kNetMaxSure = 1300 };
@@ -50,6 +54,8 @@ bool re4_net_peer_code(Re4NetLink* l, const char* text);
 void re4_net_close(Re4NetLink* l);  // says goodbye; returns at once. The link stays valid (off) for whoever still has it
 int re4_net_state(Re4NetLink* l);
 unsigned re4_net_session(Re4NetLink* l);  // another number for every meeting; 0 while alone
+// this device's address on the local network ("192.168.1.5", "" none), at least 16 bytes
+void re4_net_here(Re4NetLink* l, char* out);
 int re4_net_delay_ms(Re4NetLink* l);      // there and back; -1 unknown
 void re4_net_send(Re4NetLink* l, const void* data, int size);       // may be lost
 bool re4_net_send_sure(Re4NetLink* l, const void* data, int size);  // false: too many wait already
