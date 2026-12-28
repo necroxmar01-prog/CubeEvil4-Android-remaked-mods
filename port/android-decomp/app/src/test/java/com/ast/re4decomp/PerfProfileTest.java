@@ -335,4 +335,27 @@ public class PerfProfileTest {
         "Device and driver: Vulkan 1.3.303 (used as 1.1), Mali-G57 MC2 (vendor 0x13b5, device 0x90930010)"));
     assertEquals("Adreno 650", PerfProfile.gpuName("OpenGL ES 3.2 V@0502.0, Adreno (TM) 650"));
   }
+
+  /** A new installation on a weak device starts with Low; a strong one, one in use and a second time do not (startLow). */
+  @Test public void aWeakDeviceStartsLow() {
+    android.content.SharedPreferences g = org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("weak", 0);
+    final PerfProfile.Device weak = dev("Mali-G52 MC2", 8, 2, 2000, 3700, 60), poco = dev("Adreno (TM) 825", 8, 1, 3200, 11000, 60);
+    g.edit().clear().putInt(PerfProfile.FIRST, PerfProfile.FIRST_PENDING).commit();
+    assertFalse(PerfProfile.startLow(g, poco));
+    assertFalse("asked once only", PerfProfile.startLow(g, weak));
+    g.edit().clear().putInt(PerfProfile.FIRST, PerfProfile.FIRST_ASK).commit();
+    assertFalse("an update keeps the player's own", PerfProfile.startLow(g, weak));
+    g.edit().clear().putInt(PerfProfile.FIRST, PerfProfile.FIRST_PENDING).putInt(CoreMenu.UPSCALER, 2).commit();
+    assertTrue(PerfProfile.startLow(g, weak));
+    assertEquals(PerfProfile.LOW, PerfProfile.active(g));
+    assertEquals(720, g.getInt(CoreActivity.OUTPUT_RES, 0));
+    assertEquals("the player's own upscaler", 2, CoreMenu.upscaler(g));
+    assertEquals(0, CoreMenu.dofLevel(g));
+    assertFalse(g.getBoolean("smooth60", true));
+    assertEquals("the benchmark still to come", PerfProfile.FIRST_PENDING, g.getInt(PerfProfile.FIRST, -1));
+    // the benchmark finds it stronger: what it started with goes, the player's own stays
+    PerfProfile.choose(g, PerfProfile.MEDIUM, PerfProfile.values(PerfProfile.MEDIUM, weak, PerfProfile.Bench.of(g)));
+    assertFalse(g.contains(CoreActivity.OUTPUT_RES) || g.contains(CoreMenu.DOF_LEVEL));
+    assertEquals(2, CoreMenu.upscaler(g));
+  }
 }

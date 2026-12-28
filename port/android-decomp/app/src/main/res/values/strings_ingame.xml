@@ -145,6 +145,8 @@
     <string name="ingame_view_far">Far</string>
     <string name="ingame_potato_help">Each switch saves graphics work on weaker devices. Particles: Less draws half of them, None keeps only fire and explosions. Shadows &amp; light off removes shadows, lens glows and light shafts; the rooms keep their lighting. Hits, hints and the laser always stay.</string>
     <string name="ingame_view_help">View distance: Medium, Short and None bring the fog nearer and leave out what lies behind it; that helps slower phones at a low resolution. None is the shortest, for slow phones. Far moves the fog further away: you see further, but it costs the most. Rooms without distance fog stay as they are.</string>
+    <string name="ingame_far_enemies">Spare far enemies</string>
+    <string name="ingame_far_enemies_help">Spare far enemies: enemies far away move their body in fewer steps, which takes work off the processor. Their speed, their attacks and where your shots hit stay the same. Heat care switches it on by itself when the phone gets hot.</string>
     <string name="ingame_rt_shadows">Real-time shadows</string>
     <string name="ingame_rt_shadows_figures">Characters</string>
     <string name="ingame_rt_shadows_objects">Characters and objects</string>
@@ -735,6 +737,7 @@
     <string name="ingame_benchmark_unreachable">The benchmark\'s place could not be reached. You are back where you were.</string>
     <string name="ingame_benchmark_discs">The benchmark\'s place does not fit these game discs. Nothing was changed.</string>
     <string name="ingame_benchmark_low">With %1$d FPS no level was quite stable on this device; that value is the last level tried.</string>
+    <string name="ingame_weak_device">Settings for modest devices are on, so that the game runs smoothly. You can change them in Display.</string>
     <string name="ingame_profile">Performance profile</string>
     <string name="ingame_profile_custom">Custom</string>
     <string name="ingame_profile_low">Low</string>

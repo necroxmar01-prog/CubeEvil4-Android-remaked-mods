@@ -3317,6 +3317,17 @@ static void testTouchScene()
     report("touchscene", bad == 0);
 }
 
+// The far enemies' poses (runtime/far_pose.cpp, patch 1059)
+static void testFarPose()
+{
+    int (*probe)(void) = (int (*)(void)) dlsym(RTLD_DEFAULT, "re4probe_far_pose");
+    const int bad = probe ? probe() : -1;
+    if (bad) {
+        printf("  farpose: 0x%x\n", bad);
+    }
+    report("farpose", bad == 0);
+}
+
 // The auto aim's steering in a closed loop (runtime/lock_aim.h, patch 1057): the gun hand 55 cm before him and 12 cm to
 // the side, the pose three frames behind the aim, the laser 2 and 3 degrees off, the bob of his steps.
 static void testLockAim()
@@ -5275,6 +5286,7 @@ int re4_runtime_tests()
     testLockAim();
     testRoomGone();
     testTouchScene();
+    testFarPose();
     testLockOn();
     testParry();
     testWardrobe();

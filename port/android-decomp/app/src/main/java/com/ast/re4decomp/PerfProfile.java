@@ -358,6 +358,7 @@ final class PerfProfile {
   /** `profile` chosen: Custom's values kept when leaving it, brought back when choosing it. `values` the profile's
    *  (ignored for CUSTOM). Writes the preferences; the caller applies them. */
   static void choose(SharedPreferences g, int profile, int[] values) {
+    if (profile == MEDIUM || profile == HIGH) endLow(g);
     int was = active(g);
     SharedPreferences.Editor e = g.edit();
     int[] now = current(g);
@@ -367,6 +368,40 @@ final class PerfProfile {
     write(e, "", v);
     write(e, APPLIED_PREFIX, v);
     e.putInt(ACTIVE, profile);
+    e.apply();
+  }
+
+  /** GRAPHICS_PREFS: the weak device's start was looked at (1 not needed, 2 set, 0 not yet). */
+  static final String WEAK_START = "perfWeakStart";
+  /** What a weak device starts with besides Low's KEYS: the screen's rows, SGSR, no blur of the distance, no light on the
+   *  figures, far enemies' poses spared (each a pass over the picture or a weight on every pixel). */
+  private static final String[] WEAK_KEYS = {CoreActivity.OUTPUT_RES, CoreMenu.UPSCALER, CoreMenu.DOF_LEVEL, CoreMenu.FIGURE_LIGHT,
+      CoreBridge.FAR_POSES};
+  private static final int[] WEAK_VALUES = {720, 1, 0, 0, 1};
+
+  /**
+   * DevJunior, 28.12.2026 ("¿qué más podemos optimizar para teléfonos gama baja?", "sí por favor"): a new installation
+   * (its benchmark still to come, never a redo) whose chip, processor or memory is weak starts with "Low" and WEAK_KEYS;
+   * until then it drew at the full settings until the player ran the benchmark. Once only; what the player set stays.
+   */
+  static boolean startLow(SharedPreferences g, Device d) {
+    if (g.getInt(WEAK_START, 0) != 0) return false;
+    final boolean fresh = g.getInt(FIRST, FIRST_NONE) == FIRST_PENDING && !redo(g) && active(g) == CUSTOM;
+    final boolean low = fresh && recommend(d, Bench.of(g)) == LOW;
+    g.edit().putInt(WEAK_START, low ? 2 : 1).apply();
+    if (!low) return false;
+    choose(g, LOW, values(LOW, d, Bench.of(g)));
+    final SharedPreferences.Editor e = g.edit();
+    for (int i = 0; i < WEAK_KEYS.length; i++) if (!g.contains(WEAK_KEYS[i])) e.putInt(WEAK_KEYS[i], WEAK_VALUES[i]);
+    e.apply();
+    return true;
+  }
+
+  /** The device turned out stronger (the benchmark's or the player's Medium or High): what startLow set besides goes. */
+  private static void endLow(SharedPreferences g) {
+    if (g.getInt(WEAK_START, 0) != 2) return;
+    final SharedPreferences.Editor e = g.edit().putInt(WEAK_START, 1);
+    for (int i = 0; i < WEAK_KEYS.length; i++) if (g.getInt(WEAK_KEYS[i], -1) == WEAK_VALUES[i]) e.remove(WEAK_KEYS[i]);
     e.apply();
   }
 

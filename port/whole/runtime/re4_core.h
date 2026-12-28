@@ -396,6 +396,9 @@ void re4_core_set_view_distance(int percent);
  * the game's frames run late (longer than two fields) it leaves a picture out itself (at most one in a row), the logic runs on.
  * The app sends 0 while 60 FPS is on. Takes effect at the next game frame. Any thread. */
 void re4_core_set_cpu_skip(int on);
+/* Far enemies (cores since 28.12.2026, patch 1059, runtime/far_pose.cpp): 1 their pose drawn anew only every 2nd or 3rd game
+ * frame. Takes effect at the next one. Any thread. */
+void re4_core_set_far_poses(int on);
 /* The picture format "Native" (cores since 07.11.2026, patch 0214, runtime/picture.cpp): the aspect of the game's 3D
  * while the player plays, x 10000 (the app: 4/3 x the screen's aspect / (16/9), for a screen wider than 16:9);
  * 0 (or up to 13334) the game's 4:3. The pictures drawn so carry RE4_GX_CHUNK_WIDE. Any thread. */

@@ -82,7 +82,7 @@ final class PlayerBackup {
    *  and the benchmark with its levels, the texture pack's switches: the pack is no part of a ZIP): from a ZIP of
    *  another kind of device this device's stay. */
   private static final Set<String> PERFORMANCE = new HashSet<>(java.util.Arrays.asList("scale", "frameskip", "cpuSkip",
-      "mergeDraws", "vertexRing", "vkBandwidth", CoreActivity.RENDERER, CoreMenu.DYN_CAP_30, CoreMenu.DYN_CAP_60,
+      "mergeDraws", "vertexRing", "vkBandwidth", CoreBridge.FAR_POSES, PerfProfile.WEAK_START, CoreActivity.RENDERER, CoreMenu.DYN_CAP_30, CoreMenu.DYN_CAP_60,
       TexturePacks.ON, TexturePacks.HALF));
   static {
     PERFORMANCE.addAll(java.util.Arrays.asList(PerfProfile.KEYS));

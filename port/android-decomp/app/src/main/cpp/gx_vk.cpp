@@ -2673,7 +2673,7 @@ struct VkRenderer final : GxCore {
       return;
     }
     const BloomLook &look = BloomLookOf(bloomLevel);
-    const int f = 2 * std::max(1, halves);  // a texel per 4 x 4 game pixels (halves: texels per 2 game pixels)
+    const int f = Quarters();  // a texel per 4 x 4 game pixels (halves: texels per 2 game pixels)
     const int taps = std::min(f, 4);
     const int bw = (region[2] + f - 1) / f, bh = (region[3] + f - 1) / f;
     if (!FilterImage(bloomImg[0], bw, bh) || !FilterImage(bloomImg[1], bw, bh) || !FilterImage(bloomImg[2], bw, bh) ||
@@ -5185,7 +5185,7 @@ struct VkRenderer final : GxCore {
     std::string dummy;
     if (!error)
       error = &dummy;
-    halves = std::max(2, h);
+    halves = std::max(1, h);
     // the fallback to GLES tried on purpose (test switch, port/docs/vulkan-bauplan.md E6)
     if (const char *fail = std::getenv("RE4_VK_FAIL"); fail && *fail == '1') {
       *error = "made to fail on purpose (RE4_VK_FAIL=1)";
@@ -5454,7 +5454,7 @@ struct VkRenderer final : GxCore {
   // once at a room's start), the in-between pictures' own copies gone
   void RescaleHalves(int h) override {
     FlushClear();  // (on the EFB of the old size, as before)
-    h = std::max(2, h);
+    h = std::max(1, h);
     if (!ready || h == halves)
       return;
     stats.rescales++;

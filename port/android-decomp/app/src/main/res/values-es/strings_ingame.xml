@@ -136,6 +136,8 @@
     <string name="ingame_view_far">Larga</string>
     <string name="ingame_potato_help">Cada interruptor ahorra trabajo gráfico en dispositivos menos potentes. Partículas: Menos dibuja la mitad, Ninguno solo deja el fuego y las explosiones. Sombras y luz en Desactivado quita las sombras, los destellos y los rayos de luz; las salas conservan su iluminación. El punto del impacto, las pistas y el láser se mantienen siempre.</string>
     <string name="ingame_view_help">Distancia de visión: Media, Corta y Ninguna acercan la niebla y no dibujan lo que queda detrás; eso ayuda a los móviles más lentos con resolución baja. Ninguna es la más corta, para móviles lentos. Larga aleja la niebla: ves más lejos, pero es la que más cuesta. Las salas sin niebla lejana quedan igual.</string>
+    <string name="ingame_far_enemies">Aligerar enemigos lejanos</string>
+    <string name="ingame_far_enemies_help">Aligerar enemigos lejanos: los enemigos que están lejos mueven el cuerpo en menos pasos, y el procesador trabaja menos. Su velocidad, sus ataques y dónde aciertan tus disparos no cambian. «Cuidar temperatura» lo activa solo cuando el teléfono se calienta.</string>
     <string name="ingame_rt_shadows">Sombras en tiempo real</string>
     <string name="ingame_rt_shadows_figures">Personajes</string>
     <string name="ingame_rt_shadows_objects">Personajes y objetos</string>
@@ -720,6 +722,7 @@
     <string name="ingame_benchmark_unreachable">No se pudo llegar al lugar del benchmark. Has vuelto a donde estabas.</string>
     <string name="ingame_benchmark_discs">El lugar del benchmark no corresponde a estos discos del juego. No se cambió nada.</string>
     <string name="ingame_benchmark_low">Con %1$d FPS ningún nivel fue del todo estable en este dispositivo; ese valor es el último nivel probado.</string>
+    <string name="ingame_weak_device">Ajustes para equipos modestos activados, para que el juego vaya fluido. Puedes cambiarlos en Pantalla.</string>
     <string name="ingame_profile">Perfil de rendimiento</string>
     <string name="ingame_profile_custom">Usuario</string>
     <string name="ingame_profile_low">Bajo</string>

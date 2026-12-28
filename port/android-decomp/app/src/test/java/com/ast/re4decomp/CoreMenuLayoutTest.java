@@ -224,7 +224,7 @@ public class CoreMenuLayoutTest {
       // beside it
       ArrowSelector res = selectorNamed(root, activity.getString(R.string.ingame_resolution));
       assertNotNull(res);
-      assertEquals(8, res.count());
+      assertEquals(9, res.count());
       View benchKey = ((ViewGroup) res.getParent()).getChildAt(1);
       assertEquals(activity.getString(R.string.ingame_benchmark), ((Button) benchKey).getText().toString());
       assertEquals("3x chosen before stays chosen", "3×", res.valueText());
@@ -233,8 +233,10 @@ public class CoreMenuLayoutTest {
       assertEquals(5, g.getInt("scaleHalves", -1));
       res.step(1); res.step(1);  // 3.5x
       assertEquals(7, CoreMenu.scaleHalves(g));
-      for (int i = 0; i < 3; i++) res.step(1);  // 4x, round to Dynamic, 1x
-      assertEquals(2, CoreMenu.scaleHalves(g));
+      for (int i = 0; i < 3; i++) res.step(1);  // 4x, round to Dynamic, 0.75x
+      assertEquals(1, CoreMenu.scaleHalves(g));
+      assertEquals("0" + java.text.DecimalFormatSymbols.getInstance().getDecimalSeparator() + "75×", res.valueText());
+      assertEquals(480, CoreMenu.scaled(640, 1)); assertEquals(960, CoreMenu.scaled(640, 3));
       res.step(-1);
       assertEquals(0, CoreMenu.scaleHalves(g)); assertTrue(res.isSelected());
       assertEquals(7, changed[0]);

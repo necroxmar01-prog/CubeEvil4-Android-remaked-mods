@@ -257,6 +257,10 @@ void* re4_lock_aim_origin(void* player);
 int re4_lock_alive(void* player);
 /* Patch 1058 (game.cpp; runtime/core_bridge.cpp): 0 the old room's memory goes, 1 the new room's enemies have theirs. */
 void re4_room_memory(int there);
+/* Patch 1059 (trans.cpp commonScreenMatSub; runtime/far_pose.cpp): 1 a far enemy (a cModel*, its first cModelInfo*) keeps
+ * the frame before's pose; each part's buffers there: copied (kept 1) or noted once made (0). */
+int re4_far_pose(void* model, void* first);
+void re4_far_pose_part(void* part, int kept);
 /* Patch 1057 (pl_wep.cpp cPlWep::lockMove; runtime/lock_on.cpp): the auto aim's snap and follow, every aiming frame. */
 void re4_lock_move(void* player);
 /* Patch 0993 (cam_ctrl.cpp CameraControl::getCameraDirection, the aim's start; runtime/lock_on.cpp): the turn the

@@ -1,0 +1,38 @@
+# Patch 1059 (DevJunior, 28.12.2026: "lo de los enemigos lejanos me gusta para una opción para todos para optimizar recursos").
+# commonScreenMatSub: a far enemy's vertices are skinned every 2nd or 3rd frame, in between the frame before's are copied
+# (runtime/far_pose.cpp says when; off: as before). Bones, hits, shapes' data and texture steps run in every frame.
+# Declared in re4_whole_prelude.h.
+
+--- a/src/game/trans.cpp
++++ b/src/game/trans.cpp
+@@ -685,7 +685,10 @@
+ // (be_flag bit1) and skins the vertices (paired-single). 0 on an invalid pointer / full buffer.
+ int commonScreenMatSub(cModel* m, cModelInfo* info)
+ {
+-    calcWeightMat(m);
++    const int kept = re4_far_pose(m, info); /* port (patch 1059): a far enemy's pose of the frame before */
++    if (!kept) {
++        calcWeightMat(m);
++    }
+     for (; info != 0; info = info->pList) {
+         cModelData* d = info->model_addr;
+         ModelTexInfo* t = MODEL_TEX(info);
+@@ -762,6 +765,10 @@
+             return 0;
+         }
+         info->pNrmBuf[pG->DblBufIdx] = buf;
++        if (kept) { /* port (patch 1059) */
++            re4_far_pose_part(info, 1);
++            continue;
++        }
+         if (d->weight_ext_num > 0xFF) {
+             /* port: no more matrices than the locked cache holds (a mod model with more wrote past it) */
+             int n = d->weight_ext_num;
+@@ -805,6 +812,7 @@
+             CalcSk1_x(info->pNrmBuf[pG->DblBufIdx], nsrc, n);
+         }
+         DCStoreRangeNoSync(info->pNrmBuf[pG->DblBufIdx], d->nNrm * 6);
++        re4_far_pose_part(info, 0); /* port (patch 1059) */
+     }
+     return 1;
+ }

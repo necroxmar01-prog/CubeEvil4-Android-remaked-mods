@@ -2462,7 +2462,7 @@ void GxCore::ShadowMark(const std::uint32_t *p, std::uint32_t n, const Re4GxChun
   }
   s.vp1[0] = AsFloat(shadowXf[4]);             // oy (0x101E)
   s.vp1[1] = AsFloat(shadowXf[5]);             // zo (0x101F)
-  s.vp1[2] = static_cast<float>(halves) * 0.5f;
+  s.vp1[2] = Sf(1);
   s.pr1[0] = AsFloat(shadowXf[10]);            // p4 (0x1024)
   s.pr1[1] = AsFloat(shadowXf[11]);            // p5 (0x1025)
   s.markVp1[0] = s.vp1[0];

@@ -136,6 +136,8 @@
     <string name="ingame_view_far">ज़्यादा</string>
     <string name="ingame_potato_help">हर स्विच कमज़ोर डिवाइस पर ग्राफ़िक्स का काम बचाता है। कण प्रभाव: “कम” इनमें से आधे दिखाता है, “कोई नहीं” सिर्फ़ आग और विस्फोट रखता है। छाया और रोशनी बंद करने पर छायाएँ, रोशनी की चमक और प्रकाश किरणें हट जाती हैं; कमरों की रोशनी वैसी ही रहती है। गोली लगने की जगह, संकेत और लेज़र हमेशा बने रहते हैं।</string>
     <string name="ingame_view_help">देखने की दूरी: मध्यम, कम और “कोई नहीं” कोहरे को पास ले आते हैं और उसके पीछे की चीज़ें छोड़ देते हैं; इससे कम रिज़ॉल्यूशन पर धीमे फ़ोन को मदद मिलती है। “कोई नहीं” सबसे कम है, धीमे फ़ोन के लिए। ज़्यादा कोहरे को और दूर कर देता है: आप और दूर तक देखते हैं, लेकिन यह सबसे ज़्यादा भार डालता है। बिना दूर के कोहरे वाले कमरे वैसे ही रहते हैं।</string>
+    <string name="ingame_far_enemies">दूर के दुश्मन हल्के</string>
+    <string name="ingame_far_enemies_help">दूर के दुश्मन हल्के: दूर के दुश्मनों का शरीर कम चरणों में हिलता है, जिससे प्रोसेसर पर भार घटता है। उनकी गति, हमले और गोली लगने की जगह वही रहती है। फ़ोन गर्म होने पर तापमान नियंत्रण इसे खुद चालू करता है।</string>
     <string name="ingame_rt_shadows">रीयल-टाइम छायाएँ</string>
     <string name="ingame_rt_shadows_figures">पात्र</string>
     <string name="ingame_rt_shadows_objects">पात्र और वस्तुएँ</string>
@@ -717,6 +719,7 @@
     <string name="ingame_benchmark_unreachable">बेंचमार्क की जगह तक नहीं पहुँचा जा सका। आप वहीं वापस हैं जहाँ थे।</string>
     <string name="ingame_benchmark_discs">बेंचमार्क की जगह इन गेम डिस्क से मेल नहीं खाती। कुछ नहीं बदला गया।</string>
     <string name="ingame_benchmark_low">%1$d FPS पर इस डिवाइस पर कोई भी स्तर पूरी तरह स्थिर नहीं रहा; यह मान आख़िरी जाँचा गया स्तर है।</string>
+    <string name="ingame_weak_device">साधारण फ़ोन के लिए सेटिंग चालू हैं, ताकि गेम सहज चले। इन्हें डिस्प्ले में बदला जा सकता है।</string>
     <string name="ingame_profile">परफ़ॉर्मेंस प्रोफ़ाइल</string>
     <string name="ingame_profile_custom">कस्टम</string>
     <string name="ingame_profile_low">निम्न</string>

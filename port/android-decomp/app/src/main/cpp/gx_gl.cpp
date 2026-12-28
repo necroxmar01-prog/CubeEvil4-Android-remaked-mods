@@ -2463,7 +2463,7 @@ struct GlRenderer final : GxCore {
       return;
     }
     const BloomLook &look = BloomLookOf(bloomLevel);
-    const int f = 2 * std::max(1, halves);  // a texel per 4 x 4 game pixels (halves: texels per 2 game pixels)
+    const int f = Quarters();  // a texel per 4 x 4 game pixels (halves: texels per 2 game pixels)
     const int taps = std::min(f, 4);
     const int bw = (region[2] + f - 1) / f, bh = (region[3] + f - 1) / f;
     // (the PC check, RE4_GX_BLOOM_TIME=1: the passes' time with glFinish before and after, into the log)
@@ -4072,7 +4072,7 @@ bool GlRenderer::InitHalves(int halves, std::string *error) {
   std::string dummy;
   if (!error)
     error = &dummy;
-  m.halves = std::max(2, halves);
+  m.halves = std::max(1, halves);
   // glDrawElementsBaseVertex: GLES 3.2, or the OES / EXT extension
   // (RE4_GX_BASEVERTEX=0 keeps the per-draw attribute setup)
   {
@@ -4264,7 +4264,7 @@ void GlRenderer::HandOverCopies(GxCore &to) {
 
 void GlRenderer::RescaleHalves(int halves) {
   GlRenderer &m = *this;
-  halves = std::max(2, halves);
+  halves = std::max(1, halves);
   if (halves == m.halves)
     return;
   const int old = m.halves;

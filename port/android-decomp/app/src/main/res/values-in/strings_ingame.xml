@@ -137,6 +137,8 @@
     <string name="ingame_view_far">Jauh</string>
     <string name="ingame_potato_help">Setiap sakelar mengurangi beban grafis di perangkat yang lebih lemah. Efek partikel: Sedikit menggambar separuhnya, Tidak ada hanya menyisakan api dan ledakan. Bayangan &amp; cahaya nonaktif menghapus bayangan, pendar cahaya, dan berkas cahaya; pencahayaan ruangan tetap sama. Titik kena tembak, petunjuk, dan laser selalu tetap ada.</string>
     <string name="ingame_view_help">Jarak pandang: Sedang, Pendek, dan “Tidak ada” mendekatkan kabut dan tidak menggambar yang ada di baliknya; ini membantu ponsel yang lebih lambat pada resolusi rendah. “Tidak ada” adalah yang terpendek, untuk ponsel lambat. Jauh menjauhkan kabut: Anda melihat lebih jauh, tetapi paling berat. Ruangan tanpa kabut jauh tetap seperti semula.</string>
+    <string name="ingame_far_enemies">Ringankan musuh jauh</string>
+    <string name="ingame_far_enemies_help">Ringankan musuh jauh: musuh yang jauh menggerakkan tubuh dengan lebih sedikit langkah sehingga prosesor lebih ringan. Kecepatan, serangan, dan titik kena tembakan tetap sama. Jaga suhu menyalakannya sendiri saat ponsel panas.</string>
     <string name="ingame_rt_shadows">Bayangan real-time</string>
     <string name="ingame_rt_shadows_figures">Karakter</string>
     <string name="ingame_rt_shadows_objects">Karakter dan objek</string>
@@ -713,6 +715,7 @@
     <string name="ingame_benchmark_unreachable">Tempat benchmark tidak dapat dicapai. Anda kembali ke tempat semula.</string>
     <string name="ingame_benchmark_discs">Tempat benchmark tidak cocok dengan disk game ini. Tidak ada yang diubah.</string>
     <string name="ingame_benchmark_low">Dengan %1$d FPS tidak ada level yang benar-benar stabil di perangkat ini; nilai itu adalah level terakhir yang dicoba.</string>
+    <string name="ingame_weak_device">Pengaturan untuk perangkat sederhana aktif agar gim berjalan lancar. Anda bisa mengubahnya di Tampilan.</string>
     <string name="ingame_profile">Profil performa</string>
     <string name="ingame_profile_custom">Kustom</string>
     <string name="ingame_profile_low">Rendah</string>

@@ -100,7 +100,7 @@ public class TexturePacksTest {
 
   @Test public void theBudgetFollowsTheMemory() {
     long gb = 1L << 30;
-    assertEquals(256, TexturePacks.budgetFor(3 * gb, true));
+    assertEquals(128, TexturePacks.budgetFor(3 * gb, true));
     assertEquals(256, TexturePacks.budgetFor(4 * gb, true));
     assertEquals(512, TexturePacks.budgetFor(6 * gb, true));
     assertEquals(768, TexturePacks.budgetFor(8 * gb, true));

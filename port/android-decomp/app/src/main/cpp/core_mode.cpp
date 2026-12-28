@@ -123,6 +123,7 @@ struct CoreApi {
   void (*setLaserColour)(int){};  // optional (cores since 04.11.2026, patch 0198): the laser sight's colour
   void (*setViewDistance)(int){};  // optional (cores since 09.11.2026, patch 0223): the view distance in percent
   void (*setCpuSkip)(int){};       // optional (cores since 10.11.2026, patch 0227): "Aggressive frame skip"
+  void (*setFarPoses)(int){};      // optional (cores since 28.12.2026, patch 1059): far enemies keep their pose
   void (*setViewAspect)(int){};   // optional (cores since 07.11.2026, patch 0214): "Native", the 3D's aspect x 10000
   void (*setHudLayout)(int, int, int){};  // optional (cores since 07.11.2026, patch 0215): the life gauge's corner
   void (*touch)(float, float){};  // optional (cores since 22.10.2026): a tap on the picture
@@ -492,6 +493,7 @@ void loadCore(JNIEnv *env) {
   api.setLaserColour = reinterpret_cast<void (*)(int)>(dlsym(api.main, "re4_core_set_laser_colour"));
   api.setViewDistance = reinterpret_cast<void (*)(int)>(dlsym(api.main, "re4_core_set_view_distance"));
   api.setCpuSkip = reinterpret_cast<void (*)(int)>(dlsym(api.main, "re4_core_set_cpu_skip"));
+  api.setFarPoses = reinterpret_cast<void (*)(int)>(dlsym(api.main, "re4_core_set_far_poses"));
   api.setViewAspect = reinterpret_cast<void (*)(int)>(dlsym(api.main, "re4_core_set_view_aspect"));
   api.setHudLayout = reinterpret_cast<void (*)(int, int, int)>(dlsym(api.main, "re4_core_set_hud_layout"));
   api.touch = reinterpret_cast<void (*)(float, float)>(dlsym(api.main, "re4_core_touch"));
@@ -592,7 +594,7 @@ bool vulkanFailed = false;
 // the menu's picture options (M11, any thread -> GL thread): a change builds
 // the renderer anew at the next picture while the game runs (the core then
 // starts over with the full state); 0 scale: automatic
-// optScale: the EFB scale in halves (0: dynamic; 2: 1x, 3: 1.5x ... 8: 4x; the menu's in-between levels)
+// optScale: the EFB scale in halves (0: dynamic; 1: 0.75x, 2: 1x, 3: 1.5x ... 8: 4x; the menu's in-between levels)
 std::atomic<int> optScale{0}, optSamples{1}, optAnisotropy{1}, optAspect{-1};
 int letterboxSent = -1;  // what the core was told last (drawGx; -1: nothing yet)
 int viewAspectSent = -1;  // "Native": the 3D's aspect the core was told last (drawGx; -1: nothing yet)
@@ -652,7 +654,7 @@ std::atomic<int> infoMaxSamples{0}, infoMaxAnisotropy{0}, infoScale{0}, infoSamp
 // an EFB scale in halves as the log writes it: "2" or "1.5"
 std::string ScaleName(int halves) {
   char s[16];
-  std::snprintf(s, sizeof(s), halves % 2 ? "%d.5" : "%d", halves / 2);
+  std::snprintf(s, sizeof(s), halves == 1 ? "0.75" : halves % 2 ? "%d.5" : "%d", halves / 2);
   return s;
 }
 // the Potato mode bits (not 0) as the GPU bench's log writes them: ", weather effects off, particle effects less"
@@ -1229,6 +1231,7 @@ int heatShown = 5;   // the level whose rows the output shows
 // that started at the screen's level
 re4gx::AutoLevel autoLevel;
 bool autoLevelOn = false;
+int dynBottom = 2;             // Dynamic's lowest level: 1x, 0.75x (1) on a weak device
 int fixedAbove60 = 0;          // (1.2.2) a fixed scale above the benchmark's level for 60 FPS: that level (halves), 0 none
 bool fixedAbove60Said = false; // its hint logged for this renderer
 // The render thread off the slowest cores and Android's performance hint for it (decision of the
@@ -1331,6 +1334,9 @@ void dynViewStep(double ms, bool sixty) {
 std::atomic<int> optCpuSkip{0};
 // The menu's "Save bandwidth (Vulkan)" (CoreBridge.setVkBandwidth, 0.99.8): GxRenderer::SetBandwidthSave
 std::atomic<int> optVkBandwidth{0};
+// "Far enemies" (the menu, DevJunior, 28.12.2026; patch 1059); on by itself while the heat guard takes work off
+std::atomic<int> optFarPoses{0};
+int farPosesSent = -1;
 int cpuSkipSent = -1;  // what the core was told last (-1: nothing yet)
 // The menu's "Invert vertical" and "Aim speed" for touch and controllers (CoreBridge.setAim, wish of the
 // project owner, 30.10.2026): bit 0 inverted, bits 8.. the speed in percent (the core's runtime/aim_options.cpp).
@@ -2853,13 +2859,14 @@ bool drawGx() {
     gxSince = std::chrono::steady_clock::now();
     // in halves (2: 1x, 3: 1.5x ... 8: 4x); RE4_GX_SCALE (tests) as a multiple, "1.5" too
     int scale = optScale.load();
-    if (scale < 2 || scale > 8) {
+    if (scale < 1 || scale > 8) {
       const char *scaleText = getenv("RE4_GX_SCALE");
-      scale = scaleText ? static_cast<int>(std::lround(std::atof(scaleText) * 2.0)) : 0;
+      const double wanted = scaleText ? std::atof(scaleText) : 0.0;
+      scale = wanted > 0.0 && wanted < 1.0 ? 1 : static_cast<int>(std::lround(wanted * 2.0));
     }
-    autoLevelOn = scale < 2 || scale > 8;
+    autoLevelOn = scale < 1 || scale > 8;
     int proven = 0;  // the benchmark's level (AutoLevel: up to it a step up needs the GPU only not clearly behind)
-    if (scale < 2 || scale > 8) {
+    if (autoLevelOn) {
       // automatic: one level below the one whose 336 picture rows come closest to the screen's
       // rows (wish of the project owner, 19.10.2026: the Retroid's 1080 rows take 2, not 3;
       // CoreMenu.autoScale is the same)
@@ -2886,6 +2893,8 @@ bool drawGx() {
             ScaleName(scale).c_str(), optSmooth.load() ? 60 : 30);
       }
     }
+    // (28.12.2026) a device that starts at 1.5x or lower goes down to 0.75x before pictures are lost; the others keep 1x
+    dynBottom = scale <= 3 ? 1 : 2;
     const int dynTop = scale;  // Dynamic's highest level (the benchmark's check, mode 1, starts there too)
     // (1.2.2) a fixed scale: no Dynamic (it neither lowers it under load nor caps it at the benchmark's level for 60
     // pictures a second); said so, with that level when it is lower (a user's Infinix X6880: fixed 1.5x with 60 FPS, its
@@ -2920,7 +2929,7 @@ bool drawGx() {
     // the app menu or a benchmark began at the top again, also where the top had just failed)
     if (autoLevelOn) {
       const double t = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-      const int safe = autoLevel.StartLevel(dynTop, scale, t, static_cast<int>(frame.room), 2);
+      const int safe = autoLevel.StartLevel(dynTop, scale, t, static_cast<int>(frame.room), dynBottom);
       if (safe != scale) {
         LOG("dynamic resolution: %sx did not hold in r%03x in the last %.0f min: the new renderer starts at %sx",
             ScaleName(scale).c_str(), static_cast<unsigned>(frame.room), re4gx::AutoLevel::kRoomForget / 60.0,
@@ -3052,7 +3061,7 @@ bool drawGx() {
     if (autoLevelOn) {
       // in half steps down to 1x (wish of the project owner, 27.10.2026: 2x straight to 1x lost too much)
       autoLevel.Start(dynTop, std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(),
-                      2, true, proven, scale);
+                      dynBottom, true, proven, scale);
       LOG("dynamic resolution: from level %sx (the top %sx, %s), half a level lower where the GPU falls behind, up "
           "again only with room for the next level; a level that did not hold in a room is not tried there for %.0f min",
           ScaleName(scale).c_str(), ScaleName(dynTop).c_str(), proven ? "the benchmark's" : "the screen's",
@@ -3561,6 +3570,11 @@ bool drawGx() {
     // Snapdragon 460: Auto felt as choppy as Aggressive); its own line says when, so no line here for it)
     const bool autoOn = optSkipAuto.load() != 0 && autoSkip.on;
     const int cpuSkip = smoothOn ? 0 : optCpuSkip.load() != 0 ? 1 : autoOn && autoSkip.cpu ? 2 : 0;
+    const int farPoses = optFarPoses.load() != 0 || heatLess(1) ? 1 : 0;
+    if (api.setFarPoses && farPoses != farPosesSent) {
+      api.setFarPoses(farPoses);
+      farPosesSent = farPoses;
+    }
     if (api.setCpuSkip && cpuSkip != cpuSkipSent) {
       api.setCpuSkip(cpuSkip);
       cpuSkipSent = cpuSkip;
@@ -4269,6 +4283,7 @@ void useCoreProcess(const std::string &why) {
   api.setLaserColour = re4ipc_set_laser_colour;
   api.setViewDistance = re4ipc_set_view_distance;
   api.setCpuSkip = re4ipc_set_cpu_skip;
+  api.setFarPoses = re4ipc_set_far_poses;
   api.setViewAspect = re4ipc_set_view_aspect;
   api.setHudLayout = re4ipc_set_hud_layout;
   api.touch = re4ipc_touch;
@@ -4632,6 +4647,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_surfaceCreat
   potatoSent = -1;
   viewDistanceSent = -1;
   cpuSkipSent = -1;
+  farPosesSent = -1;
   aimSent = -1;
   backPlaceSent = -1;
   knifeSpeedSent = -1;
@@ -5199,6 +5215,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setEvenPacin
 extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setCpuSkip(JNIEnv *, jclass, jboolean on) {
   const int want = on ? 1 : 0;
   if (optCpuSkip.exchange(want) != want) LOG("aggressive frame skip: %s", want ? "on" : "off");
+}
+
+// "Far enemies" (the menu; patch 1059): drawGx tells the core.
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setFarPoses(JNIEnv *, jclass, jboolean on) {
+  optFarPoses = on ? 1 : 0;
 }
 
 // Save bandwidth (the menu, Vulkan): the clear after a copy folded into the next pass (GxRenderer::SetBandwidthSave).

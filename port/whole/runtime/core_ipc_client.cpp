@@ -1015,6 +1015,11 @@ void re4ipc_set_cpu_skip(int on)
     post(kSetCpuSkip, on, 0, 0);
 }
 
+void re4ipc_set_far_poses(int on)
+{
+    post(kSetFarPoses, on, 0, 0);
+}
+
 void re4ipc_set_view_aspect(int aspect_e4)
 {
     post(kSetViewAspect, aspect_e4, 0, 0);

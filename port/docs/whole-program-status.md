@@ -27661,3 +27661,13 @@ DevJunior: „el modo fresco limita a 30 fps y se ven trabados … ¿hay alguna 
 - `runtime/touch_scene.cpp`: was der Bildschirm zeigt (Koffer, Karte, Händler, Listen, Funk, Frage, Schreibmaschine, Szene, Fernglas), in Bits 12 bis 15 von `Re4CoreSnapshot.screen`. Im Stil CUBE zeigt die App dafür wenige eigene Tasten mit Buchstabe und Namen (`CoreTouch.scene`, `TouchControls.setScene`); im Spiel wieder die des Spielers, unverändert.
 - Ursache von „no puedo salir“: B hieß auch im Laden und am Fernglas „RENNEN“, und mit „B einrasten“ ließ der erste Tipp B nur los. Außerhalb des Spiels rastet jetzt nichts ein (`CoreTouch.setPlain`, alle Stile).
 - Test: `touchscene`, CoreTouchTests (`scenes`, auch 4:3 und 20:9), `TestHeatGuard`, MenuPagesTest mit Bild. Auf dem Gerät ungetestet.
+
+### 28.12.2026 (80): Schwache Geräte: Start mit „Niedrig“, 0,75x, ferne Gegner sparsam, weniger Speicher
+
+DevJunior: „¿qué más podemos optimizar para teléfonos gama baja?“ … „sí por favor“; „lo de los enemigos lejanos me gusta para una opción para todos“.
+
+- `PerfProfile.startLow`: eine Neuinstallation auf einem schwachen Gerät (Grafikchip, Prozessor oder Speicher, wie `recommend`) beginnt einmalig mit „Niedrig“, dazu 720 Zeilen Anzeige, SGSR, ohne Tiefenschärfe und Figurenlicht, ferne Gegner sparsam. Der Benchmark bleibt angeboten; empfiehlt er Mittel oder Hoch, geht das Zusätzliche wieder. Bestehende Installationen bleiben unberührt.
+- Auflösung 0,75x: Stufe 1 der halben Stufen (`GxCore::Quarters`), im Menü wählbar; „Dynamisch“ geht nur auf Geräten so tief, deren oberste Stufe 1,5x oder weniger ist.
+- „Ferne Gegner sparsam“ (Patch 1059, `runtime/far_pose.cpp`, `kSetFarPoses`): ab etwa 12 m die Haut nur jedes zweite, ab 22 m jedes dritte Spielbild neu, dazwischen eine Kopie des Bilds davor. Knochen, Treffer und KI laufen in jedem Bild. Für alle wählbar, Vorgabe aus; der Wärmeschutz schaltet es ab Stufe 1 selbst ein.
+- HD-Texturen: bis 4,5 GB Speicher Vorgabe „Halb“, bis 3,5 GB 128 MB Budget.
+- Test: `farpose`, `gx_gl_check` (GL, mit 0,75x) 0 Fehler, `re4decomp_link_check`, PerfProfileTest. Ersparnis auf dem Gerät nicht gemessen.

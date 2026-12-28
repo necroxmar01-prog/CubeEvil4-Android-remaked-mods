@@ -729,7 +729,7 @@ final class CoreMenu extends Dialog {
    */
   private void resolutionChoices() {
     // (1.1.0) an arrow selector by level, Dynamic first (the default), the benchmark beside it
-    int[] values = {0, 2, 3, 4, 5, 6, 7, 8};
+    int[] values = {0, 1, 2, 3, 4, 5, 6, 7, 8};  // (1: 0.75x, 28.12.2026)
     String[] labels = new String[values.length];
     for (int i = 0; i < values.length; i++) labels[i] = values[i] == 0 ? s(R.string.ingame_dynamic) : scaleLabel(values[i]);
     MenuLayout.Buttons row = into != null ? into : buttonsRow(labelledOptions(0));
@@ -784,7 +784,7 @@ final class CoreMenu extends Dialog {
     dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus());
     Immersive.show(dialog);
   }
-  /** The chosen resolution in halves (0: Dynamic; 2: 1×, 3: 1.5× … 8: 4×); until 27.10.2026 "scale" in whole levels. */
+  /** The chosen resolution in halves (0: Dynamic; 1: 0.75×, 2: 1×, 3: 1.5× … 8: 4×); until 27.10.2026 "scale" in whole levels. */
   static int scaleHalves(SharedPreferences g) {
     if (g.contains("scaleHalves")) return g.getInt("scaleHalves", 0);
     int whole = g.getInt("scale", 0);
@@ -794,8 +794,11 @@ final class CoreMenu extends Dialog {
   static String scaleNumber(int halves, Locale locale) {
     if (halves % 2 == 0) return String.valueOf(halves / 2);
     char separator = locale == null ? '.' : java.text.DecimalFormatSymbols.getInstance(locale).getDecimalSeparator();
+    if (halves == 1) return "0" + separator + "75";
     return (halves / 2) + String.valueOf(separator) + "5";
   }
+  /** Pixels of the game's picture at a level (GxCore::Lo: level 1 is 0.75x). */
+  static int scaled(int pixels, int halves) { return halves == 1 ? pixels * 3 / 4 : pixels * halves / 2; }
   private String scaleLabel(int halves) {
     return scaleNumber(halves, Locale.getDefault()) + "×";
   }
@@ -2548,8 +2551,14 @@ final class CoreMenu extends Dialog {
           CoreBridge.setViewDistance(CoreBridge.VIEW_PERCENT[next]);
           CoreBridge.setBloom(CoreBridge.bloomSent(graphics));
         });
+    selector(buttonsRow(potatoGroup), R.string.ingame_far_enemies, new String[] {s(R.string.ingame_off), s(R.string.ingame_on)},
+        CoreBridge.farPoses(graphics) ? 1 : 0, 0, i -> {
+          graphics.edit().putInt(CoreBridge.FAR_POSES, i).apply();
+          CoreBridge.setFarPoses(i != 0);
+        });
     help(R.string.ingame_potato_help);
     help(R.string.ingame_view_help);
+    help(R.string.ingame_far_enemies_help);
     // the picture output under a heading of its own (wish of the project owner, 30.10.2026); since 05.11.2026
     // without a row label in two columns, the explanations over the whole width. Since 10.11.2026 (wish of the
     // project owner): Frame skip | 60 FPS, under them merged draws | vertex ring as before, then "Save bandwidth".
@@ -3036,9 +3045,9 @@ final class CoreMenu extends Dialog {
       if (host != null) host.graphicsChanged();
       main.postDelayed(this::refreshHd, 500);
     });
-    final boolean half = graphics.getBoolean(TexturePacks.HALF, false);
+    final boolean half = TexturePacks.half(getContext(), graphics);
     Button sharpness = cellAction(second, "", v -> {
-      boolean next = !graphics.getBoolean(TexturePacks.HALF, false);
+      boolean next = !TexturePacks.half(getContext(), graphics);
       graphics.edit().putBoolean(TexturePacks.HALF, next).apply();
       // (1.1.0, the project owner's third menu round) "Full" lit, "Half" not
       valueLabel((Button) v, R.string.ingame_hd_sharpness, next ? R.string.ingame_hd_half : R.string.ingame_hd_full, !next);
@@ -4377,7 +4386,7 @@ final class CoreMenu extends Dialog {
   /** The resolution the chosen level gives. */
   private void showGraphics() {
     int chosen = scaleHalves(graphics), halves = chosen;
-    if (halves < 2 || halves > 8) {
+    if (halves < 1 || halves > 8) {
       int cap = graphics.getInt(graphics.getBoolean("smooth60", false) ? DYN_CAP_60 : DYN_CAP_30, 0);
       halves = dynamicTop(cap, autoScale(screenWidth, screenHeight));
     }
@@ -4385,7 +4394,7 @@ final class CoreMenu extends Dialog {
     // the numbers as digits 0..9 in every language (Locale.ROOT), the level with the language's separator
     if (graphicsLine == null) return;
     graphicsLine.setText(String.format(Locale.ROOT, s(chosen == 0 ? R.string.ingame_resolution_line_auto
-        : R.string.ingame_resolution_line), 640 * halves / 2, rows * halves / 2,
+        : R.string.ingame_resolution_line), scaled(640, halves), scaled(rows, halves),
         scaleNumber(halves, Locale.getDefault()), screenWidth, screenHeight));
     if (above60Hint != null) {
       int cap = fixedAbove60(graphics);

@@ -109,6 +109,7 @@ int re4ipc_quick_weapon(int how, char* name, int size, int* info);  // 1.1.7
 void re4ipc_set_laser_colour(int colour);
 void re4ipc_set_view_distance(int percent);
 void re4ipc_set_cpu_skip(int on);
+void re4ipc_set_far_poses(int on);
 void re4ipc_set_view_aspect(int aspect_e4);
 void re4ipc_set_hud_layout(int rows, int stretch_e4, int flags);
 void re4ipc_gyro(float yaw, float pitch);

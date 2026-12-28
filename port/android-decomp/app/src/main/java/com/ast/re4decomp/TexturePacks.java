@@ -162,16 +162,26 @@ final class TexturePacks {
   /** The replacements' budget on the GPU in MB, by the device's memory (port/docs/textur-lader-plan.md, section 3). */
   static int budgetFor(long totalMemory, boolean is64) {
     long gb = 1L << 30;
-    int mb = totalMemory <= 4 * gb + gb / 2 ? 256 : totalMemory <= 6 * gb + gb / 2 ? 512 : 768;
+    int mb = totalMemory <= 3 * gb + gb / 2 ? 128 : totalMemory <= 4 * gb + gb / 2 ? 256 : totalMemory <= 6 * gb + gb / 2 ? 512 : 768;
     return is64 ? mb : Math.min(mb, 192);
   }
 
-  static int budgetMb(Context c) {
+  /** "Sharpness: Half": the player's choice, else half where memory is short (28.12.2026: phones of 4 GB and less close the
+   *  app when it runs out; a quarter of the texels). */
+  static boolean half(Context c, SharedPreferences g) {
+    return g.contains(HALF) ? g.getBoolean(HALF, false) : totalMemory(c) <= (4L << 30) + (1L << 29);
+  }
+
+  private static long totalMemory(Context c) {
     ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
     ActivityManager am = (ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
     if (am != null) am.getMemoryInfo(m);
+    return m.totalMem > 0 ? m.totalMem : 3L << 30;
+  }
+
+  static int budgetMb(Context c) {
     boolean is64 = android.os.Build.VERSION.SDK_INT >= 23 && android.os.Process.is64Bit();
-    return budgetFor(m.totalMem > 0 ? m.totalMem : 3L << 30, is64);
+    return budgetFor(totalMemory(c), is64);
   }
 
   /** The switches to the renderer: the pack while ON and imported, else none. */
@@ -179,7 +189,7 @@ final class TexturePacks {
     File f = file(c);
     boolean on = g.getBoolean(ON, true) && f.isFile();
     CoreBridge.setTextureGroups(g.getBoolean(COSTUMES, true), g.getBoolean(WEAPONS, true));
-    String error = CoreBridge.setTexturePack(on ? f.getAbsolutePath() : "", g.getBoolean(HALF, false), budgetMb(c));
+    String error = CoreBridge.setTexturePack(on ? f.getAbsolutePath() : "", half(c, g), budgetMb(c));
     if (error != null && !error.isEmpty()) Log.w(TAG, "the pack cannot be used: " + error);
   }
 

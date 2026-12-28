@@ -58,6 +58,8 @@
 namespace {
 
 int gFailures = 0;
+// EFB pixels here of `v` of the GameCube's at a level in halves; 1 is 0.75x (GxCore::Lo)
+int At(int v, int halves) { return halves == 1 ? v * 3 / 4 : v * halves / 2; }
 
 void Check(bool ok, const char *what) {
   if (!ok) {
@@ -867,7 +869,7 @@ void TestVkRescale() {
   }
   Check(Near(XfbPixel(r, 640, 640), 255, 0, 0), "Vulkan rescale: the copy drawn at scale 2");
   // whole levels and the menu's in-between ones (in halves: 2 1x, 3 1.5x, 5 2.5x, 6 3x)
-  for (int halves : {2, 6, 3, 5}) {
+  for (int halves : {2, 6, 3, 1, 5}) {
     r.RescaleHalves(halves);
     Builder b;
     Baseline(b);
@@ -875,17 +877,17 @@ void TestVkRescale() {
     textured(b, false);
     r.Run(b.Chunk());
     unsigned w = 0, h = 0;
-    const auto corner = XfbPixel(r, 640 * halves / 2 - 4, 528 * halves / 2 - 4, &w, &h);
+    const auto corner = XfbPixel(r, At(640, halves) - 4, At(528, halves) - 4, &w, &h);
     const std::string at = "Vulkan rescale to " + std::to_string(halves) + " halves";
     Check(r.Halves() == halves, (at + ": the renderer's level").c_str());
-    Check(w == static_cast<unsigned>((640 * halves + 1) / 2) && h == static_cast<unsigned>((528 * halves + 1) / 2) &&
+    Check(w == static_cast<unsigned>(At(640, halves)) && h == static_cast<unsigned>(At(528, halves)) &&
               Near(corner, 0, 0, 255),
           (at + ": the display copy has the new size").c_str());
-    Check(Near(XfbPixel(r, 320 * halves / 2, 320 * halves / 2), 255, 0, 0),
+    Check(Near(XfbPixel(r, At(320, halves), At(320, halves)), 255, 0, 0),
           (at + ": the copy still bound, scaled along").c_str());
-    Check(Near(XfbPixel(r, 100 * halves / 2, 400 * halves / 2), 0, 0, 255), (at + ": the clear colour elsewhere").c_str());
+    Check(Near(XfbPixel(r, At(100, halves), At(400, halves)), 0, 0, 255), (at + ": the clear colour elsewhere").c_str());
   }
-  Check(r.Stats().rescales == 4, "Vulkan rescale: four rescales counted");
+  Check(r.Stats().rescales == 5, "Vulkan rescale: five rescales counted");
   r.Release();
 }
 
@@ -1722,7 +1724,7 @@ void TestRescale() {
     Check(Near(TexPixel(xfb, 100 * scale, 400 * scale), 0, 0, 255), (at + ": the clear colour elsewhere").c_str());
   }
   // the menu's in-between levels (1.5x, 2.5x: in halves 3, 5): the EFB 960 x 792 and 1600 x 1320
-  for (int halves : {3, 5}) {
+  for (int halves : {5, 1, 3}) {  // (last 1.5x: the odd copy below)
     r.RescaleHalves(halves);
     Builder b;
     Baseline(b);
@@ -1734,11 +1736,11 @@ void TestRescale() {
     const std::string at = "rescale to " + std::to_string(halves) + " halves";
     Check(r.Halves() == halves && r.Scale() == halves / 2, (at + ": the renderer's level").c_str());
     Check(w == 640 && h == 528 &&
-              Near(TexPixel(xfb, static_cast<int>(w) * halves / 2 - 4, static_cast<int>(h) * halves / 2 - 4), 0, 0, 255),
+              Near(TexPixel(xfb, At(640, halves) - 4, At(528, halves) - 4), 0, 0, 255),
           (at + ": the display copy has the new size").c_str());
-    Check(Near(TexPixel(xfb, 320 * halves / 2, 320 * halves / 2), 255, 0, 0),
+    Check(Near(TexPixel(xfb, At(320, halves), At(320, halves)), 255, 0, 0),
           (at + ": the copy still bound, scaled along").c_str());
-    Check(Near(TexPixel(xfb, 100 * halves / 2, 400 * halves / 2), 0, 0, 255), (at + ": the clear colour elsewhere").c_str());
+    Check(Near(TexPixel(xfb, At(100, halves), At(400, halves)), 0, 0, 255), (at + ": the clear colour elsewhere").c_str());
   }
   {
     // at 1.5x a copy at an odd place and of an odd size (its texture Hi(w) pixels, the source read exactly)
@@ -1757,7 +1759,7 @@ void TestRescale() {
     r.Run(b.Chunk());
     Check(Near(TexPixel(r.Xfb(nullptr, nullptr), 480, 396), 255, 0, 0), "1.5x: an odd copy, the picture still drawn");
   }
-  Check(r.Stats().rescales == 4, "rescale: counted");
+  Check(r.Stats().rescales == 5, "rescale: counted");
   Check(glGetError() == GL_NO_ERROR, "rescale: no GL error");
   r.Release();
 }

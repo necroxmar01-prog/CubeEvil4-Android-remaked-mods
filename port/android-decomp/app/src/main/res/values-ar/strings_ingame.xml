@@ -140,6 +140,8 @@
     <string name="ingame_view_far">بعيدة</string>
     <string name="ingame_potato_help">كل مفتاح يخفف عبء الرسوميات على الأجهزة الأضعف. الجسيمات: «أقل» يرسم نصفها، و«لا شيء» يُبقي النار والانفجارات فقط. إيقاف الظلال والضوء يزيل الظلال وتوهج العدسة وأشعة الضوء؛ وتبقى إضاءة الغرف كما هي. تبقى الإصابات والتلميحات والليزر دائمًا.</string>
     <string name="ingame_view_help">مدى الرؤية: «متوسطة» و«قصيرة» و«لا شيء» تقرّب الضباب ولا ترسم ما وراءه؛ يفيد ذلك الهواتف الأبطأ بدقة منخفضة. و«لا شيء» هي الأقصر، للهواتف البطيئة. أما «بعيدة» فتُبعد الضباب: ترى أبعد، لكنها الأعلى كلفة. تبقى الغرف التي بلا ضباب مسافة كما هي.</string>
+    <string name="ingame_far_enemies">‏تخفيف الأعداء البعيدين</string>
+    <string name="ingame_far_enemies_help">‏تخفيف الأعداء البعيدين: يتحرك جسم الأعداء البعيدين بخطوات أقل فيخف العمل على المعالج. لا تتغير سرعتهم ولا هجماتهم ولا مكان إصابة طلقاتك. يفعّله التحكم بالحرارة تلقائيًا عندما يسخن الهاتف.</string>
     <string name="ingame_rt_shadows">ظلال فورية</string>
     <string name="ingame_rt_shadows_figures">الشخصيات</string>
     <string name="ingame_rt_shadows_objects">الشخصيات والأشياء</string>
@@ -734,6 +736,7 @@
     <string name="ingame_benchmark_unreachable">تعذر الوصول إلى مكان اختبار الأداء. عدت إلى حيث كنت.</string>
     <string name="ingame_benchmark_discs">مكان اختبار الأداء لا يناسب أقراص اللعبة هذه. لم يتغير شيء.</string>
     <string name="ingame_benchmark_low">مع %1$d إطارًا لم يكن أي مستوى ثابتًا تمامًا على هذا الجهاز؛ هذه القيمة هي آخر مستوى جُرّب.</string>
+    <string name="ingame_weak_device">‏تم تفعيل إعدادات الأجهزة المتواضعة لتعمل اللعبة بسلاسة. يمكنك تغييرها في صفحة العرض.</string>
     <string name="ingame_profile">ملف الأداء</string>
     <string name="ingame_profile_custom">مخصص</string>
     <string name="ingame_profile_low">منخفض</string>

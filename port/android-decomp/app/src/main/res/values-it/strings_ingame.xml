@@ -136,6 +136,8 @@
     <string name="ingame_view_far">Lunga</string>
     <string name="ingame_potato_help">Ogni interruttore riduce il lavoro grafico sui dispositivi meno potenti. Particelle: Ridotti ne disegna la metà, Nessuno tiene solo fuoco ed esplosioni. Ombre e luce su Disattivato toglie ombre, aloni e raggi di luce; le stanze mantengono la loro illuminazione. Il punto colpito, le indicazioni e il laser restano sempre.</string>
     <string name="ingame_view_help">Distanza visiva: Media, Corta e Nessuna avvicinano la nebbia e tralasciano ciò che sta oltre; aiuta i telefoni più lenti a bassa risoluzione. Nessuna è la più corta, per i telefoni lenti. Lunga allontana la nebbia: vedi più lontano, ma è quella che costa di più. Le stanze senza nebbia in lontananza restano come sono.</string>
+    <string name="ingame_far_enemies">Alleggerisci nemici lontani</string>
+    <string name="ingame_far_enemies_help">Alleggerisci nemici lontani: i nemici lontani muovono il corpo in meno passi e il processore lavora meno. Velocità, attacchi e punti colpiti restano uguali. Il controllo del calore lo attiva da solo quando il telefono si scalda.</string>
     <string name="ingame_rt_shadows">Ombre in tempo reale</string>
     <string name="ingame_rt_shadows_figures">Personaggi</string>
     <string name="ingame_rt_shadows_objects">Personaggi e oggetti</string>
@@ -720,6 +722,7 @@
     <string name="ingame_benchmark_unreachable">Non è stato possibile raggiungere il punto del benchmark. Sei tornato dov\'eri.</string>
     <string name="ingame_benchmark_discs">Il punto del benchmark non corrisponde a questi dischi del gioco. Non è stato cambiato nulla.</string>
     <string name="ingame_benchmark_low">Con %1$d FPS nessun livello è stato del tutto stabile su questo dispositivo; quel valore è l\'ultimo livello provato.</string>
+    <string name="ingame_weak_device">Impostazioni per dispositivi modesti attivate, così il gioco resta fluido. Puoi cambiarle in Schermo.</string>
     <string name="ingame_profile">Profilo prestazioni</string>
     <string name="ingame_profile_custom">Utente</string>
     <string name="ingame_profile_low">Basso</string>

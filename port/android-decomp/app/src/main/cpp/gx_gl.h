@@ -283,7 +283,7 @@ public:
   // Creates the GL objects (a GLES 3.0 context is current). `scale`: EFB
   // resolution multiple (1 = the GameCube's 640x528).
   bool Init(int scale, std::string *error);
-  // The same in halves of the GameCube's resolution (2: 1x, 3: 1.5x ... 8: 4x).
+  // The same in halves of the GameCube's resolution (2: 1x, 3: 1.5x ... 8: 4x); 1 is 0.75x (GxCore::halves).
   bool InitHalves(int halves, std::string *error);
   // Between two Runs: the EFB at another scale (the app menu's Auto follows the GPU). The EFB,
   // its MSAA buffers, the autofocus's buffers, the display copy and every EFB copy anew at the new

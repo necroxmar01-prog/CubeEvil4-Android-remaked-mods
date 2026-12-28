@@ -894,6 +894,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       CoreBridge.setLightFx(CoreBridge.lightFx(g));
       CoreBridge.sendTune(g);
       CoreBridge.setViewDistance(CoreBridge.VIEW_PERCENT[CoreBridge.viewDistance(g)]);
+      CoreBridge.setFarPoses(CoreBridge.farPoses(g));
       CoreBridge.setMinimap(g.getBoolean("minimap", false));
       CoreBridge.setMinimapPickups(g.getInt(CoreMenu.MINIMAP_PICKUPS, 0));
       CoreBridge.setLaserColour(laserSight(getSharedPreferences(INPUT_PREFS, MODE_PRIVATE)));
@@ -1308,11 +1309,11 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
    */
   private String resolution() {
     int[] info = CoreBridge.graphicsInfo();
-    if (info == null || info[2] < 2) return "";  // the level in halves (1.5×: 3)
+    if (info == null || info[2] < 1) return "";  // the level in halves (1.5×: 3)
     int aspect = getSharedPreferences(GRAPHICS_PREFS, MODE_PRIVATE).getInt("aspect", 0);
     int[] out = outputSize();
     int rows = CoreMenu.pictureRows(aspect, out[0], out[1]);
-    return String.format(Locale.ROOT, "%d×%d (%s×)", 640 * info[2] / 2, rows * info[2] / 2,
+    return String.format(Locale.ROOT, "%d×%d (%s×)", CoreMenu.scaled(640, info[2]), CoreMenu.scaled(rows, info[2]),
         CoreMenu.scaleNumber(info[2], Locale.getDefault()));
   }
 
@@ -4547,6 +4548,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     CoreBridge.setLightFx(CoreBridge.lightFx(g));
     CoreBridge.sendTune(g);
     CoreBridge.setViewDistance(CoreBridge.VIEW_PERCENT[CoreBridge.viewDistance(g)]);
+      CoreBridge.setFarPoses(CoreBridge.farPoses(g));
     CoreBridge.setDynamicCaps(g.getInt(CoreMenu.DYN_CAP_30, 0), g.getInt(CoreMenu.DYN_CAP_60, 0));
     CoreBridge.setFastCores(g.getInt("fastCores", 0) == 1);
     CoreBridge.setPotato(CoreBridge.potatoSent(g));
@@ -4607,8 +4609,25 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     @Override public PerfProfile.Device device() { return perfDevice(); }
   };
 
+  /** A new installation on a weak device starts with the profile "Low" and what else saves there, as soon as the renderer
+   *  named its chip; before the benchmark, which stays on offer (PerfProfile.startLow). */
+  private void checkWeakDevice() {
+    final SharedPreferences g = getSharedPreferences(GRAPHICS_PREFS, MODE_PRIVATE);
+    if (weakAsked || !resumed || menu != null || benchFlow == null || benchFlow.busy()) return;
+    final PerfProfile.Device d = perfDevice();
+    if (d.gpu.isEmpty()) return;
+    weakAsked = true;
+    if (!PerfProfile.startLow(g, d)) return;
+    Log.i(TAG, "performance profiles: a new installation on a weak device (" + PerfProfile.gpuName(d.gpu) + ", " + d.maxMhz
+        + " MHz, " + d.ramMb + " MB): it starts with Low, the screen's 720 rows, SGSR and no depth blur");
+    applyOptions();
+    Toast.makeText(this, R.string.ingame_weak_device, Toast.LENGTH_LONG).show();
+  }
+  private boolean weakAsked;
+
   /** Twice a second (tick): the very first start's benchmark once the title's menu waits (core: cheat 24). */
   private void checkFirstBenchmark() {
+    checkWeakDevice();
     if (benchFlow == null || !benchFlow.firstDue() || menu != null || touchEditing || !resumed || !menuSupported) return;
     if (CoreBridge.cheatAction(24) == 1) {
       Log.i(TAG, "performance profiles: the title's menu waits, the first start's benchmark is offered");

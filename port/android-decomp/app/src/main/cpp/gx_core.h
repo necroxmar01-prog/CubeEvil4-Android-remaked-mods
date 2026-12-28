@@ -179,10 +179,13 @@ struct GxCore {
   // GameCube's) to pixels here, rounded down / up. A region runs from Lo(x) to Lo(x + w), so
   // scissors, viewports and clears of neighbouring regions meet without a gap; a copy has Hi(w)
   // pixels (its texture), and the copy shader reads its source rectangle exactly (Sf).
+  // 1 stands for 0.75x (DevJunior, 28.12.2026, for the weakest phones: 480 x 396 of the 640 x 528): half the GameCube's
+  // resolution could not be read any more, so the one step below 1x is a quarter.
   int halves = 2;
-  int Lo(int v) const { return v * halves / 2; }
-  int Hi(int v) const { return (v * halves + 1) / 2; }
-  float Sf(int v) const { return static_cast<float>(v) * static_cast<float>(halves) * 0.5f; }
+  int Quarters() const { return halves > 1 ? 2 * halves : 3; }
+  int Lo(int v) const { return v * Quarters() / 4; }
+  int Hi(int v) const { return (v * Quarters() + 3) / 4; }
+  float Sf(int v) const { return static_cast<float>(v) * static_cast<float>(Quarters()) * 0.25f; }
   GxStats stats;
   // register state
   std::uint32_t bp[256] = {};

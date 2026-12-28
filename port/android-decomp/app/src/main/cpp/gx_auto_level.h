@@ -403,7 +403,7 @@ public:
   std::string Name(int level) const {
     char s[16];
     if (halves_)
-      std::snprintf(s, sizeof(s), level % 2 ? "%d.5x" : "%dx", level / 2);
+      std::snprintf(s, sizeof(s), level == 1 ? "0.75x" : level % 2 ? "%d.5x" : "%dx", level / 2);
     else
       std::snprintf(s, sizeof(s), "%d", level);
     return s;
@@ -425,7 +425,8 @@ private:
 
   static bool smoothNow(const Sample &s) { return s.sixty && s.smooth; }
   // the pixels of a level, up to a factor (its scale squared)
-  static double Pixels(int level) { return static_cast<double>(level) * level; }
+  // (in halves level 1 is 0.75x, GxCore::halves)
+  double Pixels(int level) const { return halves_ && level == 1 ? 2.25 : static_cast<double>(level) * level; }
   void Remember(int level, double t) {
     if (room_ < 0)
       return;

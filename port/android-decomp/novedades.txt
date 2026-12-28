@@ -1,5 +1,7 @@
 [es]
-- Versión 1.4.0.
+- Versión 1.4.1.
+- Equipos modestos: una instalación nueva empieza ya con ajustes ligeros, y hay resolución 0,75×.
+- Opción nueva para todos: aligerar enemigos lejanos.
 - Apuntado táctil: la mira se queda donde la dejas y se afina con el dedo lento.
 - Leon herido camina y trota como en Resident Evil 6, con o sin arma, y sano camina así cuando no lleva arma (pide el paquete de combate v26).
 - Menos calor sin perder fluidez: "Cuidar temperatura" y "Siempre fresco" ya no quitan los 60 FPS; bajan resolución, sombras y desenfoque.
@@ -16,7 +18,9 @@
 - Cruceta de accesos rápidos como en el remake.
 - La app se actualiza sola desde aquí.
 [en]
-- Version 1.4.0.
+- Version 1.4.1.
+- Modest devices: a new installation starts with light settings, and there is a 0.75× resolution.
+- New option for everyone: spare far enemies.
 - Touch aiming: the aim stays where you leave it, and a slow finger aims finely.
 - A hurt Leon walks and jogs as in Resident Evil 6, armed or not, and unhurt he walks that way with empty hands (needs the combat pack v26).
 - Less heat without losing smoothness: "Heat care" and "Always cool" no longer take 60 FPS away; they lower resolution, shadows and blur.

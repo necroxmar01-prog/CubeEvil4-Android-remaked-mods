@@ -424,6 +424,11 @@ public final class CoreBridge {
    * 60 FPS (the core is told "off" then).
    */
   public static native void setCpuSkip(boolean on);
+  /** "Far enemies" (DevJunior, 28.12.2026; patch 1059, runtime/far_pose.cpp): the pose of enemies far away drawn anew only
+   *  every second or third game frame; on by itself while "Heat care" takes work off. For every device, off by default. */
+  static final String FAR_POSES = "farPoses";
+  static boolean farPoses(android.content.SharedPreferences g) { return g.getInt(FAR_POSES, 0) != 0; }
+  public static native void setFarPoses(boolean on);
   /**
    * Frame skip "Auto" (1.1.0): both frame skips (setFrameSkip's and setCpuSkip's) only while the game stays under 30
    * pictures a second for about half a second, off again after two seconds at full pace. Not with 60 FPS.
@@ -602,7 +607,7 @@ public final class CoreBridge {
    * aspect, core_mode.cpp re4mm::Native); applied at the
    * next picture while the game runs.
    */
-  /** scale in halves: 0 Dynamic, 2 = 1×, 3 = 1.5× … 8 = 4× (CoreMenu.scaleHalves). */
+  /** scale in halves: 0 Dynamic, 1 = 0.75×, 2 = 1×, 3 = 1.5× … 8 = 4× (CoreMenu.scaleHalves). */
   public static native void setGraphics(int scale, int samples, int anisotropy, int aspect);
   /** {most samples, strongest anisotropy, scale, samples, anisotropy in use}; null before the first picture. */
   public static native int[] graphicsInfo();

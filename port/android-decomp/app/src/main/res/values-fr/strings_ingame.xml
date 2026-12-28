@@ -138,6 +138,8 @@
     <string name="ingame_view_far">Longue</string>
     <string name="ingame_potato_help">Chaque interrupteur allège le travail graphique sur les appareils modestes. Particules\u00A0: Réduits en dessine la moitié, Aucun garde seulement le feu et les explosions. Ombres et lumière sur Désactivé retire les ombres, les halos et les rayons de lumière\u00A0; les pièces gardent leur éclairage. Le point d’impact, les indications et le laser restent toujours.</string>
     <string name="ingame_view_help">Distance de vue\u00A0: Moyenne, Courte et Aucune rapprochent le brouillard et omettent ce qui se trouve derrière\u00A0; cela aide les téléphones plus lents en basse résolution. Aucune est la plus courte, pour les téléphones lents. Longue éloigne le brouillard\u00A0: vous voyez plus loin, mais c’est la plus coûteuse. Les pièces sans brouillard lointain restent inchangées.</string>
+    <string name="ingame_far_enemies">Alléger les ennemis lointains</string>
+    <string name="ingame_far_enemies_help">Alléger les ennemis lointains\u00A0: les ennemis éloignés bougent en moins d\'étapes, ce qui soulage le processeur. Leur vitesse, leurs attaques et l\'endroit où tes tirs touchent ne changent pas. La gestion de la chaleur l\'active seule quand le téléphone chauffe.</string>
     <string name="ingame_rt_shadows">Ombres en temps réel</string>
     <string name="ingame_rt_shadows_figures">Personnages</string>
     <string name="ingame_rt_shadows_objects">Personnages et objets</string>
@@ -722,6 +724,7 @@
     <string name="ingame_benchmark_unreachable">L\'endroit du benchmark n\'a pas pu être atteint. Vous êtes de retour là où vous étiez.</string>
     <string name="ingame_benchmark_discs">L\'endroit du benchmark ne correspond pas à ces disques du jeu. Rien n\'a été modifié.</string>
     <string name="ingame_benchmark_low">À %1$d FPS, aucun niveau n\'a été tout à fait stable sur cet appareil ; cette valeur est le dernier niveau essayé.</string>
+    <string name="ingame_weak_device">Les réglages pour appareils modestes sont activés pour que le jeu reste fluide. Tu peux les changer dans Affichage.</string>
     <string name="ingame_profile">Profil de performances</string>
     <string name="ingame_profile_custom">Perso</string>
     <string name="ingame_profile_low">Bas</string>

@@ -123,6 +123,7 @@ struct Core {
     void (*setLaserColour)(int);
     void (*setViewDistance)(int);
     void (*setCpuSkip)(int);
+    void (*setFarPoses)(int);
     void (*setViewAspect)(int);
     void (*setHudLayout)(int, int, int);
     void (*touch)(float, float);
@@ -816,6 +817,7 @@ bool loadCore(std::string& problem)
     bind(core.setLaserColour, "re4_core_set_laser_colour", false);
     bind(core.setViewDistance, "re4_core_set_view_distance", false);
     bind(core.setCpuSkip, "re4_core_set_cpu_skip", false);
+    bind(core.setFarPoses, "re4_core_set_far_poses", false);
     bind(core.setViewAspect, "re4_core_set_view_aspect", false);
     bind(core.setHudLayout, "re4_core_set_hud_layout", false);
     bind(core.touch, "re4_core_touch");
@@ -979,6 +981,9 @@ void serve()
             break;
         case kSetCpuSkip:
             if (core.setCpuSkip) core.setCpuSkip(h.a);
+            break;
+        case kSetFarPoses:
+            if (core.setFarPoses) core.setFarPoses(h.a);
             break;
         case kSetViewAspect:
             if (core.setViewAspect) core.setViewAspect(h.a);

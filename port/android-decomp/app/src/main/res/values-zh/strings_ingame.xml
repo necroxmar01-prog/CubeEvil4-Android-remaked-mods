@@ -137,6 +137,8 @@
     <string name="ingame_view_far">远</string>
     <string name="ingame_potato_help">每个开关都能减轻性能较弱设备的图形负担。粒子效果：“较少”只绘制一半，“无”只保留火焰和爆炸。关闭“阴影与光效”会去掉阴影、光晕和光束；房间的照明保持不变。命中位置、提示和激光始终保留。</string>
     <string name="ingame_view_help">视距：“中”、“短”和“无”会把雾拉近，不再绘制雾后面的东西；这对低分辨率下较慢的手机有帮助。“无”是最短的一档，适合较慢的手机。“远”会把雾推得更远：你能看得更远，但开销最大。没有远雾的房间保持不变。</string>
+    <string name="ingame_far_enemies">简化远处敌人</string>
+    <string name="ingame_far_enemies_help">简化远处敌人：远处敌人的身体动作以较少的步数更新，减轻处理器负担。他们的速度、攻击以及子弹命中位置都不变。手机发热时，温度保护会自动开启它。</string>
     <string name="ingame_rt_shadows">实时阴影</string>
     <string name="ingame_rt_shadows_figures">角色</string>
     <string name="ingame_rt_shadows_objects">角色和物体</string>
@@ -715,6 +717,7 @@
     <string name="ingame_benchmark_unreachable">无法到达性能测试的地点。你已回到原来的位置。</string>
     <string name="ingame_benchmark_discs">性能测试的地点与这些游戏光盘不匹配。没有任何更改。</string>
     <string name="ingame_benchmark_low">在 %1$d FPS 下，这台设备上没有任何等级完全稳定；该数值是最后测试的等级。</string>
+    <string name="ingame_weak_device">已启用适合入门设备的设置，让游戏运行更流畅。可在显示页面中更改。</string>
     <string name="ingame_profile">性能配置</string>
     <string name="ingame_profile_custom">自定义</string>
     <string name="ingame_profile_low">低</string>
