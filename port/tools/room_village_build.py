@@ -1132,7 +1132,10 @@ def main():
     a.add_argument("das")
     a.add_argument("--pictures", required=True)
     a.add_argument("--out", required=True)
+    a.add_argument("--light", action="store_true", help="fewer plants, leaves and mist, no loose stones and tiles that stand out: "
+                   "for modest phones (DevJunior, 28.12.2026)")
     o = a.parse_args()
+    much = (lambda n: n * 2 // 5) if o.light else (lambda n: n)
     rng = np.random.default_rng(101)
     das = open(o.das, "rb").read()
     body = Y.yz2.decode(das, 0x400)[0]
@@ -1172,19 +1175,20 @@ def main():
     top, foot, far, wide, shine, green, air = (Mesh() for _ in range(7))
     fog = (Mesh(), Mesh())
     fires = [(Mesh(), np.zeros(3)), (Mesh(), np.zeros(3))]
-    roofs(top, room, tex["rock"], rng)
+    if not o.light:
+        roofs(top, room, tex["rock"], rng)
     chimneys(top, room, tex["rock"], tex["corner"], rng)
     tower(foot, tex["corner"], tex["timber"], rng)
     walls(foot, room, ground, keep, tex["rock"], tex["timber"], tex["corner"], rng)
     square(foot, ground, tex["corner"], tex["rock"], tex["timber"], tex["coal"], rng)
     torches(foot, shine, fires, room, ground, tex["timber"], tex["flame"], tex["halo"], rng)
-    mist(fog, room, ground, tex["mist"], rng)
-    pines(far, room, ground, tex["pine"], rng)
+    mist(fog, room, ground, tex["mist"], rng, much(34))
+    pines(far, room, ground, tex["pine"], rng, much(125))
     houses = Houses(room)
-    bushes(far, room, ground, tex["bush"], keep, rng, houses)
-    leafy_trees(far, room, ground, tex["tree"], keep, rng, houses)
-    grass(green, room, ground, tex["grass"], keep, rng, houses)
-    falling(air, tex["leaf"], ground, rng, houses)
+    bushes(far, room, ground, tex["bush"], keep, rng, houses, much(300))
+    leafy_trees(far, room, ground, tex["tree"], keep, rng, houses, much(46))
+    grass(green, room, ground, tex["grass"], keep, rng, houses, much(850))
+    falling(air, tex["leaf"], ground, rng, houses, much(260))
     hills(wide, tex["hill"], rng)
 
     print("  %d parts of the disc's plants cut sharply" % sharp_plants(smd, pal))

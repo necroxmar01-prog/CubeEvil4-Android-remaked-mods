@@ -83,6 +83,10 @@ const char* const kNames[kMoves] = {"stand", "walk", "run", "back step"};
 // taken out (cPlNeck::init leaves invalid ones alone) and the blend's rate held at zero.
 const int kNeck[kMoves] = {0x3F, 0x39, 0x41, 0};
 const f32 kTimeMin = 0.75f, kTimeMax = 1.35f;
+// RE6's walk with bare hands (his film of 28.12.2026: "a veces van aceleradas o el ritmo es muy rápido al caminar"): played at
+// 0.97, but its steps are shorter than the remake's, so the game's walk of 58 mm a frame took 128 of them a minute, 103 with
+// a gun. A calmer walk, and its clip slowed by all of the difference (the feet do not slide): 110 a minute
+const f32 kBarePace = 0.88f;
 const unsigned kMaxBytes = 0x300000;  // (pack v23 with the shotgun: 0.5 MB, one over the 0x80000 before 23.11.2026)
 const int kSeqMax = 255;
 const u32 kEntries = 208;  // move.dat's entries (96 until 21.12.2026: the whole shotgun made 101, 176 until 26.12.2026)
@@ -1213,7 +1217,9 @@ void fit(int k, void* mot, void* seq, Move* mvp = 0)
         // the pack's camera.cfg [move] (CubeEvil4 Studio): the walk (and the back step), the jog, the crouched walk
         pace *= mvp ? kCrouchPace * re4_move_tune(5) : k == 2 ? re4_move_tune(1) : k == 0 ? 1.0f : re4_move_tune(0);
         if (pace > 5.0f && own > 5.0f) {
-            time = sqrtf(pace / own);
+            const bool bare = k == 1 && !mvp && gBareOn;
+            pace *= bare ? kBarePace : 1.0f;
+            time = bare ? pace / own : sqrtf(pace / own);
             time = time < kTimeMin ? kTimeMin : time > kTimeMax ? kTimeMax : time;
         }
     }

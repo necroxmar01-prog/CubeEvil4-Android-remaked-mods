@@ -27671,3 +27671,9 @@ DevJunior: „¿qué más podemos optimizar para teléfonos gama baja?“ … �
 - „Ferne Gegner sparsam“ (Patch 1059, `runtime/far_pose.cpp`, `kSetFarPoses`): ab etwa 12 m die Haut nur jedes zweite, ab 22 m jedes dritte Spielbild neu, dazwischen eine Kopie des Bilds davor. Knochen, Treffer und KI laufen in jedem Bild. Für alle wählbar, Vorgabe aus; der Wärmeschutz schaltet es ab Stufe 1 selbst ein.
 - HD-Texturen: bis 4,5 GB Speicher Vorgabe „Halb“, bis 3,5 GB 128 MB Budget.
 - Test: `farpose`, `gx_gl_check` (GL, mit 0,75x) 0 Fehler, `re4decomp_link_check`, PerfProfileTest. Ersparnis auf dem Gerät nicht gemessen.
+
+### 28.12.2026 (81): Ruhigeres Gehen mit leeren Händen; leichtes Dorf
+
+DevJunior mit Film: „las animaciones de re6 de caminar a veces van aceleradas o el ritmo es muy rápido“. Am Film gemessen: 2,14 Schritte je Sekunde (mit Waffe 1,71). Der Ablauf lief mit 0,97, aber RE6s Schritte sind kürzer als die des Spieltempos. `kBarePace` 0,88 und der Ablauf um den ganzen Rest langsamer statt um die Wurzel (Füße gleiten nicht): rund 1,8. Test: `finishers` mit dem Paket.
+
+`room_village_build.py --light`: zwei Fünftel der Pflanzen, Blätter und Schwaden, keine plastischen Ziegel: 225 Tsd. Eckpunkte wie das Dorf der Disc (Paket v10: 266 Tsd.); ohne die Option Byte für Byte v10.
