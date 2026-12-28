@@ -15,7 +15,7 @@
  "halo-smg": {"name": "Halo SMG", "start": "off", "author": "DevParalax", "kind": "weapon", "about": "Un subfusil estilo Halo en lugar de la TMP."},
  "hierbas": {"name": "Remake Hierbas", "replaces": "Remake_Hierbas*", "author": "DevParalax", "kind": "weapon", "about": "Hierbas y mezclas con los modelos del Remake."},
  "hud-eu": {"name": "Remake HUD EU", "start": "off", "author": "DevParalax", "kind": "weapon", "about": "Indicador de vida y munición con aviso de parry, para discos europeos."},
- "hunk-ghost": {"name": "HUNK Ghost", "kind": "character", "about": "HUNK con pasamontañas de calavera y camuflaje; skin de la comunidad, remasterizada."},
+ "hunk-ghost": {"name": "HUNK Ghost", "start": "off", "kind": "character", "about": "HUNK con pasamontañas de calavera y camuflaje; skin de la comunidad, remasterizada."},
  "hunk-commander": {"name": "HUNK Commander RE9", "author": "DevParalax", "kind": "character", "about": "HUNK con máscara y equipo de comandante."},
  "leon-chaqueta": {"name": "Leon Clasico Chaqueta Remake", "replaces": "Leon_Clasico_Chaqueta_Remake_v*", "start": "off", "author": "DevParalax", "kind": "character", "about": "Leon clásico con la chaqueta del Remake."},
  "leon-hound-wolf": {"name": "Hound Wolf Canine", "start": "off", "author": "DevParalax", "kind": "character", "about": "Traje táctico Hound Wolf con casco. Basado en el mod de SirReDeX."},
