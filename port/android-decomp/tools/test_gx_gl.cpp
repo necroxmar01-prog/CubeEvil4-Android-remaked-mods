@@ -4158,18 +4158,32 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   }
   const auto nightNear = at(100, 300), nightFar = at(300, 300);
   int turn = 0, moved = 0;  // back to the day, long after the room began: no picture jumps
-  for (int i = 0; i < 90; i++) {
+  std::vector<int> way;  // half a second's mean each
+  int sum = 0;
+  for (int i = 0; i < 150; i++) {
     scene(false, 0x8D8775, 1);
     const auto now = at(300, 300);
     turn = std::max(turn, std::abs(int(now[1]) - int(last[1])));
     if (i == 0)
       moved = std::abs(int(now[1]) - int(nightFar[1]));
     last = now;
+    sum += now[1];
+    if (i % 15 == 14) {
+      way.push_back(sum / 15);
+      sum = 0;
+    }
   }
+  std::fprintf(stderr, "  the way, half a second each:");
+  for (int v : way)
+    std::fprintf(stderr, " %d", v);
+  std::fprintf(stderr, "\n");
+  // (gently at both ends, half of it after two seconds)
+  const int all = way.front() - way.back();
+  const bool gentle = all > 50 && way[0] - way[1] < all / 5 && way[6] - way[7] < all / 5 && way[4] - way[8] > all / 5;
   std::fprintf(stderr, "  the look's change (%s): %d of %d steps at most in one picture (the grain alone %d), %d in the first\n", tag, turn,
                std::abs(int(nightFar[1]) - int(last[1])), most, moved);
   std::snprintf(what, sizeof(what), "atmosphere (%s): another look in the same room comes in gradually", tag);
-  Check(close(last, dayFar) && std::abs(int(nightFar[1]) - int(last[1])) > 20 && turn < 25 && moved < 20, what);
+  Check(close(last, dayFar) && std::abs(int(nightFar[1]) - int(last[1])) > 20 && turn < 20 && moved < 20 && gentle, what);
   scene(false, 0x010101, 2);
   const auto blendFar = at(300, 300);
   std::fprintf(stderr, "  forest (%s): day near %d %d %d far %d %d %d, night near %d %d %d far %d %d %d\n", tag, dayNear[0],
@@ -4230,18 +4244,19 @@ void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   eventNow = false;
   scene(false, 0x8D8775);
   const auto after = at(300, 300);
-  for (int i = 0; i < 180; i++)
+  for (int i = 0; i < 230; i++)
     scene(false, 0x8D8775);
   const auto later = at(300, 300);
   std::fprintf(stderr, "  cutscene's fog (%s): before %d %d %d, during %d %d %d, after %d %d %d, later %d %d %d\n", tag, night[0], night[1],
                night[2], during[0], during[1], during[2], after[0], after[1], after[2], later[0], later[1], later[2]);
   std::snprintf(what, sizeof(what), "atmosphere (%s): a cutscene's own fog does not change the room's colours", tag);
-  Check(std::abs(during[2] - night[2]) <= 25 && close(during, after) && close(later, dayFar), what);
+  // (the grain alone moves a picture by 11; the day's look is 60 away)
+  Check(std::abs(during[1] - night[1]) <= 20 && std::abs(during[1] - after[1]) <= 20 && close(later, dayFar), what);
   // the village (r101): the disc's fog keeps its bright mist, a room mod's darker one gets the dusk
   r.SetRoom(0x101);
   scene(false, 0x716C5A);
   const auto villageNear = at(100, 300), villageFar = at(300, 300);
-  for (int i = 0; i < 90; i++)
+  for (int i = 0; i < 150; i++)
     scene(false, 0x686154);
   const auto duskNear = at(100, 300), duskFar = at(300, 300);
   std::fprintf(stderr, "  village (%s): day near %d %d %d far %d %d %d, dusk near %d %d %d far %d %d %d\n", tag, villageNear[0],

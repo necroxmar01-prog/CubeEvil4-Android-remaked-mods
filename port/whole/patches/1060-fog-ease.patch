@@ -1,0 +1,15 @@
+# Patch 1060 (DevJunior, 28.12.2026: "quisiera esas transiciones más suaves").
+# cLightMgr::setEnv: the frames in which the fog goes over to a new area's; runtime/fog_ease.cpp says how many (without the mods'
+# movement the disc's). Declared in re4_whole_prelude.h.
+
+--- a/src/game/light.cpp
++++ b/src/game/light.cpp
+@@ -954,7 +954,7 @@
+ {
+     fogNew = pLe->Fog;
+     if (hokan < 0) {
+-        m_Hokan = pLe->Hokan;
++        m_Hokan = (u8) re4_fog_frames(pLe->Hokan); /* port (patch 1060): slower between areas */
+     } else {
+         m_Hokan = hokan;
+     }

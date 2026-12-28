@@ -27711,3 +27711,12 @@ DevJunior mit Film und Bericht: „la iluminación cambia de repente y de golpe�
 - Ursache: Die Filter „Requiem“ und „Remake“ wählen Tag- oder Nachtwald nach der Nebelfarbe, gelesen wurde sie nur bei Zeichnungen ohne Mischen. Das Spiel mischt aber fast jedes Modell (`trans.cpp`); so galt die helle Farbe vom Raumbeginn weiter, bis zum ersten Mal etwas Undurchsichtiges kam. Jetzt zählt jede Zeichnung mit Nebel, die nicht auf das Bild addiert wird.
 - `GxCore::Look`: Wechselt der Ton im selben Raum, geht er in etwa einer Sekunde über (Dunst, Farben, Kantenlicht), nie von Bild zu Bild; ein neuer Raum beginnt mit seinem eigenen. Der Wechsel steht im Protokoll („the room's look“).
 - Test: `gx_gl_check` (Wechsel mit gemischten Modellen, größter Schritt je Bild); mit dem alten Code schlägt er fehl. Vulkan nur übersetzt. Auf dem Gerät ungetestet.
+
+### 28.12.2026 (87): Weichere Übergänge von Licht und Nebel, Werkzeug für alte Skins
+
+DevJunior: „Quisiera más bien esas transiciones más suaves“ und eine HUNK-Skin („ayúdame con esta skin“).
+
+- `GxCore::Look`: der Wechsel der Stimmung dauert vier Sekunden mit sanftem Anfang und Ende (vorher rund eine, am Anfang am schnellsten); in der ersten Sekunde eines Raums eine.
+- Patch 1060 (`light.cpp` `cLightMgr::setEnv`, `runtime/fog_ease.cpp`): der Nebel geht zwischen zwei Bereichen eines Raums in 2,4-facher Zeit über (50 auf 120 Bilder), ein neuer Raum beginnt mit seinem eigenen statt mit dem des vorigen. Nur mit „Free movement“; was die Disc sofort umschaltet und Zwischensequenzen bleiben. Lampen schaltet das Spiel weiter mit dem Bereich um.
+- `port/tools/skin_remaster.py`: Licht über die Nähte einer alten Skin geglättet, ihre Bilder aus größeren Fassungen (Farben und Flecken der Skin bleiben, höchstens 1024). Paket „HUNK Ghost“ v1, nur für den Projektinhaber gebaut, keine Dateien im Repository.
+- Test: i686 und x86_64 `fogease`, `gx_gl_check` (Verlauf in halben Sekunden). Auf dem Gerät ungetestet.

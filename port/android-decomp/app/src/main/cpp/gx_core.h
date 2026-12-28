@@ -363,10 +363,11 @@ struct GxCore {
   bool fogOfEvent = false;    // what is seen is a cutscene's own (none was before)
   const float *SceneFog() const { return sceneFogSeen ? sceneFog : nullptr; }
   // (DevJunior, 28.12.2026: "la iluminación cambia de repente y de golpe") the zone's look as this picture shows it: another
-  // zone in the same room (its fog crossed the line) comes in over about a second, never from one picture to the next. A new
-  // room and another colour mode begin with their own
-  static constexpr float kLookStep = 0.08f, kLookFirst = 0.25f;  // of the way a picture of the game; in a room's first second
-  fixed::RemakeLook look = {};
+  // zone in the same room (its fog crossed the line) comes in over four seconds, gently at both ends ("más suaves"), in a
+  // room's first second over one; never from one picture to the next. A new room and another colour mode begin with their own
+  static constexpr unsigned kLookLong = 120, kLookFirst = 30;  // pictures of the game (30 a second)
+  fixed::RemakeLook look = {}, lookFrom = {};
+  unsigned lookAt = 0, lookLong = 0;  // how far the change is, how long it takes
   bool lookValid = false;
   bool lookDue = false;       // a picture began since the last step
   int lookMode = 0;

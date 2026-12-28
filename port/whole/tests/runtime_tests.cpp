@@ -3326,6 +3326,12 @@ static void testFarPose()
         printf("  farpose: 0x%x\n", bad);
     }
     report("farpose", bad == 0);
+    int (*fog)(void) = (int (*)(void)) dlsym(RTLD_DEFAULT, "re4probe_fog_ease");
+    const int wrong = fog ? fog() : -1;
+    if (wrong) {
+        printf("  fogease: 0x%x\n", wrong);
+    }
+    report("fogease", wrong == 0);
 }
 
 // The auto aim's steering in a closed loop (runtime/lock_aim.h, patch 1057): the gun hand 55 cm before him and 12 cm to

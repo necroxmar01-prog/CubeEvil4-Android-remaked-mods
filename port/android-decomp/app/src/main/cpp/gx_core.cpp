@@ -2645,12 +2645,20 @@ const fixed::RemakeLook &GxCore::Look() {
     look = to;
     lookValid = sceneFogSeen;
     lookMode = colourMode;
-    lookAge = 0;
+    lookAge = lookAt = lookLong = 0;
   } else if (lookDue) {
     if (look.zone.name != to.zone.name)
       GXLOG("the room's look: %s -> %s, r%03x, fog %.2f %.2f %.2f", look.zone.name, to.zone.name, room, sceneFog[0], sceneFog[1],
             sceneFog[2]);
-    fixed::RemakeLookTowards(look, to, lookAge < 30 ? kLookFirst : kLookStep);
+    if (look.zone.name != to.zone.name) {
+      lookFrom = look;  // (from what is shown now, a change under way too)
+      lookAt = 0;
+      lookLong = lookAge < 30 ? kLookFirst : kLookLong;
+    }
+    lookAt = std::min(lookAt + 1, lookLong);
+    const float t = lookLong ? static_cast<float>(lookAt) / static_cast<float>(lookLong) : 1.0f;
+    look = lookFrom;
+    fixed::RemakeLookTowards(look, to, t * t * (3.0f - 2.0f * t));
     lookAge++;
   }
   lookDue = false;
