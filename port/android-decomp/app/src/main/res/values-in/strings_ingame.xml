@@ -173,7 +173,7 @@
     <string name="ingame_auto_aim">Bidik otomatis</string>
     <string name="ingame_always_run">Selalu lari</string>
     <string name="ingame_far_camera">Kamera jauh</string>
-    <string name="ingame_auto_aim_help">Bidik otomatis: saat Anda mengangkat senjata, bidikan melompat ke musuh terdekat di depan Anda dan mengikutinya sesaat (penguncian bawaan game).</string>
+    <string name="ingame_auto_aim_help">Bidik otomatis: saat senjata diangkat, bidikan langsung ke musuh terdekat di depan Anda dan mengikutinya sampai Anda menggerakkan bidikan. Saat Anda membidik sendiri, dengan sentuhan atau stik, bidikan melambat di atas musuh dan tetap padanya.</string>
     <string name="ingame_always_run_help">Selalu lari: Leon berlari setiap kali Anda bergerak; tahan tombol lari (mis. B) untuk berjalan.</string>
     <string name="ingame_body_turn">Putar Leon dengan mouse / area pandang</string>
     <string name="ingame_body_turn_help">Putar Leon dengan mouse / area pandang: menggerakkan mouse, mengusap ke samping di area pandang sentuh, atau mendorong stik kanan kontroler ke samping memutar Leon; atas dan bawah menggerakkan kamera seperti biasa. Membidik tidak berubah. \"Kecepatan putar\" di sebelahnya membuat putaran Leon lebih cepat atau lebih lambat (1× seperti biasa).</string>

@@ -430,6 +430,8 @@ f32 re4_fov_offset(void)
     return (f32) gFov.load(std::memory_order_relaxed);
 }
 
+extern "C" float re4_lock_drag_stick(void);  // runtime/lock_on.cpp
+
 // Patch 0151: the factor of the stick's turn while aiming (1: as the game); while the knife is ready the "Knife aim
 // speed", if the app set one.
 f32 re4_aim_speed(void)
@@ -438,7 +440,7 @@ f32 re4_aim_speed(void)
     if (knife > 0 && pPL && pPL->r_no_0 == 0 && (pPL->r_no_1 == 0xB || (pPL->r_no_1 == 6 && PlGetWeaponNo() == 0x10))) {
         return (f32) knife / 100.0f;
     }
-    return (f32) gSpeed.load(std::memory_order_relaxed) / 100.0f;
+    return (f32) gSpeed.load(std::memory_order_relaxed) / 100.0f * re4_lock_drag_stick();  // (slower on an enemy, auto aim)
 }
 
 // Patch 0934 (pl_wep.cpp PlWepLockCtrl, his body's turn at the waist's limit while aiming): the remake's turn

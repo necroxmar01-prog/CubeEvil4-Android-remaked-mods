@@ -172,7 +172,7 @@
     <string name="ingame_auto_aim">Auto-Zielen</string>
     <string name="ingame_always_run">Immer laufen</string>
     <string name="ingame_far_camera">Kamera weiter weg</string>
-    <string name="ingame_auto_aim_help">Auto-Zielen: Beim Anlegen der Waffe springt das Ziel auf den nächsten Gegner vor dir und folgt ihm einen Moment (die eingebaute Zielhilfe des Spiels).</string>
+    <string name="ingame_auto_aim_help">Auto-Zielen: Beim Heben der Waffe springt das Visier auf den nächsten Gegner vor dir und bleibt auf ihm, bis du die Waffe selbst bewegst. Zielst du selbst, per Touch oder Stick, wird es auf einem Gegner langsamer und hält sich an ihm.</string>
     <string name="ingame_always_run_help">Immer laufen: Leon läuft, sobald du dich bewegst; halte die Lauftaste (z. B. B), um stattdessen zu gehen.</string>
     <string name="ingame_body_turn">Leon mit Maus / Blickfeld drehen</string>
     <string name="ingame_body_turn_help">Leon mit Maus / Blickfeld drehen: Maus, Wischen im Touch-Blickfeld oder der rechte Stick des Controllers seitwärts dreht Leon selbst; hoch und runter bewegt die Kamera wie bisher. Zielen bleibt unverändert. „Drehgeschwindigkeit“ daneben macht Leons Drehung schneller oder langsamer (1× wie bisher).</string>

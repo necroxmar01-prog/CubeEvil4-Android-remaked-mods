@@ -172,7 +172,7 @@
     <string name="ingame_auto_aim">Mira automatica</string>
     <string name="ingame_always_run">Corri sempre</string>
     <string name="ingame_far_camera">Telecamera lontana</string>
-    <string name="ingame_auto_aim_help">Mira automatica: quando alzi l’arma, il mirino salta sul nemico più vicino davanti a te e lo segue per un momento (l’aiuto alla mira del gioco).</string>
+    <string name="ingame_auto_aim_help">Mira automatica: quando alzi l\'arma, il mirino scatta sul nemico più vicino davanti a te e lo segue finché non muovi la mira. Se miri tu, con il dito o lo stick, rallenta sul nemico e resta su di lui.</string>
     <string name="ingame_always_run_help">Corri sempre: Leon corre ogni volta che ti muovi; tieni premuto il tasto corsa (es. B) per camminare.</string>
     <string name="ingame_body_turn">Gira Leon con mouse / area visuale</string>
     <string name="ingame_body_turn_help">Gira Leon con mouse / area visuale: muovere il mouse, scorrere di lato nell’area visuale touch o spingere di lato la levetta destra del controller gira Leon; su e giù muove la telecamera come prima. La mira non cambia. «Velocità di rotazione», accanto, rende la rotazione di Leon più veloce o più lenta (1× come prima).</string>

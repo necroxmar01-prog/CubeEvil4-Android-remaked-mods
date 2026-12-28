@@ -1,0 +1,20 @@
+# Patch 1057 (wish of DevJunior, 27.12.2026: "necesito el sistema de auto apuntado del remake, el que tenemos tarda mucho
+# en adquirir blancos y rebota", "es muy dificil apuntar para los de tactil incluso"). Not a bug of the prototype: the
+# app's "Auto aim" (CFG_LOCK_ON, after patches 0174, 0918, 0932 and 0993). pl_wep.cpp cPlWep::lockMove hands the whole
+# steering to re4_lock_move (runtime/lock_on.cpp, runtime/lock_aim.h): the remake's "Snap and Follow", instead of
+# PlWepAutoTrack, whose turn was measured from the gun hand it moves and so went past the target and back. With the auto
+# aim off nothing changes. Declared in re4_whole_prelude.h.
+
+--- a/src/game/pl_wep.cpp
++++ b/src/game/pl_wep.cpp
+@@ -670,6 +670,10 @@
+ {
+     cPlayer* pl = pPL;
+ 
++    if (CfgFlagChk(pSys, CFG_LOCK_ON)) {
++        re4_lock_move(pl); /* port: patch 1057 */
++        return;
++    }
+     if (Joy[0].on & 0xF0000) {
+         m_LockTime = 0;
+     }

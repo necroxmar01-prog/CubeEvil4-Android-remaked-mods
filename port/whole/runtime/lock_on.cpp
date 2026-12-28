@@ -12,8 +12,18 @@
 //   - the score: the distance times (1 + kTurn x the turn from Leon's facing, radians), behind him (beyond 100
 //     degrees) only when nothing is in front;
 //   - lying (its lock point under kDown above its feet: a Ganado knocked down) only when no standing one is in reach.
+// (27.12.2026) and only where the aim's snap may go (reachable()): near him all around, further away before him.
 // The one locked now (lockNext's `now`) is skipped and taken again when nothing else qualifies, as the game does.
-// The lock then holds kFrames game frames (the game: 10; the right stick ends it at once, cPlWep::lockMove).
+//
+// The steering (27.12.2026, patch 1057, wish of DevJunior: "necesito el sistema de auto apuntado del remake, el que
+// tenemos tarda mucho en adquirir blancos y rebota", "es muy dificil apuntar para los de tactil incluso"): the remake's
+// "Snap and Follow", lock_aim.h. The game's PlWepAutoTrack measured the turn from the gun hand, which the turn itself
+// moves: 1.5 m away it went past the target and came back, at 90 cm it swung without end, and the aim's start turned
+// him a second time over the same four frames; the laser's height, another way of measuring in each of the weapon's
+// states, moved on every shot; and a stick or a finger already moving when the gun came up ended the lock in its first
+// frame. Now re4_lock_move does all of it for the app's "Auto aim": the snap (a third of a second at most, a stick or
+// a finger does not end it), the target followed until the player aims himself, then his aim slower on a body
+// (re4_lock_drag) and held to it.
 #include "types.h"
 #include "global.h"
 #include "em.h"
@@ -21,26 +31,38 @@
 #include "math_sub.h"
 #include "pl_wep.h"
 #include "main.h"
+#include "joy.h"
 
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "lock_aim.h"
 
 extern cPlayer* pPL;
 extern "C" void re4_log(const char* fmt, ...);
+extern "C" int re4_lie_active(void);  // runtime/lying.cpp
 int lockEmCk(cEm* pEm, Vec* pPos);  // game/pl_wep.cpp
 
 namespace {
 
 const f32 kRange = 25000.0f;  // 25 m
-const f32 kTurn = 1.5f;
+const f32 kTurn = 2.5f;       // (27.12.2026; 1.5 before: one near him to the side beat the one aimed at)
 const f32 kBehind = 1.75f;    // 100 degrees
 const f32 kDown = 700.0f;     // 70 cm
 const int kFrames = 20;
 const f32 kPiF = 3.14159265f;
-const f32 kGain = 0.25f;      // the share of the way to the lock point taken a frame (until 1.12.2026: the laser's
-                              // error, 0.5; until 04.12.2026 0.2 of it)
-const f32 kBiasShare = 0.05f; // the laser's offset from the aim's blend: averaged this share a frame
-const int kSettle = 12;       // an aim's first frames: the gun swings into place, no offset learnt
-const f32 kMaxBias = 0.12f;   // the offset at most (blend units, about 5 degrees)
+const f32 kRad = kPiF / 180.0f;
+const int kUnseen = 10;       // frames behind a wall until the target is let go
+
+lockaim::Steer gSteer;
+lockaim::Line gLines[64];     // the lasers as measured, by weapon
+u32 gTick;                    // Frame_cnt of the last step
+cEm* gTarget;                 // the one the aim is on or beside
+int gUnseen;
+f32 gDrag = 1.0f, gDragUp = 1.0f;
+bool gMoved;                  // the gyroscope, a finger or the mouse turned the aim since the last step
+f32 gHand;                    // how far they pushed against the target followed
 
 bool enemy(int id)
 {
@@ -55,6 +77,49 @@ bool enemy(int id)
     default:
         return id > 0xF && id < 0x3B;
     }
+}
+
+void lockPoint(cEm* em, Vec* v)
+{
+    PSMTXMultVec(em->getPartsPtr(em->lockParts & 7)->mat, &em->lockOfs, v);
+}
+
+// whether the aim's start may turn to a point `d` away, `a` off his facing (after a dodge the near one may be at his
+// back; one far off beside the view is not what he means)
+bool reachable(f32 d, f32 a)
+{
+    return d < 4000.0f || a < (d < 10000.0f ? 60.0f : 35.0f) * kRad;
+}
+
+// the enemy nearest to where he aims now, for his own aim: beside its body by a few degrees at most, seen
+cEm* beside(const lockaim::Line& line, lockaim::In in, Vec* eye)
+{
+    cEm* best = 0;
+    f32 least = 6.0f * kRad;
+    for (u32 i = 0; i < EmMgr.getArrayNum(); i++) {
+        cEm* em = EmMgr.fastAt(i);
+        if (!em || !enemy(em->id) || !(em->be_flag & 0x20) || !em->isAlive() || !em->getPartsPtr(em->lockParts & 7)) {
+            continue;
+        }
+        Vec v;
+        lockPoint(em, &v);
+        if (GetDistance(eye, &v) > kRange * kRange) {
+            continue;
+        }
+        in.tx = v.x;
+        in.ty = v.y;
+        in.tz = v.z;
+        f32 y, p;
+        if (!gSteer.beside(line, in, &y, &p)) {
+            continue;
+        }
+        const f32 away = sqrtf(y * y + p * p);
+        if (away < least && lockEmCk(em, eye) != 0) {
+            best = em;
+            least = away;
+        }
+    }
+    return best;
 }
 
 }  // namespace
@@ -101,7 +166,12 @@ void* re4_lock_search(void* at, void* now)
             continue;
         }
         const f32 s = re4_lock_score(em, pos, 1);
-        if (s >= 0.0f && (!best || s < bestScore)) {
+        if (s < 0.0f || (best && s >= bestScore)) {
+            continue;
+        }
+        Vec v;
+        lockPoint(em, &v);
+        if (reachable(sqrtf(GetDistance(pos, &v)), fabsf(GetXZAngleLocal(pos, &v, pPL->ang.y)))) {
             best = em;
             bestScore = s;
         }
@@ -150,114 +220,181 @@ int re4_lock_alive(void* player)
     return 0;
 }
 
-// Patch 0932 (PlWepAutoTrack, the auto aim following its target): the pitch step (blend units, the caller clamps it
-// to +-0.05 as before). Aiming a gun (the set state, the laser up) it follows the laser itself: the weapon's marker
-// line (cObjWep::getMarkerPos) against the line from its muzzle to the lock point, half of the difference a frame
-// (blend 1 = 45 degrees, as the game's step and patch 0174 count it; measured on the gun itself the count does not
-// matter much). Else (the gun coming up, the knife) from his chest. The aim's centre (cPlWep::pitch) goes with it:
-// the game left it at the start pitch, and once the lock's frames ran out PlWepLockRand's sway pulled the aim back
-// there.
-float re4_lock_track_pitch(void* player, void* target, float game)
+// Patch 1057 (pl_wep.cpp cPlWep::lockMove, every frame of a gun's or a grenade's routine, with the auto aim on): the
+// whole of the aim's help. m_LockTime: the full count from lockInit / lockNext starts a snap; 1 while the target is
+// followed (the stick or runtime/gyro.cpp set it 0: the player aims).
+void re4_lock_move(void* player)
 {
     cPlayer* pl = (cPlayer*) player;
-    const Vec* tgt = (const Vec*) target;
-    if (!pl || !tgt || pl != pPL || !pl->Wep) {
-        return game;
+    if (!pl || pl != pPL || !pl->Wep || !pG) {
+        return;
     }
-    const f32 now = m3r;
-    f32 e;
-    cObjWep* gun = pl->Wep->m_pWep;
-    const bool laser = gun && pl->r_no_0 == 0 && pl->r_no_1 == 6 && pl->r_no_2 == 1 && pl->r_no_3 != 0
-        && pG->weapon_no != 9 && pG->weapon_no != 10;
-    if (laser) {
-        Vec lpos;
-        Vec lcross;
-        gun->getMarkerPos(&lpos, &lcross);
-        const f32 ax = lcross.x - lpos.x, ay = lcross.y - lpos.y, az = lcross.z - lpos.z;
-        const f32 tx = tgt->x - lpos.x, ty = tgt->y - lpos.y, tz = tgt->z - lpos.z;
-        const f32 aFlat = sqrtf(ax * ax + az * az), tFlat = sqrtf(tx * tx + tz * tz);
-        if (aFlat < 1.0f || tFlat < 100.0f) {
-            return 0.0f;  // straight up or down, or the target at the muzzle: hold
+    cPlWep* wep = pl->Wep;
+    const u32 tick = pG->Frame_cnt;
+    const int no = pG->weapon_no & 63;
+    lockaim::Line& line = gLines[no];
+    const bool lying = re4_lie_active() != 0;
+    lockaim::In in;
+    memset(&in, 0, sizeof(in));
+    const Vec chest = pl->getPartsPtr(pl->lockParts)->world;
+    in.chest = chest.y - pl->pos.y;
+    const bool snap = wep->m_LockTime >= kFrames && pl->m_pEm;
+    if (snap || tick - gTick > 1) {
+        gSteer.start(snap, in.chest);
+        gTarget = snap ? pl->m_pEm : 0;
+        gUnseen = 0;
+        gHand = 0.0f;
+        gMoved = false;
+    }
+    gTick = tick;
+    gDrag = gDragUp = 1.0f;
+    if (lying) {
+        gSteer.startChest = in.chest;
+    }
+    const bool stick = (Joy[0].on & 0xF0000) != 0;
+    in.moved = (stick || gMoved) && gSteer.phase != lockaim::kSnap;
+    gMoved = false;
+    const bool gun = no != 9 && no != 10 && no != 0x10 && pl->r_no_1 == 6;
+    if (pl->r_no_0 != 0 || pl->r_no_2 > 2 || (gSteer.phase != lockaim::kSnap && StaFlagChk(pG, STA_SCOPE_CAMERA))) {
+        wep->m_LockTime = 0;  // reloading, the gun going down, the scope up: his alone
+        gSteer.phase = lockaim::kOwn;
+        gSteer.haveBear = gSteer.holds = false;
+        gSteer.rest = 0;
+        return;
+    }
+    if (gSteer.phase == lockaim::kFollow && (in.moved || wep->m_LockTime == 0)) {
+        gSteer.phase = lockaim::kOwn;
+    }
+    in.px = pl->pos.x;
+    in.py = pl->pos.y;
+    in.pz = pl->pos.z;
+    in.yaw = pl->ang.y + wep->m_CenterY;
+    in.pitch = (f32) m3r * (kPiF / 4.0f);
+    in.gun = gun;
+    // the laser: the gun set, not firing (its kick), not lying (another pose)
+    if (gun && !lying && wep->m_pWep && pl->r_no_2 == 1 && pl->r_no_3 != 0) {
+        Vec from, to;
+        wep->m_pWep->getMarkerPos(&from, &to);
+        in.laser = true;
+        in.lx = from.x;
+        in.ly = from.y;
+        in.lz = from.z;
+        in.dx = to.x - from.x;
+        in.dy = to.y - from.y;
+        in.dz = to.z - from.z;
+    }
+    Vec eye = pl->getPartsPtr(3)->world;
+    if (gSteer.phase == lockaim::kOwn) {
+        cEm* now = gun ? beside(line, in, &eye) : 0;
+        if (now != gTarget) {
+            gSteer.haveBear = gSteer.holds = false;
         }
-        // (DevJunior, 1.12.2026, video 120920 and 04.12.2026, video 123238: "sigue el rebote al apuntar") the laser
-        // follows the pose, the pose the aim's blend a few frames late: steering by the laser's error, however small
-        // the share or smoothed, is a loop with a delay and swings. Now the laser only says how far it lies from the
-        // aim's blend (its offset: the gun's line, the bob of the steps), averaged over many frames (kBiasShare a
-        // frame); the aim steps to the lock point less that offset (kGain of the way a frame), with nothing to answer
-        // the lag.
-        // (04.12.2026, 22:50, video 123432: "la cámara sigue haciendo rebote al apuntado automático": at the aim's
-        // start the view dipped to the floor and came back) the first frames of an aim the gun still swings up into
-        // place and its laser says nothing of the gun's line: the offset was taken from the first of them (meanBias =
-        // bias), and the aim stepped by it. Now: no offset for kSettle frames, then learnt from 0 and held to
-        // kMaxBias (the gun's line and the steps' bob lie within a few degrees).
-        const f32 toU = 4.0f / kPiF;  // radians to blend units
-        const f32 bias = atan2f(ay, aFlat) * toU - now;
-        static f32 meanBias = 0.0f;
-        static u32 lastTick = 0;
-        static int settled = 0;
-        static int aims = 0;
-        if (pG->Frame_cnt != lastTick + 1) {
-            meanBias = 0.0f;  // a new aim
-            settled = 0;
-            aims++;
-        }
-        lastTick = pG->Frame_cnt;
-        if (settled < kSettle) {
-            settled++;
-        } else {
-            const f32 b = bias > kMaxBias ? kMaxBias : bias < -kMaxBias ? -kMaxBias : bias;
-            meanBias += (b - meanBias) * kBiasShare;
-        }
-        const f32 want = atan2f(ty, tFlat) * toU - meanBias;
-        const f32 kHold = 0.006f * toU;  // 0.35 degrees
-        e = fabsf(want - now) < kHold ? 0.0f : (want - now) * kGain;
-        if (aims <= 3 && (settled < kSettle || settled == kSettle) && (settled % 3 == 1 || settled == kSettle)) {
-            // the first aims' start in the log (the next report shows what the bounce still is)
-            re4_log("aim: auto aim %d frame %d: pitch %.1f, laser %+.1f off it, the lock point %.1f, step %+.2f deg", aims,
-                    settled, (double) (now * 45.0f), (double) (bias * 45.0f), (double) (atan2f(ty, tFlat) * 57.29578f),
-                    (double) (e * 45.0f));
-        }
+        gTarget = now;
     } else {
-        Vec& from = pl->getPartsPtr(pl->lockParts)->world;
-        const f32 dx = tgt->x - from.x, dy = tgt->y - from.y, dz = tgt->z - from.z;
-        e = atan2f(dy, sqrtf(dx * dx + dz * dz)) * (4.0f / kPiF) - now;
+        // the snap's target: dead, long behind a wall or down on the ground (the view would dive after it): let go
+        bool keep = pl->m_pEm == gTarget && re4_lock_alive(pl);
+        if (keep) {
+            gUnseen = lockEmCk(gTarget, &eye) ? 0 : gUnseen + 1;
+            Vec v;
+            lockPoint(gTarget, &v);
+            keep = gUnseen < kUnseen && (gSteer.phase == lockaim::kSnap || v.y - gTarget->pos.y >= kDown);
+        }
+        if (!keep) {
+            gTarget = 0;
+        }
     }
-    e = e > 0.05f ? 0.05f : e < -0.05f ? -0.05f : e;
-    f32 next = now + e;
-    next = next > 1.0f ? 1.0f : next < -1.0f ? -1.0f : next;
-    pl->Wep->pitch = next * (kPiF / 2.0f);
-    static bool said = false;
-    if (!said && laser) {
-        said = true;
-        re4_log("aim: the auto aim follows its laser to the lock point (pitch now %.1f degrees, step %.3f; the "
-                "game's step %.3f)", (double) (now * 45.0f), (double) e, (double) game);
+    if (gTarget) {
+        Vec v;
+        lockPoint(gTarget, &v);
+        const f32 high = v.y - gTarget->pos.y;
+        in.target = true;
+        in.tx = v.x;
+        in.ty = v.y;
+        in.tz = v.z;
+        in.above = high > kDown ? 450.0f : 150.0f;
+        // the Ganados', Zealots' and soldiers' head joint (health_bars.cpp anchorOf), its middle a little over it; not
+        // with the head blown off or hanging down
+        cParts* head = gTarget->id >= 0x10 && gTarget->id <= 0x20 ? gTarget->getPartsPtr(4) : 0;
+        if (head && head->world.y + 90.0f > v.y + 150.0f && head->world.y < v.y + 900.0f) {
+            in.head = true;
+            in.hx = head->world.x;
+            in.hy = head->world.y + 90.0f;
+            in.hz = head->world.z;
+            in.above = in.hy - v.y + 150.0f;
+        }
+        in.below = high > 600.0f ? 500.0f : high > 100.0f ? high - 100.0f : 50.0f;
     }
-    return e;
+    const lockaim::Phase was = gSteer.phase;
+    const int frames = gSteer.frames;
+    const lockaim::Out o = gSteer.step(line, in);
+    if (was == lockaim::kSnap) {
+        wep->m_CamAdjY = 0.0f;  // the aim's start would turn him to the camera at the same time
+    }
+    pl->ang.y += o.yaw;
+    pl->ang.y = LIMIT_ANGLE(pl->ang.y);
+    if (o.pitch != 0.0f) {
+        m3r += o.pitch * (4.0f / kPiF);
+        m3r.limit(-1.0f, 1.0f);
+        wep->pitch = (f32) m3r * (kPiF / 2.0f);  // the sway's centre goes along
+    }
+    gDrag = gSteer.drag(line, in);
+    gDragUp = gSteer.dragUp(line, in);
+    wep->m_LockTime = gSteer.phase == lockaim::kOwn ? 0 : 1;
+    static int told = 0;
+    if (was == lockaim::kSnap && gSteer.phase != lockaim::kSnap && told < 12) {
+        told++;
+        re4_log("aim: snap on id 0x%x in %d frames, the last step %.1f / %.1f deg (weapon 0x%02x, its laser measured %d "
+                "times: %.0f beside, %.1f / %.1f deg off)", pl->m_pEm ? (unsigned) pl->m_pEm->id : 0u, frames + 1,
+                (double) (o.yaw / kRad), (double) (o.pitch / kRad), (unsigned) no, line.seen, (double) line.side,
+                (double) (line.yawOff / kRad), (double) (line.pitchOff / kRad));
+    }
+}
+
+// A finger's or the mouse's turn: slower while the aim lies on an enemy; up: its part up and down.
+float re4_lock_drag(int up)
+{
+    return pG && pG->Frame_cnt - gTick <= 1 ? (up ? gDragUp : gDrag) : 1.0f;
+}
+
+// Patch 0151's aim speed, one factor for the stick's both ways: by the way it is pushed more.
+float re4_lock_drag_stick(void)
+{
+    return re4_lock_drag(abs(Joy[0].stickY) > abs(Joy[0].stickX));
+}
+
+// runtime/gyro.cpp: the gyroscope, a finger or the mouse is about to turn the aim. 1: not now (the snap runs, or a
+// finger's unrest on the target followed).
+int re4_lock_hand(float yaw, float pitch)
+{
+    if (!pPL || !pPL->Wep || !pPL->Wep->m_LockTime || !pG || pG->Frame_cnt - gTick > 1) {
+        gMoved = true;
+        return 0;
+    }
+    if (gSteer.phase == lockaim::kSnap || pPL->Wep->m_LockTime >= kFrames) {
+        return 1;
+    }
+    const f32 kPush = 0.4f * kRad;
+    gHand = gHand * 0.8f + sqrtf(yaw * yaw + pitch * pitch);
+    if (gHand < kPush) {
+        return 1;
+    }
+    gHand = 0.0f;
+    gMoved = true;
+    return 0;
 }
 
 }  // extern "C"
 
 // Patch 0993 (cam_ctrl.cpp CameraControl::getCameraDirection): the aim's start (every gun's ready step 0 keeps it in
 // cPlWep::m_CamAdjY, and the next four frames turn Leon by it) turns him toward the camera's look. With the auto aim
-// and a lock taken just before (lockInit: the handguns, the shotguns, the rifles, the rocket launcher, wep14) he turns
-// toward the target instead (DevJunior, 20.12.2026: "cuando hace la voltereta y apunto no apunta al enemigo cercano en
-// automatico": out of a dodge the camera still looked the old way, the aim's start turned him there, and the lock's
-// own turn, 3 degrees a frame for its 20 frames, did not reach an enemy to his side).
+// and a lock taken just before it does not: the snap (re4_lock_move) turns him to the target (DevJunior, 20.12.2026:
+// "cuando hace la voltereta y apunto no apunta al enemigo cercano en automatico"; until 27.12.2026 both turned him).
 float re4_lock_aim_turn(float camera)
 {
     cPlayer* pl = pPL;
-    if (!pSys || !CfgFlagChk(pSys, CFG_LOCK_ON) || !pl || !pl->Wep || !pl->Wep->m_LockTime || !re4_lock_alive(pl)) {
+    if (!pSys || !CfgFlagChk(pSys, CFG_LOCK_ON) || !pl || !pl->Wep || pl->Wep->m_LockTime < kFrames
+        || !re4_lock_alive(pl)) {
         return camera;
     }
-    cEm* em = pl->m_pEm;
-    Vec v;
-    PSMTXMultVec(em->getPartsPtr(em->lockParts & 7)->mat, &em->lockOfs, &v);
-    const f32 turn = GetXZAngleLocal(&pl->pos, &v, pl->ang.y);
-    static int told = 0;
-    if (told < 6) {
-        told++;
-        re4_log("aim: the aim's start turns %.0f deg toward the lock target (id 0x%x), not %.0f deg to the camera",
-                turn * 180.0f / kPiF, (unsigned) em->id, camera * 180.0f / kPiF);
-    }
-    return turn;
+    return 0.0f;
 }

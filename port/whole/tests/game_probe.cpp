@@ -2827,6 +2827,75 @@ extern "C" int re4probe_parry(void)
 extern "C" float re4_lock_score(void* character, void* at, int checkWalls);
 extern "C" int re4_lock_frames(int game);
 extern "C" float re4_blink_angle(float set);
+extern "C" void re4_lock_move(void* player);
+extern "C" float re4_lock_drag(int up);
+extern "C" int re4_lock_hand(float yaw, float pitch);
+// Patch 1057 with the game's own objects: Leon (no gun object: the laser unknown) snaps to a fake Ganado 40 degrees
+// aside and stays on it; a finger ends that, near him his own aim is slower; the Ganado dead, nothing moves any more.
+static int lockMoveProbe(cPlayer* pl, cEm* em)
+{
+    int bad = 0;
+    static u64 bones[6 * sizeof(cParts) / 8 + 1], body[6 * sizeof(cParts) / 8 + 1], wepWork[sizeof(cPlWep) / 8 + 1];
+    memset(bones, 0, sizeof(bones));
+    memset(body, 0, sizeof(body));
+    memset(wepWork, 0, sizeof(wepWork));
+    cParts* b = (cParts*) (void*) bones;
+    cParts* g = (cParts*) (void*) body;
+    const f32 x = 2000.0f * sinf(0.7f), z = 2000.0f * cosf(0.7f);
+    for (int i = 0; i < 6; i++) {
+        b[i].world.y = 1300.0f;
+        PSMTXTrans(g[i].mat, x, i == 4 ? 1500.0f : 1200.0f, z);
+        g[i].world.x = x;
+        g[i].world.y = i == 4 ? 1500.0f : 1200.0f;
+        g[i].world.z = z;
+    }
+    pl->pList = b;
+    pl->be_flag |= 0x2000;
+    em->pList = g;
+    em->lockOfs.y = 0.0f;
+    em->pos.x = x;
+    em->pos.z = z;
+    em->hp = 100;
+    em->be_flag |= 1;
+    cPlWep* wep = (cPlWep*) (void*) wepWork;
+    pl->Wep = wep;
+    pl->m_pEm = em;
+    pl->r_no_1 = 6;
+    pl->ang.y = 0.0f;
+    const u32 keepTick = pG->Frame_cnt;
+    const JOY keepJoy = Joy[0];
+    memset((void*) &Joy[0], 0, sizeof(Joy[0]));
+    m3r = 0.0f;
+    wep->m_LockTime = (u8) re4_lock_frames(10);
+    wep->m_CamAdjY = 0.7f;
+    for (int f = 0; f < 9; f++) {
+        pG->Frame_cnt++;
+        re4_lock_move(pl);
+        bad |= wep->m_CamAdjY != 0.0f && f == 0 ? 1 : 0;
+        bad |= pl->ang.y > 0.71f ? 2 : 0;  // past it
+    }
+    bad |= fabsf(pl->ang.y - 0.7f) > 0.02f ? 4 : 0;
+    bad |= wep->m_LockTime != 1 ? 8 : 0;
+    bad |= re4_lock_hand(0.001f, 0.0f) != 1 || re4_lock_hand(0.0f, 0.02f) != 0 ? 0x10 : 0;
+    wep->m_LockTime = 0;
+    pG->Frame_cnt++;
+    re4_lock_move(pl);
+    bad |= wep->m_LockTime != 0 ? 0x20 : 0;
+    em->hp = 0;
+    const f32 at = pl->ang.y;
+    for (int f = 0; f < 5; f++) {
+        pG->Frame_cnt++;
+        re4_lock_move(pl);
+    }
+    bad |= pl->ang.y != at || re4_lock_drag(0) != 1.0f ? 0x40 : 0;
+    pG->Frame_cnt = keepTick;
+    Joy[0] = keepJoy;
+    m3r = 0.0f;
+    if (bad) {
+        re4_log("  lockon: the game's step: 0x%x (yaw %.3f, lock %u)", bad, (double) pl->ang.y, (unsigned) wep->m_LockTime);
+    }
+    return bad;
+}
 extern "C" int re4probe_lock_on(void)
 {
     cPlayer* keepPl = pPL;
@@ -2875,6 +2944,7 @@ extern "C" int re4probe_lock_on(void)
     // step sets nothing and the angle comes back
     bad |= re4_blink_angle(0.349f) != 0.349f || re4_blink_angle(0.349f) != 0.349f || re4_blink_angle(0.0f) != 0.0f
                ? 0x80 : 0;
+    bad |= lockMoveProbe(pl, em[0]) << 8;
     pPL = keepPl;
     return bad;
 }

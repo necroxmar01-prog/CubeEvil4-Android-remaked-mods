@@ -23,6 +23,7 @@
 //          through PADRead, and the coverage log of GetDataExt (patch 0025)
 //   tasks  the game's own task scheduler (scheduler.cpp: TaskExec, TaskSleep,
 //          TaskExit, iTaskExec) on the OS thread emulation, plus VI retraces
+#include "../runtime/lock_aim.h"
 #include "../runtime/shop_file.h"
 #include "re4_cpu_info.h"
 #include "re4_gx_frame.h"
@@ -3297,6 +3298,110 @@ static void testModMusic()
     report("mod music", ok);
 }
 
+// The auto aim's steering in a closed loop (runtime/lock_aim.h, patch 1057): the gun hand 55 cm before him and 12 cm to
+// the side, the pose three frames behind the aim, the laser 2 and 3 degrees off, the bob of his steps.
+static void testLockAim()
+{
+    using namespace lockaim;
+    int bad = 0;
+    const float dist[4] = {900.0f, 1500.0f, 3000.0f, 8000.0f};
+    for (int n = 0; n < 4; n++) {
+        Line line = {};
+        for (int round = 0; round < 3; round++) {  // 0: the laser not known yet; 1: known; 2: the target walks aside
+            const float a0 = (round == 2 ? 0.0f : 40.0f) * kDeg;
+            float tx = dist[n] * sinf(a0);
+            const float tz = dist[n] * cosf(a0);
+            float yaw = 0.0f, pitch = 0.0f, late[4] = {0, 0, 0, 0}, past = 0.0f, worst = 0.0f;
+            int on = -1;
+            Steer s = {};
+            s.start(true, 1300.0f);
+            for (int f = 0; f < 120; f++) {
+                late[3] = late[2];
+                late[2] = late[1];
+                late[1] = late[0];
+                late[0] = pitch;
+                tx += round == 2 ? dist[n] * 0.01f : 0.0f;
+                const float bob = 0.3f * kDeg * sinf((float) f * 0.5f);
+                const float a = yaw + 2.0f * kDeg + bob, e = late[3] - 3.0f * kDeg + bob;
+                const float hx = 550.0f * sinf(yaw) - 120.0f * cosf(yaw), hz = 550.0f * cosf(yaw) + 120.0f * sinf(yaw);
+                const float hy = 1350.0f + 550.0f * tanf(e);
+                const In in = {0, 0, 0, yaw, pitch, 1300.0f, f > 4, hx, hy, hz, sinf(a), tanf(e), cosf(a),
+                               true, tx, 1100.0f, tz, 500.0f, 450.0f, false, 0, 0, 0, false, true};
+                const float side = wrap(atan2f(tx - hx, tz - hz) - a) / kDeg;
+                const float up = (atan2f(1100.0f - hy, hypotf(tx - hx, tz - hz)) - e) / kDeg;
+                past = side < past ? side : past;
+                on = fabsf(side) < 3.0f ? on < 0 ? f : on : -1;
+                if (f > 60) {
+                    worst = fmaxf(worst, fmaxf(fabsf(side), fabsf(up)));
+                }
+                const Out o = s.step(line, in);
+                yaw += o.yaw;
+                pitch += o.pitch;
+            }
+            if ((round == 1 && (past < -0.8f || on < 0 || on > 7)) || worst > (round == 2 ? 2.0f : 1.5f)) {
+                bad |= 1 << (n * 3 + round);
+                re4_log("  lockaim: %.0f mm, round %d: past %.1f, on it from frame %d, then %.1f deg off at most",
+                        (double) dist[n], round, (double) past, on, (double) worst);
+            }
+        }
+    }
+    // the player's own aim: slower on a body, untouched away from it; a head aimed at stays aimed at
+    Line line = {};
+    Steer s = {};
+    s.start(false, 1300.0f);
+    In in = {};
+    in.chest = 1300.0f;
+    in.target = in.gun = true;
+    in.ty = 1100.0f;
+    in.tz = 3000.0f;
+    in.below = 500.0f;
+    in.above = 450.0f;
+    in.pitch = atan2f(1450.0f - 1300.0f, 3000.0f);
+    bad |= s.drag(line, in) != 0.5f ? 0x1000 : 0;
+    for (int f = 0; f < 10; f++) {
+        const Out o = s.step(line, in);
+        bad |= o.yaw != 0.0f || o.pitch != 0.0f ? 0x2000 : 0;
+    }
+    in.yaw = 20.0f * kDeg;
+    bad |= s.drag(line, in) != 1.0f ? 0x4000 : 0;
+    for (int f = 0; f < 10; f++) {
+        bad |= s.step(line, in).yaw != 0.0f ? 0x8000 : 0;
+    }
+    // the head: from the chest a push up of a bit more than 40 % of the way, let go: onto the head, and with it while he
+    // comes nearer; a push down: the legs stay aimed at
+    for (int legs = 0; legs < 2; legs++) {
+        s.start(false, 1300.0f);
+        In h = in;
+        h.yaw = 0.0f;
+        h.head = true;
+        h.hy = 1500.0f;
+        h.hz = h.tz;
+        h.above = 550.0f;
+        h.pitch = atan2f((legs ? 800.0f : 1290.0f) - 1300.0f, 3000.0f);
+        bad |= s.dragUp(line, h) < 0.85f ? 0x20000 : 0;
+        h.moved = true;
+        s.step(line, h);
+        h.moved = false;
+        for (int f = 0; f < 60; f++) {
+            h.tz = h.hz = 3000.0f - 25.0f * (float) f;
+            const Out o = s.step(line, h);
+            h.yaw += o.yaw;
+            h.pitch += o.pitch;
+        }
+        const float at = 1300.0f + tanf(h.pitch) * h.tz;
+        if (fabsf(at - (legs ? 800.0f : 1500.0f)) > 60.0f) {
+            bad |= 0x40000 << legs;
+            re4_log("  lockaim: %s: the aim at %.0f mm", legs ? "legs" : "head", (double) at);
+        }
+    }
+    in.yaw = 7.0f * kDeg;  // a little beside the body: onto it
+    bad |= s.step(line, in).yaw >= 0.0f ? 0x10000 : 0;
+    if (bad) {
+        re4_log("  lockaim: failed checks 0x%x", bad);
+    }
+    report("lockaim", bad == 0);
+}
+
 // The app's "Auto aim" target (runtime/lock_on.cpp, patch 0918; game_probe.cpp re4probe_lock_on)
 static void testLockOn()
 {
@@ -5148,6 +5253,7 @@ int re4_runtime_tests()
     testWeaponSound();
     testModMusic();
     testShutMusic();
+    testLockAim();
     testLockOn();
     testParry();
     testWardrobe();

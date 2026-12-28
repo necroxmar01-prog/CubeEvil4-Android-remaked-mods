@@ -173,7 +173,7 @@
     <string name="ingame_auto_aim">Mira automática</string>
     <string name="ingame_always_run">Correr sempre</string>
     <string name="ingame_far_camera">Câmara afastada</string>
-    <string name="ingame_auto_aim_help">Mira automática: ao erguer a arma, a mira salta para o inimigo mais próximo à sua frente e o segue por um momento (a assistência de mira do próprio jogo).</string>
+    <string name="ingame_auto_aim_help">Mira automática: ao levantar a arma, a mira salta para o inimigo mais próximo à sua frente e o segue até você mover a mira. Se você mirar, com o dedo ou o stick, ela desacelera sobre o inimigo e se mantém nele.</string>
     <string name="ingame_always_run_help">Correr sempre: Leon corre sempre que você se move; segure o botão de correr (ex.: B) para andar.</string>
     <string name="ingame_body_turn">Girar Leon com mouse / área de visão</string>
     <string name="ingame_body_turn_help">Girar Leon com mouse / área de visão: mover o mouse, deslizar para os lados na área de visão de toque ou empurrar para os lados o analógico direito do controle gira Leon; para cima e para baixo move a câmera como antes. A mira não muda. “Velocidade de giro”, ao lado, deixa o giro de Leon mais rápido ou mais lento (1× como antes).</string>

@@ -172,7 +172,7 @@
     <string name="ingame_auto_aim">Apuntado automático</string>
     <string name="ingame_always_run">Correr siempre</string>
     <string name="ingame_far_camera">Cámara lejana</string>
-    <string name="ingame_auto_aim_help">Apuntado automático: al levantar el arma, la mira salta al enemigo más cercano delante de ti y lo sigue un momento (la ayuda de puntería del propio juego).</string>
+    <string name="ingame_auto_aim_help">Apuntado automático: al levantar el arma, la mira salta al enemigo más cercano delante de ti y lo sigue hasta que muevas la mira. Si apuntas tú, con el dedo o el stick, frena sobre el enemigo y se mantiene en él.</string>
     <string name="ingame_always_run_help">Correr siempre: Leon corre siempre que te mueves; mantén el botón de correr (p. ej. B) para caminar.</string>
     <string name="ingame_body_turn">Girar a Leon con ratón / zona de vista</string>
     <string name="ingame_body_turn_help">Girar a Leon con ratón / zona de vista: mover el ratón, deslizar de lado en la zona de vista táctil o mover de lado el stick derecho del mando gira a Leon; arriba y abajo mueve la cámara como antes. Apuntar no cambia. «Velocidad de giro», a su lado, hace el giro de Leon más rápido o más lento (1× como antes).</string>

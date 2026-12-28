@@ -173,7 +173,7 @@
     <string name="ingame_auto_aim">自动瞄准</string>
     <string name="ingame_always_run">始终奔跑</string>
     <string name="ingame_far_camera">远距离镜头</string>
-    <string name="ingame_auto_aim_help">自动瞄准：举起武器时，准星会跳到你前方最近的敌人身上并短暂跟随（游戏自带的瞄准辅助）。</string>
+    <string name="ingame_auto_aim_help">自动瞄准：举枪时，准星会跳到你前方最近的敌人身上并一直跟随，直到你移动准星。自己用触屏或摇杆瞄准时，准星在敌人身上会减速并贴住敌人。</string>
     <string name="ingame_always_run_help">始终奔跑：只要移动，里昂就会奔跑；按住奔跑键（例如 B）即可改为行走。</string>
     <string name="ingame_body_turn">用鼠标 / 视角区域转动里昂</string>
     <string name="ingame_body_turn_help">用鼠标 / 视角区域转动里昂：横向移动鼠标、在触控视角区域横向滑动或横向推动手柄右摇杆都会直接转动里昂；上下仍像以前一样移动镜头。瞄准不变。旁边的“转动速度”可让里昂转得更快或更慢（1× 与以前相同）。</string>

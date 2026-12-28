@@ -23,7 +23,7 @@
 //    together with the centre of the sway (cPlWep::pitch, m3r * PI/2):
 //    PlWepLockRand pulls m3r back to that centre on the frames the stick
 //    rests. A started auto aim (lock-on option, cPlWep::m_LockTime) ends;
-//    a turn below kLockKeep a frame leaves it running (and turns nothing).
+//    a small turn leaves it running and turns nothing (runtime/lock_on.cpp re4_lock_hand).
 //
 // The harpoon in the boat of the Del Lago fight too (wish of the project owner, 23.10.2026): while
 // the player aims it (pl0f plboat_R2_SpearSet / SpearSet2, routine 0/0xF/3 or 0/0xF/0xA, step 3,
@@ -75,6 +75,8 @@ extern cPlayer* pPL;
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));
 extern "C" int re4_binocular_look(float yaw, float pitch);  // runtime/wheel_zoom.cpp
+extern "C" int re4_lock_hand(float yaw, float pitch);       // runtime/lock_on.cpp: the auto aim
+extern "C" float re4_lock_drag(int up);
 extern "C" int re4_struggle_shake(float yaw, float pitch);  // runtime/struggle.cpp (1.4.0)
 extern "C" long re4_trace_free_at(void);                     // runtime/state_trace.cpp
 
@@ -85,7 +87,6 @@ const float kFrame = 1.0f / 30.0f;
 const float kPi = 3.14159265f;
 const float kBoatDir = 0.3926991f;                  // the harpoon sight's limit across (pl0f)
 const float kBoatBlend = 488.92398f / 0.390625f;    // m_Blend units per radian up, for the same pixels
-const float kLockKeep = 0.003f;                     // radians a frame (about 5 degrees a second of the aim at 30 frames)
 
 // the app's thread writes, the game's reads: the floats as bits, and when (ms)
 volatile u32 gYawBits, gPitchBits, gWhen;
@@ -180,11 +181,14 @@ bool turnAim(float yaw, float pitch, bool knifeToo)
         if (x > scope->angle_max) x = scope->angle_max;
         scope->angle_x = x;
     } else if (knife || pl->r_no_2 == 1 || pl->r_no_2 == 2) {
-        // the app's auto aim (a user's report, 01.11.2026: the laser above the head): for the 10 frames the
-        // gun follows its target (cPlWep::m_LockTime) a hand's small unrest (below kLockKeep a frame) neither
-        // turns the aim nor ends the lock; a real turn does both
-        if (pl->Wep->m_LockTime != 0 && fabsf(yaw) < kLockKeep && fabsf(pitch) < kLockKeep) {
+        // the app's auto aim (runtime/lock_on.cpp): the snap and, on the target followed, a hand's small unrest are
+        // not the player's turn; his own turn is slower on an enemy (a finger's and the mouse's, not the gyroscope's)
+        if (!knife && re4_lock_hand(yaw, pitch)) {
             return true;
+        }
+        if (!knife && knifeToo) {
+            yaw *= re4_lock_drag(0);
+            pitch *= re4_lock_drag(1);
         }
         pl->ang.y += yaw;
         const f32 before = m3r;

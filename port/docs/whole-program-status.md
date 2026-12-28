@@ -27569,3 +27569,13 @@ DevJunior: „Forma de juego: Original / Mejorada ... 2 botones que activarían 
 - **Animationspaket:** nicht mehr vor dem Spielstart, sondern im Titel, danach die Frage nach dem Neustart. Gefunden wird es über die Kennung oder den Namen („Remake Combat …“).
 - **Bericht:** die Erfahrung zu zweit über das Internet: Raum startete beide (17:50:35), im selben Raum, 180 bis 196 ms.
 - Test: MenuPagesTest `theWayToPlay`, `theFirstSetup`. Auf dem Gerät ungetestet.
+
+### 27.12.2026 (65): Auto-Zielen wie im Remake („Snap and Follow“), Patch 1057
+
+DevJunior: „Necesito el sistema de auto apuntado del remake, el que tenemos tarda mucho en adquirir blancos y rebota“; „es muy difícil apuntar para los de táctil incluso“; „no deja modificar cómodamente la mira para disparos a la cabeza“.
+
+- **Ursachen:** `PlWepAutoTrack` maß die Drehung von der Waffenhand aus, die sich mit der Drehung selbst bewegt: auf 1,5 m schoss das Ziel über, auf 90 cm schwang es ohne Ende (±35° in der Nachrechnung). In den ersten vier Bildern drehte zusätzlich der Anfang des Zielens (0993). Ein schon bewegter Stick oder Finger beendete die Hilfe im ersten Bild.
+- **Patch 1057 (`cPlWep::lockMove` → `lock_on.cpp re4_lock_move`, Regelung in `lock_aim.h`):** Sprung aufs Ziel in 5 bis 7 Bildern, dann Folgen, bis der Spieler selbst zielt. Die Lage des Lasers wird je Waffe in Leons eigenem Bezug gemessen und nur in Ruhe; nichts, was die Drehung bewegt, geht in sie zurück.
+- **Eigenes Zielen (Stick, Finger, Maus):** auf einem Gegner halb so schnell, nach oben und unten kaum gebremst; lässt die Hand los, hält die Waffe das Angezielte: ab 40 % des Weges zum Kopf den Kopf (Gelenk 4), sonst diese Höhe.
+- **Zielwahl:** bis 4 m rundum, bis 10 m 60°, bis 25 m 35° zur Blickrichtung; die Abweichung zählt mehr. Der Höhenschritt aus 0932 entfällt, 0993 dreht bei gefundenem Ziel nicht mehr.
+- Test: `lockaim` (geschlossener Regelkreis: 0,9 bis 8 m, bewegtes Ziel, Kopf, Beine), `lockon` mit der echten Spielfunktion; i686 und x86_64 0 Fehler, armhf nur die bekannte Film-Prüfung. Auf dem Gerät ungetestet.

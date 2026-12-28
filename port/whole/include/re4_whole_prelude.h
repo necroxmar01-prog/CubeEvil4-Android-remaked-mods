@@ -252,12 +252,13 @@ int re4_grab_escape(void* em);
 void* re4_lock_search(void* pos, void* now);
 int re4_lock_frames(int game);
 /* Patch 0932 (pl_wep.cpp PlSetLockPitch, PlWepAutoTrack; runtime/lock_on.cpp): the auto aim's start measured from
- * Leon's chest (a Vec*), its pitch step following the gun's laser to the lock point (the game's step passed in). */
+ * Leon's chest (a Vec*); 1 while the lock's target can be followed. */
 void* re4_lock_aim_origin(void* player);
-float re4_lock_track_pitch(void* player, void* target, float game);
 int re4_lock_alive(void* player);
+/* Patch 1057 (pl_wep.cpp cPlWep::lockMove; runtime/lock_on.cpp): the auto aim's snap and follow, every aiming frame. */
+void re4_lock_move(void* player);
 /* Patch 0993 (cam_ctrl.cpp CameraControl::getCameraDirection, the aim's start; runtime/lock_on.cpp): the turn the
- * aim's start gives Leon (the camera's look angle passed in), toward the lock target with the auto aim. */
+ * aim's start gives Leon (the camera's look angle passed in), none with the auto aim on a target (patch 1057). */
 float re4_lock_aim_turn(float camera);
 /* Patch 0995 (cam_qfps.cpp CameraQuasiFPS::move; runtime/follow_cam.cpp): the dodge's camera smoothing put back. */
 void re4_follow_cam_after(void);
