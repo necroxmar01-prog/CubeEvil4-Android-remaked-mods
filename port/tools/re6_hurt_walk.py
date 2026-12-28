@@ -108,6 +108,8 @@ def main():
     for s in range(3):
         for k, (codes, _lo, up) in enumerate(MOVES):
             code = codes[1] if s == 2 and codes[1] in have else codes[0]
+            if s == 0 and k == 1 and 0x78 in have:
+                code = 0x78  # his walk with bare hands (re6_bare_walk.py)
             base, clip = have[code], clips[up]
             n, dn = fcv.parse(base).max_frame, fcv.parse(clip).max_frame
             if k:

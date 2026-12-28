@@ -27644,3 +27644,7 @@ DevJunior: „la interfaz se siente muy llena de botones aún“; „quisiera qu
 - „Tasten auf dem Schirm“: Wenige (Vorgabe), Blass, Alle (statt des Schalters vom selben Tag). Wenige: im Gehen fünf (Stick, Zielen, Schießen, Rennen, Traben), Kampftasten mit einem Gegner nahe, Karte, Koffer, Menü und Pause, wenn er 1,2 s steht, in Szenen keine.
 - Wärmeschutz: Wo Echtzeitschatten und 60 FPS ohnehin aus sind, nehmen die Stufen 2 und 3 je eine halbe Auflösungsstufe mehr (bis 1x); Stufe 3 lässt auch die Figurentiefe weg.
 - Test: CoreTouchTests, `TestHeatGuard`. Auf dem Gerät ungetestet.
+
+### 28.12.2026 (77): Gehen ohne Waffe wie in Resident Evil 6
+
+DevJunior: „también quiero la animación de caminata de re6 que usa para no estar herido cuando no tiene arma“. `port/tools/re6_bare_walk.py`: RE6s Gehen, Anlaufen und Anhalten, ganzer Körper (move.dat 0x78..0x7A); `locomotion.cpp` (`chooseSet`, `swapBare`) nimmt sie, solange Leon nichts hält (nicht HUNK). Stehen, Traben, Rennen und alles mit Waffe bleiben. Verletzt liegt darüber der Oberkörper aus (75). Gleiches Paket v26 (1,99 MB, Platz 2 MB). Test: `finishers` mit dem Paket (leer, Pistole, Schrotflinte und zurück). Auf dem Gerät ungetestet.

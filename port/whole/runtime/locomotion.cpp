@@ -83,7 +83,7 @@ const char* const kNames[kMoves] = {"stand", "walk", "run", "back step"};
 // taken out (cPlNeck::init leaves invalid ones alone) and the blend's rate held at zero.
 const int kNeck[kMoves] = {0x3F, 0x39, 0x41, 0};
 const f32 kTimeMin = 0.75f, kTimeMax = 1.35f;
-const unsigned kMaxBytes = 0x200000;  // (pack v23 with the shotgun: 0.5 MB, one over the 0x80000 before 23.11.2026)
+const unsigned kMaxBytes = 0x300000;  // (pack v23 with the shotgun: 0.5 MB, one over the 0x80000 before 23.11.2026)
 const int kSeqMax = 255;
 const u32 kEntries = 208;  // move.dat's entries (96 until 21.12.2026: the whole shotgun made 101, 176 until 26.12.2026)
 
@@ -242,6 +242,13 @@ Move gHunkCarry[kMoves];
 // hurt (dmMotCk: under two thirds of his life) as in RE6 (move.dat 0x71, second byte set * 4 + k, port/tools/re6_hurt_walk.py): from the waist up over the
 // movement that plays; the sets: bare hands, a handgun, a long gun
 Move gHurtWalk[3][kMoves];
+const Move* gHurtSet;  // RE6's one, 0 the game's (as it was while he was hurt: a weapon change fades that one out)
+// (the same day: "tambien quiero la animacion de caminata de re6 que usa para no estar herido cuando no tiene arma") RE6's
+// walk with nothing in his hands, its start and stop (move.dat 0x78..0x7A, port/tools/re6_bare_walk.py): while Leon holds
+// no weapon they lie in gMove[1], gClip[0] and gClip[1], and those of the other set here (swapBare)
+const int kBare = 3;
+Move gBare[kBare];
+bool gBareOn;
 const Move* handgunCarry()
 {
     return gHunkCarry[0].mot && re4_plays_hunk() ? gHunkCarry : gPistolCarry;
@@ -576,7 +583,8 @@ void load()
     tacticalOff();
     memset(gTac, 0, sizeof(gTac));
     memset(&gOther, 0, sizeof(gOther));
-    gLongSet = gHasLong = false;
+    memset(gBare, 0, sizeof(gBare));
+    gLongSet = gHasLong = gBareOn = false;
     snprintf(gLoaded, sizeof(gLoaded), "%s", path);
     gCount = 0;
     for (Move& m : gMove) {
@@ -585,6 +593,7 @@ void load()
     for (Move& m : gClip) {
         m.mot = 0;
     }
+    gHurtSet = 0;
     memset(gDodge, 0, sizeof(gDodge));  // (they pointed into the place given back below)
     gPlaying = -1;
     if (gPlace) {
@@ -657,6 +666,8 @@ void load()
     memset(crouch, 0, sizeof(crouch));
     static MoveSet other;
     memset(&other, 0, sizeof(other));
+    static Move bare[kBare];
+    memset(bare, 0, sizeof(bare));
     u8* tac[kTac] = {};
     for (u32 i = 0; ok && i < n; i++) {
         const u8* r = tab + 8 + i * 12;
@@ -668,14 +679,15 @@ void load()
         if (r[0] >= 0x40 && r[0] < 0x40 + kTac) {
             tac[r[0] - 0x40] = base + at[entry];
         }
-        if (Move* m = longRow(other, r[0]); m && last <= kSeqMax) {
+        const bool isBare = r[0] >= 0x78 && r[0] < 0x78 + kBare;
+        if (Move* m = isBare ? &bare[r[0] - 0x78] : longRow(other, r[0]); m && last <= kSeqMax) {
             m->mot = base + at[entry];
             m->flags = r[1];
             m->last = last;
             m->foot[0] = be16At(r + 6);
             m->foot[1] = be16At(r + 8);
             m->scale = m->time = 1.0f;
-            if (r[0] >= 0x2C) {
+            if (r[0] >= 0x2C && !isBare) {
                 plainSeq(*m);
             }
         }
@@ -807,7 +819,7 @@ void load()
                 break;
             }
             const u8* r = tab + 8 + i * 12;
-            Move* m = longRow(other, r[0]);
+            Move* m = r[0] >= 0x78 && r[0] < 0x78 + kBare ? &bare[r[0] - 0x78] : longRow(other, r[0]);
             if (r[0] >= 0x80 && r[0] < 0x80 + kClips) {
                 m = &clips[r[0] - 0x80];
             }
@@ -870,6 +882,11 @@ void load()
             }
             nHg += hg[k][i] ? 1 : 0;
         }
+    }
+    if (bare[0].mot && bare[1].mot && bare[2].mot) {
+        memcpy(gBare, bare, sizeof(gBare));
+        re4_log("move: %s: RE6's walk with bare hands, %u frames, start %u, stop %u", path, (unsigned) bare[0].last,
+                (unsigned) bare[1].last, (unsigned) bare[2].last);
     }
     int nLong = 0;
     for (int k = 0; k < 3; k++) {
@@ -1395,36 +1412,67 @@ bool longGun(int no)
     return no == 7 || no == 8 || no == 9 || no == 0xA || no == 0xC || no == 0xD || no == 0xE || no == 0x21;
 }
 
+// Before the movements change places: which of them he is in (gPassing), so that he goes on in it in the other set
+void passing(cPlayer* pl)
+{
+    giveBack(pl);
+    const void* cur = (const void*) pl->Motion.pMot;
+    int now = -1;
+    static const int kGoesOn[12] = {1, 0, 2, 0, 2, 2, 0, 0, 2, 2, 0, 2};
+    for (int k = 0; k < kMoves; k++) {
+        now = cur && cur == (const void*) gMove[k].mot ? k : now;
+    }
+    for (int i = 0; i < 12; i++) {
+        now = cur && cur == (const void*) gClip[i].mot ? kGoesOn[i] : now;
+    }
+    gPassing = now;
+    gPlaying = gCutClip = -1;
+}
+
+// RE6's walk with bare hands (gBare) into the set in use, or out of it
+void swapBare(bool on)
+{
+    Move* const place[kBare] = {&gMove[1], &gClip[0], &gClip[1]};
+    static Move was;
+    for (int i = 0; i < kBare; i++) {
+        memcpy(&was, place[i], sizeof(was));
+        memcpy(place[i], &gBare[i], sizeof(was));
+        memcpy(&gBare[i], &was, sizeof(was));
+    }
+    gBareOn = on;
+}
+
 // The set of movements for the weapon in his hands (gOther). The motion he plays goes on in the other set's
 void chooseSet(cPlayer* pl)
 {
     const bool want = gHasLong && pG && re4_plays_as_leon() && longGun(pG->weapon_no);
-    if (want == gLongSet || !pl->m_MotTbl) {
+    const bool bare = gBare[0].mot && pG && re4_plays_as_leon() && !re4_plays_hunk() && pG->weapon_no == 0;
+    if ((want == gLongSet && bare == gBareOn) || !pl->m_MotTbl) {
         return;
     }
-    giveBack(pl);
-    const void* cur = (const void*) pl->Motion.pMot;
-    gPassing = -1;
-    static const int kGoesOn[12] = {1, 0, 2, 0, 2, 2, 0, 0, 2, 2, 0, 2};
-    for (int k = 0; k < kMoves; k++) {
-        gPassing = cur && cur == (const void*) gMove[k].mot ? k : gPassing;
+    passing(pl);
+    if (gBareOn && !bare) {
+        swapBare(false);
+        re4_log("move: weapon %d: the movements with a weapon again", (int) pG->weapon_no);
     }
-    for (int i = 0; i < 12; i++) {
-        gPassing = cur && cur == (const void*) gClip[i].mot ? kGoesOn[i] : gPassing;
+    if (want != gLongSet) {
+        static MoveSet now;
+        memcpy(now.move, gMove, sizeof(gMove));
+        memcpy(now.clip, gClip, sizeof(gClip));
+        memcpy(now.carry[0], gCarry, sizeof(gCarry));
+        memcpy(now.carry[1], gLongCarry[2], sizeof(gLongCarry[2]));
+        memcpy(gMove, gOther.move, sizeof(gMove));
+        memcpy(gClip, gOther.clip, sizeof(gClip));
+        memcpy(gCarry, gOther.carry[0], sizeof(gCarry));
+        memcpy(gLongCarry[2], gOther.carry[1], sizeof(gLongCarry[2]));
+        memcpy(&gOther, &now, sizeof(gOther));
+        gLongSet = want;
+        re4_log("move: weapon %d: %s movements", (int) pG->weapon_no, want ? "the long guns' (RE6's)" : "the other weapons'");
     }
-    static MoveSet now;
-    memcpy(now.move, gMove, sizeof(gMove));
-    memcpy(now.clip, gClip, sizeof(gClip));
-    memcpy(now.carry[0], gCarry, sizeof(gCarry));
-    memcpy(now.carry[1], gLongCarry[2], sizeof(gLongCarry[2]));
-    memcpy(gMove, gOther.move, sizeof(gMove));
-    memcpy(gClip, gOther.clip, sizeof(gClip));
-    memcpy(gCarry, gOther.carry[0], sizeof(gCarry));
-    memcpy(gLongCarry[2], gOther.carry[1], sizeof(gLongCarry[2]));
-    memcpy(&gOther, &now, sizeof(gOther));
-    gLongSet = want;
-    gPlaying = gCutClip = -1;
-    re4_log("move: weapon %d: %s movements", (int) pG->weapon_no, want ? "the long guns' (RE6's)" : "the other weapons'");
+    if (bare && !gBareOn) {
+        swapBare(true);
+        re4_log("move: nothing in his hands: RE6's walk");
+    }
 }
 
 // The table's four movements: the remake's (the game's kept aside) or the game's back
@@ -2063,6 +2111,7 @@ int hurtUpper(cPlayer* pl)
     const int k = hurtMove(pl);
     if (k >= 0) {
         gHurtK = k;
+        gHurtSet = hurtWalk(k);
     } else if (!plainRoutine(pl)) {
         gHurtW = 0.0f;  // the aim, a blow, a door: at once, its first frames are its own
         return 0;
@@ -2070,7 +2119,7 @@ int hurtUpper(cPlayer* pl)
     gHurtW += k >= 0 ? kHeavyFade : -kHeavyFade;
     gHurtW = gHurtW > 1.0f ? 1.0f : gHurtW < 0.0f ? 0.0f : gHurtW;
     const Move& mv = gMove[gHurtK];
-    const Move* const re6 = hurtWalk(gHurtK);
+    const Move* const re6 = gHurtSet;
     if (gHurtW <= 0.0f || !pl->pList || (!re6 && (!mv.origH || !mv.origHSeq))) {
         gHurtW = 0.0f;
         return 0;
@@ -3292,6 +3341,18 @@ int re4_move_set_test(void)
     apply(pl, false);
     bad |= tbl[2] != a || tbl[kHurt[1]] != a || gLongSet ? 64 : 0;
     bad |= gMove[1].orig != game || gMove[1].origH != game ? 128 : 0;
+    if (gBare[0].mot) {  // nothing in his hands: RE6's walk; a gun, a long gun and back: each its own
+        const u8* const own = gBare[0].mot;
+        bool right = true;
+        static const int kHeld[] = {0, 2, 0, 7, 0, 2};
+        for (unsigned i = 0; i < sizeof(kHeld) / sizeof(kHeld[0]); i++) {
+            g->weapon_no = (u8) kHeld[i];
+            apply(pl, false);
+            right = right && tbl[2] == (kHeld[i] == 0 ? own : kHeld[i] == 7 ? b : a) && gLongSet == (kHeld[i] == 7);
+        }
+        re4_log("move: the test's walk with bare hands: %s (pace %.3f)", right ? "right" : "WRONG", (double) gBare[0].time);
+        bad |= right ? 0 : 65536;
+    }
     // the jog's loop: every right footstep begins a step, whichever of the eight (RE6's jog, 23.12.2026: it has the one)
     int rights = 0;
     for (int i = 0; i < gMove[2].nSteps; i++) {
