@@ -37,11 +37,16 @@ from tools.motion import fcv, modelbin  # noqa: E402
 CODE = 0x71
 MOVES = [((0x00, 0x10), 4, 5), ((0x02, 0x12), 14, 15), ((0x06, 0x16), 48, 49), ((0x08, 0x18), 14, 15)]
 ARMS = range(5, 17)
-# the barrel: degrees under the horizon, degrees outward from straight ahead; None: the bare hand
-BARREL = [None, (52.0, 6.0), (38.0, 10.0)]
+# the hand holds the gun as in his plain walk (its turn against the forearm there), then the barrel is brought at most so many
+# degrees towards (under the horizon, outward from straight ahead); None: the bare hand. Until 28.12.2026 the hand was turned to
+# the barrel alone: the wrist bent by 35 to 59 degrees (DevJunior: "la mano no se ve bien con el arma")
+BARREL = [None, (62.0, 8.0, 12.0), (46.0, 8.0, 24.0)]
+# RE6 turns the head by its own look-at, its clip alone looks 72 to 103 degrees to his left (DevJunior: "está volteada la cabeza en
+# lugar de hacia enfrente"): ahead, this far down, and this share of the clip's own sway
+HEAD_DOWN, NECK_DOWN, SWAY = 12.0, 24.0, 0.25
 # the left hand's place against RE6's, the elbow (the skins' vests are wider than RE6's Leon): mm ahead, mm left, rad out
 ROOM = (5.0, 20.0, 0.25)
-RIGHT_OUT = (45.0, 60.0, 70.0)  # mm: the right hand further from the leg, per set
+RIGHT_OUT = (40.0, 40.0, 50.0)  # mm: the right hand further from the leg, per set
 
 
 def bend(model, rot, pos, chain, by, out):
@@ -65,6 +70,18 @@ def bend(model, rot, pos, chain, by, out):
     rot[chain[1]] = b @ rot[chain[1]]
     rot[chain[2]] = b @ rot[chain[2]]
     return rot
+
+
+def level(turn):
+    """(yaw to his left, pitch down, roll) of a world turn, radians."""
+    yaw, pitch = math.atan2(turn[0, 2], turn[2, 2]), math.asin(max(-1.0, min(1.0, -turn[1, 2])))
+    rest = looking(yaw, pitch, 0.0).T @ turn
+    return yaw, pitch, math.atan2(rest[1, 0], rest[0, 0])
+
+
+def looking(yaw, pitch, roll):
+    x, y, z = (np.array(v) for v in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)))
+    return P.rot_axis(y, yaw) @ P.rot_axis(x, pitch) @ P.rot_axis(z, roll)
 
 
 def main():
@@ -104,6 +121,14 @@ def main():
             cache[(up, f)] = T.locals_of(model, clips[up], f, False)
         return cache[(up, f)]
 
+    plain = T.locals_of(model, have[0x02], 0, False)[0][10]  # the hand on the forearm in his plain walk
+    ways = {}
+    for up in clips:  # how the head and neck stand in RE6's clip on average: only their sway about it is kept
+        n = fcv.parse(clips[up]).max_frame
+        turns = [P.fk(model, re6_pose(up, f))[0] for f in range(n)]
+        for q in (3, 4):
+            ways[up, q] = np.mean([level(t[q]) for t in turns], axis=0)
+
     new = []
     for s in range(3):
         for k, (codes, _lo, up) in enumerate(MOVES):
@@ -135,33 +160,29 @@ def main():
                 want, _p = P.fk(model, (src, ha))
                 for q in range(1, 5):  # the trunk, neck and head as RE6's in the world
                     rot, _p = P.fk(model, (loc, hip))
+                    if q > 2:
+                        sway = (np.array(level(want[q])) - ways[up, q]) * SWAY
+                        down = math.radians(HEAD_DOWN if q == 4 else NECK_DOWN)
+                        want[q] = looking(sway[0], down + sway[1], sway[2])
                     loc[q] = rot[par[q]].T @ want[q]
                 for q in ARMS:
                     loc[q] = src[q]
                 rot, pos = P.fk(model, (loc, hip))
                 chest = rot[2]
                 left = bend(model, rot, pos, (13, 14, 15, 16), chest[:, 2] * ROOM[0] + chest[:, 0] * ROOM[1], ROOM[2])
-                right = bend(model, rot, pos, (7, 8, 9, 10), rot[0][:, 0] * -RIGHT_OUT[s], 0.0)
+                right = bend(model, rot, pos, (7, 8, 9, 10), rot[0][:, 0] * (0.0 if k == 2 else -RIGHT_OUT[s]), 0.0)  # (jogging RE6's own swings wide)
                 turn = {q: rot[q] for q in range(17)}
                 turn.update({q: left[q] for q in (13, 14, 15)})
                 turn.update({q: right[q] for q in (7, 8, 9)})
                 if BARREL[s]:
-                    down, side = (math.radians(x) for x in BARREL[s])
+                    down, side, most = (math.radians(x) for x in BARREL[s])
                     b = np.array([-math.sin(side) * math.cos(down), -math.sin(down), math.cos(side) * math.cos(down)])
-                    top = np.array([0.0, 1.0, 0.0])
-                    top = top - b * (top @ b)
-                    top /= np.linalg.norm(top)
-                    hand = np.stack([-b, np.cross(top, -b), top], axis=1)
-                    turn[10] = hand
+                    hand = turn[9] @ plain
+                    axis, ang = P.axis_angle(P.rotation_between(-hand[:, 0], b))
+                    turn[10] = P.rot_axis(axis, min(ang, most)) @ hand
                 for q in (7, 8, 9, 10, 13, 14, 15, 16):
                     loc[q] = turn[par[q]].T @ turn[q]
                 out.append((loc, hip))
-            if BARREL[s]:  # the gun swings with the forearm: four tenths of its swing about its mean
-                fore = [P.fk(model, o) for o in out]
-                angle = [math.atan2(p[10][2] - p[8][2], -(p[10][1] - p[8][1])) for _r, p in fore]
-                mean = sum(angle) / len(angle)
-                for (loc, hip), ang, (r, _p) in zip(out, angle, fore):
-                    loc[10] = r[9].T @ P.rot_axis(np.array([1.0, 0.0, 0.0]), -0.4 * (ang - mean)) @ r[10]
             out = A.tidy_rows(model, out)
             out[-1] = out[0]
             order = list(range(17))

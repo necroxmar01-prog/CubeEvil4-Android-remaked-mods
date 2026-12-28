@@ -27696,3 +27696,10 @@ DevJunior mit Bericht: „quiero que a pesar del modo siempre fresco, se pueda c
 - Fehler: Mit der Temperatur in der Info-Anzeige lief deren Ablesung im selben Takt; `readTemperatures` ließ seine dann aus, der Kern behielt den ersten Wert (Bericht: 53,7 °C und 33 °C in allen Messungen, am Ende gemessen 57,7 und 34). „Automatisch“ reagierte so nur auf Androids Vorhersage. Jetzt reiht sie sich ein.
 - Grenzen des Prozessors 80, 86, 92 statt 56, 62, 68: die alten kamen aus solchen Berichten; im Film 73 bis 78 °C beim Gehen mit 32 °C Akku. Akku (37,5, 39,5, 41,5) und Androids Vorhersage wie bisher.
 - CI führt jetzt auch CoreMenuLayoutTest, PerfProfileTest und TexturePacksTest aus. Test: `TestHeatGuard`. Auf dem Gerät ungetestet.
+
+### 28.12.2026 (85): Verletzt gehen: Kopf nach vorn, Hand gerade an der Waffe
+
+DevJunior mit Film: „la animación de dañado caminando está volteada la cabeza en lugar de hacia enfrente y la mano no se ve bien con el arma“. Gemessen: RE6s Clip dreht den Kopf 72 bis 103 Grad nach links (dort führt ihn die Blickrichtung des Spiels), das Handgelenk war um 33 bis 59 (lange Waffe) und 20 bis 49 Grad (Pistole) geknickt.
+
+- `re6_hurt_walk.py`: Kopf und Hals nach vorn, ein Viertel des Schwankens bleibt; die Hand hält wie im gesunden Gehen am Unterarm, der Lauf wird höchstens 12 (Pistole) und 24 Grad (lange Waffe) angehoben.
+- Paket „Remake Combat Clasico“ v27, nur `move.dat`. Test: `finishers` mit dem Paket, Bilder mit der W870. Auf dem Gerät ungetestet.
