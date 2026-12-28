@@ -878,6 +878,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       CoreMenu.sendFrameSkip(skip);
       CoreBridge.setEvenPacing(CoreMenu.evenPacing(g));
       CoreBridge.setHoldClocks(CoreMenu.holdClocks(g));  // (1.2.4, issue 419)
+      CoreBridge.setHeatCare(CoreMenu.heatCare(g));
       CoreBridge.setVkBandwidth(g.getBoolean("vkBandwidth", false));
       CoreBridge.setFxaa(g.getBoolean("fxaa", false));
       CoreBridge.setSharpen(CoreMenu.sharpenLevel(g));
@@ -1714,6 +1715,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     @Override public int touchLook() { return touchControls.look(); }
 
     @Override public void touchLookChanged(int look) { touchControls.setLook(look); }
+    @Override public void touchCleanChanged(boolean on) {
+      getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putBoolean(TouchControls.CLEAN, on).apply();
+      touchControls.setClean(on);
+    }
 
     @Override public void gyroChanged(boolean on) {
       getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putBoolean(GYRO_AIM, on).apply();
@@ -4527,6 +4532,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     CoreMenu.sendFrameSkip(skip);
     CoreBridge.setEvenPacing(CoreMenu.evenPacing(g));
     CoreBridge.setHoldClocks(CoreMenu.holdClocks(g));  // (1.2.4, issue 419)
+    CoreBridge.setHeatCare(CoreMenu.heatCare(g));
     CoreBridge.setFxaa(g.getBoolean("fxaa", false));
     CoreBridge.setSharpen(CoreMenu.sharpenLevel(g));
     CoreBridge.setSharperText(CoreMenu.sharperText(g));

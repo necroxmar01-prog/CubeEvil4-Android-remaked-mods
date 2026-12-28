@@ -33,6 +33,7 @@
 #include <string.h>
 #include <time.h>
 
+extern "C" void re4_card_watch(void);  // card_list.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_title_menu_tick(void);  // title_menu.cpp
 extern "C" void re4_title_menu_off(void);
@@ -528,6 +529,7 @@ void hookFrames()
     if (!hooked) {
         hooked = true;
         re4_add_frame_hook(frameHook);
+        re4_card_watch();
     }
 }
 

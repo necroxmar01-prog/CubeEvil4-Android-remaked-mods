@@ -179,6 +179,8 @@
     <string name="ingame_glass_pause">PAUSA</string>
     <string name="ingame_glass_menu">MENU</string>
     <string name="ingame_button_style_help">CUBE: botões de vidro com o nome do que cada um faz e disposição própria (padrão). RE: símbolos. GC, PS2 e XBOX: os botões desses controles. O botão de estilo do editor (a engrenagem no canto superior direito) passa por todos.</string>
+    <string name="ingame_touch_clean">Botões limpos</string>
+    <string name="ingame_touch_clean_help">Botões limpos (estilo CUBE): o que não serve naquele momento fica apagado e o que você precisa se destaca. Os botões continuam respondendo onde você os colocou.</string>
     <string name="ingame_comfort">Controles de conforto</string>
     <string name="ingame_gyro">Mirar com giroscópio</string>
     <string name="ingame_gyro_none">Mirar com giroscópio (sem giroscópio)</string>
@@ -497,6 +499,10 @@
     <string name="ingame_even_pacing_help">Ritmo de imagens uniforme: Sim (padrão) segura uma imagem quando preciso para que cada imagem fique na tela pelo mesmo tempo (30 constantes, e 60 em telas acima de 60 Hz). Não mostra cada imagem assim que fica pronta, como nas versões antigas: um pouco mais direto, mas menos uniforme.</string>
     <string name="ingame_hold_clocks">Manter frequências altas</string>
     <string name="ingame_hold_clocks_help">Manter frequências altas: pede ao Android para manter alta a frequência do processador enquanto o jogo desenha, para que momentos pesados travem menos em celulares que a baixam demais entre as imagens (visto no HyperOS). O aparelho esquenta mais e gasta mais bateria; o Android continua reduzindo se ele esquentar demais. Padrão: desligado.</string>
+    <string name="ingame_heat_care">Controle de calor</string>
+    <string name="ingame_heat_auto">Automático</string>
+    <string name="ingame_heat_always">Sempre fresco</string>
+    <string name="ingame_heat_care_help">Controle de calor: quando o celular esquenta, o app primeiro desenha com um pouco menos de resolução, depois tira as sombras em tempo real e por fim os 60 FPS; tudo volta quando ele esfria. «Sempre fresco» faz as três coisas desde o início. Jogar carregando adiciona muito calor.</string>
     <string name="ingame_vk_bandwidth_help">Só Vulkan: economiza largura de banda de memória em chips Mali e Adreno; a imagem continua igual.</string>
     <string name="ingame_skip_or_smooth">Salto de quadros e 60 FPS se excluem: ativar um desativa o outro.</string>
     <string name="ingame_merge_help">Agrupa vários objetos em uma só chamada ao driver gráfico. Pode ajudar celulares com driver lento (ex.: GPUs Mali); sem efeito com 60 FPS.</string>

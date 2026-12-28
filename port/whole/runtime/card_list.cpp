@@ -35,6 +35,7 @@
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_data_dir(void);                 // dvd.cpp
+extern "C" void re4_card_watch(void);
 extern "C" void re4_gx_shot(void);                         // gx_decode.cpp
 extern "C" int re4_title_classic(void);                    // title_scene.cpp
 extern "C" int re4_title_going(void);                      // title_menu.cpp: two players start with 1 the latest save, 2 a new game
@@ -119,7 +120,7 @@ bool shot(u32 name, u8* to, int stride)
     }
     const size_t n = fread(line, 1, sizeof(line), f);
     fclose(f);
-    if (n != 4 + kShotBytes || memcmp(line, "SHT1", 4)) {
+    if (n != 4 + kShotBytes || memcmp(line, "SHT2", 4)) {  // (SHT1, until 28.12.2026: some show the list itself)
         return false;
     }
     for (int y = 0; to && y < kShotHigh; y++) {
@@ -140,7 +141,7 @@ void give(u32 name)
     path(to, sizeof(to), name);
     static char all[4 + kShotBytes];
     FILE* f = name ? fopen(from, "rb") : 0;
-    const bool read = f && fread(all, 1, sizeof(all), f) == sizeof(all) && memcmp(all, "SHT1", 4) == 0;
+    const bool read = f && fread(all, 1, sizeof(all), f) == sizeof(all) && memcmp(all, "SHT2", 4) == 0;
     if (f) fclose(f);
     if (!read) {
         return;
@@ -151,6 +152,9 @@ void give(u32 name)
         else if (name >> 16 != 0xFFFF) re4_log("saved games: the picture of %08x", (unsigned) name);
     }
 }
+
+int gOpen = 1000;           // frames since the load or save screen was drawn last
+bool cardOpen() { return gOpen < 30; }
 
 bool gQuiet;                // the runtime test: no sounds are loaded
 void sound(int no)
@@ -164,6 +168,7 @@ void sound(int no)
 void frameHook(unsigned)
 {
     gSince += gSince < 300;
+    gOpen += gOpen < 1000;
     if (gAsked > 0 && ++gAsked > 60) {
         gAsked = 0;
         give(kRoomShot | gShotRoom);
@@ -171,6 +176,13 @@ void frameHook(unsigned)
             give(gLoaded);
         }
         gLoaded = 0;
+    }
+    // (28.12.2026, DevJunior: "en el primer nivel no toma bien la captura y pone la de la máquina de escribir": this hook came
+    // with the first look at the list, so in a new game its two seconds in the room ran out while the list was open, and the
+    // picture was the list's. Now it runs from the title on, and the open list stops the clock)
+    if (cardOpen() || (pG && StaFlagChk(pG, STA_CARD_ACCESS))) {
+        gPlayed = gPlayed > 15 && gPlayed < 60 ? 15 : gPlayed;
+        return;
     }
     if (!pG || !pPL || pG->Rno0 != 3 || StaFlagChk(pG, STA_TITLE) || StaFlagChk(pG, STA_EVENT) || StaFlagChk(pG, STA_SUB_SCRN) || StaFlagChk(pG, STA_MOVIE_ON)) {
         if (pG && pG->Rno0 == 3 && StaFlagChk(pG, STA_EVENT) && gPlayed > 60) {
@@ -264,15 +276,27 @@ unsigned re4_card_words(unsigned char* to, int* w, int* h)
     return bytes;
 }
 
-// Patch 1052, cCard::screenTrans, every frame of the load (0) and save (1) screen: the step it is in, the chosen place, the
-// files' flags and heads
-void re4_saved_list(int save, int step, int cursor, const u32* flags, u8* const* heads)
+// title_scene.cpp hookFrames, from the title on
+void re4_card_watch(void)
 {
     static bool hooked;
     if (!hooked) {
         hooked = true;
         re4_add_frame_hook(frameHook);
     }
+}
+// health_bars.cpp hudOffWhy: the load or save screen shows
+int re4_card_open(void)
+{
+    return cardOpen();
+}
+
+// Patch 1052, cCard::screenTrans, every frame of the load (0) and save (1) screen: the step it is in, the chosen place, the
+// files' flags and heads
+void re4_saved_list(int save, int step, int cursor, const u32* flags, u8* const* heads)
+{
+    re4_card_watch();
+    gOpen = 0;
     const bool was = gReady;
     if (step == 3 || step == 6 || step == 7) {
         gLeft = false;
@@ -291,6 +315,7 @@ void re4_saved_list(int save, int step, int cursor, const u32* flags, u8* const*
     if (step != 2) {
         gList.over = 0;
     }
+    gList.told = step != 2;  // (the game's own message stands over it: "saving", "saved")
     gList.save = save != 0;
     gList.cursor = cursor < 0 ? 0 : cursor >= kSlots ? kSlots - 1 : cursor;
     gList.last = -1;

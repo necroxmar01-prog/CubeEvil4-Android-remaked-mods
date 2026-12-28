@@ -582,14 +582,39 @@ public class MenuPagesTest {
     TouchControls t = new TouchControls(c, new CoreInput(), TouchShowRule.FORCE, host);
     assertEquals(TouchStyle.CUBE, t.look());
     final int w = 1828, h = 822;
-    for (android.view.View v : new android.view.View[] {t.view(), t.glass()}) v.layout(0, 0, w, h);
-    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+    final Runnable place = () -> {
+      for (android.view.View v : new android.view.View[] {t.view(), t.glass()}) {
+        v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, w, h);
+      }
+    };
+    t.setClean(false);
+    place.run();
+    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, 3 * h, android.graphics.Bitmap.Config.ARGB_8888);
     b.eraseColor(0xff3c4238);
     android.graphics.Canvas canvas = new android.graphics.Canvas(b);
     assertEquals("RetroTouch only takes the fingers", 0f, t.view().getAlpha(), 0f);
     assertEquals(1f, t.glass().getAlpha(), 0f);
     t.glass().draw(canvas);
     assertNotEquals("FIRE", 0xff3c4238, b.getPixel((int) (0.795f * w), (int) (0.60f * h)));
+    // the clean buttons, the names gone: nobody near, then an enemy near and an empty magazine
+    final android.view.ViewGroup panes = (android.view.ViewGroup) t.glass();
+    final int all = panes.getChildCount();
+    assertTrue("a view for each control", all > 12);
+    final int[] seen = new int[2];
+    for (int i = 0; i < 2; i++) {
+      TouchControls.testHints = i == 0 ? GlassFade.KNOWN : GlassFade.KNOWN | GlassFade.ENEMY | GlassFade.RELOAD | GlassFade.ACTION;
+      t.setClean(true, false);
+      place.run();
+      assertEquals(all, panes.getChildCount());
+      for (int k = 0; k < all; k++) if (panes.getChildAt(k).getAlpha() > 0.55f) seen[i]++;
+      canvas.translate(0, h);
+      t.glass().draw(canvas);
+    }
+    TouchControls.testHints = -1;
+    assertEquals("calm: nothing stands out", 0, seen[0]);
+    assertTrue("a fight: what it needs", seen[1] >= 5);
     java.io.File out = new java.io.File("build/shots/touch.jpg");
     out.getParentFile().mkdirs();
     try (java.io.FileOutputStream f = new java.io.FileOutputStream(out)) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }

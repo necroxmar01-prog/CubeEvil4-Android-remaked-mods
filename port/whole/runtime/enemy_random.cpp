@@ -76,7 +76,7 @@ extern "C" int re4_enemy_random_entry(int no, EM_LIST* out);
 extern "C" int re4_net_more(int room);  // runtime/netplay.cpp: two players, the seed both devices take for this room, 0 none
 extern "C" int re4_enemy_random_extra(EM_LIST* out);
 extern "C" void re4_enemy_random_extra_made(int ok);
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 extern "C" int re4_berserker_more_seed(void);                 // runtime/berserker.cpp
 
 namespace {
@@ -1154,7 +1154,7 @@ extern "C" int re4_enemy_random_extra(EM_LIST* out)
         }
         if (!gDeadHooked) {
             gDeadHooked = true;
-            re4_add_frame_hook(watchCopies);
+            re4_add_play_hook(watchCopies);
         }
     }
     return cp.entry;

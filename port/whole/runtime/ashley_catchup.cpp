@@ -38,7 +38,7 @@
 extern GLOBAL_WK* pG;
 
 extern "C" void re4_log(const char* fmt, ...);
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 
 namespace {
 
@@ -256,7 +256,7 @@ struct Install {
         // off for a test on the PC that wants the game alone (RE4_ASHLEY_CATCHUP=0)
         const char* v = getenv("RE4_ASHLEY_CATCHUP");
         if (!v || atoi(v) != 0) {
-            re4_add_frame_hook(hook);
+            re4_add_play_hook(hook);
         }
         // a PC test of the placing itself: the distance in metres below which nothing happens (0: always)
         if (const char* m = getenv("RE4_ASHLEY_CATCHUP_MIN")) {

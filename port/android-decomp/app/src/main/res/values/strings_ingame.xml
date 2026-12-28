@@ -189,6 +189,8 @@
     <string name="ingame_glass_pause">PAUSE</string>
     <string name="ingame_glass_menu">MENU</string>
     <string name="ingame_button_style_help">CUBE: glass buttons with the name of what each does, with a layout of their own (the default). RE: symbols. GC, PS2 and XBOX: the buttons of those controllers. The style button in the editor (the gear at the top right) goes through all of them.</string>
+    <string name="ingame_touch_clean">Clean buttons</string>
+    <string name="ingame_touch_clean_help">Clean buttons (CUBE style): what does nothing right now fades back; what you need in this moment stands out. The buttons still answer where you put them.</string>
     <string name="ingame_comfort">Comfort Controls</string>
     <string name="ingame_gyro">Gyro-Aiming</string>
     <string name="ingame_gyro_none">Gyro-Aiming (no gyroscope)</string>
@@ -511,6 +513,10 @@
     <string name="ingame_even_pacing_help">Even frame pacing: On (the default) holds a picture back where needed so that every picture stays on the screen equally long (a steady 30, and 60 on screens faster than 60 Hz). Off shows each picture as soon as it is ready, as in older versions: a little more direct, but less even.</string>
     <string name="ingame_hold_clocks">Hold higher clocks</string>
     <string name="ingame_hold_clocks_help">Hold higher clocks: asks Android to keep the processor\'s clock up while the game draws, so heavy moments stutter less on phones that lower it too far between pictures (seen on HyperOS). The device gets warmer and uses more battery; Android still slows it down when it gets too hot. Off by default.</string>
+    <string name="ingame_heat_care">Heat care</string>
+    <string name="ingame_heat_auto">Automatic</string>
+    <string name="ingame_heat_always">Always cool</string>
+    <string name="ingame_heat_care_help">Heat care: when the phone gets hot, the app first draws at a little less resolution, then leaves out the real-time shadows, then 60 FPS, and brings them back once it has cooled down. \"Always cool\" does all three from the start. Charging while you play adds a lot of heat.</string>
     <string name="ingame_vk_bandwidth_help">Vulkan only: saves memory bandwidth on Mali and Adreno chips; the picture stays the same.</string>
     <string name="ingame_skip_or_smooth">Frame skip and 60 FPS exclude each other: switching one on switches the other off.</string>
     <string name="ingame_merge_help">Merges several objects into one call to the graphics driver. Can help phones with a slow driver (e.g. Mali GPUs); no effect with 60 FPS.</string>

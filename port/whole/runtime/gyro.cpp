@@ -73,7 +73,7 @@ extern GLOBAL_WK* pG;
 extern cPlayer* pPL;
 
 extern "C" void re4_log(const char* fmt, ...);
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 extern "C" int re4_binocular_look(float yaw, float pitch);  // runtime/wheel_zoom.cpp
 extern "C" int re4_lock_hand(float yaw, float pitch);       // runtime/lock_on.cpp: the auto aim
 extern "C" float re4_lock_drag(int up);
@@ -349,13 +349,13 @@ struct TestGyro {
             gYawBits = bits(yaw);
             gPitchBits = bits(pitch);
             gHooked = true;
-            re4_add_frame_hook(gyroHook);
+            re4_add_play_hook(gyroHook);
             re4_log("gyro: test turn rates %.3f, %.3f rad/s (RE4_TEST_GYRO)", (double) yaw, (double) pitch);
         }
         const char* sw = getenv("RE4_TEST_SWIPE");
         if (sw && sscanf(sw, "%f,%f,%u,%u", &gTestSwipe[0], &gTestSwipe[1], &gTestSwipeFrom, &gTestSwipeTo) == 4) {
             gHooked = true;
-            re4_add_frame_hook(gyroHook);
+            re4_add_play_hook(gyroHook);
             re4_log("touch: test swipe %.3f, %.3f radians a frame, frames %u .. %u (RE4_TEST_SWIPE)",
                     (double) gTestSwipe[0], (double) gTestSwipe[1], gTestSwipeFrom, gTestSwipeTo);
         } else {
@@ -366,7 +366,7 @@ struct TestGyro {
         if (tr && *tr && *tr != '0') {
             gTraceAim = true;
             gHooked = true;
-            re4_add_frame_hook(gyroHook);
+            re4_add_play_hook(gyroHook);
         }
         const char* turn = getenv("RE4_TEST_TURN");
         for (const char* s = turn; s && *s && gTestTurns < 8;) {
@@ -391,7 +391,7 @@ struct TestGyro {
         gTraceTurn = tt && *tt && *tt != '0';
         if (gTestTurns || gTestLadder >= 0 || gTraceTurn) {
             gHooked = true;
-            re4_add_frame_hook(gyroHook);
+            re4_add_play_hook(gyroHook);
         }
     }
 } gTestGyro;
@@ -406,7 +406,7 @@ extern "C" void re4_core_aim_turn(float yaw, float pitch)
         return;
     }
     if (!__atomic_exchange_n(&gHooked, true, __ATOMIC_ACQ_REL)) {
-        re4_add_frame_hook(gyroHook);
+        re4_add_play_hook(gyroHook);
     }
     lockSwipe();
     gSwipeYaw += yaw;
@@ -423,7 +423,7 @@ extern "C" void re4_core_body_turn(float yaw)
         return;
     }
     if (!__atomic_exchange_n(&gHooked, true, __ATOMIC_ACQ_REL)) {
-        re4_add_frame_hook(gyroHook);
+        re4_add_play_hook(gyroHook);
     }
     lockSwipe();
     gBodyYaw += yaw;
@@ -440,7 +440,7 @@ extern "C" int re4_body_turned(void)
 extern "C" void re4_core_gyro(float yaw, float pitch)
 {
     if (!__atomic_exchange_n(&gHooked, true, __ATOMIC_ACQ_REL)) {
-        re4_add_frame_hook(gyroHook);
+        re4_add_play_hook(gyroHook);
         re4_log("gyro: aiming by the gyroscope while a gun is aimed");
     }
     __atomic_store_n(&gWhen, nowMs(), __ATOMIC_RELAXED);

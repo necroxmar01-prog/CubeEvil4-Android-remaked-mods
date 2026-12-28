@@ -64,7 +64,13 @@ final class TouchControls implements CoreTouch.Host {
   private final RetroTouchView view;
   // the CUBE style's drawing over it (RetroTouch, unseen, still takes the fingers; its editor shows itself)
   private final GlassScene scene = new GlassScene();
-  private final View glass;
+  // a view for each control: one that changes is drawn again alone, one that only fades is not drawn again at all (until
+  // 27.12.2026 every move of the thumb drew all of them, over the whole screen)
+  private final android.widget.FrameLayout glass;
+  private final List<Pane> panes = new ArrayList<>();
+  private final java.util.Map<String, Long> until = new java.util.HashMap<>();
+  private long namesFrom = -1;
+  private boolean clean = true, ticking;
   private float alpha = 1f;
   private final CoreTouch touch;
   private final CoreInput input;
@@ -94,9 +100,9 @@ final class TouchControls implements CoreTouch.Host {
     rule.setMode(mode);
     touch = new CoreTouch(input, this);
     view = new RetroTouchView(context);
-    glass = new View(context) {
-      @Override protected void onDraw(android.graphics.Canvas c) { drawGlass(c); }
-    };
+    glass = new android.widget.FrameLayout(context);
+    glass.setClipChildren(false);
+    clean = context.getSharedPreferences(CoreActivity.INPUT_PREFS, Context.MODE_PRIVATE).getBoolean(CLEAN, true);
     glass.setFocusable(false);
     glass.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     // the game's surface keeps the focus (the controller's keys)
@@ -159,7 +165,8 @@ final class TouchControls implements CoreTouch.Host {
       @Override public void onAction(String action, boolean pressed) {
         touch.action(action, pressed);
         if (pressed) scene.held.add(action); else scene.held.remove(action);
-        glass.invalidate();
+        until.put(action, android.os.SystemClock.uptimeMillis() + GlassFade.LINGER);
+        refresh();
         host.send();
       }
 
@@ -167,7 +174,8 @@ final class TouchControls implements CoreTouch.Host {
         touch.move(x, y);
         scene.stickX = x;
         scene.stickY = y;
-        glass.invalidate();
+        until.put("", android.os.SystemClock.uptimeMillis() + GlassFade.LINGER);
+        refresh();
         host.send();
       }
 
@@ -186,6 +194,7 @@ final class TouchControls implements CoreTouch.Host {
           if (!what.isEmpty()) Log.i(CoreActivity.TAG, "touch controls: " + what);
         }
         if (!on && (swapSet(prefs(), cube()) || reshape)) reshape();  // (its style button may have changed the style)
+        namesFrom = -1;  // (the names again for a while)
         glassState();
         Log.i(CoreActivity.TAG, "touch controls: editor " + (on ? "open, the game stands" : "closed"));
         host.editing(on);
@@ -271,29 +280,156 @@ final class TouchControls implements CoreTouch.Host {
     glass.setVisibility(hidden ? View.GONE : View.VISIBLE);
   }
 
-  private void glassState() {
-    final boolean on = shown && !editing && TouchStyle.look(view.getSkin()) == TouchStyle.CUBE;
-    view.setAlpha(on ? 0f : alpha);
-    glass.setAlpha(on ? alpha : 0f);
-    glass.invalidate();
+  /** Whether what does nothing now steps back (the menu's "Clean buttons"; GlassFade). */
+  static final String CLEAN = "touchClean";
+
+  void setClean(boolean on) { setClean(on, true); }
+  void setClean(boolean on, boolean names) {
+    clean = on;
+    namesFrom = names ? -1 : 0;
+    build();
   }
 
-  private void drawGlass(android.graphics.Canvas c) {
+  private boolean glassOn() { return shown && !editing && TouchStyle.look(view.getSkin()) == TouchStyle.CUBE; }
+
+  private void glassState() {
+    final boolean on = glassOn();
+    view.setAlpha(on ? 0f : alpha);
+    view.setWillNotDraw(on);  // (unseen: nothing to draw)
+    glass.setAlpha(on ? alpha : 0f);
+    build();
+    if (on && !ticking) {
+      ticking = true;
+      glass.postDelayed(tick, TICK);
+    }
+  }
+
+  private static final long TICK = 150;
+  /** What the core tells of the situation, seven times a second while the controls show. */
+  private final Runnable tick = new Runnable() {
+    @Override public void run() {
+      ticking = glassOn() && glass.isAttachedToWindow();
+      if (!ticking) return;
+      refresh();
+      glass.postDelayed(this, TICK);
+    }
+  };
+
+  /** One control's (or, without a spot, the gear's) view, as large as its drawing. */
+  private final class Pane extends View {
+    final GlassScene.Spot spot;
+    final float left, top, size;
+    String state = "";
+    float to = 1f;
+    boolean named;
+
+    Pane(Context context, GlassScene.Spot spot, float x, float y, float r, float size) {
+      super(context);
+      this.spot = spot;
+      this.size = size;
+      final float side = r * 1.24f + 2, up = r * 1.06f + 2, down = r * 1.06f + 2 + (spot != null && spot.kind == CoreTouch.BUTTON ? size * 1.7f : 0);
+      left = (float) Math.floor(x - side);
+      top = (float) Math.floor(y - up);
+      final android.widget.FrameLayout.LayoutParams at = new android.widget.FrameLayout.LayoutParams(
+          (int) Math.ceil(side * 2) + 1, (int) Math.ceil(up + down) + 1, android.view.Gravity.LEFT | android.view.Gravity.TOP);
+      at.leftMargin = (int) left;
+      at.topMargin = (int) top;
+      setLayoutParams(at);
+      setLayerType(LAYER_TYPE_HARDWARE, null);  // (its strength is a matter of the layer: no drawing)
+      setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    @Override protected void onDraw(android.graphics.Canvas c) {
+      c.translate(-left, -top);
+      if (spot == null) scene.drawGear(c);
+      else scene.draw(c, spot, size, named ? TouchControls.this::glassName : null);
+    }
+  }
+
+  /** The views for the layout shown now. */
+  private void build() {
+    glass.removeAllViews();
+    panes.clear();
     final int w = view.getWidth(), h = view.getHeight();
-    if (w <= 0 || h <= 0 || !shown || editing) return;
-    scene.spots.clear();
+    if (w <= 0 || h <= 0 || !glassOn()) return;
+    final float size = GlassScene.nameSize(h);
     for (RetroTouchControl k : view.getCurrentLayout().getControls()) {
       if (k.getType() == RetroTouchControl.Type.LOOK_ZONE) continue;
       final boolean pad = k.getType() == RetroTouchControl.Type.D_PAD, button = k.getType() == RetroTouchControl.Type.BUTTON;
       final String action = k.getActionId() == null || !button && !CoreTouch.isStick(k.getActionId()) ? "" : k.getActionId();
       final int kind = pad ? CoreTouch.DPAD : !button || CoreTouch.isStick(action) ? CoreTouch.STICK : CoreTouch.BUTTON;
-      scene.spots.add(new GlassScene.Spot(kind, action, k.getX() * w, k.getY() * h,
-          Math.min(k.getWidth() * w, k.getHeight() * h) * 0.5f, k.getOpacity() / (kind == CoreTouch.STICK ? 0.45f : 0.58f)));
+      final float x = k.getX() * w, y = k.getY() * h, r = Math.min(k.getWidth() * w, k.getHeight() * h) * 0.5f;
+      add(new Pane(glass.getContext(), new GlassScene.Spot(kind, action, x, y, r,
+          k.getOpacity() / (kind == CoreTouch.STICK ? 0.45f : 0.58f)), x, y, r, size));
     }
+    gear(w, h);
+    if (scene.gearR > 0) add(new Pane(glass.getContext(), null, scene.gearX, scene.gearY, scene.gearR, size));
+    for (Pane p : panes) p.to = -1;  // (at once as it should be, not from whole to weak)
+    built = true;
+    refresh();
+    built = false;
+  }
+  private boolean built;
+
+  private void add(Pane p) {
+    panes.add(p);
+    glass.addView(p);
+  }
+
+  /** Each control as it is now: drawn again when its look changed, stronger or weaker as GlassFade says. */
+  private void refresh() {
+    if (panes.isEmpty()) return;
     scene.aiming = input.touchHeld(CoreInput.GC_L | CoreInput.GC_R);
     scene.title = inTitle;
-    gear(w, h);
-    scene.draw(c, h, this::glassName);
+    final long now = android.os.SystemClock.uptimeMillis();
+    final int hints = clean && !inTitle ? hints() : 0;
+    if (namesFrom < 0 && (hints & GlassFade.KNOWN) != 0) namesFrom = now;
+    final boolean named = !clean || namesFrom < 0 || now - namesFrom < GlassFade.NAMES;
+    for (Pane p : panes) {
+      if (p.spot == null) {
+        fade(p, clean && !inTitle ? 0.5f : 1f, false);
+        continue;
+      }
+      final String action = p.spot.action, state = scene.state(p.spot, named);
+      if (!state.equals(p.state)) {
+        p.state = state;
+        p.named = named;
+        p.invalidate();
+      }
+      if (!clean) {
+        fade(p, 1f, false);
+        continue;
+      }
+      final boolean touched = p.spot.kind == CoreTouch.DPAD ? touched(CoreTouch.UP, now) || touched(CoreTouch.DOWN, now) || touched(CoreTouch.LEFT, now) || touched(CoreTouch.RIGHT, now)
+          : action.isEmpty() ? scene.stickX != 0 || scene.stickY != 0 || touched("", now) : touched(action, now);
+      fade(p, touched ? 1f : GlassFade.of(p.spot.kind, action, hints, scene.aiming, scene.latched.contains(action), inTitle), touched);
+    }
+  }
+
+  private boolean touched(String action, long now) {
+    final Long t = until.get(action);
+    return scene.held.contains(action) || t != null && now < t;
+  }
+
+  private void fade(Pane p, float to, boolean now) {
+    if (Math.abs(p.to - to) < 0.01f) return;
+    p.to = to;
+    p.animate().cancel();
+    if (now || built) p.setAlpha(to);
+    else p.animate().alpha(to).setDuration(180).start();
+  }
+
+  /** A test's own situation, -1: the core's. */
+  static int testHints = -1;
+  private static boolean noHints;
+  private static int hints() {
+    if (testHints >= 0 || noHints) return Math.max(testHints, 0);
+    try {
+      return CoreBridge.touchHints();
+    } catch (UnsatisfiedLinkError e) {  // (an older core, a test)
+      noHints = true;
+      return 0;
+    }
   }
 
   /** Where RetroTouch has its gear (RetroTouchView.gearRect). */
@@ -358,6 +494,8 @@ final class TouchControls implements CoreTouch.Host {
     quietly(() -> view.setGameplayLayout(windowDefaults()));
     registerSkins();
     touch.reset();
+    glassState();
+    glass.post(glass::requestLayout);  // (asked for within the window's own layout: once more after it)
     Log.i(CoreActivity.TAG, "touch controls: L and R " + shoulder + " times as wide as high (RE, GC)");
   }
 
@@ -684,7 +822,8 @@ final class TouchControls implements CoreTouch.Host {
     quietly(view::resetInputState);
     scene.held.clear();
     scene.stickX = scene.stickY = 0;
-    glass.invalidate();
+    until.clear();
+    refresh();
   }
 
   private void quietly(Runnable r) {
@@ -701,7 +840,7 @@ final class TouchControls implements CoreTouch.Host {
   @Override public void latched(String action, boolean on) {
     view.setActionLatched(action, on);
     if (on) scene.latched.add(action); else scene.latched.remove(action);
-    glass.invalidate();
+    refresh();
   }
 
   @Override public void r3(boolean down) { host.r3(down); }

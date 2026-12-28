@@ -57,7 +57,7 @@ extern cPlayer* pPL;
 extern cEmMgr EmMgr;
 
 extern "C" void re4_log(const char* fmt, ...);
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 int sndExistCheck(int blk, u32 call_no);                     // game/snd.cpp (SndCall's own check)
 
 namespace {
@@ -100,7 +100,7 @@ struct TraceInit {
     {
         const char* t = getenv("RE4_TRACE_WEPSE");
         if (t && *t == '1') {
-            re4_add_frame_hook(traceWeaponSounds);
+            re4_add_play_hook(traceWeaponSounds);
         }
     }
 } gTraceInit;

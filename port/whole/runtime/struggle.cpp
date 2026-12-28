@@ -30,7 +30,7 @@ extern GLOBAL_WK* pG;
 extern cPlayer* pPL;
 
 extern "C" void re4_log(const char* fmt, ...);
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 extern "C" void re4_pad_stick_add(int x, int y);             // runtime/pad.cpp
 extern "C" void re4_core_aim_turn(float yaw, float pitch);   // runtime/gyro.cpp
 extern "C" long re4_trace_free_at(void);                     // runtime/state_trace.cpp
@@ -138,7 +138,7 @@ struct Install {
         v = getenv("RE4_TRACE_GRAB");
         gTrace = v && *v && *v != '0';
         if (gGrabAfter >= 0 || gShakeOn || gTrace) {
-            re4_add_frame_hook(testHook);
+            re4_add_play_hook(testHook);
         }
     }
 } gInstall;

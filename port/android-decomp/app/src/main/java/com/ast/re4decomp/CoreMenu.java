@@ -75,6 +75,7 @@ final class CoreMenu extends Dialog {
     int touchLook();
     /** The choice "Button style": a look, at once. */
     void touchLookChanged(int look);
+    void touchCleanChanged(boolean on);
     /** The switch "Use Gyro-Aiming" (the preferences hold it). */
     void gyroChanged(boolean on);
     /** "Gyro from" (1.1.0): GyroAim.SOURCE_AUTO / _DEVICE / _CONTROLLER (the preferences hold it). */
@@ -924,6 +925,9 @@ final class CoreMenu extends Dialog {
   static final String EVEN_PACING = "evenPacing";
   static boolean evenPacing(SharedPreferences g) { return g.getBoolean(EVEN_PACING, true); }
   /** "Hold higher clocks" (1.2.4, Performance → Experimental, off by default; CoreBridge.setHoldClocks). */
+  static final String HEAT_CARE = "heatCare";
+  /** 0 off, 1 automatic (the default), 2 always cool. */
+  static int heatCare(SharedPreferences g) { return g.getInt(HEAT_CARE, 1); }
   static final String HOLD_CLOCKS = "holdClocks";
   static boolean holdClocks(SharedPreferences g) { return g.getBoolean(HOLD_CLOCKS, false); }
   static int frameSkipMode(SharedPreferences g) {
@@ -1866,6 +1870,9 @@ final class CoreMenu extends Dialog {
         host == null ? TouchStyle.DEFAULT_LOOK : host.touchLook(), Integer.MAX_VALUE, look -> host.touchLookChanged(look));
     help(R.string.ingame_touch_help);
     help(R.string.ingame_button_style_help);
+    // (DevJunior, 28.12.2026) the CUBE style's buttons step back while they do nothing
+    toggle(plainRow(), R.string.ingame_touch_clean, input.getBoolean(TouchControls.CLEAN, true), on -> host.touchCleanChanged(on));
+    help(R.string.ingame_touch_clean_help);
     // the gyro in a section of its own, above the comfort controls (wishes of the project owner, 30.10.2026)
     heading(R.string.ingame_motion);
     boolean gyro = GyroAim.available(getContext()), gyroOn = gyro && input.getBoolean(CoreActivity.GYRO_AIM, false);
@@ -2628,8 +2635,14 @@ final class CoreMenu extends Dialog {
     toggle(clockRow, R.string.ingame_hold_clocks, holdClocks(graphics), on -> {
       graphics.edit().putBoolean(HOLD_CLOCKS, on).apply(); CoreBridge.setHoldClocks(on);
     });
+    // (DevJunior, 28.12.2026: "se sigue calentando mucho mucho al jugar") what the app takes off when the device is hot
+    choices(R.string.ingame_heat_care, new String[] {s(R.string.ingame_heat_auto), s(R.string.ingame_heat_always), s(R.string.ingame_off)},
+        new int[] {1, 2, 0}, heatCare(graphics), Integer.MAX_VALUE, mode -> {
+      graphics.edit().putInt(HEAT_CARE, mode).apply(); CoreBridge.setHeatCare(mode);
+    });
     indentedView(unevenHint);
     showHint.run();
+    help(R.string.ingame_heat_care_help);
     help(R.string.ingame_skip_normal_help);
     help(R.string.ingame_skip_aggressive_help);
     help(R.string.ingame_skip_auto_help);

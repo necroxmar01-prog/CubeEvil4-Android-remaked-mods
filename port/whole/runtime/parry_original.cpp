@@ -54,7 +54,7 @@
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_rapid_knife_scale(void);  // runtime/rapid_fire.cpp (1.1.8)
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 extern "C" void re4_pad_add(unsigned short buttons);         // runtime/pad.cpp (the PC test player)
 extern GLOBAL_WK* pG;
 extern cPlayer* pPL;
@@ -311,7 +311,7 @@ struct EnvStart {
         readEnv();
         if (gEnvOn || gTurn || gAutoDelay >= 0) {
             gHooked = true;
-            re4_add_frame_hook(hook);
+            re4_add_play_hook(hook);
         }
     }
 } gEnvStart;
@@ -329,7 +329,7 @@ void re4_parry_set(int on)
     }
     static std::atomic<bool> hooked(false);
     if (want && !hooked.exchange(true)) {
-        re4_add_frame_hook(hook);  // the window and the lockout follow every slash from now on
+        re4_add_play_hook(hook);  // the window and the lockout follow every slash from now on
     }
 }
 
@@ -342,13 +342,13 @@ int re4_parry_em10(cEm* em, ATK_INFO* info, Vec* a, Vec* b, int no, int wepType,
     if (!on()) {
         if (gTurn && !gHooked) {  // the PC pictures without the parry: Leon turns the same
             gHooked = true;
-            re4_add_frame_hook(hook);
+            re4_add_play_hook(hook);
         }
         return 0;
     }
     if (!gHooked) {
         gHooked = true;
-        re4_add_frame_hook(hook);
+        re4_add_play_hook(hook);
     }
     cPlayer* pl = pPL;
     if (!inKnife(pl) || (s16) pG->pl_life <= 0 || pl->dmg.isDamage()) {

@@ -178,6 +178,8 @@
     <string name="ingame_glass_pause">PAUSE</string>
     <string name="ingame_glass_menu">MENÜ</string>
     <string name="ingame_button_style_help">CUBE: Glasknöpfe mit dem Namen dessen, was jeder tut, und eigener Anordnung (Standard). RE: Symbole. GC, PS2 und XBOX: die Tasten dieser Controller. Der Stil-Knopf im Editor (Zahnrad oben rechts) schaltet durch alle.</string>
+    <string name="ingame_touch_clean">Aufgeräumte Tasten</string>
+    <string name="ingame_touch_clean_help">Aufgeräumte Tasten (Stil CUBE): Was gerade nichts bewirkt, tritt zurück; was du in dem Moment brauchst, tritt hervor. Die Tasten reagieren weiterhin dort, wo du sie hingelegt hast.</string>
     <string name="ingame_comfort">Komfortsteuerung</string>
     <string name="ingame_gyro">Gyro-Zielen</string>
     <string name="ingame_gyro_none">Gyro-Zielen (kein Gyroskop)</string>
@@ -493,6 +495,10 @@
     <string name="ingame_even_pacing_help">Gleichmäßige Bildfolge: Ein (Standard) hält ein Bild wenn nötig kurz zurück, damit jedes Bild gleich lang zu sehen ist (gleichmäßige 30, und 60 auf Bildschirmen schneller als 60 Hz). Aus zeigt jedes Bild, sobald es fertig ist, wie in älteren Versionen: etwas direkter, aber weniger gleichmäßig.</string>
     <string name="ingame_hold_clocks">Höhere Takte halten</string>
     <string name="ingame_hold_clocks_help">Höhere Takte halten: Bittet Android, den Prozessortakt beim Zeichnen oben zu halten, damit schwere Stellen weniger ruckeln, wenn ein Gerät ihn zwischen den Bildern zu weit senkt (gesehen unter HyperOS). Das Gerät wird wärmer und braucht mehr Akku; Android bremst weiterhin, wenn es zu heiß wird. Standard: aus.</string>
+    <string name="ingame_heat_care">Wärmeschutz</string>
+    <string name="ingame_heat_auto">Automatisch</string>
+    <string name="ingame_heat_always">Immer kühl</string>
+    <string name="ingame_heat_care_help">Wärmeschutz: Wird das Handy heiß, zeichnet die App zuerst mit etwas weniger Auflösung, lässt dann die Echtzeitschatten und zuletzt 60 FPS weg; abgekühlt kommt alles zurück. „Immer kühl“ macht alle drei von Anfang an. Laden beim Spielen bringt viel zusätzliche Wärme.</string>
     <string name="ingame_vk_bandwidth_help">Nur Vulkan: spart Speicherbandbreite auf Mali- und Adreno-Chips; das Bild bleibt gleich.</string>
     <string name="ingame_skip_or_smooth">Frame-Skip und 60 FPS schließen sich aus: Wer das eine einschaltet, schaltet das andere aus.</string>
     <string name="ingame_merge_help">Fasst mehrere Objekte zu einem Aufruf an den Grafiktreiber zusammen. Kann Handys mit langsamem Treiber helfen (z. B. Mali-GPUs); wirkt nicht mit 60 FPS.</string>

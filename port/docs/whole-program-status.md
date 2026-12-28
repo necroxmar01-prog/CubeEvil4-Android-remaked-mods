@@ -27596,3 +27596,27 @@ DevJunior: „La cruceta cámbiala a un diseño genérico de cruceta vacía porq
 ### 27.12.2026 (68): Stil CUBE mit JOG und DUCK, Minimap frei
 
 DevJunior: „Y faltó el botón de trotar“; „Recuerda que estás modificando esto“ (Bild 131602, sein Schirm mit XBOX-Stil, Minimap und Waffenring). JOG neben B, DUCK neben ROLL; SLASH lag auf der Minimap und sitzt jetzt neben dem Stick. Test: jede Aktion der alten Anordnung ist da (HIT: FIRE ohne Waffe), Minimap und Waffenring bleiben frei (CoreTouchTests). Auf dem Gerät ungetestet.
+
+### 28.12.2026 (69): Absturz beim Raumwechsel, Patch 1058
+
+DevJuniors Protokoll, 03:10:24, auf dem Weg von r100 nach r101: Adresse 0x119 in einem Bild-Haken (`PADRead`). Zwischen `gameRoomMemInit` und der neuen Gegnerliste liegen die alten Gegner in Speicher, in den der nächste Raum schon entpackt wird, `EmMgr` und `pPL` zeigen noch dorthin; unsere Beobachter liefen darüber. Der Patch sagt Anfang und Ende dieser Spanne (`re4_room_memory`), 15 Laufzeitdateien hängen jetzt an `re4_add_play_hook` und stehen dann still, ebenso der Zustand für die App und das Spiel zu zweit. Test: `roomgone`.
+
+### 28.12.2026 (70): Gespeicherte Spiele: Bild der Szene
+
+DevJunior: „En el primer nivel no toma bien la captura y pone la de la máquina de escribir“. Der Beobachter, der das letzte Spielbild festhält, wurde erst beim ersten Öffnen der Liste angemeldet: im neuen Spiel war das die Schreibmaschine. Jetzt ab dem Titel; während des Speicherschirms steht er. Alte Bilder (Kennung SHT1) werden verworfen. Dazu: die Minikarte lag über der Liste, die Meldung des Spiels war auf ihr kaum zu lesen (dunkles Blatt darunter).
+
+### 28.12.2026 (71): Wärmeschutz in drei Stufen
+
+DevJunior: „Se sigue calentando mucho mucho al jugar“. Sein Protokoll (Poco F7): 55 bis 73 °C am Prozessor, Akku 33 bis 37 °C; die Grenzen vom 25.12. (68/74 °C im Mittel) wurden nie erreicht, der Schutz griff nie.
+
+- `heat_guard.h`: Stufe 1 eine halbe Auflösungsstufe weniger (höchstens die, deren Zeilen der Schirm zeigt), 2 ohne Echtzeitschatten, 3 ohne Zwischenbilder. Grenzen: Prozessor 56/62/68 °C, neu Akku 37,5/39,5/41,5 °C, Androids Reserve 70/82/92 %. Menü Leistung: „Wärmeschutz“ Automatisch / Immer kühl / Aus.
+- Die Touch-Knöpfe zeichneten bei jeder Fingerbewegung alle neu über den ganzen Schirm; jetzt eine Ansicht je Knopf. Der GX-Arbeiter wartet höchstens 60 statt 300 µs mit laufendem Prozessor.
+- Test: `TestHeatGuard` am PC. Wie viel Grad es bringt, zeigt nur das Gerät: ungetestet.
+
+### 28.12.2026 (72): Aufgeräumte Tasten (Stil CUBE)
+
+DevJunior: „Los controles sobresaturan la pantalla“. Was gerade nichts bewirkt, tritt zurück (`GlassFade`): Nachladen nur bei nicht vollem Magazin, Ashley nur mit ihr, Kampfknöpfe kräftiger mit einem Gegner bis 9 m, A kräftig bei einer Aktion; der berührte Knopf ist immer ganz da. Der Kern sagt die Lage in `frame.screen` (0x100 bis 0x1000, `CoreBridge.touchHints`). Die Namen stehen 20 s. Abschaltbar (Steuerung, „Aufgeräumte Tasten“). Anordnung unverändert. Test: CoreTouchTests, MenuPagesTest.
+
+### 28.12.2026 (73): Leons linker Ellbogen mit der TMP
+
+DevJunior (fünf Bilder, Skin „Leon R.P.D.“): „le atraviesa el cuerpo el codo“. Nachgemessen am Modell: bis 104 mm in der Weste, in allen vier Bewegungen. `carry_room.cpp` (bisher nur HUNK) gibt Leon mit der TMP 45 mm nach vorn und dreht den Ellbogen 0,8 rad nach außen: höchstens 13 mm, in den Falten des Stoffs. Die Schrotflinten bleiben, wie sie waren. HUNK unverändert. Test: `carry room`; Vergleichsbilder am PC. Auf dem Gerät ungetestet.

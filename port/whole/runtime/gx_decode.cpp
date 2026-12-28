@@ -1895,10 +1895,10 @@ void worker()
             continue;
         }
         // the batches of a picture come in bursts, a wake-up costs more than a batch: awake for
-        // 0.3 ms before sleeping
+        // 0.06 ms before sleeping (28.12.2026: 0.3 ms before, three cores busy waiting after every burst, for heat only)
         gLooking++;
         bool found = false;
-        const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(300);
+        const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(60);
         while (!found) {
             for (int i = 0; i < 256 && !found; i++) {
                 cpuRelax();

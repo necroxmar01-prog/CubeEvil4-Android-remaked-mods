@@ -65,39 +65,53 @@ final class GlassScene {
     }
   }
 
-  void draw(Canvas c, float height, Names names) {
-    final float size = height * 0.027f;
-    for (Spot s : spots) {
-      p.strength = Math.min(1.25f, s.opacity);
-      if (s.kind == CoreTouch.STICK) {
-        final boolean move = s.action.isEmpty();
-        p.stick(c, s.x, s.y, s.r, move ? stickX : 0, move ? stickY : 0);
-        final String[] sign = move ? null : symbol(s.action, aiming);
-        if (sign != null) p.symbol(c, sign, s.x, s.y, s.r * 0.6f, GlassPainter.WHITE, 1f);
-        continue;
-      }
-      if (s.kind == CoreTouch.DPAD) {
-        final int way = held.contains(CoreTouch.UP) ? 0 : held.contains(CoreTouch.RIGHT) ? 1 : held.contains(CoreTouch.DOWN) ? 2
-            : held.contains(CoreTouch.LEFT) ? 3 : -1;
-        p.cross(c, s.x, s.y, s.r, way);
-        continue;
-      }
-      final boolean down = held.contains(s.action), fire = CoreTouch.FIRE.equals(s.action);
-      if (fire) p.disc(c, s.x, s.y, s.r, false, false);
-      p.disc(c, s.x, s.y, fire ? s.r * 0.86f : s.r, down, latched.contains(s.action));
-      final boolean letter = CoreTouch.A.equals(s.action) || title && (CoreTouch.B.equals(s.action) || CoreTouch.X.equals(s.action) || CoreTouch.Y.equals(s.action));
-      final String[] sign = symbol(s.action, aiming);
-      if (letter) p.letter(c, s.action.toUpperCase(java.util.Locale.ROOT), s.x, s.y, s.r * 0.52f, 1f);
-      else if (sign != null) p.symbol(c, sign, s.x, fire ? s.y - s.r * 0.12f : s.y, s.r * (fire ? 0.95f : 1.14f), GlassPainter.WHITE, 1f);
-      else p.text(c, CoreTouch.label(s.action), s.x, s.y + size * 0.36f, size, s.r * 1.6f, 1f);
-      final String name = title ? "" : names.of(s.action, aiming);
-      if (name.isEmpty()) continue;
-      if (fire) p.text(c, name, s.x, s.y + s.r * 0.52f, size * 0.95f, s.r * 1.35f, 1f);
-      else p.text(c, name, s.x, s.y + s.r + size * 1.2f, size, s.r * 2.4f, 1f);
+  /** How the spot looks now, as a word: the same word, the same picture (its view need not be drawn again). */
+  String state(Spot s, boolean named) {
+    if (s.kind == CoreTouch.STICK) return s.action.isEmpty() ? stickX + "," + stickY : "" + aiming;
+    if (s.kind == CoreTouch.DPAD) return "" + way();
+    return (held.contains(s.action) ? "h" : "") + (latched.contains(s.action) ? "l" : "") + (title ? "t" : "") + (named ? "n" : "")
+        + (CoreTouch.FIRE.equals(s.action) && aiming ? "a" : "");
+  }
+
+  private int way() {
+    return held.contains(CoreTouch.UP) ? 0 : held.contains(CoreTouch.RIGHT) ? 1 : held.contains(CoreTouch.DOWN) ? 2
+        : held.contains(CoreTouch.LEFT) ? 3 : -1;
+  }
+
+  /** The height of the names on a screen `height` high. */
+  static float nameSize(float height) { return height * 0.027f; }
+
+  /** One control; `names` null: without its name. */
+  void draw(Canvas c, Spot s, float size, Names names) {
+    p.strength = Math.min(1.25f, s.opacity);
+    if (s.kind == CoreTouch.STICK) {
+      final boolean move = s.action.isEmpty();
+      p.stick(c, s.x, s.y, s.r, move ? stickX : 0, move ? stickY : 0);
+      final String[] sign = move ? null : symbol(s.action, aiming);
+      if (sign != null) p.symbol(c, sign, s.x, s.y, s.r * 0.6f, GlassPainter.WHITE, 1f);
+      return;
     }
-    if (gearR > 0) {
-      p.strength = 0.55f;
-      p.symbol(c, GlassPainter.GEAR, gearX, gearY, gearR * 1.7f, GlassPainter.WHITE, 1f);
+    if (s.kind == CoreTouch.DPAD) {
+      p.cross(c, s.x, s.y, s.r, way());
+      return;
     }
+    final boolean down = held.contains(s.action), fire = CoreTouch.FIRE.equals(s.action);
+    if (fire) p.disc(c, s.x, s.y, s.r, false, false);
+    p.disc(c, s.x, s.y, fire ? s.r * 0.86f : s.r, down, latched.contains(s.action));
+    final boolean letter = CoreTouch.A.equals(s.action) || title && (CoreTouch.B.equals(s.action) || CoreTouch.X.equals(s.action) || CoreTouch.Y.equals(s.action));
+    final String[] sign = symbol(s.action, aiming);
+    final String name = title || names == null ? "" : names.of(s.action, aiming);
+    if (letter) p.letter(c, s.action.toUpperCase(java.util.Locale.ROOT), s.x, s.y, s.r * 0.52f, 1f);
+    else if (sign != null) p.symbol(c, sign, s.x, fire && !name.isEmpty() ? s.y - s.r * 0.12f : s.y, s.r * (fire ? 0.95f : 1.14f), GlassPainter.WHITE, 1f);
+    else p.text(c, CoreTouch.label(s.action), s.x, s.y + size * 0.36f, size, s.r * 1.6f, 1f);
+    if (name.isEmpty()) return;
+    if (fire) p.text(c, name, s.x, s.y + s.r * 0.52f, size * 0.95f, s.r * 1.35f, 1f);
+    else p.text(c, name, s.x, s.y + s.r + size * 1.2f, size, s.r * 2.4f, 1f);
+  }
+
+  /** RetroTouch's gear. */
+  void drawGear(Canvas c) {
+    p.strength = 0.55f;
+    p.symbol(c, GlassPainter.GEAR, gearX, gearY, gearR * 1.7f, GlassPainter.WHITE, 1f);
   }
 }

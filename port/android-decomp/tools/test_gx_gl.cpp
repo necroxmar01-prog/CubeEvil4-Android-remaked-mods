@@ -1968,34 +1968,47 @@ void TestPictureHold() {
         "picture hold: not at 120 or 72 Hz");
 }
 
-// 25.12.2026: the device's heat takes the shadows, then 60 FPS off, and gives them back (heat_guard.h)
+// 25.12.2026, three steps since 28.12.: the device's heat takes resolution, the shadows, then 60 FPS off, and gives them
+// back (heat_guard.h)
 void TestHeatGuard() {
-  auto play = [](re4gx::HeatGuard &g, double &t, double seconds, auto cpu, int status, int headroom) {
+  using re4gx::HeatGuard;
+  auto play = [](HeatGuard &g, double &t, double seconds, auto cpu, float battery, int status, int headroom, int mode = 1) {
     int changes = 0;
     for (const double end = t + seconds; t < end; t += 1.0 / 30.0)
-      changes += g.Note(t, cpu(t), status, headroom);
+      changes += g.Note(t, cpu(t), battery, status, headroom, mode);
     return changes;
   };
+  auto at = [](float c) { return [c](double) { return c; }; };
   double t = 100.0;
-  re4gx::HeatGuard cool;
-  // what the reports of 25.12. show in a calm room: 50 to 58 degrees with peaks up to 76, the headroom near 0.6
-  Check(play(cool, t, 900, [](double s) { return std::fmod(s, 20.0) < 2.0 ? 76.0f : 57.0f; }, 0, 60) == 0,
+  HeatGuard cool;
+  Check(play(cool, t, 900, [](double s) { return std::fmod(s, 20.0) < 2.0 ? 76.0f : 51.0f; }, 34.0f, 0, 45) == 0,
         "heat: single peaks of the processor's sensor take nothing off");
-  re4gx::HeatGuard warm;
-  play(warm, t, 300, [](double) { return 71.0f; }, 0, 60);
-  Check(warm.step == 1, "heat: 71 degrees for minutes: the shadows off, 60 FPS stays");
-  play(warm, t, 300, [](double) { return 79.0f; }, 0, 60);
-  Check(warm.step == 2, "heat: 79 degrees for minutes: 60 FPS off too");
-  Check(play(warm, t, 600, [](double) { return 64.0f; }, 0, 60) == 0, "heat: between the limits nothing swings");
-  play(warm, t, 200, [](double) { return 52.0f; }, 0, 60);
-  Check(warm.step == 1, "heat: cool for two minutes: one step back");
-  play(warm, t, 200, [](double) { return 52.0f; }, 0, 60);
-  Check(warm.step == 0, "heat: and the other");
-  re4gx::HeatGuard told;  // no sensor an app may read: Android's word alone
-  play(told, t, 60, [](double) { return -1.0f; }, 2, -1);
-  Check(told.step == 1, "heat: Android says moderate: one step");
-  play(told, t, 60, [](double) { return -1.0f; }, 3, 97);
-  Check(told.step == 2, "heat: Android says severe: both");
+  // the report of 28.12.: 55 to 73 degrees, the battery 33 to 37: the guard of 25.12. never acted
+  HeatGuard poco;
+  play(poco, t, 300, [](double s) { return 64.0f + 9.0f * static_cast<float>(std::sin(s)); }, 36.0f, 0, 50);
+  Check(poco.step == 2, "heat: what the Poco F7 reported: resolution and shadows, 60 FPS stays");
+  play(poco, t, 300, at(75.0f), 36.0f, 0, 50);
+  Check(poco.step == 3, "heat: 75 degrees for minutes: 60 FPS off too");
+  Check(play(poco, t, 600, at(65.0f), 36.0f, 0, 50) == 0, "heat: between the limits nothing swings");
+  play(poco, t, 260, at(60.0f), 36.0f, 0, 50);
+  Check(poco.step == 2, "heat: cooler for two minutes: one step back");
+  play(poco, t, 700, at(45.0f), 33.0f, 0, 40);
+  Check(poco.step == 0, "heat: cool: everything back");
+  HeatGuard hand;
+  play(hand, t, 100, at(50.0f), 40.0f, 0, 40);
+  Check(hand.step == 2, "heat: a battery of 40 degrees: two steps with a cool processor");
+  HeatGuard told;  // no sensor an app may read: Android's word alone
+  play(told, t, 100, at(-1.0f), -1.0f, 2, -1);
+  Check(told.step == 2, "heat: Android says moderate: two steps");
+  play(told, t, 60, at(-1.0f), -1.0f, 3, 97);
+  Check(told.step == 3, "heat: Android says severe: all");
+  Check(play(told, t, 1, at(80.0f), 45.0f, 3, 97, HeatGuard::kOff) == 1 && told.step == 0 &&
+            play(told, t, 60, at(80.0f), 45.0f, 3, 97, HeatGuard::kOff) == 0,
+        "heat: switched off in the menu: everything back at once and kept");
+  Check(play(told, t, 1, at(40.0f), 30.0f, 0, 20, HeatGuard::kAlways) == 1 && told.step == 3, "heat: always cool: at once");
+  Check(HeatGuard::Level(0, 5, 5) == 5 && HeatGuard::Level(1, 5, 5) == 4 && HeatGuard::Level(1, 8, 5) == 4 &&
+            HeatGuard::Level(3, 3, 5) == 3 && HeatGuard::Level(1, 2, 5) == 2 && HeatGuard::Level(2, 6, 7) == 5,
+        "heat: half a level less than wanted or shown, 1x and 1.5x stay");
 }
 
 // 1.2.2: 60 FPS on a screen a game mode holds at 90 Hz (picture_cadence.h SixtyScreen, a user's RedMagic 7S Pro): off

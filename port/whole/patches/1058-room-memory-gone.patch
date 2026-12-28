@@ -1,0 +1,25 @@
+# Patch 1058 (DevJunior's log of 28.12.2026: the game ended on the way from r100 to r101). Not a bug of the prototype: the port's
+# own watches run every frame, also between the old room's memory (gameRoomMemInit) and the new room's enemies (EmMgr.arrayAlloc),
+# when EmMgr's list lies in memory the next room is unpacked into. runtime/core_bridge.cpp re4_room_memory: they stand still
+# between the two. No line moves. Declared in re4_whole_prelude.h.
+
+--- a/src/game/game.cpp
++++ b/src/game/game.cpp
+@@ -422,7 +422,7 @@
+     if (DbgFlagChk(pG, DBG_APP_USE_DBMEM)) {
+         n *= 2;
+     }
+-    EmMgr.arrayAlloc(n);
++    EmMgr.arrayAlloc(n); re4_room_memory(1); /* port: patch 1058 */
+     ObjMgr.roomInit();
+     n = ConsGetRoomValue(CONS_R_NOBJ) + SmdGetObjNum();
+     if (DbgFlagChk(pG, DBG_APP_USE_DBMEM)) {
+@@ -1328,7 +1328,7 @@
+ // heap 10, otherwise replaces heap 3/4; clears the room part of the global work (pad_16C..) and
+ // the debug/status flags.
+ void gameRoomMemInit()
+-{
++{   re4_room_memory(0); /* port: patch 1058 */
+     if (SysFlagChk(pG, SYS_DOORDEMO)) {
+         MemReplaceHeap(3, 4);
+         MemorySwap((void*) 0x807EC000, (void*) ARAM_FREE_BASE, 0x188000);

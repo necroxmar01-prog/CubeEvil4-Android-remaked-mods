@@ -56,6 +56,7 @@
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // runtime/mod_place.cpp
 extern "C" void re4_formats_part_loaded(const char* name, int nest, int index, const void* part, unsigned addr);
+extern "C" int re4_room_gone(void);  // core_bridge.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
 extern "C" void re4_partner_shot_sound(int weapon);  // runtime/ashley_gun.cpp
 extern "C" int re4_mod_em_release(const void* p);    // runtime/mod_place.cpp
@@ -603,7 +604,7 @@ struct WayTo {
     int wait;
 } gTo;
 
-bool inGame() { return pG && pPL && pG->Rno0 == 3; }
+bool inGame() { return pG && pPL && pG->Rno0 == 3 && !re4_room_gone(); }
 
 bool storyGame() { return !SysFlagChk(pG, SYS_OMAKE_ADA_GAME) && !SysFlagChk(pG, SYS_OMAKE_ETC_GAME); }
 

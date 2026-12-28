@@ -1,4 +1,4 @@
-// HUNK's hands and his gun before his chest (DevJunior, 25.12.2026, picture 131164: "la de la tmp, la mano se mete en el torso"; then
+// The hands and the gun before the chest, first HUNK's (DevJunior, 25.12.2026, picture 131164: "la de la tmp, la mano se mete en el torso"; then
 // "sí por favor para hunk" for the shotgun, where hand and gun were in the vest). The packs' carries (move.dat 0xE0 + k the TMP's,
 // 0x2C + k and 0x98 + k the shotguns'; runtime/locomotion.cpp heavyUpper) were made for Leon's slim chest; HUNK wears a vest with
 // pouches. Compiled with the game's flags into libre4_main.
@@ -8,6 +8,10 @@
 // with the TMP the left elbow about the line from the shoulder to the hand, out past the pouch at his side. From one movement to the
 // next over a few frames. The numbers were measured against the skin "Commander" and, for the shotgun, a long modded gun
 // (port/docs/whole-program-status.md, 25.12.2026 (16) and (17)).
+//
+// Leon too since 28.12.2026, with the TMP only ("le atraviesa el cuerpo el codo", pictures of the skin "Leon R.P.D."): his left
+// elbow went 100 mm into the vest; with kLeon it is at most 13 mm in, the cloth's own folds (measured on that skin, all four
+// movements). The shotguns' carries keep clear of him.
 #include "types.h"
 #include "global.h"
 #include "player.h"
@@ -30,6 +34,7 @@ struct Room {
 const Room kRoom[2][4] = {  // standing, walk, jog, back step
     {{0.0f, 70.0f, 0.96f}, {0.0f, 70.0f, 0.96f}, {0.0f, 70.0f, 0.96f}, {0.0f, 70.0f, 0.96f}},       // the TMP
     {{0.0f, 70.0f, 0.0f}, {30.0f, 110.0f, 0.0f}, {0.0f, 50.0f, 0.0f}, {60.0f, 150.0f, 0.0f}}};  // the shotguns
+const Room kLeon[2] = {{0.0f, 45.0f, 0.8f}, {0.0f, 0.0f, 0.0f}};  // the TMP, the shotguns; every movement
 const int kArm[2][4] = {{7, 8, 9, 10}, {13, 14, 15, 16}};  // upper arm, forearm, its turning half, hand
 const int kChest = 2;
 const f32 kStep[3] = {150.0f / 8.0f, 150.0f / 8.0f, 0.96f / 6.0f};  // at most a frame
@@ -130,8 +135,9 @@ extern "C" {
 void re4_carry_room(cPlayer* pl)
 {
     int kind = 0, move = 0;
-    const f32 w = pl && pl == pPL && re4_plays_hunk() ? re4_move_carried(&kind, &move) : 0.0f;
-    const Room& room = kRoom[kind == 1][move >= 0 && move < 4 ? move : 0];
+    const bool hunk = re4_plays_hunk() != 0;
+    const f32 w = pl && pl == pPL ? re4_move_carried(&kind, &move) : 0.0f;
+    const Room& room = hunk ? kRoom[kind == 1][move >= 0 && move < 4 ? move : 0] : kLeon[kind == 1];
     nearer(&gNow[0], room.up * w, kStep[0]);
     nearer(&gNow[1], room.ahead * w, kStep[1]);
     nearer(&gNow[2], room.out * w, kStep[2]);
@@ -161,8 +167,8 @@ void re4_carry_room(cPlayer* pl)
     static int said;
     if (w > 0.0f && !(said & (1 << kind))) {
         said |= 1 << kind;
-        re4_log("move: the %s before HUNK's vest: the hands up to %.0f mm further ahead%s%s", kind ? "shotgun" : "TMP",
-                (double) room.ahead, right ? "" : " (NOT the right one)", left ? "" : " (NOT the left one)");
+        re4_log("move: the %s before %s vest: the hands up to %.0f mm further ahead%s%s", kind ? "shotgun" : "TMP",
+                hunk ? "HUNK's" : "Leon's", (double) room.ahead, right ? "" : " (NOT the right one)", left ? "" : " (NOT the left one)");
     }
 }
 
@@ -218,7 +224,7 @@ int re4_carry_room_test(void)
         bad |= now < was || now - was > kStep[1] + 0.001f ? 16 : 0;
     }
     bad |= fabsf(now - kRoom[1][3].ahead) > 0.01f ? 32 : 0;
-    re4_log("move: HUNK's arms round his vest: %s (0x%x)", bad ? "WRONG" : "right", (unsigned) bad);
+    re4_log("move: the arms round the vest: %s (0x%x)", bad ? "WRONG" : "right", (unsigned) bad);
     return bad;
 }
 

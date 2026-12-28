@@ -37,6 +37,7 @@ public final class CoreTouchTests {
   }
 
   public static void main(String[] args) {
+    fades();
     CoreInput in = new CoreInput();
     Host host = new Host();
     CoreTouch t = new CoreTouch(in, host);
@@ -720,6 +721,26 @@ public final class CoreTouchTests {
     t.action(CoreTouch.A, false);
     check((in.pad()[0] & CoreInput.GC_A) == 0);
     CoreInput.fistsOn = false;
+  }
+
+  /** The CUBE style's clean buttons (GlassFade): what matters now stands out. */
+  static void fades() {
+    final int play = GlassFade.KNOWN, b = CoreTouch.BUTTON;
+    check(GlassFade.of(b, CoreTouch.RELOAD, play, false, false, false) == 0f);
+    check(GlassFade.of(b, CoreTouch.RELOAD, play | GlassFade.RELOAD, false, false, false) > 0.7f);
+    check(GlassFade.of(b, CoreTouch.X, play, false, false, false) == 0f);
+    check(GlassFade.of(b, CoreTouch.X, play | GlassFade.PARTNER, false, false, false) > 0.4f);
+    check(GlassFade.of(b, CoreTouch.A, play | GlassFade.ACTION, false, false, false) == 1f);
+    for (CoreTouch.Control c : CoreTouch.GLASS_LAYOUT) {
+      final String a = c.action == null ? "" : c.action;
+      final float calm = GlassFade.of(c.kind, a, play, false, false, false);
+      check(calm <= 0.5f);  // nobody near: nothing stands out
+      check(GlassFade.of(c.kind, a, play | GlassFade.ENEMY, false, false, false) >= calm);
+      check(GlassFade.of(c.kind, a, GlassFade.SUB, false, false, false) > 0.8f);  // the case needs them all
+      check(GlassFade.of(c.kind, a, GlassFade.EVENT, false, false, false) < 0.2f);
+      check(GlassFade.of(c.kind, a, 0, false, false, false) > 0.5f);  // nothing known: never unseen
+      check(GlassFade.of(c.kind, a, 0, false, false, true) == 1f);
+    }
   }
 
   static boolean overlap(CoreTouch.Control a, CoreTouch.Control b) {

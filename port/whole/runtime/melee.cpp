@@ -83,7 +83,7 @@ extern "C" int re4_blow_sound(void);  // cheats.cpp
 extern "C" float re4_bullet_share(void);  // dodge.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void* re4_melee_hunk_entry(unsigned no);  // runtime/cheats.cpp
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 extern "C" int re4_finish_ready(int kind);                    // runtime/finisher.cpp
 extern "C" int re4_finish_arm(int kind);
 extern "C" void re4_finish_for(void* em);
@@ -1295,7 +1295,7 @@ void* re4_melee_kneel(void* game)
     static bool hooked = false;
     if (!hooked) {
         hooked = true;
-        re4_add_frame_hook(axeWatch);
+        re4_add_play_hook(axeWatch);
     }
     say(6, "Leon's axe strike on a kneeling enemy (the Ganados' axe attack, motion 0x80)");
     return (void*) plAxeStrike;
@@ -1321,7 +1321,7 @@ void* re4_box_strike_func(void)
     static bool hooked = false;
     if (!hooked) {
         hooked = true;
-        re4_add_frame_hook(axeWatch);
+        re4_add_play_hook(axeWatch);
     }
     return (void*) boxStrikeAction;
 }
@@ -1554,7 +1554,7 @@ int re4_knife_slash(void* p)
         static bool hooked = false;
         if (!hooked) {
             hooked = true;
-            re4_add_frame_hook(parryWatch);
+            re4_add_play_hook(parryWatch);
         }
         gParryMot = mot;
         gParryHit = false;
@@ -1573,7 +1573,7 @@ int re4_knife_slash(void* p)
         static bool steer = false;
         if (!steer) {
             steer = true;
-            re4_add_frame_hook(comboWatch);
+            re4_add_play_hook(comboWatch);
         }
     }
     if (!mot) {
@@ -1734,7 +1734,7 @@ void* re4_melee_execute(void)
     static bool hooked = false;
     if (!hooked) {
         hooked = true;
-        re4_add_frame_hook(axeWatch);
+        re4_add_play_hook(axeWatch);
     }
     gExecSwing = false;
     return (void*) plAxeExec;
@@ -1758,7 +1758,7 @@ void re4_melee_kick_pace(void* p)
     static bool hooked;
     if (!hooked) {
         hooked = true;
-        re4_add_frame_hook(kickWatch);
+        re4_add_play_hook(kickWatch);
     }
     if (gKickMotNow != mot || pl->Motion.Seq_frame < 0.5f) {
         gKickOver = 0.0f;
@@ -1883,7 +1883,7 @@ void hold(cEm* m)
     static bool hooked;
     if (!hooked) {
         hooked = true;
-        re4_add_frame_hook(holdFrame);
+        re4_add_play_hook(holdFrame);
     }
     Held* slot = 0;
     for (Held& h : gTrapsHeld) {

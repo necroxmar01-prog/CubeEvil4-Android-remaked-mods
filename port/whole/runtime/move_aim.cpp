@@ -38,7 +38,7 @@ extern cEm* pSUB;
 
 extern "C" float re4_aim_walk_pace(void);  // runtime/free_move.cpp
 extern "C" void re4_log(const char* fmt, ...);
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 extern "C" long re4_trace_free_at(void);  // runtime/state_trace.cpp
 
 extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
@@ -202,7 +202,7 @@ void moveHook(unsigned frame)
 void hook()
 {
     if (!__atomic_exchange_n(&gHooked, true, __ATOMIC_ACQ_REL)) {
-        re4_add_frame_hook(moveHook);
+        re4_add_play_hook(moveHook);
     }
 }
 

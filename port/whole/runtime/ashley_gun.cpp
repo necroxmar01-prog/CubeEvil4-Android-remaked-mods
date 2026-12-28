@@ -80,7 +80,7 @@
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // runtime/mod_place.cpp
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 extern "C" void re4_mod_partner_path_set(const char* path);       // (the runtime test)
 extern "C" const char* re4_mod_partner_path(void);                // runtime/dvd.cpp
 extern "C" int re4_mod_em_release(const void* p);                 // runtime/mod_place.cpp
@@ -1234,7 +1234,7 @@ void re4_ashley_gun_move(cSubChar* a)
     gAshley = a;
     gSeen = pG->Frame_cnt;
     if (!gHooked.exchange(true)) {
-        re4_add_frame_hook(gunFrame);
+        re4_add_play_hook(gunFrame);
     }
     if (!armed()) {
         gW = 0.0f;
@@ -1388,7 +1388,7 @@ void re4_ashley_gun_player(cPlayer* a)
     gPlayer = a;
     gPlSeen = pG->Frame_cnt;
     if (!gHooked.exchange(true)) {
-        re4_add_frame_hook(gunFrame);
+        re4_add_play_hook(gunFrame);
     }
     if (!armed()) {
         gW = 0.0f;

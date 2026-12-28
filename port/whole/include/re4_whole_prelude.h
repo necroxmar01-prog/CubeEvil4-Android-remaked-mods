@@ -255,6 +255,8 @@ int re4_lock_frames(int game);
  * Leon's chest (a Vec*); 1 while the lock's target can be followed. */
 void* re4_lock_aim_origin(void* player);
 int re4_lock_alive(void* player);
+/* Patch 1058 (game.cpp; runtime/core_bridge.cpp): 0 the old room's memory goes, 1 the new room's enemies have theirs. */
+void re4_room_memory(int there);
 /* Patch 1057 (pl_wep.cpp cPlWep::lockMove; runtime/lock_on.cpp): the auto aim's snap and follow, every aiming frame. */
 void re4_lock_move(void* player);
 /* Patch 0993 (cam_ctrl.cpp CameraControl::getCameraDirection, the aim's start; runtime/lock_on.cpp): the turn the

@@ -57,7 +57,7 @@ extern "C" void* re4_fists_clip(const char* name, unsigned* last, unsigned* safe
 extern "C" int re4_move_holds(void);
 extern "C" unsigned re4_pad_frame(void);  // runtime/pad.cpp
 extern "C" void re4_log(const char* fmt, ...);
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 extern "C" const char* re4_mod_move_path(void);              // runtime/dvd.cpp
 extern "C" int re4_free_move_on(void);                       // runtime/aim_options.cpp
 extern "C" int re4_cover_peek(void* pl);                       // runtime/cover.cpp
@@ -2373,7 +2373,7 @@ void re4_move_table(void* p)
     static bool hooked = false;
     if (!hooked) {
         hooked = true;
-        re4_add_frame_hook(watch);
+        re4_add_play_hook(watch);
     }
     cPlayer* pl = (cPlayer*) p;
     if (!pG || !re4_plays_as_leon()) {

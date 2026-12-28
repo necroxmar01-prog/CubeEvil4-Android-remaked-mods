@@ -60,7 +60,7 @@
 extern "C" int re4_blow_sound(void);  // cheats.cpp
 extern "C" void re4_achv_mod(int what, const void* em);  // runtime/achievements.cpp
 extern "C" void re4_log(const char* fmt, ...);
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 extern "C" void re4_fists_lying(void* em);                     // runtime/fists.cpp: one lying, noted
 extern "C" int re4_crawl_has(void);  // runtime/crawl.cpp
 extern "C" int re4_crawl_start(void* em);
@@ -1026,8 +1026,8 @@ void hook()
     static bool hooked = false;
     if (!hooked) {
         hooked = true;
-        re4_add_frame_hook(watch);
-        re4_add_frame_hook(rootFrame);
+        re4_add_play_hook(watch);
+        re4_add_play_hook(rootFrame);
     }
 }
 

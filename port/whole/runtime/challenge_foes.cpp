@@ -30,7 +30,7 @@
 #include <string.h>
 
 extern "C" void re4_log(const char* fmt, ...);
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned frame));
+extern "C" void re4_add_play_hook(void (*hook)(unsigned frame));  // core_bridge.cpp: not while a room is torn down
 extern "C" int re4_challenge_level(void);             // challenge.cpp
 extern "C" int re4_turn_free(int left);
 extern "C" void re4_breath_cut(void* em, int frames);  // breath.cpp
@@ -393,7 +393,7 @@ void re4_challenge_hook(void)
     static bool hooked;
     if (!hooked) {
         hooked = true;
-        re4_add_frame_hook(frame);
+        re4_add_play_hook(frame);
     }
 }
 

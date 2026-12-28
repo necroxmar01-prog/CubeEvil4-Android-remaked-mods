@@ -172,6 +172,7 @@ struct CardList {
     bool save;                // where to save, else what to load
     bool rtl;
     int cursor, last;         // the chosen slot; the newest game's, -1 none
+    bool told;                // the game's own message stands over the list ("saving", "saved")
     int over;                 // over the list: 0 nothing, 1 the question before a game is deleted, 2 the chapter's details,
                               // 3 load it? 4 save here? 5 save over it? 6 leave?
     bool yes;                 // the question's answer as it stands
@@ -975,6 +976,11 @@ struct Scene {
             l.n = l.parts = 0;
             say(l, hintWord(i), 0, 0.0f);
             line(l, hint[i] + way * 43.0f, kHintY, 0.52f, -1, 400.0f, kTone, off ? 0.40f : 1.0f);
+        }
+        if (m.told) {  // (its words are the game's, in the middle: they stood across the cards' own)
+            const Rgba dark = {0.0f, 0.0f, 0.0f, 0.80f};
+            to.owner(who(kWhoCard, 40));
+            flat(kOver, left, top, right, bottom, dark, dark);
         }
         if (m.over == 1 || m.over > 2) question(kTone, breath);
         if (m.over == 2) details(kTone);

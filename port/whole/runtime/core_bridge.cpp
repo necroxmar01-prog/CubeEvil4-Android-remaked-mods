@@ -24,6 +24,9 @@
 #include "global.h"
 #include "model.h"
 #include "cam_ctrl.h"
+#include "act_btn.h"
+#include "player.h"
+#include "item.h"
 #include "obj.h"
 #include "shape.h"
 
@@ -278,9 +281,49 @@ void captureModel(Re4CoreSnapshot* s, cModel* m, u8 manager, u32 slot)
     s->nModels++;
 }
 
+// Patch 1058 (game.cpp gameRoomMemInit, and where EmMgr gets the new room's array): between the two the old room's enemies and
+// Leon lie in memory the next room is unpacked into, while EmMgr and pPL still point there. What watches them every frame
+// (re4_add_play_hook) stands still then: DevJunior's log of 28.12.2026, 03:10:24, on the way from r100 to r101: a watch walked
+// that list, "fault address 0x119" (an enemy's id).
+bool gRoomGone;
+void (*gPlayHooks[40])(unsigned);
+void playHooks(unsigned frame)
+{
+    for (int i = 0; i < 40 && gPlayHooks[i] && !gRoomGone; i++) {
+        gPlayHooks[i](frame);
+    }
+}
+
+// What of the touch controls matters now (RE4_CORE_SCREEN_KNOWN ...), in play only
+int touchHints(GLOBAL_WK* g)
+{
+    if (gRoomGone || g->Rno0 != 3 || !pPL || StaFlagChk(g, STA_SUB_SCRN) || StaFlagChk(g, STA_EVENT)) {
+        return 0;
+    }
+    int hints = RE4_CORE_SCREEN_KNOWN | (ActBtn.isActive() ? RE4_CORE_SCREEN_ACTION : 0) |
+                (pSUB && (pSUB->be_flag & 0x201) == 1 ? RE4_CORE_SCREEN_PARTNER : 0);
+    if (g->weapon_no != 0 && ItemMgr.reloadable() != 0) {
+        hints |= RE4_CORE_SCREEN_RELOAD;
+    }
+    for (u32 i = 0; i < EmMgr.getArrayNum(); i++) {
+        cEm* em = EmMgr.fastAt(i);
+        if (!em || em->id <= 0xF || em->id >= 0x3B || (em->be_flag & 0x201) != 1 || !em->isAlive()) {
+            continue;
+        }
+        const f32 dx = em->pos.x - pPL->pos.x, dy = em->pos.y - pPL->pos.y, dz = em->pos.z - pPL->pos.z;
+        if (dx * dx + dy * dy + dz * dz < 9000.0f * 9000.0f) {
+            return hints | RE4_CORE_SCREEN_ENEMY;
+        }
+    }
+    return hints;
+}
+
 template <class Mgr>
 void captureManager(Re4CoreSnapshot* s, Mgr& mgr, u8 manager)
 {
+    if (gRoomGone) {
+        return;
+    }
     u8* arr = (u8*) mgr.pArray;
     u32 n = mgr.nArray;
     u32 stride = mgr.size;
@@ -347,7 +390,7 @@ extern "C" void re4_bridge_capture(Re4CoreSnapshot* s)
     s->screen = (StaFlagChk(g, STA_SUB_SCRN) ? RE4_CORE_SCREEN_SUB : 0) |
                 (StaFlagChk(g, STA_EVENT) ? RE4_CORE_SCREEN_EVENT : 0) |
                 (DbgFlagChk(g, DBG_DBG_CAM) ? RE4_CORE_SCREEN_DEBUGCAM : 0) |
-                (re4_hud_off_now() ? RE4_CORE_SCREEN_NOHUD : 0);
+                (re4_hud_off_now() ? RE4_CORE_SCREEN_NOHUD : 0) | touchHints(g);
     s->codec = (uint16_t) re4_codec_active();  // the app's call box
     // a sub screen draws its own items with its own camera in pG->Camera
     // (sscrn.cpp keeps the world camera aside); the world behind it is the
@@ -362,4 +405,51 @@ extern "C" void re4_bridge_capture(Re4CoreSnapshot* s)
     s->cameraValid = cam.Fovy > 0.0f && cam.Fovy < 180.0f;
     captureManager(s, EmMgr, 0);
     captureManager(s, ObjMgr, 1);
+}
+
+extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_room_memory(int there)
+{
+    gRoomGone = !there;
+}
+extern "C" int re4_room_gone(void)
+{
+    return gRoomGone;
+}
+extern "C" void re4_add_play_hook(void (*hook)(unsigned))
+{
+    re4_add_frame_hook(playHooks);
+    for (int i = 0; i < 40; i++) {
+        if (gPlayHooks[i] == hook) {
+            return;
+        }
+        if (!gPlayHooks[i]) {
+            gPlayHooks[i] = hook;
+            return;
+        }
+    }
+    re4_log("no room for another play hook");
+}
+// The runtime test (state 0: nothing is called while a room is torn down)
+namespace {
+int gTestCalls;
+void testPlayHook(unsigned) { gTestCalls++; }
+}
+extern "C" int re4probe_room_gone(void)
+{
+    const bool keep = gRoomGone;
+    re4_add_play_hook(testPlayHook);
+    gRoomGone = true;
+    gTestCalls = 0;
+    playHooks(1);
+    int bad = gTestCalls != 0 ? 1 : 0;
+    re4_room_memory(1);
+    for (int i = 0; i < 40; i++) {
+        if (gPlayHooks[i] == testPlayHook) {
+            gPlayHooks[i](1);
+        }
+    }
+    bad |= gTestCalls != 1 ? 2 : 0;
+    gRoomGone = keep;
+    return bad;
 }

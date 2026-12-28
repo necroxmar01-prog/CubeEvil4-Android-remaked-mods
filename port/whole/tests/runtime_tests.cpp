@@ -3298,6 +3298,14 @@ static void testModMusic()
     report("mod music", ok);
 }
 
+// What watches enemies every frame stands still while a room is torn down (patch 1058)
+static void testRoomGone()
+{
+    int (*probe)(void) = (int (*)(void)) dlsym(RTLD_DEFAULT, "re4probe_room_gone");
+    const int bad = probe ? probe() : -1;
+    report("roomgone", bad == 0);
+}
+
 // The auto aim's steering in a closed loop (runtime/lock_aim.h, patch 1057): the gun hand 55 cm before him and 12 cm to
 // the side, the pose three frames behind the aim, the laser 2 and 3 degrees off, the bob of his steps.
 static void testLockAim()
@@ -5254,6 +5262,7 @@ int re4_runtime_tests()
     testModMusic();
     testShutMusic();
     testLockAim();
+    testRoomGone();
     testLockOn();
     testParry();
     testWardrobe();

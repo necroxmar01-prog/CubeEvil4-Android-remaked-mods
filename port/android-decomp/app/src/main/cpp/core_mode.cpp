@@ -828,6 +828,8 @@ std::atomic<std::uint64_t> texPackBytes{0};
 // the Mods page's "Costumes" / "Weapons" at "Original" (CoreBridge.setTextureGroups; re4gx::TextureGroup bits)
 std::atomic<unsigned> texPackKeep{0};
 std::atomic<int> optTvFilter{0};  // the menu's original TV filter (CoreBridge.setTvFilter; or RE4_GX_TV_FILTER=1)
+std::atomic<int> screenNow{0};   // the core's frame.screen (CoreBridge.touchHints)
+std::atomic<int> optHeatCare{1};  // the menu's "Heat care" (heat_guard.h Mode; CoreBridge.setHeatCare)
 std::atomic<int> optSmooth{0};  // the menu's 60 FPS from in-between pictures (CoreBridge.setSmooth)
 std::atomic<int> optMerge{0};   // the menu's merged draw calls (CoreBridge.setMerge; or RE4_GX_MERGE=1)
 std::atomic<int> optVertexRing{0};  // the menu's vertex ring (CoreBridge.setVertexRing; or RE4_GX_VERTEX_RING=1)
@@ -1220,8 +1222,10 @@ bool smoothTooSlow = false;
 // an even 30 there, three vsyncs a picture; the render thread's
 re4gx::SixtyScreen sixtyScreen;
 bool smoothScreenOff = false;
-// the device's heat takes the real-time shadows off, then the in-between pictures of 60 FPS (heat_guard.h, 25.12.2026)
+// the device's heat takes resolution, the real-time shadows, then the in-between pictures of 60 FPS off (heat_guard.h)
 re4gx::HeatGuard heatGuard;
+int heatWanted = 0;  // the level the menu or Dynamic wants (halves), 0: no renderer yet
+int heatShown = 5;   // the level whose rows the output shows
 // "Dynamic" in the menu's resolution: the EFB level follows the GPU (gx_auto_level.h); on for a renderer
 // that started at the screen's level
 re4gx::AutoLevel autoLevel;
@@ -1433,7 +1437,7 @@ LevelBench levelBench;
 constexpr double kBenchLimit = 360.0;  // seconds for the whole benchmark at most (the way there and back included)
 // The benchmark sets the level and the 60 FPS itself (mode 0 measuring); the check (mode 1) leaves them to Dynamic
 bool benchForcing() { return levelBench.active && levelBench.mode.load() == 0; }
-bool heatPauses60() { return heatGuard.step >= 2 && !benchForcing(); }
+bool heatPauses60() { return heatGuard.step >= 3 && !benchForcing(); }
 int aimSent = -1;  // what the core was told last (-1: nothing yet)
 int backPlaceSent = -1;  // the weapon on the back's placement the core was told last (-1: nothing yet)
 // the menu's "Knife aim speed" in percent (CoreBridge.setKnifeSpeed; 0 as the "Aim speed"), sent as a third aim word
@@ -1832,7 +1836,7 @@ void SaveCardShot(bool wide) {
   static unsigned told;
   if (++told <= 30) LOG("saved games: a picture of the game, mean light %.1f%s", mean, mean < 4.0 ? " (black: not kept)" : "");
   if (mean < 4.0) return;  // (faded out: the one before stays)
-  std::vector<unsigned char> out = {'S', 'H', 'T', '1'};
+  std::vector<unsigned char> out = {'S', 'H', 'T', '2'};
   for (int y = 0; y < h; y += 2)
     for (int x = 0; x < w; x += 2) {
       int c[3];
@@ -2923,6 +2927,10 @@ bool drawGx() {
         scale = safe;
       }
     }
+    heatWanted = benchForcing() ? 0 : scale;
+    heatShown = std::max(2, (2 * std::min(height, width * 9 / 16) + 335) / 336);
+    if (!benchForcing())
+      scale = re4gx::HeatGuard::Level(heatGuard.step, scale, heatShown);
     replayGx(scale);
     const bool vulkan = gxVulkan() && !vulkanFailed;
     if (vulkan && !vkWindow)
@@ -3192,7 +3200,7 @@ bool drawGx() {
   // real-time shadows (every build since 16.11.2026; Off: 0, nothing of them runs)
   static const int shadowsEnv = getenv("RE4_GX_SHADOWS") ? atoi(getenv("RE4_GX_SHADOWS")) : -1;
   const int shadowsChosen = shadowsEnv >= 0 ? shadowsEnv : optShadows.load();
-  const int shadowsWanted = shadowsEnv >= 0 ? shadowsEnv : heatGuard.step >= 1 && !benchForcing() ? 0 : std::min(shadowsChosen, dynShadowCap.load());
+  const int shadowsWanted = shadowsEnv >= 0 ? shadowsEnv : heatGuard.step >= 2 && !benchForcing() ? 0 : std::min(shadowsChosen, dynShadowCap.load());
   gx->SetShadows(shadowsWanted);
   // the core's part of them, asked once while they are wanted and the core runs (16.11.2026: on the device the menu
   // said "on" and nothing changed, and nothing in the log said why): a core built before them, or one that knows
@@ -3770,11 +3778,12 @@ bool drawGx() {
       const int h = thermalHeadroom.load(), c = warmCpu.load();
       const int was = heatGuard.step;
       if (heatGuard.Note(std::chrono::duration<double>(now.time_since_epoch()).count(), c > 0 ? c * 0.1f : -1.f,
-                         thermalStatus.load(), h))
+                         warmBattery.load() * 0.1f, thermalStatus.load(), h, optHeatCare.load()))
         LOG("heat: step %d -> %d (the processor %.0f degrees over the last while, now %.0f%s): %s", was, heatGuard.step,
             heatGuard.mean, c * 0.1, heatText().c_str(),
-            heatGuard.step >= 2   ? "no real-time shadows, no in-between pictures for now"
-            : heatGuard.step == 1 ? "no real-time shadows for now"
+            heatGuard.step >= 3   ? "less resolution, no real-time shadows, no in-between pictures for now"
+            : heatGuard.step == 2 ? "less resolution, no real-time shadows for now"
+            : heatGuard.step == 1 ? "less resolution for now"
                                   : "everything as the menu has it again");
       const bool sixty = optSmooth.load() != 0 && !smoothTooSlow && !smoothScreenOff && !heatPauses60();
       dynShadowStep(ms, sixty);
@@ -3805,15 +3814,20 @@ bool drawGx() {
       // a game menu (no in-between pictures by design), the game's own 60 a second (movies, the title)
       sample.calm = chunkStill || stream60 || gameMenuNow();
       sample.room = static_cast<int>(frame.room);
-      const int level = autoLevel.Chunk(sample,
+      heatWanted = autoLevel.Chunk(sample,
                                         !corePaused.load() && !gxDumpSeriesLeft && !gxHitShotsLeft && !bench.measuring &&
                                             !benchForcing(),
                                         &why, &status);
       // (each with the device's heat, ThermalWatch: whether a step down came with heat)
       if (!status.empty())
         LOG("%s%s", status.c_str(), heatText().c_str());  // why it stays below the top, or late not by the GPU (10 s)
-      if (level != gx->Halves()) {
+      if (!why.empty())
         LOG("%s%s", why.c_str(), heatText().c_str());
+    }
+    // the level the menu or Dynamic wants, less the heat's share
+    if (!between && !benchForcing() && heatWanted > 0) {
+      const int level = re4gx::HeatGuard::Level(heatGuard.step, heatWanted, heatShown);
+      if (level != gx->Halves()) {
         // no in-between picture across the change (a chunk taken ahead, skipNext, is not run yet:
         // it stays and is drawn at the next refresh; the core sends only what changed)
         if (smoothPrev) {
@@ -4667,6 +4681,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_draw(JNIEnv 
   if (api.acquire) {
     if (const Re4CoreSnapshot *snapshot = api.acquire()) {
       re4::CopyCoreFrame(*snapshot, frame);
+      screenNow.store(static_cast<int>(frame.screen));
       api.release(snapshot);
     }
   }
@@ -5474,6 +5489,16 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setSmooth(JN
     // Dynamic with the benchmark's levels: the other one applies now
     if (optScale.load() == 0 && optCap30.load() != optCap60.load()) optSerial++;
   }
+}
+
+// What the game shows now, for the touch controls (re4_core.h RE4_CORE_SCREEN_*).
+extern "C" JNIEXPORT jint JNICALL Java_com_ast_re4decomp_CoreBridge_touchHints(JNIEnv *, jclass) { return screenNow.load(); }
+
+// The menu's "Heat care": 0 off, 1 automatic, 2 always cool (heat_guard.h).
+extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_setHeatCare(JNIEnv *, jclass, jint mode) {
+  const int want = mode >= 0 && mode <= 2 ? mode : 1;
+  if (optHeatCare.exchange(want) != want)
+    LOG("heat care: %s", want == 0 ? "off" : want == 1 ? "automatic" : "always cool");
 }
 
 // Merged draw calls (experimental): draws that differ only in their matrices in one call (drawGx).

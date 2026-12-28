@@ -1,13 +1,15 @@
 // The device's heat takes work off the renderer (25.12.2026, DevJunior: "sigue habiendo problemas de temperaturas con los
-// mapas"; both phones' reports of that day: 60 FPS doubles what the render thread and the GPU do, the real-time shadows are a
-// quarter of the render thread's time). Until then the heat was only told (ThermalWatch, InfoHud), nothing followed it.
+// mapas"; again 28.12.2026: "se sigue calentando mucho mucho al jugar"). Until 27.12. two steps with limits (68 and 74
+// degrees) that his Poco F7 never reached in ten minutes of play, while the phone was hot in the hand: the guard never acted.
 //
-// Step 1: the real-time shadows off. Step 2: no in-between pictures (30 a second) either. Each comes and goes for the
-// session only, the menu's settings stay. What counts:
+// Step 1: half a level less resolution. Step 2: the real-time shadows off too. Step 3: no in-between pictures (30 a second).
+// Each comes and goes for the session only, the menu's settings stay. What counts:
 // - the processor's hottest sensor, smoothed over kSmooth seconds (it jumps by 15 degrees within a second; one peak is no heat),
+// - the battery's temperature: slow, but what the hand feels,
 // - Android's own word: its status from moderate on or a headroom near 1 (the point where it slows the device down).
 // A step up waits kHotter seconds after the last change (what was taken off has to show first), a step down needs kCooler seconds
-// in a row well under the limit, so that it does not swing.
+// in a row well under the limit of the step it is on, so that it does not swing.
+// The menu's "Heat care": automatic, always cool (step 3 from the start) or off.
 #pragma once
 
 #include <algorithm>
@@ -16,16 +18,19 @@
 namespace re4gx {
 
 struct HeatGuard {
+  enum Mode { kOff = 0, kAuto = 1, kAlways = 2 };
+  static constexpr int kSteps = 3, kModerate = 2;  // (PowerManager.THERMAL_STATUS_MODERATE)
   static constexpr double kSmooth = 40.0, kHotter = 45.0, kCooler = 120.0;
-  static constexpr float kWarm = 68.0f, kHot = 74.0f, kCool = 60.0f;  // degrees C of the processor's hottest sensor
-  static constexpr int kHeadWarm = 85, kHeadHot = 95, kHeadCool = 75;     // Android's headroom x 100
-  static constexpr int kModerate = 2;                                 // PowerManager.THERMAL_STATUS_MODERATE
+  // the limits of steps 1, 2 and 3: degrees C of the processor's hottest sensor and of the battery, Android's headroom x 100
+  static constexpr float kCpu[kSteps] = {56.0f, 62.0f, 68.0f}, kCpuLess = 5.0f;
+  static constexpr float kBattery[kSteps] = {37.5f, 39.5f, 41.5f}, kBatteryLess = 1.0f;
+  static constexpr int kHead[kSteps] = {70, 82, 92}, kHeadLess = 8;
 
   int step = 0;
   float mean = -1.0f;  // -1: no reading yet
 
-  // t: seconds; cpu: degrees C, below 0 unknown; status, headroom (x 100): below 0 unknown. True: the step changed
-  bool Note(double t, float cpu, int status, int headroom) {
+  // t: seconds; cpu, battery: degrees C, below 0 unknown; status, headroom (x 100): below 0 unknown. True: the step changed
+  bool Note(double t, float cpu, float battery, int status, int headroom, int mode = kAuto) {
     const double dt = last < 0.0 ? 0.0 : std::min(std::max(t - last, 0.0), 5.0);
     if (last < 0.0)
       changed = t;
@@ -33,22 +38,42 @@ struct HeatGuard {
     if (cpu < 0.0f)
       mean = -1.0f;
     else
-      mean = mean < 0.0f ? std::min(cpu, kCool) : mean + (cpu - mean) * static_cast<float>(1.0 - std::exp(-dt / kSmooth));
-    const int want = mean >= kHot || status > kModerate || headroom >= kHeadHot        ? 2
-                     : mean >= kWarm || status == kModerate || headroom >= kHeadWarm ? 1
-                                                                                     : 0;
-    const bool cool = mean < kCool && status < kModerate && headroom < kHeadCool;
-    calm = cool ? calm + dt : 0.0;
-    if (want > step && t - changed >= kHotter) {
-      step++;
-    } else if (step > 0 && calm >= kCooler) {
-      step--;
-    } else {
-      return false;
+      mean = mean < 0.0f ? std::min(cpu, kCpu[0] - kCpuLess)
+                         : mean + (cpu - mean) * static_cast<float>(1.0 - std::exp(-dt / kSmooth));
+    if (mode != kAuto) {
+      const int to = mode == kAlways ? kSteps : 0;
+      calm = 0.0;
+      if (step == to)
+        return false;
+      step = to;
+      changed = t;
+      return true;
     }
+    int want = status > kModerate ? 3 : status == kModerate ? 2 : 0;
+    for (int i = want; i < kSteps; i++)
+      if (mean >= kCpu[i] || battery >= kBattery[i] || headroom >= kHead[i])
+        want = i + 1;
+    const int at = step > 0 ? step - 1 : 0;
+    const bool cool = want < step && mean < kCpu[at] - kCpuLess && battery < kBattery[at] - kBatteryLess &&
+                      headroom < kHead[at] - kHeadLess;
+    calm = cool ? calm + dt : 0.0;
+    if (want > step && t - changed >= kHotter)
+      step++;
+    else if (step > 0 && calm >= kCooler)
+      step--;
+    else
+      return false;
     changed = t;
     calm = 0.0;
     return true;
+  }
+
+  // The renderer's level (in halves, 2: 1x) for the one the menu or Dynamic wants: half a level less from step 1 on, counted
+  // from what the screen shows (`shown`) where the wanted one is above it; not below 1.5x unless that was wanted
+  static int Level(int step, int wanted, int shown) {
+    if (step < 1)
+      return wanted;
+    return std::min(wanted, std::max(3, std::min(wanted, std::max(shown, 2)) - 1));
   }
 
 private:

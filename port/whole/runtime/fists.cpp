@@ -58,7 +58,7 @@
 extern "C" int re4_blow_sound(void);  // cheats.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_fists_path(void);              // runtime/dvd.cpp
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 extern "C" void re4_fists_cam_frame(const char* name, f32 frame, int last);  // runtime/finisher_cam.cpp
 extern "C" float re4_bullet_share(void);  // runtime/dodge.cpp: Leon's pace in the bullet time (1 outside it)
 extern "C" unsigned re4_pad_frame(void);  // runtime/pad.cpp
@@ -1188,7 +1188,7 @@ void start(cPlayer* pl, int slot)
     static bool hooked = false;
     if (!hooked) {
         hooked = true;
-        re4_add_frame_hook(watch);
+        re4_add_play_hook(watch);
     }
     pl->interrupt();
     gSlot = slot;

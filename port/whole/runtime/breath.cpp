@@ -21,7 +21,7 @@
 
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_finish_live(void);  // finisher.cpp
-extern "C" void re4_add_frame_hook(void (*hook)(unsigned frame));
+extern "C" void re4_add_play_hook(void (*hook)(unsigned frame));  // core_bridge.cpp: not while a room is torn down
 extern "C" int re4_ganado_level_strike(const void* em);  // react.cpp
 extern "C" int re4_net_plays(cEm* em);                    // netplay.cpp
 
@@ -78,7 +78,7 @@ void hook()
     static bool hooked;
     if (!hooked) {
         hooked = true;
-        re4_add_frame_hook(frame);
+        re4_add_play_hook(frame);
     }
 }
 

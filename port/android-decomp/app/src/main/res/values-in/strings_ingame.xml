@@ -179,6 +179,8 @@
     <string name="ingame_glass_pause">JEDA</string>
     <string name="ingame_glass_menu">MENU</string>
     <string name="ingame_button_style_help">CUBE: tombol kaca dengan nama fungsinya dan tata letak sendiri (bawaan). RE: simbol. GC, PS2, dan XBOX: tombol kontroler tersebut. Tombol gaya di editor (roda gigi di kanan atas) berganti di antara semuanya.</string>
+    <string name="ingame_touch_clean">Tombol bersih</string>
+    <string name="ingame_touch_clean_help">Tombol bersih (gaya CUBE): yang sedang tidak berguna memudar, yang Anda butuhkan saat itu menonjol. Tombol tetap merespons di tempat Anda meletakkannya.</string>
     <string name="ingame_comfort">Kontrol Nyaman</string>
     <string name="ingame_gyro">Bidik Giroskop</string>
     <string name="ingame_gyro_none">Bidik Giroskop (tanpa giroskop)</string>
@@ -490,6 +492,10 @@
     <string name="ingame_even_pacing_help">Ritme gambar merata: Nyala (bawaan) menahan satu gambar bila perlu agar setiap gambar tampil sama lama di layar (30 stabil, dan 60 di layar lebih cepat dari 60 Hz). Mati menampilkan setiap gambar begitu siap, seperti di versi lama: sedikit lebih langsung, tapi kurang merata.</string>
     <string name="ingame_hold_clocks">Pertahankan clock tinggi</string>
     <string name="ingame_hold_clocks_help">Pertahankan clock tinggi: meminta Android menjaga clock prosesor tetap tinggi saat game menggambar, agar momen berat lebih jarang tersendat di ponsel yang menurunkannya terlalu jauh di antara gambar (terlihat di HyperOS). Perangkat menjadi lebih hangat dan memakai lebih banyak baterai; Android tetap memperlambatnya saat terlalu panas. Bawaan: mati.</string>
+    <string name="ingame_heat_care">Jaga suhu</string>
+    <string name="ingame_heat_auto">Otomatis</string>
+    <string name="ingame_heat_always">Selalu sejuk</string>
+    <string name="ingame_heat_care_help">Jaga suhu: saat ponsel panas, aplikasi lebih dulu menurunkan sedikit resolusi, lalu mematikan bayangan waktu nyata, lalu 60 FPS; semuanya kembali setelah dingin. \"Selalu sejuk\" melakukan ketiganya sejak awal. Bermain sambil mengisi daya menambah banyak panas.</string>
     <string name="ingame_vk_bandwidth_help">Hanya Vulkan: menghemat bandwidth memori pada chip Mali dan Adreno; gambar tetap sama.</string>
     <string name="ingame_skip_or_smooth">Lewati frame dan 60 FPS tidak bisa aktif bersamaan: mengaktifkan yang satu menonaktifkan yang lain.</string>
     <string name="ingame_merge_help">Menggabungkan beberapa objek menjadi satu panggilan ke driver grafis. Dapat membantu ponsel dengan driver lambat (mis. GPU Mali); tidak berpengaruh dengan 60 FPS.</string>

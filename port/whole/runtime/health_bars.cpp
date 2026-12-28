@@ -736,13 +736,14 @@ static void nearby(const Vec& cam)
 // its intro and demo movies, a room's loading, the game's options, a door scene: Rno0 other than 3), an event
 // (cutscene, QTE scene), a film, a sub screen (case, map, files, the merchant), the item pick-up, the memory card (the
 // typewriter), the death scene, a door scene, the game's pictures standing.
+extern "C" int re4_card_open(void);  // card_list.cpp
 static const char* hudOffWhy()
 {
     if (!pG || pG->Rno0 != 3) return "not in play (title, intro, options, door, loading)";
     if (StaFlagChk(pG, STA_EVENT)) return "an event";
     if (StaFlagChk(pG, STA_MOVIE_ON) || StaFlagChk(pG, STA_MOVIE2_ON) || re4_movie_playing()) return "a film";
     if (StaFlagChk(pG, STA_SUB_SCRN) || StaFlagChk(pG, STA_ITEM_GET)) return "a sub screen";
-    if (StaFlagChk(pG, STA_CARD_ACCESS)) return "the memory card";
+    if (StaFlagChk(pG, STA_CARD_ACCESS) || re4_card_open()) return "the memory card";
     if (StaFlagChk(pG, STA_DIEDEMO)) return "the death scene";
     if (SysFlagChk(pG, SYS_DOORDEMO)) return "a door scene";
     if (SysFlagChk(pG, SYS_TRANS_STOP)) return "the pictures stand";
