@@ -27690,3 +27690,9 @@ DevJunior mit Bericht: „quiero que a pesar del modo siempre fresco, se pueda c
 
 - Unter „Wärmeschutz“: „Auflösung beim Kühlen“ (niedriger, etwas niedriger, wie gewählt) und vier Schalter „behalten“ (Schatten, Figurentiefe, Fernunschärfe, ferne Gegner), für Automatisch und Immer kühl. `HeatKeep` in `heat_guard.h`, `CoreBridge.setHeatKeep`, Einstellung `heatKeep` (Vorgabe wie bisher).
 - Test: `TestHeatGuard`, `gx_gl_check` 0 Fehler, CoreMenuLayoutTest. Auf dem Gerät ungetestet.
+
+### 28.12.2026 (84): Der Wärmeschutz bekam nur die erste Temperatur
+
+- Fehler: Mit der Temperatur in der Info-Anzeige lief deren Ablesung im selben Takt; `readTemperatures` ließ seine dann aus, der Kern behielt den ersten Wert (Bericht: 53,7 °C und 33 °C in allen Messungen, am Ende gemessen 57,7 und 34). „Automatisch“ reagierte so nur auf Androids Vorhersage. Jetzt reiht sie sich ein.
+- Grenzen des Prozessors 80, 86, 92 statt 56, 62, 68: die alten kamen aus solchen Berichten; im Film 73 bis 78 °C beim Gehen mit 32 °C Akku. Akku (37,5, 39,5, 41,5) und Androids Vorhersage wie bisher.
+- CI führt jetzt auch CoreMenuLayoutTest, PerfProfileTest und TexturePacksTest aus. Test: `TestHeatGuard`. Auf dem Gerät ungetestet.

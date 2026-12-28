@@ -32,7 +32,9 @@ struct HeatGuard {
   static constexpr int kSteps = 3, kModerate = 2;  // (PowerManager.THERMAL_STATUS_MODERATE)
   static constexpr double kSmooth = 40.0, kHotter = 45.0, kCooler = 120.0;
   // the limits of steps 1, 2 and 3: degrees C of the processor's hottest sensor and of the battery, Android's headroom x 100
-  static constexpr float kCpu[kSteps] = {56.0f, 62.0f, 68.0f}, kCpuLess = 5.0f;
+  // (the processor's: 56, 62, 68 for a day. The app's display of the temperature had kept the guard's own reading at its first
+  // value, the one before the game ran. His film of 28.12.2026: 73 to 78 degrees in play with a battery of 32, nothing warm)
+  static constexpr float kCpu[kSteps] = {80.0f, 86.0f, 92.0f}, kCpuLess = 5.0f;
   static constexpr float kBattery[kSteps] = {37.5f, 39.5f, 41.5f}, kBatteryLess = 1.0f;
   static constexpr int kHead[kSteps] = {70, 82, 92}, kHeadLess = 8;
 

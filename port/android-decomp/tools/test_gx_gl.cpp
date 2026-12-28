@@ -1985,14 +1985,16 @@ void TestHeatGuard() {
   HeatGuard cool;
   Check(play(cool, t, 900, [](double s) { return std::fmod(s, 20.0) < 2.0 ? 76.0f : 51.0f; }, 34.0f, 0, 45) == 0,
         "heat: single peaks of the processor's sensor take nothing off");
-  // the report of 28.12.: 55 to 73 degrees, the battery 33 to 37: the guard of 25.12. never acted
+  // his film of 28.12.: 73 to 78 degrees in play, the battery 32: nothing is hot; and his reports with the battery at 39 to 40
   HeatGuard poco;
-  play(poco, t, 300, [](double s) { return 64.0f + 9.0f * static_cast<float>(std::sin(s)); }, 36.0f, 0, 50);
-  Check(poco.step == 2, "heat: what the Poco F7 reported: resolution and shadows");
-  play(poco, t, 300, at(75.0f), 36.0f, 0, 50);
-  Check(poco.step == 3, "heat: 75 degrees for minutes: all three");
-  Check(play(poco, t, 600, at(65.0f), 36.0f, 0, 50) == 0, "heat: between the limits nothing swings");
-  play(poco, t, 260, at(60.0f), 36.0f, 0, 50);
+  auto busy = [](double s) { return 75.0f + 4.0f * static_cast<float>(std::sin(s)); };
+  Check(play(poco, t, 600, busy, 32.0f, 0, 45) == 0, "heat: a busy processor in a cool phone takes nothing off");
+  play(poco, t, 300, busy, 39.6f, 0, 66);
+  Check(poco.step == 2, "heat: a warm battery: resolution and shadows");
+  play(poco, t, 300, at(95.0f), 36.0f, 0, 50);
+  Check(poco.step == 3, "heat: 95 degrees for minutes: all three");
+  Check(play(poco, t, 600, at(89.0f), 36.0f, 0, 50) == 0, "heat: between the limits nothing swings");
+  play(poco, t, 260, at(84.0f), 36.0f, 0, 50);
   Check(poco.step == 2, "heat: cooler for two minutes: one step back");
   play(poco, t, 700, at(45.0f), 33.0f, 0, 40);
   Check(poco.step == 0, "heat: cool: everything back");

@@ -1214,7 +1214,9 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
   /** With every reading of ThermalWatch (10 s), the HUD on or off: the degrees for the report's performance.txt. */
   private void readTemperatures() {
-    if (!resumed || !hudSensorsBusy.compareAndSet(false, true)) return;
+    // (queued behind the HUD's own reading, not left out while that runs: both come with the same tick, so with the HUD's
+    // temperature on "Heat care" only ever had the first one; DevJunior's report of 28.12.2026, 53.7 degrees throughout)
+    if (!resumed) return;
     final long now = SystemClock.elapsedRealtime();
     try {
       hudSensorThread.execute(() -> {
@@ -1225,12 +1227,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
               b == null || !b.present ? -1 : b.plugged ? 1 : 0);
         } catch (UnsatisfiedLinkError e) {
           Log.w(TAG, "temperatures: " + e);  // (an older core)
-        } finally {
-          hudSensorsBusy.set(false);
         }
       });
     } catch (java.util.concurrent.RejectedExecutionException e) {
-      hudSensorsBusy.set(false);
+      // (the activity ends)
     }
   }
 
