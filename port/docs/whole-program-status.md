@@ -27770,3 +27770,11 @@ DevJunior: „Leon tiene animación dinámica con esa modalidad usando una pisto
 - Die zweite Pistole ist eine Figur desselben Modells (auch einer Skin). Beim linken Schuss tauschen beide den Platz (Patch 1063), damit Mündungsfeuer, Schlitten und Ton die der Waffe selbst sind. Die Hülse fliegt weiter rechts.
 - Der andere Spieler sieht online nur eine Pistole.
 - Test: `quickshot`, Lauf und Visier in allen neun Schussbildern gerechnet (Lauf in Richtung, Visier oben). Auf dem Gerät ungetestet.
+
+### 28.12.2026 (94): Ghost und HUNK in Leons Zwischenszenen
+
+DevJunior: „La skin de Ghost tiene piezas que se deforman en las cinemáticas de Leon“. HUNKs Gelenke 28, 29 (Knie) und 98, 99 (Ellbogen) stehen über die Mischtabelle seines Modells halb zwischen zwei anderen; bei Leon sind diese Nummern Kiefer und Jacke, und die Szenen bewegen sie (dazu Augen, Finger).
+
+- `skin_to_leon.py`: der Körper bekommt Leons Gelenke und Mischtabelle; Ellbogen auf 117/118, Knie halb auf Ober-, halb auf Unterschenkel (66 von 250 Gewichten). Paket „Leon Ghost“ v2.
+- `cheats.cpp`: steht HUNK in einer Szene für Leon, gehen seine vier halben Gelenke je zur Hälfte auf die Nachbarn; gilt für jede HUNK-Skin und die Disc.
+- Test: Laufzeittest der Gewichte, Formatvergleich, Bilder in vier Posen wie zuvor. Eine Zwischenszene selbst ist auf dem PC nicht gelaufen.

@@ -2188,6 +2188,75 @@ int re4_blow_sound(void)
     return pG && pG->pl_type == 3 ? 0x12 : 0xF;
 }
 
+// HUNK's joints 28, 29 (knees) and 98, 99 (elbows) stand half between two others (his model's blend table). On the event's figure they
+// are Leon's jaw and jacket: knee and elbow pads flew about (DevJunior, 28.12.2026: "piezas que se deforman en las cinemáticas de
+// Leon"). Their weights go half to each of the two joints, in his archive itself: with his own joints it is nearly the same
+extern "C++" {
+template <class T>  // the weight tables of trans.cpp: joints[3], how many, percents[3]
+static int halfJoints(T* e, int entries)
+{
+    static const u8 kHalf[4][3] = {{28, 18, 19}, {29, 22, 23}, {98, 7, 8}, {99, 13, 14}};
+    int moved = 0;
+    for (; entries > 0; entries--, e++) {
+        int id[6], n = 0;
+        f32 part[6];
+        bool any = false;
+        for (int k = 0; k < (int) e->n && k < 3; k++) {
+            int to[2] = {(int) e->id[k], -1};
+            for (int h = 0; h < 4; h++) {
+                if (to[0] == kHalf[h][0]) {
+                    to[0] = kHalf[h][1];
+                    to[1] = kHalf[h][2];
+                    any = true;
+                    break;
+                }
+            }
+            for (int t = 0; t < 2 && to[t] >= 0; t++) {
+                int i = 0;
+                while (i < n && id[i] != to[t]) i++;
+                if (i == n) id[n] = to[t], part[n++] = 0.0f;
+                part[i] += (f32) e->percent[k] * (to[1] >= 0 ? 0.5f : 1.0f);
+            }
+        }
+        if (!any) continue;
+        moved++;
+        for (int i = 0; i < n; i++) {  // the largest first
+            for (int j = i + 1; j < n; j++) {
+                if (part[j] > part[i]) {
+                    const f32 p = part[i];
+                    const int d = id[i];
+                    part[i] = part[j], id[i] = id[j], part[j] = p, id[j] = d;
+                }
+            }
+        }
+        if (n > 3) n = 3;
+        f32 sum = 0.0f;
+        int left = 100;
+        for (int i = 0; i < n; i++) sum += part[i];
+        for (int i = n - 1; i >= 0; i--) {
+            e->id[i] = id[i];
+            e->percent[i] = (u8) (i ? (int) (100.0f * part[i] / sum + 0.5f) : left);
+            left -= e->percent[i];
+        }
+        e->n = n;
+    }
+    return moved;
+}
+}  // extern "C++"
+struct SmallWeight { u8 id[3], n, percent[3], pad; };
+struct LargeWeight { u16 id[3], n; u8 percent[3], pad; };
+
+static void hunkOnLeonsJoints(void* model)
+{
+    cModelData* d = (cModelData*) model;
+    if (d->nParts != 119 || (u32) (unsigned long) d->pWeight < 0x80000000u) {
+        return;  // (another skeleton; not set up yet)
+    }
+    const int n = d->weight_ext_num > 0xFF ? halfJoints((LargeWeight*) d->pWeight, d->weight_ext_num)
+                                           : halfJoints((SmallWeight*) d->pWeight, d->weight_palette_num);
+    if (n) re4_log("Event: %d weights of HUNK's half turned joints onto their neighbours", n);
+}
+
 // Patch 1042 (event.cpp ExePacket_SetPartsSub): the figure of the stand-in for the event's Leon `oya`: HUNK's models as pl06.cpp
 // puts them together: 0x100 | how many, 0 the event's own
 int re4_event_stand_in(const char* name, const char* oya, int oyaParts, void** bins, void** tpls, int max)
@@ -2210,6 +2279,7 @@ int re4_event_stand_in(const char* name, const char* oya, int oyaParts, void** b
             continue;  // (the second body model: only a skin's, patch 1040)
         }
         bins[n] = PL_ARC_PTR(arc, m);
+        if (m == 4 || m == 8) hunkOnLeonsJoints(bins[n]);
         tpls[n++] = PL_ARC_PTR(arc, kFigure[i][1]);
     }
     re4_log("Event: part %s on %s: HUNK's figure (%d models)", name, oya, n);
@@ -2225,6 +2295,15 @@ int re4_plays_test(void)
     GLOBAL_WK* const keep = pG;
     const int costume = gLeonCostume;
     int bad = 0;
+    {
+        SmallWeight s[3] = {{{28, 0, 0}, 1, {100, 0, 0}, 0}, {{19, 28, 0}, 2, {60, 40, 0}, 0}, {{18, 20, 0}, 2, {30, 70, 0}, 0}};
+        const int moved = halfJoints(s, 3);
+        bad |= moved != 2 || s[0].n != 2 || s[0].id[0] + s[0].id[1] != 37 || s[0].percent[0] != 50 || s[0].percent[1] != 50 ? 0x40 : 0;
+        bad |= s[1].id[0] != 19 || s[1].percent[0] != 80 || s[1].id[1] != 18 || s[1].percent[1] != 20 || s[2].id[1] != 20 ? 0x40 : 0;
+        LargeWeight l = {{98, 6, 99}, 3, {40, 10, 50}, 0};
+        halfJoints(&l, 1);
+        bad |= l.n != 3 || l.percent[0] + l.percent[1] + l.percent[2] != 100 || l.id[0] != 13 || l.id[1] != 14 ? 0x40 : 0;
+    }
     memset(&work, 0, sizeof(work));
     pG = &work;
     gLeonCostume = -1;

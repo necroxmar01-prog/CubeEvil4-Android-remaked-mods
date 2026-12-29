@@ -3,6 +3,7 @@
 - Cooperativo: si el teléfono se quedaba sin espacio para los mods, los cuerpos no se dibujaban y solo se veía la pistola. Corregido; también el menú clásico que aparecía al salir del multijugador.
 - Cooperativo: las partidas online se guardan aparte de las tuyas, y el juego recuerda dónde estaban los dos. "Volver a la partida" en la ventana Cooperativo los reúne otra vez sin código nuevo.
 - Cooperativo: las cinemáticas se saltan cuando los dos lo piden.
+- HUNK en las cinemáticas de Leon: rodilleras y coderas ya no se deforman (la skin Leon Ghost pide su versión 2).
 - Los dos equipos necesitan esta misma versión.
 - Corregido: el juego se cerraba al empezar con HUNK cuando su skin venía del juego de venta.
 - Los atajos de armas empiezan vacíos en una partida nueva.
@@ -41,6 +42,7 @@
 - Co-op: when the phone ran out of room for the mods, bodies were not drawn and only the pistol was seen. Fixed; so is the classic menu that came up after leaving a two-player game.
 - Co-op: online games are saved apart from your own, and the game remembers where you two were. "Back to the game" in the Co-op window brings you together again without a new code.
 - Co-op: cutscenes are skipped when both players ask for it.
+- HUNK in Leon's cutscenes: knee and elbow pads no longer stretch (the Leon Ghost skin needs its version 2).
 - Both devices need this same version.
 - Fixed: the game closed when starting as HUNK with a skin made from the sold game.
 - The weapon shortcuts start empty in a new game.
