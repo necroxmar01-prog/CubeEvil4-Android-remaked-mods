@@ -1,0 +1,13 @@
+# Patch 1063 (DevJunior, 28.12.2026: "una pistola en cada mano conforme dispara"): objWep.cpp cObjWep::move: for the quick shot of
+# the left hand the weapon hangs on it (runtime/quick_shot.cpp re4_quick_mount).
+
+--- a/src/game/objWep.cpp
++++ b/src/game/objWep.cpp
+@@ -56,6 +56,7 @@
+ extern "C" void re4_mag_in_hand(void* gun); /* port (patch 1044, mods): runtime/mag_hand.cpp */
+ void cObjWep::move()
+ {
++    re4_quick_mount(this); /* port (patch 1063): in the left hand for its shot */
+     switch (r_no_0) {
+     default:
+         moveStay();

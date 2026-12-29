@@ -265,6 +265,8 @@ void re4_far_pose_part(void* part, int kept);
 int re4_fog_frames(int frames);
 /* patch 1061, read.cpp: the module in a character's archive is his (runtime/os_link.cpp) */
 void re4_player_module(int type, void* rel);
+/* patch 1063, objWep.cpp: the weapon in the left hand (runtime/quick_shot.cpp) */
+void re4_quick_mount(void* weapon);
 /* patch 1062, pad.cpp: two players: a cutscene ends when both want it (runtime/netplay.cpp) */
 void re4_net_scene_key(void);
 /* Patch 1057 (pl_wep.cpp cPlWep::lockMove; runtime/lock_on.cpp): the auto aim's snap and follow, every aiming frame. */

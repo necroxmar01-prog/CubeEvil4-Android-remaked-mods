@@ -310,6 +310,7 @@ public class MenuPagesTest {
       final StringBuilder did = new StringBuilder();
       ModsScreen screen = new ModsScreen(controller.get(), "1.3.0", new ModsScreen.Host() {
         @Override public java.util.List<ModList.Row> rows() { return rows; }
+        @Override public byte[] libraryPicture(ModList.Row row) { return null; }
         @Override public long free() { return 56_900_000_000L; }
         @Override public String[] turn(String folder, boolean on) { did.append(folder).append(on ? "+" : "-"); return new String[] {"Otra"}; }
         @Override public void choose(ModList.Row row) { did.append("?").append(row.folder); }

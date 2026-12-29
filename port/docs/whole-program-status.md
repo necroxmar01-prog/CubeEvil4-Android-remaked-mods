@@ -27760,3 +27760,13 @@ DevJunior mit zwei Berichten (Poco F7, Odin 2 Portal): „No aparece en mi telé
 - **Abstimmung** (Patch 1062): START in einer Szene zählt, wenn beide wollen; sieht der andere keine (nach 2 s Wartezeit im selben Raum), sofort. Ein Hinweis zeigt den Stand. Version 7 der Verbindung.
 - Kürzel leer im neuen Spiel; Mods ohne eigenes Bild zeigen das der Bibliothek (nach Kennung oder Namen).
 - Test: Laufzeittests (`netplay`, `modplace`), Kartentest mit der zweiten Karte, `CoopRoomTests`, `ModListTests`. Mit zwei Geräten ungetestet.
+
+### 28.12.2026 (93): Schneller Schuss mit einer Pistole in jeder Hand
+
+DevJunior: „Leon tiene animación dinámica con esa modalidad usando una pistola en cada mano conforme dispara“, „1 disparo con la derecha, luego la izquierda, y último derecha“.
+
+- RE6 hat die Folge in `pl0000TgB`: rechts 217/219/221/223 (vorn, links, rechts, hinten), links 225/227/229/231, rechts 237 (nur vorn). Welche Hand wann schießt, am längsten Arm vor dem Hochschlagen des Laufs gemessen. `port/tools/re6_dual_quick.py` macht daraus `qs_*`, `qt_*`, `qu_f`; das Handgelenk richtet den Lauf im Schussbild aus. Drei gespiegelte, ungenutzte Schläge weichen (96 Zeilen, 1,97 MB).
+- `quick_shot.cpp`: Schusstaste noch einmal oder gehalten führt 5 Bilder nach dem Schuss zum nächsten, jedes Mal neu auf den nächsten Gegner. Je Schuss eine Ladung und eine Kugel. Zwei Pistolen nur bei 1, 2, 4 und ohne Schaft 3, 17; Magnums wie bisher ein Schuss.
+- Die zweite Pistole ist eine Figur desselben Modells (auch einer Skin). Beim linken Schuss tauschen beide den Platz (Patch 1063), damit Mündungsfeuer, Schlitten und Ton die der Waffe selbst sind. Die Hülse fliegt weiter rechts.
+- Der andere Spieler sieht online nur eine Pistole.
+- Test: `quickshot`, Lauf und Visier in allen neun Schussbildern gerechnet (Lauf in Richtung, Visier oben). Auf dem Gerät ungetestet.

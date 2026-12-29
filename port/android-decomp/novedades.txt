@@ -7,6 +7,7 @@
 - Corregido: el juego se cerraba al empezar con HUNK cuando su skin venía del juego de venta.
 - Los atajos de armas empiezan vacíos en una partida nueva.
 - Mods sin imagen propia muestran la de la biblioteca.
+- Disparo rápido con una pistola en cada mano, como en Resident Evil 6: derecha, izquierda y derecha. Vuelve a pulsar disparar o mantenlo para seguir; cada tiro gasta una bala y una de tus tres cargas (pide el paquete de combate v29).
 - Disparo rápido de Resident Evil 6: con pistola o magnum, pulsa apuntar y disparar casi a la vez; Leon gira hacia el enemigo más cercano, también detrás (pide el paquete de combate v28 y "Puños y patadas").
 - Leon herido camina derecho; las pistolas recuperan la recarga anterior (paquete v28).
 - Sin arma, con cuchillo o con granadas, Leon da las mismas patadas que con pistola.
@@ -44,6 +45,7 @@
 - Fixed: the game closed when starting as HUNK with a skin made from the sold game.
 - The weapon shortcuts start empty in a new game.
 - Mods without a picture of their own show the library's.
+- The quick shot with a pistol in each hand, as in Resident Evil 6: right, left, right. Press fire again or hold it to go on; each shot takes a round and one of your three charges (needs the combat pack v29).
 - Resident Evil 6's quick shot: with a handgun or magnum press aim and fire almost together; Leon turns to the nearest enemy, also behind him (needs the combat pack v28 and "Fists and kicks").
 - Leon hurt walks straight; the handguns have their former reload again (pack v28).
 - With empty hands, the knife or grenades Leon kicks as with a handgun.

@@ -154,12 +154,12 @@ test('two players meet by a code', async () => {
   refused(await ben.call('POST', '/v1/rooms', { key: ben.key, link: 'http://x' }), 400, 'bad-request');
   refused(await ben.call('GET', '/v1/mods'), 401, 'unknown-phone');  // the mods stay shut
   // an old one is gone, and its addresses with the next one opened
+  const db = await mf.getD1Database('DB');
   // back to a game: the same letters again, unless somebody else has them
   assert.equal((await ana.call('POST', '/v1/rooms', { key: ana.key, link: A, code: 'K7M4PX' })).value.code, 'K7M4PX');
   assert.notEqual((await eve.call('POST', '/v1/rooms', { key: eve.key, link: B, code: 'K7M4PX' })).value.code, 'K7M4PX');
   await db.prepare('DELETE FROM rooms').run();
   const old = (await ana.call('POST', '/v1/rooms', { key: ana.key, link: A })).value.code;
-  const db = await mf.getD1Database('DB');
   await db.prepare('UPDATE rooms SET host_seen = host_seen - 700').run();
   refused(await ben.call('POST', `/v1/rooms/${old}`, { key: ben.key, link: B }), 404, 'no-room');
   await ben.call('POST', '/v1/rooms', { key: ben.key, link: B });

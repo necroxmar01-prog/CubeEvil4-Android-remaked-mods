@@ -5,7 +5,14 @@
 //
 // The clips are RE6's own (fists.dat qs_f, qs_l, qs_r, qs_b; port/tools/re6_moves_pack.py --quick): "hit" is the frame of the
 // shot, on which the barrel points ahead, "cancel" the one from which he may do something else. The shot is the gun's own (round,
-// flash, sound, damage). On with "Fists and kicks" and a pack that has the clips. Compiled with the game's flags into libre4_main.
+// flash, sound, damage).
+//
+// With a plain handgun he has one in each hand (DevJunior, the same day: "Leon tiene animación dinámica con esa modalidad usando una
+// pistola en cada mano conforme dispara", "1 disparo con la derecha, luego la izquierda, y último derecha"): the fire key again, or
+// held, goes on with the left hand and once more with the right, each turning to the nearest one again (qt_f/l/r/b, qu_f;
+// port/tools/re6_dual_quick.py). Each shot is a charge and a round of the magazine. The second pistol is a figure of the same
+// model; for the left hand's shot the two change places, so that flash, slide and sound are the weapon's own there too (patch
+// 1063: re4_quick_mount). Magnums and handguns with a stock keep the one shot. On with "Fists and kicks" and a pack that has the clips. Compiled with the game's flags into libre4_main.
 #include "types.h"
 #include "global.h"
 #include "em.h"
@@ -13,6 +20,7 @@
 #include "main.h"
 #include "math_sub.h"
 #include "motion.h"
+#include "obj18.h"
 #include "player.h"
 #include "pl_body.h"
 #include "pl_sub.h"
@@ -51,8 +59,14 @@ const f32 kPi = 3.1415927f;
 struct Way {
     const char* clip;
     f32 turn;  // how far the clip turns him
+    f32 aim;   // where its shot goes, against the way he faced at its start
+    int hand;  // 10 the right one, 16 the left one
 };
-const Way kWays[4] = {{"qs_f", 0.0f}, {"qs_l", 1.5707964f}, {"qs_r", -1.5707964f}, {"qs_b", kPi}};
+const f32 kDeg = kPi / 180.0f;
+const Way kWays[9] = {{"qs_f", 0.0f, 0.0f, 10}, {"qs_l", kPi * 0.5f, kPi * 0.5f, 10}, {"qs_r", -kPi * 0.5f, -kPi * 0.5f, 10}, {"qs_b", kPi, kPi, 10},
+                      {"qt_f", 0.0f, 0.0f, 16}, {"qt_l", kPi, 75.0f * kDeg, 16}, {"qt_r", -kPi * 0.5f, -105.0f * kDeg, 16}, {"qt_b", kPi, 165.0f * kDeg, 16},
+                      {"qu_f", 0.0f, 0.0f, 10}};
+const int kNext = 5;              // frames after a shot from which the next one begins
 
 int gAimAge = 1000;               // frames since the aim key went down
 int gCharges = kCharges, gWait;
@@ -61,6 +75,15 @@ bool gShot, gHooked;
 unsigned gLast, gHit, gCancel;
 f32 gTurnLeft;                    // what he still turns beside the clip's own turn
 unsigned gSaid;
+int gStep;                        // 0 the first shot, 1 the left hand's, 2 the last
+bool gDual, gAgain;               // a pistol in each hand; the fire key came again
+// the second pistol
+cObj* gTwin;
+void* gTwinModel;
+int gTwinHand, gTwinGone;         // the hand it lies in; frames out of sight until it goes
+bool gGripped;                    // the left hand is closed round it
+cCoord* gMount;                   // where the weapon hangs while the left hand has it
+u8 gMountMem[sizeof(cCoord)] __attribute__((aligned(16)));
 
 f32 wrapPi(f32 a)
 {
@@ -74,6 +97,82 @@ int wayOf(f32 off)
 {
     const f32 a = fabsf(off);
     return a < kPi * 0.25f ? 0 : a > kPi * 0.75f ? 3 : off > 0.0f ? 1 : 2;
+}
+
+// How a pistol lies in the left hand against how it does in the right one: seen in a mirror and turned back, 180 degrees about
+// the sights' line; its flank is 23 mm off the hand's middle
+const Vec kLeftAt = {0.0f, -46.0f, 0.0f}, kLeftAng = {0.0f, 0.0f, kPi};
+
+bool twinStands() { return gTwin && gTwin->isAlive() && gTwin->id == cObjMgr::ID_EVENT && gTwin->pModelInfo && (void*) gTwin->pModelInfo->model_addr == gTwinModel; }
+
+void twinTo(cPlayer* pl, int hand)
+{
+    gTwinHand = hand;
+    if (!twinStands()) {
+        return;
+    }
+    static const Vec none = {0.0f, 0.0f, 0.0f};
+    gTwin->pos = hand == 16 ? kLeftAt : none;
+    gTwin->ang = hand == 16 ? kLeftAng : none;
+    OyaSetObj18(gTwin, pl, hand);
+}
+
+// one of the same model as the weapon in his hand
+void makeTwin(cPlayer* pl)
+{
+    cObjWep* gun = WEP_OBJ(pl);
+    cModelInfo* first = gun->pModelInfo;
+    if (twinStands()) {
+        if (gTwinModel == (void*) first->model_addr) {
+            gTwinGone = 0;
+            gTwin->setTrans(1);
+            twinTo(pl, 16);
+            return;
+        }
+        ObjMgr.destroy(gTwin);
+    }
+    gTwin = 0;
+    Vec at = kLeftAt, ang = kLeftAng;
+    cObj* o = first && first->model_addr && first->tpl_addr ? SetObj18(first->model_addr, first->tpl_addr, &at, &ang, OBJ18_TYPE_WEPXX) : 0;
+    if (!o || !o->pModelInfo) {
+        re4_log("quick shot: no second pistol (no room)");
+        gDual = false;
+        return;
+    }
+    o->pModelInfo->be_flag = first->be_flag;
+    o->atari.off();
+    o->setNoClip(1);
+    o->setNoSuspend(1);
+    o->setTrans(1);
+    if (gun->motReset[0]) {
+        MotionSetCore(o, &o->Motion, gun->motReset[0], 0, 0, 4, 0);
+    }
+    gTwin = o;
+    gTwinModel = (void*) o->pModelInfo->model_addr;
+    gTwinGone = 0;
+    twinTo(pl, 16);
+}
+
+void dropTwin(cPlayer* pl)
+{
+    if (twinStands()) {
+        gTwin->setTrans(0);
+        gTwinGone = 4;  // (a drawing list may still hold it)
+    } else {
+        gTwin = 0;
+    }
+    gTwinHand = 0;
+    if (gGripped && pl) {
+        pl->setLeftHand(0x63);
+    }
+    gGripped = false;
+}
+
+// The clip of the shot `step` for a foe `off` his facing: the last one is only made ahead, beside or behind him the first's
+int clipOf(int step, f32 off)
+{
+    const int way = wayOf(off);
+    return step == 1 ? 4 + way : step == 2 && way == 0 ? 8 : way;
 }
 
 // One frame of the charges
@@ -91,6 +190,7 @@ void end(cPlayer* pl)
 {
     gPlaying = -1;
     pl->Motion.Seq_speed = 1.0f;
+    dropTwin(pl);
     EndPlDamage();
 }
 
@@ -100,20 +200,23 @@ void shoot(cPlayer* pl)
     if (!gun || !gun->bulletNum()) {
         return;
     }
+    const Way& way = kWays[gPlaying];
+    f32 shotAt = LIMIT_ANGLE(pl->ang.y + way.aim - way.turn);
     float at[3];
-    cEm* foe = (cEm*) re4_lock_quick(pl, kReach, pl->ang.y, at);
+    cEm* foe = (cEm*) re4_lock_quick(pl, kReach, shotAt, at);
     if (foe) {
         // the last degrees: he moved meanwhile
-        f32 off = wrapPi(atan2f(at[0] - pl->pos.x, at[2] - pl->pos.z) - pl->ang.y);
+        f32 off = wrapPi(atan2f(at[0] - pl->pos.x, at[2] - pl->pos.z) - shotAt);
         if (fabsf(off) > 0.8f) {
             foe = 0;
         } else {
             pl->ang.y = LIMIT_ANGLE(pl->ang.y + off);
+            shotAt = LIMIT_ANGLE(shotAt + off);
         }
     }
     pl->partsWorldCalc();
-    const cParts* hand = pl->getPartsPtr(10);
-    Vec from = {234.5f, -24.0f, 38.33f};  // the muzzle in the hand (pl_handgun.cpp wep02_r3_fire00)
+    const cParts* hand = pl->getPartsPtr(way.hand);
+    Vec from = {way.hand == 10 ? 234.5f : -234.5f, -24.0f, 38.33f};  // the muzzle in the hand (pl_handgun.cpp wep02_r3_fire00)
     PSMTXMultVec(((cParts*) hand)->mat, &from, &from);
     Vec to;
     if (foe) {
@@ -124,9 +227,9 @@ void shoot(cPlayer* pl)
         to.y = from.y + dy * far;
         to.z = from.z + dz * far;
     } else {
-        to.x = from.x + sinf(pl->ang.y) * 50000.0f;
+        to.x = from.x + sinf(shotAt) * 50000.0f;
         to.y = from.y;
-        to.z = from.z + cosf(pl->ang.y) * 50000.0f;
+        to.z = from.z + cosf(shotAt) * 50000.0f;
     }
     const s16 before = foe ? foe->hp : 0;
     gun->trigger();
@@ -150,6 +253,28 @@ void shoot(cPlayer* pl)
     }
 }
 
+// the clip for the shot `step` at the nearest one, seen from where he stands
+void begin(cPlayer* pl, int step, f32 ahead)
+{
+    float at[3];
+    const cEm* foe = (const cEm*) re4_lock_quick(pl, kReach, ahead, at);
+    const f32 want = foe ? atan2f(at[0] - pl->pos.x, at[2] - pl->pos.z) : ahead;
+    const f32 off = wrapPi(want - pl->ang.y);
+    gStep = step;
+    gPlaying = clipOf(step, off);
+    gTurnLeft = wrapPi(off - kWays[gPlaying].aim);
+    gCharges--;
+    gAgain = false;
+    if (gDual) {
+        twinTo(pl, kWays[gPlaying].hand == 16 ? 10 : 16);  // (the weapon itself where the shot falls)
+    }
+    float view = pl->ang.y;
+    re4_free_cam_yaw(&view);
+    if (fabsf(wrapPi(want - view)) > 1.0f) {
+        re4_camera_recenter();  // the view to the one he shoots at beside or behind him
+    }
+}
+
 void plQuick(cPlayer* pl)
 {
     if (gPlaying < 0) {
@@ -164,7 +289,7 @@ void plQuick(cPlayer* pl)
             end(pl);
             return;
         }
-        MotionSetCore(pl, &pl->Motion, mot, 0, 3, 1, 0);
+        MotionSetCore(pl, &pl->Motion, mot, 0, gStep ? 2 : 3, 1, 0);
         gLast = last;
         gHit = hit;
         gCancel = cancel;
@@ -184,6 +309,14 @@ void plQuick(cPlayer* pl)
         gShot = true;
         shoot(pl);
     }
+    // the next shot: the fire key again since the first moment of this one, or still held
+    gAgain = gAgain || (Key.trg & kFire);
+    if (gShot && gDual && gStep < 2 && frame >= (f32) (gHit + kNext) && (gAgain || (Key.on & kFire)) && gCharges > 0 &&
+        WEP_OBJ(pl) && WEP_OBJ(pl)->bulletNum()) {
+        begin(pl, gStep + 1, pl->ang.y);
+        pl->r_no_2 = 0;
+        return;
+    }
     const f32 sx = (f32) Key.stickX / 56.0f, sy = (f32) Key.stickY / 56.0f;
     const bool wants = (Key.on & kAim) || (Key.trg & 0x40000F0Fu) || sx * sx + sy * sy > 0.25f;
     if (over || frame >= (f32) gLast - 1.0f || (frame >= (f32) gCancel && wants)) {
@@ -198,8 +331,18 @@ void watch(unsigned)
     if (gPlaying >= 0 && pPL && !(pPL->r_no_0 == 4 && Pl_func_tbl[4] == plQuick)) {
         gPlaying = -1;
         pPL->Motion.Seq_speed = 1.0f;
+        dropTwin(pPL);
+    }
+    if (gTwinGone > 0 && --gTwinGone == 0) {
+        if (twinStands()) {
+            ObjMgr.destroy(gTwin);
+        }
+        gTwin = 0;
     }
 }
+
+// The pistols he has two of: no magnum, none with a stock
+bool pairs(int no, int type) { return no == 1 || no == 2 || no == 4 || ((no == 3 || no == 0x11) && type == 0); }
 
 bool ready(cPlayer* pl)
 {
@@ -239,20 +382,48 @@ extern "C" void re4_quick_shot_input(cPlayer* pl)
     if (!ready(pl) || (pl->r_no_0 == 4 && !re4_fists_drop(pl, kTogether - 1))) {
         return;
     }
-    float ahead = pl->ang.y, at[3];
+    float ahead = pl->ang.y;
     re4_free_cam_yaw(&ahead);
-    const cEm* foe = (const cEm*) re4_lock_quick(pl, kReach, ahead, at);
-    const f32 want = foe ? atan2f(at[0] - pl->pos.x, at[2] - pl->pos.z) : ahead;
-    const f32 off = wrapPi(want - pl->ang.y);
     pl->interrupt();
-    gPlaying = wayOf(off);
-    gTurnLeft = wrapPi(off - kWays[gPlaying].turn);
-    gCharges--;
-    Key.trg &= ~(u64) kFire;
-    if (fabsf(wrapPi(want - ahead)) > 1.0f) {
-        re4_camera_recenter();  // the view to the one he shoots at beside or behind him
+    unsigned a, b, c;
+    gDual = pairs(pG->weapon_no, pG->weapon_type) && re4_fists_clip(kWays[8].clip, &a, &b, &c);  // (a pack from before has one shot)
+    if (gDual) {
+        makeTwin(pl);
     }
+    if (gDual) {
+        pl->setLeftHand(3);  // closed round a grip
+        gGripped = true;
+    }
+    begin(pl, 0, ahead);
+    Key.trg &= ~(u64) kFire;
     SetPlDamage(0, plQuick);
+}
+
+// Patch 1063 (objWep.cpp cObjWep::move, before its routine): the weapon hangs on the left hand while that one shoots, his parts as
+// they stand this frame
+extern "C" void re4_quick_mount(void* weapon)
+{
+    cObjWep* gun = (cObjWep*) weapon;
+    const bool left = gPlaying >= 0 && gDual && kWays[gPlaying].hand == 16 && pPL && pPL->Wep && WEP_OBJ(pPL) == gun;
+    if (!gun->pList || (!left && (!gMount || gun->pList->pParent != gMount))) {
+        return;
+    }
+    if (!gMount) {
+        gMount = new (gMountMem) cCoord;
+    }
+    if (left) {
+        Mtx turn;
+        PSMTXRotRad(turn, 'z', kLeftAng.z);
+        turn[0][3] = kLeftAt.x, turn[1][3] = kLeftAt.y, turn[2][3] = kLeftAt.z;
+        const cParts* hand = pPL->getPartsPtr(16);
+        PSMTXConcat(((cParts*) hand)->mat, turn, gMount->mat);
+        gMount->r_scale = ((cParts*) hand)->r_scale;
+        gMount->world.x = gMount->mat[0][3], gMount->world.y = gMount->mat[1][3], gMount->world.z = gMount->mat[2][3];
+        gun->pList->pParent = gMount;
+    } else if (pPL) {
+        gun->pList->pParent = pPL->getPartsPtr(10);
+    }
+    gun->partsWorldCalc();  // (the flash comes out where it is now)
 }
 
 // (the runtime test) bits: what was answered wrong
@@ -262,9 +433,13 @@ extern "C" int re4probe_quick_shot(void)
     bad |= wayOf(0.5f) != 0 || wayOf(-0.5f) != 0 ? 1 : 0;
     bad |= wayOf(1.4f) != 1 || wayOf(-1.4f) != 2 ? 2 : 0;
     bad |= wayOf(3.0f) != 3 || wayOf(-3.0f) != 3 ? 4 : 0;
-    for (f32 a = -3.1f; a < 3.1f; a += 0.1f) {  // what is left beside the clip's own turn: at most 45 degrees
-        bad |= fabsf(wrapPi(a - kWays[wayOf(a)].turn)) > 0.79f ? 8 : 0;
+    for (f32 a = -3.1f; a < 3.1f; a += 0.1f) {  // what is left beside the clip's own turn: at most 45 degrees (the left hand's 60)
+        bad |= fabsf(wrapPi(a - kWays[wayOf(a)].aim)) > 0.79f || fabsf(wrapPi(a - kWays[clipOf(1, a)].aim)) > 1.05f ||
+               fabsf(wrapPi(a - kWays[clipOf(2, a)].aim)) > 0.79f ? 8 : 0;
     }
+    // right, left, right; and the pistols he has two of
+    bad |= kWays[clipOf(0, 0.0f)].hand != 10 || kWays[clipOf(1, 0.0f)].hand != 16 || kWays[clipOf(2, 0.0f)].hand != 10 || clipOf(2, 0.0f) != 8 ? 128 : 0;
+    bad |= !pairs(2, 1) || pairs(5, 0) || pairs(3, 2) || !pairs(3, 0) || pairs(0xF, 0) ? 256 : 0;
     const int charges = gCharges, wait = gWait;
     gCharges = gWait = 0;
     for (int i = 0; i < kBack - 1; i++) recharge();
