@@ -27778,3 +27778,7 @@ DevJunior: „La skin de Ghost tiene piezas que se deforman en las cinemáticas 
 - `skin_to_leon.py`: der Körper bekommt Leons Gelenke und Mischtabelle; Ellbogen auf 117/118, Knie halb auf Ober-, halb auf Unterschenkel (66 von 250 Gewichten). Paket „Leon Ghost“ v2.
 - `cheats.cpp`: steht HUNK in einer Szene für Leon, gehen seine vier halben Gelenke je zur Hälfte auf die Nachbarn; gilt für jede HUNK-Skin und die Disc.
 - Test: Laufzeittest der Gewichte, Formatvergleich, Bilder in vier Posen wie zuvor. Eine Zwischenszene selbst ist auf dem PC nicht gelaufen.
+
+### 28.12.2026 (95): HUNK Ghost auch auf älteren Ständen, Baunummer im Bericht
+
+DevJunior mit Bericht der Konsole: „Se cierra“. Derselbe Absturz wie in (92); die App dort ist älter (48 MB Platz für Mods, keine Zeile zu Patch 1061). Das Paket „HUNK Ghost“ v2 trägt jetzt selbst das Modul 106 (`pl06`, aus der Commander-Skin) statt der 84 aus dem Verkaufsspiel. Der Bericht nennt nun die Baunummer („App: … build N“). Formatvergleich und Bild unverändert; auf dem Gerät ungetestet.

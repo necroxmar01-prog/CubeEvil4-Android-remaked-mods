@@ -183,8 +183,8 @@ final class CoreLog {
     b.append("RE4 core, error report\n");
     b.append("Time: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(new Date())).append('\n');
     try {
-      android.content.pm.PackageInfo p = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-      b.append("App: ").append(c.getPackageName()).append(' ').append(p.versionName).append('\n');
+      android.content.pm.PackageInfo p = c.getPackageManager().getPackageInfo(c.getPackageName(), android.content.pm.PackageManager.GET_META_DATA);
+      b.append("App: ").append(c.getPackageName()).append(' ').append(p.versionName).append(" build ").append(PhoneShare.build(p)).append('\n');
     } catch (Exception e) {
       b.append("App: ").append(c.getPackageName()).append('\n');
     }
