@@ -1235,6 +1235,11 @@
     <string name="ingame_lobby_enter">Enter their game</string>
     <string name="ingame_lobby_with_last">Begin with: latest save</string>
     <string name="ingame_lobby_with_new">Begin with: new game</string>
+    <string name="ingame_lobby_with_back">Begin with: where we were</string>
+    <string name="ingame_lobby_back">Back to the game</string>
+    <string name="ingame_lobby_back_line">Your online game is kept. Go back without a new code.</string>
+    <string name="ingame_vote_mine">Skip the scene: 1 of 2. Waiting for the other player.</string>
+    <string name="ingame_vote_his">The other player wants to skip the scene (1 of 2).</string>
     <string name="ingame_lobby_line">Once you are both ready, the host starts the game.</string>
     <string name="ingame_lobby_wait_other">Waiting until the other player is ready.</string>
     <string name="ingame_lobby_wait_host">Both are ready. The host starts the game.</string>

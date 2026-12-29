@@ -412,8 +412,26 @@ final class ModShop {
     catch (android.content.pm.PackageManager.NameNotFoundException e) { return null; }
   }
 
+  private static List<ShopCards.Card> listed;
+  /** The library's picture of an installed pack without one of its own (ModsScreen); null none, or no answer. Off the main thread. */
+  static synchronized byte[] pictureOf(Activity activity, ModList.Row row) {
+    if (!here() || !ShopKeys.here(activity)) return null;
+    ShopClient client = new ShopClient(BuildConfig.SHOP_URL);
+    try {
+      if (listed == null) listed = client.mods();
+      ShopCards.Card c = ModList.card(row, listed);
+      return c == null || c.picture.isEmpty() ? null : picture(activity, client, c, 0);
+    } catch (IOException | RuntimeException e) {
+      Log.i(TAG, "shop: no picture for the installed " + row.folder + ": " + e);
+      if (listed == null) listed = new ArrayList<>();  // (not asked again for each pack; the next start does)
+      return null;
+    }
+  }
+
+  private byte[] picture(ShopCards.Card c, int place) throws IOException { return picture(activity, client, c, place); }
+
   /** From the app's cache, else from the shop; the name in the bucket changes with the picture. */
-  private byte[] picture(ShopCards.Card c, int place) throws IOException {
+  private static byte[] picture(Activity activity, ShopClient client, ShopCards.Card c, int place) throws IOException {
     File dir = new File(activity.getCacheDir(), "shop-pictures"), f = new File(dir, ShopCards.picture(c, place).replaceAll("[^a-z0-9.-]", "_"));
     if (f.isFile()) {
       java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();

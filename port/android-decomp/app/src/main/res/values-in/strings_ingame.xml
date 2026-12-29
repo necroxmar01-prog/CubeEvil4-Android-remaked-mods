@@ -1212,6 +1212,11 @@
     <string name="ingame_lobby_enter">Masuk ke game-nya</string>
     <string name="ingame_lobby_with_last">Mulai dengan: simpanan terbaru</string>
     <string name="ingame_lobby_with_new">Mulai dengan: game baru</string>
+    <string name="ingame_lobby_with_back">Mulai dengan: tempat terakhir kita</string>
+    <string name="ingame_lobby_back">Kembali ke permainan</string>
+    <string name="ingame_lobby_back_line">Permainan online kalian tersimpan. Kembali tanpa kode baru.</string>
+    <string name="ingame_vote_mine">Lewati adegan: 1 dari 2. Menunggu pemain lain.</string>
+    <string name="ingame_vote_his">Pemain lain ingin melewati adegan (1 dari 2).</string>
     <string name="ingame_lobby_line">Setelah kalian berdua siap, tuan rumah memulai game.</string>
     <string name="ingame_lobby_wait_other">Menunggu pemain lain siap.</string>
     <string name="ingame_lobby_wait_host">Keduanya siap. Tuan rumah memulai game.</string>

@@ -338,7 +338,9 @@ final class ShopClient {
         try { return json(method, path, body).optString(what); }
         catch (Refused e) { throw new CoopRoom.No(e.type); }
       }
-      @Override public String open(String link) throws IOException { return ask("POST", "/v1/rooms", with("key", ShopKeys.publicKey(), "link", link), "code"); }
+      @Override public String open(String link, String wanted) throws IOException {
+        return ask("POST", "/v1/rooms", wanted.isEmpty() ? with("key", ShopKeys.publicKey(), "link", link) : with("key", ShopKeys.publicKey(), "link", link, "code", wanted), "code");
+      }
       @Override public String enter(String code, String link) throws IOException {
         return ask("POST", "/v1/rooms/" + code, with("key", ShopKeys.publicKey(), "link", link), "link");
       }

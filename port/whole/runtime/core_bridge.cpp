@@ -42,6 +42,7 @@ extern "C" int re4_dvd_inserted_disc(void);
 extern "C" int re4_valid_port_ptr(const void* p);
 extern "C" int re4_codec_active(void);  // runtime/codec_call.cpp
 extern "C" int re4_touch_scene(void);       // runtime/touch_scene.cpp
+extern "C" int re4_net_scene_votes(void);   // runtime/netplay.cpp
 extern "C" int re4_hud_off_now(void);       // runtime/health_bars.cpp (1.1.0)
 
 namespace {
@@ -366,7 +367,8 @@ extern "C" void re4_bridge_capture(Re4CoreSnapshot* s)
                 (StaFlagChk(g, STA_EVENT) ? RE4_CORE_SCREEN_EVENT : 0) |
                 (DbgFlagChk(g, DBG_DBG_CAM) ? RE4_CORE_SCREEN_DEBUGCAM : 0) |
                 (re4_hud_off_now() ? RE4_CORE_SCREEN_NOHUD : 0) |
-                ((uint32_t) re4_touch_scene() << RE4_CORE_SCREEN_TOUCH_SHIFT);
+                ((uint32_t) re4_touch_scene() << RE4_CORE_SCREEN_TOUCH_SHIFT) |
+                ((uint32_t) re4_net_scene_votes() << RE4_CORE_SCREEN_VOTE_SHIFT);
     s->codec = (uint16_t) re4_codec_active();  // the app's call box
     // a sub screen draws its own items with its own camera in pG->Camera
     // (sscrn.cpp keeps the world camera aside); the world behind it is the

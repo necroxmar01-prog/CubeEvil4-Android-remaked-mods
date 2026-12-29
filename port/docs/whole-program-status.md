@@ -27748,3 +27748,15 @@ DevJunior (Bericht, Film): die neuen Nachladebewegungen der Pistolen „quedaron
 ### 28.12.2026 (91): Nur Tritte, auch ohne Waffe
 
 DevJunior: „Quería las puras patadas también para estar sin arma“ (90 hatte ihn umgekehrt verstanden). Die Fäuste kamen, wenn er weder „keine Waffe“ (0) noch Pistole trug: Messer allein (0x10), Granaten, Werfer. Jetzt gelten die Tritte der Pistole für alles außer langen Waffen und TMP; am Boden Stampfen und tiefer Tritt, kein Fausthieb. Eine Kombination aus dem Studio geht weiter vor. Auf dem Gerät ungetestet.
+
+### 28.12.2026 (92): Zu zweit: unsichtbare Figuren, eigene Spielstände, Rückkehr, Abstimmung; HUNK; Kürzel; Bilder der Mods
+
+DevJunior mit zwei Berichten (Poco F7, Odin 2 Portal): „No aparece en mi teléfono pero si aparecía en el de él“, „un espacio especial para partidas guardadas online y también la forma de regresar a la partida online“, „no puedo utilizar a hunk“, „a veces desaparece la pistola“, „el atajo para las armas se queda guardado al iniciar una nueva partida“, „se debería votar para saltar las cinemáticas ambos“, „mi consola al salir del modo multijugador se quedó en el menú clásico“, „no aparece imagen en los mods“.
+
+- **Unsichtbar**: der Platz für Mods (48 MB) war voll, der Überlauf des Primitiv-Puffers bekam keine 4 MB am Stück (`GetPrimBuff() : OVERFLOW`, tausendfach), Modelle fielen weg. Jetzt 96 MB (nur Adressraum). Zurück im Titel ohne den anderen werden seine Figur und die Dorfbewohner (15 MB) frei; auf der Konsole hatte die Titelszene deshalb keinen Platz.
+- **HUNK** (Patch 1061): das Modul im Archiv einer Skin aus dem Verkaufsspiel trägt dessen Nummer (84, hier `wep00`); es wurde das falsche Modul gebunden und `PlInitFunc` war 0. Jetzt zählt die Figur, nicht die Nummer. Auch das Paket „HUNK Ghost“ v1 läuft damit unverändert.
+- **Speicherkarte zu zweit**: `memcard/online.bin`, im Titel eingelegt, sobald beide verbunden sind, mit der Systemdatei der eigenen Karte; sonst `card-a.bin` (`re4_card_side`).
+- **Rückkehr**: während beide spielen, wird der Ort 2 s nach jedem Raumanfang und alle 2 Minuten in einem ruhigen Moment notiert (`instant/online.ce4save`). „Zurück zur Partie“ im Fenster stellt Rolle, Verbindung und Kennbuchstaben wieder her und beginnt dort; der Server gibt dieselben Buchstaben wieder, wenn sie frei sind.
+- **Abstimmung** (Patch 1062): START in einer Szene zählt, wenn beide wollen; sieht der andere keine (nach 2 s Wartezeit im selben Raum), sofort. Ein Hinweis zeigt den Stand. Version 7 der Verbindung.
+- Kürzel leer im neuen Spiel; Mods ohne eigenes Bild zeigen das der Bibliothek (nach Kennung oder Namen).
+- Test: Laufzeittests (`netplay`, `modplace`), Kartentest mit der zweiten Karte, `CoopRoomTests`, `ModListTests`. Mit zwei Geräten ungetestet.

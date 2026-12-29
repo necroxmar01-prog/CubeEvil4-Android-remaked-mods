@@ -1221,6 +1221,11 @@
     <string name="ingame_lobby_enter">Entra nella sua partita</string>
     <string name="ingame_lobby_with_last">Inizia con: ultimo salvataggio</string>
     <string name="ingame_lobby_with_new">Inizia con: nuova partita</string>
+    <string name="ingame_lobby_with_back">Inizia con: dove eravamo</string>
+    <string name="ingame_lobby_back">Torna alla partita</string>
+    <string name="ingame_lobby_back_line">La partita online è conservata. Torna senza un nuovo codice.</string>
+    <string name="ingame_vote_mine">Salta scena: 1 su 2. Manca l\'altro giocatore.</string>
+    <string name="ingame_vote_his">L\'altro giocatore vuole saltare la scena (1 su 2).</string>
     <string name="ingame_lobby_line">Quando siete pronti entrambi, l\'host inizia la partita.</string>
     <string name="ingame_lobby_wait_other">In attesa che l\'altro giocatore sia pronto.</string>
     <string name="ingame_lobby_wait_host">Siete pronti entrambi. L\'host inizia la partita.</string>

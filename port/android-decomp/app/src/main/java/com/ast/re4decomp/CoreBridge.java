@@ -38,6 +38,8 @@ public final class CoreBridge {
   public static native int qtePrompt();
   /** What the touch controls are for now: CoreTouch.PLAY .. BINOCULARS (runtime/touch_scene.cpp). */
   public static native int touchScene();
+  /** Two players and a cutscene both see: 1 this one wants it over, 2 the other one does. */
+  public static native int sceneVotes();
   /**
    * The game's sound: `frames` stereo frames (left, right) at 32 kHz into
    * `pcm` (silence while there is none); returns the frames from the game.

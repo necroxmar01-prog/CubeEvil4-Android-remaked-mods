@@ -184,6 +184,17 @@ extern "C" const char* re4_module_name(unsigned id)
     return 0;
 }
 
+// The number a module of this program has, 0 when there is none of that name
+extern "C" unsigned re4_module_id(const char* name)
+{
+    for (const Re4ModuleEntry* e = kRe4Modules; e->name; e++) {
+        if (strcmp(e->name, name) == 0) {
+            return e->id;
+        }
+    }
+    return 0;
+}
+
 extern "C" void* re4_module_load(const char* name)
 {
     int i = findLoaded(name);

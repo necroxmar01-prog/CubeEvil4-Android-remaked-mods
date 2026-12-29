@@ -1217,6 +1217,11 @@
     <string name="ingame_lobby_enter">In sein Spiel einsteigen</string>
     <string name="ingame_lobby_with_last">Beginnen mit: letzter Spielstand</string>
     <string name="ingame_lobby_with_new">Beginnen mit: neues Spiel</string>
+    <string name="ingame_lobby_with_back">Beginnen mit: wo wir waren</string>
+    <string name="ingame_lobby_back">Zurück zur Partie</string>
+    <string name="ingame_lobby_back_line">Eure Online-Partie ist gespeichert. Zurück ohne neuen Code.</string>
+    <string name="ingame_vote_mine">Szene überspringen: 1 von 2. Der andere Spieler fehlt noch.</string>
+    <string name="ingame_vote_his">Der andere Spieler möchte die Szene überspringen (1 von 2).</string>
     <string name="ingame_lobby_line">Sobald ihr beide bereit seid, startet der Gastgeber das Spiel.</string>
     <string name="ingame_lobby_wait_other">Warten, bis der andere Spieler bereit ist.</string>
     <string name="ingame_lobby_wait_host">Beide sind bereit. Der Gastgeber startet das Spiel.</string>

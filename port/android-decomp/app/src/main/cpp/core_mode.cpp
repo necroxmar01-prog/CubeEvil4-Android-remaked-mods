@@ -4500,7 +4500,10 @@ extern "C" JNIEXPORT jint JNICALL Java_com_ast_re4decomp_CoreBridge_qtePrompt(JN
 }
 
 // What the touch controls are for now (re4_core.h RE4_TOUCH_PLAY .. BINOCULARS), of the last frame drawn.
-static std::atomic<int> touchScene{0};
+static std::atomic<int> touchScene{0}, sceneVotes{0};
+extern "C" JNIEXPORT jint JNICALL Java_com_ast_re4decomp_CoreBridge_sceneVotes(JNIEnv *, jclass) {
+  return sceneVotes.load();
+}
 extern "C" JNIEXPORT jint JNICALL Java_com_ast_re4decomp_CoreBridge_touchScene(JNIEnv *, jclass) {
   return touchScene.load();
 }
@@ -4709,6 +4712,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_ast_re4decomp_CoreBridge_draw(JNIEnv 
     if (const Re4CoreSnapshot *snapshot = api.acquire()) {
       re4::CopyCoreFrame(*snapshot, frame);
       touchScene.store(static_cast<int>(snapshot->screen >> RE4_CORE_SCREEN_TOUCH_SHIFT & 0xFu));
+      sceneVotes.store(static_cast<int>(snapshot->screen >> RE4_CORE_SCREEN_VOTE_SHIFT & 3u));
       api.release(snapshot);
     }
   }

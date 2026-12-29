@@ -1222,6 +1222,11 @@
     <string name="ingame_lobby_enter">Entrar no jogo dele</string>
     <string name="ingame_lobby_with_last">Começar com: último salvo</string>
     <string name="ingame_lobby_with_new">Começar com: novo jogo</string>
+    <string name="ingame_lobby_with_back">Começar com: onde paramos</string>
+    <string name="ingame_lobby_back">Voltar à partida</string>
+    <string name="ingame_lobby_back_line">Sua partida online está guardada. Volte sem um novo código.</string>
+    <string name="ingame_vote_mine">Pular cena: 1 de 2. Falta o outro jogador.</string>
+    <string name="ingame_vote_his">O outro jogador quer pular a cena (1 de 2).</string>
     <string name="ingame_lobby_line">Quando os dois estiverem prontos, o anfitrião inicia o jogo.</string>
     <string name="ingame_lobby_wait_other">Esperando o outro jogador ficar pronto.</string>
     <string name="ingame_lobby_wait_host">Os dois estão prontos. O anfitrião inicia o jogo.</string>

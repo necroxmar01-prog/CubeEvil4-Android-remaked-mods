@@ -55,6 +55,14 @@ public final class ModListTests {
     church.date = Long.MAX_VALUE;
     check(ModList.pick(all, ModList.ALL, "", "", ModList.BY_DATE).get(0) == church, "the newest first");
     check(ModList.row(new File(mods, "not there")).files == 0, "a folder that went");
+    List<ShopCards.Card> cards = new ArrayList<>();
+    cards.add(new ShopCards.Card("leon-musculoso", "Leon Clasico Musculoso", 67, 1, "", 0, "", "", "", "p", 0));
+    cards.add(new ShopCards.Card("leon-requiem", "LeonRequiemRemake", 26, 1, "", 0, "", "", "", "q", 0));
+    ModList.Row hand = new ModList.Row(); hand.folder = hand.name = "Leon_Clasico_Musculoso_v67";
+    check(ModList.card(hand, cards) == cards.get(0), "by its name without the version");
+    hand.folder = hand.name = "Otro"; hand.id = "leon-requiem";
+    check(ModList.card(hand, cards) == cards.get(1), "by its id"); hand.id = "";
+    check(ModList.card(hand, cards) == null, "none of that name");
     System.out.println("ModListTests: " + checks + " checks passed");
   }
 }

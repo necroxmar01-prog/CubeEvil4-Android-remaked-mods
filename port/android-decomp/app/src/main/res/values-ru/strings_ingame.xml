@@ -1225,6 +1225,11 @@
     <string name="ingame_lobby_enter">Войти в его игру</string>
     <string name="ingame_lobby_with_last">Начать с последнего сохранения</string>
     <string name="ingame_lobby_with_new">Начать с новой игры</string>
+    <string name="ingame_lobby_with_back">Начать с места, где мы были</string>
+    <string name="ingame_lobby_back">Вернуться в игру</string>
+    <string name="ingame_lobby_back_line">Ваша сетевая игра сохранена. Вернитесь без нового кода.</string>
+    <string name="ingame_vote_mine">Пропустить сцену: 1 из 2. Ждём другого игрока.</string>
+    <string name="ingame_vote_his">Другой игрок хочет пропустить сцену (1 из 2).</string>
     <string name="ingame_lobby_line">Когда оба готовы, хозяин начинает игру.</string>
     <string name="ingame_lobby_wait_other">Ждём, пока второй игрок будет готов.</string>
     <string name="ingame_lobby_wait_host">Оба готовы. Хозяин начинает игру.</string>

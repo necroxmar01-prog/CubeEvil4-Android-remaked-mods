@@ -37,6 +37,8 @@ extern "C" int re4_cheat_perform(int what);
 // the card library's control blocks (src/lib/__card.h, CARDControl): the
 // first word of slot A's says whether the library has the card mounted
 extern "C" char __CARDBlock[];
+extern "C" void re4_memcard_flush(int force);       // runtime/memcard.cpp
+extern "C" void re4_memcard_open(const char* path);
 
 namespace {
 
@@ -128,6 +130,51 @@ int cardFree()
     }
     return 1;
 }
+
+}  // namespace
+
+// The memory card of the games two players have together (DevJunior, 28.12.2026: "un espacio especial para partidas guardadas
+// online"): memcard/online.bin beside the player's own card-a.bin. `online` -1 asks only. At the title (netplay.cpp), on the game's
+// thread and with the card out of the library's hands: it reads directory and FAT anew at its next mount. A new one takes the
+// system file (options, records, what is unlocked) along. The card that is in now: 0 the player's own, 1 the one for two.
+extern "C" int re4_card_side(int online)
+{
+    static int side;
+    static unsigned char dir[64], system[8 * RE4_CARD_BLOCK];
+    if (online < 0 || online == side || getenv("RE4_MEMCARD")) {
+        return side;
+    }
+    int attached;
+    memcpy(&attached, __CARDBlock, sizeof(attached));
+    if (attached) {
+        return side;
+    }
+    static Re4CardFile files[128];
+    int have = 0;
+    if (online) {
+        const int n = re4_card_list(files, 128);
+        for (int i = 0; i < n && !have; i++) {
+            if (strcmp(files[i].name, "bh4_system") == 0) have = re4_card_read(files[i].index, dir, system, sizeof(system));
+        }
+    }
+    re4_memcard_flush(1);
+    char path[1200];
+    snprintf(path, sizeof(path), "%s/memcard/%s.bin", re4_data_dir(), online ? "online" : "card-a");
+    re4_memcard_open(path);
+    side = online ? 1 : 0;
+    const int n = re4_card_list(files, 128);
+    bool there = false;
+    for (int i = 0; i < n; i++) {
+        there = there || strcmp(files[i].name, "bh4_system") == 0;
+    }
+    if (have > 0 && !there) {
+        re4_log("memcard: the system file onto the card for two players: %d", re4_card_write(dir, system, 0));
+    }
+    re4_log("memcard: %s, %d files", online ? "the card for two players" : "the player's own card", n);
+    return side;
+}
+
+namespace {
 
 // PADRead, once per game frame, on the game's thread.
 void frameHook(unsigned frame)
@@ -778,7 +825,7 @@ int re4_core_cheat_action(int what)
     if (what == 25) return re4_instant_play_seconds();
     // 30..35: two players (24.12.2026, runtime/netplay.cpp re4_net_command), any thread
     // (36..39 the room before the game, 27.12.2026)
-    if (what >= 30 && what <= 39) return re4_net_command(what);
+    if ((what >= 30 && what <= 39) || what == 46) return re4_net_command(what);  // 46 ready to go on where the two were
     // 40..45: who is seen in Ashley's part (24.12.2026, runtime/netplay.cpp), any thread
     if (what >= 40 && what <= 45) return re4_double_choose(what - 40);
     // 50..53: "Enemy challenge" (25.12.2026, runtime/challenge.cpp), any thread

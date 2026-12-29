@@ -55,6 +55,9 @@ extern "C" {
 int re4_os_run(int (*entry)());  // runtime/os_thread.cpp
 s32 CARDFormatAsync(s32 chan, CARDCallback callback);
 void re4_memcard_open(const char* path);
+int re4_card_side(int online);       // runtime/core_api.cpp
+const char* re4_data_dir(void);
+int mkdir(const char* path, unsigned mode);
 void re4_exi_deliver(void);
 void re4_log(const char* fmt, ...);
 int re4_mem1_init(void);
@@ -572,6 +575,41 @@ extern "C" int re4probe_card_test(void)
     readFile("bh4_system", kSystemSize, 1);
     readFile("bh4_data00", kDataSize, 3);
     CHECK(CARDUnmount(0) == CARD_RESULT_READY);
+
+    // the card for two players (core_api.cpp re4_card_side): not while the library holds the slot; a new one with the
+    // system file and no save; what is saved there is not on the player's own card
+    if (!getenv("RE4_MEMCARD")) {
+        char folder[300], own[340], two[340];
+        snprintf(folder, sizeof(folder), "%s/memcard", re4_data_dir());
+        snprintf(own, sizeof(own), "%s/card-a.bin", folder);
+        snprintf(two, sizeof(two), "%s/online.bin", folder);
+        mkdir(re4_data_dir(), 0775);
+        mkdir(folder, 0775);
+        const bool mine = access(own, F_OK) != 0 && access(two, F_OK) != 0;  // (never over somebody's card)
+        if (mine) {
+            CHECK(mount() == CARD_RESULT_READY);
+            CHECK(re4_card_side(1) == 0);
+            CHECK(CARDUnmount(0) == CARD_RESULT_READY);
+            CHECK(re4_card_side(1) == 1);
+            CHECK(mount() == CARD_RESULT_READY && check() == CARD_RESULT_READY);
+            CHECK(freeBlocks() == 251 - 1);
+            readFile("bh4_system", kSystemSize, 1);
+            CHECK(makeFile("bh4_data07", kDataSize, 9));
+            CHECK(CARDUnmount(0) == CARD_RESULT_READY);
+            CHECK(re4_card_side(0) == 0);
+            CHECK(mount() == CARD_RESULT_READY);
+            CHECK(CARDOpen(0, "bh4_data07", &fi) == CARD_RESULT_NOFILE);
+            CHECK(CARDUnmount(0) == CARD_RESULT_READY);
+            CHECK(re4_card_side(1) == 1 && mount() == CARD_RESULT_READY);
+            readFile("bh4_data07", kDataSize, 9);
+            CHECK(CARDUnmount(0) == CARD_RESULT_READY);
+            CHECK(re4_card_side(0) == 0);
+            unlink(own);
+            unlink(two);
+        } else {
+            re4_log("card-test: a memory card lies in %s: the card for two not tried", folder);
+        }
+    }
 
     // the synchronous calls on an OS thread, on a card of their own
     snprintf(gSyncPath, sizeof(gSyncPath), "%s.sync", path);

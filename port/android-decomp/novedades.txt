@@ -1,5 +1,12 @@
 [es]
 - Versión 1.4.1.
+- Cooperativo: si el teléfono se quedaba sin espacio para los mods, los cuerpos no se dibujaban y solo se veía la pistola. Corregido; también el menú clásico que aparecía al salir del multijugador.
+- Cooperativo: las partidas online se guardan aparte de las tuyas, y el juego recuerda dónde estaban los dos. "Volver a la partida" en la ventana Cooperativo los reúne otra vez sin código nuevo.
+- Cooperativo: las cinemáticas se saltan cuando los dos lo piden.
+- Los dos equipos necesitan esta misma versión.
+- Corregido: el juego se cerraba al empezar con HUNK cuando su skin venía del juego de venta.
+- Los atajos de armas empiezan vacíos en una partida nueva.
+- Mods sin imagen propia muestran la de la biblioteca.
 - Disparo rápido de Resident Evil 6: con pistola o magnum, pulsa apuntar y disparar casi a la vez; Leon gira hacia el enemigo más cercano, también detrás (pide el paquete de combate v28 y "Puños y patadas").
 - Leon herido camina derecho; las pistolas recuperan la recarga anterior (paquete v28).
 - Sin arma, con cuchillo o con granadas, Leon da las mismas patadas que con pistola.
@@ -30,6 +37,13 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- Co-op: when the phone ran out of room for the mods, bodies were not drawn and only the pistol was seen. Fixed; so is the classic menu that came up after leaving a two-player game.
+- Co-op: online games are saved apart from your own, and the game remembers where you two were. "Back to the game" in the Co-op window brings you together again without a new code.
+- Co-op: cutscenes are skipped when both players ask for it.
+- Both devices need this same version.
+- Fixed: the game closed when starting as HUNK with a skin made from the sold game.
+- The weapon shortcuts start empty in a new game.
+- Mods without a picture of their own show the library's.
 - Resident Evil 6's quick shot: with a handgun or magnum press aim and fire almost together; Leon turns to the nearest enemy, also behind him (needs the combat pack v28 and "Fists and kicks").
 - Leon hurt walks straight; the handguns have their former reload again (pack v28).
 - With empty hands, the knife or grenades Leon kicks as with a handgun.

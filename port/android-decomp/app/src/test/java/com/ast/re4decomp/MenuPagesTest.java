@@ -352,9 +352,9 @@ public class MenuPagesTest {
       final boolean[] far = {false}, server = {true}, left = {false};
       final int[] told = {-1}, state = {0};
       final java.util.List<Integer> lobby = new java.util.ArrayList<>();
-      final boolean[] fresh = {false};
+      final int[] begins = {0};
       final CoopRoom room = new CoopRoom(new CoopRoom.Server() {
-        @Override public String open(String link) { return "K7M4PX"; }
+        @Override public String open(String link, String wanted) { return "K7M4PX"; }
         @Override public String enter(String code, String link) throws java.io.IOException {
           if (!code.equals("K7M4PX")) throw new CoopRoom.No("no-room");
           return "CE4-HOST";
@@ -376,8 +376,11 @@ public class MenuPagesTest {
         @Override public CoopRoom room() { return server[0] ? room : null; }
         @Override public int state() { return state[0]; }
         @Override public void room(int command) { lobby.add(command); }
-        @Override public boolean beginNew() { return fresh[0]; }
-        @Override public void beginNew(boolean on) { fresh[0] = on; }
+        @Override public int begin() { return begins[0]; }
+        @Override public void begin(int what) { begins[0] = what; }
+        @Override public boolean hasPlace() { return true; }
+        @Override public boolean hasBack() { return true; }
+        @Override public void goBack() { choose(TwoPlayers.JOIN, false); }
         @Override public TwoPlayers.Mods mods() { return null; }
         @Override public int shared() { return 2; }
         @Override public void chooseShared(Runnable then) { then.run(); }

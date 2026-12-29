@@ -44,9 +44,14 @@ final class CoopScreen extends AppWindow {
     void character(int index);
     /** TwoPlayers.READY_LAST ... START. */
     void room(int command);
-    /** Whether one begins with a new game instead of the latest save. */
-    boolean beginNew();
-    void beginNew(boolean on);
+    /** What one begins with (TwoPlayers.BEGIN_LAST ...). */
+    int begin();
+    void begin(int what);
+    /** The place the two were at is noted. */
+    boolean hasPlace();
+    /** A game to go back to, and back: the same role, connection and letters. */
+    boolean hasBack();
+    void goBack();
     /** Back to the game, the app menu too. */
     void game();
     /** The app menu's page with the rest. */
@@ -69,7 +74,7 @@ final class CoopScreen extends AppWindow {
   private final TextView goLine, hints;
   private long lookingSince;
   private int character;
-  private boolean warned, characterChanged;
+  private boolean warned, characterChanged, goingBack;
 
   CoopScreen(Activity activity, String version, Host host) {
     super(activity);
@@ -143,7 +148,7 @@ final class CoopScreen extends AppWindow {
     lobby.setPadding(dp(12), dp(5), dp(6), dp(5));
     lobby.setBackground(shape(0xff121614, CoreMenu.GOLD, 6));
     go = button("", 17, v -> go());
-    begin = button("", 13, v -> { host.beginNew(!host.beginNew()); if ((host.state() & TwoPlayers.READY) != 0) ready(); refresh(); });
+    begin = button("", 13, v -> { host.begin((host.begin() + 1) % (host.hasPlace() ? 3 : 2)); if ((host.state() & TwoPlayers.READY) != 0) ready(); refresh(); });
     goLine = text("", 12, CoreMenu.MUTED, false);
     LinearLayout.LayoutParams lineAt = new LinearLayout.LayoutParams(0, -2, 1);
     lineAt.setMarginEnd(dp(8));
@@ -264,15 +269,22 @@ final class CoopScreen extends AppWindow {
     else secondLine.setText(!together ? R.string.ingame_coop_second_line : there ? R.string.ingame_lobby_he_plays
         : his ? R.string.ingame_lobby_he_ready : R.string.ingame_lobby_he_not);
     secondLine.setTextColor(his || there ? GREEN_INK : at.isEmpty() ? CoreMenu.MUTED : CoreMenu.INK);
-    lobby.setVisibility(role == TwoPlayers.OFF || here ? View.GONE : View.VISIBLE);
+    final boolean back = role == TwoPlayers.OFF && !here && host.hasBack();
+    lobby.setVisibility((role == TwoPlayers.OFF || here) && !back ? View.GONE : View.VISIBLE);
+    begin.setVisibility(back ? View.GONE : View.VISIBLE);
     hints.setVisibility(lobby.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
     info.setVisibility(together ? View.GONE : View.VISIBLE);
     if (together) codeBox.setVisibility(View.GONE);  // nobody else can come: the room for the rest
-    go.setText(there ? R.string.ingame_lobby_enter : ready && his && hosts ? R.string.ingame_lobby_start : ready ? R.string.ingame_lobby_ready_on : R.string.ingame_lobby_ready);
+    go.setText(back ? R.string.ingame_lobby_back : there ? R.string.ingame_lobby_enter : ready && his && hosts ? R.string.ingame_lobby_start : ready ? R.string.ingame_lobby_ready_on : R.string.ingame_lobby_ready);
     go.setSelected(ready);
-    begin.setText(host.beginNew() ? R.string.ingame_lobby_with_new : R.string.ingame_lobby_with_last);
-    goLine.setText(there ? R.string.ingame_lobby_enter_line : !ready ? R.string.ingame_lobby_line : !his ? R.string.ingame_lobby_wait_other
+    begin.setText(host.begin() == TwoPlayers.BEGIN_NEW ? R.string.ingame_lobby_with_new : host.begin() == TwoPlayers.BEGIN_BACK ? R.string.ingame_lobby_with_back : R.string.ingame_lobby_with_last);
+    goLine.setText(back ? R.string.ingame_lobby_back_line : there ? R.string.ingame_lobby_enter_line : !ready ? R.string.ingame_lobby_line : !his ? R.string.ingame_lobby_wait_other
         : hosts ? R.string.ingame_lobby_both : R.string.ingame_lobby_wait_host);
+    if (goingBack && together && !here && (now & TwoPlayers.STARTS) == 0 && (there || hosts && his)) {
+      goingBack = false;  // (both came back, or the other one never left: no more buttons)
+      if (!ready) ready();
+      host.room(TwoPlayers.START);
+    }
     if ((now & TwoPlayers.STARTS) != 0 && !here) { toGame(); return; }  // (the title's menu does the rest by itself)
     // (DevJunior, 27.12.2026: "nunca se encontraban, seguían buscando") after a while what to look at, and this device's address
     if (role == TwoPlayers.OFF || far || !TwoPlayers.looksHere(now)) lookingSince = 0;
@@ -326,6 +338,7 @@ final class CoopScreen extends AppWindow {
   /** The chosen one again: off. */
   private void role(int role) {
     typed = "";
+    goingBack = false;
     boolean on = TwoPlayers.chosen() != role;
     host.choose(on ? role : TwoPlayers.OFF, host.internet());
     refresh();
@@ -393,11 +406,20 @@ final class CoopScreen extends AppWindow {
     characterChanged = false;
   }
 
-  private void ready() { host.room(host.beginNew() ? TwoPlayers.READY_NEW : TwoPlayers.READY_LAST); }
+  private void ready() { host.room(TwoPlayers.ready(host.begin())); }
 
   /** The large button: ready, not any more, both off, or into the other one's running game. */
   private void go() {
     int now = host.state();
+    if (TwoPlayers.chosen() == TwoPlayers.OFF) {
+      if (!host.hasBack()) return;
+      host.goBack();
+      if (host.hasPlace()) host.begin(TwoPlayers.BEGIN_BACK);
+      goingBack = true;
+      ready();
+      refresh();
+      return;
+    }
     boolean together = TwoPlayers.together(now), ready = (now & TwoPlayers.READY) != 0;
     if (together && (now & TwoPlayers.THERE) != 0) { ready(); host.room(TwoPlayers.START); }
     else if (!ready) ready();

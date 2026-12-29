@@ -21,8 +21,8 @@ final class CoopRoom {
   }
 
   interface Server {
-    /** Opens a room: its letters. */
-    String open(String link) throws IOException;
+    /** Opens a room: its letters; `wanted` those of the room from before, "" any. */
+    String open(String link, String wanted) throws IOException;
     /** Goes in: the host's long code. */
     String enter(String code, String link) throws IOException;
     /** Tells the own long code: the other one's, "" while nobody is there. */
@@ -47,8 +47,11 @@ final class CoopRoom {
   private int role, turn;
   /** Host: the room's letters once it is open. Join: the letters typed. */
   private String code = "", called = "", problem = "";
-  private boolean in, busy, offline;
-  private long next, since = -1;
+  private boolean in, busy, offline, again;
+  /** Host, going back to a game: the letters the other one knows. */
+  private String wanted = "";
+  private long next, since = -1, lastTick;
+  private int misses;
 
   CoopRoom(Server server, Net net, Executor worker, Executor main) {
     this.server = server; this.net = net; this.worker = worker; this.main = main;
@@ -80,7 +83,17 @@ final class CoopRoom {
   /** The server does not answer; it is asked again. */
   boolean offline() { return offline; }
 
-  void host() { begin(HOST, ""); }
+  void host() { host(""); }
+
+  /** The room of the game from before again, with the letters the other one has ("" none). */
+  void host(String letters) { begin(HOST, ""); wanted = normal(letters); }
+
+  /** Back into the host's room, who may come back later: a room that is not there yet is waited for. */
+  boolean joinAgain(String text) {
+    if (!join(text)) return false;
+    again = true;
+    return true;
+  }
 
   /** false: that is no code. */
   boolean join(String text) {
@@ -101,9 +114,10 @@ final class CoopRoom {
     final String left = role == HOST || in ? code : "";
     turn++;
     role = NONE;
-    code = called = problem = "";
-    in = busy = offline = false;
+    code = called = problem = wanted = "";
+    in = busy = offline = again = false;
     next = 0;
+    misses = 0;
     since = -1;
     if (left.isEmpty()) return;
     worker.execute(() -> { try { server.leave(left); } catch (IOException | RuntimeException e) { /* it forgets the room by itself */ } });
@@ -113,15 +127,24 @@ final class CoopRoom {
 
   /** `now` in ms, of a clock that only goes on. */
   void tick(long now) {
+    lastTick = now;
+    if (role == JOIN && !busy && next == Long.MAX_VALUE && !net.together()) {
+      // the host's room is gone and now he is too: he may come back with the same letters
+      in = false;
+      again = true;
+      next = now;
+      since = now;
+    }
     if (role == NONE || busy || now < next) return;
     final String link = net.link();
     if (link.isEmpty()) return;  // (the own address is still being asked for)
     if (since < 0) since = now;
     if (role == HOST && code.isEmpty()) {
-      ask(now, () -> server.open(link), got -> code = got);
+      final String same = wanted;
+      ask(now, () -> server.open(link, same), got -> code = wanted = got);
     } else if (role == JOIN && !in) {
       final String letters = code;
-      ask(now, () -> server.enter(letters, link), got -> { in = true; call(got); });
+      ask(now, () -> server.enter(letters, link), got -> { in = true; called = ""; call(got); });
     } else {
       final String letters = code;
       ask(now, () -> server.keep(letters, link), this::call);
@@ -166,6 +189,13 @@ final class CoopRoom {
       // the host's room ran out while the phone slept: a new one with a new code; together: it is not needed any more
       if (role == HOST) code = "";
       else next = Long.MAX_VALUE;
+      return;
+    }
+    if (type.equals("no-room") && role == JOIN && (again || in)) {
+      in = false;
+      again = true;
+      next = Math.max(next, lastTick + 5_000);  // (30 tries an hour are allowed for letters that lead nowhere)
+      if (++misses > 5) next = lastTick + 60_000 * 2;
       return;
     }
     if (type.startsWith("http-") || type.equals("server")) { offline = true; return; }

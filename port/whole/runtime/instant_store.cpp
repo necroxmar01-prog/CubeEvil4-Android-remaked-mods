@@ -120,7 +120,7 @@ extern "C" int re4_bench_place_payload(unsigned char* out)
     return convert(out, 0);
 }
 
-extern "C" int re4_instant_perform(int operation, Re4InstantInfo* info)
+static int perform(const char* slot, bool own, int operation, Re4InstantInfo* info)
 {
     if (!info)
         return RE4_INSTANT_BAD;
@@ -128,7 +128,7 @@ extern "C" int re4_instant_perform(int operation, Re4InstantInfo* info)
     char directory[1024], path[1100], temporary[1120];
     if (snprintf(directory, sizeof(directory), "%s/instant", re4_data_dir()) >= (int) sizeof(directory))
         return RE4_INSTANT_IO;
-    snprintf(path, sizeof(path), "%s/slot-0.ce4save", directory);
+    snprintf(path, sizeof(path), "%s/%s.ce4save", directory, slot);
     snprintf(temporary, sizeof(temporary), "%s.tmp", path);
     unsigned char* file = gFile;
     const int previous = readSlot(path, file, info);
@@ -180,9 +180,13 @@ extern "C" int re4_instant_perform(int operation, Re4InstantInfo* info)
         fsync(dirfd);
         close(dirfd);
     }
-    re4_instant_game_saved();
+    if (own)
+        re4_instant_game_saved();
     const int result = readSlot(path, file, info);
     info->canSave = ready;
     info->canLoad = result == RE4_INSTANT_OK;
     return result;
 }
+
+extern "C" int re4_instant_perform(int operation, Re4InstantInfo* info) { return perform("slot-0", true, operation, info); }
+extern "C" int re4_instant_together(int operation, Re4InstantInfo* info) { return perform("online", false, operation, info); }

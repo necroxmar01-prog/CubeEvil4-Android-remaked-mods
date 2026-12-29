@@ -49,6 +49,8 @@ final class ModsScreen extends AppWindow {
     /** The installed packs; called off the main thread. */
     List<ModList.Row> rows();
     long free();
+    /** The library's picture of a pack that has none of its own, null none; off the main thread, it may ask the network. */
+    byte[] libraryPicture(ModList.Row row);
     /** On or off; the packs switched off for it, null when it failed. */
     String[] turn(String folder, boolean on);
     /** Its weapons or its songs (the menu's own boxes); refresh() afterwards. */
@@ -201,7 +203,11 @@ final class ModsScreen extends AppWindow {
         read = true;
         space = s(R.string.ingame_shop_foot, String.format(Locale.getDefault(), "%.1f GB", free / 1073741824.0), rows.size());
         fill();
-        for (ModList.Row r : rows) if (r.picture != null && !pictures.containsKey(key(r))) load(r);
+        List<ModList.Row> bare = new ArrayList<>();
+        for (ModList.Row r : rows) if (!pictures.containsKey(key(r))) { if (r.picture != null) load(r); else { pictures.put(key(r), null); bare.add(r); } }
+        if (!bare.isEmpty()) new Thread(() -> {  // (not on `work`: a slow network must not hold the switches)
+          for (ModList.Row r : bare) { if (gone) return; byte[] data = host.libraryPicture(r); if (data != null) shown(key(r), decode(data)); }
+        }, "mods-library-pictures").start();
       });
     });
   }
@@ -217,7 +223,7 @@ final class ModsScreen extends AppWindow {
     try { work.execute(what); } catch (RejectedExecutionException closed) { /* the window went */ }
   }
 
-  private static String key(ModList.Row r) { return r.picture.getPath() + "|" + r.picture.lastModified(); }
+  private static String key(ModList.Row r) { return r.picture == null ? "library|" + r.folder : r.picture.getPath() + "|" + r.picture.lastModified(); }
 
   private void load(ModList.Row r) {
     final String key = key(r);
@@ -227,26 +233,32 @@ final class ModsScreen extends AppWindow {
       try (InputStream in = ShopFile.open(r.picture)) {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         ShopFile.copy(in, b);
-        byte[] data = b.toByteArray();
-        BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inJustDecodeBounds = true;
-        BitmapFactory.decodeByteArray(data, 0, data.length, o);
-        o.inSampleSize = Math.max(1, Integer.highestOneBit(Math.max(1, Math.min(o.outWidth / dp(84), o.outHeight / dp(48)))));
-        o.inJustDecodeBounds = false;
-        o.inPreferredConfig = Bitmap.Config.RGB_565;
-        got = BitmapFactory.decodeByteArray(data, 0, data.length, o);
+        got = decode(b.toByteArray());
       } catch (IOException | RuntimeException e) {
         android.util.Log.w("RE4Mods", "mods: no picture of " + r.folder + ": " + e);
       }
-      final Bitmap b = got;
-      if (b != null) main.post(() -> {
-        if (gone) return;
-        pictures.put(key, b);
-        View v = list.findViewWithTag(key);
-        if (!(v instanceof ImageView)) return;
-        ((ImageView) v).setImageBitmap(b);
-        ((ViewGroup) v.getParent()).getChildAt(0).setVisibility(View.GONE);  // the letters below it
-      });
+      shown(key, got);
+    });
+  }
+
+  private Bitmap decode(byte[] data) {
+    BitmapFactory.Options o = new BitmapFactory.Options();
+    o.inJustDecodeBounds = true;
+    BitmapFactory.decodeByteArray(data, 0, data.length, o);
+    o.inSampleSize = Math.max(1, Integer.highestOneBit(Math.max(1, Math.min(o.outWidth / dp(84), o.outHeight / dp(48)))));
+    o.inJustDecodeBounds = false;
+    o.inPreferredConfig = Bitmap.Config.RGB_565;
+    return BitmapFactory.decodeByteArray(data, 0, data.length, o);
+  }
+
+  private void shown(String key, Bitmap b) {
+    if (b != null) main.post(() -> {
+      if (gone) return;
+      pictures.put(key, b);
+      View v = list.findViewWithTag(key);
+      if (!(v instanceof ImageView)) return;
+      ((ImageView) v).setImageBitmap(b);
+      ((ViewGroup) v.getParent()).getChildAt(0).setVisibility(View.GONE);  // the letters below it
     });
   }
 
@@ -314,7 +326,7 @@ final class ModsScreen extends AppWindow {
     TextView letters = text(r.songs > 0 && r.picture == null ? "♪" : ShopScreen.letters(r.name), 18, GOLD, true);
     letters.setGravity(Gravity.CENTER);
     frame.addView(letters, new FrameLayout.LayoutParams(-1, -1));
-    if (r.picture != null) {
+    {
       ImageView p = new ImageView(activity);
       p.setScaleType(ImageView.ScaleType.CENTER_CROP);
       p.setTag(key(r));

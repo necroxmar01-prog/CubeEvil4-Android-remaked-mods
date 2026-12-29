@@ -43,6 +43,9 @@ final class PlayerWipe {
     File card = cardFile(gameRoot), instant = PlayerBackup.instantFile(gameRoot);
     StringBuilder note = new StringBuilder("delete all data as asked in the menu: ");
     note.append(delete(card, "memory card")).append(", ").append(delete(instant, "instant save"));
+    // the two players' own card and place (28.12.2026)
+    note.append(", ").append(delete(new File(card.getParentFile(), "online.bin"), "two players' memory card"))
+        .append(", ").append(delete(TwoPlayers.place(gameRoot), "two players' place"));
     File achievements = new File(gameRoot, Achievements.FILE);
     note.append(", ").append(delete(achievements, "achievements"));
     for (String part : new String[] {".tmp", ".bad"}) {

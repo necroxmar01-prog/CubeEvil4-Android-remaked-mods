@@ -397,6 +397,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
             : (state & 64) == 0 ? R.string.ingame_two_start_here : R.string.ingame_two_joined, Toast.LENGTH_LONG).show();
       }
       if (here) twoPlayersMods();
+      if (here && (state & TwoPlayers.HERE) != 0) keepBack();
       main.postDelayed(this, 1500);
     }
   };
@@ -421,6 +422,16 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     } catch (RuntimeException e) {
       Log.w(TAG, "keeping the Wi-Fi awake: " + e);
     }
+  }
+  /** While the two play: what brings both back later without another code. */
+  private void keepBack() {
+    SharedPreferences game = getSharedPreferences(GAME_PREFS, MODE_PRIVATE);
+    boolean far = game.getBoolean(TwoPlayers.INTERNET, false);
+    CoopRoom room = far ? coopRoom() : null;
+    String letters = room == null ? "" : room.code().isEmpty() ? room.wanted() : room.code();
+    String now = TwoPlayers.back(TwoPlayers.chosen(), far, letters);
+    if (TwoPlayers.back(now) == null || now.equals(game.getString(TwoPlayers.BACK, "")) && game.getInt(TwoPlayers.BEGIN, 0) == TwoPlayers.BEGIN_BACK) return;
+    game.edit().putString(TwoPlayers.BACK, now).putInt(TwoPlayers.BEGIN, TwoPlayers.BEGIN_BACK).apply();
   }
   private boolean askingMods;
   /** The other player's packs that are missing here: asked once for each offer, and a word when they are in or not. */
@@ -2651,8 +2662,22 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       }
       @Override public CoopRoom room() { return coopRoom(); }
       @Override public void room(int command) { CoreBridge.cheatAction(command); }
-      @Override public boolean beginNew() { return game.getBoolean(TwoPlayers.BEGIN_NEW, false); }
-      @Override public void beginNew(boolean on) { game.edit().putBoolean(TwoPlayers.BEGIN_NEW, on).apply(); }
+      @Override public int begin() {
+        int what = game.getInt(TwoPlayers.BEGIN, TwoPlayers.BEGIN_LAST);
+        return what == TwoPlayers.BEGIN_BACK && !hasPlace() ? TwoPlayers.BEGIN_LAST : what;
+      }
+      @Override public void begin(int what) { game.edit().putInt(TwoPlayers.BEGIN, what).apply(); }
+      @Override public boolean hasPlace() { return TwoPlayers.place(gameRoot()).isFile(); }
+      @Override public boolean hasBack() { return TwoPlayers.back(game.getString(TwoPlayers.BACK, "")) != null; }
+      @Override public void goBack() {
+        String[] kept = TwoPlayers.back(game.getString(TwoPlayers.BACK, ""));
+        if (kept == null) return;
+        boolean far = kept[1].equals("1");
+        choose(Integer.parseInt(kept[0]), far);
+        CoopRoom room = far ? coopRoom() : null;
+        if (room != null) { if (kept[0].equals("1")) room.host(kept[2]); else room.joinAgain(kept[2]); }
+        Log.i(TAG, "two players: back to the game from before");
+      }
       @Override public int state() { return TwoPlayers.state(); }
       @Override public TwoPlayers.Mods mods() { return TwoPlayers.chosen() == TwoPlayers.OFF ? null : TwoPlayers.mods(); }
       @Override public int shared() { return TwoPlayers.shared(game, menuHost.sharablePacks()).size(); }
@@ -2696,6 +2721,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         for (String name : ModStore.packs(root)) out.add(ModList.row(ModSwitch.pack(ModStore.dir(root), name)));
         return out;
       }
+      @Override public byte[] libraryPicture(ModList.Row row) { return ModShop.pictureOf(CoreActivity.this, row); }
       @Override public long free() { return ModStore.dir(root).getParentFile().getUsableSpace(); }
       @Override public String[] turn(String folder, boolean on) { return menuHost.setModOn(folder, on); }
       @Override public void choose(ModList.Row row) { if (menu != null) menu.chooseMod(row.folder); }
@@ -5220,6 +5246,8 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     rumbleLevel = 0;
   }
 
+  private int sceneVotes;
+  private long sceneVotesAt;
   private int touchShows, touchShowsFor;  // CoreBridge.touchScene and the prompt, and for how many looks
 
   /**
@@ -5259,6 +5287,13 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       }
       // the scope or the binoculars (bit 6, cores since 12.11.2026): the mouse's movement keeps off the C stick
       setZoomView((r & 0x40) != 0);
+      // two players and a cutscene (28.12.2026): who wants it over, while one of them does
+      final int votes = CoreBridge.sceneVotes();
+      if (votes != 0 && (votes != sceneVotes || now - sceneVotesAt > 1000)) {
+        sceneVotesAt = now;
+        screenNote.show(getString((votes & 1) != 0 ? R.string.ingame_vote_mine : R.string.ingame_vote_his));
+      }
+      sceneVotes = votes;
       int frames = r >>> 8;
       if (frames != rumbleFrames) {
         rumbleFrames = frames;

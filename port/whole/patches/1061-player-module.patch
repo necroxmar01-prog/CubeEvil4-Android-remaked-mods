@@ -1,0 +1,14 @@
+# Patch 1061 (DevJunior, 28.12.2026: "no puedo utilizar a hunk"): read.cpp ReadPlayerData: the REL in a character's archive is linked as
+# that character's module, also when a skin made from the sold game brings that version's module number (runtime/os_link.cpp
+# re4_player_module, declared in re4_whole_prelude.h).
+
+--- a/src/game/read.cpp
++++ b/src/game/read.cpp
+@@ -722,6 +722,7 @@
+         ReleasePlData();
+         pArc = (void*) data;
+         pModule = (OSModuleHeader*) (*(u32*) (data + 4) + (u32) data);
++        re4_player_module(type, pModule); /* port (patch 1061): a skin made from the sold game has other numbers */
+         dataSize = (u32) pModule - (u32) data;
+         bssSize = size - dataSize;
+         size = dataSize;

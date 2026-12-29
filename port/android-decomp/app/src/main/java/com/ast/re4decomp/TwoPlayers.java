@@ -110,11 +110,27 @@ final class TwoPlayers {
 
   /** Bits 0..3 the connection, 4 this device hosts, 5 both play in the same room, 6 a game runs here, 7 one on the other device, 8..15 the delay in ms. */
   /** The room before the game: ready with the latest save or a new game, not ready, off we go (netplay.cpp re4_net_command). */
-  static final int READY_LAST = 36, READY_OFF = 37, START = 38, READY_NEW = 39;
+  static final int READY_LAST = 36, READY_OFF = 37, START = 38, READY_NEW = 39, READY_BACK = 46;
   /** In state(): this game runs, the other one's does; who is ready; both are starting. */
   static final int HERE = 0x40, THERE = 0x80, READY = 1 << 28, HIS_READY = 1 << 29, STARTS = 1 << 30;
-  /** The preference of what one begins with: a new game instead of the latest save. */
-  static final String BEGIN_NEW = "two_players_new_game";
+  /** The preference of what one begins with: the latest save, a new game, where the two were (instant/online.ce4save). */
+  static final String BEGIN = "two_players_begin";
+  static final int BEGIN_LAST = 0, BEGIN_NEW = 1, BEGIN_BACK = 2;
+  static int ready(int begin) { return begin == BEGIN_NEW ? READY_NEW : begin == BEGIN_BACK ? READY_BACK : READY_LAST; }
+
+  /** The game two had together last, to go back to it (DevJunior, 28.12.2026: "la forma de regresar a la partida online que
+   *  estábamos sin necesidad de armar otra"): "role|internet|letters", "" none. */
+  static final String BACK = "two_players_back";
+  static String back(int role, boolean internet, String letters) { return role + "|" + (internet ? 1 : 0) + "|" + letters; }
+  /** The three of them; null: nothing one could go back to. */
+  static String[] back(String kept) {
+    String[] p = (kept == null ? "" : kept).split("\\|", -1);
+    if (p.length != 3 || !p[0].equals("1") && !p[0].equals("2")) return null;
+    return p[1].equals("1") && p[2].isEmpty() ? null : p;
+  }
+
+  /** Where the two were, noted by the core while they play. */
+  static java.io.File place(java.io.File gameRoot) { return new java.io.File(new java.io.File(gameRoot, "instant"), "online.ce4save"); }
 
   static int state() { return chosen == OFF ? 0 : CoreBridge.cheatAction(STATE); }
 

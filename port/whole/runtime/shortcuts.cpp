@@ -97,6 +97,8 @@ bool fits(u16 id)
     return kindOf(id) >= 0 || type == 1 || type == 3;
 }
 
+bool gFresh;  // a new game began (re4_shortcut_new_game)
+
 int placeOf(u16 id)
 {
     for (int i = 0; i < 8; i++) {
@@ -150,6 +152,14 @@ void fill()
 {
     if (!gRead) {
         read();
+    }
+    // (DevJunior, 28.12.2026: "a veces el atajo para las armas se queda guardado al iniciar una nueva partida") a new game: its own
+    if (gFresh) {
+        gFresh = false;
+        memset(gPlace, 0, sizeof(gPlace));
+        gSetting = 0;
+        gChanged = true;
+        re4_log("shortcuts: a new game: the places anew");
     }
     for (int i = 0; i < kKinds; i++) {
         const u16 id = kKind[i].id;
@@ -237,6 +247,8 @@ void drawCase(void*) { re4_cross_draw(1); }
 }  // namespace
 
 extern "C" {
+
+void re4_shortcut_new_game(void) { gFresh = true; }
 
 // quick_slots.cpp, a direction pressed (0 up, 1 right, 2 down, 3 left): what to take, 0 nothing new; the cross shows
 cItem* re4_shortcut_pick(int dir)

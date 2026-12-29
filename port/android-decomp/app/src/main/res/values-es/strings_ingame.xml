@@ -1221,6 +1221,11 @@
     <string name="ingame_lobby_enter">Entrar a su partida</string>
     <string name="ingame_lobby_with_last">Empezar con: última partida</string>
     <string name="ingame_lobby_with_new">Empezar con: partida nueva</string>
+    <string name="ingame_lobby_with_back">Empezar con: donde nos quedamos</string>
+    <string name="ingame_lobby_back">Volver a la partida</string>
+    <string name="ingame_lobby_back_line">Tu partida online está guardada. Vuelve sin armar otra.</string>
+    <string name="ingame_vote_mine">Saltar escena: 1 de 2. Falta el otro jugador.</string>
+    <string name="ingame_vote_his">El otro jugador quiere saltar la escena (1 de 2).</string>
     <string name="ingame_lobby_line">Cuando los dos estén listos, el anfitrión inicia la partida.</string>
     <string name="ingame_lobby_wait_other">Esperando a que el otro jugador esté listo.</string>
     <string name="ingame_lobby_wait_host">Los dos están listos. El anfitrión inicia la partida.</string>

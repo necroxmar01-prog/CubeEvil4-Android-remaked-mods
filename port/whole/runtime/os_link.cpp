@@ -204,6 +204,22 @@ int re4_rel_header_to_host(void* rel)
     return 1;
 }
 
+// Patch 1061 (read.cpp ReadPlayerData): the module in a player's archive is the one of the character `type`, whatever its number
+// says. Skins made from the sold game's files carry that version's numbers (DevJunior, 28.12.2026: "no puedo utilizar a hunk":
+// pl06's 84 is wep00 here, so HUNK had no figure and the room's start jumped to 0).
+void re4_player_module(int type, void* rel)
+{
+    static const char* const kPlayer[6] = {0, 0, "pl02", "pl06", "pl0a", "pl0d"};
+    const char* const name = type >= 0 && type < 6 ? kPlayer[type] : 0;
+    const unsigned id = name ? re4_module_id(name) : 0;
+    ModuleHeader* h = (ModuleHeader*) rel;
+    if (!id || re4_rel_header_to_host(h) < 0 || h->info.id == id) {
+        return;
+    }
+    re4_log("OSLink: the module in %s's archive has another version's number %u: taken as %u", name, h->info.id, id);
+    h->info.id = id;
+}
+
 int OSLink(ModuleInfo* info, void* bss)
 {
     ModuleHeader* h = (ModuleHeader*) info;

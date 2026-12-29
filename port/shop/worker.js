@@ -29,7 +29,7 @@
 //   GET    /v1/mods/<id>/picture/<1..4>  approved: a picture of its page; PUT, DELETE: the owner
 //
 // Two players meet by a code of six letters (any phone with the app that is not blocked; nothing of the mods opens by it):
-//   POST   /v1/rooms              {key, link}  opens one: {code}
+//   POST   /v1/rooms              {key, link, code?}  opens one: {code}; `code` the letters of the host's room from before, if they are free
 //   POST   /v1/rooms/<code>       {key, link}  goes in: {link: the host's}
 //   PUT    /v1/rooms/<code>       {link}  either one: his own link now; the answer: {link: the other's or ''}
 //   DELETE /v1/rooms/<code>       the host closes it, the guest leaves
@@ -361,7 +361,7 @@ async function newcomer(request, url) {
   const id = await sha256(bytes(body.key));
   if (id !== request.headers.get('x-device')) throw new Problem(401, 'signature');
   await verified(copy, url, body.key);
-  return { id, key: body.key, link: body.link };
+  return { id, key: body.key, link: body.link, code: typeof body.code === 'string' && ROOM.test(body.code) ? body.code : '' };
 }
 
 async function rooms(request, env, url, code) {
@@ -380,7 +380,7 @@ async function rooms(request, env, url, code) {
     await env.DB.prepare('DELETE FROM rooms WHERE host = ?').bind(p.id).run();
     for (let i = 0; i < 5; i++) {
       // (240 is a multiple of the letters' 30: each as likely as the others)
-      const letters = [...crypto.getRandomValues(new Uint8Array(64))].filter((b) => b < 240).slice(0, 6).map((b) => ROOM_LETTERS[b % 30]).join('');
+      const letters = i === 0 && p.code ? p.code : [...crypto.getRandomValues(new Uint8Array(64))].filter((b) => b < 240).slice(0, 6).map((b) => ROOM_LETTERS[b % 30]).join('');
       const made = await env.DB.prepare('INSERT OR IGNORE INTO rooms (code, host, host_key, host_link, host_seen) VALUES (?, ?, ?, ?, ?) RETURNING code')
         .bind(letters, p.id, p.key, p.link, at).first();
       if (made) return json({ code: made.code }, 201);

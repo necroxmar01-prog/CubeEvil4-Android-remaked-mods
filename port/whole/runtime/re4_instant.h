@@ -36,6 +36,8 @@ unsigned re4_instant_game_chapter(unsigned number);
 int re4_instant_game_capture(unsigned char* data);
 int re4_instant_game_restore(const unsigned char* data);
 void re4_instant_game_saved(void);
+// The slot of the game two players had together (netplay.cpp; 28.12.2026), beside the player's own; a save there counts as none.
+int re4_instant_together(int operation, Re4InstantInfo* info);
 int re4_instant_game_tick(void);
 void re4_instant_title_tick(void* work);
 void re4_instant_game_pause(int on);

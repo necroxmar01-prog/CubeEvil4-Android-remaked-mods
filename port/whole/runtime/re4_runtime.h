@@ -36,6 +36,7 @@ unsigned re4_module_unloads(void);
  * host byte order in place. 1 = converted, 0 = was host order, -1 = no REL. */
 int re4_rel_header_to_host(void* rel);
 const char* re4_module_name(unsigned id);
+unsigned re4_module_id(const char* name); /* 0: none of that name */
 /* a section of a linked module's REL in game memory (os_link.cpp): big-endian, not relocated; 0 when there is none */
 const void* re4_module_section(const char* name, int section, unsigned* size);
 /* Adds a module id outside the original table (tests). */
@@ -243,8 +244,11 @@ void* re4_mod_shape_twin(void* info, void* model, void** skin_model);
  * overflow, Ashley's pistol, the weapon on the back) are here since upstream's 1.1.0 filled MEM1 (re4_mem1_map.h). */
 /* (24.12.2026) 16 MB more: with two players the other one's character has his own archive here, and the look chosen for
  * Ashley's part another (runtime/netplay.cpp). Address space only: a page counts once it is written. */
-#define RE4_MOD_PLACE_SIZE 0x03000000u
-#define RE4_MOD_PLACE_EM 0x02800000u
+/* (28.12.2026) 48 MB more (DevJunior: "no aparece en mi teléfono pero si aparecía en el de él"): two players with skins, their
+ * packs' items, the title's scene and the other one's villagers left no 4 MB in one piece for the primitive buffer's overflow, and
+ * the figures were not drawn. The graphics processor's texture addresses reach to 0x20000000 (patch 0920). */
+#define RE4_MOD_PLACE_SIZE 0x06000000u
+#define RE4_MOD_PLACE_EM 0x05800000u
 #define RE4_MOD_PLAYER_MAX 0x00800000u
 #define RE4_MOD_PLACE_PHYSICAL 0x04000000u
 /* A mod's weapon larger than the weapon's place (read.cpp WEP_DATA_MAX 0x70000; patch 0987, DevJunior 16.12.2026):

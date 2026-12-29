@@ -174,6 +174,8 @@ enum {
     RE4_TOUCH_SCENE_KEPT, /* one that goes on */
     RE4_TOUCH_BINOCULARS
 };
+/* bits 16 and 17 (28.12.2026): two players, a cutscene both see: this one, the other one wants it over (runtime/netplay.cpp) */
+#define RE4_CORE_SCREEN_VOTE_SHIFT 16
 #define RE4_CORE_SCREEN_NOHUD 8     /* 1.1.0: no HUD of ours now (re4_hud_off_now, health_bars.cpp: a cutscene, a
                                        film, the title and its movies, a menu, a door scene ...): no minimap */
 #define RE4_CORE_MAX_PARTS 8192

@@ -1223,6 +1223,11 @@
     <string name="ingame_lobby_enter">Rejoindre sa partie</string>
     <string name="ingame_lobby_with_last">Commencer avec\u00A0: dernière sauvegarde</string>
     <string name="ingame_lobby_with_new">Commencer avec\u00A0: nouvelle partie</string>
+    <string name="ingame_lobby_with_back">Commencer avec\u00A0: là où nous étions</string>
+    <string name="ingame_lobby_back">Revenir à la partie</string>
+    <string name="ingame_lobby_back_line">Votre partie en ligne est gardée. Revenez sans nouveau code.</string>
+    <string name="ingame_vote_mine">Passer la scène\u00A0: 1 sur 2. En attente de l\'autre joueur.</string>
+    <string name="ingame_vote_his">L\'autre joueur veut passer la scène (1 sur 2).</string>
     <string name="ingame_lobby_line">Quand vous êtes prêts tous les deux, l\'hôte lance la partie.</string>
     <string name="ingame_lobby_wait_other">En attente que l\'autre joueur soit prêt.</string>
     <string name="ingame_lobby_wait_host">Vous êtes prêts tous les deux. L\'hôte lance la partie.</string>

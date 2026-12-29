@@ -1,0 +1,13 @@
+# Patch 1062 (DevJunior, 28.12.2026: "se debería votar para saltar las cinemáticas ambos"): pad.cpp, once the frame's keys are made:
+# with two players the key that ends a cutscene counts when both pressed it (runtime/netplay.cpp re4_net_scene_key).
+
+--- a/src/game/pad.cpp
++++ b/src/game/pad.cpp
+@@ -279,6 +279,7 @@
+     Key.analogA = 0;
+     Key.analogB = 0;
+     Pad_test();
++    re4_net_scene_key(); /* port (patch 1062): two players end a cutscene together */
+     if (SpfFlagChk(pG, SPF_PL)) {
+         KeyStopFlagClear();
+     }

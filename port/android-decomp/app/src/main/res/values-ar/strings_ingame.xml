@@ -1238,6 +1238,11 @@
     <string name="ingame_lobby_enter">الدخول إلى لعبته</string>
     <string name="ingame_lobby_with_last">البدء بآخر حفظ</string>
     <string name="ingame_lobby_with_new">البدء بلعبة جديدة</string>
+    <string name="ingame_lobby_with_back">البدء من حيث توقفنا</string>
+    <string name="ingame_lobby_back">العودة إلى اللعبة</string>
+    <string name="ingame_lobby_back_line">لعبتكما عبر الإنترنت محفوظة. عد دون رمز جديد.</string>
+    <string name="ingame_vote_mine">تخطي المشهد: 1 من 2. بانتظار اللاعب الآخر.</string>
+    <string name="ingame_vote_his">اللاعب الآخر يريد تخطي المشهد (1 من 2).</string>
     <string name="ingame_lobby_line">عندما تكونان جاهزين يبدأ المضيف اللعبة.</string>
     <string name="ingame_lobby_wait_other">في انتظار أن يصبح اللاعب الآخر جاهزًا.</string>
     <string name="ingame_lobby_wait_host">كلاكما جاهز. المضيف يبدأ اللعبة.</string>

@@ -18,7 +18,7 @@ final class ModList {
 
   static final class Row {
     /** The folder (what ModSwitch takes) and what is shown. */
-    String folder = "", name = "", author = "", about = "", kind = "";
+    String folder = "", id = "", name = "", author = "", about = "", kind = "";
     int version, files, songs, models, used;
     long bytes, date;
     boolean on, weapons;
@@ -43,6 +43,7 @@ final class ModList {
     r.on = ModSwitch.isOn(pack);
     ModPack p = ModPack.read(pack);
     if (p != null) {
+      r.id = p.id;
       r.name = p.name;
       r.version = p.version;
       r.author = p.author;
@@ -74,6 +75,22 @@ final class ModList {
       if (ModPack.isPicture(rel)) { if (r.picture == null) r.picture = f; continue; }
       files.add(rel);
     }
+  }
+
+  /** A pack's name without what only tells its version: "Leon_Clasico_Musculoso_v67" and "Leon Clasico Musculoso" are one. */
+  static String bare(String name) {
+    return ShopCards.plain(name).replaceAll("[_\\-\\s]+", " ").trim().replaceAll("( v\\d+[a-z0-9.]*)$", "");
+  }
+
+  /** The library's card of an installed pack: by its id, else by its name; null none. For a pack without a picture of its own
+   *  (DevJunior, 28.12.2026: "no aparece imagen en los mods": those added by hand, or published without one, had two letters). */
+  static ShopCards.Card card(Row r, List<ShopCards.Card> cards) {
+    for (ShopCards.Card c : cards) if (!r.id.isEmpty() && c.id.equals(r.id)) return c;
+    for (ShopCards.Card c : cards) {
+      String name = bare(c.name);
+      if (!name.isEmpty() && (name.equals(bare(r.name)) || name.equals(bare(r.folder)))) return c;
+    }
+    return null;
   }
 
   static int count(List<Row> all, int tab) {

@@ -1214,6 +1214,11 @@
     <string name="ingame_lobby_enter">进入对方的游戏</string>
     <string name="ingame_lobby_with_last">开始方式：最近存档</string>
     <string name="ingame_lobby_with_new">开始方式：新游戏</string>
+    <string name="ingame_lobby_with_back">开始方式：上次的位置</string>
+    <string name="ingame_lobby_back">返回对局</string>
+    <string name="ingame_lobby_back_line">你们的联机进度已保留，无需新代码即可返回。</string>
+    <string name="ingame_vote_mine">跳过场景：1/2，等待另一位玩家。</string>
+    <string name="ingame_vote_his">另一位玩家想跳过场景（1/2）。</string>
     <string name="ingame_lobby_line">两人都准备好后，由主机开始游戏。</string>
     <string name="ingame_lobby_wait_other">等待另一位玩家准备。</string>
     <string name="ingame_lobby_wait_host">两人都已准备好，由主机开始游戏。</string>

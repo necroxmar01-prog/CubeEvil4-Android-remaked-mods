@@ -50,7 +50,9 @@
 #include <string.h>
 #include <time.h>
 
+#include "joy.h"
 #include "net_link.h"
+#include "re4_core.h"
 #include "re4_net_boat.h"
 
 extern "C" void re4_log(const char* fmt, ...);
@@ -69,6 +71,10 @@ extern "C" int re4_leon_outfit(int costume);         // runtime/wardrobe.cpp
 extern "C" int re4_dog_made(int no, const float* pos);  // runtime/dogs.cpp
 extern "C" void re4_title_go(int how);                 // runtime/title_menu.cpp
 extern "C" int re4_title_going(void);
+extern "C" int re4_card_side(int online);              // runtime/core_api.cpp: the memory card for two players
+extern "C" int re4_instant_game_at_title(void);        // runtime/instant_game.cpp
+extern "C" int re4_touch_scene(void);                  // runtime/touch_scene.cpp
+extern "C" int re4_movie_playing(void);                // runtime/movie_status.cpp
 extern "C" int re4_breath_stagger(const Vec* at, f32 radius);  // runtime/breath.cpp
 void re4_net_mods_link(Re4NetLink* l);               // net_mods.cpp
 unsigned re4_net_mods_arrived(void);
@@ -510,7 +516,7 @@ s64 gHisTime;                 // of the message being read
 // ---- what is known of the other device ---------------------------------------------------------------------------
 
 enum Msg { kMsgLeon = 1, kMsgFoes = 2, kMsgHit = 3, kMsgDead = 4, kMsgWay = 5, kMsgTake = 6,
-           kMsgLook = 7, kMsgBoat = 8, kMsgSpear = 9, kMsgBossDead = 10, kMsgReel = 11 };
+           kMsgLook = 7, kMsgBoat = 8, kMsgSpear = 9, kMsgBossDead = 10, kMsgReel = 11, kMsgScene = 12 };
 
 // (more: his room has the two players' extra villagers; tiller: he has the lake boat's; spear: a harpoon in his hand)
 enum { kTellPlays = 1, kTellBusy = 2, kTellMore = 4, kTellTiller = 8, kTellSpear = 16 };
@@ -575,6 +581,14 @@ std::atomic<int> gHisRoom(0);
 std::atomic<int> gReady(0), gStarts(0);
 std::atomic<bool> gHisReady(false), gHisStart(false);
 std::atomic<bool> gHooked(false);
+bool gResume;      // the game two players had goes on once the title waits (re4_instant_together)
+bool gOnlineRun;   // the game that runs is one of two players: its place is noted now and then
+
+// A cutscene both see ends when both want it (DevJunior, 28.12.2026: "se debería votar para saltar las cinemáticas ambos").
+// Bits: 1 one that START ends runs, 2 he wants it over
+u8 gMyScene, gHisScene;
+int gSceneFor;     // frames this one's has run
+std::atomic<int> gVotes(0);  // for the app: 1 mine, 2 his
 
 Re4NetLink* gLink;               // gCurrent as this frame uses it
 int gLinkIs;                     // what gLink was opened as
@@ -1951,6 +1965,7 @@ void message(const u8* b, int n)
     case kMsgBoat: hearBoat(in); break;
     case kMsgSpear: hearSpear(in); break;
     case kMsgReel: hearReel(in); break;
+    case kMsgScene: gHisScene = in.u8_() & 3; break;
     case kMsgBossDead: gBossDead = !alone() && in.u16_() == G_ROOM_ID; break;
     default: break;
     }
@@ -2177,6 +2192,7 @@ void lobby(int heard, bool here, s64 now)
     if (here) {
         if (gStarts.load() || gReady.load()) {
             re4_title_go(0);
+            gResume = false;
             re4_log("net: the room: this one plays");
         }
         gStarts = 0;
@@ -2201,8 +2217,9 @@ void lobby(int heard, bool here, s64 now)
     const int what = gStarts.load() ? ready ? ready : 1 : 0;
     if (what != asked) {
         asked = what;
-        re4_title_go(what);
-        re4_log("net: the room: %s", what == 0 ? "nothing to start" : what == 1 ? "both start, this one with its latest save" : "both start, this one with a new game");
+        gResume = what == 3;
+        re4_title_go(what == 3 ? 0 : what);
+        re4_log("net: the room: %s", what == 0 ? "nothing to start" : what == 3 ? "both start, this one where the two were" : what == 1 ? "both start, this one with its latest save" : "both start, this one with a new game");
     }
 }
 
@@ -2240,6 +2257,49 @@ void tellPace()
     gDry = gShownSteps = 0;
 }
 
+// The game of two players: their own memory card from the title on, their place noted now and then, and back to it
+void together()
+{
+    static u32 last, calm;
+    static u16 room;
+    const bool on = gLink && re4_net_state(gLink) == kNetTogether;
+    if (!inGame()) {
+        calm = 0;
+        gOnlineRun = false;
+        if (!pG || !StaFlagChk(pG, STA_TITLE)) {
+            return;  // (between the title and the game: the card stays)
+        }
+        const int want = on || gStarts.load() ? 1 : 0;
+        if (re4_card_side(-1) != want) re4_card_side(want);
+        if (gResume && re4_instant_game_at_title()) {
+            gResume = false;
+            Re4InstantInfo info;
+            const int r = re4_instant_together(RE4_INSTANT_LOAD, &info);
+            re4_log("net: where the two were: r%03x, %u s played: %d", (unsigned) info.room, (unsigned) info.playTime, r);
+            if (r != RE4_INSTANT_OK) re4_title_go(1);  // none, or a broken one: the latest save, else a new game
+        }
+        return;
+    }
+    gResume = false;
+    if (on) gOnlineRun = true;
+    if (!gOnlineRun) {
+        return;
+    }
+    const bool still = plays() && re4_instant_game_ready();
+    calm = still ? calm + 1 : 0;
+    const u32 frames = pG->Frame_cnt;
+    // 2 s after a room's start, later every 2 minutes, in a quiet moment
+    if (calm > 60 && (room != G_ROOM_ID || frames - last > 3600u)) {
+        room = G_ROOM_ID;
+        last = frames;
+        calm = 0;
+        Re4InstantInfo info;
+        const int r = re4_instant_together(RE4_INSTANT_SAVE, &info);
+        static int said;
+        if (said++ < 60) re4_log("net: the place of the two noted in r%03x: %d", (unsigned) room, r);
+    }
+}
+
 void frame(unsigned)
 {
     if (gHidden) {  // the game goes on with Ashley as she is
@@ -2248,6 +2308,7 @@ void frame(unsigned)
     }
     gNow = clockMs();
     Re4NetLink* const current = gCurrent.load();
+    together();
     if (current != gLink) {
         gLink = current;
         gLinkIs = !gLink ? 0 : re4_net_host(gLink) ? 1 : 2;
@@ -2267,12 +2328,23 @@ void frame(unsigned)
         lobbyNow();
         gTiller = false;
         if (gLeon.body.obj && inGame()) showOther();  // off: out of sight
+        if (!inGame() && (gLeon.place || gFoeBody) && !stands(gLeon.body)) {
+            // back at the title without him: his file's place and the villagers' for the title's scene (DevJunior, 28.12.2026: "mi
+            // consola al salir del modo multijugador se quedó en el menú clásico": 4 MB in one piece were not left)
+            re4_mod_em_release(gLeon.place);
+            gLeon.place = 0;
+            memset((void*) &gLeon.have, 0, sizeof gLeon.have);
+            re4_mod_em_release(gFoeBody);
+            gFoeBody = 0;
+        }
         return;
     }
     gFrame++;
     const unsigned session = re4_net_session(gLink);
     if (session != gSession) {
         gSession = session;
+        gHisScene = 0;
+        gMyScene |= 0x80;  // (told anew)
         gClockKnown = false;
         gOther = Other();
         gTo.any = false;
@@ -2368,6 +2440,59 @@ int re4_net_em(cEm* em)
     return 1;
 }
 
+// What becomes of START in a cutscene with two players: 0 nothing, 1 it ends now. `scene` one runs here that it ends, `pressed` this
+// frame, `run` the frames it has run here, `near_` the other one is in the same room or on his way
+int re4_net_vote(int scene, int pressed, int run, int near_, unsigned char* mine, int his)
+{
+    if (!scene) {
+        *mine = 0;
+        return 0;
+    }
+    *mine |= pressed ? 3 : 1;
+    if (!(*mine & 2)) {
+        return 0;
+    }
+    // his is over or has not begun: just after its start he may still come into it
+    if (!(his & 1)) {
+        return !near_ || run > 60;
+    }
+    return (his & 2) != 0;
+}
+
+// Patch 1062 (pad.cpp, the keys of this frame are made): the key that ends a cutscene or a film counts when both want it
+void re4_net_scene_key(void)
+{
+    u8 now = 0;
+    if (gLink && gSession && re4_net_state(gLink) == kNetTogether && pG) {
+        const bool film = re4_movie_playing() != 0;
+        const bool scene = film || re4_touch_scene() == RE4_TOUCH_SCENE;
+        const bool pressed = scene && ((Key.trg & 0x20000000u) || (film && (Joy[0].trg & 0x1200)));
+        gSceneFor = scene ? gSceneFor + 1 : 0;
+        now = gMyScene & 3;
+        const int over = re4_net_vote(scene, pressed, gSceneFor, gOther.any && gOther.silent < 90 && gOther.room == G_ROOM_ID, &now, gHisScene);
+        if (scene) {
+            Key.trg &= ~(u64) 0x20000000u;
+            if (film) Joy[0].trg &= ~0x1200;
+            if (over) {
+                Key.trg |= 0x20000000u;
+                if (film) Joy[0].trg |= 0x1000;
+                re4_log("net: the scene ends: %s", gHisScene & 1 ? "both want it" : "the other one sees none");
+            }
+        }
+        if (now != gMyScene) {
+            u8 b[4];
+            Out o(b, sizeof b);
+            o.u8_(kMsgScene);
+            o.u8_(now);
+            if (!o.ok || !re4_net_send_sure(gLink, b, o.n)) now |= 0x80;  // (again next frame)
+        }
+    }
+    gMyScene = now;
+    gVotes = now & 1 && gHisScene & 1 ? (now & 2 ? 1 : 0) | (gHisScene & 2) : now & 2 ? 1 : 0;
+}
+
+int re4_net_scene_votes(void) { return gVotes.load(); }
+
 // runtime/dodge.cpp: 1 while the two players' devices are connected
 int re4_net_together(void)
 {
@@ -2446,6 +2571,10 @@ void re4_net_room(void)
 // is ready, 29 the other one is, 30 they start (36..39 below). Any thread.
 int re4_net_command(int what)
 {
+    if (what == 46) {  // ready to go on where the two were
+        gReady = 3;
+        return 1;
+    }
     if (what >= 36 && what <= 39) {  // 36 ready with the latest save, 39 with a new game, 37 not ready, 38 off we go
         if (what == 38) gStarts = 1;
         else if (what == 37) gReady = 0, gStarts = 0;
@@ -2708,6 +2837,15 @@ int re4_net_selftest(void)
     wearPose(m[1], tall, kParts, ship);
     if (fabsf(m[1]->pos.x - 2400.0f) > 0.5f || fabsf(m[1]->pos.z + 2000.0f) > 0.5f || fabsf(m[1]->mat[0][2] - 1.0f) > 0.001f) bad |= 2048;
     if (re4_look_selftest()) bad |= 4096;
+    {  // the vote for a cutscene's end
+        u8 m = 0;
+        if (re4_net_vote(1, 0, 5, 1, &m, 1) || m != 1) bad |= 1 << 23;
+        if (re4_net_vote(1, 1, 6, 1, &m, 1) || m != 3) bad |= 1 << 23;   // he does not want it yet
+        if (re4_net_vote(1, 0, 7, 1, &m, 3) != 1) bad |= 1 << 23;          // now he does
+        if (re4_net_vote(1, 0, 8, 1, &m, 0) || re4_net_vote(1, 0, 61, 1, &m, 0) != 1) bad |= 1 << 24;  // he sees none
+        if (re4_net_vote(1, 0, 8, 0, &m, 0) != 1) bad |= 1 << 24;          // nor is he near
+        if (re4_net_vote(0, 0, 0, 1, &m, 3) || m) bad |= 1 << 24;
+    }
     {  // the room before the game: nothing starts before one is ready; then his word starts this one too
         gReady = gStarts = 0, gHisStart = false;
         lobby(kSayReady | kSayStart, false, 1000);

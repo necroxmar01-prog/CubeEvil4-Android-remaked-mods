@@ -118,6 +118,8 @@ int re4_net_together(void);        // runtime/netplay.cpp
 int re4_challenge_level(void);     // runtime/challenge.cpp
 }
 
+extern "C" void re4_shortcut_new_game(void);  // runtime/shortcuts.cpp: the weapons' places anew
+
 namespace {
 
 using re4achv::State;
@@ -390,6 +392,7 @@ void re4_achv_event(int kind, int value, const void* p)
         const unsigned room = (unsigned) pG->stage_no << 8 | pG->room_no;
         const bool fresh = SysFlagChk(pG, SYS_NEW_GAME) && !SysFlagChk(pG, SYS_LOAD_GAME);
         healByte() = re4achv::healGameStart(healByte(), pG->chapter);
+        if (fresh) re4_shortcut_new_game();
         re4_log("achievements: %s in r%03x (jump point %d), %s%s; healing 0x%02x (%d this chapter, %s)",
                 fresh ? "a new game" : "a game loaded", room, pG->JumpPoint, extraGame() ? "an extra game" : "Leon's story",
                 marked() ? ", the save is marked (no achievements)" : "", (unsigned) healByte(),
