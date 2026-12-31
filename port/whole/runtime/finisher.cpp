@@ -67,6 +67,7 @@ extern "C" int re4_crawl_start(void* em);
 extern "C" int re4_crawl_move(void* em);
 extern "C" void re4_crawl_end(void* em);
 extern "C" unsigned re4_pad_frame(void);                         // the frame counter (runtime/fists.cpp uses it too)
+extern "C" void* re4_mod_motions_place(int slot, unsigned long size, const char* what);  // runtime/mod_place.cpp
 extern "C" unsigned re4_mod_try(void);  // runtime/mod_place.cpp: the number of the room, a pack not read is tried again in the next
 extern "C" const char* re4_mod_finish_path(void);            // runtime/dvd.cpp
 extern "C" const re4combat::Tuning* re4_combat_tuning(unsigned* version);  // runtime/combat_tuning.cpp
@@ -302,7 +303,8 @@ void loadArchive()
     if (strcmp(path, gLoaded) == 0 && (!gMissed || gMissed == re4_mod_try())) {
         return;
     }
-    if (gMissed && *path) {
+    static int again;
+    if (gMissed && *path && again++ < 5) {
         re4_log("mods: %s was not read before: tried again", path);
     }
     gMissed = *path ? re4_mod_try() : 0;  // until it is read whole
@@ -329,7 +331,7 @@ void loadArchive()
     }
     if (!gPlace || gPlaceSize < (unsigned) size) {
         release();
-        gPlace = (u8*) re4_mod_place_alloc((unsigned long) size, "the finishers' motions (melee/finish.dat)");
+        gPlace = (u8*) re4_mod_motions_place(4, (unsigned long) size, "the finishers' motions (melee/finish.dat)");
         gPlaceSize = gPlace ? (unsigned) size : 0;
     }
     if (!gPlace) {

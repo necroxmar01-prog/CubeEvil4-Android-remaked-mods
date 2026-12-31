@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef MAP_FIXED_NOREPLACE
@@ -40,6 +41,10 @@ const unsigned long kSize = RE4_MOD_PLACE_SIZE;
 // had run out: the remake's moves, the melee, the finishers, the reactions, the primitives' overflow and a skin take
 // eight already
 const int kBlocks = 32;
+
+// the motions' slots (re4_mod_motions_place): move.dat, fists.dat, melee.dat, react.dat, finish.dat, the small melee one
+const unsigned long kMotions = RE4_MOD_PLACE_EM - RE4_MOD_PLACE_MOTIONS;
+const unsigned long kSlot[7] = {0, 0x300000, 0x500000, 0x600000, 0x900000, 0xD80000, RE4_MOD_PLACE_MOTIONS};
 
 struct Block {
     unsigned long at;    // 0: free entry
@@ -102,7 +107,7 @@ unsigned long firstFit(unsigned long size)
                 moved = true;
             }
         }
-        if (at + size > gBase + RE4_MOD_PLACE_EM) {  // behind them: the player's (re4_mod_player_place)
+        if (at + size > gBase + kMotions) {  // behind them: the motions' and the player's (re4_mod_player_place)
             return 0;
         }
         if (!moved) {
@@ -119,7 +124,13 @@ extern "C" {
 // items that could not be read (no room left just then, the file not to be opened) counted as read: the game's own until the app
 // was started again. Now each reader notes the room it failed in (re4_mod_try) and tries again in the next one
 static unsigned gTry = 1;  // never 0
-unsigned re4_mod_try(void) { return gTry; }
+unsigned re4_mod_try(void)  // (and every five seconds: a file that could not be opened just then)
+{
+    timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    const unsigned n = gTry + (unsigned) (t.tv_sec / 5);
+    return n ? n : 1;
+}
 void re4_mod_try_again(void) { gTry += gTry == ~0u ? 2 : 1; }
 
 // Patch 0914 (read.cpp readEmData, the game thread): where the archive `name` is read when a mod replaces it: a
@@ -190,6 +201,22 @@ void* re4_mod_place_alloc(unsigned long size, const char* what)
     return result;
 }
 
+// The place of a library of motions: `slot` 0 move.dat, 1 fists.dat, 2 melee.dat, 3 react.dat, 4 finish.dat, 5 the small melee
+// archive: always the same and nobody else's, so that they are never left out for a skin or a weapon; 0 when it is larger than
+// its slot or there is no place at all. re4_mod_em_release gives its pages back
+void* re4_mod_motions_place(int slot, unsigned long size, const char* what)
+{
+    if (slot < 0 || slot > 5 || size > kSlot[slot + 1] - kSlot[slot]) {
+        return 0;
+    }
+    pthread_mutex_lock(&gLock);
+    const bool ok = take();
+    pthread_mutex_unlock(&gLock);
+    void* const at = ok ? (void*) (gBase + kMotions + kSlot[slot]) : 0;
+    re4_log("mods: %s (%lu bytes) at %p, their own place", what, size, at);
+    return at;
+}
+
 // A player archive larger than its place in MEM1 (runtime/dvd.cpp re4_player_data_place): the place's last
 // RE4_MOD_PLAYER_MAX bytes, always the same; 0 when it is larger or the place could not be taken.
 void* re4_mod_player_place(unsigned int size)
@@ -208,6 +235,12 @@ int re4_mod_em_release(const void* p)
 {
     if (!p) {
         return 0;
+    }
+    for (int i = 0; gBase && i < 6; i++) {
+        if ((unsigned long) p == gBase + kMotions + kSlot[i]) {
+            madvise((void*) p, kSlot[i + 1] - kSlot[i], MADV_DONTNEED);
+            return 1;
+        }
     }
     pthread_mutex_lock(&gLock);
     int found = 0;
@@ -312,9 +345,9 @@ int re4_mod_place_selftest(void)
     if (again != gBase) bad |= 0x80;
     re4_mod_em_release((void*) b);
     if (re4_mod_em_place(0, 0) != 0) bad |= 0x100;
-    // the characters' blocks end where the player's place begins
+    // the characters' blocks end where the motions' place begins, the player's behind it
     pthread_mutex_lock(&gLock);
-    const unsigned long whole = firstFit(RE4_MOD_PLACE_EM), over = firstFit(RE4_MOD_PLACE_EM + 32);
+    const unsigned long whole = firstFit(kMotions), over = firstFit(kMotions + 32);
     pthread_mutex_unlock(&gLock);
     if (whole != gBase || over != 0) bad |= 0x200;
     void* pl = re4_mod_player_place(RE4_MOD_PLAYER_MAX);

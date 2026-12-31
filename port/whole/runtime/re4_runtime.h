@@ -250,6 +250,9 @@ void* re4_mod_shape_twin(void* info, void* model, void** skin_model);
 #define RE4_MOD_PLACE_SIZE 0x06000000u
 #define RE4_MOD_PLACE_EM 0x05800000u
 #define RE4_MOD_PLAYER_MAX 0x00800000u
+/* The last bytes of those are the motions' own (DevJunior, 30.12.2026: "que el juego nunca pierda las animaciones
+ * modificadas"): a slot for each library, which no skin, weapon or room can take (re4_mod_motions_place). */
+#define RE4_MOD_PLACE_MOTIONS 0x00E00000u
 #define RE4_MOD_PLACE_PHYSICAL 0x04000000u
 /* A mod's weapon larger than the weapon's place (read.cpp WEP_DATA_MAX 0x70000; patch 0987, DevJunior 16.12.2026):
  * read to a block of the mods' place of this size; the weapon on the back and Ashley's pistol take the same.

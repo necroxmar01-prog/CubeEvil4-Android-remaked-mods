@@ -3762,21 +3762,26 @@ static void testFinish()
     }
     // Leon's remake movements (re9_finisher_pack.py --move; RE4_TEST_MOVE_DAT=path): stand, walk, run, back step
     if (const char* real = getenv("RE4_TEST_MOVE_DAT")) {
-        // (30.12.2026) no room for it: the game's own; tried again in the next room, not in this one
+        // (30.12.2026) the place full of others: the movements have their own; a file not there yet: read once it is
         void* hog[64];
         int hogs = 0;
         for (unsigned long size = 0x4000000; size >= 0x80000 && hogs < 28; size /= 2) {
             void* p = re4_mod_place_alloc(size, "a test");
             if (p) hog[hogs++] = p;
         }
-        re4_mod_move_path_set(real);
+        char late[] = "/tmp/re4-late-move.dat";
+        unlink(late);
+        re4_mod_move_path_set(late);
         const int none = re4_move_count();
-        while (hogs) re4_mod_em_release(hog[--hogs]);
-        const int same = re4_move_count();
+        const bool there = symlink(real, late) == 0;
         re4_mod_try_again();
-        const int next = re4_move_count();
-        re4_log("  finishers: the movements with no room %d, with room again %d, in the next room %d", none, same, next);
-        bad |= none != 0 || same != 0 || next != 4 ? 0x40000 : 0;
+        const int then = re4_move_count();
+        unlink(late);
+        re4_mod_move_path_set(real);
+        const int full = re4_move_count();
+        while (hogs) re4_mod_em_release(hog[--hogs]);
+        re4_log("  finishers: the movements without a file %d, with one %d, the place full %d", none, then, full);
+        bad |= none != 0 || !there || then != 4 || full != 4 ? 0x40000 : 0;
         const int n = re4_move_count();
         const int clips = re4_move_clips();
         re4_log("  finishers: %s holds %d movements (expected 4) and %d transitions (expected 12, 16 with the side "

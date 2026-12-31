@@ -27800,3 +27800,13 @@ DevJunior: „a veces el juego vuelve a las animaciones originales, la mochila o
 Last (Konsole, 1476 Messungen bei 60 Bildern): Spiel 8,2 ms und Umrechnung 2,9 ms je 33 ms, Renderer 6,2 ms und GPU 10,8 ms je 16,7 ms. Die Konsole zeigt 1280x720 und zeichnet mit 2,5x (1120 Zeilen).
 
 Test: `finishers` mit `RE4_TEST_MOVE_DAT` (kein Platz: 0, nächster Raum: 4). Auf dem Gerät ungetestet.
+
+### 30.12.2026 (98): Waffen aus „RE6 Movement 0.6.2“, eigener Platz für die Bewegungen
+
+DevJunior: „podemos usar las de recarga que trae el mod y aparte apuntado para la tmp y las demás … que el juego nunca pierda las animaciones modificadas“. Die neue Fassung des Mods hat 1043 Clips von Leon (377 zuvor), darunter Nachladen und Zielen je Waffenart.
+
+- `port/tools/re6_gun_set.py`, Paket v30: TMP mit Zielen (oben, gerade, unten), Ziehen, Senken in ihr Tragen, Schuss und Nachladen; Nachladen des halbautomatischen Gewehrs; Rückstoß der Magnums (nach oben 45 %, sonst läge die Waffe hinter dem Kopf). Das Zielen der TMP ist RE6s Anschlag an der Schulter (`aim_hold_ar`), nicht sein eigener für Maschinenpistolen vor dem Bauch (`aim_hold_pa`): DevJuniors Regel vom 13.12. („no desde la cadera“). Lauf höchstens 0,2 Grad neben der Linie des Spiels, Längen und Magazine des Spiels.
+- Unverändert: Nachladen der Pistolen (28.12.: die früheren), Schrotflinte (Patrone für Patrone), Repetiergewehr (18.12.), Revolver und Handcannon (die Trommel hat eigene Bewegungen).
+- `mod_place.cpp` `re4_mod_motions_place`: 14 MB am Ende des Platzes der Mods mit einem festen Fach je Bibliothek (`move`, `fists`, `melee`, `react`, `finish`); Skins, Waffen und Räume kommen nicht hinein (74 MB bleiben ihnen). Eine Datei, die nicht aufging, wird alle 5 s und in jedem Raum neu versucht.
+
+Test: `finishers` mit `RE4_TEST_MOVE_DAT` (Platz voll: 4 Bewegungen; Datei später da: 4), Bilder der Haltungen am PC. Auf dem Gerät ungetestet.

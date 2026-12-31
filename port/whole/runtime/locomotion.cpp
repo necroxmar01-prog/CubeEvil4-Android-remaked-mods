@@ -58,6 +58,7 @@ extern "C" int re4_move_holds(void);
 extern "C" unsigned re4_pad_frame(void);  // runtime/pad.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
+extern "C" void* re4_mod_motions_place(int slot, unsigned long size, const char* what);  // runtime/mod_place.cpp
 extern "C" unsigned re4_mod_try(void);  // runtime/mod_place.cpp: the number of the room, a pack not read is tried again in the next
 extern "C" const char* re4_mod_move_path(void);              // runtime/dvd.cpp
 extern "C" int re4_free_move_on(void);                       // runtime/aim_options.cpp
@@ -592,7 +593,8 @@ void load()
     memset(&gOther, 0, sizeof(gOther));
     memset(gBare, 0, sizeof(gBare));
     gLongSet = gHasLong = gBareOn = false;
-    if (gMissed && *path) {
+    static int again;
+    if (gMissed && *path && again++ < 5) {
         re4_log("mods: %s was not read before: tried again", path);
     }
     gMissed = *path ? re4_mod_try() : 0;  // until it is read whole
@@ -621,7 +623,7 @@ void load()
         fseek(f, 0, SEEK_SET);
     }
     if (f && size >= 0x40 && size <= (long) kMaxBytes) {
-        gPlace = (u8*) re4_mod_place_alloc((unsigned long) size, "Leon's remake movements (melee/move.dat)");
+        gPlace = (u8*) re4_mod_motions_place(0, (unsigned long) size, "Leon's remake movements (melee/move.dat)");
     }
     u8* const base = gPlace;
     const bool whole = base && fread(base, 1, (size_t) size, f) == (size_t) size;

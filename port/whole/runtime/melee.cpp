@@ -99,6 +99,7 @@ extern cPlayer* pPL;
 
 extern "C" int re4_plays_hunk(void);
 extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
+extern "C" void* re4_mod_motions_place(int slot, unsigned long size, const char* what);  // runtime/mod_place.cpp
 extern "C" unsigned re4_mod_try(void);  // runtime/mod_place.cpp: the number of the room, a pack not read is tried again in the next
 namespace {
 
@@ -113,7 +114,7 @@ u8* smallPlace()
     static bool tried;
     if (!place && !tried) {
         tried = true;
-        place = (u8*) re4_mod_place_alloc(RE4_MEM1_MELEE_MAX + RE4_MEM1_MELEE_AXE_MAX, "the mods' melee (small archive, axe)");
+        place = (u8*) re4_mod_motions_place(5, RE4_MEM1_MELEE_MAX + RE4_MEM1_MELEE_AXE_MAX, "the mods' melee (small archive, axe)");
     }
     return place;
 }
@@ -357,7 +358,8 @@ void load()
     if (strcmp(path, gLoaded) == 0 && (!gMissed || gMissed == re4_mod_try())) {
         return;
     }
-    if (gMissed && *path) {
+    static int again;
+    if (gMissed && *path && again++ < 5) {
         re4_log("mods: %s was not read before: tried again", path);
     }
     gMissed = *path ? re4_mod_try() : 0;  // until it is read whole
@@ -394,7 +396,7 @@ void load()
             if (gBig) {
                 re4_mod_em_release(gBig);
             }
-            gBig = (u8*) re4_mod_place_alloc((unsigned long) fileSize, "the mods' melee motions (melee/melee.dat)");
+            gBig = (u8*) re4_mod_motions_place(2, (unsigned long) fileSize, "the mods' melee motions (melee/melee.dat)");
             gBigSize = gBig ? (unsigned long) fileSize : 0;
         }
         if (gBig) {

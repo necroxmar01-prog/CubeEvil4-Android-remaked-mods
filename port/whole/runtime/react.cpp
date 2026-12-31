@@ -49,6 +49,7 @@
 #include <sys/stat.h>
 
 extern "C" void re4_log(const char* fmt, ...);
+extern "C" void* re4_mod_motions_place(int slot, unsigned long size, const char* what);  // runtime/mod_place.cpp
 extern "C" unsigned re4_mod_try(void);  // runtime/mod_place.cpp: the number of the room, a pack not read is tried again in the next
 extern "C" const char* re4_mod_react_path(void);  // runtime/dvd.cpp
 extern "C" void* re4_react_clip(const char* name, int* last);
@@ -199,7 +200,8 @@ void load()
         tuning(path);
         return;
     }
-    if (gMissed && *path) {
+    static int again;
+    if (gMissed && *path && again++ < 5) {
         re4_log("mods: %s was not read before: tried again", path);
     }
     gMissed = *path ? re4_mod_try() : 0;  // until it is read whole
@@ -222,7 +224,7 @@ void load()
         fseek(f, 0, SEEK_SET);
     }
     if (f && size >= 0x40 && size <= (long) kMaxBytes) {
-        gPlace = (u8*) re4_mod_place_alloc((unsigned long) size, "the Ganados' remake reactions (melee/react.dat)");
+        gPlace = (u8*) re4_mod_motions_place(3, (unsigned long) size, "the Ganados' remake reactions (melee/react.dat)");
     }
     u8* const base = gPlace;
     const bool whole = base && fread(base, 1, (size_t) size, f) == (size_t) size;
