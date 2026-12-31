@@ -99,6 +99,7 @@ extern cPlayer* pPL;
 
 extern "C" int re4_plays_hunk(void);
 extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
+extern "C" unsigned re4_mod_try(void);  // runtime/mod_place.cpp: the number of the room, a pack not read is tried again in the next
 namespace {
 
 // the app's switches: bit 0 "Neck break", bit 1 the mods' motions off, bit 2 "Axe strike", bit 3 the random mix off
@@ -348,12 +349,18 @@ u16 get16(const u8* p)
 }
 
 // The active mods' melee archive, read anew when another pack holds it
+unsigned gMissed;  // the room the archive could not be read in (re4_mod_try), 0: it was
+
 void load()
 {
     const char* path = re4_mod_melee_path();
-    if (strcmp(path, gLoaded) == 0) {
+    if (strcmp(path, gLoaded) == 0 && (!gMissed || gMissed == re4_mod_try())) {
         return;
     }
+    if (gMissed && *path) {
+        re4_log("mods: %s was not read before: tried again", path);
+    }
+    gMissed = *path ? re4_mod_try() : 0;  // until it is read whole
     snprintf(gLoaded, sizeof(gLoaded), "%s", path);
     memset(gMod, 0, sizeof(gMod));
     gMods[0] = gMods[1] = 0;
@@ -399,6 +406,9 @@ void load()
     const bool whole = f && fgetc(f) == EOF;
     if (f) {
         fclose(f);
+    }
+    if (whole) {
+        gMissed = 0;
     }
     const u32 count = size >= 0x20 ? be32At(base) : 0;
     // the moves, the box strike's motion and its frames, the hatchet's combo (entries 18..20, patch 0922), the parries

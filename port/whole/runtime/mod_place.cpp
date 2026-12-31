@@ -115,6 +115,13 @@ unsigned long firstFit(unsigned long size)
 
 extern "C" {
 
+// (DevJunior, 30.12.2026: "a veces el juego vuelve a las animaciones originales, la mochila no carga bien") A pack's motions or
+// items that could not be read (no room left just then, the file not to be opened) counted as read: the game's own until the app
+// was started again. Now each reader notes the room it failed in (re4_mod_try) and tries again in the next one
+static unsigned gTry = 1;  // never 0
+unsigned re4_mod_try(void) { return gTry; }
+void re4_mod_try_again(void) { gTry += gTry == ~0u ? 2 : 1; }
+
 // Patch 0914 (read.cpp readEmData, the game thread): where the archive `name` is read when a mod replaces it: a
 // block of the place of at least the file and at least `need` (the room's own size for the block); 0 = as the game
 // does (the disc's file, no place, or no room left: the heap).

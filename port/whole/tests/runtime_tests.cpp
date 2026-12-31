@@ -1553,6 +1553,7 @@ static void testStream()
 
 // --- GX: the FIFO of the emulated graphics processor -------------------------------
 
+extern "C" void re4_mod_try_again(void);  // runtime/mod_place.cpp
 extern "C" int re4probe_gx_test(void* fifo, void* list);
 extern "C" int re4probe_gx_frame_test(void* fifo, void* mem);
 extern "C" int re4probe_gx_modplace_test(void* fifo, void* mem);
@@ -3761,7 +3762,21 @@ static void testFinish()
     }
     // Leon's remake movements (re9_finisher_pack.py --move; RE4_TEST_MOVE_DAT=path): stand, walk, run, back step
     if (const char* real = getenv("RE4_TEST_MOVE_DAT")) {
+        // (30.12.2026) no room for it: the game's own; tried again in the next room, not in this one
+        void* hog[64];
+        int hogs = 0;
+        for (unsigned long size = 0x4000000; size >= 0x80000 && hogs < 28; size /= 2) {
+            void* p = re4_mod_place_alloc(size, "a test");
+            if (p) hog[hogs++] = p;
+        }
         re4_mod_move_path_set(real);
+        const int none = re4_move_count();
+        while (hogs) re4_mod_em_release(hog[--hogs]);
+        const int same = re4_move_count();
+        re4_mod_try_again();
+        const int next = re4_move_count();
+        re4_log("  finishers: the movements with no room %d, with room again %d, in the next room %d", none, same, next);
+        bad |= none != 0 || same != 0 || next != 4 ? 0x40000 : 0;
         const int n = re4_move_count();
         const int clips = re4_move_clips();
         re4_log("  finishers: %s holds %d movements (expected 4) and %d transitions (expected 12, 16 with the side "

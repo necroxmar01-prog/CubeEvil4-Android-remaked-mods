@@ -57,6 +57,7 @@
 
 extern "C" int re4_blow_sound(void);  // cheats.cpp
 extern "C" void re4_log(const char* fmt, ...);
+extern "C" unsigned re4_mod_try(void);  // runtime/mod_place.cpp: the number of the room, a pack not read is tried again in the next
 extern "C" const char* re4_mod_fists_path(void);              // runtime/dvd.cpp
 extern "C" void re4_add_play_hook(void (*hook)(unsigned));  // core_bridge.cpp: not while a room is torn down
 extern "C" void re4_fists_cam_frame(const char* name, f32 frame, int last);  // runtime/finisher_cam.cpp
@@ -470,13 +471,19 @@ void tuning(const char* dat)
     }
 }
 
+unsigned gMissed;  // the room the archive could not be read in (re4_mod_try), 0: it was
+
 void load()
 {
     const char* path = re4_mod_fists_path();
-    if (strcmp(path, gLoaded) == 0) {
+    if (strcmp(path, gLoaded) == 0 && (!gMissed || gMissed == re4_mod_try())) {
         tuning(path);
         return;
     }
+    if (gMissed && *path) {
+        re4_log("mods: %s was not read before: tried again", path);
+    }
+    gMissed = *path ? re4_mod_try() : 0;  // until it is read whole
     snprintf(gLoaded, sizeof(gLoaded), "%s", path);
     gRows = gUsed = 0;
     gCfgPath[0] = 0;
@@ -500,6 +507,9 @@ void load()
     const bool whole = base && fread(base, 1, (size_t) size, f) == (size_t) size;
     if (f) {
         fclose(f);
+    }
+    if (whole) {
+        gMissed = 0;
     }
     const u32 count = whole ? be32At(base) : 0;
     bool ok = count >= 2 && count <= 128 && 0x10 + count * 8 <= (u32) size;

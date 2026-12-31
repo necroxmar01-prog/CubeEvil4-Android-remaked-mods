@@ -386,9 +386,13 @@ extern "C" void re4_bridge_capture(Re4CoreSnapshot* s)
 }
 
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));  // runtime/pad.cpp
+extern "C" void re4_mod_try_again(void);  // runtime/mod_place.cpp
 extern "C" void re4_room_memory(int there)
 {
     gRoomGone = !there;
+    if (there) {
+        re4_mod_try_again();
+    }
 }
 extern "C" int re4_room_gone(void)
 {

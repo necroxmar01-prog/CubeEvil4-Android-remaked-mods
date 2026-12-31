@@ -27792,3 +27792,11 @@ DevJunior mit Bericht der Konsole (AYN Odin 2 Portal, 28.12., 21:08 bis 22:56): 
 - **Patch 1064** (Absturz 21:08:11, `blkPolyLineCk` aus `cPlNeck::getTarget`): Der Koffer lagert 3 MB des Raums aus, darin die Wände. Heilen setzt dort die Bewegung neu, der Hals sucht den nächsten Gegner und fragt die Wände. Bei offenem Untermenü finden Linien- und Kugeltest nichts.
 
 Geprüft: neue Laufzeitprüfung `satswapped` (vorher Absturz, jetzt ok), Regelprüfung der Wärme, Java-Prüfung ohne Vorhersage (CI). Auf dem Gerät ungetestet.
+
+### 30.12.2026 (97): Nicht gelesene Pakete werden im nächsten Raum neu versucht
+
+DevJunior: „a veces el juego vuelve a las animaciones originales, la mochila odst no carga bien texturas y luego se queda trabado“. In seinen Protokollen steht der Fall nicht (dort lief die ODST-Skin nicht oder ohne Rucksack). Gefunden beim Lesen: konnte ein Paket (`move`, `fists`, `melee`, `react`, `finish`, `items/*.dat`) einmal nicht gelesen werden (kein Platz, Datei nicht zu öffnen), galt es als gelesen, und bis zum Neustart blieben die Bewegungen und Modelle des Spiels. Jetzt merkt sich jeder Leser den Raum (`re4_mod_try`) und versucht es im nächsten noch einmal, mit einer Zeile im Protokoll. Ob das sein Fall ist, ist offen; das Hängenbleiben ist nicht geklärt.
+
+Last (Konsole, 1476 Messungen bei 60 Bildern): Spiel 8,2 ms und Umrechnung 2,9 ms je 33 ms, Renderer 6,2 ms und GPU 10,8 ms je 16,7 ms. Die Konsole zeigt 1280x720 und zeichnet mit 2,5x (1120 Zeilen).
+
+Test: `finishers` mit `RE4_TEST_MOVE_DAT` (kein Platz: 0, nächster Raum: 4). Auf dem Gerät ungetestet.

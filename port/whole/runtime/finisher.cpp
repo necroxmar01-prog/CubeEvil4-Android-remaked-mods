@@ -67,6 +67,7 @@ extern "C" int re4_crawl_start(void* em);
 extern "C" int re4_crawl_move(void* em);
 extern "C" void re4_crawl_end(void* em);
 extern "C" unsigned re4_pad_frame(void);                         // the frame counter (runtime/fists.cpp uses it too)
+extern "C" unsigned re4_mod_try(void);  // runtime/mod_place.cpp: the number of the room, a pack not read is tried again in the next
 extern "C" const char* re4_mod_finish_path(void);            // runtime/dvd.cpp
 extern "C" const re4combat::Tuning* re4_combat_tuning(unsigned* version);  // runtime/combat_tuning.cpp
 extern "C" void re4_finish_cam_frame(const char* name, f32 frame);  // runtime/finisher_cam.cpp
@@ -293,12 +294,18 @@ void load()
     }
 }
 
+unsigned gMissed;  // the room the archive could not be read in (re4_mod_try), 0: it was
+
 void loadArchive()
 {
     const char* path = re4_mod_finish_path();
-    if (strcmp(path, gLoaded) == 0) {
+    if (strcmp(path, gLoaded) == 0 && (!gMissed || gMissed == re4_mod_try())) {
         return;
     }
+    if (gMissed && *path) {
+        re4_log("mods: %s was not read before: tried again", path);
+    }
+    gMissed = *path ? re4_mod_try() : 0;  // until it is read whole
     snprintf(gLoaded, sizeof(gLoaded), "%s", path);
     gCount = 0;
     gActive = -1;
@@ -332,6 +339,9 @@ void loadArchive()
     u8* const base = gPlace;
     const bool whole = fread(base, 1, (size_t) size, f) == (size_t) size;
     fclose(f);
+    if (whole) {
+        gMissed = 0;
+    }
     const u32 count = whole ? be32At(base) : 0;
     bool ok = count >= 2 && count <= 0x400 && 0x10 + count * 8 <= (u32) size && !be32At(base + 4);
     static u32 at[0x401];

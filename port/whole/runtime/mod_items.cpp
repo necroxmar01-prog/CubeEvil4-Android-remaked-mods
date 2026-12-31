@@ -33,6 +33,7 @@ extern "C" int re4_mod_items_count(void);  // runtime/dvd.cpp
 extern "C" const char* re4_mod_items_path(int i);
 extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // runtime/mod_place.cpp
 extern "C" int re4_mod_em_release(const void* p);
+extern "C" unsigned re4_mod_try(void);  // runtime/mod_place.cpp: the number of the room, a pack not read is tried again in the next
 
 extern "C" int re4_backpack_is(const void* model);
 extern "C" int re4_backpack_model(void* model, int where, void** bin, void** tpl);
@@ -54,6 +55,7 @@ Row gRow[kRows];
 int gRows;
 char gRead[8][1600];  // the files read (one that failed counts as read)
 int gReads;
+unsigned gMissed[8];  // the room it could not be read in (re4_mod_try), 0: read, or no item file
 
 u32 be32(const u8* p)
 {
@@ -65,7 +67,8 @@ u16 be16(const u8* p)
     return (u16) (p[0] << 8 | p[1]);
 }
 
-void readFile(const char* path)
+// Whether the file came in whole (then it is not tried again, right or not)
+bool readFile(const char* path)
 {
     FILE* f = re4_mod_fopen(path);
     long size = -1;
@@ -118,7 +121,7 @@ void readFile(const char* path)
         if (place) {
             re4_mod_em_release(place);
         }
-        return;
+        return whole;
     }
     for (u32 i = 0; i < n; i++) {
         ofs[i] = be32(place + at + 0x10 + i * 4);
@@ -138,6 +141,7 @@ void readFile(const char* path)
         r.tpl = place + at + ofs[raw[i].tpl];
     }
     re4_log("items: %s: %u models, %ld bytes at %p", path, (unsigned) rows, size, (void*) place);
+    return true;
 }
 
 void load()
@@ -146,11 +150,16 @@ void load()
         const char* path = re4_mod_items_path(i);
         bool have = false;
         for (int k = 0; k < gReads; k++) {
-            have |= strcmp(gRead[k], path) == 0;
+            if (strcmp(gRead[k], path) == 0) {
+                have = true;
+                if (gMissed[k] && gMissed[k] != re4_mod_try()) {
+                    gMissed[k] = readFile(path) ? 0 : re4_mod_try();
+                }
+            }
         }
         if (!have && gReads < 8) {
             snprintf(gRead[gReads++], sizeof(gRead[0]), "%s", path);
-            readFile(path);
+            gMissed[gReads - 1] = readFile(path) ? 0 : re4_mod_try();
         }
     }
 }

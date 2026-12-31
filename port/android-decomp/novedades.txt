@@ -1,5 +1,6 @@
 [es]
 - Versión 1.4.1.
+- Si un paquete de animaciones u objetos no se puede cargar una vez, el juego lo intenta de nuevo en la zona siguiente; antes seguía con lo original hasta reiniciar.
 - Corregido: en consolas como la Odin 2 Portal, "Cuidar temperatura" no recibía ningún grado y nunca actuaba. También actúa si el sistema deja el juego en los núcleos lentos.
 - Corregido un cierre al curarse desde el maletín con un enemigo cerca.
 - Cooperativo: si el teléfono se quedaba sin espacio para los mods, los cuerpos no se dibujaban y solo se veía la pistola. Corregido; también el menú clásico que aparecía al salir del multijugador.
@@ -41,6 +42,7 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- A pack of motions or items that could not be loaded once is tried again in the next area; until now the original ones stayed until a restart.
 - Fixed: on consoles such as the Odin 2 Portal "Heat care" never got a temperature and never acted. It also acts when the system keeps the game on the slow cores.
 - Fixed a crash when healing from the case with an enemy near.
 - Co-op: when the phone ran out of room for the mods, bodies were not drawn and only the pistol was seen. Fixed; so is the classic menu that came up after leaving a two-player game.
