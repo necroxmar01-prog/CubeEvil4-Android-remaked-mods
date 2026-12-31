@@ -169,6 +169,9 @@ final class ThermalWatch {
         saidMissing = true;
         Log.i(TAG, "thermal: headroom not available on this device (Android 10 or older, or no value from its sensors)");
       }
+      // (told all the same: the degrees are read with every call. Without it "Heat care" had none for a whole session on
+      // DevJunior's console, an AYN Odin 2 Portal that gives no headroom: his report of 28.12.2026, 22:56)
+      if (heat != null) heat.heat(status, headroom);
       return;
     }
     headroom = h;

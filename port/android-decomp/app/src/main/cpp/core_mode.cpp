@@ -1226,6 +1226,7 @@ re4gx::SixtyScreen sixtyScreen;
 bool smoothScreenOff = false;
 // the device's heat takes resolution, the real-time shadows, then the in-between pictures of 60 FPS off (heat_guard.h)
 re4gx::HeatGuard heatGuard;
+re4gx::SlowCores slowCores;
 int heatWanted = 0;  // the level the menu or Dynamic wants (halves), 0: no renderer yet
 int heatShown = 5;   // the level whose rows the output shows
 // "Dynamic" in the menu's resolution: the EFB level follows the GPU (gx_auto_level.h); on for a renderer
@@ -3785,7 +3786,8 @@ bool drawGx() {
       longRunLine(ms, cpuNs, statsBefore, gx->Stats());
     if (cpuNow)  // (0: no thread clock on this device, no waiting known)
       gxRunWaitMs += std::max(0.0, ms - cpuNs / 1e6);
-    gxRunOnKind[re4cpu::GetLayout().Kind(sched_getcpu())]++;
+    const int onKind = re4cpu::GetLayout().Kind(sched_getcpu());
+    gxRunOnKind[onKind]++;
     if (bench.measuring) {
       bench.runMs += ms;
       bench.runCount++;
@@ -3795,8 +3797,15 @@ bool drawGx() {
     {
       const int h = thermalHeadroom.load(), c = warmCpu.load();
       const int was = heatGuard.step;
-      if (heatGuard.Note(std::chrono::duration<double>(now.time_since_epoch()).count(), c > 0 ? c * 0.1f : -1.f,
-                         warmBattery.load() * 0.1f, thermalStatus.load(), h, optHeatCare.load()))
+      const double at = std::chrono::duration<double>(now.time_since_epoch()).count();
+      const bool less = slowCores.on;
+      if (slowCores.Note(at, onKind, ms) != less)
+        LOG("heat: %s (the processor %.0f degrees, the battery %.0f, charging %d%s)",
+            less ? "the renderer is off the slowest cores again" : "the system keeps the game on the slowest cores: taken as heat",
+            c * 0.1, warmBattery.load() * 0.1, warmCharging.load(), heatText().c_str());
+      if (heatGuard.Note(at, c > 0 ? c * 0.1f : -1.f, warmBattery.load() * 0.1f,
+                         slowCores.on ? std::max(thermalStatus.load(), re4gx::HeatGuard::kModerate + 1) : thermalStatus.load(), h,
+                         optHeatCare.load()))
         LOG("heat: step %d -> %d (the processor %.0f degrees over the last while, now %.0f%s): %s", was, heatGuard.step,
             heatGuard.mean, c * 0.1, heatText().c_str(),
             // (less what the menu keeps: setHeatKeep's line)

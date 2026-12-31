@@ -27782,3 +27782,13 @@ DevJunior: „La skin de Ghost tiene piezas que se deforman en las cinemáticas 
 ### 28.12.2026 (95): HUNK Ghost auch auf älteren Ständen, Baunummer im Bericht
 
 DevJunior mit Bericht der Konsole: „Se cierra“. Derselbe Absturz wie in (92); die App dort ist älter (48 MB Platz für Mods, keine Zeile zu Patch 1061). Das Paket „HUNK Ghost“ v2 trägt jetzt selbst das Modul 106 (`pl06`, aus der Commander-Skin) statt der 84 aus dem Verkaufsspiel. Der Bericht nennt nun die Baunummer („App: … build N“). Formatvergleich und Bild unverändert; auf dem Gerät ungetestet.
+
+### 30.12.2026 (96): Wärme ohne Androids Vorhersage, Absturz beim Heilen im Koffer
+
+DevJunior mit Bericht der Konsole (AYN Odin 2 Portal, 28.12., 21:08 bis 22:56): „se calentó y aparte empezó a ir muy mal el juego“. Bis 22:56:07 fast durchgehend 60 Bilder bei 2,5x, dann von einer Sekunde zur nächsten alle Threads auf den drei langsamsten Kernen und dort geblieben, 60 auf 18 bis 32 Bilder; Androids Wärmestatus „none“. Vermutung (nicht gemessen): das System nahm die schnellen Kerne wegen Wärme oder Strom weg.
+
+- **Ursache bei uns:** Das Gerät gibt keine Vorhersage (`getThermalHeadroom` NaN). `ThermalWatch.tick` kehrte dann vor dem Aufruf des Zuhörers zurück, und nur mit diesem Aufruf werden die Grade gelesen: „Heat care“ hatte die ganze Sitzung keine Temperatur (`cpu_c=-1.0`), obwohl 18 Sensoren lesbar sind. Jetzt alle 10 s auch ohne Vorhersage.
+- `heat_guard.h` `SlowCores`: der Renderer 5 s ohne Pause auf der langsamsten Kernart und im Mittel ab 15 ms je Lauf gilt als Wärme (Stufen nacheinander bis 3), mit einer Zeile samt Graden und Ladezustand.
+- **Patch 1064** (Absturz 21:08:11, `blkPolyLineCk` aus `cPlNeck::getTarget`): Der Koffer lagert 3 MB des Raums aus, darin die Wände. Heilen setzt dort die Bewegung neu, der Hals sucht den nächsten Gegner und fragt die Wände. Bei offenem Untermenü finden Linien- und Kugeltest nichts.
+
+Geprüft: neue Laufzeitprüfung `satswapped` (vorher Absturz, jetzt ok), Regelprüfung der Wärme, Java-Prüfung ohne Vorhersage (CI). Auf dem Gerät ungetestet.

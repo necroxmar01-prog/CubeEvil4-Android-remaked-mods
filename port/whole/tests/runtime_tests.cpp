@@ -3338,6 +3338,12 @@ static void testFarPose()
         printf("  quickshot: 0x%x\n", off);
     }
     report("quickshot", off == 0);
+    int (*walls)(void) = (int (*)(void)) dlsym(RTLD_DEFAULT, "re4probe_sat_swapped");
+    const int read = walls ? walls() : -1;
+    if (read) {
+        printf("  satswapped: 0x%x\n", read);
+    }
+    report("satswapped", read == 0);
 }
 
 // The auto aim's steering in a closed loop (runtime/lock_aim.h, patch 1057): the gun hand 55 cm before him and 12 cm to

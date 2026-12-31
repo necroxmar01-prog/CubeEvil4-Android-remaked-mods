@@ -2017,6 +2017,17 @@ void TestHeatGuard() {
             HeatGuard::Level(3, 5, 5, true, 1) == 4 && re4gx::HeatKeep::Most(re4gx::HeatKeep::kDefault) == 9 &&
             re4gx::HeatKeep::Most(15) == 0 && re4gx::HeatKeep::Most(16) == 1,
         "heat: half a level less than wanted or shown, 1x and 1.5x stay");
+  // DevJunior's console, 28.12.2026: all on the slowest cores from one second to the next
+  re4gx::SlowCores cores;
+  auto run = [&cores, &t](double seconds, int kind, double ms) {
+    bool on = false;
+    for (const double end = t + seconds; t < end; t += 1.0 / 60.0)
+      on = cores.Note(t, kind, ms);
+    return on;
+  };
+  Check(!run(60, 1, 20.0) && !run(60, 0, 6.0), "heat: slow on fast cores, or quick on slow ones: nothing taken away");
+  Check(!run(1, 2, 6.0) && !run(4, 0, 34.0) && run(3, 0, 34.0), "heat: five seconds on the slowest cores and too slow: heat");
+  Check(!run(0.1, 1, 8.0), "heat: back on another core: over at once");
 }
 
 // 1.2.2: 60 FPS on a screen a game mode holds at 90 Hz (picture_cadence.h SixtyScreen, a user's RedMagic 7S Pro): off

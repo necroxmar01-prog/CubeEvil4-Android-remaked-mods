@@ -1,0 +1,23 @@
+# Patch 1064 (DevJunior's console, 28.12.2026, 21:08: "Se cierra"; a bug of the prototype): atari.cpp cSatMgr's line and sphere
+# tests find nothing while a sub screen is open. The case swaps 3 MB of the room (its walls among them) out to ARAM; an item
+# that heals sets the player's motion again there (PlMotionReset), his neck looks for the nearest enemy (cPlNeck::getTarget)
+# and asked the walls for a free sight: the case's data read as a chain of blocks. Test: re4probe_sat_swapped.
+
+--- a/src/game/atari.cpp
++++ b/src/game/atari.cpp
+@@ -730,6 +730,7 @@
+     ret = 0;
+     for (i = 0; i < nArray; i++) {
+         cSat* sat = fastAt(i);
++        if (StaFlagChk(pG, STA_SUB_SCRN)) break; /* port (patch 1064): the walls are swapped out */
+         if (sat->isAlive()) {
+             Vec lo;
+             Vec lp;
+@@ -854,6 +855,7 @@
+     cur = *pos1;
+     for (i = 0; i < nArray; i++) {
+         cSat* sat = fastAt(i);
++        if (StaFlagChk(pG, STA_SUB_SCRN)) break; /* port (patch 1064): the walls are swapped out */
+         if (sat->isAlive()) {
+             cSatBlock* blk = sat->block_p;
+             int r;

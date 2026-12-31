@@ -99,4 +99,27 @@ private:
   double last = -1.0, changed = 0.0, calm = 0.0;
 };
 
+// The system took the fast cores away (DevJunior's console, 28.12.2026 at 22:56 after 1 h 48 min: every thread on the three
+// slowest cores from one second to the next and for good, 60 pictures a second down to 18, Android's thermal status "none").
+// The renderer on the slowest kind of core without a break for kFor seconds AND too slow there: heat, whatever Android says.
+// (A light scene may run there by itself: that is no loss.)
+struct SlowCores {
+  static constexpr double kFor = 5.0, kSlowMs = 15.0;
+  // kind: re4cpu::Layout::Kind of the core a Run ended on (0: the slowest); ms: the Run's. True while it holds
+  bool Note(double t, int kind, double ms) {
+    if (kind != 0) {
+      since = -1.0;
+      return on = false;
+    }
+    if (since < 0.0)
+      since = t, mean = ms;
+    mean += (ms - mean) * 0.02;
+    return on = t - since >= kFor && mean >= kSlowMs;
+  }
+  bool on = false;
+
+private:
+  double since = -1.0, mean = 0.0;
+};
+
 } // namespace re4gx

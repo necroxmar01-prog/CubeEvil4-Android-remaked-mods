@@ -49,6 +49,7 @@
 #include "act_btn.h"
 #include "embox.h"
 #include "cockpit.h"
+#include "atari.h"
 
 #include <new>
 #include <stdlib.h>
@@ -4678,5 +4679,42 @@ extern "C" int re4probe_coop_row(void)
     if (re4_coop_menu_init(menu, 3) != 3 || re4_coop_rows()) bad |= 128;
     memcpy((void*) &IdSys, sysMem, sizeof(IDSystem));
     g_pIdTexSys = keepTex;
+    return bad;
+}
+
+// Patch 1064 (DevJunior's console, 28.12.2026: a herb used in the case with an enemy near): while a sub screen has the room's
+// memory swapped out its walls are not read. A piece whose blocks lead nowhere stands for them: reading it is the crash.
+extern "C" int re4probe_sat_swapped(void)
+{
+    static GLOBAL_WK work;
+    static u8 room[256] __attribute__((aligned(16)));
+    static cSat piece;
+    int bad = 0;
+    GLOBAL_WK* const keepG = pG;
+    cSat* const keepA = SatMgr.pArray;
+    const u32 keepN = SatMgr.nArray;
+    pG = &work;
+    cSatBlock* const blk = (cSatBlock*) room;
+    blk->min.x = blk->min.y = blk->min.z = -1000.0f;
+    blk->m_Size.x = blk->m_Size.y = blk->m_Size.z = 2000.0f;
+    blk->m_pList = 0;
+    piece.be_flag = 1;
+    piece.setEnable();
+    piece.polygon_num = 0;
+    piece.block_p = blk;
+    PSMTXIdentity(piece.mat);
+    PSMTXIdentity(piece.imat);
+    SatMgr.pArray = &piece;
+    SatMgr.nArray = 1;
+    Vec a = {-100.0f, 0.0f, 0.0f}, b = {100.0f, 0.0f, 0.0f}, hit;
+    if (!piece.isAlive()) bad |= 1;
+    if (SatMgr.hitCheck(&a, &b, &hit, 0, 0, 0) != 0 || hit.x != 100.0f) bad |= 2;
+    *(u32*) &blk->m_pList = 0x10;  // what lies there while the sub screen has the memory
+    StaFlagOn(pG, STA_SUB_SCRN);
+    if (SatMgr.hitCheck(&a, &b, &hit, 0, 0, 0) != 0 || hit.x != 100.0f) bad |= 4;
+    SatMgr.pArray = keepA;
+    SatMgr.nArray = keepN;
+    piece.be_flag = 0;
+    pG = keepG;
     return bad;
 }

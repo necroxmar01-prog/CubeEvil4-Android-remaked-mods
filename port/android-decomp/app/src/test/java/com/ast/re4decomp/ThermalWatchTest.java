@@ -130,6 +130,18 @@ public class ThermalWatchTest {
     assertEquals("", ThermalWatch.heatText(-1, Float.NaN));
   }
 
+  /** A device without a headroom (AYN Odin 2 Portal, 28.12.2026): still told every 10 s, the degrees come with it. */
+  @Test public void theListenerIsToldWithoutAHeadroom() {
+    Fake f = new Fake();
+    f.headroom = Float.NaN;
+    ThermalWatch w = new ThermalWatch(f, 0);
+    final int[] calls = {0};
+    w.start(0);
+    w.setListener((status, headroom) -> { calls[0]++; assertTrue(Float.isNaN(headroom)); });
+    for (int t = 0; t <= 60_000; t += 500) w.tick(t);
+    assertEquals("at once, then every 10 s", 8, calls[0]);
+  }
+
   @Test public void namesAndTimes() {
     assertEquals("severe", ThermalWatch.statusName(3));
     assertEquals("shutdown", ThermalWatch.statusName(6));
