@@ -317,6 +317,7 @@ final class TouchControls implements CoreTouch.Host {
 
   private void glassState() {
     final boolean on = glassOn();
+    touch.setSimple(simple && cube() && !inTitle && shows == CoreTouch.PLAY);  // (also when the style was changed)
     view.setAlpha(on ? 0f : alpha);
     view.setWillNotDraw(on);  // (unseen: nothing to draw)
     glass.setAlpha(on ? alpha : 0f);
@@ -405,7 +406,6 @@ final class TouchControls implements CoreTouch.Host {
     scene.title = inTitle;
     scene.scene = shows;
     scene.simple = simple;
-    touch.setSimple(simple && cube() && !inTitle && shows == CoreTouch.PLAY);
     final boolean read = inTitle || CoreTouch.read(shows, prompt);
     final long now = android.os.SystemClock.uptimeMillis();
     for (Pane p : panes) {

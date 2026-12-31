@@ -257,6 +257,8 @@ public class MenuPagesTest {
     });
     t.update();
     com.ast.retrotouch.RetroTouchView view = (com.ast.retrotouch.RetroTouchView) t.view();
+    assertEquals("the few with letters", 8, actions(view).size());
+    t.setSimple(false);
     java.util.List<String> all = actions(view);
     assertTrue(all.toString(), all.contains(CoreTouch.RELOAD) && all.contains(CoreTouch.A) && all.contains(CoreTouch.L));
     t.setTitle(true);

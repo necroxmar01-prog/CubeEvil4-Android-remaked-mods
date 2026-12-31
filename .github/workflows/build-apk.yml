@@ -68,7 +68,7 @@ jobs:
       - name: The mod library as drawn (a picture in letters)
         if: always()
         run: |
-          for n in mods page loading coop coopready cooplan start touch touchscene; do
+          for n in mods page loading coop coopready cooplan start touch touchscene touchfew; do
             f=$(find port/android-decomp -name $n.jpg | head -1); [ -z "$f" ] || { echo "== $n"; base64 -w 200 "$f"; }
           done
 
