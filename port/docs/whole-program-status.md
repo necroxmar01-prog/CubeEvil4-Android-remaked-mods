@@ -27822,3 +27822,10 @@ DevJunior (Videos 132141/132142): „falta modificar las animaciones de nuevo co
 - `port/tools/re6_stand_walk.py`: `move.dat` 0x7B Stand, 0x72 Rückwärts, 0x78–0x7A Gehen/Start/Halt, 0x7C–0x7F Pistole tief in beiden Händen über Stand/Gehen/Traben/Rückwärts, Ziehen und Senken 0xBB/0xBF (Magnums 0xC3/0xC7) aus und in diese Haltung. Kopf: RE6 richtet ihn nach der Kamera; ohne sie sah Leon bis 30° zu Boden → −7° mit halbem Nicken. Verletzte Haltung 0x71 auf den neuen Schritt gelegt (sonst lief der Oberkörper mit Pistole einen halben Schritt versetzt).
 - `runtime/locomotion.cpp`: `kBare` 5 Plätze, `gLowSet` (nur wenn alles im Paket liegt), Pistolen nutzen denselben Satz; HUNK behält seine Haltung. Ältere Pakete unverändert.
 - Test erweitert (Waffe 0/2/7/0x13 im Wechsel, Längen der Oberkörper). i686 und x86_64: 0 Fehler, auch mit v30 und v31. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (101): Lange Pausen mit der Pistole, TMP wie das Mod-Gewehr mit Schaft (Kampfpaket v32)
+
+DevJunior: „Si pero que no sea brusco el cambio y modifica la forma de disparar de la tmp“, dann: „quiero que sean las animaciones de la tmp que tiene culata del mod, para que se vea más táctico“.
+- `port/tools/re6_long_idle.py`: `move.dat` 0x35 `id_pb`, 0x36/0x37 `id_p1`/`id_p2` (RE6 `long_idle_pistol*`), Anfang und Ende auf die Standhaltung eingeblendet. `locomotion.cpp` `glance`: nach 7 s Stehen, Überblendung 16 Bilder (auch die Blicke ohne Waffe), Losgehen über den Gehstart mit 12 Bildern; die Pistolenlage wartet und kommt langsam zurück. Nicht verletzt.
+- `port/tools/re6_gun_set.py`: TMP 0xDC–0xDF, 0xDB, 0xFD–0xFF, 0xD0–0xD2 aus der Maschinenpistole mit Schaft des Mods (LE 5: `aim_hold_ar`, `aim_fire_ar`, `reload_pc`), Schaft in der Schulter, Kopf an der Waffe. Rückstoß im dritten Bild fast zurück (0/19/16/2 mm): kein Sprung im Dauerfeuer.
+- Test: Pausen im Wechsel und Rückkehr zum Stand. i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.

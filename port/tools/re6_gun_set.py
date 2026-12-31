@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The guns' aim, shot and reload of Resident Evil 6 from the "RE6 Movement" mod 0.6.2 (DevJunior, 30.12.2026: "podemos usar
 las de recarga que trae el mod y aparte apuntado para la tmp y las demás"). Until 0.3.1 the mod had the pistol's reload only;
-now each kind of gun has its own (profile.json reload.guns): pa the TMP, rs the semi-automatic rifle, ma the magnum.
+now each kind of gun has its own (profile.json reload.guns): pc its submachine gun with a stock, here the TMP's, rs the semi-automatic rifle, ma the magnum.
 
     re6_gun_set.py IN/move.dat OUT/move.dat --re6 .../re6_combat/leon --leon pl00.drs --general cha0_general.motlist.663
                    --wep11 wep11.drs --wep10 wep10.drs
@@ -30,15 +30,38 @@ import re_motlist as R  # noqa: E402
 import tmp_aim_rows as T  # noqa: E402
 import tmp_remake_moves as TM  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
+from re6_stand_walk import lift_head  # noqa: E402
 from tools.motion import fcv, modelbin  # noqa: E402
 
 LEVEL = (("", 0xDC, 0x1B), ("_high", 0xDD, 0x1F), ("_low", 0xDE, 0x21))
-CLIPS = {"tmp": ("reload_pa", "aim_hold_pa"), "rifle": ("reload_rs", "aim_hold_ar")}
+STOCK, POCKET, CHEEK = 235.0, np.array([45.0, 5.0, 62.0]), math.radians(8.0)  # mm (the chest's left, up, ahead)
+CLIPS = {"tmp": ("reload_pc", "aim_hold_ar"), "rifle": ("reload_rs", "aim_hold_ar")}
+
+
+def shouldered(model, row):
+    """The gun with its butt (STOCK mm behind the right hand) in the hollow of the right shoulder, the left hand carried along."""
+    loc, hip = dict(row[0]), row[1]
+    rot, pos = P.fk(model, (loc, hip))
+    chest, bar = rot[2], rot[10] @ T.BARREL
+    hand = pos[7] + chest @ POCKET + bar * STOCK
+    by = hand - pos[10]
+    want = {q: (pos[q] + by, rot[q].copy()) for q in (10, 16)}
+    for q in (10, 16):
+        T.bend(model, loc, (hip,), q, want[q][0], rot[2] @ T.POLES[q], want[q][1])
+    return (loc, hip) + tuple(row[2:])
+
+
+def tmp_shots(lib, model, tol, aims, held):
+    """aim_fire_ar over the TMP's aims at its own pace: into his shoulder and back in place by the third game frame, where a
+    held trigger starts the next shot: no jump in a burst. What follows (the gun settling forward) only a single shot shows."""
+    return shots(lib, model, tol, "aim_fire_ar", ((0xFD, 0xDC), (0xFE, 0xDD), (0xFF, 0xDE)), aims, held, 12, True)
 
 
 def tmp_aims(lib, model, tol, wep11):
-    """RE6's hold of a long gun at the shoulder, the game's TMP laid in its hands, the barrel turned onto the game's line. Its
-    own for a small machine gun (aim_hold_pa) lies before the belly: DevJunior wants the TMP never from the hip (13.12.)."""
+    """The mod's submachine gun with a stock (its LE 5: the long guns' aim_hold_ar, aim_fire_ar and a reload of its own,
+    reload_pc; DevJunior, 31.12.2026: "quiero que sean las animaciones de la tmp que tiene culata del mod, para que se vea más
+    táctico"), the game's TMP laid in its hands, the butt in his shoulder, the cheek at it, the barrel turned onto the game's
+    line. Without a stock (aim_hold_pa) the mod has it before the belly."""
     warc = U.Archive(Path(wep11).read_bytes(), ">")
     out = []
     g = warc.entry(0x1B - 4)
@@ -51,6 +74,11 @@ def tmp_aims(lib, model, tol, wep11):
                     frames=list(np.linspace(0.0, clip.frames, n + 1)), loop=True)
         rows, miss = L.left_to_game(P.grip_fix(fit.rows, model, grip), model, left)
         print("0x%02x: the left hand %.0f mm off the fore grip at most" % (code, miss))
+        rows = [shouldered(model, q) for q in rows]
+        aim = P.fk(model, rows[0][:2])[0][10] @ T.BARREL  # he looks along the gun, not down at it
+        rows = lift_head(rows, model, 0.65 * math.asin(max(-1.0, min(1.0, float(aim[1])))) - math.radians(8.0), CHEEK)
+        r0, p0 = P.fk(model, rows[0][:2])
+        print("      the right hand %.0f high (the shoulder %.0f)" % (p0[10][1], p0[7][1]))
         T.finish(model, tol, warc, code, wep, P.unwind(rows, model), fit.order, out)
     return out
 
@@ -111,8 +139,7 @@ def main():
     T.CARRY_STAND = have.get(0xE0)  # the lowering ends in the pack's carried TMP
     new = [(t[0], t[1], fcv.parse(t[1]).max_frame) for t in tmp_aims(lib, model, tol, a.wep11)]
     aims = {**have, **{c: d for c, d, _n in new}}
-    # (RE6's own recoil of these guns pushes the gun forward again within the three frames of a held trigger's next shot)
-    new += TM.shots(model, tol, aims, 1.0)
+    new += tmp_shots(lib, model, tol, aims, have)
     new += shots(lib, model, tol, "aim_fire_ma", ((0xC4, 0xC0), (0xC5, 0xC1), (0xC6, 0xC2)), aims, have, 23, True, {0xC1: 0.45})
     # the reloads through the ones of the 2023 game's clips (long_weapon_reloads.py), RE6's in their place
     kind = {}

@@ -261,6 +261,9 @@ Move gBare[kBare];
 bool gBareOn;
 bool gLowSet;  // the pack has all of them
 Move gLowCarry[kMoves];
+const int kIdles = 3;
+u8* gIdle[kIdles];  // his long idles with a handgun (0x35 id_pb, 0x36 id_p1, 0x37 id_p2; port/tools/re6_long_idle.py)
+u16 gIdleLast[kIdles];
 int bareRow(u8 code)
 {
     for (int i = 0; i < kBare; i++) {
@@ -294,7 +297,8 @@ const f32 kPickLeast = 1.1f;
 f32 gPickSpeed = kPickLeast;
 const f32 kPickFade = 4.0f;    // frames its share takes in and out
 int gPlaying = -1;     // the clip Leon plays (-1 none)
-extern bool gGlancing;
+Move gGlance;     // a look about or a long idle of the stand (glance)
+bool gGlancing;
 int gWasMoving = 0;    // the movement he was in (1 walk, 3 run; 0 none): the stop's clip
 // a start cut by a few frames of standing (DevJunior, report 74ffab72, 21.12.2026: "un ligero frame que hace que se
 // mueva hacia atrás y hacia delante al ir caminando"; the walk start 0x80 cut at its frame ~19 by one frame of the
@@ -687,6 +691,8 @@ void load()
     u16 carryLast[kMoves] = {};
     u8* pcarry[3][kMoves] = {};  // Leon's, HUNK's, RE6's low one
     u16 pcarryLast[3][kMoves] = {};
+    u8* idle[kIdles] = {};
+    u16 idleLast[kIdles] = {};
     u8* hurtWalk[3 * kMoves] = {};
     u16 hurtWalkLast[3 * kMoves] = {};
     u16 reloadLast[3] = {0, 0, 0};
@@ -757,6 +763,10 @@ void load()
         if (r[0] >= 0x74 && r[0] < 0x74 + kMoves && last <= kSeqMax) {
             pcarry[1][r[0] - 0x74] = base + at[entry];
             pcarryLast[1][r[0] - 0x74] = last;
+        }
+        if (r[0] >= 0x35 && r[0] < 0x35 + kIdles && last <= kSeqMax) {
+            idle[r[0] - 0x35] = base + at[entry];
+            idleLast[r[0] - 0x35] = last;
         }
         if (r[0] >= 0x7C && r[0] < 0x7C + kMoves && last <= kSeqMax) {
             pcarry[2][r[0] - 0x7C] = base + at[entry];
@@ -1055,6 +1065,11 @@ void load()
     gLowSet = gBare[0].mot && gBare[3].mot && gBare[4].mot;
     for (const Move& m : gLowCarry) {
         gLowSet = gLowSet && m.mot;
+    }
+    memcpy(gIdle, idle, sizeof gIdle);
+    memcpy(gIdleLast, idleLast, sizeof gIdleLast);
+    if (gLowSet && idle[0]) {
+        re4_log("move: %s: RE6's long idles with a handgun, %u / %u / %u frames", path, idleLast[0], idleLast[1], idleLast[2]);
     }
     memcpy(gGren, gren, sizeof gGren);
     memcpy(gGrenLast, grenLast, sizeof gGrenLast);
@@ -1698,11 +1713,11 @@ void blendInStep(cPlayer* pl, const Move* from, Move& dst)
 const int kStopHokan = 8;
 const bool kStops[12] = {false, true, false, true, false, false, false, false, false, false, true, false};
 
-void play(cPlayer* pl, int i)
+void play(cPlayer* pl, int i, int hokan = 0)
 {
     Move& c = gClip[i];
     // a stop: his speed runs out over the blend (0x400), it broke off in one frame
-    MotionSetCore(pl, &pl->Motion, c.mot, c.seq, kStops[i] ? kStopHokan : kClipHokan, kStops[i] ? 5 | 0x400 : 5, 0);
+    MotionSetCore(pl, &pl->Motion, c.mot, c.seq, hokan ? hokan : kStops[i] ? kStopHokan : kClipHokan, kStops[i] ? 5 | 0x400 : 5, 0);
     if (pl->pMotionB) {
         pl->pMotionB->Brate = 0.0f;
     }
@@ -1743,7 +1758,8 @@ bool ahead(cPlayer* pl)
         gWasMoving = 0;
         return true;
     }
-    if (!is(gMove[0]) && !is(gClip[1]) && !is(gClip[3]) && !is(gClip[10])) {
+    const bool idles = gGlancing && is(gGlance);
+    if (!idles && !is(gMove[0]) && !is(gClip[1]) && !is(gClip[3]) && !is(gClip[10])) {
         return false;
     }
     if ((r1 != 1 || pl->r_no_2 != 0) && (r1 != 3 || (pl->r_no_2 != 0 && pl->r_no_2 != 2))) {
@@ -1762,7 +1778,7 @@ bool ahead(cPlayer* pl)
         }
         gPlaying = i;
     } else {
-        play(pl, i);
+        play(pl, i, idles ? 12 : 0);
     }
     gCutClip = -1, gCutAge = 99;
     if (r1 == 1) {
@@ -1798,7 +1814,7 @@ void transitions(cPlayer* pl)
             return;
         }
     }
-    if (gDodgeCarry == 0 && !gGlancing && ahead(pl)) {
+    if (gDodgeCarry == 0 && ahead(pl)) {
         return;
     }
     if (gPlaying == 8 && cur == (const void*) gClip[8].mot && (r1 != 3 || !gSprintKey)) {
@@ -2193,6 +2209,22 @@ int heavyUpper(cPlayer* pl)
         gHeavyW = heavy(pl) >= 0 ? gHurtW : 0.0f;  // healed: the weapon's own carrying goes on from there
         return 1;
     }
+    // a long idle has the handgun's arms in it: the layer waits. At its end he stands as the layer has him, it goes on whole; out
+    // of the middle (he walks off) it comes in slowly
+    static bool idled, slowly;
+    static f32 idleAt;
+    if (gGlance.mot && gGlancing && pistolStance() && pl && (const void*) pl->Motion.pMot == (const void*) gGlance.mot) {
+        idled = true;
+        idleAt = pl->Motion.Seq_frame;
+        gHeavyK = 0;
+        gHeavyW = 1.0f;
+        return 0;
+    }
+    if (idled) {
+        idled = false;
+        slowly = idleAt < (f32) gGlance.seq[0] - 5.0f;
+        gHeavyW = slowly ? 0.0f : 1.0f;
+    }
     int k = heavy(pl);
     // (DevJunior, 22.12.2026: "la animación de moverme con la pistola, que sea algo similar a la del 4 original pero con
     // mejoras") a pack with 0xC8 (port/tools/pistol_original_carry.py): the disc's hold by the shoulder on every movement
@@ -2210,7 +2242,9 @@ int heavyUpper(cPlayer* pl)
     if (k < 0 && pistolStance() && pl && (pl->r_no_0 != 0 || pl->r_no_1 > 3)) {
         gHeavyW = 0.0f;
     }
-    gHeavyW = k >= 0 ? (gHeavyW + kHeavyFade > 1.0f ? 1.0f : gHeavyW + kHeavyFade)
+    slowly = slowly && k >= 0 && gHeavyW < 1.0f;
+    const f32 fadeIn = slowly ? 0.1f : kHeavyFade;
+    gHeavyW = k >= 0 ? (gHeavyW + fadeIn > 1.0f ? 1.0f : gHeavyW + fadeIn)
                      : (gHeavyW - kHeavyFade < 0.0f ? 0.0f : gHeavyW - kHeavyFade);
     const Move& mv = gMove[gHeavyK];
     if (pistolStance() && gHeavyW > 0.0f && pl && pl->pList && pl->m_MotTbl) {
@@ -2363,24 +2397,57 @@ void crouch(cPlayer* pl, bool want)
     re4_log("move: crouch: %s (%s)", to ? "down" : "up", presses & 1 ? "the key" : "he does something else");
 }
 
+// (DevJunior, 31.12.2026: "si, pero que no sea brusco el cambio") with a handgun held low RE6's long idles (id_pb, and id_p1
+// going on in id_p2; port/tools/re6_long_idle.py): their first and last pose is the stand's, blended over kGlanceHokan frames;
+// walking off out of one goes through the walk's start as from the stand. Not while he is hurt (his hand is on the wound).
 // Leon standing with nothing in his hands (DevJunior, 22.12.2026, RE6's: "poses sin arma"): after kGlanceWait frames of the
 // remake's stand one of RE6's idles where he looks about (the pack's fists.dat id_b / id_c / id_d,
 // port/tools/re6_moves_pack.py), never the last one again; then the stand. Any movement ends it as it does the stand.
 const int kGlanceWait = 210;
-Move gGlance;
-bool gGlancing;
+const int kGlanceHokan = 16;
 int gGlanceIdle, gGlanceLast = -1;
+bool gGlanceMore;  // id_p1 plays: id_p2 after it
+
+bool glanceClip(cPlayer* pl, const char* name, int hokan)
+{
+    unsigned last = 0, safe = 0, cancel = 0;
+    const int own = strcmp(name, "id_pb") == 0 ? 0 : strcmp(name, "id_p1") == 0 ? 1 : strcmp(name, "id_p2") == 0 ? 2 : -1;
+    u8* mot = own >= 0 ? gIdle[own] : (u8*) re4_fists_clip(name, &last, &safe, &cancel);
+    last = own >= 0 ? gIdleLast[own] : last;
+    if (!mot || last < 10) {
+        return false;
+    }
+    memset(&gGlance, 0, sizeof(gGlance));
+    gGlance.mot = mot;
+    gGlance.last = (u16) last;
+    crouchClipSeq(gGlance);
+    MotionSetCore(pl, &pl->Motion, gGlance.mot, gGlance.seq, hokan, 5, 0);
+    gGlancing = true;
+    static int said;
+    if (said < 6) {
+        said++;
+        re4_log("move: standing, weapon %d: %s, %u frames", (int) pG->weapon_no, name, last);
+    }
+    return true;
+}
 
 void glance(cPlayer* pl, bool want)
 {
+    const int held = re4_move_holds();
     const bool stands = want && gApplied == 1 && !gCrouched && gCrouchClipNow < 0 && pl->r_no_0 == 0 && pl->r_no_1 == 0 &&
-                        pl->m_MotTbl && re4_move_holds() == 0 && !StaFlagChk(pG, STA_EVENT) && !StaFlagChk(pG, STA_SUB_SCRN);
+                        pl->m_MotTbl && (held == 0 || (held == 2 && gBareOn && gLowSet)) && dmMotCk() && !StaFlagChk(pG, STA_EVENT) && !StaFlagChk(pG, STA_SUB_SCRN);
     if (gGlancing) {
         if ((const void*) pl->Motion.pMot != (const void*) gGlance.mot) {
             gGlancing = false;  // he does something else
         } else if (!stands || pl->Motion.Seq_frame >= (f32) gGlance.seq[0] - 2.0f) {
+            if (stands && gGlanceMore) {
+                gGlanceMore = false;
+                if (glanceClip(pl, "id_p2", 2)) {
+                    return;
+                }
+            }
             if (pl->m_MotTbl) {
-                MotionSetCore(pl, &pl->Motion, pl->m_MotTbl[0], pl->m_MotTbl[1], 10, 5, 0);
+                MotionSetCore(pl, &pl->Motion, pl->m_MotTbl[0], pl->m_MotTbl[1], kGlanceHokan, 5, 0);
             }
             gGlancing = false;
         } else if (pl->pMotionB) {
@@ -2400,23 +2467,17 @@ void glance(cPlayer* pl, bool want)
     static const char* const kClip[3] = {"id_b", "id_c", "id_d"};
     static unsigned seed = 7;
     seed = seed * 1664525u + 1013904223u;
-    const int k = gGlanceLast < 0 ? (int) ((seed >> 16) % 3u) : (gGlanceLast + 1 + (int) ((seed >> 16) % 2u)) % 3;
-    unsigned last = 0, safe = 0, cancel = 0;
-    u8* mot = (u8*) re4_fists_clip(kClip[k], &last, &safe, &cancel);
-    if (!mot || last < 10) {
+    gGlanceMore = false;
+    if (held == 2) {
+        static bool two;
+        two = !two;
+        gGlanceMore = !two;
+        glanceClip(pl, two ? "id_pb" : "id_p1", kGlanceHokan);
         return;
     }
-    gGlanceLast = k;
-    memset(&gGlance, 0, sizeof(gGlance));
-    gGlance.mot = mot;
-    gGlance.last = (u16) last;
-    crouchClipSeq(gGlance);
-    MotionSetCore(pl, &pl->Motion, gGlance.mot, gGlance.seq, 10, 5, 0);
-    gGlancing = true;
-    static int said;
-    if (said < 4) {
-        said++;
-        re4_log("move: empty hands: %s", kClip[k]);
+    const int k = gGlanceLast < 0 ? (int) ((seed >> 16) % 3u) : (gGlanceLast + 1 + (int) ((seed >> 16) % 2u)) % 3;
+    if (glanceClip(pl, kClip[k], kGlanceHokan)) {
+        gGlanceLast = k;
     }
 }
 
@@ -3405,6 +3466,53 @@ int re4_move_set_test(void)
         }
         re4_log("move: the test's walk with bare hands: %s (pace %.3f)", right ? "right" : "WRONG", (double) gBare[0].time);
         bad |= right ? 0 : 65536;
+    }
+    if (gLowSet && gIdle[0] && gIdle[1] && gIdle[2]) {  // RE6's long idles with a handgun, each back to the stand; no other weapon
+        g->weapon_no = 2;
+        g->pl_life = 1200;
+        apply(pl, false);
+        const s32 wasOn = gApplied;
+        gApplied = 1;
+        pl->r_no_0 = pl->r_no_1 = 0;
+        gGlancing = false;
+        gGlanceIdle = 0;
+        const auto now = [pl]() { return (const void*) pl->Motion.pMot; };
+        MotionSetCore(pl, &pl->Motion, gMove[0].mot, gMove[0].seq, 0, 5, 0);
+        const auto waits = [&]() {
+            int n = 0;
+            for (; n < kGlanceWait * 2 && !gGlancing; n++) {
+                glance(pl, true);
+            }
+            return n;
+        };
+        const auto ends = [&]() {
+            pl->Motion.Seq_frame = (f32) gGlance.seq[0] - 1.0f;
+            glance(pl, true);
+        };
+        bool right = waits() == kGlanceWait;
+        for (int turn = 0; turn < 2 && right; turn++) {
+            const bool one = now() == (void*) gIdle[0];
+            right = one || now() == (void*) gIdle[1];
+            ends();
+            if (!one) {
+                right = right && gGlancing && now() == (void*) gIdle[2];
+                ends();
+            }
+            right = right && !gGlancing && now() == (void*) gMove[0].mot;
+            waits();
+        }
+        ends();
+        gGlanceMore = false;
+        g->weapon_no = 0x13;
+        apply(pl, false);
+        MotionSetCore(pl, &pl->Motion, gMove[0].mot, gMove[0].seq, 0, 5, 0);
+        gGlancing = false;
+        gGlanceIdle = 0;
+        right = right && waits() == kGlanceWait * 2;
+        gApplied = wasOn;
+        re4_log("move: the test's long idles with a handgun: %s", right ? "right" : "WRONG");
+        bad |= right ? 0 : 131072;
+        g->pl_life = 0;
     }
     // the jog's loop: every right footstep begins a step, whichever of the eight (RE6's jog, 23.12.2026: it has the one)
     int rights = 0;

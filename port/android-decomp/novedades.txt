@@ -1,6 +1,8 @@
 [es]
 - Versión 1.4.1.
-- Leon está quieto y camina como en Resident Evil 6, sin arma y con pistola: arma baja a dos manos y mirada al frente (pide el paquete de combate v31).
+- Leon está quieto y camina como en Resident Evil 6, sin arma y con pistola: arma baja a dos manos y mirada al frente (pide el paquete de combate v32).
+- La TMP se apunta, dispara y recarga como el subfusil con culata: encarada al hombro (paquete v32).
+- Quieto un rato con pistola, Leon cambia el peso y mira alrededor, con entrada y salida suaves (paquete v32).
 - Las animaciones de los mods tienen ahora un espacio propio que ninguna skin ni arma puede ocupar, y se reintentan si no cargan.
 - Animaciones de Resident Evil 6 para más armas: la TMP apunta al hombro y se recarga al frente; recarga nueva del rifle semiautomático y retroceso fuerte de las magnum (pide el paquete de combate v30).
 - Si un paquete de animaciones u objetos no se puede cargar una vez, el juego lo intenta de nuevo en la zona siguiente; antes seguía con lo original hasta reiniciar.
@@ -45,7 +47,9 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
-- Leon stands and walks as in Resident Evil 6, with empty hands and with a handgun: held low in both hands, looking ahead (needs the combat pack v31).
+- Leon stands and walks as in Resident Evil 6, with empty hands and with a handgun: held low in both hands, looking ahead (needs the combat pack v32).
+- The TMP is aimed, fired and reloaded as a submachine gun with a stock: at the shoulder (pack v32).
+- Standing for a while with a handgun Leon shifts his weight and looks about, blended in and out (pack v32).
 - The mods' motions have a place of their own that no skin or weapon can take, and are tried again if they did not load.
 - Resident Evil 6's motions for more guns: the TMP aimed at the shoulder and reloaded in front of him, a new reload for the semi-automatic rifle, a strong recoil for the magnums (needs the combat pack v30).
 - A pack of motions or items that could not be loaded once is tried again in the next area; until now the original ones stayed until a restart.

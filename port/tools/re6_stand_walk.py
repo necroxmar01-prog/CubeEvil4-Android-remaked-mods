@@ -37,8 +37,9 @@ LOOK, SWAY = math.radians(-7.0), 0.5
 ENDS = [(0xBB, "aim_begin", 0xB8), (0xBF, "aim_end_hg", 0xB8), (0xC3, "aim_begin", 0xC0), (0xC7, "aim_end_hg", 0xC0)]
 
 
-def lift_head(rows, model, down=LOOK):
-    """The neck and the head turned (two fifths and three) so that he looks ahead, his nodding kept in part."""
+def lift_head(rows, model, down=LOOK, tilt=0.0):
+    """The neck and the head turned (two fifths and three) so that he looks ahead, his nodding kept in part;
+    tilt: laid towards his right shoulder."""
     par = [p.parent for p in model.parts]
     look = []
     for loc, hip, *_ in rows:
@@ -55,6 +56,7 @@ def lift_head(rows, model, down=LOOK):
         want = {}
         for q, w in ((3, 0.4), (4, 1.0)):
             want[q] = RT.rot_y(side * w) @ P.rot_axis(ax / np.linalg.norm(ax), up * w) @ rot[q]
+        want[4] = P.rot_axis(want[4][:, 2], tilt) @ want[4]
         loc[3] = rot[par[3]].T @ want[3]
         loc[4] = want[3].T @ want[4] if par[4] == 3 else rot[par[4]].T @ want[4]
         out.append((loc, hip, *rest))
