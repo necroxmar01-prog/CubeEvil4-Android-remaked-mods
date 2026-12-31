@@ -1,0 +1,16 @@
+# Patch 1065 (mods; DevJunior, 31.12.2026: "se quedó en negro al pasar al pueblo"). Not a bug of the prototype: its
+# cModInfoMgr::create waits for ever ("not bin data") at a model whose version it does not know, meant for the developers. With a
+# mod's model damaged in memory the room never began: a black picture, the sound going on. Now it is left out and the log says so:
+# the callers take a missing model (cModel::modelInit answers 0, as when the list of models is full). No line moves.
+--- a/src/game/model.cpp
++++ b/src/game/model.cpp
+@@ -1347,7 +1347,7 @@
+ 
+     if (info != NULL) {
+         cModelData* d = (cModelData*) bin;
+-
++        if (d->version != 0x20010801 && d->version != 0x20030818) { re4_log("model: the data at %p is no model (version %08x): left out", bin, (unsigned) d->version); destroy(info); return NULL; } /* port: patch 1065 */
+         calcModelAddr(d);
+         calcTplAddr((TEXPalette*) tpl);
+         info->tpl_addr = tpl;
+         info->model_addr = d;

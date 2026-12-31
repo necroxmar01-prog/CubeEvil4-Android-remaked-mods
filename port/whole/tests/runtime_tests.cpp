@@ -551,6 +551,11 @@ static void testDvdMods()
     // the weapon's place (patch 0987): the fixed one up to 0x70000, then one block of the mods' place, kept
     {
         void* wp = re4_wep_data_place("wep11.drs");
+        CHECK(re4_weapon_sound_bank() == 11);
+        re4_wep_data_place("em/wep02.drs");
+        CHECK(re4_weapon_sound_bank() == 2);
+        re4_wep_data_place("em/pl00.drs");
+        CHECK(re4_weapon_sound_bank() == -1);
         CHECK(re4_wep_data_place("wep12.drs") == 0 && wp != 0 && re4_wep_data_place("wep11.drs") == wp &&
               re4_mod_place_holds(wp, RE4_MOD_WEP_MAX) && re4_wep_data_place("wep13.drs") == 0);
         // (17.12.2026) the game freeing the weapon's module leaves the block: no other taker gets it

@@ -27868,3 +27868,12 @@ DevJunior: „El Hud no queda bien posicionado … de regreso a botones con los 
 - `fists.cpp`: Hält A eine angebotene Aktion (ActBtn), kommt kein Schlag dazu.
 - `port/tools/skin_inside.py`: Dreiecke, deren Rückseite man in den Haltungen sieht, bekommen eine zweite Seite (Kragen, Manschetten, Westenausschnitte); alte Abschnitte der Datei fallen weg. Weiße Schnallen der Skin dunkler.
 - Tests: CoreTouchTests, Laufzeittest i686 und x86_64 ohne Fehler, Formatvergleich der Skin ohne Abweichung. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (106): Schwarzes Bild vor dem Dorf, Waffentöne nach dem Waffenwechsel, Weste folgt den Schultern (Skin v4)
+
+DevJunior: „se quedó en negro al pasar al pueblo … el modelo del re6 no se mueve bien con su chaleco y los sonidos mod volvieron a perderse en una zona“.
+- Schwarzes Bild: `re4_mod_em_release` gab die Seiten eines Blocks mit `madvise` zurück, das Ende auf die ganze Seite aufgerundet. Der weggelegte Lebensring (0x89D00 Bytes) löschte so die ersten 0x300 Bytes von Dr. Salvadors Skin dahinter; `cModInfoMgr::create` wartet bei einem Modell ohne gültige Version endlos. Jetzt nur ganze Seiten innerhalb des Blocks (`pagesBack`).
+- Patch 1065 (`model.cpp`): ein Modell ohne gültige Version wird ausgelassen und steht im Protokoll, statt endlos zu warten.
+- Waffentöne: `weapon_sound_game.cpp` fragte `oldWepId`; `ReadWepData` löscht den Wert bei jeder Waffe nach der ersten selbst wieder (`ReleaseWepData`). Ab dem ersten Wechsel war das Paket still. Jetzt zählt der Name der zuletzt gelesenen Waffendatei (`re4_weapon_sound_bank`); das Protokoll nennt den ersten Ton nach jedem Wechsel.
+- `port/tools/skin_vest.py`: Die Weste hing nur an der Brust, das Hemd sank mit den Schultern. Sie übernimmt über 1330 mm die Gewichte des Hemds, die Riemen die der Weste. Skin Leon RE6 Remake v4.
+- Tests: neuer Test in `modplace` schlägt mit dem alten Verhalten fehl und besteht jetzt; i686 und x86_64: 0 Fehler; Formatvergleich der Skin ohne Abweichung. Waffentöne: nur der Name der Datei geprüft, nicht der Ton im Spiel. Auf dem Gerät ungetestet.

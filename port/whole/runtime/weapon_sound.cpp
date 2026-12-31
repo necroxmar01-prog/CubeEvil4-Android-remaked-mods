@@ -197,6 +197,21 @@ void re4_weapon_sound_path_set(const char* path)
     snprintf(gPath, sizeof(gPath), "%s", path ? path : "");
 }
 
+// (DevJunior, 31.12.2026: "los sonidos mod volvieron a perderse") The number in the name of the weapon file the game read last
+// (em/wepNN, read.cpp ReadWepData by way of re4_wep_data_place). It was asked of the game's oldWepId, which ReadWepData itself
+// clears again (ReleaseWepData) with every weapon after the first: from the first weapon change on the pack was silent
+static int gBank = -1;
+void re4_weapon_sound_file(const char* name)
+{
+    const char* const n = name ? strstr(name, "wep") : 0;
+    gBank = n && n[3] >= '0' && n[3] <= '9' && n[4] >= '0' && n[4] <= '9' ? (n[3] - '0') * 10 + n[4] - '0' : -1;
+}
+
+int re4_weapon_sound_bank(void)
+{
+    return gBank;
+}
+
 const char* re4_weapon_sound_path(void)
 {
     return gPath;

@@ -4,51 +4,22 @@
 #include "global.h"
 #include "main.h"
 
-#include "dvd.h"
 #include "re4_runtime.h"
 
-#include <string.h>
-
 extern "C" int re4_sound_volume(int music);  // runtime/sound_volume.cpp
-extern u8 oldWepId;                          // game/read.cpp: the slot of the weapon file loaded
-struct Re4ReadFile {     // game/read.cpp ReadFile
-    u16 file;
-    u16 dll;
-    u32 flag;
-};
-extern Re4ReadFile wep_data_leon[46];
-extern Re4ReadFile wep_data_ada[46];
-extern Re4ReadFile wep_data_klauser[46];
-
 namespace {
 
-// the number in the loaded weapon file's name (em/wepNN), -1 none
+// the bank of the weapon loaded: the number of its file (em/wepNN), -1 none; HUNK's and Wesker's files have names of their own
 int loadedBank()
 {
-    const Re4ReadFile* t;
+    const int no = pG->weapon_no;
     switch (pG->pl_type) {
-    case 2:
-        t = wep_data_ada;
-        break;
     case 3:
-        return oldWepId == 0xB ? 29 : -1;  // HUNK: his TMP (wep_data_hunk is the file's own)
-    case 4:
-        t = wep_data_klauser;
-        break;
+        return no == 0xB ? 29 : -1;  // HUNK: his TMP
     case 5:
-        return oldWepId == 2 ? 43 : oldWepId == 6 ? 44 : oldWepId == 5 ? 47 : -1;  // Wesker
-    default:
-        t = wep_data_leon;
-        break;
+        return no == 2 ? 43 : no == 6 ? 44 : no == 5 ? 47 : -1;  // Wesker
     }
-    if (oldWepId >= 46 || t[oldWepId].file == 0) {
-        return -1;
-    }
-    const char* n = (const char*) FileTbl[t[oldWepId].file].name;
-    if (!n || strncmp(n, "em/wep", 6) != 0 || n[6] < '0' || n[6] > '9' || n[7] < '0' || n[7] > '9') {
-        return -1;
-    }
-    return (n[6] - '0') * 10 + n[7] - '0';
+    return re4_weapon_sound_bank();
 }
 
 // a volume of the game's (0 .. 127) as a factor of 4096: the driver's table (Snd_dls_vol_tbl) is its square
@@ -75,6 +46,12 @@ unsigned re4_weapon_sound_game(int blk, int no, int vol)
     }
     const unsigned id = re4_weapon_sound_play(bank, no, factor(vol));
     static u32 told[3];
+    static int toldBank = -1, times;
+    if (blk == 2 && bank != toldBank && times < 40) {
+        toldBank = bank;
+        told[2] = 0;
+        times++;
+    }
     if (id && no < 32 && !(told[blk] & 1u << no)) {
         told[blk] |= 1u << no;
         re4_log("weapon sounds: block %d number 0x%x plays from the pack (weapon file %d, volume %d)", blk, no, bank, vol);

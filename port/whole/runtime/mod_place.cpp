@@ -95,6 +95,19 @@ bool take()
     return true;
 }
 
+// The whole pages inside a block back to the system. (DevJunior, 31.12.2026: "se quedó en negro al pasar al pueblo") Blocks lie at
+// 32 bytes, side by side in a page: madvise takes the page the end lies in too, so the life ring put away (0x89D00 bytes from a
+// page's start) also cleared the first 0x300 of Dr. Salvador's skin behind it; his model had no version any more, and the game waits
+// for ever at such a one (cModInfoMgr::create, "not bin data")
+void pagesBack(unsigned long at, unsigned long size)
+{
+    const unsigned long page = (unsigned long) sysconf(_SC_PAGESIZE);
+    const unsigned long from = (at + page - 1) & ~(page - 1), to = (at + size) & ~(page - 1);
+    if (to > from) {
+        madvise((void*) from, to - from, MADV_DONTNEED);
+    }
+}
+
 // The first free range of `size` bytes (32-byte aligned) between the blocks, 0 if none.
 unsigned long firstFit(unsigned long size)
 {
@@ -238,7 +251,7 @@ int re4_mod_em_release(const void* p)
     }
     for (int i = 0; gBase && i < 6; i++) {
         if ((unsigned long) p == gBase + kMotions + kSlot[i]) {
-            madvise((void*) p, kSlot[i + 1] - kSlot[i], MADV_DONTNEED);
+            pagesBack((unsigned long) p, kSlot[i + 1] - kSlot[i]);
             return 1;
         }
     }
@@ -249,7 +262,7 @@ int re4_mod_em_release(const void* p)
             if (b.kept) {
                 break;  // a place the port keeps (a mod's weapon, patch 0987): it is used again
             }
-            madvise((void*) b.at, b.size, MADV_DONTNEED);  // its pages back to the system
+            pagesBack(b.at, b.size);  // its pages back to the system
             b.at = 0;
             b.size = 0;
             found = 1;
@@ -345,6 +358,26 @@ int re4_mod_place_selftest(void)
     if (again != gBase) bad |= 0x80;
     re4_mod_em_release((void*) b);
     if (re4_mod_em_place(0, 0) != 0) bad |= 0x100;
+    // a block put away leaves what lies in the same page behind it and before it
+    {
+        unsigned char* const x = (unsigned char*) re4_mod_place_alloc(0x89D00, "a test's first block");
+        unsigned char* const y = (unsigned char*) re4_mod_place_alloc(0x10340, "a test's second block");
+        unsigned char* const z = (unsigned char*) re4_mod_place_alloc(0x400, "a test's third block");
+        if (!x || y != x + 0x89D00 || z != y + 0x10340) {
+            bad |= 0x800;
+        } else {
+            memset(y, 0x77, 0x10340);
+            memset(z, 0x78, 0x400);
+            re4_mod_em_release(x);
+            for (unsigned i = 0; i < 0x10340; i++) bad |= y[i] != 0x77 ? 0x800 : 0;
+            memset(x + 0x89C00, 0x79, 0x100);
+            re4_mod_em_release(y);
+            for (unsigned i = 0; i < 0x400; i++) bad |= z[i] != 0x78 ? 0x800 : 0;
+        }
+        re4_mod_em_release(x);
+        re4_mod_em_release(y);
+        re4_mod_em_release(z);
+    }
     // the characters' blocks end where the motions' place begins, the player's behind it
     pthread_mutex_lock(&gLock);
     const unsigned long whole = firstFit(kMotions), over = firstFit(kMotions + 32);

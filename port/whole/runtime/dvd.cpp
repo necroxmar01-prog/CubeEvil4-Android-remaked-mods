@@ -1820,6 +1820,7 @@ void* re4_player_data_place(const char* name, unsigned fixedMax)
 void* re4_wep_data_place(const char* name)
 {
     static void* place;
+    re4_weapon_sound_file(name);
     const u32 size = bodySize(name);
     if (size <= 0x70000) {
         return 0;
