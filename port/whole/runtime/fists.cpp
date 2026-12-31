@@ -47,6 +47,7 @@
 #include "em.h"
 #include "joy.h"
 #include "fists_cfg.h"
+#include "act_btn.h"
 
 #include <atomic>
 #include <math.h>
@@ -194,6 +195,8 @@ int gQueued;        // a tap waiting for the blow's cancel frame
 // fire key of its own); the knife key's taps are then the hatchet combo's (runtime/melee.cpp), its hold the knife
 std::atomic<int> gKeyMode{0};
 std::atomic<int> gPresses{0};
+int gOffer;          // game frames an action the game offered (act_btn.cpp) still counts
+const u16 kActionJoy = 0x100;  // A
 f32 gPaceSet = 1.0f; // Leon's motion pace as a blow set it last
 int gSlot = -1;     // the combo's place playing (-1 none)
 int gRowNow = -1;
@@ -1332,7 +1335,9 @@ void re4_fists_input(cPlayer* pl)
     }
     if (gKeyMode.load()) {
         gHeld = 0;  // the knife key is the knife's and the hatchet's
-        const bool press = gPresses.exchange(0) > 0;
+        // (31.12.2026, one A for all on the touch screen: CoreTouch.simple) A held while the game offers an action: that, no blow
+        gOffer = ActBtn.isActive() ? 6 : gOffer > 0 ? gOffer - 1 : 0;
+        const bool press = gPresses.exchange(0) > 0 && !(gOffer && (Joy[0].on & kActionJoy));
         if (!press) {
             return;
         }

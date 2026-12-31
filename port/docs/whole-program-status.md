@@ -27858,3 +27858,13 @@ DevJunior: „Puedes modificar también el apuntado por el del mod y la recarga 
 - `quick_shot.cpp`: mit zwei Pistolen eine Taste = rechts, links, rechts, solange Ladungen und Patronen da sind; Ladung zurück nach 1,5 s (vorher 2,5).
 - `hud_ring.cpp`: `re4_quick_state`; drei Marken unter der Waffe, in der Salve beide Pistolen, die schießende golden.
 - Tests: echtes Paket v35 auf i686 und x86_64 ohne Fehler. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (105): Wenige Tasten mit Buchstaben, Lebensring ganz in der Ecke, offene Hände, Innenseiten der Kleidung (Skin v3)
+
+DevJunior: „El Hud no queda bien posicionado … de regreso a botones con los iconos de las letras … se ve muy llena la pantalla“, „caminando … ambas manos abiertas“, „que no se vean espacios vacíos en el cuerpo“.
+- Hand: `wep00.cpp` verlangt ohne Waffe Leons offene Hand (0x12) als Griffhand; `skin_hands.cpp` tauschte bei Mod-Skins jede Griffhand gegen die Faust (0x13). Die offene bleibt jetzt.
+- Lebensring: `title_scene.cpp` legte ihn an den Rand der 448 Bildzeilen statt an den der gezeigten (56..392): unten abgeschnitten. Jetzt nach `re4_hud_corner_rows`.
+- `CoreTouch.SIMPLE_LAYOUT` (Vorgabe, Stil CUBE): acht Tasten statt sechzehn. A Aktion, Schlag, Schuss; B halten/tippen/im Stehen halten = rennen/traben/ducken, zweimal = Ausweichen des Spiels; X nachladen/Ashley; Y Koffer/Karte. Eigener Platz in den Einstellungen („few“), die Anordnung des Spielers bleibt unter „Alle“. Mit diesen Tasten steht der Ring unten rechts.
+- `fists.cpp`: Hält A eine angebotene Aktion (ActBtn), kommt kein Schlag dazu.
+- `port/tools/skin_inside.py`: Dreiecke, deren Rückseite man in den Haltungen sieht, bekommen eine zweite Seite (Kragen, Manschetten, Westenausschnitte); alte Abschnitte der Datei fallen weg. Weiße Schnallen der Skin dunkler.
+- Tests: CoreTouchTests, Laufzeittest i686 und x86_64 ohne Fehler, Formatvergleich der Skin ohne Abweichung. Auf dem Gerät ungetestet.

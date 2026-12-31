@@ -39,6 +39,8 @@ final class GlassScene {
   boolean title;
   /** CoreTouch.PLAY, or what the game shows: every button with its letter, as the game names it, and what it does. */
   int scene;
+  /** The few buttons (CoreTouch.SIMPLE_LAYOUT): letters without names in play. */
+  boolean simple;
   /** RetroTouch's gear (its editor), 0 wide: not shown. */
   float gearX, gearY, gearR;
 
@@ -71,7 +73,7 @@ final class GlassScene {
   String state(Spot s) {
     if (s.kind == CoreTouch.STICK) return s.action.isEmpty() ? stickX + "," + stickY : "" + aiming;
     if (s.kind == CoreTouch.DPAD) return "" + way();
-    return (held.contains(s.action) ? "h" : "") + (latched.contains(s.action) ? "l" : "") + (title ? "t" : "")
+    return (held.contains(s.action) ? "h" : "") + (latched.contains(s.action) ? "l" : "") + (title ? "t" : "") + (simple ? "s" : "")
         + (CoreTouch.FIRE.equals(s.action) && aiming ? "a" : "");
   }
 
@@ -100,10 +102,11 @@ final class GlassScene {
     final boolean down = held.contains(s.action), fire = CoreTouch.FIRE.equals(s.action);
     if (fire) p.disc(c, s.x, s.y, s.r, false, false);
     p.disc(c, s.x, s.y, fire ? s.r * 0.86f : s.r, down, latched.contains(s.action));
-    final boolean letter = CoreTouch.A.equals(s.action) || scene != CoreTouch.PLAY && CoreTouch.gcButton(s.action) != 0
+    final boolean few = simple && scene == CoreTouch.PLAY && !title;
+    final boolean letter = few && CoreTouch.gcButton(s.action) != 0 && !CoreTouch.START.equals(s.action) || CoreTouch.A.equals(s.action) || scene != CoreTouch.PLAY && CoreTouch.gcButton(s.action) != 0
         && !CoreTouch.START.equals(s.action) || title && (CoreTouch.B.equals(s.action) || CoreTouch.X.equals(s.action) || CoreTouch.Y.equals(s.action));
     final String[] sign = scene != CoreTouch.PLAY && CoreTouch.START.equals(s.action) ? GlassPainter.SKIP : symbol(s.action, aiming);
-    final String name = title || names == null ? "" : names.of(s.action, aiming);
+    final String name = title || few || names == null ? "" : names.of(s.action, aiming);
     if (letter) p.letter(c, s.action.toUpperCase(java.util.Locale.ROOT), s.x, s.y, s.r * 0.52f, 1f);
     else if (sign != null) p.symbol(c, sign, s.x, fire && !name.isEmpty() ? s.y - s.r * 0.12f : s.y, s.r * (fire ? 0.95f : 1.14f), GlassPainter.WHITE, 1f);
     else p.text(c, CoreTouch.label(s.action), s.x, s.y + size * 0.36f, size, s.r * 1.6f, 1f);

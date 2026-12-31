@@ -585,6 +585,7 @@ public class MenuPagesTest {
     };
     TouchControls t = new TouchControls(c, new CoreInput(), TouchShowRule.FORCE, host);
     assertEquals(TouchStyle.CUBE, t.look());
+    t.setSimple(false);  // (all of them first; the few are the default)
     final int w = 1828, h = 822;
     final Runnable place = () -> {
       for (android.view.View v : new android.view.View[] {t.view(), t.glass()}) {
@@ -642,15 +643,27 @@ public class MenuPagesTest {
     t.setScene(CoreTouch.PLAY, 0);
     place.run();
     assertEquals(all, panes.getChildCount());
+    // the few with their letters (the default): eight buttons, two sticks' worth and the gear, no names under them
+    t.setSimple(true);
+    place.run();
+    assertEquals(11, panes.getChildCount());
+    b.eraseColor(0xff3c4238);
+    canvas = new android.graphics.Canvas(b);
+    t.setLevel(GlassFade.ALL);
+    t.glass().draw(canvas);
+    try (java.io.FileOutputStream f = new java.io.FileOutputStream(new java.io.File("build/shots/touchfew.jpg"))) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
+    t.setSimple(false);
+    place.run();
+    assertEquals(all, panes.getChildCount());
     // another style and back: each its own layout, the player's kept
     p.edit().putString(TouchLayoutFile.KEY, "{\"mine\":1}").commit();
-    assertTrue(TouchControls.swapSet(p, false));
+    assertTrue(TouchControls.swapSet(p, ""));
     assertNull(p.getString(TouchLayoutFile.KEY, null));
     p.edit().putString(TouchLayoutFile.KEY, "{\"old\":1}").commit();
-    assertTrue(TouchControls.swapSet(p, true));
+    assertTrue(TouchControls.swapSet(p, "cube"));
     assertEquals("{\"mine\":1}", p.getString(TouchLayoutFile.KEY, null));
-    assertFalse(TouchControls.swapSet(p, true));
-    assertTrue(TouchControls.swapSet(p, false));
+    assertFalse(TouchControls.swapSet(p, "cube"));
+    assertTrue(TouchControls.swapSet(p, ""));
     assertEquals("{\"old\":1}", p.getString(TouchLayoutFile.KEY, null));
     p.edit().clear().commit();
     t.setLook(TouchStyle.RE);

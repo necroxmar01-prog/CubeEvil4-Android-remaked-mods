@@ -76,6 +76,7 @@ final class CoreMenu extends Dialog {
     /** The choice "Button style": a look, at once. */
     void touchLookChanged(int look);
     void touchButtonsChanged(int level);
+    void touchSimpleChanged(boolean on);
     /** The switch "Use Gyro-Aiming" (the preferences hold it). */
     void gyroChanged(boolean on);
     /** "Gyro from" (1.1.0): GyroAim.SOURCE_AUTO / _DEVICE / _CONTROLLER (the preferences hold it). */
@@ -1884,6 +1885,10 @@ final class CoreMenu extends Dialog {
         host == null ? TouchStyle.DEFAULT_LOOK : host.touchLook(), Integer.MAX_VALUE, look -> host.touchLookChanged(look));
     help(R.string.ingame_touch_help);
     help(R.string.ingame_button_style_help);
+    // (DevJunior, 31.12.2026) few buttons with their letters, or all of them with their names
+    choices(R.string.ingame_touch_set, new String[] {s(R.string.ingame_touch_few), s(R.string.ingame_touch_every)}, new int[] {1, 0},
+        TouchControls.simple(input) ? 1 : 0, Integer.MAX_VALUE, few -> host.touchSimpleChanged(few == 1));
+    help(R.string.ingame_touch_set_help);
     // (DevJunior, 28.12.2026) the CUBE style's buttons are faint until they are used
     choices(R.string.ingame_touch_clean, new String[] {s(R.string.ingame_touch_faint), s(R.string.ingame_touch_all)},
         new int[] {GlassFade.FAINT, GlassFade.ALL}, TouchControls.level(input), Integer.MAX_VALUE, level -> host.touchButtonsChanged(level));

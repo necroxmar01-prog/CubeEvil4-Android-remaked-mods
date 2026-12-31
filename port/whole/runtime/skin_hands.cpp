@@ -35,6 +35,11 @@ extern "C" void* re4_skin_hand(void* wep)
     if (re4_skin_whole_body()) {
         return PL_ARC_PTR(pG->pPlayer, 0x12);
     }
+    // (DevJunior, 31.12.2026: "que abra la mano que está estirada", "caminando creo que deben ser ambas manos abiertas") with
+    // nothing in his hands (wep00.cpp) the grip hand asked for is his own open one already: it stays, no closed fist for it
+    if (pG && pG->pPlayer && wep == PL_ARC_PTR(pG->pPlayer, 0x12)) {
+        return wep;
+    }
     if (wep && pG && pG->pl_type == 0 && re4_player_modded() && pG->pPlayer && pG->pPlayer->ofs[0x13]) {
         static bool said;
         if (!said) {

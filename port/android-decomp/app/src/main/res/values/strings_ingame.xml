@@ -204,6 +204,10 @@
     <string name="ingame_glass_delete">DELETE</string>
     <string name="ingame_glass_details">DETAILS</string>
     <string name="ingame_button_style_help">CUBE: glass buttons with the name of what each does, with a layout of their own (the default). RE: symbols. GC, PS2 and XBOX: the buttons of those controllers. The style button in the editor (the gear at the top right) goes through all of them.</string>
+    <string name="ingame_touch_set">Which buttons</string>
+    <string name="ingame_touch_few">Letters</string>
+    <string name="ingame_touch_every">All</string>
+    <string name="ingame_touch_set_help">Letters (CUBE style): few buttons. A: action, strike and fire. B: held run, tapped jog, twice dodge, held standing crouch. X: reload, held Ashley. Y: case, held map. L: knife and parry. R: aim. All: one button for each move, with its name.</string>
     <string name="ingame_touch_clean">Buttons on screen</string>
     <string name="ingame_touch_faint">Faint</string>
     <string name="ingame_touch_all">Full</string>

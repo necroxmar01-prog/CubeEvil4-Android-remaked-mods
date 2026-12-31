@@ -194,6 +194,10 @@
     <string name="ingame_glass_delete">APAGAR</string>
     <string name="ingame_glass_details">DETALHES</string>
     <string name="ingame_button_style_help">CUBE: botões de vidro com o nome do que cada um faz e disposição própria (padrão). RE: símbolos. GC, PS2 e XBOX: os botões desses controles. O botão de estilo do editor (a engrenagem no canto superior direito) passa por todos.</string>
+    <string name="ingame_touch_set">Quais botões</string>
+    <string name="ingame_touch_few">Letras</string>
+    <string name="ingame_touch_every">Todos</string>
+    <string name="ingame_touch_set_help">Letras (estilo CUBE): poucos botões. A: ação, golpe e tiro. B: segurado corre, um toque trota, dois toques esquiva, segurado parado agacha. X: recarrega, segurado Ashley. Y: maleta, segurado mapa. L: faca e defesa. R: mirar. Todos: um botão por movimento, com o nome.</string>
     <string name="ingame_touch_clean">Botões na tela</string>
     <string name="ingame_touch_faint">Suaves</string>
     <string name="ingame_touch_all">Completos</string>

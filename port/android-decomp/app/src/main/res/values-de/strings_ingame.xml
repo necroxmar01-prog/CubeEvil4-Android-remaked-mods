@@ -193,6 +193,10 @@
     <string name="ingame_glass_delete">LÖSCHEN</string>
     <string name="ingame_glass_details">DETAILS</string>
     <string name="ingame_button_style_help">CUBE: Glasknöpfe mit dem Namen dessen, was jeder tut, und eigener Anordnung (Standard). RE: Symbole. GC, PS2 und XBOX: die Tasten dieser Controller. Der Stil-Knopf im Editor (Zahnrad oben rechts) schaltet durch alle.</string>
+    <string name="ingame_touch_set">Welche Tasten</string>
+    <string name="ingame_touch_few">Buchstaben</string>
+    <string name="ingame_touch_every">Alle</string>
+    <string name="ingame_touch_set_help">Buchstaben (Stil CUBE): wenige Tasten. A: Aktion, Schlag und Schuss. B: gehalten rennen, getippt traben, zweimal ausweichen, im Stehen gehalten ducken. X: nachladen, gehalten Ashley. Y: Koffer, gehalten Karte. L: Messer und Parade. R: zielen. Alle: eine Taste je Bewegung, mit Namen.</string>
     <string name="ingame_touch_clean">Tasten auf dem Schirm</string>
     <string name="ingame_touch_faint">Blass</string>
     <string name="ingame_touch_all">Voll</string>

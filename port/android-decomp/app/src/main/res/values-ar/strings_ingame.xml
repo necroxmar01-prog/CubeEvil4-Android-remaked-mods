@@ -197,6 +197,10 @@
     <string name="ingame_glass_delete">‏حذف</string>
     <string name="ingame_glass_details">‏تفاصيل</string>
     <string name="ingame_button_style_help">‏CUBE: أزرار زجاجية تحمل اسم ما يفعله كل منها ولها توزيعها الخاص (الافتراضي). RE: رموز. GC وPS2 وXBOX: أزرار وحدات التحكم هذه. وزر النمط في المحرر (الترس أعلى اليمين) يتنقل بينها جميعًا.</string>
+    <string name="ingame_touch_set">‏أي الأزرار</string>
+    <string name="ingame_touch_few">‏حروف</string>
+    <string name="ingame_touch_every">‏الكل</string>
+    <string name="ingame_touch_set_help">‏حروف (نمط CUBE): أزرار قليلة. A: الفعل والضرب والإطلاق. B: مطوّلًا للركض، نقرة للهرولة، نقرتان للمراوغة، مطوّلًا أثناء الوقوف للانحناء. X: إعادة التعبئة، مطوّلًا Ashley. Y: الحقيبة، مطوّلًا الخريطة. L: السكين والصد. R: التصويب. الكل: زر لكل حركة مع اسمها.</string>
     <string name="ingame_touch_clean">‏الأزرار على الشاشة</string>
     <string name="ingame_touch_faint">‏باهتة</string>
     <string name="ingame_touch_all">‏كاملة</string>

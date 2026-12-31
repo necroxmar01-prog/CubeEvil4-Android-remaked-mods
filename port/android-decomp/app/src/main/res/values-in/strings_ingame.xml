@@ -194,6 +194,10 @@
     <string name="ingame_glass_delete">HAPUS</string>
     <string name="ingame_glass_details">DETAIL</string>
     <string name="ingame_button_style_help">CUBE: tombol kaca dengan nama fungsinya dan tata letak sendiri (bawaan). RE: simbol. GC, PS2, dan XBOX: tombol kontroler tersebut. Tombol gaya di editor (roda gigi di kanan atas) berganti di antara semuanya.</string>
+    <string name="ingame_touch_set">Tombol yang tampil</string>
+    <string name="ingame_touch_few">Huruf</string>
+    <string name="ingame_touch_every">Semua</string>
+    <string name="ingame_touch_set_help">Huruf (gaya CUBE): sedikit tombol. A: aksi, pukul, dan tembak. B: tahan lari, ketuk joging, dua kali menghindar, tahan saat diam jongkok. X: isi ulang, tahan Ashley. Y: koper, tahan peta. L: pisau dan tangkis. R: bidik. Semua: satu tombol untuk tiap gerakan, dengan namanya.</string>
     <string name="ingame_touch_clean">Tombol di layar</string>
     <string name="ingame_touch_faint">Samar</string>
     <string name="ingame_touch_all">Penuh</string>

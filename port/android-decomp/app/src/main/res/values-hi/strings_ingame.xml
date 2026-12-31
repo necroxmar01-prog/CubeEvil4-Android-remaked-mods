@@ -193,6 +193,10 @@
     <string name="ingame_glass_delete">मिटाएँ</string>
     <string name="ingame_glass_details">विवरण</string>
     <string name="ingame_button_style_help">CUBE: काँच जैसे बटन, हर एक के काम के नाम और अपने लेआउट के साथ (डिफ़ॉल्ट)। RE: आइकन। GC, PS2 और XBOX: उन कंट्रोलरों के बटन। एडिटर (ऊपर दाईं ओर गियर) का शैली बटन सभी को बारी-बारी से दिखाता है।</string>
+    <string name="ingame_touch_set">कौन से बटन</string>
+    <string name="ingame_touch_few">अक्षर</string>
+    <string name="ingame_touch_every">सभी</string>
+    <string name="ingame_touch_set_help">अक्षर (CUBE शैली): कम बटन। A: क्रिया, वार और गोली। B: दबाए रखें तो दौड़, एक टैप पर हल्की दौड़, दो टैप पर बचाव, खड़े होकर दबाए रखें तो झुकना। X: रीलोड, दबाए रखें तो Ashley। Y: केस, दबाए रखें तो नक्शा। L: चाकू और बचाव। R: निशाना। सभी: हर चाल का एक बटन, नाम के साथ।</string>
     <string name="ingame_touch_clean">स्क्रीन पर बटन</string>
     <string name="ingame_touch_faint">हल्के</string>
     <string name="ingame_touch_all">पूरे</string>

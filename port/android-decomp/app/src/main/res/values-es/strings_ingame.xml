@@ -193,6 +193,10 @@
     <string name="ingame_glass_delete">BORRAR</string>
     <string name="ingame_glass_details">DETALLES</string>
     <string name="ingame_button_style_help">CUBE: botones de cristal con el nombre de lo que hace cada uno y su propia distribución (por defecto). RE: símbolos. GC, PS2 y XBOX: los botones de esos mandos. El botón de estilo del editor (el engranaje arriba a la derecha) pasa por todos.</string>
+    <string name="ingame_touch_set">Qué botones</string>
+    <string name="ingame_touch_few">Letras</string>
+    <string name="ingame_touch_every">Todos</string>
+    <string name="ingame_touch_set_help">Letras (estilo CUBE): pocos botones. A: acción, golpe y disparo. B: mantenido corre, un toque trota, dos toques esquiva, mantenido sin moverte agacha. X: recarga, mantenido Ashley. Y: maletín, mantenido mapa. L: cuchillo y parada. R: apuntar. Todos: un botón por movimiento, con su nombre.</string>
     <string name="ingame_touch_clean">Botones en pantalla</string>
     <string name="ingame_touch_faint">Tenues</string>
     <string name="ingame_touch_all">Completos</string>

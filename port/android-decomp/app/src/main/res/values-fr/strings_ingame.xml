@@ -195,6 +195,10 @@
     <string name="ingame_glass_delete">SUPPRIMER</string>
     <string name="ingame_glass_details">DÉTAILS</string>
     <string name="ingame_button_style_help">CUBE\u00A0: des boutons de verre avec le nom de leur action et leur propre disposition (par défaut). RE\u00A0: des symboles. GC, PS2 et XBOX\u00A0: les boutons de ces manettes. Le bouton de style de l’éditeur (la roue dentée en haut à droite) les passe tous.</string>
+    <string name="ingame_touch_set">Quels boutons</string>
+    <string name="ingame_touch_few">Lettres</string>
+    <string name="ingame_touch_every">Tous</string>
+    <string name="ingame_touch_set_help">Lettres (style CUBE)\u00A0: peu de boutons. A\u00A0: action, coup et tir. B\u00A0: maintenu, courir\u00A0; un appui, trotter\u00A0; deux, esquiver\u00A0; maintenu à l\'arrêt, s\'accroupir. X\u00A0: recharger, maintenu Ashley. Y\u00A0: mallette, maintenu carte. L\u00A0: couteau et parade. R\u00A0: viser. Tous\u00A0: un bouton par mouvement, avec son nom.</string>
     <string name="ingame_touch_clean">Boutons à l\'écran</string>
     <string name="ingame_touch_faint">Discrets</string>
     <string name="ingame_touch_all">Complets</string>

@@ -187,6 +187,26 @@ final class CoreTouch {
       Control.button(A, 0.565f, 0.850f, 0.110f),
   };
 
+  /**
+   * The CUBE style's few buttons with their letters (DevJunior, 31.12.2026: "las indicaciones de los controles deben de
+   * simplificarse, de regreso a botones con los iconos de las letras como B, X al menos en el interfaz principal porque se ve
+   * muy llena la pantalla"): every letter a button of the controller, what stood on ten more buttons lies in how A, B, X and Y
+   * are pressed (action, `simple`). The minimap and the life ring (bottom right) stay free.
+   */
+  static final Control[] SIMPLE_LAYOUT = {
+      new Control(LOOK, "look", "", 0.75f, 0.50f, 0.50f, 1.00f),
+      new Control(STICK, "stick", "", 0.132f, 0.485f, 0.295f, 0.295f),
+      new Control(DPAD, "dpad", "", 0.238f, 0.805f, 0.250f, 0.250f),
+      Control.button(MENU, 0.812f, 0.080f, 0.075f),
+      Control.button(START, 0.880f, 0.080f, 0.075f),
+      Control.button(R, 0.710f, 0.260f, 0.115f),
+      Control.button(L, 0.920f, 0.260f, 0.115f),
+      Control.button(Y, 0.815f, 0.355f, 0.105f),
+      Control.button(X, 0.710f, 0.465f, 0.115f),
+      Control.button(B, 0.920f, 0.465f, 0.125f),
+      Control.button(A, 0.815f, 0.580f, 0.180f),
+  };
+
   // What the game shows (runtime/touch_scene.cpp, re4_core.h RE4_TOUCH_...): the CUBE style has a few buttons of its own for
   // each (DevJunior, 28.12.2026: "el diseño de botones para interfaz de inventario y cinemáticas es poco intuitivo, como
   // también salir de los binoculares y menú de compra")
@@ -252,6 +272,8 @@ final class CoreTouch {
     void melee();
     /** SLASH went down: L is held now; slashEnd() lets it go a moment later. */
     void slashing();
+    /** `then` runs so many milliseconds later (the simple buttons' short and long presses). */
+    void after(int ms, Runnable then);
     /** DUCK went down: the crouch (the core's toggle). */
     void crouch();
     /** A zoom button went down or up: 1 in, -1 out (the scope and the binoculars). */
@@ -326,9 +348,70 @@ final class CoreTouch {
     }
   }
 
+  // --- the few buttons (SIMPLE_LAYOUT) in play: a short press, a long one, two at once
+  /** Shorter: a tap (B: the jog); longer: held (X: Ashley, Y: the map); B so long with the stick at rest: the crouch. */
+  static final int TAP_MS = 220, HOLD_MS = 380, DUCK_MS = 480, PULSE_MS = 90;
+  private boolean simple;
+  private int prompt;
+  private final int[] presses = new int[3];      // B, X, Y: the press an "after" belongs to
+  private final boolean[] pressed = new boolean[3], late = new boolean[3];
+
+  /** The few buttons are there and the game is played (no menu, no scene). */
+  void setSimple(boolean on) { simple = on; }
+
+  /** The GameCube buttons of a quick-time prompt: those are plain presses. */
+  void setPrompt(int buttons) { prompt = buttons; }
+
+  private void pulse(int button) {
+    input.touchButton(button, true);
+    host.after(PULSE_MS, () -> input.touchButton(button, false));
+  }
+
+  /** A, B, X, Y of the few buttons; false: as in the other layouts. */
+  private boolean simpleAction(String action, boolean down) {
+    if (A.equals(action)) {
+      // the game's action; with nothing up and nothing offered a blow (runtime/fists.cpp leaves it out for an action offered)
+      aButton = down;
+      input.touchButton(CoreInput.GC_A, fire || aButton);
+      if (down && CoreInput.fistsOn && prompt == 0 && !input.touchHeld(CoreInput.GC_L | CoreInput.GC_R)) host.melee();
+      return true;
+    }
+    final int k = B.equals(action) ? 0 : X.equals(action) ? 1 : Y.equals(action) ? 2 : -1;
+    if (k < 0 || (gcButton(action) & prompt) != 0) return false;
+    final boolean was = pressed[k];
+    pressed[k] = down;
+    if (down) late[k] = false;
+    final int mine = down ? ++presses[k] : presses[k];
+    if (k == 0) {
+      if (latchB && !plain) return false;
+      input.touchButton(CoreInput.GC_B, down);
+      if (input.touchHeld(CoreInput.GC_L | CoreInput.GC_R)) {
+        presses[0]++;  // (aiming B is the game's alone: the reload, the dodge)
+      } else if (down) {
+        host.after(TAP_MS, () -> { if (mine == presses[0]) late[0] = true; });
+        host.after(DUCK_MS, () -> { if (mine == presses[0] && pressed[0] && moveX * moveX + moveY * moveY < 0.04f) host.crouch(); });
+      } else if (was && !late[0] && moveX * moveX + moveY * moveY >= 0.04f) {
+        host.jog();
+      }
+      return true;
+    }
+    if (down) {
+      host.after(HOLD_MS, () -> {
+        if (mine != presses[k] || !pressed[k]) return;
+        late[k] = true;
+        pulse(k == 1 ? GC_ASHLEY : CoreInput.GC_Z);
+      });
+    } else if (was && !late[k]) {
+      if (k == 1) host.reload(); else pulse(CoreInput.GC_Y);
+    }
+    return true;
+  }
+  private static final int GC_ASHLEY = CoreInput.GC_X;
+
   /** RetroTouch's onAction: a button or a direction of the D-pad went down or up. */
   void action(String action, boolean down) {
     if (down) answered = true;
+    if (simple && !plain && simpleAction(action, down)) return;
     if (MENU.equals(action)) {
       host.select(down);
     } else if (R3.equals(action)) {
@@ -597,6 +680,10 @@ final class CoreTouch {
     r = false;
     b = false;
     lButton = rButton = slashing = aButton = fire = false;
+    for (int k = 0; k < pressed.length; k++) {
+      pressed[k] = false;
+      presses[k]++;
+    }
     aim.release();
     knife.release();
     moveX = moveY = 0;

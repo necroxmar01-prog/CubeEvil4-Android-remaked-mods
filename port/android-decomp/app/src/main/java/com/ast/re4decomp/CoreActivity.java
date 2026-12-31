@@ -1733,6 +1733,10 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putInt(TouchControls.LEVEL, level).apply();
       touchControls.setLevel(level);
     }
+    @Override public void touchSimpleChanged(boolean on) {
+      getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putBoolean(TouchControls.SIMPLE, on).apply();
+      touchControls.setSimple(on);
+    }
 
     @Override public void gyroChanged(boolean on) {
       getSharedPreferences(INPUT_PREFS, MODE_PRIVATE).edit().putBoolean(GYRO_AIM, on).apply();
@@ -2636,7 +2640,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
   private void askTitle() {
     if (!coopRow || coopAsking || menu != null || !resumed) return;
     coopAsking = true;
-    final int touch = touchControls != null && touchControls.shown() ? 1 : 0;
+    final int touch = touchControls != null && touchControls.shown() && !touchControls.few() ? 1 : 0;  // (the few leave the corner free)
     coopWorker.execute(() -> {
       // a pack's life ring keeps clear of the buttons on the screen (runtime/hud_ring.cpp)
       if (touch != hudTouch && !CoreBridge.netCodes("hud:touch" + touch).isEmpty()) hudTouch = touch;

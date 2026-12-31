@@ -103,6 +103,7 @@ final class TouchControls implements CoreTouch.Host {
     glass = new android.widget.FrameLayout(context);
     glass.setClipChildren(false);
     level = level(context.getSharedPreferences(CoreActivity.INPUT_PREFS, Context.MODE_PRIVATE));
+    simple = simple(context.getSharedPreferences(CoreActivity.INPUT_PREFS, Context.MODE_PRIVATE));
     glass.setFocusable(false);
     glass.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     // the game's surface keeps the focus (the controller's keys)
@@ -127,7 +128,7 @@ final class TouchControls implements CoreTouch.Host {
     // the old GC style becomes the GC skin (before the layout: RetroTouch reads the saved skin with it)
     migrateOldGc(prefs());
     firstLook(prefs());
-    swapSet(prefs(), cube());
+    swapSet(prefs(), set());
     if (!cube()) addMoves(prefs());
     view.setGameplayLayout(layout(defaults(), shoulder));
     Log.i(CoreActivity.TAG, "touch controls: skin " + view.getSkin());
@@ -193,7 +194,7 @@ final class TouchControls implements CoreTouch.Host {
           final String what = TouchFrame.afterEditor(prefs(), windowDefaults().toJson());
           if (!what.isEmpty()) Log.i(CoreActivity.TAG, "touch controls: " + what);
         }
-        if (!on && (swapSet(prefs(), cube()) || reshape)) reshape();  // (its style button may have changed the style)
+        if (!on && (swapSet(prefs(), set()) || reshape)) reshape();  // (its style button may have changed the style)
         glassState();
         Log.i(CoreActivity.TAG, "touch controls: editor " + (on ? "open, the game stands" : "closed"));
         host.editing(on);
@@ -236,6 +237,27 @@ final class TouchControls implements CoreTouch.Host {
     return TouchStyle.look(prefs().getString(SKIN_KEY, TouchStyle.IDS[TouchStyle.DEFAULT_LOOK])) == TouchStyle.CUBE;
   }
 
+  /** The menu's "Controls" of the CUBE style (31.12.2026): the few buttons with letters (the default), or all with their names. */
+  static final String SIMPLE = "touchSimple";
+
+  static boolean simple(android.content.SharedPreferences input) { return input.getBoolean(SIMPLE, true); }
+
+  private boolean simple;
+
+  /** The few buttons show in play. */
+  boolean few() { return shown && simple && cube(); }
+
+  /** Whose layout belongs to the style chosen: "cube" with all its buttons, "few" with the letters, "" the other styles. */
+  private String set() { return !cube() ? "" : simple ? "few" : "cube"; }
+
+  void setSimple(boolean on) {
+    if (on == simple) return;
+    simple = on;
+    if (swapSet(prefs(), set())) reshape();
+    glassState();
+    meleeButton();
+  }
+
   /** Who arranged his buttons before there was CUBE and never chose a style keeps RE and his arrangement. */
   static void firstLook(android.content.SharedPreferences p) {
     if (p.contains(SKIN_KEY) || p.contains(SET_KEY) || p.getString(TouchLayoutFile.KEY, null) == null) return;
@@ -246,8 +268,8 @@ final class TouchControls implements CoreTouch.Host {
    * CUBE has other buttons at other places: its layout and that of the other styles are kept apart, each comes back as the
    * player left it. True when they changed places (RetroTouch must read its layout again).
    */
-  static boolean swapSet(android.content.SharedPreferences p, boolean cube) {
-    final String was = p.getString(SET_KEY, ""), is = cube ? "cube" : "";
+  static boolean swapSet(android.content.SharedPreferences p, String is) {
+    final String was = p.getString(SET_KEY, "");
     if (was.equals(is)) return false;
     final android.content.SharedPreferences.Editor e = p.edit().putString(SET_KEY, is);
     for (String key : SET) {
@@ -257,12 +279,12 @@ final class TouchControls implements CoreTouch.Host {
       e.remove(key + "_of_" + is);
     }
     e.commit();
-    Log.i(CoreActivity.TAG, "touch controls: the layout of " + (cube ? "the CUBE style" : "the other styles"));
+    Log.i(CoreActivity.TAG, "touch controls: the layout of " + ("few".equals(is) ? "the CUBE style's few buttons" : "cube".equals(is) ? "the CUBE style" : "the other styles"));
     return true;
   }
 
   /** The default layout of the style chosen. */
-  private CoreTouch.Control[] defaults() { return cube() ? CoreTouch.GLASS_LAYOUT : CoreTouch.LAYOUT; }
+  private CoreTouch.Control[] defaults() { return !cube() ? CoreTouch.LAYOUT : simple ? CoreTouch.SIMPLE_LAYOUT : CoreTouch.GLASS_LAYOUT; }
 
   /** What CUBE is drawn on, over view() (CoreActivity). */
   View glass() { return glass; }
@@ -382,6 +404,8 @@ final class TouchControls implements CoreTouch.Host {
     scene.aiming = input.touchHeld(CoreInput.GC_L | CoreInput.GC_R);
     scene.title = inTitle;
     scene.scene = shows;
+    scene.simple = simple;
+    touch.setSimple(simple && cube() && !inTitle && shows == CoreTouch.PLAY);
     final boolean read = inTitle || CoreTouch.read(shows, prompt);
     final long now = android.os.SystemClock.uptimeMillis();
     for (Pane p : panes) {
@@ -483,7 +507,7 @@ final class TouchControls implements CoreTouch.Host {
   /** The app menu's "Button style": a skin at once (RetroTouch saves the choice). */
   void setLook(int which) {
     view.setSkin(TouchStyle.IDS[TouchStyle.valid(which)]);
-    if (swapSet(prefs(), cube())) reshape();
+    if (swapSet(prefs(), set())) reshape();
     glassState();
     Log.i(CoreActivity.TAG, "touch controls: skin " + view.getSkin() + " (app menu)");
   }
@@ -681,7 +705,7 @@ final class TouchControls implements CoreTouch.Host {
     migrateOldGc(p);
     firstLook(p);
     view.setSkin(p.getString(SKIN_KEY, TouchStyle.IDS[TouchStyle.DEFAULT_LOOK]));
-    if (swapSet(p, cube())) reshape();
+    if (swapSet(p, set())) reshape();
     glassState();
     touch.reset();
     Log.i(CoreActivity.TAG, "touch controls: the saved layout read again (" + (shown ? "shown" : "hidden") + ")");
@@ -828,6 +852,7 @@ final class TouchControls implements CoreTouch.Host {
     if (now != told) Log.i(CoreActivity.TAG, "touch controls: for " + now + (own != null ? ", its own buttons" : ""));
     touch.setPlain(now != CoreTouch.PLAY);
     prompt = asked;
+    touch.setPrompt(asked);
     shows = own != null ? now : CoreTouch.PLAY;
     told = now;
     if (same) return;
@@ -887,6 +912,12 @@ final class TouchControls implements CoreTouch.Host {
   @Override public void dodge(boolean down) { host.dodge(down); }
   @Override public void melee() { host.melee(); }
   @Override public void crouch() { host.crouch(); }
+  @Override public void after(int ms, Runnable then) {
+    view.postDelayed(() -> {
+      then.run();
+      host.send();
+    }, ms);
+  }
   @Override public void zoom(int direction, boolean down) { host.zoom(direction, down); }
 
   /** SLASH holds L this long: a tap for the game (at most 8 of its frames), at least two of them. */
@@ -904,6 +935,7 @@ final class TouchControls implements CoreTouch.Host {
     boolean has = false;
     if (shown) {
       for (RetroTouchControl c : view.getCurrentLayout().getControls()) has |= CoreTouch.MELEE.equals(c.getActionId()) || CoreTouch.FIRE.equals(c.getActionId());
+      has |= few();
     }
     input.touchMelee(has);
   }

@@ -481,6 +481,12 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int
     GXSetVtxAttrFmt(0, 0xD, 1, 4, 0);             // GX_TEX_ST, GX_F32
     gTo.n = gTo.quads = 0;
     gTo.loaded = gTo.kind = gTo.mixed = -1;
+    if (what == kRingHud) {
+        // (DevJunior's pictures of 31.12.2026: "El Hud no queda bien posicionado", half of the ring under the edge) its corner is
+        // that of the rows the screen shows, not of the 448 the picture has
+        const float above = (float) rowTop / rows, below = (float) (448 - rowBottom) / rows;
+        scene.bottom -= below * (scene.bottom - scene.top) / (1.0f + above + below);
+    }
     if (what == kCardGlass) {
         const float edge = (scene.right - scene.left) * 0.035f;
         gTo.owner(who(kWhoCard));

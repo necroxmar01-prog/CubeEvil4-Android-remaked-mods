@@ -193,6 +193,10 @@
     <string name="ingame_glass_delete">ELIMINA</string>
     <string name="ingame_glass_details">DETTAGLI</string>
     <string name="ingame_button_style_help">CUBE: pulsanti di vetro con il nome di ciò che fanno e una disposizione propria (predefinito). RE: simboli. GC, PS2 e XBOX: i pulsanti di quei controller. Il pulsante dello stile nell’editor (l’ingranaggio in alto a destra) li passa tutti.</string>
+    <string name="ingame_touch_set">Quali pulsanti</string>
+    <string name="ingame_touch_few">Lettere</string>
+    <string name="ingame_touch_every">Tutti</string>
+    <string name="ingame_touch_set_help">Lettere (stile CUBE): pochi pulsanti. A: azione, colpo e sparo. B: tenuto corri, un tocco trotta, due tocchi schiva, tenuto da fermo accovacciati. X: ricarica, tenuto Ashley. Y: valigetta, tenuto mappa. L: coltello e parata. R: mira. Tutti: un pulsante per ogni mossa, con il suo nome.</string>
     <string name="ingame_touch_clean">Pulsanti sullo schermo</string>
     <string name="ingame_touch_faint">Tenui</string>
     <string name="ingame_touch_all">Completi</string>

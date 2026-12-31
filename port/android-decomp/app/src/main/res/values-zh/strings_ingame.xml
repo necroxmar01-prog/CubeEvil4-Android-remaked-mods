@@ -194,6 +194,10 @@
     <string name="ingame_glass_delete">删除</string>
     <string name="ingame_glass_details">详情</string>
     <string name="ingame_button_style_help">CUBE：玻璃质感按钮，标有各自的功能，并有自己的布局（默认）。RE：图标。GC、PS2 和 XBOX：这些手柄的按钮。编辑器（右上角的齿轮）里的样式按钮依次切换所有样式。</string>
+    <string name="ingame_touch_set">显示哪些按钮</string>
+    <string name="ingame_touch_few">字母</string>
+    <string name="ingame_touch_every">全部</string>
+    <string name="ingame_touch_set_help">字母（CUBE 风格）：按钮很少。A：动作、攻击和射击。B：按住奔跑，轻点慢跑，连点两次闪避，站立时按住蹲下。X：装弹，按住为 Ashley。Y：手提箱，按住为地图。L：小刀和招架。R：瞄准。全部：每个动作一个按钮，并带名称。</string>
     <string name="ingame_touch_clean">屏幕按钮</string>
     <string name="ingame_touch_faint">淡化</string>
     <string name="ingame_touch_all">完整</string>

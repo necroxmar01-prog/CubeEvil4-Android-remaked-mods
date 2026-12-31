@@ -33,11 +33,24 @@ public final class CoreTouchTests {
     @Override public void melee() { calls.add("melee"); }
     @Override public void slashing() { calls.add("slashing"); }
     @Override public void crouch() { calls.add("crouch"); }
+    // what runs later, by its time (no clock here: `pass`)
+    final java.util.TreeMap<Integer, Runnable> later = new java.util.TreeMap<>();
+    int now;
+    @Override public void after(int ms, Runnable then) {
+      int at = (now + ms) * 100;
+      while (later.containsKey(at)) at++;
+      later.put(at, then);
+    }
+    void pass(int ms) {
+      now += ms;
+      while (!later.isEmpty() && later.firstKey() < now * 100 + 100) later.pollFirstEntry().getValue().run();
+    }
     @Override public void zoom(int direction, boolean down) { calls.add("zoom " + direction + " " + down); }
   }
 
   public static void main(String[] args) {
     fades();
+    simple();
     scenes();
     CoreInput in = new CoreInput();
     Host host = new Host();
@@ -732,6 +745,114 @@ public final class CoreTouchTests {
     check((in.pad()[0] & CoreInput.GC_A) != 0);
     t.action(CoreTouch.A, false);
     check((in.pad()[0] & CoreInput.GC_A) == 0);
+    CoreInput.fistsOn = false;
+  }
+
+  /** The few buttons with letters: apart, on the screen, clear of the minimap and the ring; what a short and a long press do. */
+  static void simple() {
+    final float k = (float) Math.sqrt(1.15);
+    final Set<String> used = new HashSet<>();
+    int buttons = 0;
+    for (CoreTouch.Control a : CoreTouch.SIMPLE_LAYOUT) {
+      if (a.kind == CoreTouch.LOOK) continue;
+      check(used.add(a.id));
+      if (a.kind == CoreTouch.BUTTON) buttons++;
+      for (float aspect : new float[] {4f / 3, 16f / 9, 20f / 9}) {
+        check(a.x * aspect - a.height / 2 >= 0 && a.x * aspect + a.height / 2 <= aspect && a.y - a.height / 2 >= 0 && a.y + a.height / 2 <= 1);
+        for (CoreTouch.Control b : CoreTouch.SIMPLE_LAYOUT)
+          if (b != a && b.kind != CoreTouch.LOOK) check(Math.hypot((a.x - b.x) * aspect, a.y - b.y) >= (a.height + b.height) / 2 * k);
+      }
+      final float wide = 2576f / 1189f;
+      check(Math.hypot((a.x - 0.080f) * wide, a.y - 0.826f) > a.height / 2 + 0.134f);
+      check(Math.hypot((a.x - 0.876f) * wide, a.y - 0.793f) > a.height / 2 + 0.117f);
+    }
+    check(buttons == 8);
+    final CoreInput in = new CoreInput();
+    final Host h = new Host();
+    final CoreTouch t = new CoreTouch(in, h);
+    CoreInput.fistsOn = true;
+    t.setSimple(true);
+    // A: the action and, with nothing up, the blow; aiming the shot alone; a prompt's A alone
+    t.action(CoreTouch.A, true);
+    check(in.pad()[0] == CoreInput.GC_A && h.calls.equals(List.of("melee")));
+    t.action(CoreTouch.A, false);
+    h.calls.clear();
+    t.action(CoreTouch.R, true);
+    t.action(CoreTouch.A, true);
+    check((in.pad()[0] & CoreInput.GC_A) != 0 && h.calls.isEmpty());
+    t.action(CoreTouch.A, false);
+    t.action(CoreTouch.B, true);
+    t.action(CoreTouch.B, false);
+    h.pass(600);
+    check(h.calls.isEmpty());  // (aiming: the game's own)
+    t.action(CoreTouch.R, false);
+    // B: held on the move it runs, tapped it jogs, held at rest he ducks
+    t.move(0, -1);
+    t.action(CoreTouch.B, true);
+    h.pass(600);
+    check((in.pad()[0] & CoreInput.GC_B) != 0 && h.calls.isEmpty());
+    t.action(CoreTouch.B, false);
+    check(in.pad()[0] == 0 && h.calls.isEmpty());
+    t.action(CoreTouch.B, true);
+    h.pass(100);
+    t.action(CoreTouch.B, false);
+    h.pass(600);
+    check(h.calls.equals(List.of("jog")));
+    h.calls.clear();
+    t.move(0, 0);
+    t.action(CoreTouch.B, true);
+    h.pass(100);
+    t.action(CoreTouch.B, false);
+    h.pass(600);
+    check(h.calls.isEmpty());
+    t.action(CoreTouch.B, true);
+    h.pass(600);
+    check(h.calls.equals(List.of("crouch")));
+    t.action(CoreTouch.B, false);
+    h.calls.clear();
+    // X: the reload, held Ashley; Y: the case, held the map
+    t.action(CoreTouch.X, true);
+    h.pass(100);
+    t.action(CoreTouch.X, false);
+    check(h.calls.equals(List.of("reload")) && in.pad()[0] == 0);
+    h.pass(600);
+    check(in.pad()[0] == 0);
+    t.action(CoreTouch.X, true);
+    h.pass(CoreTouch.HOLD_MS);
+    check(in.pad()[0] == CoreInput.GC_X);
+    h.pass(CoreTouch.PULSE_MS);
+    t.action(CoreTouch.X, false);
+    check(in.pad()[0] == 0 && h.calls.size() == 1);
+    t.action(CoreTouch.Y, true);
+    check(in.pad()[0] == 0);
+    t.action(CoreTouch.Y, false);
+    check(in.pad()[0] == CoreInput.GC_Y);
+    h.pass(CoreTouch.PULSE_MS);
+    check(in.pad()[0] == 0);
+    t.action(CoreTouch.Y, true);
+    h.pass(CoreTouch.HOLD_MS);
+    check(in.pad()[0] == CoreInput.GC_Z);
+    h.pass(CoreTouch.PULSE_MS);
+    t.action(CoreTouch.Y, false);
+    check(in.pad()[0] == 0);
+    // let go by the app meanwhile: nothing comes after
+    t.action(CoreTouch.Y, true);
+    t.reset();
+    h.pass(600);
+    check(in.pad()[0] == 0);
+    // a prompt's buttons are plain, and so are the menus'
+    h.calls.clear();
+    t.setPrompt(CoreInput.GC_X);
+    t.action(CoreTouch.X, true);
+    check(in.pad()[0] == CoreInput.GC_X);
+    t.action(CoreTouch.X, false);
+    t.setPrompt(0);
+    t.setPlain(true);
+    t.action(CoreTouch.Y, true);
+    check(in.pad()[0] == CoreInput.GC_Y);
+    t.action(CoreTouch.Y, false);
+    t.action(CoreTouch.A, true);
+    check(h.calls.isEmpty());
     CoreInput.fistsOn = false;
   }
 

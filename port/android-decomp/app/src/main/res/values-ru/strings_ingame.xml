@@ -193,6 +193,10 @@
     <string name="ingame_glass_delete">УДАЛИТЬ</string>
     <string name="ingame_glass_details">ПОДРОБНО</string>
     <string name="ingame_button_style_help">CUBE: стеклянные кнопки с названием действия и своим расположением (по умолчанию). RE: значки. GC, PS2 и XBOX: кнопки этих контроллеров. Кнопка стиля в редакторе (шестерёнка справа вверху) переключает все.</string>
+    <string name="ingame_touch_set">Какие кнопки</string>
+    <string name="ingame_touch_few">Буквы</string>
+    <string name="ingame_touch_every">Все</string>
+    <string name="ingame_touch_set_help">Буквы (стиль CUBE): мало кнопок. A: действие, удар и выстрел. B: удерживать — бег, нажать — трусца, дважды — уклонение, удерживать стоя — присесть. X: перезарядка, удерживать — Эшли. Y: кейс, удерживать — карта. L: нож и парирование. R: прицел. Все: кнопка на каждое движение, с названием.</string>
     <string name="ingame_touch_clean">Кнопки на экране</string>
     <string name="ingame_touch_faint">Бледные</string>
     <string name="ingame_touch_all">Полные</string>

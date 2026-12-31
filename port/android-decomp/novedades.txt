@@ -1,5 +1,9 @@
 [es]
 - Versión 1.4.1.
+- Botones táctiles más simples: solo letras, sin nombres. A hace la acción, el golpe y el disparo según el momento. B: mantenido corre, un toque trota, dos toques esquiva, mantenido sin moverte agacha. X: recarga (mantenido, Ashley). Y: maletín (mantenido, mapa). L: cuchillo y parada. R: apuntar. Tu distribución anterior se guarda: Controles, "Qué botones", Todos.
+- El HUD de los mods queda completo en la esquina inferior derecha; antes se cortaba por abajo en pantallas anchas.
+- Sin arma, Leon lleva las dos manos abiertas, también herido.
+- La skin Leon RE6 Remake (versión 3) ya no deja ver huecos en cuello, puños y chaleco.
 - Escopeta y rifles con las animaciones de Resident Evil 6: culata al hombro, corredera a mano y recarga cartucho a cartucho (pide el paquete de combate v33).
 - Pistolas y magnums apuntan como en Resident Evil 6, con su propia pose recto, arriba y abajo, y el retroceso del mod. Al recargar, el cargador cae y el nuevo entra con la mano izquierda (paquete v35).
 - Disparo rápido con dos pistolas: con una sola pulsación dispara derecha, izquierda y derecha. Las cargas vuelven más rápido y el HUD Requiem muestra las dos pistolas y las tres cargas.
@@ -55,6 +59,10 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- Simpler touch buttons: letters only, no names. A is the action, the strike and the shot, whichever fits. B: held runs, a tap jogs, two taps dodge, held while standing crouches. X: reload (held, Ashley). Y: case (held, map). L: knife and parry. R: aim. Your former layout is kept: Controls, "Which buttons", All.
+- The mods' HUD stands whole in the bottom right corner; on wide screens it was cut off below.
+- With nothing in his hands Leon keeps both hands open, hurt as well.
+- The skin Leon RE6 Remake (version 3) no longer shows gaps at the collar, the cuffs and the vest.
 - Shotgun and rifles with Resident Evil 6's animations: stock in the shoulder, pumped by hand, loaded shell by shell (needs the combat pack v33).
 - Handguns and magnums aim as in Resident Evil 6, each height its own pose, with the mod's recoil. Reloading, the magazine drops and the new one goes in with the left hand (pack v35).
 - Quick shot with two pistols: one press fires right, left, right. The charges come back sooner, and the HUD Requiem shows both pistols and the three charges.
