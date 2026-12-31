@@ -160,6 +160,13 @@ PAIRS = [("r6-throw", 0, 0, "finisher_throw", "finisher_throw", 116, 136, 150, 0
          ("r6-hold-g", 12, 0, "grab_struggle_held", "grab_struggle_held", 60, 9999, 90, 180),
          ("r6-esc-g", 13, 0, "grab_struggle_fail>get_up", "grab_struggle_fail", 100, 124, 200, 0),
          ("r6-fail-f", 10, 0, "grab_front_fail>get_up", "grab_front_fail", 74, 90, 230, 150)]
+# --more: the finishers of the mod's other characters for Leon (DevJunior, 31.12.2026: "no quiero que se repitan siempre los
+# mismos"; Ada's two are a scissor around the neck: his "la tijera no se ve nada bien", 25.12.), added to what the pack has: name, kind, whose, clip, the Ganado's clip, kill, cancel (profile.json hit, rest)
+MORE = [("r6-throw-l", 0, "luis", "finisher_throw", "finisher_throw_luis", 100, 126),
+        ("r6-throw-w", 0, "wesker", "finisher_throw", "finisher_throw_wesker", 82, 150),
+        ("r6-back-l", 4, "luis", "finisher_down", "finisher_down_luis", 114, 180),
+        ("r6-back-k", 4, "krauser", "finisher_down", "finisher_down_krauser", 73, 150),
+        ("r6-back-w", 4, "wesker", "finisher_down", "finisher_down_wesker", 108, 200)]
 SHARED = ("grab_",)  # both bodies on one root in the mod
 # the 2023 game's that these take the place of; stealth-a, its knife from behind, stays (DevJunior, 22.12.2026: only the
 # long ones in which Leon turns round go; b, c and d turn 480 to 560 degrees)
@@ -207,6 +214,58 @@ def later(data, by):
             ax.keys = [(k0[0],) + tuple(type(v)(0) for v in k0[1:])] + ax.keys
             ax.frames = [0] + [t + by for t in ax.frames]
     return fcv.serialise(m)
+
+
+def lies_from(fit, scale):
+    """The frame from which the Ganado's hips stay near the floor."""
+    low = [np.array(r[1])[1] for r in fit.rows]
+    floor = low[-1] + 120.0
+    return next(i for i in range(len(low)) if max(low[i:]) < floor)
+
+
+def more(re6, gen, enemy, lm, gm, wrists, tol, src, dst, only=None):
+    """MORE behind the pack's own rows, which stay byte for byte."""
+    raw = Path(src).read_bytes()
+    n = struct.unpack_from(">I", raw)[0]
+    at = list(struct.unpack_from(">%dI" % n, raw, 16)) + [len(raw)]
+    entries = [(raw[16 + 4 * n + 4 * i:20 + 4 * n + 4 * i].rstrip(b"\0").decode(), raw[at[i]:at[i + 1]]) for i in range(n)]
+    count = struct.unpack_from(">I", entries[0][1], 4)[0]
+    rows = [entries[0][1][8 + 72 * i:80 + 72 * i] for i in range(count)]
+    if any(r[44:60].rstrip(b"\0").decode() == m[0] for r in rows for m in MORE):
+        raise SystemExit("%s has them already" % src)
+    for name, kind, whose, lc, ec, kill, cancel in MORE:
+        if only and name not in only:
+            continue
+        a, b = Joined(Path(re6) / whose, gen).motion(lc), enemy.motion(ec)
+        lf = P.Fit(a, lm, "leon", 2.0, tol, a.frames, True)
+        ef = P.Fit(b, gm, "ganado", 2.0, tol, b.frames)
+        if wrists:
+            ef.natural_hands(wrists)
+        meta = enemy.clips[ec]
+        off, heading = meta["pair_offset"], math.remainder(meta["pair_yaw"], 2 * math.pi)
+        world = (lf.scale + ef.scale) / 2.0
+        o = np.array([-off["right"], 0.0, off["forward"]]) * world
+        down = lies_from(ef, world)
+        ef.feet_down(min(down, len(ef.rows) - 1))
+        k = kill // 2 if kill else down
+        ldata, edata = fcv.serialise(lf.motion(world)), fcv.serialise(ef.motion(world))
+        ldata = A.tidy_motion(lm, ldata, tol)[0] or ldata
+        ne, nl = len(ef.frames), len(lf.frames)
+        hip, neck = ef.world(edata, world, 0, 0), ef.world(edata, world, 0, 4)
+        first = len(entries)
+        entries.extend([("FCV", ldata), ("FCV", edata), ("SEQ", P.sequence(ne, min(k, ne - 1), min(down, ne - 1)))])
+        nums = (nl - 1, ne - 1, 0, k, down, min(cancel // 2, nl - 1))
+        rows.append(struct.pack(">BB6sHHHH6H4f16s3f", kind, 0, bytes(6), first, first + 1, first + 2, 0, *nums, float(o[0]),
+                                float(o[2]), -math.atan2(o[0], o[2]), heading, name.encode()[:15], float(hip[0]), float(hip[2]),
+                                math.atan2(neck[0] - hip[0], neck[2] - hip[2])))
+        print("%-11s kind %d: Leon %d frames (%d bytes), the Ganado %d (%d bytes) at (%.0f, %.0f), heading %.0f; kill %d, down %d, "
+              "cancel %d" % (name, kind, nums[0], len(ldata), nums[1], len(edata), o[0], o[2], math.degrees(heading), *nums[3:]))
+    if len(rows) > MOST:
+        raise SystemExit("%d finishers: runtime/finisher.cpp takes %d" % (len(rows), MOST))
+    entries[0] = ("FIN", b"FIN2" + struct.pack(">I", len(rows)) + b"".join(rows))
+    data = P.dat(entries)
+    Path(dst).write_bytes(data)
+    print("%s: %d bytes, %d finishers" % (dst, len(data), len(rows)))
 
 
 def finish(leon, enemy, lm, gm, wrists, tol, src, dst):
@@ -306,6 +365,7 @@ def main():
     ap.add_argument("--ground", nargs=2, metavar=("IN", "OUT"))
     ap.add_argument("--quick", nargs=2, metavar=("IN", "OUT"))
     ap.add_argument("--finish", nargs=2, metavar=("IN", "OUT"))
+    ap.add_argument("--more", nargs=2, metavar=("IN", "OUT"), help="the other characters' finishers for Leon, added")
     ap.add_argument("--tolerance", type=float, default=0.004)
     a = ap.parse_args()
 
@@ -325,6 +385,10 @@ def main():
         fists(leon, lm, a.tolerance, *a.ground, ground=True)
     if a.quick:
         fists(leon, lm, a.tolerance, *a.quick, quick=True)
+    if a.more:
+        gm, garc = model_of(a.ganado)
+        more(a.re6, gen[0], M.Library(Path(a.re6) / "enemies/ch1c0z0", gen[0]), lm, gm,
+             P.game_stand(gm, garc.entry(P.REACT_WRISTS)), a.tolerance, *a.more)
     if a.finish:
         gm, garc = model_of(a.ganado)
         finish(leon, M.Library(Path(a.re6) / "enemies/ch1c0z0", gen[0]), lm, gm,

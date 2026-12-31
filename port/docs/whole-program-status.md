@@ -27840,3 +27840,12 @@ DevJunior (Bild der TMP nach unten): „Aguas que se parte y también utiliza la
 - Schachteln: `port/tools/mod_ammo.py` → `items/ammo.dat` (Raum, Koffer, Ansehen; Pistole, Magnum, Schrot, Gewehr, TMP) und `SS/cmn/itmXX`. Bolzen und Minen des Mods haben kein Gegenstück.
 - `RE4_MOD_PLACE_SIZE` 128 MB statt 96 (nur Adressraum), auf 32 bit in 16-MB-Schritten gesucht.
 - Tests: Laufzeittest „life ring“ (Datei ganz/kaputt, Farben, Bild mit 566 Vierecken ohne unbekannte Befehle), Formatvergleich der fünf Schachteln ohne Abweichung. i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (103): Bücken aus der Hüfte, fünf neue Finisher, Finisher der Reihe nach (Kampfpaket v34)
+
+DevJunior: „Sigue pasando“ (Bild: Leon knickt in der Taille) und „si hay algunos remates más, no quiero que se repitan siempre los mismos“.
+- Ursache: Beim Zielen nach unten kippte das Becken 10° nach hinten und die Wirbelsäule 23° nach vorn, 33° in einem Gelenk. `port/tools/aim_down_hips.py`: Becken folgt der Wirbelsäule zu 75 %, Beine neu gebeugt, Füße bleiben stehen (0,0 mm), Kopf und Hände höchstens 5 mm. Knick jetzt 6°. Schrotflinte, Pistole, Magnum, TMP samt Schüssen.
+- `port/tools/skin_waist.py`: Westensaum und Jacke gehen über 22 cm in die Hüfte über (Skin Leon RE6 Remake v2); hilft auch beim Gehen, wo die Beine nicht aus der Zielhaltung kommen.
+- `re6_moves_pack.py --more`: fünf Finisher der anderen Figuren des Mods für Leon: `r6-throw-l`, `r6-throw-w` (vorn), `r6-back-l`, `-k`, `-w` (hinten). Adas zwei nicht: Beinschere, die ihm am 25.12. nicht gefiel. 45 von 48 Plätzen, 3,94 MB.
+- `finisher.cpp` `drawCard`: wie Karten gezogen, alle passenden einmal, nie zweimal derselbe. Stehend und ohne Zeitlupe passten bisher nur zwei.
+- Tests: 600 Ziehungen, echtes Paket v34. i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.

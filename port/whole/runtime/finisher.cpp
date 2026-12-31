@@ -161,6 +161,7 @@ int gCount;
 int gActive = -1;          // the finisher the last prompt drew, until Leon's routine ends
 const int kThrow = 16;     // drawn as a kind: RE6's throw alone (kind 0)
 int gLastDrawn[kThrow + 1] = {-1, -1, -1, -1, -1};
+unsigned long long gUsed[kThrow + 1];  // the finishers a kind has shown of late (drawCard)
 const f32 kGroundReach = 1500.0f;  // Leon this near the hips of a Ganado on the floor for the prompt
 const f32 kGroundCone = 1.2f;      // within about 70 degrees of where he faces
 const char* const kKindName[kThrow + 1] = {"standing", "kneeling", "face-down", "face-up", "unaware", "front grab",
@@ -1354,7 +1355,47 @@ int re4_finish_ready(int kind)
     return candidates(kind, c) > 0;
 }
 
-// runtime/melee.cpp drew a finisher of `kind`: one of those that fit (not the last one when there are others)
+// (DevJunior, 31.12.2026: "no quiero que se repitan siempre los mismos") drawn as cards are: each of those that fit once before one
+// comes again, and never the last one twice; `used` the bits of those that were drawn
+static int drawCard(const int* c, int n, unsigned long long* used, int last)
+{
+    int open[kMax], k = 0;
+    for (int turn = 0; turn < 2 && !k; turn++) {
+        for (int i = 0; i < n; i++) {
+            if (!(*used >> c[i] & 1) && (c[i] != last || n == 1)) open[k++] = c[i];
+        }
+        if (!k) {  // all of them seen: anew
+            for (int i = 0; i < n; i++) *used &= ~(1ull << c[i]);
+        }
+    }
+    gSeed = gSeed * 1664525u + 1013904223u;
+    const int pick = k ? open[(gSeed >> 16) % (u32) k] : c[0];
+    *used |= 1ull << pick;
+    return pick;
+}
+
+// The runtime test: 600 draws of 1 to 6; bits: 1 the same twice running, 2 one left out for longer than two rounds
+int re4_finish_cards_test(void)
+{
+    static const int c[6] = {3, 0, 47, 12, 31, 32};
+    int bad = 0;
+    for (int n = 2; n <= 6; n++) {
+        unsigned long long used = 0;
+        int last = -1, seen[6] = {};
+        for (int i = 1; i <= 120; i++) {
+            const int p = drawCard(c, n, &used, last);
+            bad |= p == last ? 1 : 0;
+            last = p;
+            for (int k = 0; k < n; k++) {
+                if (c[k] == p) seen[k] = i;
+                bad |= i - seen[k] >= 2 * n + 1 ? 2 : 0;
+            }
+        }
+    }
+    return bad;
+}
+
+// runtime/melee.cpp drew a finisher of `kind`: one of those that fit
 int re4_finish_arm(int kind)
 {
     int c[kMax];
@@ -1363,15 +1404,10 @@ int re4_finish_arm(int kind)
         gActive = -1;
         return 0;
     }
-    int pick = c[0];
-    for (int tries = 0; n > 1 && tries < 8; tries++) {
-        gSeed = gSeed * 1664525u + 1013904223u;
-        pick = c[(gSeed >> 16) % (u32) n];
-        if (pick != gLastDrawn[kind]) {
-            break;
-        }
-    }
-    gLastDrawn[kind] = pick;
+    // (the throws come up as a kind of their own and among the standing one's: one deck and one last for both)
+    const int deck = kind == kThrow ? 0 : kind;
+    const int pick = drawCard(c, n, &gUsed[deck], gLastDrawn[deck]);
+    gLastDrawn[deck] = pick;
     gActive = pick;
     hook();
     re4_log("finisher: %s drawn for a %s enemy (%d fit, weapon %d)", gFin[pick].name, kKindName[kind],
@@ -1918,6 +1954,7 @@ void re4_finish_reset(void)
     gActive = -1;
     gLive = false;
     gLastDrawn[0] = gLastDrawn[1] = -1;
+    memset(gUsed, 0, sizeof(gUsed));
 }
 
 }  // extern "C"

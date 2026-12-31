@@ -3702,12 +3702,17 @@ static void testFinishCam()
     report("finisher camera", bad == 0);
 }
 
+extern "C" int re4_finish_cards_test(void);
 // Leon's finishers (runtime/finisher.cpp, patch 0921; game_probe.cpp re4probe_finish)
 static void testFinish()
 {
     char file[64];
     snprintf(file, sizeof(file), "/tmp/re4-finish-test-%d.dat", (int) getpid());
     int bad = re4probe_finish(file);
+    if (const int cards = re4_finish_cards_test()) {
+        re4_log("  finishers: drawn as cards: failed checks 0x%x", cards);
+        bad |= 0x100000;
+    }
     if (const int root = re4_finish_root_test()) {
         re4_log("  finishers: a Ganado's root after one: failed checks 0x%x", root);
         bad |= 0x80000;

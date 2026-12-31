@@ -1,7 +1,8 @@
 [es]
 - Versión 1.4.1.
 - Escopeta y rifles con las animaciones de Resident Evil 6: culata al hombro, corredera a mano y recarga cartucho a cartucho (pide el paquete de combate v33).
-- Corregido: al apuntar al suelo con la TMP, la espalda de Leon ya no se dobla en dos (paquete v33).
+- Corregido: al apuntar al suelo, Leon se inclina desde la cadera y ya no se parte por la cintura (paquete v34; la skin RE6 Remake pide su versión 2).
+- Cinco remates nuevos: dos de frente y tres por la espalda (paquete v34). Los remates salen por turnos: se ven todos antes de repetir uno.
 - Los mods pueden traer un HUD propio: anillo de vida, balas, silueta del arma y aviso de parry (paquete HUD Requiem). Con botones táctiles se coloca donde no los tapa.
 - Cajas de munición nuevas en el suelo, el maletín y al examinarlas (paquete Cajas de Balas RE6).
 - 32 MB más de espacio para los mods.
@@ -53,7 +54,8 @@
 [en]
 - Version 1.4.1.
 - Shotgun and rifles with Resident Evil 6's animations: stock in the shoulder, pumped by hand, loaded shell by shell (needs the combat pack v33).
-- Fixed: aiming the TMP at the ground no longer folds Leon's back in two (pack v33).
+- Fixed: aiming at the ground, Leon bends from the hips and no longer breaks at the waist (pack v34; the RE6 Remake skin needs its version 2).
+- Five new finishers: two from the front, three from behind (pack v34). Finishers take turns: all of them show before one comes again.
 - Mods can bring their own HUD: life ring, rounds, the weapon's shape and the parry's sign (HUD Requiem pack). With touch buttons it stands clear of them.
 - New ammunition boxes on the ground, in the case and when examined (Cajas de Balas RE6 pack).
 - 32 MB more room for mods.
