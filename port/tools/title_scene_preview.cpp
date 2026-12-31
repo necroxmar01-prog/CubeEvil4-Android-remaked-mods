@@ -264,20 +264,36 @@ int main(int argc, char** argv)
         cross.shown = 1.0f, cross.assign = atoi(getenv("CROSS")) == 2, cross.chosen = cross.assign ? 5 : 2, cross.item = cellOf(0x2F);
         cross.box = options.box, cross.wide = options.wide, cross.high = options.high_;
     }
+    // HUD=ui/hud.dat of a pack, HUD_STATE="life level rounds spare colour item knife ashley touch": the life ring
+    Hud hud = {};
+    if (FILE* w = getenv("HUD") ? fopen(getenv("HUD"), "rb") : nullptr) {
+        uint16_t b[6];
+        uint32_t len[2];
+        if (fread(magic, 4, 1, w) != 1 || fread(b, 12, 1, w) != 1 || fread(len, 8, 1, w) != 1) return 1;
+        std::vector<uint8_t> d(len[1]), raw(len[0]);
+        if (fread(d.data(), len[1], 1, w) != 1 || !inflate(d.data(), len[1], raw.data(), len[0])) return 1;
+        fclose(w);
+        gPic[kHudRing].f = 6, gPic[kHudRing].w = b[4], gPic[kHudRing].h = b[5];
+        gPic[kHudRing].open(raw);
+        for (int i = 0; i < 4; i++) hud.pic[i] = b[i];
+        int item = 0, touch = 0;
+        sscanf(getenv("HUD_STATE") ? getenv("HUD_STATE") : "1 0 10 72 1 0 1 -1 0", "%f %d %d %d %d %d %d %f %d", &hud.life, &hud.level, &hud.rounds, &hud.spare, &hud.colour, &item, &hud.knife, &hud.ashley, &touch);
+        hud.cell = (short) item, hud.touch = touch != 0, hud.shown = 1.0f, hud.flash = hud.knife >= 3 ? 1.0f : 0.0f;
+    }
     W = atoi(argv[3]), H = atoi(argv[4]);
     const float t0 = atof(argv[5]), step = atof(argv[6]);
     for (int i = 0; i < atoi(argv[7]); i++) {
         gOut.assign((size_t) W * H * 3, 0.0f);
         Screen s;
-        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, getenv("NO_LOGO") == nullptr && !options.box, menu.which ? &menu : nullptr, options.box ? &options : nullptr, saved.box ? &saved : nullptr, cross.shown > 0.0f ? &cross : nullptr};
+        Scene<Screen> scene = {s, 0, 0, 0, 0, 0, getenv("NO_LOGO") == nullptr && !options.box, menu.which ? &menu : nullptr, options.box ? &options : nullptr, saved.box ? &saved : nullptr, cross.shown > 0.0f ? &cross : nullptr, hud.shown > 0.0f ? &hud : nullptr};
         view(&scene.left, &scene.right, &scene.top, &scene.bottom, (float) W / H, 0.0f, 0.0f);
         gK = W / (scene.right - scene.left), gLeft = scene.left, gTop = scene.top;
         gQuads = 0;
-        if (saved.box || cross.shown > 0.0f) {
+        if (saved.box || cross.shown > 0.0f || hud.shown > 0.0f) {
             FILE* back = getenv("CARD_PICTURE") ? fopen(getenv("CARD_PICTURE"), "rb") : nullptr;
             for (size_t k = 0; back && k < gOut.size(); k++) gOut[k] = (float) fgetc(back) / 255.0f;
             if (back) fclose(back);
-            if (cross.shown > 0.0f) scene.cross(); else scene.desk(t0), scene.savedGames(t0);
+            if (hud.shown > 0.0f) scene.hud(); else if (cross.shown > 0.0f) scene.cross(); else scene.desk(t0), scene.savedGames(t0);
         } else scene.draw(t0 + step * i);
         char name[512];
         snprintf(name, sizeof(name), "%s%04d.ppm", argv[2], i);

@@ -2272,7 +2272,9 @@ int heavyUpper(cPlayer* pl)
     // the shotgun: the remake's own carrying (its arm layer over the remake's movement, the same frames: in step)
     // (DevJunior, 18.12.2026, report buganimsniper and video 129404: the bolt-action rifle (9) floated across the hips
     // and over the shoulder with the remake's carry and reload) the bolt-action rifle: the game's upper body and reload
-    const int lset = pG->weapon_no == 0xB ? 0 : pG->weapon_no == 0xA ? 2 : -1;
+    // (31.12.2026, DevJunior: "utiliza la de la escopeta y sniper del mod") with RE6's set it holds the rifle as the semi-auto one
+    // (their grips lie 30 mm apart); the mod has no reload of its own for it, that stays the game's
+    const int lset = pG->weapon_no == 0xB ? 0 : pG->weapon_no == 0xA || (pG->weapon_no == 9 && gLongSet) ? 2 : -1;
     const Move& cm = lset >= 0 ? gLongCarry[lset][gHeavyK] : gCarry[gHeavyK];
     // (DevJunior, 10.12.2026: "la Thompson chicago ... quisiera que tenga las animaciones al estilo de la escopeta pero
     // que la animación de disparo y de recargas sean del original") the Chicago Typewriter carried as the shotgun on
@@ -3400,7 +3402,9 @@ int re4_move_set_test(void)
             }
             re4_log("move: the test's shotgun: turned %.2f in the reload, %.2f on the way back, %.3f at rest, the pump in %d",
                     (double) turned, (double) half, (double) parts[0].l_mat[0][2], pump);
-            bad |= fabsf(turned) < 0.5f || fabsf(half) < 0.02f || fabsf(half) > fabsf(turned) ||
+            // (RE6's reload, 31.12.2026: the gun lies still in his hand and only his arms turn it: nothing to straighten)
+            const bool still = turned == 0.0f && half == 0.0f;
+            bad |= (!still && (fabsf(turned) < 0.5f || fabsf(half) < 0.02f || fabsf(half) > fabsf(turned))) ||
                    fabsf(parts[0].l_mat[0][2]) > 0.01f || fabsf(parts[0].l_mat[0][3]) > 0.5f || pump < 20 ? 4096 : 0;
         }
         // shell by shell (runtime/shells.cpp): as many as asked for, each level quicker, no jump in the gun

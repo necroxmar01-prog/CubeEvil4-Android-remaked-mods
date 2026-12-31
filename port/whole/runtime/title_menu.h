@@ -27,6 +27,9 @@ extern "C" int re4_card_list_test(int draw);
 extern "C" const titlescene::Cross* re4_cross(void);  // shortcuts.cpp
 extern "C" void re4_cross_words(const titlescene::Box* box, float wide, float high, bool rtl);
 extern "C" int re4_shortcut_icons(unsigned char* to);
+extern "C" const titlescene::Hud* re4_hud_ring(void);  // hud_ring.cpp
+extern "C" unsigned re4_hud_ring_picture(unsigned char* to, int* wide, int* high);
+extern "C" int re4_hud_ring_unit(int classNo);
 extern "C" void re4_shortcut_try(int assign);
 
 // The file with a menu's words in the app's languages (port/tools/title_words.py), the place of the app's one; 0 without

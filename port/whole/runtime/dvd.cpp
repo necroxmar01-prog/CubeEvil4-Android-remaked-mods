@@ -1020,6 +1020,13 @@ void modFolder(Disc& d, const char* pack, const char* full, const char* rel, int
             free(names[k]);
             continue;
         }
+        if (strcmp(name, "ui/hud.dat") == 0) {
+            // the life ring's picture (runtime/hud_ring.cpp draws the ring in the game's place)
+            re4_hud_ring_path_set(path);
+            re4_log("DVD: mod %s: %s is the life ring", pack, name);
+            free(names[k]);
+            continue;
+        }
         if (strcmp(name, "etc/item-aura.cfg") == 0) {
             re4_item_aura_path_set(path);
             re4_log("DVD: mod %s: %s holds the light over items", pack, name);
@@ -1115,6 +1122,7 @@ void applyMods(Disc& d, int no)
 {
     gModsGeneration++;
     re4_shortcut_icons_path_set("");
+    re4_hud_ring_path_set("");
     re4_mod_sound_path_set("");  // a pack switched off takes its sound along
     re4_weapon_sound_path_set("");
     re4_parry_sound_path_set("");

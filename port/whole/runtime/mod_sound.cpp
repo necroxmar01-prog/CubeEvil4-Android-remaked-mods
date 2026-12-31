@@ -166,6 +166,18 @@ const char* re4_shortcut_icons_path(void)
     return gIconsPath;
 }
 
+// ... and their life ring (runtime/hud_ring.cpp reads the file)
+static char gRingPath[1200];
+void re4_hud_ring_path_set(const char* path)
+{
+    snprintf(gRingPath, sizeof(gRingPath), "%s", path ? path : "");
+}
+
+const char* re4_hud_ring_path(void)
+{
+    return gRingPath;
+}
+
 const char* re4_mod_sound_path(void)
 {
     return gPath;

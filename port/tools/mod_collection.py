@@ -12,7 +12,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-DISC = {"em", "files", "etc", "bio4", "melee", "music", "sound", "event", "evd", "ss", "voice", "items"}
+DISC = {"em", "files", "etc", "bio4", "melee", "music", "sound", "event", "evd", "ss", "voice", "items", "ui"}
 
 
 def info(key, version, entry):

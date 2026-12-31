@@ -71,7 +71,7 @@ struct Place {
     bool refused;     // no place for it: the game's own picture
     int idle;         // frames since its last picture
     Pic pic[kPics];
-} gPlaces[2];         // the forest's; the others'
+} gPlaces[3];         // the forest's; the others'; the life ring's, which stands beside the others
 Place& placeOf(int set);
 Pic* gPic = gPlaces[0].pic;   // of the pictures loaded or drawn now
 int gHold;        // frames the scene still stands though titleMain does not run
@@ -93,8 +93,8 @@ float gView[4] = {195.0f, 1245.0f, 0.0f, kHigh};  // what of the design the scre
 
 // the file's pictures and the soft light in the place `to` (0: only their size); the bytes, 0 when the file is not whole.
 // `set`: which pictures; the soft light and the round corners go with each
-enum { kPanel, kForest, kCard, kCrossOnly, kCrossSet };
-Place& placeOf(int set) { return gPlaces[set == kForest ? 0 : 1]; }
+enum { kPanel, kForest, kCard, kCrossOnly, kCrossSet, kLifeRing };
+Place& placeOf(int set) { return gPlaces[set == kForest ? 0 : set == kLifeRing ? 2 : 1]; }
 unsigned load(u8* to, int set = kForest)
 {
     gPic = placeOf(set).pic;
@@ -108,9 +108,9 @@ unsigned load(u8* to, int set = kForest)
         Pic& m = gPic[i];
         unsigned bytes = 64 * 64, packed = 0;
         int ww = 8, wh = 8;
-        const bool cross = set == kCrossOnly || set == kCrossSet;
+        const bool cross = set == kCrossOnly || set == kCrossSet || set == kLifeRing;
         if ((set != kForest && (i < kFilePics || i == kWords)) || ((i == kCardWords || i == kShots || i == kDesk) && set != kCard) ||
-            (i == kOptionWords && (set == kCard || set == kCrossOnly)) || (i == kIcons && !cross)) {
+            (i == kOptionWords && (set == kCard || set == kCrossOnly || set == kLifeRing)) || (i == kIcons && !cross) || (i == kHudRing) != (set == kLifeRing && i >= kHudRing)) {
             continue;
         }
         if (i < kFilePics) {
@@ -149,6 +149,14 @@ unsigned load(u8* to, int set = kForest)
             if (to && !re4_shortcut_icons(to + out)) {
                 return 0;
             }
+        } else if (i == kHudRing) {
+            bytes = re4_hud_ring_picture(to ? to + out : 0, &ww, &wh);
+            m.w = ww;
+            m.h = wh;
+            m.format = 6;
+            if (!bytes) {
+                return 0;
+            }
         } else if (i == kDesk) {
             m.w = 1024;
             m.h = 472;
@@ -172,7 +180,7 @@ unsigned load(u8* to, int set = kForest)
                 if (!inflate(p + at, packed, to + out, bytes)) {
                     return 0;
                 }
-            } else if (i != kWords && i != kOptionWords && i != kCardWords && i != kShots && i != kIcons && i != kDesk) {
+            } else if (i != kWords && i != kOptionWords && i != kCardWords && i != kShots && i != kIcons && i != kDesk && i != kHudRing) {
                 for (int k = 0; k < 64 * 64; k++) {  // blocks of 8 x 4
                     const int x = k % 64, y = k / 64;
                     to[out + (y / 4 * 8 + x / 8) * 32 + (y & 3) * 8 + (x & 7)] = re4_title_made(i, x, y);
@@ -265,10 +273,10 @@ bool ready(int set)
     timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     const unsigned size = switchedOff() ? 0 : load(0, set);
-    const char* const what = set == kForest ? "the title's scene" : set == kCard ? "the saved games" : set >= kCrossOnly ? "the shortcuts" : "the options' panel";
+    const char* const what = set == kForest ? "the title's scene" : set == kCard ? "the saved games" : set == kLifeRing ? "the life ring" : set >= kCrossOnly ? "the shortcuts" : "the options' panel";
     p.at = size ? (u8*) re4_mod_place_alloc(size, what) : 0;
     Place& other = gPlaces[&p == gPlaces ? 1 : 0];
-    if (size && !p.at && other.at) {  // (no room for both)
+    if (size && !p.at && other.at && set != kLifeRing) {  // (no room for both)
         re4_mod_em_release(other.at);
         other.at = 0;
         p.at = (u8*) re4_mod_place_alloc(size, what);
@@ -288,7 +296,7 @@ bool ready(int set)
         GXInvalidateTexAll();
     }
     clock_gettime(CLOCK_MONOTONIC, &t1);
-    re4_log("%s: %s (%u bytes, %d ms)", set == kForest ? "title" : set == kCard ? "saved games" : set >= kCrossOnly ? "shortcuts" : "options", !p.at ? "the game's own picture" : set == kForest ? "the forest behind the menu" : "ours", size,
+    re4_log("%s: %s (%u bytes, %d ms)", set == kForest ? "title" : set == kCard ? "saved games" : set == kLifeRing ? "hud" : set >= kCrossOnly ? "shortcuts" : "options", !p.at ? "the game's own picture" : set == kForest ? "the forest behind the menu" : "ours", size,
             (int) ((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000));
     return p.at != 0;
 }
@@ -308,7 +316,7 @@ void frameHook(unsigned)
         gLoop--;
     }
     if (gKeepOpen > 0 && --gKeepOpen == 0) {
-        gPlaces[0].refused = gPlaces[1].refused = false;
+        gPlaces[0].refused = gPlaces[1].refused = gPlaces[2].refused = false;
     }
     for (Place& p : gPlaces) {
         if (!p.at || ++p.idle <= kKeep || gKeepOpen != 0) {
@@ -317,7 +325,7 @@ void frameHook(unsigned)
         re4_mod_em_release(p.at);
         p.at = 0;
         if (&p != gPlaces) {
-            gShots = 0;
+            if (&p == gPlaces + 1) gShots = 0;
             continue;
         }
         re4_log("title: the forest put away");
@@ -426,7 +434,7 @@ ToGx gTo;
 
 // What is drawn: the scene with the title's lettering and menu, the scene behind the options, the options over the game's
 // picture, or the glass behind the card screen's words (its upper and lower edge: gGlass)
-enum { kTitle, kTitleOptions, kGameOptions, kCardGlass, kSavedGames, kShortcuts };
+enum { kTitle, kTitleOptions, kGameOptions, kCardGlass, kSavedGames, kShortcuts, kRingHud };
 float gGlass[2];
 
 // The scene over the whole picture; `shown` how far the units it stands for are faded in (0..1). The number of quads.
@@ -435,7 +443,7 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int
     Scene<ToGx> scene = {gTo, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, what == kTitle && !discLogo(), what != kTitle || discLogo() ? 0 : re4_title_menu(t),
                          what == kTitleOptions || what == kGameOptions ? re4_options(t) : 0,
                          what == kSavedGames ? re4_card_saved(t) : 0,
-                         what == kShortcuts ? re4_cross() : 0};
+                         what == kShortcuts ? re4_cross() : 0, what == kRingHud ? re4_hud_ring() : 0};
     const float rows = (float) (rowBottom - rowTop);
     // `aspect` is the whole 448 rows' width to their height; the screen may show fewer of them
     view(&scene.left, &scene.right, &scene.top, &scene.bottom, aspect * 448.0f / rows, (float) rowTop / rows, (float) (448 - rowBottom) / rows);
@@ -483,6 +491,9 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int
     } else if (what == kShortcuts) {
         scene.cross();
         shown = 1.0f;
+    } else if (what == kRingHud) {
+        scene.hud();
+        shown = 1.0f;
     } else if (what == kSavedGames) {
         scene.desk(t);
         if (scene.saved) scene.savedGames(t);
@@ -504,7 +515,7 @@ int drawScene(float t, float aspect, int rowTop, int rowBottom, float shown, int
 // `what` over the picture as it shows now
 void drawNow(float shown, int what)
 {
-    gPlaces[what == kTitle || what == kTitleOptions ? 0 : 1].idle = 0;
+    gPlaces[what == kTitle || what == kTitleOptions ? 0 : what == kRingHud ? 2 : 1].idle = 0;
     timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     if (!gStart) {
@@ -593,6 +604,16 @@ void re4_cross_draw(int assign)
 {
     if (ready(assign ? kCrossSet : kCrossOnly)) {
         drawNow(1.0f, kShortcuts);
+    }
+}
+
+// hud_ring.cpp: another pack's picture, or a new room: asked anew
+void re4_hud_ring_fresh(int other)
+{
+    gPlaces[2].refused = false;
+    if (other && gPlaces[2].at) {
+        gPlaces[2].idle = kKeep;  // (put away at the next frame, read again after it)
+        gPlaces[2].set = -1;
     }
 }
 
@@ -685,6 +706,17 @@ void re4_title_logo(int disc)
 // Patch 1047 (id_sys.cpp IdGeneralTrans, before a unit is drawn): 1 when the scene stands in for it
 int re4_title_scene(const ID_UNIT* u)
 {
+    if (re4_hud_ring_unit(u->classNo)) {  // (the pack's life ring stands in for the game's)
+        static unsigned drawn = ~0u;
+        if (!ready(kLifeRing)) {
+            return 0;
+        }
+        if (drawn != gFrame) {
+            drawn = gFrame;
+            drawNow(1.0f, kRingHud);
+        }
+        return 1;
+    }
     if (u->classNo != IDC_TITLE && re4_card_screen_open()) {
         return (pG->CardStatus & 0x80) || discLogo() ? 0 : card(u);  // (0x80: a save without the screen)
     }
@@ -782,7 +814,7 @@ int re4_title_scene_test(int which)
         return had;
     }
     if (!place) {
-        const int set = which >= 20 && which < 23 ? kCrossSet : (which >= 16 && which < 20) || which == 23 ? kCard : kForest;
+        const int set = which == 24 ? kLifeRing : which >= 20 && which < 23 ? kCrossSet : (which >= 16 && which < 20) || which == 23 ? kCard : kForest;
         const unsigned size = load(0, set);
         place = size ? (u8*) re4_mod_place_alloc(size, "the title's scene (test)") : 0;
         if (!place || load(place, set) != size) {
@@ -797,6 +829,9 @@ int re4_title_scene_test(int which)
         }
         re4_title_menu_frame((which - 100) / 14, 1);
         return drawScene(20.0f + (float) (which - 100) / 30.0f, 1.7778f, 0, 448, 1.0f);
+    }
+    if (which == 24) {  // the life ring with all it can show
+        return drawScene(14.0f, 1.7778f, 0, 448, 1.0f, kRingHud);
     }
     if (which >= 20 && which < 23) {  // the shortcut cross in the field, in the case, and its row beside the commands
         re4_shortcut_try(which - 20);

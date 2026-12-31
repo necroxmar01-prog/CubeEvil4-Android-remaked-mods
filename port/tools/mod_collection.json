@@ -14,6 +14,8 @@
  "escopeta-w870-reflex": {"name": "Escopeta W870 Reflex", "author": "DevParalax", "kind": "weapon", "about": "Escopeta W-870 con mira réflex."},
  "halo-smg": {"name": "Halo SMG", "start": "off", "author": "DevParalax", "kind": "weapon", "about": "Un subfusil estilo Halo en lugar de la TMP."},
  "hierbas": {"name": "Remake Hierbas", "replaces": "Remake_Hierbas*", "author": "DevParalax", "kind": "weapon", "about": "Hierbas y mezclas con los modelos del Remake."},
+ "cajas-re6": {"name": "Cajas de Balas RE6", "author": "Angeltitilxyz", "kind": "weapon", "about": "Las cajas de munición de RE6: en el suelo, el maletín y la vista de examinar. Adaptado por DevParalax."},
+ "hud-requiem": {"name": "HUD Requiem", "start": "off", "author": "Amechano_", "kind": "weapon", "about": "Anillo de vida, balas, arma y aviso de parry al estilo Requiem. Adaptado por DevParalax."},
  "hud-eu": {"name": "Remake HUD EU", "start": "off", "author": "DevParalax", "kind": "weapon", "about": "Indicador de vida y munición con aviso de parry, para discos europeos."},
  "hunk-ghost": {"name": "HUNK Ghost", "start": "off", "kind": "character", "about": "HUNK con pasamontañas de calavera y camuflaje; skin de la comunidad, remasterizada."},
  "hunk-commander": {"name": "HUNK Commander RE9", "author": "DevParalax", "kind": "character", "about": "HUNK con máscara y equipo de comandante."},

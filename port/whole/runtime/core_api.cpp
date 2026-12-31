@@ -784,6 +784,7 @@ extern "C" int re4_coop_on(void)
     return gCoopOn.load() || set;
 }
 extern "C" void re4_title_logo(int disc);  // title_scene.cpp
+extern "C" void re4_hud_ring_touch(int on);  // hud_ring.cpp
 extern "C" int re4_title_menu_state(void);  // title_menu.cpp
 extern "C" void re4_title_menu_news(int on);
 extern "C" void re4_coop_ask(void)
@@ -799,6 +800,10 @@ const char* re4_core_net_codes(const char* peer)
         if (strcmp(peer, "coop:on") == 0) gCoopOn = 1;
         snprintf(text, sizeof text, "+%d", strcmp(peer, "coop:asked") == 0 ? gCoopAsked.exchange(0) : 1);
         return text;
+    }
+    if (peer && strncmp(peer, "hud:touch", 9) == 0) {  // "hud:touch1" the buttons on the screen show, "hud:touch0" they do not
+        re4_hud_ring_touch(peer[9] == '1');
+        return "+1";
     }
     if (peer && strncmp(peer, "title:", 6) == 0) {  // "title:disc" the disc's lettering in the title menu, "title:own" ours
         if (strcmp(peer, "title:state") == 0) {  // what was chosen in the title's menu: 1 two players, 2 the mods, 4 the way out; 8 it shows

@@ -186,6 +186,8 @@ void re4_mod_finish_path_set(const char* path);
 void re4_mod_sound_path_set(const char* path);
 void re4_shortcut_icons_path_set(const char* path);  /* mod_sound.cpp: a mod's ui/shortcuts.dat, "" none */
 const char* re4_shortcut_icons_path(void);
+void re4_hud_ring_path_set(const char* path);  /* mod_sound.cpp: a mod's ui/hud.dat, "" none */
+const char* re4_hud_ring_path(void);
 const char* re4_mod_sound_path(void);
 int re4_mod_sound_play(int volume);
 void re4_mod_sound_mix(short* lr, unsigned frames);
@@ -247,8 +249,10 @@ void* re4_mod_shape_twin(void* info, void* model, void** skin_model);
 /* (28.12.2026) 48 MB more (DevJunior: "no aparece en mi teléfono pero si aparecía en el de él"): two players with skins, their
  * packs' items, the title's scene and the other one's villagers left no 4 MB in one piece for the primitive buffer's overflow, and
  * the figures were not drawn. The graphics processor's texture addresses reach to 0x20000000 (patch 0920). */
-#define RE4_MOD_PLACE_SIZE 0x06000000u
-#define RE4_MOD_PLACE_EM 0x05800000u
+/* (31.12.2026) 32 MB more (DevJunior: "hay que aumentar la memoria del juego para ello"): a skin's 1024 textures, the rooms, the
+ * weapons, the boxes and the HUD beside each other. Address space only, as before; it ends at 0x0C000000 of the physical ones. */
+#define RE4_MOD_PLACE_SIZE 0x08000000u
+#define RE4_MOD_PLACE_EM 0x07800000u
 #define RE4_MOD_PLAYER_MAX 0x00800000u
 /* The last bytes of those are the motions' own (DevJunior, 30.12.2026: "que el juego nunca pierda las animaciones
  * modificadas"): a slot for each library, which no skin, weapon or room can take (re4_mod_motions_place). */

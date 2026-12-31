@@ -1,5 +1,10 @@
 [es]
 - Versión 1.4.1.
+- Escopeta y rifles con las animaciones de Resident Evil 6: culata al hombro, corredera a mano y recarga cartucho a cartucho (pide el paquete de combate v33).
+- Corregido: al apuntar al suelo con la TMP, la espalda de Leon ya no se dobla en dos (paquete v33).
+- Los mods pueden traer un HUD propio: anillo de vida, balas, silueta del arma y aviso de parry (paquete HUD Requiem). Con botones táctiles se coloca donde no los tapa.
+- Cajas de munición nuevas en el suelo, el maletín y al examinarlas (paquete Cajas de Balas RE6).
+- 32 MB más de espacio para los mods.
 - Leon está quieto y camina como en Resident Evil 6, sin arma y con pistola: arma baja a dos manos y mirada al frente (pide el paquete de combate v32).
 - La TMP se apunta, dispara y recarga como el subfusil con culata: encarada al hombro (paquete v32).
 - Quieto un rato con pistola, Leon cambia el peso y mira alrededor, con entrada y salida suaves (paquete v32).
@@ -47,6 +52,11 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- Shotgun and rifles with Resident Evil 6's animations: stock in the shoulder, pumped by hand, loaded shell by shell (needs the combat pack v33).
+- Fixed: aiming the TMP at the ground no longer folds Leon's back in two (pack v33).
+- Mods can bring their own HUD: life ring, rounds, the weapon's shape and the parry's sign (HUD Requiem pack). With touch buttons it stands clear of them.
+- New ammunition boxes on the ground, in the case and when examined (Cajas de Balas RE6 pack).
+- 32 MB more room for mods.
 - Leon stands and walks as in Resident Evil 6, with empty hands and with a handgun: held low in both hands, looking ahead (needs the combat pack v32).
 - The TMP is aimed, fired and reloaded as a submachine gun with a stock: at the shoulder (pack v32).
 - Standing for a while with a handgun Leon shifts his weight and looks about, blended in and out (pack v32).

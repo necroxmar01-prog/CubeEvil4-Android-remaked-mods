@@ -30,6 +30,7 @@ import re_motlist as R  # noqa: E402
 import tmp_aim_rows as T  # noqa: E402
 import tmp_remake_moves as TM  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
+from re6_shotgun import lean  # noqa: E402
 from re6_stand_walk import lift_head  # noqa: E402
 from tools.motion import fcv, modelbin  # noqa: E402
 
@@ -38,16 +39,16 @@ STOCK, POCKET, CHEEK = 235.0, np.array([45.0, 5.0, 62.0]), math.radians(8.0)  # 
 CLIPS = {"tmp": ("reload_pc", "aim_hold_ar"), "rifle": ("reload_rs", "aim_hold_ar")}
 
 
-def shouldered(model, row):
-    """The gun with its butt (STOCK mm behind the right hand) in the hollow of the right shoulder, the left hand carried along."""
-    loc, hip = dict(row[0]), row[1]
+def shouldered(model, row, level, want):
+    """The trunk leaning no further than re6_shotgun.py MOST (his back broke looking down), the barrel along `want`, the gun with its butt (STOCK mm behind the right hand) in the hollow of the right shoulder, the left hand carried along."""
+    loc, hip = lean(model, dict(row[0]), level, row[1]), row[1]
     rot, pos = P.fk(model, (loc, hip))
-    chest, bar = rot[2], rot[10] @ T.BARREL
+    turn = P.rotation_between(rot[10] @ T.BARREL, want)
+    hold = rot[10].T @ (pos[16] - pos[10]), rot[10].T @ rot[16]
+    chest, bar, gun = rot[2], want, turn @ rot[10]
     hand = pos[7] + chest @ POCKET + bar * STOCK
-    by = hand - pos[10]
-    want = {q: (pos[q] + by, rot[q].copy()) for q in (10, 16)}
-    for q in (10, 16):
-        T.bend(model, loc, (hip,), q, want[q][0], rot[2] @ T.POLES[q], want[q][1])
+    T.bend(model, loc, (hip,), 10, hand, chest @ T.POLES[10], gun)
+    T.bend(model, loc, (hip,), 16, hand + gun @ hold[0], chest @ T.POLES[16], gun @ hold[1])
     return (loc, hip) + tuple(row[2:])
 
 
@@ -67,6 +68,7 @@ def tmp_aims(lib, model, tol, wep11):
     g = warc.entry(0x1B - 4)
     gf = range(0, fcv.parse(g).max_frame + 1, 4)
     grip, left = P.grip_frame(model, g, gf), L.game_left_hand(model, g, gf)
+    level = None
     for tail, code, wep in LEVEL:
         clip = lib.motion("aim_hold_ar" + tail)
         n = fcv.parse(warc.entry(wep - 4)).max_frame
@@ -74,7 +76,9 @@ def tmp_aims(lib, model, tol, wep11):
                     frames=list(np.linspace(0.0, clip.frames, n + 1)), loop=True)
         rows, miss = L.left_to_game(P.grip_fix(fit.rows, model, grip), model, left)
         print("0x%02x: the left hand %.0f mm off the fore grip at most" % (code, miss))
-        rows = [shouldered(model, q) for q in rows]
+        level = level or dict(rows[0][0])
+        want = T.game_barrel(model, warc.entry(wep - 4), range(0, n + 1, 4))
+        rows = [shouldered(model, q, level, want / np.linalg.norm(want)) for q in rows]
         aim = P.fk(model, rows[0][:2])[0][10] @ T.BARREL  # he looks along the gun, not down at it
         rows = lift_head(rows, model, 0.65 * math.asin(max(-1.0, min(1.0, float(aim[1])))) - math.radians(8.0), CHEEK)
         r0, p0 = P.fk(model, rows[0][:2])

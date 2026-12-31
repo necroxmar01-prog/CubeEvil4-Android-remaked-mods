@@ -395,6 +395,9 @@ int re4_shortcut_at(float u, float v)
 
 const Cross* re4_cross(void) { return &gCross; }
 
+// hud_ring.cpp: an item's shape, -1 none (known once a picture with the shapes was read)
+int re4_shortcut_cell(int id) { return id > 0 && id < 256 ? (int) gCell[id] - 1 : -1; }
+
 // title_scene.cpp: the words of the options' file for it
 void re4_cross_words(const Box* box, float wide, float high, bool rtl)
 {

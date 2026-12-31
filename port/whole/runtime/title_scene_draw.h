@@ -11,7 +11,7 @@ namespace titlescene {
 
 // the pictures of data/title-scene.bin in their order, those made here (kGlow: a soft round light, solid in its middle; kRound: a
 // square with round corners, kRing: its rim; re4_title_made) and the menu's words (data/title-words.bin, the language's)
-enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kRound, kRing, kWords, kOptionWords, kCardWords, kShots, kIcons, kDesk, kPics };
+enum { kFar, kFarSoft, kStems, kStemShape, kLeaves, kLeafShape, kGround, kShaft0, kShaft1, kMist, kLogo, kLogoShape, kFilePics, kGlow = kFilePics, kRound, kRing, kWords, kOptionWords, kCardWords, kShots, kIcons, kDesk, kHudRing, kPics };
 // What a quad is drawn with: a mask (its colour the corners', its alpha theirs times the mask's), the far wood (its detail times
 // twice its soft light, times the corners' colour), a layer (its colour times the corners', its own shape), a thing in the wood
 // (its colour going over into the mist's, the corners' colour, by their alpha; its own shape) or the floor (the same, whole)
@@ -19,11 +19,11 @@ enum { kMask, kFarWood, kLayer, kThing, kFloor };
 struct Stuff {
     unsigned char kind, pic, second;
 };
-enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kSRound, kSRing, kSWords, kSOptionWords, kSCardWords, kSShots, kSIcons, kSDesk, kStuffs };
+enum { kSFar, kSStem, kSLeaf, kSGround, kSShaft0, kSShaft1, kSMist, kSGlow, kSLogo, kSStemFar, kSLeafFar, kSRound, kSRing, kSWords, kSOptionWords, kSCardWords, kSShots, kSIcons, kSDesk, kSHud, kStuffs };
 static const Stuff kStuff[kStuffs] = {{kFarWood, kFar, kFarSoft}, {kThing, kStems, kStemShape}, {kThing, kLeaves, kLeafShape}, {kFloor, kGround, 0},
     {kMask, kShaft0, 0}, {kMask, kShaft1, 0}, {kMask, kMist, 0}, {kMask, kGlow, 0}, {kLayer, kLogo, kLogoShape},
     {kMask, kStemShape, 0}, {kMask, kLeafShape, 0},
-    {kMask, kRound, 0}, {kMask, kRing, 0}, {kMask, kWords, 0}, {kMask, kOptionWords, 0}, {kMask, kCardWords, 0}, {kFloor, kShots, 0}, {kMask, kIcons, 0}, {kFloor, kDesk, 0}};
+    {kMask, kRound, 0}, {kMask, kRing, 0}, {kMask, kWords, 0}, {kMask, kOptionWords, 0}, {kMask, kCardWords, 0}, {kFloor, kShots, 0}, {kMask, kIcons, 0}, {kFloor, kDesk, 0}, {kLayer, kHudRing, kHudRing}};
 enum { kOver, kAdd };  // over what is there / added to it
 
 struct Rgba {
@@ -234,6 +234,33 @@ inline void crossPlace(bool assign, float left, float right, int i, float* x, fl
     *y = i > 7 ? cy : cy + (dir == 0 ? -dy : dir == 2 ? dy : 0.0f);
 }
 
+// The life ring with the rounds, the weapon's shape and the knife beside it (DevJunior, 31.12.2026, with a mod's pictures: "traje
+// añadidos para el hud"); runtime/hud_ring.cpp fills it. The ring itself is the pack's picture (ui/hud.dat), the rest is drawn here
+// after that mod's measures; its unit is a 1080p screen's pixel times 1.45.
+struct Hud {
+    float shown;              // how far it is faded in
+    float life;               // 0..1, as it glides there
+    float heal;               // the light of a herb, 1 just taken
+    float beat;               // seconds, for the red one's pulse
+    int level;                // 0 fine, 1 caution, 2 danger
+    float ashley;             // hers, -1 when she is not with him
+    int ashleyLevel;
+    int rounds, spare;        // in the weapon; in the case: -1 not shown, -2 endless
+    int colour;               // of the rounds: 0 white, 1 full, 2 few, 3 none
+    short cell;               // the weapon's shape, -1 none
+    int knife;                // 0 not shown, 1 faint, 2 lit, 3 the moment to parry
+    float flash;              // that moment's light
+    bool touch;               // the buttons on the screen show: the place between them
+    float pic[4];             // what of the mod's 512 x 512 picture the file holds: x, y, width, height
+};
+const float kHudUnit = 1.16f, kHudRight = 112.0f, kHudLow = 88.0f;
+inline void hudPlace(const Hud& h, float left, float right, float bottom, float* x, float* y)
+{
+    const float w = right - left;
+    *x = (h.touch ? left + w * 0.575f : right - w * 0.022f) - (kHudRight + (h.ashley >= 0.0f ? 26.0f : 0.0f)) * kHudUnit;
+    *y = bottom - 20.0f - kHudLow * kHudUnit;
+}
+
 // What of the design a screen `aspect` as wide as high shows: its whole height, the middle of its width; a wider screen than
 // the design comes nearer, a narrow one looks a little to the right, down the path. `above` and `below`: how much more than that
 // height the picture has (rows a letterbox covers), in shares of it.
@@ -257,7 +284,7 @@ inline void view(float* left, float* right, float* top, float* bottom, float asp
 // it finds a draw's place before by its owner, and corner by corner. So an owner has the same quads in the same order for as
 // long as it is there, also those outside the screen (DevJunior: "Es normal que los árboles parpadeen?": taken by their count
 // alone, a tree of one picture was paired with another one's of the next, and stood between the two for a sixtieth second).
-enum { kWhoBack = 1, kWhoFloor, kWhoMist, kWhoLow, kWhoFront, kWhoShaft, kWhoStrip, kWhoMotes, kWhoFalling, kWhoRim, kWhoLogo, kWhoGlint, kWhoCover, kWhoMenu, kWhoOptions, kWhoCard, kWhoCross };
+enum { kWhoBack = 1, kWhoFloor, kWhoMist, kWhoLow, kWhoFront, kWhoShaft, kWhoStrip, kWhoMotes, kWhoFalling, kWhoRim, kWhoLogo, kWhoGlint, kWhoCover, kWhoMenu, kWhoOptions, kWhoCard, kWhoCross, kWhoHud };
 inline int who(int what, int n = 0) { return what << 20 | (n & 0xFFFFF); }
 template <class Sink>
 struct Scene {
@@ -269,6 +296,7 @@ struct Scene {
     const Options* options;          // the options, 0: not open
     const CardList* saved;           // the saved games, 0: not shown
     const Cross* shortcuts;          // the shortcut cross, 0: not shown
+    const Hud* ring;                 // the life ring, 0: not shown
 
     void rect(int stuff, int blend, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, Rgba a, Rgba b)
     {
@@ -1209,6 +1237,107 @@ struct Scene {
                     rect(kSIcons, kOver, dx - dw, dy - dh, dx + dw, dy + dh, u, 0.75f, u + 31.5f / 1024.0f, 0.998f, n ? white : red, n ? white : red);
                 }
             }
+        }
+    }
+    // a line of light on a circle, from `a0` for `sweep` turns, `wide` across; always kArc quads
+    static const int kArc = 40;
+    void arc(int stuff, int blend, float cx, float cy, float r, float wide, float a0, float sweep, Rgba c)
+    {
+        for (int i = 0; i < kArc; i++) {
+            const float a = kTau * (a0 + sweep * (float) i / (float) kArc), b = kTau * (a0 + sweep * (float) (i + 1) / (float) kArc);
+            const float in = r - wide * 0.5f, out = r + wide * 0.5f, ca = cosf(a), sa = sinf(a), cb = cosf(b), sb = sinf(b);
+            const Corner q[4] = {{cx + ca * in, cy + sa * in, 0.5f, 0.0f, c}, {cx + cb * in, cy + sb * in, 0.5f, 0.0f, c}, {cx + cb * out, cy + sb * out, 0.5f, 1.0f, c}, {cx + ca * out, cy + sa * out, 0.5f, 1.0f, c}};
+            to.quad(stuff, blend, q);
+        }
+    }
+    static Rgba argb(unsigned c, float a) { return Rgba{(float) (c >> 16 & 255) / 255.0f, (float) (c >> 8 & 255) / 255.0f, (float) (c & 255) / 255.0f, (float) (c >> 24) / 255.0f * a}; }
+    // a life's line: `s` the unit's size
+    void lifeLine(float cx, float cy, float s, float life, int level, float beat, float a)
+    {
+        static const unsigned kTone[3][4] = {{0x226CC48Eu, 0x5284CFA6u, 0xE690D4AAu, 0x68CBEED8u}, {0x22D8A840u, 0x52E0B858u, 0xE6E2C46Au, 0x68F5E8C6u}, {0x24D84848u, 0x54E06666u, 0xEAE47A7Au, 0x6EFFCCCCu}};
+        const unsigned* t = kTone[level < 0 || level > 2 ? 0 : level];
+        const float r = 34.4f * s, sweep = 276.0f / 360.0f * (life > 0.052f ? clamp01(life) : life > 0.0f ? 0.052f : 0.0f);
+        arc(kSRound, kOver, cx, cy, r, 5.2f * s, 0.25f, 276.0f / 360.0f, argb(0xCC0A130Fu, a * 0.6f));
+        arc(kSGlow, kAdd, cx, cy, r, 24.0f * s, 0.25f, sweep, argb(t[0] | 0xFF000000u, a * (level == 2 ? 0.22f + 0.30f * (0.5f + 0.5f * wave(beat * 1.1f)) : 0.20f)));
+        arc(kSRound, kOver, cx, cy, r, 6.2f * s, 0.25f, sweep, argb(t[1], a));
+        arc(kSRound, kOver, cx, cy, r, 4.6f * s, 0.25f, sweep, argb(t[2], a));
+        arc(kSRound, kOver, cx, cy, r - 0.6f * s, 1.7f * s, 0.25f, sweep, argb(t[3], a));
+    }
+    // a number whose last figure ends at x, its middle at y; `high` its cell's height; always `most` quads. Where it begins
+    float number(int n, float x, float y, float high, int most, Rgba c)
+    {
+        const float pitch = high * 0.425f, w = high * 0.25f;
+        for (int k = 0, v = n; k < most; k++, v /= 10) {
+            const bool there = n >= 0 && (k == 0 || v > 0);
+            const float u = (512.0f + 32.0f * (float) (there ? v % 10 : 0)) / 1024.0f, mid = x - pitch * ((float) k + 0.5f), half = there ? w : 0.0f;
+            rect(kSIcons, kOver, mid - half, y - high * 0.5f, mid + half, y + high * 0.5f, u, 0.75f, u + 31.5f / 1024.0f, 0.998f, c, c);
+        }
+        int figures = 1;
+        for (int v = n; v > 9; v /= 10) figures++;
+        return x - pitch * (float) figures;
+    }
+    void hud()
+    {
+        const Hud& h = *ring;
+        const float a = clamp01(h.shown), s = kHudUnit;
+        float cx, cy;
+        hudPlace(h, left, right, bottom, &cx, &cy);
+        to.owner(who(kWhoHud, h.touch ? 1 : 0));
+        // a little shade under all of it, so that it reads over snow and fire
+        const Rgba shade = {0.0f, 0.0f, 0.0f, 0.38f * a};
+        rect(kSGlow, kOver, cx - 95.0f * s, cy - 95.0f * s, cx + 150.0f * s, cy + 125.0f * s, 0.0f, 0.0f, 1.0f, 1.0f, shade, shade);
+        const Rgba plain = {1.0f, 1.0f, 1.0f, a};
+        const float k = 0.5f * s, px = cx + (h.pic[0] - 276.0f) * k, py = cy + (h.pic[1] - 248.0f) * k;
+        rect(kSHud, kOver, px, py, px + h.pic[2] * k, py + h.pic[3] * k, 0.0f, 0.0f, 1.0f, 1.0f, plain, plain);
+        lifeLine(cx, cy, s, h.life, h.level, h.beat, a);
+        const Rgba green = {0.45f, 1.0f, 0.65f, 0.55f * clamp01(h.heal) * a};
+        rect(kSGlow, kAdd, cx - 80.0f * s, cy - 80.0f * s, cx + 80.0f * s, cy + 80.0f * s, 0.0f, 0.0f, 1.0f, 1.0f, green, green);
+        // the rounds, the case's behind a stroke
+        to.owner(who(kWhoHud, 2 + (h.touch ? 1 : 0)));
+        static const Rgba kRounds[4] = {{0.95f, 0.97f, 0.96f, 1.0f}, {0.56f, 0.83f, 0.67f, 1.0f}, {0.90f, 0.77f, 0.42f, 1.0f}, {0.92f, 0.30f, 0.28f, 1.0f}};
+        Rgba c = kRounds[h.colour & 3];
+        c.a = h.rounds >= 0 ? a : 0.0f;
+        const bool spare = h.spare != -1;
+        const float end = cx + (spare ? 76.0f : 88.0f) * s;
+        number(h.rounds > 999 ? 999 : h.rounds, end, cy + 3.0f * s, 32.0f * s, 3, c);
+        const Rgba grey = {0.70f, 0.74f, 0.73f, h.rounds >= 0 && spare ? 0.95f * a : 0.0f};
+        const Corner stroke[4] = {{end + 6.4f * s, cy - 1.0f * s, 0.5f, 0.5f, grey}, {end + 7.6f * s, cy - 1.0f * s, 0.5f, 0.5f, grey}, {end + 3.6f * s, cy + 12.0f * s, 0.5f, 0.5f, grey}, {end + 2.4f * s, cy + 12.0f * s, 0.5f, 0.5f, grey}};
+        to.quad(kSGlow, kOver, stroke);
+        const int n = h.spare > 999 ? 999 : h.spare;
+        number(n, end + (7.0f + 8.3f * (n > 99 ? 3.0f : n > 9 ? 2.0f : 1.0f)) * s, cy + 6.5f * s, 19.5f * s, 3, grey);
+        const Rgba ever = {grey.r, grey.g, grey.b, h.spare == -2 ? grey.a : 0.0f};  // (endless: two rings side by side)
+        for (int i = 0; i < 2; i++) {
+            const float x = end + (12.0f + 7.0f * (float) i) * s;
+            arc(kSRound, kOver, x, cy + 6.5f * s, 3.2f * s, 1.3f * s, 0.0f, 1.0f, ever);
+        }
+        if (h.cell >= 0) {
+            to.owner(who(kWhoHud, 8 + h.cell));
+            shape(h.cell, cx + 63.0f * s + 1.0f, cy + 36.0f * s + 1.0f, 66.0f * s, 33.0f * s, Rgba{0.0f, 0.0f, 0.0f, 0.55f * a});
+            shape(h.cell, cx + 63.0f * s, cy + 36.0f * s, 66.0f * s, 33.0f * s, Rgba{0.90f, 0.93f, 0.92f, 0.95f * a});
+        }
+        if (h.knife > 0) {
+            to.owner(who(kWhoHud, 6));
+            const float f = clamp01(h.flash), x = cx + 63.0f * s, y = cy + 70.0f * s, g = (1.0f + 0.16f * f) * s;
+            const Rgba glow = {1.0f, 0.88f, 0.62f, 0.85f * f * a};
+            const Rgba steel = {0.90f + 0.10f * f, 0.93f + 0.05f * f, 0.92f, (h.knife >= 3 || f > 0.0f ? 1.0f : h.knife == 2 ? 0.95f : 0.42f) * a};
+            rect(kSGlow, kAdd, x - 52.0f * g, y - 26.0f * g, x + 52.0f * g, y + 26.0f * g, 0.0f, 0.0f, 1.0f, 1.0f, glow, glow);
+            // the grip, the guard, the blade and its point
+            rounded(kSRound, kOver, x - 27.0f * g, y - 3.0f * g, x - 7.0f * g, y + 3.0f * g, 1.6f * g, steel, steel);
+            flat(kOver, x - 6.4f * g, y - 5.0f * g, x - 4.6f * g, y + 5.0f * g, steel, steel);
+            const Corner blade[4] = {{x - 4.0f * g, y - 3.0f * g, 0.5f, 0.5f, steel}, {x + 17.0f * g, y - 3.0f * g, 0.5f, 0.5f, steel}, {x + 28.0f * g, y + 1.6f * g, 0.5f, 0.5f, steel}, {x - 4.0f * g, y + 3.0f * g, 0.5f, 0.5f, steel}};
+            to.quad(kSGlow, kOver, blade);
+            // the light along the ring in that moment
+            const Rgba rim = {1.0f, 0.93f, 0.78f, f * a};
+            arc(kSGlow, kAdd, cx, cy, 58.0f * s, 14.0f * s, 0.25f, 276.0f / 360.0f, rim);
+        }
+        if (h.ashley >= 0.0f) {
+            to.owner(who(kWhoHud, 4 + (h.touch ? 1 : 0)));
+            const float x = cx + 118.0f * s, y = cy + 66.0f * s, m = 0.40f * s;
+            const Rgba back = {0.02f, 0.03f, 0.03f, 0.45f * a};
+            rect(kSGlow, kOver, x - 26.0f * s, y - 26.0f * s, x + 26.0f * s, y + 26.0f * s, 0.0f, 0.0f, 1.0f, 1.0f, back, back);
+            lifeLine(x, y, m, h.ashley, h.ashleyLevel, h.beat, a);
+            disk(x, y - 3.2f * s, 2.7f * s, Rgba{0.90f, 0.93f, 0.92f, 0.9f * a});  // (a head and shoulders)
+            rounded(kSRound, kOver, x - 4.6f * s, y + 0.4f * s, x + 4.6f * s, y + 6.2f * s, 2.6f * s, Rgba{0.90f, 0.93f, 0.92f, 0.9f * a}, Rgba{0.90f, 0.93f, 0.92f, 0.9f * a});
         }
     }
     // a round disc of one colour (the round corners' picture is too square for it)

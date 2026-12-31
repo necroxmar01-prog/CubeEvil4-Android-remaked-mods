@@ -2630,11 +2630,16 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     askTitle();
   }
 
+  private volatile int hudTouch = -1;  // what the core was told last
+
   /** Off the main thread: the core answers from its own process. */
   private void askTitle() {
     if (!coopRow || coopAsking || menu != null || !resumed) return;
     coopAsking = true;
+    final int touch = touchControls != null && touchControls.shown() ? 1 : 0;
     coopWorker.execute(() -> {
+      // a pack's life ring keeps clear of the buttons on the screen (runtime/hud_ring.cpp)
+      if (touch != hudTouch && !CoreBridge.netCodes("hud:touch" + touch).isEmpty()) hudTouch = touch;
       final String said = CoreBridge.netCodes("title:state");
       int bits = 0;
       try { if (said != null && said.startsWith("+")) bits = Integer.parseInt(said.substring(1)); } catch (NumberFormatException e) { /* an older core */ }

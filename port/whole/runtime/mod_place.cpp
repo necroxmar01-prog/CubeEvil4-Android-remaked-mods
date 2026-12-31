@@ -63,7 +63,7 @@ bool take()
         return gBase != 0;
     }
 #if __SIZEOF_POINTER__ == 4
-    for (unsigned long hint = 0x83000000ul; hint + kSize <= 0xF0000000ul; hint += kSize) {
+    for (unsigned long hint = 0x83000000ul; hint + kSize <= 0xF0000000ul; hint += 0x01000000ul) {
         void* p = mmap((void*) hint, kSize, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE,
                        -1, 0);
         if (p == MAP_FAILED) {

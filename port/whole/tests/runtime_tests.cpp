@@ -2664,6 +2664,8 @@ static void testBulletTime()
 }
 
 extern "C" int re4_title_scene_units_test(void);
+extern "C" int re4_hud_ring_test(const char* folder);
+extern "C" void re4_hud_ring_try(const char* file);
 extern "C" int re4_title_menu_test(void);
 extern "C" int re4_options_test(void);
 extern "C" int re4_card_list_test(int draw);
@@ -2681,6 +2683,16 @@ static void testTitleScene()
         re4_log("runtime-test titlescene: picture %d of %d quads, %u unknown commands, failed bits 0x%x", i, quads, unknown, bad);
         ok = ok && bad == 0;
     }
+    const int ring = re4_hud_ring_test("/tmp");
+    int ringQuads = 0;
+    unsigned ringUnknown = 0;
+    re4_title_scene_test(-1);
+    re4_hud_ring_try("/tmp/hud-ring-try.dat");
+    const int drawn = re4probe_title_scene((void*) (unsigned long) 0x82800000u, (void*) (unsigned long) 0x82820000u, 24, &ringQuads, &ringUnknown);
+    re4_title_scene_test(-1);
+    re4_hud_ring_try(0);
+    re4_log("runtime-test life ring: failed bits 0x%x; its picture of %d quads, %u unknown commands, failed bits 0x%x", ring, ringQuads, ringUnknown, drawn);
+    report("life ring", ring == 0 && (drawn & ~1) == 0 && ringUnknown == 0 && ringQuads > 500);
     const int units = re4_title_scene_units_test();
     re4_log("runtime-test titlescene: the title's units, failed bits 0x%x", units);
     report("titlescene", ok && units == 0);

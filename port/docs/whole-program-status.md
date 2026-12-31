@@ -27829,3 +27829,14 @@ DevJunior: „Si pero que no sea brusco el cambio y modifica la forma de dispara
 - `port/tools/re6_long_idle.py`: `move.dat` 0x35 `id_pb`, 0x36/0x37 `id_p1`/`id_p2` (RE6 `long_idle_pistol*`), Anfang und Ende auf die Standhaltung eingeblendet. `locomotion.cpp` `glance`: nach 7 s Stehen, Überblendung 16 Bilder (auch die Blicke ohne Waffe), Losgehen über den Gehstart mit 12 Bildern; die Pistolenlage wartet und kommt langsam zurück. Nicht verletzt.
 - `port/tools/re6_gun_set.py`: TMP 0xDC–0xDF, 0xDB, 0xFD–0xFF, 0xD0–0xD2 aus der Maschinenpistole mit Schaft des Mods (LE 5: `aim_hold_ar`, `aim_fire_ar`, `reload_pc`), Schaft in der Schulter, Kopf an der Waffe. Rückstoß im dritten Bild fast zurück (0/19/16/2 mm): kein Sprung im Dauerfeuer.
 - Test: Pausen im Wechsel und Rückkehr zum Stand. i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (102): Schrotflinte und Gewehre aus RE6, Lebensring und Munitionsschachteln als Pakete, 32 MB mehr für Mods
+
+DevJunior (Bild der TMP nach unten): „Aguas que se parte y también utiliza la de la escopeta y sniper del mod … añadidos para el hud y un mod de caja de balas, hay que aumentar la memoria del juego para ello“.
+- „Se parte“: nach unten gezielt lehnte sich die Brust 76° vor. `port/tools/re6_shotgun.py` `lean()` begrenzt auf 40°, den Rest machen die Arme; gilt für TMP und Schrotflinte.
+- `re6_shotgun.py`: Schrotflinte aus `aim_hold_ar`/`aim_fire_sp`/`reload_sp` des Mods: Zielen in drei Höhen, Schuss mit Durchladen (Hand am Vorderschaft), Patrone für Patrone (beide Einlegehaltungen gleich), Ziehen und Senken, Bewegungen der Waffe. Kampfpaket v33.
+- Repetiergewehr (Waffe 9): mit dem RE6-Satz in den Händen wie das halbautomatische (`locomotion.cpp` `lset`). Nachladen bleibt das des Spiels: der Mod hat dafür keins.
+- Lebensring: `runtime/hud_ring.cpp`, Zeichnung `titlescene::Scene::hud`, Bild `ui/hud.dat` eines Pakets (`port/tools/hud_ring.py`). Kein neuer Patch: `re4_title_scene` (Patch 1047) lässt die Teile der Spielanzeige (Klassen 33, 50, 54–57) aus und zeichnet den Ring beim ersten; Zahlen werden aus deren Stand gelesen. Ohne Paket unverändert. Die App meldet `hud:touch0/1`; mit Tasten auf dem Schirm steht er dazwischen.
+- Schachteln: `port/tools/mod_ammo.py` → `items/ammo.dat` (Raum, Koffer, Ansehen; Pistole, Magnum, Schrot, Gewehr, TMP) und `SS/cmn/itmXX`. Bolzen und Minen des Mods haben kein Gegenstück.
+- `RE4_MOD_PLACE_SIZE` 128 MB statt 96 (nur Adressraum), auf 32 bit in 16-MB-Schritten gesucht.
+- Tests: Laufzeittest „life ring“ (Datei ganz/kaputt, Farben, Bild mit 566 Vierecken ohne unbekannte Befehle), Formatvergleich der fünf Schachteln ohne Abweichung. i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.
