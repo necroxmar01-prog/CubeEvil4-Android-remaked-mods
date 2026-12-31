@@ -2904,7 +2904,7 @@ int re4_move_reload_mags(void)
 {
     int n = 0;
     for (int i = 0; i < 12; i++) {
-        n += gHgMagazine[i / 6][(i / 3) & 1][i % 3] && (((i / 3) & 1) == 0 || gHgTactical[i / 6][i % 3]) ? 1 : 0;
+        n += gHgMagazine[i / 6][(i / 3) & 1][i % 3] && (((i / 3) & 1) == 0 || gHgTactical[i / 6][i % 3]) ? 1 : 0;  // (6: one reload for both)
     }
     return n;
 }

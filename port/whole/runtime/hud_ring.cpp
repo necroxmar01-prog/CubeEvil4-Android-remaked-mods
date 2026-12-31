@@ -27,6 +27,7 @@ extern "C" const char* re4_hud_ring_path(void);                            // mo
 extern "C" void re4_hud_ring_path_set(const char* path);
 extern "C" void re4_hud_ring_fresh(int other);                             // title_scene.cpp
 extern "C" int re4_shortcut_cell(int id);                                  // shortcuts.cpp
+extern "C" int re4_quick_state(float* charges, int* step, int* dual);     // quick_shot.cpp
 extern "C" int re4_parry_glow(void);                                       // parry.cpp
 extern "C" int re4_ashley_hud(int* wepNo, int* num);                       // ashley_gun.cpp
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));                // pad.cpp
@@ -75,7 +76,7 @@ void values(bool anew)
     if (anew) {
         h.shown = 0.0f;
         h.life = life;
-        h.heal = h.flash = 0.0f;
+        h.heal = h.flash = h.pair = 0.0f;
     }
     // (in with the game's, out with its slide: its root's way)
     const ID_UNIT* root = IdSys.unitPtr(0, IDC_LIFE_METER);
@@ -108,6 +109,12 @@ void values(bool anew)
     }
     h.colour = h.rounds < 0 ? 0 : colourOf(h.rounds, most_);
     h.cell = (short) re4_shortcut_cell(herGun ? 0x23 : gun ? gun->id : 0);
+    // the quick shot's charges and its burst
+    float charges = 0.0f;
+    int step = -1, dual = 0;
+    h.quick = !herGun && gun && re4_quick_state(&charges, &step, &dual) ? charges : -1.0f;
+    h.step = h.quick >= 0.0f ? step : -1;
+    h.pair = glide(h.pair, h.quick >= 0.0f && dual ? 1.0f : 0.0f, 0.45f);
     // the parry's moment: cockpit.cpp's knifeMark has the same light, and the sound
     const int glow = re4_parry_glow();
     if (glow >= 3 && gGlow < 3 && gTick > 6) {
@@ -233,6 +240,9 @@ void re4_hud_ring_try(const char* file)
     h.spare = 72;
     h.cell = 3;
     h.knife = 3;
+    h.quick = 1.4f;
+    h.step = 1;
+    h.pair = 1.0f;
 }
 
 // The runtime test; bits: 1 a unit taken without a pack, 2 a broken file taken, 4 a whole one not, or its pixels wrong, 8 the

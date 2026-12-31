@@ -277,6 +277,7 @@ int main(int argc, char** argv)
         gPic[kHudRing].open(raw);
         for (int i = 0; i < 4; i++) hud.pic[i] = b[i];
         int item = 0, touch = 0;
+        hud.quick = getenv("HUD_QUICK") ? (float) atof(getenv("HUD_QUICK")) : -1.0f, hud.step = getenv("HUD_STEP") ? atoi(getenv("HUD_STEP")) : -1, hud.pair = hud.step >= 0 ? 1.0f : 0.0f;
         sscanf(getenv("HUD_STATE") ? getenv("HUD_STATE") : "1 0 10 72 1 0 1 -1 0", "%f %d %d %d %d %d %d %f %d", &hud.life, &hud.level, &hud.rounds, &hud.spare, &hud.colour, &item, &hud.knife, &hud.ashley, &touch);
         hud.cell = (short) item, hud.touch = touch != 0, hud.shown = 1.0f, hud.flash = hud.knife >= 3 ? 1.0f : 0.0f;
     }

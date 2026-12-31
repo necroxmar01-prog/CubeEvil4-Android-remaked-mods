@@ -3910,8 +3910,8 @@ static void testFinish()
         bad |= gren != 0 && gren != 5 && gren != 6 ? 0x40000 : 0;
         // the handguns' magazine (port/tools/re9_pistol_reloads.py, 26.12.2026): none or 2 sets x 2 kinds x 3 levels
         const int mags = re4_move_reload_mags();
-        re4_log("  finishers: %s holds %d magazine ways (expected 0 or 12)", real, mags);
-        bad |= mags != 0 && mags != 12 ? 0x40000 : 0;
+        re4_log("  finishers: %s holds %d magazine ways (expected 0, 6 or 12)", real, mags);
+        bad |= mags != 0 && mags != 6 && mags != 12 ? 0x40000 : 0;
         re4_mod_move_path_set("");
         unsigned l0 = 0, c0 = 0, s0 = 0;
         bad |= re4_move_dodge(0, &l0, &c0, &s0) ? 0x80000 : 0;

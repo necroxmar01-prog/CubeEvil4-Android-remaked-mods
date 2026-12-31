@@ -1,6 +1,8 @@
 [es]
 - Versión 1.4.1.
 - Escopeta y rifles con las animaciones de Resident Evil 6: culata al hombro, corredera a mano y recarga cartucho a cartucho (pide el paquete de combate v33).
+- Pistolas y magnums apuntan como en Resident Evil 6, con su propia pose recto, arriba y abajo, y el retroceso del mod. Al recargar, el cargador cae y el nuevo entra con la mano izquierda (paquete v35).
+- Disparo rápido con dos pistolas: con una sola pulsación dispara derecha, izquierda y derecha. Las cargas vuelven más rápido y el HUD Requiem muestra las dos pistolas y las tres cargas.
 - Corregido: al apuntar al suelo, Leon se inclina desde la cadera y ya no se parte por la cintura (paquete v34; la skin RE6 Remake pide su versión 2).
 - Cinco remates nuevos: dos de frente y tres por la espalda (paquete v34). Los remates salen por turnos: se ven todos antes de repetir uno.
 - Los mods pueden traer un HUD propio: anillo de vida, balas, silueta del arma y aviso de parry (paquete HUD Requiem). Con botones táctiles se coloca donde no los tapa.
@@ -54,6 +56,8 @@
 [en]
 - Version 1.4.1.
 - Shotgun and rifles with Resident Evil 6's animations: stock in the shoulder, pumped by hand, loaded shell by shell (needs the combat pack v33).
+- Handguns and magnums aim as in Resident Evil 6, each height its own pose, with the mod's recoil. Reloading, the magazine drops and the new one goes in with the left hand (pack v35).
+- Quick shot with two pistols: one press fires right, left, right. The charges come back sooner, and the HUD Requiem shows both pistols and the three charges.
 - Fixed: aiming at the ground, Leon bends from the hips and no longer breaks at the waist (pack v34; the RE6 Remake skin needs its version 2).
 - Five new finishers: two from the front, three from behind (pack v34). Finishers take turns: all of them show before one comes again.
 - Mods can bring their own HUD: life ring, rounds, the weapon's shape and the parry's sign (HUD Requiem pack). With touch buttons it stands clear of them.

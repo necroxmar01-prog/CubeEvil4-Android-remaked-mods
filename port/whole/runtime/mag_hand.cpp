@@ -63,6 +63,11 @@ extern "C" void re4_mag_in_hand(void* p)
         gun->pList->pParent != pPL->getPartsPtr(kRightHand)) {
         return;
     }
+    // only a gun whose part 2 is a magazine in the grip: not the revolver's cylinder (5), the Red9 (3) or the Handcannon (0xF)
+    const int no = pG->weapon_no;
+    if (no != 1 && no != 2 && no != 4 && no != 6 && no != 0x11) {
+        return;
+    }
     unsigned last = 0;
     const u8* const tab = re4_move_reload_mag(pPL->Motion.pMot, &last);
     if (!tab) {

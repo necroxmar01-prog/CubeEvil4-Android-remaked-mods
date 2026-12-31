@@ -27849,3 +27849,12 @@ DevJunior: „Sigue pasando“ (Bild: Leon knickt in der Taille) und „si hay a
 - `re6_moves_pack.py --more`: fünf Finisher der anderen Figuren des Mods für Leon: `r6-throw-l`, `r6-throw-w` (vorn), `r6-back-l`, `-k`, `-w` (hinten). Adas zwei nicht: Beinschere, die ihm am 25.12. nicht gefiel. 45 von 48 Plätzen, 3,94 MB.
 - `finisher.cpp` `drawCard`: wie Karten gezogen, alle passenden einmal, nie zweimal derselbe. Stehend und ohne Zeitlupe passten bisher nur zwei.
 - Tests: 600 Ziehungen, echtes Paket v34. i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (104): Pistolen zielen, schießen und laden nach wie im Mod, Schnellschuss als Salve, im Lebensring zu sehen (Kampfpaket v35)
+
+DevJunior: „Puedes modificar también el apuntado por el del mod y la recarga también?“ und „pulir la mecánica de disparo rápido para que tenga 2 pistolas … derecha, izquierda, derecha … y conjunto el Hud nuevo“.
+- Befund: Körper und Nachladen waren seit 22.12. schon aus RE6, aber: gerade Haltung nach oben/unten gebogen, Handgelenke des Spiels (Schuss 43° statt 13° hoch), Magazin auf dem Weg des Spiels statt in der Hand.
+- `port/tools/re6_pistol_set.py`: Zielen je Höhe aus `aim_hold`, `_high`, `_low`; Schuss je Höhe aus `aim_fire`/`aim_fire_ma`; Ziehen und Senken neu; Nachladen `reload_bha212` so gelegt, dass das Magazin auf dem Bild des Klickens sitzt; Weg des Magazins in 0xB3/0xB7 (`mag_hand.cpp`), nur für Waffen 1, 2, 4, 6, 0x11. Danach `aim_down_hips.py`. Lauf auf der Linie des Spiels (0,0°).
+- `quick_shot.cpp`: mit zwei Pistolen eine Taste = rechts, links, rechts, solange Ladungen und Patronen da sind; Ladung zurück nach 1,5 s (vorher 2,5).
+- `hud_ring.cpp`: `re4_quick_state`; drei Marken unter der Waffe, in der Salve beide Pistolen, die schießende golden.
+- Tests: echtes Paket v35 auf i686 und x86_64 ohne Fehler. Auf dem Gerät ungetestet.

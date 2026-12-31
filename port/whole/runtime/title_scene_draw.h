@@ -250,6 +250,9 @@ struct Hud {
     short cell;               // the weapon's shape, -1 none
     int knife;                // 0 not shown, 1 faint, 2 lit, 3 the moment to parry
     float flash;              // that moment's light
+    float quick;              // the quick shot's charges, 0..3 with the part that is back; -1 not shown
+    int step;                 // the shot of its burst that plays, -1 none
+    float pair;               // 1: a pistol in each hand, two shapes side by side
     bool touch;               // the buttons on the screen show: the place between them
     float pic[4];             // what of the mod's 512 x 512 picture the file holds: x, y, width, height
 };
@@ -1312,12 +1315,29 @@ struct Scene {
         }
         if (h.cell >= 0) {
             to.owner(who(kWhoHud, 8 + h.cell));
-            shape(h.cell, cx + 63.0f * s + 1.0f, cy + 36.0f * s + 1.0f, 66.0f * s, 33.0f * s, Rgba{0.0f, 0.0f, 0.0f, 0.55f * a});
-            shape(h.cell, cx + 63.0f * s, cy + 36.0f * s, 66.0f * s, 33.0f * s, Rgba{0.90f, 0.93f, 0.92f, 0.95f * a});
+            // (the quick shot's two: the right hand's as always but smaller, the left hand's its mirror image; the one that fires in gold)
+            const float p = clamp01(h.pair), w = (66.0f - 18.0f * p) * s, off = 21.0f * p * s;
+            for (int i = 0; i < 4; i++) {
+                const bool left_ = i > 1, shade_ = (i & 1) == 0, fires = p > 0.3f && h.step >= 0 && (h.step == 1) == left_;
+                const float x = cx + 63.0f * s + (left_ ? -off : off) + (shade_ ? 1.0f : 0.0f), y = cy + 36.0f * s + (shade_ ? 1.0f : 0.0f), by = a * (left_ ? p : 1.0f);
+                shape(h.cell, x, y, left_ ? -w : w, w * 0.5f, shade_ ? Rgba{0.0f, 0.0f, 0.0f, 0.55f * by} : fires ? Rgba{1.0f, 0.84f, 0.50f, by} : Rgba{0.90f, 0.93f, 0.92f, 0.95f * by});
+            }
+        }
+        if (h.quick >= 0.0f) {  // three marks: right, left, right; an empty one fills up again
+            to.owner(who(kWhoHud, 7));
+            for (int i = 0; i < 3; i++) {
+                const float x = cx + (41.0f + 15.5f * (float) i) * s, y = cy + 58.0f * s, w = 13.0f * s, high = 3.4f * s, full = h.step < 0 ? clamp01(h.quick - (float) i) : i <= h.step ? 0.0f : clamp01(h.quick - (float) (i - h.step - 1));  // (in a burst: fired, firing, to come)
+                const bool now = h.step == i;
+                const Rgba back = {0.35f, 0.38f, 0.38f, 0.55f * a}, on = now ? Rgba{1.0f, 0.84f, 0.50f, a} : full >= 1.0f ? Rgba{0.90f, 0.93f, 0.92f, 0.92f * a} : Rgba{0.62f, 0.66f, 0.65f, 0.75f * a};
+                const Rgba glow = {1.0f, 0.80f, 0.40f, now ? 0.60f * a : 0.0f};
+                rect(kSGlow, kAdd, x - 6.0f * s, y - 8.0f * s, x + w + 6.0f * s, y + high + 8.0f * s, 0.0f, 0.0f, 1.0f, 1.0f, glow, glow);
+                flat(kOver, x, y, x + w, y + high, back, back);
+                flat(kOver, x, y, x + w * (now ? 1.0f : full), y + high, on, on);
+            }
         }
         if (h.knife > 0) {
             to.owner(who(kWhoHud, 6));
-            const float f = clamp01(h.flash), x = cx + 63.0f * s, y = cy + 70.0f * s, g = (1.0f + 0.16f * f) * s;
+            const float f = clamp01(h.flash), x = cx + 63.0f * s, y = cy + 73.0f * s, g = (1.0f + 0.16f * f) * s;
             const Rgba glow = {1.0f, 0.88f, 0.62f, 0.85f * f * a};
             const Rgba steel = {0.90f + 0.10f * f, 0.93f + 0.05f * f, 0.92f, (h.knife >= 3 || f > 0.0f ? 1.0f : h.knife == 2 ? 0.95f : 0.42f) * a};
             rect(kSGlow, kAdd, x - 52.0f * g, y - 26.0f * g, x + 52.0f * g, y + 26.0f * g, 0.0f, 0.0f, 1.0f, 1.0f, glow, glow);

@@ -73,6 +73,53 @@ def mix(a, b, w):
     return a @ (P.rot_axis(axis, ang * w) if ang > 1e-6 else np.eye(3))
 
 
+def ends(lib, model, tol, have, carry, aims=None):
+    """The handguns' draw out of the low hold `carry` into the aim and the lowering back (ENDS). `aims`: new aims by code,
+    where the draw ends and the lowering begins; without them where the pack's own did."""
+    new = []
+    for code, name, aim in ENDS:
+        if code not in have:
+            continue
+        g = fcv.parse(have[code])
+        n = g.max_frame
+        draw = code & 7 == 3
+        reach = min(n, 9) if draw else min(n, 14)  # as quick as before: on the target by the fifth frame
+        m = lib.motion(name)
+        fr = [min(m.frames, f * m.frames / reach) for f in range(n + 1)]
+        fit = P.Fit(m, model, "leon", 2.0, tol, m.frames, True, frames=fr)
+        held = T.locals_of(model, have[code], n if draw else 0, False)
+        if aims:
+            held = T.locals_of(model, aims[aim], 0, False)
+        order = sorted({j.parts_no for j in g.joints if j.parts_no not in L.HELD})
+        out = []
+        for f, (loc, hip, *_) in enumerate(fit.rows):
+            legs = T.locals_of(model, have[code], f, False)
+            rot, _p = P.fk(model, (loc, hip))
+            l0 = dict(legs[0])
+            r0 = P.fk(model, legs)[0][0]
+            hr = P.fk(model, held)[0]
+            cr = P.fk(model, carry)[0]
+            # to the aim (its place is the game's line) and to the low hold at the other end
+            toaim = T.smooth((f - 2) / 5.0) if draw else 1.0 - T.smooth(f / 5.0)
+            tolow = 1.0 - T.smooth(f / 3.0) if draw else T.smooth((f - reach + 6) / 6.0)
+            l0[1] = r0.T @ mix(mix(rot[1], cr[1], tolow), hr[1], toaim)
+            for q in range(2, 17):
+                if q in loc and q in held[0]:
+                    l0[q] = mix(mix(loc[q], carry[0][q], tolow), held[0][q], toaim)
+            out.append((l0, legs[1]))
+        fixed = {q: model.parts[q].pos for q in (10, 16, 20, 24) if q in order}
+        mot = RT.build_motion(P.unwind(out, model), order, tol, root=None, fixed_pos=fixed)
+        mot.joints = [j for j in mot.joints if j.parts_no not in L.HELD] + [j for j in g.joints if j.parts_no in L.HELD]
+        mot.layout = list(range(len(mot.joints)))
+        data = fcv.serialise(mot)
+        bar = [math.degrees(math.asin(max(-1, min(1, (P.fk(model, r)[0][10] @ T.BARREL)[1])))) for r in out]
+        gap = [np.linalg.norm(np.subtract(*[P.fk(model, r)[1][q] for q in (10, 16)])) for r in out]
+        print("0x%02x %s: %d frames, %d bytes, the barrel's height %s deg, the hands %.0f..%.0f mm" % (
+            code, name, n, len(data), " ".join("%.0f" % x for x in bar), min(gap), max(gap)))
+        new.append((code, 0, n, [0xFFFF, 0xFFFF], data, []))
+    return new
+
+
 def hurt_rows(model, tol, rows, ents, have, bodies):
     """The hurt upper bodies of re6_hurt_walk.py (0x71, bare hands 0..3 and a handgun 4..7) laid over the new movements:
     the same place of the step (the right foot), as many frames, the trunk as it was in the world."""
@@ -145,45 +192,7 @@ def main():
         print("0x%02x %-13s %3d frames, %5d bytes, the barrel %s, the hands %.0f mm apart" % (
             code, name, n, len(data), np.round(r[10] @ T.BARREL, 2), np.linalg.norm(p[10] - p[16])))
         new.append((code, 0, n, [0xFFFF, 0xFFFF], data, []))
-    for code, name, aim in ENDS:
-        if code not in have:
-            continue
-        g = fcv.parse(have[code])
-        n = g.max_frame
-        draw = code & 7 == 3
-        reach = min(n, 9) if draw else min(n, 14)  # as quick as before: on the target by the fifth frame
-        m = lib.motion(name)
-        fr = [min(m.frames, f * m.frames / reach) for f in range(n + 1)]
-        fit = P.Fit(m, model, "leon", 2.0, tol, m.frames, True, frames=fr)
-        held = T.locals_of(model, have[code], n if draw else 0, False)
-        carry = low[0x7C][0][:2]
-        order = sorted({j.parts_no for j in g.joints if j.parts_no not in L.HELD})
-        out = []
-        for f, (loc, hip, *_) in enumerate(fit.rows):
-            legs = T.locals_of(model, have[code], f, False)
-            rot, _p = P.fk(model, (loc, hip))
-            l0 = dict(legs[0])
-            r0 = P.fk(model, legs)[0][0]
-            hr = P.fk(model, held)[0]
-            cr = P.fk(model, carry)[0]
-            # to the aim (its place is the game's line) and to the low hold at the other end
-            toaim = T.smooth((f - 2) / 5.0) if draw else 1.0 - T.smooth(f / 5.0)
-            tolow = 1.0 - T.smooth(f / 3.0) if draw else T.smooth((f - reach + 6) / 6.0)
-            l0[1] = r0.T @ mix(mix(rot[1], cr[1], tolow), hr[1], toaim)
-            for q in range(2, 17):
-                if q in loc and q in held[0]:
-                    l0[q] = mix(mix(loc[q], carry[0][q], tolow), held[0][q], toaim)
-            out.append((l0, legs[1]))
-        fixed = {q: model.parts[q].pos for q in (10, 16, 20, 24) if q in order}
-        mot = RT.build_motion(P.unwind(out, model), order, tol, root=None, fixed_pos=fixed)
-        mot.joints = [j for j in mot.joints if j.parts_no not in L.HELD] + [j for j in g.joints if j.parts_no in L.HELD]
-        mot.layout = list(range(len(mot.joints)))
-        data = fcv.serialise(mot)
-        bar = [math.degrees(math.asin(max(-1, min(1, (P.fk(model, r)[0][10] @ T.BARREL)[1])))) for r in out]
-        gap = [np.linalg.norm(np.subtract(*[P.fk(model, r)[1][q] for q in (10, 16)])) for r in out]
-        print("0x%02x %s: %d frames, %d bytes, the barrel's height %s deg, the hands %.0f..%.0f mm" % (
-            code, name, n, len(data), " ".join("%.0f" % x for x in bar), min(gap), max(gap)))
-        new.append((code, 0, n, [0xFFFF, 0xFFFF], data, []))
+    new += ends(lib, model, tol, have, low[0x7C][0][:2])
     new += hurt_rows(model, tol, rows, ents, have, {n[0]: n[4] for n in new})
     codes = {(n[0], n[1] if n[0] == 0x71 else 0) for n in new}
     keep = [i for i, r in enumerate(rows) if (r[0], r[1] if r[0] == 0x71 else 0) not in codes]

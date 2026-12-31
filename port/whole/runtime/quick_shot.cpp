@@ -9,7 +9,7 @@
 //
 // With a plain handgun he has one in each hand (DevJunior, the same day: "Leon tiene animación dinámica con esa modalidad usando una
 // pistola en cada mano conforme dispara", "1 disparo con la derecha, luego la izquierda, y último derecha"): the fire key again, or
-// held, goes on with the left hand and once more with the right, each turning to the nearest one again (qt_f/l/r/b, qu_f;
+// held, goes on with the left hand and once more with the right (since 31.12.2026 by itself: one press, three shots), each turning to the nearest one again (qt_f/l/r/b, qu_f;
 // port/tools/re6_dual_quick.py). Each shot is a charge and a round of the magazine. The second pistol is a figure of the same
 // model; for the left hand's shot the two change places, so that flash, slide and sound are the weapon's own there too (patch
 // 1063: re4_quick_mount). Magnums and handguns with a stock keep the one shot. On with "Fists and kicks" and a pack that has the clips. Compiled with the game's flags into libre4_main.
@@ -53,7 +53,9 @@ const u32 kAim = 0x10u, kFire = 0x80u;
 const int kTogether = 4;          // frames between the two keys (RE6: 0.1 s at 60 a second; the game reads them at 30)
 const f32 kReach = 10000.0f;      // mm (RE6: 10 m)
 const f32 kStun = 6000.0f;        // mm within which the one hit reels
-const int kCharges = 3, kBack = 75;  // frames until the next one is back (2.5 s)
+// (31.12.2026, DevJunior: "pulir la mecánica de disparo rápido para que ... dispare con la derecha el primero, la izquierda el segundo y
+// la tercera con la derecha") with two pistols one press is the whole burst now, so they come back sooner (2.5 s before)
+const int kCharges = 3, kBack = 45;  // frames until the next one is back (1.5 s)
 const f32 kPi = 3.1415927f;
 
 struct Way {
@@ -76,7 +78,7 @@ unsigned gLast, gHit, gCancel;
 f32 gTurnLeft;                    // what he still turns beside the clip's own turn
 unsigned gSaid;
 int gStep;                        // 0 the first shot, 1 the left hand's, 2 the last
-bool gDual, gAgain;               // a pistol in each hand; the fire key came again
+bool gDual;                       // a pistol in each hand
 // the second pistol
 cObj* gTwin;
 void* gTwinModel;
@@ -264,7 +266,6 @@ void begin(cPlayer* pl, int step, f32 ahead)
     gPlaying = clipOf(step, off);
     gTurnLeft = wrapPi(off - kWays[gPlaying].aim);
     gCharges--;
-    gAgain = false;
     if (gDual) {
         twinTo(pl, kWays[gPlaying].hand == 16 ? 10 : 16);  // (the weapon itself where the shot falls)
     }
@@ -309,9 +310,8 @@ void plQuick(cPlayer* pl)
         gShot = true;
         shoot(pl);
     }
-    // the next shot: the fire key again since the first moment of this one, or still held
-    gAgain = gAgain || (Key.trg & kFire);
-    if (gShot && gDual && gStep < 2 && frame >= (f32) (gHit + kNext) && (gAgain || (Key.on & kFire)) && gCharges > 0 &&
+    // the next shot by itself: right, left, right, while there are charges and rounds
+    if (gShot && gDual && gStep < 2 && frame >= (f32) (gHit + kNext) && gCharges > 0 &&
         WEP_OBJ(pl) && WEP_OBJ(pl)->bulletNum()) {
         begin(pl, gStep + 1, pl->ang.y);
         pl->r_no_2 = 0;
@@ -397,6 +397,20 @@ extern "C" void re4_quick_shot_input(cPlayer* pl)
     begin(pl, 0, ahead);
     Key.trg &= ~(u64) kFire;
     SetPlDamage(0, plQuick);
+}
+
+// runtime/hud_ring.cpp: what of it the life ring shows; 0 nothing (the weapon in his hand or the pack has no quick shot).
+// `charges` with the part of the next one that is back; `step` -1, else the shot of the burst that plays; `dual` 1 two pistols
+extern "C" int re4_quick_state(float* charges, int* step, int* dual)
+{
+    unsigned a, b, c;
+    if (!pG || !pPL || !re4_fists_on() || re4_move_holds() != 2 || !re4_fists_clip(kWays[0].clip, &a, &b, &c)) {
+        return 0;
+    }
+    *charges = (f32) gCharges + (gCharges < kCharges ? (f32) gWait / (f32) kBack : 0.0f);
+    *step = gPlaying >= 0 ? gStep : -1;
+    *dual = gPlaying >= 0 && gDual ? 1 : 0;
+    return 1;
 }
 
 // Patch 1063 (objWep.cpp cObjWep::move, before its routine): the weapon hangs on the left hand while that one shoots, his parts as
