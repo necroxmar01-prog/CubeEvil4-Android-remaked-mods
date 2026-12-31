@@ -27810,3 +27810,7 @@ DevJunior: „podemos usar las de recarga que trae el mod y aparte apuntado para
 - `mod_place.cpp` `re4_mod_motions_place`: 14 MB am Ende des Platzes der Mods mit einem festen Fach je Bibliothek (`move`, `fists`, `melee`, `react`, `finish`); Skins, Waffen und Räume kommen nicht hinein (74 MB bleiben ihnen). Eine Datei, die nicht aufging, wird alle 5 s und in jedem Raum neu versucht.
 
 Test: `finishers` mit `RE4_TEST_MOVE_DAT` (Platz voll: 4 Bewegungen; Datei später da: 4), Bilder der Haltungen am PC. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (99): Skin „Leon RE6 Remake“ v1 (nur Werkzeugliste, kein Code)
+
+DevJunior schickte vier Mods des Remakes (Kleidung von AngelTitilxyz, Gesicht von SeiferAlmasyFF8, Haare von Rasp): „ayúdame a hacer una skin re6 remake“. `pl00` = Lederjacke, `pl08`/`pl09` = Weste, mit dem Wandler des Studios und dem Weg der R.P.D.-Skin (Kopf des Spiels in die Form des Mods, damit die Mimik bleibt). Die Haartextur lag dem Mod nicht bei: eigene Strähnenmaske. Kinn 1603, Daten 7,8 und 8,2 von 8,4 MB. Geprüft: Formatvergleich ohne Abweichung, Bilder im Renderer der App, 7 Haltungen. Auf dem Gerät ungetestet. `mod_collection.json`: `leon-re6-remake`.
