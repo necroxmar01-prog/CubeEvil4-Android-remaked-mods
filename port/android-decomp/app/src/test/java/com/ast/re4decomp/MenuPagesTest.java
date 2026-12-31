@@ -652,6 +652,7 @@ public class MenuPagesTest {
     b.eraseColor(0xff3c4238);
     canvas = new android.graphics.Canvas(b);
     t.setLevel(GlassFade.ALL);
+    place.run();
     t.glass().draw(canvas);
     try (java.io.FileOutputStream f = new java.io.FileOutputStream(new java.io.File("build/shots/touchfew.jpg"))) { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, f); }
     t.setSimple(false);
