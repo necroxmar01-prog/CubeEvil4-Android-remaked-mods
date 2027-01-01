@@ -3854,7 +3854,12 @@ bool drawGx() {
     }
     // the level the menu or Dynamic wants, less the heat's share
     if (!between && !benchForcing() && heatWanted > 0) {
-      const int level = re4gx::HeatGuard::Level(heatGuard.step, heatWanted, heatShown, heatSpared(), re4gx::HeatKeep::Most(optHeatKeep.load()));
+      int level = re4gx::HeatGuard::Level(heatGuard.step, heatWanted, heatShown, heatSpared(), re4gx::HeatKeep::Most(optHeatKeep.load()));
+      // the menus' small letters at the screen's own level; three pictures in a row, so that no single one of a door does it
+      static int menuFor = 0;
+      menuFor = gameMenuNow() ? std::min(menuFor + 1, 3) : 0;
+      if (menuFor >= 3)
+        level = re4gx::HeatGuard::MenuLevel(level, heatShown);
       if (level != gx->Halves()) {
         // no in-between picture across the change (a chunk taken ahead, skipNext, is not run yet:
         // it stays and is drawn at the next refresh; the core sends only what changed)

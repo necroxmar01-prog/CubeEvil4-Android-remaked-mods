@@ -95,6 +95,12 @@ struct HeatGuard {
     return std::min(wanted, std::max(spared ? 2 : 3, std::min(wanted, std::max(shown, 2)) - less));
   }
 
+  // The level in the game's menus (title, saved games, options, case, files): at least the one the screen shows, 3x at most,
+  // whatever the menu's resolution or the heat say (DevJunior, 31.12.2026, a picture of the saved games at 1.5x: "el menú es
+  // inentendible con resoluciones bajas"). Nothing moves there and no in-between pictures are made: it costs little
+  static constexpr int kMenuMost = 6;
+  static int MenuLevel(int level, int shown) { return std::max(level, std::min(shown, kMenuMost)); }
+
 private:
   double last = -1.0, changed = 0.0, calm = 0.0;
 };

@@ -1,4 +1,5 @@
 {
+ "ada-remake-suit": {"name": "Ada Remake Suit", "replaces": ["Ada Remake Suit"], "author": "kreed", "kind": "character", "about": "Ada con el vestido de punto y las botas del Remake. Adaptado por DevParalax."},
  "ashley-heather": {"name": "Ashley Heather", "start": "off", "author": "DevParalax", "kind": "character", "about": "Ashley con el chaleco y la falda de Heather Mason."},
  "ashley-heather-sin-chaleco": {"name": "Ashley Heather Sin Chaleco", "start": "off", "author": "DevParalax", "kind": "character", "about": "El traje de Heather Mason, sin el chaleco."},
  "ashley-original": {"name": "Ashley Original", "start": "off", "author": "DevParalax", "kind": "character", "about": "Ashley del Remake con su ropa del juego original."},

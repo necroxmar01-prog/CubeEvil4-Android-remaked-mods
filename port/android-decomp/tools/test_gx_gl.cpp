@@ -1981,6 +1981,8 @@ void TestHeatGuard() {
     return changes;
   };
   auto at = [](float c) { return [c](double) { return c; }; };
+  Check(HeatGuard::MenuLevel(3, 5) == 5 && HeatGuard::MenuLevel(2, 9) == 6 && HeatGuard::MenuLevel(7, 5) == 7,
+        "heat: the menus at the screen's level, 3x at most, never below the chosen one");
   double t = 100.0;
   HeatGuard cool;
   Check(play(cool, t, 900, [](double s) { return std::fmod(s, 20.0) < 2.0 ? 76.0f : 51.0f; }, 34.0f, 0, 45) == 0,
