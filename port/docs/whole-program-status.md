@@ -27929,3 +27929,7 @@ DevJunior: „A veces deja ver la forma de agarrar cosas originales y no se ven 
 - **Patch 1066** (`item_model.cpp`, `sce_at.cpp`): Ein Raum bringt nur die Modelle der Gegenstände mit, die in ihm liegen. Für andere (Beute, Kisten) gab es nur den Schein, und das schnelle Aufheben (0938) überließ sie der Nahaufnahme des Spiels. Nun zeigt auch dort das Modell des Pakets, und Munition, Granaten, Heilung, Schätze und Geld werden auch ohne Modell schnell genommen. Waffen, Schlüssel, Akten und ein voller Koffer bleiben beim Spiel.
 - **Cajas de Balas RE6 v2** (`port/tools/mod_ammo.py`): Die Nahansicht kippt diese Gegenstände um 60 Grad (`exam_info`); die Schachteln standen dort aufrecht und zeigten die Unterseite. Nun liegen sie wie die der Disc. Bild nachgerechnet.
 - i686 und x86_64: 0 Fehler, Kerntest 0. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (114): Waffenwechsel aus RE6 (Kampfpaket v36)
+
+DevJunior: „que la animación de cambio de armas, sea la de re6 que extragimos hace tiempo“. `port/tools/re6_weapon_switch.py` ersetzt `sw_hg_*` und `sw_lg_*` in `fists.dat`: Pistole hinter der Hüfte (`switch_aim_pa`), lange Waffe über die Schulter (`switch_aim_ar`). RE6 zieht nur; weggesteckt wird auf demselben Weg zurück. Der Rumpf dreht höchstens 26 Grad, die linke Hand führt keinen Riemen über den Kopf. Gleiche App. Posen mit Leons Skin angesehen (ohne Waffe im Bild), Laufzeittest mit dem Paket: 0 Fehler. Auf dem Gerät ungetestet.
