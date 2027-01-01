@@ -27902,3 +27902,11 @@ DevJunior (Bild, Bericht 19:40): eine Klinge steht aus der Flinte; „mejor quit
 - Wärme: Prozessor meist 52 bis 74 °C, Spitze 90,7; Akku 31 auf 38; Android meldet keine Drosselung. Rund 430 000 Ecken je Bild, davon bis 234 000 Leon. `skin_slim` auf die Skin (Gesicht unberührt): 80 912 auf 55 608 Dreiecke; Halo Shotgun 16 001 auf 8 796 (Spiegeltabelle 0x44 des Modells mitgenommen).
 - „Siempre fresco“ nimmt bei ihm keine Auflösung weg (`heatKeep=0`, seine Einstellung).
 - Tests: i686 und x86_64 0 Fehler, Formatvergleich der drei Dateien ohne Abweichung, Bilder vorher/nachher. Ersparnis und Messer auf dem Gerät ungetestet.
+
+### 31.12.2026 (110): Menüs in Bildschirmauflösung, Ashleys Mund in den neuen Kleidern, Ada neu (Trajes v2, Ada v2)
+
+DevJunior (Bild, Video, Bericht 20:19): „Ashley con sus nuevas skin no mueven la boca“, Ada in r105s10 mit roten Händen und hellen Strähnen, „el menú es inentendible con resoluciones bajas“.
+- Menüs: `HeatGuard::MenuLevel`: ist ein Menü des Spiels offen (Rumble-Bit 4), zeichnet der Renderer mindestens in der Stufe des Bildschirms, höchstens 3x; erst nach drei Bildern, danach zurück. Gilt auch bei fester niedriger Auflösung.
+- Ashley: Beim Einsetzen der neuen Kleidung waren die 33 Gesichtsformen von Eintrag 6 verloren. `port/tools/skin_shapes_copy.py` überträgt sie Punkt für Punkt vom selben Gesicht der Ashley Remake (1235 bewegte Punkte, 8 bis 11 ohne Gegenstück). Neun Dateien.
+- Ada: Hände des Mods zeigen auf Textur 0 (Pullover, Augen darauf); das Haar hatte hautfarbene Spitzen. Neu aus dem Mod von kreed: Hände der Disc mit ihrer Handschuhtextur, Haartextur ohne Löcher, 46 646 auf 30 090 und 34 715 auf 24 584 Dreiecke. Ihr Kopf hat keine Gesichtsformen: sie bewegt den Mund nicht.
+- Tests: Bilder der Gesichter (Ruhe, Mund auf, Lid) und von Ada, Formatvergleich ohne Abweichung, `MenuLevel` in `test_gx_gl.cpp`. Auf dem Gerät ungetestet, auch die Kosten des Wechsels beim Öffnen eines Menüs.

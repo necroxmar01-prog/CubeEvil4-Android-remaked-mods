@@ -1,5 +1,8 @@
 [es]
 - Versión 1.4.1.
+- Los menús del juego (título, partidas guardadas, opciones, maletín) se dibujan siempre a la resolución de la pantalla, aunque juegues en baja: las letras se leen bien.
+- Las Ashley Original y Heather (versión 2) mueven la boca y parpadean en las cinemáticas.
+- Ada Remake Suit (versión 2): guantes, pelo y cara corregidos.
 - Corregido: el cuchillo podía quedarse en la mano de Leon y asomar por la escopeta al apuntar.
 - El mod del pueblo ya no tiene hojas cayendo.
 - Leon RE6 Remake (versión 6) y la escopeta Halo (versión 11) se ven igual con menos polígonos: menos trabajo y menos calor.
@@ -66,6 +69,9 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- The game's menus (title, saved games, options, case) are always drawn at the screen's resolution, even when you play at a low one: the letters are readable.
+- Ashley Original and Heather (version 2) move their mouth and blink in cutscenes.
+- Ada Remake Suit (version 2): gloves, hair and face fixed.
 - Fixed: the knife could stay in Leon's hand and stick out of the shotgun while aiming.
 - The village mod no longer has falling leaves.
 - Leon RE6 Remake (version 6) and the Halo shotgun (version 11) look the same with fewer polygons: less work and less heat.
