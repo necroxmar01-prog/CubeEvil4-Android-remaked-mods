@@ -22,7 +22,7 @@ import skin_inside as I  # noqa: E402
 import skin_waist as W  # noqa: E402
 import uhd_skin_convert as U  # noqa: E402
 
-LOW, HIGH, BELL, ARM, NEAR, STEP = 1330.0, 1470.0, 22.0, 45.0, 70.0, 2.0
+LOW, HIGH, BELL, ARM, NEAR, STEP, OFF, MOST = 1330.0, 1470.0, 22.0, 45.0, 70.0, 2.0, 4.0, 9.0
 UPPER = {8: 7, 14: 13}  # an upper arm's share above ARM goes to its shoulder
 TRUNK = {0, 1, 2, 3, 5, 7, 11, 13, 17}
 
@@ -53,6 +53,82 @@ def nearest(p, T):
         b[:, i], b[:, j] = 1.0 - t, t
         best = np.where(m[:, None], b, best)
     return far, best
+
+
+def pieces(P, tris):
+    """The largest connected piece's triangles and points, and the pieces lying on its outside above LOW"""
+    up = {}
+
+    def root(a):
+        while up.setdefault(a, a) != a:
+            a = up[a]
+        return a
+
+    key = [tuple(np.round(p).astype(int)) for p in P]
+    for t in tris:
+        for a, b in ((0, 1), (1, 2)):
+            up[root(key[t[a]])] = root(key[t[b]])
+    of = {}
+    for t in tris:
+        of.setdefault(root(key[t[0]]), []).append(t)
+    order = sorted((np.array(t) for t in of.values()), key=lambda t: -len(np.unique(t)))
+    face, straps = order[0], []
+    for t in order[1:]:
+        i = np.unique(t)
+        i = i[P[i, 1] > LOW]
+        if len(i) > 20 and np.median([side(P[k], P, face)[0] for k in i]) > -2.0:
+            straps.append(t)
+    return face, {int(i) for i in face.ravel()}, straps
+
+
+def side(p, P, face):
+    """How far `p` stands off the face (negative: behind it) and the face's normal there"""
+    far, _b = nearest(p, P[face])
+    k = int(far.argmin())
+    a, b, c = P[face[k]]
+    n = np.cross(b - a, c - a)
+    n /= max(np.linalg.norm(n), 1e-9)
+    return float(np.sign((p - a) @ n) * far[k]), n
+
+
+def raised(P, face, straps):
+    """The harness's upper side lay level with the vest on the shoulders and sank into it with each pose: its points go out until
+    every triangle stands OFF mm clear"""
+    lift = np.zeros_like(P)
+    grid = [np.array((a, b, 6 - a - b)) / 6.0 for a in range(7) for b in range(7 - a)]
+    for t in straps:
+        pts = [int(i) for i in np.unique(t) if P[i, 1] > LOW]
+        off = {i: side(P[i], P, face) for i in pts}
+        tops = [i for i in pts if off[i][0] > -2.5]
+        # one direction and, at the end, one height for points next to each other: no teeth along the strap
+        near = np.exp(-(np.linalg.norm(P[tops][:, None] - P[tops][None], axis=2) ** 2) / (2.0 * 25.0 ** 2))
+        out = near @ np.array([off[i][1] for i in tops])
+        out = dict(zip(tops, out / np.linalg.norm(out, axis=1, keepdims=True)))
+        same = {}
+        for i in tops:
+            same.setdefault(tuple(np.round(P[i] / 2.0).astype(int)), []).append(i)
+        for _turn in range(12):
+            need = {}
+            for c in t:
+                if not all(int(i) in off and off[int(i)][0] > -2.5 for i in c):
+                    continue
+                T = P[c] + lift[c]
+                short = max(OFF - side(g @ T, P, face)[0] for g in grid)
+                if short > 0.2:
+                    for i in c:
+                        need[int(i)] = max(need.get(int(i), 0.0), short)
+            if not need:
+                break
+            for twins in same.values():
+                v = max(need.get(i, 0.0) for i in twins)
+                for i in twins:
+                    lift[i] += out[i] * min(v, 2.0)
+                    size = np.linalg.norm(lift[i])
+                    lift[i] *= min(1.0, MOST / max(size, 1e-9))
+        high = near @ np.linalg.norm(lift[tops], axis=1) / near.sum(1)
+        for i, h in zip(tops, high):
+            lift[i] = out[i] * h
+    return lift
 
 
 def main():
@@ -92,12 +168,14 @@ def main():
             mix[b] += v * (1.0 - t)
         per[i] = three(mix)
         n += 1
-    face, on = parts[0], {int(i) for i in parts[0].ravel()}
-    face = face[P[face][:, :, 1].max(1) > LOW - 40.0]
+    # the vest's outer face is the largest piece of the first part; its harness lies on it as pieces of its own
+    face, on, straps = pieces(P, parts[0])
+    lift = raised(P, face, straps)
     dense = np.zeros((len(P), 256))
     for i in on:
         for b, v in per[i]:
             dense[i, b] += v
+    top = sorted({int(i) for t in straps for i in t.ravel()})
     for i in sorted(chosen - on):
         if P[i, 1] <= LOW or any(b not in TRUNK | set(UPPER) for b, _v in per[i]):
             continue
@@ -105,6 +183,14 @@ def main():
         k = int(far.argmin())
         if far[k] < NEAR:
             per[i] = three((dense[face[k]] * bary[k][:, None]).sum(0))
+    # the other parts (buckles) go up with the strap next to them
+    for i in {int(i) for t in parts[1:] for i in t.ravel()}:
+        d = np.linalg.norm(P[top] - P[i], axis=1)
+        if P[i, 1] > LOW and d.min() < 25.0:
+            lift[i] = lift[top[int(d.argmin())]]
+    for i in np.flatnonzero(np.abs(lift).sum(1) > 0.0):
+        G.set_position(blob, int(i), P[i] + lift[i])
+    print("%d points of the harness raised, the most %.1f mm" % ((np.abs(lift).sum(1) > 0).sum(), np.linalg.norm(lift, axis=1).max()))
     table = W.put(blob, per)
     print("entry %s: %d points with the shirt, %d weights in its table" % (vest, n, table))
     body = U.build_body([bytes(blob) if i == int(vest) else arc.entry(i) for i in range(len(arc.offsets))], arc.types)

@@ -27877,3 +27877,10 @@ DevJunior: „se quedó en negro al pasar al pueblo … el modelo del re6 no se 
 - Waffentöne: `weapon_sound_game.cpp` fragte `oldWepId`; `ReadWepData` löscht den Wert bei jeder Waffe nach der ersten selbst wieder (`ReleaseWepData`). Ab dem ersten Wechsel war das Paket still. Jetzt zählt der Name der zuletzt gelesenen Waffendatei (`re4_weapon_sound_bank`); das Protokoll nennt den ersten Ton nach jedem Wechsel.
 - `port/tools/skin_vest.py`: Die Weste hing nur an der Brust, das Hemd sank mit den Schultern. Sie übernimmt über 1330 mm die Gewichte des Hemds, die Riemen die der Weste. Skin Leon RE6 Remake v4.
 - Tests: neuer Test in `modplace` schlägt mit dem alten Verhalten fehl und besteht jetzt; i686 und x86_64: 0 Fehler; Formatvergleich der Skin ohne Abweichung. Waffentöne: nur der Name der Datei geprüft, nicht der Ton im Spiel. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (107): Der Gurt liegt auf der Weste (Skin v5)
+
+DevJunior: „No se mueve el arnés“ (Bild der v4: schwarzer Fleck auf der Schulter statt des Gurts).
+- Ursache: Der Gurt ist kein eigenes Teil, sondern lose Stücke im Teil der Weste, an der Schulter auf gleicher Höhe (0 bis -1 mm). Er bekam seine Gewichte vom Hemd statt von der Weste und sank ein.
+- `skin_vest.py`: trennt die Stücke von der Außenseite der Weste, nimmt deren Gewichte an der Stelle darunter und hebt den Gurt bis zu 9 mm an, geglättet; die Schnallen gehen mit.
+- Tests: Bilder im Stehen, Gehen, verletzt und Zielen; Formatvergleich ohne Abweichung. Auf dem Gerät ungetestet.

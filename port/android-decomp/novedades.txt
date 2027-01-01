@@ -2,7 +2,7 @@
 - Versión 1.4.1.
 - Corregido: el juego podía quedarse en negro al entrar en una zona, por ejemplo al pasar al pueblo. Al liberar la memoria de un mod se borraba el principio del que estaba al lado.
 - Corregido: los sonidos de armas de los mods dejaban de oírse después de cambiar de arma.
-- El chaleco de la skin Leon RE6 Remake sigue a los hombros (versión 4).
+- El chaleco de la skin Leon RE6 Remake y su arnés siguen a los hombros (versión 5).
 - Botones táctiles más simples: solo letras, sin nombres. A hace la acción, el golpe y el disparo según el momento. B: mantenido corre, un toque trota, dos toques esquiva, mantenido sin moverte agacha. X: recarga (mantenido, Ashley). Y: maletín (mantenido, mapa). L: cuchillo y parada. R: apuntar. Tu distribución anterior se guarda: Controles, "Qué botones", Todos.
 - El HUD de los mods queda completo en la esquina inferior derecha; antes se cortaba por abajo en pantallas anchas.
 - Sin arma, Leon lleva las dos manos abiertas, también herido.
@@ -64,7 +64,7 @@
 - Version 1.4.1.
 - Fixed: the game could stay black when entering an area, for example on the way to the village. Freeing one mod's memory cleared the beginning of the one next to it.
 - Fixed: the mods' weapon sounds went silent after changing weapons.
-- The vest of the Leon RE6 Remake skin follows the shoulders (version 4).
+- The vest of the Leon RE6 Remake skin and its harness follow the shoulders (version 5).
 - Simpler touch buttons: letters only, no names. A is the action, the strike and the shot, whichever fits. B: held runs, a tap jogs, two taps dodge, held while standing crouches. X: reload (held, Ashley). Y: case (held, map). L: knife and parry. R: aim. Your former layout is kept: Controls, "Which buttons", All.
 - The mods' HUD stands whole in the bottom right corner; on wide screens it was cut off below.
 - With nothing in his hands Leon keeps both hands open, hurt as well.
