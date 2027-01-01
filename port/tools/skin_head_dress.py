@@ -158,6 +158,16 @@ def rounder(P, N, t, w):
     return np.array(Po).reshape(-1, 3, 3), np.array(No).reshape(-1, 3, 3), np.array(To).reshape(-1, 3, 2), Wo
 
 
+def brown(big):
+    """Red leather to a worn dark brown; rivets, buckles and stitches as they are (DevJunior, 01.01.2027)."""
+    r_, g, b = (A.gaussian_filter(big[..., c], 1.5) for c in range(3))
+    m = A.smooth((r_ / np.maximum((g + b) / 2, 6) - 1.2) / .35)[..., None]
+    lum = (big @ [.3, .59, .11])[..., None]
+    low = np.stack([A.gaussian_filter(lum[..., 0], 14)], -1)
+    worn = (low * 1.02 + (lum - low) * 1.25) * np.array([1.24, .98, .72])
+    return big * (1 - m) + worn * m
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("src")
@@ -167,6 +177,7 @@ def main():
     ap.add_argument("--coat", default="")
     ap.add_argument("--swing", type=float, default=.55)
     ap.add_argument("--halve", default="", help="pictures of the body to half their size (room)")
+    ap.add_argument("--brown", type=int, default=-1, help="picture of the body, a red harness: to brown leather, twice as large")
     a = ap.parse_args()
     arc, E = M.entries(a.src)
     files = pac(Path(a.pac).read_bytes())
@@ -240,6 +251,10 @@ def main():
         out += [(hm, P, N, t, w), (hm, P[:, [0, 2, 1]] - N[:, [0, 2, 1]] * .4, shade[:, [0, 2, 1]], t[:, [0, 2, 1]], back)]
     P, N, t = (np.concatenate([c[k] for c in out]) for k in (1, 2, 3))
     out = [(hm, P, N, t, [x for c in out for x in c[4]])]
+    if a.brown >= 0:
+        body = list(G.tpl_images(E[1]))
+        body[a.brown] = A.finer(body[a.brown], 2, brown)
+        E[1] = G.build_tpl(body)
     if a.halve:
         body = list(G.tpl_images(E[1]))
         for n_ in map(int, a.halve.split(",")):

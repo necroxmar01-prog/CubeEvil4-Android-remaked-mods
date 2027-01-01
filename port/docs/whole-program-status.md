@@ -27977,3 +27977,7 @@ Gerätebilder der v8: schwarze Flecken im Haar. Ursache: Die Innenseiten der Str
 ### 01.01.2027 (125): Schwarze Haarspitzen (wahre Ursache), Rückenteil tiefer, rote Details
 
 Gerätebilder, Video und Bericht zur v9: Die schwarzen Spitzen blieben; die Erklärung in (124) war falsch. Ursache: Das Spiel schneidet ein Teil nur aus, wenn sein Kopf Flag 4 und ein eigenes Alphabild trägt (`trans.cpp`, `alphaSetup`); das Alpha des Farbbildes zählt nicht. `skin_head_dress.py`: Flag, I8-Alphabild 512, Schwelle 0x80, Farbbild ganz gefüllt. Der Prüfbetrachter beachtet das jetzt und zeigt den Fehler der v9. `skin_mix.py`: `@downN` (Rückenteil N mm tiefer, Gurte folgen), `--red` (Teile in rotem Leder). Gurtzeug über der Jacke wieder rot. Paket v10: Formatvergleich 0 Abweichungen (alle drei), Datenteile 7.287.424 / 6.808.512 / 7.978.368 Bytes. Mundbewegung in der Zwischensequenz auf dem Gerät bestätigt (Video); v10 auf dem Gerät ungetestet.
+
+### 01.01.2027 (126): Gurtzeug braun
+
+Wunsch von DevJunior: Gurtzeug mit und ohne Jacke in braunem Leder (`skin_head_dress.py --brown BILD`, Bild doppelt so groß, Metall bleibt). Paket v11: Formatvergleich `pl00`, `pl08` 0 Abweichungen, `pl09` unverändert; auf dem Gerät ungetestet.
