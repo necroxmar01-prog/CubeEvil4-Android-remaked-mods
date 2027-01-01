@@ -1,0 +1,15 @@
+# Patch 1067 (mods; DevJunior, 01.01.2027: "en el remate del requiem donde les disparas en la cabeza cuando Leon dispare la cabeza del
+# ganado explote ... reutilizar el recurso del tiro a la cabeza del juego propio"). Not a bug of the prototype: a port feature of the
+# mods. em10.cpp em10_R1_Dm_NeckBreak: on the shot of a finisher with a gun (runtime/finisher.cpp re4_finish_head, once) the game's
+# own loss of the head, under its own rules (em10LostHeadCk: who can lose it, the country).
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -14641,7 +14641,7 @@
+         w->Timer = re4_finish_on_floor() ? 0 : 30; /* port: patch 0928 */
+         em->r_no_2++;
+     case 1:
+-        em->dmg.set(0, 2);
++        em->dmg.set(0, 2); if (re4_finish_head(em)) { em10LostHead(em, 0, 1); } /* port: patch 1067 */
+         if (em->Motion.Seq_old.Free & 0x80) {
+             w->Be_flg |= 0x10;
+             w->Be_flg |= 0x1000000;

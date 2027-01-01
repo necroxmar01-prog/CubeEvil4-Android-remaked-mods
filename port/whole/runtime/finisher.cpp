@@ -831,6 +831,10 @@ int impactFrame(const Finish& t)
     }
 }
 
+// (DevJunior, 01.01.2027: "cuando Leon dispare la cabeza del ganado explote") the one whose head the finisher's shot hits: all
+// the pairs with a shot aim at it (seen in their motions: c2 and c3c at a kneeling one's, c3c, c4b2 and c5b in the face)
+cEm* gHeadShot;
+
 void plFinish(cPlayer* pl)
 {
     cEm* em = pl->pEmCatch;
@@ -860,6 +864,7 @@ void plFinish(cPlayer* pl)
         }
         gPairEm = em;
         pl->m_Work0 = kCatchFrames;
+        gHeadShot = 0;
         pl->m_Work1 = 0;  // bit 0 the shot, bit 1 the kill, bit 2 the tool, bit 3 the impact
         pl->r_no_2 = 1;
         re4_log("finisher: %s plays (%u frames)", t.name, (unsigned) t.leonEnd);
@@ -901,6 +906,7 @@ void plFinish(cPlayer* pl)
                 obj->r_no_1 = 0;
                 pl->m_Work4 = 1;
                 pl->m_Work5 = 1;
+                gHeadShot = em;
             }
             Vec hand = pl->getPartsPtr(10)->world;
             bloodAt(em, &hand);
@@ -1763,6 +1769,22 @@ int re4_finish_life(void* p)
     const s32 left = (s32) em->hp - (s32) em->hp_max * kFallCost / 100;
     re4_log("finisher: %s takes %d of %d life", t.name, (int) (left > 0 ? em->hp - left : em->hp), (int) em->hp);
     return left > 0 ? left : 0;
+}
+
+// Patch 1067 (em10.cpp Dm_NeckBreak, each frame): 1 once, on the frame after the shot that kills him: his head goes as the game
+// has it for a shot (em10LostHead decides whether he can lose it)
+int re4_finish_head(void* p)
+{
+    cEm* em = (cEm*) p;
+    if (!em || em != gHeadShot) {
+        return 0;
+    }
+    gHeadShot = 0;
+    if (em->hp > 0) {
+        return 0;
+    }
+    re4_log("finisher: the shot into the head of the Ganado (type %d)", (int) em->type);
+    return 1;
 }
 
 // Patch 1008: the pair over with life left: he lies there and gets up (DownWakeWait). 0: he is dead

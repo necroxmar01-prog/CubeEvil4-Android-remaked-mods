@@ -216,6 +216,7 @@ int re4_lie_sight(int draw, int noCalc);
 int re4_down_hit(void* em);
 int re4_finish_life(void* em);
 int re4_finish_rises(void* em);
+int re4_finish_head(void* em); /* patch 1067 */
 void re4_stun_note(void* em);
 int re4_tool_keep(void* em); /* patch 1009 */
 /* Patches 1019 / 1020 (runtime/mod_items.cpp): the mods' item models and the merchant's backpack */
