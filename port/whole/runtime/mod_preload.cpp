@@ -23,6 +23,8 @@ int re4_items_preload(void);
 int re4_salvador_preload(void);
 int re4_weapon_sound_preload(void);
 int re4_mod_sound_preload(void);
+void re4_knife_guard(void);                                                  // parry.cpp
+int re4_room_gone(void);                                                     // core_bridge.cpp
 void re4_mod_place_state(unsigned long* used, unsigned long* largest, int* blocks);  // mod_place.cpp
 }
 
@@ -78,6 +80,9 @@ extern "C" void re4_mod_preload_tick(unsigned frame)
     if (!pG || pG->Rno0 != 3) {
         gRoom = ~0u;
         return;
+    }
+    if (!re4_room_gone()) {
+        re4_knife_guard();
     }
     if (pG->room_id != gRoom) {
         gRoom = pG->room_id;

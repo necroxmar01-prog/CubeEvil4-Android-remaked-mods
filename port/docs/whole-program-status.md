@@ -27893,3 +27893,12 @@ DevJunior: „sigue perdiendo los mods instalados … que se carguen desde el in
 - `weapon_sound.cpp`, `salvador_skin.cpp`: Fehler werden wieder versucht; eine beschädigte Skin wird erkannt und neu gelesen. `title_scene.cpp`: Lebensring und Kreuz bleiben liegen (Kreuz bis zu den Spielständen oder Optionen, die denselben Platz nehmen).
 - Nicht vorab: Leons Skin, Waffen, Gegner und Räume. Die gibt das Spiel selbst bei jedem Raum oder Waffenwechsel frei und liest sie neu, aus der Datei des Mods.
 - Tests: Töne spielen weiter, wenn die Datei weg ist; eine fehlende Welle stört die anderen nicht; gelöschter Kopf von Salvadors Skin wird repariert; alle echten Pakete zusammen vorab gelesen. i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (109): Messer in der Flinte, keine fallenden Blätter, leichtere Skin und Flinte (Skin v6, Halo Shotgun v11)
+
+DevJunior (Bild, Bericht 19:40): eine Klinge steht aus der Flinte; „mejor quitar las partículas que caen en el pueblo“; „temas aún de temperatura“.
+- Die Klinge ist Leons Messer: bricht ein Griff, ein Treffer oder ein anderer Ablauf den des Messers ab, blieb es sichtbar. `parry.cpp` `re4_knife_guard` (je Bild aus `mod_preload.cpp`): in Leons eigenen Bewegungen ohne Messerablauf länger als zwei Bilder zu sehen: weg, Waffe wieder da, eine Zeile im Protokoll. Der Raketenwerfer ausgenommen (zeigt es selbst).
+- Die fallenden Blätter kamen aus unserem Paket „Remake Pueblo“ (`kFall`): `scene_motion.cpp` zeichnet sie nicht mehr, ohne neues Paket.
+- Wärme: Prozessor meist 52 bis 74 °C, Spitze 90,7; Akku 31 auf 38; Android meldet keine Drosselung. Rund 430 000 Ecken je Bild, davon bis 234 000 Leon. `skin_slim` auf die Skin (Gesicht unberührt): 80 912 auf 55 608 Dreiecke; Halo Shotgun 16 001 auf 8 796 (Spiegeltabelle 0x44 des Modells mitgenommen).
+- „Siempre fresco“ nimmt bei ihm keine Auflösung weg (`heatKeep=0`, seine Einstellung).
+- Tests: i686 und x86_64 0 Fehler, Formatvergleich der drei Dateien ohne Abweichung, Bilder vorher/nachher. Ersparnis und Messer auf dem Gerät ungetestet.

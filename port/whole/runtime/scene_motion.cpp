@@ -106,6 +106,13 @@ void re4_scene_motion_frame(void)
             m.scale = obj->scale;
             re4_log("scenery: object %d of room %x moves (kind %d)", (int) m.number, (int) pG->room_id, (int) m.kind);
         }
+        // (DevJunior, 31.12.2026: "mejor quitar las partículas que caen en el pueblo") no falling leaves, whatever the pack brings
+        if (m.kind == kFall) {
+            obj->scale.x = obj->scale.y = obj->scale.z = 0.0f;
+            obj->pos.y = m.pos.y - 100000.0f;  // (far below: nothing of it on the screen, nothing to sort)
+            obj->matUpdate();
+            continue;
+        }
         f32 move[3], size[3], turn;
         re4_scene_motion((int) m.kind, (f32) (pG->Frame_cnt % 1080000u) / 30.0f, 1.7f * (f32) (n + 1), move, size, &turn);
         obj->pos.x = m.pos.x + move[0];

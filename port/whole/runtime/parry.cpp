@@ -151,6 +151,15 @@ void knifeOut(cPlayer* pl)
     }
 }
 
+// The knife in his hand in Leon's own movements (routine 0) without the knife's routine (0xB): left there by a blow, a grab or
+// another routine that cut the knife's off (DevJunior, 31.12.2026, a picture: the blade standing out of the shotgun he aims).
+// The launcher's routine shows it by itself (0xD)
+bool strayKnife(const cPlayer* pl)
+{
+    return pl->r_no_0 == 0 && pl->r_no_1 != 0xB && pG->weapon_no != 0xD && pl->Body && VALID_PTR(pl->Body->m_pKnife) &&
+           pl->Body->m_pKnife->mat[0][0] != 0.0f;
+}
+
 void quickKnife(cPlayer* pl, const char* why)
 {
     pl->r_no_0 = 0;
@@ -241,6 +250,29 @@ void clash(Vec* pos)
 }  // namespace
 
 extern "C" {
+
+// mod_preload.cpp, each frame of a room: a knife left in his hand put away after two frames, the gun shown again
+void re4_knife_guard(void)
+{
+    static int frames, said;
+    if (!pPL || !re4_plays_as_leon() || !strayKnife(pPL)) {
+        frames = 0;
+        return;
+    }
+    if (++frames < 3) {
+        return;
+    }
+    frames = 0;
+    pPL->Body->setKnife(false);
+    const int w = pG->weapon_no;
+    const bool hand = w == 0x13 || w == 0x16 || w == 0x17 || w == 0x19 || w == 0x1F || w == 0x20;
+    if (pPL->Wep && (hand ? pPL->Wep->m_pWepHand : pPL->Wep->m_pWep)) {
+        setWepTrans(pPL, 1);
+    }
+    if (said++ < 8) {
+        re4_log("knife: left in his hand (routine 0 / %d, weapon %d): put away", (int) pPL->r_no_1, w);
+    }
+}
 
 // runtime/quick_shot.cpp: the one its bullet hit reels, as a parried one
 void re4_stun_villager(void* em)
