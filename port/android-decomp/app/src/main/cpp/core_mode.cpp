@@ -3860,6 +3860,8 @@ bool drawGx() {
       menuFor = gameMenuNow() ? std::min(menuFor + 1, 3) : 0;
       if (menuFor >= 3)
         level = re4gx::HeatGuard::MenuLevel(level, heatShown);
+      // the HUD and the texts at the screen's own level over a scene below it; a step less while the phone is hot
+      gx->SetHudHalves(re4gx::HeatGuard::HudLevel(level, heatShown, heatGuard.step));
       if (level != gx->Halves()) {
         // no in-between picture across the change (a chunk taken ahead, skipNext, is not run yet:
         // it stays and is drawn at the next refresh; the core sends only what changed)

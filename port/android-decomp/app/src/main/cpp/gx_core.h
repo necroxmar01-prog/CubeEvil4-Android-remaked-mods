@@ -777,6 +777,21 @@ struct GxCore {
   // The scene's part of the EFB in the renderer's texels (x, y, w, h): the scissor of the draws now (the main view's,
   // right after its last 3D draw: the letterbox bars outside) within the XF viewport; false when it is too small.
   bool BloomRegion(int out[4]) const;
+  // --- the HUD at the screen's level (DevJunior, 31.12.2026: "El Hud se ve a baja calidad", 1.5x on a phone) -----
+  // After the scene's last draw that needs the scene's own EFB (HudScan: in perspective, tested against the depth, a
+  // copy for a texture, the autofocus) the picture so far goes, with the scene's filters (FXAA, sharpen, the
+  // upscaler), into a second EFB at hudHalves; the rest (HUD, texts, fades) is drawn there, and the display copy
+  // takes that one (HudBegin, HudEnd). The scene stays at its level. Only Vulkan; not with MSAA, the PSone look, the
+  // CRT or the TV filter (they want the whole picture in one grid).
+  int hudHalves = 0;
+  bool hudOn = false;          // the draws now go into the second EFB
+  std::uint32_t hudAfter = 0;  // the op offset where it begins (0: not in this chunk)
+  int hudRect[4] = {};         // the display copy's rectangle (the GameCube's EFB pixels)
+  // where the HUD of `chunk` begins, `rect` its display copy's rectangle; 0: none (no scene, no such draws, a display
+  // copy that leaves the EFB as it is)
+  std::uint32_t HudScan(const Re4GxChunk &chunk, int rect[4]) const;
+  virtual bool HudBegin() { return false; }
+  virtual void HudEnd() {}
   // The lights where the lens flares draw a halo (with "Halos + lens flares"): up to 8, x, y, radius in the
   // renderer's texels, w 1 (unused: 0).
   void BloomHalos(float out[8][4]) const;

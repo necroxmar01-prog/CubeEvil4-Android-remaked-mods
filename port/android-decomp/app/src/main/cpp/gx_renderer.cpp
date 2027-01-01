@@ -59,6 +59,7 @@ void GxRenderer::SetTune(const int *percent) { impl_->SetTune(percent); }
 void GxRenderer::SetFlareHalos(bool on) { impl_->SetFlareHalos(on); }
 void GxRenderer::SetBloom(int level) { impl_->SetBloom(level); }
 void GxRenderer::SetFigureLight(int level) { impl_->SetFigureLight(level); }
+void GxRenderer::SetHudHalves(int halves) { impl_->hudHalves = halves; }
 void GxRenderer::SetShadows(int level) { impl_->SetShadows(level); }
 void GxRenderer::SetDofStrong(bool on) { impl_->SetDofStrong(on); }
 void GxRenderer::SetDofStatic(bool on) { impl_->SetDofStatic(on); }

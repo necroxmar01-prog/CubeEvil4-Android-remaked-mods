@@ -27916,3 +27916,9 @@ DevJunior (Bild, Video, Bericht 20:19): „Ashley con sus nuevas skin no mueven 
 DevJunior: „leon cuando corre puede dar el Esquive con solo una presión del botón B, era con 2 pulsaciones“.
 - Mit dem Controller ist B die Ausweichtaste der App (`re4_dodge_press`) und wirkte überall sofort; die Regel vom 22.12. (Lauf und doppelt B) galt nur für die Lauftaste des Spiels. `dodge.cpp` `firstOfTwo`: im Lauf und Trab erst der zweite Druck innerhalb von 14 Bildern; im Stehen, Gehen, beim Zielen und verletzt weiter einer.
 - Test „dodge key twice“. i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (112): HUD und Texte in Bildschirmauflösung; verletzter Leon ohne Waffenwechsel
+
+DevJunior: „El Hud se ve a baja calidad“ (1,5×) und „Volvieron a perderse las animaciones de Leon dañado“.
+- **HUD:** `GxCore::HudScan` sucht die Stelle nach der letzten Zeichnung, die den EFB der Szene braucht (perspektivisch, mit Tiefentest, Kopie für eine Textur, Autofokus). Dort geht die Szene mit FXAA, Nachschärfen und Hochskalierer in einen zweiten EFB (`VkRenderer::HudBegin`, höchstens 3×, ab Wärmestufe 2 2,5×: `HeatGuard::HudLevel`); HUD, Texte und Blenden werden dort gezeichnet, die Bildschirmkopie nimmt diesen. Farbfilter über dem ganzen Bild wie bisher. Nur Vulkan; nicht mit MSAA, PSone-, CRT- und TV-Filter. `RE4_GX_HUD=0`: aus. Zum ersten Mal hier mit lavapipe und Validierung (mit Synchronisation) gelaufen: gebaute Bilder mit und ohne Filter, Wechsel der Stufen, 0 Fehler.
+- **Verletzt:** `cPlLeon::cPlLeon` füllt die verletzten Bewegungen (`setMotion`, 0x5F..) erst nach `weaponInit`, also über die des Mods. Ohne Waffenwechsel danach lief Leon verletzt mit denen des Spiels (Protokoll: Leben 768, keine Zeile „move: hurt“). `re4_move_table_check` prüft nun auch diese Plätze. Test `re4_move_set_test` mit dem Paket v35: ohne die Änderung falsch, mit ihr richtig. i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.

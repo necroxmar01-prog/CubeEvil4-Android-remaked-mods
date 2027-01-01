@@ -506,6 +506,16 @@ struct VkRenderer final : GxCore {
   // the upscaler (1.1.0, gx_upscale.h): its pictures at the box's size (SGSR or EASU; RCAS) and pipelines (SGSR,
   // EASU, RCAS), a shader that failed
   Image upImg[2];
+  // the HUD at the screen's level (HudBegin): the second EFB and its level, the scene's picture, its upscaled one
+  static constexpr const char *kHudFs = "#version 300 es\nprecision highp float;\nuniform sampler2D src;\n"
+                                        "in vec2 vUv;\nout vec4 o;\n"
+                                        "void main() { o = vec4(texture(src, vUv).rgb, 1.0); }\n";
+  Image hudColor, hudDepth, hudUp[2];
+  VkFramebuffer hudFb = VK_NULL_HANDLE, hudColorFb = VK_NULL_HANDLE;
+  int hudLevel = 0;
+  unsigned hudSceneId = 0;
+  bool hudFailed = false;
+  Fixed hudFx;
   Fixed upFx[3];
   bool upFailed[3] = {false, false, false};
   // Colour and the CRT (0.99.9): the graded picture, the CRT's lines and glow; their pipelines (the CRT's screen: one
@@ -4062,7 +4072,8 @@ struct VkRenderer final : GxCore {
   // ---- EFB copies ----
   unsigned DisplayTarget(int w, int h) override {
     Image *img = ImageOf(xfbId);
-    if (!img || xfbWidth != static_cast<unsigned>(w) || xfbHeight != static_cast<unsigned>(h)) {
+    if (!img || xfbWidth != static_cast<unsigned>(w) || xfbHeight != static_cast<unsigned>(h) ||
+        img->width != static_cast<unsigned>(Hi(w)) || img->height != static_cast<unsigned>(Hi(h))) {  // (HudBegin)
       if (xfbId)
         DeleteTexture(xfbId);
       xfbId = NewTarget(static_cast<unsigned>(Hi(w)), static_cast<unsigned>(Hi(h)));
@@ -4131,11 +4142,134 @@ struct VkRenderer final : GxCore {
   // ---- the display copy's filters (E5, as GlRenderer's): FXAA, Sharpen, the PSone demake; each a pass of the
   // shared shaders (gx_fixed_shaders.h) into an image of the copy's size, shown instead of the XFB ----
   void DisplayEffects(int pw, int ph, int y, int h, int w) override {
+    if (hudOn) {
+      // the scene had its FXAA and sharpen before the HUD came over it (HudBegin)
+      fxaaShown = sharpShown = psxShown = false;
+      psxPrevValid = false;
+      FilterColour(pw, ph);
+      FilterCrt(pw, ph, w, h);
+      return;
+    }
     FilterFxaa(pw, ph);
     FilterSharpen(pw, ph, y, h);
     FilterPsx(pw, ph, w, h);
     FilterColour(pw, ph);
     FilterCrt(pw, ph, w, h);
+  }
+  // ---- the HUD at the screen's level (GxCore::HudScan) ----
+  void HudSwap() {
+    std::swap(efbColor, hudColor);
+    std::swap(efbDepth, hudDepth);
+    std::swap(efbFb, hudFb);
+    std::swap(efbColorFb, hudColorFb);
+    std::swap(halves, hudLevel);
+  }
+  // the second EFB's images (and its framebuffers) gone with the frame
+  void HudDrop() {
+    Trash(hudColor);
+    Trash(hudDepth);
+    for (VkFramebuffer *fbp : {&hudFb, &hudColorFb})
+      if (*fbp) {
+        const VkDevice d = dev;
+        const VkFramebuffer fb = *fbp;
+        F().trash.push_back([d, fb]() { vkDestroyFramebuffer(d, fb, nullptr); });
+        *fbp = VK_NULL_HANDLE;
+      }
+  }
+  bool HudBegin() override {
+    static const bool off = std::getenv("RE4_GX_HUD") && *std::getenv("RE4_GX_HUD") == '0';
+    const int x = hudRect[0], y = hudRect[1], w = hudRect[2], h = hudRect[3];
+    if (off || hudFailed || samples > 1 || psxOn || crtLevel > 0 || tvFilter || w < 64 || h < 64)
+      return false;
+    if (!hudFx.pipeline) {
+      std::string error;
+      const VkColorComponentFlags all = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                                        VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+      if (!MakeFixed(hudFx, fixed::kQuadVs, kHudFs, efbPass, all, false, &error)) {
+        GXLOG("the HUD at the screen's level (Vulkan): shader failed: %s", error.c_str());
+        FreeFixed(hudFx);
+        hudFailed = true;
+        return false;
+      }
+    }
+    FlushClear();
+    if (peekWanted)
+      SnapshotDepth();  // (the scene's depth)
+    // the scene as the display copy would show it, in a picture of its own, with the filters that are the scene's
+    const unsigned pw = static_cast<unsigned>(Hi(w)), ph = static_cast<unsigned>(Hi(h));
+    Image *scene = ImageOf(hudSceneId);
+    if (!scene || scene->width != pw || scene->height != ph) {
+      if (hudSceneId)
+        DeleteTexture(hudSceneId);
+      hudSceneId = NewTarget(pw, ph);
+      if (!ImageOf(hudSceneId)) {
+        hudSceneId = 0;
+        hudFailed = true;
+        return false;
+      }
+    }
+    CopyParams p;
+    p.target = hudSceneId;
+    p.toXfb = true;
+    p.x = x;
+    p.y = y;
+    p.w = p.tw = w;
+    p.h = p.th = h;
+    CopyPass(p);  // (the copy filter's gain, the game's brightness, comes with the display copy)
+    std::swap(xfbId, hudSceneId);
+    colourShown = psxShown = false;
+    FilterFxaa(static_cast<int>(pw), static_cast<int>(ph));
+    FilterSharpen(static_cast<int>(pw), static_cast<int>(ph), y, h);
+    Image *from = ShownImage();
+    std::swap(xfbId, hudSceneId);
+    fxaaShown = sharpShown = false;
+    // the second EFB, made at its first use and at another level
+    if (hudLevel != hudHalves || !hudColor.image) {
+      Begin();
+      EndPass();
+      HudDrop();
+      hudLevel = hudHalves;
+      HudSwap();
+      std::string error;
+      if (!MakeEfb(&error)) {
+        GXLOG("the HUD at the screen's level (Vulkan): %s", error.c_str());
+        HudSwap();
+        HudDrop();
+        hudFailed = true;
+        return false;
+      }
+      GXLOG("the HUD and the texts at %d/2 (the scene at %d/2)", halves, hudLevel);
+    } else {
+      HudSwap();
+    }
+    if (Image *up = Upscale(from, 0.0f, 1.0f, Hi(w), Hi(h), hudUp))
+      from = up;
+    // the scene into it, its pass begun cleared: nothing loaded
+    pend = PendingClear();
+    pend.on = pend.color = pend.depth = true;
+    pend.x1 = static_cast<int>(efbColor.width);
+    pend.y1 = static_cast<int>(efbColor.height);
+    Begin();
+    EndPass();
+    BeginEfbPass();
+    VkCommandBuffer cb = F().draw;
+    const VkViewport vp{Sf(x), Sf(y), Sf(w), Sf(h), 0.0f, 1.0f};
+    const VkRect2D sc{{0, 0}, {efbColor.width, efbColor.height}};
+    vkCmdSetViewport(cb, 0, 1, &vp);
+    vkCmdSetScissor(cb, 0, 1, &sc);
+    scissorValid = false;
+    const VkImageView view = from->view;
+    const VkSampler s = linearClamp;
+    BindFixed(hudFx, &view, &s, 1, std::vector<std::uint8_t>(hudFx.constants.bytes, 0));
+    vkCmdDraw(cb, 4, 1, 0, 0);
+    efbViewportStale = true;
+    return true;
+  }
+  void HudEnd() override {
+    FlushClear();
+    Begin();
+    EndPass();
+    HudSwap();
   }
   // the picture shown: the last filter's, else the XFB
   Image *ShownImage() {
@@ -4394,7 +4528,8 @@ struct VkRenderer final : GxCore {
   // The picture shown (`src`; its rows r0 + r1) at the box's size w x h through the upscaler (GlRenderer::Upscale):
   // the picture to show 1:1 (rows 0..1), nullptr for the plain stretch (off, not larger, the CRT, a movie, no
   // shader). Outside a render pass (before the screen's).
-  Image *Upscale(Image *src, float r0, float r1, int w, int h) {
+  Image *Upscale(Image *src, float r0, float r1, int w, int h) { return Upscale(src, r0, r1, w, h, upImg); }
+  Image *Upscale(Image *src, float r0, float r1, int w, int h, Image (&upImg)[2]) {
     if (upscaler == kUpscaleOff || !src || !src->view || chunkMovie || CrtOn() || w < 16 || h < 16 ||
         src->width < 16 || src->height < 16)
       return nullptr;
@@ -5740,6 +5875,16 @@ struct VkRenderer final : GxCore {
     copies.clear();
     paletted.clear();
     interpCopies.clear();
+    for (Image *img : {&hudColor, &hudDepth, &hudUp[0], &hudUp[1]})
+      Destroy(*img);
+    for (VkFramebuffer *fbp : {&hudFb, &hudColorFb}) {
+      if (*fbp)
+        vkDestroyFramebuffer(dev, *fbp, nullptr);
+      *fbp = VK_NULL_HANDLE;
+    }
+    FreeFixed(hudFx);
+    hudSceneId = 0;
+    hudLevel = 0;
     Destroy(efbColor);
     Destroy(efbDepth);
     Destroy(efbMsColor);

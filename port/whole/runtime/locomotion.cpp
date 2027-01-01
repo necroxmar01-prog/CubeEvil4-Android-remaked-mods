@@ -2589,34 +2589,40 @@ void re4_move_table(void* p)
 // movimiento clásicas en las de movimiento de las granadas") With a grenade in hand every interruption (cPlayer::interrupt: a
 // dodge, a hit, an event) has the grenade's module fill his movement table again: the game's stand, walk and run until the next
 // weapon. The remake's go back in at once
+// (DevJunior, 31.12.2026: "volvieron a perderse las animaciones de Leon dañado") The hurt pairs (kHurt) too: they are Leon's
+// own, filled by cPlLeon::setMotion, which at a room's start comes after the weapon's module and so after the remake's. Hurt
+// before any change of weapon he then walked as the game's hurt Leon, without RE6's
 void re4_move_table_check(void* p)
 {
     cPlayer* pl = (cPlayer*) p;
     if (!pl || !pl->m_MotTbl || gApplied != 1 || !pG || !re4_plays_as_leon() || !on() || !fits()) {
         return;
     }
-    bool gone = false;
+    bool gone = false, goneHurt = false;
     for (int k = 0; k < kMoves; k++) {
-        const void* have = pl->m_MotTbl[kSlots[k]];
-        const bool ours = have == (const void*) gMove[k].mot || (k < 2 && gCrouchMv[k].mot && have == (const void*) gCrouchMv[k].mot);
-        gone |= gMove[k].mot && have && !ours;
+        for (int h = 0; h < 2; h++) {
+            const void* have = pl->m_MotTbl[h ? kHurt[k] : kSlots[k]];
+            const bool ours = have == (const void*) gMove[k].mot || (k < 2 && gCrouchMv[k].mot && have == (const void*) gCrouchMv[k].mot);
+            (h ? goneHurt : gone) |= gMove[k].mot && have && !ours;
+        }
     }
-    if (!gone) {
+    if (!gone && !goneHurt) {
         return;
     }
     const void* cur = (const void*) pl->Motion.pMot;
     int plays = -1;
     for (int k = 0; k < kMoves; k++) {
-        plays = cur && cur == (const void*) pl->m_MotTbl[kSlots[k]] ? k : plays;
+        plays = cur && (cur == (const void*) pl->m_MotTbl[kSlots[k]] || cur == (const void*) pl->m_MotTbl[kHurt[k]]) ? k : plays;
     }
-    apply(pl, true);
+    apply(pl, gone);  // (only the hurt ones: the neck's slots stay as they are)
     if (plays >= 0 && pl->r_no_0 == 0 && pl->r_no_1 <= 4 && gMove[plays].mot) {
         MotionSetCore(pl, &pl->Motion, gMove[plays].mot, gMove[plays].seq, kSprintBlend, 5, 0);
     }
     static int said;
     if (said < 6) {
         said++;
-        re4_log("move: weapon 0x%x had filled in the game's movements: the remake's again", (unsigned) pG->weapon_no);
+        re4_log("move: weapon 0x%x: the game's %s movements were back: the remake's again", (unsigned) pG->weapon_no,
+                gone ? "own" : "hurt");
     }
 }
 
@@ -3337,6 +3343,11 @@ int re4_move_set_test(void)
         pl->r_no_0 = 9;
         found = found && hurtMove(pl) == -1;
         re4_log("move: the test's hurt walk: %s", found ? "with every weapon" : "WRONG");
+        // the game's hurt walk filled in after the remake's (a room's start): out again, the game's kept aside
+        g->weapon_no = kGun;
+        tbl[kHurt[1]] = game;
+        re4_move_table_check(pl);
+        found = found && tbl[kHurt[1]] == a && tbl[2] == a && gMove[1].origH == game;
         bad |= found ? 0 : 32768;
         g->pl_life = 0;
         g->weapon_no = kGun;

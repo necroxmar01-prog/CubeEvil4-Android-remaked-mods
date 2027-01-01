@@ -1007,6 +1007,55 @@ std::uint32_t GxCore::FlareScan(const Re4GxChunk &chunk) const {
   return after;
 }
 
+std::uint32_t GxCore::HudScan(const Re4GxChunk &chunk, int rect[4]) const {
+  std::uint32_t proj = xfReg[0x26], z = bp[0x40], from = bp[0x49], size = bp[0x4A];
+  std::uint32_t after = 0, lastDraw = 0;
+  bool scene = false;
+  for (std::uint32_t at = 0; at < chunk.opWords;) {
+    const std::uint32_t head = chunk.ops[at], op = head & 0xFF, n = head >> 8;
+    const std::uint32_t *p = chunk.ops + at + 1;
+    if (at + 1 + n > chunk.opWords)
+      break;
+    const std::uint32_t next = at + 1 + n;
+    if (op == RE4_GX_OP_XF && n >= 1) {
+      if (p[0] <= 0x1026 && p[0] + n - 1 > 0x1026)
+        proj = p[1 + 0x1026 - p[0]];
+    } else if (op == RE4_GX_OP_BP_STATE && n > 0x4A) {
+      z = p[0x40];
+      from = p[0x49];
+      size = p[0x4A];
+    } else if (op == RE4_GX_OP_BP && n >= 1) {
+      const std::uint32_t reg = p[0] >> 24, v = p[0] & 0xFFFFFF;
+      if (reg == 0x40)
+        z = v;
+      else if (reg == 0x49)
+        from = v;
+      else if (reg == 0x4A)
+        size = v;
+      else if (reg == 0x5A || reg == 0x5B || (reg == 0x52 && !((v >> 14) & 1)))
+        after = next;  // the autofocus, a marker, a copy for a texture: on the scene's own EFB
+      else if (reg == 0x52) {
+        // the display copy: the picture ends here (bit 11: it clears the EFB for the next one)
+        rect[0] = static_cast<int>(from & 0x3FF);
+        rect[1] = static_cast<int>((from >> 10) & 0x3FF);
+        rect[2] = static_cast<int>(size & 0x3FF) + 1;
+        rect[3] = static_cast<int>((size >> 10) & 0x3FF) + 1;
+        return scene && ((v >> 11) & 1) && lastDraw > after ? after : 0;
+      }
+    } else if (op == RE4_GX_OP_DRAW) {
+      lastDraw = next;
+      if (!(proj & 1)) {
+        scene = true;
+        after = next;
+      } else if ((z & 1) && ((z >> 1) & 7) != 7) {
+        after = next;  // a glow or a mist laid over the scene in screen space, hidden by what stands before it
+      }
+    }
+    at = next;
+  }
+  return 0;
+}
+
 void GxCore::FlareNote(const Re4GxDraw &d, const Re4GxChunk &chunk, std::uint32_t opAt) {
   if (opAt >= flareAfter || (xfReg[0x26] & 1) || !(AsFloat(xfReg[0x1A]) * 2.0f >= 500.0f))
     return;
@@ -2879,6 +2928,11 @@ void GxCore::Run(const Re4GxChunk &chunk) {
                      ? (m.bloomAfter ? m.bloomAfter : m.flaresOn ? m.flareAfter : m.FlareScan(chunk))
                      : 0;
   m.atmosDone = false;
+  // the HUD at the screen's level: after all of these
+  m.hudAfter = m.hudHalves > m.halves + 1 && !m.skipDraws &&
+                       !(chunk.flags & (RE4_GX_CHUNK_STILL | RE4_GX_CHUNK_HOLD | RE4_GX_CHUNK_MOVIE))
+                   ? m.HudScan(chunk, m.hudRect)
+                   : 0;
   std::uint32_t at = 0;
   while (at < chunk.opWords) {
     m.curOpAt = at;
@@ -2906,6 +2960,20 @@ void GxCore::Run(const Re4GxChunk &chunk) {
       m.FlarePass();
       m.Split(GxStats::kSplitPost);
     }
+    if (m.hudAfter && at >= m.hudAfter) {
+      m.hudAfter = 0;
+      m.Split(GxStats::kSplitRest);
+      if (m.HudBegin()) {
+        m.hudOn = true;
+        m.stateValid = false;  // (the scissor in the other EFB's pixels)
+      }
+      m.Split(GxStats::kSplitPost);
+    }
+  }
+  if (m.hudOn) {  // (a chunk that ended before its display copy: never by HudScan)
+    m.HudEnd();
+    m.hudOn = false;
+    m.stateValid = false;
   }
   m.RunEnd();  // the GPU timer, the fence after the chunk (GxStats::behind*)
   if (record) {
@@ -4097,6 +4165,11 @@ void GxCore::EfbCopy(std::uint32_t control) {
     DisplayEffects(Hi(w), Hi(h), y, h, w);
   if (toXfb && peekWanted)
     SnapshotDepth();  // the picture is complete, the clear comes next
+  if (toXfb && hudOn) {
+    HudEnd();  // the scene's EFB again: the clear is its
+    hudOn = false;
+    stateValid = false;
+  }
   ClearAfterCopy(control, x, y, w, h);
   if (toXfb)
     sceneBottom = 0;

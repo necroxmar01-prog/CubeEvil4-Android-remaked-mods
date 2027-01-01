@@ -390,6 +390,8 @@ public:
   // below the texture's own brightness instead, keeps its hue, takes a little less of the lights' colour, and their
   // edges are softer (GxVertexShader's Light, GxFragmentShader's last stage). Rooms, fog, effects, HUD as before.
   void SetFigureLight(int level);
+  // the HUD and the texts at a level of their own (in halves, 0: as the scene); Vulkan (GxCore::HudScan)
+  void SetHudHalves(int halves);
   // Real-time shadows (every build since 16.11.2026, until then debug builds only, decisions of the project owner;
   // port/docs/echtzeit-schatten-studie.md): 0 off (the default), 1 the figures, 2 the figures and the objects (the
   // owner tag's RE4_GX_OWNER_OBJECT: doors, crates, barrels, the windmill's blades, flags, ...). Where the game core

@@ -100,6 +100,12 @@ struct HeatGuard {
   // inentendible con resoluciones bajas"). Nothing moves there and no in-between pictures are made: it costs little
   static constexpr int kMenuMost = 6;
   static int MenuLevel(int level, int shown) { return std::max(level, std::min(shown, kMenuMost)); }
+  // the HUD's and the texts' level over a scene at `level` (GxRenderer::SetHudHalves); 0: as the scene, where less than
+  // a whole step would be won. At heat step 2 and above 2.5x at most: its passes are the screen's size
+  static int HudLevel(int level, int shown, int step) {
+    const int want = std::min(shown, step >= 2 ? kMenuMost - 1 : kMenuMost);
+    return want >= level + 2 ? want : 0;
+  }
 
 private:
   double last = -1.0, changed = 0.0, calm = 0.0;
