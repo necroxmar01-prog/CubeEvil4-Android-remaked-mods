@@ -27993,3 +27993,7 @@ Gerätebilder der v12: schwarze Spitzen weg, aber das Haar weiß ausgebrannt. Gl
 ### 01.01.2027 (129): Jacke schmaler
 
 „Le queda muy gruesa“: `skin_mix.py --fitted` holt alle Lagen der Jacke nach derselben Regel näher ans Hemd (im Mittel 12 mm), Ärmelkopf weiter unter die Schulter, Fellkanten dunkler. Paket v14: `pl00` Formatvergleich 0 Abweichungen, Datenteil 7.822.464 Bytes; `pl08`, `pl09` wie v13. Auf dem Gerät ungetestet.
+
+### 01.01.2027 (130): Updates der App über eine Sitzung des Android-Installers
+
+DevJunior: „las actualizaciones no se instalan sobre la anterior y queda expuesta el apk“. Protokoll eines Testers (Lenovo, Android 13, Build 754): Build 783 geladen und geöffnet; warum Android sie nicht nahm, steht nirgends. Bisher öffnete die App die APK wie eine Datei (`ACTION_VIEW`): andere Apps (Dateimanager) konnten sie nehmen, sie blieb im Cache der Berichte, das Ergebnis blieb unbekannt. Neu `AppInstall.java`: Sitzung des `PackageInstaller`, Datei nur in `no_backup/update` und sofort danach gelöscht, Reste beim Start gelöscht, `ReportProvider` gibt nur noch `.zip` heraus. Vor dem Laden wird die Erlaubnis geprüft (Android beendet die App beim Umschalten), vor dem Installieren die Signatur; Antworten von Android stehen im Protokoll (`RE4Update`) und im Fenster. Gilt auch für „Von Handy zu Handy“. Test `AppInstallTest` (CI). Auf einem Gerät ungetestet. Ein Update mit dieser Änderung wird von älteren Builds noch auf dem alten Weg installiert.

@@ -1361,6 +1361,11 @@
     <string name="ingame_news_all_ask">Compilación %1$d. «Publicar para todos» la ofrece a quienes tengan la app; pruébala antes en tu teléfono. «Instalar» la pone solo en este.</string>
     <string name="ingame_news_public">para todos</string>
     <string name="ingame_news_none">Aún no hay compilaciones.</string>
+    <string name="ingame_news_allow">Android tiene que permitir que CubeEvil4 instale sus propias actualizaciones. En la página siguiente activa «Permitir desde esta fuente» y regresa; Android puede cerrar la app. Después toca «Actualizar» otra vez.</string>
+    <string name="ingame_news_closes">La app se cierra sola mientras Android instala; luego ábrela de nuevo. Tus discos, partidas y mods se quedan.</string>
+    <string name="ingame_news_other_key">Esta instalación está firmada con otra clave y por eso Android no pone la actualización encima. Desinstalar borra los discos, partidas y mods de esta app: usa antes «Exportar datos del juego (.zip)» y conserva los archivos de tus discos. Después desinstala e instala la app nueva desde su enlace. Solo hace falta una vez.</string>
+    <string name="ingame_news_blocked">Android o una app de seguridad de este teléfono bloqueó la instalación. Permítela ahí e inténtalo de nuevo.</string>
+    <string name="ingame_news_room">No hay espacio libre suficiente para la actualización. Libera un poco e inténtalo de nuevo.</string>
     <string name="ingame_way">Forma de juego</string>
     <string name="ingame_way_original">Original</string>
     <string name="ingame_way_improved">Mejorada</string>

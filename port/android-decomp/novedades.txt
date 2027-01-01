@@ -1,5 +1,6 @@
 [es]
 - Versión 1.4.1.
+- Las actualizaciones se instalan desde la propia app, encima de la anterior: el archivo ya no se abre con otras apps ni se queda guardado, y si Android la rechaza, la app dice por qué.
 - Sin arma en las manos, el botón de apuntar ya no intercambia los sticks de movimiento y cámara.
 - Lo que sueltan los enemigos y las cajas muestra el modelo de tus mods también en las zonas que no lo traían, y se recoge al paso como lo demás.
 - El HUD, los subtítulos y los avisos se dibujan a la resolución de la pantalla aunque el juego vaya a una más baja (con Vulkan).
@@ -75,6 +76,7 @@
 [en]
 - Version 1.4.1.
 - With no weapon in hand, the aim button no longer swaps the movement and camera sticks.
+- Updates install from inside the app, over the one before: the file is no longer opened with other apps or kept, and if Android refuses it, the app says why.
 - What enemies and crates drop shows your mods' model also in areas that did not have one, and is picked up on the move like the rest.
 - The HUD, the subtitles and the prompts are drawn at the screen's resolution even when the game runs at a lower one (with Vulkan).
 - Hurt, Leon always keeps his new animations, also when no weapon was changed since the area began.

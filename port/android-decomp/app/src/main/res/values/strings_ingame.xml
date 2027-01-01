@@ -1376,6 +1376,11 @@
     <string name="ingame_news_all_ask">Build %1$d. “Give to everyone” offers it to all who have the app; try it on your own phone first. “Install” puts it on this phone only.</string>
     <string name="ingame_news_public">for everyone</string>
     <string name="ingame_news_none">No builds yet.</string>
+    <string name="ingame_news_allow">Android has to let CubeEvil4 install its own updates. On the next page turn on “Allow from this source” and come back; Android may close the app. Then tap “Update” again.</string>
+    <string name="ingame_news_closes">The app closes by itself while Android installs; then open it again. Your discs, saves and mods stay.</string>
+    <string name="ingame_news_other_key">This installation is signed with another key, so Android does not put the update over it. Uninstalling deletes this app\'s discs, saves and mods: use “Export Player Data (.zip)” first and keep your disc files. Then uninstall and install the new app from its link. This is needed only once.</string>
+    <string name="ingame_news_blocked">Android or a security app on this phone blocked the installation. Allow it there and try again.</string>
+    <string name="ingame_news_room">There is not enough free space for the update. Make some room and try again.</string>
     <string name="ingame_way">Way to play</string>
     <string name="ingame_way_original">Original</string>
     <string name="ingame_way_improved">Improved</string>

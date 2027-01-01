@@ -1352,6 +1352,11 @@
     <string name="ingame_news_all_ask">Build %1$d. “Bagikan ke semua” menawarkannya kepada semua pemilik aplikasi; coba dulu di ponsel Anda. “Instal” hanya untuk ponsel ini.</string>
     <string name="ingame_news_public">untuk semua</string>
     <string name="ingame_news_none">Belum ada build.</string>
+    <string name="ingame_news_allow">Android harus mengizinkan CubeEvil4 memasang pembaruannya sendiri. Di halaman berikutnya aktifkan “Izinkan dari sumber ini” lalu kembali; Android mungkin menutup aplikasi. Setelah itu ketuk “Perbarui” lagi.</string>
+    <string name="ingame_news_closes">Aplikasi menutup sendiri saat Android memasang; buka lagi setelahnya. Cakram, simpanan, dan mod Anda tetap ada.</string>
+    <string name="ingame_news_other_key">Instalasi ini ditandatangani dengan kunci lain, jadi Android tidak memasang pembaruan di atasnya. Menghapus aplikasi ini juga menghapus cakram, simpanan, dan modnya: gunakan “Ekspor Data Game (.zip)” dulu dan simpan berkas cakram Anda. Lalu hapus dan pasang aplikasi baru dari tautannya. Ini hanya perlu sekali.</string>
+    <string name="ingame_news_blocked">Android atau aplikasi keamanan di ponsel ini memblokir pemasangan. Izinkan di sana dan coba lagi.</string>
+    <string name="ingame_news_room">Ruang kosong tidak cukup untuk pembaruan. Kosongkan sedikit ruang dan coba lagi.</string>
     <string name="ingame_way">Cara bermain</string>
     <string name="ingame_way_original">Asli</string>
     <string name="ingame_way_improved">Ditingkatkan</string>

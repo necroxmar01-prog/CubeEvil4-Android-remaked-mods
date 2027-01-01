@@ -54,7 +54,7 @@ jobs:
         shell: bash  # (with pipefail)
         run: |
           find app/src/test -name '*.java' ! -name MenuPagesTest.java ! -name PhoneShareTest.java -delete
-          run() { bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' --tests '*PhoneShareTest*' --tests '*AchievementsTest*' --tests '*CoreMenuLayoutTest*' --tests '*PerfProfileTest*' --tests '*TexturePacksTest*' -Pre4.modsBuild -Pre4.shop=https://shop.invalid; }
+          run() { bash ./gradlew --no-daemon testCoreDebugUnitTest --tests '*MenuPagesTest*' --tests '*PhoneShareTest*' --tests '*AppInstallTest*' --tests '*AchievementsTest*' --tests '*CoreMenuLayoutTest*' --tests '*PerfProfileTest*' --tests '*TexturePacksTest*' -Pre4.modsBuild -Pre4.shop=https://shop.invalid; }
           refused() { grep -rqs 'MavenArtifactFetcher\|Too Many Requests\|Could not GET' /tmp/run.log app/build/test-results; }
           ok=
           for i in 1 2 3 4; do

@@ -1357,6 +1357,11 @@
     <string name="ingame_news_all_ask">बिल्ड %1$d। “सबके लिए जारी करें” इसे ऐप वाले सभी लोगों को देता है; पहले अपने फ़ोन पर आज़माएँ। “इंस्टॉल” सिर्फ़ इस फ़ोन के लिए है।</string>
     <string name="ingame_news_public">सबके लिए</string>
     <string name="ingame_news_none">अभी कोई बिल्ड नहीं।</string>
+    <string name="ingame_news_allow">Android को CubeEvil4 को अपने अपडेट इंस्टॉल करने की अनुमति देनी होगी। अगले पेज पर “इस स्रोत से अनुमति दें” चालू करें और वापस आएँ; Android ऐप बंद कर सकता है। फिर “अपडेट करें” दोबारा दबाएँ।</string>
+    <string name="ingame_news_closes">Android के इंस्टॉल करते समय ऐप अपने आप बंद हो जाता है; फिर इसे दोबारा खोलें। आपकी डिस्क, सेव और मॉड बने रहते हैं।</string>
+    <string name="ingame_news_other_key">यह इंस्टॉलेशन किसी दूसरी कुंजी से हस्ताक्षरित है, इसलिए Android इसके ऊपर अपडेट नहीं लगाता। अनइंस्टॉल करने पर इस ऐप की डिस्क, सेव और मॉड मिट जाते हैं: पहले “गेम डेटा एक्सपोर्ट करें (.zip)” इस्तेमाल करें और अपनी डिस्क फ़ाइलें रखें। फिर अनइंस्टॉल करके नया ऐप उसके लिंक से इंस्टॉल करें। यह केवल एक बार करना होगा।</string>
+    <string name="ingame_news_blocked">Android या इस फ़ोन के किसी सुरक्षा ऐप ने इंस्टॉलेशन रोक दिया। वहाँ अनुमति दें और फिर कोशिश करें।</string>
+    <string name="ingame_news_room">अपडेट के लिए पर्याप्त खाली जगह नहीं है। थोड़ी जगह बनाएँ और फिर कोशिश करें।</string>
     <string name="ingame_way">खेलने का तरीका</string>
     <string name="ingame_way_original">मूल</string>
     <string name="ingame_way_improved">बेहतर</string>

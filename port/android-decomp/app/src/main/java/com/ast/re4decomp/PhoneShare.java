@@ -225,7 +225,7 @@ final class PhoneShare {
   private void take(ShareLink.Taker t, boolean app, List<String> packs) {
     progress(R.string.ingame_share_taking);
     work(() -> {
-      File apk = app ? new File(ReportProvider.folder(activity), APK) : null;
+      File apk = app ? AppInstall.file(activity) : null;
       List<String> off;
       try { off = t.take(packs, mods, apk, this::step); } finally { t.close(); }
       boolean good = apk != null && ours(apk, t.offer.build);
@@ -253,7 +253,7 @@ final class PhoneShare {
     return false;
   }
 
-  private void install(File apk) { AppNews.install(activity, apk); }
+  private void install(File apk) { if (AppInstall.allowed(activity)) AppInstall.start(activity, apk); }
 
   // ---- work and its progress ----
 

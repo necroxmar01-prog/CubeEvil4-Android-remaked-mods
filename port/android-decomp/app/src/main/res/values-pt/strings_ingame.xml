@@ -1362,6 +1362,11 @@
     <string name="ingame_news_all_ask">Build %1$d. “Publicar para todos” oferece a quem tem o app; teste antes no seu celular. “Instalar” vale só para este.</string>
     <string name="ingame_news_public">para todos</string>
     <string name="ingame_news_none">Ainda não há builds.</string>
+    <string name="ingame_news_allow">O Android precisa permitir que o CubeEvil4 instale as próprias atualizações. Na página seguinte, ative “Permitir desta fonte” e volte; o Android pode fechar o app. Depois toque em “Atualizar” outra vez.</string>
+    <string name="ingame_news_closes">O app fecha sozinho enquanto o Android instala; depois abra-o de novo. Seus discos, jogos salvos e mods ficam.</string>
+    <string name="ingame_news_other_key">Esta instalação está assinada com outra chave, por isso o Android não coloca a atualização por cima. Desinstalar apaga os discos, jogos salvos e mods deste app: use antes “Exportar dados do jogo (.zip)” e guarde os arquivos dos discos. Depois desinstale e instale o novo app pelo link. Só é preciso uma vez.</string>
+    <string name="ingame_news_blocked">O Android ou um app de segurança deste celular bloqueou a instalação. Permita-a ali e tente de novo.</string>
+    <string name="ingame_news_room">Não há espaço livre suficiente para a atualização. Libere um pouco e tente de novo.</string>
     <string name="ingame_way">Modo de jogar</string>
     <string name="ingame_way_original">Original</string>
     <string name="ingame_way_improved">Melhorado</string>

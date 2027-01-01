@@ -1378,6 +1378,11 @@
     <string name="ingame_news_all_ask">البنية %1$d. «النشر للجميع» يعرضها على كل من لديه التطبيق؛ جرّبها على هاتفك أولًا. «تثبيت» لهذا الهاتف فقط.</string>
     <string name="ingame_news_public">للجميع</string>
     <string name="ingame_news_none">لا توجد بنيات بعد.</string>
+    <string name="ingame_news_allow">يجب أن يسمح Android لـ CubeEvil4 بتثبيت تحديثاته. في الصفحة التالية فعّل «السماح من هذا المصدر» ثم عد؛ قد يغلق Android التطبيق. بعد ذلك اضغط «تحديث» مرة أخرى.</string>
+    <string name="ingame_news_closes">يُغلق التطبيق تلقائيًا أثناء التثبيت؛ افتحه بعد ذلك من جديد. تبقى أقراصك وملفات الحفظ والتعديلات.</string>
+    <string name="ingame_news_other_key">هذا التثبيت موقّع بمفتاح آخر، لذلك لا يضع Android التحديث فوقه. إزالة التطبيق تحذف أقراصه وملفات الحفظ والتعديلات: استخدم أولًا «تصدير بيانات اللعبة (&#x200E;.zip)» واحتفظ بملفات أقراصك. ثم أزل التطبيق وثبّت الجديد من رابطه. يلزم ذلك مرة واحدة فقط.</string>
+    <string name="ingame_news_blocked">حظر Android أو تطبيق أمان في هذا الهاتف التثبيت. اسمح به هناك وحاول مرة أخرى.</string>
+    <string name="ingame_news_room">لا توجد مساحة خالية كافية للتحديث. وفّر بعض المساحة وحاول مرة أخرى.</string>
     <string name="ingame_way">أسلوب اللعب</string>
     <string name="ingame_way_original">الأصلي</string>
     <string name="ingame_way_improved">المحسّن</string>

@@ -2,9 +2,7 @@ package com.ast.re4decomp;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ActivityNotFoundException;
 import android.content.Context;
-import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Handler;
@@ -13,7 +11,6 @@ import android.util.Log;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 import java.io.File;
 import java.io.IOException;
 import java.util.Locale;
@@ -80,7 +77,8 @@ final class AppNews {
     told = true;
     String what = notes(b.notes, Locale.getDefault().getLanguage());
     Immersive.show(new AlertDialog.Builder(activity).setTitle(R.string.ingame_news_title)
-        .setMessage(activity.getString(R.string.ingame_news_line, b.version, b.build, megabytes(b.size)) + (what.isEmpty() ? "" : "\n\n" + what))
+        .setMessage(activity.getString(R.string.ingame_news_line, b.version, b.build, megabytes(b.size)) + (what.isEmpty() ? "" : "\n\n" + what)
+            + "\n\n" + activity.getString(R.string.ingame_news_closes))
         .setPositiveButton(R.string.ingame_update, (d, w) -> fetch(activity, b))
         .setNegativeButton(R.string.ingame_later, (d, w) -> activity.getSharedPreferences(CoreActivity.GAME_PREFS, Context.MODE_PRIVATE)
             .edit().putInt(LATER, b.build).apply()).create());
@@ -103,6 +101,7 @@ final class AppNews {
 
   /** Down with a bar, checked, and into Android's own window. */
   static void fetch(Activity activity, ShopClient.Build b) {
+    if (!AppInstall.allowed(activity)) return;
     final boolean[] stop = {false};
     int pad = Math.round(20 * activity.getResources().getDisplayMetrics().density);
     LinearLayout box = new LinearLayout(activity);
@@ -115,7 +114,7 @@ final class AppNews {
     box.addView(line);
     final AlertDialog shown = Immersive.show(new AlertDialog.Builder(activity).setTitle(R.string.ingame_news_title).setView(box).setCancelable(false)
         .setNegativeButton(android.R.string.cancel, (d, w) -> stop[0] = true).create());
-    final File apk = new File(ReportProvider.folder(activity), PhoneShare.APK);
+    final File apk = AppInstall.file(activity);
     new Thread(() -> {
       String why = null;
       final long[] last = {0};
@@ -139,18 +138,11 @@ final class AppNews {
       }
       final String text = why;
       MAIN.post(() -> {
-        if (activity.isFinishing() || activity.isDestroyed()) return;
+        if (activity.isFinishing() || activity.isDestroyed()) { apk.delete(); return; }
         shown.dismiss();
-        if (text == null) install(activity, apk);
+        if (text == null) AppInstall.start(activity, apk);
         else if (!text.isEmpty()) Immersive.show(new AlertDialog.Builder(activity).setMessage(text).setPositiveButton(android.R.string.ok, null).create());
       });
     }, "app update").start();
-  }
-
-  static void install(Activity activity, File apk) {
-    Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(ReportProvider.uri(activity, apk), ReportProvider.APK_TYPE)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-    try { activity.startActivity(i); }
-    catch (ActivityNotFoundException | SecurityException e) { Toast.makeText(activity, String.valueOf(e.getMessage()), Toast.LENGTH_LONG).show(); }
   }
 }

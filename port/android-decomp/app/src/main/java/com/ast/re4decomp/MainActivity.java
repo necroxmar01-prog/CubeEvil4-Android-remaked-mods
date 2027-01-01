@@ -52,6 +52,7 @@ public final class MainActivity extends Activity implements ImportManager.Listen
   private static final int REQUEST_TREE = 40, REQUEST_STORAGE = 41, REQUEST_COPY = 42;
   @Override public void onCreate(Bundle state) {
     super.onCreate(state); startupShown=state!=null&&state.getBoolean("startupShown",false); imports = ((Re4Application)getApplication()).imports;
+    AppInstall.clean(this);
     if (getIntent().getBooleanExtra(SHOW_LAUNCHER, false)) startupShown = true;
     core = getResources().getBoolean(R.bool.core_mode);
     LinearLayout body = new LinearLayout(this); body.setOrientation(LinearLayout.VERTICAL);

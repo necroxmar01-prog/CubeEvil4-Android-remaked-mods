@@ -18,9 +18,6 @@ import java.io.FileNotFoundException;
  * own, as the app has no support libraries.
  */
 public final class ReportProvider extends ContentProvider {
-  /** An update from another phone (PhoneShare) for Android's installer. */
-  static final String APK_TYPE = "application/vnd.android.package-archive";
-
   static File folder(Context c) {
     File dir = new File(c.getCacheDir(), "report");
     if (!dir.isDirectory()) dir.mkdirs();
@@ -34,7 +31,7 @@ public final class ReportProvider extends ContentProvider {
 
   private File file(Uri uri) throws FileNotFoundException {
     String name = uri.getLastPathSegment();
-    if (name == null || name.contains("/") || name.startsWith(".")) throw new FileNotFoundException(String.valueOf(uri));
+    if (name == null || name.contains("/") || name.startsWith(".") || !name.endsWith(".zip")) throw new FileNotFoundException(String.valueOf(uri));
     File f = new File(folder(getContext()), name);
     if (!f.isFile()) throw new FileNotFoundException(String.valueOf(uri));
     return f;
@@ -47,8 +44,7 @@ public final class ReportProvider extends ContentProvider {
   }
 
   @Override public String getType(Uri uri) {
-    String name = uri.getLastPathSegment();
-    return name != null && name.endsWith(".apk") ? APK_TYPE : "application/zip";
+    return "application/zip";
   }
 
   @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) {
