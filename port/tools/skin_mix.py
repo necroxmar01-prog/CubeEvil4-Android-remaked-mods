@@ -61,6 +61,37 @@ def slim(P):
     return Q.reshape(np.shape(P))
 
 
+def fitted(coats, shirt, keep=.38, gap=7.0):
+    """A padded coat as thin leather (DevJunior, 01.01.2027: "le queda muy gruesa"): every layer nearer to the shirt by the same
+    rule, so that their order stays. In place."""
+    V, N = shirt.V, shirt.normals()
+    tree = A.cKDTree(V)
+    al = np.unique(np.round(np.concatenate([P.reshape(-1, 3) for P in coats]), 1), axis=0)
+    d, j = tree.query(al, k=10)
+    f = 1 / (d ** 2 + 60)
+    f /= f.sum(1, keepdims=True)
+    n = (N[j] * f[..., None]).sum(1)
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
+    h = ((al - (V[j] * f[..., None]).sum(1)) * n).sum(1)
+    neck = A.smooth((al[:, 1] - 1540) / 45) * A.smooth((150 - np.abs(al[:, 0])) / 40)
+    ax = np.abs(al[:, 0])
+    keep = keep + (.68 - keep) * np.maximum(A.bell(ax, 195, 45) * A.smooth((al[:, 1] - 1480) / 50), A.smooth((ax - 285) / 60))  # seam, cuff
+    in_ = np.clip(h - gap, 0, 70) * (1 - keep) * (1 - neck)
+    D = -n * in_[:, None]
+    near = A.cKDTree(al).query_ball_point(al, 26)  # (even over a hand's breadth: no dents)
+    for _ in range(2):
+        D = np.array([D[q].mean(0) for q in near])
+    hash_ = {tuple(q): i for i, q in enumerate(al)}
+    for P in coats:
+        Q = P.reshape(-1, 3)
+        k = [hash_[tuple(q)] for q in np.round(Q, 1)]
+        R = Q + D[k]
+        if np.abs(Q[:, 0]).min() > 150:  # a sleeve: its head further under the coat's shoulder, the seam stays shut
+            R[:, 0] -= np.sign(R[:, 0]) * 14 * A.smooth((225 - np.abs(R[:, 0])) / 35)
+        P[:] = R.reshape(P.shape)
+    print("coat: %.0f mm nearer in the middle, up to %.0f" % (np.median(np.linalg.norm(D, axis=1)), np.linalg.norm(D, axis=1).max()))
+
+
 def low_collar(coats, base=1588.0, height=.5, thick=.45):
     """A coat's collar lower and thinner (DevJunior, 01.01.2027: "parece muy gruesa del cuello y está muy alto"). In place."""
     axis = np.array([0, -18.0])
@@ -602,8 +633,9 @@ def black_leather(big):
     seam = A.smooth((r / np.maximum(g, 4) - 1.28) / .25)[..., None]
     fur = A.smooth((r - 88) / 40)[..., None] * (1 - seam)
     out = lum * np.array([.86, .88, .95])
-    out = out * (1 - seam) + (lum * 1.9 + 14) * np.array([.92, .97, 1.06]) * seam
-    return out * (1 - fur) + (lum * .42) * np.array([.95, .98, 1.05]) * fur
+    out = out * (1 - seam) + np.minimum(lum * 1.9 + 14, 32 + lum * .08) * np.array([.92, .97, 1.06]) * seam
+    soft = A.gaussian_filter(lum[..., 0], 5)[..., None]  # (the fleece at the edges: a plain leather binding)
+    return out * (1 - fur) + (soft * .27 + (lum - soft) * .10) * np.array([.92, .96, 1.03]) * fur
 
 
 def graphite(big):
@@ -636,6 +668,7 @@ def main():
     ap.add_argument("--sleeve", type=float, default=0, help="no --under further out than this |x|")
     ap.add_argument("--arms", default="", help="FILE@e:t, what `sitarms` lies on")
     ap.add_argument("--collar", action="store_true", help="the coat's collar lower and thinner")
+    ap.add_argument("--fitted", action="store_true", help="the coat as thin leather, near the shirt")
     ap.add_argument("--red", default="", help="FILE@e:t@triangles,x0,x1,y0,y1[,z,x] ...: these pieces in red leather")
     ap.add_argument("--short", default="", help="BASE e:t=|x|, sleeves cut there")
     ap.add_argument("--slots", default="", help="a harness worn `over` runs through the coat (threaded): picture of BASE,u0,u1,v0,v1")
@@ -671,10 +704,6 @@ def main():
                 c = (P, N, t, w) if keep[k] is None else boxed((P, N, t, w), keep[k])
                 if len(c[0]):
                     out[e].append((bytes(E[e][p:p + 0x18]),) + tuple(c))
-    if coats and a.collar:
-        low_collar(coats)
-    if coats:
-        lining(coats)  # (in place: the parts that stay hold the same triangles)
     files, number = {}, {}
 
     def model(f):
@@ -688,6 +717,12 @@ def main():
         cs = [c for c in B.model_corners(model(f)[e]) if model(f)[e][c[0] + 0xC] == m]
         big = max(cs, key=lambda c: len(c[1]))
         return A.Mesh(big[1], big[3], big[4], 256)
+    if coats and a.fitted:
+        fitted(coats, surface(a.shirt))
+    if coats and a.collar:
+        low_collar(coats)
+    if coats:
+        lining(coats)  # (in place: the parts that stay hold the same triangles)
     shirt = surface(a.shirt) if a.shirt else None
     arms = None
     if a.arms:

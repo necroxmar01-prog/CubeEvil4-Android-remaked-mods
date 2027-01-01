@@ -27989,3 +27989,7 @@ Nach DevJuniors Bildprobe (80, 63, 55) dunkler und grauer (`skin_head_dress.py`,
 ### 01.01.2027 (128): Haar nicht mehr überstrahlt, Jackenkragen niedriger
 
 Gerätebilder der v12: schwarze Spitzen weg, aber das Haar weiß ausgebrannt. Gleiches Bild, gleiche Normalen wie in der v9; neu war nur das Alpha-Flag. Der Wert liegt über dem, was das Figurenlicht „Studio“ zulässt: Das ausgeschnittene Teil scheint ohne dieses Licht gezeichnet zu werden. **Ursache in der App nicht gefunden** (offen; beträfe auch andere Skins mit Alpha-Haar). Umgangen: `skin_head_dress.py` schneidet die Strähnen im Netz (`cut_out`), ohne Flag und Alphabild; Haarbild x 0,82. `skin_mix.py --collar`: Kragen von 1668 auf 1628 mm, Dicke x 0,45. Paket v13: Formatvergleich 0 Abweichungen (alle drei), Datenteile 7.850.464 / 7.370.752 / 8.016.320 Bytes; auf dem Gerät ungetestet.
+
+### 01.01.2027 (129): Jacke schmaler
+
+„Le queda muy gruesa“: `skin_mix.py --fitted` holt alle Lagen der Jacke nach derselben Regel näher ans Hemd (im Mittel 12 mm), Ärmelkopf weiter unter die Schulter, Fellkanten dunkler. Paket v14: `pl00` Formatvergleich 0 Abweichungen, Datenteil 7.822.464 Bytes; `pl08`, `pl09` wie v13. Auf dem Gerät ungetestet.
