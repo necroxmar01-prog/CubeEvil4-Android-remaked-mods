@@ -33,7 +33,8 @@ import uhd_skin_convert as U  # noqa: E402
 
 AXIS_Y, AXIS_Z = 1508.0, -34.0  # the arm's axis in the T-pose
 HANG = {113, 114, 117, 118}     # bones of what swings (holsters)
-LOW, SMALL = 1275.0, 130.0       # gear under LOW hangs; a piece smaller than SMALL goes as a whole
+LOW, SMALL = 1275.0, 130.0
+HANGS = .72  # a pendant's size       # gear under LOW hangs; a piece smaller than SMALL goes as a whole
 
 
 def smooth(t):
@@ -52,10 +53,10 @@ def curve(v, pts):
     return PchipInterpolator(x, y)(np.clip(v, x[0], x[-1]))
 
 
-WIDE = [(1000, .985), (1060, .97), (1110, .93), (1170, .885), (1230, .90), (1300, .99), (1370, 1.07), (1440, 1.09), (1510, 1.05), (1570, 1.0)]
-FRONT = [(1000, 1.0), (1110, .95), (1190, .90), (1270, .95), (1340, 1.05), (1410, 1.11), (1470, 1.07), (1540, 1.0)]
-BACK = [(1000, 1.0), (1110, .97), (1180, .90), (1250, .93), (1340, 1.03), (1430, 1.08), (1500, 1.04), (1570, 1.0)]
-ARM = [(150, 1.0), (190, .99), (235, 1.02), (285, .97), (330, 1.0), (370, 1.01), (415, .95), (440, .93), (485, 1.03), (530, 1.03), (600, .95), (650, .98), (668, 1.0)]
+WIDE = [(1000, .985), (1060, .96), (1110, .93), (1170, .90), (1230, .92), (1300, .98), (1370, 1.0), (1440, 1.0), (1510, .99), (1570, 1.0)]
+FRONT = [(1000, 1.0), (1110, .95), (1190, .91), (1270, .94), (1340, .99), (1410, 1.01), (1470, 1.0), (1540, 1.0)]
+BACK = [(1000, 1.0), (1110, .97), (1180, .91), (1250, .92), (1340, .96), (1430, .97), (1500, .97), (1570, 1.0)]
+ARM = [(150, 1.0), (190, .95), (235, .89), (285, .84), (330, .84), (370, .85), (415, .83), (440, .82), (485, .89), (530, .91), (600, .90), (650, .97), (668, 1.0)]
 LEG = [(100, 1.0), (170, .95), (270, .95), (390, 1.02), (470, .97), (575, .91), (660, .98), (780, 1.05), (880, 1.05), (960, 1.0), (1020, 1.0)]
 
 
@@ -407,6 +408,8 @@ def sit(Pc, w, shirt, bones, gap=3.0, chain=False, even=18.0):
         ext = [np.ptp(P[group == q][:, 0]) * np.ptp(P[group == q][:, 1]) * (np.ptp(P[group == q], axis=0).max() < 120) for q in g_]
         k = P[:, 1] <= P[group == g_[int(np.argmax(ext))]][:, 1].max()
         D[k], W[k] = D[k].mean(0), W[k].mean(0)
+        at = np.array([P[k][:, 0].mean(), P[k][:, 1].max(), P[k][:, 2].min()])
+        D[k] += (P[k] - at) * (HANGS - 1)
     Q = P + D
     out = []
     low_ = smooth((P[:, 1] - LOW) / 60)
@@ -454,6 +457,39 @@ def tuck(Pc, w, shirt, depth=5.0):
     return Q[inv].reshape(Pc.shape), [out[k] for k in inv]
 
 
+def breast(P, N, t, w, shirt, rows=9, cols=13):
+    """Skin down to the point of a V-neck, where the neck's ended above it and one saw through the body."""
+    V = shirt.V
+    front = V[(V[:, 2] > 0) & (np.abs(V[:, 0]) < 80) & (V[:, 1] > 1380)]
+    y, x = np.meshgrid(np.linspace(1516, 1456, rows), np.linspace(-36, 36, cols), indexing="ij")
+    Q = np.stack([x.ravel(), y.ravel()], -1)
+    rim = shirt.V[np.unique(T.boundary_edges(shirt.F))]
+    rim = rim[(rim[:, 2] > 0) & (rim[:, 1] > 1420) & (np.abs(rim[:, 0]) < 70)]
+    low = rim[np.argmin(rim[:, 1])]
+    neck = P.reshape(-1, 3)
+    neck = neck[(np.abs(neck[:, 0]) < 12) & (neck[:, 1] > 1508) & (neck[:, 1] < 1530) & (neck[:, 2] > 0)]
+    top = neck[np.argmax(neck[:, 2])]  # from the neck's front straight to under the rim's lowest point
+    u = (Q[:, 1] - low[1]) / (top[1] - low[1])
+    z = (low[2] - 6) * (1 - u) + (top[2] - 2) * u - Q[:, 0] ** 2 / 160
+    d, j = cKDTree(front[:, :2]).query(Q)
+    z = np.where(d < 9, np.minimum(z, front[j, 2] - 9), z)
+    R = np.column_stack([Q, z])
+    flat = P.reshape(-1, 3)
+    skin = np.nonzero((flat[:, 2] > 0) & (flat[:, 1] > 1498) & (flat[:, 1] < 1540) & (np.abs(flat[:, 0]) < 60))[0]
+    near = skin[cKDTree(flat[skin] * [1, .15, 0]).query(R * [1, .15, 0])[1]]
+    uv = t.reshape(-1, 2)[near]
+    dw, jw = cKDTree(V).query(R, k=4)
+    fw = 1 / (dw ** 2 + 4)
+    W = (shirt.W[jw] * (fw / fw.sum(1, keepdims=True))[..., None]).sum(1)
+    F = [q for a in range(rows - 1) for b in range(cols - 1) for c in (a * cols + b,) for q in ((c, c + cols, c + cols + 1), (c, c + cols + 1, c + 1))]
+    F = np.array(F)
+    n = np.column_stack([R[:, 0] / 110, 0 * R[:, 0] + .25, 0 * R[:, 0] + 1])
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    add = [{int(b): float(W[i][b]) for b in np.argsort(-W[i])[:3] if W[i][b] > .01} for i in F.ravel()]
+    print("skin in the V-neck: %d triangles" % len(F))
+    return np.concatenate([P, R[F]]), np.concatenate([N, n[F]]), np.concatenate([t.reshape(-1, 3, 2), uv[F]]), list(w) + add
+
+
 def finer(image, scale=4, paint=None):
     """A small picture larger: its blocks smoothed, edges crisp, a cloth's or leather's grain between them, mipmaps."""
     hd, d = image
@@ -475,6 +511,22 @@ def finer(image, scale=4, paint=None):
     hdr[0x21], hdr[0x22] = 0, int(np.log2(max(size)))
     out = np.dstack([big.clip(0, 255), al * 255.0]).astype(np.uint8)
     return G.encode_image(Image.fromarray(out), bytes(hdr))
+
+
+def calm(big):
+    """Trousers without the hard spots a small picture gets when it is made larger; metal and boots as they are."""
+    h, w = big.shape[:2]
+    low = np.stack([gaussian_filter(big[..., c], h / 45) for c in range(3)], -1)
+    out = low * .55 + big[: int(h * .7)].mean((0, 1)) * .30 + (big - low).clip(-60, 32) * .42
+    y, x = np.mgrid[:h, :w]
+    m = smooth((.645 - x / w) / .01) * smooth((.70 - y / h) / .01)
+    return big * (1 - m[..., None]) + out * m[..., None]
+
+
+def dim(big):
+    """A jewel that does not shine by itself."""
+    lum = big @ [.3, .59, .11]
+    return (lum[..., None] + (big - lum[..., None]) * 1.25) * .5
 
 
 def outward(P, N, t, w):
@@ -579,7 +631,7 @@ def main():
     if a.finer:
         images = list(G.tpl_images(E[1]))
         for n_, k_ in (map(int, x.split("=")) for x in a.finer.split(",")):
-            images[n_] = finer(images[n_], k_)
+            images[n_] = finer(images[n_], k_, calm if n_ == a.legs else dim if "6:%d" % n_ == a.chain else None)
         E[1] = G.build_tpl(images)
     new = []
     for p, P, N, t, w in parts:
@@ -612,7 +664,8 @@ def main():
                 Q, w = sit(Q, w, shirt, bones, chain="%d:%d" % (e, tex(E[e], p)) == a.chain)
             elif a.neck == "%d:%d" % (e, tex(E[e], p)):
                 Q, w = tuck(Q, w, shirt)
-            touched |= np.abs(Q - P).max() > .01
+                Q, N, t, w = breast(Q, N, t, w, shirt)
+            touched |= len(Q) != len(P) or np.abs(Q - P).max() > .01
             cs.append((bytes(hdr(E[e], p)), Q, N, t, w))
         if touched:
             E[e], n, k = T.build(E[e], [], None, extra=cs)

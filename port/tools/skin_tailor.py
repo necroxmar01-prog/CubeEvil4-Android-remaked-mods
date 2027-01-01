@@ -598,7 +598,7 @@ def build(template, news, body, keep_old=False, head=None, extra=()):
     import skin_body_fbx as B
     Ps, Ns, Ts, Ws, groups = [], [], [], [], []
     po = to = 0
-    p0 = next(p for p in G.parts(template) if not G.is_empty(template, p))
+    p0 = next((p for p in G.parts(template) if not G.is_empty(template, p)), None)  # (only for `news`)
     if keep_old:
         for p, Pc, Nc, UVc, wc in B.model_corners(template):
             n = len(Pc)

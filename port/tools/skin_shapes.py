@@ -210,6 +210,47 @@ def lip_sides(Q, tris, m, lip_x=20.0, lip_band=14.0, seed=6.0, curve=False):
     return (out, part) if curve else out
 
 
+def facing_sides(head, mouth, drop=.0035, half=26.0, overlap=3.5):
+    """Which lip a point belongs to on a closed mouth whose lips overlap (DevJunior, 01.01.2027: a skin whose upper lip hangs in
+    front of the lower one's top): near the parting the one that looks down is the upper lip's, the one that looks up the
+    lower's; elsewhere the height decides. 1 upper, 2 lower, 0 neither."""
+    P, T = G.positions(head), np.asarray(model_tris(head))
+    n = np.zeros_like(P)
+    f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+    for k in range(3):
+        np.add.at(n, T[:, k], f)
+    key = {}
+    for i, q in enumerate(np.round(P, 1)):  # (one point drawn by several pieces)
+        key.setdefault(tuple(q), []).append(i)
+    for v in key.values():
+        n[v] = n[v].sum(0)
+    ny = n[:, 1] / (np.linalg.norm(n, axis=1) + 1e-9)
+    line = mouth - drop * P[:, 0] ** 2
+    above = P[:, 1] - line
+    up = np.where((np.abs(above) < overlap) & (np.abs(ny) > .3) & (P[:, 2] > 76), ny < 0, above >= 0)
+    lip = (np.abs(P[:, 0]) < half) & (np.abs(above) < 14) & (P[:, 2] > 30)
+    return np.where(lip, np.where(up, 1, 2), 0)
+
+
+def whole_lip(P, shapes, sides, mouth, drop=.0035, wide=6.0, slots=range(1, 9)):
+    """The lower lip moves as one piece (facing_sides): its top and its inner side with its front at the same place across,
+    which the nearest points of another head left behind, so that it came out like a tongue."""
+    line = mouth - drop * P[:, 0] ** 2
+    low = np.nonzero((sides == 2) & (P[:, 1] > line - 13))[0]
+    front = [i for i in low if P[i, 1] > line[i] - 7 and P[i, 2] > P[low][np.abs(P[low, 0] - P[i, 0]) < 3][:, 2].max() - 5]
+    w = np.exp(-((P[low, 0][:, None] - P[front, 0][None]) / wide) ** 2)
+    w /= w.sum(1, keepdims=True)
+    share = np.clip((P[low, 1] - line[low] + 13) / 5, 0, 1)[:, None]
+    for k in slots:
+        if k >= len(shapes) or not shapes[k]:
+            continue
+        D = np.array([shapes[k].get(int(i), (0, 0, 0)) for i in range(len(P))], float)
+        new = D[low] * (1 - share) + (w @ D[front]) * share
+        for i, d in zip(low, new):
+            shapes[k][int(i)] = tuple(d)
+    return shapes
+
+
 def carry_shapes(S, E, shapes, k=4, near=5.0, far=12.0, lip_x=20.0, lip_band=14.0, skin_mouth=None,
                  eye_r=(18.0, 11.0), mouth_gain=1.0, threshold=0.2, slots=None, inside=6.0, face_gain=1.0, eye_gain=1.0,
                  skin_tris=None, event_tris=None, skin_sides=None):
@@ -548,7 +589,7 @@ def _front(Q, tris, xs, ys):
     return out
 
 
-def field_blink(head, eyes_y=1722.0, close=0.72, overshoot=0.02, top=0.80, low=0.45, shell=(7.0, 13.0)):
+def field_blink(head, eyes_y=1722.0, close=0.72, overshoot=0.02, top=0.80, low=0.45, shell=(7.0, 13.0), least=50):
     """The blink as one smooth movement of the space round each eye (DevJunior, 22.12.2026, pictures of the opening: "no
     se ven muy esteticos los parpados en algunas cinematicas"). synth_blink turned small pieces of the skin as if they
     were lash cards and clamped every point past the fitted rim to the same turn: the closing lid had lumps and a ragged
@@ -567,10 +608,10 @@ def field_blink(head, eyes_y=1722.0, close=0.72, overshoot=0.02, top=0.80, low=0
         for side in (1, -1):
             Q = P[u]
             Q = Q[(Q[:, 0] * side > 5) & (np.abs(Q[:, 1] - eyes_y) < 35) & (Q[:, 2] > 30)]
-            if len(Q) < 50:
+            if len(Q) < least:
                 break
             c, r, e = _sphere(Q)
-            if not 8 < r < 25 or e > 0.1 * r:
+            if not 8 < r < 25 or e > (0.1 if least >= 50 else 0.16) * r:
                 break
             fits.append((c, r))
         if len(fits) == 2 and (best is None or len(u) > best[0]):
@@ -589,7 +630,7 @@ def field_blink(head, eyes_y=1722.0, close=0.72, overshoot=0.02, top=0.80, low=0
         near = used[(np.abs(q[used, 0]) < 26) & (np.abs(phi[used]) < 1.45) & (q[used, 2] > 0) & (r[used] < R + shell[1])]
         # the opening as it is seen from the front: per column the highest and lowest point where the ball is before the skin
         xs, ys = np.arange(-R - 3, R + 3, 1.0), np.arange(-R, R, 0.4)
-        skin = _front(q, T, xs, ys)
+        skin = _front(q, T if least >= 50 else max(parts, key=len), xs, ys)  # (lash cards may lie across the opening)
         seen = _front(q, parts[ek], xs, ys) > skin
         bx, fu, fl = [], [], []
         for i, x_ in enumerate(xs):
@@ -683,9 +724,13 @@ def main(argv=None):
     ap.add_argument("--face-gain", type=float, default=1.0, help="the eyes', brows' and cheeks' shapes (10..28) times this")
     ap.add_argument("--slots", default="1-28", help="the shape slots to fill (the others stay empty; fewer bytes); "
                     "default all")
-    ap.add_argument("--blink", choices=("own", "event"), default="own", help="slot 9, the blink: made for the skin's "
+    ap.add_argument("--blink", choices=("own", "event", "field"), default="own", help="slot 9, the blink: made for the skin's "
                     "own lids (synth_blink, default) or carried over from the event's head like the others (tears "
                     "lids shaped otherwise)")
+    ap.add_argument("--eyes", type=float, default=1722.0, help="the height of the skin's eyes, for --blink field (field_blink; "
+                    "its eyeballs a part of their own)")
+    ap.add_argument("--facing", action="store_true", help="the lips overlap: told apart by where they look (facing_sides; "
+                    "needs --mouth)")
     ap.add_argument("--no-mouth-inside", action="store_true", help="leave the lips' inner faces' normals as they are "
                     "(see mouth_inside; run the tool on a head without them turned, else they turn once more)")
     ap.add_argument("--threshold", type=float, default=0.2, help="smaller movements are left out (model units)")
@@ -711,15 +756,22 @@ def main(argv=None):
         for part in a.slots.split(","):
             lo, _, hi = part.partition("-")
             slots.update(range(int(lo), int(hi or lo) + 1))
-    shapes, ls, le = carry_shapes(S, E, ev_shapes, skin_tris=model_tris(head),
+    shapes, ls, le = carry_shapes(S, E, ev_shapes, skin_tris=model_tris(head), lip_x=26.0 if a.facing else 20.0,
+                                  skin_sides=facing_sides(head, a.mouth) if a.facing else None,
                                   event_tris=model_tris(LAST_EVENT_BLOB) if LAST_EVENT_BLOB else None,
                                   skin_mouth=a.mouth, mouth_gain=a.mouth_gain,
                                   threshold=a.threshold, slots=slots, face_gain=a.face_gain, eye_gain=a.eye_gain)
+    if a.facing:
+        shapes = whole_lip(np.asarray(S, float), shapes, facing_sides(head, a.mouth), a.mouth)
     if a.blink == "own" and (slots is None or 9 in slots) and len(shapes) > 9:
         blink, line = synth_blink(head)
         print(line)
         if blink:
             shapes[9] = {v: d for v, d in blink.items() if max(abs(c) for c in d) > a.threshold}
+    if a.blink == "field" and len(shapes) > 9:
+        blink, line = field_blink(head, a.eyes, least=12)
+        print(line)
+        shapes[9] = {v: d for v, d in blink.items() if max(abs(c) for c in d) > a.threshold}
     print("landmarks (event -> skin): " + ", ".join("%s %.0f -> %.0f" % (q, le[q], ls[q])
                                                    for q in ("chin", "mouth", "nose", "eyes")))
     if not a.no_mouth_inside:

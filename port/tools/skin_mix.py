@@ -45,6 +45,22 @@ def pieces(P):
     return np.array([find(f[0]) for f in F])
 
 
+def slim(P):
+    """A jacket or armour cut for a broader body: chest and sleeves nearer to ours, the collar and the hem's length as they are."""
+    Q = np.asarray(P, float).copy().reshape(-1, 3)
+    x, y, z = Q.T.copy()
+    ax = np.abs(x)
+    trunk = A.smooth((230 - ax) / 70) * A.smooth((y - 960) / 80) * A.smooth((1610 - y) / 50)
+    Q[:, 0] = x * (1 - .05 * trunk)
+    Q[:, 2] = z + (z + 18) * -.11 * trunk
+    arm = A.smooth((ax - 165) / 60) * A.smooth((y - 1330) / 60)
+    k = A.curve(ax, [(160, 1), (200, .94), (260, .86), (440, .84), (560, .88), (640, .95), (700, 1)]) - 1
+    Q[:, 1] += (y - A.AXIS_Y) * k * arm
+    Q[:, 2] += (Q[:, 2] - A.AXIS_Z) * k * arm
+    Q[:, 1] -= 9 * A.smooth((y - 1520) / 50) * A.smooth((ax - 100) / 50) * A.smooth((300 - ax) / 80)
+    return Q.reshape(np.shape(P))
+
+
 def boxed(c, box):
     P, N, t, w = c
     g, keep = pieces(P), np.zeros(len(P), bool)
@@ -168,6 +184,16 @@ def black_leather(big):
     return out * (1 - fur) + (lum * .42) * np.array([.95, .98, 1.05]) * fur
 
 
+def blank(image):
+    """An 8x8 picture with the header of `image`, for one that nobody uses."""
+    from PIL import Image
+    hd = bytearray(image[0])
+    struct.pack_into(">HHI", hd, 0, 8, 8, 14)
+    struct.pack_into(">II", hd, 0x14, 1, 1)
+    hd[0x21] = hd[0x22] = 0
+    return G.encode_image(Image.new("RGBA", (8, 8), (40, 40, 40, 255)), bytes(hd))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("base")
@@ -203,6 +229,8 @@ def main():
         for p, P, N, t, w in B.model_corners(E[e]):
             k = (e, E[e][p + 0xC])
             if k in over:
+                P = slim(P)
+            if k in over:
                 vest.append(P)
             if k in keep:
                 c = (P, N, t, w) if keep[k] is None else boxed((P, N, t, w), keep[k])
@@ -237,7 +265,7 @@ def main():
                 continue
             c, how = (P, N, t, w), ""
             for o in opt:
-                if o in ("sit", "chain", "sitarms", "collar"):
+                if o in ("sit", "chain", "sitarms", "collar", "slim"):
                     how = o
                 elif "," in o:
                     c = boxed(c, [float(x) for x in o.split(",")])
@@ -246,7 +274,9 @@ def main():
             P, N, t, w = c
             if not len(P):
                 continue
-            if how == "collar":
+            if how == "slim":
+                P = slim(P)
+            elif how == "collar":
                 P = collar(P, np.concatenate(vest))
             elif how == "sitarms":
                 P, w = A.sit(P, w, arms, 256, even=40.0)

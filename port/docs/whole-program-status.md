@@ -27953,3 +27953,7 @@ DevJunior: „en la versión de chaqueta falta cambiar texturas y el pantalón c
 ### 01.01.2027 (119): Dieselbe Hose in allen drei Kostümen
 
 DevJunior: „En todos debes de tener el pantalón del mismo estilo“. Paket v4: auch `pl09` (Rüstung) trägt Hose, Gürtel, Taschen und Stiefel der Skin Tony; Teile der Rüstung am alten Gürtel fallen weg. Formatvergleich aller drei: 0 Abweichungen, alle unter 8.388.608 Bytes; auf dem Gerät ungetestet.
+
+### 01.01.2027 (120): Skin Tony: Proportionen, Mund, Hals
+
+DevJunior (17 Bilder vom Telefon): „se ve raro el dante, con esas proporciones y luego no habla“. Ursachen: Arme 15–25 % dicker als beim eigenen Leon; das Gesicht lag im Körpermodell, das Spiel bewegt die Formen des Kopfmodells (Eintrag 2); die Normalen des Halses zeigten nach oben (zu hell). Neu `port/tools/skin_face_alive.py`: Gesicht nach Eintrag 2, Haare nach Eintrag 5, Augäpfel und Wimpern als eigene Teile, Hals-Normalen ringsum, Haar-Innenseiten im Schatten. `skin_shapes.py`: `--facing` (überlappende Lippen nach Blickrichtung getrennt, Unterlippe als Ganzes) und `--blink field --eyes`. `skin_athletic.py`: schlankere Kurven, Haut bis zum Grund des V-Ausschnitts, Anhänger kleiner. `skin_mix.py`: Jacke und Schulterteile enger. Paket v5, Formatvergleich aller drei: 0 Abweichungen; Mundformen und Blinzeln nur im eigenen Betrachter gesehen, auf dem Gerät ungetestet. Kein Eingriff in die App.
