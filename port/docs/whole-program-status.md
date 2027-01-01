@@ -27965,3 +27965,7 @@ DevJunior: „le puedes poner el arnés a la chaqueta oscura“, dann „como si
 ### 01.01.2027 (122): Futter der Jacke kam durch das Leder
 
 DevJunior (zwei Bilder aus dem Studio): „algunas zonas salen“. Das Futter der Jacke lag an den Seiten bis 19 mm außerhalb der Außenhaut (grobe Dreiecke; das Spiel blendet Rückseiten aus, das Studio zeichnet beide). `skin_mix.py`: `lining` schiebt es darunter, das Hemd bleibt sechs Reihen weit unter der Jacke stehen, Haare sitzen tiefer im Kragen. Bilder (Nummer, Größe, Aufteilung) unverändert, eigene Bemalung aus dem Studio passt weiter. Auf Wunsch trägt die Rüstung (`pl09`) keine Ellbogenschützer mehr. Paket v7: Formatvergleich `pl00` und `pl09` 0 Abweichungen; auf dem Gerät ungetestet.
+
+### 01.01.2027 (123): Haare und Haut aus einer PC-Spielerdatei
+
+DevJunior schickte einen PC-Mod (`.pac`: MOD-Modell, DDS-Bilder) „para mejorar la cara y cabello“. Neu `port/tools/skin_head_dress.py`: liest das Format, legt die Haare über die gemeinsamen Punkte beider Gesichter an, rundet Kopf und Haare (PN-Unterteilung, offene Kanten bleiben), Haut- und Haarbild 1024, Strähnen an den Haarknochen des Spiels, Innenseiten im Schatten, Kragen hält die Haare. Mundformen und Blinzeln danach neu (`skin_shapes.py`). Paket v8: Formatvergleich aller drei 0 Abweichungen; Datenteile 8.094.816 (`pl00`), 6.463.296 (`pl08`), 7.424.064 Bytes (`pl09`, Hosenbild halbiert; Grenze 8.388.608). Etwa 9.500 Dreiecke mehr je Kostüm. Auf dem Gerät ungetestet.
