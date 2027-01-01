@@ -71,12 +71,15 @@ void drop()
     gWaveCount = gKeyCount = 0;
 }
 
-// the tables of the pack's file, once per path
+unsigned gMissed;  // the moment the file could not be read in (re4_mod_try), 0: it was
+
+// the tables of the pack's file, once per path; one that could not be read just then again later
 void readTables()
 {
-    if (strcmp(gPath, gRead) == 0) {
+    if (strcmp(gPath, gRead) == 0 && (!gMissed || gMissed == re4_mod_try())) {
         return;
     }
+    gMissed = 0;
     snprintf(gRead, sizeof(gRead), "%s", gPath);
     drop();
     if (!gPath[0]) {
@@ -86,6 +89,7 @@ void readTables()
     unsigned char h[12];
     if (!f || fread(h, 1, 12, f) != 12 || memcmp(h, "WSD1", 4) != 0) {
         re4_log("weapon sounds: %s is not a weapons.dat", gPath);
+        gMissed = f ? 0 : re4_mod_try();
         if (f) {
             fclose(f);
         }
@@ -146,8 +150,11 @@ const int16_t* wavePcm(Wave& w)
             fclose(f);
         }
         if (!d) {
-            re4_log("weapon sounds: a wave of %s cannot be read, the game's own sounds stay", gRead);
-            gKeyCount = 0;
+            // (31.12.2026) this one sound the game's own this time; one failure silenced the whole pack until the app's next start
+            static int said;
+            if (said++ < 5) {
+                re4_log("weapon sounds: a wave of %s cannot be read now, the game's own sound plays", gRead);
+            }
             return 0;
         }
         w.pcm = d;
@@ -215,6 +222,18 @@ int re4_weapon_sound_bank(void)
 const char* re4_weapon_sound_path(void)
 {
     return gPath;
+}
+
+// mod_preload.cpp: the whole pack into memory: 1 there, 0 no pack has one, -1 something could not be read (tried again)
+int re4_weapon_sound_preload(void)
+{
+    readTables();
+    for (unsigned i = 0; i < gWaveCount; i++) {
+        if (!wavePcm(gWaves[i])) {
+            return -1;
+        }
+    }
+    return gMissed ? -1 : gKeyCount > 0;
 }
 
 // the pack's sound for number `no` of weapon file `bank` (0 the player's block) at `gain` (4096 = 1): its id, 0 when

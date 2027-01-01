@@ -27884,3 +27884,12 @@ DevJunior: „No se mueve el arnés“ (Bild der v4: schwarzer Fleck auf der Sch
 - Ursache: Der Gurt ist kein eigenes Teil, sondern lose Stücke im Teil der Weste, an der Schulter auf gleicher Höhe (0 bis -1 mm). Er bekam seine Gewichte vom Hemd statt von der Weste und sank ein.
 - `skin_vest.py`: trennt die Stücke von der Außenseite der Weste, nimmt deren Gewichte an der Stelle darunter und hebt den Gurt bis zu 9 mm an, geglättet; die Schnallen gehen mit.
 - Tests: Bilder im Stehen, Gehen, verletzt und Zielen; Formatvergleich ohne Abweichung. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (108): Die Mods werden am Titel gelesen und bleiben das ganze Spiel
+
+DevJunior: „sigue perdiendo los mods instalados … que se carguen desde el inicio y ya queden preinstalados para toda la campaña“.
+- Befund im Bericht von 17:29: installiert blieb alles (gleiche Liste in beiden Sitzungen), aber jedes Teil wurde erst beim ersten Gebrauch mitten im Raum gelesen. Konnte eine einzige Welle der Waffentöne gerade nicht gelesen werden, war das ganze Paket bis zum Neustart der App still; Dr. Salvadors Skin wurde nach einem Fehler nie wieder versucht. Lebensring und Kürzel-Kreuz wurden ständig weggelegt und neu gelesen.
+- `mod_preload.cpp`: ab Bild 30 je Bild ein Teil: Bewegungen, Schläge, Nahkampf, Reaktionen, Finisher, Gegenstände, Dr. Salvador, alle Waffentöne, Ton der Schnellplätze. Zu Beginn jedes Raums alle geprüft, Fehlendes neu gelesen, eine Zeile „mods kept“ im Protokoll.
+- `weapon_sound.cpp`, `salvador_skin.cpp`: Fehler werden wieder versucht; eine beschädigte Skin wird erkannt und neu gelesen. `title_scene.cpp`: Lebensring und Kreuz bleiben liegen (Kreuz bis zu den Spielständen oder Optionen, die denselben Platz nehmen).
+- Nicht vorab: Leons Skin, Waffen, Gegner und Räume. Die gibt das Spiel selbst bei jedem Raum oder Waffenwechsel frei und liest sie neu, aus der Datei des Mods.
+- Tests: Töne spielen weiter, wenn die Datei weg ist; eine fehlende Welle stört die anderen nicht; gelöschter Kopf von Salvadors Skin wird repariert; alle echten Pakete zusammen vorab gelesen. i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.

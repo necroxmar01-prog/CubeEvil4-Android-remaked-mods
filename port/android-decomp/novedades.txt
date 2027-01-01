@@ -1,5 +1,6 @@
 [es]
 - Versión 1.4.1.
+- Los mods se cargan al abrir el juego y se quedan cargados toda la partida: animaciones, golpes, remates, reacciones, objetos, Dr. Salvador, sonidos de armas y HUD. Al entrar en cada zona se revisan, y si falta alguno se vuelve a cargar.
 - Corregido: el juego podía quedarse en negro al entrar en una zona, por ejemplo al pasar al pueblo. Al liberar la memoria de un mod se borraba el principio del que estaba al lado.
 - Corregido: los sonidos de armas de los mods dejaban de oírse después de cambiar de arma.
 - El chaleco de la skin Leon RE6 Remake y su arnés siguen a los hombros (versión 5).
@@ -62,6 +63,7 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- Mods load when the game opens and stay loaded for the whole game: animations, strikes, finishers, reactions, items, Dr. Salvador, weapon sounds and HUD. They are checked at every area, and a missing one is loaded again.
 - Fixed: the game could stay black when entering an area, for example on the way to the village. Freeing one mod's memory cleared the beginning of the one next to it.
 - Fixed: the mods' weapon sounds went silent after changing weapons.
 - The vest of the Leon RE6 Remake skin and its harness follow the shoulders (version 5).

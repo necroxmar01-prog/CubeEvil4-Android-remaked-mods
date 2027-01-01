@@ -1881,6 +1881,9 @@ int re4_react_zone_count(int zone);
 void re4_ganado_attack(void* em, int kind, void** m0, void** m1, int* flag, int* frame);
 void re4_react_set(int v);
 void re4_mod_salvador_path_set(const char* path);
+int re4_salvador_damage_probe(void);
+int re4_mod_preload_all(const char* when);
+int re4_weapon_sound_preload(void);
 int re4_salvador_probe(void);
 void re4_mod_items_path_set(const char* path);
 int re4_mod_items_probe(int row, int* item, int* kind);
@@ -3090,6 +3093,21 @@ static void testWeaponSound()
         mix();
     }
     CHECK(lr[0] >= 5000 && lr[0] <= 8000);  // five at once, the others fading out
+    // the whole pack is kept from the start (mod_preload.cpp): the file may be gone
+    CHECK(re4_mod_preload_all("the test") == 0 && re4_weapon_sound_preload() == 1);
+    remove(p.c_str());
+    CHECK(re4_weapon_sound_play(7, 0, 4096) != 0 && re4_weapon_sound_play(0, 0x14, 4096) != 0);
+    // one wave that cannot be read does not silence the others, and is there once it can be
+    const std::string r = std::string(root) + "/late.dat";
+    writeFile(r, f.data(), f.size());
+    re4_weapon_sound_path_set(r.c_str());
+    CHECK(re4_weapon_sound_play(7, 1, 4096) == 0);  // the tables alone
+    writeFile(r, f.data(), at + 12800);
+    CHECK(re4_weapon_sound_play(7, 0x20, 4096) == 0 && re4_weapon_sound_preload() == -1);
+    CHECK(re4_weapon_sound_play(7, 0, 4096) != 0);
+    writeFile(r, f.data(), f.size());
+    CHECK(re4_weapon_sound_play(7, 0x20, 4096) != 0 && re4_weapon_sound_preload() == 1);
+    remove(r.c_str());
     f[12 + 2] = 9;  // a sound of a wave that is not there
     const std::string q = std::string(root) + "/bad.dat";
     writeFile(q, f.data(), f.size());
@@ -3929,7 +3947,29 @@ static void testFinish()
         const int points = re4_salvador_probe();
         re4_log("  finishers: %s: Dr. Salvador's skin of %d points", real, points);
         bad |= points < 100 || points > 40000 ? 0x200000 : 0;
+        bad |= re4_salvador_damage_probe() != 1 || re4_salvador_probe() != points ? 0x200000 : 0;
         re4_mod_salvador_path_set("");
+    }
+    // all of a campaign's packs at once, as the start reads them (mod_preload.cpp; RE4_TEST_KEPT=folder with their files)
+    if (const char* kept = getenv("RE4_TEST_KEPT")) {
+        const std::string k = std::string(kept) + "/";
+        re4_mod_move_path_set((k + "move.dat").c_str());
+        re4_mod_fists_path_set((k + "fists.dat").c_str());
+        re4_mod_react_path_set((k + "react.dat").c_str());
+        re4_mod_finish_path_set((k + "finish.dat").c_str());
+        re4_mod_melee_path_set((k + "melee.dat").c_str());
+        re4_mod_salvador_path_set((k + "salvador.dat").c_str());
+        re4_weapon_sound_path_set((k + "weapons.dat").c_str());
+        bad |= re4_mod_preload_all("the packs") != 0 ? 0x200000 : 0;
+        bad |= re4_mod_preload_all("a room") != 0 ? 0x200000 : 0;
+        re4_mod_move_path_set("");
+        re4_mod_fists_path_set("");
+        re4_mod_react_path_set("");
+        re4_mod_finish_path_set("");
+        re4_mod_melee_path_set("");
+        re4_mod_salvador_path_set("");
+        re4_weapon_sound_path_set("");
+        re4_mod_preload_all("without packs");
     }
     // item models of a pack (mod_items.py; RE4_TEST_ITEMS_DAT=path[:path..]): every row a model with points, then the game's
     // own reader is fed a file that is none (it must be left alone)

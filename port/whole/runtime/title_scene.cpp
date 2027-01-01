@@ -322,6 +322,12 @@ void frameHook(unsigned)
         if (!p.at || ++p.idle <= kKeep || gKeepOpen != 0) {
             continue;
         }
+        // (DevJunior, 31.12.2026: "que se carguen desde el inicio y ya queden") the life ring and the shortcuts stay for the whole
+        // game: they were read anew after every event and every use of the cross
+        if (p.set == kLifeRing || p.set == kCrossOnly || p.set == kCrossSet) {
+            p.idle = kKeep;
+            continue;
+        }
         re4_mod_em_release(p.at);
         p.at = 0;
         if (&p != gPlaces) {

@@ -1048,6 +1048,13 @@ void hook()
 
 extern "C" {
 
+// mod_preload.cpp: read now if it is not yet; 1 there, 0 no pack has one, -1 it could not be read (tried again)
+int re4_finish_preload(void)
+{
+    load();
+    return gMissed ? -1 : gCount > 0;
+}
+
 // 1 while Leon plays his half of a finisher or an escape (breath.cpp)
 int re4_finish_live(void)
 {

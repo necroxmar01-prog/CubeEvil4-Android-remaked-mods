@@ -263,6 +263,18 @@ u16* text(int which, int lang)
 
 extern "C" {
 
+// mod_preload.cpp: read now if it is not yet; 1 there, 0 no pack has one, -1 it could not be read (tried again)
+int re4_items_preload(void)
+{
+    load();
+    for (int i = 0; i < gReads; i++) {
+        if (gMissed[i]) {
+            return -1;
+        }
+    }
+    return gRows > 0;
+}
+
 // Patch 1019 (item_model.cpp, puzzle.cpp, ss_main.cpp): the mods' model of an item (kinds above); 0: the game's own
 int re4_mod_item_model(int item, int kind, void** bin, void** tpl)
 {

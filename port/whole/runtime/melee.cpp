@@ -1260,6 +1260,13 @@ bool suplexIn(const PlArc* arc)
 
 extern "C" {
 
+// mod_preload.cpp: read now if it is not yet; 1 there, 0 no pack has one, -1 it could not be read (tried again)
+int re4_melee_preload(void)
+{
+    load();
+    return gMissed ? -1 : gMods[0] > 0 || gMods[1] > 0 || gBoxMot != 0;
+}
+
 // runtime/finisher_cam.cpp (the kicks' camera): the 2023 game's clip of the mod's kick `mot` is (melee.dat: on a standing
 // enemy 0900 + its variant, re9_finisher_pack.py KICKS_STANDING; on a kneeling one 9904 + its variant), 1 the mod's
 // parry answer, 0 another motion

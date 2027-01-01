@@ -27,6 +27,7 @@
 extern "C" void re4_pad_live(const Re4CorePad* pad);
 extern "C" unsigned re4_pad_rumble(void);
 extern "C" void re4_add_frame_hook(void (*hook)(unsigned));
+extern "C" void re4_mod_preload_tick(unsigned frame);  // mod_preload.cpp
 extern "C" int re4_log_tail(char* out, int size);
 extern "C" void re4_state_trace_reconfigure(void);
 // runtime/cheats.cpp
@@ -581,6 +582,7 @@ int re4_core_start_entry(int (*entry)(void))
         return gState == RE4_CORE_RUNNING;
     }
     re4_add_frame_hook(frameHook);
+    re4_add_frame_hook(re4_mod_preload_tick);
     // the app sets the test switches (RE4_PAD_UNTIL_ROOM ...) after loading
     re4_state_trace_reconfigure();
     pthread_attr_t attr;

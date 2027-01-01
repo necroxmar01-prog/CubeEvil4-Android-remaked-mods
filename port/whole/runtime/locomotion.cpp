@@ -2555,6 +2555,13 @@ void watch(unsigned)
 
 extern "C" {
 
+// mod_preload.cpp: read now if it is not yet; 1 there, 0 no pack has one, -1 it could not be read (tried again)
+int re4_move_preload(void)
+{
+    load();
+    return gMissed ? -1 : gCount > 0;
+}
+
 void re4_move_set(int v)
 {
     v = v ? 1 : 0;

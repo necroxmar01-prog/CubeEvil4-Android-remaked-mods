@@ -183,6 +183,20 @@ const char* re4_mod_sound_path(void)
     return gPath;
 }
 
+// The sound into memory (mod_preload.cpp too): 1 there, 0 no pack has one, -1 it could not be read
+int re4_mod_sound_preload(void)
+{
+    if (strcmp(gPath, gLoaded) != 0) {
+        snprintf(gLoaded, sizeof(gLoaded), "%s", gPath);
+        unsigned frames = 0;
+        int16_t* s = gPath[0] ? readWav(gPath, &frames) : 0;
+        gPos.store(-1);
+        gFrames.store(s ? frames : 0);
+        gSound.store(s);  // the one before stays allocated (see above)
+    }
+    return !gPath[0] ? 0 : gSound.load() ? 1 : -1;
+}
+
 // runtime/quick_slots.cpp: a press equipped a weapon or put it away. volume: the effects' percent (0..100).
 // 1 when a sound starts.
 int re4_mod_sound_play(int volume)
@@ -190,14 +204,7 @@ int re4_mod_sound_play(int volume)
     if (!gPath[0] || volume <= 0) {
         return 0;
     }
-    if (strcmp(gPath, gLoaded) != 0) {
-        snprintf(gLoaded, sizeof(gLoaded), "%s", gPath);
-        unsigned frames = 0;
-        int16_t* s = readWav(gPath, &frames);
-        gPos.store(-1);
-        gFrames.store(s ? frames : 0);
-        gSound.store(s);  // the one before stays allocated (see above)
-    }
+    re4_mod_sound_preload();
     if (!gSound.load() || !gFrames.load()) {
         return 0;
     }

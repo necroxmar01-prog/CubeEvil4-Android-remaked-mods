@@ -289,6 +289,34 @@ void re4_mod_place_keep(const void* p)
     re4_log("mods: the block at %p kept when the game frees its module", p);
 }
 
+// For the log (mod_preload.cpp): the bytes taken, the largest free piece, the blocks
+void re4_mod_place_state(unsigned long* used, unsigned long* largest, int* blocks)
+{
+    pthread_mutex_lock(&gLock);
+    *used = *largest = 0;
+    *blocks = 0;
+    if (gBase) {
+        unsigned long at = gBase;
+        for (;;) {  // from block to block, in their order
+            const Block* next = 0;
+            for (const Block& b : gBlock) {
+                if (b.at >= at && b.at && (!next || b.at < next->at)) {
+                    next = &b;
+                }
+            }
+            const unsigned long end = next ? next->at : gBase + kMotions;
+            *largest = end > at && end - at > *largest ? end - at : *largest;
+            if (!next) {
+                break;
+            }
+            *used += next->size;
+            ++*blocks;
+            at = next->at + next->size;
+        }
+    }
+    pthread_mutex_unlock(&gLock);
+}
+
 // 1 when `size` bytes from p lie in the place (taken).
 int re4_mod_place_holds(const void* p, unsigned long size)
 {

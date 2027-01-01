@@ -1231,6 +1231,13 @@ void start(cPlayer* pl, int slot)
 
 extern "C" {
 
+// mod_preload.cpp: read now if it is not yet; 1 there, 0 no pack has one, -1 it could not be read (tried again)
+int re4_fists_preload(void)
+{
+    load();
+    return gMissed ? -1 : gRows > 0;
+}
+
 // Patch 0928 through runtime/finisher.cpp re4_ground_prompt (em10 DownWakeWait, each frame a Ganado lies on the floor):
 // noted for the ground blow
 void re4_fists_lying(void* p)

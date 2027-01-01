@@ -24,6 +24,7 @@ extern "C" void re4_log(const char* fmt, ...);
 extern "C" const char* re4_mod_salvador_path(void);  // runtime/dvd.cpp
 extern "C" void* re4_mod_place_alloc(unsigned long size, const char* what);  // runtime/mod_place.cpp
 extern "C" int re4_mod_em_release(const void* p);
+extern "C" unsigned re4_mod_try(void);
 
 namespace {
 
@@ -39,12 +40,27 @@ u32 be32(const u8* p)
     return (u32) p[0] << 24 | (u32) p[1] << 16 | (u32) p[2] << 8 | p[3];
 }
 
+unsigned gMissed;  // the room it could not be read in (re4_mod_try), 0: it was, or is no skin of his
+
+// A model's version word, in the order of this machine once the converter has been over it (model.cpp cModInfoMgr::create)
+bool sound()
+{
+    u32 v;
+    memcpy(&v, (const u8*) gBody + 0x3C, 4);
+    return v == 0x20010801 || v == 0x20030818;
+}
+
 void load()
 {
     const char* path = re4_mod_salvador_path();
-    if (strcmp(path, gRead) == 0) {
+    const bool same = strcmp(path, gRead) == 0;
+    if (same && gBody && !sound()) {
+        re4_log("salvador: his skin at %p is damaged: read again", gBody);
+        re4_mod_em_release(gPlace);
+    } else if (same && (!gMissed || gMissed == re4_mod_try())) {
         return;
     }
+    gMissed = 0;
     snprintf(gRead, sizeof(gRead), "%s", path);
     // (another pack's skin while the old one may still be drawn: its place is kept, a room on nothing refers to it)
     gBody = gTpl = 0;
@@ -73,6 +89,7 @@ void load()
         if (place) {
             re4_mod_em_release(place);
         }
+        gMissed = whole ? 0 : re4_mod_try();
         return;
     }
     DvdHeader h;
@@ -90,6 +107,23 @@ void load()
 }  // namespace
 
 extern "C" {
+
+// mod_preload.cpp: read now if it is not yet; 1 there, 0 no pack has one, -1 it could not be read (tried again)
+int re4_salvador_preload(void)
+{
+    load();
+    return gBody ? 1 : gMissed ? -1 : 0;
+}
+
+// The runtime test: his skin's head wiped as on 31.12.2026: 1 when the next look reads it again
+int re4_salvador_damage_probe(void)
+{
+    if (!gBody || !gPlace) {
+        return 0;
+    }
+    memset(gPlace, 0, 0x300);
+    return !sound() && re4_salvador_preload() == 1 && sound() ? 1 : 0;
+}
 
 // Patch 1000 (em10.cpp em10_R0_Init, after the module's Em10SetFunc filled the model table): the chainsaw man's body
 // and textures the skin's, no head, hands or sack of their own
