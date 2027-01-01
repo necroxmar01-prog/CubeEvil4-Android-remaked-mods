@@ -1,0 +1,25 @@
+# Patch 1068 (mods; DevJunior, 01.01.2027: "quiero que tambien ese remate se pueda en algunos boses ganados y en la primera zona y en
+# los del culto del castillo"). Not a bug of the prototype: a port feature of the mods. em10.cpp em10LostHead: the head that the shot of
+# a finisher takes (patch 1067) also goes where the game keeps it from a bullet: the first area (r100), the masked and helmeted, the
+# chainsaw men, the Garrador, the gatling man (runtime/finisher.cpp re4_finish_bursts; not the merchant). One drawn whole, or whose
+# archive has no stump, gets none (em10HeadSet halts on a model that is none): his head's joint goes instead (re4_finish_no_stump).
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -17728,7 +17728,7 @@
+     if ((w->Be_flg & 0x80) && !w->pCore) {
+         no = 1;
+     }
+-    if (no) {
++    if (no && !re4_finish_bursts(em)) { /* port: patch 1068 */
+         if (b == 0) {
+             em10BloodSet(em, 0);
+         }
+@@ -17775,7 +17775,7 @@
+         }
+         break;
+     }
+-    em10HeadSet(em, 1);
++    if (!re4_finish_no_stump(em)) em10HeadSet(em, 1); /* port: patch 1068 */
+     if (a == 3) {
+         EstSet(em, -1, 0, 0, EFF_EM10, 0x78, 0, ESP_CORE_KIND_NONE, em, 0);
+     } else if (Ctrl12Ck(w->pCtrlGroup, CTRL12_ID_BIGEFF)) {

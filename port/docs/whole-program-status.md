@@ -28001,3 +28001,7 @@ DevJunior: „las actualizaciones no se instalan sobre la anterior y queda expue
 ### 01.01.2027 (131): Kopfschuss im Finisher
 
 DevJunior: „cuando León dispare la cabeza del ganado explote“. Alle Paare mit Schuss (`c2`, `c3c`, `c4b2`, `c5b`) zielen auf den Kopf (in den Bewegungen gezeichnet und angesehen). Patch 1067 (em10.cpp `Dm_NeckBreak`) ruft im Bild nach dem Schuss das `em10LostHead` des Spiels auf, mit dessen eigenen Regeln: kein Kopfverlust im ersten Haus (r100), bei gepanzerten und besonderen Typen. `re4_finish_head` in `finisher.cpp`. Host-Test: 0 Fehler mit genug Platz in `/tmp` (i686, x86_64); der Mod-Austausch im Test braucht mehr als 170 MB frei. Das Platzen selbst ist auf dem PC nicht gezeigt (keine Discdaten), auf dem Gerät ungetestet.
+
+### 01.01.2027 (132): Schuss-Finisher an starken Ganados, Kopf weg auch in r100 und im Kult
+
+DevJunior: „en algunos boses ganados y en la primera zona y en los del culto del castillo“. Patch 1068: der Kopf geht beim Finisher-Schuss auch dort, wo `em10LostHead` ihn sonst schont (r100, Maske/Helm, Kettensäge, Garrador, Gatling), außer beim Händler (Typ 6, kein Modell ohne Kopf). Wer kein solches Modell hat (Typen 2, 10, 13, 0x16, Salvador-Skin), verliert ihn über das Kopfgelenk (Maßstab 0,01 je Bild). Eigene Aufforderung für starke Ganados ab 25 % Leben, bis 2 m vor Leon, freie Sicht, Schuss im Magazin (`bossReady`). Kultisten hatten die Finisher schon. Host-Tests 0 Fehler (i686, x86_64), armhf gebaut; auf dem Gerät ungetestet.

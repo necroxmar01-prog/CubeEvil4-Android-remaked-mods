@@ -74,6 +74,7 @@ extern "C" const re4combat::Tuning* re4_combat_tuning(unsigned* version);  // ru
 extern "C" void re4_finish_cam_frame(const char* name, f32 frame);  // runtime/finisher_cam.cpp
 extern cPlayer* pPL;
 
+extern "C" int re4_salvador_skinned(void* em);  // runtime/salvador_skin.cpp
 extern "C" int re4_move_crouched(void);  // runtime/locomotion.cpp
 
 extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
@@ -116,8 +117,11 @@ bool straighten(cEm* em)
     return true;
 }
 
+void headlessFrame();
+
 void rootFrame(unsigned)
 {
+    headlessFrame();
     for (cEm* m = EmMgr.getActiveWork(); m; m = EmMgr.getNext(m)) {
         if (m->id >= 0x10 && m->id <= 0x20 && m->id != 0x18 && (m->be_flag & 1) && m->pList) {
             straighten(m);
@@ -831,9 +835,30 @@ int impactFrame(const Finish& t)
     }
 }
 
+// The joint of a head that is gone without a stump (every frame: a motion's start sets a joint's scale to 1)
+void headlessFrame();
+
 // (DevJunior, 01.01.2027: "cuando Leon dispare la cabeza del ganado explote") the one whose head the finisher's shot hits: all
 // the pairs with a shot aim at it (seen in their motions: c2 and c3c at a kneeling one's, c3c, c4b2 and c5b in the face)
 cEm* gHeadShot;
+cEm* gBursts;     // patch 1068: whose head goes now, whatever the game says of his kind
+cEm* gHeadless;   // one without a stump of his own: his head's joint is drawn in to nothing
+u32 gHeadlessId;
+
+void headlessFrame()
+{
+    gBursts = 0;  // (only within the call that takes the head)
+    cEm* em = gHeadless;
+    if (!em) {
+        return;
+    }
+    if (em->guid != gHeadlessId || !(em->be_flag & 1) || em->hp > 0 || !em->pList || em->nParts <= 4) {
+        gHeadless = 0;
+        return;
+    }
+    Vec& z = em->getPartsPtr(4)->scale;
+    z.x = z.y = z.z = 0.01f;
+}
 
 void plFinish(cPlayer* pl)
 {
@@ -1784,6 +1809,34 @@ int re4_finish_head(void* p)
         return 0;
     }
     re4_log("finisher: the shot into the head of the Ganado (type %d)", (int) em->type);
+    gBursts = em->type == 6 ? 0 : em;  // (6 the merchant: as the game has him)
+    return 1;
+}
+
+// Patch 1068 (em10LostHead): 1 for the one whom the finisher's shot hits: his head goes even where the game spares it
+int re4_finish_bursts(void* p)
+{
+    return p && p == gBursts ? 1 : 0;
+}
+
+// Patch 1068 (em10LostHead, before em10HeadSet): 1 when he has no model without a head (drawn whole: the Garrador, the gatling
+// man, the island's chainsaw man, Dr. Salvador's skin; or none that fits): then his head's joint shrinks away (headlessFrame)
+int re4_finish_no_stump(void* p)
+{
+    cEm* em = (cEm*) p;
+    if (!em || em != gBursts) {
+        return 0;
+    }
+    gBursts = 0;
+    const FREE_EM10* w = EM10_WK(em);
+    const cModelData* stump = (const cModelData*) w->mot[3];
+    const bool whole = em->type == 2 || em->type == 10 || em->type == 13 || em->type == 0x16 || re4_salvador_skinned(em);
+    if (!whole && stump && w->mot[3] != w->mot[2] && (stump->version == 0x20010801 || stump->version == 0x20030818)) {
+        return 0;
+    }
+    gHeadless = em;
+    gHeadlessId = em->guid;
+    re4_log("finisher: type %d has no stump of his own: his head's joint goes", (int) em->type);
     return 1;
 }
 
@@ -2028,6 +2081,71 @@ void lowAction(cEm* em)
     pPL->dmg.set(0, 0x1E);
 }
 
+// (DevJunior, 01.01.2027: "que tambien ese remate se pueda en algunos boses ganados") the strong ones of the Ganados' kind: the
+// chainsaw men and the sisters, the Garrador, the gatling man. They are hardly ever stunned for a prompt (the Garrador and the
+// gatling man never), so theirs comes by itself once they are down to kBossShare of their life; only the pairs with a shot
+const s32 kBossShare = 25;  // percent of his life left
+
+bool boss(cEm* em)
+{
+    return em->type == 2 || em->type == 10 || em->type == 13 || em->type == 0x16 || (em->flag & 0x10000000) || EM10_WK(em)->Wep_type == 4;
+}
+
+int bossPairs(int* out)
+{
+    int n = 0;
+    load();
+    for (int i = 0; on() && i < gCount; i++) {
+        if ((gFin[i].flags & 2) && weaponFits(gFin[i]) && pPL->Wep && WEP_OBJ(pPL) && WEP_OBJ(pPL)->bulletNum()) {
+            out[n++] = i;
+        }
+    }
+    return n;
+}
+
+bool bossReady(cEm* em)
+{
+    if (!em || !leon() || em->r_no_0 != 1 || em->id < 0x10 || em->id > 0x20 || em->id == 0x18 || !boss(em) || gLive) {
+        return false;
+    }
+    if (em->hp <= 0 || em->hp_max <= 0 || (s32) em->hp * 100 > (s32) em->hp_max * kBossShare) {
+        return false;
+    }
+    const FREE_EM10* w = EM10_WK(em);
+    if (w->pCore || w->pParasite || (w->Be_flg & 0x80) || pPL->r_no_0 != 0 || pPL->r_no_1 > 6 ||
+        fabsf(em->pos.y - pPL->pos.y) > 300.0f) {
+        return false;
+    }
+    const f32 dx = em->pos.x - pPL->pos.x, dz = em->pos.z - pPL->pos.z;
+    if (dx * dx + dz * dz > kLowReach * kLowReach || fabsf(wrapAngle(atan2f(dx, dz) - pPL->ang.y)) > kLowCone) {
+        return false;
+    }
+    Vec a = em->pos, b = pPL->pos;  // (no wall or fence between them)
+    a.y += 1000.0f;
+    b.y += 1000.0f;
+    if (SatMgr.hitCheck(&a, &b, 0, 0, 0, 0)) {
+        return false;
+    }
+    int c[kMax];
+    return bossPairs(c) > 0;
+}
+
+void bossAction(cEm* em)
+{
+    int c[kMax];
+    const int n = em && em->hp > 0 ? bossPairs(c) : 0;
+    if (!n) {
+        return;
+    }
+    gActive = gLastDrawn[1] = drawCard(c, n, &gUsed[1], gLastDrawn[1]);
+    gGround = true;  // no kick to fall back on
+    hook();
+    re4_log("finisher: %s on the strong Ganado id 0x%x type %d, %d of %d left", gFin[gActive].name, (unsigned) em->id, (int) em->type,
+            (int) em->hp, (int) em->hp_max);
+    SetPlDamage(em, (void (*)(cPlayer*)) plFinishStart);
+    pPL->dmg.set(0, 0x1E);
+}
+
 // a Ganado worn down (alive, his normal life, no parasite or core: HUNK's rule), near and in front of Leon, who is
 // free or aiming, and a standing finisher for the weapon in hand
 bool lowReady(cEm* em)
@@ -2135,6 +2253,16 @@ void re4_stealth_prompt(void* p)
             re4_log("finisher: no stealth kill: Ganado id 0x%x behind %.0f mm has found Leon already (Be_flg 0x%x)",
                     (unsigned) em->id, (double) sqrtf(em->l_pl), (unsigned) EM10_WK(em)->Be_flg);
         }
+    }
+    if (bossReady(em)) {
+        static u32 told;
+        if (told != em->guid) {
+            told = em->guid;
+            re4_log("finisher: offered on the strong Ganado id 0x%x type %d, %d of %d left", (unsigned) em->id, (int) em->type,
+                    (int) em->hp, (int) em->hp_max);
+        }
+        ActBtn.set(ACT_EXECUTE, 0xB, (void*) bossAction, em, ACTCTR_WEP_SET_IGNORE, DISP_A_NORMAL, ACT_FUNC_NORMAL, 0);
+        return;
     }
     if (kLowPrompt && lowReady(em)) {
         static void* told;
