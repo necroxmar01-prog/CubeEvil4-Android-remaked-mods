@@ -454,6 +454,29 @@ def tuck(Pc, w, shirt, depth=5.0):
     return Q[inv].reshape(Pc.shape), [out[k] for k in inv]
 
 
+def finer(image, scale=4, paint=None):
+    """A small picture larger: its blocks smoothed, edges crisp, a cloth's or leather's grain between them, mipmaps."""
+    hd, d = image
+    h, w = struct.unpack_from(">HH", hd)
+    im = U.decode_gx(h, w, struct.unpack_from(">I", hd, 4)[0], d).convert("RGBA")
+    a = np.asarray(im, float)
+    rgb = gaussian_filter(a[..., :3], (.55, .55, 0))
+    size = (w * scale, h * scale)
+    big = np.stack([np.asarray(Image.fromarray(rgb[..., c].astype(np.float32)).resize(size, Image.BICUBIC)) for c in range(3)], -1)
+    big += .7 * (big - gaussian_filter(big, (scale * .8, scale * .8, 0)))
+    r_ = np.random.default_rng(6)
+    grain = gaussian_filter(r_.normal(0, 1, size[::-1]), 1.0) * 3.2 + gaussian_filter(r_.normal(0, 1, size[::-1]), 2.6) * 5
+    big *= 1 + .045 * grain[..., None]
+    if paint is not None:
+        big = paint(big)
+    al = np.asarray(Image.fromarray(a[..., 3].astype(np.uint8)).resize(size, Image.BICUBIC)) > 127
+    hdr = bytearray(hd)
+    struct.pack_into(">II", hdr, 0x14, 5, 1)
+    hdr[0x21], hdr[0x22] = 0, int(np.log2(max(size)))
+    out = np.dstack([big.clip(0, 255), al * 255.0]).astype(np.uint8)
+    return G.encode_image(Image.fromarray(out), bytes(hdr))
+
+
 def outward(P, N, t, w):
     """Closed pieces that were modelled inside out, turned: the game draws only outer sides, these were seen through."""
     V, inv = np.unique(np.round(P.reshape(-1, 3), 1), axis=0, return_inverse=True)
@@ -503,6 +526,7 @@ def main():
         ap.add_argument(n, type=int, required=True)
     ap.add_argument("--gear", default="")
     ap.add_argument("--neck", default="")
+    ap.add_argument("--finer", default="", help="pictures of the body made larger: number=scale, ...")
     ap.add_argument("--chain", default="", help="of the gear, a necklace")
     a = ap.parse_args()
     arc = U.Archive(a.src.read_bytes(), ">")
@@ -552,6 +576,11 @@ def main():
                 tone = np.median(c[c.sum(1) > 200], axis=0)
     print("the skin's tone", tone.round())
     arms_no = T.add_texture(E, arm_picture(arms, tone))
+    if a.finer:
+        images = list(G.tpl_images(E[1]))
+        for n_, k_ in (map(int, x.split("=")) for x in a.finer.split(",")):
+            images[n_] = finer(images[n_], k_)
+        E[1] = G.build_tpl(images)
     new = []
     for p, P, N, t, w in parts:
         m, h = tex(E[0], p), hdr(E[0], p)

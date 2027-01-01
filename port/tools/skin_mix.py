@@ -157,6 +157,17 @@ def grey(img, darker):
     return G.encode_image(Image.fromarray(a.clip(0, 255).astype(np.uint8)), bytes(hd))
 
 
+def black_leather(big):
+    """A jacket's picture in black leather: brown to neutral, reddish seams to steel, pale fur to charcoal."""
+    lum = (big @ [.3, .59, .11])[..., None]
+    r, g, b = (A.gaussian_filter(big[..., c], 2.0) for c in range(3))
+    seam = A.smooth((r / np.maximum(g, 4) - 1.28) / .25)[..., None]
+    fur = A.smooth((r - 88) / 40)[..., None] * (1 - seam)
+    out = lum * np.array([.86, .88, .95])
+    out = out * (1 - seam) + (lum * 1.9 + 14) * np.array([.92, .97, 1.06]) * seam
+    return out * (1 - fur) + (lum * .42) * np.array([.95, .98, 1.05]) * fur
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("base")
@@ -169,6 +180,7 @@ def main():
     ap.add_argument("--under", default="", help="FILE@e:t, cloth left out where the parts that `sit` cover it")
     ap.add_argument("--sleeve", type=float, default=0, help="no --under further out than this |x|")
     ap.add_argument("--arms", default="", help="FILE@e:t, what `sitarms` lies on")
+    ap.add_argument("--leather", default="", help="picture of BASE=scale, ...: to black leather")
     ap.add_argument("--grey", default="", help="picture of BASE=darkness, ...")
     a = ap.parse_args()
     arc, E = entries(a.base)
@@ -178,6 +190,9 @@ def main():
     for s in filter(None, a.grey.split(",")):
         n, f = s.split("=")
         images[int(n)] = grey(images[int(n)], float(f))
+    for s in filter(None, a.leather.split(",")):
+        n, f = map(int, s.split("="))
+        images[n] = A.finer(images[n], f, black_leather)
     keep = {}
     for s in a.keep.split():
         m, _, box = s.partition("@")

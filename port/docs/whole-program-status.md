@@ -27945,3 +27945,7 @@ DevJunior: „podrías arreglar a este modelo … para que quede bien y se vea m
 ### 01.01.2027 (117): Kette umgestülpt, drei Kostüme aus vorhandenen Teilen
 
 DevJunior: „el collar se transparentar en ángulos de cámara“ und „puedes tomar partes de las skins y hacer … los otros trajes“, dann „No utilices partes del re6 utiliza más de nuestro Leon“. Ursache der Kette: alle 61 geschlossenen Teile (2008 Dreiecke) waren im Original von innen nach außen gedreht, das Spiel zeichnet nur Außenseiten. `skin_athletic.py` dreht sie (`outward`, gemessen am Rauminhalt je Teil). Neu `port/tools/skin_mix.py`: setzt ein Kostüm aus Teilen mehrerer Skins mit Leons Skelett zusammen (`--keep`, `--part`, `--under`, `sit`, `sitarms`, `collar`): verdeckter Stoff fällt weg, der Rest wird unter die Jacke gedrückt, Haare bleiben im Kragen. Paket v2: `pl00` Jacke und `pl09` Rüstung vom eigenen Leon v67, `pl08` wie (116) mit berichtigter Kette. Formatvergleich aller drei: 0 Abweichungen; Bilder in zwei Haltungen, auf dem Gerät ungetestet. Kein Eingriff in die App.
+
+### 01.01.2027 (118): Jacken-Kostüm mit der richtigen Hose
+
+DevJunior: „en la versión de chaqueta falta cambiar texturas y el pantalón correcto“. Paket v3: `pl00` trägt Hose, Gürtel, Taschen und Stiefel der Skin Tony; die Jacke des eigenen Leon ist schwarzes Leder (`skin_mix.py --leather`, eigener Entwurf). `skin_athletic.py --finer` vergrößert kleine Bilder vierfach (Blöcke geglättet, Körnung, Mipmaps). Formatvergleich aller drei: 0 Abweichungen; auf dem Gerät ungetestet.
