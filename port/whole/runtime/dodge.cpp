@@ -30,7 +30,8 @@
 // All dodges play at kPace times the pack's [move] dodge share (default 100 %).
 //
 // The app's dodge key (DevJunior's choice, 03.12.2026: B tapped in the remake's layout, held the crouch;
-// re4_dodge_press): a dodge at once, as the run key while aiming, wherever he may dodge.
+// re4_dodge_press): a dodge at once, as the run key while aiming, wherever he may dodge. Running or jogging it wants the key
+// twice within kTapFrames (DevJunior, 31.12.2026: "cuando corre puede dar el esquive con solo una presión del botón B, era con 2").
 //
 // The dives (DevJunior, 22.12.2026: "lanzarse en 4 direcciones (esto para darle más movilidad al sistema de lanzarse
 // actual)"; "levantarse, también en movimiento (serviría para levantarse rápido después de lanzarse)"), RE6's, from the
@@ -200,6 +201,13 @@ bool gRanAtTap;              // he did at the first of two taps
 int gSinceRun = 1000;   // game frames since the run key was last pressed
 std::atomic<bool> gPress;  // the app's dodge key tapped (any thread), taken by the next re4_dodge_input
 std::atomic<int> gAppKey{0};  // the app's mapping has a dodge key of its own (re4_dodge_key)
+int gSincePress = 1000;       // game frames since that key's last press
+
+// The app's dodge key for the first time while he runs: nothing yet
+bool firstOfTwo(bool appKey, bool aiming, bool hurt, int sinceRunning, int sincePress)
+{
+    return appKey && !aiming && !hurt && sinceRunning <= kRanFrames && sincePress > kTapFrames;
+}
 bool gFromAim;             // this dodge began while aiming (a perfect one starts the bullet time)
 int gBullet;               // game frames of bullet time left (0: none)
 bool gOurSlow;             // STA_SLOW is ours (the bullet time's), not the debug menu's
@@ -1068,6 +1076,8 @@ void re4_dodge_input(cPlayer* pl)
     }
     const bool run = (Key.trg & kRun) != 0;
     const bool press = gPress.exchange(false);
+    const int sincePress = gSincePress;
+    gSincePress = press ? 0 : gSincePress < 1000 ? gSincePress + 1 : gSincePress;
     const int since = gSinceRun;
     if (gSinceRun < 1000) {
         gSinceRun++;
@@ -1109,6 +1119,12 @@ void re4_dodge_input(cPlayer* pl)
         return;
     }
     const bool aiming = (Key.on & kAim) != 0 && pl->r_no_0 == 0 && pl->r_no_1 == 6;
+    if (press && firstOfTwo(gAppKey.load() != 0, aiming, hurt, gSinceRunning, sincePress)) {
+        return;
+    }
+    if (press) {
+        gSincePress = 1000;  // (used up: a third press begins anew)
+    }
     bool relStick = false;  // the stick read against his facing (the aim's other sticks), not against the camera
     if (!press && !aiming && !hurt && since > kTapFrames) {
         return;  // the first press: he runs as ever
@@ -1273,6 +1289,16 @@ void re4_ganado_kick_action(void* action)
 }
 
 // runtime/aim_options.cpp (any thread): the app's dodge key tapped
+// The runtime test: when that key wants a second press; 0, else what is wrong
+int re4_dodge_twice_probe(void)
+{
+    int bad = 0;
+    bad |= !firstOfTwo(true, false, false, 0, 1000) || firstOfTwo(true, false, false, 0, 8) ? 1 : 0;   // running: the second
+    bad |= firstOfTwo(true, false, false, 1000, 1000) || firstOfTwo(true, true, false, 0, 1000) ? 2 : 0;  // standing, aiming: at once
+    bad |= firstOfTwo(true, false, true, 0, 1000) || firstOfTwo(false, false, false, 0, 1000) ? 4 : 0;    // hurt; the touch's own button
+    return bad;
+}
+
 // runtime/aim_options.cpp (any thread): the app's mapping has a dodge key of its own
 void re4_dodge_key(int on)
 {

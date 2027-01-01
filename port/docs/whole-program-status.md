@@ -27910,3 +27910,9 @@ DevJunior (Bild, Video, Bericht 20:19): „Ashley con sus nuevas skin no mueven 
 - Ashley: Beim Einsetzen der neuen Kleidung waren die 33 Gesichtsformen von Eintrag 6 verloren. `port/tools/skin_shapes_copy.py` überträgt sie Punkt für Punkt vom selben Gesicht der Ashley Remake (1235 bewegte Punkte, 8 bis 11 ohne Gegenstück). Neun Dateien.
 - Ada: Hände des Mods zeigen auf Textur 0 (Pullover, Augen darauf); das Haar hatte hautfarbene Spitzen. Neu aus dem Mod von kreed: Hände der Disc mit ihrer Handschuhtextur, Haartextur ohne Löcher, 46 646 auf 30 090 und 34 715 auf 24 584 Dreiecke. Ihr Kopf hat keine Gesichtsformen: sie bewegt den Mund nicht.
 - Tests: Bilder der Gesichter (Ruhe, Mund auf, Lid) und von Ada, Formatvergleich ohne Abweichung, `MenuLevel` in `test_gx_gl.cpp`. Auf dem Gerät ungetestet, auch die Kosten des Wechsels beim Öffnen eines Menüs.
+
+### 31.12.2026 (111): Ausweichen aus dem Lauf wieder mit zwei Tastendrücken
+
+DevJunior: „leon cuando corre puede dar el Esquive con solo una presión del botón B, era con 2 pulsaciones“.
+- Mit dem Controller ist B die Ausweichtaste der App (`re4_dodge_press`) und wirkte überall sofort; die Regel vom 22.12. (Lauf und doppelt B) galt nur für die Lauftaste des Spiels. `dodge.cpp` `firstOfTwo`: im Lauf und Trab erst der zweite Druck innerhalb von 14 Bildern; im Stehen, Gehen, beim Zielen und verletzt weiter einer.
+- Test „dodge key twice“. i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.

@@ -1,5 +1,6 @@
 [es]
 - Versión 1.4.1.
+- Con control, el esquive con B al correr o trotar pide otra vez dos pulsaciones. Parado, caminando o apuntando sigue siendo una.
 - Los menús del juego (título, partidas guardadas, opciones, maletín) se dibujan siempre a la resolución de la pantalla, aunque juegues en baja: las letras se leen bien.
 - Las Ashley Original y Heather (versión 2) mueven la boca y parpadean en las cinemáticas.
 - Ada Remake Suit (versión 2): guantes, pelo y cara corregidos.
@@ -69,6 +70,7 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- With a controller, B dodges out of the run or the jog only when pressed twice again. Standing, walking or aiming it still takes one press.
 - The game's menus (title, saved games, options, case) are always drawn at the screen's resolution, even when you play at a low one: the letters are readable.
 - Ashley Original and Heather (version 2) move their mouth and blink in cutscenes.
 - Ada Remake Suit (version 2): gloves, hair and face fixed.

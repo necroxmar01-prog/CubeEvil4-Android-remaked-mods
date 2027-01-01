@@ -1881,6 +1881,7 @@ int re4_react_zone_count(int zone);
 void re4_ganado_attack(void* em, int kind, void** m0, void** m1, int* flag, int* frame);
 void re4_react_set(int v);
 void re4_mod_salvador_path_set(const char* path);
+int re4_dodge_twice_probe(void);
 int re4_salvador_damage_probe(void);
 int re4_mod_preload_all(const char* when);
 int re4_weapon_sound_preload(void);
@@ -2668,6 +2669,7 @@ static void testBulletTime()
     re4_bullet_time(&usual, &slow);  // outside it the game's own slow mode, as the disc has it
     re4_log("runtime-test bullet time: the others every %d. frame, Leon at %.0f %%, connected %d; outside it %d / %.1f", every,
             (double) (leon * 100.0f), together, usual, (double) slow);
+    report("dodge key twice", re4_dodge_twice_probe() == 0);
     report("bullet time", together == 0 && every >= 2 && leon == 1.0f && usual == 3 && slow == 0.6f && re4_bullet_share() == 1.0f);
 }
 
