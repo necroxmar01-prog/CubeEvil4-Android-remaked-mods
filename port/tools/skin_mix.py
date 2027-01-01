@@ -61,6 +61,51 @@ def slim(P):
     return Q.reshape(np.shape(P))
 
 
+def lining(coats, gap=4.0, axis=(0, 0, -18)):
+    """A coat's inner side under its outer one (DevJunior, 01.01.2027, pictures of the Studio: dark patches on the coat's flank):
+    both are coarse, and between their corners the lining came out through the leather. coats: lists of triangles, changed."""
+    axis = np.array(axis, float)
+    flat = lambda q: (q - axis) * [1, 0, 1]
+    inner, shell = [], []
+    for P in coats:
+        n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+        k = (n * flat(P.mean(1))).sum(1) < 0
+        inner.append(k)
+        shell.append(P[~k])
+    shell = np.concatenate(shell)
+    held = {tuple(q) for q in np.round(shell.reshape(-1, 3), 1)}  # the edges, where both meet
+    f = [(a / 8, b / 8) for a in range(9) for b in range(9 - a)]
+    B_ = np.array([(1 - u - v, u, v) for u, v in f])
+    most = 0
+    for P, k in zip(coats, inner):
+        if not k.any():
+            continue
+        Q = P[k]
+        V, inv = np.unique(np.round(Q.reshape(-1, 3), 1), axis=0, return_inverse=True)
+        inv = inv.reshape(-1, 3)
+        free = np.array([tuple(v) not in held for v in V]) & (V[:, 1] > 1100) & (V[:, 1] < 1560) & (np.abs(V[:, 0]) < np.where(V[:, 1] > 1390, 165, 230))
+        for _ in range(6):
+            S = np.einsum("sk,tkc->tsc", B_, V[inv])
+            d = flat(S.reshape(-1, 3))
+            far = np.linalg.norm(d, axis=1)
+            d /= far[:, None] + 1e-9
+            at = axis + S.reshape(-1, 3) * [0, 1, 0]
+            z = 320 - rays(at + d * 320, -d, shell, 320.0)
+            over = np.where(np.isfinite(z) & (z - far < gap) & (z - far > -40), gap - (z - far), 0).reshape(S.shape[:2])
+            # a triangle's corners go in by what its points need, each by its share
+            need = np.zeros(len(V))
+            for c in range(3):
+                np.maximum.at(need, inv[:, c], (over * (B_[:, c] > .2)).max(1))
+            need *= free
+            if need.max() < .3:
+                break
+            most = max(most, need.max())
+            dv = flat(V)
+            V = V - dv / (np.linalg.norm(dv, axis=1, keepdims=True) + 1e-9) * need[:, None]
+        P[k] = V[inv]
+    print("lining: up to %.0f mm further in" % most)
+
+
 def boxed(c, box):
     P, N, t, w = c
     g, keep = pieces(P), np.zeros(len(P), bool)
@@ -112,7 +157,7 @@ def rays(O, D, over, far):
     return out
 
 
-def covered(c, over, inside=30.0, outside=60.0, sleeve=0.0, under=7.0):
+def covered(c, over, inside=30.0, outside=60.0, sleeve=0.0, under=7.0, a_rows=6):
     """Cloth under `over` (a vest, a jacket): pressed below it, and left out where it cannot be seen."""
     P, N, t, w = c
     V, inv = np.unique(np.round(P.reshape(-1, 3), 1), axis=0, return_inverse=True)
@@ -127,7 +172,7 @@ def covered(c, over, inside=30.0, outside=60.0, sleeve=0.0, under=7.0):
     for _ in range(2):
         press = np.maximum(press * .9, [press[q].mean() for q in near])
     moved = V - n * press[:, None]
-    for _ in range(2):  # two rows stay under the edge
+    for _ in range(a_rows):  # these rows stay under the edge
         k = hit[F].all(1)
         bad = np.unique(F[~k])
         hit[bad] = False
@@ -139,7 +184,7 @@ def covered(c, over, inside=30.0, outside=60.0, sleeve=0.0, under=7.0):
     return moved[F[k]], N[k], t[k], [w[i * 3 + j] for i in k for j in range(3)]
 
 
-def collar(P, over, top=1700.0, gap=6.0):
+def collar(P, over, top=1700.0, gap=16.0):
     """Hair inside a high collar instead of through it."""
     R = P.reshape(-1, 3).copy()
     k = np.nonzero((R[:, 1] < top) & (R[:, 2] < 20))[0]
@@ -421,19 +466,21 @@ def main():
         m, _, box = s.partition("@")
         keep[pair(m)] = [float(x) for x in box.split(",")] if box else None
     over = {pair(s) for s in a.over.split(",") if s}
-    out, vest, vest_w = {0: [], 6: []}, [], []
+    out, vest, vest_w, coats = {0: [], 6: []}, [], [], []
     for e in out:
         for p, P, N, t, w in B.model_corners(E[e]):
             k = (e, E[e][p + 0xC])
             if k in over:
-                P = slim(P)
-            if k in over:
+                P = np.array(slim(P))
+                coats.append(P)
                 vest.append(P)
                 vest_w.extend(w)
             if k in keep:
                 c = (P, N, t, w) if keep[k] is None else boxed((P, N, t, w), keep[k])
                 if len(c[0]):
                     out[e].append((bytes(E[e][p:p + 0x18]),) + tuple(c))
+    if coats:
+        lining(coats)  # (in place: the parts that stay hold the same triangles)
     files, number = {}, {}
 
     def model(f):

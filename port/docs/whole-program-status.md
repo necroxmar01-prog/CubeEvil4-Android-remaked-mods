@@ -27961,3 +27961,7 @@ DevJunior (17 Bilder vom Telefon): „se ve raro el dante, con esas proporciones
 ### 01.01.2027 (121): Geschirr, das durch die Jacke läuft
 
 DevJunior: „le puedes poner el arnés a la chaqueta oscura“, dann „como si atravesaran la chaqueta en algunas secciones“. `skin_mix.py`: `@over` legt ein Geschirr auf die äußerste Lage eines Mantels (Strahlen von außen, Kragen und Ärmel ausgenommen), `--slots` führt die Gurte durch zehn eingefasste Schlitze hinein und heraus (Dreiecke an Ebenen geschnitten), der Brustgurt mit den Patronen bleibt auf dem Hemd und verschwindet unter den Vorderteilen; `--dark` färbt das Geschirr in Graphit. Paket v6, nur `pl00` geändert: Formatvergleich 0 Abweichungen, Datenteil 6.364.864 Bytes; auf dem Gerät ungetestet.
+
+### 01.01.2027 (122): Futter der Jacke kam durch das Leder
+
+DevJunior (zwei Bilder aus dem Studio): „algunas zonas salen“. Das Futter der Jacke lag an den Seiten bis 19 mm außerhalb der Außenhaut (grobe Dreiecke; das Spiel blendet Rückseiten aus, das Studio zeichnet beide). `skin_mix.py`: `lining` schiebt es darunter, das Hemd bleibt sechs Reihen weit unter der Jacke stehen, Haare sitzen tiefer im Kragen. Bilder (Nummer, Größe, Aufteilung) unverändert, eigene Bemalung aus dem Studio passt weiter. Paket v7, nur `pl00`: Formatvergleich 0 Abweichungen; auf dem Gerät ungetestet.

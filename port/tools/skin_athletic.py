@@ -196,6 +196,7 @@ def atlas(mesh, box, size):
     v = (P[..., 1] - y0) / (y1 - y0)
     m = 3.0 / w  # a margin between the halves
     # two rows: the front above, the back below
+    v = np.maximum(v, .03)  # (the hem's lowest edge would take the other half's first row)
     mesh.UV = np.stack([m + u * (1 - 2 * m), np.where(back[:, None], 0.0, .5) + (m + v * (1 - 2 * m)) * .5], -1)
     yy, xx = np.mgrid[0:h, 0:w]
     half = yy < h // 2
