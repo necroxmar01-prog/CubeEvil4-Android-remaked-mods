@@ -139,6 +139,114 @@ def strap_out(P, w, by=14.0):
     return P, w
 
 
+def stretched(c, times=2):
+    """Four triangles for one where `lowered` draws the straps long, so that they follow the back's curve."""
+    P, N, t, w = c
+    t = np.asarray(t, float).reshape(-1, 3, 2)
+    for _ in range(times):
+        g = pieces(P)
+        long_ = np.zeros(len(P), bool)
+        for q in np.unique(g):
+            R = P[g == q].reshape(-1, 3)
+            if R[:, 2].max() > 0 and R[:, 1].max() > 1595 and R[:, 2].min() < -60:
+                long_ |= (g == q) & (P[..., 2].min(1) < -25) & (P[..., 2].max(1) > -100) & (P[..., 1].max(1) > 1535)
+        Po, No, To, Wo = [], [], [], []
+        for i in np.nonzero(long_)[0]:
+            a = [(P[i, k], N[i, k], t[i, k], w[i * 3 + k]) for k in range(3)]
+            m = [tuple((a[j][v] + a[k][v]) / 2 for v in range(3)) + ({b: (a[j][3].get(b, 0) + a[k][3].get(b, 0)) / 2 for b in set(a[j][3]) | set(a[k][3])},)
+                 for j, k in ((0, 1), (1, 2), (2, 0))]
+            for tri in ((a[0], m[0], m[2]), (m[0], a[1], m[1]), (m[2], m[1], a[2]), (m[0], m[1], m[2])):
+                for v in tri:
+                    Po.append(v[0]), No.append(v[1]), To.append(v[2]), Wo.append(v[3])
+        k = np.nonzero(~long_)[0]
+        w = [w[i * 3 + j] for i in k for j in range(3)] + Wo
+        P, N, t = (np.concatenate([x[k], np.array(y).reshape(-1, 3, x.shape[-1])]) for x, y in ((P, Po), (N, No), (t, To)))
+    return P, N, t, w
+
+
+def lowered(P, shirt, by):
+    """An armour's back panel further down (DevJunior, 01.01.2027: "casi pegada a la nuca, debería ser por donde están los dorsales"):
+    the panel goes as it is, the straps over the shoulders grow down to it, those to the flanks turn about their lower ends."""
+    V, N = shirt.V, shirt.normals()
+    k = N[:, 2] < -.15
+    back, tree = A.cKDTree(V[k][:, :2]), A.cKDTree(V)
+
+    def depth(q):
+        d, j = back.query(q[:, :2], k=6)
+        f = 1 / (d ** 2 + 16)
+        return (V[k][j, 2] * f).sum(1) / f.sum(1)
+    Q = np.asarray(P, float).copy()
+    g = pieces(P)
+    for q in np.unique(g):
+        m = g == q
+        R = Q[m].reshape(-1, 3)
+        lo, hi = R.min(0), R.max(0)
+        if hi[2] > 0 and hi[1] < 1595 or hi[1] < 1480 or lo[2] > -60:
+            continue
+        side = np.sign(R[:, 0].mean())
+        z0 = depth(R)
+        if hi[2] > 0:  # the panel with the straps over the shoulders
+            s = A.smooth((-R[:, 2] - 38) / 50)
+            T_ = R - np.outer(s, [0, by, 0])
+            f = A.smooth(s * 2.5)
+            T_[:, 2] = R[:, 2] * (1 - f) + (depth(T_) + np.clip(R[:, 2] - z0, -14, 8) - 5 * s * (1 - s) * 4) * f
+        elif np.ptp(R[:, 1]) > 110:  # a strap to the flank
+            a = np.array([side * 172, 1398.0])
+            b = np.array([side * 76, 1542.0])
+            c = b - [0, by]
+            u, v = (b - a) / np.linalg.norm(b - a), (c - a) / np.linalg.norm(c - a)
+            L, W = (R[:, :2] - a) @ u, (R[:, :2] - a) @ np.array([-u[1], u[0]])
+            L = np.where(L > 0, L * np.linalg.norm(c - a) / np.linalg.norm(b - a), L)
+            T_ = R.copy()
+            turned = a + np.outer(L, v) + np.outer(W, [-v[1], v[0]])
+            f = A.smooth((R[:, 1] - 1396) / 30)[:, None]  # its lower end stays in the buckle
+            # its thickness stays: each corner as far off the cloth, along the cloth's own direction, as it was
+            d, j = tree.query(R)
+            n = N[j]
+            off = ((R - V[j]) * n).sum(1)
+            T_[:, :2] = turned
+            T_[:, 2] = depth(T_)
+            d, j = tree.query(T_, k=8)
+            e = 1 / (d ** 2 + 20)
+            e /= e.sum(1, keepdims=True)
+            n = (N[j] * e[..., None]).sum(1)
+            n /= np.linalg.norm(n, axis=1, keepdims=True)
+            T_ = (V[j] * e[..., None]).sum(1) + n * off[:, None]
+            T_ = R * (1 - f) + T_ * f
+        else:  # buckles and loops go along as they are
+            c = R.mean(0, keepdims=True)
+            a, b = np.array([side * 172, 1398.0]), np.array([side * 76, 1542.0])
+            t_ = np.clip((c[0, 1] - 1398) / 144, 0, 1)
+            e = c - [[0, by * t_, 0]]
+            T_ = R + e - c
+            T_[:, 2] += (depth(e) - depth(c))[0]
+        Q[m] = T_.reshape(-1, 3, 3)
+    print("back panel: %.0f mm further down, %d corners" % (by, (np.abs(Q - P).max(-1) > .5).sum()))
+    return Q
+
+
+def reddened(image, tris, light=1.75, soft=1.2):
+    """A picture with the triangles given (texture coordinates) in the harness's red leather."""
+    from PIL import Image, ImageDraw
+    hd, d = image
+    h, w, f = struct.unpack_from(">HHI", hd)
+    im = np.asarray(U.decode_gx(h, w, f, d).convert("RGBA"), float)
+    mask = Image.new("L", (w, h))
+    dr = ImageDraw.Draw(mask)
+    if isinstance(tris, list) and len(tris) == 2 and np.ndim(tris[0]) == 1:  # a frame: outer and inner box
+        for q, v in zip(tris, (255, 0)):
+            dr.rectangle([q[0] * w, q[1] * h, q[2] * w, q[3] * h], fill=v)
+        tris = []
+    for t in tris:
+        t = t - np.floor(t.mean(0))
+        dr.polygon([(float(x) * w, (1 - float(y)) * h) for x, y in t], fill=255, outline=255)
+    m = A.gaussian_filter(np.asarray(mask, float) / 255, soft)[..., None]
+    lum = (im[..., :3] @ [.3, .59, .11])[..., None]
+    red = (lum * light + 8) * np.array([1.0, .27, .24])
+    out = np.dstack([im[..., :3] * (1 - m) + red * m, im[..., 3:]])
+    return G.encode_image(Image.fromarray(out.clip(0, 255).astype(np.uint8)), bytes(hd))
+
+
 def rays(O, D, over, far):
     """How far from each point O along D the first triangle of `over` is (inf: none before `far`)."""
     a, e1, e2 = over[:, 0], over[:, 1] - over[:, 0], over[:, 2] - over[:, 0]
@@ -505,6 +613,7 @@ def main():
     ap.add_argument("--under", default="", help="FILE@e:t, cloth left out where the parts that `sit` cover it")
     ap.add_argument("--sleeve", type=float, default=0, help="no --under further out than this |x|")
     ap.add_argument("--arms", default="", help="FILE@e:t, what `sitarms` lies on")
+    ap.add_argument("--red", default="", help="FILE@e:t@triangles,x0,x1,y0,y1[,z,x] ...: these pieces in red leather")
     ap.add_argument("--short", default="", help="BASE e:t=|x|, sleeves cut there")
     ap.add_argument("--slots", default="", help="a harness worn `over` runs through the coat (threaded): picture of BASE,u0,u1,v0,v1")
     ap.add_argument("--dark", default="", help="parts FILE@e:t whose picture goes to the coat's black leather")
@@ -572,6 +681,9 @@ def main():
             for o in opt:
                 if o in ("sit", "chain", "sitarms", "collar", "slim", "over"):
                     how = o
+                elif o.startswith("down"):
+                    c = stretched(c)
+                    c = (lowered(c[0], shirt, float(o[4:])),) + tuple(c[1:])
                 elif "," in o:
                     c = boxed(c, [float(x) for x in o.split(",")])
                 else:
@@ -627,6 +739,27 @@ def main():
                     f = 1 - .16 * A.smooth((float(at) - 2 - np.abs(q[..., 0])) / 14)
                     q[..., 1] = A.AXIS_Y + (q[..., 1] - A.AXIS_Y) * f
                     q[..., 2] = A.AXIS_Z + (q[..., 2] - A.AXIS_Z) * f
+    for s in a.red.split():  # FILE@e:t@min triangles,x0,x1,y0,y1 of a piece (|x| and y of its middle): its texture red
+        f, src, box = s.split("@")
+        m = number[f, pair(src)[1]]
+        if box.startswith("frame"):
+            q = [float(x) for x in box[5:].split(",")]
+            images[m] = reddened(images[m], [q[:4], q[4:]], 2.2)
+            continue
+        size, *box = [float(x) for x in box.split(",")]
+        tris = []
+        for c in (c for c in out[pair(src)[0]] if c[0][0xC] == m):
+            g = pieces(c[1])
+            uv = np.asarray(c[3], float).reshape(-1, 3, 2)
+            for q in np.unique(g):
+                k = g == q
+                mid = (c[1][k].reshape(-1, 3).min(0) + c[1][k].reshape(-1, 3).max(0)) / 2
+                if k.sum() >= size and box[0] <= abs(mid[0]) <= box[1] and box[2] <= mid[1] <= box[3]:
+                    if box[4:]:  # of it, what lies behind this z
+                        k = k & (c[1][..., 2].max(1) < box[4]) & (np.abs(c[1][..., 0]).max(1) < box[5]) & (c[1][..., 1].max(1) < box[6])
+                    tris += list(uv[k])
+        print("red: %d triangles of picture %d" % (len(tris), m))
+        images[m] = reddened(images[m], tris)
     used = {c[0][0xC] for e in out for c in out[e]}
     for e in (7, 9, 12):
         try:

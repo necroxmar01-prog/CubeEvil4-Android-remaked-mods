@@ -18,6 +18,7 @@ import numpy as np
 from PIL import Image
 
 import skin_face_alive as L
+import skin_hair_fbx as H
 import skin_mix as M
 
 A, B, G, T, U = M.A, M.B, M.G, M.T, M.U
@@ -94,15 +95,28 @@ def strands(im, size=1024):
     a = np.asarray(im, float)
     c, al = a[..., :3], a[..., 3]
     k = (al > 40).astype(float)  # colour out over the cut edges
-    for _ in range(3):
-        w = A.gaussian_filter(k, 1.5)
-        fill = np.stack([A.gaussian_filter(c[..., i] * k, 1.5) for i in range(3)], -1) / np.maximum(w, 1e-3)[..., None]
+    for turn in range(12):
+        sg = 1.5 * 1.35 ** turn
+        w = A.gaussian_filter(k, sg)
+        fill = np.stack([A.gaussian_filter(c[..., i] * k, sg) for i in range(3)], -1) / np.maximum(w, 1e-3)[..., None]
         c = np.where(k[..., None] > 0, c, fill)
         k = np.maximum(k, (w > .05))
     big = large(c, size)
     big += .8 * (big - np.stack([A.gaussian_filter(big[..., i], 2.5) for i in range(3)], -1))
-    alpha = large(al[..., None], size)[..., 0]
-    return Image.fromarray(np.dstack([big.clip(0, 255), (alpha > 110) * 255.0]).astype(np.uint8))
+    # The game looks at a picture of its own for what is cut out (part flag 4, trans.cpp alphaSetup), never at this one's alpha:
+    # the strands' surroundings came out as black spikes (device pictures of v8 and v9, DevJunior, 01.01.2027). So this one is
+    # filled with the strands' colour throughout and the outline goes into the second.
+    alpha = large(al[..., None], size // 2)[..., 0]
+    alpha = ((alpha - 110) * 1.6 + 128).clip(0, 255)
+    return Image.fromarray(big.clip(0, 255).astype(np.uint8)).convert("RGBA"), Image.fromarray(alpha.astype(np.uint8))
+
+
+def outline(mask):
+    """The cut-out picture (I8, mipmaps)."""
+    hd = bytearray(0x24)
+    struct.pack_into(">IIII", hd, 0xC, 1, 1, 5, 1)
+    levels = [mask] + [mask.resize(s, Image.BOX) for s in H.mip_sizes(*mask.size)[1:]]
+    return H.encode_levels(levels, 1, bytes(hd), H.enc_i8)
 
 
 def rounder(P, N, t, w):
@@ -183,8 +197,12 @@ def main():
     h, P, N, t, w = parts[big]
     parts[big] = (h,) + rounder(P, N, t, w)
     # the hair
-    hm = [(bytes(E[5][p:p + 0x18])) for p, *_ in B.model_corners(E[5])][0]
-    tpl[hm[0xC]] = cmpr(strands(pics[hair[0]["tex"]]))
+    hm = bytearray([(bytes(E[5][p:p + 0x18])) for p, *_ in B.model_corners(E[5])][0])
+    colour, mask = strands(pics[hair[0]["tex"]])
+    tpl[hm[0xC]] = cmpr(colour)
+    hm[0xB], hm[0xE], hm[0x14] = hm[0xB] | 4, len(tpl), 0x80  # cut out by this picture, at half
+    tpl.append(outline(mask))
+    hm = bytes(hm)
     like = M.entries(a.like)[1]
     lk = max(B.model_corners(like[5]), key=lambda c: len(c[1]))
     LP, lw = lk[1].reshape(-1, 3), lk[4]

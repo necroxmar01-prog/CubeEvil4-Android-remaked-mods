@@ -27973,3 +27973,7 @@ DevJunior schickte einen PC-Mod (`.pac`: MOD-Modell, DDS-Bilder) „para mejorar
 ### 01.01.2027 (124): Kurze Ärmel, kein Schwarz im Haar
 
 Gerätebilder der v8: schwarze Flecken im Haar. Ursache: Die Innenseiten der Strähnen hatten nach unten gerichtete Normalen; das Spiellicht kommt von oben, sie wurden ganz dunkel. `skin_head_dress.py`: innen wie außen, nie unter y 0,34. `skin_mix.py --short e:t=|x|`: Ärmel gekappt, eigener Saum, Ärmelende mit den Gewichten des Arms, verdeckter Arm gekappt. Paket v9: Formatvergleich 0 Abweichungen (alle drei), Datenteil `pl00` 7.462.080 Bytes. Bilder mit Licht von oben und in mehreren Haltungen geprüft; auf dem Gerät ungetestet.
+
+### 01.01.2027 (125): Schwarze Haarspitzen (wahre Ursache), Rückenteil tiefer, rote Details
+
+Gerätebilder, Video und Bericht zur v9: Die schwarzen Spitzen blieben; die Erklärung in (124) war falsch. Ursache: Das Spiel schneidet ein Teil nur aus, wenn sein Kopf Flag 4 und ein eigenes Alphabild trägt (`trans.cpp`, `alphaSetup`); das Alpha des Farbbildes zählt nicht. `skin_head_dress.py`: Flag, I8-Alphabild 512, Schwelle 0x80, Farbbild ganz gefüllt. Der Prüfbetrachter beachtet das jetzt und zeigt den Fehler der v9. `skin_mix.py`: `@downN` (Rückenteil N mm tiefer, Gurte folgen), `--red` (Teile in rotem Leder). Gurtzeug über der Jacke wieder rot. Paket v10: Formatvergleich 0 Abweichungen (alle drei), Datenteile 7.287.424 / 6.808.512 / 7.978.368 Bytes. Mundbewegung in der Zwischensequenz auf dem Gerät bestätigt (Video); v10 auf dem Gerät ungetestet.
