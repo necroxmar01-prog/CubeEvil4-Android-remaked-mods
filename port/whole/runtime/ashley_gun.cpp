@@ -1313,6 +1313,7 @@ void re4_ashley_gun_move(cSubChar* a)
 // routines read the keys; stage 3): 1 = Ashley the player aims her pistol this frame. Her stick, run and action
 // keys are then out of the game's keys; A asks for a shot; the stick turns her (unless `freeCam`: the free camera's
 // yaw, which the caller gives her after the camera moved).
+int re4_ashley_has_gun(void) { return armed() ? 1 : 0; }  // free_move.cpp re4_hands_empty
 int re4_ashley_gun_input(cPlayer* pl, int freeCam)
 {
     gAiming = false;

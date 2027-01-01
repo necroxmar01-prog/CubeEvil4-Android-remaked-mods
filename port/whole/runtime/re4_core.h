@@ -229,6 +229,8 @@ void re4_core_pad(const Re4CorePad* pad);
  * Open", the quick-time events; noted only). Bit 6: the scope or the
  * binoculars are up, where the C stick zooms (cores since 12.11.2026,
  * runtime/wheel_zoom.cpp; the app keeps the mouse off the C stick there).
+ * Bit 7 (the mods, 31.12.2026): the aim key readies nothing, Leon holds no weapon
+ * (or Ashley has no gun): the app does not change the sticks over for the aim.
  * Since 1.2.5 bit 4 also covers the memory card screens (the typewriter), the
  * result tables, the debug tool menu and a room's message while the game stands
  * for it (examining, a locked door, a question). */

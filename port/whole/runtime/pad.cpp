@@ -250,8 +250,17 @@ extern "C" void re4_pad_zoom_probe(int (*probe)(void))
     g_zoomProbe = probe;
 }
 
+// Whether the aim key readies nothing now, Leon's hands being empty (DevJunior, 31.12.2026): runtime/free_move.cpp hands
+// its test over as the ones above; the rumble word's bit 7, the app then leaves the sticks as they are
+static int (*g_unarmedProbe)(void);
+
+extern "C" void re4_pad_unarmed_probe(int (*probe)(void))
+{
+    g_unarmedProbe = probe;
+}
+
 // the frame that just ended into the rumble record (PADRead), bit 4 the menu, bit 6 the scope or the
-// binoculars (re4_core.h)
+// binoculars, bit 7 empty hands (re4_core.h)
 static void noteRumble()
 {
     static u32 offFrames = 30, starts;
@@ -275,7 +284,8 @@ static void noteRumble()
         re4_log("pad: the scope or the binoculars %s at frame %u", zoom ? "up (the app keeps the mouse off the C stick)"
                                                                         : "down", gFrame);
     }
-    g_rumble = ((gFrame + 1) << 8) | zoom | menu | (((before << 1) | on) & 0xF);
+    const u32 unarmed = g_unarmedProbe && g_unarmedProbe() ? 0x80u : 0u;
+    g_rumble = ((gFrame + 1) << 8) | unarmed | zoom | menu | (((before << 1) | on) & 0xF);
     if (on && offFrames >= 30 && starts < 16) {
         starts++;
         re4_log("pad: rumble from frame %u", gFrame);

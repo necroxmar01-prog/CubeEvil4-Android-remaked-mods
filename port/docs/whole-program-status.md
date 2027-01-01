@@ -27933,3 +27933,7 @@ DevJunior: „A veces deja ver la forma de agarrar cosas originales y no se ven 
 ### 31.12.2026 (114): Waffenwechsel aus RE6 (Kampfpaket v36)
 
 DevJunior: „que la animación de cambio de armas, sea la de re6 que extragimos hace tiempo“. `port/tools/re6_weapon_switch.py` ersetzt `sw_hg_*` und `sw_lg_*` in `fists.dat`: Pistole hinter der Hüfte (`switch_aim_pa`), lange Waffe über die Schulter (`switch_aim_ar`). RE6 zieht nur; weggesteckt wird auf demselben Weg zurück. Der Rumpf dreht höchstens 26 Grad, die linke Hand führt keinen Riemen über den Kopf. Gleiche App. Posen mit Leons Skin angesehen (ohne Waffe im Bild), Laufzeittest mit dem Paket: 0 Fehler. Auf dem Gerät ungetestet.
+
+### 31.12.2026 (115): Sticks vertauscht beim Zielen mit leeren Händen
+
+DevJunior: „cuando quedaba sin arma y apuntaba se invertían los sticks de movimiento y cámara“. Mit „Move while aiming“ vertauscht die App die Sticks, solange R gehalten wird; ohne Waffe zielt das Spiel nicht, also drehte der linke die Kamera und der rechte ging. Der Kern meldet leere Hände (`re4_hands_empty`, Rumble-Wort Bit 7; auch Ashley ohne Pistole), `CoreInput.setHandsEmpty` lässt die Sticks dann bei R, wie sie sind (Controller und Touch). L (Messer) zielt wie bisher. `CoreInputTests` mit eigenen Fällen; i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.

@@ -221,6 +221,18 @@ public final class CoreInputTests {
       n.motion(1, 0.3f, -1, 0, 0.8f, 0, 0, 0, 0);  // not ready: as before (left walks, right the camera)
       b = n.pad();
       check(b[1] == Math.round(0.3f * 101) && b[2] == 101 && b[4] == Math.round(-0.8f * 92));
+      // empty hands (setHandsEmpty): R held changes nothing over, the knife's L does; a weapon again: as before
+      n.setHandsEmpty(true);
+      n.motion(1, 0.3f, -1, 0, 0.8f, 0, 1f, 0, 0);
+      b = n.pad();
+      check(b[1] == Math.round(0.3f * 101) && b[2] == 101 && b[3] == 0 && b[4] == Math.round(-0.8f * 92) && b[6] == 255);
+      n.motion(1, 0.3f, -1, 0, 0.8f, 1f, 0, 0, 0);
+      b = n.pad();
+      check(b[2] == Math.round(-0.8f * 101) && b[4] == 92);
+      n.setHandsEmpty(false);
+      n.motion(1, 0.3f, -1, 0, 0.8f, 0, 1f, 0, 0);
+      b = n.pad();
+      check(b[2] == Math.round(-0.8f * 101) && b[4] == 92);
       n.setAimMove(false);
       n.motion(1, 0.3f, -1, 0, 0.8f, 0, 1f, 0, 0);  // without "Move while aiming": the game's own sticks
       b = n.pad();
@@ -261,6 +273,10 @@ public final class CoreInputTests {
     in.setTouchAim(1);  // AIM_LOOK
     a = in.pad();
     check(a[1] == 0 && a[2] == 0 && a[3] == Math.round(0.5f * 92) && a[4] == 92);
+    in.setHandsEmpty(true);  // no weapon: the move stick walks with the aim button held too
+    a = in.pad();
+    check(a[1] == Math.round(CoreInput.touchWalk(0.5f, -1)[0] * 101) && a[2] > 50 && a[3] == Math.round(0.3f * 92) && a[6] == 255);
+    in.setHandsEmpty(false);
     in.setTouchAim(0);  // AIM_MOVE_STICK
     in.touchButton(CoreInput.GC_R, false);  // not aiming: the sticks as they are (the move stick on its walking curve)
     a = in.pad();

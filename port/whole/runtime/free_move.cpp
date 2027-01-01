@@ -70,6 +70,8 @@ extern cPlayer* pPL;
 extern "C" int re4_dodge_active(void);  // runtime/dodge.cpp
 extern "C" void re4_log(const char* fmt, ...);
 extern "C" int re4_free_move_on(void);  // runtime/aim_options.cpp
+extern "C" int re4_ashley_has_gun(void);                     // runtime/ashley_gun.cpp
+extern "C" void re4_pad_unarmed_probe(int (*probe)(void));  // runtime/pad.cpp
 extern "C" void re4_move_table_check(void* pl);  // runtime/locomotion.cpp
 extern "C" int re4_shells_in(void);     // runtime/shells.cpp
 extern "C" int re4_shells_done(void);
@@ -1256,6 +1258,19 @@ void re4_move_lean(cPlayer* pl)
     PSMTXRotRad(roll, 'z', -gLean);
     PSMTXConcat(pl->mat, roll, pl->mat);
 }
+
+// (DevJunior, 31.12.2026: "cuando quedaba sin arma y apuntaba se invertían los sticks de movimiento y cámara") With "Move while
+// aiming" the app gives the left stick to the C stick and the right one to the aim while the aim key is held. Without a weapon the
+// game readies nothing then: the left stick turned the camera, the right one walked him. The app asks this first (pad.cpp, bit 7)
+int re4_hands_empty(void)
+{
+    if (!pG || !pPL || pG->Rno0 != 3) {
+        return 0;
+    }
+    return pG->pl_type == 1 ? !re4_ashley_has_gun() : pG->weapon_no == 0;
+}
+
+static const bool gEmptyProbe = (re4_pad_unarmed_probe(re4_hands_empty), true);
 
 extern "C" {
 

@@ -778,6 +778,17 @@ public final class CoreInput {
 
   public boolean zoomView() { return zoomView; }
 
+  private boolean handsEmpty;  // setHandsEmpty
+
+  /**
+   * (DevJunior, 31.12.2026: "cuando quedaba sin arma y apuntaba se invertían los sticks de movimiento y cámara") Leon holds no
+   * weapon (the core's rumble word, bit 7): R readies nothing in the game, so the sticks stay as they are with it held: the
+   * left one walks, the right one is the camera. L, the knife, readies as ever.
+   */
+  public void setHandsEmpty(boolean on) { handsEmpty = on; }
+
+  public boolean handsEmpty() { return handsEmpty; }
+
   /**
    * The captured mouse's movement as the aim's turn (CoreBridge.aimTurn: yaw positive left, pitch positive up), `k`
    * radians a count (sensitivity included). "Invert vertical" (the menu's switch of aiming, the game's own option)
@@ -1054,7 +1065,7 @@ public final class CoreInput {
     }
     // the alternate controls aim with the right stick while L1 or L2 holds a weapon ready (on any
     // device: the built-in controller may report the trigger and the sticks apart)
-    boolean readied = Math.round(padL * 255f) >= TRIGGER_PRESSED || Math.round(padR * 255f) >= TRIGGER_PRESSED;
+    boolean readied = Math.round(padL * 255f) >= TRIGGER_PRESSED || !handsEmpty && Math.round(padR * 255f) >= TRIGGER_PRESSED;
     boolean aiming = alternate && readied;
     // "Move while aiming" with the other layouts too (DevJunior, 08.11.2026: without the alternate controls the
     // left stick aimed and the right one walked): while L or R holds a weapon ready the left stick walks (the C
@@ -1064,13 +1075,13 @@ public final class CoreInput {
     boolean swapSticks = aimMove && readied && !struggling;
     // touch aiming: L or R held, on the touch controls or any controller
     Device touchDevice = devices.get(TOUCH);
-    boolean touchHeld = touchDevice != null && (touchDevice.l2Key || touchDevice.r2Key)
-        || Math.round(padL * 255f) >= TRIGGER_PRESSED || Math.round(padR * 255f) >= TRIGGER_PRESSED;
+    boolean touchHeld = touchDevice != null && (touchDevice.l2Key || !handsEmpty && touchDevice.r2Key)
+        || Math.round(padL * 255f) >= TRIGGER_PRESSED || !handsEmpty && Math.round(padR * 255f) >= TRIGGER_PRESSED;
     boolean touchAiming = touchAimNow() != AIM_MOVE_STICK && touchHeld;
     if (!touchAiming) swipeX = swipeY = 0;  // a swipe left over from the aim before turns nothing
     // L or R held (a weapon or the knife ready): the touch move stick keeps its plain way (touchWalk)
-    boolean weaponReady = !struggling && (touchDevice != null && (touchDevice.l2Key || touchDevice.r2Key)
-        || Math.round(padL * 255f) >= TRIGGER_PRESSED || Math.round(padR * 255f) >= TRIGGER_PRESSED);
+    boolean weaponReady = !struggling && (touchDevice != null && (touchDevice.l2Key || !handsEmpty && touchDevice.r2Key)
+        || Math.round(padL * 255f) >= TRIGGER_PRESSED || !handsEmpty && Math.round(padR * 255f) >= TRIGGER_PRESSED);
     this.touchAiming = touchAiming;
     // "Move and aim": with a weapon ready the left sticks walk Leon (moveX, moveY) and keep off the main stick; a
     // controller aims with its right stick ("Controller aim with: Right Stick", or the alternate controls)

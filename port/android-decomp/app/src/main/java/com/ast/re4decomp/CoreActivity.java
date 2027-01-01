@@ -5296,6 +5296,12 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
       }
       // the scope or the binoculars (bit 6, cores since 12.11.2026): the mouse's movement keeps off the C stick
       setZoomView((r & 0x40) != 0);
+      // no weapon in his hands (bit 7): the aim key changes no stick over
+      final boolean empty = (r & 0x80) != 0;
+      if (empty != input.handsEmpty()) {
+        input.setHandsEmpty(empty);
+        send();
+      }
       // two players and a cutscene (28.12.2026): who wants it over, while one of them does
       final int votes = CoreBridge.sceneVotes();
       if (votes != 0 && (votes != sceneVotes || now - sceneVotesAt > 1000)) {
