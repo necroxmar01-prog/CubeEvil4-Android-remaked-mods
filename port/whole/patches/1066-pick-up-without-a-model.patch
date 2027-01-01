@@ -1,0 +1,52 @@
+# Patch 1066 (mods; DevJunior, 31.12.2026: "a veces deja ver la forma de agarrar cosas originales y no se ven los nuevos cartuchos
+# del mod"). Not a bug of the prototype: a port feature of the mods. A room brings the models of the items laid in it; for another one
+# (what an enemy drops or a crate holds) the area has no model: only the glow was seen, and the quick pick-up (patch 0938) left it to
+# the game's zoom and question. item_model.cpp: a pack's model of it is shown there too. sce_at.cpp: ammunition, grenades, healing,
+# treasures and money without a model are taken quickly as well; their glow goes with the area (the effects bound to a model only when
+# there is one: those of "no model" would be every other item's).
+--- a/src/game/item_model.cpp
++++ b/src/game/item_model.cpp
+@@ -130,6 +130,7 @@
+         re4_mod_item_model(id, 0, pBin_addr, &tpl);
+         return 1;
+     }
++    { void* tpl; if (re4_mod_item_model(id, 0, pBin_addr, &tpl)) { return 1; } } /* port: patch 1066 */
+     return 0;
+ }
+ 
+@@ -142,5 +143,6 @@
+         re4_mod_item_model(id, 0, &bin, pTpl_addr);
+         return 1;
+     }
++    { void* bin; if (re4_mod_item_model(id, 0, &bin, pTpl_addr)) { return 1; } } /* port: patch 1066 */
+     return 0;
+ }
+--- a/src/game/sce_at.cpp
++++ b/src/game/sce_at.cpp
+@@ -1614,9 +1614,11 @@
+     int mine = quickMesSerial;
+     int i;
+ 
++    if (it->pModel != 0) { /* port: patch 1066 */
+     EffectEspDelete(1, ESP_CORE_KIND_ITEM, it->pModel, 0);
+     EffectEspgenDelete(1, ESP_CORE_KIND_ITEM, it->pModel);
+     EffectEfmDelete(1, ESP_CORE_KIND_ITEM, it->pModel);
++    }
+     sceAtItemFlgOn(it);
+     SceAtSetEnable(w->no, 0);
+     releaseModel(w, 0);
+@@ -1693,10 +1695,13 @@
+     int num;
+     SCE_TASK* p;
+ 
+-    if (!re4_quick_pickup_on() || it->pModel == 0) {
++    if (!re4_quick_pickup_on()) {
+         return 0;
+     }
+     itemInfo(it->item_id, &info);
++    if (it->pModel == 0 && info.type != 2 && info.type != 3 && info.type != 5 && info.type != 6 && info.type != 8 && info.type != 0xC) {
++        return 0; /* port: patch 1066 */
++    }
+     switch (info.type) {
+     case 8:  /* money; not the mercenaries' time and points */
+         if (it->item_id == 0x73 || it->item_id == 0x75) {

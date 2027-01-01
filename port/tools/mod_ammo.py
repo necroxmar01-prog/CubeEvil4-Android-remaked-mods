@@ -5,7 +5,7 @@ runtime/mod_items.cpp, and SS/cmn/itmXX for the pickup's zoom.
     mod_ammo.py FOLDER PICTURES TEMPLATE.drs HAIR.drs OUTDIR
 
 FOLDER holds the mod's sm70_50N_00.mesh.*, PICTURES its albedo textures as sm70_50N.png; TEMPLATE and HAIR as in
-mod_items.py. A box lies with its label up in the room, and faces the player in the case, the shop and the examine view, as
+mod_items.py. A box lies with its label up in the room and the examine view (which tilts it), and faces the player in the case and the shop, as
 wide as the disc's box there. Mod files never go into the repository."""
 import glob
 import os
@@ -93,7 +93,10 @@ def main():
         tpl = len(entries)
         entries.append((b"TPL\x00", G.build_tpl([M.colour_image(im, (512, 512) if min(im.size) > 256 else (256, 256), ih, False)])))
         small = G.build_tpl([M.colour_image(im, (128, 128), ih, False)])
-        for kind, Q, Nq, c in ((0, lying, Nl, (0.0, size[2] * k / 2, 0.0)), (1, X * case, N, (0.0, 0.0, 0.0)), (2, X * k, N, (0.0, 0.0, 0.0))):
+        # the examine view tilts these items 60 degrees about x (the disc's examine.cpp exam_info): the disc's boxes lie there, label
+        # up. Standing ones showed their underside (DevJunior, 31.12.2026: "las balas se ven así")
+        mid = lying - np.array([0.0, size[2] * k / 2, 0.0])
+        for kind, Q, Nq, c in ((0, lying, Nl, (0.0, size[2] * k / 2, 0.0)), (1, X * case, N, (0.0, 0.0, 0.0)), (2, mid, Nl, (0.0, 0.0, 0.0))):
             model = M.build(M.rigid_template(weapon, c), [(bytearray(plain), *M.outward(Q, Nq, T))], 1)
             rows.append((item, kind, 0, len(entries), tpl))
             entries.append((b"BIN\x00", model))
