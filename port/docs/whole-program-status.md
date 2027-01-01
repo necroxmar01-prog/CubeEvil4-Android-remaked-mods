@@ -27969,3 +27969,7 @@ DevJunior (zwei Bilder aus dem Studio): „algunas zonas salen“. Das Futter de
 ### 01.01.2027 (123): Haare und Haut aus einer PC-Spielerdatei
 
 DevJunior schickte einen PC-Mod (`.pac`: MOD-Modell, DDS-Bilder) „para mejorar la cara y cabello“. Neu `port/tools/skin_head_dress.py`: liest das Format, legt die Haare über die gemeinsamen Punkte beider Gesichter an, rundet Kopf und Haare (PN-Unterteilung, offene Kanten bleiben), Haut- und Haarbild 1024, Strähnen an den Haarknochen des Spiels, Innenseiten im Schatten, Kragen hält die Haare. Mundformen und Blinzeln danach neu (`skin_shapes.py`). Paket v8: Formatvergleich aller drei 0 Abweichungen; Datenteile 8.094.816 (`pl00`), 6.463.296 (`pl08`), 7.424.064 Bytes (`pl09`, Hosenbild halbiert; Grenze 8.388.608). Etwa 9.500 Dreiecke mehr je Kostüm. Auf dem Gerät ungetestet.
+
+### 01.01.2027 (124): Kurze Ärmel, kein Schwarz im Haar
+
+Gerätebilder der v8: schwarze Flecken im Haar. Ursache: Die Innenseiten der Strähnen hatten nach unten gerichtete Normalen; das Spiellicht kommt von oben, sie wurden ganz dunkel. `skin_head_dress.py`: innen wie außen, nie unter y 0,34. `skin_mix.py --short e:t=|x|`: Ärmel gekappt, eigener Saum, Ärmelende mit den Gewichten des Arms, verdeckter Arm gekappt. Paket v9: Formatvergleich 0 Abweichungen (alle drei), Datenteil `pl00` 7.462.080 Bytes. Bilder mit Licht von oben und in mehreren Haltungen geprüft; auf dem Gerät ungetestet.

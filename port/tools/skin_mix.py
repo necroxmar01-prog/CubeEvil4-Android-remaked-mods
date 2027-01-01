@@ -294,6 +294,65 @@ def clip(c, keep):
     return np.array(Po).reshape(-1, 3, 3), np.array(No).reshape(-1, 3, 3), np.array(To).reshape(-1, 3, 2), Wo
 
 
+def shortened(c, at, arm=None, hem=24.0, thick=3.5, turns=40):
+    """A coat's sleeve cut at |x| = at, with a hem of its own turned in (DevJunior, 01.01.2027: "recórtale las mangas")."""
+    side = np.sign(c[0][..., 0].mean())
+    P, N, t, w = clip(c, lambda q: at - np.abs(q[:, 0]))
+    if arm is not None:  # its end moves as the arm in it does, or the bent elbow comes through
+        d, j = A.cKDTree(arm.V).query(P.reshape(-1, 3))
+        k = A.smooth((np.abs(P.reshape(-1, 3)[:, 0]) - (at - 110)) / 70)
+        w = [{b: v.get(b, 0) * (1 - f) + arm.W[q, b] * f for b in set(v) | set(np.nonzero(arm.W[q] > .01)[0].tolist())} for v, f, q in zip(w, k, j)]
+    c = (P, N, t, w)
+    axis = np.array([A.AXIS_Y, A.AXIS_Z])
+
+    def ring(x):
+        """The sleeve's section at |x| = x, even by angle: points, texture, weights."""
+        q = []
+        for i in range(len(P)):
+            d = np.abs(P[i, :, 0]) - x
+            for a in range(3):
+                b = (a + 1) % 3
+                if d[a] * d[b] <= 0 and abs(d[a] - d[b]) > 1e-6:
+                    f = d[a] / (d[a] - d[b])
+                    wa, wb = w[i * 3 + a], w[i * 3 + b]
+                    q.append((P[i, a] * (1 - f) + P[i, b] * f, t[i, a] * (1 - f) + t[i, b] * f, {k: wa.get(k, 0) * (1 - f) + wb.get(k, 0) * f for k in set(wa) | set(wb)}))
+        R = np.array([g[0][1:] for g in q]) - axis
+        far, ang = np.linalg.norm(R, axis=1), np.arctan2(R[:, 1], R[:, 0])
+        out = []
+        for a in np.arange(turns) * 2 * np.pi / turns:
+            d = np.abs((ang - a + np.pi) % (2 * np.pi) - np.pi)
+            lo = ((ang - a + np.pi) % (2 * np.pi) - np.pi) <= 0
+            i, j = (np.argmin(np.where(m, d, 9)) for m in (lo, ~lo))
+            f = d[i] / (d[i] + d[j] + 1e-9)
+            k = i if f < .5 else j
+            out.append((far[i] * (1 - f) + far[j] * f, a, q[k][1], q[k][2]))
+        return out
+    top, end = ring(at - hem), ring(at - .5)
+    rows = [(top, at - hem, .0), (top, at - hem + 1.5, thick), (end, at - 1, thick), (end, at + 1, thick - 2), (end, at - 1, -thick), (top, at - hem * 2, -thick)]
+    grid = np.array([[[side * x, axis[0] + np.cos(g[1]) * (g[0] + o), axis[1] + np.sin(g[1]) * (g[0] + o)] for g in rg] for rg, x, o in rows])
+    Po, No, To, Wo = [], [], [], []
+    for a in range(len(rows) - 1):
+        for i in range(turns):
+            j = (i + 1) % turns
+            for tri in (((a, i), (a, j), (a + 1, j)), ((a, i), (a + 1, j), (a + 1, i))):
+                q = np.array([grid[k] for k in tri])
+                n = np.cross(q[1] - q[0], q[2] - q[0])
+                out_ = np.array([0, *(q.mean(0)[1:] - axis)])
+                want = -out_ if a == 4 else np.array([side, 0, 0]) if a == 3 else out_
+                if n @ want < 0:
+                    tri, q, n = tri[::-1], q[::-1], -n
+                Po.append(q)
+                uv = np.array([rows[k[0]][0][k[1]][2] for k in tri])
+                To.append(np.where(np.ptp(uv, axis=0) > .25, uv[0], uv))
+                Wo.extend(rows[k[0]][0][k[1]][3] for k in tri)
+                for k in tri:
+                    u = np.array([0, np.cos(rows[0][0][k[1]][1]), np.sin(rows[0][0][k[1]][1])])
+                    u = (-u if a == 4 else u + np.array([side, 0, 0]) * (1.2 if a == 3 else 0))
+                    No.append(u / np.linalg.norm(u))
+    print("sleeve cut at %.0f mm, %d triangles in its hem" % (at, len(Po)))
+    return joined(c, (np.array(Po), np.array(No).reshape(-1, 3, 3), np.array(To), Wo))
+
+
 def joined(*cs):
     return tuple(np.concatenate([c[k].reshape((-1, 3) + c[k].shape[-1:]) for c in cs]) for k in range(3)) + (sum((list(c[3]) for c in cs), []),)
 
@@ -446,6 +505,7 @@ def main():
     ap.add_argument("--under", default="", help="FILE@e:t, cloth left out where the parts that `sit` cover it")
     ap.add_argument("--sleeve", type=float, default=0, help="no --under further out than this |x|")
     ap.add_argument("--arms", default="", help="FILE@e:t, what `sitarms` lies on")
+    ap.add_argument("--short", default="", help="BASE e:t=|x|, sleeves cut there")
     ap.add_argument("--slots", default="", help="a harness worn `over` runs through the coat (threaded): picture of BASE,u0,u1,v0,v1")
     ap.add_argument("--dark", default="", help="parts FILE@e:t whose picture goes to the coat's black leather")
     ap.add_argument("--leather", default="", help="picture of BASE=scale, ...: to black leather")
@@ -554,6 +614,19 @@ def main():
         e, m = pair(a.under.split("@")[1])
         k = number[a.under.split("@")[0], m]
         out[e] = [c[:1] + covered(c[1:], np.concatenate(vest), sleeve=a.sleeve) if c[0][0xC] == k and len(c[1]) > 2000 else c for c in out[e]]
+    if a.short:
+        m, at = a.short.split("=")
+        e, m = pair(m)
+        out[e] = [c[:1] + shortened(c[1:], float(at), arms) if c[0][0xC] == m else c for c in out[e]]
+        if arms:  # the arm a little thinner where the sleeve hides it
+            k = number[a.arms.split("@")[0], pair(a.arms.split("@")[1])[1]]
+            out[0] = [c[:1] + clip(c[1:], lambda q: np.abs(q[:, 0]) - (float(at) - 20)) if c[0][0xC] == k else c for c in out[0]]
+            for c in out[0]:
+                if c[0][0xC] == k:
+                    q = c[1]
+                    f = 1 - .16 * A.smooth((float(at) - 2 - np.abs(q[..., 0])) / 14)
+                    q[..., 1] = A.AXIS_Y + (q[..., 1] - A.AXIS_Y) * f
+                    q[..., 2] = A.AXIS_Z + (q[..., 2] - A.AXIS_Z) * f
     used = {c[0][0xC] for e in out for c in out[e]}
     for e in (7, 9, 12):
         try:

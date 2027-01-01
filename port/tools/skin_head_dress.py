@@ -212,7 +212,12 @@ def main():
                 for b, v in lw[pick[y]].items():
                     acc[b] = acc.get(b, 0) + free * x * v
             w.append(acc)
-        shade = L.unit(N * .25 + np.array([0, -1.0, 0]))
+        # the game's light comes from above and has hardly any fill: what faces down is drawn black (DevJunior, 01.01.2027: "el juego
+        # dibuja artefactos negros en el cabello"). Strands are lit as the head's round is, never from below; their inner side alike.
+        N = N.copy()
+        N[..., 1] = np.maximum(N[..., 1], .34)
+        N = L.unit(N)
+        shade = N
         back = [w[i * 3 + k] for i in range(len(P)) for k in (0, 2, 1)]
         out += [(hm, P, N, t, w), (hm, P[:, [0, 2, 1]] - N[:, [0, 2, 1]] * .4, shade[:, [0, 2, 1]], t[:, [0, 2, 1]], back)]
     P, N, t = (np.concatenate([c[k] for c in out]) for k in (1, 2, 3))
