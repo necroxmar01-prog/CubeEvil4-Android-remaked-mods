@@ -27949,3 +27949,7 @@ DevJunior: „el collar se transparentar en ángulos de cámara“ und „puedes
 ### 01.01.2027 (118): Jacken-Kostüm mit der richtigen Hose
 
 DevJunior: „en la versión de chaqueta falta cambiar texturas y el pantalón correcto“. Paket v3: `pl00` trägt Hose, Gürtel, Taschen und Stiefel der Skin Tony; die Jacke des eigenen Leon ist schwarzes Leder (`skin_mix.py --leather`, eigener Entwurf). `skin_athletic.py --finer` vergrößert kleine Bilder vierfach (Blöcke geglättet, Körnung, Mipmaps). Formatvergleich aller drei: 0 Abweichungen; auf dem Gerät ungetestet.
+
+### 01.01.2027 (119): Dieselbe Hose in allen drei Kostümen
+
+DevJunior: „En todos debes de tener el pantalón del mismo estilo“. Paket v4: auch `pl09` (Rüstung) trägt Hose, Gürtel, Taschen und Stiefel der Skin Tony; Teile der Rüstung am alten Gürtel fallen weg. Formatvergleich aller drei: 0 Abweichungen, alle unter 8.388.608 Bytes; auf dem Gerät ungetestet.
