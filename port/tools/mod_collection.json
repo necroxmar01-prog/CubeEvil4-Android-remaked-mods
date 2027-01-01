@@ -29,6 +29,7 @@
  "leon-rpd": {"name": "Leon RPD Clasico", "start": "off", "author": "DevParalax", "kind": "character", "about": "Uniforme de la policía de Raccoon City con el rostro de RE2. Basado en mods de TrieuPham y galenhy."},
  "leon-re2-remake": {"name": "Leon RE2 Remake", "start": "off", "author": "HOLS", "kind": "character", "about": "Uniforme de R.P.D. con chaleco táctico, como en RE2 Remake. Adaptado por DevParalax."},
   "leon-re6-remake": {"name": "Leon RE6 Remake", "start": "off", "author": "AngelTitilxyz, SeiferAlmasyFF8, Rasp", "kind": "character", "about": "Leon con la ropa de RE6: chaqueta de cuero y, sin ella, chaleco táctico. Adaptado por DevParalax."},
+ "leon-tony-redgrave": {"name": "Tony Redgrave Atletico", "start": "off", "kind": "character", "about": "Leon como Tony Redgrave; skin de la comunidad con cuerpo atletico, tela y brazos nuevos. Adaptado por DevParalax."},
  "mochila": {"name": "Mochila Combate", "replaces": "Mochila_Combate*", "author": "DevParalax", "kind": "character", "about": "Mochila de combate en la espalda de Leon."},
  "parry-latido": {"name": "Parry Heartbeat", "author": "DevParalax", "kind": "sound", "about": "Un latido avisa el momento justo del parry."},
  "pesetas": {"name": "Remake Pesetas", "replaces": "Remake_Pesetas*", "author": "DevParalax", "kind": "weapon", "about": "Bolsas y monedas con los modelos del Remake."},

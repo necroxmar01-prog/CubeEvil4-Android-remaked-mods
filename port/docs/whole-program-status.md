@@ -27937,3 +27937,7 @@ DevJunior: „que la animación de cambio de armas, sea la de re6 que extragimos
 ### 31.12.2026 (115): Sticks vertauscht beim Zielen mit leeren Händen
 
 DevJunior: „cuando quedaba sin arma y apuntaba se invertían los sticks de movimiento y cámara“. Mit „Move while aiming“ vertauscht die App die Sticks, solange R gehalten wird; ohne Waffe zielt das Spiel nicht, also drehte der linke die Kamera und der rechte ging. Der Kern meldet leere Hände (`re4_hands_empty`, Rumble-Wort Bit 7; auch Ashley ohne Pistole), `CoreInput.setHandsEmpty` lässt die Sticks dann bei R, wie sie sind (Controller und Touch). L (Messer) zielt wie bisher. `CoreInputTests` mit eigenen Fällen; i686 und x86_64: 0 Fehler. Auf dem Gerät ungetestet.
+
+### 01.01.2027 (116): Werkzeug für sportlichere Figuren
+
+DevJunior: „podrías arreglar a este modelo … para que quede bien y se vea más atlético“ (seine Skin Tony Redgrave, `em/pl08.drs`). Neu `port/tools/skin_athletic.py`: formt Rumpf, Arme und Beine um, teilt Hemd und Arme feiner auf (4852 und 1888 Dreiecke), zeichnet eigene Stoff- und Hauttexturen, säubert den Ausschnitt, legt Gurte, Patronen und Kette wieder auf das Hemd (`--gear`, `--chain`) und den Hosenbund an. Nur ein Paket, nichts an der App. Formatvergleich: 0 Abweichungen in `pl08.drs`; Bilder nur mit dem eigenen Betrachter in zwei Haltungen geprüft, auf dem Gerät ungetestet. Skin aus der Community, nicht zum Veröffentlichen ohne Erlaubnis.
