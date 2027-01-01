@@ -154,6 +154,194 @@ def collar(P, over, top=1700.0, gap=6.0):
     return R.reshape(P.shape)
 
 
+def worn_over(Pc, w, shirt, coat, coat_w, gap=2.6, reach=110.0):
+    """A harness made for the shirt, worn over a coat: each point goes out as far as the coat's outermost cloth lies there, a
+    strap across the coat's opening stays taut, cartridges, buckles and holsters go as a whole."""
+    V, N = shirt.V, shirt.normals()
+    P, inv = np.unique(np.round(Pc.reshape(-1, 3), 2), axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    g = np.zeros(len(P), int)
+    g[inv] = np.repeat(pieces(Pc), 3)
+    d, j = A.cKDTree(V).query(P, k=12)
+    f = (1 / (d ** 2 + 60))[..., None]
+    n = (N[j] * f).sum(1)
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    base = (V[j] * f).sum(1) / f.sum(1)
+    h = ((P - base) * n).sum(1)
+    C = coat.mean(1)
+    cloth = ~((C[:, 1] > 1598) & (np.abs(C[:, 0]) < 112)) & (np.abs(C[:, 0]) < 235)  # without the collar and the sleeves
+    T_ = coat[cloth]
+    # the outermost cloth: looking in from outside
+    z = reach - rays(base + n * reach, -n, T_, reach + 25)
+    found = np.isfinite(z)
+    near = A.cKDTree(P)
+    low = np.array([h[q].min() for q in near.query_ball_point(P, 20)])
+    need = np.where(found, z + gap - low, -np.inf)
+    ring = near.query_ball_point(P, 24)
+    push = np.array([need[q].max() for q in ring])
+    for _ in range(40):  # across the opening: from both sides
+        gaps = ~np.isfinite(push)
+        if not gaps.any():
+            break
+        push[gaps] = [np.mean(v) if len(v := push[ring[i]][np.isfinite(push[ring[i]])]) else -np.inf for i in np.nonzero(gaps)[0]]
+    push = np.where(np.isfinite(push), push, 0)
+    for _ in range(4):
+        push = np.array([push[q].mean() for q in ring])
+        n = np.array([n[q].mean(0) for q in near.query_ball_point(P, 14)])
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+    push = np.maximum(push, np.where(found, z + gap - low, -1e9))
+    D = n * push[:, None]
+    flat, cw = coat.reshape(-1, 3), coat_w
+    dw, jw = A.cKDTree(flat).query(P + D, k=6)
+    W = np.zeros((len(P), 256))
+    for a in range(6):
+        for i in range(len(P)):
+            for b, v in cw[jw[i, a]].items():
+                W[i, b] += v / (dw[i, a] ** 2 + 30)
+    W /= W.sum(1, keepdims=True)
+    for _ in range(2):
+        W = np.array([W[q].mean(0) for q in near.query_ball_point(P, 22)])
+    names, count = np.unique(pieces(Pc), return_counts=True)
+    for q in names:  # whole pieces
+        k = np.nonzero(g == q)[0]
+        if np.ptp(P[k], axis=0).max() < 215:
+            m = n[k].mean(0)
+            m /= np.linalg.norm(m)
+            if abs(m[2]) > .7:
+                m = np.array([0, 0, np.sign(m[2])])
+            if count[names == q][0] > 90 and found[k].any():  # a holster: all of it outside the cloth
+                side = np.array([np.sign(P[k][:, 0].mean()), 0, 0]) * .9 + m * .3
+                side /= np.linalg.norm(side)
+                deep = np.clip(z[k][found[k]] + gap - h[k][found[k]], 0, 60)
+                D[k] = side * np.percentile(deep, 96)
+            elif len(names) > 1 and count.max() > 300:  # a buckle goes with the strap's end
+                strap = np.nonzero(g == names[np.argmax(count)])[0]
+                at = strap[np.argsort(((P[strap] - P[k].mean(0)) ** 2).sum(1))[:10]]
+                D[k] = D[at].mean(0)
+            else:
+                D[k] = m * np.percentile(push[k], 85)
+            W[k] = W[k].mean(0)
+    print("worn over: %d points, out by %.0f to %.0f mm" % (len(P), np.linalg.norm(D, axis=1).min(), np.linalg.norm(D, axis=1).max()))
+    out = [{int(b): float(W[i][b]) for b in np.argsort(-W[i])[:3] if W[i][b] > .01} for i in range(len(P))]
+    return (P + D)[inv].reshape(Pc.shape), [out[i] for i in inv]
+
+
+def clip(c, keep):
+    """The triangles of a part cut by a plane: what keep(points) > 0 says stays, new corners between the old ones."""
+    P, N, t, w = c
+    t = t.reshape(-1, 3, 2)
+    Po, No, To, Wo = [], [], [], []
+    for i in range(len(P)):
+        d = keep(P[i])
+        ring = []
+        for a in range(3):
+            b = (a + 1) % 3
+            if d[a] > 0:
+                ring.append((P[i, a], N[i, a], t[i, a], w[i * 3 + a]))
+            if (d[a] > 0) != (d[b] > 0):
+                f = d[a] / (d[a] - d[b])
+                wa, wb = w[i * 3 + a], w[i * 3 + b]
+                ring.append((P[i, a] * (1 - f) + P[i, b] * f, N[i, a] * (1 - f) + N[i, b] * f, t[i, a] * (1 - f) + t[i, b] * f,
+                             {q: wa.get(q, 0) * (1 - f) + wb.get(q, 0) * f for q in set(wa) | set(wb)}))
+        for k in range(1, len(ring) - 1):
+            for q in (ring[0], ring[k], ring[k + 1]):
+                Po.append(q[0]), No.append(q[1]), To.append(q[2]), Wo.append(q[3])
+    return np.array(Po).reshape(-1, 3, 3), np.array(No).reshape(-1, 3, 3), np.array(To).reshape(-1, 3, 2), Wo
+
+
+def joined(*cs):
+    return tuple(np.concatenate([c[k].reshape((-1, 3) + c[k].shape[-1:]) for c in cs]) for k in range(3)) + (sum((list(c[3]) for c in cs), []),)
+
+
+def threaded(c, under, strip, chest=70.0, edge=50.0, out=106.0):
+    """A harness that goes through the coat (DevJunior, 01.01.2027: "como si atravesaran la chaqueta en algunas secciones"):
+    over the shoulders it lies outside, runs in by a bound slot, comes out by another further down; the chest strap with its
+    cartridges lies on the shirt (`under`: the harness as it is worn there) and is lost below the coat's fronts.
+    strip: u0, u1, v0, v1 of the picture, a bound edge. Returns the harness and the slots."""
+    P, N, t, w = c
+    g = pieces(P)
+    names, n = np.unique(g, return_counts=True)
+    strap = g == names[np.argmax(n)]
+    pick = lambda c, k: (c[0][k], c[1][k], c[2].reshape(-1, 3, 2)[k], [c[3][i * 3 + j] for i in np.nonzero(k)[0] for j in range(3)])
+    rest, belt = pick(c, ~strap), pick(c, strap)
+    f = [(a / 10, b / 10) for a in range(11) for b in range(11 - a)]
+    dense = lambda P: np.concatenate([P[:, 0] * (1 - u - v) + P[:, 1] * u + P[:, 2] * v for u, v in f])
+    S = dense(belt[0])
+    fn = np.cross(belt[0][:, 1] - belt[0][:, 0], belt[0][:, 2] - belt[0][:, 0])
+    F = np.repeat(fn[None], len(f), 0).reshape(-1, 3)
+    fl = belt[0].reshape(-1, 3)
+
+    def middle(side, front, y):
+        b = S[(np.abs(S[:, 1] - y) < 2.5) & (S[:, 0] * side > 20) & (S[:, 2] * front > 0)]
+        return (b.min(0) + b.max(0)) / 2
+    # the chest strap is not on the coat; on the shirt it is
+    left = [clip(belt, lambda q: np.abs(q[:, 0]) - out), ]
+    inner = clip(belt, lambda q: out - np.abs(q[:, 0]))
+    left += [clip(inner, lambda q: q[:, 1] - 1436), clip(clip(inner, lambda q: 1436 - q[:, 1]), lambda q: -q[:, 2])]
+    belt = joined(*left)
+    below = pick(under, strap)
+    for plane in (lambda q: chest - np.abs(q[:, 0]), lambda q: 1440 - q[:, 1], lambda q: q[:, 2]):
+        below = clip(below, plane)
+    # from the coat's edge on it goes back, under the fronts
+    mid_, ends = clip(below, lambda q: edge - np.abs(q[:, 0])), clip(below, lambda q: np.abs(q[:, 0]) - edge)
+    ends[0][..., 2] -= 24 * A.smooth((np.abs(ends[0][..., 0]) - edge) / (chest - edge))
+    below = joined(mid_, ends)
+    slots, done = [], []
+    for side in (-1, 1):
+        spot = lambda x: (lambda b: (b.min(0) + b.max(0)) / 2)(S[(np.abs(S[:, 0] - x) < 2.5) & (S[:, 2] > 0) & (np.abs(S[:, 1] - 1408) < 28)])
+        way = spot(side * (out + 8)) - spot(side * (out - 8))
+        slots.append((spot(side * out), way / np.linalg.norm(way), -1))
+    mid = belt[0].mean(1)
+    for side in (-1, 1):
+        for front, ya, yb in ((1, 1505, 1452), (-1, 1463, 1388)):
+            part = pick(belt, (mid[:, 0] * side >= 0) & (mid[:, 2] * front >= 0))
+            cut = []
+            for y in (ya, yb):
+                at = middle(side, front, y)
+                way = middle(side, front, y + 12) - middle(side, front, y - 12)
+                cut.append((at, way / np.linalg.norm(way)))
+            (c1, a1), (c2, a2) = cut
+            done += [clip(part, lambda q: (q - c1) @ a1), clip(part, lambda q: (c2 - q) @ a2)]
+            slots += [(c1, a1, -1), (c2, a2, 1)]
+    Pn, Nn, Tn, Wn = [], [], [], []
+    for at, along, inwards in slots:
+        near = np.linalg.norm(S - at, axis=1) < 30
+        m = F[near]
+        m = (m * np.sign(m @ (at - [0, 1440, -18]))[:, None]).sum(0)
+        m -= (m @ along) * along
+        m /= np.linalg.norm(m)
+        across = np.cross(m, along)
+        R = S[near & (np.abs((S - at) @ along) < 5)] - at
+        lo, hi, top = (R @ across).min() - 5, (R @ across).max() + 5, np.percentile(R @ m, 96)
+        W = {}
+        for i in np.argsort(np.linalg.norm(fl - at, axis=1))[:6]:
+            for b, v in w_of(belt, i).items():
+                W[b] = W.get(b, 0) + v / 6
+        # a bound edge: flat on the cloth where the strap is inside, a lip over it where it comes out
+        prof = [(-3.5, 2.6), (-3.0, 3.4), (1.5, 3.2), (9.0, 1.2), (10.5, -5.0)]
+        cols = [(lo - 1.5, -6.0), (lo, 0.0), (lo * .5 + hi * .5, .8), (hi, 0.0), (hi + 1.5, -6.0)]
+        G_ = [[at + along * inwards * a + across * q + m * (top + z + dz) for q, dz in cols] for a, z in prof]
+        uv = [[(strip[0] + (strip[1] - strip[0]) * (q - cols[0][0]) / (cols[-1][0] - cols[0][0]), strip[2] + (strip[3] - strip[2]) * (a + 3.5) / 14) for q, _ in cols] for a, _ in prof]
+        for i in range(len(prof) - 1):
+            for j in range(len(cols) - 1):
+                q = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+                for tri in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                    T3 = [G_[a][b] for a, b in tri]
+                    nn = np.cross(T3[1] - T3[0], T3[2] - T3[0])
+                    if nn @ (m + .3 * (np.mean(T3, 0) - at) / 20) < 0:
+                        tri = (tri[0], tri[2], tri[1])
+                        T3, nn = [G_[a][b] for a, b in tri], -nn
+                    nn /= np.linalg.norm(nn) + 1e-9
+                    Pn.append(T3), Nn.append([nn] * 3), Tn.append([uv[a][b] for a, b in tri])
+                    Wn.extend(dict(W) for _ in range(3))
+    print("threaded: %d slots; straps %d triangles, on the shirt %d" % (len(slots), sum(len(x[0]) for x in done), len(below[0])))
+    return joined(rest, below, *done), (np.array(Pn), np.array(Nn), np.array(Tn), Wn)
+
+
+def w_of(c, i):
+    return c[3][i]
+
+
 def grey(img, darker):
     """Blue-green and red cloth to a neutral dark one; leather, brass and thread stay."""
     hd, d = img
@@ -184,6 +372,13 @@ def black_leather(big):
     return out * (1 - fur) + (lum * .42) * np.array([.95, .98, 1.05]) * fur
 
 
+def graphite(big):
+    """A harness in the coat's tone, a little lighter, its seams and rivets in steel."""
+    lum = (big @ [.3, .59, .11])[..., None]
+    fine = lum - A.gaussian_filter(lum[..., 0], 6)[..., None]
+    return (lum * .78 + 12 + fine.clip(-20, 40) * .9) * np.array([.93, .97, 1.06])
+
+
 def blank(image):
     """An 8x8 picture with the header of `image`, for one that nobody uses."""
     from PIL import Image
@@ -206,6 +401,8 @@ def main():
     ap.add_argument("--under", default="", help="FILE@e:t, cloth left out where the parts that `sit` cover it")
     ap.add_argument("--sleeve", type=float, default=0, help="no --under further out than this |x|")
     ap.add_argument("--arms", default="", help="FILE@e:t, what `sitarms` lies on")
+    ap.add_argument("--slots", default="", help="a harness worn `over` runs through the coat (threaded): picture of BASE,u0,u1,v0,v1")
+    ap.add_argument("--dark", default="", help="parts FILE@e:t whose picture goes to the coat's black leather")
     ap.add_argument("--leather", default="", help="picture of BASE=scale, ...: to black leather")
     ap.add_argument("--grey", default="", help="picture of BASE=darkness, ...")
     a = ap.parse_args()
@@ -224,7 +421,7 @@ def main():
         m, _, box = s.partition("@")
         keep[pair(m)] = [float(x) for x in box.split(",")] if box else None
     over = {pair(s) for s in a.over.split(",") if s}
-    out, vest = {0: [], 6: []}, []
+    out, vest, vest_w = {0: [], 6: []}, [], []
     for e in out:
         for p, P, N, t, w in B.model_corners(E[e]):
             k = (e, E[e][p + 0xC])
@@ -232,6 +429,7 @@ def main():
                 P = slim(P)
             if k in over:
                 vest.append(P)
+                vest_w.extend(w)
             if k in keep:
                 c = (P, N, t, w) if keep[k] is None else boxed((P, N, t, w), keep[k])
                 if len(c[0]):
@@ -265,7 +463,7 @@ def main():
                 continue
             c, how = (P, N, t, w), ""
             for o in opt:
-                if o in ("sit", "chain", "sitarms", "collar", "slim"):
+                if o in ("sit", "chain", "sitarms", "collar", "slim", "over"):
                     how = o
                 elif "," in o:
                     c = boxed(c, [float(x) for x in o.split(",")])
@@ -274,7 +472,16 @@ def main():
             P, N, t, w = c
             if not len(P):
                 continue
-            if how == "slim":
+            if how == "over":
+                first = (P, N, t, w)
+                P, w = worn_over(P, w, shirt, np.concatenate(vest), vest_w)
+                if a.slots and len(P) > 600:
+                    q = a.slots.split(",")
+                    h = bytearray(blob[p:p + 0x18])
+                    h[0xB], h[0xC], h[0xD], h[0xE] = 0, int(q[0]), 0xFF, 0xFF
+                    (P, N, t, w), c = threaded((P, N, t, w), first, [float(x) for x in q[1:]])
+                    out[to].append((bytes(h),) + c)
+            elif how == "slim":
                 P = slim(P)
             elif how == "collar":
                 P = collar(P, np.concatenate(vest))
@@ -288,6 +495,8 @@ def main():
             if (f, m) not in number:  # (its picture once)
                 number[f, m] = len(images)
                 images.append(G.tpl_images(model(f)[1])[m])
+                if "%s@%d:%d" % (f, e, m) in a.dark.split():
+                    images[-1] = A.finer(images[-1], 2, graphite)
             h = bytearray(blob[p:p + 0x18])
             h[0xC] = number[f, m]
             if h[0xD] != 0xFF or h[0xE] != 0xFF:  # shine and bumps use pictures of the other file
