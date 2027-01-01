@@ -61,6 +61,28 @@ def slim(P):
     return Q.reshape(np.shape(P))
 
 
+def low_collar(coats, base=1588.0, height=.5, thick=.45):
+    """A coat's collar lower and thinner (DevJunior, 01.01.2027: "parece muy gruesa del cuello y está muy alto"). In place."""
+    axis = np.array([0, -18.0])
+    near = lambda Q: A.smooth((Q[:, 1] - base) / 14) * A.smooth((140 - np.hypot(Q[:, 0], Q[:, 2] - axis[1])) / 20)
+    R = np.concatenate([P.reshape(-1, 3) for P in coats])
+    R = R[near(R) > .5]
+    ang, far = np.arctan2(R[:, 0], R[:, 2] - axis[1]), np.hypot(R[:, 0], R[:, 2] - axis[1])
+    for P in coats:
+        Q = P.reshape(-1, 3).copy()
+        k = near(Q)
+        i = np.nonzero(k > 0)[0]
+        a, f = np.arctan2(Q[i, 0], Q[i, 2] - axis[1]), np.hypot(Q[i, 0], Q[i, 2] - axis[1])
+        d = np.abs((a[:, None] - ang + np.pi) % (2 * np.pi) - np.pi)
+        inner = np.array([far[x < .22].min() if (x < .22).any() else g for x, g in zip(d, f)])
+        g = (inner + (f - inner) * thick) / f
+        Q[i, 0] *= 1 + (g - 1) * k[i]
+        Q[i, 2] = axis[1] + (Q[i, 2] - axis[1]) * (1 + (g - 1) * k[i])
+        Q[i, 1] -= np.maximum(Q[i, 1] - base, 0) * (1 - height) * A.smooth((140 - f) / 20)
+        P[:] = Q.reshape(P.shape)
+    print("collar: %d corners lower, top now %.0f" % (len(R), max(P[..., 1][np.hypot(P[..., 0], P[..., 2] + 18) < 115].max(initial=0) for P in coats)))
+
+
 def lining(coats, gap=4.0, axis=(0, 0, -18)):
     """A coat's inner side under its outer one (DevJunior, 01.01.2027, pictures of the Studio: dark patches on the coat's flank):
     both are coarse, and between their corners the lining came out through the leather. coats: lists of triangles, changed."""
@@ -613,6 +635,7 @@ def main():
     ap.add_argument("--under", default="", help="FILE@e:t, cloth left out where the parts that `sit` cover it")
     ap.add_argument("--sleeve", type=float, default=0, help="no --under further out than this |x|")
     ap.add_argument("--arms", default="", help="FILE@e:t, what `sitarms` lies on")
+    ap.add_argument("--collar", action="store_true", help="the coat's collar lower and thinner")
     ap.add_argument("--red", default="", help="FILE@e:t@triangles,x0,x1,y0,y1[,z,x] ...: these pieces in red leather")
     ap.add_argument("--short", default="", help="BASE e:t=|x|, sleeves cut there")
     ap.add_argument("--slots", default="", help="a harness worn `over` runs through the coat (threaded): picture of BASE,u0,u1,v0,v1")
@@ -648,6 +671,8 @@ def main():
                 c = (P, N, t, w) if keep[k] is None else boxed((P, N, t, w), keep[k])
                 if len(c[0]):
                     out[e].append((bytes(E[e][p:p + 0x18]),) + tuple(c))
+    if coats and a.collar:
+        low_collar(coats)
     if coats:
         lining(coats)  # (in place: the parts that stay hold the same triangles)
     files, number = {}, {}

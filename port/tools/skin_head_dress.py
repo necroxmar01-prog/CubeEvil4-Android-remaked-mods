@@ -19,6 +19,7 @@ from PIL import Image
 
 import skin_face_alive as L
 import skin_hair_fbx as H
+from scipy.ndimage import map_coordinates as A_map
 import skin_mix as M
 
 A, B, G, T, U = M.A, M.B, M.G, M.T, M.U
@@ -103,20 +104,12 @@ def strands(im, size=1024):
         k = np.maximum(k, (w > .05))
     big = large(c, size)
     big += .8 * (big - np.stack([A.gaussian_filter(big[..., i], 2.5) for i in range(3)], -1))
-    # The game looks at a picture of its own for what is cut out (part flag 4, trans.cpp alphaSetup), never at this one's alpha:
-    # the strands' surroundings came out as black spikes (device pictures of v8 and v9, DevJunior, 01.01.2027). So this one is
-    # filled with the strands' colour throughout and the outline goes into the second.
+    # The game never looks at a picture's own alpha (part flag 4 and a second picture do that, trans.cpp alphaSetup): the strands'
+    # surroundings came out as black spikes (v8, v9). So this one is filled with their colour and the outline goes to cut_out.
     alpha = large(al[..., None], size // 2)[..., 0]
     alpha = ((alpha - 110) * 1.6 + 128).clip(0, 255)
+    big = big.clip(0, 255) * .82  # (the crown stayed white under the strongest lights)
     return Image.fromarray(big.clip(0, 255).astype(np.uint8)).convert("RGBA"), Image.fromarray(alpha.astype(np.uint8))
-
-
-def outline(mask):
-    """The cut-out picture (I8, mipmaps)."""
-    hd = bytearray(0x24)
-    struct.pack_into(">IIII", hd, 0xC, 1, 1, 5, 1)
-    levels = [mask] + [mask.resize(s, Image.BOX) for s in H.mip_sizes(*mask.size)[1:]]
-    return H.encode_levels(levels, 1, bytes(hd), H.enc_i8)
 
 
 def rounder(P, N, t, w):
@@ -156,6 +149,50 @@ def rounder(P, N, t, w):
             for q in tri:
                 Po.append(q[0]), No.append(q[1]), To.append(q[2]), Wo.append(q[3])
     return np.array(Po).reshape(-1, 3, 3), np.array(No).reshape(-1, 3, 3), np.array(To).reshape(-1, 3, 2), Wo
+
+
+def cut_out(P, N, t, mask, size=9.0, least=128):
+    """Strands cut along the mask's outline in the mesh itself. Cut by a picture (part flag 4) the hair came out burnt white on the
+    device (v12, DevJunior, 01.01.2027: "cabello brilloso"); as a plain part (v9) it had the character light's tone."""
+    a = A.gaussian_filter(np.asarray(mask, float), 1.6)
+    h, w = a.shape
+    at = lambda q: A_map(a, [((1 - q[..., 1]) * h - .5).ravel(), (q[..., 0] * w - .5).ravel()], order=1, mode="wrap").reshape(q.shape[:-1]) - least
+    n_ = 6
+    grid = np.array([(1 - (i + j) / n_, i / n_, j / n_) for i in range(n_ + 1) for j in range(n_ + 1 - i)])
+    C = np.concatenate([P, N, t], -1)
+    out = []
+    for _ in range(6):
+        v = at(np.einsum("gk,tkc->tgc", grid, C[..., 6:]))
+        out.append(C[(v > 0).all(1)])
+        C = C[(v > 0).any(1) & (v <= 0).any(1)]
+        e = np.linalg.norm((C[..., 6:] - np.roll(C[..., 6:], -1, 1)) * [w, h], axis=-1).max(1)
+        fine = C[e <= size]
+        v = at(fine[..., 6:])
+        for c, d in zip(fine, v):
+            ring = []
+            for i in range(3):
+                j = (i + 1) % 3
+                if d[i] > 0:
+                    ring.append(c[i])
+                if (d[i] > 0) != (d[j] > 0):
+                    f = d[i] / (d[i] - d[j])
+                    ring.append(c[i] * (1 - f) + c[j] * f)
+            out += [np.array([[ring[0], ring[i], ring[i + 1]]]) for i in range(1, len(ring) - 1)]
+        C = C[e > size]
+        if not len(C):
+            break
+        # in two at the longest edge in the picture: neighbours split the same edge at the same place
+        L = np.linalg.norm((C[..., 6:] - np.roll(C[..., 6:], -1, 1)) * [w, h], axis=-1).argmax(1)
+        C = np.stack([np.roll(c, -k, 0) for c, k in zip(C, L)])
+        m = (C[:, 0] + C[:, 1]) / 2
+        C = np.concatenate([np.stack([C[:, 0], m, C[:, 2]], 1), np.stack([m, C[:, 1], C[:, 2]], 1)])
+    else:
+        v = at(C[..., 6:].mean(1))
+        out.append(C[v > 0])
+    C = np.concatenate([x for x in out if len(x)])
+    area = np.linalg.norm(np.cross(C[:, 1, :3] - C[:, 0, :3], C[:, 2, :3] - C[:, 0, :3]), axis=1)
+    C = C[area > .05]
+    return C[..., :3], C[..., 3:6], C[..., 6:]
 
 
 def brown(big):
@@ -211,8 +248,6 @@ def main():
     hm = bytearray([(bytes(E[5][p:p + 0x18])) for p, *_ in B.model_corners(E[5])][0])
     colour, mask = strands(pics[hair[0]["tex"]])
     tpl[hm[0xC]] = cmpr(colour)
-    hm[0xB], hm[0xE], hm[0x14] = hm[0xB] | 4, len(tpl), 0x80  # cut out by this picture, at half
-    tpl.append(outline(mask))
     hm = bytes(hm)
     like = M.entries(a.like)[1]
     lk = max(B.model_corners(like[5]), key=lambda c: len(c[1]))
@@ -227,6 +262,7 @@ def main():
         N /= np.linalg.norm(N, axis=-1, keepdims=True) + 1e-9
         w = [{4: 1.0}] * (len(P) * 3)
         P, N, t, w = rounder(P, N, m["UV"][m["F"]], w)
+        P, N, t = cut_out(P, N, t, mask)
         if coat:
             P = M.collar(P, np.concatenate(coat))
         R = P.reshape(-1, 3)

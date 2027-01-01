@@ -27985,3 +27985,7 @@ Wunsch von DevJunior: Gurtzeug mit und ohne Jacke in braunem Leder (`skin_head_d
 ### 01.01.2027 (127): Brauner Ton des Gurtzeugs
 
 Nach DevJuniors Bildprobe (80, 63, 55) dunkler und grauer (`skin_head_dress.py`, `brown`). Paket v12: Formatvergleich `pl00`, `pl08` 0 Abweichungen; auf dem Gerät ungetestet.
+
+### 01.01.2027 (128): Haar nicht mehr überstrahlt, Jackenkragen niedriger
+
+Gerätebilder der v12: schwarze Spitzen weg, aber das Haar weiß ausgebrannt. Gleiches Bild, gleiche Normalen wie in der v9; neu war nur das Alpha-Flag. Der Wert liegt über dem, was das Figurenlicht „Studio“ zulässt: Das ausgeschnittene Teil scheint ohne dieses Licht gezeichnet zu werden. **Ursache in der App nicht gefunden** (offen; beträfe auch andere Skins mit Alpha-Haar). Umgangen: `skin_head_dress.py` schneidet die Strähnen im Netz (`cut_out`), ohne Flag und Alphabild; Haarbild x 0,82. `skin_mix.py --collar`: Kragen von 1668 auf 1628 mm, Dicke x 0,45. Paket v13: Formatvergleich 0 Abweichungen (alle drei), Datenteile 7.850.464 / 7.370.752 / 8.016.320 Bytes; auf dem Gerät ungetestet.
