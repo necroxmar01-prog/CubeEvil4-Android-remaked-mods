@@ -27981,3 +27981,7 @@ Gerätebilder, Video und Bericht zur v9: Die schwarzen Spitzen blieben; die Erkl
 ### 01.01.2027 (126): Gurtzeug braun
 
 Wunsch von DevJunior: Gurtzeug mit und ohne Jacke in braunem Leder (`skin_head_dress.py --brown BILD`, Bild doppelt so groß, Metall bleibt). Paket v11: Formatvergleich `pl00`, `pl08` 0 Abweichungen, `pl09` unverändert; auf dem Gerät ungetestet.
+
+### 01.01.2027 (127): Brauner Ton des Gurtzeugs
+
+Nach DevJuniors Bildprobe (80, 63, 55) dunkler und grauer (`skin_head_dress.py`, `brown`). Paket v12: Formatvergleich `pl00`, `pl08` 0 Abweichungen; auf dem Gerät ungetestet.

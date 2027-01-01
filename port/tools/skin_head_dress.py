@@ -164,7 +164,7 @@ def brown(big):
     m = A.smooth((r_ / np.maximum((g + b) / 2, 6) - 1.2) / .35)[..., None]
     lum = (big @ [.3, .59, .11])[..., None]
     low = np.stack([A.gaussian_filter(lum[..., 0], 14)], -1)
-    worn = (low * 1.02 + (lum - low) * 1.25) * np.array([1.24, .98, .72])
+    worn = (low * .92 + (lum - low) * 1.15) * np.array([1.17, .96, .86])  # greyish, as on the picture he sent
     return big * (1 - m) + worn * m
 
 
