@@ -339,7 +339,7 @@ def band(mesh, lp, hdr, width=15.0, out=3.2):
     return b
 
 
-def sit(Pc, w, shirt, bones, gap=3.0, chain=False):
+def sit(Pc, w, shirt, bones, gap=3.0, chain=False, even=18.0):
     """Gear on the shirt again: each corner follows the shirt's points round it, and lies as near as it did at best."""
     V, N = shirt.V, shirt.normals()
     tree = cKDTree(V)
@@ -363,7 +363,7 @@ def sit(Pc, w, shirt, bones, gap=3.0, chain=False):
     low = np.array([h[worn][q].min() if q else gap for q in t2.query_ball_point(P, 24)]) if worn.any() else np.full(len(P), gap)
     push = np.where(worn, gap - low, 0.0)
     for _ in range(3):
-        push = np.where(worn, np.array([push[q].mean() for q in cKDTree(P).query_ball_point(P, 18)]), push)
+        push = np.where(worn, np.array([push[q].mean() if even <= 18 else .4 * push[q].mean() + .6 * push[q].max() for q in cKDTree(P).query_ball_point(P, even)]), push)
     share = worn * smooth((70 - h) / 30) * smooth((P[:, 1] - LOW) / 60)  # (what hangs under the arms stays as it was)
     D = n * (push * share)[:, None]
     # small things (a cartridge, a pendant, a buckle) go as a whole
@@ -382,7 +382,7 @@ def sit(Pc, w, shirt, bones, gap=3.0, chain=False):
         root[find(b_)] = find(c_)
     group = np.array([find(i) for i in range(len(P))])
     small = {}
-    for g_ in () if chain else np.unique(group):
+    for g_ in () if chain or even > 18 else np.unique(group):
         k = np.nonzero(group == g_)[0]
         if np.ptp(P[k], axis=0).max() < SMALL and worn[k].all() and P[k][:, 1].min() > LOW:
             m = n[k].mean(0)
@@ -452,6 +452,34 @@ def tuck(Pc, w, shirt, depth=5.0):
         out.append({int(b): float(r_[b]) for b in np.argsort(-r_)[:3] if r_[b] > .01})
     print("neck: %d points, %d under the shirt" % (len(P), (share > .5).sum()))
     return Q[inv].reshape(Pc.shape), [out[k] for k in inv]
+
+
+def outward(P, N, t, w):
+    """Closed pieces that were modelled inside out, turned: the game draws only outer sides, these were seen through."""
+    V, inv = np.unique(np.round(P.reshape(-1, 3), 1), axis=0, return_inverse=True)
+    F = inv.reshape(-1, 3)
+    root = list(range(len(V)))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+    for a_, b_, c_ in F:
+        root[find(a_)] = find(b_)
+        root[find(b_)] = find(c_)
+    group = np.array([find(f[0]) for f in F])
+    turn = np.zeros(len(F), bool)
+    for g_ in np.unique(group):
+        k = group == g_
+        Q = P[k] - P[k].reshape(-1, 3).mean(0)
+        turn[k] = np.einsum("ij,ij->i", Q[:, 0], np.cross(Q[:, 1], Q[:, 2])).sum() < 0
+    P, N, t, w = P.copy(), N.copy(), t.copy(), list(w)
+    for k in np.nonzero(turn)[0]:
+        P[k], N[k], t[k] = P[k][[0, 2, 1]], -N[k][[0, 2, 1]], t[k][[0, 2, 1]]
+        w[k * 3 + 1], w[k * 3 + 2] = w[k * 3 + 2], w[k * 3 + 1]
+    print("inside out: %d of %d triangles turned" % (turn.sum(), len(F)))
+    return P, N, t, w
 
 
 def waistband(Q, shirt, top=1095.0, gap=5.0):
@@ -547,6 +575,9 @@ def main():
     for e in (6, 9, 12):
         cs, touched = [], False
         for p, P, N, t, w in B.model_corners(E[e]):
+            if "%d:%d" % (e, tex(E[e], p)) == a.chain:
+                P, N, t, w = outward(P, N, t, w)
+                touched = True
             Q = field(P.reshape(-1, 3)).reshape(P.shape) if P[..., 1].max() < 1900 and np.abs(P[..., 0]).max() < 400 else P
             if (e, tex(E[e], p)) in gear:
                 Q, w = sit(Q, w, shirt, bones, chain="%d:%d" % (e, tex(E[e], p)) == a.chain)
