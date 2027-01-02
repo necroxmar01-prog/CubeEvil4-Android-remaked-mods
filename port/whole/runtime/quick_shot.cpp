@@ -343,7 +343,9 @@ void plQuick(cPlayer* pl)
     }
     if (gAsked && gShot && frame >= (f32) (gDual ? gHit + kNext : gCancel)) {
         gAsked = false;
-        begin(pl, gDual ? after(gStep) : 0, pl->ang.y);
+        float ahead = pl->ang.y;
+        re4_free_cam_yaw(&ahead);  // where he looks by now
+        begin(pl, gDual ? after(gStep) : 0, ahead);
         pl->r_no_2 = 0;
         return;
     }

@@ -54,7 +54,8 @@ const int kFrames = 20;
 const f32 kPiF = 3.14159265f;
 const f32 kRad = kPiF / 180.0f;
 const f32 kFriend = 400.0f;   // mm beside the quick shot's line
-const f32 kAhead = 0.04f;     // the quick shot: one at his back counts an eighth further than one before him
+const f32 kLook = 35.0f * kRad;  // the quick shot: whoever he looks at, up to here off the view, counts as far as he is ...
+const f32 kBack = 1.6f;       // ... one right behind him this much further
 const int kUnseen = 10;       // frames behind a wall until the target is let go
 
 lockaim::Steer gSteer;
@@ -188,8 +189,16 @@ static bool friendInLine(const cPlayer* pl, Vec* from, Vec* to)
     return false;
 }
 
-// runtime/quick_shot.cpp: the nearest enemy in sight within `reach` of Leon, all round; `ahead` (a yaw) only decides between two
-// about as near, one lying counts as twice as far. Its aim point in `at`; 0 none. Never Ashley, Luis or Ada (enemy()), nor an enemy
+// How far one `d` away counts for the quick shot, `off` (radians) the view
+float re4_lock_quick_score(float d, float off, int lying)
+{
+    const f32 past = off > kLook ? (off - kLook) / (kPiF - kLook) : 0.0f;
+    return d * (1.0f + (kBack - 1.0f) * past) * (lying ? 2.0f : 1.0f);
+}
+
+// runtime/quick_shot.cpp: the nearest enemy in sight within `reach` of Leon, all round; `ahead` (a yaw) is where he
+// looks: with two about as near it is the one there (DevJunior, 01.01.2027: "incluso la dirección en la que mire"), one lying
+// counts as twice as far. Its aim point in `at`; 0 none. Never Ashley, Luis or Ada (enemy()), nor an enemy
 // with one of them in the line of the shot (DevJunior, 01.01.2027: "toman al objetivo más cercano, no aplica aliados como Luis, Ada o
 // ashley")
 void* re4_lock_quick(void* player, float reach, float ahead, float* at)
@@ -209,7 +218,7 @@ void* re4_lock_quick(void* player, float reach, float ahead, float* at)
         if (d > reach || lockEmCk(em, &eye) == 0 || friendInLine(pl, &eye, &v)) {
             continue;
         }
-        const f32 score = d * (1.0f + kAhead * fabsf(GetXZAngleLocal(&pl->pos, &v, ahead))) * (v.y - em->pos.y < kDown ? 2.0f : 1.0f);
+        const f32 score = re4_lock_quick_score(d, fabsf(GetXZAngleLocal(&pl->pos, &v, ahead)), v.y - em->pos.y < kDown ? 1 : 0);
         if (!best || score < least) {
             best = em;
             least = score;

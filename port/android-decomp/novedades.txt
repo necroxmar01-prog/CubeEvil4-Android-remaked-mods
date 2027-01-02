@@ -1,6 +1,6 @@
 [es]
 - Versión 1.4.1.
-- Disparo rápido: ahora sale un tiro por cada combo (apuntar y enseguida disparar), en lugar de una ráfaga de tres. Repite el combo y sigue la otra mano: derecha, izquierda, derecha. Va al enemigo más cercano, nunca a Ashley, Luis o Ada, ni dispara a través de ellos.
+- Disparo rápido: ahora sale un tiro por cada combo (apuntar y enseguida disparar), en lugar de una ráfaga de tres. Repite el combo y sigue la otra mano: derecha, izquierda, derecha. Va al enemigo más cercano y da prioridad hacia donde miras; nunca a Ashley, Luis o Ada, ni dispara a través de ellos.
 - Escopeta: al terminar de recargar se ve completo el movimiento de la corredera, con su sonido a tiempo.
 - Ada con skin en las cinemáticas: ya no se le deforma el cabello ni le aparece la falda de su vestido original.
 - Cinemáticas del lago y de Leon infectado con skin: ya no desaparece la cabeza ni salen los brazos del Leon original.
@@ -83,7 +83,7 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
-- Quick shot: one shot for each combo (aim, then fire right after) instead of a burst of three. Repeat the combo and the other hand follows: right, left, right. It goes for the nearest enemy, never Ashley, Luis or Ada, and never fires through them.
+- Quick shot: one shot for each combo (aim, then fire right after) instead of a burst of three. Repeat the combo and the other hand follows: right, left, right. It goes for the nearest enemy, first of all where you look; never Ashley, Luis or Ada, and never fires through them.
 - Shotgun: the pump is worked to the end after a reload, with its sound in time.
 - Ada with a skin in the cutscenes: her hair is no longer stretched and her original dress's skirt no longer shows.
 - The lake's and the infected Leon's cutscenes with a skin: the head no longer vanishes and the original Leon's arms no longer show.
