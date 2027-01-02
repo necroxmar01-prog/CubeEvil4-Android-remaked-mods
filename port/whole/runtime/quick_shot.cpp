@@ -1,5 +1,5 @@
 // Resident Evil 6's quick shot (DevJunior, 28.12.2026: "¿podemos añadir la mecánica de disparo rápido del 6?"): the aim and the
-// fire key pressed together with a handgun or a magnum. Leon throws himself round at the nearest enemy, also one beside or
+// fire key pressed one right after the other with a handgun or a magnum. Leon throws himself round at the nearest enemy, also one beside or
 // behind him, and fires one round without aiming; a villager hit within kStun reels, open to a kick. RE6 pays with stamina;
 // here he has kCharges of them, one back every kBack frames; none left: he aims as ever.
 //
@@ -8,9 +8,12 @@
 // flash, sound, damage).
 //
 // With a plain handgun he has one in each hand (DevJunior, the same day: "Leon tiene animación dinámica con esa modalidad usando una
-// pistola en cada mano conforme dispara", "1 disparo con la derecha, luego la izquierda, y último derecha"): the fire key again, or
-// held, goes on with the left hand and once more with the right (since 31.12.2026 by itself: one press, three shots), each turning to the nearest one again (qt_f/l/r/b, qu_f;
-// port/tools/re6_dual_quick.py). Each shot is a charge and a round of the magazine. The second pistol is a figure of the same
+// pistola en cada mano conforme dispara", "1 disparo con la derecha, luego la izquierda, y último derecha"): the aim and
+// the fire key again go on with the left hand and once more with the right, each turning to the nearest one again (qt_f/l/r/b, qu_f;
+// port/tools/re6_dual_quick.py). One shot for each time the two keys are pressed (01.01.2027, DevJunior: "hace una
+// ráfaga rápida de 3 disparos en lugar de hacer uno por combo de botones", "aplanar de forma escalonada rápida el gatillo de apuntado
+// y luego el de disparo"; for a day one press was all three): pressed during a shot the next follows it, within kChain after
+// it the other hand still has its turn. Each shot is a charge and a round of the magazine. The second pistol is a figure of the same
 // model; for the left hand's shot the two change places, so that flash, slide and sound are the weapon's own there too (patch
 // 1063: re4_quick_mount). Magnums and handguns with a stock keep the one shot. On with "Fists and kicks" and a pack that has the clips. Compiled with the game's flags into libre4_main.
 #include "types.h"
@@ -50,11 +53,13 @@ void EndPlDamage();
 namespace {
 
 const u32 kAim = 0x10u, kFire = 0x80u;
-const int kTogether = 4;          // frames between the two keys (RE6: 0.1 s at 60 a second; the game reads them at 30)
+const int kTogether = 6;          // frames from the aim key to the fire key (0.2 s: two triggers, one after the other)
+const int kBefore = 2;            // ... the fire key a touch before the aim
+const int kChain = 30;            // frames after a shot's clip in which the next one is the other hand's
 const f32 kReach = 10000.0f;      // mm (RE6: 10 m)
 const f32 kStun = 6000.0f;        // mm within which the one hit reels
 // (31.12.2026, DevJunior: "pulir la mecánica de disparo rápido para que ... dispare con la derecha el primero, la izquierda el segundo y
-// la tercera con la derecha") with two pistols one press is the whole burst now, so they come back sooner (2.5 s before)
+// la tercera con la derecha") they come back sooner (2.5 s before)
 const int kCharges = 3, kBack = 45;  // frames until the next one is back (1.5 s)
 const f32 kPi = 3.1415927f;
 
@@ -70,14 +75,31 @@ const Way kWays[9] = {{"qs_f", 0.0f, 0.0f, 10}, {"qs_l", kPi * 0.5f, kPi * 0.5f,
                       {"qu_f", 0.0f, 0.0f, 10}};
 const int kNext = 5;              // frames after a shot from which the next one begins
 
-int gAimAge = 1000;               // frames since the aim key went down
+// The two keys pressed one after the other: one press of both is one shot, whatever is still held
+struct Keys {
+    int aim = 1000, fire = 1000;  // frames since each went down; 1000 long ago or used
+    bool held = false;            // the aim key is down
+    bool step(bool aimTrg, bool aimOn, bool fireTrg)
+    {
+        aim = aimTrg ? 0 : aim < 1000 ? aim + 1 : aim;
+        fire = fireTrg ? 0 : fire < 1000 ? fire + 1 : fire;
+        held = aimOn;
+        return aimOn && aim <= kTogether && (fireTrg || (aimTrg && fire <= kBefore));
+    }
+    void used() { aim = fire = 1000; }
+    // the aim key just went down: the fire key may follow, he does not go into the aim yet
+    bool pending() const { return held && aim <= kTogether; }
+};
+Keys gKeys;
+bool gAsked;                      // the next shot, while one plays
+int gSince = 1000;                // frames since the last shot's clip
 int gCharges = kCharges, gWait;
 int gPlaying = -1;
 bool gShot, gHooked;
 unsigned gLast, gHit, gCancel;
 f32 gTurnLeft;                    // what he still turns beside the clip's own turn
 unsigned gSaid;
-int gStep;                        // 0 the first shot, 1 the left hand's, 2 the last
+int gStep;                        // 0 the first shot, 1 the left hand's, 2 the right one's after it
 bool gDual;                       // a pistol in each hand
 // the second pistol
 cObj* gTwin;
@@ -170,6 +192,9 @@ void dropTwin(cPlayer* pl)
     gGripped = false;
 }
 
+// The shot after `step`: right, left, right, left
+int after(int step) { return step == 1 ? 2 : 1; }
+
 // The clip of the shot `step` for a foe `off` his facing: the last one is only made ahead, beside or behind him the first's
 int clipOf(int step, f32 off)
 {
@@ -191,6 +216,8 @@ void recharge()
 void end(cPlayer* pl)
 {
     gPlaying = -1;
+    gAsked = false;
+    gSince = 0;
     pl->Motion.Seq_speed = 1.0f;
     dropTwin(pl);
     EndPlDamage();
@@ -310,15 +337,18 @@ void plQuick(cPlayer* pl)
         gShot = true;
         shoot(pl);
     }
-    // the next shot by itself: right, left, right, while there are charges and rounds
-    if (gShot && gDual && gStep < 2 && frame >= (f32) (gHit + kNext) && gCharges > 0 &&
-        WEP_OBJ(pl) && WEP_OBJ(pl)->bulletNum()) {
-        begin(pl, gStep + 1, pl->ang.y);
+    // the keys pressed again meanwhile: the next shot, with two pistols the other hand's and as soon as this one is out
+    if (gAsked && (gCharges <= 0 || !WEP_OBJ(pl) || !WEP_OBJ(pl)->bulletNum())) {
+        gAsked = false;
+    }
+    if (gAsked && gShot && frame >= (f32) (gDual ? gHit + kNext : gCancel)) {
+        gAsked = false;
+        begin(pl, gDual ? after(gStep) : 0, pl->ang.y);
         pl->r_no_2 = 0;
         return;
     }
     const f32 sx = (f32) Key.stickX / 56.0f, sy = (f32) Key.stickY / 56.0f;
-    const bool wants = (Key.on & kAim) || (Key.trg & 0x40000F0Fu) || sx * sx + sy * sy > 0.25f;
+    const bool wants = ((Key.on & kAim) && !gKeys.pending()) || (Key.trg & 0x40000F0Fu) || sx * sx + sy * sy > 0.25f;
     if (over || frame >= (f32) gLast - 1.0f || (frame >= (f32) gCancel && wants)) {
         end(pl);
     }
@@ -328,8 +358,11 @@ void plQuick(cPlayer* pl)
 void watch(unsigned)
 {
     recharge();
+    gSince += gPlaying < 0 && gSince < 1000 ? 1 : 0;
     if (gPlaying >= 0 && pPL && !(pPL->r_no_0 == 4 && Pl_func_tbl[4] == plQuick)) {
         gPlaying = -1;
+        gAsked = false;
+        gSince = 1000;
         pPL->Motion.Seq_speed = 1.0f;
         dropTwin(pPL);
     }
@@ -369,19 +402,25 @@ extern "C" void re4_quick_shot_input(cPlayer* pl)
         gHooked = true;
         re4_add_play_hook(watch);
     }
-    gAimAge = (Key.trg & kAim) ? 0 : gAimAge < 1000 ? gAimAge + 1 : gAimAge;
-    if (!(Key.on & kAim) || gAimAge > kTogether) {
+    if (!gKeys.step((Key.trg & kAim) != 0, (Key.on & kAim) != 0, (Key.trg & kFire) != 0)) {
         return;
     }
-    // on his feet or drawing the gun; the fire key first is a blow of the fists, just begun: it gives way
-    const bool draws = pl->r_no_0 == 0 && (pl->r_no_1 <= 5 || (pl->r_no_1 == 6 && pl->r_no_2 == 0));
-    const bool fire = (Key.trg & kFire) != 0;
-    if (!(draws && fire) && !(pl->r_no_0 == 4 && gAimAge == 0)) {
+    if (gPlaying >= 0) {  // during a shot: one more after it
+        gKeys.used();
+        gAsked = true;
+        Key.trg &= ~(u64) kFire;
         return;
     }
-    if (!ready(pl) || (pl->r_no_0 == 4 && !re4_fists_drop(pl, kTogether - 1))) {
+    // on his feet, drawing the gun, aiming since a moment or lowering it from the last aim; the fire key first is a blow of the
+    // fists, just begun: it gives way
+    const bool stands = pl->r_no_0 == 0 && (pl->r_no_1 <= 5 || (pl->r_no_1 == 6 && (pl->r_no_2 <= 1 || pl->r_no_2 == 3)));
+    if (!stands && pl->r_no_0 != 4) {
         return;
     }
+    if (!ready(pl) || (pl->r_no_0 == 4 && !re4_fists_drop(pl, kBefore + 1))) {
+        return;
+    }
+    gKeys.used();
     float ahead = pl->ang.y;
     re4_free_cam_yaw(&ahead);
     pl->interrupt();
@@ -394,7 +433,7 @@ extern "C" void re4_quick_shot_input(cPlayer* pl)
         pl->setLeftHand(3);  // closed round a grip
         gGripped = true;
     }
-    begin(pl, 0, ahead);
+    begin(pl, gDual && gSince <= kChain ? after(gStep) : 0, ahead);
     Key.trg &= ~(u64) kFire;
     SetPlDamage(0, plQuick);
 }
@@ -454,6 +493,22 @@ extern "C" int re4probe_quick_shot(void)
     // right, left, right; and the pistols he has two of
     bad |= kWays[clipOf(0, 0.0f)].hand != 10 || kWays[clipOf(1, 0.0f)].hand != 16 || kWays[clipOf(2, 0.0f)].hand != 10 || clipOf(2, 0.0f) != 8 ? 128 : 0;
     bad |= !pairs(2, 1) || pairs(5, 0) || pairs(3, 2) || !pairs(3, 0) || pairs(0xF, 0) ? 256 : 0;
+    // one shot for each press of the two keys: aim and fire 5 frames later; the fire key again, the aim held: none; both again:
+    // the next; 8 frames apart: none; the fire key a frame before: one
+    Keys k;
+    const struct { int at; bool aim, on, fire, shot; } press[] = {{0, 1, 1, 0, 0}, {5, 0, 1, 1, 1}, {9, 0, 1, 1, 0}, {12, 0, 0, 0, 0}, {14, 1, 1, 0, 0},
+                                                                  {15, 0, 1, 1, 1}, {18, 0, 0, 0, 0}, {20, 1, 1, 0, 0}, {28, 0, 1, 1, 0},
+                                                                  {32, 0, 0, 0, 0}, {40, 0, 0, 1, 0}, {41, 1, 1, 0, 1}};
+    bool on = false;
+    for (int f = 0, i = 0; f < 45; f++) {
+        const bool now = i < 12 && press[i].at == f;
+        on = now ? press[i].on : on;
+        const bool shot = k.step(now && press[i].aim, on, now && press[i].fire);
+        bad |= shot != (now && press[i].shot) ? 512 : 0;
+        if (shot) k.used();
+        i += now ? 1 : 0;
+    }
+    bad |= after(0) != 1 || after(1) != 2 || after(2) != 1 ? 1024 : 0;
     const int charges = gCharges, wait = gWait;
     gCharges = gWait = 0;
     for (int i = 0; i < kBack - 1; i++) recharge();

@@ -53,6 +53,8 @@ const f32 kDown = 700.0f;     // 70 cm
 const int kFrames = 20;
 const f32 kPiF = 3.14159265f;
 const f32 kRad = kPiF / 180.0f;
+const f32 kFriend = 400.0f;   // mm beside the quick shot's line
+const f32 kAhead = 0.04f;     // the quick shot: one at his back counts an eighth further than one before him
 const int kUnseen = 10;       // frames behind a wall until the target is let go
 
 lockaim::Steer gSteer;
@@ -78,6 +80,8 @@ bool enemy(int id)
         return id > 0xF && id < 0x3B;
     }
 }
+
+bool friendly(int id) { return id > 0 && id < 0xE; }
 
 void lockPoint(cEm* em, Vec* v)
 {
@@ -155,8 +159,39 @@ float re4_lock_score(void* character, void* at, int checkWalls)
     return score;
 }
 
+// 1: this is one of his own (Ashley, Luis, Ada and the others the game leads beside him: the ids before the vehicles) and stands in
+// the line from `from` to `to`, within kFriend of it
+int re4_lock_in_line(void* character, void* from, void* to)
+{
+    const cEm* em = (const cEm*) character;
+    const Vec* a = (const Vec*) from;
+    const Vec* b = (const Vec*) to;
+    const f32 dx = b->x - a->x, dz = b->z - a->z;
+    const f32 len = dx * dx + dz * dz;
+    if (!em || !friendly(em->id) || len < 1.0f) {
+        return 0;
+    }
+    const f32 x = em->pos.x - a->x, z = em->pos.z - a->z;
+    const f32 t = (x * dx + z * dz) / len;
+    const f32 off = x * dz - z * dx;
+    return t > 0.0f && t < 1.0f && off * off / len < kFriend * kFriend ? 1 : 0;
+}
+
+static bool friendInLine(const cPlayer* pl, Vec* from, Vec* to)
+{
+    for (u32 i = 0; i < EmMgr.getArrayNum(); i++) {
+        cEm* em = EmMgr.fastAt(i);
+        if (em && em != (const cEm*) pl && em->isAlive() && re4_lock_in_line(em, from, to)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // runtime/quick_shot.cpp: the nearest enemy in sight within `reach` of Leon, all round; `ahead` (a yaw) only decides between two
-// about as near, one lying counts as twice as far. Its aim point in `at`; 0 none
+// about as near, one lying counts as twice as far. Its aim point in `at`; 0 none. Never Ashley, Luis or Ada (enemy()), nor an enemy
+// with one of them in the line of the shot (DevJunior, 01.01.2027: "toman al objetivo más cercano, no aplica aliados como Luis, Ada o
+// ashley")
 void* re4_lock_quick(void* player, float reach, float ahead, float* at)
 {
     cPlayer* pl = (cPlayer*) player;
@@ -171,10 +206,10 @@ void* re4_lock_quick(void* player, float reach, float ahead, float* at)
         Vec v;
         lockPoint(em, &v);
         const f32 d = sqrtf(GetDistance(&eye, &v));
-        if (d > reach || lockEmCk(em, &eye) == 0) {
+        if (d > reach || lockEmCk(em, &eye) == 0 || friendInLine(pl, &eye, &v)) {
             continue;
         }
-        const f32 score = d * (1.0f + 0.15f * fabsf(GetXZAngleLocal(&pl->pos, &v, ahead))) * (v.y - em->pos.y < kDown ? 2.0f : 1.0f);
+        const f32 score = d * (1.0f + kAhead * fabsf(GetXZAngleLocal(&pl->pos, &v, ahead))) * (v.y - em->pos.y < kDown ? 2.0f : 1.0f);
         if (!best || score < least) {
             best = em;
             least = score;

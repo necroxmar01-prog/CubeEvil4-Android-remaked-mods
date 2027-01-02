@@ -1,6 +1,6 @@
 # Patch 1013 (mods; DevJunior, 23.12.2026: "quisiera que recargue de 1 x1"). Not a bug of the prototype: a port feature of
 # the mods. While runtime/shells.cpp loads the shotgun shell by shell, cObjShotgun::moveReload neither plays the recording of
-# a whole reload nor fills the gun at one frame, and a reload broken off (cObjWep::endReload) does not fill it either.
+# a whole reload nor its own pump's sound (shells.cpp has it with the pump's stroke, 01.01.2027) nor fills the gun at one frame, and a reload broken off (cObjWep::endReload) does not fill it either.
 --- a/src/game/objWep.cpp
 +++ b/src/game/objWep.cpp
 @@ -161,10 +161,11 @@
@@ -26,7 +26,7 @@
  void PlShotgunMove(cPlayer* pl);   // wep/pl_shotgun.cpp
  
  void ObjShotgun_init(cObj* obj);
-@@ -137,10 +138,11 @@
+@@ -137,13 +138,14 @@
              se = 0x21;
              break;
          }
@@ -39,4 +39,8 @@
 +        if (MotionCheckCrossFrame(&Motion, reloadEnd[lv]) && !re4_shells_own()) {
              ItemMgr.reload();
          }
-         if (MotionCheckCrossFrame(&Motion, reloadSe[lv])) {
+-        if (MotionCheckCrossFrame(&Motion, reloadSe[lv])) {
++        if (MotionCheckCrossFrame(&Motion, reloadSe[lv]) && !re4_shells_own()) { /* (its pump is heard with its motion) */
+             SndCall(2, 2, &getPartsPtr(0)->world, 0, 0, 0);
+         }
+         if (MotionGetState(this)) {

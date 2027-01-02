@@ -67,7 +67,7 @@ extern "C" int re4_cover_return(void* pl, int aims, int free, int ends);
 extern "C" float re4_move_tune(int i);                       // runtime/follow_cam.cpp: camera.cfg [move]
 extern "C" int re4_move_tune_version(void);
 extern cPlayer* pPL;
-extern "C" int re4_shells_test(void* pl, void* gun, int level, int need, int* in, float* most);  // runtime/shells.cpp
+extern "C" int re4_shells_test(void* pl, void* gun, int level, int need, int* in, float* most, float* back, float* open);  // runtime/shells.cpp
 
 extern "C" int re4_plays_hunk(void);
 extern "C" int re4_plays_as_leon(void);  // runtime/cheats.cpp: Leon, or HUNK in the story (his skeleton and motions)
@@ -498,7 +498,6 @@ void plainSeq(Move& m)
 // resting motion was taken from its archive before the pack's went into the table, and the disc's says nothing of that
 // part: a reload cut short left the gun as it lay then. Its rest is the pack's too now, which lays part 0 straight.
 const int kGunRest = 0x31 - 4 - kTacFirst;
-int gPumpIn;  // frames to the pump's sound of a reload he left (0 none)
 
 cObjWep* shotgun()
 {
@@ -565,11 +564,7 @@ void gunRest(bool left)
 {
     cObjWep* gun = tacticalNow() && gTac[kGunRest] ? shotgun() : 0;
     if (!gun) {
-        gPumpIn = 0;
         return;
-    }
-    if (gPumpIn > 0 && --gPumpIn == 0) {
-        SndCall(2, 2, &gun->getPartsPtr(0)->world, 0, 0, 0);
     }
     u8* rest = gTac[kGunRest];
     if ((u8*) gun->motReset[0] != rest) {
@@ -584,9 +579,8 @@ void gunRest(bool left)
         return;
     }
     // the shells are in and he is off (walking, running): the gun went on in the reload for a third of a second, turned
-    // against a hand that carried it already. It comes round with his arms (m_Hokan 9); the pump is heard as before
-    const int lv = pG->weapon_lv_reload;
-    const f32 pump = lv == 1 ? 57.0f : lv == 2 ? 40.0f : 66.0f;  // wep07.cpp reloadSe
+    // against a hand that carried it already. It comes round with his arms (m_Hokan 9). A pump he
+    // did not work is not heard either (DevJunior, 01.01.2027; it was)
     const f32 at = gun->Motion.Seq_frame;
     if (ItemMgr.reloadable()) {
         gun->endReload(0);  // cut before the shells: they go in, as the game's interrupt has it
@@ -594,7 +588,6 @@ void gunRest(bool left)
     gun->motionSet(rest, 9, 0, 1, 0);
     gun->Motion.Seq_speed = 1.0f;
     gun->setStat(cObjWep::S_STAY);
-    gPumpIn = at < pump ? (int) (pump - at) + 1 : 0;
     static int said;
     if (said < 4) {
         said++;
@@ -3411,34 +3404,33 @@ int re4_move_set_test(void)
             gun->setStat(cObjWep::S_RELOAD);
             const f32 turned = parts[0].l_mat[0][2];  // sine of its turn about y
             gunRest(true);
-            const int pump = gPumpIn;
-            gPumpIn = 0;
             f32 half = 0.0f;
             for (int i = 0; i < 12; i++) {
                 gun->motionMove();
                 half = i == 4 ? parts[0].l_mat[0][2] : half;
             }
-            re4_log("move: the test's shotgun: turned %.2f in the reload, %.2f on the way back, %.3f at rest, the pump in %d",
-                    (double) turned, (double) half, (double) parts[0].l_mat[0][2], pump);
+            re4_log("move: the test's shotgun: turned %.2f in the reload, %.2f on the way back, %.3f at rest",
+                    (double) turned, (double) half, (double) parts[0].l_mat[0][2]);
             // (RE6's reload, 31.12.2026: the gun lies still in his hand and only his arms turn it: nothing to straighten)
             const bool still = turned == 0.0f && half == 0.0f;
             bad |= (!still && (fabsf(turned) < 0.5f || fabsf(half) < 0.02f || fabsf(half) > fabsf(turned))) ||
-                   fabsf(parts[0].l_mat[0][2]) > 0.01f || fabsf(parts[0].l_mat[0][3]) > 0.5f || pump < 20 ? 4096 : 0;
+                   fabsf(parts[0].l_mat[0][2]) > 0.01f || fabsf(parts[0].l_mat[0][3]) > 0.5f ? 4096 : 0;
         }
         // shell by shell (runtime/shells.cpp): as many as asked for, each level quicker, no jump in the gun
         int took[3] = {0, 0, 0};
         g->Speed = 1.0f;
         for (int lv = 0; lv < 3 && reload; lv++) {
             int in = 0, one = 0;
-            float most = 0.0f, most1 = 0.0f;
+            float most = 0.0f, most1 = 0.0f, back = 0.0f, open = 0.0f;
             for (int need = 5; need > 0; need -= 4) {
                 MotionSetCore(pl, &pl->Motion, gTac[0x26 + 2 * lv - kTacFirst], 0, 0, 5, 0);
                 gun->motionSet(gTac[0x27 + 2 * lv - kTacFirst], 0, 0, 0, 0);
                 pl->r_no_3 = 1;
-                const int n = re4_shells_test(pl, gun, lv, need, need == 5 ? &in : &one, need == 5 ? &most : &most1);
+                const int n = re4_shells_test(pl, gun, lv, need, need == 5 ? &in : &one, need == 5 ? &most : &most1, &back, &open);
                 took[lv] = need == 5 ? n : took[lv];
-                re4_log("move: the test's shotgun: %d shells at level %d in %d frames, the gun turns %.2f a frame at most", need,
-                        lv, n, (double) (need == 5 ? most : most1));
+                re4_log("move: the test's shotgun: %d shells at level %d in %d frames, the gun turns %.2f a frame at most, its pump %.0f mm back "
+                        "before he goes on, %.0f then", need, lv, n, (double) (need == 5 ? most : most1), (double) back, (double) open);
+                bad |= back > 1.0f && (back < 90.0f || open > 0.7f * back) ? 8192 : 0;
             }
             bad |= in != 5 || one != 1 || most > 0.45f || fabsf(most - most1) > 0.03f || (lv && took[lv] >= took[lv - 1]) ? 8192 : 0;
         }

@@ -2826,6 +2826,7 @@ extern "C" int re4probe_parry(void)
 // scored from Leon's position: the standing one in front first, a trap and anything beyond 25 m never, the lying one
 // and the one behind him only after the standing one in front.
 extern "C" float re4_lock_score(void* character, void* at, int checkWalls);
+extern "C" int re4_lock_in_line(void* character, void* from, void* to);
 extern "C" int re4_lock_frames(int game);
 extern "C" float re4_blink_angle(float set);
 extern "C" void re4_lock_move(void* player);
@@ -2945,6 +2946,21 @@ extern "C" int re4probe_lock_on(void)
     // step sets nothing and the angle comes back
     bad |= re4_blink_angle(0.349f) != 0.349f || re4_blink_angle(0.349f) != 0.349f || re4_blink_angle(0.0f) != 0.0f
                ? 0x80 : 0;
+    // the quick shot: Ashley and Luis are no targets, and none is shot at through them; a Ganado in the line is no matter
+    for (int id = 3; id < 5; id++) {
+        Vec far = {0.0f, 1500.0f, 6000.0f};
+        em[0]->id = (u8) id;
+        em[0]->pos.z = 3000.0f;
+        bad |= re4_lock_score(em[0], &at, 0) >= 0.0f || !re4_lock_in_line(em[0], &at, &far) ? 0x40000000 : 0;
+        em[0]->pos.x = 900.0f;
+        bad |= re4_lock_in_line(em[0], &at, &far) ? 0x40000000 : 0;  // beside it
+        em[0]->pos.x = 0.0f;
+        em[0]->pos.z = 7000.0f;
+        bad |= re4_lock_in_line(em[0], &at, &far) ? 0x40000000 : 0;  // behind him
+        em[0]->id = 0x10;
+        em[0]->pos.z = 3000.0f;
+        bad |= re4_lock_in_line(em[0], &at, &far) ? 0x40000000 : 0;
+    }
     bad |= lockMoveProbe(pl, em[0]) << 8;
     pPL = keepPl;
     return bad;

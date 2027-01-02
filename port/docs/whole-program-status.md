@@ -28028,3 +28028,11 @@ DevJunior: „Ada Wong … sale con los pelos deformados, con la falda de su tra
 ### 01.01.2027 (136): Adas Haar hing an der Hüfte
 
 Bericht 20:56 (Build 807, r105s10): „64>0 … 80>0“, die Strähnen zogen vom Kopf zur Hüfte. `fitJoints` las das Elterngelenk als zweites Byte des Satzes wie auf der Disc; umgewandelt steht dort ein Wort in Hostreihenfolge (Patch 0016), jedes Elterngelenk war 0. Der Test hatte dieselbe Annahme. Nun aus dem Wort; mit der Datei der Skin nachgerechnet: 64 bis 77 gehen an den Kopf (4), 78 bis 80 an 17. i686, x86_64 0 Fehler, armhf gebaut. Auf dem Gerät ungetestet.
+
+### 01.01.2027 (137): Schnellschuss je Tastenfolge, Pumpe der Flinte am Ende des Nachladens
+
+DevJunior: „hace una ráfaga rápida de 3 disparos en lugar de hacer uno por combo de botones“, „toman al objetivo más cercano, no aplica aliados“, „la escopeta, al final suena que utiliza el soporte corredizo … pero dante corta esa animación“.
+- **Schnellschuss (`quick_shot.cpp`):** Zielen und gleich danach Schießen (höchstens 6 Bilder, 0,2 s) ist ein Schuss, nicht mehr drei. Die Folge noch einmal während eines Schusses: der nächste schließt an; bis 30 Bilder danach ist die andere Hand an der Reihe (rechts, links, rechts). Ladungen wie bisher.
+- **Ziel (`lock_on.cpp`):** Der nächste zählt, der Winkel kaum noch (ein Achtel statt fast der Hälfte für einen im Rücken). Ashley, Luis und Ada waren nie Ziele; neu: kein Ziel, wenn einer von ihnen näher als 40 cm an der Schusslinie steht.
+- **Flinte (`shells.cpp`, Patch 1013):** Das Nachladen ohne Zielen endete bei Bild 54 / 46 / 32, die Pumpe läuft in der RE6-Bewegung von 58 bis 71 (51–63, 34–44); nur ihr Ton kam nach. Nun endet es bei 69 / 61 / 42, der Ton kommt mit dem Zug (60 / 53 / 36). Wer das Nachladen abbricht, hört keine Pumpe mehr.
+- Tests: Tastenfolge, Verbündete in der Schusslinie, Weg der Pumpe mit dem echten Paket v36 (119 bis 122 mm); i686, x86_64 0 Fehler, armhf gebaut. Auf dem Gerät ungetestet.
