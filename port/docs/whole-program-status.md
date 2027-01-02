@@ -28044,3 +28044,11 @@ DevJunior gab `r105s10.evd`, `r10bs20.evd` und `r11bs00.evd`.
 - **Befund:** In r105s10 spricht Ada nicht: nur ein Gesichtsverlauf (Schnitt 12), leichtes Lächeln (Platz 27 und 30, je 40 %).
 - **Nachgeprüft:** Adas Gelenke 0 bis 25 sind in der Szene die der Skin; 64 bis 77 gehen an den Kopf (4), 78 bis 80 an 17. See: Nummern 2 und 6 sind `ev000e` und `pl000l`; infiziert: 6 bis 8 sind `ev0001a`, `ev000a`, `ev000b`. Passt zu Patch 1070.
 - Paket „Ada Remake Suit“ v3; Formatvergleich 19668 Werte gleich. Keine Änderung am Kern, auf dem Gerät ungetestet.
+
+### 02.01.2027 (139): Schalter „Krauser ohne Zeitlimit“
+
+DevJunior: „Hay alguna forma también de quitar el temporizador de la lucha con Krauser?“
+- **Cheats & Mods, erweitert** (`krauserNoTimer`, aus ab Werk; Befehle 54/55): In r31c stehen die drei Minuten still, die Uhr wird nicht gezeigt (`runtime/krauser_timer.cpp`, Patch 1071: `CountDown::move`, `cR31CCountDown::setDisp` und `isTimeOut`). Im Kampf ausgeschaltet, läuft sie dort weiter.
+- Im Raum wartet nichts auf die Uhr: Krausers Tod, das letzte Stück des Wappens und die Tür dahinter gehen ihren eigenen Weg; beim Verlassen endet sie wie immer. Außerhalb Japans bedeutet null auch hinter dem Turm den Tod (`r31c_TowerExplodeEndProc`).
+- Die Uhren von r31b, der Flucht von der Insel und der Mercenaries bleiben.
+- Test mit der echten Uhr des Spiels: 90 Bilder in r31c stehen, in r31b und ohne Schalter laufen sie. i686, x86_64 0 Fehler, armhf gebaut; der Kampf selbst ungetestet.

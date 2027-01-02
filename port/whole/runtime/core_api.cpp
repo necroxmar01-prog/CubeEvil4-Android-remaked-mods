@@ -775,6 +775,7 @@ extern "C" int re4_instant_play_seconds(void);  // runtime/instant_game.cpp
 int re4_net_command(int what);
 int re4_double_choose(int who);
 int re4_challenge_set(int v);  // runtime/challenge.cpp
+int re4_krauser_timer_set(int none);  // runtime/krauser_timer.cpp
 int re4_net_codes(const char* peer, char* out);
 int re4_net_mods_text(const char* text, char* out, int size);  // runtime/net_mods.cpp
 
@@ -837,6 +838,8 @@ int re4_core_cheat_action(int what)
     if (what >= 40 && what <= 45) return re4_double_choose(what - 40);
     // 50..53: "Enemy challenge" (25.12.2026, runtime/challenge.cpp), any thread
     if (what >= 50 && what <= 53) return re4_challenge_set(what - 50);
+    // 54 / 55: "Krauser without a timer" off / on (02.01.2027, runtime/krauser_timer.cpp), any thread
+    if (what == 54 || what == 55) return re4_krauser_timer_set(what - 54);
     // (10: "Refill ammo", 1.1.0; 0x100 + an item: "Into the case", 1.2.3, runtime/cheats.cpp; 0x201..0x203: the armour, vest.cpp)
     if ((what < 1 || what > 10) && (what < 0x100 || what > 0x203 || what == 0x200)) return 0;
     pthread_mutex_lock(&gPauseLock);

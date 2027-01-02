@@ -3036,12 +3036,18 @@ final class CoreMenu extends Dialog {
     // staggered Ganado as HUNK does in The Mercenaries; off by default
     toggle(blood, R.string.ingame_cheat_neck_break, game.getBoolean(CoreActivity.NECK_BREAK, false),
         on -> host.neckBreakChanged(on));
+    // "Krauser without a timer" (DevJunior, 02.01.2027)
+    toggle(cheatRow(advanced), R.string.ingame_cheat_krauser_timer, game.getBoolean(CoreActivity.KRAUSER_NO_TIMER, false), on -> {
+      game.edit().putBoolean(CoreActivity.KRAUSER_NO_TIMER, on).apply();
+      CoreActivity.sendKrauserTimer(game);
+    });
     help(R.string.ingame_cheat_random_items_help);
     help(R.string.ingame_cheat_random_enemies_help);
     help(R.string.ingame_health_bars_help);
     help(R.string.ingame_more_enemies_help);
     help(R.string.ingame_cheat_bloody_help);
     help(R.string.ingame_cheat_neck_break_help);
+    help(R.string.ingame_cheat_krauser_timer_help);
     help(R.string.ingame_cheats_help);
     playerCharacter();
     hdTextures();

@@ -210,6 +210,13 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
 
   static void sendChallenge(android.content.SharedPreferences prefs) { CoreBridge.cheatAction(50 + challenge(prefs)); }
 
+  /** The cheat "Krauser without a timer" (DevJunior, 02.01.2027; GAME_PREFS, off by default): the core's runtime/krauser_timer.cpp. */
+  static final String KRAUSER_NO_TIMER = "krauserNoTimer";
+
+  static void sendKrauserTimer(android.content.SharedPreferences prefs) {
+    CoreBridge.cheatAction(prefs.getBoolean(KRAUSER_NO_TIMER, false) ? 55 : 54);
+  }
+
   // "Box strike" (wish of DevJunior, 12.11.2026; patch 0916): the action button breaks the box, barrel or vase Leon
   // faces with his knife (CoreBridge.setBoxStrike, bit 12 of the third aim word; on by default)
   static final String BOX_STRIKE = "boxStrike";
@@ -951,6 +958,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
         coopRow = menuSupported;
         ModShop.check(CoreActivity.this);
         sendChallenge(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
+        sendKrauserTimer(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
       }, 3000);
       // the cheat "Leon's jacket" (1.0; a test script's RE4_LEON_JACKET wins)
       if (!settings.contains("RE4_LEON_JACKET=")) {
@@ -2625,6 +2633,7 @@ public final class CoreActivity extends Activity implements InputManager.InputDe
     autoAim = p.getBoolean(AUTO_AIM, false);
     CoreBridge.setAim(aimInvert, aimSpeed, autoAim, alwaysRun);
     sendChallenge(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
+    sendKrauserTimer(getSharedPreferences(GAME_PREFS, MODE_PRIVATE));
     send();
     logLayout();
   }

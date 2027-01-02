@@ -1,0 +1,33 @@
+# Patch 1071 (mods; DevJunior, 02.01.2027: "Hay alguna forma tambien de quitar el temporizador de la lucha con Krauser?"). Not a bug of
+# the prototype: the app's switch "Krauser without a timer" (runtime/krauser_timer.cpp, off from the start): the clock of r31c stands
+# still and is not shown. (No line more than before: port/whole/byte_views.json goes by line numbers.)
+--- a/src/game/cockpit.cpp
++++ b/src/game/cockpit.cpp
+@@ -1128,7 +1128,7 @@
+         pG->time_bonus = 0;
+     }
+     if (!DbgFlagChk(pG, DBG_TIMER_STOP) && !StaFlagChk(pG, STA_SUB_SCRN) && !(m_state & TIMER_STA_PAUSE)) {
+         if (m_frame != 0) {
+-            m_frame = m_frame - 1;
++            m_frame = m_frame - (re4_krauser_timer_still() ? 0 : 1); /* patch 1071 */
+         } else {
+             m_frame = 0;
+--- a/src/st3/r31c.cpp
++++ b/src/st3/r31c.cpp
+@@ -2389,14 +2389,14 @@
+ // Show (frameIn) or hide (frameOut) the count-down display.
+ void cR31CCountDown::setDisp(int on)
+ {
+-    Cckpt.transCountDownTimer(on);
++    on = re4_krauser_timer_show(on); if (on >= 0) Cckpt.transCountDownTimer(on); /* patch 1071 */
+ }
+ 
+ // 1 when the count-down runs and its frame count reached 0.
+ int cR31CCountDown::isTimeOut()
+ {
+     if (running == 1) {
+-        int over = Cckpt.isZeroCountDownTimer();
++        int over = Cckpt.isZeroCountDownTimer(); int turn = re4_krauser_timer_turn(state == 1); if (turn >= 0) Cckpt.transCountDownTimer(turn); /* patch 1071 */
+ 
+         return over;
+     }

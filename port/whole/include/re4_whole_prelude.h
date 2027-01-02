@@ -207,6 +207,9 @@ int re4_wall_crash(void* em);
 void re4_wall_knee(void* em); /* patch 1069 */
 int re4_wall_open(void* em);
 /* patch 1070 (runtime/event_infos.cpp): the models the port hangs on a cutscene's figure */
+int re4_krauser_timer_still(void);  // runtime/krauser_timer.cpp, patch 1071
+int re4_krauser_timer_show(int want);
+int re4_krauser_timer_turn(int shown);
 void re4_info_hang(void* info, void* of);
 void re4_info_fresh(void* info);
 int re4_info_hung(void* info);
