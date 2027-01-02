@@ -1354,6 +1354,17 @@ JNIEXPORT jstring JNICALL STUDIO(headTake)(JNIEnv *env, jclass, jstring out) {
   return writeResult(env, out, ok, data, report, why);
 }
 
+// the shown outfit in the place of another archive of the same character (`base` its file, `baseName` pl11.drs ...), written to `out`
+JNIEXPORT jstring JNICALL STUDIO(outfitOnto)(JNIEnv *env, jclass, jstring base, jstring baseName, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in, other, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why);
+  if (ok && !ReadWhole(text(env, base), other, 64u * 1024 * 1024)) ok = false, why = "the disc's file cannot be read";
+  ok = ok && convert::OutfitOnto(in, gArchive.name(), other, text(env, baseName), data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
 // the shown outfit's piece (model `entry`, colour picture `colour`, palette `tpl`) taken apart into the garments that
 // only share its picture, written to `out`: "ok\n" + report, or why ("one-piece": nothing to take apart)
 JNIEXPORT jstring JNICALL STUDIO(pieceSplit)(JNIEnv *env, jclass, jint entry, jint colour, jint tpl, jstring out) {

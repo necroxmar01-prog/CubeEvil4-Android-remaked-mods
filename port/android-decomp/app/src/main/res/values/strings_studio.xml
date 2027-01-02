@@ -402,4 +402,13 @@
     <string name="studio_feet_done">Feet of %1$s at %2$d %%</string>
     <string name="studio_legs_note" formatted="false">Legs: 0 % the hip, 100 % the knee, 200 % the ankle; what lies below is removed. For feet that come out of the boots: remove them, or shrink them around the ankle. Pick the leg piece, not the boots.</string>
     <string name="studio_legs_none">this piece has nothing there: pick the leg piece, not the boots</string>
+    <string name="studio_also_title">Wear it in the other models too</string>
+    <string name="studio_also_note">The game keeps several models of each character and picks one by the situation. For Ashley in the church scene it is the companion. This puts the outfit you are editing into the others, in the same mod.</string>
+    <string name="studio_also_pack">Choose below, under the packs, the mod to save it in.</string>
+    <string name="studio_also_all">In all of them</string>
+    <string name="studio_also_done">Saved as %1$s in %2$s</string>
+    <string name="studio_also_pl01">Ashley when you play as her</string>
+    <string name="studio_also_pl05">Ashley when you play as her, special outfit</string>
+    <string name="studio_also_pl11">Ashley as a companion and in cutscenes</string>
+    <string name="studio_also_pl15">Ashley as a companion, special outfit</string>
 </resources>

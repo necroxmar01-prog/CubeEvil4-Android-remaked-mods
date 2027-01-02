@@ -614,6 +614,120 @@ bool HeadTake(const Bytes &target, const std::string &targetName, const Bytes &s
   }
 }
 
+namespace {
+// what a character's archive draws: models (those of the same place in the same order) and palettes
+struct OutfitPlan {
+  int kind;
+  std::vector<std::size_t> models, tpls;
+  std::size_t hands;  // from this model on: the hands, which a file may leave to the game's
+};
+const OutfitPlan *outfitPlan(const std::string &stem) {
+  static const OutfitPlan leon{0, {0, 2, 4, 5, 6, 7, 12, 14, 15, 16, 17, 18, 19, 20, 21}, {1, 3, 13}, 7},
+      ashley{1, {0, 2, 3, 4, 6, 13, 14, 15, 16, 17}, {1, 7, 5}, 5}, partner{1, {0, 2, 3, 5, 6, 8, 9, 10, 11, 12}, {1, 4, 7}, 5},
+      ada{3, {0, 2, 4, 5, 7, 13, 14, 15, 16, 17}, {1, 3, 6}, 5};
+  static const std::map<std::string, const OutfitPlan *> plans = {
+      {"pl00", &leon}, {"pl08", &leon}, {"pl09", &leon}, {"pl10", &leon}, {"pl01", &ashley}, {"pl05", &ashley},
+      {"pl11", &partner}, {"pl15", &partner}, {"pl0b", &ada}, {"pl0c", &ada}};
+  const auto it = plans.find(stem);
+  return it == plans.end() ? nullptr : it->second;
+}
+
+bool sameBones(const Bytes &a, const Bytes &b) {
+  const auto x = gcBoneRecords(a), y = gcBoneRecords(b);
+  if (x.size() != y.size()) return false;
+  for (std::size_t i = 0; i < x.size(); ++i)
+    if (x[i][0] != y[i][0] || x[i][1] != y[i][1]) return false;
+  return true;
+}
+}  // namespace
+
+bool OutfitOnto(const Bytes &source, const std::string &sourceName, const Bytes &base, const std::string &baseName, Bytes &out,
+                std::string &log, std::string *why) {
+  try {
+    const Archive src(source, true), tgt(base, true);
+    const std::string ts = charStem(baseName);
+    const OutfitPlan *sp = outfitPlan(charStem(sourceName)), *tp = outfitPlan(ts);
+    if (!sp || !tp) fail("not a character with several outfits (" + sourceName + ", " + baseName + ")");
+    if (sp->kind != tp->kind) fail("another character (" + sourceName + ", " + baseName + ")");
+    if (!modelEntry(src, 0) || !modelEntry(tgt, 0)) fail("no body where the game looks for it");
+    auto entries = allEntries(tgt);
+    const Bytes sBody = src.entry(0), tBody = tgt.entry(0);
+    const bool same = sameBones(sBody, tBody);
+    const auto from = discSkeleton(sBody), to = discSkeleton(tBody);
+    // a bone the other body lacks, or has elsewhere (cloth): the nearest one above it that both have
+    auto boneTo = [&](int b) {
+      for (int guard = 0; guard < 64; ++guard) {
+        const auto f = from.find(b), t = to.find(b);
+        if (f != from.end() && t != to.end() && len(f->second.at - t->second.at) < 40.0) return b;
+        if (f == from.end() || f->second.parent < 0) return 0;
+        b = f->second.parent;
+      }
+      return 0;
+    };
+    for (std::size_t i = 0; i < sp->tpls.size(); ++i)
+      if (tplEntry(src, sp->tpls[i]) && tplEntry(tgt, tp->tpls[i])) entries[tp->tpls[i]] = src.entry(sp->tpls[i]);
+    std::map<std::size_t, std::size_t> tplOf;
+    for (const auto &[t, who] : palettes(tgt, ts))
+      for (auto u : who) tplOf[u] = t;
+    std::size_t asIs = 0, anew = 0, off = 0;
+    std::set<std::size_t> done;
+    for (std::size_t i = 0; i < sp->models.size(); ++i) {
+      const std::size_t a = sp->models[i], b = tp->models[i];
+      if (!modelEntry(src, a)) continue;
+      const Bytes m = src.entry(a);
+      if (!modelEntry(tgt, b)) {
+        if (!isFolded(m) && !partPictures(m, false).empty() && i < sp->hands)
+          fail(fmt("%s has no place for what %s draws as model %zu", baseName.c_str(), sourceName.c_str(), a));
+        continue;
+      }
+      done.insert(b);
+      if (same || (i >= 1 && sameBones(m, tgt.entry(b)))) {
+        entries[b] = m, ++asIs;
+        continue;
+      }
+      // onto the base's bones: a model of the whole skeleton on the body's, a small one (a hand) on its own
+      const Bytes &onto = m[0x19] >= sBody[0x19] ? tBody : entries[b];
+      ReadBack rb;
+      readBack(m, nullptr, false, rb);
+      if (isFolded(m) || !triangles(rb)) {
+        entries[b] = emptyModel(onto, be32(m, 0x24), isFolded(m)), ++anew;
+        continue;
+      }
+      for (auto &w : rb.W) {
+        std::map<int, int> n;
+        for (const auto &[bone, r] : w) n[boneTo(bone)] += r;
+        w.assign(n.begin(), n.end());
+        std::stable_sort(w.begin(), w.end(), [](const auto &x, const auto &y) { return x.second > y.second; });
+      }
+      std::set<int> has;
+      for (const auto &r : gcBoneRecords(onto)) has.insert(r[0]);
+      bool all = true;
+      for (const auto &w : rb.W)
+        for (const auto &[bone, r] : w) all = all && has.count(bone);
+      Bytes t = all ? onto : tBody;
+      t[0x29] = 0;
+      entries[b] = modelOf(t, rb, be32(m, 0x24)), ++anew;
+    }
+    // what the base would still draw of its own: clothes go, a hand stays while the new palette has its pictures
+    for (const auto &[m, t] : tplOf) {
+      if (done.count(m) || isFolded(entries[m])) continue;
+      const std::uint32_t pictures = be32(entries[t], 4);
+      bool keeps = false;
+      for (std::size_t i = tp->hands; i < tp->models.size(); ++i) keeps = keeps || tp->models[i] == m;
+      for (unsigned p : partPictures(entries[m], false)) keeps = keeps && p < pictures;
+      if (!keeps) entries[m] = emptyModel(entries[m], pictures, false), ++off;
+    }
+    out = rebuilt(tgt, entries);
+    if (DataBytes(out) > kPlayerMax) fail(fmt("%zu bytes, the game loads at most %zu", DataBytes(out), kPlayerMax));
+    log += fmt("%s as %s: %zu models as they are, %zu built on its skeleton, %zu of its own off, %zu bytes\n", sourceName.c_str(),
+               baseName.c_str(), asIs, anew, off, DataBytes(out));
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
 Bytes OntoSkeleton(const Bytes &model, const Bytes &body, const Bytes &onto, bool *changed) {
   if (changed) *changed = false;
   if (model.size() < 0x60 || body.size() < 0x60 || onto.size() < 0x60) return model;

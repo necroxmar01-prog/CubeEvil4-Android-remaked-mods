@@ -4056,6 +4056,96 @@ public final class StudioActivity extends Activity {
     });
   }
 
+  // ---- the outfit for the character's other models (DevJunior, 02.01.2027: "qué traje de Ashley se muestra en la cinemática de la
+  // iglesia ... el studio debería dar la oportunidad de que trajes del personaje puede reemplazar cada modelo o todos"): a character
+  // has an archive a situation, and the game takes each by itself. Written into the pack of this outfit
+  private static final String[][] SAME_WHO = {{"pl01", "pl05", "pl11", "pl15"}, {"pl00", "pl08", "pl09", "pl10"}, {"pl0b", "pl0c"}};
+
+  private String whereWorn(String stem) {
+    switch (stem) {
+      case "pl01": return t(R.string.studio_also_pl01);
+      case "pl05": return t(R.string.studio_also_pl05);
+      case "pl11": return t(R.string.studio_also_pl11);
+      case "pl15": return t(R.string.studio_also_pl15);
+      default:
+        for (String[] c : CHARACTERS) if (c[0].equals(stem)) return c[1];
+        return stem;
+    }
+  }
+
+  // the disc's archive of that stem, "" none
+  private String discOutfit(String stem) {
+    for (String ext : new String[] {".drs", ".das"}) {
+      String r = discFile("em/" + stem + ext);
+      if (r != null) return r;
+    }
+    return "";
+  }
+
+  private void alsoSection(String path) {
+    String file = viewFile.toLowerCase(Locale.ROOT);
+    int dot = file.indexOf('.');
+    final String own = dot < 0 ? file : file.substring(0, dot);
+    final List<String> others = new ArrayList<>();
+    for (String[] who : SAME_WHO)
+      if (java.util.Arrays.asList(who).contains(own)) for (String s : who) if (!s.equals(own) && !discOutfit(s).isEmpty()) others.add(s);
+    if (others.isEmpty()) return;
+    pieceSection(t(R.string.studio_also_title));
+    content.addView(note(t(R.string.studio_also_note)));
+    if (editPack(path).isEmpty()) {
+      content.addView(note(t(R.string.studio_also_pack)));
+      return;
+    }
+    Button all = card(t(R.string.studio_also_all), editPack(path));
+    all.setOnClickListener(v -> alsoWrite(others));
+    content.addView(all, item());
+    for (final String s : others) {
+      Button b = card(whereWorn(s), s);
+      b.setOnClickListener(v -> alsoWrite(java.util.Collections.singletonList(s)));
+      content.addView(b, item());
+    }
+  }
+
+  private void alsoWrite(List<String> stems) {
+    if (busy) return;
+    final String path = StudioBridge.archivePath(), pack = editPack(path);
+    if (pack.isEmpty()) return;
+    final List<String> ok = new ArrayList<>(), bad = new ArrayList<>();
+    work(t(R.string.studio_working), 3, () -> {
+      for (String s : stems) {
+        String rel = discOutfit(s), name = rel.substring(rel.lastIndexOf('/') + 1);
+        java.io.File base = new java.io.File(getCacheDir(), "also_base"), out = new java.io.File(getCacheDir(), "also_out");
+        String why = files.copy(rel, base);
+        if (why.isEmpty()) {
+          String r = StudioBridge.outfitOnto(base.getPath(), name, out.getPath());
+          if (!r.startsWith("ok\n")) {
+            why = r;
+          } else {
+            log("model editor: " + name + "\n" + r.substring(3).trim());
+            try (java.io.InputStream in = new java.io.FileInputStream(out)) {
+              java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+              byte[] buf = new byte[1 << 16];
+              for (int n; (n = in.read(buf)) > 0;) b.write(buf, 0, n);
+              why = files.writeBytes("mods/" + pack + "/em/" + name, b.toByteArray());
+            } catch (java.io.IOException e) {
+              why = String.valueOf(e.getMessage());
+            }
+          }
+        }
+        base.delete();
+        out.delete();
+        if (why.isEmpty()) ok.add(s);
+        else {
+          bad.add(s + ": " + why);
+          log("model editor: " + name + ": " + why);
+        }
+      }
+    }, () -> {
+      if (!bad.isEmpty()) toast(t(R.string.studio_not_done, android.text.TextUtils.join("\n", bad)));
+      if (!ok.isEmpty()) toast(t(R.string.studio_also_done, android.text.TextUtils.join(", ", ok), pack));
+    });
+  }
+
   // the packs to pick from, the one the changes go into marked
   private void packRow(String path) {
     final String now = editPack(path);
@@ -4517,6 +4607,8 @@ public final class StudioActivity extends Activity {
         content.addView(put, item());
       }
     }
+
+    alsoSection(path);
 
     // 4 · a piece of another outfit put on
     pieceSection(t(R.string.studio_put));

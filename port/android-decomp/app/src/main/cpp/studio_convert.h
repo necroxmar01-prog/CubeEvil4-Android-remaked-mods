@@ -272,6 +272,13 @@ constexpr std::size_t kPlayerMax = 0x00800000;
 // each corner goes with its bones to where the other has them, the limbs as long as the other's; bones the other lacks
 // give their corners to the one they hang on. As it is when both skeletons are alike
 Bytes OntoSkeleton(const Bytes &model, const Bytes &body, const Bytes &onto, bool *changed = nullptr);
+// (DevJunior, 02.01.2027: "el studio debería dar la oportunidad de que trajes del personaje puede reemplazar cada modelo o todos")
+// Everything the character draws in `source` (an outfit, its name pl01.drs ...) in another archive of the same character
+// (`base`, pl11.drs ..., best the disc's): Ashley's pl01, pl05, pl11, pl15, Leon's pl00, pl08, pl09, pl10, Ada's pl0b, pl0c. The
+// base keeps its motions, effects and code. Ashley's two kinds number the models apart; where the skeletons differ the
+// models are built anew on the base's
+bool OutfitOnto(const Bytes &source, const std::string &sourceName, const Bytes &base, const std::string &baseName, Bytes &out,
+                std::string &log, std::string *why);
 // What takes the room, the largest first: models (image -1) and pictures
 struct SizeItem {
   std::size_t bytes;

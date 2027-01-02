@@ -194,6 +194,7 @@ int main(int argc, char **argv) {
   std::string log, why;
   const std::string cmd = argc > 1 ? argv[1] : "";
   if (cmd == "head" && argc >= 5) { const bool ok = HeadTake(slurp(argv[2]), argc > 5 ? argv[5] : argv[2], slurp(argv[3]), argc > 6 ? argv[6] : argv[3], out, log, &why); return save(argv[4], ok, out, log, why); }
+  if (cmd == "onto" && argc >= 7) { const bool ok = OutfitOnto(slurp(argv[2]), argv[5], slurp(argv[3]), argv[6], out, log, &why); return save(argv[4], ok, out, log, why); }
   if (cmd == "tidy" && argc >= 4) { const bool ok = Tidy(slurp(argv[2]), argv[2], out, log, &why); return save(argv[3], ok, out, log, why); }
   if (cmd == "half" && argc >= 6) { const bool ok = PictureHalf(slurp(argv[2]), unsigned(atoi(argv[4])), unsigned(atoi(argv[5])), out, log, &why); return save(argv[3], ok, out, log, why); }
   if (cmd == "remove" && argc >= 7) {
@@ -287,6 +288,29 @@ int main(int argc, char **argv) {
     CHECK(sound(out, kAshTpl, "dense").at(6) == 288 + 392 + 28800, "%zu", sound(out, kAshTpl, "dense").at(6));
     CHECK(alike(moves(out, 6), moves(alt, 6)), "the face");
     Bytes more; CHECK(!PieceAdd(out, dense, pal, kNone0, 6, 1, more, log, &why) && why.find("corners") != std::string::npos, "%s", why.c_str()); }
+  // the whole outfit in the character's other archives: Ashley's second kind numbers hers apart
+  {
+    std::map<int, Bytes> e;
+    const Archive d(ashley(A, 33), true);
+    for (const auto &[to, from] : std::map<int, std::size_t>{{0, 0}, {1, 1}, {2, 2}, {3, 3}, {4, 7}, {5, 4}, {6, 6}, {7, 5}}) e[to] = d.entry(from);
+    const Bytes partner = archiveOf(e, 24);
+    const std::map<std::size_t, std::size_t> kPartner = {{0, 1}, {5, 1}, {6, 1}, {2, 4}, {3, 7}};
+    log.clear();
+    CHECK(OutfitOnto(alt, "pl01.drs", partner, "pl11.drs", out, log, &why), "%s", why.c_str());
+    { const Archive x(out, true), y(alt, true);
+      for (const auto &[to, from] : std::map<std::size_t, std::size_t>{{0, 0}, {1, 1}, {2, 2}, {3, 3}, {4, 7}, {5, 4}, {6, 6}, {7, 5}}) CHECK(x.entry(to) == y.entry(from), "entry %zu", to);
+      CHECK(alike(moves(out, 6), moves(alt, 6)), "the face"); }
+    Bytes back;
+    CHECK(OutfitOnto(out, "pl11.drs", ash, "pl01.drs", back, log, &why) && Archive(back, true).entry(4) == Archive(alt, true).entry(4), "%s", why.c_str());
+    // a body with more bones (the second outfit): built on them, the face as it was
+    const Skel A2{1500, 112};
+    CHECK(OutfitOnto(alt, "pl01.drs", ashley(A2, 20), "pl05.drs", out, log, &why), "%s", why.c_str());
+    { const auto t = sound(out, kAshTpl, "onto more bones"), was = sound(alt, kAshTpl, "alt"); CHECK(t == was, "n"); CHECK(Archive(out, true).entry(0)[0x19] == 112, "n"); CHECK(alike(moves(out, 6), moves(alt, 6)), "the face"); }
+    CHECK(OutfitOnto(ashley(A2, 20), "pl05.drs", ash, "pl01.drs", out, log, &why) && Archive(out, true).entry(4)[0x19] == 100, "%s", why.c_str());
+    CHECK(OutfitOnto(skin, "pl00.drs", b, "pl08.drs", out, log, &why), "%s", why.c_str());
+    { const auto t = sound(out, kLeonTpl, "leon onto pl08"); CHECK(t == sound(skin, kLeonTpl, "skin"), "n"); }
+    CHECK(!OutfitOnto(ash, "pl01.drs", a, "pl00.drs", out, log, &why) && why.find("another character") != std::string::npos, "%s", why.c_str());
+  }
   // taken again and again it does not grow
   Bytes once = a, twice;
   log.clear();

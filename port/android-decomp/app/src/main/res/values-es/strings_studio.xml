@@ -400,4 +400,13 @@
     <string name="studio_feet_done">Pies de %1$s al %2$d %%</string>
     <string name="studio_legs_note" formatted="false">Piernas: 0 % la cadera, 100 % la rodilla, 200 % el tobillo; se quita lo que quede más abajo. Para pies que se salen de las botas: quítalos o achícalos alrededor del tobillo. Elige la pieza de la pierna, no las botas.</string>
     <string name="studio_legs_none">esta pieza no tiene nada ahí: elige la de la pierna, no las botas</string>
+    <string name="studio_also_title">Usarlo también en los otros modelos</string>
+    <string name="studio_also_note">El juego guarda varios modelos de cada personaje y elige uno según la situación. En la escena de la iglesia, Ashley usa el de acompañante. Aquí pones el traje que editas en los demás, dentro del mismo mod.</string>
+    <string name="studio_also_pack">Elige primero, en la lista de packs, el mod donde se guarda.</string>
+    <string name="studio_also_all">En todos</string>
+    <string name="studio_also_done">Guardado como %1$s en %2$s</string>
+    <string name="studio_also_pl01">Ashley cuando la controlas</string>
+    <string name="studio_also_pl05">Ashley cuando la controlas, traje especial</string>
+    <string name="studio_also_pl11">Ashley acompañante y en cinemáticas</string>
+    <string name="studio_also_pl15">Ashley acompañante, traje especial</string>
 </resources>

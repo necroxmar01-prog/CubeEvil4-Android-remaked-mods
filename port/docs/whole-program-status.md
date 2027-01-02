@@ -28079,3 +28079,10 @@ DevJunior: „Redujo la calidad del Hud otra vez y al recargar con algunas armas
 - **Musik:** Der Titel eines Bosses läuft durch die Szenen in seinem Kampf, solange er lebt (`bossHolds`). Kampfmusik im Dorf: 15 statt 8 Sekunden Ruhe, 30 statt 20 m, und sie bleibt bei drei Ganados, die ihn gefunden haben, bis 60 m.
 - **Funksprüche:** Leine und Gehen nur noch bei zweien (`strictCall`): r101 Anruf 12 und r108 Anruf 6.
 - Tests: i686, x86_64 0 Fehler, armhf gebaut, `gx_gl_check` 0 Fehler (`RE4_CHECK_NO_AHEAD=1`); auf dem Gerät ungetestet.
+
+### 02.01.2027 (143): Studio: ein Outfit für die anderen Modelle derselben Figur
+
+DevJunior: „qué traje de Ashley se muestra en la cinemática de la iglesia … el studio debería dar la oportunidad de que trajes del personaje puede reemplazar cada modelo o todos“.
+- **Kirchenszene:** Die Szene nimmt Ashleys Begleiter-Archiv (`pl11`), erst ohne dieses `pl01` (`re4_mod_event_skin_part`). Sein Mod bringt nur `pl01` mit.
+- **Studio, Teile und Ebenen:** „Usarlo también en los otros modelos“ schreibt das bearbeitete Outfit in die anderen Archive der Figur, einzeln oder alle, in denselben Mod: Ashley `pl01`, `pl05`, `pl11`, `pl15`; Leon `pl00`, `pl08`, `pl09`, `pl10`; Ada `pl0b`, `pl0c`. Grundlage ist immer die Datei der Disc (Bewegungen, Effekte, Code bleiben). `OutfitOnto` in `studio_head.inc`: Modelle und Paletten nach Platz zugeordnet; bei anderem Skelett (`pl05`: 156 Knochen) neu darauf gebaut.
+- Tests: `test_studio_head.cpp` 0 Fehler (neu: pl01 nach pl11 und zurück, mehr Knochen, Gesicht bewegt sich weiter, Leon, andere Figur abgelehnt); sein Mod nach `pl05` und `pl11` gewandelt, im Formatvergleich 0 Abweichungen, gezeichnet wie das Original; auf dem Gerät ungetestet, `pl15` und Ada ohne echte Dateien geprüft.
