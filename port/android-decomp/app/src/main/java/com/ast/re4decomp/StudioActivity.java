@@ -202,6 +202,7 @@ public final class StudioActivity extends Activity {
     stage.addView(bar, barLp);
 
     setContentView(root);
+    Immersive.apply(getWindow());
     showTab(0);
     main.postDelayed(ticker, 100);
   }
@@ -5462,14 +5463,14 @@ public final class StudioActivity extends Activity {
   private void chooseClip() {
     String[] names = new String[editClips.length];
     for (int i = 0; i < names.length; i++) names[i] = clipLabel(i);
-    new android.app.AlertDialog.Builder(this).setTitle("Animation").setItems(names, (d, i) -> {
+    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle("Animation").setItems(names, (d, i) -> {
       editClip = i;
       editFrom = 0;
       editTo = clipLast();
       editDelta[0] = editDelta[1] = editDelta[2] = 0;
       preview();
       showTab(3);
-    }).show();
+    }).create());
   }
 
   private void chooseBone() {
@@ -5483,17 +5484,17 @@ public final class StudioActivity extends Activity {
     for (int p : parts) list.add(p);
     String[] names = new String[list.size()];
     for (int i = 0; i < names.length; i++) names[i] = boneName(list.get(i));
-    new android.app.AlertDialog.Builder(this).setTitle("Bone").setItems(names, (d, i) -> {
+    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle("Bone").setItems(names, (d, i) -> {
       editPart = list.get(i);
       editDelta[0] = editDelta[1] = editDelta[2] = 0;
       showTab(3);
-    }).show();
+    }).create());
   }
 
   private void chooseWeaponPoses() {
     String[] names = new String[LEON_WEAPONS.length];
     for (int i = 0; i < names.length; i++) names[i] = LEON_WEAPONS[i][1];
-    new android.app.AlertDialog.Builder(this).setTitle("Weapon").setItems(names, (d, i) -> {
+    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle("Weapon").setItems(names, (d, i) -> {
       String stem = LEON_WEAPONS[i][0];
       // the disc's archive: the poses the game reads (a pack's model mod keeps the weapon's own motions)
       String rel = discFile("em/" + stem + ".drs");
@@ -5505,7 +5506,7 @@ public final class StudioActivity extends Activity {
       toast(r.equals("0") ? LEON_WEAPONS[i][1] + ": its poses are in already"
           : LEON_WEAPONS[i][1] + ": " + r + " poses added under Animation; save the file to keep them");
       showTab(3);
-    }).show();
+    }).create());
   }
 
   private void openEdit(String path, String name) {
@@ -5820,6 +5821,13 @@ public final class StudioActivity extends Activity {
   private void toast(String s) {
     Log.i(TAG, s);
     Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+  }
+
+  // Android's buttons lay over the left panel (DevJunior's screenshot, 01.01.2027): hidden as in the game, a swipe from
+  // the edge shows them for a moment; asked again whenever the window gets the focus back (file picker, a dialog)
+  @Override public void onWindowFocusChanged(boolean focus) {
+    super.onWindowFocusChanged(focus);
+    if (focus) Immersive.apply(getWindow());
   }
 
   @Override protected void onResume() {
