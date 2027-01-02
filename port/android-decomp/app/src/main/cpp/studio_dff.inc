@@ -113,6 +113,8 @@ struct DffMesh {
   std::vector<float> cloth;           // per vertex: its share on a skirt's bones (.fbx; empty: none)
   std::vector<std::string> partName;  // the model's parts (rigged models; empty: none known)
   std::vector<unsigned> vertPart;     // per vertex: its part
+  struct Look { std::string piece; std::size_t tris; unsigned mat; };
+  std::vector<Look> looks;            // an RE4 Remake mod's pieces as they are written: "<mesh file>|<material>", its material
   std::vector<char> matKeep;          // per material: 0 measured with the rest but not written (empty: all written)
 };
 

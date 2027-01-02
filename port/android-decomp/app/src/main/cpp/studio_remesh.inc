@@ -749,6 +749,12 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
       }
       matMap.push_back(it->second);
     }
+    for (std::size_t i = 0; i < p.mats.size(); ++i) {
+      if (dropMat.count(p.mats[i])) continue;
+      std::size_t n = 0;
+      for (const auto &t : p.tris) n += t[3] == i ? 1 : 0;
+      if (n) m.looks.push_back({path.substr(path.find_last_of('/') + 1) + "|" + p.mats[i], n, matMap[i]});
+    }
     // its bones into the shared list (by name; the first mesh's place wins): those its vertices hang on, the ones
     // the conversion turns, and their parents (a head's face rig has hundreds no vertex uses)
     // a real face (Ashley's head: 231 bones) rigs its skin to hundreds of face bones the disc has no use for: those

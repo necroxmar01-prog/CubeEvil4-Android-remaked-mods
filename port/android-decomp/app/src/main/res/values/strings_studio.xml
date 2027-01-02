@@ -159,17 +159,7 @@
     <string name="studio_put">Put on a piece of another outfit</string>
     <string name="studio_put_phone">A .drs on the phone…</string>
     <string name="studio_put_pick_source">Pick the outfit to take a piece from: the discs\' Leon outfits, an outfit converted here, or an archive (.drs) on the phone.</string>
-    <string name="studio_put_pick_parts">Tap the parts to put on (one model at a time), pick where they go, then “Put on”.</string>
-    <string name="studio_put_model_head">%1$s · model %2$s</string>
-    <string name="studio_put_where">Where it goes</string>
-    <string name="studio_put_where_note">Body is the outfit\'s own body; Outfit and Costume are free places on most converted skins (a jacket or a shirt goes there without taking the body off).</string>
-    <string name="studio_put_add">Add to what is there</string>
-    <string name="studio_put_replace">Replace it</string>
     <string name="studio_put_arms">Arms only</string>
-    <string name="studio_put_how_note">Add: the piece joins what that place already draws (a shirt and a jacket in one place), up to 65535 corners. Arms only: only the piece\'s arms, e.g. another model\'s arms after cutting the sleeves. A new piece goes on top of the layers.</string>
-    <string name="studio_put_go">Put it on</string>
-    <string name="studio_put_go_detail">%1$d parts of model %2$s from %3$s</string>
-    <string name="studio_put_pick_where">Pick where it goes</string>
     <string name="studio_put_no_palette">That place has no palette</string>
     <string name="studio_put_done">%1$s put on</string>
     <string name="studio_hands_title">Hands</string>
@@ -370,7 +360,6 @@
     <string name="studio_head_go">Put this head on</string>
     <string name="studio_head_done">Head of %1$s put on</string>
     <string name="studio_head_still">This head has no face movements: its mouth stays still in the cutscenes</string>
-    <string name="studio_head_raw">This model is not converted yet: prepare it whole below («The whole model») to take its head.</string>
     <string name="studio_src_title">Take from…</string>
     <string name="studio_src_choose">Choose a model…</string>
     <string name="studio_src_none">discs, mod packs, models opened in Convert, a file of the phone</string>
@@ -378,12 +367,15 @@
     <string name="studio_src_converted">Converted · %1$s</string>
     <string name="studio_src_disc">Disc</string>
     <string name="studio_src_import">Open a new model (.zip)…</string>
-    <string name="studio_raw_note">Light the pieces you want (name · triangles): only those are prepared, at the size and place they have on the whole outfit.</string>
-    <string name="studio_raw_go">Prepare the %1$d picked</string>
-    <string name="studio_raw_go_detail">then pick where they go</string>
-    <string name="studio_raw_whole">The whole model</string>
     <string name="studio_raw_working">Preparing the pieces…</string>
     <string name="studio_raw_no_disc">This character is not on your discs: import them in CubeEvil4 first</string>
     <string name="studio_e_load_detail">the model the changes play on</string>
     <string name="studio_e_clip">%1$s · %2$s frames</string>
+    <string name="studio_two_note">The other model is open beside this panel: drag its pieces onto the layers above.</string>
+    <string name="studio_two_drag">Drag ≡ onto a layer of your outfit: between two layers it gets its own, on one it joins it. Tap several to take them together. Drag one of yours here to take it off.</string>
+    <string name="studio_two_put">Put %1$d on top</string>
+    <string name="studio_two_head">Whole head (face and hair)</string>
+    <string name="studio_two_head_tap">Drag it onto your outfit</string>
+    <string name="studio_two_tris">%1$d triangles</string>
+    <string name="studio_two_off">%1$d parts taken off</string>
 </resources>

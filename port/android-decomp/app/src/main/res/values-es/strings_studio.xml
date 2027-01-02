@@ -157,17 +157,7 @@
     <string name="studio_put">Ponerle una pieza de otro traje</string>
     <string name="studio_put_phone">Un .drs del teléfono…</string>
     <string name="studio_put_pick_source">Elige el traje del que tomar una pieza: los trajes de Leon de tus discos, uno convertido aquí o un archivo .drs del teléfono.</string>
-    <string name="studio_put_pick_parts">Toca las partes que quieres ponerle (un modelo a la vez), elige dónde van y pulsa «Ponérsela».</string>
-    <string name="studio_put_model_head">%1$s · modelo %2$s</string>
-    <string name="studio_put_where">Dónde va</string>
-    <string name="studio_put_where_note">Cuerpo es el cuerpo del propio traje; Ropa y Traje son lugares libres en la mayoría de skins convertidas (ahí va una chaqueta o una camisa sin quitar el cuerpo).</string>
-    <string name="studio_put_add">Añadir a lo que hay</string>
-    <string name="studio_put_replace">Reemplazarlo</string>
     <string name="studio_put_arms">Solo brazos</string>
-    <string name="studio_put_how_note">Añadir: la pieza se suma a lo que ya dibuja ese lugar (camisa y chaqueta en el mismo), hasta 65535 vértices. Solo brazos: solo los brazos de la pieza, p. ej. los de otro modelo tras recortar las mangas. La pieza nueva queda arriba en las capas.</string>
-    <string name="studio_put_go">Ponérsela</string>
-    <string name="studio_put_go_detail">%1$d partes del modelo %2$s de %3$s</string>
-    <string name="studio_put_pick_where">Elige dónde va</string>
     <string name="studio_put_no_palette">Ese lugar no tiene paleta</string>
     <string name="studio_put_done">%1$s puesta</string>
     <string name="studio_hands_title">Manos</string>
@@ -368,7 +358,6 @@
     <string name="studio_head_go">Poner esta cabeza</string>
     <string name="studio_head_done">Cabeza de %1$s puesta</string>
     <string name="studio_head_still">Esta cabeza no trae gestos: la boca no se moverá en las cinemáticas</string>
-    <string name="studio_head_raw">Este modelo aún no está convertido: prepáralo completo abajo («El modelo completo») para tomar su cabeza.</string>
     <string name="studio_src_title">Tomar de…</string>
     <string name="studio_src_choose">Elegir modelo…</string>
     <string name="studio_src_none">discos, packs de mods, modelos abiertos en Convertir o un archivo del teléfono</string>
@@ -376,12 +365,15 @@
     <string name="studio_src_converted">Convertido · %1$s</string>
     <string name="studio_src_disc">Disco</string>
     <string name="studio_src_import">Abrir un modelo nuevo (.zip)…</string>
-    <string name="studio_raw_note">Enciende las piezas que quieras (nombre · triángulos): solo esas se preparan, con el tamaño y el lugar que tienen en el traje completo.</string>
-    <string name="studio_raw_go">Preparar las %1$d elegidas</string>
-    <string name="studio_raw_go_detail">después eliges dónde van</string>
-    <string name="studio_raw_whole">El modelo completo</string>
     <string name="studio_raw_working">Preparando las piezas…</string>
     <string name="studio_raw_no_disc">Este personaje no está en tus discos: impórtalos primero en CubeEvil4</string>
     <string name="studio_e_load_detail">el modelo donde se ven los cambios</string>
     <string name="studio_e_clip">%1$s · %2$s cuadros</string>
+    <string name="studio_two_note">El otro modelo está abierto junto a este panel: arrastra sus piezas a las capas de arriba.</string>
+    <string name="studio_two_drag">Arrastra ≡ a una capa de tu traje: entre dos capas queda en una nueva; encima de una, se une a ella. Toca varias para llevarlas juntas. Arrastra aquí una tuya para quitarla.</string>
+    <string name="studio_two_put">Poner %1$d arriba</string>
+    <string name="studio_two_head">Cabeza completa (cara y cabello)</string>
+    <string name="studio_two_head_tap">Arrástrala a tu traje</string>
+    <string name="studio_two_tris">%1$d triángulos</string>
+    <string name="studio_two_off">%1$d partes quitadas</string>
 </resources>

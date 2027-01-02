@@ -165,6 +165,16 @@ bool ConvertFbx(const Bytes &gc, const std::string &gcName, const Bytes &fbx, co
 // An RE4 Remake outfit's pieces for the character of `gcName`: "<mesh file>|<material>|<triangles>" each
 std::vector<std::string> ReModPieces(const std::string &gcName, const std::map<std::string, Bytes> &files,
                                      const std::string &costume = "");
+// The same pieces with a small picture of each (at most `side` wide and high, RGBA), for a list of layers; those the
+// converter leaves out by itself (the eyes' wet shells ...) are not among them. Throws when the mod cannot be read
+struct PieceLook {
+  std::string piece;  // "<mesh file>|<material>"
+  std::size_t triangles;
+  int width, height;
+  std::vector<std::uint8_t> rgba;
+};
+std::vector<PieceLook> ReModLooks(const std::string &gcName, const std::map<std::string, Bytes> &files,
+                                  const std::string &costume, const std::string &variant, int side);
 // An RE4 Remake mod's costumes and colour variants: "<chaNNN>|<meshes>|<letters>" each (the letters of its mdf2
 // variants, b..z, each followed by '=' when its materials are the base ones byte for byte)
 std::vector<std::string> ReModCostumes(const std::map<std::string, Bytes> &files);
@@ -258,6 +268,10 @@ bool PictureHalf(const Bytes &archive, unsigned tpl, unsigned image, Bytes &out,
 // (RE4_MOD_PLAYER_MAX, port/whole/runtime/re4_runtime.h)
 std::size_t DataBytes(const Bytes &archive);
 constexpr std::size_t kPlayerMax = 0x00800000;
+// A model of one character's outfit (`model`, `body` that outfit's entry 0) made to hang on another's (`onto` its entry 0):
+// each corner goes with its bones to where the other has them, the limbs as long as the other's; bones the other lacks
+// give their corners to the one they hang on. As it is when both skeletons are alike
+Bytes OntoSkeleton(const Bytes &model, const Bytes &body, const Bytes &onto, bool *changed = nullptr);
 // What takes the room, the largest first: models (image -1) and pictures
 struct SizeItem {
   std::size_t bytes;

@@ -272,6 +272,13 @@ int main(int argc, char **argv) {
   { const auto t = sound(out, kAshTpl, "ashley to alt"); CHECK(t.at(6) == 288 && t.at(2) == 288, "%zu", t.at(6)); CHECK(moves(out, 6).empty(), "the clothes still carry a face"); }
   // a part of a talking model taken off or cut: the face stays alive
   CHECK(PieceRemove(alt, "pl01.drs", 6, 1, kNone0, out, log, &why) && alike(moves(out, 6), moves(alt, 6)), "%s", why.c_str());
+  // a piece of another character (her clothes) on Leon's bones, and back to alike skeletons untouched
+  { const Archive x(ash, true), y(a, true); bool moved = false;
+    const Bytes fit = OntoSkeleton(x.entry(4), x.entry(0), y.entry(0), &moved);
+    CHECK(moved && fit[0x19] == 117, "n");
+    CHECK(PieceAdd(a, fit, x.entry(1), kTwo2, 6, 1, out, log, &why), "%s", why.c_str());
+    CHECK(sound(out, kLeonTpl, "ashley's skirt on leon").at(6) == 576, "n");
+    CHECK(OntoSkeleton(y.entry(6), y.entry(0), Archive(b, true).entry(0), &moved) == y.entry(6) && !moved, "n"); }
   // taken again and again it does not grow
   Bytes once = a, twice;
   log.clear();

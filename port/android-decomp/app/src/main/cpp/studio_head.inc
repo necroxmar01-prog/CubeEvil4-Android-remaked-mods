@@ -607,3 +607,58 @@ bool HeadTake(const Bytes &target, const std::string &targetName, const Bytes &s
     return false;
   }
 }
+
+Bytes OntoSkeleton(const Bytes &model, const Bytes &body, const Bytes &onto, bool *changed) {
+  if (changed) *changed = false;
+  if (model.size() < 0x60 || body.size() < 0x60 || onto.size() < 0x60) return model;
+  const auto from = discSkeleton(body), to = discSkeleton(onto);
+  // alike: the same bones under the same parents as far as both go, and the body's joints in the same places
+  bool alike = true;
+  {
+    const auto a = gcBoneRecords(body), b = gcBoneRecords(onto);
+    for (std::size_t i = 0; alike && i < std::min(a.size(), b.size()); ++i) alike = a[i][0] == b[i][0] && a[i][1] == b[i][1];
+    for (const auto &[id, j] : from)
+      if (alike && id < 26 && to.count(id)) alike = len(j.at - to.at(id).at) < 1.0;
+  }
+  if (alike) return model;
+  ReadBack rb;
+  readBack(model, nullptr, false, rb);
+  auto boneTo = [&](int b) {
+    for (int guard = 0; guard < 64; ++guard) {
+      if (b >= 0 && b < 26 && to.count(b) && from.count(b)) return b;
+      const auto it = from.find(b);
+      if (it == from.end() || it->second.parent < 0) return 0;
+      b = it->second.parent;
+    }
+    return 0;
+  };
+  // a limb's or the back's bone and the one it reaches to
+  static const std::map<int, int> reach = {{7, 8}, {8, 10}, {13, 14}, {14, 16}, {18, 19}, {19, 20}, {22, 23}, {23, 24}, {1, 2}, {2, 3}, {3, 4}};
+  auto place = [&](const V3 &p, int b) {
+    const V3 j = from.at(b).at, q = p - j;
+    V3 out = to.at(b).at + q;
+    const auto r = reach.find(b);
+    if (r != reach.end() && from.count(r->second) && to.count(r->second)) {
+      const V3 s = from.at(r->second).at - j, t = to.at(r->second).at - to.at(b).at;
+      const double ls = len(s), lt = len(t);
+      if (ls > 1 && lt > 1) out = out + t * (std::max(0.0, std::min(ls, dot(q, unit(s)))) / lt * (lt / ls - 1));
+    }
+    return out;
+  };
+  for (std::size_t v = 0; v < rb.P.size(); ++v) {
+    std::map<int, int> w;
+    for (const auto &[b, r] : rb.W[v]) w[boneTo(b)] += r;
+    V3 p{0, 0, 0};
+    double all = 0;
+    for (const auto &[b, r] : w)
+      if (from.count(b) && to.count(b)) p = p + place(rb.P[v], b) * double(r), all += r;
+    if (all > 0) rb.P[v] = p * (1.0 / all);
+    Weight nw(w.begin(), w.end());
+    std::stable_sort(nw.begin(), nw.end(), [](const auto &x, const auto &y) { return x.second > y.second; });
+    rb.W[v] = nw;
+  }
+  Bytes on = onto;
+  on[0x29] = 0;
+  if (changed) *changed = true;
+  return modelOf(on, rb, be32(model, 0x24));
+}

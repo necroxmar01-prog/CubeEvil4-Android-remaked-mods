@@ -123,8 +123,21 @@ public final class StudioActivity extends Activity {
     scroll.addView(content);
     panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+    // ---- the other model's layers, beside the outfit's own (Edit › Model › Pieces, while one is open to take from)
+    leftPanel = panel;
+    donorPanel = new LinearLayout(this);
+    donorPanel.setOrientation(LinearLayout.VERTICAL);
+    donorPanel.setBackgroundColor(0xFF1E2127);
+    donorPanel.setPadding(dp(10), dp(10), dp(10), dp(6));
+    donorPanel.setVisibility(View.GONE);
+    root.addView(donorPanel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.28f));
+    panel.setOnDragListener(this::dropOnOutfit);
+    donorPanel.setOnDragListener(this::dropOnDonor);
+
     // ---- the right side: the 3D view with its bars
     FrameLayout stage = new FrameLayout(this);
+    stageView = stage;
+    stage.setOnDragListener(this::dropOnModel);
     root.addView(stage, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.64f));
     view = new GLSurfaceView(this);
     view.setEGLContextClientVersion(3);
@@ -313,6 +326,8 @@ public final class StudioActivity extends Activity {
     updateOverlay();
     for (int i = 0; i < tabs.size(); i++) style(tabs.get(i), i == index);
     content.removeAllViews();
+    layerRows.clear();
+    donorShow();
     crashShow();
     if (files == null) {
       content.addView(note(t(R.string.studio_m_no_game)));
@@ -3567,8 +3582,7 @@ public final class StudioActivity extends Activity {
   private String sourceName = "";
   private String[] sourceParts = new String[0];
   private final java.util.Set<String> sourcePicked = new java.util.LinkedHashSet<>();
-  private int slotInto = -1;
-  private boolean pieceAdd = true, pieceArms;
+  private boolean pieceArms;
   private String pieceWorkPath, pieceWorkName;  // the outfit last edited (to come back after converting a source)
   private String cutPick = "";
   private float cutFrom = 100;
@@ -3581,6 +3595,32 @@ public final class StudioActivity extends Activity {
   private float bulletCount = 9, bulletSpacing = 13, bulletHeight = 45, bulletSize = 125;
   private final java.util.Set<String> partHidden = new java.util.HashSet<>();  // "model:colour" not drawn (an eye shut)
   private final java.util.Set<Integer> layerOpen = new java.util.HashSet<>();  // the layers whose parts are shown
+  // (DevJunior, 01.01.2027: "que … las piezas salgan como las otras … y ya yo las arrastro entre los 2 conjuntos como si
+  // pasara una capa de una imagen a otra") the two sets side by side
+  private LinearLayout leftPanel, donorPanel;
+  private View stageView;
+  private static final class LayerRow {  // a layer of the outfit as it is on the panel: a place to drop on
+    final View view;
+    final int level;
+    LayerRow(View v, int l) { view = v; level = l; }
+  }
+  private final List<LayerRow> layerRows = new ArrayList<>();  // top first
+  private View layersHead;             // the section's title, to bring the layers into sight while dragging
+  private static final class Taken {   // what is dragged
+    boolean layer;                     // a whole layer of it: put between others, never into one
+    boolean mine;                      // a layer's parts of the outfit itself (keys "model:colour")
+    boolean head;                      // the other model's whole head
+    final List<String> keys = new ArrayList<>();  // else its parts: "entry:tpl:colour", or "<mesh file>|<material>"
+  }
+  private int dropLevel = -1;          // the layer new parts go to (-1: on top)
+  private boolean dropNew;             // a layer of its own just above dropLevel
+  private int donorScroll;
+  private static final class RawPiece {
+    String key, name;
+    int triangles;
+    android.graphics.Bitmap look;
+  }
+  private final java.util.Map<String, List<RawPiece>> rawLooks = new java.util.HashMap<>();  // by mod, character, costume, colours
   private TextView pickLabel;  // on the view: the piece picked (DevJunior: "no sé qué parte estoy moviendo")
   private ScrollView panelScroll;
   private boolean shapeWhole = true;  // the sliders on the whole outfit, or only on the picked layer
@@ -4273,11 +4313,10 @@ public final class StudioActivity extends Activity {
     // ---- the layers (DevJunior, 11.12.2026: "las capas … como capas deslizantes", a picture editor's layers): one row
     // a garment, top over bottom; drag ≡ to put it higher or lower, the eye hides it on the view, a tap opens its parts
     pieceSection(t(R.string.studio_layers));
+    layersHead = content.getChildAt(content.getChildCount() - 1);
     content.addView(note(t(R.string.studio_layers_note)));
     if (byKey.isEmpty()) content.addView(note(t(R.string.studio_no_parts)));
     final int topLevel = layerTop();
-    final List<View> groupRows = new ArrayList<>();
-    final List<Integer> groupLevels = new ArrayList<>();
     for (int level = topLevel; level >= 0; level--) {
       final List<String> keys = layerKeys(level);
       if (keys.isEmpty()) continue;
@@ -4328,9 +4367,13 @@ public final class StudioActivity extends Activity {
       });
       content.addView(r, item());
       if (lv > 0) {
-        groupRows.add(r);
-        groupLevels.add(lv);
-        layerDrag(handle, r, groupRows, groupLevels);
+        layerRows.add(new LayerRow(r, lv));
+        handleDrag(handle, r, () -> {
+          Taken k = new Taken();
+          k.mine = k.layer = true;
+          k.keys.addAll(keys);
+          return k;
+        });
       }
       if (!open) continue;
       for (final String key : keys) {
@@ -4355,6 +4398,12 @@ public final class StudioActivity extends Activity {
             + t(n == 1 ? R.string.studio_layer_parts_one : R.string.studio_layer_parts, n), key.equals(layerPick));
         b.setAllCaps(false);
         b.setOnClickListener(v -> selectPart(key.equals(layerPick) ? "" : key));
+        b.setOnLongClickListener(v -> {  // to another layer, or out to the other set: off the outfit
+          Taken k = new Taken();
+          k.mine = true;
+          k.keys.add(key);
+          return dragStart(pr, k);
+        });
         pr.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         content.addView(pr, item());
       }
@@ -4418,12 +4467,9 @@ public final class StudioActivity extends Activity {
       pieceSection(t(R.string.studio_head_title));
       content.addView(note(t(R.string.studio_head_note)));
       sourcePill();
-      if (rawSource != null) content.addView(note(t(R.string.studio_head_raw)));
-      if (sourceParts.length > 0) {
-        final String whose = sourceName;
-        Button put = card(t(R.string.studio_head_go), whose);
-        put.setOnClickListener(v -> pieceChangeSlow(StudioBridge::headTake, t(R.string.studio_head_done, whose),
-            x -> { if (x.startsWith("ok\nstill")) main.post(() -> toast(t(R.string.studio_head_still))); }));
+      if (donorOpen()) {
+        Button put = card(t(R.string.studio_head_go), donorName());
+        put.setOnClickListener(v -> headPut());
         content.addView(put, item());
       }
     }
@@ -4483,108 +4529,7 @@ public final class StudioActivity extends Activity {
       hs.addView(hr);
       content.addView(hs);
     }
-    if (rawSource != null) {
-      rawSection();
-      return;
-    }
-    if (sourceParts.length == 0) {
-      content.addView(note(t(R.string.studio_put_pick_source)));
-      return;
-    }
-    content.addView(note(t(R.string.studio_put_pick_parts)));
-    String lastSrc = "";
-    String pickedEntry = sourcePicked.isEmpty() ? "" : sourcePicked.iterator().next().split(":")[0];
-    for (String line : sourceParts) {
-      final String[] f = line.split("\t", -1);
-      if (f.length < 5) continue;
-      if (!f[0].equals(lastSrc)) {
-        lastSrc = f[0];
-        TextView h = text(t(R.string.studio_put_model_head, slotName(f[1]), f[0]), 13, ACCENT, true);
-        h.setPadding(0, dp(8), 0, 0);
-        content.addView(h);
-      }
-      final String key = f[0] + ":" + f[2] + ":" + f[3];
-      LinearLayout r = row();
-      android.widget.ImageView thumb = new android.widget.ImageView(this);
-      int[] px = StudioBridge.sourcePixels(Integer.parseInt(f[2]), Integer.parseInt(f[3]), 96);
-      if (px.length > 2 && px[0] > 0 && px[1] > 0) {
-        thumb.setImageBitmap(android.graphics.Bitmap.createBitmap(px, 2, px[0], px[0], px[1],
-            android.graphics.Bitmap.Config.ARGB_8888));
-      }
-      r.addView(thumb, new LinearLayout.LayoutParams(dp(44), dp(44)));
-      boolean isPicked = sourcePicked.contains(key);
-      int n = Integer.parseInt(f[4]);
-      Button b = pill(t(R.string.studio_picture_n, Integer.parseInt(f[3])) + " · "
-          + t(n == 1 ? R.string.studio_layer_parts_one : R.string.studio_layer_parts, n), isPicked);
-      b.setAllCaps(false);
-      b.setOnClickListener(v -> {
-        // one model at a time: a part of another model starts a new choice
-        if (!sourcePicked.isEmpty() && !sourcePicked.iterator().next().startsWith(f[0] + ":")) sourcePicked.clear();
-        if (!sourcePicked.remove(key)) sourcePicked.add(key);
-        showTab(3);
-      });
-      r.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-      content.addView(r, item());
-    }
-    if (sourcePicked.isEmpty()) return;
-    TextView where = text(t(R.string.studio_put_where), 13, TEXT, true);
-    where.setPadding(0, dp(8), 0, 0);
-    content.addView(where);
-    LinearLayout slots = row();
-    String[] slotLines = StudioBridge.pieceSlots();
-    for (String line : slotLines) {
-      final String[] f = line.split("\t", -1);
-      if (f.length < 3) continue;
-      final int e = Integer.parseInt(f[0]);
-      if (slotInto < 0 && f[1].equalsIgnoreCase("Outfit")) slotInto = e;
-      Button b = pill(slotName(f[1]) + " (" + f[0] + ")", slotInto == e);
-      b.setOnClickListener(v -> { slotInto = e; showTab(3); });
-      slots.addView(b, chip());
-    }
-    HorizontalScrollView sl = new HorizontalScrollView(this);
-    sl.addView(slots);
-    content.addView(sl);
-    content.addView(note(t(R.string.studio_put_where_note)));
-    // (DevJunior, 10.12.2026: "no puedo añadir más de dos cosas": the game draws only so many models)
-    LinearLayout how = row();
-    Button addB = pill(t(R.string.studio_put_add), pieceAdd), repl = pill(t(R.string.studio_put_replace), !pieceAdd);
-    addB.setOnClickListener(v -> { pieceAdd = true; showTab(3); });
-    repl.setOnClickListener(v -> { pieceAdd = false; showTab(3); });
-    // (DevJunior, 10.12.2026: "Ponerle otros brazos") only the piece's arms
-    Button armsB = pill(t(R.string.studio_put_arms), pieceArms);
-    armsB.setOnClickListener(v -> { pieceArms = !pieceArms; showTab(3); });
-    how.addView(addB, chip());
-    how.addView(repl, chip());
-    how.addView(armsB, chip());
-    HorizontalScrollView hows = new HorizontalScrollView(this);
-    hows.addView(how);
-    content.addView(hows);
-    content.addView(note(t(R.string.studio_put_how_note)));
-    Button go = card(t(R.string.studio_put_go), t(R.string.studio_put_go_detail, sourcePicked.size(), pickedEntry, sourceName));
-    go.setOnClickListener(v -> {
-      if (slotInto < 0) { toast(t(R.string.studio_put_pick_where)); return; }
-      int intoTpl = -1;
-      for (String line : slotLines) {
-        String[] f = line.split("\t", -1);
-        if (f.length >= 3 && Integer.parseInt(f[0]) == slotInto) intoTpl = Integer.parseInt(f[2]);
-      }
-      if (intoTpl < 0) { toast(t(R.string.studio_put_no_palette)); return; }
-      int srcEntry = -1, srcTpl = -1;
-      int[] colours = new int[sourcePicked.size()];
-      int k = 0;
-      for (String key : sourcePicked) {
-        String[] p = key.split(":");
-        srcEntry = Integer.parseInt(p[0]);
-        srcTpl = Integer.parseInt(p[1]);
-        colours[k++] = Integer.parseInt(p[2]);
-      }
-      final int se = srcEntry, st = srcTpl, into = slotInto, it = intoTpl;
-      final boolean add = pieceAdd, arms = pieceArms;
-      pieceChange(out -> StudioBridge.pieceTake(se, st, colours, into, it, add, arms, out),
-          t(R.string.studio_put_done, sourceName), null);
-      sourcePicked.clear();
-    });
-    content.addView(go, item());
+    content.addView(note(t(donorOpen() ? R.string.studio_two_note : R.string.studio_put_pick_source)));
   }
 
   // the shown archive is one of Leon's (pl00, pl08, pl09, pl10: eight hands at entries 14..21)
@@ -4698,14 +4643,27 @@ public final class StudioActivity extends Activity {
     layerLevel.keySet().retainAll(byKey.keySet());
     partHidden.retainAll(byKey.keySet());
     int top = layerTop();
+    boolean placed = false;
+    boolean made = false;  // the place for what was dropped: one layer, however many parts
     for (java.util.Map.Entry<String, String[]> e : byKey.entrySet()) {
       if (layerLevel.containsKey(e.getKey())) continue;
       String[] f = e.getValue();
       String region = f.length > 5 ? f[5] : "0";
       int level = layerFirst(f[1], region);
-      if (!first && level > 0) level = top + 1;
+      if (!first && level > 0) {
+        if (dropLevel < 0) {
+          level = top + 1;
+        } else {
+          if (dropNew && !made)
+            for (java.util.Map.Entry<String, Integer> l : layerLevel.entrySet()) if (l.getValue() > dropLevel) l.setValue(l.getValue() + 1);
+          made = true;
+          level = dropNew ? dropLevel + 1 : Math.max(1, dropLevel);
+        }
+      }
       layerLevel.put(e.getKey(), level);
+      placed = true;
     }
+    if (placed) dropLevel = -1;
     layersNormalize();
     if (!byKey.containsKey(layerPick)) layerPick = "";
     if (!byKey.containsKey(cutPick)) cutPick = "";
@@ -4909,66 +4867,6 @@ public final class StudioActivity extends Activity {
     return o;
   }
 
-  // a layer row dragged by its handle ≡: it follows the finger; let go, it takes the place among the rows where the
-  // finger is, and the layers are numbered again from the bottom
-  @SuppressLint("ClickableViewAccessibility")
-  private void layerDrag(View handle, View rowView, List<View> rows, List<Integer> levels) {
-    final float[] start = {0};
-    handle.setOnTouchListener((hv, ev) -> {
-      switch (ev.getActionMasked()) {
-        case MotionEvent.ACTION_DOWN:
-          hv.getParent().requestDisallowInterceptTouchEvent(true);
-          if (panelScroll != null) panelScroll.requestDisallowInterceptTouchEvent(true);
-          start[0] = ev.getRawY();
-          rowView.setAlpha(0.85f);
-          rowView.setScaleX(1.03f);
-          rowView.setScaleY(1.03f);
-          rowView.setElevation(dp(8));
-          return true;
-        case MotionEvent.ACTION_MOVE:
-          rowView.setTranslationY(ev.getRawY() - start[0]);
-          return true;
-        case MotionEvent.ACTION_UP:
-        case MotionEvent.ACTION_CANCEL: {
-          final float fingerY = ev.getRawY();
-          rowView.setTranslationY(0);
-          rowView.setAlpha(1);
-          rowView.setScaleX(1);
-          rowView.setScaleY(1);
-          rowView.setElevation(0);
-          int from = rows.indexOf(rowView), to = 0;
-          int[] at = new int[2];
-          for (int i = 0; i < rows.size(); i++) {
-            if (i == from) continue;
-            rows.get(i).getLocationOnScreen(at);
-            if (fingerY > at[1] + rows.get(i).getHeight() / 2f) to++;
-          }
-          if (from < 0 || to == from) return true;
-          // (crash 11.12.2026, a layer dragged up: the panel rebuilt while its row was still being touched) the panel is
-          // rebuilt after this touch has been handed out
-          // the rows top first, the dragged one at its new place; the top row the highest level
-          List<Integer> order = new ArrayList<>(levels);
-          int moved = order.remove(from);
-          order.add(to, moved);
-          java.util.Map<Integer, Integer> becomes = new java.util.HashMap<>();
-          for (int i = 0; i < order.size(); i++) becomes.put(order.get(i), order.size() - i);
-          java.util.Set<Integer> wasOpen = new java.util.HashSet<>();
-          for (int l : layerOpen) if (becomes.containsKey(l)) wasOpen.add(becomes.get(l));
-          for (java.util.Map.Entry<String, Integer> e : layerLevel.entrySet())
-            if (e.getValue() > 0) e.setValue(becomes.get(e.getValue()));
-          boolean outOpen = layerOpen.contains(0);
-          layerOpen.clear();
-          if (outOpen) layerOpen.add(0);
-          layerOpen.addAll(wasOpen);
-          content.post(() -> showTab(3));
-          return true;
-        }
-        default:
-          return true;
-      }
-    });
-  }
-
   private interface PieceOp { String run(String out); }
 
   // one change: the outfit's file kept for Undo, the change written to a new file, which takes its place and is shown
@@ -4979,6 +4877,7 @@ public final class StudioActivity extends Activity {
     String r = op.run(tmp.getPath());
     if (!r.startsWith("ok\n")) {
       tmp.delete();
+      dropLevel = -1;
       toast(t(R.string.studio_not_done, r.contains("another skeleton") ? t(R.string.studio_put_other_skeleton) : r));
       return;
     }
@@ -5223,6 +5122,480 @@ public final class StudioActivity extends Activity {
         .setItems(names.toArray(new String[0]), (d, i) -> acts.get(i).run()).create());
   }
 
+  // ---- the second set: the other model's pieces as layers, to drag onto the outfit's
+
+  private boolean donorOpen() { return rawSource != null || sourceParts.length > 0; }
+
+  private String donorName() { return rawSource != null ? rawSource[0] : sourceName; }
+
+  private void donorClose() {
+    rawSource = null;
+    sourceParts = new String[0];
+    sourceName = "";
+    sourcePicked.clear();
+    rawPicked.clear();
+    showTab(3);
+  }
+
+  private void donorShow() {
+    if (donorPanel == null) return;
+    boolean on = tab == 3 && editModel && editPieces && modelLoaded && donorOpen() && paintWritable(StudioBridge.archivePath());
+    if (busy && on && donorPanel.getVisibility() == View.VISIBLE) return;  // (a piece being made: the set stays as it is)
+    donorPanel.setVisibility(on ? View.VISIBLE : View.GONE);
+    ((LinearLayout.LayoutParams) leftPanel.getLayoutParams()).weight = on ? 0.35f : 0.36f;
+    ((LinearLayout.LayoutParams) stageView.getLayoutParams()).weight = on ? 0.37f : 0.64f;
+    donorPanel.removeAllViews();
+    if (!on) return;
+    String stem = viewFile.toLowerCase(Locale.ROOT).replaceAll("\\..*$", "");
+    if (rawSource != null && !rawSource[4].equals(stem)) {  // another outfit opened: prepared for that one from now on
+      String[] k = rawRow(new String[] {rawSource[0], rawSource[1]});
+      if (k != null) rawSource = k;
+    }
+    LinearLayout head = row();
+    TextView name = text(donorName(), 14, ACCENT, true);
+    name.setMaxLines(2);
+    name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    head.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    Button other = pill("⇄", false), close = pill("✕", false);
+    other.setContentDescription(t(R.string.studio_src_choose));
+    close.setContentDescription(t(R.string.studio_crash_close));
+    other.setOnClickListener(v -> chooseSource());
+    close.setOnClickListener(v -> donorClose());
+    head.addView(other, chip());
+    head.addView(close, chip());
+    donorPanel.addView(head);
+    final ScrollView scroll = new ScrollView(this);
+    LinearLayout list = new LinearLayout(this);
+    list.setOrientation(LinearLayout.VERTICAL);
+    scroll.addView(list);
+    donorPanel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+    LinearLayout keep = content;  // (the helpers write into `content`)
+    content = list;
+    try {
+      content.addView(note(t(R.string.studio_two_drag)));
+      if (rawSource != null) donorRaw();
+      else donorParts();
+    } finally {
+      content = keep;
+    }
+    final int at = donorScroll;
+    scroll.post(() -> scroll.scrollTo(0, at));
+    scroll.getViewTreeObserver().addOnScrollChangedListener(() -> { if (scroll.isShown()) donorScroll = scroll.getScrollY(); });
+    // without dragging: what is lit goes on top
+    final int lit = rawSource != null ? rawPicked.size() : sourcePicked.size();
+    LinearLayout foot = row();
+    Button arms = pill(t(R.string.studio_put_arms), pieceArms);
+    arms.setOnClickListener(v -> { pieceArms = !pieceArms; style(arms, pieceArms); });
+    if (lit > 0) {
+      Button go = pill(t(R.string.studio_two_put, lit), true);
+      go.setOnClickListener(v -> {
+        dropLevel = -1;
+        putOn(litParts(null));
+      });
+      foot.addView(go, chip());
+    }
+    foot.addView(arms, chip());
+    donorPanel.addView(wrap(foot));
+  }
+
+  // the lit parts, or `key` alone when it is not one of them
+  private Taken litParts(String key) {
+    java.util.Set<String> lit = rawSource != null ? rawPicked : sourcePicked;
+    Taken k = new Taken();
+    if (key == null || lit.contains(key)) k.keys.addAll(lit);
+    else k.keys.add(key);
+    return k;
+  }
+
+  // one row of the second set, as the outfit's layers look: ≡ to drag (or a long press), the picture, the name
+  private LinearLayout donorRow(android.graphics.Bitmap look, String name, boolean lit, boolean inner, Runnable tap,
+      java.util.function.Supplier<Taken> what) {
+    LinearLayout r = row();
+    r.setPadding(dp(inner ? 14 : 4), dp(4), dp(4), dp(4));
+    GradientDrawable bg = new GradientDrawable();
+    bg.setColor(lit ? 0xFF3A3326 : 0xFF23272E);
+    bg.setCornerRadius(dp(8));
+    if (lit) bg.setStroke(dp(1), ACCENT);
+    r.setBackground(bg);
+    TextView handle = text("≡", inner ? 18 : 22, TEXT, true);
+    handle.setPadding(dp(6), dp(4), dp(10), dp(4));
+    r.addView(handle);
+    if (look != null) {
+      android.widget.ImageView thumb = new android.widget.ImageView(this);
+      thumb.setImageBitmap(look);
+      LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(dp(inner ? 36 : 40), dp(inner ? 36 : 40));
+      tl.setMargins(0, 0, dp(8), 0);
+      r.addView(thumb, tl);
+    }
+    r.addView(text(name, 12, TEXT, !inner), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    r.setOnClickListener(v -> tap.run());
+    r.setOnLongClickListener(v -> dragStart(r, what.get()));
+    handleDrag(handle, r, what);
+    content.addView(r, item());
+    return r;
+  }
+
+  @SuppressLint("ClickableViewAccessibility")
+  private void handleDrag(View handle, View rowView, java.util.function.Supplier<Taken> what) {
+    handle.setOnTouchListener((v, e) -> {
+      if (e.getActionMasked() == MotionEvent.ACTION_DOWN) dragStart(rowView, what.get());
+      return true;
+    });
+  }
+
+  private void donorHead() {
+    donorRow(null, t(R.string.studio_two_head), false, false, () -> toast(t(R.string.studio_two_head_tap)), () -> {
+      Taken k = new Taken();
+      k.head = true;
+      return k;
+    });
+  }
+
+  // a model of the discs, of a pack or converted: its models (body, clothes, hair ...) and their parts
+  private void donorParts() {
+    if (viewFile.toLowerCase(Locale.ROOT).startsWith("pl")) donorHead();
+    java.util.LinkedHashMap<String, List<String[]>> models = new java.util.LinkedHashMap<>();
+    for (String line : sourceParts) {
+      String[] f = line.split("\t", -1);
+      if (f.length >= 5) models.computeIfAbsent(f[0], x -> new ArrayList<>()).add(f);
+    }
+    for (List<String[]> parts : models.values()) {
+      final List<String> keys = new ArrayList<>();
+      for (String[] f : parts) keys.add(f[0] + ":" + f[2] + ":" + f[3]);
+      if (parts.size() > 1)
+        donorRow(donorLook(parts.get(0)), slotName(parts.get(0)[1]) + "\n" + t(R.string.studio_layer_count, parts.size()),
+            sourcePicked.containsAll(keys), false, () -> {
+              if (sourcePicked.containsAll(keys)) sourcePicked.removeAll(keys);
+              else sourcePicked.addAll(keys);
+              showTab(3);
+            }, () -> {
+              Taken k = new Taken();
+              k.keys.addAll(keys);
+              return k;
+            });
+      for (String[] f : parts) {
+        final String key = f[0] + ":" + f[2] + ":" + f[3];
+        donorRow(donorLook(f), t(R.string.studio_layer_item, slotName(f[1]), Integer.parseInt(f[3])), sourcePicked.contains(key),
+            parts.size() > 1, () -> {
+              if (!sourcePicked.remove(key)) sourcePicked.add(key);
+              showTab(3);
+            }, () -> litParts(key));
+      }
+    }
+  }
+
+  private android.graphics.Bitmap donorLook(String[] f) {
+    int[] px = StudioBridge.sourcePixels(Integer.parseInt(f[2]), Integer.parseInt(f[3]), 96);
+    return px.length <= 2 || px[0] <= 0 || px[1] <= 0 ? null
+        : android.graphics.Bitmap.createBitmap(px, 2, px[0], px[0], px[1], android.graphics.Bitmap.Config.ARGB_8888);
+  }
+
+  private String rawKey(String[] k) {
+    String key = rePartsKey(k);
+    return key + "\n" + (reCostume.containsKey(key) ? reCostume.get(key) : "") + "\n" + (reVariant.containsKey(key) ? reVariant.get(key) : "");
+  }
+
+  // an RE4 Remake mod not converted: its pieces with their pictures, read once in the background
+  private void donorRaw() {
+    final String[] k = rawSource;
+    addReCostumes(k);
+    final String key = rawKey(k);
+    List<RawPiece> pieces = rawLooks.get(key);
+    if (pieces == null) {
+      content.addView(note(t(R.string.studio_re_parts_reading)));
+      main.post(() -> {
+        if (busy || tab != 3 || rawSource != k || rawLooks.containsKey(key)) return;
+        rawPicked.clear();
+        final List<RawPiece> got = new ArrayList<>();
+        final String[] why = {""};
+        final String base = rePartsKey(k);
+        work(t(R.string.studio_re_parts_reading), 3, () -> {
+          java.io.File f = new java.io.File(getCacheDir(), "looks.bin");
+          why[0] = StudioBridge.reLooks(k[1].split("\n"), k[3], reCostume.containsKey(base) ? reCostume.get(base) : "",
+              reVariant.containsKey(base) ? reVariant.get(base) : "", 96, f.getPath());
+          if (!why[0].isEmpty()) return;
+          try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(f)))) {
+            for (int n = in.readInt(); n > 0; n--) {
+              RawPiece p = new RawPiece();
+              byte[] name = new byte[in.readInt()];
+              in.readFully(name);
+              String full = new String(name, java.nio.charset.StandardCharsets.UTF_8);
+              p.key = full.toLowerCase(Locale.ROOT);
+              p.name = full.substring(full.indexOf('|') + 1).replaceAll("(?i)_?mat$", "").replace('_', ' ').trim();
+              p.triangles = in.readInt();
+              int w = in.readInt(), h = in.readInt();
+              int[] px = new int[w * h];
+              for (int i = 0; i < px.length; i++) px[i] = in.readInt();
+              p.look = android.graphics.Bitmap.createBitmap(px, w, h, android.graphics.Bitmap.Config.ARGB_8888);
+              got.add(p);
+            }
+          } catch (java.io.IOException e) {
+            why[0] = String.valueOf(e.getMessage());
+          }
+          f.delete();
+        }, () -> {
+          rawLooks.put(key, got);
+          if (!why[0].isEmpty()) toast(t(R.string.studio_not_done, why[0]));
+          showTab(3);
+        });
+      });
+      return;
+    }
+    if (pieces.isEmpty()) {
+      content.addView(note(t(R.string.studio_re_parts_none)));
+      return;
+    }
+    if (viewFile.toLowerCase(Locale.ROOT).startsWith("pl")) donorHead();
+    for (final RawPiece p : pieces) {
+      donorRow(p.look, p.name + "\n" + t(R.string.studio_two_tris, p.triangles), rawPicked.contains(p.key), false, () -> {
+        if (!rawPicked.remove(p.key)) rawPicked.add(p.key);
+        showTab(3);
+      }, () -> litParts(p.key));
+    }
+  }
+
+  // ---- dragging between the two
+
+  private boolean dragStart(View rowView, Taken what) {
+    if (busy || what.keys.isEmpty() && !what.head) return false;
+    View.DragShadowBuilder shadow = new View.DragShadowBuilder(rowView);
+    android.content.ClipData none = android.content.ClipData.newPlainText("", "");
+    boolean ok = android.os.Build.VERSION.SDK_INT >= 24 ? rowView.startDragAndDrop(none, shadow, what, 0)
+        : rowView.startDrag(none, shadow, what, 0);
+    // the layers into sight, so there is somewhere to drop
+    if (ok && !what.head && panelScroll != null && layersHead != null && (layerRows.isEmpty() || !layerRows.get(0).view.getGlobalVisibleRect(new android.graphics.Rect())))
+      panelScroll.smoothScrollTo(0, layersHead.getTop());
+    return ok;
+  }
+
+  // the layer under the finger (`y` on the screen): its upper part a new layer above it, its lower part one below it,
+  // its middle into it; null no layer there
+  private int[] dropPlace(float y, boolean between) {
+    int[] at = new int[2];
+    for (LayerRow l : layerRows) {
+      l.view.getLocationOnScreen(at);
+      float in = (y - at[1]) / Math.max(1, l.view.getHeight());
+      if (in < 0 || in > 1) continue;
+      return in < (between ? 0.5f : 0.3f) ? new int[] {l.level, 1} : in > (between ? 0.5f : 0.7f) || between ? new int[] {l.level - 1, 1} : new int[] {l.level, 0};
+    }
+    return null;
+  }
+
+  private void dropMark(int[] place, boolean on) {
+    for (LayerRow l : layerRows) {
+      GradientDrawable bg = l.view.getBackground() instanceof GradientDrawable ? (GradientDrawable) l.view.getBackground() : null;
+      if (bg == null) continue;
+      boolean into = on && place != null && place[1] == 0 && l.level == place[0];
+      bg.setStroke(into ? dp(2) : 0, ACCENT);
+      // a gap opens where the new layer goes
+      boolean above = on && place != null && place[1] == 1 && l.level == place[0];
+      boolean below = on && place != null && place[1] == 1 && l.level == place[0] + 1;
+      l.view.setTranslationY(above ? dp(7) : below ? -dp(7) : 0);
+    }
+  }
+
+  private boolean dropOnOutfit(View v, android.view.DragEvent e) {
+    if (!(e.getLocalState() instanceof Taken)) return false;
+    final Taken what = (Taken) e.getLocalState();
+    int[] at = new int[2];
+    v.getLocationOnScreen(at);
+    final float y = at[1] + e.getY();
+    switch (e.getAction()) {
+      case android.view.DragEvent.ACTION_DRAG_STARTED:
+        return true;
+      case android.view.DragEvent.ACTION_DRAG_LOCATION: {
+        if (!what.head) dropMark(dropPlace(y, what.layer), true);
+        else v.setBackgroundColor(0xFF2A2E26);
+        int edge = dp(56);
+        if (panelScroll != null) {
+          if (e.getY() < edge) panelScroll.scrollBy(0, -dp(8));
+          else if (e.getY() > v.getHeight() - edge) panelScroll.scrollBy(0, dp(8));
+        }
+        return true;
+      }
+      case android.view.DragEvent.ACTION_DRAG_EXITED:
+      case android.view.DragEvent.ACTION_DRAG_ENDED:
+        dropMark(null, false);
+        v.setBackgroundColor(PANEL);
+        return true;
+      case android.view.DragEvent.ACTION_DROP: {
+        final int[] place = dropPlace(y, what.layer);
+        dropMark(null, false);
+        v.setBackgroundColor(PANEL);
+        content.post(() -> {  // the panel is built anew once the drag is over
+          if (what.head) {
+            headPut();
+          } else if (what.mine) {
+            if (place != null) layerTo(what.keys, place);
+          } else {
+            dropLevel = place == null ? -1 : place[0];
+            dropNew = place != null && place[1] == 1;
+            putOn(what);
+          }
+        });
+        return true;
+      }
+      default:
+        return true;
+    }
+  }
+
+  // the other model's pieces let go on the model itself: on top of its layers
+  private boolean dropOnModel(View v, android.view.DragEvent e) {
+    if (!(e.getLocalState() instanceof Taken) || ((Taken) e.getLocalState()).mine) return false;
+    if (e.getAction() == android.view.DragEvent.ACTION_DROP) {
+      final Taken what = (Taken) e.getLocalState();
+      content.post(() -> {
+        dropLevel = -1;
+        if (what.head) headPut();
+        else putOn(what);
+      });
+    }
+    return true;
+  }
+
+  // a part of the outfit let go over the other set: off the outfit
+  private boolean dropOnDonor(View v, android.view.DragEvent e) {
+    if (!(e.getLocalState() instanceof Taken) || !((Taken) e.getLocalState()).mine) return false;
+    switch (e.getAction()) {
+      case android.view.DragEvent.ACTION_DRAG_ENTERED:
+        v.setBackgroundColor(0xFF3A2424);
+        return true;
+      case android.view.DragEvent.ACTION_DRAG_EXITED:
+      case android.view.DragEvent.ACTION_DRAG_ENDED:
+        v.setBackgroundColor(0xFF1E2127);
+        return true;
+      case android.view.DragEvent.ACTION_DROP: {
+        final List<String> keys = ((Taken) e.getLocalState()).keys;
+        v.setBackgroundColor(0xFF1E2127);
+        content.post(() -> takeOff(keys));
+        return true;
+      }
+      default:
+        return true;
+    }
+  }
+
+  // parts of the outfit to another layer
+  private void layerTo(List<String> keys, int[] place) {
+    List<String> open = new ArrayList<>();  // the layers open stay open under their new numbers
+    for (java.util.Map.Entry<String, Integer> l : layerLevel.entrySet()) if (l.getValue() > 0 && layerOpen.contains(l.getValue())) open.add(l.getKey());
+    if (place[1] == 1)
+      for (java.util.Map.Entry<String, Integer> l : layerLevel.entrySet()) if (l.getValue() > place[0]) l.setValue(l.getValue() + 1);
+    for (String k : keys) if (layerLevel.containsKey(k)) layerLevel.put(k, place[1] == 1 ? place[0] + 1 : Math.max(1, place[0]));
+    layersNormalize();
+    boolean out = layerOpen.contains(0);
+    layerOpen.clear();
+    if (out) layerOpen.add(0);
+    for (String k : open) layerOpen.add(layerLevel.get(k));
+    showTab(3);
+  }
+
+  // parts taken off, one model after another (each a step for Undo)
+  private void takeOff(List<String> keys) {
+    java.util.LinkedHashMap<String, List<Integer>> by = new java.util.LinkedHashMap<>();  // "entry:tpl" -> colours
+    for (String line : StudioBridge.pieceParts()) {
+      String[] f = line.split("\t", -1);
+      if (f.length >= 5 && keys.contains(f[0] + ":" + f[3])) by.computeIfAbsent(f[0] + ":" + f[2], x -> new ArrayList<>()).add(Integer.parseInt(f[3]));
+    }
+    for (java.util.Map.Entry<String, List<Integer>> e : by.entrySet()) {
+      final String[] m = e.getKey().split(":");
+      final int[] colours = ints(e.getValue());
+      pieceChange(o -> StudioBridge.pieceRemove(Integer.parseInt(m[0]), Integer.parseInt(m[1]), colours, o),
+          t(R.string.studio_two_off, colours.length), null);
+    }
+  }
+
+  private static int[] ints(List<Integer> l) {
+    int[] a = new int[l.size()];
+    for (int i = 0; i < a.length; i++) a[i] = l.get(i);
+    return a;
+  }
+
+  private void headPut() {
+    final String whose = donorName();
+    final Runnable put = () -> pieceChangeSlow(StudioBridge::headTake, t(R.string.studio_head_done, whose),
+        x -> { if (x.startsWith("ok\nstill")) main.post(() -> toast(t(R.string.studio_head_still))); });
+    if (rawSource == null) {
+      put.run();
+      return;
+    }
+    final String file = rawSource[3];
+    rawConvert(rawSource, null, f -> {
+      String[] parts = StudioBridge.sourceOpen(f.getPath(), file);
+      if (parts.length == 1 && parts[0].startsWith("!")) toast(t(R.string.studio_not_done, parts[0].substring(1)));
+      else put.run();
+    });
+  }
+
+  // the other model's parts onto the outfit, to the layer in dropLevel / dropNew
+  private void putOn(Taken what) {
+    if (what.keys.isEmpty()) return;
+    if (rawSource == null) {
+      putParts(new ArrayList<>(what.keys), sourceName);
+      return;
+    }
+    final String file = rawSource[3], name = rawSource[0];
+    rawConvert(rawSource, new ArrayList<>(what.keys), f -> {  // only these pieces, then all of what came out
+      String[] parts = StudioBridge.sourceOpen(f.getPath(), file);
+      if (parts.length == 1 && parts[0].startsWith("!")) {
+        toast(t(R.string.studio_not_done, parts[0].substring(1)));
+        return;
+      }
+      List<String> keys = new ArrayList<>();
+      for (String line : parts) {
+        String[] p = line.split("\t", -1);
+        if (p.length >= 5 && p[0].equals("0")) keys.add(p[0] + ":" + p[2] + ":" + p[3]);  // (the picked ones lie in the body's place)
+      }
+      putParts(keys, name);
+    });
+  }
+
+  private void putParts(List<String> keys, String from) {
+    final java.util.LinkedHashMap<String, List<Integer>> by = new java.util.LinkedHashMap<>();  // "entry:tpl" -> colours
+    for (String key : keys) {
+      String[] p = key.split(":");
+      by.computeIfAbsent(p[0] + ":" + p[1], x -> new ArrayList<>()).add(Integer.parseInt(p[2]));
+    }
+    if (by.isEmpty()) return;
+    final java.util.Iterator<java.util.Map.Entry<String, List<Integer>>> it = by.entrySet().iterator();
+    final int level = dropLevel;
+    final boolean[] fresh = {dropNew};
+    final boolean arms = pieceArms;
+    final Runnable[] next = {null};
+    next[0] = () -> {
+      if (!it.hasNext()) return;
+      java.util.Map.Entry<String, List<Integer>> e = it.next();
+      final String[] m = e.getKey().split(":");
+      final int[] colours = ints(e.getValue());
+      final List<int[]> places = putPlaces();
+      dropLevel = level;
+      dropNew = fresh[0];
+      pieceChangeSlow(o -> {
+        // the first place of the outfit with room for it (the game draws only so many models, each of 65 535 corners)
+        String first = "";
+        for (int[] p : places) {
+          String r = StudioBridge.pieceTake(Integer.parseInt(m[0]), Integer.parseInt(m[1]), colours, p[0], p[1], true, arms, o);
+          if (r.startsWith("ok\n")) return r;
+          if (first.isEmpty()) first = r;
+        }
+        return first.isEmpty() ? "no place" : first;
+      }, t(R.string.studio_put_done, from), x -> main.post(next[0]));
+    };
+    next[0].run();
+  }
+
+  // where a piece can go, the best first: clothes' places, then the body itself; "entry, palette"
+  private List<int[]> putPlaces() {
+    List<int[]> out = new ArrayList<>();
+    for (String want : new String[] {"Outfit", "Costume", "Outfit 2", "Outfit 3", "Body"})
+      for (String line : StudioBridge.pieceSlots()) {
+        String[] f = line.split("\t", -1);
+        if (f.length >= 3 && f[1].equals(want) && !f[2].equals("-1")) out.add(new int[] {Integer.parseInt(f[0]), Integer.parseInt(f[2])});
+      }
+    return out;
+  }
+
   // the model pieces are taken from, and the button for another
   private void sourcePill() {
     Button b = card(t(R.string.studio_src_choose), rawSource != null ? rawSource[0]
@@ -5253,71 +5626,21 @@ public final class StudioActivity extends Activity {
       return;
     }
     if (!k[0].endsWith(REMAKE)) {  // no list of pieces before converting: whole, then its parts
-      rawConvert(k, null);
+      rawConvert(k, null, f -> sourceShow(f.getPath(), k[3], k[0].replaceAll("\\.(dff|fbx|mesh)$", "")));
       return;
     }
     rawSource = k;
     rawPicked.clear();
+    donorScroll = 0;
     sourceParts = new String[0];
     sourceName = "";
     sourcePicked.clear();
     showTab(3);
   }
 
-  // an RE4 Remake outfit's pieces, before converting: the ones picked are converted alone, at the size and place they
-  // have on the whole outfit
-  private void rawSection() {
-    final String[] k = rawSource;
-    final String key = rePartsKey(k);
-    addReCostumes(k);
-    if (!reParts.containsKey(key)) {
-      content.addView(note(t(R.string.studio_re_parts_reading)));
-      main.post(() -> {
-        if (busy || tab != 3 || rawSource != k || reParts.containsKey(key)) return;
-        rawPicked.clear();
-        work(t(R.string.studio_re_parts_reading), 3, () -> {
-          String[] list = StudioBridge.reParts(k[1].split("\n"), k[3], reCostume.containsKey(key) ? reCostume.get(key) : "");
-          reParts.put(key, list == null ? new String[0] : list);
-        }, null);
-      });
-      return;
-    }
-    String[] parts = reParts.get(key);
-    if (parts.length == 0) content.addView(note(t(R.string.studio_re_parts_none)));
-    else content.addView(note(t(R.string.studio_raw_note)));
-    String mesh = null;
-    LinearLayout pills = null;
-    for (String p : parts) {
-      String[] f = p.split("\\|");
-      if (f.length < 3) continue;
-      if (!f[0].equals(mesh)) {
-        if (pills != null) content.addView(wrap(pills));
-        mesh = f[0];
-        content.addView(text(f[0].replaceAll("\\.mesh\\..*$", ""), 12, DIM, true));
-        pills = row();
-      }
-      final String piece = f[0] + "|" + f[1].toLowerCase(Locale.ROOT);
-      Button b = pill(f[1] + " · " + f[2], rawPicked.contains(piece));
-      b.setOnClickListener(v -> {
-        if (!rawPicked.remove(piece)) rawPicked.add(piece);
-        showTab(3);
-      });
-      pills.addView(b, chip());
-    }
-    if (pills != null) content.addView(wrap(pills));
-    if (!rawPicked.isEmpty()) {
-      Button go = card(t(R.string.studio_raw_go, rawPicked.size()), t(R.string.studio_raw_go_detail));
-      go.setOnClickListener(v -> rawConvert(k, new ArrayList<>(rawPicked)));
-      content.addView(go, item());
-    }
-    Button whole = pill(t(R.string.studio_raw_whole), false);
-    whole.setOnClickListener(v -> rawConvert(k, null));
-    content.addView(whole, item());
-  }
-
   // converted aside (the outfit being edited stays on the view) and opened as the model to take from; `only`: those
   // pieces, picked at once
-  private void rawConvert(String[] k, List<String> only) {
+  private void rawConvert(String[] k, List<String> only, java.util.function.Consumer<java.io.File> then) {
     if (busy) return;
     final java.io.File dir = new java.io.File(getCacheDir(), "piece_raw");
     dir.mkdirs();
@@ -5349,15 +5672,7 @@ public final class StudioActivity extends Activity {
         toast(t(R.string.studio_not_done, why.contains("\n") ? why.substring(0, why.indexOf('\n')) : why));
         return;
       }
-      sourceShow(dest.getPath(), k[3], k[0].replaceAll("\\.(dff|fbx|mesh)$", ""));
-      if (only == null || sourceParts.length == 0) return;
-      // all the pieces picked lie in one model: chosen at once, so only the place is left to pick
-      String model = sourceParts[0].split("\t", -1)[0];
-      for (String line : sourceParts) {
-        String[] f = line.split("\t", -1);
-        if (f.length >= 5 && f[0].equals(model)) sourcePicked.add(f[0] + ":" + f[2] + ":" + f[3]);
-      }
-      showTab(3);
+      then.accept(dest);
     });
   }
 
@@ -5396,6 +5711,7 @@ public final class StudioActivity extends Activity {
     }
     sourceParts = parts;
     rawSource = null;
+    donorScroll = 0;
     sourceName = key;
     sourcePicked.clear();
     showTab(3);

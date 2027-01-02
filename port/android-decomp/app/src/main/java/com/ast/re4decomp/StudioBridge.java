@@ -188,6 +188,8 @@ final class StudioBridge {
       boolean fitLeon, String[] hide, String out);
   // (16.12.2026) an RE4 Remake outfit's pieces for an archive (pl00 ...): "<mesh file>|<material>|<triangles>" each
   static native String[] reParts(String[] dirs, String gcName, String costume);
+  /** The same pieces with a small picture each, written to `out` (studio_jni.cpp): "" or why not. */
+  static native String reLooks(String[] dirs, String gcName, String costume, String variant, int side, String out);
   // (16.12.2026) an RE4 Remake mod's costumes and colour variants: "<chaNNN>|<meshes>|<letters>" ('=' after a letter:
   // the same materials as the base)
   static native String[] reCostumes(String[] dirs);

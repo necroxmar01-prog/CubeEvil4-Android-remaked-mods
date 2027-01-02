@@ -4408,6 +4408,32 @@ std::vector<std::string> ReModPieces(const std::string &gcName, const std::map<s
   return pieces;
 }
 
+std::vector<PieceLook> ReModLooks(const std::string &gcName, const std::map<std::string, Bytes> &files,
+                                  const std::string &costume, const std::string &variant, int side) {
+  std::vector<PieceLook> out;
+  std::map<std::string, Rgba> images;
+  std::vector<std::string> notes;
+  std::string log;
+  const DffMesh m = readReMod(files, images, notes, log, false, costume.empty() ? reWho(gcName) : costume, nullptr, nullptr, nullptr, variant);
+  std::map<unsigned, Rgba> small;  // pieces that share a picture
+  for (const auto &l : m.looks) {
+    if (!small.count(l.mat)) {
+      Rgba img;
+      if (const auto it = images.find(m.matTex[l.mat]); it != images.end() && it->second.w > 0) {
+        const double k = std::min(1.0, double(side) / std::max(it->second.w, it->second.h));
+        img = resize(it->second, std::max(1, int(it->second.w * k)), std::max(1, int(it->second.h * k)));
+      } else {
+        const auto c = m.matColour[l.mat];
+        img.w = img.h = 1, img.px = {c[0], c[1], c[2], 255};
+      }
+      small[l.mat] = std::move(img);
+    }
+    const Rgba &i = small[l.mat];
+    out.push_back({l.piece, l.tris, i.w, i.h, i.px});
+  }
+  return out;
+}
+
 // The remake branch (studio_remake_leon.inc): the mod's Leon on his own skeleton, only made lighter, as leon/remake.dat.
 bool ConvertReModRemake(const std::map<std::string, Bytes> &files, const Options &o, Bytes &result, std::string &log,
                         std::string *why) {

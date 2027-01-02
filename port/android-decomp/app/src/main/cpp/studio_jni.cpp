@@ -547,6 +547,36 @@ JNIEXPORT jobjectArray JNICALL STUDIO(reParts)(JNIEnv *env, jclass, jobjectArray
   return strings(env, convert::ReModPieces(text(env, gcName), files, text(env, costume)));
 }
 
+// the same pieces with a small picture each, written to `out` ("" or why not): their number, then per piece its name's
+// length and name, triangles, width, height (big-endian) and the picture as ARGB
+JNIEXPORT jstring JNICALL STUDIO(reLooks)(JNIEnv *env, jclass, jobjectArray dirs, jstring gcName, jstring costume,
+                                          jstring variant, jint side, jstring out) {
+  std::map<std::string, convert::Bytes> files;
+  for (jsize i = 0; i < env->GetArrayLength(dirs); ++i) {
+    auto *s = static_cast<jstring>(env->GetObjectArrayElement(dirs, i));
+    readReFolder(text(env, s), "", files);
+    env->DeleteLocalRef(s);
+  }
+  convert::Bytes data;
+  auto put = [&](std::uint32_t v) {
+    for (int k = 24; k >= 0; k -= 8) data.push_back(std::uint8_t(v >> k));
+  };
+  try {
+    const auto looks = convert::ReModLooks(text(env, gcName), files, text(env, costume), text(env, variant), side);
+    put(std::uint32_t(looks.size()));
+    for (const auto &l : looks) {
+      put(std::uint32_t(l.piece.size()));
+      data.insert(data.end(), l.piece.begin(), l.piece.end());
+      put(std::uint32_t(l.triangles)), put(std::uint32_t(l.width)), put(std::uint32_t(l.height));
+      for (std::size_t q = 0; q + 3 < l.rgba.size(); q += 4)
+        put(0xFF000000u | std::uint32_t(l.rgba[q]) << 16 | std::uint32_t(l.rgba[q + 1]) << 8 | l.rgba[q + 2]);
+    }
+  } catch (const std::exception &x) {
+    return env->NewStringUTF(x.what());
+  }
+  return env->NewStringUTF(writeAll(text(env, out), data) ? "" : "cannot be written");
+}
+
 // (16.12.2026) an RE4 Remake mod's costumes and colour variants: "<chaNNN>|<meshes>|<letters>" (ReModCostumes)
 JNIEXPORT jobjectArray JNICALL STUDIO(reCostumes)(JNIEnv *env, jclass, jobjectArray dirs) {
   std::map<std::string, convert::Bytes> files;
@@ -1337,7 +1367,18 @@ JNIEXPORT jstring JNICALL STUDIO(pieceTake)(JNIEnv *env, jclass, jint srcEntry, 
   std::string report, why;
   bool ok = currentBytes(in, report, why);
   // the piece and its palette as the list of its parts read them
-  const convert::Bytes model = gSource.entry(unsigned(srcEntry)), palette = gSource.entry(unsigned(srcTpl));
+  convert::Bytes model = gSource.entry(unsigned(srcEntry));
+  const convert::Bytes palette = gSource.entry(unsigned(srcTpl));
+  // (01.01.2027) a piece of another character: onto this one's bones
+  if (ok && !model.empty() && model.size() > 0x19 && gSource.entry(0).size() > 0x19 && model[0x19] >= gSource.entry(0)[0x19]) {
+    try {
+      bool moved = false;
+      model = convert::OntoSkeleton(model, gSource.entry(0), gArchive.entry(0), &moved);
+      if (moved) report += "the piece fitted to this character's bones\n";
+    } catch (const std::exception &x) {
+      ok = false, why = x.what();
+    }
+  }
   if (ok && model.empty()) ok = false, why = "the source is no longer open (pick the outfit to take from again)";
   ok = ok && (add || arms ? convert::PieceAdd(in, model, palette, cs, unsigned(into), unsigned(intoTpl), data, report,
                                              &why, arms)
