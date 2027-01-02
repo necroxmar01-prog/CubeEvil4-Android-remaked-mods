@@ -1,0 +1,101 @@
+# Patch 1070 (mods; DevJunior, 01.01.2027: "en las secciones del rio y la infectada elijan la del mod para evitar errores de cabezas
+# invisibles y brazos blancos saliendo de la skin"). Not a bug of the prototype: patches 0906, 0946 and 1042 hang a skin's models on a
+# cutscene's figure between the event's own, and the events hide or show those by their number in the list (r10b.cpp, r11b.cpp,
+# r20b.cpp, r317.cpp ...): the wrong one was hidden, the skin's head at the lake. model.cpp: the numbers count the event's own alone
+# (runtime/event_infos.cpp). event.cpp: the infected Leon's second head and forearms are not drawn over a skin.
+--- a/src/game/event.cpp
++++ b/src/game/event.cpp
+@@ -1051,6 +1051,21 @@
+     {
+         int own = pG->pl_type == 0 && pG->pPlayer != 0 ? re4_mod_event_head(nm, oya) : 0;
+ 
++        if (own != 0) { /* port (patch 1070): a second head or a forearm of the disc's Leon: none of it */
++            cModelInfo* p;
++
++            for (p = m->pModelInfo; p != 0 && own > 0; p = p->pList) {
++                if ((void*) p->model_addr == PL_ARC_PTR(pG->pPlayer, own)) {
++                    own = -1;
++                }
++            }
++            if (own < 0) {
++                info->mat[0][0] = 0.0f;
++                info->mat[1][1] = 0.0f;
++                info->mat[2][2] = 0.0f;
++                own = 0;
++            }
++        }
+         if (own != 0) {
+             cModelInfo* skin = ModInfoMgr.create(PL_ARC_PTR(pG->pPlayer, own), PL_ARC_PTR(pG->pPlayer, 7));
+ 
+@@ -1058,7 +1073,7 @@
+                 info->mat[0][0] = 0.0f;
+                 info->mat[1][1] = 0.0f;
+                 info->mat[2][2] = 0.0f;
+-                m->addModel(skin);
++                m->addModel(skin); re4_info_hang(skin, info); /* patch 1070 */
+                 /* (patch 0907) a skin's head with the event head's face shapes (port/tools/skin_shapes.py, at least as
+                    many slots) plays the event's face animation too */
+                 if (own == 6 && skin->model_addr->shapeOfs != 0 && info->model_addr->shapeOfs != 0
+@@ -1127,7 +1142,7 @@
+                 info->mat[0][0] = 0.0f;
+                 info->mat[1][1] = 0.0f;
+                 info->mat[2][2] = 0.0f;
+-                m->addModel(skin);
++                m->addModel(skin); re4_info_hang(skin, info); /* patch 1070 */
+                 if (own == 1 && skin->model_addr->shapeOfs != 0 && info->model_addr->shapeOfs != 0
+                     && *(u32*) ((u8*) skin->model_addr + skin->model_addr->shapeOfs)
+                            >= *(u32*) ((u8*) info->model_addr + info->model_addr->shapeOfs)) {
+@@ -1158,7 +1173,7 @@
+                     cModelInfo* skin = ModInfoMgr.create(sb[k], st[k]);
+ 
+                     if (skin != 0) {
+-                        m->addModel(skin);
++                        m->addModel(skin); re4_info_hang(skin, 0); /* patch 1070 */
+                     }
+                 }
+             }
+--- a/src/game/model.cpp
++++ b/src/game/model.cpp
+@@ -1353,7 +1353,7 @@
+         if (d->version != 0x20010801 && d->version != 0x20030818) { re4_log("model: the data at %p is no model (version %08x): left out", bin, (unsigned) d->version); destroy(info); return NULL; } /* port: patch 1065 */
+         calcModelAddr(d);
+         calcTplAddr((TEXPalette*) tpl);
+-        info->tpl_addr = tpl;
++        info->tpl_addr = tpl; re4_info_fresh(info); /* port: patch 1070 */
+         info->model_addr = d;
+         if (d->version != 0x20010801 && d->version != 0x20030818) {
+             notBinData();
+@@ -1401,7 +1401,7 @@
+     }
+     if (no--) {
+         do {
+-            cModelInfo* next = info->pList;
++            cModelInfo* next = info->pList; while (VALID_PTR(next) && re4_info_hung(next)) next = next->pList; /* port: patch 1070 */
+             if (!VALID_PTR(next)) {
+                 pLog->err(0, 0, "GetModelInfoAddr() cModelInfo NO ERROR %d", cnt);
+                 break;
+@@ -1423,7 +1423,7 @@
+         return 0;
+     }
+     for (i = 0; i < 100; i++) {
+-        cModelInfo* next = info->pList;
++        cModelInfo* next = info->pList; while (VALID_PTR(next) && re4_info_hung(next)) next = next->pList; /* port: patch 1070 */
+         if (!VALID_PTR(next)) {
+             return n;
+         }
+@@ -1444,6 +1444,7 @@
+         pLog->err(0, 0, "ModelInfoRefrectOffAll() : failed!!");
+         return;
+     }
++    for (cModelInfo* hung = pMod->pModelInfo; VALID_PTR(hung); hung = hung->pList) if (re4_info_hung(hung)) hung->be_flag |= 4; /* port: patch 1070 */
+     n = GetModelInfoNum(pMod->pModelInfo);
+     for (i = 0; i < n; i++) {
+         cModelInfo* info = GetModelInfoAddr(pMod->pModelInfo, i);
+@@ -1479,6 +1480,7 @@
+         } else {
+             info->be_flag &= ~8;
+         }
++        re4_info_trans(info, flag); /* port: patch 1070 */
+     }
+ }
+ 

@@ -1,5 +1,7 @@
 [es]
 - Versión 1.4.1.
+- Ada con skin en las cinemáticas: ya no se le deforma el cabello ni le aparece la falda de su vestido original.
+- Cinemáticas del lago y de Leon infectado con skin: ya no desaparece la cabeza ni salen los brazos del Leon original.
 - Enemigos estampados contra un muro: al quedar de rodillas ya les afectan disparos y golpes, y sale el botón de remate. Se quedan así un poco más.
 - HUD de vida y balas más nítido: ahora sí se dibuja a la resolución de la pantalla aunque el juego vaya a 1,5x (Vulkan).
 - Remates con arma de fuego: con el disparo, la cabeza del enemigo revienta con el efecto propio del juego, también en la primera zona y en los del culto del castillo.
@@ -79,6 +81,8 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- Ada with a skin in the cutscenes: her hair is no longer stretched and her original dress's skirt no longer shows.
+- The lake's and the infected Leon's cutscenes with a skin: the head no longer vanishes and the original Leon's arms no longer show.
 - Enemies slammed against a wall: on their knees they now take shots and blows, and the finisher button appears. They stay there a little longer.
 - Sharper life and ammo HUD: now really drawn at the screen's resolution even when the game runs at 1.5x (Vulkan).
 - Finishers with a gun: on the shot the enemy's head bursts with the game's own effect, in the first area and on the castle's cultists too.

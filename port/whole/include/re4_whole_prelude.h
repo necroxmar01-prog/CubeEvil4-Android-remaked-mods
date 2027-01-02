@@ -206,6 +206,11 @@ int re4_grab_drain(void* em, int damage);
 int re4_wall_crash(void* em);
 void re4_wall_knee(void* em); /* patch 1069 */
 int re4_wall_open(void* em);
+/* patch 1070 (runtime/event_infos.cpp): the models the port hangs on a cutscene's figure */
+void re4_info_hang(void* info, void* of);
+void re4_info_fresh(void* info);
+int re4_info_hung(void* info);
+void re4_info_trans(void* info, int show);
 /* Patch 0978 (em10.cpp Dm_Small, before its motion moves; runtime/react.cpp): the knee's stun held longer */
 void re4_knee_stun(void* em, int knee);
 /* Patch 0973 (Sscrn/ss_pzzl.cpp PieceSelect::move): the case's auto sort, runtime/case_sort.cpp */

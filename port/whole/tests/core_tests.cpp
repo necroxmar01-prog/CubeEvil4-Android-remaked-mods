@@ -48,6 +48,7 @@
 
 extern "C" void re4probe_core_setup(void* mem, void* bin, void* tpl);
 extern "C" void re4probe_core_restore(void);
+extern "C" int re4probe_event_numbers(void* mem);  // patch 1070
 extern "C" void re4probe_core_display(void* mem, int what);
 extern "C" void re4probe_scroll_setup(void* mem, void* bin, void* other);
 extern "C" void re4probe_scroll_restore(void);
@@ -433,6 +434,13 @@ void testBridge()
         }
     }
 
+    {
+        const int bad = re4probe_event_numbers(arc + 0x1000);
+        if (bad) {
+            re4_log("  the numbers of a cutscene figure's models: %d", bad);
+        }
+        CHECK(bad == 0);
+    }
     re4probe_core_setup(arc + 0x1000, arc + 0x20, arc + 0x40);
     // what the game leaves out (trans.cpp): held by an event unless it is
     // setNoSuspend, the player under DPF_PL, an enemy under DPF_EM

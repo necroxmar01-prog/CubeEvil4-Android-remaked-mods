@@ -1706,7 +1706,13 @@ int re4_mod_event_head(const char* name, const char* oya)
         re4_log("Event: part %s on %s: hidden (a whole-body skin)", name, oya);
         return 0x12;
     }
-    const int own = strcmp(name, "ev0001") == 0 ? 6 : strcmp(name, "ev0002") == 0 ? 8 : 0;
+    // (patch 1070; DevJunior, 01.01.2027: "en las secciones del rio y la infectada elijan la del mod") Leon infected, r11bs00: a
+    // second head over his (ev0001a) and forearms (ev000a, ev000b) for the veins, in the shape and skin of the disc's Leon
+    if (strcmp(name, "ev000a") == 0 || strcmp(name, "ev000b") == 0) {
+        re4_log("Event: part %s on %s: the disc's Leon's forearm, left out (a skin)", name, oya);
+        return -1;
+    }
+    const int own = strncmp(name, "ev0001", 6) == 0 ? 6 : strncmp(name, "ev0002", 6) == 0 ? 8 : 0;
     if (own != 0) {
         re4_log("Event: part %s on %s: drawn as the skin's %s (archive part %d)", name, oya,
                 own == 6 ? "head" : "face", own);
@@ -2155,6 +2161,12 @@ struct SkinFile {
     bool skinTried;
 };
 
+struct OwnWeights {
+    const void* model;
+    std::vector<unsigned char> w;
+};
+std::vector<OwnWeights> gOwnWeights;  // the cutscenes' copies of the skins' models as read (fitFigure)
+
 std::vector<SkinFile> gSkins;
 
 int gSkinsScanned = -2;        // gCurrent the list was made for
@@ -2230,6 +2242,7 @@ void scanSkins(Disc& d)
     for (SkinFile& f : gSkins) {
         if (f.skin) {
             re4_mod_em_release(f.skin);  // the mods changed: the place's blocks back
+            gOwnWeights.clear();
         }
     }
     gSkins.clear();
@@ -2487,6 +2500,127 @@ void* re4_mod_event_tpl(const void* bin, void* tpl, const void* plArc)
     return tpl;
 }
 
+// (DevJunior, 01.01.2027, the mayor's house: "Ada Wong ... sale con los pelos deformados, con la falda de su traje normal") The
+// skin's models are hung on the cutscene's skeleton, joint by joint of the same number. Ada's there has 225: the joints of the
+// field's hair (64..77) are others, the event's own hair and dress, and every strand that hangs on one was drawn out to it. A
+// joint that is not the same one there (another parent or place, its parents too) gives its share to the nearest of its parents that is. Only the
+// cutscenes' copy of the skin is changed (skinEntry), from its own weights anew for every cutscene.
+namespace {
+
+const unsigned char* jointTable(const unsigned char* model)
+{
+    const u32 at = native32(model);
+    return at < 0x10000u ? model + at : (const unsigned char*) (uintptr_t) at;  // (a file's offset until the game's read of it)
+}
+
+// to[i]: the joint that stands for joint i of `skin` on the skeleton of `event`; how many are another
+int fitJoints(const unsigned char* skin, const unsigned char* event, unsigned char* to)
+{
+    const int n = skin[0x19], m = event[0x19];
+    const unsigned char* a = jointTable(skin);
+    const unsigned char* b = jointTable(event);
+    int moved = 0;
+    for (int i = 0; i < n; i++) {
+        to[i] = (unsigned char) i;
+        const int up = a[i * 16 + 1];
+        if (up >= i) {
+            continue;  // a root (or a table out of order: left alone)
+        }
+        bool same = to[up] == up && i < m && b[i * 16 + 1] == up;
+        for (int k = 0; k < 3 && same; k++) {
+            float x, y;
+            memcpy(&x, a + i * 16 + 4 + k * 4, 4);
+            memcpy(&y, b + i * 16 + 4 + k * 4, 4);
+            same = x - y < 25.0f && y - x < 25.0f;
+        }
+        // the body itself (hips to feet, hands, head: 0..25) stays as it is: another build is no other joint
+        if (!same && i > 25) {
+            to[i] = to[up];
+            moved++;
+        }
+    }
+    return moved;
+}
+
+// the weights of a model (converted, in the cutscenes' copy) after `to`, from `first` (its own)
+void fitWeights(unsigned char* model, const std::vector<unsigned char>& first, const unsigned char* to, int n)
+{
+    const u32 at = native32(model + 0x14);
+    unsigned char* w = at < 0x4000000u ? model + at : (unsigned char*) (uintptr_t) at;
+    unsigned short ext;
+    memcpy(&ext, model + 0x2A, 2);
+    memcpy(w, first.data(), first.size());
+    const bool wide = ext > 0xFF;
+    const size_t step = wide ? 12 : 8;
+    for (size_t o = 0; o + step <= first.size(); o += step) {
+        for (int k = 0; k < 3; k++) {
+            if (wide) {
+                unsigned short id;
+                memcpy(&id, w + o + k * 2, 2);
+                id = id < n ? to[id] : id;
+                memcpy(w + o + k * 2, &id, 2);
+            } else {
+                w[o + k] = w[o + k] < n ? to[w[o + k]] : w[o + k];
+            }
+        }
+    }
+}
+
+std::vector<unsigned char> ownWeights(const unsigned char* model)
+{
+    unsigned short ext;
+    memcpy(&ext, model + 0x2A, 2);
+    const u32 at = native32(model + 0x14);
+    const unsigned char* w = at < 0x4000000u ? model + at : (const unsigned char*) (uintptr_t) at;
+    const size_t size = !at ? 0 : ext > 0xFF ? ext * 12u : model[0x18] * 8u;
+    return size ? std::vector<unsigned char>(w, w + size) : std::vector<unsigned char>();
+}
+
+
+void fitFigure(const char* name, const void* const* models, int count, const void* body)
+{
+    unsigned char to[256];
+    const unsigned char* skin = (const unsigned char*) models[0];
+    const int moved = fitJoints(skin, (const unsigned char*) body, to);
+    for (int i = 0; i < count; i++) {
+        unsigned char* m = (unsigned char*) models[i];
+        OwnWeights* own = 0;
+        for (OwnWeights& o : gOwnWeights) {
+            own = o.model == m ? &o : own;
+        }
+        if (!own) {
+            gOwnWeights.push_back({m, ownWeights(m)});
+            own = &gOwnWeights.back();
+        }
+        if (!own->w.empty()) {
+            fitWeights(m, own->w, to, skin[0x19]);
+        }
+    }
+    char text[200];
+    int len = 0;
+    for (int i = 0; i < skin[0x19] && len < 180; i++) {
+        if (to[i] != i) {
+            len += snprintf(text + len, sizeof(text) - (size_t) len, " %d>%d", i, to[i]);
+        }
+    }
+    text[len] = 0;
+    re4_log("Event: %s: %d joints of the skin are others in this cutscene:%s", name, moved, text);
+}
+
+}  // namespace
+
+// For the runtime test: joints 26.. of a skin's model on another skeleton
+int re4_event_fit_probe(unsigned char* model, const unsigned char* event)
+{
+    const void* m[1] = {model};
+    gOwnWeights.clear();
+    fitFigure("test", m, 1, event);
+    fitFigure("test", m, 1, event);  // (again: from its own weights, the same)
+    gOwnWeights.clear();
+    unsigned char to[256];
+    return fitJoints(model, event, to);
+}
+
 // Patch 0946 (event.cpp ExePacket_SetPartsSub, after 0906): Ashley (pl0100) and Ada (pl0200) in a cutscene with a skin
 // (Mods, 22./23.11.2026, DevJunior: "Ashley no aparece con las skins nuevas ... tampoco Ada Wong en la cinemática").
 // The events draw them with models of their own (event/model/ev0100: ev0101..ev0105 on pl0100, ev0200 on pl0200).
@@ -2503,16 +2637,17 @@ int re4_mod_event_skin_part(const char* name, const char* oya, const void* body,
                             int max)
 {
     Disc* d = current();
-    if (!d || !d->mods || !name || !oya || !bins || !tpls || max < 8 || strlen(name) != 6 ||
-        strncmp(name, "ev0", 3) != 0) {
+    if (!d || !d->mods || !name || !oya || !bins || !tpls || max < 8 || strlen(name) != 6) {
         return 0;
     }
-    const bool ashley = strcmp(oya, "pl0100") == 0 && name[3] == '1';
-    const bool ada = strcmp(oya, "pl0200") == 0 && name[3] == '2';
+    const bool ashley = strcmp(oya, "pl0100") == 0 && strncmp(name, "ev01", 4) == 0;
+    // (01.01.2027: also the parts with the character's own name, pl020e and pl020g in r105s10: her dress's skirt and what hangs on
+    // it were drawn over the skin's suit)
+    const bool ada = strcmp(oya, "pl0200") == 0 && (strncmp(name, "ev02", 4) == 0 || strncmp(name, "pl020", 5) == 0);
     if (!ashley && !ada) {
         return 0;
     }
-    const int part = strcmp(name + 4, "01") == 0 ? 1 : strcmp(name + 4, "02") == 0 ? 2 : 0;
+    const int part = name[0] != 'e' ? 0 : strcmp(name + 4, "01") == 0 ? 1 : strcmp(name + 4, "02") == 0 ? 2 : 0;
     if (gSkinsScanned != gCurrent || gSkinsGeneration != gModsGeneration) {
         scanSkins(*d);
     }
@@ -2623,10 +2758,15 @@ int re4_mod_event_skin_part(const char* name, const char* oya, const void* body,
                 }
                 return 0;
             }
-            if (toldFor != body) {
+            static const void* fittedSkin;
+            if (toldFor != body || fittedSkin != f.skin) {
                 toldFor = body;
+                fittedSkin = f.skin;
                 re4_log("Event: %s's whole figure on %s (%d models, %d of the cutscene's %d joints) for the event's "
                         "own", f.name, oya, n, skinParts, oyaParts);
+                if (ada && b && b[0x19] >= 26) {
+                    fitFigure(f.name, bins, n, b);
+                }
             }
             return 0x100 | n;
         }

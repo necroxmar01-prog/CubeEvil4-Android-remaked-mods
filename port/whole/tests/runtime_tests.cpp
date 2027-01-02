@@ -106,6 +106,7 @@ struct TestModuleHeader {  // OSModuleHeader (OSModule.h), host view after OSLin
     unsigned prolog, epilog, unresolved, align, bssAlign, fixSize;
 };
 
+extern "C" int re4_event_fit_probe(unsigned char* model, const unsigned char* event);  // runtime/dvd.cpp
 extern "C" int OSLink(void* info, void* bss);
 extern "C" int OSUnlink(void* info);
 
@@ -655,6 +656,42 @@ static void testDvdMods()
 
     re4_set_data_dir(saved);
     CHECK(system(("rm -rf '" + base + "'").c_str()) == 0);
+    // a skin hung on a cutscene's skeleton (re4_mod_event_skin_part, r105s10's Ada): strands on a joint that is another one there go
+    // to its nearest parent that is the same, all others stay
+    {
+        static unsigned char skin[0x800], event[0x800];
+        const auto put32 = [](unsigned char* p, unsigned v) { memcpy(p, &v, 4); };
+        const auto joints = [&](unsigned char* m, int n) {
+            put32(m, 0x60);
+            m[0x19] = (unsigned char) n;
+            for (int i = 0; i < n; i++) {
+                unsigned char* r = m + 0x60 + i * 16;
+                const float c[3] = {0.0f, (float) i, 0.0f};
+                r[0] = (unsigned char) i;
+                r[1] = (unsigned char) (i == 0 ? 0xFF : i == 31 ? 30 : i >= 26 ? 4 : i - 1);
+                memcpy(r + 4, c, 12);
+            }
+        };
+        joints(skin, 32);
+        joints(event, 40);
+        event[0x60 + 28 * 16 + 1] = 17;  // another parent
+        const float far = 300.0f;
+        memcpy(event + 0x60 + 30 * 16 + 4, &far, 4);  // another place: its child 31 goes with it
+        memcpy(event + 0x60 + 7 * 16 + 4, &far, 4);   // the body: stays
+        put32(skin + 0x14, 0x400);
+        skin[0x18] = 4;
+        const unsigned char w[4][8] = {{4, 28, 0, 2, 40, 60}, {30, 31, 0, 2, 50, 50}, {27, 29, 7, 3, 20, 30, 50}, {7, 0, 0, 1, 100}};
+        memcpy(skin + 0x400, w, sizeof(w));
+        const int moved = re4_event_fit_probe(skin, event);
+        const unsigned char* g = skin + 0x400;
+        const bool fit = moved == 3 && g[0] == 4 && g[1] == 4 && g[4] == 40 && g[8] == 4 && g[9] == 4 && g[16] == 27 && g[17] == 29 &&
+                         g[18] == 7 && g[24] == 7;
+        if (!fit) {
+            re4_log("  a skin on a cutscene's skeleton: %d joints moved, ids %d %d %d %d %d %d %d", moved, g[0], g[1], g[8], g[9], g[16], g[17],
+                    g[18]);
+        }
+        ok = ok && fit;
+    }
     report("dvd mods", ok);
 }
 

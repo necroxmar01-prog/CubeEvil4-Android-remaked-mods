@@ -28016,3 +28016,11 @@ DevJunior: „la Hud de vida y balas sigue en mala calidad“, „Tengo un tema 
 ### 01.01.2027 (134): Gegen die Wand getretene Ganados sind auf den Knien verwundbar
 
 DevJunior: „a los que caen de rodillas después de ser estampados no les puedo hacer remate o que les afecten los disparos en su animación o golpes“. `re4_wall_crash` (Patch 1004) hielt ihn über den ganzen Clip unverwundbar (`dmg.set(0, 2)` je Bild) und bot nichts an. Sobald seine Hüfte unter 650 mm ist: wie ein kniender Ganado des Spiels (`Be_flg 0x40000000`, `em10ActEvtSetKick`), rund 1,6 s länger dort. Getroffen fällt er von der Wand weg (Patch 1069, `re4_wall_knee`); ein Tritt dort wirft ihn nicht noch einmal gegen sie. i686, x86_64: Laufzeittest 0 Fehler (dieser Ablauf selbst hat keinen Test), armhf gebaut. Auf dem Gerät ungetestet.
+
+### 01.01.2027 (135): Skins in Zwischensequenzen: Adas Haar und Rock, der See, Leon infiziert
+
+DevJunior: „Ada Wong … sale con los pelos deformados, con la falda de su traje normal“ (r105s10) und „en las secciones del río y la infectada elijan la del mod para evitar errores de cabezas invisibles y brazos blancos“.
+- **Ada:** Ihr Skelett hat dort 225 Gelenke; 64 bis 77, an denen das Haar der Skin hängt, sind andere. `fitFigure` (dvd.cpp) gibt den Anteil eines Gelenks, das dort ein anderes ist, seinem nächsten gleichen Elternteil (nur in der Kopie für Zwischensequenzen; Protokoll „joints of the skin are others in this cutscene“). Ihre Teile `pl020e` und `pl020g` (Rock) wurden über die Skin gezeichnet, nun nicht mehr.
+- **Patch 1070, Nummern der Modelle:** Die Ereignisse blenden Modelle einer Figur nach ihrer Nummer in der Liste ein und aus (r10bs20: 2 und 6; r11bs00: 6 bis 8; r20b, r317). Die angehängten Modelle der Skin verschoben die Nummern: am See verschwand ihr Kopf (Ursache des Berichts vom 13.12.). `runtime/event_infos.cpp`: nur die eigenen zählen, ein angehängtes folgt dem, für das es steht. Teile 0xA und 0x10 einer Skin werden so nicht ausgeblendet.
+- **Infiziert (r11bs00):** `ev0001a`, `ev000a`, `ev000b` (zweiter Kopf und Unterarme des Disc-Leon für die Adern) werden mit einer Skin nicht gezeichnet; die Adern fehlen dann.
+- Tests: Gelenke im Laufzeittest („dvd mods“), Nummern im Kerntest; i686, x86_64 0 Fehler, armhf gebaut. Auf dem Gerät ungetestet; die Szenen selbst liefen am PC nicht.

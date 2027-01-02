@@ -1152,3 +1152,44 @@ extern "C" int re4probe_movie_test(void)
     }
     return failed;
 }
+
+// Patch 1070: a cutscene's Leon with a skin's face and head hung behind the event's eyes (3) and head (4). Evt_R10BS20_Func hides 2 and
+// 6, r11bs00 shows and hides 7: these are the event's own, the hung ones go with theirs. 0 all well, else the first that is not
+void ModelInfoSetTrans(cModel* pMod, int modelInfoNo, int flag);
+int GetModelInfoNum(cModelInfo* info);
+extern "C" int re4probe_event_numbers(void* mem)
+{
+    u8* base = (u8*) mem;
+    cModel* m = (cModel*) base;
+    cModelInfo* list[9];  // body, hands, jacket, eyes, FACE, head, HEAD, hair, the piece 6
+    static const int kOwn[7] = {0, 1, 2, 3, 5, 7, 8};
+    memset(base, 0, 0x6000);
+    for (int i = 0; i < 9; i++) {
+        list[i] = (cModelInfo*) (base + 0x3000 + i * 0x400);
+        list[i]->be_flag = 8;
+        if (i) {
+            list[i - 1]->pList = list[i];
+        }
+    }
+    m->pModelInfo = list[0];
+    re4_info_hang(list[4], list[3]);
+    re4_info_hang(list[6], list[5]);
+    int bad = GetModelInfoNum(list[0]) == 7 ? 0 : 1;
+    ModelInfoSetTrans(m, 2, 0);
+    ModelInfoSetTrans(m, 6, 0);
+    for (int i = 0; i < 9 && !bad; i++) {
+        bad = ((list[i]->be_flag & 8) == 0) == (i == 2 || i == 8) ? 0 : 10 + i;
+    }
+    for (int n = 0; n < 7 && !bad; n++) {
+        ModelInfoSetTrans(m, n, 0);
+        bad = list[kOwn[n]]->be_flag & 8 ? 20 + n : 0;
+    }
+    bad = bad ? bad : list[4]->be_flag & 8 ? 30 : list[6]->be_flag & 8 ? 31 : 0;
+    ModelInfoSetTrans(m, 4, 1);
+    bad = bad ? bad : !(list[6]->be_flag & 8) ? 32 : list[4]->be_flag & 8 ? 33 : 0;
+    re4_info_fresh(list[4]);  // the place another model's: counted again
+    bad = bad ? bad : GetModelInfoNum(list[0]) == 8 ? 0 : 34;
+    re4_info_fresh(list[6]);
+    memset(base, 0, 0x6000);
+    return bad;
+}
