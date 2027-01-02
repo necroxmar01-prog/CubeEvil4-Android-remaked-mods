@@ -1456,6 +1456,23 @@ JNIEXPORT jstring JNICALL STUDIO(pieceCut)(JNIEnv *env, jclass, jint entry, jint
   return writeResult(env, out, ok, data, report, why);
 }
 
+// as pieceCut for the legs (0 hip, 1 knee, 2 ankle); `feet` below 1: nothing cut, the feet that much smaller
+JNIEXPORT jstring JNICALL STUDIO(pieceLegs)(JNIEnv *env, jclass, jint entry, jintArray colours, jfloat from, jfloat feet,
+                                            jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::set<unsigned> cs;
+  if (colours) {
+    std::vector<jint> v(std::size_t(env->GetArrayLength(colours)));
+    env->GetIntArrayRegion(colours, 0, jsize(v.size()), v.data());
+    for (jint c : v) cs.insert(unsigned(c));
+  }
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) &&
+            convert::PieceLegs(in, unsigned(entry), cs, from, feet, data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
 static pieces::Shape shapeOf(JNIEnv *env, jfloatArray values);
 static std::set<unsigned> setOf(JNIEnv *env, jintArray a) {
   std::set<unsigned> r;

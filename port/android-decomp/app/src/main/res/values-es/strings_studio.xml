@@ -390,4 +390,14 @@
     <string name="studio_two_off">%1$d partes quitadas</string>
     <string name="studio_v_info">%1$s huesos · %2$s triángulos · %3$s piezas · %4$s mm de alto</string>
     <string name="studio_put_full">todos los lugares del traje están llenos (40 000 triángulos cada uno): quita antes una pieza</string>
+    <string name="studio_legs_at">La pierna termina en</string>
+    <string name="studio_legs_go">Recortar ahí</string>
+    <string name="studio_feet_off">Quitar los pies</string>
+    <string name="studio_legs_done">Piernas de %1$s recortadas en %2$d %%</string>
+    <string name="studio_feet_gone">Pies de %1$s quitados</string>
+    <string name="studio_feet_size">Tamaño de los pies</string>
+    <string name="studio_feet_go">Achicar los pies</string>
+    <string name="studio_feet_done">Pies de %1$s al %2$d %%</string>
+    <string name="studio_legs_note" formatted="false">Piernas: 0 % la cadera, 100 % la rodilla, 200 % el tobillo; se quita lo que quede más abajo. Para pies que se salen de las botas: quítalos o achícalos alrededor del tobillo. Elige la pieza de la pierna, no las botas.</string>
+    <string name="studio_legs_none">esta pieza no tiene nada ahí: elige la de la pierna, no las botas</string>
 </resources>

@@ -3586,6 +3586,7 @@ public final class StudioActivity extends Activity {
   private String sourceName = "";
   private String[] sourceParts = new String[0];
   private final java.util.Set<String> sourcePicked = new java.util.LinkedHashSet<>();
+  private float legsFrom = 190, feetSize = 80;  // where a leg is cut; the feet's size
   private boolean pieceArms;
   private String pieceWorkPath, pieceWorkName;  // the outfit last edited (to come back after converting a source)
   private String cutPick = "";
@@ -4276,6 +4277,30 @@ public final class StudioActivity extends Activity {
             t(R.string.studio_cut_done, name, Math.round(cutFrom)), null);
       });
       content.addView(cutGo, item());
+      // (DevJunior, 02.01.2027: "reducir o borrar los pies") the legs: cut from a height down, or the feet smaller, so
+      // they stay inside the boots
+      content.addView(slider(t(R.string.studio_legs_at), " %", 0, 200, 5, legsFrom, x -> legsFrom = x));
+      LinearLayout lg = row();
+      Button legsGo = pill(t(R.string.studio_legs_go), false), feetOff = pill(t(R.string.studio_feet_off), false);
+      legsGo.setOnClickListener(v -> {
+        final float from = legsFrom / 100f;
+        pieceChange(o -> StudioBridge.pieceLegs(entry, new int[] {colour}, from, 1, o),
+            t(R.string.studio_legs_done, name, Math.round(legsFrom)), null);
+      });
+      feetOff.setOnClickListener(v -> pieceChange(o -> StudioBridge.pieceLegs(entry, new int[] {colour}, 2, 1, o),
+          t(R.string.studio_feet_gone, name), null));
+      lg.addView(feetOff, chip());
+      lg.addView(legsGo, chip());
+      content.addView(wrap(lg));
+      content.addView(slider(t(R.string.studio_feet_size), " %", 40, 95, 5, feetSize, x -> feetSize = x));
+      Button feetGo = pill(t(R.string.studio_feet_go), false);
+      feetGo.setOnClickListener(v -> {
+        final float size = feetSize / 100f;
+        pieceChange(o -> StudioBridge.pieceLegs(entry, new int[] {colour}, 2, size, o),
+            t(R.string.studio_feet_done, name, Math.round(feetSize)), null);
+      });
+      content.addView(feetGo, item());
+      content.addView(note(t(R.string.studio_legs_note)));
       content.addView(slider(t(R.string.studio_neck_from), " %", 0, 200, 5, neckFrom, x -> neckFrom = x));
       Button neckGo = pill(t(R.string.studio_neck_go), false);
       neckGo.setOnClickListener(v -> {
@@ -4910,6 +4935,7 @@ public final class StudioActivity extends Activity {
       tmp.delete();
       dropLevel = -1;
       toast(t(R.string.studio_not_done, r.contains("another skeleton") ? t(R.string.studio_put_other_skeleton)
+          : r.contains("no feet in") || r.contains("nothing on the legs") ? t(R.string.studio_legs_none)
           : r.contains("corners") ? t(R.string.studio_put_full) : r));
       log("model editor: " + what + ": " + r);
       return;

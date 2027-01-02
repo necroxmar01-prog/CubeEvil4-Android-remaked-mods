@@ -6259,6 +6259,84 @@ bool PieceCut(const Bytes &archive, unsigned entry, const std::set<unsigned> &co
   }
 }
 
+bool PieceLegs(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, double from, double feet, Bytes &out,
+               std::string &log, std::string *why) {
+  try {
+    const Archive a(archive, true);
+    if (entry >= a.count() || a.entry(entry).size() < 0x60) fail("entry " + std::to_string(entry) + " is not a model");
+    const Bytes old = a.entry(entry);
+    ReadBack rb;
+    readBack(old, nullptr, false, rb);
+    if (rb.J.size() < 26) fail("the model has no legs in its skeleton");
+    // (thigh, calf, foot, toe: 18..21 the right, 22..25 the left)
+    auto side = [](const Weight &w, int first) {
+      int all = 0, foot = 0;
+      for (const auto &[b, r] : w) {
+        if (b >= first && b <= first + 3) all += r;
+        if (b == first + 2 || b == first + 3) foot += r;
+      }
+      return std::pair<int, int>{all, foot};
+    };
+    // -1 not on a leg; 0 the hip, 1 the knee, 2 the ankle, above it the foot
+    auto legAt = [&](unsigned v) {
+      const auto r = side(rb.W[v], 18), l = side(rb.W[v], 22);
+      const int first = r.first >= l.first ? 18 : 22;
+      const auto &s = r.first >= l.first ? r : l;
+      if (s.first < 50) return -1.0;
+      const V3 hip = rb.J[std::size_t(first)], knee = rb.J[std::size_t(first + 1)], ankle = rb.J[std::size_t(first + 2)];
+      const double y = rb.P[v].y;
+      const double t = y >= knee.y ? (hip.y - y) / std::max(1.0, hip.y - knee.y) : 1 + (knee.y - y) / std::max(1.0, knee.y - ankle.y);
+      return s.second >= 50 ? std::max(2.001, t) : std::max(0.0, t);
+    };
+    std::size_t cut = 0, kept = 0, moved = 0;
+    if (feet < 1) {
+      std::set<unsigned> mine;
+      for (const auto &[c, list] : rb.byMat)
+        if (colours.empty() || colours.count(c))
+          for (const auto &t : list) mine.insert(t.begin(), t.end());
+      for (unsigned v : mine)
+        for (int first : {18, 22}) {
+          const int foot = side(rb.W[v], first).second;
+          if (!foot) continue;
+          const V3 ankle = rb.J[std::size_t(first + 2)], small = ankle + (rb.P[v] - ankle) * feet;
+          rb.P[v] = rb.P[v] + (small - rb.P[v]) * (double(foot) / 100), ++moved;
+        }
+      if (!moved) fail("no feet in those parts");
+    } else {
+      for (auto it = rb.byMat.begin(); it != rb.byMat.end();) {
+        if (!colours.empty() && !colours.count(it->first)) {
+          kept += it->second.size(), ++it;
+          continue;
+        }
+        std::vector<std::array<unsigned, 3>> left;
+        for (const auto &t : it->second) {
+          int beyond = 0;
+          for (unsigned v : t) beyond += legAt(v) > from ? 1 : 0;
+          if (beyond >= 2) ++cut;
+          else left.push_back(t);
+        }
+        kept += left.size();
+        if (left.empty()) it = rb.byMat.erase(it);
+        else it->second = std::move(left), ++it;
+      }
+      if (!cut) fail("nothing on the legs beyond that point in those parts");
+      if (rb.byMat.empty()) fail("that would take the whole model: use Take off");
+    }
+    std::string stats;
+    const Bytes model = modelOf(old, rb, be32(old, 0x24), &stats);
+    std::vector<Bytes> entries;
+    for (std::size_t i = 0; i < a.count(); ++i) entries.push_back(a.entry(i));
+    entries[entry] = model;
+    out = rebuilt(a, entries);
+    log += feet < 1 ? fmt("model %u: the feet at %.0f %%, %zu corners: %s\n", entry, feet * 100, moved, stats.c_str())
+                    : fmt("model %u: %zu triangles on the legs beyond %.2f cut, %zu kept: %s\n", entry, cut, from, kept, stats.c_str());
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
 bool PieceSplit(const Bytes &archive, unsigned entry, unsigned colour, unsigned tpl, Bytes &out, std::string &log,
                 std::string *why) {
   try {

@@ -203,6 +203,7 @@ int main(int argc, char **argv) {
     const bool ok = PieceRemove(slurp(argv[2]), argv[2], unsigned(atoi(argv[4])), unsigned(atoi(argv[5])), c, out, log, &why);
     return save(argv[3], ok, out, log, why);
   }
+  if (cmd == "legs" && argc >= 8) { const bool ok = PieceLegs(slurp(argv[2]), unsigned(atoi(argv[4])), {unsigned(atoi(argv[5]))}, atof(argv[6]), atof(argv[7]), out, log, &why); return save(argv[3], ok, out, log, why); }
   if (cmd == "sizes" && argc >= 3) { for (const auto &s : SizeList(slurp(argv[2]))) std::printf("%zu entry %u image %d %ux%u\n", s.bytes, s.entry, s.image, s.width, s.height); return 0; }
 
   const Skel L{1660, 117}, L2{1660, 119}, A{1500, 100};

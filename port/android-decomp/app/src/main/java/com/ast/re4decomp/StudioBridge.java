@@ -79,6 +79,8 @@ final class StudioBridge {
       boolean arms, String out);
   /** The outfit's model without its triangles on the arms beyond `from` (0 shoulder, 1 elbow, 2 wrist). */
   static native String pieceCut(int entry, int[] colours, float from, String out);
+  /** The same for the legs (0 hip, 1 knee, 2 ankle); `feet` below 1: nothing cut, the feet that much smaller. */
+  static native String pieceLegs(int entry, int[] colours, float from, float feet, String out);
   /** The outfit's models reshaped: values [arms, forearms, shoulders mm, width mm, chest, waist, legs, ... hips, calves (25, 26)]. */
   static native String pieceShape(int[] models, float[] values, int[] colours, String out);
   // the shapes shown at once (nothing written): `whole` on `models`, then `piece` on the parts of colour

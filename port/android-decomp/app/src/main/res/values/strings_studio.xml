@@ -392,4 +392,14 @@
     <string name="studio_two_off">%1$d parts taken off</string>
     <string name="studio_v_info">%1$s bones · %2$s triangles · %3$s pieces · %4$s mm tall</string>
     <string name="studio_put_full">every place of the outfit is full (40 000 triangles each): take a piece off first</string>
+    <string name="studio_legs_at">Leg ends at</string>
+    <string name="studio_legs_go">Cut there</string>
+    <string name="studio_feet_off">Remove the feet</string>
+    <string name="studio_legs_done">Legs of %1$s cut at %2$d %%</string>
+    <string name="studio_feet_gone">Feet of %1$s removed</string>
+    <string name="studio_feet_size">Feet size</string>
+    <string name="studio_feet_go">Shrink the feet</string>
+    <string name="studio_feet_done">Feet of %1$s at %2$d %%</string>
+    <string name="studio_legs_note" formatted="false">Legs: 0 % the hip, 100 % the knee, 200 % the ankle; what lies below is removed. For feet that come out of the boots: remove them, or shrink them around the ankle. Pick the leg piece, not the boots.</string>
+    <string name="studio_legs_none">this piece has nothing there: pick the leg piece, not the boots</string>
 </resources>
