@@ -48,9 +48,11 @@ struct Shape {
   // (DevJunior, 02.01.2027: the chest's front alone, every character) a rounded swell of the two sides of the chest
   // forwards, the back left alone; by place, so that what is worn over it goes along
   double pecs = 1;
+  // (the same day: "también las caderas, el trasero") the same for the back of the hips, the front left alone
+  double glutes = 1;
   bool none() const {
     return arms == 1 && forearms == 1 && shoulders == 0 && width == 0 && chest == 1 && waist == 1 && legs == 1 &&
-           thick == 0 && smooth == 0 && length == 0 && hips == 1 && calves == 1 && pecs == 1 && !placed();
+           thick == 0 && smooth == 0 && length == 0 && hips == 1 && calves == 1 && pecs == 1 && glutes == 1 && !placed();
   }
 };
 bool ShapeAdjust(const Bytes &archive, const std::vector<unsigned> &models, const Shape &shape, Bytes &out,

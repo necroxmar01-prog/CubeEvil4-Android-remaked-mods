@@ -450,6 +450,17 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
     const double across = std::exp(-0.5 * (x / 0.30) * (x / 0.30)) + std::exp(-0.5 * (x2 / 0.30) * (x2 / 0.30));
     return (shape.pecs - 1) * 0.6 * half * across * std::exp(-0.5 * up * up) * front * front * (3 - 2 * front);
   };
+  // the back of the hips, measured by the thighs' joints; cloth (a skirt, a coat's tails) hangs down from the fullest point
+  const double hip = (bone(22)[0] - bone(18)[0]) / 2;
+  auto swellBack = [&](V p, bool cloth) -> double {
+    if (shape.glutes == 1 || hip < 1) return 0;
+    const double y = (p[1] - (bone(18)[1] + bone(22)[1]) / 2) / hip;
+    const double x = std::abs(p[0] - bone(17)[0]) / hip - 0.72, x2 = x + 1.44;
+    const double back = std::max(0.0, std::min(1.0, (bone(18)[2] - p[2]) / (0.6 * hip)));
+    const double up = y / (y > 0 ? 0.75 : cloth ? 3.5 : 0.62);
+    const double across = std::exp(-0.5 * (x / 0.46) * (x / 0.46)) + std::exp(-0.5 * (x2 / 0.46) * (x2 / 0.46));
+    return -(shape.glutes - 1) * 0.85 * hip * across * std::exp(-0.5 * up * up) * back * back * (3 - 2 * back);
+  };
   auto change = [&](int bone_, V p) -> V {
     const int b = bone_ >= 0 && std::size_t(bone_) < body_.size() ? body_[std::size_t(bone_)] : -1;
     V d{0, 0, 0};
@@ -458,6 +469,7 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
     const int up = right ? 7 : 13, el = right ? 8 : 14, wr = right ? 10 : 16;
     const double side = right ? -1.0 : 1.0;  // Leon's right arm lies at -x
     if ((b >= 0 && b <= 3) || b == 5 || b == 11) d[2] += swell(p);
+    if (b == 0 || b == 1 || b == 17 || b == 18 || b == 22) d[2] += swellBack(p, bone_ > 25);
     if (b == 5 || b == 11) {
       d = add(d, V{side * shape.width, shape.shoulders, 0});
     } else if (b == 6 || b == 7 || b == 12 || b == 13) {

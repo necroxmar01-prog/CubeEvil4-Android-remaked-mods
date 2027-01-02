@@ -180,6 +180,8 @@ DevJunior: "tratar cada cosa del cuerpo como partes independientes … quitar za
   hang from, so a skirt follows the hips (Ashley's skirt and belt lie in the model named "Outfit").
 - **Chest, front only** (`Shape::pecs`): both sides of the chest forwards, rounded, the back left alone; placed by the
   shoulders' width, the same for every character; clothes over it go along.
+- **Glutes** (`Shape::glutes`): the same at the back of the hips, placed by the thighs' joints; cloth hangs from the
+  fullest point.
 - **Fixed**: a model rebuilt by the Studio lost the face's shapes. A piece put on Ashley's model 6 (her head lies in
   it) ended her speaking and blinking. `readBack` and `modelOf` keep them.
 - Shared pictures stay shared when room is given back (`thinTpl`) and are halved together (`PictureHalf`).

@@ -1516,6 +1516,11 @@ static pieces::Shape shapeOf(JNIEnv *env, jfloatArray values) {
     env->GetFloatArrayRegion(values, 27, 1, &v);
     sh.pecs = v;
   }
+  if (values && env->GetArrayLength(values) >= 29) {  // the back of the hips
+    float v = 1;
+    env->GetFloatArrayRegion(values, 28, 1, &v);
+    sh.glutes = v;
+  }
   return sh;
 }
 

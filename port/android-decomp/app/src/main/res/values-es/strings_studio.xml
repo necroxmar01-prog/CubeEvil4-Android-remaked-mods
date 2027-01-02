@@ -146,6 +146,7 @@
     <string name="studio_waist">Cintura</string>
     <string name="studio_legs">Muslos</string>
     <string name="studio_hips">Caderas</string>
+    <string name="studio_glutes">Glúteos</string>
     <string name="studio_calves">Pantorrillas</string>
     <string name="studio_split">Separar prendas</string>
     <string name="studio_split_done">Separada: cada prenda ya es una pieza aparte</string>

@@ -3587,7 +3587,7 @@ public final class StudioActivity extends Activity {
   private String cutPick = "";
   private float cutFrom = 100;
   private float shArms = 1, shForearms = 1, shShoulders = 0, shWidth = 0, shChest = 1, shWaist = 1, shLegs = 1;
-  private float shHips = 1, shCalves = 1, shPecs = 1;
+  private float shHips = 1, shCalves = 1, shPecs = 1, shGlutes = 1;
   private float shThick = 0;  // mm along the surface
   private float pThick = 0;   // the picked part's thickness (mm)
   private float pSmooth = 0, pLength = 0;  // its smoothing (rounds) and its lower edge drawn down (mm)
@@ -4457,6 +4457,7 @@ public final class StudioActivity extends Activity {
     content.addView(slider(t(R.string.studio_pecs), " %", 80, 140, 1, shPecs * 100, x -> { shPecs = x / 100f; shapeLive(); }));
     content.addView(slider(t(R.string.studio_waist), " %", 70, 130, 1, shWaist * 100, x -> { shWaist = x / 100f; shapeLive(); }));
     content.addView(slider(t(R.string.studio_hips), " %", 80, 130, 1, shHips * 100, x -> { shHips = x / 100f; shapeLive(); }));
+    content.addView(slider(t(R.string.studio_glutes), " %", 80, 140, 1, shGlutes * 100, x -> { shGlutes = x / 100f; shapeLive(); }));
     content.addView(slider(t(R.string.studio_legs), " %", 80, 140, 1, shLegs * 100, x -> { shLegs = x / 100f; shapeLive(); }));
     content.addView(slider(t(R.string.studio_calves), " %", 80, 140, 1, shCalves * 100, x -> { shCalves = x / 100f; shapeLive(); }));
     LinearLayout shRow = row();
@@ -4717,7 +4718,7 @@ public final class StudioActivity extends Activity {
   // the body's sliders (studio_pieces Shape: 8 values, the placement: none, then hips and calves)
   private float[] shapeValues() {
     return new float[] {shArms, shForearms, shShoulders, shWidth, shChest, shWaist, shLegs, 0,
-        0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, shHips, shCalves, shPecs};
+        0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, shHips, shCalves, shPecs, shGlutes};
   }
 
   // the picked part's change: its thickness and the gizmo's placement
@@ -4746,7 +4747,7 @@ public final class StudioActivity extends Activity {
   private void placeReset() { pieceReset(); }
 
   private void shapeReset() {
-    shArms = shForearms = shChest = shWaist = shLegs = shHips = shCalves = shPecs = 1;
+    shArms = shForearms = shChest = shWaist = shLegs = shHips = shCalves = shPecs = shGlutes = 1;
     shShoulders = shWidth = shThick = 0;
   }
 
