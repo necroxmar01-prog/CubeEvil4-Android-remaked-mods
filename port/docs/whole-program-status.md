@@ -28036,3 +28036,11 @@ DevJunior: „hace una ráfaga rápida de 3 disparos en lugar de hacer uno por c
 - **Ziel (`lock_on.cpp`):** Der nächste zählt, dazu die Blickrichtung (22:08 „incluso la dirección en la que mire“): bis 35 Grad neben der Kamera zählt die Entfernung, einer genau im Rücken als 1,6-mal so weit; auch beim Folgeschuss zählt die Kamera. Ashley, Luis und Ada waren nie Ziele; neu: kein Ziel, wenn einer von ihnen näher als 40 cm an der Schusslinie steht.
 - **Flinte (`shells.cpp`, Patch 1013):** Das Nachladen ohne Zielen endete bei Bild 54 / 46 / 32, die Pumpe läuft in der RE6-Bewegung von 58 bis 71 (51–63, 34–44); nur ihr Ton kam nach. Nun endet es bei 69 / 61 / 42, der Ton kommt mit dem Zug (60 / 53 / 36). Wer das Nachladen abbricht, hört keine Pumpe mehr.
 - Tests: Tastenfolge, Verbündete in der Schusslinie, Weg der Pumpe mit dem echten Paket v36 (119 bis 122 mm); i686, x86_64 0 Fehler, armhf gebaut. Auf dem Gerät ungetestet.
+
+### 01.01.2027 (138): Adas Mund; die drei Szenen an echten Dateien nachgeprüft
+
+DevJunior gab `r105s10.evd`, `r10bs20.evd` und `r11bs00.evd`.
+- **Neues Werkzeug `port/tools/skin_shapes_mesh.py`:** Gesichtsformen eines Ereigniskopfes (Adas `ev0201`, 38 Plätze) auf ein feines Skin-Gesicht, über die Flächen statt über die nächsten Punkte; Lippen nach dem Weg über das Netz getrennt; Lider nach den eigenen Augäpfeln (Plätze 9 und 10, je ein Auge); Zähne, Zunge und Mundraum des Ereigniskopfes hinter die Lippen (`--inside`). Die App setzt sie schon (Patch 0982).
+- **Befund:** In r105s10 spricht Ada nicht: nur ein Gesichtsverlauf (Schnitt 12), leichtes Lächeln (Platz 27 und 30, je 40 %).
+- **Nachgeprüft:** Adas Gelenke 0 bis 25 sind in der Szene die der Skin; 64 bis 77 gehen an den Kopf (4), 78 bis 80 an 17. See: Nummern 2 und 6 sind `ev000e` und `pl000l`; infiziert: 6 bis 8 sind `ev0001a`, `ev000a`, `ev000b`. Passt zu Patch 1070.
+- Paket „Ada Remake Suit“ v3; Formatvergleich 19668 Werte gleich. Keine Änderung am Kern, auf dem Gerät ungetestet.
