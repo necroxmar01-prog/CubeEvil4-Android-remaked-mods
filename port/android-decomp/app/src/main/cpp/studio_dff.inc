@@ -113,6 +113,7 @@ struct DffMesh {
   std::vector<float> cloth;           // per vertex: its share on a skirt's bones (.fbx; empty: none)
   std::vector<std::string> partName;  // the model's parts (rigged models; empty: none known)
   std::vector<unsigned> vertPart;     // per vertex: its part
+  std::vector<char> matKeep;          // per material: 0 measured with the rest but not written (empty: all written)
 };
 
 DffMesh readDff(const Bytes &b) {

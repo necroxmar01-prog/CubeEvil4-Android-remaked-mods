@@ -57,6 +57,16 @@ final class StudioBridge {
   static native int[] sourcePixels(int tpl, int image, int side);
   /** The outfit's model without those parts, written to `out`: "ok\n" + report, or why. */
   static native String pieceHide(int entry, int[] colours, String out);
+  /** As pieceHide, and the room those parts took given back (`tpl` the palette they draw with). */
+  static native String pieceRemove(int entry, int tpl, int[] colours, String out);
+  /** The outfit without what nothing in it draws. */
+  static native String tidy(String out);
+  /** One picture half as wide and as high. */
+  static native String pictureHalf(int tpl, int image, String out);
+  /** "bytes used\tthe most the game loads", then the largest: "bytes\tentry\timage (-1 a model)\twidth\theight\tname". */
+  static native String[] sizeList();
+  /** The source's head, face and hair in place of the outfit's ("ok\nstill...": the face does not move). */
+  static native String headTake(String out);
   // Leon's eight hand models and their palette from the piece source / emptied (DevJunior, 11.12.2026)
   static native String handsTake(String out);
   static native String handsHide(String out);

@@ -79,6 +79,9 @@ struct Options {
   // RE4 Remake mods: its pieces left out before converting (DevJunior, 16.12.2026: "trae partes que no puedo
   // desactivar desde ese momento"): "<mesh file>" or "<mesh file>|<material>" in small letters (ReModPieces)
   std::set<std::string> reHide;
+  // RE4 Remake mods: only these pieces written ("<mesh file>|<material>"), at the size and place they have on the whole
+  // outfit (DevJunior, 01.01.2027: "cuando están sin convertir no me deja tomar una en específico"); empty: all
+  std::set<std::string> reOnly;
   // RE4 Remake mods: the costume's folder (cha001: its body, the main costume's other parts; "" the character's
   // main one) and the colour variant ("b": <mesh>b.mdf2 ...; "" the base materials)
   std::string reCostume, reVariant;
@@ -242,6 +245,34 @@ std::vector<std::pair<unsigned, unsigned>> ModelColours(const Bytes &model);
 // no offset moves)
 bool PieceHide(const Bytes &archive, unsigned entry, const std::set<unsigned> &colours, Bytes &out, std::string &log,
                std::string *why);
+// (DevJunior, 01.01.2027: "liberar espacio al quitar piezas") as PieceHide, and the room it took given back: the corners
+// of the emptied parts (not of a face with shapes, nor of a model with baked colours) and the pictures of palette `tpl`
+// that only they drew (8x8 then, the numbers of the others kept). `name` the archive's (pl00.drs): which models share it
+bool PieceRemove(const Bytes &archive, const std::string &name, unsigned entry, unsigned tpl, const std::set<unsigned> &colours,
+                 Bytes &out, std::string &log, std::string *why);
+// The same for everything nothing draws in the whole archive
+bool Tidy(const Bytes &archive, const std::string &name, Bytes &out, std::string &log, std::string *why);
+// One picture of a palette half as wide and as high (its next mipmap level where it has one)
+bool PictureHalf(const Bytes &archive, unsigned tpl, unsigned image, Bytes &out, std::string &log, std::string *why);
+// The bytes the game loads into the character's place (the data part), and the most that place holds
+// (RE4_MOD_PLAYER_MAX, port/whole/runtime/re4_runtime.h)
+std::size_t DataBytes(const Bytes &archive);
+constexpr std::size_t kPlayerMax = 0x00800000;
+// What takes the room, the largest first: models (image -1) and pictures
+struct SizeItem {
+  std::size_t bytes;
+  unsigned entry;
+  int image;
+  unsigned width, height;
+};
+std::vector<SizeItem> SizeList(const Bytes &archive);
+// (DevJunior, 01.01.2027: "que pueda tomar cabeza de otros modelos instalados que yo quiera") the head of another
+// character's archive (`source`, its name pl01.drs ...) on the outfit in place of its own: head, face and hair. Between
+// outfits of one kind (Leon's four, Ashley's two ...) the models go over as they are, with the face's movements; else, or
+// when the source is a converted skin with its head on its body, the head's triangles are cut out and put on this
+// skeleton's head bone (the log starts with "still": the mouth does not move then).
+bool HeadTake(const Bytes &target, const std::string &targetName, const Bytes &source, const std::string &sourceName, Bytes &out,
+              std::string &log, std::string *why);
 // Leon's hands (DevJunior, 11.12.2026: "no me deja quitar las manos que traen y modificarlas por otras"): the game
 // draws eight hand models apart from the body (pl_leon.cpp setRightHand/setLeftHand: PL_ARC 0x12..0x19 = entries
 // 14..21: open, fist, on the weapon ...) with their palette PL_ARC 0x11 (entry 13), in every Leon archive (pl00, pl08,

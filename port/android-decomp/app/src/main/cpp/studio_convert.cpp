@@ -2011,7 +2011,7 @@ namespace {
 Converted buildModel(const Bytes &body, const std::map<unsigned, std::vector<std::array<unsigned, 3>>> &byMat,
                      const std::vector<V3> &P, const std::vector<V3> &N, const std::vector<std::array<double, 2>> &uv,
                      const std::vector<Weight> &W, const std::map<unsigned, unsigned> &matSlot, std::size_t texCount,
-                     std::size_t palette) {
+                     std::size_t palette, const std::vector<std::map<unsigned, V3>> *shapes = nullptr) {
     const Bytes &posed = body;
     std::size_t corners = 0;
     for (const auto &[mat, list] : byMat) corners += list.size() * 3;
@@ -2078,6 +2078,40 @@ Converted buildModel(const Bytes &body, const std::map<unsigned, std::vector<std
     le32at(blob, 0x2C, 0), le32at(blob, 0x30, oVtx), le32at(blob, 0x34, oNrm);
     le16at(blob, 0x38, unsigned(corners)), le16at(blob, 0x3A, unsigned(corners)), le32at(blob, 0x3C, 0x20030818u);
     le32at(blob, 0x40, 0), le32at(blob, 0x44, 0), le32at(blob, 0x48, oVidx), le32at(blob, 0x4C, 0);
+    // the face's shapes (DevJunior, 01.01.2027: a head "con cabello y caras de cinemática"): per shape how far each
+    // corner goes, in the positions' own steps
+    if (shapes && !shapes->empty()) {
+      double big = 1.0;
+      std::vector<unsigned> order;
+      for (const auto &[mat, list] : byMat)
+        for (const auto &t : list)
+          for (unsigned v : t) {
+            order.push_back(v);
+            for (double c : {P[v].x, P[v].y, P[v].z}) big = std::max(big, std::fabs(c));
+          }
+      const int shift = std::max(0, std::min(15, int(std::floor(std::log2(32767.0 / big)))));
+      blob[0x28] = std::uint8_t(shift);
+      Bytes table, data;
+      le32w(table, std::uint32_t(shapes->size()));
+      for (const auto &sh : *shapes) {
+        const std::size_t from = data.size();
+        std::uint32_t n = 0;
+        for (std::size_t i = 0; i < order.size(); ++i) {
+          const auto it = sh.find(order[i]);
+          if (it == sh.end()) continue;
+          const int d[3] = {int(std::lround(it->second.x * (1 << shift))), int(std::lround(it->second.y * (1 << shift))),
+                            int(std::lround(it->second.z * (1 << shift)))};
+          if (!d[0] && !d[1] && !d[2]) continue;
+          le16w(data, unsigned(i));
+          for (int c : d) le16w(data, unsigned(std::max(-32768, std::min(32767, c))) & 0xFFFF);
+          ++n;
+        }
+        le32w(table, std::uint32_t(8 * shapes->size() + from)), le32w(table, n);
+      }
+      table.insert(table.end(), data.begin(), data.end());
+      const std::uint32_t oShape = section(table);
+      le32at(blob, 0x2C, oShape);
+    }
     return convertModel(blob, palette, &posed);
 }
 
@@ -2150,6 +2184,26 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
     // the inner layer only at the bending joints (DevJunior, 25.11.2026, Leon Requiem: the whole skin once more cost
     // half the room and its copy of the mouth, the eyelids and the coat's lining came out through the face and the
     // coat): an eighth of the room kept for it (a Leon Requiem: 2815 triangles of it)
+    const bool picked = !m.matKeep.empty();
+    if (picked) {
+      // some pieces only: all in one model (so they are taken in one go), the rest coarse, for measuring
+      extra.clear(), o.innerLayer = false;
+      DffMesh rest = m;
+      rest.tris.clear();
+      std::vector<std::array<unsigned, 4>> mine;
+      for (const auto &t : m.tris) (t[3] < m.matKeep.size() && m.matKeep[t[3]] ? mine : rest.tris).push_back(t);
+      if (mine.empty()) fail("the pieces picked have no triangles");
+      m.tris.swap(mine);
+      reduceSkin(m, 12000, log);
+      reduceSkin(rest, 8000, log);
+      const unsigned base = unsigned(m.pos.size());
+      m.pos.insert(m.pos.end(), rest.pos.begin(), rest.pos.end()), m.nrm.insert(m.nrm.end(), rest.nrm.begin(), rest.nrm.end());
+      m.uv.insert(m.uv.end(), rest.uv.begin(), rest.uv.end()), m.bone.insert(m.bone.end(), rest.bone.begin(), rest.bone.end());
+      m.weight.insert(m.weight.end(), rest.weight.begin(), rest.weight.end());
+      m.cloth.insert(m.cloth.end(), rest.cloth.begin(), rest.cloth.end());
+      m.vertPart.insert(m.vertPart.end(), rest.vertPart.begin(), rest.vertPart.end());
+      for (const auto &t : rest.tris) m.tris.push_back({t[0] + base, t[1] + base, t[2] + base, t[3]});
+    }
     const std::size_t room = (o.innerLayer ? 19100 : 21800) * (1 + extra.size());
     reduceSkin(m, o.maxSkinTris ? std::min(o.maxSkinTris, room) : room, log, o.seenFirst ? &images : nullptr);
     const std::size_t nb = m.boneAt.size(), nv = m.pos.size();
@@ -3888,6 +3942,7 @@ void skinOnLeon(const Bytes &gcData, const std::string &gcName, DffMesh m, const
         continue;
       }
       const unsigned mat = t[3] < m.matTex.size() ? t[3] : 0;
+      if (picked && !(mat < m.matKeep.size() && m.matKeep[mat])) continue;
       byMat[mat].push_back(facing >= 0 ? std::array<unsigned, 3>{t[0], t[1], t[2]} : std::array<unsigned, 3>{t[0], t[2], t[1]});
     }
     if (leonHands) log += fmt("the model's hands left out (%zu triangles): Leon's hands on\n", handTris);
@@ -4376,7 +4431,10 @@ bool ConvertReMod(const Bytes &gcData, const std::string &gcName, const std::map
     std::vector<std::string> notes;
     std::map<std::string, Rgba> images;
     DffMesh m = readReMod(files, images, notes, log, false, o.reCostume.empty() ? reWho(gcName) : o.reCostume, nullptr,
-                          o.reHide.empty() ? nullptr : &o.reHide, nullptr, o.reVariant);
+                          o.reHide.empty() ? nullptr : &o.reHide, nullptr, o.reVariant,
+                          o.reOnly.empty() ? nullptr : &o.reOnly);
+    if (!o.reOnly.empty() && std::none_of(m.matKeep.begin(), m.matKeep.end(), [](char k) { return k != 0; }))
+      fail("the pieces picked are not in the mod (or it lacks their pictures)");
     // (17.12.2026, DevJunior: the "Sadist" mod for Dr. Salvador) an enemy: its body model and palette seen as a
     // character's archive (entry 0 the body, 1 its TPL), dressed as one, then put back in their places; the chainsaw
     // (256) and every other entry stay the disc's
@@ -5734,7 +5792,10 @@ struct ReadBack {
   std::vector<Weight> W;
   std::map<unsigned, std::array<std::uint8_t, 32>> header;
   std::vector<V3> J;  // the joints in the bind pose
+  std::vector<std::map<unsigned, V3>> shapes;  // the face's: how far each corner goes (mm)
 };
+// `rb` as a model on the skeleton and the settings of `body`, with the parts' flags and the face's shapes
+Bytes modelOf(const Bytes &body, const ReadBack &rb, std::size_t pictures, std::string *stats = nullptr);
 
 // how far along an arm a corner lies: -1 not on an arm (its arm bones less than half its weight); 0 the shoulder,
 // 1 the elbow, 2 the wrist, above 2 the hand (Leon: upper arm 6/7 → 8, forearm 8/9 → 10, hand 10 and fingers 34..48;
@@ -5785,6 +5846,24 @@ void readBack(const Bytes &model, const std::map<unsigned, unsigned> *remap, boo
       given += r;
     }
   }
+  // the face's shapes by position ("the count, then offset and count each, then position, x, y, z")
+  std::vector<std::map<unsigned, V3>> moves;
+  if (const std::uint32_t at = be32(model, 0x2C)) {
+    const std::uint32_t n = be32(model, at);
+    if (n > 256) fail("a face with more shapes than the game knows");
+    const double step = 1.0 / double(1 << model.at(0x28));
+    for (std::uint32_t k = 0; k < n; ++k) {
+      const std::uint32_t ofs = be32(model, at + 4 + k * 8), cnt = be32(model, at + 8 + k * 8);
+      if (at + 4 + std::size_t(ofs) + std::size_t(cnt) * 8 > model.size()) fail("a face shape runs past its model");
+      moves.emplace_back();
+      for (std::uint32_t j = 0; j < cnt; ++j) {
+        const std::size_t q = at + 4 + ofs + std::size_t(j) * 8;
+        auto c = [&](std::size_t i) { return double(std::int16_t(be16(model, q + i))) * step; };
+        moves.back()[be16(model, q)] = V3{c(2), c(4), c(6)};
+      }
+    }
+    if (rb.shapes.size() < moves.size()) rb.shapes.resize(moves.size());
+  }
   for (const auto &pr : m.primitives) {
     if (pr.displayList >= m.materialHeaders.size()) continue;
     auto head = m.materialHeaders[pr.displayList];
@@ -5814,6 +5893,9 @@ void readBack(const Bytes &model, const std::map<unsigned, unsigned> *remap, boo
         std::array<double, 2> u{0, 0};
         if (ref.texcoord < m.texcoords.size()) u = {m.texcoords[ref.texcoord][0], m.texcoords[ref.texcoord][1]};
         tri[std::size_t(k)] = unsigned(rb.P.size());
+        for (std::size_t sh = 0; sh < moves.size(); ++sh)
+          if (const auto it = moves[sh].find(ref.position); it != moves[sh].end())
+            rb.shapes[sh][unsigned(rb.P.size())] = it->second;
         rb.P.push_back({p[0], p[1], p[2]}), rb.N.push_back(n), rb.uv.push_back(u);
         rb.W.push_back(ref.position < sm.positionWeights.size() ? wOf[sm.positionWeights[ref.position]] : Weight{{0, 100}});
       }
@@ -5897,6 +5979,9 @@ bool PieceAdd(const Bytes &target, const Bytes &srcModel, const Bytes &srcPalett
         rb.N.insert(rb.N.end(), pr.N.begin(), pr.N.end());
         rb.uv.insert(rb.uv.end(), pr.uv.begin(), pr.uv.end());
         rb.W.insert(rb.W.end(), pr.W.begin(), pr.W.end());
+        if (rb.shapes.size() < pr.shapes.size()) rb.shapes.resize(pr.shapes.size());
+        for (std::size_t sh = 0; sh < pr.shapes.size(); ++sh)
+          for (const auto &[v, d] : pr.shapes[sh]) rb.shapes[sh][v + base] = d;
       }
     }
     if (armsOnly && rb.P.size() == had) fail("the parts picked have no arms");
@@ -5910,7 +5995,7 @@ bool PieceAdd(const Bytes &target, const Bytes &srcModel, const Bytes &srcPalett
     Bytes body = pieceLonger ? piece : old;
     if (pieceLonger) body[0x29] = old[0x29];
     if (body[0x29] == 0xF0) body[0x29] = 0;
-    Converted conv = buildModel(body, rb.byMat, rb.P, rb.N, rb.uv, rb.W, matSlot, images.size(), 2048);
+    Converted conv = buildModel(body, rb.byMat, rb.P, rb.N, rb.uv, rb.W, matSlot, images.size(), 2048, &rb.shapes);
     Bytes &model = conv.blob;
     // the parts' own flags and other textures again (the build gives every part the plain header)
     for (auto p : modelParts(model)) {
@@ -6087,24 +6172,14 @@ bool PieceCut(const Bytes &archive, unsigned entry, const std::set<unsigned> &co
     }
     if (!cut) fail("nothing on the arms beyond that point in those parts");
     if (rb.byMat.empty()) fail("that would take the whole model: use Take off");
-    std::map<unsigned, unsigned> matSlot;
-    for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
-    Bytes body = old;
-    Converted conv = buildModel(body, rb.byMat, rb.P, rb.N, rb.uv, rb.W, matSlot, be32(old, 0x24), 2048);
-    Bytes &model = conv.blob;
-    for (auto p : modelParts(model)) {
-      auto it = rb.header.find(model[p + 0xC]);
-      if (it == rb.header.end()) continue;
-      const auto &h = it->second;
-      model[p + 0xB] = h[0xB], model[p + 0xD] = h[0xD], model[p + 0xE] = h[0xE], model[p + 0xF] = h[0xF];
-      for (std::size_t k = 0x10; k <= 0x17; ++k) model[p + k] = h[k];
-    }
+    std::string stats;
+    const Bytes model = modelOf(old, rb, be32(old, 0x24), &stats);
     std::vector<Bytes> entries;
     for (std::size_t i = 0; i < a.count(); ++i) entries.push_back(a.entry(i));
     entries[entry] = model;
     out = rebuilt(a, entries);
     log += fmt("model %u: %zu triangles on the arms beyond %.2f cut, %zu kept: %s\n", entry, cut, from, kept,
-               conv.stats.c_str());
+               stats.c_str());
     return true;
   } catch (const std::exception &x) {
     if (why) *why = x.what();
@@ -6143,18 +6218,8 @@ bool HandsCut(const Bytes &target, Bytes &out, std::string &log, std::string *wh
         else it->second = std::move(left), ++it;
       }
       if (!cut || rb.byMat.empty()) continue;
-      std::map<unsigned, unsigned> matSlot;
-      for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
-      Bytes body = old;
-      Converted conv = buildModel(body, rb.byMat, rb.P, rb.N, rb.uv, rb.W, matSlot, be32(old, 0x24), 2048);
-      Bytes &model = conv.blob;
-      for (auto p : modelParts(model)) {
-        auto it = rb.header.find(model[p + 0xC]);
-        if (it == rb.header.end()) continue;
-        const auto &h = it->second;
-        model[p + 0xB] = h[0xB], model[p + 0xD] = h[0xD], model[p + 0xE] = h[0xE], model[p + 0xF] = h[0xF];
-        for (std::size_t k = 0x10; k <= 0x17; ++k) model[p + k] = h[k];
-      }
+      std::string stats;
+      const Bytes model = modelOf(old, rb, be32(old, 0x24), &stats);
       entries[e] = model;
       cutAll += cut, ++models;
       log += fmt("model %zu: %zu triangles of its own hands cut\n", e, cut);
@@ -6213,24 +6278,14 @@ bool PieceNeck(const Bytes &archive, unsigned entry, const std::set<unsigned> &c
     }
     if (!cut) fail("nothing below the neck in those parts");
     if (rb.byMat.empty()) fail("no neck in those parts at that height: lower it");
-    std::map<unsigned, unsigned> matSlot;
-    for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
-    Bytes body = old;
-    Converted conv = buildModel(body, rb.byMat, rb.P, rb.N, rb.uv, rb.W, matSlot, be32(old, 0x24), 2048);
-    Bytes &model = conv.blob;
-    for (auto p : modelParts(model)) {
-      auto it = rb.header.find(model[p + 0xC]);
-      if (it == rb.header.end()) continue;
-      const auto &h = it->second;
-      model[p + 0xB] = h[0xB], model[p + 0xD] = h[0xD], model[p + 0xE] = h[0xE], model[p + 0xF] = h[0xF];
-      for (std::size_t k = 0x10; k <= 0x17; ++k) model[p + k] = h[k];
-    }
+    std::string stats;
+    const Bytes model = modelOf(old, rb, be32(old, 0x24), &stats);
     std::vector<Bytes> entries;
     for (std::size_t i = 0; i < a.count(); ++i) entries.push_back(a.entry(i));
     entries[entry] = model;
     out = rebuilt(a, entries);
     log += fmt("model %u: the neck kept from %.2f up, %zu triangles below it taken off, %zu kept: %s\n", entry, from, cut,
-               kept, conv.stats.c_str());
+               kept, stats.c_str());
     return true;
   } catch (const std::exception &x) {
     if (why) *why = x.what();
@@ -6585,5 +6640,7 @@ bool TShirtFrom(const Bytes &archive, unsigned srcModel, unsigned srcColour, int
     return false;
   }
 }
+
+#include "studio_head.inc"
 
 }  // namespace re4::studio::convert

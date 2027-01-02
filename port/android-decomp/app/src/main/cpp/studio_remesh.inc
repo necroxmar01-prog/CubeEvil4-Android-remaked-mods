@@ -457,7 +457,8 @@ bool reMeshFile(const std::string &path) {
 DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::string, Rgba> &images,
                   std::vector<std::string> &notes, std::string &log, bool weapon = false, const std::string &want = "",
                   std::string *picked = nullptr, const std::set<std::string> *hide = nullptr,
-                  std::vector<std::string> *pieces = nullptr, const std::string &variant = "") {
+                  std::vector<std::string> *pieces = nullptr, const std::string &variant = "",
+                  const std::set<std::string> *only = nullptr) {
   // the meshes, by their character (weapon) folder
   std::map<std::string, std::vector<std::string>> byChar;
   for (const auto &[path, data] : files) {
@@ -664,9 +665,14 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
         }
       }
       const std::string key = tex.empty() ? "material " + name : tex;
-      auto it = matOf.find(key);
+      // (DevJunior, 01.01.2027: one piece of a mod not converted yet) the pieces picked apart from the rest, which is
+      // read only to measure the body with
+      const bool keep = !only || only->count(rePieceKey(path, name));
+      const std::string apart = keep ? key : "\x01" + key;
+      auto it = matOf.find(apart);
       if (it == matOf.end()) {
-        it = matOf.emplace(key, unsigned(m.matTex.size())).first;
+        it = matOf.emplace(apart, unsigned(m.matTex.size())).first;
+        if (only) m.matKeep.push_back(keep ? 1 : 0);
         m.matTex.push_back(key);
         m.matColour.push_back(flatMat.count(name) ? flatMat.at(name) : std::array<std::uint8_t, 4>{160, 160, 160, 255});
         m.matName.push_back(name);
@@ -904,6 +910,7 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
           m.matTex.push_back("material " + m.matName[mi] + " (gloves)");
           m.matColour.push_back({30, 30, 32, 255});
           m.matName.push_back(m.matName[mi] + " (gloves)");
+          if (!m.matKeep.empty()) m.matKeep.push_back(m.matKeep[mi]);
           images[m.matTex.back()] = leatherPicture(34, 33, 36);
         }
         t[3] = unsigned(glove), ++gloved;
@@ -915,6 +922,7 @@ DffMesh readReMod(const std::map<std::string, Bytes> &files, std::map<std::strin
         m.matTex.push_back("material " + m.matName[mi] + " (trunk)");
         m.matColour.push_back({74, 50, 36, 255});
         m.matName.push_back(m.matName[mi] + " (trunk)");
+        if (!m.matKeep.empty()) m.matKeep.push_back(m.matKeep[mi]);
         // (17.12.2026, DevJunior: "el arnés no se ve bien", flat brown) a leather picture instead of the flat colour
         images[m.matTex.back()] = leatherPicture(92, 58, 38);
       }

@@ -103,9 +103,15 @@ public final class StudioActivity extends Activity {
       b.setSingleLine(true);
       b.setPadding(dp(4), 0, dp(4), 0);
       b.setTextSize(12);
+      // (DevJunior's screenshot, 01.01.2027: "Animaci", "Convert" cut off) as wide as its own word needs, and the
+      // letters smaller before one is cut
+      final float wide = b.getPaint().measureText(names[i]) + dp(10);
+      if (android.os.Build.VERSION.SDK_INT >= 26)
+        b.setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, TypedValue.COMPLEX_UNIT_SP);
+      else b.setTextSize(10);
       b.setOnClickListener(v -> showTab(index));
       tabs.add(b);
-      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(38), 1f);
+      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(38), wide);
       lp.setMargins(i == 0 ? 0 : dp(4), 0, 0, 0);
       tabRow.addView(b, lp);
     }
@@ -136,7 +142,7 @@ public final class StudioActivity extends Activity {
     LinearLayout top = new LinearLayout(this);
     top.setOrientation(LinearLayout.VERTICAL);
     top.setPadding(dp(14), dp(10), dp(14), dp(10));
-    title = text("Choose a model on the left", 15, TEXT, true);
+    title = text(t(R.string.studio_v_choose), 15, TEXT, true);
     info = text("", 12, DIM, false);
     pickLabel = text("", 15, ACCENT, true);
     top.addView(title);
@@ -151,8 +157,8 @@ public final class StudioActivity extends Activity {
     bar.setBackground(round(0xCC14161B, 0));
     LinearLayout timeline = new LinearLayout(this);
     timeline.setGravity(Gravity.CENTER_VERTICAL);
-    play = pill("Pause", false);
-    play.setOnClickListener(v -> { playing = !playing; play.setText(playing ? "Pause" : "Play"); });
+    play = pill(t(R.string.studio_v_pause), false);
+    play.setOnClickListener(v -> { playing = !playing; play.setText(t(playing ? R.string.studio_v_pause : R.string.studio_v_play)); });
     timeline.addView(play, new LinearLayout.LayoutParams(dp(78), dp(36)));
     seek = new SeekBar(this);
     seek.setMax(1000);
@@ -173,27 +179,27 @@ public final class StudioActivity extends Activity {
     LinearLayout options = new LinearLayout(this);
     options.setPadding(0, dp(6), 0, 0);
     optionsScroll.addView(options);
-    toggle(options, "Grid", 1);
-    toggle(options, "Axes", 2);
-    toggle(options, "Bones", 4);
-    toggle(options, "Textures", 8);
-    Button inPlace = pill("In place ✓", true);
+    toggle(options, t(R.string.studio_v_grid), 1);
+    toggle(options, t(R.string.studio_v_axes), 2);
+    toggle(options, t(R.string.studio_v_bones), 4);
+    toggle(options, t(R.string.studio_v_textures), 8);
+    Button inPlace = pill(t(R.string.studio_v_in_place) + " ✓", true);
     inPlace.setOnClickListener(v -> {
       boolean on = !inPlace.isSelected();
       inPlace.setSelected(on);
       style(inPlace, on);
-      inPlace.setText(on ? "In place ✓" : "In place");
+      inPlace.setText(t(R.string.studio_v_in_place) + (on ? " ✓" : ""));
       StudioBridge.setInPlace(on);
     });
     options.addView(inPlace, chip());
-    Button speedButton = pill("Speed 1×", false);
+    Button speedButton = pill(t(R.string.studio_v_speed, "1"), false);
     speedButton.setOnClickListener(v -> {
       speed = speed >= 2f ? 0.25f : speed * 2f;
-      speedButton.setText(String.format(Locale.ROOT, "Speed %s×", speed == 0.25f ? "¼" : speed == 0.5f ? "½"
+      speedButton.setText(t(R.string.studio_v_speed, speed == 0.25f ? "¼" : speed == 0.5f ? "½"
           : String.valueOf((int) speed)));
     });
     options.addView(speedButton, chip());
-    Button reset = pill("Frame model", false);
+    Button reset = pill(t(R.string.studio_v_frame), false);
     reset.setOnClickListener(v -> frameModel());
     options.addView(reset, chip());
     bar.addView(optionsScroll);
@@ -229,7 +235,7 @@ public final class StudioActivity extends Activity {
         if (!seeking) seek.setProgress((int) (frame / length * 1000f));
         frameLabel.setText(String.format(Locale.ROOT, "%d / %d", (int) frame, (int) length));
       } else {
-        frameLabel.setText("rest pose");
+        frameLabel.setText(t(R.string.studio_v_rest));
       }
       main.postDelayed(this, 100);
     }
@@ -309,8 +315,7 @@ public final class StudioActivity extends Activity {
     content.removeAllViews();
     crashShow();
     if (files == null) {
-      content.addView(note("CubeEvil4 Studio reads the discs and mod packs of CubeEvil4 Mods (or CubeEvil4). Install it, "
-          + "import your discs there, then open the Studio again."));
+      content.addView(note(t(R.string.studio_m_no_game)));
       return;
     }
     if (index == 0) showModels();
@@ -323,14 +328,15 @@ public final class StudioActivity extends Activity {
   private void showModels() {
     LinearLayout sources = row();
     for (String s : new String[] {"disc1", "disc2", "mods"}) {
-      Button b = pill(s.equals("disc1") ? "Disc 1" : s.equals("disc2") ? "Disc 2" : "Mod packs", s.equals(source));
+      Button b = pill(t(s.equals("disc1") ? R.string.studio_m_disc1 : s.equals("disc2") ? R.string.studio_m_disc2 : R.string.studio_m_packs), s.equals(source));
       b.setOnClickListener(v -> { source = s; archivePath = null; showTab(0); });
       sources.addView(b, chip());
     }
     content.addView(sources);
     if (archivePath == null) {
       LinearLayout kinds = row();
-      String[][] k = {{"all", "All"}, {"pl", "Characters"}, {"em", "Enemies"}, {"wep", "Weapons"}, {"other", "Other"}};
+      String[][] k = {{"all", t(R.string.studio_m_all)}, {"pl", t(R.string.studio_m_pl)}, {"em", t(R.string.studio_m_em)},
+          {"wep", t(R.string.studio_m_wep)}, {"other", t(R.string.studio_m_other)}};
       for (String[] e : k) {
         Button b = pill(e[1], e[0].equals(kind));
         b.setOnClickListener(v -> { kind = e[0]; showTab(0); });
@@ -342,16 +348,16 @@ public final class StudioActivity extends Activity {
       List<String[]> found = archives();
       if (found.isEmpty()) {
         content.addView(note(!files.lastError.isEmpty()
-            ? "The files of " + files.from() + " cannot be read: " + files.lastError
-            : source.equals("mods") ? "No mod pack holds models (em/*.drs)."
-            : "No archives here: import your discs in CubeEvil4 first."));
+            ? t(R.string.studio_m_unread, files.from(), files.lastError)
+            : source.equals("mods") ? t(R.string.studio_m_no_packs)
+            : t(R.string.studio_m_no_discs)));
       }
       for (String[] f : found) {
         // f: rel, file name, pack name ("" none), size
         String parent = f[2].isEmpty() ? "" : f[2] + " · ";
         boolean model = f[0].contains("/em/");
         Button b = card(parent + f[1], String.format(Locale.ROOT, "%.1f MB", Long.parseLong(f[3]) / 1048576.0)
-            + (model ? "" : " · tap to save a copy"));
+            + (model ? "" : t(R.string.studio_m_tap_copy)));
         // a copy of the file for other tools (DevJunior, 20.11.2026: the core for the Remake HUD); hold a model's card
         b.setOnClickListener(v -> { if (model) openArchive(f[0], f[1]); else saveCopy(f[0], f[1]); });
         b.setOnLongClickListener(v -> { saveCopy(f[0], f[1]); return true; });
@@ -359,18 +365,18 @@ public final class StudioActivity extends Activity {
       }
       return;
     }
-    Button back = pill("‹ All archives", false);
+    Button back = pill(t(R.string.studio_m_back), false);
     back.setOnClickListener(v -> { archivePath = null; showTab(0); });
     content.addView(back, item());
-    Button whole = pill("Whole model again", false);
+    Button whole = pill(t(R.string.studio_m_whole), false);
     whole.setOnClickListener(v -> loadComplete());
     content.addView(whole, item());
     // the pieces on the model: tap one to see it tinted, "Off" takes it off (DevJunior, 19.11.2026: "it is hard to
     // know what you are changing")
-    TextView onHead = text("On the model", 14, TEXT, true);
+    TextView onHead = text(t(R.string.studio_m_on), 14, TEXT, true);
     onHead.setPadding(0, dp(8), 0, dp(2));
     content.addView(onHead);
-    content.addView(note("Tap a part to see it highlighted in the view."));
+    content.addView(note(t(R.string.studio_m_on_note)));
     String[] shownParts = StudioBridge.parts();
     java.util.Set<Integer> onModel = new java.util.HashSet<>();
     for (int k = 0; k < shownParts.length; k++) {
@@ -379,7 +385,7 @@ public final class StudioActivity extends Activity {
       final int entry = Integer.parseInt(p[0]);
       onModel.add(entry);
       LinearLayout line = row();
-      Button b = card(p.length > 1 ? p[1] : "#" + entry, k == 0 ? "main model · #" + entry : "#" + entry);
+      Button b = card(p.length > 1 ? slotName(p[1]) : "#" + entry, k == 0 ? t(R.string.studio_m_main) + " · #" + entry : "#" + entry);
       if (highlighted == k) b.setBackground(round(0xFF3A2F1C, ACCENT));
       b.setOnClickListener(v -> {
         highlighted = highlighted == piece ? -1 : piece;
@@ -388,7 +394,7 @@ public final class StudioActivity extends Activity {
       });
       line.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
       if (k > 0) {
-        Button off = pill("Off", false);
+        Button off = pill(t(R.string.studio_m_off), false);
         off.setOnClickListener(v -> {
           String r = StudioBridge.togglePiece(entry);
           if (!r.equals("removed")) toast("#" + entry + ": " + r);
@@ -409,11 +415,10 @@ public final class StudioActivity extends Activity {
       String[] p = n.split("\t", 2);
       if (p.length == 2) names.put(Integer.parseInt(p[0]), p[1]);
     }
-    TextView moreHead = text("More in this archive", 14, TEXT, true);
+    TextView moreHead = text(t(R.string.studio_m_more), 14, TEXT, true);
     moreHead.setPadding(0, dp(12), 0, dp(2));
     content.addView(moreHead);
-    content.addView(note("Weapons, other hands, faces and outfits: “Add” puts one on the model (when it fits its "
-        + "skeleton), “Alone” shows it by itself."));
+    content.addView(note(t(R.string.studio_m_more_note)));
     String[] entries = StudioBridge.entries();
     int shown = 0;
     for (String e : entries) {
@@ -422,19 +427,19 @@ public final class StudioActivity extends Activity {
       final int index = Integer.parseInt(p[0]);
       if (onModel.contains(index)) continue;
       LinearLayout line = row();
-      String label = names.containsKey(index) ? names.get(index) : "Model #" + index;
+      String label = names.containsKey(index) ? slotName(names.get(index)) : t(R.string.studio_slot_model, index);
       Button b = card(label, String.format(Locale.ROOT, "#%d · %d KB", index, Long.parseLong(p[2]) / 1024));
       b.setClickable(false);
       line.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-      Button add = pill("Add", false);
+      Button add = pill(t(R.string.studio_m_add), false);
       add.setOnClickListener(v -> {
-        if (!modelLoaded) { toast("Open a model first"); return; }
+        if (!modelLoaded) { toast(t(R.string.studio_m_first)); return; }
         String r = StudioBridge.togglePiece(index);
         if (!r.equals("added")) toast(label + ": " + r);
         updateInfo();
         showTab(0);
       });
-      Button alone = pill("Alone", false);
+      Button alone = pill(t(R.string.studio_m_alone), false);
       alone.setOnClickListener(v -> loadModel(index, label));
       LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(58), dp(48));
       lp.setMargins(dp(6), 0, 0, 0);
@@ -445,30 +450,29 @@ public final class StudioActivity extends Activity {
       content.addView(line, item());
       shown++;
     }
-    if (shown == 0) content.addView(note("Nothing else: every model of this archive is on the view."));
+    if (shown == 0) content.addView(note(t(R.string.studio_m_none)));
   }
 
   private void showAnimations() {
     if (!modelLoaded) {
-      content.addView(note("Choose a model first (Models tab)."));
+      content.addView(note(t(R.string.studio_a_first)));
       return;
     }
-    content.addView(note("Sources: the model's own archive is in use. Others (Leon, a Ganado, your mod packs) play "
-        + "on this model when they fit its skeleton."));
+    content.addView(note(t(R.string.studio_a_note)));
     LinearLayout sources = new LinearLayout(this);
     sources.setOrientation(LinearLayout.VERTICAL);
-    addSource(sources, "This model's archive", archivePath);
+    addSource(sources, t(R.string.studio_a_own), archivePath);
     addSource(sources, "Leon (pl00)", discFile("em/pl00.drs"));
     addSource(sources, "Ganado (em10)", discFile("em/em10.drs"));
     for (String[] f : packMotions()) addSource(sources, f[1], f[0]);
     content.addView(sources);
-    TextView head = text("Animations", 14, TEXT, true);
+    TextView head = text(t(R.string.studio_tab_animations), 14, TEXT, true);
     head.setPadding(0, dp(10), 0, dp(4));
     content.addView(head);
     String[] names = StudioBridge.motionNames();
-    if (names.length == 0) content.addView(note("No animations in this source."));
-    Button rest = card("Rest pose", "the model as it is built");
-    rest.setOnClickListener(v -> pickMotion(-1, "Rest pose"));
+    if (names.length == 0) content.addView(note(t(R.string.studio_a_none)));
+    Button rest = card(t(R.string.studio_a_rest), t(R.string.studio_a_rest_detail));
+    rest.setOnClickListener(v -> pickMotion(-1, t(R.string.studio_a_rest)));
     content.addView(rest, item());
     for (int i = 0; i < names.length; i++) {
       final int clip = i;
@@ -487,7 +491,7 @@ public final class StudioActivity extends Activity {
       if (path == null) { toast(label + ": cannot be read"); return; }
       int n = StudioBridge.useMotions(path, rel.substring(rel.lastIndexOf('/') + 1));
       if (n < 0) toast(label + ": " + StudioBridge.lastError());
-      else toast(label + ": " + n + " animations");
+      else toast(t(R.string.studio_e_opened, label, n));
       length = 0;
       frame = 0;
       showTab(1);
@@ -512,7 +516,7 @@ public final class StudioActivity extends Activity {
     try {
       startActivityForResult(i, SAVE_COPY);
     } catch (Exception e) {
-      toast("No file picker: " + e.getMessage());
+      toast(t(R.string.studio_no_picker, e.getMessage()));
     }
   }
   private static final String[][] CHARACTERS = {
@@ -628,13 +632,13 @@ public final class StudioActivity extends Activity {
       r.addView(text(getString(R.string.studio_re_costume) + " ", 12, DIM, false));
       Button auto = pill(getString(R.string.studio_re_auto), now.isEmpty());
       auto.setEnabled(!busy);
-      auto.setOnClickListener(v -> { reCostume.remove(key); reVariant.remove(key); reParts.remove(key); reOff.remove(key); showTab(2); });
+      auto.setOnClickListener(v -> { reCostume.remove(key); reVariant.remove(key); reParts.remove(key); reOff.remove(key); showTab(tab); });
       r.addView(auto, chip());
       for (String c : list) {
         String[] f = c.split("\\|", -1);
         Button b = pill(f[0] + " · " + getString(R.string.studio_re_meshes, Integer.parseInt(f[1])), f[0].equals(now));
         b.setEnabled(!busy);
-        b.setOnClickListener(v -> { reCostume.put(key, f[0]); reVariant.remove(key); reParts.remove(key); reOff.remove(key); showTab(2); });
+        b.setOnClickListener(v -> { reCostume.put(key, f[0]); reVariant.remove(key); reParts.remove(key); reOff.remove(key); showTab(tab); });
         r.addView(b, chip());
       }
       content.addView(wrap(r));
@@ -656,7 +660,7 @@ public final class StudioActivity extends Activity {
     r.addView(text(getString(R.string.studio_re_colours) + " ", 12, DIM, false));
     Button base = pill(getString(R.string.studio_re_base), vNow.isEmpty());
     base.setEnabled(!busy);
-    base.setOnClickListener(v -> { reVariant.remove(key); showTab(2); });
+    base.setOnClickListener(v -> { reVariant.remove(key); showTab(tab); });
     r.addView(base, chip());
     boolean same = false;
     for (int i = 0; i < letters.length(); i++) {
@@ -666,7 +670,7 @@ public final class StudioActivity extends Activity {
       same |= eq;
       Button b = pill(l + (eq ? " =" : ""), l.equals(vNow));
       b.setEnabled(!busy);
-      b.setOnClickListener(v -> { reVariant.put(key, l); showTab(2); });
+      b.setOnClickListener(v -> { reVariant.put(key, l); showTab(tab); });
       r.addView(b, chip());
     }
     content.addView(wrap(r));
@@ -724,33 +728,36 @@ public final class StudioActivity extends Activity {
     return b.length() == 0 ? "no extra items" : b.toString();
   }
 
+  private void pickMod() {
+    android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+    i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+    i.setType("*/*");
+    i.putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true);
+    try {
+      startActivityForResult(i, PICK_MOD);
+    } catch (Exception e) {
+      toast(t(R.string.studio_no_picker, e.getMessage()));
+    }
+  }
+
   private void showConvert() {
     if (busy) {  // the worker thread fills the lists; they are shown once it is done
-      content.addView(card("Working…", "the mod's files are read and converted on the phone"), item());
+      content.addView(card(t(R.string.studio_working), t(R.string.studio_c_working)), item());
       return;
     }
-    content.addView(note("UHD skins of the PC release (Nexus mods: em/plXX.udas with BIO4/ImagePackHD/*.pack), GTA San "
-        + "Andreas ped skins (.dff with its .txd), rigged models (binary .fbx or XNALara's generic_item.mesh, with their .png / .tga pictures), outfits for Leon, Ashley or Ada and weapons of the RE4 Remake (natives/STM/..., "
-        + ".mesh with its .mdf2 and .tex) become a mod pack for CubeEvil4. Pick the mod's .zip (or its files)."));
-    Button pick = card("Pick a mod (.zip)", modName.isEmpty() ? "" : "Now: " + modName);
+    content.addView(note(t(R.string.studio_c_intro)));
+    Button pick = card(t(R.string.studio_c_pick), modName.isEmpty() ? "" : t(R.string.studio_c_now, modName));
     pick.setOnClickListener(v -> {
-      android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
-      i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
-      i.setType("*/*");
-      i.putExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, true);
-      try {
-        startActivityForResult(i, PICK_MOD);
-      } catch (Exception e) {
-        toast("No file picker: " + e.getMessage());
-      }
+      pieceImport = false;
+      pickMod();
     });
     content.addView(pick, item());
     if (!skins.isEmpty()) {
       LinearLayout sizes = row();
-      sizes.addView(text("Textures ", 12, DIM, false));
-      for (int t : new int[] {0, 128, 256, 512}) {
-        Button b = pill(t == 0 ? "Best" : String.valueOf(t), t == convertTex);
-        b.setOnClickListener(v -> { convertTex = t; results.clear(); showTab(2); });
+      sizes.addView(text(t(R.string.studio_v_textures) + " ", 12, DIM, false));
+      for (int side : new int[] {0, 128, 256, 512}) {
+        Button b = pill(side == 0 ? t(R.string.studio_c_best) : String.valueOf(side), side == convertTex);
+        b.setOnClickListener(v -> { convertTex = side; results.clear(); showTab(2); });
         sizes.addView(b, chip());
       }
       content.addView(sizes);
@@ -758,54 +765,50 @@ public final class StudioActivity extends Activity {
       for (String[] k : skins) gta |= k[0].endsWith(".dff") || k[0].endsWith(".fbx") || k[0].endsWith(".mesh") || k[0].endsWith(REMAKE);
       if (gta) {
         LinearLayout who = row();
-        who.addView(text("For ", 12, DIM, false));
+        who.addView(text(t(R.string.studio_c_for) + " ", 12, DIM, false));
         for (String[] f : SKIN_FOR) {
           Button b = pill(f[1], skinFor.equals(f[0]));
           b.setOnClickListener(v -> { skinFor = f[0]; results.clear(); listSkins(); showTab(2); });
           who.addView(b, chip());
         }
         content.addView(who);
-        content.addView(note("Auto: RE4 Remake outfits go on whom they were made for (Leon, Ashley or Ada), GTA skins by "
-            + "their name (Ashley, Ada, else Leon)."));
+        content.addView(note(t(R.string.studio_c_for_note)));
         LinearLayout head = row();
-        head.addView(text("The character's head ", 12, DIM, false));
+        head.addView(text(t(R.string.studio_c_head) + " ", 12, DIM, false));
         for (boolean on : new boolean[] {false, true}) {
-          Button b = pill(on ? "Shown" : "Hidden", keepHead == on);
+          Button b = pill(t(on ? R.string.studio_c_shown : R.string.studio_c_hidden), keepHead == on);
           b.setOnClickListener(v -> { keepHead = on; results.clear(); showTab(2); });
           head.addView(b, chip());
         }
         content.addView(head);
-        content.addView(note("Hidden for a skin with its own head or helmet; shown for one without a head."));
+        content.addView(note(t(R.string.studio_c_head_note)));
       }
       boolean rigged = false;
       for (String[] k : skins) rigged |= k[0].endsWith(".fbx") || k[0].endsWith(".mesh");
       if (rigged) {
         LinearLayout sh = row();
-        sh.addView(text("Shoulders ", 12, DIM, false));
+        sh.addView(text(t(R.string.studio_c_shoulders) + " ", 12, DIM, false));
         for (int mm : new int[] {0, 10, 20, 30}) {
-          Button b = pill(mm == 0 ? "As made" : "+" + mm + " mm", shoulderLift == mm);
+          Button b = pill(mm == 0 ? t(R.string.studio_c_as_made) : "+" + mm + " mm", shoulderLift == mm);
           b.setOnClickListener(v -> { shoulderLift = mm; showTab(2); });
           sh.addView(b, chip());
         }
         content.addView(wrap(sh));
         LinearLayout hd = row();
-        hd.addView(text("Hands ", 12, DIM, false));
+        hd.addView(text(t(R.string.studio_hands_title) + " ", 12, DIM, false));
         for (String[] h : HANDS) {
-          Button b = pill(h[1], handsOf.equals(h[0]));
+          Button b = pill(h[0].isEmpty() ? t(R.string.studio_c_hands_own) : h[0].equals("-") ? t(R.string.studio_c_hands_leon) : h[1], handsOf.equals(h[0]));
           b.setOnClickListener(v -> { handsOf = h[0]; showTab(2); });
           hd.addView(b, chip());
         }
         content.addView(wrap(hd));
-        content.addView(note("Rigged models (.fbx, XNALara). Shoulders: the clavicles and upper arms a little higher. Hands: "
-            + "the model's own, or taken off and Leon's put on (his fingers move with the game; that outfit's, or the "
-            + "gloves or bare hands of another of his outfits). Applies to the outfits converted next (long-press one to "
-            + "convert it again)."));
+        content.addView(note(t(R.string.studio_c_rig_note)));
       }
       for (String[] u : udasFiles) {
         String[] items = u[0].endsWith(".mesh") ? xpsItems.get(u[1]) : null;
         if (items == null || items.length == 0) continue;
         java.util.Set<String> on = xpsOn.get(u[1]);
-        content.addView(text(u[0].replace(".mesh", "") + ": its items", 13, DIM, true));
+        content.addView(text(t(R.string.studio_c_items, u[0].replace(".mesh", "")), 13, DIM, true));
         LinearLayout pills = row();
         for (String it : items) {
           String key = it.substring(1);
@@ -817,46 +820,41 @@ public final class StudioActivity extends Activity {
           pills.addView(b, chip());
         }
         content.addView(wrap(pills));
-        content.addView(note("The model's parts that come and go (a coat, an arm, weapons): lit ones go in. Pick them, "
-            + "then tap an outfit: each outfit keeps the items it was converted with, so one model can go with its coat "
-            + "into one outfit and without it into another. Weapons in the hands are best left out (the game has its own)."));
+        content.addView(note(t(R.string.studio_c_items_note)));
       }
       boolean remakeOutfit = false;
       for (String[] k : skins) remakeOutfit |= k[0].endsWith(REMAKE);
       if (remakeOutfit) {
         LinearLayout build = row();
-        build.addView(text("Build ", 12, DIM, false));
+        build.addView(text(t(R.string.studio_c_build) + " ", 12, DIM, false));
         for (boolean on : new boolean[] {true, false}) {
-          Button b = pill(on ? "Slim" : "Its own", fitLeon == on);
+          Button b = pill(t(on ? R.string.studio_c_slim : R.string.studio_c_own), fitLeon == on);
           b.setOnClickListener(v -> { fitLeon = on; results.clear(); showTab(2); });
           build.addView(b, chip());
         }
         content.addView(build);
-        content.addView(note("RE4 Remake outfits. Slim: sized as the GTA skins come out (smaller trunk and head, a "
-            + "little slimmer). Its own: the outfit's own build."));
+        content.addView(note(t(R.string.studio_c_build_note)));
       }
       boolean remakeWeapon = false;
       for (String[] u : udasFiles) remakeWeapon |= u[0].endsWith(REMAKE_WEAPON);
       if (remakeWeapon) {
         // (DevJunior, 03.12.2026: "reemplazarlas a gusto") any of Leon's weapons, not only the one it is known as
         LinearLayout into = row();
-        into.addView(text("Into ", 12, DIM, false));
+        into.addView(text(t(R.string.studio_c_into) + " ", 12, DIM, false));
         Button auto = pill("Auto", weaponInto.isEmpty());
         auto.setOnClickListener(v -> { weaponInto = ""; results.clear(); listSkins(); showTab(2); });
         into.addView(auto, chip());
         for (String[] w : LEON_WEAPONS) {
-          Button b = pill(w[1], w[0].equals(weaponInto));
+          Button b = pill(weaponWord(w[1]), w[0].equals(weaponInto));
           b.setOnClickListener(v -> { weaponInto = w[0]; results.clear(); listSkins(); showTab(2); });
           into.addView(b, chip());
         }
         content.addView(wrap(into));
-        content.addView(note("RE4 Remake weapons. Auto: the handgun it is in the Remake, else the handguns to pick from. "
-            + "Any other: the weapon takes that one's place (it is laid onto that weapon's model: the grip in Leon's hand, "
-            + "the muzzles together). Then Edit › Weapons moves, turns and sizes it in the hand."));
+        content.addView(note(t(R.string.studio_c_into_note)));
       }
       content.addView(note(convertTex == 0
-          ? "Best: the sharpest textures (512) that fit the game's place for the character, else 256, else 128."
-          : "Larger textures look sharper but need more of the game's memory."));
+          ? t(R.string.studio_c_best_note)
+          : t(R.string.studio_c_tex_note)));
       for (String[] k : skins) {
         String done = results.get(resultKey(k));
         // (DevJunior, 10.12.2026: "el skin no pierde piezas a pesar de que le quito la espada") an XNALara outfit
@@ -866,14 +864,14 @@ public final class StudioActivity extends Activity {
             : k[0].endsWith(REMAKE) && !(resultItems.containsKey(resultKey(k)) ? resultItems.get(resultKey(k)) : "")
             .equals(reSummary(k)));
         String detail = k[2].isEmpty()
-            ? (files.lastError.isEmpty() ? k[4] + " is not on your discs: import them in CubeEvil4 first"
-                : "the discs cannot be read: " + files.lastError)
+            ? (files.lastError.isEmpty() ? t(R.string.studio_c_not_on, k[4])
+                : t(R.string.studio_c_discs_unread, files.lastError))
             : itemsChanged && k[0].endsWith(REMAKE) ? getString(R.string.studio_re_parts_changed)
-            : itemsChanged ? "converted with other items (" + resultItems.get(resultKey(k)) + ") · tap to convert with "
-                + xpsSummary(k[1])
-            : done != null ? "converted ✓" + (resultItems.containsKey(resultKey(k)) ? " (" + resultItems.get(resultKey(k)) + ")" : "")
-                + " · tap to view" + (k[0].endsWith(".mesh") ? " · long-press to convert again" : "")
-            : "tap to convert into " + k[3];
+            : itemsChanged ? t(R.string.studio_c_other_items, resultItems.get(resultKey(k)), xpsSummary(k[1]))
+            : done != null ? t(R.string.studio_converted) + (resultItems.containsKey(resultKey(k)) && !resultItems.get(resultKey(k)).isEmpty()
+                ? " (" + resultItems.get(resultKey(k)) + ")" : "")
+                + " · " + t(R.string.studio_tap_view) + (k[0].endsWith(".mesh") ? " · " + t(R.string.studio_hold_again) : "")
+            : t(R.string.studio_tap_convert, k[3]);
         String head = (k[0].equals(k[4]) ? k[0] : k[0] + " → " + k[4]) + " · " + character(k[4]);
         Button b = card(head, detail);
         if (k[0].endsWith(REMAKE)) {
@@ -885,7 +883,7 @@ public final class StudioActivity extends Activity {
         }
         b.setEnabled(!busy && !k[2].isEmpty());
         b.setOnClickListener(v -> {
-          if (results.containsKey(resultKey(k)) && k[0].endsWith(REMAKE_WEAPON)) toast(k[3] + " is converted; the view shows characters only");
+          if (results.containsKey(resultKey(k)) && k[0].endsWith(REMAKE_WEAPON)) toast(t(R.string.studio_c_weapon_done, k[3]));
           else if (itemsChanged) {
             List<String[]> one = new ArrayList<>();
             one.add(k);
@@ -920,10 +918,10 @@ public final class StudioActivity extends Activity {
           addReParts(k);
         }
       }
-      Button all = pill("Convert all", false);
+      Button all = pill(t(R.string.studio_c_all), false);
       all.setEnabled(!busy);
       all.setOnClickListener(v -> convert(new ArrayList<>(skins), null));
-      Button save = pill("Save as .zip", !results.isEmpty());
+      Button save = pill(t(R.string.studio_save_zip), !results.isEmpty());
       save.setEnabled(!busy && !results.isEmpty());
       save.setOnClickListener(v -> {
         android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
@@ -933,7 +931,7 @@ public final class StudioActivity extends Activity {
         try {
           startActivityForResult(i, SAVE_ZIP);
         } catch (Exception e) {
-          toast("No file picker: " + e.getMessage());
+          toast(t(R.string.studio_no_picker, e.getMessage()));
         }
       });
       LinearLayout actions = row();
@@ -941,7 +939,7 @@ public final class StudioActivity extends Activity {
       actions.addView(save, chip());
       content.addView(actions);
       if (!results.isEmpty()) {
-        content.addView(note("In CubeEvil4: menu (SELECT) › Mods › import the .zip, then switch the pack on."));
+        content.addView(note(t(R.string.studio_c_done_note)));
       }
     }
     if (convertLog.length() > 0) {
@@ -952,10 +950,13 @@ public final class StudioActivity extends Activity {
     }
   }
 
-  private static String character(String stem) {
-    for (String[] c : CHARACTERS) if (c[0].equals(stem)) return c[1];
-    for (String[] w : LEON_WEAPONS) if (w[0].equals(stem)) return w[1];
-    return stem.startsWith("em") ? "enemy" : "character";
+  private String character(String stem) {
+    for (String[] c : CHARACTERS)
+      if (c[0].equals(stem))
+        return c[1].replace("jacket", t(R.string.studio_ch_jacket)).replace("armour", t(R.string.studio_ch_armour))
+            .replace("2nd outfit", t(R.string.studio_ch_second)).replace("(outfit", "(" + t(R.string.studio_ch_outfit));
+    for (String[] w : LEON_WEAPONS) if (w[0].equals(stem)) return weaponWord(w[1]);
+    return t(stem.startsWith("em") ? R.string.studio_ch_enemy : R.string.studio_ch_character);
   }
 
   // a crash of the Studio's own code (Java) written to a file; shown at the top of the panel at the next start, to
@@ -1042,9 +1043,9 @@ public final class StudioActivity extends Activity {
       android.graphics.Bitmap b = paintBitmap(paintTpl, paintImage, 0);
       try (java.io.OutputStream os = getContentResolver().openOutputStream(data.getData(), "w")) {
         b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, os);
-        toast("Saved: " + displayName(data.getData()) + " (" + b.getWidth() + "×" + b.getHeight() + ")");
+        toast(t(R.string.studio_e_saved, displayName(data.getData())) + " (" + b.getWidth() + "×" + b.getHeight() + ")");
       } catch (Exception e) {
-        toast("Not saved: " + e.getMessage());
+        toast(t(R.string.studio_not_saved, e.getMessage()));
       }
     } else if (request == PICK_ANIM && data.getData() != null) {
       android.net.Uri u = data.getData();
@@ -1054,7 +1055,7 @@ public final class StudioActivity extends Activity {
         byte[] buf = new byte[1 << 16];
         for (int n; (n = in.read(buf)) > 0;) out.write(buf, 0, n);
       } catch (Exception e) {
-        toast("Cannot be read: " + e.getMessage());
+        toast(t(R.string.studio_cannot_read, e.getMessage()));
         return;
       }
       openEdit(tmp.getPath(), displayName(u));
@@ -1071,7 +1072,7 @@ public final class StudioActivity extends Activity {
         }
       }
       tmp.delete();
-      toast(why.isEmpty() ? "Saved: " + editName : "Not saved: " + why);
+      toast(why.isEmpty() ? t(R.string.studio_e_saved, editName) : t(R.string.studio_not_saved, why));
     } else if (request == SAVE_COPY && data.getData() != null && copyRel != null) {
       final android.net.Uri to = data.getData();
       final String rel = copyRel;
@@ -1089,14 +1090,17 @@ public final class StudioActivity extends Activity {
         }
         tmp.delete();
         final String w = why;
-        main.post(() -> toast(w.isEmpty() ? "Saved: " + rel : "Not saved: " + w));
+        main.post(() -> toast(w.isEmpty() ? t(R.string.studio_e_saved, rel) : t(R.string.studio_not_saved, w)));
       }, "studio-copy").start();
     }
   }
 
-  private void work(String what, Runnable job) {
+  private void work(String what, Runnable job) { work(what, 2, job, null); }
+
+  // `back`: the tab shown meanwhile and after; `after`: on the main thread once it is over
+  private void work(String what, int back, Runnable job, Runnable after) {
     busy = true;
-    showTab(2);
+    showTab(back);
     toast(what);
     new Thread(() -> {
       try {
@@ -1105,13 +1109,20 @@ public final class StudioActivity extends Activity {
         Log.e(TAG, what, t);
         log("error: " + t);
       }
-      main.post(() -> { busy = false; showTab(2); });
+      main.post(() -> {
+        busy = false;
+        showTab(back);
+        if (after != null) after.run();
+      });
     }, "studio-convert").start();
   }
 
   // the picked files (a .zip, or .udas / .pack files, packed with .lfs or not) into cache/convert
   private void importMod(List<android.net.Uri> picked) {
-    work("Reading the mod…", () -> {
+    final boolean forPiece = pieceImport;  // picked from the model editor: back there, with the list of models open
+    pieceImport = false;
+    keepEdited();
+    work(t(R.string.studio_reading_mod), forPiece ? 3 : 2, () -> {
       convertDir = new java.io.File(getCacheDir(), "convert");
       deleteTree(convertDir);
       java.io.File udas = new java.io.File(convertDir, "udas"), packs = new java.io.File(convertDir, "packs");
@@ -1321,7 +1332,7 @@ public final class StudioActivity extends Activity {
         log("No em/plXX.udas, .dff, .fbx or RE4 Remake .mesh in what was picked: this converts UHD skins of the PC release, "
             + "GTA San Andreas ped skins, rigged .fbx models and outfits of the RE4 Remake.");
       }
-    });
+    }, forPiece ? this::chooseSource : null);
   }
 
   // each PC skin against the disc archives it goes into (several for PC_ONLY); again when the discs could not be read
@@ -1463,7 +1474,7 @@ public final class StudioActivity extends Activity {
   }
 
   private void convert(List<String[]> which, String preview) {
-    work("Converting…", () -> {
+    work(t(R.string.studio_c_converting), () -> {
       java.io.File packDir = new java.io.File(convertDir, "packs"), out = new java.io.File(convertDir, "out");
       String[] packNames = packDir.list();
       List<String> packs = new ArrayList<>();
@@ -1478,7 +1489,7 @@ public final class StudioActivity extends Activity {
           continue;
         }
         if (which.size() > 1) {
-          final String step = "Converting " + n + " of " + which.size() + "…";
+          final String step = t(R.string.studio_c_step, n, which.size());
           main.post(() -> toast(step));
         }
         java.io.File disc = new java.io.File(convertDir, "disc_" + k[3]);
@@ -1505,6 +1516,7 @@ public final class StudioActivity extends Activity {
         log(r.substring(r.indexOf('\n') + 1).trim());
         if (ok) {
           results.put(resultKey(k), dest.getAbsolutePath());
+          main.post(() -> historyDrop(dest.getPath()));  // converted anew: the steps back were of the old file
           if (firstDone == null && !k[0].endsWith(REMAKE_WEAPON)) firstDone = resultKey(k);
         }
       }
@@ -1642,7 +1654,7 @@ public final class StudioActivity extends Activity {
 
   // the pack the game imports: <mod>/em/plXX.drs (Mods › import)
   private void saveZip(android.net.Uri uri) {
-    work("Saving…", () -> {
+    work(t(R.string.studio_c_saving), () -> {
       String folder = modName.replaceAll("[^A-Za-z0-9 _.-]", "").trim();
       if (folder.isEmpty()) folder = "UHD skin";
       try (java.io.OutputStream os = getContentResolver().openOutputStream(uri, "w");
@@ -1712,16 +1724,11 @@ public final class StudioActivity extends Activity {
   // turned on X, Y, Z (or the body moved) over a range of frames with a soft edge; the speed changes; undo; the result
   // is saved as a .dat for the mod pack's melee folder.
   private static final int PICK_ANIM = 44, SAVE_ANIM = 45;
-  // Leon's bones by their part number (the game's skeleton of pl00 .. pl10)
-  private static final String[] LEON_BONES = {
-      "Root", "Waist", "Spine", "Chest", "Head", "R clavicle", "", "R upper arm", "R forearm", "R twist", "R hand",
-      "L clavicle", "", "L upper arm", "L forearm", "L twist", "L hand", "Hips", "R thigh", "R calf", "R foot",
-      "R toe", "L thigh", "L calf", "L foot", "L toe", "", "Jaw"};
   private String editName = "";      // the open archive's file name ("" none)
   private String[] editClips = {};
   private int editClip = -1;          // index into editClips
   private int editPart = 3;           // the bone (part number); -1 the body's position (root, mm); -10 - k IK target k
-  private static final String[] IK_ENDS = {"IK: right hand", "IK: left hand", "IK: right foot", "IK: left foot"};
+  private static final int IK_ENDS = 4;  // the hands, the feet (studio_e_ik)
   private final float[] editDelta = new float[3];  // degrees, or mm for the body
   private int editFrom = 0, editTo = -1, editFade = 8, editSpeedPct = 100;
   private int editGizmo = 2;          // the gizmo: 1 move (hands, feet, the root: IK), 2 turn
@@ -1758,11 +1765,12 @@ public final class StudioActivity extends Activity {
   private int dragAxis = -1;          // the gizmo axis being dragged
   private float dragX0, dragY0, dragAmount;
 
-  private static String boneName(int part) {
-    if (part <= -10) return IK_ENDS[-10 - part];
-    if (part < 0) return "Body position";
-    String n = part < LEON_BONES.length ? LEON_BONES[part] : "";
-    return n.isEmpty() ? "Bone " + part : n + " (" + part + ")";
+  private String boneName(int part) {
+    if (part <= -10) return t(R.string.studio_e_ik).split("\\|")[-10 - part];
+    if (part < 0) return t(R.string.studio_e_body);
+    String[] bones = t(R.string.studio_e_bones).split("\\|", -1);
+    String n = part < bones.length ? bones[part] : "";
+    return n.isEmpty() ? t(R.string.studio_e_bone) + " " + part : n + " (" + part + ")";
   }
 
   private int clipEntry() { return editClip < 0 ? -1 : Integer.parseInt(editClips[editClip].split("\\|", 4)[0]); }
@@ -1770,7 +1778,7 @@ public final class StudioActivity extends Activity {
   private int clipCode() { return editClip < 0 ? -1 : Integer.parseInt(editClips[editClip].split("\\|", 4)[2]); }
   private String clipLabel(int i) {
     String[] c = editClips[i].split("\\|", 4);
-    return c[3] + " · " + c[1] + " frames";
+    return t(R.string.studio_e_clip, c[3], c[1]);
   }
 
   // the weapon in the hand for a weapon's animation (DevJunior, 26.11.2026: "the animations with weapons do not show:
@@ -1797,7 +1805,7 @@ public final class StudioActivity extends Activity {
     // the gun model: entry 2 of the handguns' archives, entry 1 of the shotgun's
     int bin = pick == 4 ? 1 : 2;
     String why = StudioBridge.editWeapon(path, path.isEmpty() ? "" : rel.substring(rel.lastIndexOf('/') + 1), bin, -1);
-    if (!why.isEmpty()) toast("Weapon: " + why);
+    if (!why.isEmpty()) toast(t(R.string.studio_w_weapon) + ": " + why);
     shownWeapon = path.isEmpty() ? "" : want;
   }
 
@@ -1827,7 +1835,7 @@ public final class StudioActivity extends Activity {
           dragY0 = y;
           dragAmount = 0;
           playing = false;
-          play.setText("Play");
+          play.setText(t(R.string.studio_v_play));
           return true;
         }
         if (hit >= 0) {
@@ -1868,7 +1876,7 @@ public final class StudioActivity extends Activity {
     if (editGizmo == 1) {
       int end = part == 10 ? 0 : part == 16 ? 1 : part == 20 ? 2 : part == 24 ? 3 : -1;
       if (part != 0 && end < 0) {
-        toast("Move works on the hands, the feet and the root: use Turn");
+        toast(t(R.string.studio_e_move_only));
         return;
       }
       // the hand's or foot's IK keys apart from the turns of its bones
@@ -1945,8 +1953,7 @@ public final class StudioActivity extends Activity {
         + "the pack's melee/combat.cfg the next time a move starts (no restart)."));
     if (!modelLoaded || ganadoShown) {
       String leon = discFile("em/pl00.drs");
-      Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model the "
-          + "moves play on");
+      Button load = card(t(R.string.studio_e_load), leon == null ? t(R.string.studio_e_load_first) : t(R.string.studio_e_load_detail));
       load.setEnabled(leon != null);
       load.setOnClickListener(v -> { ganadoShown = false; openArchive(leon, "pl00.drs"); if (modelLoaded) showTab(4); });
       content.addView(load, item());
@@ -2163,7 +2170,7 @@ public final class StudioActivity extends Activity {
     frame = 0;
     length = StudioBridge.motionLength();
     playing = true;
-    play.setText("Pause");
+    play.setText(t(R.string.studio_v_pause));
     tx = 0;
     ty = 900;
     tz = 500;
@@ -2373,7 +2380,7 @@ public final class StudioActivity extends Activity {
           if (c.entry == ganPreview) {
             frame = c.hit;
             playing = false;
-            play.setText("Play");
+            play.setText(t(R.string.studio_v_play));
             info.setText(c.name + " · the blow on frame " + c.hit);
           }
         }
@@ -2564,7 +2571,7 @@ public final class StudioActivity extends Activity {
     frame = 0;
     length = StudioBridge.motionLength();
     playing = true;
-    play.setText("Pause");
+    play.setText(t(R.string.studio_v_pause));
     info.setText(c.name + " · " + StudioBridge.info());
     showTab(4);
   }
@@ -2723,8 +2730,7 @@ public final class StudioActivity extends Activity {
         + "blow (the menu's \"Fists and kicks\"); the game reads the pack's melee/fists.cfg while it runs."));
     if (!modelLoaded || ganadoShown) {
       String leon = discFile("em/pl00.drs");
-      Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model the "
-          + "blows play on");
+      Button load = card(t(R.string.studio_e_load), leon == null ? t(R.string.studio_e_load_first) : t(R.string.studio_e_load_detail));
       load.setEnabled(leon != null);
       load.setOnClickListener(v -> { ganadoShown = false; openArchive(leon, "pl00.drs"); if (modelLoaded) showTab(4); });
       content.addView(load, item());
@@ -3059,7 +3065,7 @@ public final class StudioActivity extends Activity {
     frame = fistStart(t, c);
     length = StudioBridge.motionLength();
     playing = true;
-    play.setText("Pause");
+    play.setText(t(R.string.studio_v_pause));
     info.setText((slot == FIST_COUNTER ? "Counter" : "Blow " + (slot + 1)) + " · " + c.name + " · hit on "
         + fistHit(t, c));
   }
@@ -3071,7 +3077,7 @@ public final class StudioActivity extends Activity {
     if (StudioBridge.motionLength() != c.last || length != c.last) previewFist(fistSlot);
     frame = fistHit(fistTune[fistSlot], c);
     playing = false;
-    play.setText("Play");
+    play.setText(t(R.string.studio_v_play));
   }
 
   private void playFistCombo() {
@@ -3100,7 +3106,7 @@ public final class StudioActivity extends Activity {
     frame = fistStart(t, c);
     length = StudioBridge.motionLength();
     playing = true;
-    play.setText("Pause");
+    play.setText(t(R.string.studio_v_pause));
     info.setText("The combo: " + combo.clips.size() + " blows");
     fistsCombo = combo;
   }
@@ -3131,7 +3137,7 @@ public final class StudioActivity extends Activity {
       frame = end;
       playing = false;
       fistsCombo = null;
-      main.post(() -> play.setText("Play"));
+      main.post(() -> play.setText(t(R.string.studio_v_play)));
     }
   }
 
@@ -3321,8 +3327,7 @@ public final class StudioActivity extends Activity {
         + "through a dodge (a perfect dodge)."));
     if (!modelLoaded || ganadoShown) {
       String leon = discFile("em/pl00.drs");
-      Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model the "
-          + "camera looks at");
+      Button load = card(t(R.string.studio_e_load), leon == null ? t(R.string.studio_e_load_first) : t(R.string.studio_e_load_detail));
       load.setEnabled(leon != null);
       load.setOnClickListener(v -> { ganadoShown = false; openArchive(leon, "pl00.drs"); if (modelLoaded) showTab(4); });
       content.addView(load, item());
@@ -3590,7 +3595,18 @@ public final class StudioActivity extends Activity {
   private float[] pMove = {0, 0, 0}, pSize = {1, 1, 1}, pTurn = {1, 0, 0, 0, 1, 0, 0, 0, 1};
   private float[] dragMove, dragSize, dragTurn;
   private TextView placeInfo;
-  private final List<java.io.File> pieceUndo = new ArrayList<>();
+  // (01.01.2027) the steps back and forward of each outfit's file, apart: one list for all put an outfit's old file in
+  // another's place
+  private static final class History {
+    final List<java.io.File> undo = new ArrayList<>(), redo = new ArrayList<>();
+  }
+  private static final int STEPS = 12;
+  private final java.util.Map<String, History> histories = new java.util.HashMap<>();
+  private int historyNo;
+  private boolean sizeOpen;       // the list of what takes the room is shown
+  private String[] rawSource;     // a model not converted yet, picked to take pieces from (a row as `skins`)
+  private final java.util.Set<String> rawPicked = new java.util.LinkedHashSet<>();  // its pieces "<mesh file>|<material>"
+  private boolean pieceImport;    // the mod picker was opened from the model editor
   private static final int PICK_SOURCE = 49;
 
   private void showModelEdit() {
@@ -3617,7 +3633,9 @@ public final class StudioActivity extends Activity {
       content.addView(copy, item());
       return;
     }
+    outfitBar(path);
     TextView head = text(t(R.string.studio_pic_head, viewFile), 14, TEXT, true);
+    head.setPadding(0, dp(8), 0, dp(2));
     content.addView(head);
     String[] list = StudioBridge.paintList();
     boolean selectedThere = false;
@@ -3713,7 +3731,16 @@ public final class StudioActivity extends Activity {
     });
     r1.addView(matte, chip());
     r1.addView(reset, chip());
-    content.addView(r1);
+    if (paintShown.getWidth() >= 32 && paintShown.getHeight() >= 32) {
+      final int halfTpl = paintTpl, halfImage = paintImage;
+      Button half = pill(t(R.string.studio_half), false);
+      half.setOnClickListener(v -> {
+        String[] sizes = sizes();
+        pictureHalf(halfTpl, halfImage, sizes.length == 0 ? 0 : Long.parseLong(sizes[0].split("\t")[0]));
+      });
+      r1.addView(half, chip());
+    }
+    content.addView(wrap(r1));
     content.addView(note(t(R.string.studio_shine_note)));
 
     LinearLayout r2 = row();
@@ -3855,6 +3882,7 @@ public final class StudioActivity extends Activity {
     java.io.File dir = new java.io.File(getFilesDir(), "edited");
     dir.mkdirs();
     java.io.File dest = new java.io.File(dir, viewFile.isEmpty() ? "outfit.drs" : viewFile);
+    historyDrop(dest.getPath());
     String why = archivePath != null ? files.copy(archivePath, dest) : "the outfit's file is not known";
     if (!why.isEmpty()) {
       toast(t(R.string.studio_cannot_copy, why));
@@ -3889,8 +3917,7 @@ public final class StudioActivity extends Activity {
       toast(t(R.string.studio_not_saved, r));
       return;
     }
-    java.io.File target = new java.io.File(path);
-    if (!tmp.renameTo(target)) {
+    if (!historyPut(path, tmp)) {
       tmp.delete();
       toast(t(R.string.studio_not_saved, t(R.string.studio_file_not_replaced)));
       return;
@@ -4071,17 +4098,7 @@ public final class StudioActivity extends Activity {
     }
     pieceWorkPath = path;
     pieceWorkName = viewFile;
-    LinearLayout topRow = row();
-    if (!pieceUndo.isEmpty()) {
-      Button undo = pill(t(R.string.studio_undo, pieceUndo.size()), false);
-      undo.setOnClickListener(v -> pieceUndoLast());
-      topRow.addView(undo, chip());
-    }
-    long size = new java.io.File(path).length();
-    TextView mb = text("  " + t(R.string.studio_size_mb, viewFile, String.format(Locale.ROOT, "%.2f", size / 1048576.0))
-        + (size > 6291456 + 0x400 ? t(R.string.studio_too_big) : ""), 12, size > 6291456 + 0x400 ? ACCENT : DIM, false);
-    topRow.addView(mb);
-    content.addView(topRow);
+    outfitBar(path);
     packRow(path);
 
     // the parts on the view, by "model:colour"
@@ -4146,7 +4163,7 @@ public final class StudioActivity extends Activity {
         acts.addView(in, chip());
       }
       Button off = pill(t(R.string.studio_take_off), false);
-      off.setOnClickListener(v -> pieceChange(o -> StudioBridge.pieceHide(entry, new int[] {colour}, o),
+      off.setOnClickListener(v -> pieceChange(o -> StudioBridge.pieceRemove(entry, tpl, new int[] {colour}, o),
           t(R.string.studio_taken_off, name), null));
       acts.addView(off, chip());
       HorizontalScrollView as = new HorizontalScrollView(this);
@@ -4395,12 +4412,25 @@ public final class StudioActivity extends Activity {
     content.addView(shRow);
     shapeLive();
 
+    // (DevJunior, 01.01.2027: "ponle en la opción de cabeza … que pueda tomar cabeza de otros modelos instalados que yo
+    // quiera") another model's head, face and hair in place of this outfit's
+    if (viewFile.toLowerCase(Locale.ROOT).startsWith("pl")) {
+      pieceSection(t(R.string.studio_head_title));
+      content.addView(note(t(R.string.studio_head_note)));
+      sourcePill();
+      if (rawSource != null) content.addView(note(t(R.string.studio_head_raw)));
+      if (sourceParts.length > 0) {
+        final String whose = sourceName;
+        Button put = card(t(R.string.studio_head_go), whose);
+        put.setOnClickListener(v -> pieceChangeSlow(StudioBridge::headTake, t(R.string.studio_head_done, whose),
+            x -> { if (x.startsWith("ok\nstill")) main.post(() -> toast(t(R.string.studio_head_still))); }));
+        content.addView(put, item());
+      }
+    }
+
     // 4 · a piece of another outfit put on
     pieceSection(t(R.string.studio_put));
-    // (DevJunior, 10.12.2026: "Modelos nuevos directo") a model file to take pieces from: converted first
-    Button fromFile = card(t(R.string.studio_put_from_file), t(R.string.studio_put_from_file_detail));
-    fromFile.setOnClickListener(v -> showTab(2));
-    content.addView(fromFile, item());
+    sourcePill();
     // (DevJunior, 11.12.2026: "me falta el accesorio de las balas") pieces the Studio makes
     TextView acc = text(t(R.string.studio_bullets), 13, TEXT, true);
     acc.setPadding(0, dp(8), 0, 0);
@@ -4429,34 +4459,6 @@ public final class StudioActivity extends Activity {
       pieceChange(o -> StudioBridge.accessoryBullets(e, et, n, sp, h, sz, o), t(R.string.studio_bullets_done, n), null);
     });
     content.addView(bulletsGo, item());
-    LinearLayout src = row();
-    for (String pl : new String[] {"pl00", "pl08", "pl09", "pl10"}) {
-      final String rel = discFile("em/" + pl + ".drs");
-      if (rel == null) continue;
-      Button b = pill(t(R.string.studio_put_leon, pl), sourceName.equals(pl + ".drs"));
-      b.setOnClickListener(v -> sourceFromRel(rel, pl + ".drs"));
-      src.addView(b, chip());
-    }
-    for (java.util.Map.Entry<String, String> r : results.entrySet()) {
-      final String file = r.getValue();
-      final int nl = r.getKey().indexOf('\n');
-      final String label = (nl > 0 ? r.getKey().substring(0, nl) : r.getKey()).replaceAll("\\.[A-Za-z0-9]+$", "");
-      Button b = pill(label + " · " + new java.io.File(file).getName(), sourceName.equals(file));
-      b.setAllCaps(false);
-      b.setOnClickListener(v -> sourceFromFile(file, new java.io.File(file).getName(), file));
-      src.addView(b, chip());
-    }
-    Button phone = pill(t(R.string.studio_put_phone), false);
-    phone.setOnClickListener(v -> {
-      android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
-      i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
-      i.setType("*/*");
-      try { startActivityForResult(i, PICK_SOURCE); } catch (Exception e) { toast(t(R.string.studio_no_picker, e.getMessage())); }
-    });
-    src.addView(phone, chip());
-    HorizontalScrollView ss = new HorizontalScrollView(this);
-    ss.addView(src);
-    content.addView(ss);
     // (DevJunior, 11.12.2026: "no me deja quitar las manos que traen y modificarlas por otras") Leon's eight hands apart
     // from the body (open, fist, on the weapon ...): all of them at once, from the source or away
     if (isLeonOutfit()) {
@@ -4480,6 +4482,10 @@ public final class StudioActivity extends Activity {
       HorizontalScrollView hs = new HorizontalScrollView(this);
       hs.addView(hr);
       content.addView(hs);
+    }
+    if (rawSource != null) {
+      rawSection();
+      return;
     }
     if (sourceParts.length == 0) {
       content.addView(note(t(R.string.studio_put_pick_source)));
@@ -4586,6 +4592,19 @@ public final class StudioActivity extends Activity {
     String n = new java.io.File(StudioBridge.archivePath()).getName().toLowerCase(java.util.Locale.ROOT);
     for (String pl : GTA_ON) if (n.startsWith(pl) || n.contains(pl + ".")) return true;
     return false;
+  }
+
+  // the game's weapons go by their names; the plain words in the phone's language
+  private String weaponWord(String name) {
+    switch (name) {
+      case "Handgun": return t(R.string.studio_wn_handgun);
+      case "Shotgun": return t(R.string.studio_wn_shotgun);
+      case "Rifle": return t(R.string.studio_wn_rifle);
+      case "Semi-auto rifle": return t(R.string.studio_wn_semi);
+      case "Riot gun": return t(R.string.studio_wn_riot);
+      case "Red9 set": return t(R.string.studio_wn_red9);
+      default: return name;
+    }
   }
 
   private String t(int id, Object... args) { return args.length == 0 ? getString(id) : getString(id, args); }
@@ -4842,7 +4861,7 @@ public final class StudioActivity extends Activity {
         dragSize = pSize.clone();
         dragTurn = pTurn.clone();
         playing = false;
-        play.setText("Play");
+        play.setText(t(R.string.studio_v_play));
         return true;
       }
       case MotionEvent.ACTION_MOVE: {
@@ -4956,7 +4975,6 @@ public final class StudioActivity extends Activity {
   // (`done`: run once it is in, before the outfit is shown again)
   private void pieceChange(PieceOp op, String what, Runnable done) {
     final String path = StudioBridge.archivePath();
-    java.io.File target = new java.io.File(path);
     java.io.File tmp = new java.io.File(path + ".change");
     String r = op.run(tmp.getPath());
     if (!r.startsWith("ok\n")) {
@@ -4964,12 +4982,10 @@ public final class StudioActivity extends Activity {
       toast(t(R.string.studio_not_done, r.contains("another skeleton") ? t(R.string.studio_put_other_skeleton) : r));
       return;
     }
-    java.io.File keep = new java.io.File(path + ".undo" + pieceUndo.size());
-    if (!target.renameTo(keep) || !tmp.renameTo(target)) {
+    if (!historyPut(path, tmp)) {
       toast(t(R.string.studio_not_done, t(R.string.studio_file_not_replaced)));
       return;
     }
-    pieceUndo.add(keep);
     log("model editor: " + what + "\n" + r.substring(3).trim());
     if (done != null) done.run();
     StudioBridge.shapePreview(null, null, -1, -1, null);
@@ -4978,19 +4994,398 @@ public final class StudioActivity extends Activity {
     packSave(true);
   }
 
-  private void pieceUndoLast() {
-    if (pieceUndo.isEmpty()) return;
+  // as pieceChange for what takes a while: the panel says so meanwhile, the change is put in when it is ready
+  private void pieceChangeSlow(PieceOp op, String what, java.util.function.Consumer<String> done) {
+    if (busy) return;
     final String path = StudioBridge.archivePath();
-    java.io.File keep = pieceUndo.remove(pieceUndo.size() - 1);
-    java.io.File target = new java.io.File(path);
-    if (!target.delete() || !keep.renameTo(target)) {
+    final java.io.File tmp = new java.io.File(path + ".change");
+    final String[] r = {"?"};
+    work(t(R.string.studio_working), 3, () -> r[0] = op.run(tmp.getPath()), () -> {
+      if (!path.equals(StudioBridge.archivePath())) {  // another model opened meanwhile
+        tmp.delete();
+        return;
+      }
+      pieceChange(out -> r[0], what, done == null ? null : () -> done.accept(r[0]));
+    });
+  }
+
+  private History history(String path) {
+    History h = histories.get(path);
+    if (h == null) {
+      histories.put(path, h = new History());
+      java.io.File f = new java.io.File(path);  // steps of an earlier run: their order is not known any more
+      java.io.File[] old = f.getParentFile() == null ? null : f.getParentFile().listFiles();
+      if (old != null) for (java.io.File o : old) if (o.getName().startsWith(f.getName() + ".step")) o.delete();
+    }
+    return h;
+  }
+
+  private void historyDrop(String path) {
+    History h = histories.remove(path);
+    if (h == null) return;
+    for (java.io.File f : h.undo) f.delete();
+    for (java.io.File f : h.redo) f.delete();
+  }
+
+  // `next` in the place of the outfit's file, which is kept for Undo
+  private boolean historyPut(String path, java.io.File next) {
+    History h = history(path);
+    java.io.File target = new java.io.File(path), keep = new java.io.File(path + ".step" + historyNo++);
+    if (!target.renameTo(keep)) return false;
+    if (!next.renameTo(target)) {
+      keep.renameTo(target);
+      return false;
+    }
+    h.undo.add(keep);
+    while (h.undo.size() > STEPS) h.undo.remove(0).delete();
+    for (java.io.File f : h.redo) f.delete();
+    h.redo.clear();
+    return true;
+  }
+
+  private void historyStep(boolean back) {
+    final String path = StudioBridge.archivePath();
+    History h = history(path);
+    List<java.io.File> from = back ? h.undo : h.redo, to = back ? h.redo : h.undo;
+    if (from.isEmpty()) return;
+    java.io.File next = from.get(from.size() - 1), target = new java.io.File(path),
+        keep = new java.io.File(path + ".step" + historyNo++);
+    if (!target.renameTo(keep)) {
       toast(t(R.string.studio_cannot_undo));
       return;
     }
+    if (!next.renameTo(target)) {
+      keep.renameTo(target);
+      toast(t(R.string.studio_cannot_undo));
+      return;
+    }
+    from.remove(from.size() - 1);
+    to.add(keep);
     StudioBridge.shapePreview(null, null, -1, -1, null);
     paintReopen(path);
-    toast(t(R.string.studio_undone));
+    toast(t(back ? R.string.studio_undone : R.string.studio_redone));
     packSave(true);
+  }
+
+  // Undo, Redo, and how much of the game's place for a character the outfit takes, with what takes the most
+  private void outfitBar(String path) {
+    History h = history(path);
+    if (!h.undo.isEmpty() || !h.redo.isEmpty()) {
+      LinearLayout steps = row();
+      Button undo = pill(t(R.string.studio_undo, h.undo.size()), false), redo = pill(t(R.string.studio_redo, h.redo.size()), false);
+      undo.setEnabled(!h.undo.isEmpty());
+      redo.setEnabled(!h.redo.isEmpty());
+      undo.setAlpha(h.undo.isEmpty() ? 0.4f : 1);
+      redo.setAlpha(h.redo.isEmpty() ? 0.4f : 1);
+      undo.setOnClickListener(v -> historyStep(true));
+      redo.setOnClickListener(v -> historyStep(false));
+      steps.addView(undo, chip());
+      steps.addView(redo, chip());
+      content.addView(steps);
+    }
+    String[] sizes = sizes();
+    if (sizes.length == 0) return;
+    String[] all = sizes[0].split("\t");
+    final long used = Long.parseLong(all[0]), most = Long.parseLong(all[1]);
+    final boolean character = viewFile.toLowerCase(Locale.ROOT).startsWith("pl");
+    final boolean over = character && used > most;
+    content.addView(text(character ? t(R.string.studio_room, viewFile, mb(used), mb(most)) + (over ? t(R.string.studio_room_over) : "")
+        : t(R.string.studio_size_mb, viewFile, mb(used)), 12, over ? 0xFFE05A4A : DIM, over));
+    if (character) {
+      LinearLayout bar = new LinearLayout(this);
+      bar.setBackground(round(CARD, 0));
+      View fill = new View(this);
+      fill.setBackground(round(over ? 0xFFE05A4A : ACCENT, 0));
+      float share = Math.max(0.01f, Math.min(1f, used / (float) most));
+      bar.addView(fill, new LinearLayout.LayoutParams(0, dp(6), share));
+      bar.addView(new View(this), new LinearLayout.LayoutParams(0, dp(6), 1f - share));
+      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
+      lp.setMargins(0, dp(4), 0, dp(4));
+      content.addView(bar, lp);
+    }
+    LinearLayout r = row();
+    Button what = pill(t(R.string.studio_room_what) + (sizeOpen ? " ▾" : "…"), sizeOpen);
+    what.setOnClickListener(v -> { sizeOpen = !sizeOpen; showTab(3); });
+    r.addView(what, chip());
+    if (character) {
+      Button tidy = pill(t(R.string.studio_room_tidy), false);
+      tidy.setOnClickListener(v -> pieceChangeSlow(StudioBridge::tidy, t(R.string.studio_room_tidied), x -> roomGiven(used)));
+      r.addView(tidy, chip());
+    }
+    content.addView(wrap(r));
+    if (!sizeOpen) return;
+    content.addView(note(t(R.string.studio_room_note)));
+    for (int i = 1; i < sizes.length && i <= 12; i++) {
+      final String[] f = sizes[i].split("\t", -1);
+      if (f.length < 6) continue;
+      final int entry = Integer.parseInt(f[1]), image = Integer.parseInt(f[2]), w = Integer.parseInt(f[3]), hh = Integer.parseInt(f[4]);
+      LinearLayout line = row();
+      StringBuilder names = new StringBuilder();
+      for (String n : f[5].split(", ")) names.append(names.length() > 0 ? ", " : "").append(slotName(n));
+      if (image >= 0) {
+        android.widget.ImageView thumb = new android.widget.ImageView(this);
+        thumb.setImageBitmap(paintBitmap(entry, image, 64));
+        line.addView(thumb, new LinearLayout.LayoutParams(dp(36), dp(36)));
+      }
+      line.addView(text("  " + mb(Long.parseLong(f[0])) + " MB · " + (image < 0 ? t(R.string.studio_room_model, names)
+          : t(R.string.studio_pic_item, image, f[3], f[4]) + "\n  " + names), 12, TEXT, false),
+          new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+      if (image >= 0 && w >= 32 && hh >= 32) {
+        Button half = pill(t(R.string.studio_half), false);
+        half.setOnClickListener(v -> pictureHalf(entry, image, used));
+        line.addView(half, chip());
+      }
+      content.addView(line, item());
+    }
+  }
+
+  // (read again only when the outfit's file changed: each tap builds the panel anew)
+  private String sizesOf = "";
+  private String[] sizesNow = {};
+
+  private String[] sizes() {
+    java.io.File f = new java.io.File(StudioBridge.archivePath());
+    String key = f.getPath() + "|" + f.length() + "|" + f.lastModified() + "|" + historyNo;
+    if (!key.equals(sizesOf)) {
+      sizesNow = StudioBridge.sizeList();
+      sizesOf = key;
+    }
+    return sizesNow;
+  }
+
+  private static String mb(long bytes) { return String.format(Locale.ROOT, "%.2f", bytes / 1048576.0); }
+
+  private void pictureHalf(int tpl, int image, long before) {
+    pieceChange(o -> StudioBridge.pictureHalf(tpl, image, o), t(R.string.studio_halved, image), () -> main.post(() -> roomGiven(before)));
+  }
+
+  // how much room a change gave back
+  private void roomGiven(long before) {
+    main.post(() -> {
+      String[] sizes = sizes();
+      if (sizes.length == 0) return;
+      long now = Long.parseLong(sizes[0].split("\t")[0]);
+      toast(now < before ? t(R.string.studio_room_given, mb(before - now)) : t(R.string.studio_room_none));
+    });
+  }
+
+  // ---- where pieces and heads are taken from: every character's model the Studio can read (DevJunior, 01.01.2027: "que
+  // pueda tomar cabeza de otros modelos instalados que yo quiera"; "cuando están sin convertir no me deja tomar una en
+  // específico")
+  private void chooseSource() {
+    if (busy) return;
+    final List<String> names = new ArrayList<>();
+    final List<Runnable> acts = new ArrayList<>();
+    List<String[]> found = new ArrayList<>();  // rel, file, pack
+    java.util.Set<String> onDisc = new java.util.HashSet<>();
+    for (StudioFiles.Item p : files.list("mods")) {
+      if (!p.dir) continue;
+      collect("mods/" + p.name + "/em", p.name, found);
+      collect("mods/" + p.name + "/files/em", p.name, found);
+    }
+    for (String disc : new String[] {"disc1", "disc2"}) collect(disc + "/files/em", "", found);
+    // models opened in Convert: piece by piece, converted or not
+    java.util.Set<String> seen = new java.util.HashSet<>();
+    for (String[] u : udasFiles) {
+      if (u[0].endsWith(REMAKE_WEAPON) || !seen.add(u[0] + "\n" + u[1])) continue;
+      names.add(t(R.string.studio_src_raw, u[0].replaceAll("\\.(dff|fbx|mesh)$", "")));
+      acts.add(() -> rawOpen(u));
+    }
+    for (java.util.Map.Entry<String, String> e : results.entrySet()) {
+      final String file = e.getValue();
+      if (!new java.io.File(file).getName().startsWith("pl") || e.getKey().indexOf('\n') < 0) continue;
+      final String label = e.getKey().substring(0, e.getKey().indexOf('\n')) + " · " + new java.io.File(file).getName();
+      names.add(t(R.string.studio_src_converted, label));
+      acts.add(() -> sourceShow(file, new java.io.File(file).getName(), label));
+    }
+    for (String[] f : found) {
+      String stem = f[1].toLowerCase(Locale.ROOT).replaceAll("\\..*$", "");
+      boolean known = false;
+      for (String[] c : CHARACTERS) known |= c[0].equals(stem);
+      if (!known || (f[2].isEmpty() && !onDisc.add(stem))) continue;
+      final String label = (f[2].isEmpty() ? t(R.string.studio_src_disc) : f[2]) + " · " + character(stem) + " (" + stem + ")";
+      names.add(label);
+      acts.add(() -> sourceFromRel(f[0], f[1], label));
+    }
+    names.add(t(R.string.studio_put_phone));
+    acts.add(() -> {
+      android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+      i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+      i.setType("*/*");
+      try { startActivityForResult(i, PICK_SOURCE); } catch (Exception e) { toast(t(R.string.studio_no_picker, e.getMessage())); }
+    });
+    names.add(t(R.string.studio_src_import));
+    acts.add(() -> {
+      pieceImport = true;
+      pickMod();
+    });
+    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle(t(R.string.studio_src_title))
+        .setItems(names.toArray(new String[0]), (d, i) -> acts.get(i).run()).create());
+  }
+
+  // the model pieces are taken from, and the button for another
+  private void sourcePill() {
+    Button b = card(t(R.string.studio_src_choose), rawSource != null ? rawSource[0]
+        : sourceParts.length > 0 ? sourceName : t(R.string.studio_src_none));
+    b.setOnClickListener(v -> chooseSource());
+    content.addView(b, item());
+  }
+
+  // a model of Convert as a row for the outfit being edited: put on that character's own archive of the disc
+  private String[] rawRow(String[] u) {
+    boolean any = u[0].endsWith(".dff") || u[0].endsWith(".fbx") || u[0].endsWith(".mesh") || u[0].endsWith(REMAKE);
+    String stem = viewFile.toLowerCase(Locale.ROOT).replaceAll("\\..*$", "");
+    boolean takes = false;
+    for (String[] on : new String[][] {GTA_ON, ASHLEY_ON, ADA_ON}) takes |= java.util.Arrays.asList(on).contains(stem);
+    if (any && takes)
+      for (String ext : new String[] {".drs", ".das"}) {
+        String rel = discFile("em/" + stem + ext);
+        if (rel != null) return new String[] {u[0], u[1], rel, stem + ext, stem, ""};
+      }
+    for (String[] k : skins) if (k[0].equals(u[0]) && k[1].equals(u[1]) && !k[2].isEmpty()) return k;
+    return null;
+  }
+
+  private void rawOpen(String[] u) {
+    String[] k = rawRow(u);
+    if (k == null) {
+      toast(t(R.string.studio_raw_no_disc));
+      return;
+    }
+    if (!k[0].endsWith(REMAKE)) {  // no list of pieces before converting: whole, then its parts
+      rawConvert(k, null);
+      return;
+    }
+    rawSource = k;
+    rawPicked.clear();
+    sourceParts = new String[0];
+    sourceName = "";
+    sourcePicked.clear();
+    showTab(3);
+  }
+
+  // an RE4 Remake outfit's pieces, before converting: the ones picked are converted alone, at the size and place they
+  // have on the whole outfit
+  private void rawSection() {
+    final String[] k = rawSource;
+    final String key = rePartsKey(k);
+    addReCostumes(k);
+    if (!reParts.containsKey(key)) {
+      content.addView(note(t(R.string.studio_re_parts_reading)));
+      main.post(() -> {
+        if (busy || tab != 3 || rawSource != k || reParts.containsKey(key)) return;
+        rawPicked.clear();
+        work(t(R.string.studio_re_parts_reading), 3, () -> {
+          String[] list = StudioBridge.reParts(k[1].split("\n"), k[3], reCostume.containsKey(key) ? reCostume.get(key) : "");
+          reParts.put(key, list == null ? new String[0] : list);
+        }, null);
+      });
+      return;
+    }
+    String[] parts = reParts.get(key);
+    if (parts.length == 0) content.addView(note(t(R.string.studio_re_parts_none)));
+    else content.addView(note(t(R.string.studio_raw_note)));
+    String mesh = null;
+    LinearLayout pills = null;
+    for (String p : parts) {
+      String[] f = p.split("\\|");
+      if (f.length < 3) continue;
+      if (!f[0].equals(mesh)) {
+        if (pills != null) content.addView(wrap(pills));
+        mesh = f[0];
+        content.addView(text(f[0].replaceAll("\\.mesh\\..*$", ""), 12, DIM, true));
+        pills = row();
+      }
+      final String piece = f[0] + "|" + f[1].toLowerCase(Locale.ROOT);
+      Button b = pill(f[1] + " · " + f[2], rawPicked.contains(piece));
+      b.setOnClickListener(v -> {
+        if (!rawPicked.remove(piece)) rawPicked.add(piece);
+        showTab(3);
+      });
+      pills.addView(b, chip());
+    }
+    if (pills != null) content.addView(wrap(pills));
+    if (!rawPicked.isEmpty()) {
+      Button go = card(t(R.string.studio_raw_go, rawPicked.size()), t(R.string.studio_raw_go_detail));
+      go.setOnClickListener(v -> rawConvert(k, new ArrayList<>(rawPicked)));
+      content.addView(go, item());
+    }
+    Button whole = pill(t(R.string.studio_raw_whole), false);
+    whole.setOnClickListener(v -> rawConvert(k, null));
+    content.addView(whole, item());
+  }
+
+  // converted aside (the outfit being edited stays on the view) and opened as the model to take from; `only`: those
+  // pieces, picked at once
+  private void rawConvert(String[] k, List<String> only) {
+    if (busy) return;
+    final java.io.File dir = new java.io.File(getCacheDir(), "piece_raw");
+    dir.mkdirs();
+    final java.io.File dest = new java.io.File(dir, k[3]);
+    final String[] r = {""};
+    work(t(R.string.studio_raw_working), 3, () -> {
+      java.io.File disc = new java.io.File(dir, "disc_" + k[3]);
+      String why = files.copy(k[2], disc);
+      if (!why.isEmpty()) {
+        r[0] = "error\n" + why;
+        return;
+      }
+      String[] packNames = new java.io.File(convertDir, "packs").list();
+      List<String> packs = new ArrayList<>();
+      if (packNames != null) for (String n : packNames) if (n.endsWith(".pack")) packs.add(new java.io.File(new java.io.File(convertDir, "packs"), n).getAbsolutePath());
+      List<String> how = new ArrayList<>();  // the costume and colours picked, and the pieces
+      for (String h : reHide(k)) if (h.startsWith("@")) how.add(h);
+      if (only != null) for (String p : only) how.add("@only=" + p);
+      for (int tex : convertTex == 0 ? new int[] {512, 256, 128} : new int[] {convertTex}) {
+        r[0] = k[0].endsWith(REMAKE) ? StudioBridge.convertReMod(disc.getAbsolutePath(), k[3], k[1].split("\n"), tex, false, fitLeon,
+            how.toArray(new String[0]), dest.getAbsolutePath()) : convertOne(k, disc, dest, packs, tex);
+        if (r[0].startsWith("ok\n") || !r[0].contains("too large")) break;
+      }
+      disc.delete();
+      log("── " + k[0] + " → " + k[3] + "\n" + r[0].substring(r[0].indexOf('\n') + 1).trim());
+    }, () -> {
+      if (!r[0].startsWith("ok\n")) {
+        String why = r[0].substring(r[0].indexOf('\n') + 1).trim();
+        toast(t(R.string.studio_not_done, why.contains("\n") ? why.substring(0, why.indexOf('\n')) : why));
+        return;
+      }
+      sourceShow(dest.getPath(), k[3], k[0].replaceAll("\\.(dff|fbx|mesh)$", ""));
+      if (only == null || sourceParts.length == 0) return;
+      // all the pieces picked lie in one model: chosen at once, so only the place is left to pick
+      String model = sourceParts[0].split("\t", -1)[0];
+      for (String line : sourceParts) {
+        String[] f = line.split("\t", -1);
+        if (f.length >= 5 && f[0].equals(model)) sourcePicked.add(f[0] + ":" + f[2] + ":" + f[3]);
+      }
+      showTab(3);
+    });
+  }
+
+  // an outfit edited in Convert's own folder, which the next mod read empties: moved where edited outfits are kept
+  private void keepEdited() {
+    final String old = StudioBridge.archivePath();
+    final java.io.File from = new java.io.File(getCacheDir(), "convert");
+    java.util.Set<String> paths = new java.util.LinkedHashSet<>();
+    if (pieceWorkPath != null) paths.add(pieceWorkPath);
+    if (modelLoaded && old != null) paths.add(old);
+    for (String p : paths) {
+      java.io.File f = new java.io.File(p);
+      if (!p.startsWith(from.getPath() + "/") || !f.isFile()) continue;
+      java.io.File dir = new java.io.File(new java.io.File(getFilesDir(), "edited"), Integer.toHexString(p.hashCode()));
+      dir.mkdirs();
+      java.io.File dest = new java.io.File(dir, f.getName());
+      historyDrop(dest.getPath());
+      try (java.io.InputStream in = new java.io.FileInputStream(f)) {
+        store(in, dest);
+      } catch (java.io.IOException e) {
+        toast(t(R.string.studio_cannot_copy, e.getMessage()));
+        continue;
+      }
+      setEditPack(dest.getPath(), editPack(p));
+      historyDrop(p);
+      if (p.equals(pieceWorkPath)) pieceWorkPath = dest.getPath();
+      if (p.equals(old) && StudioBridge.openArchive(dest.getPath(), viewFile).isEmpty()) StudioBridge.loadComplete();
+    }
   }
 
   private void sourceShow(String path, String name, String key) {
@@ -5000,22 +5395,21 @@ public final class StudioActivity extends Activity {
       return;
     }
     sourceParts = parts;
+    rawSource = null;
     sourceName = key;
     sourcePicked.clear();
     showTab(3);
   }
 
-  private void sourceFromRel(String rel, String name) {
+  private void sourceFromRel(String rel, String name, String label) {
     java.io.File dest = new java.io.File(getCacheDir(), "piece_source_" + name);
     String why = files.copy(rel, dest);
     if (!why.isEmpty()) {
-      toast(name + ": " + why);
+      toast(label + ": " + why);
       return;
     }
-    sourceShow(dest.getPath(), name, name);
+    sourceShow(dest.getPath(), name, label);
   }
-
-  private void sourceFromFile(String path, String name, String key) { sourceShow(path, name, key); }
 
   private void sourceFromPhone(android.net.Uri u) {
     String name = displayName(u);
@@ -5033,23 +5427,19 @@ public final class StudioActivity extends Activity {
 
 
   private void showWeaponEdit() {
-    content.addView(note("A weapon in Leon's hand: pick it (the disc's or a mod pack's, a converted RE4 Remake weapon "
-        + "too), move, turn and size it until it sits right, then save it into a mod pack. Pick a pose with the "
-        + "weapon in Animations above (your pack's melee/move.dat has the shotgun's and the handguns') or in the "
-        + "Animations tab. To put another model in a weapon's place: Convert tab, \"Into\"."));
+    content.addView(note(t(R.string.studio_w_intro)));
     if (!modelLoaded) {
       String leon = discFile("em/pl00.drs");
-      Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model that "
-          + "holds the weapon");
+      Button load = card(t(R.string.studio_e_load), leon == null ? t(R.string.studio_e_load_first) : t(R.string.studio_e_load_detail));
       load.setEnabled(leon != null);
       load.setOnClickListener(v -> { openArchive(leon, "pl00.drs"); if (modelLoaded) showTab(3); });
       content.addView(load, item());
       return;
     }
-    content.addView(section("Weapon"));
+    content.addView(section(t(R.string.studio_w_weapon)));
     LinearLayout ws = row();
     for (String[] w : LEON_WEAPONS) {
-      Button b = pill(w[1], w[0].equals(fitWeapon));
+      Button b = pill(weaponWord(w[1]), w[0].equals(fitWeapon));
       b.setOnClickListener(v -> openFit(w[0]));
       ws.addView(b, chip());
     }
@@ -5065,22 +5455,21 @@ public final class StudioActivity extends Activity {
       packs.add(p.name);
       if (files.size("mods/" + p.name + "/em/" + fitWeapon + ".drs") >= 0) froms.add(p.name);
     }
-    content.addView(note(fitWeapon + ".drs from:"));
+    content.addView(note(t(R.string.studio_w_from, fitWeapon)));
     LinearLayout fr = row();
     for (String f : froms) {
-      Button b = pill(f.equals("disc") ? "The disc" : f, f.equals(fitFrom));
+      Button b = pill(f.equals("disc") ? t(R.string.studio_w_disc) : f, f.equals(fitFrom));
       b.setOnClickListener(v -> { fitFrom = f; resetFit(); fitPreview(); showTab(3); });
       fr.addView(b, chip());
     }
     content.addView(wrap(fr));
     if (froms.isEmpty()) {
-      content.addView(note(fitWeapon + ".drs is neither on your discs nor in a mod pack."));
+      content.addView(note(t(R.string.studio_w_nowhere, fitWeapon)));
       return;
     }
 
-    content.addView(section("In the hand"));
-    String[] labels = {"Forward (along the barrel)", "Up", "Side", "Pitch (muzzle up / down)", "Yaw (left / right)",
-        "Roll (about the barrel)", "Size"};
+    content.addView(section(t(R.string.studio_w_hand)));
+    String[] labels = t(R.string.studio_w_sliders).split("\\|");
     String[] units = {" mm", " mm", " mm", "°", "°", "°", " %"};
     float[][] ranges = {{-300, 300, 2}, {-200, 200, 2}, {-200, 200, 2}, {-180, 180, 1}, {-180, 180, 1}, {-180, 180, 1},
         {50, 200, 1}};
@@ -5094,13 +5483,13 @@ public final class StudioActivity extends Activity {
       }));
     }
     LinearLayout act = row();
-    Button reset = pill("As it was", false);
+    Button reset = pill(t(R.string.studio_w_reset), false);
     reset.setOnClickListener(v -> { resetFit(); fitPreview(); showTab(3); });
     act.addView(reset, chip());
     content.addView(wrap(act));
 
-    content.addView(section("Save"));
-    content.addView(note("Into the mod pack (its em/" + fitWeapon + ".drs; switch the pack on in CubeEvil4 › Mods):"));
+    content.addView(section(t(R.string.studio_save)));
+    content.addView(note(t(R.string.studio_w_save, fitWeapon)));
     LinearLayout ps = row();
     for (String p : packs) {
       Button b = pill(p, p.equals(fitPack));
@@ -5159,11 +5548,11 @@ public final class StudioActivity extends Activity {
   private void fitPreview() {
     java.io.File out = new java.io.File(getCacheDir(), "weapon_fit.drs");
     String why = fitWrite(out);
-    if (!why.isEmpty()) { toast("Weapon: " + why); return; }
+    if (!why.isEmpty()) { toast(t(R.string.studio_w_weapon) + ": " + why); return; }
     int bin = 1;
     try { bin = Integer.parseInt(fitModels.split(",")[0]); } catch (NumberFormatException e) { /* the first */ }
     why = StudioBridge.editWeapon(out.getPath(), fitWeapon + ".drs", bin, -1);
-    if (!why.isEmpty()) toast("Weapon: " + why);
+    if (!why.isEmpty()) toast(t(R.string.studio_w_weapon) + ": " + why);
     shownWeapon = "fit";  // the animations' weapon comes back when another is picked there
   }
 
@@ -5188,6 +5577,10 @@ public final class StudioActivity extends Activity {
   }
 
   private void showEdit() {
+    if (busy) {  // a piece or a head being made: the panel comes back with it
+      content.addView(card(t(R.string.studio_working), t(R.string.studio_working_detail)), item());
+      return;
+    }
     LinearLayout modes = row();
     Button modeAnims = pill(t(R.string.studio_mode_animations), !editWeapons && !editModel),
         modeWeps = pill(t(R.string.studio_mode_weapons), editWeapons), modeModel = pill(t(R.string.studio_mode_model), editModel);
@@ -5211,31 +5604,27 @@ public final class StudioActivity extends Activity {
       showWeaponEdit();
       return;
     }
-    content.addView(note("Animations: open a motion archive (your mod pack's melee/move.dat, or a .dat on the phone), "
-        + "pick an animation and a bone, turn it on X, Y, Z over a range of frames, then save it as a .dat and put it "
-        + "in your mod pack's melee folder. IK: pick \"IK: right hand\" (or a foot) as the bone and move it in mm. "
-        + "Model: the outfit's colours and pictures."));
+    content.addView(note(t(R.string.studio_e_intro)));
     if (!modelLoaded) {
       String leon = discFile("em/pl00.drs");
-      Button load = card("Load Leon (pl00)", leon == null ? "import your discs in CubeEvil4 first" : "the model the "
-          + "changes play on");
+      Button load = card(t(R.string.studio_e_load), leon == null ? t(R.string.studio_e_load_first) : t(R.string.studio_e_load_detail));
       load.setEnabled(leon != null);
       load.setOnClickListener(v -> { openArchive(leon, "pl00.drs"); if (modelLoaded) showTab(3); });
       content.addView(load, item());
     }
-    TextView head = text("Open", 14, TEXT, true);
+    TextView head = text(t(R.string.studio_e_open), 14, TEXT, true);
     content.addView(head);
     for (String[] f : packMotions()) {
       Button b = pill(f[1], f[1].equals(editName));
       b.setOnClickListener(v -> openEdit(files.path(f[0]), f[1]));
       content.addView(b, item());
     }
-    Button pick = pill("A .dat on the phone…", false);
+    Button pick = pill(t(R.string.studio_e_phone), false);
     pick.setOnClickListener(v -> {
       android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
       i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
       i.setType("*/*");
-      try { startActivityForResult(i, PICK_ANIM); } catch (Exception e) { toast("No file picker: " + e.getMessage()); }
+      try { startActivityForResult(i, PICK_ANIM); } catch (Exception e) { toast(t(R.string.studio_no_picker, e.getMessage())); }
     });
     content.addView(pick, item());
     if (editName.isEmpty()) return;
@@ -5243,14 +5632,14 @@ public final class StudioActivity extends Activity {
     TextView open = text(editName, 14, ACCENT, true);
     open.setPadding(0, dp(10), 0, dp(2));
     content.addView(open);
-    Button clip = card("Animation", editClip < 0 ? "tap to choose" : clipLabel(editClip));
+    Button clip = card(t(R.string.studio_e_anim), editClip < 0 ? t(R.string.studio_e_tap) : clipLabel(editClip));
     clip.setOnClickListener(v -> chooseClip());
     content.addView(clip, item());
     // (DevJunior, 13.12.2026: "no puedo editar las animaciones de las demás armas … y falta las poses idle de las
     // armas") any weapon's draw, aim and fire poses into this move.dat, then listed under Animation ("TMP: aim 2" …);
     // the game holds them in place of the weapon's own (patch 0984)
     if (editName.equals("move.dat")) {
-      Button poses = card("Add a weapon's poses", "draw, aim and fire of any weapon, to edit here (save the file after)");
+      Button poses = card(t(R.string.studio_e_poses), t(R.string.studio_e_poses_detail));
       poses.setOnClickListener(v -> chooseWeaponPoses());
       content.addView(poses, item());
     }
@@ -5258,16 +5647,12 @@ public final class StudioActivity extends Activity {
     final int last = clipLast();
     if (editTo < 0 || editTo > last) editTo = last;
 
-    Button bone = card("Bone", boneName(editPart));
+    Button bone = card(t(R.string.studio_e_bone), boneName(editPart));
     bone.setOnClickListener(v -> chooseBone());
     content.addView(bone, item());
-    content.addView(note("Or tap a circle on the model. Drag the gizmo's arrows (Move: hands, feet, root) or rings "
-        + "(Turn). \"Key pose\": pause on a frame and set the pose there; the animation moves to it step by step from "
-        + "the key before (or the start) and on to the key after (or the end). Set a few keys along the animation. "
-        + "\"Whole animation\" changes every frame alike; \"This frame\" only the paused one, the frames around adapt "
-        + "over \"Adapt\"."));
+    content.addView(note(t(R.string.studio_e_bone_note)));
     LinearLayout giz = row();
-    Button move = pill("Move", editGizmo == 1), turn = pill("Turn", editGizmo == 2);
+    Button move = pill(t(R.string.studio_gizmo_move), editGizmo == 1), turn = pill(t(R.string.studio_gizmo_turn), editGizmo == 2);
     move.setOnClickListener(v -> { editGizmo = 1; showTab(3); });
     turn.setOnClickListener(v -> { editGizmo = 2; showTab(3); });
     giz.addView(move, chip());
@@ -5275,7 +5660,7 @@ public final class StudioActivity extends Activity {
     content.addView(giz);
     // what a drag changes: the whole animation by default (a twisted hand stays fixed in every frame)
     LinearLayout scope = row();
-    String[] scopes = {"Key pose", "Whole animation", "From–To", "This frame"};
+    String[] scopes = t(R.string.studio_e_scopes).split("\\|");
     int[] scopeOf = {3, 2, 1, 0};
     for (int k = 0; k < scopes.length; k++) {
       final int sc = scopeOf[k];
@@ -5285,44 +5670,43 @@ public final class StudioActivity extends Activity {
     }
     HorizontalScrollView sscroll = new HorizontalScrollView(this);
     sscroll.addView(scope);
-    content.addView(note("A drag changes:"));
+    content.addView(note(t(R.string.studio_e_drag)));
     content.addView(sscroll);
     LinearLayout weps = row();
     for (int k = 0; k < EDIT_WEAPONS.length; k++) {
       final int weaponPick = k;
-      Button b = pill(EDIT_WEAPONS[k][0], editWeaponPick == k);
+      Button b = pill(k == 1 ? t(R.string.studio_gizmo_off) : k == 0 ? EDIT_WEAPONS[k][0] : weaponWord(EDIT_WEAPONS[k][0]), editWeaponPick == k);
       b.setOnClickListener(v -> { editWeaponPick = weaponPick; updateWeapon(); showTab(3); });
       weps.addView(b, chip());
     }
     HorizontalScrollView wscroll = new HorizontalScrollView(this);
     wscroll.addView(weps);
-    content.addView(note("Weapon in the hand:"));
+    content.addView(note(t(R.string.studio_e_in_hand)));
     content.addView(wscroll);
 
     boolean body = editPart < 0, ik = editPart <= -10;
-    if (ik) content.addView(note("Move the hand or foot; the arm or leg bends to reach it, the hand or foot keeps its "
-        + "angle."));
+    if (ik) content.addView(note(t(R.string.studio_e_ik_note)));
     String unit = body ? " mm" : "°";
     int range = body ? 300 : 90;
-    String[] axes = body ? new String[] {"X (side)", "Y (up)", "Z (forward)"} : new String[] {"X", "Y", "Z"};
+    String[] axes = body ? t(R.string.studio_e_axes).split("\\|") : new String[] {"X", "Y", "Z"};
     for (int a = 0; a < 3; a++) content.addView(slider(axes[a], -range, range, Math.round(editDelta[a]), unit, a));
 
-    TextView frames = text("Frames", 13, TEXT, true);
+    TextView frames = text(t(R.string.studio_e_frames), 13, TEXT, true);
     frames.setPadding(0, dp(8), 0, 0);
     content.addView(frames);
-    content.addView(note("Pause, drag the timeline above to a frame, then tap From or To."));
+    content.addView(note(t(R.string.studio_e_frames_note)));
     LinearLayout fr = row();
-    Button from = pill("From " + editFrom, false);
+    Button from = pill(t(R.string.studio_e_from, editFrom), false);
     from.setOnClickListener(v -> { editFrom = Math.min((int) frame, last); if (editFrom > editTo) editTo = editFrom; showTab(3); });
-    Button to = pill("To " + editTo, false);
+    Button to = pill(t(R.string.studio_e_to, editTo), false);
     to.setOnClickListener(v -> { editTo = Math.min((int) frame, last); if (editTo < editFrom) editFrom = editTo; showTab(3); });
-    Button all = pill("Whole", editFrom == 0 && editTo == last);
+    Button all = pill(t(R.string.studio_e_whole), editFrom == 0 && editTo == last);
     all.setOnClickListener(v -> { editFrom = 0; editTo = last; showTab(3); });
     fr.addView(from, chip());
     fr.addView(to, chip());
     fr.addView(all, chip());
     content.addView(fr);
-    Button cut = pill("Cut: keep " + editFrom + "–" + editTo, false);
+    Button cut = pill(t(R.string.studio_e_cut, editFrom, editTo), false);
     cut.setOnClickListener(v -> {
       dropKeys();
       String why = StudioBridge.editTrim(clipEntry(), editFrom, editTo);
@@ -5338,8 +5722,7 @@ public final class StudioActivity extends Activity {
     // (DevJunior, 03.12.2026: "modificar animaciones quitándoles cuadros y así") the marked frames taken out, played
     // twice or backwards; the joins smoothed over "Adapt"
     LinearLayout frameOps = row();
-    String[] opNames = {"Delete " + editFrom + "–" + editTo, "Repeat " + editFrom + "–" + editTo,
-        "Reverse " + editFrom + "–" + editTo};
+    String[] opNames = t(R.string.studio_e_ops, editFrom, editTo).split("\\|");
     for (int k = 0; k < opNames.length; k++) {
       final int op = k;
       Button b = pill(opNames[k], false);
@@ -5359,13 +5742,11 @@ public final class StudioActivity extends Activity {
     HorizontalScrollView opScroll = new HorizontalScrollView(this);
     opScroll.addView(frameOps);
     content.addView(opScroll);
-    content.addView(note("Delete takes the marked frames out (the frame before runs on into the one after), Repeat plays "
-        + "them twice, Reverse backwards. The joins are smoothed over \"Adapt\"; Leon's travel and turn go on from "
-        + "where they were. Undo takes a change back."));
-    content.addView(slider("Adapt", 0, 30, editFade, " frames around", 3));
+    content.addView(note(t(R.string.studio_e_ops_note)));
+    content.addView(slider(t(R.string.studio_e_adapt), 0, 30, editFade, " " + t(R.string.studio_e_around), 3));
 
     LinearLayout act = row();
-    Button apply = pill("Apply", true);
+    Button apply = pill(t(R.string.studio_apply), true);
     apply.setOnClickListener(v -> {
       float k = body ? 1f : (float) (Math.PI / 180.0);
       String why = ik
@@ -5381,26 +5762,26 @@ public final class StudioActivity extends Activity {
     });
     // (DevJunior, 13.12.2026: "sigue agitando la mano") the picked bone, hand or foot keeps this frame's pose over the
     // whole animation (From–To with that choice), its own swinging taken out; the edges ease over "Adapt"
-    Button hold = pill("Hold this pose", false);
+    Button hold = pill(t(R.string.studio_e_hold), false);
     hold.setOnClickListener(v -> {
-      if (body && !ik) { toast("Pick a bone, a hand or a foot (the body's position cannot be held)"); return; }
+      if (body && !ik) { toast(t(R.string.studio_e_hold_pick)); return; }
       int part = overlayPart(), f = Math.round(frame), last2 = clipLast();
       int h0 = editScope == 1 ? editFrom : 0, h1 = editScope == 1 ? (editTo < 0 ? last2 : editTo) : last2;
       String why = StudioBridge.editHold(clipEntry(), part, f, h0, h1, editFade, -1);
       if (why.startsWith("!")) toast(why.substring(1));
       else if (!why.isEmpty()) { toast(why); return; }
-      else toast("Held from frame " + f + " over " + h0 + "–" + h1);
+      else toast(t(R.string.studio_e_held, f, h0, h1));
       preview();
       frame = f;
       showTab(3);
     });
-    Button undo = pill("Undo", false);
+    Button undo = pill(t(R.string.studio_e_undo), false);
     undo.setOnClickListener(v -> {
-      if (StudioBridge.editUndo() < 0) { toast("Nothing to undo"); return; }
+      if (StudioBridge.editUndo() < 0) { toast(t(R.string.studio_e_undo_none)); return; }
       preview();
       showTab(3);
     });
-    Button zero = pill("Reset sliders", false);
+    Button zero = pill(t(R.string.studio_sliders_back), false);
     zero.setOnClickListener(v -> { editDelta[0] = editDelta[1] = editDelta[2] = 0; showTab(3); });
     act.addView(apply, chip());
     act.addView(hold, chip());
@@ -5408,13 +5789,13 @@ public final class StudioActivity extends Activity {
     act.addView(zero, chip());
     content.addView(act);
 
-    TextView sp = text("Speed", 13, TEXT, true);
+    TextView sp = text(t(R.string.studio_e_speed), 13, TEXT, true);
     sp.setPadding(0, dp(8), 0, 0);
     content.addView(sp);
-    content.addView(slider("Speed", 50, 200, editSpeedPct, " %", 4));
-    Button speedApply = pill("Apply speed", false);
+    content.addView(slider(t(R.string.studio_e_speed), 50, 200, editSpeedPct, " %", 4));
+    Button speedApply = pill(t(R.string.studio_e_speed_go), false);
     speedApply.setOnClickListener(v -> {
-      if (editSpeedPct == 100) { toast("The speed is 100 %"); return; }
+      if (editSpeedPct == 100) { toast(t(R.string.studio_e_speed_same)); return; }
       dropKeys();
       String why = StudioBridge.editSpeed(clipEntry(), editSpeedPct / 100f);
       if (!why.isEmpty()) { toast(why); return; }
@@ -5425,13 +5806,13 @@ public final class StudioActivity extends Activity {
     });
     content.addView(speedApply, item());
 
-    Button save = card("Save as…", "a .dat for your mod pack's melee folder (" + editName + ")");
+    Button save = card(t(R.string.studio_e_save), t(R.string.studio_e_save_detail, editName));
     save.setOnClickListener(v -> {
       android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
       i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
       i.setType("application/octet-stream");
       i.putExtra(android.content.Intent.EXTRA_TITLE, editName);
-      try { startActivityForResult(i, SAVE_ANIM); } catch (Exception e) { toast("No file picker: " + e.getMessage()); }
+      try { startActivityForResult(i, SAVE_ANIM); } catch (Exception e) { toast(t(R.string.studio_no_picker, e.getMessage())); }
     });
     content.addView(save, item());
   }
@@ -5463,7 +5844,7 @@ public final class StudioActivity extends Activity {
   private void chooseClip() {
     String[] names = new String[editClips.length];
     for (int i = 0; i < names.length; i++) names[i] = clipLabel(i);
-    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle("Animation").setItems(names, (d, i) -> {
+    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle(t(R.string.studio_e_anim)).setItems(names, (d, i) -> {
       editClip = i;
       editFrom = 0;
       editTo = clipLast();
@@ -5479,12 +5860,12 @@ public final class StudioActivity extends Activity {
     boolean root = false;
     for (int p : moves) root |= p == 0;
     List<Integer> list = new ArrayList<>();
-    for (int k = 0; k < IK_ENDS.length; k++) list.add(-10 - k);
+    for (int k = 0; k < IK_ENDS; k++) list.add(-10 - k);
     if (root) list.add(-1);
     for (int p : parts) list.add(p);
     String[] names = new String[list.size()];
     for (int i = 0; i < names.length; i++) names[i] = boneName(list.get(i));
-    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle("Bone").setItems(names, (d, i) -> {
+    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle(t(R.string.studio_e_bone)).setItems(names, (d, i) -> {
       editPart = list.get(i);
       editDelta[0] = editDelta[1] = editDelta[2] = 0;
       showTab(3);
@@ -5493,18 +5874,18 @@ public final class StudioActivity extends Activity {
 
   private void chooseWeaponPoses() {
     String[] names = new String[LEON_WEAPONS.length];
-    for (int i = 0; i < names.length; i++) names[i] = LEON_WEAPONS[i][1];
-    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle("Weapon").setItems(names, (d, i) -> {
+    for (int i = 0; i < names.length; i++) names[i] = weaponWord(LEON_WEAPONS[i][1]);
+    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle(t(R.string.studio_w_weapon)).setItems(names, (d, i) -> {
       String stem = LEON_WEAPONS[i][0];
       // the disc's archive: the poses the game reads (a pack's model mod keeps the weapon's own motions)
       String rel = discFile("em/" + stem + ".drs");
       String path = rel == null ? null : files.path(rel);
-      if (path == null) { toast(stem + ".drs is not on your discs"); return; }
+      if (path == null) { toast(t(R.string.studio_e_not_on, stem)); return; }
       String r = StudioBridge.editAddWeaponPoses(path, Integer.parseInt(stem.substring(3)));
       if (r.startsWith("!")) { toast(r.substring(1)); return; }
       editClips = StudioBridge.editClips();
-      toast(r.equals("0") ? LEON_WEAPONS[i][1] + ": its poses are in already"
-          : LEON_WEAPONS[i][1] + ": " + r + " poses added under Animation; save the file to keep them");
+      toast(r.equals("0") ? t(R.string.studio_e_poses_there, weaponWord(LEON_WEAPONS[i][1]))
+          : t(R.string.studio_e_poses_added, weaponWord(LEON_WEAPONS[i][1]), r));
       showTab(3);
     }).create());
   }
@@ -5519,7 +5900,7 @@ public final class StudioActivity extends Activity {
     editTo = -1;
     editDelta[0] = editDelta[1] = editDelta[2] = 0;
     editKeys.clear();
-    toast(name + ": " + editClips.length + " animations");
+    toast(t(R.string.studio_e_opened, name, editClips.length));
     preview();
     showTab(3);
   }
@@ -5596,7 +5977,7 @@ public final class StudioActivity extends Activity {
     frame = 0;
     length = StudioBridge.motionLength();
     playing = true;
-    play.setText("Pause");
+    play.setText(t(R.string.studio_v_pause));
     updateInfo();
     info.setText(info.getText() + (clip >= 0 ? " · " + label : ""));
   }

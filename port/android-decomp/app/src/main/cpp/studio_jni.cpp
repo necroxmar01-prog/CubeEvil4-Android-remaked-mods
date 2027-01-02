@@ -523,6 +523,7 @@ JNIEXPORT jstring JNICALL STUDIO(convertReMod)(JNIEnv *env, jclass, jstring gc, 
     const std::string h = text(env, s);
     if (h.rfind("@costume=", 0) == 0) o.reCostume = h.substr(9);
     else if (h.rfind("@variant=", 0) == 0) o.reVariant = h.substr(9);
+    else if (h.rfind("@only=", 0) == 0) o.reOnly.insert(h.substr(6));
     else o.reHide.insert(h);
     env->DeleteLocalRef(s);
   }
@@ -1244,6 +1245,80 @@ JNIEXPORT jstring JNICALL STUDIO(pieceHide)(JNIEnv *env, jclass, jint entry, jin
   convert::Bytes in, data;
   std::string report, why;
   bool ok = currentBytes(in, report, why) && convert::PieceHide(in, unsigned(entry), cs, data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
+// as pieceHide, and the room those parts took given back (`tpl` the palette they draw with)
+JNIEXPORT jstring JNICALL STUDIO(pieceRemove)(JNIEnv *env, jclass, jint entry, jint tpl, jintArray colours, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::set<unsigned> cs;
+  if (colours) {
+    std::vector<jint> v(std::size_t(env->GetArrayLength(colours)));
+    env->GetIntArrayRegion(colours, 0, jsize(v.size()), v.data());
+    for (jint c : v) cs.insert(unsigned(c));
+  }
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) &&
+            convert::PieceRemove(in, gArchive.name(), unsigned(entry), unsigned(tpl), cs, data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
+// the shown outfit without what nothing in it draws, written to `out`
+JNIEXPORT jstring JNICALL STUDIO(tidy)(JNIEnv *env, jclass, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) && convert::Tidy(in, gArchive.name(), data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
+// the shown outfit with one picture half as wide and as high, written to `out`
+JNIEXPORT jstring JNICALL STUDIO(pictureHalf)(JNIEnv *env, jclass, jint tpl, jint image, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) &&
+            convert::PictureHalf(in, unsigned(tpl), unsigned(image), data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
+// what takes the room in the shown outfit: first "bytes used\tthe most the game loads", then the largest models and
+// pictures, "bytes\tentry\timage (-1 a model)\twidth\theight\tname"
+JNIEXPORT jobjectArray JNICALL STUDIO(sizeList)(JNIEnv *env, jclass) {
+  std::lock_guard<std::mutex> lock(gLock);
+  std::vector<std::string> out;
+  convert::Bytes in;
+  if (!ReadWhole(gArchive.path(), in, 64u * 1024 * 1024)) return strings(env, out);
+  out.push_back(std::to_string(convert::DataBytes(in)) + "\t" + std::to_string(convert::kPlayerMax));
+  std::map<unsigned, std::string> names;
+  for (const auto &p : GameParts(gArchive.name(), gArchive)) {
+    names[p.bin] = p.label;
+    if (p.tpl >= 0) {
+      auto &n = names[unsigned(p.tpl)];
+      if (n.find(p.label) == std::string::npos) n += (n.empty() ? "" : ", ") + std::string(p.label);
+    }
+  }
+  try {
+    for (const auto &s : convert::SizeList(in)) {
+      if (out.size() > 24) break;
+      out.push_back(std::to_string(s.bytes) + "\t" + std::to_string(s.entry) + "\t" + std::to_string(s.image) + "\t" +
+                    std::to_string(s.width) + "\t" + std::to_string(s.height) + "\t" +
+                    (names.count(s.entry) ? names[s.entry] : "#" + std::to_string(s.entry)));
+    }
+  } catch (const std::exception &) {
+  }
+  return strings(env, out);
+}
+
+// the source's head (head, face and hair) on the shown outfit in place of its own, written to `out`
+JNIEXPORT jstring JNICALL STUDIO(headTake)(JNIEnv *env, jclass, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in, src, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why);
+  if (ok && !ReadWhole(gSource.path(), src, 64u * 1024 * 1024)) ok = false, why = "the source cannot be read again";
+  ok = ok && convert::HeadTake(in, gArchive.name(), src, gSource.name(), data, report, &why);
   return writeResult(env, out, ok, data, report, why);
 }
 
