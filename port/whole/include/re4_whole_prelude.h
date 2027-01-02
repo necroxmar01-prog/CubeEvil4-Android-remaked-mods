@@ -145,6 +145,9 @@ void re4_ganado_gait(void* em, int what, void** mot, void** seq);
 int re4_crawl_voice(void* em);
 /* Patch 1021 (merchant.cpp makeSellingList; runtime/merchant_ammo.cpp): 1 = the bulletproof vest is for sale before its chapter. */
 int re4_merchant_vest(int id, int left);
+int re4_merchant_ammo_on(void);
+int re4_ammo_price(int box_price, int num, int box); /* patch 1072 */
+int re4_ammo_back(int price, int box);
 /* Patch 0928 (em10.cpp Dm_NeckBreak): 1 when the armed finisher is one on the floor (the body does not follow Leon). */
 int re4_finish_on_floor(void);
 /* Patch 0931 (em10.cpp em10_R0_Move, em10FindCk; runtime/finisher.cpp): the stealth kill's prompt behind a Ganado who

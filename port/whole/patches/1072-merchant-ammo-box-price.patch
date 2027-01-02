@@ -1,0 +1,26 @@
+# Patch 1072 (mods; DevJunior, 02.01.2027: "los precios de las balas no coinciden con la cantidad que pusimos y me quitan mas dinero").
+# Not a bug of the prototype: one of patch 0975. His Buy list showed the price of one round (100 for the handgun's) and the purchase took
+# that of a whole box (1000 for its 10). A box costs what the list shows, and the merchant pays half of that for a box's rounds (else
+# they could be bought and sold back for a gain). runtime/merchant_ammo.cpp re4_ammo_price, re4_ammo_back.
+--- a/src/game/merchant.cpp
++++ b/src/game/merchant.cpp
+@@ -2287,6 +2287,9 @@
+     if (type == 5 || type == 0xC) {
+         return (int) ((f32) price * 1.0f);
+     }
++    if (type == 2 && re4_merchant_ammo_on()) { /* port (patch 1072, mods): half a box's price for a box's rounds */
++        return re4_ammo_back(price, itemDefNum(id));
++    }
+     if (type == 1 || type == 2) {
+         return (int) ((f32) price * half);
+     }
+@@ -2391,6 +2394,9 @@
+     }
+     n = num * 10;
+     price = re4_vest_price(id, p->price * n); /* port (patch 1023, mods) */
++    if (extraAmmo(this, m_p_sell, id)) { /* port (patch 1072, mods): the list's price is a box's, not a round's */
++        price = re4_ammo_price(p->price * 10, num, itemDefNum(id));
++    }
+     if (id == 0x40 || id == 0x37) {
+     } else if (id == 0x6D || id == 0x34) {
+         price = 1000000;

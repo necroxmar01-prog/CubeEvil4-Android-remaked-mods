@@ -16,3 +16,16 @@ extern "C" int re4_merchant_vest(int id, int left)
 {
     return id == 0xFE && left > 0 && pG && pG->pl_type == 0 && !SysFlagChk(pG, SYS_OMAKE_ADA_GAME) && !SysFlagChk(pG, SYS_OMAKE_ETC_GAME);
 }
+
+// Patch 1072 (merchant.cpp sellPrice; DevJunior, 02.01.2027): the price of `num` rounds of a box of `box` for `box_price`: whole boxes,
+// so the Buy list's price (num 1) is the one the purchase of a box takes
+extern "C" int re4_ammo_price(int box_price, int num, int box)
+{
+    return box > 1 ? box_price * ((num + box - 1) / box) : box_price * num;
+}
+
+// Patch 1072 (merchant.cpp buyupPrice): what he pays for rounds of `price` (the table's price for each): half a box's for a box
+extern "C" int re4_ammo_back(int price, int box)
+{
+    return price / 2 / (box > 1 ? box : 1);
+}

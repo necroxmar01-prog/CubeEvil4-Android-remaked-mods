@@ -1931,6 +1931,7 @@ int re4_fists_slot_row(int slot);
 int re4_fists_counter_row(void);
 int re4_plays_test(void);  // runtime/cheats.cpp
 int re4_hunk_test(void);   // runtime/melee.cpp
+int re4_music_calm_test(void);  // runtime/music.cpp
 int re4_krauser_timer_test(void);  // runtime/krauser_timer.cpp
 int re4_challenge_test(void);  // runtime/challenge.cpp
 int re4_challenge_foes_test(void);  // runtime/challenge_foes.cpp
@@ -1964,6 +1965,7 @@ int re4probe_struggle(void);  // (1.4.0)
 int re4probe_cheat_extras(void);
 int re4probe_potato(void);
 int re4probe_handcannon(void);
+int re4probe_merchant_ammo(void);
 int re4probe_gyro_boat(void);
 int re4probe_aim_knife(void);
 int re4probe_snd_bank(void);
@@ -4034,7 +4036,7 @@ static void testFinish()
         bad |= (worn != 0) != (name != 0) || (name && name[0] != 0x80 + 39 + 12) || re4_backpack_text(0x11, 3, 40, 5) ||
                re4_backpack_text(0x12, 3, 256, 5) ? 0x200000 : 0;
     }
-    bad |= re4_hunk_test() || re4_krauser_timer_test() || re4_challenge_test() || re4_challenge_foes_test() || re4_dogs_test() ? 0x200000 : 0;
+    bad |= re4_hunk_test() || re4_krauser_timer_test() || re4_music_calm_test() || re4_challenge_test() || re4_challenge_foes_test() || re4_dogs_test() ? 0x200000 : 0;
     if (!getenv("RE4_TEST_FISTS_DAT")) {
         bad |= re4_plays_test() ? 0x200000 : 0;  // who plays with Leon's moves (below with the pack's own of HUNK)
     }
@@ -4746,6 +4748,11 @@ static void testHandcannon()
         re4_log("  handcannon: failed checks 0x%x", bad);
     }
     report("handcannon", bad == 0);
+    const int ammo = re4probe_merchant_ammo();
+    if (ammo) {
+        re4_log("  merchant's ammo: failed checks 0x%x", ammo);
+    }
+    report("merchant's ammo", ammo == 0);
 }
 
 // The app menu's Potato mode (runtime/potato.cpp, patch 0149; game_probe.cpp re4probe_potato)

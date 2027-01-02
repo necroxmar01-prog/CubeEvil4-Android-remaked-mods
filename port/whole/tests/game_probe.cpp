@@ -51,6 +51,7 @@
 #include "cockpit.h"
 #include "atari.h"
 
+#include "merchant.h"
 #include <new>
 #include <stdlib.h>
 #include <string.h>
@@ -3509,6 +3510,40 @@ extern "C" int re4probe_aim_sight(void)
     return bad;
 }
 
+// The merchant's ammo (patches 0975, 1072): a box costs what his Buy list shows, and selling it back is no gain. Bits: each failed check
+extern "C" int re4probe_merchant_ammo(void)
+{
+    static PRICE_INFO sell[] = {{0x23, 700, 1}, {0x2C, 1820, 1}, {0x04, 10, 1}, {0x18, 24, 1}, {0xFFFF}};
+    static PRICE_INFO exer[] = {{0x23, 700, 1}, {0x2C, 1820, 1}, {0x04, 10, 1}, {0x18, 30, 1}, {0xFFFF}};
+    static MERCHANT_DATA data;
+    memset(&data, 0, sizeof(data));
+    data.stock.e[0].id = 0x23;
+    data.stock.e[0].num = 1;
+    data.stock.e[1].id = 0x2C;
+    data.stock.e[1].num = 1;
+    for (unsigned i = 2; i < sizeof(data.stock.e) / sizeof(data.stock.e[0]); i++) {
+        data.stock.e[i].id = 0xFFFF;
+    }
+    MerchantCharacter c;
+    c.setChar(&merchant_info_A, &data, sell, exer, level_price);
+    Merchant m(&c);
+    m.load(&data);
+    int bad = 0;
+    const int shown[2] = {100, 240};
+    for (int k = 0; k < 2; k++) {
+        const u16 id = k ? 0x18 : 0x04;
+        const int box = m.sellUnit(id);
+        int money = 3900;
+        bad |= box != itemDefNum(id) || box < 2 ? 1 : 0;
+        bad |= m.sellPrice(id, 1) != shown[k] || m.sellPrice(id, box) != shown[k] ? 2 : 0;
+        bad |= !m.sell(id, box, &money) || money != 3900 - shown[k] ? 4 : 0;
+        bad |= m.buyupPrice(id, box) <= 0 || m.buyupPrice(id, box) >= shown[k] ? 8 : 0;
+        re4_log("  merchant: a box of %d of 0x%02x: %d pesetas shown, %d taken, %d back", box, id, m.sellPrice(id, 1), 3900 - money,
+                m.buyupPrice(id, box));
+    }
+    return bad;
+}
+
 extern "C" int re4probe_handcannon(void)
 {
     static const int fire[7] = {300, 350, 400, 450, 500, 600, 999};
@@ -3922,6 +3957,7 @@ extern "C" void re4_wardrobe_set(int outfit, int back);
 extern "C" void re4_back_place(const float c[3], float front, int left, int over, float slant, float height,
                                float dist, float back, float pos[3], float ang[3]);
 extern "C" int re4_back_turn(int left, int over);
+extern "C" int re4_back_drawn_test(void* model);
 extern "C" int re4probe_wardrobe(void)
 {
     if (!pG) {
@@ -3932,6 +3968,17 @@ extern "C" int re4probe_wardrobe(void)
     pG->game_costume = 0;
     int bad = 0;
     re4_wardrobe_set(0, 0);
+    {   // the weapon on his back only where his figure is drawn
+        static u64 figure[(sizeof(cPlayer) + 7) / 8];
+        cPlayer* const keep = pPL;
+        pPL = (cPlayer*) (void*) figure;
+        const int seen = re4_back_drawn_test(figure);
+        pPL = keep;
+        if (seen != (1 | 16)) {
+            re4_log("  wardrobe: drawn in the cases 0x%x", seen);
+            bad |= 0x1000;
+        }
+    }
     bad |= re4_leon_outfit(1) != 1 || re4_leon_outfit(2) != 2 ? 1 : 0;  // the story's rule
     re4_wardrobe_set(1, 0);
     bad |= re4_leon_outfit(1) != 0 || re4_leon_outfit(2) != 2 ? 2 : 0;  // always the jacket, but the vest comes first
@@ -4200,6 +4247,7 @@ extern "C" void re4_mod_fists_path_set(const char* path);
 extern "C" void re4_finish_camera(CAMERA* cam);
 extern "C" void re4_combat_tuning_recheck(void);  // runtime/combat_tuning.cpp
 
+extern "C" void re4_finish_hold_test(float deg, float* most, float* least, float* off);  // the finishers' steady camera
 extern "C" int re4probe_finish_cam(const char* dir)
 {
     if (!pG) {
@@ -4215,6 +4263,17 @@ extern "C" int re4probe_finish_cam(const char* dir)
     int bad = 0;
     const u8 keepType = pG->pl_type;
     const Vec keepPos = pPL->pos;
+    for (int deg = -180; deg <= 180; deg += 30) {  // from wherever it stands: no jump, never through Leon, back at the game's
+        float most = 0.0f, least = 0.0f, off = 0.0f;
+        re4_finish_hold_test((float) deg, &most, &least, &off);
+        if (most > 330.0f || least < 1200.0f || off > 1.0f) {
+            bad |= 0x2000;
+        }
+        if (deg % 60 == 0 || (bad & 0x2000)) {
+            re4_log("  finisher camera: the steady one from %d degrees: a step of %.0f mm at most, %.0f mm from Leon at least, %.0f off at the end",
+                    deg, (double) most, (double) least, (double) off);
+        }
+    }
     const f32 keepAng = pPL->ang.y;
     pG->pl_type = 0;
     char fin[512], cams[512];

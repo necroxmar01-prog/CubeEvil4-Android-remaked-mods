@@ -266,6 +266,22 @@ int placeTrack(bool merchant)
 const char* gBoss;  // the boss of this fight, 0 none
 bool gSaw;          // ... a chainsaw Ganado in it
 
+// (DevJunior, 02.01.2027: "No se reproduce la musica en la cueva", r102) the mod's calm track that plays in this room because the game
+// was silent in it; -1 none. Once it plays it stays: r102's own music comes up over 20 seconds (SndRoomBgmVolReset 600) as Leon leaves
+// the part where the game keeps it down, and the mod's stopped at its first audible step: silence. (The rooms whose own music plays from
+// the start keep it: the save rooms, the merchant's.)
+int gOurs = -1;
+
+// The calm track by the rules above: `hostile` an enemy was seen in the room, `game` the game's music is heard, `quiet` it has not been
+// for a while (or stopped under ours), `ours` gOurs
+int calmTrack(bool hostile, bool game, bool quiet, int ours, int explore, int interior)
+{
+    if (game) {
+        return ours >= 0 ? ours : hostile ? explore : -1;
+    }
+    return quiet ? (interior >= 0 ? interior : explore) : -1;
+}
+
 void frame(unsigned)
 {
     const bool menu = gTitle > 0;
@@ -305,6 +321,7 @@ void frame(unsigned)
             gHostile = false;
             gBattle = false;
             gNearFrames = gCalmFrames = gQuietFrames = 0;
+            gOurs = -1;
         }
         bool near = false, far = false, merchant = false, saw = false;
         const char* boss = 0;
@@ -357,14 +374,12 @@ void frame(unsigned)
         }
         const bool game = gameMusic();
         gQuietFrames = game ? 0 : gQuietFrames + 1;
-        if (want < 0 && gHostile && game) {
-            want = track("explore");
-        }
-        if (want < 0 && (gQuietFrames >= kQuiet || (gTrack >= 0 && !game))) {
+        if (want < 0) {
             const int in = track("interior");
-            want = in >= 0 ? in : track("explore");
+            want = calmTrack(gHostile, game, gQuietFrames >= kQuiet || gTrack >= 0, gOurs, track("explore"), in);
+            gOurs = game ? gOurs : want;
             static unsigned saidRoom = 0xFFFFu;
-            if (want >= 0 && saidRoom != pG->room_id) {
+            if (want >= 0 && !game && saidRoom != pG->room_id) {
                 saidRoom = pG->room_id;
                 re4_log("music: room %03x without the game's music: the mod's %s track", (unsigned) pG->room_id,
                         in >= 0 ? "interior" : "exploration");
@@ -420,6 +435,17 @@ int re4_title_music(void)
     hookFrames();
     gTitle = 4;
     return re4_mod_music_find("title") >= 0;
+}
+
+// runtime-test: the calm track's rules (1 the exploration track, 2 the interior one). 0, else the failed check
+int re4_music_calm_test(void)
+{
+    int bad = calmTrack(false, true, false, -1, 1, -1) != -1 ? 1 : 0;  // a save room with its own music
+    bad |= calmTrack(true, true, false, -1, 1, -1) != 1 ? 2 : 0;       // a room with enemies
+    bad |= calmTrack(false, false, false, -1, 1, 2) != -1 ? 4 : 0;     // silent a moment
+    bad |= calmTrack(false, false, true, -1, 1, 2) != 2 || calmTrack(false, false, true, -1, 1, -1) != 1 ? 8 : 0;
+    bad |= calmTrack(false, true, true, 1, 1, -1) != 1 ? 16 : 0;       // the cave: the game's comes up under ours
+    return bad;
 }
 
 // tests/runtime_tests.cpp: n frames of the choice without the game, the menu shown in them or not

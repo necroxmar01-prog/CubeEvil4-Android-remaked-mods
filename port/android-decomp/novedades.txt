@@ -1,5 +1,9 @@
 [es]
 - Versión 1.4.1.
+- Munición del buhonero: cada caja cuesta lo que dice la lista. Antes mostraba el precio de una bala y cobraba la caja entera.
+- Remates con escopeta, TMP y rifles, y remates en el suelo: cámara nueva y estable que rodea despacio a Leon y al enemigo. Ya no queda pegada a la cabeza ni lo atraviesa.
+- El arma de la espalda ya no flota sola en escenas cortas, como al desatrancar la puerta de la casa del alcalde.
+- Música del mod: ya no se corta en zonas como la cueva de la granja, donde el juego sube la suya muy despacio.
 - Trucos y mods, nueva opción «Krauser sin temporizador»: los tres minutos de la torre se detienen y el reloj no aparece. Viene apagada.
 - Disparo rápido: ahora sale un tiro por cada combo (apuntar y enseguida disparar), en lugar de una ráfaga de tres. Repite el combo y sigue la otra mano: derecha, izquierda, derecha. Va al enemigo más cercano y da prioridad hacia donde miras; nunca a Ashley, Luis o Ada, ni dispara a través de ellos.
 - Escopeta: al terminar de recargar se ve completo el movimiento de la corredera, con su sonido a tiempo.
@@ -84,6 +88,10 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- The merchant's ammo: a box costs what the list says. Before, it showed the price of one round and took that of the whole box.
+- Finishers with the shotgun, the TMP and the rifles, and those on the floor: a new steady camera that goes slowly round Leon and the enemy. No more stuck to his head or going through him.
+- The weapon on the back no longer floats alone in short scenes, such as unbarring the door of the mayor's house.
+- Mod music: no longer cut in places like the farm's cave, where the game brings its own up very slowly.
 - Cheats & Mods, new switch "Krauser without a timer": the tower's three minutes stand still and the clock is not shown. Off by default.
 - Quick shot: one shot for each combo (aim, then fire right after) instead of a burst of three. Repeat the combo and the other hand follows: right, left, right. It goes for the nearest enemy, first of all where you look; never Ashley, Luis or Ada, and never fires through them.
 - Shotgun: the pump is worked to the end after a reload, with its sound in time.

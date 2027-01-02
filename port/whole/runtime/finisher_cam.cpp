@@ -8,6 +8,7 @@
 //    root motion taken out), with the track's field of view.
 //  - In and out over kBlend game frames (the mod's 10 frames at 60 fps) from and to the game's own camera: the end of
 //    the track (its endFrame or the pair's cancel frame), the pair cut short (Leon grabbed, the cancel taken), Leon gone.
+//  - (02.01.2027) The long guns' pairs (c3c, c4b2) and those Leon turns far in: a steady camera of our own (holdCamera).
 //  - Walls (the mod's sight check): from a point over Leon's shoulders (kPivot) to the camera, lengthened by kMargin,
 //    the game's camera collision and its sight collision; the camera pulled in along that line to where it is free
 //    (bisection), and let out again slowly (kLetOut a frame). Pulled under kMinK in the first frames: the game's camera
@@ -516,9 +517,199 @@ void kickCamera(CAMERA* cam)
     cam->param.Target.z = to.z + look.z;
 }
 
+// ---- The steady camera (DevJunior, 02.01.2027, video 137637: "la camara del remate con escopeta esta bugueada") for the finishers with
+// a long gun (c3c, c4b2) and for every pair Leon turns in by more than kHoldTurn from where the camera looks (on the floor: 130
+// degrees). The long guns' tracks, the PC mod's, cut 0.6 m beside his head and ahead of it on the grab's frame: he is out of
+// the picture, the gun's arms fill it. Without a track the game's own camera swings round behind his new heading at once and goes right
+// through him. This one goes round the two of them: from where the game's camera stands, kHoldFar from the middle between Leon and his
+// enemy, slowly to kHoldSide beside his back, on the side it is on; walls pull it in; then back to the game's camera round Leon. ----
+const f32 kHoldFar = 2700.0f, kHoldUp = 1550.0f;    // from the middle; over Leon's feet
+const f32 kHoldSide = 40.0f * 3.14159265f / 180.0f;  // beside his back
+const f32 kHoldTurn = 40.0f * 3.14159265f / 180.0f;  // Leon away from the camera's view: it takes over
+const f32 kHoldRate = 2.2f * 3.14159265f / 180.0f;   // round them, at most a frame
+const int kHoldIn = 10, kHoldOut = 14;
+const f32 kHoldNear = 900.0f;                        // never nearer to Leon's axis
+
+struct Hold {
+    int state;     // 0 none, 1 playing, 2 on the way back, 3 refused for this pair
+    int frames;
+    f32 az, far0, up0;  // round the middle: where it stands, and how it began
+    f32 side, k;
+    Vec mid, look0, pos, look;
+};
+Hold gHold;
+const char* gHoldName;  // this frame's pair (re4_finish_cam_frame), 0 none or a blow of the fists
+
+f32 wrap(f32 a)
+{
+    while (a > 3.14159265f) a -= 6.2831853f;
+    while (a < -3.14159265f) a += 6.2831853f;
+    return a;
+}
+
+bool starts(const char* name, const char* with) { return strncmp(name, with, strlen(with)) == 0; }
+
+bool longGun(const char* name) { return starts(name, "c3c") || starts(name, "c4b2"); }
+
+// One frame of it: the game's camera in *pos and *look, the steady one's out of them
+void holdStep(Hold& h, const Vec& leon, f32 heading, const Vec& middle, f32 (*share)(const Vec&, const Vec&), Vec* pos, Vec* look)
+{
+    if (h.frames == 0) {
+        h.mid = middle;
+        const f32 dx = pos->x - middle.x, dz = pos->z - middle.z;
+        h.az = atan2f(dx, dz);
+        h.far0 = sqrtf(dx * dx + dz * dz);
+        h.up0 = pos->y - leon.y;
+        h.look0 = *look;
+        h.side = wrap(h.az - heading - 3.14159265f) >= 0.0f ? 1.0f : -1.0f;
+        h.k = 1.0f;
+    }
+    const f32 s = smooth((f32) h.frames / (f32) kHoldIn);
+    h.frames++;
+    h.mid = lerp(h.mid, middle, 0.15f);
+    f32 step = wrap(heading + 3.14159265f + h.side * kHoldSide - h.az) * 0.08f;
+    const f32 most = kHoldRate * s;
+    step = step > most ? most : step < -most ? -most : step;
+    h.az = wrap(h.az + step);
+    const f32 far = h.far0 + (kHoldFar - h.far0) * s;
+    Vec at = {h.mid.x + sinf(h.az) * far, leon.y + h.up0 + (kHoldUp - h.up0) * s, h.mid.z + cosf(h.az) * far};
+    const Vec pivot = {leon.x, leon.y + 1400.0f, leon.z};
+    const f32 k = share(pivot, at);
+    h.k = k < h.k ? k : (h.k + kLetOut < k ? h.k + kLetOut : k);
+    at = lerp(pivot, at, 1.0f + (h.k - 1.0f) * s);
+    h.pos = at;
+    h.look = lerp(h.look0, h.mid, s);
+    *pos = h.pos;
+    *look = h.look;
+}
+
+// The way back: round Leon from where it stood to the game's camera; `left` frames to go
+void holdBack(const Hold& h, const Vec& leon, int left, Vec* pos, Vec* look)
+{
+    const f32 w = smooth((f32) left / (f32) kHoldOut);
+    const f32 gx = pos->x - leon.x, gz = pos->z - leon.z, hx = h.pos.x - leon.x, hz = h.pos.z - leon.z;
+    const f32 ga = atan2f(gx, gz), a = ga + wrap(atan2f(hx, hz) - ga) * w;
+    const f32 gf = sqrtf(gx * gx + gz * gz), f = gf + (sqrtf(hx * hx + hz * hz) - gf) * w;
+    pos->x = leon.x + sinf(a) * f;
+    pos->z = leon.z + cosf(a) * f;
+    pos->y += (h.pos.y - pos->y) * w;
+    *look = lerp(*look, h.look, w);
+}
+
+// The middle between Leon and the enemy in the pair, belly high
+Vec holdMiddle()
+{
+    Vec a = pPL->pos, b;
+    const cParts* p = pPL->getPartsPtr(0);
+    a.y += 1000.0f;
+    if (p && fabsf(p->world.x - pPL->pos.x) < 1500.0f && fabsf(p->world.z - pPL->pos.z) < 1500.0f) {
+        a = p->world;
+    }
+    cEm* foe = pPL->pEmCatch;
+    if (!foe) {
+        return a;
+    }
+    b = foe->pos;
+    b.y += 700.0f;
+    const cParts* q = foe->getPartsPtr(0);
+    if (q && fabsf(q->world.x - foe->pos.x) < 2500.0f && fabsf(q->world.z - foe->pos.z) < 2500.0f) {
+        b = q->world;
+    }
+    const f32 dx = b.x - a.x, dz = b.z - a.z;
+    if (dx * dx + dz * dz > 3500.0f * 3500.0f) {
+        return a;
+    }
+    Vec m = {(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, (a.z + b.z) * 0.5f};
+    return m;
+}
+
+// 1: this frame's camera is the steady one's
+bool holdCamera(CAMERA* cam, const char* name)
+{
+    Hold& h = gHold;
+    Vec pos = cam->param.Campos, look = cam->param.Target;
+    const Vec up = {0.0f, 1.0f, 0.0f};
+    if (!name || starts(name, "r6-esc") || starts(name, "r6-hold") || starts(name, "r6-fail")) {
+        if (h.state == 3) {
+            h.state = 0;
+        }
+        if (h.state == 1) {
+            h.state = 2;
+            h.frames = kHoldOut;
+        }
+        if (h.state != 2) {
+            return false;
+        }
+        const f32 dx = pos.x - pPL->pos.x, dz = pos.z - pPL->pos.z;
+        if (--h.frames <= 0 || dx * dx + dz * dz > 6000.0f * 6000.0f) {  // (a cutscene's camera: at once)
+            h.state = 0;
+            return false;
+        }
+        holdBack(h, pPL->pos, h.frames, &pos, &look);
+    } else {
+        if (h.state == 3) {
+            return false;
+        }
+        if (h.state != 1) {
+            const f32 yaw = atan2f(look.x - pos.x, look.z - pos.z);
+            if (!longGun(name) && (find(name) || fabsf(wrap(pPL->ang.y - yaw)) < kHoldTurn)) {
+                return false;
+            }
+            h.state = 1;
+            h.frames = 0;
+            re4_log("finisher camera: %s: the steady one (Leon %.0f degrees off its view)", name,
+                    (double) (wrap(pPL->ang.y - yaw) * 57.2958f));
+        }
+        holdStep(h, pPL->pos, pPL->ang.y, holdMiddle(), freeShare, &pos, &look);
+        const f32 dx = pos.x - pPL->pos.x, dz = pos.z - pPL->pos.z;
+        if (h.frames > 1 && dx * dx + dz * dz < kHoldNear * kHoldNear) {
+            re4_log("finisher camera: %s: no room for it here: the game's camera", name);
+            h.state = 3;
+            return false;
+        }
+    }
+    cam->param.Campos = pos;
+    cam->param.Target = look;
+    cam->Up = up;
+    return true;
+}
+
 }  // namespace
 
 extern "C" {
+
+// runtime-test: the steady camera round a pair, without walls: Leon at the origin facing 0, his enemy 1.2 m ahead, the game's camera
+// 2 m from Leon at `deg` from his heading, swinging round behind him in 15 frames (as it does); 60 frames and the way back. *most the
+// longest step of a frame, *least the nearest to Leon's axis, *off the last frame's distance from the game's camera
+void re4_finish_hold_test(float deg, float* most, float* least, float* off)
+{
+    Hold h;
+    memset(&h, 0, sizeof(h));
+    const Vec leon = {0.0f, 0.0f, 0.0f}, mid = {0.0f, 900.0f, 600.0f};
+    *most = 0.0f;
+    *least = 1e9f;
+    Vec before = leon;
+    const f32 a0 = deg * 3.14159265f / 180.0f;
+    for (int f = 0; f < 60 + kHoldOut; f++) {
+        const f32 t = smooth((f32) f / 15.0f), a = a0 + wrap(3.14159265f - a0) * t;
+        const Vec game = {sinf(a) * 2000.0f, 1700.0f, cosf(a) * 2000.0f};
+        Vec pos = game, look = {-sinf(a) * 2000.0f, 1300.0f, -cosf(a) * 2000.0f};
+        if (f < 60) {
+            holdStep(h, leon, 0.0f, mid, [](const Vec&, const Vec&) { return 1.0f; }, &pos, &look);
+        } else {
+            holdBack(h, leon, 60 + kHoldOut - 1 - f, &pos, &look);
+        }
+        const f32 near = sqrtf(pos.x * pos.x + pos.z * pos.z);
+        *least = near < *least ? near : *least;
+        if (f) {
+            const f32 dx = pos.x - before.x, dy = pos.y - before.y, dz = pos.z - before.z, d = sqrtf(dx * dx + dy * dy + dz * dz);
+            *most = d > *most ? d : *most;
+        }
+        before = pos;
+        const f32 ox = pos.x - game.x, oz = pos.z - game.z;
+        *off = sqrtf(ox * ox + oz * oz);
+    }
+}
 
 // runtime/finisher.cpp plFinish, every game frame the pair plays: its finish.dat name and Leon's motion frame
 void re4_finish_cam_frame(const char* name, f32 frame)
@@ -527,7 +718,7 @@ void re4_finish_cam_frame(const char* name, f32 frame)
     gNow = gCount ? find(name) : 0;
     gNowFrame = frame;
     gNowLast = -1;
-    gPlayName = name;
+    gPlayName = gHoldName = name;
     gPlayTick = pG ? pG->Frame_cnt : 0;
 }
 
@@ -536,6 +727,7 @@ void re4_finish_cam_frame(const char* name, f32 frame)
 void re4_fists_cam_frame(const char* name, f32 frame, int last)
 {
     re4_finish_cam_frame(name, frame);
+    gHoldName = 0;
     gNowLast = last;
 }
 
@@ -552,7 +744,21 @@ void re4_finish_camera(CAMERA* cam)
     if (!pPL || !pG || !re4_plays_as_leon()) {
         gCam = 0;
         gOut = 0.0f;
+        gHold.state = 0;
+        gHoldName = 0;
         return;
+    }
+    const char* const pair = gHoldName;
+    gHoldName = 0;
+    if (now && !pair) {
+        gHold.state = 0;  // a blow's own track next
+    } else if (holdCamera(cam, pair)) {
+        gCam = 0;
+        gOut = 0.0f;
+        gWeight = 0.0f;
+        return;
+    } else if (pair && longGun(pair)) {
+        now = 0;  // (no room for the steady one: the game's, never the track)
     }
     if (now != gCam) {
         gCross = 0;

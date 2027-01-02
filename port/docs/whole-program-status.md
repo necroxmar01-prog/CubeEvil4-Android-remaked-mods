@@ -28052,3 +28052,12 @@ DevJunior: „Hay alguna forma también de quitar el temporizador de la lucha co
 - Im Raum wartet nichts auf die Uhr: Krausers Tod, das letzte Stück des Wappens und die Tür dahinter gehen ihren eigenen Weg; beim Verlassen endet sie wie immer. Außerhalb Japans bedeutet null auch hinter dem Turm den Tod (`r31c_TowerExplodeEndProc`).
 - Die Uhren von r31b, der Flucht von der Insel und der Mercenaries bleiben.
 - Test mit der echten Uhr des Spiels: 90 Bilder in r31c stehen, in r31b und ohne Schalter laufen sie. i686, x86_64 0 Fehler, armhf gebaut; der Kampf selbst ungetestet.
+
+### 02.01.2027 (140): Waffe auf dem Rücken, Kamera der Hinrichtungen, Musik in der Höhle, Munition beim Händler
+
+DevJunior: „Sigue pasando lo de la escopeta flotante y la camara del remate con escopeta está bugueada“, „No sé reproduce la música en la cueva“, „los precios de las balas no coinciden con la cantidad que pusimos y me quitan más dinero“.
+- **Schwebende Waffe:** In kurzen Szenen der Räume (`STA_SUSPEND`) zeichnet das Spiel nur Modelle mit 0x800; Leon nicht, die Waffe auf seinem Rücken schon. Jetzt folgt sie dem Modell, das sie trägt (`runtime/wardrobe.cpp`).
+- **Kamera:** Die Kamerafahrten der langen Waffen (c3c, c4b2) schneiden ab Bild 12 bis 15 dicht neben Leons Kopf, und ohne Fahrt dreht die Kamera des Spiels durch ihn. Dort jetzt eine ruhige Kamera um beide (`runtime/finisher_cam.cpp`), höchstens 2,2° je Bild.
+- **Musik (r102):** Das Spiel blendet seine Raummusik über 20 Sekunden ein, sobald Leon den Bereich am Eingang verlässt; die Musik der Mod hörte beim ersten hörbaren Schritt auf. Spielt sie schon im Raum, bleibt sie (`runtime/music.cpp`). Räume, deren Musik von Anfang an läuft (Speicherraum, Händler), behalten ihre.
+- **Händler (Patch 1072):** Die Liste zeigte den Preis einer Kugel (100), der Kauf nahm den der Kiste (1000). Die Kiste kostet jetzt den gezeigten Preis; beim Verkauf gibt es für eine Kiste die Hälfte, sonst wäre es eine Geldschleife.
+- Tests: i686, x86_64 0 Fehler, armhf gebaut; auf dem Gerät ungetestet.

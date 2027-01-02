@@ -157,6 +157,18 @@ cObj* eventLeon()
     return 0;
 }
 
+// This figure is in the picture this frame, by the game's own rules (trans.cpp emTrans and ModelTrans). (DevJunior, 02.01.2027,
+// picture 137638: "Sigue pasando lo de la escopeta flotante", the front door of r105 unbarred) in a script's short scene the
+// game suspends everything (STA_SUSPEND) and draws only what is marked to go on: Leon is not, his flags as they were, while
+// the weapon on his back is
+bool drawn(const cModel* m)
+{
+    if ((m->be_flag & 6) != 6 || (StaFlagChk(pG, STA_SUSPEND) && !(m->be_flag & 0x800))) {
+        return false;
+    }
+    return m != (const cModel*) pPL || !DpfFlagChk(pG, DPF_PL);
+}
+
 // Who carries the weapon now: Leon while playing (no sub screen or movie); in an event, if the app wants it, the
 // event's Leon while he is drawn. 0: nobody.
 cModel* backCarrier(const Adjust& a)
@@ -169,12 +181,12 @@ cModel* backCarrier(const Adjust& a)
             return 0;
         }
         cObj* ev = eventLeon();
-        if (ev && (ev->be_flag & 2)) {
+        if (ev && drawn((cModel*) ev)) {
             return (cModel*) ev;
         }
         // some cutscenes move the player himself (report of DevJunior, 09.11.2026: Leon outside the window in
         // r100, no event body "pl0000" then)
-        return (pPL->be_flag & 2) && !DpfFlagChk(pG, DPF_PL) ? (cModel*) pPL : 0;
+        return drawn((cModel*) pPL) ? (cModel*) pPL : 0;
     }
     // (DevJunior, picture 125906, 14.12.2026: "a veces al interactuar con algunas cosas el arma de la espalda queda
     // suspendida") the game hides Leon (setTrans 0) while the camera looks at a cupboard he opens: the weapon on his
@@ -182,7 +194,7 @@ cModel* backCarrier(const Adjust& a)
     // (DevJunior, 23.12.2026, video 130330: "volvió el detalle de las armas en la espalda") cam_ctrl.cpp hides him another way
     // while it looks into something: no figure of the player drawn at all (DPF_PL), his flags as they were; objWep.cpp
     // asks for both too
-    return (pPL->be_flag & 2) && !DpfFlagChk(pG, DPF_PL) ? (cModel*) pPL : 0;
+    return drawn((cModel*) pPL) ? (cModel*) pPL : 0;
 }
 
 bool longWeapon(int no)
@@ -528,6 +540,8 @@ void showBack(cModel* carrier)
         if (carrier != gCarrier || gAdjustSeen.load() != adjustWord) {
             placeOn(gObj, carrier, adjustWord, true);
         }
+        gObj->invisible_factor = carrier->invisible_factor;  // as he fades, as the weapon in his hands (objWep.cpp)
+        gObj->invisible_factor2 = carrier->invisible_factor2;
         gObj->setTrans(1);
         return;
     }
@@ -778,4 +792,35 @@ extern "C" void re4_wardrobe_room(void)
         PlSetCostume();
     }
     gForced = gOutfit.load(std::memory_order_relaxed) != 0;
+}
+
+// runtime-test: who is in the picture: bits 0 shown, 1 hidden by his flag, 2 by the player's switch, 3 in a suspended scene, 4 in one he is
+// marked to go on in
+extern "C" int re4_back_drawn_test(void* model)
+{
+    cModel* const m = (cModel*) model;
+    const u32 flags = m->be_flag, disp = pG->Disp_flg, sta = pG->Status_flg[0], sta2 = pG->Status_flg[1], sta3 = pG->Status_flg[2],
+              sta4 = pG->Status_flg[3];
+    int out = 0;
+    m->be_flag = (flags | 6) & ~0x800u;
+    DpfFlagOff(pG, DPF_PL);
+    StaFlagOff(pG, STA_SUSPEND);
+    out |= drawn(m) ? 1 : 0;
+    m->be_flag &= ~2u;
+    out |= drawn(m) ? 2 : 0;
+    m->be_flag |= 2;
+    DpfFlagOn(pG, DPF_PL);
+    out |= drawn(m) ? 4 : 0;
+    DpfFlagOff(pG, DPF_PL);
+    StaFlagOn(pG, STA_SUSPEND);
+    out |= drawn(m) ? 8 : 0;
+    m->be_flag |= 0x800;
+    out |= drawn(m) ? 16 : 0;
+    m->be_flag = flags;
+    pG->Disp_flg = disp;
+    pG->Status_flg[0] = sta;
+    pG->Status_flg[1] = sta2;
+    pG->Status_flg[2] = sta3;
+    pG->Status_flg[3] = sta4;
+    return out;
 }
