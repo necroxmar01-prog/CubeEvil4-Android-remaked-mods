@@ -1511,6 +1511,11 @@ static pieces::Shape shapeOf(JNIEnv *env, jfloatArray values) {
     env->GetFloatArrayRegion(values, 25, 2, v);
     sh.hips = v[0], sh.calves = v[1];
   }
+  if (values && env->GetArrayLength(values) >= 28) {  // the chest's front
+    float v = 1;
+    env->GetFloatArrayRegion(values, 27, 1, &v);
+    sh.pecs = v;
+  }
   return sh;
 }
 

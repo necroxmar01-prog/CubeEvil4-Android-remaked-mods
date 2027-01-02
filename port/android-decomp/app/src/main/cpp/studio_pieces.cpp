@@ -439,6 +439,17 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
     for (int guard = 0; guard < 64 && at > 25 && m.jointParent[at] < at; ++guard) at = m.jointParent[at];
     body_[b] = at <= 25 ? int(at) : -1;
   }
+  // the chest's front: measured by the shoulders' half width, so that it lies right on a broad and on a slight body
+  const double half = (bone(13)[0] - bone(7)[0]) / 2;
+  auto swell = [&](V p) -> double {
+    if (shape.pecs == 1 || half < 1) return 0;
+    const double y = (p[1] - ((bone(7)[1] + bone(13)[1]) / 2 - 0.70 * half)) / half;
+    const double x = std::abs(p[0] - bone(2)[0]) / half - 0.47, x2 = x + 0.94;
+    const double front = std::max(0.0, std::min(1.0, (p[2] - bone(2)[2]) / (0.35 * half)));
+    const double up = y / (y > 0 ? 0.45 : 0.36);
+    const double across = std::exp(-0.5 * (x / 0.30) * (x / 0.30)) + std::exp(-0.5 * (x2 / 0.30) * (x2 / 0.30));
+    return (shape.pecs - 1) * 0.6 * half * across * std::exp(-0.5 * up * up) * front * front * (3 - 2 * front);
+  };
   auto change = [&](int bone_, V p) -> V {
     const int b = bone_ >= 0 && std::size_t(bone_) < body_.size() ? body_[std::size_t(bone_)] : -1;
     V d{0, 0, 0};
@@ -446,6 +457,7 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
     const bool right = b >= 5 && b <= 10;
     const int up = right ? 7 : 13, el = right ? 8 : 14, wr = right ? 10 : 16;
     const double side = right ? -1.0 : 1.0;  // Leon's right arm lies at -x
+    if ((b >= 0 && b <= 3) || b == 5 || b == 11) d[2] += swell(p);
     if (b == 5 || b == 11) {
       d = add(d, V{side * shape.width, shape.shoulders, 0});
     } else if (b == 6 || b == 7 || b == 12 || b == 13) {
