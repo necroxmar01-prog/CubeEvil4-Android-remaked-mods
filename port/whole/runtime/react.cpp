@@ -53,7 +53,6 @@ extern "C" void* re4_mod_motions_place(int slot, unsigned long size, const char*
 extern "C" unsigned re4_mod_try(void);  // runtime/mod_place.cpp: the number of the room, a pack not read is tried again in the next
 extern "C" const char* re4_mod_react_path(void);  // runtime/dvd.cpp
 extern "C" void* re4_react_clip(const char* name, int* last);
-void em10ActEvtSetKick(cEm10* em);                 // em10.cpp: the prompt of a staggered or kneeling one
 extern "C" unsigned re4_pad_frame(void);
 extern "C" void re4_floor_stunned(void* em);       // runtime/finisher.cpp
 
@@ -771,6 +770,17 @@ void awayFrom(cEm* em, const Vec& n)
 }
 }  // namespace
 
+// Patch 1069 (em10.cpp Dm_Blow R2 1, after re4_wall_crash): 1 while he is on his knees at the wall: the prompt may come
+int re4_wall_open(void* p)
+{
+    for (const Crash& c : gCrash) {
+        if (c.em && c.em == (cEm*) p) {
+            return c.knees && c.seen == re4_pad_frame() ? 1 : 0;
+        }
+    }
+    return 0;
+}
+
 // Patch 1069 (em10.cpp Dm_KneeDown R2 0): one shot or struck on his knees at the wall (re4_wall_crash) falls away from it
 void re4_wall_knee(void* p)
 {
@@ -838,9 +848,8 @@ int re4_wall_crash(void* p)
         } else {
             // (DevJunior, 01.01.2027: "a los que caen de rodillas después de ser estampados no les puedo hacer remate o que les
             // afecten los disparos en su animación o golpes": no hurt reached him through the whole clip) as the game's kneeling
-            // ones: Be_flg 0x40000000, asked by its hurt (Dm_KneeDown) and by the prompt, every frame anew
+            // ones: Be_flg 0x40000000, asked by its hurt (Dm_KneeDown) and by the prompt (re4_wall_open), every frame anew
             w->Be_flg |= 0x40000000;
-            em10ActEvtSetKick((cEm10*) em);
             if (c.sway > 0 && em->Motion.Seq_frame >= (f32) c.last - 4.0f - (f32) kSway) {
                 const int at = 4 * kSway - c.sway--;
                 if ((at / kSway) & 1) {  // he sways there a while (as re4_knee_stun: MotionMove adds one step)

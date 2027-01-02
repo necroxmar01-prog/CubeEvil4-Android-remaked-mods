@@ -1,9 +1,18 @@
 # Patch 1069 (mods; DevJunior, 01.01.2027: "a los que caen de rodillas despues de ser estampados no les puedo hacer remate o que les
 # afecten los disparos en su animacion o golpes"). Not a bug of the prototype: a port feature of the mods. em10.cpp em10_R1_Dm_KneeDown:
 # a Ganado shot or struck on his knees at the wall he was kicked into (patch 1004) falls away from that wall
-# (runtime/react.cpp re4_wall_knee); every other one as before.
+# (runtime/react.cpp re4_wall_knee); every other one as before. Dm_Blow R2 1: on his knees there he gets the prompt (re4_wall_open).
 --- a/src/em10/em10.cpp
 +++ b/src/em10/em10.cpp
+@@ -15076,7 +15076,7 @@
+         w->Timer3 = 0;
+         em->r_no_2++;
+     case 1:
+-        if (re4_wall_crash(em)) break; if (w->Landing_ck == 0) { /* port (patch 1004, mods): a kick into a wall */
++        if (re4_wall_crash(em)) break; if (re4_wall_open(em)) em10ActEvtSetKick(em); /* patch 1069 */ if (w->Landing_ck == 0) { /* port (patch 1004, mods): a kick into a wall */
+             em->atari.m_flag |= 8;
+             w->No_adj_timer = 2;
+             em->dmg.set(0, 2);
 @@ -15705,7 +15705,7 @@
          if (w->Claw_rno_r != 4) {
              w->Claw_rno_r = 3;
