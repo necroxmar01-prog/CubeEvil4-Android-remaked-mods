@@ -191,7 +191,7 @@ std::uint64_t GxCore::OwnerKey(const std::uint32_t *p) {
   for (int i = 0; i < 3; i++) {
     // (word 2 without the real-time shadows' classes: they come and go with the shadows, the in-between picture
     // finds its draws either way)
-    h ^= i == 2 ? p[i] & ~(RE4_GX_OWNER_OBJECT | RE4_GX_OWNER_PART | RE4_GX_OWNER_BODY) : p[i];
+    h ^= i == 2 ? p[i] & ~(RE4_GX_OWNER_OBJECT | RE4_GX_OWNER_PART | RE4_GX_OWNER_BODY | RE4_GX_OWNER_SHEET) : p[i];
     h *= 1099511628211ull;
   }
   return h | 1;
@@ -988,6 +988,7 @@ void GxCore::CopyMode(std::uint32_t control, bool depth, int *mode, unsigned *ki
 
 std::uint32_t GxCore::FlareScan(const Re4GxChunk &chunk) const {
   std::uint32_t proj = xfReg[0x26], half = xfReg[0x1A], after = 0;
+  bool sheet = false;  // the HUD's sheets, in perspective too: not the scene (RE4_GX_OWNER_SHEET)
   for (std::uint32_t at = 0; at < chunk.opWords;) {
     const std::uint32_t head = chunk.ops[at], op = head & 0xFF, n = head >> 8;
     const std::uint32_t *p = chunk.ops + at + 1;
@@ -999,7 +1000,9 @@ std::uint32_t GxCore::FlareScan(const Re4GxChunk &chunk) const {
         proj = p[1 + 0x1026 - a];
       if (a <= 0x101A && a + n - 1 > 0x101A)
         half = p[1 + 0x101A - a];
-    } else if (op == RE4_GX_OP_DRAW && !(proj & 1) && AsFloat(half) * 2.0f >= 500.0f) {
+    } else if (op == RE4_GX_OP_OWNER && n >= 3) {
+      sheet = p[2] != 0xFF && (p[2] & RE4_GX_OWNER_SHEET);
+    } else if (op == RE4_GX_OP_DRAW && !sheet && !(proj & 1) && AsFloat(half) * 2.0f >= 500.0f) {
       after = at + 1 + n;
     }
     at += 1 + n;
@@ -1010,7 +1013,10 @@ std::uint32_t GxCore::FlareScan(const Re4GxChunk &chunk) const {
 std::uint32_t GxCore::HudScan(const Re4GxChunk &chunk, int rect[4]) const {
   std::uint32_t proj = xfReg[0x26], z = bp[0x40], from = bp[0x49], size = bp[0x4A];
   std::uint32_t after = 0, lastDraw = 0;
-  bool scene = false;
+  // `sheet`: the HUD's own sheets, which the game draws in perspective and with the depth test the draw before left. Taken for the
+  // scene, one of them after the life ring kept the whole HUD at the scene's level (DevJunior, 01.01.2027: "la Hud de vida y balas
+  // sigue en mala calidad")
+  bool scene = false, sheet = false;
   for (std::uint32_t at = 0; at < chunk.opWords;) {
     const std::uint32_t head = chunk.ops[at], op = head & 0xFF, n = head >> 8;
     const std::uint32_t *p = chunk.ops + at + 1;
@@ -1042,9 +1048,12 @@ std::uint32_t GxCore::HudScan(const Re4GxChunk &chunk, int rect[4]) const {
         rect[3] = static_cast<int>((size >> 10) & 0x3FF) + 1;
         return scene && ((v >> 11) & 1) && lastDraw > after ? after : 0;
       }
+    } else if (op == RE4_GX_OP_OWNER && n >= 3) {
+      sheet = p[2] != 0xFF && (p[2] & RE4_GX_OWNER_SHEET);
     } else if (op == RE4_GX_OP_DRAW) {
       lastDraw = next;
-      if (!(proj & 1)) {
+      if (sheet) {
+      } else if (!(proj & 1)) {
         scene = true;
         after = next;
       } else if ((z & 1) && ((z >> 1) & 7) != 7) {
@@ -2933,6 +2942,12 @@ void GxCore::Run(const Re4GxChunk &chunk) {
                        !(chunk.flags & (RE4_GX_CHUNK_STILL | RE4_GX_CHUNK_HOLD | RE4_GX_CHUNK_MOVIE))
                    ? m.HudScan(chunk, m.hudRect)
                    : 0;
+  if (m.hudHalves > m.halves + 1 && !m.interpPass &&
+      !(chunk.flags & (RE4_GX_CHUNK_STILL | RE4_GX_CHUNK_HOLD | RE4_GX_CHUNK_MOVIE | RE4_GX_CHUNK_TITLE))) {
+    m.hudGot += m.hudAfter != 0;
+    if (++m.hudAsked % 9000 == 900)  // (half a minute of play, then every five)
+      GXLOG("the HUD at the screen's level in %u of %u pictures in play", m.hudGot, m.hudAsked);
+  }
   std::uint32_t at = 0;
   while (at < chunk.opWords) {
     m.curOpAt = at;

@@ -20,6 +20,7 @@
 #include "obj18.h"
 #include "cloth.h"
 #include "shadow.h"
+#include "id_sys.h"
 #include "re4_gx_fifo.h"
 
 #include <stddef.h>
@@ -30,6 +31,7 @@ const unsigned kFigure = 0x100;  // re4_gx_frame.h RE4_GX_OWNER_FIGURE
 const unsigned kObject = 0x200;  // RE4_GX_OWNER_OBJECT
 const unsigned kPart = 0x400;    // RE4_GX_OWNER_PART
 const unsigned kBody = 0x800;    // RE4_GX_OWNER_BODY
+const unsigned kSheet = 0x1000;  // RE4_GX_OWNER_SHEET
 
 bool isFigure(const void* p)
 {
@@ -217,6 +219,7 @@ extern "C" void re4_gx_owner(void* data, void* func, int table)
             shadow = 0;  // the game's own shadow already
         }
     }
+    const unsigned sheet = func == (void*) IdGeneralTrans ? kSheet : 0;
     re4_gx_put_owner((unsigned) (size_t) data, (unsigned) (size_t) func,
-                     data ? (unsigned) table | figure | shadow | body : 0xFFu, life);
+                     data ? (unsigned) table | figure | shadow | body | sheet : 0xFFu, life);
 }

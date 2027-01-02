@@ -786,6 +786,7 @@ struct GxCore {
   int hudHalves = 0;
   bool hudOn = false;          // the draws now go into the second EFB
   std::uint32_t hudAfter = 0;  // the op offset where it begins (0: not in this chunk)
+  unsigned hudAsked = 0, hudGot = 0;  // pictures in play that wanted it, that had it (the log)
   int hudRect[4] = {};         // the display copy's rectangle (the GameCube's EFB pixels)
   // where the HUD of `chunk` begins, `rect` its display copy's rectangle; 0: none (no scene, no such draws, a display
   // copy that leaves the EFB as it is)

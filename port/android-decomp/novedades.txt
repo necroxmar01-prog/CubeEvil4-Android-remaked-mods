@@ -1,5 +1,6 @@
 [es]
 - Versión 1.4.1.
+- HUD de vida y balas más nítido: ahora sí se dibuja a la resolución de la pantalla aunque el juego vaya a 1,5x (Vulkan).
 - Remates con arma de fuego: con el disparo, la cabeza del enemigo revienta con el efecto propio del juego, también en la primera zona y en los del culto del castillo.
 - Remate con arma de fuego en jefes ganados: motosierras, hermanas, Garrador y el de la ametralladora. Con 25 % de vida o menos, acércate de frente con balas en el arma y sale el botón.
 - Las actualizaciones se instalan desde la propia app, encima de la anterior: el archivo ya no se abre con otras apps ni se queda guardado, y si Android la rechaza, la app dice por qué.
@@ -77,6 +78,7 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- Sharper life and ammo HUD: now really drawn at the screen's resolution even when the game runs at 1.5x (Vulkan).
 - Finishers with a gun: on the shot the enemy's head bursts with the game's own effect, in the first area and on the castle's cultists too.
 - Gun finishers on Ganado bosses: the chainsaw men and sisters, the Garrador and the gatling man. At 25 % life or less, step in front of them with rounds in the gun and the button appears.
 - With no weapon in hand, the aim button no longer swaps the movement and camera sticks.

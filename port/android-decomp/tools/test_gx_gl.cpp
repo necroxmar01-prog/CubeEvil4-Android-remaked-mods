@@ -4093,6 +4093,49 @@ std::vector<std::uint8_t> ReadPixel(re4gx::GxRenderer &r, int x, int y) {
 // falls into the cold dark haze (darker, blue above red), the sky less than the most; the HUD stays; a menu screen of
 // the game (RE4_GX_CHUNK_STILL) gets none; another colour mode none. ReadXfb reads the picture graded: the walls are
 // compared with each other (the same grey, the same grade).
+// The HUD at the screen's level (GxCore::HudScan): a sheet of the game's HUD (RE4_GX_OWNER_SHEET), which it draws in perspective and
+// with the depth test, after the life ring. Taken for the scene it kept the whole HUD at the scene's level.
+void TestHudSheets(re4gx::GxRenderer &r, const char *tag) {
+  const std::uint8_t kWall[4] = {128, 128, 128, 255}, kLight[4] = {250, 250, 250, 255};
+  char what[200];
+  r.SetColour(0, 0);
+  r.SetHudHalves(6);
+  auto wide = [&](bool named, std::vector<std::uint8_t> *px) {
+    Builder b;
+    Baseline(b);
+    const float n = 100.0f, f = 1000000.0f;
+    const auto camera = [&] {
+      b.XfF(0x1020, {1.0f, 0.0f, 1.0f, 0.0f, -n / (f - n), -f * n / (f - n)});
+      b.Xf(0x1026, {0});
+    };
+    camera();
+    QuadAt(b, 0, 0, 640, 528, 4000.0f, kWall);
+    b.XfF(0x1020, {1.0f / 320.0f, -1.0f, -2.0f / 528.0f, 1.0f, -1.0f, -1.0f});
+    b.Xf(0x1026, {1});
+    b.Bp(0x40, 0);
+    Quad(b, 300, 100, 340, 140, 0, kLight);  // the ring
+    b.Bp(0x40, 1u | 3u << 1 | 1u << 4);
+    camera();
+    b.Owner(0x80001100u, 0x80002000u, 0x0Bu | (named ? RE4_GX_OWNER_SHEET : 0));
+    QuadAt(b, 200, 200, 240, 240, 9000.0f, kLight);  // (behind the wall: the scene's depth does not count for it)
+    b.Owner(0, 0, 0xFF);
+    DisplayCopy(b, true, kBlack);  // (the only one, as in the game's pictures: what comes after one is the next picture's)
+    r.Run(b.Chunk());
+    unsigned w = 0, h = 0;
+    Require(r.ReadXfb(px, &w, &h), "the HUD's sheets: the picture read back");
+    return w;
+  };
+  std::vector<std::uint8_t> px;
+  const unsigned scene = wide(false, &px), hud = wide(true, &px);
+  const std::uint8_t *ring = &px[(static_cast<std::size_t>(120 * 3) * hud + 320 * 3) * 4],
+                     *sheet = &px[(static_cast<std::size_t>(220 * 3) * hud + 220 * 3) * 4];
+  std::fprintf(stderr, "  the HUD's sheets (%s): %u wide with the scene after them, %u with the HUD; ring %d, sheet %d\n", tag, scene, hud,
+               ring[1], sheet[1]);
+  std::snprintf(what, sizeof(what), "the HUD's sheets (%s): in perspective, yet at the screen's level", tag);
+  Check(hud == 3 * scene && ring[1] > 200 && sheet[1] > 200, what);
+  r.SetHudHalves(0);
+}
+
 void TestAtmosphere(re4gx::GxRenderer &r, const char *tag) {
   const std::uint8_t kWall[4] = {128, 128, 128, 255};
   bool eventNow = false;
@@ -7807,6 +7850,7 @@ int main() {
         re4gx::GxRenderer v1(re4gx::GxApi::kVulkan);
         Require(v1.Init(1, &error), error.c_str());
         TestAtmosphere(v1, "Vulkan 1x");
+        TestHudSheets(v1, "Vulkan 1x");
         v1.Release();
       }
       TestShadows(vr, "Vulkan 2x");

@@ -114,6 +114,9 @@ enum Re4GxOp {
 /* RE4_GX_OP_OWNER word 2 (22.12.2026): the object is a body, no particle: a figure of EmMgr or the body of one in a
  * cutscene (an obj18 of the types Leon .. Luis). The app's "Character light" shades these alone. */
 #define RE4_GX_OWNER_BODY 0x800u
+/* RE4_GX_OP_OWNER word 2 (01.01.2027): a sheet of the game's HUD and screens (id_sys.cpp IdGeneralTrans). The game draws these
+ * through the camera's perspective, like the scene; by this the renderer knows that the scene ended before them. */
+#define RE4_GX_OWNER_SHEET 0x1000u
 
 /* Primitive classes (Re4GxDraw.primitive bits 0-7). Quads, strips and fans
  * arrive as triangle lists with GX's winding kept (strips: every second

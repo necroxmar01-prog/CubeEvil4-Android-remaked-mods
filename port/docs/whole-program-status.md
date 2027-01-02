@@ -28005,3 +28005,10 @@ DevJunior: „cuando León dispare la cabeza del ganado explote“. Alle Paare m
 ### 01.01.2027 (132): Schuss-Finisher an starken Ganados, Kopf weg auch in r100 und im Kult
 
 DevJunior: „en algunos boses ganados y en la primera zona y en los del culto del castillo“. Patch 1068: der Kopf geht beim Finisher-Schuss auch dort, wo `em10LostHead` ihn sonst schont (r100, Maske/Helm, Kettensäge, Garrador, Gatling), außer beim Händler (Typ 6, kein Modell ohne Kopf). Wer kein solches Modell hat (Typen 2, 10, 13, 0x16, Salvador-Skin), verliert ihn über das Kopfgelenk (Maßstab 0,01 je Bild). Eigene Aufforderung für starke Ganados ab 25 % Leben, bis 2 m vor Leon, freie Sicht, Schuss im Magazin (`bossReady`). Kultisten hatten die Finisher schon. Host-Tests 0 Fehler (i686, x86_64), armhf gebaut; auf dem Gerät ungetestet.
+
+### 01.01.2027 (133): HUD im Spiel in Bildschirmauflösung; Haar der Jacken- und Hutanzüge
+
+DevJunior: „la Hud de vida y balas sigue en mala calidad“, „Tengo un tema con la skin“ (Haar weiß und gleißend).
+- **HUD:** Das Spiel zeichnet seine HUD-Blätter (`IdGeneralTrans`) durch die Perspektive der Kamera. `HudScan` hielt sie für die Szene; ein solches Blatt nach dem Lebensring ließ den ganzen HUD auf der Stufe der Szene (1,5×). Der Kern kennzeichnet sie nun (`RE4_GX_OWNER_SHEET`), `HudScan` und `FlareScan` (Atmosphäre, Bloom, Halos) übergehen sie. Protokoll: „the HUD at the screen's level in N of M pictures in play“. Neuer Test `TestHudSheets` (Vulkan). Sein Telefon steht außerdem auf „Display resolution 720p“ (`outputRes=720`): der HUD wird auch dann höchstens so scharf.
+- **Haar:** beide Pakete bauten auf v12 auf (Teil mit Ausschneidebild, Teil-Flag 4). `port/tools/skin_hair_cut.py` schneidet die Strähnen im fertigen Anzug aus dem Netz, wie v13/v14. Formatvergleich ohne Abweichung. Ursache in der App weiter offen.
+- i686 und x86_64 gebaut, armhf gebaut. Auf dem Gerät ungetestet.
