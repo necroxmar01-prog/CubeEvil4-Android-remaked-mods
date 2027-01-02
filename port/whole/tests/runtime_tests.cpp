@@ -3456,6 +3456,17 @@ static void testTouchScene()
     report("touchscene", bad == 0);
 }
 
+// The key items' row (runtime/key_bar.cpp, patch 1073)
+static void testKeyBar()
+{
+    int (*probe)(void) = (int (*)(void)) dlsym(RTLD_DEFAULT, "re4probe_key_bar");
+    const int bad = probe ? probe() : -1;
+    if (bad) {
+        printf("  keybar: 0x%x\n", bad);
+    }
+    report("keybar", bad == 0);
+}
+
 // The far enemies' poses (runtime/far_pose.cpp, patch 1059)
 static void testFarPose()
 {
@@ -5495,6 +5506,7 @@ int re4_runtime_tests()
     testLockAim();
     testRoomGone();
     testTouchScene();
+    testKeyBar();
     testFarPose();
     testLockOn();
     testParry();

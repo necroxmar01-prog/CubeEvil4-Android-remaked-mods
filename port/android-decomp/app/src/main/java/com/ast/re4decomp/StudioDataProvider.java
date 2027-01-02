@@ -104,6 +104,8 @@ public final class StudioDataProvider extends ContentProvider {
               || s.get(4).matches("[A-Za-z0-9_]{1,24}\\.(drs|das|DRS|DAS)"));
       if (weapon) {
         File pack = resolve(Uri.parse("content://x/file/mods/" + s.get(2)), "file");
+        // a pack of the player's own, made in the Studio (DevJunior, 02.01.2027: "armar mis propios paquetes de skin"): an outfit only
+        if (pack != null && !pack.exists() && !s.get(4).startsWith("wep") && s.get(2).matches("[\\p{L}\\p{N}][\\p{L}\\p{N} _.-]{0,47}")) pack.mkdir();
         if (pack != null && pack.isDirectory()) new File(pack, "em").mkdir();
       }
       File f = tuning || weapon ? resolve(uri, "file") : null;

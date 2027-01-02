@@ -185,7 +185,6 @@
     <string name="studio_pack_pick">Elige el pack en el que se guarda cada cambio (sin .zip).</string>
     <string name="studio_pack_detail">Cada cambio se guarda en mods/%1$s/em/%2$s. Enciende el pack en CubeEvil4 › Mods; si el pack no tenía ese archivo, vuelve a abrir CubeEvil4.</string>
     <string name="studio_pack_none">Solo en el Studio</string>
-    <string name="studio_pack_empty">Aún no hay packs en CubeEvil4 Mods: importa uno allí primero.</string>
     <string name="studio_pack_saved">Guardado en %1$s</string>
     <string name="studio_pack_not_saved">No se guardó en el pack: %1$s</string>
     <string name="studio_re_parts_show_list">Piezas…</string>
@@ -409,4 +408,10 @@
     <string name="studio_also_pl05">Ashley cuando la controlas, traje especial</string>
     <string name="studio_also_pl11">Ashley acompañante y en cinemáticas</string>
     <string name="studio_also_pl15">Ashley acompañante, traje especial</string>
+    <string name="studio_pack_new">Paquete nuevo…</string>
+    <string name="studio_pack_new_note">Crea un mod aparte con este traje: cabeza, cara y gestos incluidos. El mod de donde salió no se toca.</string>
+    <string name="studio_pack_into">En %1$s (reemplaza el suyo)</string>
+    <string name="studio_pack_ask">¿Dónde guardo este traje?</string>
+    <string name="studio_pack_name">Nombre del paquete</string>
+    <string name="studio_pack_zip">Exportar el paquete (.zip)</string>
 </resources>

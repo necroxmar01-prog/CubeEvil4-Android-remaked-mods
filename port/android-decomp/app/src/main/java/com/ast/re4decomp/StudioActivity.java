@@ -1056,6 +1056,8 @@ public final class StudioActivity extends Activity {
       paintPicked(data.getData());
     } else if (request == SAVE_MODEL_ZIP && data.getData() != null) {
       paintZip(data.getData());
+    } else if (request == SAVE_PACK_ZIP && data.getData() != null) {
+      packZip(data.getData());
     } else if (request == PICK_SOURCE && data.getData() != null) {
       sourceFromPhone(data.getData());
     } else if (request == SAVE_PICTURE && data.getData() != null && paintTpl >= 0) {
@@ -3653,7 +3655,7 @@ public final class StudioActivity extends Activity {
   private String[] rawSource;     // a model not converted yet, picked to take pieces from (a row as `skins`)
   private final java.util.Set<String> rawPicked = new java.util.LinkedHashSet<>();  // its pieces "<mesh file>|<material>"
   private boolean pieceImport;    // the mod picker was opened from the model editor
-  private static final int PICK_SOURCE = 49;
+  private static final int PICK_SOURCE = 49, SAVE_PACK_ZIP = 50;
 
   private void showModelEdit() {
     LinearLayout sub = row();
@@ -3934,9 +3936,12 @@ public final class StudioActivity extends Activity {
       toast(t(R.string.studio_cannot_copy, why));
       return;
     }
-    // a pack's outfit: its changes go back into that pack (a disc's: into the pack picked under the parts)
+    // the pack it came from stays as it is until the player says so (DevJunior, 02.01.2027: "que no se guarde en el mod, que pueda guardar
+    // otro aparte"): the first change asks where to (packAsk)
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("^mods/([^/]+)/em/[^/]+$").matcher(archivePath);
-    setEditPack(dest.getPath(), m.matches() ? m.group(1) : "");
+    setEditPack(dest.getPath(), "");
+    packFrom = m.matches() ? m.group(1) : "";
+    packAsked.remove(dest.getPath());
     paintReopen(dest.getPath());
   }
 
@@ -4036,6 +4041,7 @@ public final class StudioActivity extends Activity {
   private void packSave(boolean quiet) {
     final String path = StudioBridge.archivePath();
     final String pack = editPack(path);
+    if (pack.isEmpty() && paintWritable(path) && !viewFile.isEmpty() && packAsked.add(path)) packAsk(path);
     if (pack.isEmpty() || !paintWritable(path) || viewFile.isEmpty()) return;
     final String rel = "mods/" + pack + "/em/" + viewFile;
     packWriter.execute(() -> {
@@ -4146,6 +4152,88 @@ public final class StudioActivity extends Activity {
     });
   }
 
+  private String packFrom = "";  // the pack the opened outfit was copied from, "" none
+  private final java.util.Set<String> packAsked = new java.util.HashSet<>();
+
+  // the first change of an outfit: into a pack of its own, back into the one it came from, or only in the Studio
+  private void packAsk(String path) {
+    final List<String> names = new ArrayList<>();
+    names.add(t(R.string.studio_pack_new));
+    final String from = packFrom;
+    if (!from.isEmpty()) names.add(t(R.string.studio_pack_into, from));
+    names.add(t(R.string.studio_pack_none));
+    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle(t(R.string.studio_pack_ask)).setItems(names.toArray(new String[0]), (d, i) -> {
+      if (i == 0) packNew(path);
+      else if (i == 1 && !from.isEmpty()) packChoose(path, from);
+    }).create());
+  }
+
+  private void packChoose(String path, String pack) {
+    if (!path.equals(StudioBridge.archivePath())) return;
+    setEditPack(path, pack);
+    packSave(false);
+    showTab(3);
+  }
+
+  // a new pack: its name asked, the outfit as it is now its first file (head, face and the cutscenes' expressions lie in it)
+  private void packNew(String path) {
+    final android.widget.EditText name = new android.widget.EditText(this);
+    name.setSingleLine(true);
+    name.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(40)});
+    String who = "";
+    for (String[] c : CHARACTERS) if (viewFile.toLowerCase(Locale.ROOT).startsWith(c[0])) who = c[1].replaceAll(" \\(.*", "");
+    name.setText(packFree(who.isEmpty() ? "Skin" : "Skin " + who));
+    name.selectAll();
+    Immersive.show(new android.app.AlertDialog.Builder(this).setTitle(t(R.string.studio_pack_name)).setView(name)
+        .setPositiveButton(android.R.string.ok, (d, i) -> {
+          String n = name.getText().toString().replaceAll("[^\\p{L}\\p{N} _.-]", "").trim().replaceAll("^[ ._-]+", "");
+          if (n.isEmpty()) n = "Skin";
+          n = packFree(n);
+          java.util.Set<String> mine = new java.util.HashSet<>(getSharedPreferences("studio", MODE_PRIVATE).getStringSet("packs", new java.util.HashSet<>()));
+          mine.add(n);
+          getSharedPreferences("studio", MODE_PRIVATE).edit().putStringSet("packs", mine).apply();
+          packChoose(path, n);
+        }).setNegativeButton(android.R.string.cancel, null).create());
+  }
+
+  // `name`, or with a number when a pack has it
+  private String packFree(String name) {
+    java.util.Set<String> there = new java.util.HashSet<>();
+    for (StudioFiles.Item p : files.list("mods")) there.add(p.name.toLowerCase(Locale.ROOT));
+    String n = name;
+    for (int i = 2; there.contains(n.toLowerCase(Locale.ROOT)); i++) n = name + " " + i;
+    return n;
+  }
+
+  // a pack made here as a .zip to keep or to give away: <pack>/em/... (not of the packs of others)
+  private String zipOf = "";
+
+  private void packZip(android.net.Uri uri) {
+    final String pack = zipOf;
+    if (pack.isEmpty()) return;
+    packWriter.execute(() -> {  // (after the saves still waiting)
+      String why = "";
+      try (java.io.OutputStream os = getContentResolver().openOutputStream(uri, "w");
+           java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(os))) {
+        int n = 0;
+        for (StudioFiles.Item f : files.list("mods/" + pack + "/em")) {
+          if (f.dir) continue;
+          byte[] b = files.readBytes("mods/" + pack + "/em/" + f.name);
+          if (b == null || b.length == 0) throw new java.io.IOException(f.name);
+          zip.putNextEntry(new java.util.zip.ZipEntry(pack + "/em/" + f.name));
+          zip.write(b);
+          zip.closeEntry();
+          n++;
+        }
+        if (n == 0) throw new java.io.IOException(pack);
+      } catch (Exception e) {
+        why = String.valueOf(e.getMessage());
+      }
+      final String w = why;
+      main.post(() -> toast(w.isEmpty() ? t(R.string.studio_saved_zip, pack) : t(R.string.studio_not_saved, w)));
+    });
+  }
+
   // the packs to pick from, the one the changes go into marked
   private void packRow(String path) {
     final String now = editPack(path);
@@ -4154,10 +4242,22 @@ public final class StudioActivity extends Activity {
     content.addView(head);
     java.util.List<String> packs = new java.util.ArrayList<>();
     for (StudioFiles.Item p : files.list("mods")) if (p.dir) packs.add(p.name);
-    if (packs.isEmpty()) {
-      content.addView(note(t(R.string.studio_pack_empty)));
-      return;
+    Button fresh = card(t(R.string.studio_pack_new), t(R.string.studio_pack_new_note));
+    fresh.setOnClickListener(v -> packNew(path));
+    content.addView(fresh, item());
+    if (!now.isEmpty() && getSharedPreferences("studio", MODE_PRIVATE).getStringSet("packs", new java.util.HashSet<>()).contains(now)) {
+      Button zip = card(t(R.string.studio_pack_zip), now + ".zip");
+      zip.setOnClickListener(v -> {
+        zipOf = now;
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        i.setType("application/zip");
+        i.putExtra(android.content.Intent.EXTRA_TITLE, now + ".zip");
+        try { startActivityForResult(i, SAVE_PACK_ZIP); } catch (Exception e) { toast(t(R.string.studio_no_picker, e.getMessage())); }
+      });
+      content.addView(zip, item());
     }
+    if (packs.isEmpty()) return;
     content.addView(note(now.isEmpty() ? t(R.string.studio_pack_pick) : t(R.string.studio_pack_detail, now, viewFile)));
     LinearLayout ps = row();
     Button off = pill(t(R.string.studio_pack_none), now.isEmpty());

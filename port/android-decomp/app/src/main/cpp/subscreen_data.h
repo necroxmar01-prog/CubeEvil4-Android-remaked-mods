@@ -123,6 +123,9 @@ struct OriginalExamProfile {
 };
 OriginalExamProfile OriginalItemExamProfile(unsigned itemId,
                                            bool inventory = true);
+// of the bytes of an item's .bin and .tpl
+OriginalItemModel MakeOriginalItemModel(const std::vector<std::uint8_t> &bin, const std::vector<std::uint8_t> &tpl,
+                                        unsigned itemId, bool examine = true);
 OriginalItemModel LoadOriginalItemModel(const std::string &discFiles,
                                         unsigned itemId,
                                         bool examine = true, const RoomArchive *room = nullptr);

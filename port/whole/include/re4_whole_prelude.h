@@ -147,6 +147,8 @@ int re4_crawl_voice(void* em);
 int re4_merchant_vest(int id, int left);
 int re4_merchant_ammo_on(void);
 int re4_ammo_price(int box_price, int num, int box); /* patch 1072 */
+int re4_key_bar_takes(int type, int attr); /* patch 1073 */
+void re4_key_bar_task(void);
 int re4_ammo_back(int price, int box);
 /* Patch 0928 (em10.cpp Dm_NeckBreak): 1 when the armed finisher is one on the floor (the body does not follow Leon). */
 int re4_finish_on_floor(void);

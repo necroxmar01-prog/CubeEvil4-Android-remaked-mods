@@ -187,7 +187,6 @@
     <string name="studio_pack_pick">Pick the pack each change is saved into (no .zip needed).</string>
     <string name="studio_pack_detail">Each change is saved into mods/%1$s/em/%2$s. Switch the pack on in CubeEvil4 › Mods; a file the pack did not have before needs CubeEvil4 started again.</string>
     <string name="studio_pack_none">Only in the Studio</string>
-    <string name="studio_pack_empty">No mod pack in CubeEvil4 Mods yet: import one there first.</string>
     <string name="studio_pack_saved">Saved into %1$s</string>
     <string name="studio_pack_not_saved">Not saved into the pack: %1$s</string>
     <string name="studio_re_parts_show_list">Pieces…</string>
@@ -411,4 +410,10 @@
     <string name="studio_also_pl05">Ashley when you play as her, special outfit</string>
     <string name="studio_also_pl11">Ashley as a companion and in cutscenes</string>
     <string name="studio_also_pl15">Ashley as a companion, special outfit</string>
+    <string name="studio_pack_new">New pack…</string>
+    <string name="studio_pack_new_note">Makes a mod of its own with this outfit: head, face and expressions included. The mod it came from stays as it is.</string>
+    <string name="studio_pack_into">Into %1$s (replaces its own)</string>
+    <string name="studio_pack_ask">Where should this outfit be saved?</string>
+    <string name="studio_pack_name">Name of the pack</string>
+    <string name="studio_pack_zip">Export the pack (.zip)</string>
 </resources>

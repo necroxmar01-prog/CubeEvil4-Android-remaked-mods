@@ -22,6 +22,7 @@
 #include "gx_gl.h"
 #include "gx_selfcheck.h"
 #include "heat_guard.h"
+#include "item_picture.h"
 #include "minimap_view.h"
 #include "picture_cadence.h"
 #include "potato_bits.h"
@@ -59,6 +60,8 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <cstdio>
 #include <cstdlib>
 #include <chrono>
@@ -2296,8 +2299,171 @@ std::string codecCaller(int no) {
   return "ada";
 }
 
+// --- the key items' row (runtime/key_bar.cpp; DevJunior, 02.01.2027: "uso de llaves y cosas de los acertijos y puertas al estilo remake,
+// que no tenga que ir a otra interfaz"): while the core shows one (CoreFrame::codec 0x8000 | its number) the items over the game's
+// picture: the chosen one larger in a light frame, what does not fit here dark. The core writes the name below. The items' pictures are
+// made once from the discs' own models (item_picture.h) in a thread of their own; until one is there its place is empty.
+struct KeyBarState {
+  unsigned serial = 0;  // frame.codec the row was asked for, 0 none
+  std::chrono::steady_clock::time_point since;
+  int item[7] = {};
+  unsigned built = 0, pictures = 0;  // what `verts` were made from
+  std::vector<float> verts;
+  int triVerts = 0;
+  std::mutex lock;
+  std::map<int, std::vector<std::uint32_t>> picture;  // by item, kCells x kCells; asked for: there, and empty
+  std::atomic<unsigned> made{1};
+} keyBar;
+constexpr int kKeyCells = 64;
+
+void keyBarPicture(int id) {
+  std::vector<std::uint32_t> px;
+  std::string why = "no model on the discs";
+  for (const char *disc : {"/disc1/files", "/disc2/files"}) {
+    try {
+      char name[40];
+      std::snprintf(name, sizeof name, "SS/item/idm%03x", unsigned(id));
+      auto bytes = [&](const char *kind) {
+        const std::string path = re4::AnyCasePath(shotRoot + disc, std::string(name) + kind);
+        std::ifstream f(path, std::ios::binary);
+        return path.empty() ? std::vector<std::uint8_t>{} : std::vector<std::uint8_t>{std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>()};
+      };
+      const auto bin = bytes(".bin"), tpl = bytes(".tpl");
+      if (bin.empty() || tpl.empty()) continue;
+      px = re4::ItemPicture(re4::MakeOriginalItemModel(bin, tpl, unsigned(id)), kKeyCells);
+      if (!px.empty()) break;
+      why = "nothing to draw";
+    } catch (const std::exception &e) {
+      why = e.what();
+    }
+  }
+  LOG("key bar: the picture of item 0x%x %s", unsigned(id), px.empty() ? why.c_str() : "made");
+  std::lock_guard<std::mutex> g(keyBar.lock);
+  keyBar.picture[id] = std::move(px);
+  ++keyBar.made;
+}
+
+bool keyBarBuild(int format, unsigned xh, bool wide, re4gx::GxOverlay *out) {
+  if (!frame.valid || !(frame.codec & 0x8000u) || !api.cheatAction) {
+    keyBar.serial = 0;
+    return false;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  if (keyBar.serial != frame.codec) {
+    if (!keyBar.serial) keyBar.since = now;
+    keyBar.serial = frame.codec;
+    for (int i = 0; i < 7; ++i) {
+      keyBar.item[i] = std::max(0, api.cheatAction(56 + i));
+      const int id = keyBar.item[i] & 0xFF;
+      if (!(keyBar.item[i] & 0x800)) continue;
+      std::lock_guard<std::mutex> g(keyBar.lock);
+      if (!keyBar.picture.count(id)) {
+        keyBar.picture[id];
+        std::thread(keyBarPicture, id).detach();
+      }
+    }
+  }
+  const unsigned made = keyBar.made.load();
+  std::vector<float> &v = keyBar.verts;
+  const float in = std::min(1.0f, std::chrono::duration<float>(now - keyBar.since).count() / 0.2f);
+  if (keyBar.built != keyBar.serial || keyBar.pictures != made || v.empty()) {
+    keyBar.built = keyBar.serial, keyBar.pictures = made;
+    v.clear();
+    auto put = [&](float x, float y, float r, float g, float b, float a) { v.insert(v.end(), {x, y, r, g, b, a}); };
+    // (left and right sides with their own alpha: the ground fades out beside the row)
+    auto quad = [&](float x0, float y0, float x1, float y1, float r, float g, float b, float a0, float a1) {
+      put(x0, y0, r, g, b, a0), put(x1, y0, r, g, b, a1), put(x1, y1, r, g, b, a1);
+      put(x0, y0, r, g, b, a0), put(x1, y1, r, g, b, a1), put(x0, y1, r, g, b, a0);
+    };
+    auto stroke = [&](float x0, float y0, float x1, float y1, float w, float r, float g, float b) {
+      const float dx = x1 - x0, dy = y1 - y0, l = std::max(1e-6f, std::sqrt(dx * dx + dy * dy)), nx = -dy / l * w, ny = dx / l * w;
+      put(x0 + nx, y0 + ny, r, g, b, 1), put(x1 + nx, y1 + ny, r, g, b, 1), put(x1 - nx, y1 - ny, r, g, b, 1);
+      put(x0 + nx, y0 + ny, r, g, b, 1), put(x1 - nx, y1 - ny, r, g, b, 1), put(x0 - nx, y0 - ny, r, g, b, 1);
+    };
+    int count = 0;
+    for (const int i : keyBar.item) count += (i & 0x800) != 0;
+    const float big = 0.15f, small = 0.11f, gap = 0.025f, cy = -0.10f;  // half sides; 55 % down the picture, the name below
+    float wideRow = 0;
+    for (const int i : keyBar.item)
+      if (i & 0x800) wideRow += ((i & 0x200) ? big : small) * 2 + gap;
+    wideRow -= gap;
+    // (the ground only behind the row: this lies over the game's picture, and the name below is the game's)
+    const float gy0 = cy - big - 0.04f, gy1 = cy + big + 0.04f, gx = std::max(0.55f, wideRow * 0.5f);
+    quad(-gx, gy0, gx, gy1, 0, 0, 0, 0.62f, 0.62f);
+    quad(-gx - 0.35f, gy0, -gx, gy1, 0, 0, 0, 0.0f, 0.62f), quad(gx, gy0, gx + 0.35f, gy1, 0, 0, 0, 0.62f, 0.0f);
+    std::vector<std::array<float, 6>> frames;
+    float x = -wideRow * 0.5f;
+    for (const int i : keyBar.item) {
+      if (!(i & 0x800)) continue;
+      const bool chosen = (i & 0x200) != 0, fits = (i & 0x100) != 0, no = (i & 0x400) != 0;
+      const float h = chosen ? big : small, x0 = x, x1 = x + 2 * h, y0 = cy - h, y1 = cy + h;
+      x = x1 + gap;
+      if (chosen) quad(x0, y0, x1, y1, no ? 0.45f : 0.34f, no ? 0.10f : 0.33f, no ? 0.08f : 0.30f, 0.9f, 0.9f);
+      else quad(x0, y0, x1, y1, 0.10f, 0.10f, 0.10f, 0.85f, 0.85f);
+      frames.push_back({x0, y0, x1, y1, chosen ? 1.0f : 0.0f, no ? 1.0f : 0.0f});
+      std::vector<std::uint32_t> px;
+      {
+        std::lock_guard<std::mutex> g(keyBar.lock);
+        px = keyBar.picture[i & 0xFF];
+      }
+      if (px.size() != std::size_t(kKeyCells) * kKeyCells) continue;
+      const float in2 = h * 0.06f, side = (2 * h - 2 * in2) / kKeyCells, dim = fits ? 1.0f : 0.35f;
+      for (int cyy = 0; cyy < kKeyCells; ++cyy)
+        for (int cxx = 0; cxx < kKeyCells; ++cxx) {
+          const std::uint32_t c = px[std::size_t(cyy) * kKeyCells + std::size_t(cxx)];
+          if (!(c >> 24)) continue;
+          const float a = float(c >> 24) / 255.0f, ax = x0 + in2 + side * float(cxx), ay = y1 - in2 - side * float(cyy);
+          quad(ax, ay - side, ax + side, ay, float(c >> 16 & 255) / 255.0f * dim, float(c >> 8 & 255) / 255.0f * dim, float(c & 255) / 255.0f * dim, a, a);
+        }
+    }
+    if (count > 1)
+      for (const float s : {-1.0f, 1.0f}) {
+        const float ax = s * (wideRow * 0.5f + 0.06f);
+        put(ax, cy + 0.035f, 0.9f, 0.88f, 0.8f, 0.9f), put(ax, cy - 0.035f, 0.9f, 0.88f, 0.8f, 0.9f), put(ax + s * 0.04f, cy, 0.9f, 0.88f, 0.8f, 0.9f);
+      }
+    // A, a tick: used; B, a cross: back (signs: no word to translate)
+    auto button = [&](float mx, float my, bool a) {
+      const float r = 0.042f;
+      for (int i = 0; i < 20; ++i) {
+        const float a0 = 6.2831853f * float(i) / 20, a1 = 6.2831853f * float(i + 1) / 20, cr = a ? 0.16f : 0.62f, cg = a ? 0.50f : 0.14f, cb = a ? 0.24f : 0.12f;
+        put(mx, my, cr, cg, cb, 1), put(mx + std::cos(a0) * r, my + std::sin(a0) * r, cr, cg, cb, 1), put(mx + std::cos(a1) * r, my + std::sin(a1) * r, cr, cg, cb, 1);
+      }
+      const float w = 0.0045f, tx = mx + 0.075f;
+      if (a) {
+        stroke(mx - 0.018f, my - 0.024f, mx, my + 0.026f, w, 1, 1, 1), stroke(mx, my + 0.026f, mx + 0.018f, my - 0.024f, w, 1, 1, 1), stroke(mx - 0.010f, my - 0.006f, mx + 0.010f, my - 0.006f, w, 1, 1, 1);
+        stroke(tx, my, tx + 0.018f, my - 0.022f, w * 1.3f, 0.9f, 0.9f, 0.86f), stroke(tx + 0.018f, my - 0.022f, tx + 0.055f, my + 0.028f, w * 1.3f, 0.9f, 0.9f, 0.86f);
+      } else {
+        const float l = mx - 0.013f, q = mx + 0.014f;
+        stroke(l, my - 0.025f, l, my + 0.025f, w, 1, 1, 1);
+        for (const float y : {-0.023f, 0.001f, 0.023f}) stroke(l, my + y, q - 0.004f, my + y, w * 0.9f, 1, 1, 1);
+        stroke(q, my - 0.019f, q, my - 0.004f, w, 1, 1, 1), stroke(q - 0.002f, my + 0.005f, q - 0.002f, my + 0.019f, w, 1, 1, 1);
+        stroke(tx, my - 0.022f, tx + 0.044f, my + 0.022f, w * 1.3f, 0.9f, 0.9f, 0.86f), stroke(tx, my + 0.022f, tx + 0.044f, my - 0.022f, w * 1.3f, 0.9f, 0.9f, 0.86f);
+      }
+    };
+    button(-0.16f, -0.78f, true), button(0.07f, -0.78f, false);
+    keyBar.triVerts = int(v.size() / 6);
+    for (const auto &f : frames) {
+      const float r = f[5] > 0 ? 0.9f : f[4] > 0 ? 0.95f : 0.45f, g = f[5] > 0 ? 0.25f : f[4] > 0 ? 0.92f : 0.44f, b = f[5] > 0 ? 0.2f : f[4] > 0 ? 0.82f : 0.40f;
+      const float e[5][2] = {{f[0], f[1]}, {f[2], f[1]}, {f[2], f[3]}, {f[0], f[3]}, {f[0], f[1]}};
+      for (int i = 0; i < 4; ++i) put(e[i][0], e[i][1], r, g, b, 1), put(e[i + 1][0], e[i + 1][1], r, g, b, 1);
+    }
+  }
+  out->verts = v;
+  if (in < 1.0f)
+    for (std::size_t i = 5; i < out->verts.size(); i += 6) out->verts[i] *= in;
+  out->parts = {{false, 0, keyBar.triVerts}, {true, keyBar.triVerts, int(v.size() / 6) - keyBar.triVerts}};
+  re4mm::Rect hud, pic;
+  re4mm::PictureRects(format, width, height, static_cast<int>(xh), &hud, &pic, wide);
+  const re4mm::Rect shown = re4mm::Shown(format, hud, pic);
+  out->size = std::max(64, std::min(shown.h, shown.w));
+  out->x = shown.x + (shown.w - out->size) / 2;
+  out->y = shown.y + (shown.h - out->size) / 2;
+  out->lineWidth = std::max(1.0f, static_cast<float>(out->size) / 360.0f);
+  return true;
+}
+
 bool codecBuild(int format, unsigned xh, bool wide, re4gx::GxOverlay *out) {
-  if (!frame.valid || frame.step[0] != 3 || !frame.codec ||
+  if (!frame.valid || frame.step[0] != 3 || !frame.codec || (frame.codec & 0x8000u) ||
       (frame.screen & (RE4_CORE_SCREEN_SUB | RE4_CORE_SCREEN_EVENT))) {
     codecBox.call = 0;
     return false;
@@ -2420,7 +2586,7 @@ bool codecBuild(int format, unsigned xh, bool wide, re4gx::GxOverlay *out) {
 // The overlay with GLES (after the picture): the call's box, else the minimap
 void minimapDraw(int format, unsigned xh, bool wide) {
   re4gx::GxOverlay o;
-  if (!codecBuild(format, xh, wide, &o) && !minimapBuild(format, xh, wide, &o))
+  if (!keyBarBuild(format, xh, wide, &o) && !codecBuild(format, xh, wide, &o) && !minimapBuild(format, xh, wide, &o))
     return;
   if (!minimap.program && !minimapProgram()) {
     minimap.failed = true;
@@ -4066,7 +4232,7 @@ bool drawGx() {
   const int mapFormat = format < 0 && aspect && std::string(aspect) == "4:3" ? 1 : format;
   if (gx->Api() == re4gx::GxApi::kVulkan) {
     re4gx::GxOverlay map;
-    if (!codecBuild(mapFormat, xh, xfbWide, &map) && !minimapBuild(mapFormat, xh, xfbWide, &map))
+    if (!keyBarBuild(mapFormat, xh, xfbWide, &map) && !codecBuild(mapFormat, xh, xfbWide, &map) && !minimapBuild(mapFormat, xh, xfbWide, &map))
       map = re4gx::GxOverlay();  // (none this picture; the call's box before the minimap)
     gx->SetOverlay(map);
   }

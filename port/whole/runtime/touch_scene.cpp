@@ -18,6 +18,7 @@ extern MessageControl cMes;  // game/mes.cpp
 extern "C" int re4_game_menu_open(void);  // runtime/state_trace.cpp
 extern "C" int re4_movie_playing(void);   // runtime/movie_status.cpp
 extern "C" int re4_room_gone(void);       // runtime/core_bridge.cpp
+extern "C" int re4_key_bar_shows(void);   // runtime/key_bar.cpp
 extern "C" int re4probe_touch_scene(void);
 
 namespace {
@@ -96,6 +97,9 @@ extern "C" int re4_touch_scene(void)
     }
     if (SysFlagChk(g, SYS_TYPEWRITER) || SysFlagChk(g, SYS_CARD_ACCESS) || StaFlagChk(g, STA_CARD_ACCESS)) {
         return RE4_TOUCH_CARD;
+    }
+    if (re4_key_bar_shows()) {
+        return RE4_TOUCH_LIST;
     }
     if (StaFlagChk(g, STA_EVENT)) {
         const int cut = cutscene();

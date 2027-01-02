@@ -749,11 +749,13 @@ OriginalItemModel LoadOriginalItemModel(const std::string &discFiles,
                                         unsigned itemId, bool examine, const RoomArchive *room) {
   if (itemId > 255) throw std::runtime_error("Original menu: Item ID");
   const auto resources=ItemModelBytes(discFiles,itemId,examine,room);
+  return MakeOriginalItemModel(resources.first, resources.second, itemId, examine);
+}
+OriginalItemModel MakeOriginalItemModel(const std::vector<std::uint8_t> &bin, const std::vector<std::uint8_t> &bytes,
+                                        unsigned itemId, bool examine) {
   OriginalItemModel result;
-  const auto &bin = resources.first;
   result.mesh = Model(bin);
   result.sourceFlags = AssetReader{bin}.u32(0x20);
-  const auto &bytes = resources.second;
   const auto count = AssetReader{bytes}.u32(4);
   if (!count || count > 128) throw std::runtime_error("Original menu: Item texture budget");
   for (unsigned i = 0; i < count; ++i) result.textures.push_back(DecodeTpl(bytes, i));

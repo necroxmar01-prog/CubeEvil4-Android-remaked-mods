@@ -1,0 +1,40 @@
+# Patch 1073 (mods; DevJunior, 02.01.2027: "un sistema de uso de llaves y cosas de los acertijos y puertas al estilo remake, que no tenga
+# que ir a otra interfaz"). Not a bug of the prototype: where a room opens the key items' screen from its event (a locked door, a statue,
+# an altar), runtime/key_bar.cpp runs in that screen's task slot instead; sce_at.cpp shows the chosen item's name as the quick pick-up
+# does, at the place of the rooms' messages. (sscrn.cpp: no line more than before, port/whole/byte_views.json goes by line numbers.)
+--- a/src/game/sscrn.cpp
++++ b/src/game/sscrn.cpp
+@@ -229,7 +229,7 @@
+     }
+     if (wk->open_flag) {
+         StaFlagOff(pG, STA_SSCRN_ENABLE);
+-        if (TaskExec(1, SubScreenExec, 0) == 0) {
++        if (TaskExec(1, re4_key_bar_takes(wk->open_flag, wk->attr_flag) ? (TaskFunc) re4_key_bar_task : (TaskFunc) SubScreenExec, 0) == 0) {
+             SubScreenMiss();
+             StaFlagOn(pG, STA_SSCRN_ENABLE);
+         }
+--- a/src/game/sce_at.cpp
++++ b/src/game/sce_at.cpp
+@@ -1687,6 +1687,22 @@
+     }
+ }
+ 
++/* port (patch 1073, mods): the name of the item chosen in the key items' row, drawn this frame only */
++extern "C" void re4_key_bar_name(int id)
++{
++    u8* bak;
++
++    quickMesSerial++;  /* a pick-up's message still showing ends */
++    if (sceAtQuickShortBuild(0) == 0) {
++        return;
++    }
++    bak = MesData.m_Data[4];
++    MesData.registData(4, (u8*) &quickShort);
++    cMes.MesSet(0, 0x64, 0x150 - cMes.getLineGap(0) - cMes.getFontHeight(0) - 1, 0x10 | 0x80, 0, 0, 4);
++    MesData.registData(4, bak);
++    cMes.SetItemName(0, id);
++}
++
+ static int sceAtQuickItem(SCE_AT_ITEM* w)
+ {
+     SCE_AT_DATA_ITEM* it = &w->item;
