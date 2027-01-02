@@ -790,7 +790,8 @@ struct GxCore {
   int hudRect[4] = {};         // the display copy's rectangle (the GameCube's EFB pixels)
   // where the HUD of `chunk` begins, `rect` its display copy's rectangle; 0: none (no scene, no such draws, a display
   // copy that leaves the EFB as it is)
-  std::uint32_t HudScan(const Re4GxChunk &chunk, int rect[4]) const;
+  std::uint32_t HudScan(const Re4GxChunk &chunk, int rect[4], std::uint32_t *peek) const;
+  std::uint32_t hudPeek = 0;  // ... and the picture's question for its depth (BP 0x5B), 0 none
   virtual bool HudBegin() { return false; }
   virtual void HudEnd() {}
   // The lights where the lens flares draw a halo (with "Halos + lens flares"): up to 8, x, y, radius in the

@@ -52,10 +52,14 @@ extern cPlayer* pPL;
 namespace {
 
 const f32 kNear = 12000.0f;   // mm
-const f32 kFar = 20000.0f;
+const f32 kFar = 30000.0f;  // (20 m until 02.01.2027)
+// (DevJunior, 02.01.2027: "en el pueblo también se baja la música de batalla a pesar de haber enemigos") so many Ganados who have found
+// him, this near, whether they see him now or not: the fight goes on (one who lost him long ago does not hold it alone: 19.11.2026)
+const int kCrowd = 3;
+const f32 kCrowdFar = 60000.0f;
 const f32 kSeenFar = 30000.0f;
 const int kBattleIn = 15;     // frames (half a second)
-const int kBattleOut = 240;   // frames (eight seconds)
+const int kBattleOut = 450;   // frames (fifteen seconds; eight until 02.01.2027)
 const f32 kGain = 0.85f;
 // (Mods, 19.11.2026) a short break of the conditions keeps the track: the prompts of the kicks and finishers, a menu
 // opened a moment (DevJunior's log: the battle track off and on again every few seconds during a fight)
@@ -291,6 +295,19 @@ bool bossStays(int id, int hp, const char* fight)
     return fight && b && hp > 0 && id != 0x36 && strcmp(b, fight) == 0;
 }
 
+// ... and through the scenes within it, as long as he lives (DevJunior, 02.01.2027: "Al jefe gigante se le corta la canción que le
+// puse": El Gigante's parasite, the climb on his back, the throws are events of two to fifteen seconds). His death's scene ends it
+bool bossHolds()
+{
+    int guard = 0;
+    for (cEm* m = EmMgr.getActiveWork(); m && inEmArray(m) && guard < (int) EmMgr.nArray; m = EmMgr.getNext(m), guard++) {
+        if (bossStays(m->id, m->hp, gBoss)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void frame(unsigned)
 {
     const bool menu = gTitle > 0;
@@ -322,7 +339,7 @@ void frame(unsigned)
             want = re4_mod_music_find("gameover");
         }
     }
-    if (soft && gTrack >= 0 && gBlocked < kHold) {
+    if (soft && gTrack >= 0 && (gBlocked < kHold || (gBattle && pG->Rno0 == 3 && bossHolds()))) {
         want = gTrack;  // a moment's break: the track plays on
     } else if (!hard && !soft) {
         if (pG->room_id != gRoom) {
@@ -336,6 +353,7 @@ void frame(unsigned)
         const char* boss = 0;
         int nearId = 0;
         int guard = 0;
+        int crowd = 0;
         for (cEm* m = EmMgr.getActiveWork(); m && inEmArray(m) && guard < (int) EmMgr.nArray; m = EmMgr.getNext(m), guard++) {
             if (m == (cEm*) pPL) {
                 continue;
@@ -347,6 +365,7 @@ void frame(unsigned)
                 continue;
             }
             gHostile = true;
+            crowd += seen(m) && d < kCrowdFar ? 1 : 0;
             const char* const b = bossName(m->id);
             const bool alert = ganado(m) ? hunting(m, d, kNear) : d < (b ? kBossNear : kNear);
             boss = alert && b ? b : boss;
@@ -367,7 +386,7 @@ void frame(unsigned)
                     nearId >= 0x10 && nearId <= 0x20 ? "has seen Leon" : "near", (unsigned) pG->room_id);
         }
         if (gBattle) {
-            gCalmFrames = far ? 0 : gCalmFrames + 1;
+            gCalmFrames = far || crowd >= kCrowd ? 0 : gCalmFrames + 1;
             if (gCalmFrames >= kBattleOut) {
                 gBattle = false;
                 re4_log("music: calm again (room %03x)", (unsigned) pG->room_id);

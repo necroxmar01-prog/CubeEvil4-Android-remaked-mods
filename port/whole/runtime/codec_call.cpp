@@ -33,15 +33,16 @@
 //  - Free to move (DevJunior, 23.12.2026: "quitar la limitante al hablar por radio de movimiento, nada más que no pueda
 //    avanzar de zona o bajar y subir escaleras ... solo deja esa restricción cuando estás en el pueblo cuando ves al
 //    policía quemándose ... que puedas recoger objetos al mismo tiempo"): Leon runs, goes where he likes in the room and
-//    takes items; no leash. Only the call at the village's edge (kStrictCall in r101, the burning officer in sight)
+//    takes items; no leash. Only the call at the village's edge (strictCall, r101, the burning officer in sight)
 //    keeps the walk, the leash and the keys as described above. In a free call A and B stay the game's, but of the
 //    action prompts only an item's comes (re4_codec_holds_button: no door, ladder, use, hiding, saving), and an item with
 //    a question of its own (guns, keys) waits for the call's end: the question and the subtitles share one message. The
 //    areas that start something (the room's exits too) do not let him in (re4_codec_wall): held only, he could run past a
 //    scene's trigger and the story would miss it. The areas he already stood in when the call began do not count.
-//  - The leash again in every call, and only walking (DevJunior, 02.01.2027: "necesito que vuelvas a incluir la barrera de la radio
-//    porque pasamos al lado de un ganado y se ve mal": the Ganados leave him alone meanwhile, so he walked past one that stood
-//    there). A and B stay the game's for the items within reach (kBlockedFree), and the areas that start something their walls.
+//  - The leash also in the call before the church's rope bridges (r108 call 6): DevJunior, 02.01.2027: "porque pasamos al lado de un
+//    ganado y se ve mal" (the Ganados leave him alone meanwhile), then "la barrera de radio quítala pero solo deja la del inicio del
+//    pueblo antes de la multitud que te ataca y también deja la de iglesia donde apenas vas a ir por los puentes colgantes". All
+//    other calls leave him free (strictCall).
 //  - The app's box (core_bridge.cpp: Re4CoreSnapshot::codec = the call + 1; core_mode.cpp draws it at the top left).
 //  - The scenario's task ended by the game (room change, game over): the frame hook ends the call (stream, message,
 //    MesData, the data freed if the room is the same: the room heap 4 it came from is replaced otherwise).
@@ -115,7 +116,11 @@ std::atomic<bool> gSkip{false};  // START during the call (the frame hook)
 bool gNoAtkSet;   // DBG_EM_NO_ATK set by the call (not by the debug menu)
 Vec gStart;       // where Leon was when the call began (the leash)
 const f32 kLeash = 3000.0f;  // how far he may walk from there (mm)
-const int kStrictCall = 12;  // r101's first call (r101_execOperator2)
+// the calls that hold him: the village's edge (r101_execOperator2), the church's rope bridges (r108_operator)
+bool strictCall(int no, int room)
+{
+    return (no == 12 && room == 0x101) || (no == 6 && room == 0x108);
+}
 bool gFree;                  // this call leaves Leon free
 const u16 kBlockedFree = 0x1F7F & ~0x0300;  // all of kBlocked but A and B
 u8 gStood[32];               // the areas (by number) he stood in when the call began
@@ -820,7 +825,7 @@ int re4_codec_call(int no)
     gCall = no;
     gSkip = false;
     gStart = pPL->pos;
-    gFree = !(no == kStrictCall && gRoom == 0x101);
+    gFree = !strictCall(no, gRoom);
     memset(gStood, 0, sizeof(gStood));
     gStoodFrames = 10;
     gWall = false;
@@ -843,7 +848,7 @@ int re4_codec_call(int no)
         re4_log("codec: call %d: the picture was held (SYS_SCREEN_STOP): released, as the codec screen does", no);
     }
     re4_log("codec: call %d (stage %d, voice 0x%x), Leon %s", no, (int) pG->stage_no, 0x8C + no,
-            gFree ? "walks within 3 m, takes items" : "walks within 3 m");
+            gFree ? "free to move" : "walks within 3 m");
     gRing = SndStrPlayBlock(1, kRingTbl[no], 0.0f);
     for (int i = 0; i < kRingFrames && gCall.load() == no && !gSkip.load(); i++) {
         step();
@@ -986,7 +991,7 @@ int re4_codec_active(void)  // core_bridge.cpp: Re4CoreSnapshot::codec
 
 int re4_codec_walk_only(void)  // aim_options.cpp re4_run_held
 {
-    return gCall.load() >= 0 && inField(pPL);
+    return gCall.load() >= 0 && !gFree && inField(pPL);
 }
 
 // Patch 0940 (player.cpp cPlayer::move, after moveMatCalcBefore, before partsWorldCalc; the game thread)
@@ -1010,8 +1015,7 @@ void re4_codec_arm(cPlayer* pl)
             gOpen = pl->pos;
         }
         gWall = false;
-    }
-    if (on) {
+    } else if (on) {
         const f32 dx = pl->pos.x - gStart.x, dz = pl->pos.z - gStart.z;
         const f32 d = sqrtf(dx * dx + dz * dz);
         if (d > kLeash * 2.0f) {
@@ -1035,7 +1039,7 @@ void re4_codec_arm(cPlayer* pl)
 // CalculateShape_new reads it. 0 ok, else the failed checks' bits.
 extern "C" int re4_codec_face_selftest(void)
 {
-    int bad = 0;
+    int bad = strictCall(12, 0x101) && strictCall(6, 0x108) && !strictCall(2, 0x101) && !strictCall(7, 0x108) && !strictCall(8, 0x11B) ? 0 : 0x40;
     if (!gFaceBuf) {
         gFaceBuf = (u8*) re4_mod_place_alloc(kBufBytes, "the radio call's face");
     }

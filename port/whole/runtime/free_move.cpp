@@ -1270,6 +1270,15 @@ int re4_hands_empty(void)
     return pG->pl_type == 1 ? !re4_ashley_has_gun() : pG->weapon_no == 0;
 }
 
+// How a direct reload ended this frame (`was`, `now`: in it the frame before and now), by the routine it left him in: 0 not at all, 1
+// standing (the handguns, magnums, shotguns), 2 in the weapon routine's "lower the gun" (r_no_2 3: pl_machine.cpp, pl_rifle.cpp).
+// (DevJunior, 02.01.2027: "al recargar con algunas armas se vuelve a detener el movimiento", the TMP: only 1 went on walking, the TMP
+// and the rifles stood still for the lowering's half second)
+extern "C" int re4_reload_ended(int was, int now, int r0, int r1, int r2)
+{
+    return !was || now || r0 != 0 ? 0 : r1 == 0 ? 1 : r1 == 6 && r2 == 3 ? 2 : 0;
+}
+
 static const bool gEmptyProbe = (re4_pad_unarmed_probe(re4_hands_empty), true);
 
 extern "C" {
@@ -1287,7 +1296,7 @@ void re4_player_after_routine(cPlayer* pl)
     // move he goes on walking or running (re4_reload_end_moving), before the legs below fade out
     static bool wasReload;
     const bool nowReload = pl && directReload(pl);
-    if (wasReload && !nowReload && pl->r_no_0 == 0 && pl->r_no_1 == 0 && joyKamae() == 0) {
+    if (pl && re4_reload_ended(wasReload, nowReload, pl->r_no_0, pl->r_no_1, pl->r_no_2) && joyKamae() == 0) {
         re4_reload_end_moving(pl);
     }
     wasReload = nowReload;
@@ -1360,16 +1369,19 @@ int re4_reload_end_moving(cPlayer* pl)
     }
     f32 share = gWalk.Seq_frame / (f32) gWalk.Seq_frame_num;
     share = share < 0.0f ? 0.0f : share > 0.996f ? 0.996f : share;
+    if (pl->r_no_1 == 6) {
+        pl->interrupt();  // (the lowering left out: the gun and its sound as at a cancelled reload; the rounds are in)
+    }
     pl->r_no_0 = 0;
     pl->r_no_1 = gLegRun ? 3 : 1;
     pl->r_no_2 = 0;
     pl->r_no_3 = 4;
     pl->m_Hokan = 5;
     pl->m_Frame = (u8) (share * 255.0f);
-    if (told < 4) {
+    if (told < 16) {
         told++;
-        re4_log("reload: done on the move, he goes on %s at the step he was in (%.0f %%)", gLegRun ? "running" : "walking",
-                (double) (share * 100.0f));
+        re4_log("reload: done on the move (weapon %d), he goes on %s at the step he was in (%.0f %%)", pG ? (int) pG->weapon_no : 0,
+                gLegRun ? "running" : "walking", (double) (share * 100.0f));
     }
     return 1;
 }

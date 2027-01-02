@@ -57,6 +57,7 @@
 #include <string.h>
 #include <time.h>
 #include <math.h>
+extern "C" int re4_reload_ended(int was, int now, int r0, int r1, int r2);  // runtime/free_move.cpp
 
 // The SDK casts GXFifoObj (a byte array) to a struct of words (patch 0038).
 static_assert(__alignof__(GXFifoObj) >= 4, "GXFifoObj must be word aligned for ARM");
@@ -2418,6 +2419,10 @@ extern "C" int re4probe_free_move(void)
         bad |= fabsf(walk - 60.0f) > 1.0f || run < 50.0f ? 0x20000 : 0;
         pl->r_no_1 = 6;
         pl->r_no_2 = 4;
+        // how it ends: standing (handgun), lowering the gun (TMP, rifles); not into the aim, nor while it goes on
+        bad |= re4_reload_ended(1, 0, 0, 0, 0) != 1 || re4_reload_ended(1, 0, 0, 6, 3) != 2 || re4_reload_ended(1, 0, 0, 6, 1) != 0 ||
+                       re4_reload_ended(1, 1, 0, 6, 4) != 0 || re4_reload_ended(0, 0, 0, 6, 3) != 0 || re4_reload_ended(1, 0, 1, 0, 0) != 0
+                   ? 0x8000 : 0;
         PlReloadDirect = 1;
         pl->ang.y = 0.5f;
         pl->pos.x = pl->pos.y = pl->pos.z = 0.0f;

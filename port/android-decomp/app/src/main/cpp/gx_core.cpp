@@ -1010,9 +1010,14 @@ std::uint32_t GxCore::FlareScan(const Re4GxChunk &chunk) const {
   return after;
 }
 
-std::uint32_t GxCore::HudScan(const Re4GxChunk &chunk, int rect[4]) const {
+// `peek`: the glows' question for the picture's depth (BP 0x5B, GXPeekZ), which the game asks after the whole picture: no draw and no
+// copy, so it does not hold the HUD back; the depth wanted is the scene's (GxCore::Run asks for it before HudBegin). Taken for a
+// pass on the scene's EFB it kept the HUD at the scene's level wherever a torch or a lamp shone (DevJunior, 02.01.2027: "Redujo la
+// calidad del Hud otra vez": 18,127 such pictures of 81,900, 18,900 with a question)
+std::uint32_t GxCore::HudScan(const Re4GxChunk &chunk, int rect[4], std::uint32_t *peek) const {
   std::uint32_t proj = xfReg[0x26], z = bp[0x40], from = bp[0x49], size = bp[0x4A];
   std::uint32_t after = 0, lastDraw = 0;
+  *peek = 0;
   // `sheet`: the HUD's own sheets, which the game draws in perspective and with the depth test the draw before left. Taken for the
   // scene, one of them after the life ring kept the whole HUD at the scene's level (DevJunior, 01.01.2027: "la Hud de vida y balas
   // sigue en mala calidad")
@@ -1038,7 +1043,9 @@ std::uint32_t GxCore::HudScan(const Re4GxChunk &chunk, int rect[4]) const {
         from = v;
       else if (reg == 0x4A)
         size = v;
-      else if (reg == 0x5A || reg == 0x5B || (reg == 0x52 && !((v >> 14) & 1)))
+      else if (reg == 0x5B)
+        *peek = p[0];
+      else if (reg == 0x5A || (reg == 0x52 && !((v >> 14) & 1)))
         after = next;  // the autofocus, a marker, a copy for a texture: on the scene's own EFB
       else if (reg == 0x52) {
         // the display copy: the picture ends here (bit 11: it clears the EFB for the next one)
@@ -2940,7 +2947,7 @@ void GxCore::Run(const Re4GxChunk &chunk) {
   // the HUD at the screen's level: after all of these
   m.hudAfter = m.hudHalves > m.halves + 1 && !m.skipDraws &&
                        !(chunk.flags & (RE4_GX_CHUNK_STILL | RE4_GX_CHUNK_HOLD | RE4_GX_CHUNK_MOVIE))
-                   ? m.HudScan(chunk, m.hudRect)
+                   ? m.HudScan(chunk, m.hudRect, &m.hudPeek)
                    : 0;
   if (m.hudHalves > m.halves + 1 && !m.interpPass &&
       !(chunk.flags & (RE4_GX_CHUNK_STILL | RE4_GX_CHUNK_HOLD | RE4_GX_CHUNK_MOVIE | RE4_GX_CHUNK_TITLE))) {
@@ -2978,6 +2985,10 @@ void GxCore::Run(const Re4GxChunk &chunk) {
     if (m.hudAfter && at >= m.hudAfter) {
       m.hudAfter = 0;
       m.Split(GxStats::kSplitRest);
+      if (m.hudPeek && !m.interpPass && !m.skipDraws) {  // (asked further on: now, while the scene's depth is there)
+        m.peekWanted = true;
+        m.peekPicture = m.hudPeek & 0xFFFFFF;
+      }
       if (m.HudBegin()) {
         m.hudOn = true;
         m.stateValid = false;  // (the scissor in the other EFB's pixels)
@@ -3780,7 +3791,7 @@ void GxCore::BpWrite(std::uint32_t word, bool action) {
           std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - focusStart).count());
     }
   }
-  if (action && reg == 0x5B && !interpPass && !skipDraws) {
+  if (action && reg == 0x5B && !interpPass && !skipDraws && !hudOn) {  // (hudOn: HudBegin has given it the scene's)
     peekWanted = true;  // the game's GXPeekZ is used in this picture: its depth goes to the core
     peekPicture = value & 0xFFFFFF;  // with the picture's number (the core answers by the map's age)
   }

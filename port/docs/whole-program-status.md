@@ -28070,3 +28070,12 @@ DevJunior: „esa lluvia hacia arriba dentro de tejados y exteriores“, „en l
 - **Steuerkreuz:** Liegt die Waffe schon an einem Platz, heißt die Zeile „Cambiar o quitar acceso rápido“, und A auf ihrem Platz nimmt sie heraus; sie kommt nicht von selbst zurück (`shortcuts.dat` jetzt SCT2, SCT1 wird gelesen). Zwei neue Wörter in 11 Sprachen (`option-words.bin`; Hindi und Arabisch an das alte Bild angefügt).
 - **Funkspruch:** Die Leine von 3 m und nur Gehen wieder bei jedem Anruf; Gegenstände in Reichweite gehen weiter.
 - Tests: i686, x86_64 0 Fehler (neu: Musik setzt fort, mit WAV, MP3 und OGG; Boss; Platz leeren), armhf gebaut, Shader mit glslang geprüft; auf dem Gerät ungetestet, ebenso das Fortsetzen über Androids Decoder.
+
+### 02.01.2027 (142): HUD mit Fackeln im Bild, Nachladen mit TMP und Gewehren, Boss-Musik, Funksprüche
+
+DevJunior: „Redujo la calidad del Hud otra vez y al recargar con algunas armas se vuelve a detener el movimiento“, „Al jefe gigante se le corta la canción“, „La barrera de radio quitala pero solo deja la del inicio del pueblo … y también deja la de iglesia“, „en el pueblo también se baja la música de batalla a pesar de haber enemigos“.
+- **HUD:** Brennt eine Fackel oder Lampe im Bild, fragt das Spiel nach dem ganzen Bild die Tiefe ab (GXPeekZ, BP 0x5B). `HudScan` hielt die Frage für eine Zeichnung der Szene, der HUD blieb auf deren Stufe (Bericht: 18 127 von 81 900 Bildern, 18 900 mit Frage). Die Frage zählt nicht mehr; die Tiefe der Szene wird vor `HudBegin` geholt. Test `TestHudSheets` erweitert (Vulkan, lavapipe).
+- **Nachladen:** TMP und Gewehre enden in „Waffe senken“ (6/3) statt im Stehen; Leon stand eine halbe Sekunde. Jetzt geht oder läuft er weiter (`re4_reload_ended`, `re4_reload_end_moving`).
+- **Musik:** Der Titel eines Bosses läuft durch die Szenen in seinem Kampf, solange er lebt (`bossHolds`). Kampfmusik im Dorf: 15 statt 8 Sekunden Ruhe, 30 statt 20 m, und sie bleibt bei drei Ganados, die ihn gefunden haben, bis 60 m.
+- **Funksprüche:** Leine und Gehen nur noch bei zweien (`strictCall`): r101 Anruf 12 und r108 Anruf 6.
+- Tests: i686, x86_64 0 Fehler, armhf gebaut, `gx_gl_check` 0 Fehler (`RE4_CHECK_NO_AHEAD=1`); auf dem Gerät ungetestet.

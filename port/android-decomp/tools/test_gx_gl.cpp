@@ -4100,7 +4100,14 @@ void TestHudSheets(re4gx::GxRenderer &r, const char *tag) {
   char what[200];
   r.SetColour(0, 0);
   r.SetHudHalves(6);
-  auto wide = [&](bool named, std::vector<std::uint8_t> *px) {
+  std::vector<std::uint32_t> depth;
+  std::uint32_t serial = 0;
+  r.SetDepthSink([&](const std::uint32_t *cells, std::uint32_t n) {
+    depth.assign(cells, cells + re4gx::GxRenderer::kDepthWidth * re4gx::GxRenderer::kDepthHeight);
+    serial = n;
+  });
+  // `peek`: a torch's question for the depth after the whole picture (BP 0x5B, GXPeekZ)
+  auto wide = [&](bool named, std::vector<std::uint8_t> *px, bool peek = false) {
     Builder b;
     Baseline(b);
     const float n = 100.0f, f = 1000000.0f;
@@ -4119,6 +4126,8 @@ void TestHudSheets(re4gx::GxRenderer &r, const char *tag) {
     b.Owner(0x80001100u, 0x80002000u, 0x0Bu | (named ? RE4_GX_OWNER_SHEET : 0));
     QuadAt(b, 200, 200, 240, 240, 9000.0f, kLight);  // (behind the wall: the scene's depth does not count for it)
     b.Owner(0, 0, 0xFF);
+    if (peek)
+      b.Bp(0x5B, 77);
     DisplayCopy(b, true, kBlack);  // (the only one, as in the game's pictures: what comes after one is the next picture's)
     r.Run(b.Chunk());
     unsigned w = 0, h = 0;
@@ -4133,6 +4142,16 @@ void TestHudSheets(re4gx::GxRenderer &r, const char *tag) {
                ring[1], sheet[1]);
   std::snprintf(what, sizeof(what), "the HUD's sheets (%s): in perspective, yet at the screen's level", tag);
   Check(hud == 3 * scene && ring[1] > 200 && sheet[1] > 200, what);
+  // DevJunior, 02.01.2027: "Redujo la calidad del Hud otra vez", wherever a torch or a lamp was in sight
+  std::vector<std::uint8_t> with;
+  unsigned asked = 0;
+  for (int i = 0; i < 5; i++)
+    asked = wide(true, &with, true);  // (the map comes a picture or two later)
+  const std::uint32_t wall = depth.empty() ? 0 : depth[(re4gx::GxRenderer::kDepthHeight / 2) * re4gx::GxRenderer::kDepthWidth + re4gx::GxRenderer::kDepthWidth / 4];
+  std::fprintf(stderr, "  ... with a torch's question for the depth: %u wide, map %u, the wall's depth %06x\n", asked, serial, wall);
+  std::snprintf(what, sizeof(what), "the HUD's sheets (%s): at the screen's level with a torch in sight, the depth the scene's", tag);
+  Check(asked == 3 * scene && with == px && serial == 77 && wall > 0x100000 && wall < 0xFFFFF0, what);
+  r.SetDepthSink(nullptr);
   r.SetHudHalves(0);
 }
 
