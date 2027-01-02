@@ -390,4 +390,6 @@
     <string name="studio_two_head_tap">Drag it onto your outfit</string>
     <string name="studio_two_tris">%1$d triangles</string>
     <string name="studio_two_off">%1$d parts taken off</string>
+    <string name="studio_v_info">%1$s bones · %2$s triangles · %3$s pieces · %4$s mm tall</string>
+    <string name="studio_put_full">every place of the outfit is full (40 000 triangles each): take a piece off first</string>
 </resources>

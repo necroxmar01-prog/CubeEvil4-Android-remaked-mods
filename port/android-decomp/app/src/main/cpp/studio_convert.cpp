@@ -594,7 +594,9 @@ struct Model {  // a PC model (little-endian, the fields of cModelData)
   unsigned wpal, nparts, nlist, shift, x29, wext, nvtx, nnrm;
   std::vector<std::map<unsigned, std::array<int, 3>>> shapes;
 
-  explicit Model(const Bytes &blob) : b(blob) {
+  // `corners`: a model built here with more corners than the header's 16 bits count (0: the header's); its face shapes
+  // then number the corners in 32 bits
+  explicit Model(const Bytes &blob, std::size_t corners = 0) : b(blob) {
     if (blob.size() < 0x50) fail("not a model (too short)");
     head = le32(b, 0), x04 = le32(b, 4), x08 = le32(b, 8), clr = le32(b, 0xC), tex = le32(b, 0x10), wgt = le32(b, 0x14);
     wpal = b[0x18], nparts = b[0x19], nlist = le16(b, 0x1A);
@@ -602,6 +604,7 @@ struct Model {  // a PC model (little-endian, the fields of cModelData)
     shift = b[0x28], x29 = b[0x29], wext = le16(b, 0x2A);
     shape = le32(b, 0x2C), vtx = le32(b, 0x30), nrm = le32(b, 0x34);
     nvtx = le16(b, 0x38), nnrm = le16(b, 0x3A), version = le32(b, 0x3C);
+    if (corners) nvtx = nnrm = unsigned(corners);
     if (version == 0x20030818) blend = le32(b, 0x40), flip = le32(b, 0x44), vidx = le32(b, 0x48), nidx = le32(b, 0x4C);
     if (version != 0x20010801 && version != 0x20030817 && version != 0x20030818)
       fail(fmt("not a model (version %#x)", version));
@@ -612,8 +615,8 @@ struct Model {  // a PC model (little-endian, the fields of cModelData)
         const std::int32_t cnt = std::int32_t(le32(b, shape + 8 + k * 8));
         std::map<unsigned, std::array<int, 3>> d;
         for (std::int32_t j = 0; j < cnt; ++j) {
-          const std::size_t q = shape + 4 + ofs + std::size_t(j) * 8;
-          d[le16(b, q)] = {les16(b, q + 2), les16(b, q + 4), les16(b, q + 6)};
+          const std::size_t q = shape + 4 + ofs + std::size_t(j) * (corners ? 10 : 8) + (corners ? 2 : 0);
+          d[corners ? le32(b, q - 2) : le16(b, q)] = {les16(b, q + 2), les16(b, q + 4), les16(b, q + 6)};
         }
         shapes.push_back(std::move(d));
       }
@@ -780,8 +783,8 @@ struct Converted {
   std::string stats;
 };
 
-Converted convertModel(const Bytes &blob, std::size_t cap, const Bytes *rebind) {
-  const Model m(blob);
+Converted convertModel(const Bytes &blob, std::size_t cap, const Bytes *rebind, std::size_t corners = 0) {
+  const Model m(blob, corners);
   const unsigned nv = m.nvtx;
   std::vector<std::array<double, 3>> pos(nv), nrm(nv);
   std::vector<std::array<double, 2>> uv(nv);
@@ -907,7 +910,8 @@ Converted convertModel(const Bytes &blob, std::size_t cap, const Bytes *rebind) 
       cref[v] = it->second;
     }
   }
-  if (std::max(P.size(), N.size()) > 0xFFFF) fail(fmt("more than 65535 vertices after merging (%zu)", P.size()));
+  if (std::max({P.size(), N.size(), T.size()}) > 0xFFFF)
+    fail(fmt("more than 65535 vertices after merging (%zu), too many corners for one model", std::max({P.size(), N.size(), T.size()})));
 
   const std::uint32_t flags = (m.flags & ~0x20000000u) | (s8 ? 0x20000000u : 0u);
   Bytes out(0x60, 0);
@@ -2008,6 +2012,10 @@ namespace {
 // and first part record), then the disc's (convertModel): the triangles by material (`byMat`, corners into P, N, uv,
 // W), each material's texture index (`matSlot`), the palette's size (`texCount`, header 0x24). GTA skins, RE4 Remake
 // outfits and weapons.
+// (DevJunior's screenshot, 02.01.2027: "together 79362 corners, one model holds 65535") What a model of the editor may
+// hold: 65535 positions, normals and texture coordinates after the merging (convertModel checks), which a list of
+// triangles reaches long after 65535 corners; the triangles themselves for the phone's sake
+constexpr std::size_t kModelCorners = 40000 * 3;
 Converted buildModel(const Bytes &body, const std::map<unsigned, std::vector<std::array<unsigned, 3>>> &byMat,
                      const std::vector<V3> &P, const std::vector<V3> &N, const std::vector<std::array<double, 2>> &uv,
                      const std::vector<Weight> &W, const std::map<unsigned, unsigned> &matSlot, std::size_t texCount,
@@ -2102,7 +2110,8 @@ Converted buildModel(const Bytes &body, const std::map<unsigned, std::vector<std
           const int d[3] = {int(std::lround(it->second.x * (1 << shift))), int(std::lround(it->second.y * (1 << shift))),
                             int(std::lround(it->second.z * (1 << shift)))};
           if (!d[0] && !d[1] && !d[2]) continue;
-          le16w(data, unsigned(i));
+          if (corners > 0xFFFF) le32w(data, std::uint32_t(i));
+          else le16w(data, unsigned(i));
           for (int c : d) le16w(data, unsigned(std::max(-32768, std::min(32767, c))) & 0xFFFF);
           ++n;
         }
@@ -2112,7 +2121,7 @@ Converted buildModel(const Bytes &body, const std::map<unsigned, std::vector<std
       const std::uint32_t oShape = section(table);
       le32at(blob, 0x2C, oShape);
     }
-    return convertModel(blob, palette, &posed);
+    return convertModel(blob, palette, &posed, corners > 0xFFFF ? corners : 0);
 }
 
 // The character's own skin in its archive (entry = PL_ARC - 4 of setModel): body, head, face, hands; with
@@ -6050,9 +6059,9 @@ bool PieceAdd(const Bytes &target, const Bytes &srcModel, const Bytes &srcPalett
     if (armsOnly && rb.P.size() == had) fail("the parts picked have no arms");
     std::size_t corners = 0;
     for (const auto &[c, list] : rb.byMat) corners += list.size() * 3;
-    if (corners > 65535)
-      fail(fmt("together %zu corners, one model holds 65535: take parts off first (or put the piece in another place)",
-               corners));
+    if (corners > kModelCorners)
+      fail(fmt("together %zu corners, one model holds %zu: take parts off first (or put the piece in another place)",
+               corners, kModelCorners));
     std::map<unsigned, unsigned> matSlot;
     for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
     Bytes body = pieceLonger ? piece : old;
@@ -6174,7 +6183,7 @@ bool WeaponTake(const Bytes &disc, const std::string &name, const Bytes &source,
 
     std::size_t corners = 0;
     for (const auto &[c, list] : rb.byMat) corners += list.size() * 3;
-    if (corners > 65535) fail(fmt("%zu corners, one model holds 65535", corners));
+    if (corners > kModelCorners) fail(fmt("%zu corners, one model holds %zu", corners, kModelCorners));
     std::map<unsigned, unsigned> matSlot;
     for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
     std::vector<Bytes> entries;
@@ -6587,7 +6596,7 @@ bool addParts(const Bytes &archive, unsigned into, unsigned intoTpl, const std::
     }
     std::size_t corners = 0;
     for (const auto &[c, list] : rb.byMat) corners += list.size() * 3;
-    if (corners > 65535) fail(fmt("together %zu corners, one model holds 65535: take parts off first", corners));
+    if (corners > kModelCorners) fail(fmt("together %zu corners, one model holds %zu: take parts off first", corners, kModelCorners));
     std::map<unsigned, unsigned> matSlot;
     for (const auto &[c, list] : rb.byMat) matSlot[c] = c;
     Bytes body = old;

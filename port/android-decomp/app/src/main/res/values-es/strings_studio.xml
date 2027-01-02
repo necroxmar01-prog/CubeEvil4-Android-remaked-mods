@@ -388,4 +388,6 @@
     <string name="studio_two_head_tap">Arrástrala a tu traje</string>
     <string name="studio_two_tris">%1$d triángulos</string>
     <string name="studio_two_off">%1$d partes quitadas</string>
+    <string name="studio_v_info">%1$s huesos · %2$s triángulos · %3$s piezas · %4$s mm de alto</string>
+    <string name="studio_put_full">todos los lugares del traje están llenos (40 000 triángulos cada uno): quita antes una pieza</string>
 </resources>

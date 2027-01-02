@@ -279,6 +279,13 @@ int main(int argc, char **argv) {
     CHECK(PieceAdd(a, fit, x.entry(1), kTwo2, 6, 1, out, log, &why), "%s", why.c_str());
     CHECK(sound(out, kLeonTpl, "ashley's skirt on leon").at(6) == 576, "n");
     CHECK(OntoSkeleton(y.entry(6), y.entry(0), Archive(b, true).entry(0), &moved) == y.entry(6) && !moved, "n"); }
+  // more corners than 16 bits count (a dense piece beside a talking head): all of it there, the face as before
+  { ReadBack big; ball(big, 0, {0, 1250, 0}, 240, {{2, 100}}, 120); const Bytes dense = modelOf(skeletonBody(A), big, 1);
+    const Bytes pal = buildTplFrom({picture(64, 9, 99, 9, false)});
+    CHECK(PieceAdd(alt, dense, pal, kNone0, 6, 1, out, log, &why), "%s", why.c_str());
+    CHECK(sound(out, kAshTpl, "dense").at(6) == 288 + 392 + 28800, "%zu", sound(out, kAshTpl, "dense").at(6));
+    CHECK(alike(moves(out, 6), moves(alt, 6)), "the face");
+    Bytes more; CHECK(!PieceAdd(out, dense, pal, kNone0, 6, 1, more, log, &why) && why.find("corners") != std::string::npos, "%s", why.c_str()); }
   // taken again and again it does not grow
   Bytes once = a, twice;
   log.clear();

@@ -105,10 +105,14 @@ public final class StudioActivity extends Activity {
       b.setTextSize(12);
       // (DevJunior's screenshot, 01.01.2027: "Animaci", "Convert" cut off) as wide as its own word needs, and the
       // letters smaller before one is cut
-      final float wide = b.getPaint().measureText(names[i]) + dp(10);
-      if (android.os.Build.VERSION.SDK_INT >= 26)
-        b.setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, TypedValue.COMPLEX_UNIT_SP);
-      else b.setTextSize(10);
+      // (Android's own text sizing does nothing on a single-line button, screenshot of 02.01.2027: measured here)
+      final float full = b.getTextSize(), word = b.getPaint().measureText(names[i]);
+      final float wide = word + dp(10);
+      b.addOnLayoutChangeListener((v, l, top0, right, bottom, ol, ot, or, ob) -> {
+        float room = right - l - b.getPaddingLeft() - b.getPaddingRight() - dp(1);
+        float size = Math.max(full * 0.55f, Math.min(full, full * room / word));
+        if (room > 0 && Math.abs(size - b.getTextSize()) > 0.5f) b.post(() -> b.setTextSize(TypedValue.COMPLEX_UNIT_PX, size));
+      });
       b.setOnClickListener(v -> showTab(index));
       tabs.add(b);
       LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(38), wide);
@@ -2192,7 +2196,7 @@ public final class StudioActivity extends Activity {
     distance = 4200;
     yaw = 0.9f;
     pitch = 0.25f;
-    info.setText(f[1] + " · " + StudioBridge.info());
+    info.setText(f[1] + " · " + viewInfo());
     showTab(4);
   }
 
@@ -2587,7 +2591,7 @@ public final class StudioActivity extends Activity {
     length = StudioBridge.motionLength();
     playing = true;
     play.setText(t(R.string.studio_v_pause));
-    info.setText(c.name + " · " + StudioBridge.info());
+    info.setText(c.name + " · " + viewInfo());
     showTab(4);
   }
 
@@ -4905,7 +4909,9 @@ public final class StudioActivity extends Activity {
     if (!r.startsWith("ok\n")) {
       tmp.delete();
       dropLevel = -1;
-      toast(t(R.string.studio_not_done, r.contains("another skeleton") ? t(R.string.studio_put_other_skeleton) : r));
+      toast(t(R.string.studio_not_done, r.contains("another skeleton") ? t(R.string.studio_put_other_skeleton)
+          : r.contains("corners") ? t(R.string.studio_put_full) : r));
+      log("model editor: " + what + ": " + r);
       return;
     }
     if (!historyPut(path, tmp)) {
@@ -5077,6 +5083,13 @@ public final class StudioActivity extends Activity {
       sizesOf = key;
     }
     return sizesNow;
+  }
+
+  // the model's numbers under its name, in the phone's language
+  private String viewInfo() {
+    String raw = StudioBridge.info();
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+) bones . (\\d+) triangles . (\\d+) pieces . (-?\\d+) mm tall").matcher(raw);
+    return m.matches() ? t(R.string.studio_v_info, m.group(1), m.group(2), m.group(3), m.group(4)) : raw;
   }
 
   private static String mb(long bytes) { return String.format(Locale.ROOT, "%.2f", bytes / 1048576.0); }
@@ -6256,7 +6269,7 @@ public final class StudioActivity extends Activity {
     length = StudioBridge.motionLength();
     if (frame > length) frame = 0;
     updateWeapon();
-    info.setText(StudioBridge.info() + " · " + clipLabel(editClip));
+    info.setText(viewInfo() + " · " + clipLabel(editClip));
   }
 
   // ---- actions
@@ -6325,7 +6338,7 @@ public final class StudioActivity extends Activity {
     info.setText(info.getText() + (clip >= 0 ? " · " + label : ""));
   }
 
-  private void updateInfo() { info.setText(StudioBridge.info()); }
+  private void updateInfo() { info.setText(viewInfo()); }
 
   // ---- files (below the game's folder game/, StudioFiles)
   // the archives of the source: rel, file name, pack name ("" none), size

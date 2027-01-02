@@ -59,7 +59,7 @@ Bytes modelOf(const Bytes &body, const ReadBack &rb, std::size_t pictures, std::
   std::size_t corners = 0;
   std::map<unsigned, unsigned> slot;
   for (const auto &[c, list] : rb.byMat) corners += list.size() * 3, slot[c] = c;
-  if (corners > 65535) fail(fmt("together %zu corners, one model holds 65535", corners));
+  if (corners > kModelCorners) fail(fmt("together %zu corners, one model holds %zu", corners, kModelCorners));
   // (a model whose face was taken off has no shapes any more: the game would copy its corners each frame for nothing)
   bool moves = false;
   if (!rb.shapes.empty()) {
@@ -106,7 +106,7 @@ Bytes compacted(const Bytes &m, std::size_t pictures) {
     if (rb.byMat.empty()) return m;
     std::size_t corners = 0;
     for (const auto &[c, list] : rb.byMat) corners += list.size() * 3;
-    if (corners > 65535) return m;  // (strips share corners; a triangle list would not fit)
+    if (corners > kModelCorners) return m;  // (strips share corners; a triangle list would not fit)
     out = modelOf(m, rb, pictures);
   }
   return out.size() < m.size() ? out : m;
@@ -507,7 +507,7 @@ bool HeadTake(const Bytes &target, const std::string &targetName, const Bytes &s
           }
       std::map<std::size_t, std::vector<std::pair<Bytes, Bytes>>> images;  // palette -> its pictures
       std::map<std::size_t, std::pair<HeadPlace, ReadBack>> built;          // model -> what it will draw
-      const std::size_t kOne = 21845;
+      const std::size_t kOne = kModelCorners / 3;
       auto open = [&](const HeadPlace &p) -> ReadBack & {
         auto it = built.find(p.model);
         if (it == built.end()) {
