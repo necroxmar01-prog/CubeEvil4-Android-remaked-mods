@@ -2,32 +2,19 @@
 # invisibles y brazos blancos saliendo de la skin"). Not a bug of the prototype: patches 0906, 0946 and 1042 hang a skin's models on a
 # cutscene's figure between the event's own, and the events hide or show those by their number in the list (r10b.cpp, r11b.cpp,
 # r20b.cpp, r317.cpp ...): the wrong one was hidden, the skin's head at the lake. model.cpp: the numbers count the event's own alone
-# (runtime/event_infos.cpp). event.cpp: the infected Leon's second head and forearms are not drawn over a skin.
+# (runtime/event_infos.cpp). event.cpp: the infected Leon's second head and forearms are not drawn over a skin. (No line more than
+# before: port/whole/byte_views.json goes by line numbers.)
 --- a/src/game/event.cpp
 +++ b/src/game/event.cpp
-@@ -1051,6 +1051,21 @@
+@@ -1051,14 +1051,14 @@
      {
          int own = pG->pl_type == 0 && pG->pPlayer != 0 ? re4_mod_event_head(nm, oya) : 0;
  
-+        if (own != 0) { /* port (patch 1070): a second head or a forearm of the disc's Leon: none of it */
-+            cModelInfo* p;
-+
-+            for (p = m->pModelInfo; p != 0 && own > 0; p = p->pList) {
-+                if ((void*) p->model_addr == PL_ARC_PTR(pG->pPlayer, own)) {
-+                    own = -1;
-+                }
-+            }
-+            if (own < 0) {
-+                info->mat[0][0] = 0.0f;
-+                info->mat[1][1] = 0.0f;
-+                info->mat[2][2] = 0.0f;
-+                own = 0;
-+            }
-+        }
-         if (own != 0) {
+-        if (own != 0) {
++        /* port (patch 1070): a second head or a forearm of the disc's Leon: none of it */ for (cModelInfo* p = m->pModelInfo; p != 0 && own > 0; p = p->pList) if ((void*) p->model_addr == PL_ARC_PTR(pG->pPlayer, own)) own = -1; if (own < 0) { info->mat[0][0] = info->mat[1][1] = info->mat[2][2] = 0.0f; own = 0; } if (own != 0) {
              cModelInfo* skin = ModInfoMgr.create(PL_ARC_PTR(pG->pPlayer, own), PL_ARC_PTR(pG->pPlayer, 7));
  
-@@ -1058,7 +1073,7 @@
+             if (skin != 0) {
                  info->mat[0][0] = 0.0f;
                  info->mat[1][1] = 0.0f;
                  info->mat[2][2] = 0.0f;
@@ -36,7 +23,7 @@
                  /* (patch 0907) a skin's head with the event head's face shapes (port/tools/skin_shapes.py, at least as
                     many slots) plays the event's face animation too */
                  if (own == 6 && skin->model_addr->shapeOfs != 0 && info->model_addr->shapeOfs != 0
-@@ -1127,7 +1142,7 @@
+@@ -1127,7 +1127,7 @@
                  info->mat[0][0] = 0.0f;
                  info->mat[1][1] = 0.0f;
                  info->mat[2][2] = 0.0f;
@@ -45,7 +32,7 @@
                  if (own == 1 && skin->model_addr->shapeOfs != 0 && info->model_addr->shapeOfs != 0
                      && *(u32*) ((u8*) skin->model_addr + skin->model_addr->shapeOfs)
                             >= *(u32*) ((u8*) info->model_addr + info->model_addr->shapeOfs)) {
-@@ -1158,7 +1173,7 @@
+@@ -1158,7 +1158,7 @@
                      cModelInfo* skin = ModInfoMgr.create(sb[k], st[k]);
  
                      if (skin != 0) {
@@ -83,19 +70,21 @@
          if (!VALID_PTR(next)) {
              return n;
          }
-@@ -1444,6 +1444,7 @@
+@@ -1444,7 +1444,7 @@
          pLog->err(0, 0, "ModelInfoRefrectOffAll() : failed!!");
          return;
      }
-+    for (cModelInfo* hung = pMod->pModelInfo; VALID_PTR(hung); hung = hung->pList) if (re4_info_hung(hung)) hung->be_flag |= 4; /* port: patch 1070 */
-     n = GetModelInfoNum(pMod->pModelInfo);
+-    n = GetModelInfoNum(pMod->pModelInfo);
++    for (cModelInfo* hung = pMod->pModelInfo; VALID_PTR(hung); hung = hung->pList) if (re4_info_hung(hung)) hung->be_flag |= 4; /* port: patch 1070 */ n = GetModelInfoNum(pMod->pModelInfo);
      for (i = 0; i < n; i++) {
          cModelInfo* info = GetModelInfoAddr(pMod->pModelInfo, i);
-@@ -1479,6 +1480,7 @@
+         if (info) {
+@@ -1478,7 +1478,7 @@
+             info->be_flag |= 8;
          } else {
              info->be_flag &= ~8;
-         }
-+        re4_info_trans(info, flag); /* port: patch 1070 */
+-        }
++        } re4_info_trans(info, flag); /* port: patch 1070 */
      }
  }
  
