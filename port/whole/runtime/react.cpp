@@ -53,6 +53,8 @@ extern "C" void* re4_mod_motions_place(int slot, unsigned long size, const char*
 extern "C" unsigned re4_mod_try(void);  // runtime/mod_place.cpp: the number of the room, a pack not read is tried again in the next
 extern "C" const char* re4_mod_react_path(void);  // runtime/dvd.cpp
 extern "C" void* re4_react_clip(const char* name, int* last);
+void em10ActEvtSetKick(cEm10* em);                 // em10.cpp: the prompt of a staggered or kneeling one
+extern "C" unsigned re4_pad_frame(void);
 extern "C" void re4_floor_stunned(void* em);       // runtime/finisher.cpp
 
 extern "C" int re4_challenge_delay(void);  // runtime/challenge_foes.cpp
@@ -744,6 +746,45 @@ int re4_react_zone_count(int zone)
     return zone >= 0 && zone < kZones ? gNum[zone] : -1;
 }
 
+namespace {
+const int kSway = 12;            // frames: on his knees at the wall he sways 4 times so many longer
+const f32 kKnees = 650.0f;       // mm: his hips so low over the floor: he is on them
+struct Crash {
+    cEm* em;
+    void* mot;
+    Vec n;          // the wall's
+    u16 last;
+    bool knees;
+    int sway;
+    unsigned seen;  // the frame he was there last
+};
+Crash gCrash[4];
+
+bool kicked(const Crash& c) { return re4_pad_frame() - c.seen < 4u; }
+
+// (Dm_KneeDown looks at where the hurt came from: from the wall's side he falls away from it, never into it)
+void awayFrom(cEm* em, const Vec& n)
+{
+    em->dmg.m_PosFrom.x = em->pos.x - n.x * 1000.0f;
+    em->dmg.m_PosFrom.y = em->pos.y;
+    em->dmg.m_PosFrom.z = em->pos.z - n.z * 1000.0f;
+}
+}  // namespace
+
+// Patch 1069 (em10.cpp Dm_KneeDown R2 0): one shot or struck on his knees at the wall (re4_wall_crash) falls away from it
+void re4_wall_knee(void* p)
+{
+    for (Crash& c : gCrash) {
+        if (c.em && c.em == (cEm*) p) {
+            if (c.knees && kicked(c)) {
+                awayFrom(c.em, c.n);
+                re4_floor_stunned(c.em);
+            }
+            c.em = 0;
+        }
+    }
+}
+
 // Patch 1004 (em10.cpp Dm_Blow R2 1, each frame a Ganado is knocked back; DevJunior, 22.12.2026: "en algunos remates de
 // patada si hay un muro el zombie choque y se haga muy poco daño extra y caiga y quede algo aturdido"): thrown by a kick
 // of Leon's (hurt kind 0x14: his own kick, the combo's last one, the shoulder charge) into a wall close behind him, he
@@ -759,36 +800,61 @@ int re4_wall_crash(void* p)
     const f32 kFace = 300.0f;
     const s16 kWallHurt = 40;
     const int kHold = 24;          // frames he is not pushed off the wall
-    static struct Crash {
-        cEm* em;
-        void* mot;
-        Vec n;
-        u16 last;
-    } crash[4];
     static int next;
+    Crash* const crash = gCrash;
     cEm* em = (cEm*) p;
     if (!em || !pPL) {
         return 0;
     }
     FREE_EM10* w = EM10_WK(em);
-    for (Crash& c : crash) {
+    for (Crash& c : gCrash) {
         if (c.em != em) {
             continue;
         }
         if ((void*) em->Motion.pMot != c.mot) {
+            const bool again = c.knees && kicked(c);
             c.em = 0;  // something else since
+            if (again) {  // kicked there on his knees: not against the wall once more, down
+                awayFrom(em, c.n);
+                em->setRno(2, 8, 0, 0);
+                re4_floor_stunned(em);
+                return 1;
+            }
             break;
         }
-        em->dmg.set(0, 2);
+        c.seen = re4_pad_frame();
+        const cParts* hips = em->getPartsPtr(0);
+        if (!c.knees && em->hp > 0 && em->Motion.Seq_frame >= (f32) kHold && hips && hips->world.y - em->pos.y < kKnees) {
+            c.knees = true;
+            c.sway = 4 * kSway;
+            static int said;
+            if (said++ < 6) {
+                re4_log("react: on his knees at the wall: open to shots, blows and the finishers from frame %.0f of %d on",
+                        (double) em->Motion.Seq_frame, (int) c.last);
+            }
+        }
+        if (!c.knees) {
+            em->dmg.set(0, 2);
+        } else {
+            // (DevJunior, 01.01.2027: "a los que caen de rodillas después de ser estampados no les puedo hacer remate o que les
+            // afecten los disparos en su animación o golpes": no hurt reached him through the whole clip) as the game's kneeling
+            // ones: Be_flg 0x40000000, asked by its hurt (Dm_KneeDown) and by the prompt, every frame anew
+            w->Be_flg |= 0x40000000;
+            em10ActEvtSetKick((cEm10*) em);
+            if (c.sway > 0 && em->Motion.Seq_frame >= (f32) c.last - 4.0f - (f32) kSway) {
+                const int at = 4 * kSway - c.sway--;
+                if ((at / kSway) & 1) {  // he sways there a while (as re4_knee_stun: MotionMove adds one step)
+                    em->Motion.Seq_frame -= 2.0f * (pG->Speed > 0.0f ? pG->Speed : 1.0f);
+                }
+            }
+        }
         if (em->Motion.Seq_frame < (f32) kHold) {
             em->atari.m_flag |= 8;
             w->No_adj_timer = 2;
         }
         if (em->Motion.Seq_frame >= (f32) c.last - 2.0f) {
             // down: hit from the wall's side he falls away from it (Dm_KneeDown looks at where the hurt came from)
-            em->dmg.m_PosFrom.x = em->pos.x - c.n.x * 1000.0f;
-            em->dmg.m_PosFrom.y = em->pos.y;
-            em->dmg.m_PosFrom.z = em->pos.z - c.n.z * 1000.0f;
+            awayFrom(em, c.n);
             em->Motion.Mot_attr &= ~0x40;
             em->setRno(2, 8, 0, 0);
             re4_floor_stunned(em);
@@ -857,6 +923,9 @@ int re4_wall_crash(void* p)
     c.mot = row->mot;
     c.n = n;
     c.last = row->last;
+    c.knees = false;
+    c.sway = 0;
+    c.seen = re4_pad_frame();
     MotionSetCore(em, &em->Motion, row->mot, 0, 3, 1, 0);
     em->ang.y = back ? atan2f(n.x, n.z) : atan2f(-n.x, -n.z);
     em->pos.x = hit.x + n.x * (back ? kBack : kFace);

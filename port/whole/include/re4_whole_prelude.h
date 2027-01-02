@@ -204,6 +204,7 @@ int re4_grab_floor(void* em);
 int re4_grab_drain(void* em, int damage);
 // patch 1004 (mods; runtime/react.cpp): a kicked Ganado against a wall; 1 = his routine was changed
 int re4_wall_crash(void* em);
+void re4_wall_knee(void* em); /* patch 1069 */
 /* Patch 0978 (em10.cpp Dm_Small, before its motion moves; runtime/react.cpp): the knee's stun held longer */
 void re4_knee_stun(void* em, int knee);
 /* Patch 0973 (Sscrn/ss_pzzl.cpp PieceSelect::move): the case's auto sort, runtime/case_sort.cpp */

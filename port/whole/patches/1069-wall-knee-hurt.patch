@@ -1,0 +1,15 @@
+# Patch 1069 (mods; DevJunior, 01.01.2027: "a los que caen de rodillas despues de ser estampados no les puedo hacer remate o que les
+# afecten los disparos en su animacion o golpes"). Not a bug of the prototype: a port feature of the mods. em10.cpp em10_R1_Dm_KneeDown:
+# a Ganado shot or struck on his knees at the wall he was kicked into (patch 1004) falls away from that wall
+# (runtime/react.cpp re4_wall_knee); every other one as before.
+--- a/src/em10/em10.cpp
++++ b/src/em10/em10.cpp
+@@ -15705,7 +15705,7 @@
+         if (w->Claw_rno_r != 4) {
+             w->Claw_rno_r = 3;
+         }
+-        if (fabsf(Muku(&em->pos, &em->dmg.m_PosFrom, em->ang.y, PI)) < 1.5707964f) {
++        re4_wall_knee(em); /* port: patch 1069 */ if (fabsf(Muku(&em->pos, &em->dmg.m_PosFrom, em->ang.y, PI)) < 1.5707964f) {
+             em->r_no_3 = Rnd() & 1;
+             flag = (em->Motion.Mot_attr & 0x40) ? 0x41 : 1;
+             MotionSetCore(em, &em->Motion, PL_ARC_PTR(em->subArc, 0x3D), PL_ARC_PTR(em->subArc, 0x3E), 15, flag, 0);
