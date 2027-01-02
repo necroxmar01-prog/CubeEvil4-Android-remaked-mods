@@ -312,29 +312,29 @@ int main(int argc, char **argv) {
     { const auto t = sound(out, kLeonTpl, "leon onto pl08"); CHECK(t == sound(skin, kLeonTpl, "skin"), "n"); }
     CHECK(!OutfitOnto(ash, "pl01.drs", a, "pl00.drs", out, log, &why) && why.find("another character") != std::string::npos, "%s", why.c_str());
   }
-  // skin hung on the hips down to the knee: onto the thighs, the middle of the seat on both, the arms and a second time nothing
+  // skin hung on the hips down to the knee: onto the thigh; a second time nothing (the made skeleton with legs put on)
   {
-    const Archive base(ash, true);
+    Bytes legs = Archive(ash, true).entry(0);
+    auto bone = [&](int i, int parent, float x, float y) { const std::size_t r = 0x60 + std::size_t(i) * 16; legs[r + 1] = std::uint8_t(parent), setf(legs, r + 4, x), setf(legs, r + 8, y), setf(legs, r + 12, 0.f); };
+    bone(17, 1, 0, 0), bone(18, 17, -80, -130), bone(19, 18, 0, -420), bone(20, 19, 0, -420), bone(21, 20, 0, -20);
+    bone(22, 17, 80, -130), bone(23, 22, 0, -420), bone(24, 23, 0, -420), bone(25, 24, 0, -20);
+    const auto bones = discSkeleton(legs);
+    const V3 h = bones.at(18).at, n = bones.at(19).at, at{h.x, (h.y + n.y) * 0.5, h.z};
     ReadBack rb;
-    readBack(base.entry(6), nullptr, false, rb);
-    const auto bones = discSkeleton(base.entry(0));
-    if (bones.count(18) && bones.count(19) && bones.count(22) && bones.count(23) && bones.at(18).at.y - bones.at(19).at.y > 50) {
-      const V3 h = bones.at(18).at, n = bones.at(19).at;
-      ball(rb, 0, {h.x, (h.y + n.y) * 0.5, h.z}, 40, {{17, 100}});
-      auto e = allEntries(base);
-      e[6] = modelOf(base.entry(0), rb, 3);
-      const Bytes bad2 = rebuilt(base, e);
-      CHECK(LegWeights(bad2, "pl01.drs", out, log, &why), "%s", why.c_str());
-      ReadBack now;
-      readBack(Archive(out, true).entry(6), nullptr, false, now);
-      std::size_t thigh = 0, hips = 0;
-      for (std::size_t v = 0; v < now.P.size(); ++v)
-        if (len(now.P[v] - V3{h.x, (h.y + n.y) * 0.5, h.z}) < 45) for (const auto &[b, r] : now.W[v]) thigh += b == 18 && r >= 90, hips += b == 17;
-      CHECK(thigh > 20 && hips == 0, "%zu on the thigh, %zu on the hips", thigh, hips);
-      CHECK(sound(out, kAshTpl, "legs").at(6) == sound(bad2, kAshTpl, "legs").at(6), "n");
-      Bytes again;
-      CHECK(LegWeights(out, "pl01.drs", again, log, &why) && again == out, "a second time");
-    } else std::puts("(the made skeleton has no legs: LegWeights not tried)");
+    ball(rb, 0, at, 40, {{17, 100}}), ball(rb, 0, {0, 1250, 0}, 100, {{2, 100}});
+    auto e = allEntries(Archive(ash, true));
+    e[0] = modelOf(legs, rb, 3);
+    const Bytes torn = rebuilt(Archive(ash, true), e);
+    CHECK(LegWeights(torn, "pl01.drs", out, log, &why), "%s", why.c_str());
+    ReadBack now;
+    readBack(Archive(out, true).entry(0), nullptr, false, now);
+    std::size_t thigh = 0, hips = 0, chest = 0;
+    for (std::size_t v = 0; v < now.P.size(); ++v)
+      for (const auto &[b2, r] : now.W[v]) len(now.P[v] - at) < 45 ? (thigh += b2 == 18 && r >= 90, hips += b2 != 18) : chest += b2 != 2;
+    CHECK(thigh > 20 && hips == 0 && chest == 0, "%zu on the thigh, %zu not, %zu of the chest", thigh, hips, chest);
+    CHECK(sound(out, kAshTpl, "legs").at(0) == 576, "n");
+    Bytes again;
+    CHECK(LegWeights(out, "pl01.drs", again, log, &why) && again == out, "a second time");
   }
   // taken again and again it does not grow
   Bytes once = a, twice;
