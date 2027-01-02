@@ -3587,6 +3587,7 @@ public final class StudioActivity extends Activity {
   private String cutPick = "";
   private float cutFrom = 100;
   private float shArms = 1, shForearms = 1, shShoulders = 0, shWidth = 0, shChest = 1, shWaist = 1, shLegs = 1;
+  private float shHips = 1, shCalves = 1;
   private float shThick = 0;  // mm along the surface
   private float pThick = 0;   // the picked part's thickness (mm)
   private float pSmooth = 0, pLength = 0;  // its smoothing (rounds) and its lower edge drawn down (mm)
@@ -4154,7 +4155,7 @@ public final class StudioActivity extends Activity {
     if (pickLabel != null) {
       int[] modeNames = {0, R.string.studio_gizmo_move, R.string.studio_gizmo_turn, R.string.studio_gizmo_size};
       pickLabel.setText(picked == null ? t(R.string.studio_view_tap)
-          : "▶ " + t(R.string.studio_layer_item, slotName(picked[1]), Integer.parseInt(picked[3]))
+          : "▶ " + partName(picked)
               + (pieceGizmoMode > 0 ? " · " + t(modeNames[pieceGizmoMode]) : ""));
     }
 
@@ -4166,7 +4167,7 @@ public final class StudioActivity extends Activity {
     } else {
       final int entry = Integer.parseInt(picked[0]), tpl = Integer.parseInt(picked[2]);
       final int colour = Integer.parseInt(picked[3]);
-      final String name = t(R.string.studio_layer_item, slotName(picked[1]), colour);
+      final String name = partName(picked);
       final int level = layerLevel.containsKey(layerPick) ? layerLevel.get(layerPick) : 0;
       layerOpen.add(level);  // its layer shows its parts
       pieceSection(t(R.string.studio_pick_title));
@@ -4206,6 +4207,16 @@ public final class StudioActivity extends Activity {
       off.setOnClickListener(v -> pieceChange(o -> StudioBridge.pieceRemove(entry, tpl, new int[] {colour}, o),
           t(R.string.studio_taken_off, name), null));
       acts.addView(off, chip());
+      // (DevJunior, 01.01.2027: "tratar cada cosa del cuerpo como partes independientes")
+      Button split = pill(t(R.string.studio_split), false);
+      split.setOnClickListener(v -> {
+        final String[] said = {""};
+        pieceChange(o -> {
+          said[0] = StudioBridge.pieceSplit(entry, colour, tpl, o);
+          return "one-piece".equals(said[0]) ? t(R.string.studio_split_one) : said[0];
+        }, t(R.string.studio_split_done), null);
+      });
+      acts.addView(split, chip());
       HorizontalScrollView as = new HorizontalScrollView(this);
       as.addView(acts);
       content.addView(as);
@@ -4394,7 +4405,7 @@ public final class StudioActivity extends Activity {
         LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(32), dp(32));
         pl.setMargins(dp(6), 0, dp(6), 0);
         pr.addView(pt, pl);
-        Button b = pill(t(R.string.studio_layer_item, slotName(f[1]), Integer.parseInt(f[3])) + " · "
+        Button b = pill(partName(f) + " · "
             + t(n == 1 ? R.string.studio_layer_parts_one : R.string.studio_layer_parts, n), key.equals(layerPick));
         b.setAllCaps(false);
         b.setOnClickListener(v -> selectPart(key.equals(layerPick) ? "" : key));
@@ -4444,7 +4455,9 @@ public final class StudioActivity extends Activity {
     content.addView(slider(t(R.string.studio_shoulders_wide), " mm", -30, 40, 1, shWidth, x -> { shWidth = x; shapeLive(); }));
     content.addView(slider(t(R.string.studio_chest), " %", 80, 140, 1, shChest * 100, x -> { shChest = x / 100f; shapeLive(); }));
     content.addView(slider(t(R.string.studio_waist), " %", 70, 130, 1, shWaist * 100, x -> { shWaist = x / 100f; shapeLive(); }));
+    content.addView(slider(t(R.string.studio_hips), " %", 80, 130, 1, shHips * 100, x -> { shHips = x / 100f; shapeLive(); }));
     content.addView(slider(t(R.string.studio_legs), " %", 80, 140, 1, shLegs * 100, x -> { shLegs = x / 100f; shapeLive(); }));
+    content.addView(slider(t(R.string.studio_calves), " %", 80, 140, 1, shCalves * 100, x -> { shCalves = x / 100f; shapeLive(); }));
     LinearLayout shRow = row();
     Button shApply = pill(t(R.string.studio_apply), true);
     shApply.setOnClickListener(v -> {
@@ -4558,6 +4571,18 @@ public final class StudioActivity extends Activity {
     TextView h = text(title, 14, TEXT, true);
     h.setPadding(0, dp(14), 0, 0);
     content.addView(h);
+  }
+
+  // a part's name in the lists (pieceParts' fields): what it covers when the bones tell (studio_pieces PartPlaces:
+  // "Ropa · pies · textura 21"), else only its place among the outfit's models
+  private String partName(String[] f) {
+    int[] places = {0, 0, 0, R.string.studio_place_torso, R.string.studio_place_arms, R.string.studio_place_hips,
+        R.string.studio_place_legs, R.string.studio_place_feet};
+    int at = 0;
+    try { at = f.length > 6 ? Integer.parseInt(f[6]) : 0; } catch (NumberFormatException e) { at = 0; }
+    String slot = slotName(f[1]);
+    if (at > 0 && at < places.length && places[at] != 0) slot += " · " + t(places[at]);
+    return t(R.string.studio_layer_item, slot, Integer.parseInt(f[3]));
   }
 
   // the outfit's places (GameParts' names) in the phone's language
@@ -4688,10 +4713,10 @@ public final class StudioActivity extends Activity {
     return out;
   }
 
-  // the body's sliders (studio_pieces Shape: 8 values, then the placement: none)
+  // the body's sliders (studio_pieces Shape: 8 values, the placement: none, then hips and calves)
   private float[] shapeValues() {
     return new float[] {shArms, shForearms, shShoulders, shWidth, shChest, shWaist, shLegs, 0,
-        0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0};
+        0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, shHips, shCalves};
   }
 
   // the picked part's change: its thickness and the gizmo's placement
@@ -4720,7 +4745,7 @@ public final class StudioActivity extends Activity {
   private void placeReset() { pieceReset(); }
 
   private void shapeReset() {
-    shArms = shForearms = shChest = shWaist = shLegs = 1;
+    shArms = shForearms = shChest = shWaist = shLegs = shHips = shCalves = 1;
     shShoulders = shWidth = shThick = 0;
   }
 
@@ -5275,7 +5300,7 @@ public final class StudioActivity extends Activity {
             });
       for (String[] f : parts) {
         final String key = f[0] + ":" + f[2] + ":" + f[3];
-        donorRow(donorLook(f), t(R.string.studio_layer_item, slotName(f[1]), Integer.parseInt(f[3])), sourcePicked.contains(key),
+        donorRow(donorLook(f), partName(f), sourcePicked.contains(key),
             parts.size() > 1, () -> {
               if (!sourcePicked.remove(key)) sourcePicked.add(key);
               showTab(3);

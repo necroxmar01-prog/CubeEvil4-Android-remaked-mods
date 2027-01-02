@@ -5524,10 +5524,17 @@ const char *formatName(unsigned f) {
 }
 }  // namespace
 
+namespace {
+// The archive as it is, or, when a picture about to be repainted shares its data with another (buildTplFrom), with a
+// copy of its own (defined with the pieces below)
+Bytes withOwnPictures(const Bytes &archive, const std::vector<PaintEdit> &edits);
+}  // namespace
+
 bool PaintSave(const Bytes &archive, const std::vector<PaintEdit> &edits, Bytes &out, std::string &log, std::string *why) {
   try {
-    const Archive a(archive, true);
-    out = archive;
+    const Bytes base = withOwnPictures(archive, edits);
+    const Archive a(base, true);
+    out = base;
     const std::size_t body = a.parts[0].off;
     auto entryAt = [&](unsigned i) -> std::size_t {
       if (i >= a.count()) fail("entry " + std::to_string(i) + " is not in the archive");
@@ -5635,14 +5642,24 @@ std::vector<std::pair<Bytes, Bytes>> tplImages(const Bytes &tpl) {
   }
   return out;
 }
-Bytes buildTplFrom(const std::vector<std::pair<Bytes, Bytes>> &images) {
+// Pictures with the very same data are stored once, their headers pointing at it (the pieces PieceSplit makes of one
+// picture would hold it several times otherwise); `own`: these get theirs alone (about to be painted).
+Bytes buildTplFrom(const std::vector<std::pair<Bytes, Bytes>> &images, const std::set<unsigned> &own = {}) {
   const std::size_t n = images.size(), head = 12 + n * 8;
+  std::map<Bytes, std::uint32_t> stored;  // data → where
   Bytes out(align(head + n * 0x24, 32), 0);
   set32(out, 0, 0x0020AF30), set32(out, 4, std::uint32_t(n)), set32(out, 8, 12);
   for (std::size_t i = 0; i < n; ++i) {
     pad(out);
     set32(out, 12 + i * 8, std::uint32_t(head + i * 0x24)), set32(out, 16 + i * 8, 0);
     std::copy(images[i].first.begin(), images[i].first.end(), out.begin() + long(head + i * 0x24));
+    if (!own.count(unsigned(i))) {
+      const auto [it, fresh] = stored.emplace(images[i].second, std::uint32_t(out.size()));
+      if (!fresh) {
+        set32(out, head + i * 0x24 + 8, it->second);
+        continue;
+      }
+    }
     set32(out, head + i * 0x24 + 8, std::uint32_t(out.size()));
     out.insert(out.end(), images[i].second.begin(), images[i].second.end());
   }
@@ -5650,6 +5667,26 @@ Bytes buildTplFrom(const std::vector<std::pair<Bytes, Bytes>> &images) {
   return out;
 }
 Bytes rebuilt(const Archive &a, const std::vector<Bytes> &entries) { return buildArchive(a, buildBody(entries, a.types)); }
+
+Bytes withOwnPictures(const Bytes &archive, const std::vector<PaintEdit> &edits) {
+  const Archive a(archive, true);
+  std::map<unsigned, std::set<unsigned>> alone;  // palette → its pictures that need a copy
+  for (const auto &e : edits) {
+    if (!e.changes() || e.tpl >= a.count()) continue;
+    const Bytes tpl = a.entry(e.tpl);
+    if (tpl.size() < 12 || be32(tpl, 0) != 0x0020AF30) continue;
+    const std::uint32_t n = be32(tpl, 4), table = be32(tpl, 8);
+    auto dataOf = [&](std::uint32_t i) { return be32(tpl, be32(tpl, table + i * 8) + 8); };
+    if (e.image >= n) continue;
+    for (std::uint32_t i = 0; i < n; ++i)
+      if (i != e.image && dataOf(i) == dataOf(e.image)) alone[e.tpl].insert(e.image);
+  }
+  if (alone.empty()) return archive;
+  std::vector<Bytes> entries;
+  for (std::size_t i = 0; i < a.count(); ++i) entries.push_back(a.entry(i));
+  for (const auto &[t, images] : alone) entries[t] = buildTplFrom(tplImages(entries[t]), images);
+  return rebuilt(a, entries);
+}
 }  // namespace
 
 std::vector<std::pair<unsigned, unsigned>> ModelColours(const Bytes &model) {
@@ -6152,7 +6189,7 @@ bool WeaponTake(const Bytes &disc, const std::string &name, const Bytes &source,
         model[p + 0xB] = h[0xB], model[p + 0xD] = h[0xD], model[p + 0xE] = h[0xE], model[p + 0xF] = h[0xF];
         for (std::size_t k = 0x10; k <= 0x17; ++k) model[p + k] = h[k];
       }
-      entries[e] = model;
+    entries[e] = model;
       log += fmt("entry %3zu BIN: %s\n", e, conv.stats.c_str());
     }
     entries[intoTpl] = buildTplFrom(images);
@@ -6206,6 +6243,163 @@ bool PieceCut(const Bytes &archive, unsigned entry, const std::set<unsigned> &co
     out = rebuilt(a, entries);
     log += fmt("model %u: %zu triangles on the arms beyond %.2f cut, %zu kept: %s\n", entry, cut, from, kept,
                stats.c_str());
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
+bool PieceSplit(const Bytes &archive, unsigned entry, unsigned colour, unsigned tpl, Bytes &out, std::string &log,
+                std::string *why) {
+  try {
+    const Archive a(archive, true);
+    if (entry >= a.count() || a.entry(entry).size() < 0x60) fail("entry " + std::to_string(entry) + " is not a model");
+    if (tpl >= a.count()) fail("the model's palette is not in the archive");
+    const Bytes old = a.entry(entry);
+    ReadBack rb;
+    readBack(old, nullptr, false, rb);
+    const auto mine = rb.byMat.find(colour);
+    if (mine == rb.byMat.end()) fail("that piece is not in the model");
+    const std::vector<std::array<unsigned, 3>> tris = mine->second;
+    // the islands: triangles joined through points on one spot
+    std::map<std::array<long, 3>, unsigned> spot;
+    std::vector<unsigned> up;
+    auto root = [&](unsigned i) {
+      while (up[i] != i) i = up[i] = up[up[i]];
+      return i;
+    };
+    std::vector<std::array<unsigned, 3>> node(tris.size());
+    for (std::size_t t = 0; t < tris.size(); ++t) {
+      for (std::size_t k = 0; k < 3; ++k) {
+        const V3 p = rb.P[tris[t][k]];
+        const auto [it, fresh] = spot.emplace(
+            std::array<long, 3>{std::lround(p.x * 4), std::lround(p.y * 4), std::lround(p.z * 4)}, unsigned(up.size()));
+        if (fresh) up.push_back(unsigned(up.size()));
+        node[t][k] = it->second;
+      }
+      up[root(node[t][0])] = root(node[t][1]);
+      up[root(node[t][1])] = root(node[t][2]);
+    }
+    struct Island {
+      std::vector<unsigned> tris;
+      V3 lo{1e9, 1e9, 1e9}, hi{-1e9, -1e9, -1e9}, mid{0, 0, 0};
+    };
+    std::map<unsigned, Island> byRoot;
+    for (std::size_t t = 0; t < tris.size(); ++t) byRoot[root(node[t][0])].tris.push_back(unsigned(t));
+    std::vector<Island> islands;
+    auto measure = [&](Island &i) {
+      i.lo = {1e9, 1e9, 1e9}, i.hi = {-1e9, -1e9, -1e9}, i.mid = {0, 0, 0};
+      for (unsigned t : i.tris)
+        for (unsigned v : tris[t]) {
+          const V3 p = rb.P[v];
+          i.lo = {std::min(i.lo.x, p.x), std::min(i.lo.y, p.y), std::min(i.lo.z, p.z)};
+          i.hi = {std::max(i.hi.x, p.x), std::max(i.hi.y, p.y), std::max(i.hi.z, p.z)};
+          const double k = 1.0 / (3.0 * double(i.tris.size()));
+          i.mid = {i.mid.x + p.x * k, i.mid.y + p.y * k, i.mid.z + p.z * k};
+        }
+    };
+    for (auto &[r, i] : byRoot) measure(i), islands.push_back(std::move(i));
+    std::sort(islands.begin(), islands.end(), [](const Island &x, const Island &y) { return x.tris.size() > y.tris.size(); });
+    const std::size_t found = islands.size();
+    auto join = [&](std::size_t to, std::size_t from) {
+      islands[to].tris.insert(islands[to].tris.end(), islands[from].tris.begin(), islands[from].tris.end());
+      islands.erase(islands.begin() + long(from));
+      measure(islands[to]);
+    };
+    // a pair, one on each side of the body (two boots, two gloves, two legs), is one piece
+    for (std::size_t i = 0; i < islands.size(); ++i)
+      for (std::size_t j = i + 1; j < islands.size(); ++j) {
+        const Island &x = islands[i], &y = islands[j];
+        const double big = double(x.tris.size()), small = double(y.tris.size());
+        if (small < 0.5 * big || std::fabs(x.mid.x) < 20 || x.mid.x * y.mid.x > 0) continue;
+        if (std::fabs(x.mid.x + y.mid.x) > 30 || std::fabs(x.mid.y - y.mid.y) > 30 || std::fabs(x.mid.z - y.mid.z) > 40) continue;
+        join(i, j);
+        break;
+      }
+    // what one garment is made of (sole, upper and laces; a buckle and its belt): on the same place of the body, the
+    // heights overlapping, and the lesser one well below the other (a shirt under a jacket stays apart); on the feet
+    // all of it
+    std::vector<int> bodyBone(old[0x19], 0);
+    {
+      const auto bones = gcBoneRecords(old);
+      for (std::size_t b = 0; b < bones.size(); ++b) {
+        std::size_t at = b;
+        for (int guard = 0; guard < 64 && at > 25 && at < bones.size() && bones[at][1] < at; ++guard) at = bones[at][1];
+        bodyBone[b] = at <= 25 ? int(at) : 0;
+      }
+    }
+    auto placeOf = [&](const Island &i) {  // as studio_pieces PartPlaces: 3 torso, 4 arms, 5 hips, 6 legs, 7 feet
+      double sh[8] = {}, all = 0;
+      for (unsigned t : i.tris)
+        for (unsigned v : tris[t])
+          for (const auto &[b, w] : rb.W[v]) {
+            const int at = std::size_t(b) < bodyBone.size() ? bodyBone[std::size_t(b)] : 0;
+            const int k = at == 4 ? 1 : at <= 3 ? 3 : at <= 16 ? 4 : at == 17 ? 5 : at == 18 || at == 19 || at == 22 || at == 23 ? 6 : 7;
+            sh[k] += w, all += w;
+          }
+      const double low = sh[5] + sh[6] + sh[7];
+      return sh[1] >= 0.6 * all ? 1 : sh[4] >= 0.6 * all ? 4 : low < 0.5 * all ? 3 : sh[7] >= 0.15 * all ? 7 : sh[5] >= 0.3 * all ? 5 : 6;
+    };
+    std::vector<int> places;
+    std::sort(islands.begin(), islands.end(), [](const Island &x, const Island &y) { return x.tris.size() > y.tris.size(); });
+    for (const auto &i : islands) places.push_back(placeOf(i));
+    for (std::size_t i = 0; i < islands.size(); ++i)
+      for (std::size_t j = i + 1; j < islands.size();) {
+        const Island &x = islands[i], &y = islands[j];
+        const double over = std::min(x.hi.y, y.hi.y) - std::max(x.lo.y, y.lo.y), tall = std::max(1.0, std::min(x.hi.y - x.lo.y, y.hi.y - y.lo.y));
+        const bool one = places[i] == places[j] && (places[i] == 7 || (over >= 0.5 * tall && y.tris.size() * 2 <= x.tris.size()));
+        if (!one) {
+          ++j;
+          continue;
+        }
+        join(i, j), places.erase(places.begin() + long(j));
+      }
+    // the small ones left (buttons, a loose end) go with the large one they lie on
+    const std::size_t least = std::max<std::size_t>(40, tris.size() / 25);
+    std::vector<Island> big;
+    std::vector<Island> small;
+    for (auto &i : islands) (i.tris.size() >= least && big.size() < 8 ? big : small).push_back(std::move(i));
+    if (big.size() < 2) fail("one-piece");
+    for (const auto &s : small) {
+      double best = 1e30;
+      std::size_t to = 0;
+      for (std::size_t b = 0; b < big.size(); ++b) {
+        const std::size_t sb = std::max<std::size_t>(1, big[b].tris.size() / 1500), ss = std::max<std::size_t>(1, s.tris.size() / 60);
+        for (std::size_t x = 0; x < s.tris.size(); x += ss)
+          for (std::size_t y = 0; y < big[b].tris.size(); y += sb) {
+            const V3 p = rb.P[tris[s.tris[x]][0]], q = rb.P[tris[big[b].tris[y]][0]];
+            const double d = (p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y) + (p.z - q.z) * (p.z - q.z);
+            if (d < best) best = d, to = b;
+          }
+      }
+      big[to].tris.insert(big[to].tris.end(), s.tris.begin(), s.tris.end());
+    }
+    // the largest keeps the picture's number; each other one draws a picture of its own that is the same
+    auto images = tplImages(a.entry(tpl));
+    if (colour >= images.size()) fail("the piece's picture is not in its palette");
+    if (images.size() + big.size() - 1 > 0xFE) fail("the palette would hold more than 254 pictures");
+    for (std::size_t b = 0; b < big.size(); ++b) {
+      std::vector<std::array<unsigned, 3>> list;
+      for (unsigned t : big[b].tris) list.push_back(tris[t]);
+      unsigned number = colour;
+      if (b) {
+        number = unsigned(images.size());
+        images.push_back(images[colour]);
+        rb.header[number] = rb.header.at(colour);
+        rb.header[number][0xC] = std::uint8_t(number);
+      }
+      log += fmt("piece %zu: %zu triangles, picture %u\n", b + 1, list.size(), number);
+      rb.byMat[number] = std::move(list);
+    }
+    std::string stats;
+    const Bytes model = modelOf(old, rb, images.size(), &stats);
+    std::vector<Bytes> entries;
+    for (std::size_t i = 0; i < a.count(); ++i) entries.push_back(a.entry(i));
+    entries[entry] = model;
+    entries[tpl] = buildTplFrom(images);
+    out = rebuilt(a, entries);
+    log += fmt("model %u, picture %u: %zu islands made %zu pieces: %s\n", entry, colour, found, big.size(), stats.c_str());
     return true;
   } catch (const std::exception &x) {
     if (why) *why = x.what();

@@ -294,6 +294,13 @@ bool HeadTake(const Bytes &target, const std::string &targetName, const Bytes &s
 // (for a skin whose body has its own hands).
 bool HandsTake(const Bytes &target, const Bytes &source, Bytes &out, std::string &log, std::string *why);
 bool HandsHide(const Bytes &target, Bytes &out, std::string &log, std::string *why);
+// (DevJunior, 01.01.2027: "tratar cada cosa del cuerpo como partes independientes … quitar zapatos, bufandas, playeras,
+// pantalones") the piece of model `entry` with colour picture `colour` (palette `tpl`) taken apart where its surface
+// is not joined: shorts, legs and boots that only share a picture become a piece each, with a picture of its own (the
+// same pixels stored once until one is painted). Pairs left and right stay together; buttons and buckles stay on the
+// piece they lie on. `why` "one-piece" when there is nothing to take apart.
+bool PieceSplit(const Bytes &archive, unsigned entry, unsigned colour, unsigned tpl, Bytes &out, std::string &log,
+                std::string *why);
 // (DevJunior, 12.12.2026: "editar las skins que ya tengan manos para quitárselas y ponerle las de Leon para que puedan
 // moverlas") a skin's own hands on its body (its models with Leon's skeleton, not the eight hands): their triangles
 // beyond the wrists cut off (PieceCut's measure along the arm, beyond 2), so the game's eight hands (which close on

@@ -24,7 +24,8 @@ bool PushUnder(const Bytes &archive, unsigned inner, const std::set<unsigned> &i
 // cintura con deslizadores"): the models `models` (the outfit's body, outfit, costume) changed round Leon's bones in
 // the bind pose, each position by the bones it hangs on (so the joints between stay smooth): the upper arms and the
 // forearms thicker or thinner (factors round their bones), the shoulders higher (mm) and wider (mm each side), the
-// chest and the waist (factors round the spine), the legs (factor round thighs and shins).
+// chest and the waist (factors round the spine), the thighs (factor). Every character on the same numbering of bones
+// (Leon, Ashley, Ada, HUNK, Krauser, Wesker); a bone of cloth or hair goes with the body's bone it hangs from.
 struct Shape {
   double arms = 1, forearms = 1, shoulders = 0, width = 0, chest = 1, waist = 1, legs = 1;
   double thick = 0;  // mm out along the surface (a jacket made to fit over what is under it), every position
@@ -40,9 +41,13 @@ struct Shape {
   // smoothed (`smooth` rounds, its open edges kept) and their lower half drawn down (`length` mm at the bottom edge)
   int smooth = 0;
   double length = 0;
+  // (DevJunior, 01.01.2027: "yo mismo editar proporciones del cuerpo tanto de Ashley como Leon y otros personajes") the
+  // hips (factor round their joint, the thighs' tops and a skirt with them) and the calves (round the shins); `legs`
+  // are the thighs
+  double hips = 1, calves = 1;
   bool none() const {
     return arms == 1 && forearms == 1 && shoulders == 0 && width == 0 && chest == 1 && waist == 1 && legs == 1 &&
-           thick == 0 && smooth == 0 && length == 0 && !placed();
+           thick == 0 && smooth == 0 && length == 0 && hips == 1 && calves == 1 && !placed();
   }
 };
 bool ShapeAdjust(const Bytes &archive, const std::vector<unsigned> &models, const Shape &shape, Bytes &out,
@@ -66,6 +71,9 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
 // where each part of a model (by colour picture) lies on Leon's skeleton: 1 the head (the head bone and those below it
 // carry most of it: face, hair), 2 the hands, 0 elsewhere (the layers leave the head and the hands out at first)
 std::map<unsigned, int> PartRegions(const Bytes &model);
+// what each part of a model (by colour picture) covers, for its name in the list: 0 not known, 1 the head, 2 the hands,
+// 3 the torso, 4 the arms, 5 the hips, 6 the legs, 7 the feet (boots too)
+std::map<unsigned, int> PartPlaces(const Bytes &model);
 // the centre the gizmo works about: the middle of the box round those parts' positions (all when empty) as loaded
 std::array<float, 3> PartsCentre(const SkinnedModelView &m, const std::set<unsigned> &only);
 

@@ -67,6 +67,8 @@ final class StudioBridge {
   static native String[] sizeList();
   /** The source's head, face and hair in place of the outfit's ("ok\nstill...": the face does not move). */
   static native String headTake(String out);
+  /** The piece taken apart into the garments that only share its picture: "ok\n" + report, or why ("one-piece"). */
+  static native String pieceSplit(int entry, int colour, int tpl, String out);
   // Leon's eight hand models and their palette from the piece source / emptied (DevJunior, 11.12.2026)
   static native String handsTake(String out);
   static native String handsHide(String out);
@@ -77,7 +79,7 @@ final class StudioBridge {
       boolean arms, String out);
   /** The outfit's model without its triangles on the arms beyond `from` (0 shoulder, 1 elbow, 2 wrist). */
   static native String pieceCut(int entry, int[] colours, float from, String out);
-  /** The outfit's models reshaped: values [arms, forearms, shoulders mm, width mm, chest, waist, legs]. */
+  /** The outfit's models reshaped: values [arms, forearms, shoulders mm, width mm, chest, waist, legs, ... hips, calves (25, 26)]. */
   static native String pieceShape(int[] models, float[] values, int[] colours, String out);
   // the shapes shown at once (nothing written): `whole` on `models`, then `piece` on the parts of colour
   // `pieceColour` of model `pieceModel` (-1 none); null models: all as loaded

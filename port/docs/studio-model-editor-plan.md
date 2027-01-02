@@ -166,3 +166,19 @@ DevJunior: "un sistema de capas para saber qué va abajo de qué … sliders par
   is part of `Shape` (move, size, turn about the parts' centre).
 - "Keep only the neck": `PieceNeck`.
 - Host: `test_studio_shape --layers L:M:C,... grow gap reach`, `--place`, `--regions`; `test_studio_pieces neck`.
+
+## Garments apart, the body's sliders for everyone (01.01.2027)
+
+DevJunior: "tratar cada cosa del cuerpo como partes independientes … quitar zapatos, bufandas, playeras, pantalones",
+"yo mismo editar proporciones del cuerpo tanto de Ashley como Leon y otros personajes".
+
+- **Take apart** (`convert::PieceSplit`): a piece (one colour picture) taken apart where its surface is not joined.
+  Left and right pairs stay together, so do the parts of a shoe, buttons and buckles; each garment gets a picture
+  number of its own. The pixels are stored once (`buildTplFrom`) until one of them is painted (`withOwnPictures`).
+- **Names**: the lists say what a part covers (`pieces::PartPlaces`: torso, arms, hips, legs, feet).
+- **Sliders**: hips and calves added; `legs` are the thighs. Cloth, coat and hair bones go with the body's bone they
+  hang from, so a skirt follows the hips (Ashley's skirt and belt lie in the model named "Outfit").
+- **Fixed**: a model rebuilt by the Studio lost the face's shapes. A piece put on Ashley's model 6 (her head lies in
+  it) ended her speaking and blinking. `readBack` and `modelOf` keep them.
+- Shared pictures stay shared when room is given back (`thinTpl`) and are halved together (`PictureHalf`).
+- Host: `test_studio_pieces split | paint`, `test_studio_shape --places` and the two new sliders.

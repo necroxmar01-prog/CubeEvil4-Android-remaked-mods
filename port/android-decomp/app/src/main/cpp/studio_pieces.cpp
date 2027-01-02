@@ -431,7 +431,16 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
     t = l2 > 1e-9 ? std::max(0.0, std::min(1.0, dot(sub(p, a), ab) / l2)) : 0.0;
     return add(a, mul(ab, t));
   };
-  auto change = [&](int b, V p) -> V {
+  // the body's bone each bone goes with: itself up to 25, a bone of cloth, a coat or hair the one its chain hangs from
+  // (before, a skirt or a coat's tails stayed where they were while the body under them grew)
+  std::vector<int> body_(nj, -1);
+  for (std::size_t b = 0; b < nj; ++b) {
+    std::size_t at = b;
+    for (int guard = 0; guard < 64 && at > 25 && m.jointParent[at] < at; ++guard) at = m.jointParent[at];
+    body_[b] = at <= 25 ? int(at) : -1;
+  }
+  auto change = [&](int bone_, V p) -> V {
+    const int b = bone_ >= 0 && std::size_t(bone_) < body_.size() ? body_[std::size_t(bone_)] : -1;
     V d{0, 0, 0};
     double t = 0;
     const bool right = b >= 5 && b <= 10;
@@ -449,12 +458,19 @@ std::vector<std::array<float, 3>> ShapePositions(const SkinnedModelView &m, cons
     } else if (b == 2) {  // the chest (not the neck, 3: the head sits on it)
       const V ax = bone(2);
       d = add(d, V{(p[0] - ax[0]) * (shape.chest - 1), 0, (p[2] - ax[2]) * (shape.chest - 1)});
-    } else if (b == 0 || b == 1 || b == 17) {
+    } else if (b == 0 || b == 1) {
       const V ax = bone(1);
       d = add(d, V{(p[0] - ax[0]) * (shape.waist - 1), 0, (p[2] - ax[2]) * (shape.waist - 1)});
-    } else if (b == 18 || b == 22 || b == 19 || b == 23) {
-      const V c = onSeg(p, bone(b), bone(b + 1), t);
+    } else if (b == 17) {
+      const V ax = bone(17);
+      d = add(d, V{(p[0] - ax[0]) * (shape.hips - 1), 0, (p[2] - ax[2]) * (shape.hips - 1)});
+    } else if (b == 18 || b == 22) {  // a thigh: its top goes with the hips
+      const V c = onSeg(p, bone(b), bone(b + 1), t), ax = bone(17);
       d = add(d, mul(sub(p, c), shape.legs - 1));
+      d = add(d, V{(p[0] - ax[0]) * (shape.hips - 1) * (1 - t), 0, (p[2] - ax[2]) * (shape.hips - 1) * (1 - t)});
+    } else if (b == 19 || b == 23) {  // a calf, its ends left to the knee and the ankle
+      const V c = onSeg(p, bone(b), bone(b + 1), t);
+      d = add(d, mul(sub(p, c), (shape.legs - 1) * (1 - t) * (1 - t) + (shape.calves - 1) * 4 * t * (1 - t)));
     }
     return d;
   };
@@ -680,6 +696,41 @@ std::map<unsigned, int> PartRegions(const Bytes &model) {
   for (const auto &[c, sh] : share) {
     const double all = sh[0] + sh[1] + sh[2];
     out[c] = all <= 0 ? 0 : sh[1] >= 0.6 * all ? 1 : sh[2] >= 0.6 * all ? 2 : 0;
+  }
+  return out;
+}
+
+std::map<unsigned, int> PartPlaces(const Bytes &model) {
+  const SkinnedModel sm(model);
+  const auto &js = sm.mesh.joints;
+  std::vector<int> place(js.size(), 0);
+  for (std::size_t b = 0; b < js.size(); ++b) {
+    std::size_t at = b;
+    for (int guard = 0; guard < 64 && at > 25 && at < js.size() && js[at].parent < at; ++guard) at = js[at].parent;
+    place[b] = at == 4 ? 1 : at == 10 || at == 16 ? 2 : at <= 3 ? 3 : at <= 15 ? 4 : at == 17 ? 5
+               : at == 18 || at == 19 || at == 22 || at == 23 ? 6 : at <= 25 ? 7 : 0;
+  }
+  std::map<unsigned, std::array<double, 8>> share;
+  for (const auto &pr : sm.mesh.primitives) {
+    auto &sh = share[colourOf(sm, pr.displayList)];
+    for (const auto &t : pr.triangles)
+      for (auto c : t) {
+        const auto i = pr.vertices.at(c).position;
+        if (i >= sm.positionWeights.size() || sm.positionWeights[i] >= sm.weights.size()) continue;
+        const auto &w = sm.weights[sm.positionWeights[i]];
+        for (unsigned k = 0; k < w.count && k < 3; ++k)
+          if (w.joints[k] < place.size()) sh[std::size_t(place[w.joints[k]])] += w.rates[k];
+      }
+  }
+  std::map<unsigned, int> out;
+  if (js.size() < 25) return out;  // a hand, a head of its own: its place has a name already
+  for (const auto &[c, sh] : share) {
+    double all = 0;
+    for (double x : sh) all += x;
+    if (all <= 0) continue;
+    const double low = sh[5] + sh[6] + sh[7];
+    out[c] = sh[1] >= 0.6 * all ? 1 : sh[2] >= 0.6 * all ? 2 : sh[4] + sh[2] >= 0.6 * all ? 4
+             : low < 0.5 * all ? 3 : sh[7] >= 0.15 * all ? 7 : sh[5] >= 0.3 * all ? 5 : 6;
   }
   return out;
 }

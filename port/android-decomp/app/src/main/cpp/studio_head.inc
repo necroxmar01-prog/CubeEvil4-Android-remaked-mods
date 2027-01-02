@@ -325,6 +325,8 @@ bool PictureHalf(const Bytes &archive, unsigned tpl, unsigned image, Bytes &out,
     const Bytes t = a.entry(tpl);
     auto images = tplImages(t);
     if (image >= images.size()) fail("picture " + std::to_string(image) + " is not in the palette");
+    // the pieces PieceSplit made of one picture share its data: halved together, or the copy would cost more than it gives
+    const auto whole = images[image];
     auto &[hd, data] = images[image];
     const unsigned h = be16(hd, 0), w = be16(hd, 2), f = be32(hd, 4);
     if (w < 32 || h < 32) fail(fmt("the picture is %ux%u already", w, h));
@@ -343,6 +345,9 @@ bool PictureHalf(const Bytes &archive, unsigned tpl, unsigned image, Bytes &out,
       if (data.empty()) fail(std::string("the picture is ") + formatName(f) + ", a format the Studio does not write");
     }
     hd[0] = std::uint8_t((h / 2) >> 8), hd[1] = std::uint8_t(h / 2), hd[2] = std::uint8_t((w / 2) >> 8), hd[3] = std::uint8_t(w / 2);
+    const auto halved = images[image];
+    for (auto &i : images)
+      if (i == whole) i = halved;
     auto entries = allEntries(a);
     entries[tpl] = buildTplFrom(images);
     if (gxImageBytes(entries[tpl], 12 + images.size() * 8 + image * 0x24) != data.size()) fail("the smaller picture has another size than its header says");
@@ -365,8 +370,9 @@ std::vector<SizeItem> SizeList(const Bytes &archive) {
     } else if (tplEntry(a, i)) {
       try {
         const auto images = tplImages(b);
+        std::set<Bytes> seen;  // (data several pictures share is there once)
         for (std::size_t k = 0; k < images.size(); ++k)
-          out.push_back({images[k].second.size(), unsigned(i), int(k), be16(images[k].first, 2), be16(images[k].first, 0)});
+          if (seen.insert(images[k].second).second) out.push_back({images[k].second.size(), unsigned(i), int(k), be16(images[k].first, 2), be16(images[k].first, 0)});
       } catch (const std::exception &) {
         out.push_back({b.size(), unsigned(i), -1, 0, 0});
       }

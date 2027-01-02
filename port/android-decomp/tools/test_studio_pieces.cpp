@@ -1,6 +1,8 @@
 // CubeEvil4 Studio's model editor pieces on the host (cpp/studio_convert.cpp PieceHide / PieceTake):
 //   studio_pieces_check list ARCHIVE                         (its models and their parts by colour texture)
 //   studio_pieces_check hide ARCHIVE OUT ENTRY C,C...        (those parts of the model emptied)
+//   studio_pieces_check split ARCHIVE OUT ENTRY COLOUR TPL    (the piece taken apart into its separate surfaces)
+//   studio_pieces_check paint ARCHIVE OUT TPL IMAGE
 //   studio_pieces_check take TARGET SOURCE OUT SRC_ENTRY SRC_TPL INTO INTO_TPL [C,C...]
 //   studio_pieces_check add  TARGET SOURCE OUT SRC_ENTRY SRC_TPL INTO INTO_TPL [C,C...]   (added to what is there)
 //   studio_pieces_check arms TARGET SOURCE OUT SRC_ENTRY SRC_TPL INTO INTO_TPL [C,C...]   (only the piece's arms added)
@@ -69,6 +71,14 @@ int main(int argc, char **argv) {
   if (argc >= 6 && !std::strcmp(argv[1], "hide"))
     return save(argv[3], PieceHide(slurp(argv[2]), unsigned(std::atoi(argv[4])), list(argv[5]), out, log, &why), out,
                 log, why);
+  if (argc >= 7 && !std::strcmp(argv[1], "split"))
+    return save(argv[3], PieceSplit(slurp(argv[2]), unsigned(std::atoi(argv[4])), unsigned(std::atoi(argv[5])),
+                                    unsigned(std::atoi(argv[6])), out, log, &why), out, log, why);
+  if (argc >= 6 && !std::strcmp(argv[1], "paint")) {  // that picture turned a third round the colours
+    PaintEdit e;
+    e.tpl = unsigned(std::atoi(argv[4])), e.image = unsigned(std::atoi(argv[5])), e.hue = 120;
+    return save(argv[3], PaintSave(slurp(argv[2]), {e}, out, log, &why), out, log, why);
+  }
   if (argc >= 9 && !std::strcmp(argv[1], "take")) {
     const Bytes src = slurp(argv[3]);
     return save(argv[4], PieceTake(slurp(argv[2]), entryOf(src, unsigned(std::atoi(argv[5]))),

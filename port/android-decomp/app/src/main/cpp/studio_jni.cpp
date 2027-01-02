@@ -1152,14 +1152,16 @@ static jobjectArray piecesOf(JNIEnv *env, const Archive &a, bool shownOnly) {
   std::vector<std::string> out;
   auto add = [&](unsigned bin, int tpl, const std::string &label) {
     const auto m = a.entry(bin);
-    std::map<unsigned, int> regions;
+    std::map<unsigned, int> regions, places;
     try {
       regions = pieces::PartRegions(m);
+      places = pieces::PartPlaces(m);
     } catch (const std::exception &) {
     }
     for (const auto &[c, n] : convert::ModelColours(m))
       out.push_back(std::to_string(bin) + "\t" + label + "\t" + std::to_string(tpl) + "\t" + std::to_string(c) + "\t" +
-                    std::to_string(n) + "\t" + std::to_string(regions.count(c) ? regions[c] : 0));
+                    std::to_string(n) + "\t" + std::to_string(regions.count(c) ? regions[c] : 0) + "\t" +
+                    std::to_string(places.count(c) ? places[c] : 0));
   };
   if (shownOnly) {
     for (const auto &p : gViewer.pieceTextures())
@@ -1174,7 +1176,7 @@ static jobjectArray piecesOf(JNIEnv *env, const Archive &a, bool shownOnly) {
 }
 
 // the shown outfit's models and their parts: "entry\tpiece\ttpl\tcolour\tparts\tregion" (region: 0 the body, 1 the
-// head, 2 the hands; pieces::PartRegions)
+// head, 2 the hands; pieces::PartRegions) + "\tplace" (pieces::PartPlaces)
 JNIEXPORT jobjectArray JNICALL STUDIO(pieceParts)(JNIEnv *env, jclass) {
   std::lock_guard<std::mutex> lock(gLock);
   return piecesOf(env, gArchive, true);
@@ -1352,6 +1354,17 @@ JNIEXPORT jstring JNICALL STUDIO(headTake)(JNIEnv *env, jclass, jstring out) {
   return writeResult(env, out, ok, data, report, why);
 }
 
+// the shown outfit's piece (model `entry`, colour picture `colour`, palette `tpl`) taken apart into the garments that
+// only share its picture, written to `out`: "ok\n" + report, or why ("one-piece": nothing to take apart)
+JNIEXPORT jstring JNICALL STUDIO(pieceSplit)(JNIEnv *env, jclass, jint entry, jint colour, jint tpl, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) &&
+            convert::PieceSplit(in, unsigned(entry), unsigned(colour), unsigned(tpl), data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
 // the source's model `srcEntry` (palette `srcTpl`; its parts of these colours, all when empty) as the shown outfit's
 // entry `into` (palette `intoTpl`) — added to what it draws when `add` — written to `out`: "ok\n" + report, or why
 JNIEXPORT jstring JNICALL STUDIO(pieceTake)(JNIEnv *env, jclass, jint srcEntry, jint srcTpl, jintArray colours,
@@ -1492,6 +1505,11 @@ static pieces::Shape shapeOf(JNIEnv *env, jfloatArray values) {
     float v[2];
     env->GetFloatArrayRegion(values, 23, 2, v);
     sh.smooth = int(std::lround(v[0])), sh.length = v[1];
+  }
+  if (values && env->GetArrayLength(values) >= 27) {  // hips, calves
+    float v[2];
+    env->GetFloatArrayRegion(values, 25, 2, v);
+    sh.hips = v[0], sh.calves = v[1];
   }
   return sh;
 }

@@ -701,6 +701,9 @@ Bytes thinTpl(const Bytes &tpl, const std::set<unsigned> &drop, std::size_t &fre
   // a grey 8x8 CMPR block set: colour 0 = colour 1 = 0x8410, every texel index 0
   Bytes grey(32, 0);
   for (std::size_t q = 0; q < 32; q += 8) grey[q] = 0x84, grey[q + 1] = 0x10, grey[q + 2] = 0x84, grey[q + 3] = 0x10;
+  // data several images share (PieceSplit) stays shared, and is only given back with the last of them
+  std::map<std::pair<std::size_t, std::size_t>, std::uint32_t> kept;
+  std::set<std::pair<std::size_t, std::size_t>> gone;
   for (std::uint32_t i = 0; i < n; ++i) {
     const std::uint32_t ih = be32(tpl, 12 + i * 8), ph = be32(tpl, 16 + i * 8);
     if (!ih || ph) return tpl;  // a palette image: left as the disc has it (none in the players' archives)
@@ -710,17 +713,21 @@ Bytes thinTpl(const Bytes &tpl, const std::set<unsigned> &drop, std::size_t &fre
     pad(out);
     set32(out, hd + 8, std::uint32_t(out.size()));
     if (drop.count(i)) {
-      freed += gxImageBytes(tpl, ih);
+      gone.insert({be32(tpl, ih + 8), gxImageBytes(tpl, ih)});
       out[hd] = 0, out[hd + 1] = 8, out[hd + 2] = 0, out[hd + 3] = 8, set32(out, hd + 4, 0xE);
       out[hd + 0x21] = 0, out[hd + 0x22] = 0;  // no mipmaps
       out.insert(out.end(), grey.begin(), grey.end());
     } else {
       const std::size_t at = be32(tpl, ih + 8), len = gxImageBytes(tpl, ih);
       if (at + len > tpl.size()) return tpl;
-      out.insert(out.end(), tpl.begin() + long(at), tpl.begin() + long(at + len));
+      const auto [it, fresh] = kept.emplace(std::make_pair(at, len), std::uint32_t(out.size()));
+      if (fresh) out.insert(out.end(), tpl.begin() + long(at), tpl.begin() + long(at + len));
+      else set32(out, hd + 8, it->second);
     }
   }
   pad(out);
+  for (const auto &g : gone)
+    if (!kept.count(g)) freed += g.second;
   freed = freed > 32 * drop.size() ? freed - 32 * drop.size() : 0;
   return out;
 }

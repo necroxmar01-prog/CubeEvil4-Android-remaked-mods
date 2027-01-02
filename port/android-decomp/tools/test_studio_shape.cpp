@@ -1,7 +1,7 @@
 // CubeEvil4 Studio's shape sliders and layers on the host (cpp/studio_pieces.cpp ShapeAdjust, ShapePositions,
 // ApplyLayers):
 //   studio_shape_check ARCHIVE OUT MODEL,MODEL arms forearms shoulders width chest waist legs [thick [COLOUR,COLOUR]]
-//     [smooth [length]]; also checks that the live view (ShapePositions) is what is written
+//     [smooth [length [hips [calves]]]] (COLOUR "": all); also checks that the live view (ShapePositions) is what is written
 //   studio_shape_check --layers ARCHIVE OUT LEVEL:MODEL:COLOUR,... [grow(0/1) gap reach]
 //   studio_shape_check --regions ARCHIVE MODEL   (each part: 0 body, 1 head, 2 hands)
 //   studio_shape_check --place ARCHIVE OUT MODEL COLOUR mx my mz sx sy sz turnY(degrees)
@@ -55,6 +55,12 @@ int main(int argc, char **argv) {
       std::printf("colour %u: %s\n", c, r == 1 ? "head" : r == 2 ? "hands" : "body");
     return 0;
   }
+  if (argc >= 4 && !std::strcmp(argv[1], "--places")) {
+    static const char *kPlace[] = {"?", "head", "hands", "torso", "arms", "hips", "legs", "feet"};
+    for (const auto &[c, r] : PartPlaces(entry(slurp(argv[2]), unsigned(std::atoi(argv[3])))))
+      std::printf("colour %u: %s\n", c, kPlace[r]);
+    return 0;
+  }
   if (argc >= 13 && !std::strcmp(argv[1], "--place")) {
     Shape s;
     for (int k = 0; k < 3; ++k) s.move[std::size_t(k)] = std::atof(argv[6 + k]), s.size[std::size_t(k)] = std::atof(argv[9 + k]);
@@ -87,6 +93,8 @@ int main(int argc, char **argv) {
   if (argc > 11) s.thick = std::atof(argv[11]);
   if (argc > 13) s.smooth = std::atoi(argv[13]);
   if (argc > 14) s.length = std::atof(argv[14]);
+  if (argc > 15) s.hips = std::atof(argv[15]);
+  if (argc > 16) s.calves = std::atof(argv[16]);
   std::set<unsigned> only;
   if (argc > 12) {
     std::stringstream cs(argv[12]);
