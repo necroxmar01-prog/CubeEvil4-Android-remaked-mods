@@ -2513,6 +2513,10 @@ const unsigned char* jointTable(const unsigned char* model)
     return at < 0x10000u ? model + at : (const unsigned char*) (uintptr_t) at;  // (a file's offset until the game's read of it)
 }
 
+// a joint's parent: the record's first word, in host order once converted (formats_model.cpp; patch 0016), is partsNo << 24 |
+// parentNo << 16. (Read as the disc's second byte every parent was 0: the strands went to the hips; DevJunior's report 01.01.2027 20:56)
+int parentOf(const unsigned char* table, int i) { return (int) (native32(table + i * 16) >> 16 & 0xFFu); }
+
 // to[i]: the joint that stands for joint i of `skin` on the skeleton of `event`; how many are another
 int fitJoints(const unsigned char* skin, const unsigned char* event, unsigned char* to)
 {
@@ -2522,11 +2526,11 @@ int fitJoints(const unsigned char* skin, const unsigned char* event, unsigned ch
     int moved = 0;
     for (int i = 0; i < n; i++) {
         to[i] = (unsigned char) i;
-        const int up = a[i * 16 + 1];
+        const int up = parentOf(a, i);
         if (up >= i) {
             continue;  // a root (or a table out of order: left alone)
         }
-        bool same = to[up] == up && i < m && b[i * 16 + 1] == up;
+        bool same = to[up] == up && i < m && parentOf(b, i) == up;
         for (int k = 0; k < 3 && same; k++) {
             float x, y;
             memcpy(&x, a + i * 16 + 4 + k * 4, 4);

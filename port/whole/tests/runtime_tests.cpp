@@ -667,14 +667,14 @@ static void testDvdMods()
             for (int i = 0; i < n; i++) {
                 unsigned char* r = m + 0x60 + i * 16;
                 const float c[3] = {0.0f, (float) i, 0.0f};
-                r[0] = (unsigned char) i;
-                r[1] = (unsigned char) (i == 0 ? 0xFF : i == 31 ? 30 : i >= 26 ? 4 : i - 1);
+                // as the converter leaves it: the disc's bytes partsNo, parentNo, 0, 0 as one word in host order
+                put32(r, (unsigned) i << 24 | (unsigned) (i == 0 ? 0xFF : i == 31 ? 30 : i >= 26 ? 4 : i - 1) << 16);
                 memcpy(r + 4, c, 12);
             }
         };
         joints(skin, 32);
         joints(event, 40);
-        event[0x60 + 28 * 16 + 1] = 17;  // another parent
+        put32(event + 0x60 + 28 * 16, 28u << 24 | 17u << 16);  // another parent
         const float far = 300.0f;
         memcpy(event + 0x60 + 30 * 16 + 4, &far, 4);  // another place: its child 31 goes with it
         memcpy(event + 0x60 + 7 * 16 + 4, &far, 4);   // the body: stays

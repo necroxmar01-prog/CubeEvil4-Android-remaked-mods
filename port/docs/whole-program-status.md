@@ -28024,3 +28024,7 @@ DevJunior: „Ada Wong … sale con los pelos deformados, con la falda de su tra
 - **Patch 1070, Nummern der Modelle:** Die Ereignisse blenden Modelle einer Figur nach ihrer Nummer in der Liste ein und aus (r10bs20: 2 und 6; r11bs00: 6 bis 8; r20b, r317). Die angehängten Modelle der Skin verschoben die Nummern: am See verschwand ihr Kopf (Ursache des Berichts vom 13.12.). `runtime/event_infos.cpp`: nur die eigenen zählen, ein angehängtes folgt dem, für das es steht. Teile 0xA und 0x10 einer Skin werden so nicht ausgeblendet.
 - **Infiziert (r11bs00):** `ev0001a`, `ev000a`, `ev000b` (zweiter Kopf und Unterarme des Disc-Leon für die Adern) werden mit einer Skin nicht gezeichnet; die Adern fehlen dann.
 - Tests: Gelenke im Laufzeittest („dvd mods“), Nummern im Kerntest; i686, x86_64 0 Fehler, armhf gebaut. Auf dem Gerät ungetestet; die Szenen selbst liefen am PC nicht.
+
+### 01.01.2027 (136): Adas Haar hing an der Hüfte
+
+Bericht 20:56 (Build 807, r105s10): „64>0 … 80>0“, die Strähnen zogen vom Kopf zur Hüfte. `fitJoints` las das Elterngelenk als zweites Byte des Satzes wie auf der Disc; umgewandelt steht dort ein Wort in Hostreihenfolge (Patch 0016), jedes Elterngelenk war 0. Der Test hatte dieselbe Annahme. Nun aus dem Wort; mit der Datei der Skin nachgerechnet: 64 bis 77 gehen an den Kopf (4), 78 bis 80 an 17. i686, x86_64 0 Fehler, armhf gebaut. Auf dem Gerät ungetestet.
