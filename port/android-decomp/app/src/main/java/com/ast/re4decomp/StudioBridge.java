@@ -67,6 +67,8 @@ final class StudioBridge {
   static native String[] sizeList();
   /** The source's head, face and hair in place of the outfit's ("ok\nstill...": the face does not move). */
   static native String headTake(String out);
+  /** Hips, thighs and knees of the whole outfit hung anew on their bones: skin and clothes bend together. */
+  static native String legWeights(String out);
   /** The outfit as another archive of the same character (`base` the disc's file, `baseName` "pl11.drs"): "ok\n" + report, or why. */
   static native String outfitOnto(String base, String baseName, String out);
   /** The piece taken apart into the garments that only share its picture: "ok\n" + report, or why ("one-piece"). */

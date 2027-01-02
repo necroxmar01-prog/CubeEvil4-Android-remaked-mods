@@ -195,6 +195,7 @@ int main(int argc, char **argv) {
   const std::string cmd = argc > 1 ? argv[1] : "";
   if (cmd == "head" && argc >= 5) { const bool ok = HeadTake(slurp(argv[2]), argc > 5 ? argv[5] : argv[2], slurp(argv[3]), argc > 6 ? argv[6] : argv[3], out, log, &why); return save(argv[4], ok, out, log, why); }
   if (cmd == "onto" && argc >= 7) { const bool ok = OutfitOnto(slurp(argv[2]), argv[5], slurp(argv[3]), argv[6], out, log, &why); return save(argv[4], ok, out, log, why); }
+  if (cmd == "legs2" && argc >= 5) { const bool ok = LegWeights(slurp(argv[2]), argv[4], out, log, &why); return save(argv[3], ok, out, log, why); }
   if (cmd == "tidy" && argc >= 4) { const bool ok = Tidy(slurp(argv[2]), argv[2], out, log, &why); return save(argv[3], ok, out, log, why); }
   if (cmd == "half" && argc >= 6) { const bool ok = PictureHalf(slurp(argv[2]), unsigned(atoi(argv[4])), unsigned(atoi(argv[5])), out, log, &why); return save(argv[3], ok, out, log, why); }
   if (cmd == "remove" && argc >= 7) {
@@ -310,6 +311,30 @@ int main(int argc, char **argv) {
     CHECK(OutfitOnto(skin, "pl00.drs", b, "pl08.drs", out, log, &why), "%s", why.c_str());
     { const auto t = sound(out, kLeonTpl, "leon onto pl08"); CHECK(t == sound(skin, kLeonTpl, "skin"), "n"); }
     CHECK(!OutfitOnto(ash, "pl01.drs", a, "pl00.drs", out, log, &why) && why.find("another character") != std::string::npos, "%s", why.c_str());
+  }
+  // skin hung on the hips down to the knee: onto the thighs, the middle of the seat on both, the arms and a second time nothing
+  {
+    const Archive base(ash, true);
+    ReadBack rb;
+    readBack(base.entry(6), nullptr, false, rb);
+    const auto bones = discSkeleton(base.entry(0));
+    if (bones.count(18) && bones.count(19) && bones.count(22) && bones.count(23) && bones.at(18).at.y - bones.at(19).at.y > 50) {
+      const V3 h = bones.at(18).at, n = bones.at(19).at;
+      ball(rb, 0, {h.x, (h.y + n.y) * 0.5, h.z}, 40, {{17, 100}});
+      auto e = allEntries(base);
+      e[6] = modelOf(base.entry(0), rb, 3);
+      const Bytes bad2 = rebuilt(base, e);
+      CHECK(LegWeights(bad2, "pl01.drs", out, log, &why), "%s", why.c_str());
+      ReadBack now;
+      readBack(Archive(out, true).entry(6), nullptr, false, now);
+      std::size_t thigh = 0, hips = 0;
+      for (std::size_t v = 0; v < now.P.size(); ++v)
+        if (len(now.P[v] - V3{h.x, (h.y + n.y) * 0.5, h.z}) < 45) for (const auto &[b, r] : now.W[v]) thigh += b == 18 && r >= 90, hips += b == 17;
+      CHECK(thigh > 20 && hips == 0, "%zu on the thigh, %zu on the hips", thigh, hips);
+      CHECK(sound(out, kAshTpl, "legs").at(6) == sound(bad2, kAshTpl, "legs").at(6), "n");
+      Bytes again;
+      CHECK(LegWeights(out, "pl01.drs", again, log, &why) && again == out, "a second time");
+    } else std::puts("(the made skeleton has no legs: LegWeights not tried)");
   }
   // taken again and again it does not grow
   Bytes once = a, twice;

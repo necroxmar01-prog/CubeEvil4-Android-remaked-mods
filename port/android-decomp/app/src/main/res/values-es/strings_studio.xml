@@ -414,4 +414,9 @@
     <string name="studio_pack_ask">¿Dónde guardo este traje?</string>
     <string name="studio_pack_name">Nombre del paquete</string>
     <string name="studio_pack_zip">Exportar el paquete (.zip)</string>
+    <string name="studio_weights_title">Movimiento con el cuerpo</string>
+    <string name="studio_weights_note">Si al caminar o agacharse la pierna se rompe, o la piel atraviesa la falda o el pantalón, los pesos de esa pieza están mal. Esto los calcula de nuevo en todo el traje.</string>
+    <string name="studio_weights_go">Corregir piernas y cadera</string>
+    <string name="studio_weights_detail">Piel y ropa se doblan juntas. Se puede deshacer.</string>
+    <string name="studio_weights_done">Pesos de piernas y cadera corregidos</string>
 </resources>

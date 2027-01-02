@@ -728,6 +728,93 @@ bool OutfitOnto(const Bytes &source, const std::string &sourceName, const Bytes 
   }
 }
 
+bool LegWeights(const Bytes &archive, const std::string &name, Bytes &out, std::string &log, std::string *why) {
+  try {
+    const Archive a(archive, true);
+    const OutfitPlan *plan = outfitPlan(charStem(name));
+    if (!plan || !modelEntry(a, 0)) fail("not a character the Studio knows (" + name + ")");
+    auto entries = allEntries(a);
+    const auto bones = discSkeleton(entries[0]);
+    for (int b : {17, 18, 19, 22, 23})
+      if (!bones.count(b)) fail(fmt("the skeleton has no bone %d", b));
+    const V3 rHip = bones.at(18).at, lHip = bones.at(22).at, rKnee = bones.at(19).at;
+    const double thigh = rHip.y - rKnee.y, unit = thigh / 420.0;  // (Ashley's thigh: 420 mm)
+    if (!(thigh > 50)) fail("the skeleton's legs do not hang down");
+    const double side = lHip.x > rHip.x ? 1.0 : -1.0, mid = (lHip.x + rHip.x) * 0.5;
+    auto smooth = [](double t) { t = std::max(0.0, std::min(1.0, t)); return t * t * (3 - 2 * t); };
+    auto isLeg = [](int b) { return (b >= 17 && b <= 19) || b == 22 || b == 23; };
+    // a cloth bone (skirt, coat) hung on these: the one it hangs on
+    auto under = [&](int b) {
+      for (int guard = 0; guard < 16 && b >= 26; ++guard) {
+        const auto it = bones.find(b);
+        if (it == bones.end() || it->second.parent < 0) break;
+        b = it->second.parent;
+      }
+      return b;
+    };
+    std::size_t models = 0, corners = 0;
+    for (std::size_t i = 0; i < plan->hands; ++i) {
+      const std::size_t e = plan->models[i];
+      if (!modelEntry(a, e) || isFolded(entries[e]) || !rebuildable(entries[e]) || entries[e][0x19] < 26) continue;
+      ReadBack rb;
+      readBack(entries[e], nullptr, false, rb);
+      if (!triangles(rb)) continue;
+      std::size_t changed = 0;
+      for (std::size_t v = 0; v < rb.P.size(); ++v) {
+        const V3 p = rb.P[v];
+        if (p.y < rKnee.y - 90 * unit || p.y > rHip.y + 60 * unit) continue;
+        std::map<int, double> rest;
+        double leg = 0, cloth = 0, total = 0;
+        for (const auto &[b, r] : rb.W[v]) {
+          total += r;
+          if (isLeg(b)) leg += r;
+          else if (b >= 26 && isLeg(under(b))) cloth += r, rest[b] += r;
+          else rest[b] += r;
+        }
+        if (!(total > 0) || cloth > 0.6 * total) continue;
+        if (cloth > 0) {  // a little sway only: with the legs, or the skin under it comes through
+          for (auto it = rest.begin(); it != rest.end();) it = it->first >= 26 && isLeg(under(it->first)) ? rest.erase(it) : std::next(it);
+          leg += cloth;
+        }
+        if (leg < 0.55 * total) continue;
+        const double hip = smooth((p.y - (rHip.y - 170 * unit)) / (200 * unit)), knee = 1 - smooth((p.y - (rKnee.y - 55 * unit)) / (110 * unit));
+        // which leg: soft over the seat and in front of and behind the legs (a skirt), sharp between them
+        const double soft = std::max(4 + 26 * smooth((p.y - (rHip.y - 120 * unit)) / (100 * unit)), 40 * smooth((std::fabs(p.z - rHip.z) - 70 * unit) / (40 * unit))) * unit;
+        const double left = smooth(0.5 + (p.x - mid) * side / (2 * soft));
+        rest[17] += leg * hip;
+        rest[18] += leg * (1 - hip) * (1 - left) * (1 - knee), rest[19] += leg * (1 - hip) * (1 - left) * knee;
+        rest[22] += leg * (1 - hip) * left * (1 - knee), rest[23] += leg * (1 - hip) * left * knee;
+        // three bones a corner, in hundredths
+        std::vector<std::pair<double, int>> w;
+        for (const auto &[b, r] : rest) if (r / total >= 0.01) w.push_back({r / total, b});
+        std::sort(w.rbegin(), w.rend());
+        if (w.size() > 3) w.resize(3);
+        double sum = 0;
+        for (const auto &x : w) sum += x.first;
+        Weight now;
+        int given = 0;
+        for (std::size_t j = 1; j < w.size(); ++j) {
+          const int r = int(std::lround(w[j].first / sum * 20)) * 5;  // (steps of 5: the game's table of weight sets is small)
+          if (r > 0) now.push_back({w[j].second, r}), given += r;
+        }
+        now.insert(now.begin(), {w[0].second, 100 - given});
+        if (now != rb.W[v]) rb.W[v] = now, ++changed;
+      }
+      if (!changed) continue;
+      Bytes body = entries[e];
+      entries[e] = modelOf(body, rb, be32(body, 0x24));
+      ++models, corners += changed;
+    }
+    out = models ? rebuilt(a, entries) : archive;
+    if (DataBytes(out) > kPlayerMax) fail(fmt("%zu bytes, the game loads at most %zu", DataBytes(out), kPlayerMax));
+    log += fmt("legs and hips: %zu corners of %zu models hung anew, %zu bytes\n", corners, models, DataBytes(out));
+    return true;
+  } catch (const std::exception &x) {
+    if (why) *why = x.what();
+    return false;
+  }
+}
+
 Bytes OntoSkeleton(const Bytes &model, const Bytes &body, const Bytes &onto, bool *changed) {
   if (changed) *changed = false;
   if (model.size() < 0x60 || body.size() < 0x60 || onto.size() < 0x60) return model;

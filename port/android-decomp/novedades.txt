@@ -1,5 +1,6 @@
 [es]
 - Versión 1.4.1.
+- Studio: "Corregir piernas y cadera" arregla trajes que se rompen o atraviesan la falda al caminar y agacharse.
 - Llaves y piezas de acertijos sin salir de la escena: en una puerta cerrada o un acertijo sale una fila con tus objetos clave. Izquierda y derecha eligen, A usa y B cierra. Va con "Movimiento Remake".
 - Studio: "Paquete nuevo…" guarda tu traje en un mod aparte, con cabeza, cara y gestos, y lo exporta en .zip. El mod original ya no cambia sin que lo elijas.
 - Studio, Piezas y capas: "Usarlo también en los otros modelos" pone el traje que editas en los demás modelos del personaje, uno o todos (por ejemplo, la Ashley de la escena de la iglesia).
@@ -98,6 +99,7 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- Studio: "Fix legs and hips" repairs outfits that tear or come through the skirt when walking and crouching.
 - Keys and puzzle pieces without leaving the scene: at a locked door or a puzzle a row of your key items comes up. Left and right choose, A uses, B closes. It goes with "Remake movement".
 - Studio: "New pack…" saves your outfit as a mod of its own, with head, face and expressions, and exports it as a .zip. The original mod no longer changes unless you choose it.
 - Studio, Pieces and layers: "Wear it in the other models too" puts the outfit you edit into the character's other models, one or all of them (Ashley in the church scene, for example).

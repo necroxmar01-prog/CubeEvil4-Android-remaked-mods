@@ -28094,3 +28094,10 @@ DevJunior: „quiero ver si puedo armar mis propios paquetes de Skin, o sea que 
 - **App:** `keyBarBuild` in `core_mode.cpp`; die Bilder entstehen einmal aus den Modellen der Disc (`SS/item/idmXXX`, `item_picture.h`). `Re4CoreSnapshot::codec` 0x8000 | Nummer, die Plätze über `re4_core_cheat_action(56..62)`. Der Name kommt vom Spiel.
 - **Studio:** Ein Outfit aus einem Mod schreibt nicht mehr von selbst dorthin zurück; die erste Änderung fragt: neues Paket, zurück in den Mod, oder nur im Studio. „Paquete nuevo…“ legt `mods/<Name>/em/<Datei>` an, ein hier gemachtes Paket lässt sich als `.zip` ausgeben.
 - Tests: i686, x86_64 0 Fehler (neu: `keybar`), armhf gebaut; die Reihe mit Modellen eines Mods am PC gezeichnet. Ungetestet: das Gerät, die Modelle der Schlüssel von der Disc, das Studio.
+
+### 02.01.2027 (145): Studio: Beine und Hüfte neu an die Knochen gehängt
+
+DevJunior: „el estudio no mueve bien los pesos … debería moverse bien con el cuerpo“, „se rompe el cuerpo“ (zwei Bilder: Ashley duckt sich, die Oberschenkel reißen hinten auf und stehen durch den Rock).
+- **Ursache:** Die Haut der Beine hing hinten bis zur Mitte des Oberschenkels an der Hüfte (Knochen 17), der Rock am Oberschenkel (18, 22). Am PC in der gebückten Haltung nachgestellt.
+- **„Corregir piernas y cadera“ (`LegWeights`, `studio_head.inc`):** Hüfte, Oberschenkel und Knie aller Modelle der Figur (ohne Hände) bekommen ihre Gewichte nach ihrer Lage am Bein, Haut und Kleidung gleich. Was überwiegend an Stoffknochen hängt (Mantel), bleibt.
+- Tests: `test_studio_head.cpp` 0 Fehler (neu: Haut an der Hüfte, zweiter Lauf ändert nichts); sein Outfit und „Ashley Original“ gebückt und laufend gezeichnet. Offen: die Umwandlung selbst setzt diese Gewichte weiterhin falsch, der Knopf behebt es danach; auf dem Gerät ungetestet.

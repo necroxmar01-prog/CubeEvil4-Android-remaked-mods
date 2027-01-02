@@ -4708,6 +4708,13 @@ public final class StudioActivity extends Activity {
       }
     }
 
+    if (viewFile.toLowerCase(Locale.ROOT).startsWith("pl")) {
+      pieceSection(t(R.string.studio_weights_title));
+      content.addView(note(t(R.string.studio_weights_note)));
+      Button legs = card(t(R.string.studio_weights_go), t(R.string.studio_weights_detail));
+      legs.setOnClickListener(v -> pieceChangeSlow(StudioBridge::legWeights, t(R.string.studio_weights_done), null));
+      content.addView(legs, item());
+    }
     alsoSection(path);
 
     // 4 · a piece of another outfit put on

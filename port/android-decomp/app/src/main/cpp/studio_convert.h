@@ -279,6 +279,11 @@ Bytes OntoSkeleton(const Bytes &model, const Bytes &body, const Bytes &onto, boo
 // models are built anew on the base's
 bool OutfitOnto(const Bytes &source, const std::string &sourceName, const Bytes &base, const std::string &baseName, Bytes &out,
                 std::string &log, std::string *why);
+// (DevJunior, 02.01.2027: "el estudio no mueve bien los pesos ... debería moverse bien con el cuerpo", "se rompe el cuerpo") Hips, thighs and
+// knees of everything the character draws (not the hands) hung on the hip, thigh and shin bones by where each corner lies, skin and clothes
+// alike: they bend together and nothing tears or comes through. What hangs mostly on cloth bones (a coat's tails) and what
+// is not on the legs stays. Nothing to change: `out` is the archive
+bool LegWeights(const Bytes &archive, const std::string &name, Bytes &out, std::string &log, std::string *why);
 // What takes the room, the largest first: models (image -1) and pictures
 struct SizeItem {
   std::size_t bytes;

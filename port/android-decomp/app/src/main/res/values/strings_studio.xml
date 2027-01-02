@@ -416,4 +416,9 @@
     <string name="studio_pack_ask">Where should this outfit be saved?</string>
     <string name="studio_pack_name">Name of the pack</string>
     <string name="studio_pack_zip">Export the pack (.zip)</string>
+    <string name="studio_weights_title">Moving with the body</string>
+    <string name="studio_weights_note">When a leg tears while walking or crouching, or skin comes through a skirt or trousers, that piece hangs on the wrong bones. This works them out anew for the whole outfit.</string>
+    <string name="studio_weights_go">Fix legs and hips</string>
+    <string name="studio_weights_detail">Skin and clothes bend together. It can be undone.</string>
+    <string name="studio_weights_done">Legs and hips fixed</string>
 </resources>

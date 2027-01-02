@@ -1354,6 +1354,15 @@ JNIEXPORT jstring JNICALL STUDIO(headTake)(JNIEnv *env, jclass, jstring out) {
   return writeResult(env, out, ok, data, report, why);
 }
 
+// the shown outfit's hips, thighs and knees hung anew on their bones, written to `out`
+JNIEXPORT jstring JNICALL STUDIO(legWeights)(JNIEnv *env, jclass, jstring out) {
+  std::lock_guard<std::mutex> lock(gLock);
+  convert::Bytes in, data;
+  std::string report, why;
+  bool ok = currentBytes(in, report, why) && convert::LegWeights(in, gArchive.name(), data, report, &why);
+  return writeResult(env, out, ok, data, report, why);
+}
+
 // the shown outfit in the place of another archive of the same character (`base` its file, `baseName` pl11.drs ...), written to `out`
 JNIEXPORT jstring JNICALL STUDIO(outfitOnto)(JNIEnv *env, jclass, jstring base, jstring baseName, jstring out) {
   std::lock_guard<std::mutex> lock(gLock);
