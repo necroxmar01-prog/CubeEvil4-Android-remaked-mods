@@ -1,5 +1,9 @@
 [es]
 - Versión 1.4.1.
+- Cruceta: ya puedes quitar un arma. En el maletín elige el arma, "Cambiar o quitar acceso rápido" y pulsa A sobre su lugar. No vuelve sola.
+- Radio: durante las llamadas Leon camina y no se aleja más de 3 metros, así no pasa junto a enemigos quietos. Aún puede recoger objetos cercanos.
+- Tormentas del lago y la iglesia de noche: ya no hay lluvia que sube ni que cae dentro de las casas. Queda la lluvia del juego, solo afuera.
+- Música del mod: en las peleas contra jefes ya no se corta mientras el jefe siga vivo, y cada canción continúa donde se quedó.
 - Munición del buhonero: cada caja cuesta lo que dice la lista. Antes mostraba el precio de una bala y cobraba la caja entera.
 - Remates con escopeta, TMP y rifles, y remates en el suelo: cámara nueva y estable que rodea despacio a Leon y al enemigo. Ya no queda pegada a la cabeza ni lo atraviesa.
 - El arma de la espalda ya no flota sola en escenas cortas, como al desatrancar la puerta de la casa del alcalde.
@@ -88,6 +92,10 @@
 - La app se actualiza sola desde aquí.
 [en]
 - Version 1.4.1.
+- D-pad shortcuts: a weapon can be taken out. In the case choose the weapon, "Change or remove shortcut", and press A on its place. It does not come back by itself.
+- Radio: during a call Leon walks and stays within 3 metres, so he no longer passes enemies that stand still. He can still pick up items nearby.
+- The storms at night (the lake, the church): no more rain that rises or falls inside the houses. The game's own rain stays, only outdoors.
+- Mod music: in the fights against bosses it no longer stops while the boss lives, and each song goes on where it was.
 - The merchant's ammo: a box costs what the list says. Before, it showed the price of one round and took that of the whole box.
 - Finishers with the shotgun, the TMP and the rifles, and those on the floor: a new steady camera that goes slowly round Leon and the enemy. No more stuck to his head or going through him.
 - The weapon on the back no longer floats alone in short scenes, such as unbarring the door of the mayor's house.

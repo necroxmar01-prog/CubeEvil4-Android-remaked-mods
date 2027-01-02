@@ -114,7 +114,7 @@ inline MenuPlace place(const Menu& m, float mid)
 // from the title and over the paused game; what they are, runtime/options_menu.cpp says. The words: data/option-words.bin
 enum { kOOptions, kORetryLoad, kORetry, kOLoad, kOPad, kOBright, kOSound, kOBack, kOToTitle, kOInvert, kOVibra, kOKnife, kOYes, kONo, kOType1,
        kOType2, kOStereo, kOMono, kODolby, kOMinus, kOPlus, kODigit, kOHelp = kODigit + 10, kOHRetryLoad = kOHelp, kOHPad, kOHBright, kOHSound,
-       kOHBack, kOHRetry, kOHLoad, kOHToTitle, kOHInvert, kOHVibra, kOHKnife, kOHLevel, kOHMode, kOAskRetry, kOAskToTitle, kOShortcut, kOPick, kOAssign, kOWordCount };
+       kOHBack, kOHRetry, kOHLoad, kOHToTitle, kOHInvert, kOHVibra, kOHKnife, kOHLevel, kOHMode, kOAskRetry, kOAskToTitle, kOShortcut, kOPick, kOAssign, kOChange, kORemove, kOWordCount };
 enum { kTopScreen, kRetryScreen, kPadScreen, kBrightScreen, kSoundScreen };
 struct Options {
     int screen;
@@ -211,6 +211,8 @@ const float kHintY = 556.0f;
 struct Cross {
     float shown;              // how far it is faded in
     bool assign;              // large, with the weapon that is being put into a place
+    bool placed;              // the weapon lies in a place already: the row says so
+    bool remove;              // it lies in the chosen place: once more takes it out
     bool hint;                // only the row "set a shortcut" beside a weapon's commands in the case
     bool here;                // the cursor is on that row
     float row[4];             // where: left, top, right, bottom of the picture, 0..1
@@ -1176,7 +1178,7 @@ struct Scene {
                 to.quad(kSGlow, kOver, q);
             }
             const float from = bx + r + 6.0f;
-            crossWord(kOAssign, (from + x1 - 8.0f) * 0.5f, y, half * 0.032f, x1 - 8.0f - from, m.here ? gold : light);
+            crossWord(m.placed ? kOChange : kOAssign, (from + x1 - 8.0f) * 0.5f, y, half * 0.032f, x1 - 8.0f - from, m.here ? gold : light);
             return;
         }
         float cx, cy, k;
@@ -1187,7 +1189,7 @@ struct Scene {
             flat(kOver, left, top, right, bottom, dark, dark);
             if (m.box) {
                 crossWord(kOShortcut, cx, 50.0f, 0.56f, 600.0f, gold);
-                crossWord(kOPick, cx, 556.0f, 0.58f, right - left - 60.0f, light);
+                crossWord(m.remove ? kORemove : kOPick, cx, 556.0f, 0.58f, right - left - 60.0f, light);
             }
             if (m.item >= 0) shape(m.item, cx, 88.0f, 104.0f, 52.0f, light);
         }

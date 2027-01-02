@@ -12,6 +12,10 @@
 // Whatever Leon can take in hand can lie there, also a weapon the list below does not know. A place whose weapon is gone is free again. Kept in memcard/shortcuts.dat,
 // one for all saved games.
 //
+// Out again (DevJunior, 02.01.2027: "falta la opcion de quitar de acceso rapido para las armas en la cruceta"): the weapon's row then
+// says "change or remove"; the cross opens on its place, and A there (or a tap) takes it out. It does not come back by itself
+// (gOut, kept in the file) until the player puts it into a place or begins a new game.
+//
 // The shapes: data/shortcut-icons.bin, plain ones of our own; a mod's file ui/shortcuts.dat takes their place (dvd.cpp;
 // port/tools/shortcut_icons.py makes both).
 #include "types.h"
@@ -56,6 +60,8 @@ const struct {
 const int kKinds = (int) (sizeof(kKind) / sizeof(kKind[0]));
 const int kShow = 60, kFade = 9;  // frames the cross stands, and fades out in
 
+const int kOut = 24;
+u16 gOut[kOut];             // taken out by the player: not put into a free place by itself
 u16 gPlace[8];              // direction * 2 + (0 inner, 1 outer): the item's number, 0 free
 bool gRead, gChanged;
 int gFrames;                // frames the cross still shows
@@ -107,13 +113,32 @@ int placeOf(u16 id)
     return -1;
 }
 
+bool isOut(u16 id)
+{
+    for (int i = 0; i < kOut; i++) {
+        if (id && gOut[i] == id) return true;
+    }
+    return false;
+}
+
+void setOut(u16 id, bool out)
+{
+    if (isOut(id) == out) return;
+    for (int i = 0; i < kOut; i++) {
+        if (gOut[i] == (out ? 0 : id)) {
+            gOut[i] = out ? id : 0;
+            return;
+        }
+    }
+}
+
 void name(char* to, unsigned size) { snprintf(to, size, "%s/memcard/shortcuts.dat", re4_data_dir()); }
 
 void read()
 {
     gRead = true;
     char path[1200];
-    u8 b[20];
+    u8 b[20 + kOut * 2];
     name(path, sizeof(path));
     FILE* f = fopen(path, "rb");
     if (!f) {
@@ -121,8 +146,13 @@ void read()
     }
     const size_t n = fread(b, 1, sizeof(b), f);
     fclose(f);
-    if (n != sizeof(b) || memcmp(b, "SCT1", 4)) {
+    const bool two = n == sizeof(b) && memcmp(b, "SCT2", 4) == 0;  // (since 02.01.2027: with those taken out)
+    if (!two && (n != 20 || memcmp(b, "SCT1", 4))) {
         return;
+    }
+    for (int i = 0; two && i < kOut; i++) {
+        const u16 id = (u16) (b[20 + i * 2] | b[21 + i * 2] << 8);
+        gOut[i] = fits(id) ? id : 0;
     }
     for (int i = 0; i < 8; i++) {
         const u16 id = (u16) (b[4 + i * 2] | b[5 + i * 2] << 8);
@@ -134,7 +164,11 @@ void write()
 {
     gChanged = false;
     char path[1200];
-    u8 b[20] = {'S', 'C', 'T', '1'};
+    u8 b[20 + kOut * 2] = {'S', 'C', 'T', '2'};
+    for (int i = 0; i < kOut; i++) {
+        b[20 + i * 2] = (u8) gOut[i];
+        b[21 + i * 2] = (u8) (gOut[i] >> 8);
+    }
     for (int i = 0; i < 8; i++) {
         b[4 + i * 2] = (u8) gPlace[i];
         b[5 + i * 2] = (u8) (gPlace[i] >> 8);
@@ -157,13 +191,14 @@ void fill()
     if (gFresh) {
         gFresh = false;
         memset(gPlace, 0, sizeof(gPlace));
+        memset(gOut, 0, sizeof(gOut));
         gSetting = 0;
         gChanged = true;
         re4_log("shortcuts: a new game: the places anew");
     }
     for (int i = 0; i < kKinds; i++) {
         const u16 id = kKind[i].id;
-        if (placeOf(id) >= 0 || !owned(id)) {
+        if (placeOf(id) >= 0 || isOut(id) || !owned(id)) {
             continue;
         }
         int to = -1;
@@ -187,8 +222,21 @@ void put(u16 id, int at)
         gPlace[was] = gPlace[at];
     }
     gPlace[at] = id;
+    setOut(id, false);
     write();
     re4_log("shortcuts: item 0x%x at place %d", (unsigned) id, at);
+}
+
+// the weapon out of its place
+void takeOut(u16 id)
+{
+    const int at = placeOf(id);
+    if (at < 0) return;
+    gPlace[at] = 0;
+    setOut(id, true);
+    gChosen = -1;
+    write();
+    re4_log("shortcuts: item 0x%x out of place %d", (unsigned) id, at);
 }
 
 // what is to be drawn
@@ -199,6 +247,7 @@ void look(float shown)
     c.assign = gSetting != 0;
     c.hint = gHint && !gSetting;
     c.here = gHere;
+    c.remove = gSetting && gPlace[gSettingAt] == gSetting;
     memcpy(c.row, gRow, sizeof(c.row));
     c.chosen = gSetting ? gSettingAt : gChosen;
     c.item = gSetting && gSetting < 256 ? (short) (gCell[gSetting] - 1) : -1;
@@ -313,7 +362,11 @@ int re4_shortcut_command(cItem* item, ID_UNIT** id, int num, s8* menu, u8* old)
         const int dir = Key.trg & KEY_UP ? 0 : Key.trg & KEY_RIGHT ? 1 : Key.trg & KEY_DOWN ? 2 : Key.trg & KEY_LEFT ? 3 : -1;
         const int at = tap ? re4_shortcut_at(u, v) : -1;
         if ((at >= 0 && at == gSettingAt) || (at < 0 && dir < 0 && (Key.trg & KEY_A))) {
-            put(gSetting, gSettingAt);
+            if (gPlace[gSettingAt] == gSetting) {
+                takeOut(gSetting);
+            } else {
+                put(gSetting, gSettingAt);
+            }
             gSetting = 0;
             sound(4);
         } else if (at >= 0 || dir >= 0) {
@@ -362,6 +415,7 @@ int re4_shortcut_command(cItem* item, ID_UNIT** id, int num, s8* menu, u8* old)
     }
     gHint = true;
     rowPlace(id, num);
+    gCross.placed = placeOf(item->id) >= 0;
     look(1.0f);
     if (!gQuiet) {
         const Message& like = *(const Message*) cMes.getWork();
@@ -461,6 +515,7 @@ int re4_shortcut_icons(unsigned char* to)
 int re4_shortcut_test(int places)
 {
     memset(gPlace, 0, sizeof(gPlace));
+    memset(gOut, 0, sizeof(gOut));
     gRead = true;  // (no file)
     gChanged = false;
     gFrames = 0;
@@ -507,6 +562,19 @@ int re4_shortcut_test(int places)
     re4_shortcut_tap((gRow[0] + gRow[2]) * 0.5f, (gRow[1] + gRow[3]) * 0.5f);
     bad |= press(0, 0) == 1 && gSetting == 0x2C ? 0 : 0x100;
     bad |= press(KEY_B, 0) == 1 && !gSetting ? 0 : 0x200;
+    // opened on its own place, A takes it out; it stays out until it is put into a place again
+    re4_shortcut_tap((gRow[0] + gRow[2]) * 0.5f, (gRow[1] + gRow[3]) * 0.5f);
+    press(0, 0);
+    bad |= gCross.placed && gCross.remove && gSettingAt == 7 ? 0 : 0x800;
+    press(KEY_A, 0);
+    fill();
+    bad |= !gSetting && placeOf(0x2C) < 0 && isOut(0x2C) && !gCross.placed ? 0 : 0x1000;
+    gHere = false;
+    re4_shortcut_tap((gRow[0] + gRow[2]) * 0.5f, (gRow[1] + gRow[3]) * 0.5f);
+    press(0, 0);
+    bad |= gSetting == 0x2C && !gCross.remove ? 0 : 0x2000;
+    press(KEY_A, 0);
+    bad |= placeOf(0x2C) >= 0 && !isOut(0x2C) ? 0 : 0x4000;
     bad |= fits(0x35) && fits(0x37) && fits(0x34) && fits(0x36) && fits(0x01) && !fits(0x04) && !fits(0x06) ? 0 : 0x400;
     if (bad) re4_log("  shortcuts: failed checks 0x%x", bad);
     re4_shortcut_command_open();

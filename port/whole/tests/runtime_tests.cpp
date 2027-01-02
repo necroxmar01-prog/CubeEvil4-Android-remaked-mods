@@ -3254,6 +3254,67 @@ static void testShutMusic()
     report("shut music", ok);
 }
 
+// A track left for another goes on where it was (mod_music.cpp Track::resume); the title's begins anew. RE4_TEST_SONGS: the
+// OGG and the MP3 too
+static void testMusicResume()
+{
+    char tmpl[] = "/tmp/re4-resume-test-XXXXXX";
+    const std::string base = mkdtemp(tmpl) ? tmpl : "/tmp";
+    std::vector<short> ramp(16000 * 30);  // 30 s, rising: a sample tells its place
+    for (size_t i = 0; i < ramp.size(); i++) ramp[i] = (short) (i / 20);
+    std::vector<short> flat(16000, 0);
+    wavFile(base + "/ramp.wav", 1, 1, 16000, 16, ramp);
+    wavFile(base + "/flat.wav", 1, 1, 16000, 16, flat);
+    re4_mod_music_add("resume_a.wav", (base + "/ramp.wav").c_str());
+    re4_mod_music_add("resume_b.wav", (base + "/flat.wav").c_str());
+    re4_mod_music_add("resume_c.wav", (base + "/flat.wav").c_str());
+    const int a = re4_mod_music_find("resume_a"), b = re4_mod_music_find("resume_b"), c = re4_mod_music_find("resume_c");
+    short lr[320];
+    auto play = [&](int track, int blocks) {
+        re4_mod_music_want(track, 256);
+        for (int i = 0; i < blocks; i++) {
+            memset(lr, 0, sizeof lr);
+            re4_mod_music_mix(lr, 160);
+        }
+    };
+    play(a, 2000);                  // 10 s
+    const int before = lr[318];
+    play(b, 600);                   // 3 s of another, its deck closed
+    play(c, 600);
+    play(a, 600);                   // 3 s: at 10 + 1.6 (its fade out) + 3 s
+    const int after = lr[318];
+    const int want = (int) ((10.0 + 1.6 + 3.0) * 16000 / 20);
+    bool ok = abs(before - 8000) < 40 && abs(after - want) < 60;
+    // RE4_TEST_RAMP=FILES, parted by commas: a tone of 30 s whose loudness rises evenly, as MP3, OGG ...
+    std::string files = getenv("RE4_TEST_RAMP") ? getenv("RE4_TEST_RAMP") : "";
+    for (int n = 0; !files.empty(); n++) {
+        const size_t cut = files.find(',');
+        const std::string file = files.substr(0, cut), name = "resume_x" + std::to_string(n);
+        files = cut == std::string::npos ? "" : files.substr(cut + 1);
+        re4_mod_music_add((name + ".x").c_str(), file.c_str());
+        const int x = re4_mod_music_find(name.c_str());
+        int at[2];
+        for (int turn = 0; turn < 2; turn++) {
+            play(x, turn ? 600 : 2000);
+            at[turn] = 0;
+            for (int i = 0; i < 20; i++) {
+                play(x, 1);
+                for (int k = 0; k < 320; k++) at[turn] = std::max(at[turn], abs((int) lr[k]));
+            }
+            play(b, 600);
+            play(c, 600);
+        }
+        re4_log("runtime-test music resume: %s: loudness %d at 10 s, %d back again (x 1.47)", file.c_str(), at[0], at[1]);
+        ok = ok && at[0] > 1000 && at[1] > at[0] * 14 / 10 && at[1] < at[0] * 154 / 100;
+    }
+    re4_log("runtime-test music resume: %d at 10 s, %d back again (%d)", before, after, want);
+    play(-1, 400);
+    remove((base + "/ramp.wav").c_str());
+    remove((base + "/flat.wav").c_str());
+    rmdir(base.c_str());
+    report("music resume", ok);
+}
+
 extern "C" void re4probe_title_music(int menu, int n);  // runtime/music.cpp
 static void testModMusic()
 {
@@ -5430,6 +5491,7 @@ int re4_runtime_tests()
     testWeaponSound();
     testModMusic();
     testShutMusic();
+    testMusicResume();
     testLockAim();
     testRoomGone();
     testTouchScene();

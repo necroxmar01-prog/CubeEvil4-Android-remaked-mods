@@ -28061,3 +28061,12 @@ DevJunior: „Sigue pasando lo de la escopeta flotante y la camara del remate co
 - **Musik (r102):** Das Spiel blendet seine Raummusik über 20 Sekunden ein, sobald Leon den Bereich am Eingang verlässt; die Musik der Mod hörte beim ersten hörbaren Schritt auf. Spielt sie schon im Raum, bleibt sie (`runtime/music.cpp`). Räume, deren Musik von Anfang an läuft (Speicherraum, Händler), behalten ihre.
 - **Händler (Patch 1072):** Die Liste zeigte den Preis einer Kugel (100), der Kauf nahm den der Kiste (1000). Die Kiste kostet jetzt den gezeigten Preis; beim Verkauf gibt es für eine Kiste die Hälfte, sonst wäre es eine Geldschleife.
 - Tests: i686, x86_64 0 Fehler, armhf gebaut; auf dem Gerät ungetestet.
+
+### 02.01.2027 (141): Regen in den Häusern, Musik beim Seeungeheuer, Waffen aus dem Steuerkreuz, Leine beim Funkspruch
+
+DevJunior: „esa lluvia hacia arriba dentro de tejados y exteriores“, „en la pelea contra el monstruo de lago a veces dejaba de soñar la música de combate o no continuaba dónde estaba“, „falta la opción de quitar de acceso rápido para las armas en la cruceta y necesito que vuelvas a incluir la barrera de la radio“.
+- **Regen:** Nicht der des Spiels, sondern unsere Streifen in der Farbstufe der Zone „night storm“ (`kColourFs`, r118 bis r11c): über das ganze Bild, auch in Häusern, und nach oben (im Video gemessen: 20 Pixel je Bild). Ausgebaut; das Spiel regnet dort selbst und nur draußen. Das Licht der Blitze bleibt.
+- **Musik:** Del Lago entfernt sich über 8 Sekunden weiter als 40 m, der Kampf galt als vorbei. Ein Boss-Kampf dauert jetzt, solange der Boss lebt (`bossStays`; nicht bei Regeneratoren). Jeder Titel läuft da weiter, wo er war (`Track::resume`, fünf Minuten lang; nicht Titelmenü und Game Over): WAV, MP3, OGG und über Androids Decoder.
+- **Steuerkreuz:** Liegt die Waffe schon an einem Platz, heißt die Zeile „Cambiar o quitar acceso rápido“, und A auf ihrem Platz nimmt sie heraus; sie kommt nicht von selbst zurück (`shortcuts.dat` jetzt SCT2, SCT1 wird gelesen). Zwei neue Wörter in 11 Sprachen (`option-words.bin`; Hindi und Arabisch an das alte Bild angefügt).
+- **Funkspruch:** Die Leine von 3 m und nur Gehen wieder bei jedem Anruf; Gegenstände in Reichweite gehen weiter.
+- Tests: i686, x86_64 0 Fehler (neu: Musik setzt fort, mit WAV, MP3 und OGG; Boss; Platz leeren), armhf gebaut, Shader mit glslang geprüft; auf dem Gerät ungetestet, ebenso das Fortsetzen über Androids Decoder.

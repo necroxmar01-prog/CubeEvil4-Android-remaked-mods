@@ -571,7 +571,7 @@ constexpr float kAtmosNone[4] = {0.0f, 0.0f, 0.0f, 0.0f};  // no haze (the light
 // island grey-green ... a remake ambience for low-end devices"; "the light of the remake is colder and more vibrant,
 // modern"): per area a mist (the atmosphere pass: colour and amount, from how far, its scale, the sky's share), a
 // grade (the colour pass: the shadows' and the lights' tint, vibrance, exposure, contrast, a cold white balance) and
-// a storm (lightning and rain). The mist only takes what lies a few metres beyond the camera, the grade is mild: the
+// a storm (lightning). The mist only takes what lies a few metres beyond the camera, the grade is mild: the
 // figures keep their colours. Requiem (mode 3) stays as it was.
 struct RemakeZone {
   float haze[4];   // the mist's colour and its most
@@ -579,7 +579,7 @@ struct RemakeZone {
   float lo[4];     // the shadows' tint (added), a = their lift
   float hi[4];     // the lights' tint (added), a = the bloom-like glow of the lights
   float grade[4];  // vibrance, exposure, contrast (S-curve), cold white balance
-  float storm;     // lightning and rain (0..1)
+  float storm;     // lightning (0..1)
   const char *name;
 };
 // (the mist from 0.6 m on, 27.11.2026: "the light on the character does not match the surroundings": the
@@ -596,7 +596,7 @@ constexpr RemakeZone kZoneForest = {{0.05f, 0.08f, 0.10f, 0.72f}, {600.0f, 6500.
 constexpr RemakeZone kZoneLake = {{0.16f, 0.20f, 0.22f, 0.55f}, {3000.0f, 9000.0f, 0.65f, 0.0f},
                                   {-0.012f, 0.010f, 0.022f, 0.0f}, {0.010f, 0.014f, 0.010f, 0.06f},
                                   {0.25f, 1.00f, 0.20f, 0.06f}, 0.0f, "lake"};
-// night with a storm (the lake at night, the village and the cemetery at night): dark blue, lightning and rain
+// night with a storm (the lake at night, the village and the cemetery at night): dark blue, lightning (the rain is the game's)
 constexpr RemakeZone kZoneStorm = {{0.04f, 0.055f, 0.085f, 0.70f}, {700.0f, 6500.0f, 0.85f, 0.0f},
                                    {-0.008f, 0.002f, 0.030f, 0.0f}, {-0.010f, 0.006f, 0.030f, 0.08f},
                                    {0.22f, 0.92f, 0.28f, 0.09f}, 1.0f, "night storm"};
@@ -919,7 +919,7 @@ constexpr char kColourFs[] =
     "    }\n"
     "    }\n"
     // "Remake": the zone (RemakeZone) on Requiem's grade: half its exposure, the shadows' and the lights' tint, the
-    // lights' glow; with a storm rain streaks and the lightning's cold light
+    // lights' glow; with a storm the lightning's cold light
     "    if (mode != 5) {\n"  // Requiem with the zone (since 27.11.2026: "Remake" folded into Requiem)
     "      g = clamp(g * mix(1.0, zoneGrade.y, 0.5), 0.0, 1.0);\n"
     "      float lz = lum(g);\n"
@@ -928,12 +928,8 @@ constexpr char kColourFs[] =
     "         + zoneHi.rgb * smoothstep(0.40, 1.0, lz)) * (mode == 4 ? 0.33 : 1.0);\n"
     "      g += zoneHi.a * smoothstep(0.65, 1.0, lz) * g;\n"
     "      if (zoneFx.x > 0.0) {\n"
-    "        vec2 r = vUv * vec2(textureSize(src, 0)) / 900.0;\n"
-    "        float x = r.x * 160.0 + r.y * 28.0;\n"
-    "        float hr = fract(sin(floor(x) * 91.17) * 43758.5);\n"
-    "        float y = r.y * (2.0 + hr) + zoneFx.y * (2.2 + hr * 1.5) + hr * 17.0;\n"
-    "        float streak = smoothstep(0.90, 1.0, fract(y)) * (1.0 - smoothstep(0.0, 0.18, abs(fract(x) - 0.5)));\n"
-    "        g += zoneFx.x * streak * 0.10 * vec3(0.75, 0.82, 0.95);\n"
+    // (no rain of its own since 02.01.2027, DevJunior: "esa lluvia hacia arriba dentro de tejados y exteriores": its streaks lay over
+    // the whole picture, inside the houses too, and rose. The game rains itself in these rooms, and only outdoors)
     "        g += zoneFx.z * (0.30 * lz + 0.10) * vec3(0.80, 0.88, 1.0);\n"
     "      }\n"
     "      g = clamp(g, 0.0, 1.0);\n"

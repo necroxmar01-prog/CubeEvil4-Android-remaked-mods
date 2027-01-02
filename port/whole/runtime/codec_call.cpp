@@ -39,6 +39,9 @@
 //    a question of its own (guns, keys) waits for the call's end: the question and the subtitles share one message. The
 //    areas that start something (the room's exits too) do not let him in (re4_codec_wall): held only, he could run past a
 //    scene's trigger and the story would miss it. The areas he already stood in when the call began do not count.
+//  - The leash again in every call, and only walking (DevJunior, 02.01.2027: "necesito que vuelvas a incluir la barrera de la radio
+//    porque pasamos al lado de un ganado y se ve mal": the Ganados leave him alone meanwhile, so he walked past one that stood
+//    there). A and B stay the game's for the items within reach (kBlockedFree), and the areas that start something their walls.
 //  - The app's box (core_bridge.cpp: Re4CoreSnapshot::codec = the call + 1; core_mode.cpp draws it at the top left).
 //  - The scenario's task ended by the game (room change, game over): the frame hook ends the call (stream, message,
 //    MesData, the data freed if the room is the same: the room heap 4 it came from is replaced otherwise).
@@ -840,7 +843,7 @@ int re4_codec_call(int no)
         re4_log("codec: call %d: the picture was held (SYS_SCREEN_STOP): released, as the codec screen does", no);
     }
     re4_log("codec: call %d (stage %d, voice 0x%x), Leon %s", no, (int) pG->stage_no, 0x8C + no,
-            gFree ? "free to move" : "only walks");
+            gFree ? "walks within 3 m, takes items" : "walks within 3 m");
     gRing = SndStrPlayBlock(1, kRingTbl[no], 0.0f);
     for (int i = 0; i < kRingFrames && gCall.load() == no && !gSkip.load(); i++) {
         step();
@@ -983,7 +986,7 @@ int re4_codec_active(void)  // core_bridge.cpp: Re4CoreSnapshot::codec
 
 int re4_codec_walk_only(void)  // aim_options.cpp re4_run_held
 {
-    return gCall.load() >= 0 && !gFree && inField(pPL);
+    return gCall.load() >= 0 && inField(pPL);
 }
 
 // Patch 0940 (player.cpp cPlayer::move, after moveMatCalcBefore, before partsWorldCalc; the game thread)
@@ -1007,10 +1010,13 @@ void re4_codec_arm(cPlayer* pl)
             gOpen = pl->pos;
         }
         gWall = false;
-    } else if (on) {
+    }
+    if (on) {
         const f32 dx = pl->pos.x - gStart.x, dz = pl->pos.z - gStart.z;
         const f32 d = sqrtf(dx * dx + dz * dz);
-        if (d > kLeash) {
+        if (d > kLeash * 2.0f) {
+            gStart = pl->pos;  // (the room's script put him somewhere else: from there)
+        } else if (d > kLeash) {
             pl->pos.x = gStart.x + dx * (kLeash / d);
             pl->pos.z = gStart.z + dz * (kLeash / d);
         }

@@ -282,6 +282,15 @@ int calmTrack(bool hostile, bool game, bool quiet, int ours, int explore, int in
     return quiet ? (interior >= 0 ? interior : explore) : -1;
 }
 
+// (DevJunior, 02.01.2027: "en la pelea contra el monstruo de lago a veces dejaba de sonar la musica de combate") a boss's fight lasts as
+// long as he lives: Del Lago dives and turns farther away than kBossNear for over eight seconds, and the calm track came. Not the
+// Regenerators: they are left behind alive.
+bool bossStays(int id, int hp, const char* fight)
+{
+    const char* const b = bossName(id);
+    return fight && b && hp > 0 && id != 0x36 && strcmp(b, fight) == 0;
+}
+
 void frame(unsigned)
 {
     const bool menu = gTitle > 0;
@@ -346,7 +355,7 @@ void frame(unsigned)
                 near = true;
                 nearId = m->id;
             }
-            far = far || (ganado(m) ? hunting(m, d, kFar) : d < (b ? kBossNear : kFar));
+            far = far || (gBattle && bossStays(m->id, m->hp, gBoss)) || (ganado(m) ? hunting(m, d, kFar) : d < (b ? kBossNear : kFar));
         }
         gNearFrames = near ? gNearFrames + 1 : 0;
         if (!gBattle && gNearFrames >= kBattleIn) {
@@ -445,6 +454,8 @@ int re4_music_calm_test(void)
     bad |= calmTrack(false, false, false, -1, 1, 2) != -1 ? 4 : 0;     // silent a moment
     bad |= calmTrack(false, false, true, -1, 1, 2) != 2 || calmTrack(false, false, true, -1, 1, -1) != 1 ? 8 : 0;
     bad |= calmTrack(false, true, true, 1, 1, -1) != 1 ? 16 : 0;       // the cave: the game's comes up under ours
+    bad |= !bossStays(0x2F, 560, "dellago") || bossStays(0x2F, 0, "dellago") || bossStays(0x2F, 560, 0) ? 32 : 0;  // the lake
+    bad |= bossStays(0x36, 100, "regenerator") || bossStays(0x24, 100, "dellago") || !bossStays(0x31, 1, "saddler") ? 64 : 0;
     return bad;
 }
 

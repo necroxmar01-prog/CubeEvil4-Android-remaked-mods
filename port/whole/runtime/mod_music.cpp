@@ -157,6 +157,8 @@ struct Media {
     std::atomic<unsigned> wr{0}, rd{0};
     std::atomic<unsigned> rate{0}, channels{0};
     std::atomic<int> encoding{2};  // 2 PCM 16-bit, 4 float
+    std::atomic<unsigned> loopAt{0};  // the ring's place where the file last began anew
+    bool sought = false;           // begun in the middle (Track::resume)
     int16_t ring[kRing * 2];
 };
 
@@ -261,10 +263,12 @@ void* mediaThread(void* arg)
         }
         gNdk.codecRelease(m.codec, (size_t) out, false);
         if (info.flags & 4) {  // the end: from the start again (a file that gave nothing at all has failed)
-            if (!total) {
+            if (!total && !m.sought) {
                 m.failed.store(true);
                 break;
             }
+            m.sought = false;  // (past its end: from the start, once)
+            m.loopAt.store(m.wr.load());
             gNdk.exSeek(m.ex, 0, 0 /* PREVIOUS_SYNC */);
             gNdk.codecFlush(m.codec);
             inputEnd = false;
@@ -303,7 +307,7 @@ void mediaClose(Media*& m)
 }
 
 // the file's first audio track through Android's decoder; 0 when the phone cannot play it (or on Linux)
-Media* mediaOpen(const char* path, const char** why)
+Media* mediaOpen(const char* path, int64_t fromUs, const char** why)
 {
     if (!ndkLoad()) {
         *why = "no Android decoder here";
@@ -373,6 +377,9 @@ Media* mediaOpen(const char* path, const char** why)
         mediaClose(m);
         return 0;
     }
+    if (fromUs > 0) {
+        m->sought = gNdk.exSeek(m->ex, fromUs, 0 /* PREVIOUS_SYNC */) == 0;
+    }
     if (pthread_create(&m->thread, 0, mediaThread, m) != 0) {
         *why = "no thread";
         mediaClose(m);
@@ -426,9 +433,16 @@ struct Track {
     char path[1600];
     bool chosen;       // its place picked in the app's menu (a pack's .music-places)
     bool failed;       // it could not be opened: not tried again (until a pack names it anew)
+    // (DevJunior, 02.01.2027: "o no continuaba donde estaba", Del Lago's fight) where it was left: the next frame of the file, its
+    // rate, and when (gClock); within kResume it goes on from there
+    uint64_t resume;
+    unsigned resumeRate;
+    uint64_t left;
 };
 Track gTracks[kTracks];
 int gCount;
+uint64_t gClock;                            // frames mixed so far
+const uint64_t kResume = 300ull * 32000;  // five minutes
 
 // a file being played
 struct Deck {
@@ -449,6 +463,8 @@ struct Deck {
     int16_t cur[2] = {0, 0}, next[2] = {0, 0};
     double frac = 0.0;
     float gain = 0.0f, target = 0.0f;  // the crossfade's share, 0..1 (the volume comes on top)
+    uint64_t pos = 0;           // the file's next frame
+    unsigned loopSeen = 0;      // Android's decoder: Media::loopAt once the mixer came to it
     bool dead = false;          // ended without a frame (an empty or broken file)
 };
 Deck gDeck[2];
@@ -461,6 +477,12 @@ std::atomic<int> gCut(0);        // 1: silent at once, no fade (a remake radio c
 
 void close(Deck& d)
 {
+    if (d.track >= 0 && d.kind && !d.dead) {
+        Track& t = gTracks[d.track];
+        t.resume = d.pos;
+        t.resumeRate = d.rate;
+        t.left = gClock;
+    }
     if (d.ogg) {
         stb_vorbis_close(d.ogg);
     }
@@ -580,6 +602,11 @@ bool open(Deck& d, int track)
         return false;
     }
     const char* path = gTracks[track].path;
+    const Track& t = gTracks[track];
+    const bool again = t.resume > 0 && t.resumeRate > 0 && gClock - t.left < kResume && strcmp(t.name, "title") != 0 &&
+                       strcmp(t.name, "gameover") != 0;
+    d.pos = 0;
+    d.loopSeen = 0;
     // by what the file is, not by its name (a phone's downloader may give an AAC file the name .mp3)
     unsigned char head[16];
     const char* type = sniff(path, head, sizeof(head));
@@ -617,7 +644,7 @@ bool open(Deck& d, int track)
             close(d);
         }
         // everything else (and what these could not read: Opus in Ogg, a broken MP3 ...) through Android's decoder
-        d.media = mediaOpen(path, &why);
+        d.media = mediaOpen(path, again ? (int64_t) (t.resume * 1000000ull / t.resumeRate) : 0, &why);
         if (d.media) {
             d.kind = 4;
             d.channels = 2;
@@ -632,11 +659,35 @@ bool open(Deck& d, int track)
         gTracks[track].failed = true;
         return false;
     }
+    if (again && t.resumeRate == d.rate) {
+        bool there = false;
+        if (d.kind == 1) {
+            there = stb_vorbis_seek_frame(d.ogg, (unsigned) t.resume) != 0;
+            if (!there) {
+                stb_vorbis_seek_start(d.ogg);
+            }
+        } else if (d.kind == 2) {
+            there = mp3dec_ex_seek(d.mp3, t.resume * d.channels) == 0;
+            if (!there) {
+                mp3dec_ex_seek(d.mp3, 0);
+            }
+        } else if (d.kind == 3) {
+            const long at = (long) t.resume * (long) d.channels * 2;
+            there = at < d.wavBytes && fseek(d.wav, d.wavData + at, SEEK_SET) == 0;
+            d.wavRead = there ? at : 0;
+            if (!there) {
+                fseek(d.wav, d.wavData, SEEK_SET);
+            }
+        } else {
+            there = d.media->sought;
+        }
+        d.pos = there ? t.resume : 0;
+    }
     d.track = track;
     d.frac = 0.0;
     d.cur[0] = d.cur[1] = d.next[0] = d.next[1] = 0;
-    re4_log("music mod: %s (%s, %u Hz, %u channels)", gTracks[track].name, d.kind == 4 ? "Android's decoder" : type,
-            d.rate, d.channels);
+    re4_log("music mod: %s (%s, %u Hz, %u channels) from %u s", gTracks[track].name, d.kind == 4 ? "Android's decoder" : type,
+            d.rate, d.channels, (unsigned) (d.pos / d.rate));
     return true;
 }
 
@@ -649,6 +700,7 @@ bool decode(Deck& d)
             frames = stb_vorbis_get_samples_short_interleaved(d.ogg, 2, d.buf, kChunk * 2);
             if (frames <= 0) {
                 stb_vorbis_seek_start(d.ogg);
+                d.pos = 0;
             }
         } else if (d.kind == 2) {
             static int16_t raw[kChunk * 2];
@@ -661,6 +713,7 @@ bool decode(Deck& d)
             }
             if (frames <= 0) {
                 mp3dec_ex_seek(d.mp3, 0);
+                d.pos = 0;
             }
         } else if (d.kind == 3) {
             static int16_t raw[kChunk * 2];
@@ -680,6 +733,7 @@ bool decode(Deck& d)
             if (frames <= 0) {
                 fseek(d.wav, d.wavData, SEEK_SET);
                 d.wavRead = 0;
+                d.pos = 0;
             }
         }
         if (d.kind == 4) {
@@ -691,6 +745,14 @@ bool decode(Deck& d)
                 d.buf[i * 2 + 1] = m.ring[((rd + i) % kRing) * 2 + 1];
             }
             m.rd.store(rd + (unsigned) frames);
+            const unsigned loop = m.loopAt.load();
+            if (loop != d.loopSeen && (int) (rd - loop) >= 0) {
+                d.loopSeen = loop;  // the file began anew
+                d.pos = rd - loop;
+            }
+            if (!frames && d.pos >= 64) {
+                d.pos -= 64;  // (the silence below is none of the file's)
+            }
             if (m.rate.load() >= 8000 && m.rate.load() <= 96000) {
                 d.rate = m.rate.load();  // AAC with SBR: the decoder says the true rate once it runs
             }
@@ -726,6 +788,7 @@ void step(Deck& d)
     d.next[0] = d.buf[d.at * 2];
     d.next[1] = d.buf[d.at * 2 + 1];
     d.at++;
+    d.pos++;
 }
 
 int16_t clamp16(int v)
@@ -816,6 +879,9 @@ static void addTrack(const char* name, const char* path, bool chosen)
     }
     gTracks[i].chosen = chosen;
     snprintf(gTracks[i].name, sizeof(gTracks[i].name), "%s", key);
+    if (strcmp(gTracks[i].path, path) != 0) {
+        gTracks[i].resume = 0;  // another song
+    }
     snprintf(gTracks[i].path, sizeof(gTracks[i].path), "%s", path);
     gTracks[i].failed = false;
 }
@@ -861,6 +927,7 @@ int re4_mod_music_level(void)
 // ai.cpp play: on top of the game's block, 32 kHz stereo (L, R)
 void re4_mod_music_mix(short* lr, unsigned frames)
 {
+    gClock += frames;
     const int want = gWantTrack.load();
     const float gain = (float) gWantGain.load() / 256.0f;
     Deck& front = gDeck[gFront];
